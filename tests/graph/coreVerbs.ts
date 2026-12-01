@@ -99,6 +99,7 @@ const frameOf = (name: string, frames: FrameValue[], args: unknown[] = []): Fram
 
 export const promoteHeaders = (f: FrameValue) => frameOf("promoteHeaders", [f]);
 export const demoteHeaders = (f: FrameValue) => frameOf("demoteHeaders", [f]);
+export const transposeFrame = (f: FrameValue) => frameOf("transposeFrame", [f]);
 export const describeFrame = (f: FrameValue) => frameOf("describeFrame", [f]);
 /** One column's footer figures, from the core's `columnProfiles`. */
 export function summarizeColumn(values: unknown[], type: FooterColType): ColSummary {

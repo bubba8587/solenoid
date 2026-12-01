@@ -799,6 +799,21 @@ fn frame_fn_frame(name: &str, f: &Frame, args: &[V]) -> Option<Result<FrameValue
     }
 }
 
+/// TRANSPOSE given a Frame: the header row turns with the cells ([[frame-verbs#Frame tidies]]). A quarter turn
+/// would set the names down a side, so it takes plain tables only.
+pub(crate) fn transpose_card(c: &mut Call, f: &Frame) -> Answer {
+    let out = if c.field_str("op", "transpose") == "rot90" {
+        Cv::V(err(ErrorCode::Type, "A quarter turn takes a plain table: turn a Frame with Transpose"))
+    } else {
+        match frame_fn_frame("transposeFrame", f, &[]) {
+            Some(Ok(r)) => frame_v(r.columns.iter().map(super::refs::card_column).collect()),
+            Some(Err(e)) => Cv::V(e),
+            None => Cv::NULL,
+        }
+    };
+    shown_frame(c, "result", out)
+}
+
 fn headers(c: &mut Call) -> Answer {
     let Some(f) = frame_in(c, "frame") else { return shown_frame(c, "frame", V::Null) };
     let promote = c.field_str("action", "promote") == "promote";

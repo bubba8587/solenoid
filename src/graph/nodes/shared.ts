@@ -31,6 +31,8 @@ export const valueTypedOut    = (label: string) => new GraphOutput(new ValueType
 /** Never typed, before a run or after: only for an output that carries no value to type (NA's error). */
 export const staticTrueAnyOut = (label: string) => new GraphOutput(trueAnySocket, label);
 export const cubeAdoptIn  = (label: string) => new GraphInput(new AdoptiveSocket("cube"), label);
+/** Up to a Frame and no further: a table or a Frame, adopted as wired, for a card that answers in kind (TRANSPOSE). */
+export const frameAdoptIn = (label: string) => new GraphInput(new AdoptiveSocket("frame"), label);
 export const tableAdoptOut = (label: string) => new GraphOutput(new AdoptiveSocket("frame"), label);
 export const anyTableIn = (label: string) => new GraphInput(new AdoptiveSocket("anytable"), label);
 export const anyListIn  = (label: string) => new GraphInput(new AdoptiveSocket("anylist"), label);

@@ -3,11 +3,12 @@ import { GraphNode, GraphOutput } from "../graphModel";
 import { forgetKeyed, type KeyedKind } from "../literalFields";
 import { nodeOnCore } from "../nodeOnCore";
 import { SKIP_BY_CODE, type SkipCells } from "./matrixOps";
-import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn } from "./shared";
+import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn, frameAdoptIn, trueAnyOut } from "./shared";
 import { rolesFrom } from "../inputRoles";
 import { pairIdsFromKeys } from "./logic";
 import type { PassthroughSpec } from "./passthrough";
 import type { Cell } from "./coerce";
+import type { FrameValue } from "../frame";
 import { tableSocket, strTableSocket, dateTableSocket, logicalTableSocket } from "../sockets";
 import { parseCsvRows } from "../csv";
 import type { SolError } from "../errorValue";
@@ -231,7 +232,7 @@ export class TableOuterNode extends GraphNode {
 
 export type TableTransposeOp = "transpose" | "rot90";
 export const TABLE_TRANSPOSE_OP_META: Record<TableTransposeOp, { label: string; fx: string; description: string }> = {
-  transpose: { label: "TRANSPOSE",  fx: "TRANSPOSE", description: "Flips rows and columns of a table. Excel: `TRANSPOSE`." },
+  transpose: { label: "TRANSPOSE",  fx: "TRANSPOSE", description: "Flips rows and columns of a table, or of a Frame with its headers: the first column names the new columns. Excel: `TRANSPOSE`." },
   rot90:     { label: "Rotate 90°", fx: "ROT90",     description: "Turns a table a quarter turn counterclockwise, Turns times (negative turns clockwise). numpy `rot90`, MATLAB `rot90`." },
 };
 
@@ -241,19 +242,21 @@ export class TableTransposeNode extends GraphNode {
     turns: "Quarter turns counterclockwise; negative turns clockwise.",
   };
   passthrough = (): PassthroughSpec[] => [{ output: "result", inputs: ["matrix"], combine: "single" }];
+  /** A Frame arrives as a Frame and a table as a table, so each comes back in kind. */
+  noWidenInputs: ReadonlySet<string> = new Set(["matrix"]);
   label: string;
   op: TableTransposeOp;
   literals: Record<string, number> = {};
-  cachedResult: CellMat | null = null;
+  cachedResult: CellMat | FrameValue | null = null;
   width = 180; height = 180;
 
   constructor(init?: { label?: string; op?: TableTransposeOp }) {
     super("TableTranspose");
     this.op = init?.op === "rot90" ? "rot90" : "transpose";
     this.label = init?.label ?? "TRANSPOSE";
-    this.addInput("matrix", adoptiveTableIn("Matrix"));
+    this.addInput("matrix", frameAdoptIn("Table / Frame"));
     if (this.op === "rot90") this.addInput("turns", numIn("Turns"));
-    this.addOutput("result", adoptiveTableOut(this.op === "rot90" ? "Rotated" : "Transposed"));
+    this.addOutput("result", trueAnyOut(this.op === "rot90" ? "Rotated" : "Transposed"));
   }
 
   /** The departing input keys, for the caller to prune first. */
@@ -268,7 +271,7 @@ export class TableTransposeNode extends GraphNode {
   }
 
   data(inputs: Record<string, unknown[] | undefined>) {
-    return nodeOnCore(this, inputs) as { result: CellMat | SolError | null };
+    return nodeOnCore(this, inputs) as { result: CellMat | FrameValue | SolError | null };
   }
 }
 

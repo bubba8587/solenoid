@@ -21,6 +21,8 @@ import {
 import { InlineInputs } from "./inlineInput";
 import { ExtensibleInputs } from "./ExtensibleInputs";
 import { TableDisplay } from "./TableDisplay";
+import { FrameDisplay } from "./FrameDisplay";
+import { isFrameValue } from "../frame";
 import { SegToggle } from "./SegToggle";
 import type { SkipCells } from "../nodes/matrixOps";
 import { NodeShell, OpSelect, ArgSelect, ValueDisplay, InlineOutputRows, useNodeField, type NodeProps } from "./nodeKit";
@@ -156,7 +158,9 @@ export function TableTransposeComponent({ data, emit }: NodeProps<TableTranspose
     <NodeShell node={data} emit={emit}>
       <OpSelect value={op} onChange={(o) => void pickOp(o)} options={TABLE_TRANSPOSE_OPS} />
       <InlineInputs node={data} emit={emit} />
-      <TableDisplay table={data.cachedResult} label={nodeDisplayName(data)} elem="number" />
+      {isFrameValue(data.cachedResult)
+        ? <FrameDisplay frame={data.cachedResult} label={nodeDisplayName(data)} />
+        : <TableDisplay table={data.cachedResult} label={nodeDisplayName(data)} elem="number" />}
     </NodeShell>
   );
 }

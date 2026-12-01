@@ -561,6 +561,26 @@ describe("column units ride the reshaping verbs (unitFlow, review pins)", () => 
     const out = unpivotFrame(wide, ["Region"], ["A", "B"]);
     expect(out.columns[2].unit).toEqual(km);
   });
+  it("TRANSPOSE turns a Frame as Excel turns a range with its header row", async () => {
+    const { transposeFrame } = await import("./coreVerbs");
+    const costs: FrameValue = { __frame: true, columns: [
+      { name: "ID", type: "string", values: ["TB-1", "TB-2"] },
+      { name: "Building", type: "number", values: [1100, 1250] },
+      { name: "Site", type: "number", values: [900, null] },
+    ] };
+    const out = transposeFrame(costs);
+    // Column 0's cells name the new columns; its own name stays first, over the old headers.
+    expect(out.columns.map((c) => c.name)).toEqual(["ID", "TB-1", "TB-2"]);
+    expect(out.columns[0]).toMatchObject({ type: "string", values: ["Building", "Site"] });
+    expect(out.columns[2]).toMatchObject({ type: "number", values: [1250, null] });
+    // Cells that change places must share a kind, as Unpivot's value columns must.
+    const mixed: FrameValue = { __frame: true, columns: [
+      { name: "ID", type: "string", values: ["a"] },
+      { name: "n", type: "number", values: [1] },
+      { name: "t", type: "string", values: ["x"] },
+    ] };
+    expect(() => transposeFrame(mixed)).toThrow();
+  });
   it("Window keeps the unit on a running sum, not on a rank", async () => {
     const { windowFrame } = await import("./coreVerbs");
     const sum = windowFrame(src(), { partitionBy: [], fn: "cumsum", column: "Dist", as: "Run" });

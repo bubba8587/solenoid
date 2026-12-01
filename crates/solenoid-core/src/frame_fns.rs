@@ -47,6 +47,7 @@ pub fn call(name: &str, frames: &[&FrameValue], args: &[V]) -> FrameOut {
     let out = (|| match (name, frames.first()) {
         ("promoteHeaders", Some(f)) => Ok(FrameOut::Frame(promote_headers(f))),
         ("demoteHeaders", Some(f)) => Ok(FrameOut::Frame(demote_headers(f))),
+        ("transposeFrame", Some(f)) => Ok(transpose_frame(f).into()),
         ("describeFrame", Some(f)) => Ok(FrameOut::Frame(describe_frame(f))),
         ("columnProfiles", Some(f)) => Ok(FrameOut::Value(column_profiles(f))),
         ("correlationMatrix", Some(f)) => str_arg(args, 0).map(|m| FrameOut::Frame(correlation_matrix(f, &m))),
@@ -298,6 +299,45 @@ fn promote_headers(f: &FrameValue) -> FrameValue {
             .map(|(c, name)| FrameColumn::new(name, c.ty, c.values.iter().skip(1).cloned().collect()))
             .collect(),
     }
+}
+
+/// Rows become columns, as Excel's `TRANSPOSE` turns a range with its header row: column 0's cells name the new
+/// columns (as Promote Headers reads them), its own name stays the first column's, and that column holds the old
+/// headers. The other columns' cells change places, so they must share a type, as Unpivot's value columns must.
+fn transpose_frame(f: &FrameValue) -> Result<FrameValue, SolError> {
+    let Some((label, cols)) = f.columns.split_first() else { return Ok(f.clone()) };
+    if let Some(mixed) = cols.iter().find(|c| c.ty != cols[0].ty) {
+        return Err(sol_error(
+            ErrorCode::Type,
+            format!(
+                "Transposed columns must share a type (\"{}\" is {}, \"{}\" is {}): keep only one kind with Keep Columns first",
+                cols[0].name,
+                cols[0].ty.as_str(),
+                mixed.name,
+                mixed.ty.as_str()
+            ),
+        ));
+    }
+    let rows = frame_row_count(f);
+    let mut proposed = vec![label.name.clone()];
+    proposed.extend((0..rows).map(|r| match label.cell_at(r) {
+        FrameCell::Null | FrameCell::Err(_) => String::new(),
+        v => trim_space(&crate::frame_verbs::format_frame_cell(label.ty, v)).to_string(),
+    }));
+    let names = make_headers(&proposed, rows + 1);
+    let ty = cols.first().map_or(FrameColType::Number, |c| c.ty);
+    let unit = cols.first().and_then(|c| c.unit.clone());
+    let shared = cols.iter().all(|c| crate::frame::same_column_unit(c.unit.as_deref(), unit.as_deref()));
+    let mut out = vec![FrameColumn::new(
+        names[0].clone(),
+        FrameColType::String,
+        cols.iter().map(|c| FrameCell::str(&c.name)).collect(),
+    )];
+    out.extend((0..rows).map(|r| {
+        FrameColumn::new(names[r + 1].clone(), ty, cols.iter().map(|c| c.cell_at(r).clone()).collect())
+            .with_unit(if shared { unit.clone() } else { None })
+    }));
+    Ok(FrameValue { columns: out })
 }
 
 /// The names become the first row, and every cell text, but blanks and errors.

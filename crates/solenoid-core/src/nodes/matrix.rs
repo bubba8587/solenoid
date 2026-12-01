@@ -762,6 +762,9 @@ fn table_input(c: &mut Call) -> Answer {
 }
 
 fn table_transpose(c: &mut Call) -> Answer {
+    if let Some(f) = super::frames::frame_in(c, "matrix") {
+        return super::frames::transpose_card(c, &f);
+    }
     let Some(m) = any_matrix(&slot(c, "matrix")) else {
         return result(c, V::Null, None);
     };
