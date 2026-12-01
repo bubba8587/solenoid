@@ -257,6 +257,15 @@ export interface UsMapPayload {
   /** Rows without a finite latitude and longitude in range. */
   skipped: number;
 }
+/** Small multiples: a chart split by a column, each group a panel of the same figure on one shared value range. */
+export interface FacetPayload {
+  kind: "facet";
+  by: string;
+  panels: { title: string; values: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[] }[];
+  /** The value range every panel shares, zero included; absent when the panels hold no spread. */
+  range?: [number, number];
+}
+
 /** One control of a Controls card as it draws: its options and what is picked, or its search text. */
 export interface ControlRow {
   id: number | string;
@@ -282,7 +291,7 @@ export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload
   | ContourPayload | WaterfallPayload | CandlePayload | BoxplotPayload
   | CalHeatPayload | HeatmapPayload | QuiverPayload | RecordPayload | OverlayPayload
-  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | ControlsPayload;
+  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | ControlsPayload | FacetPayload;
 
 const CHART_SPECIAL_OPS = [
   "kpi", "scale", "proportion", "sankey", "surface", "contour", "waterfall",

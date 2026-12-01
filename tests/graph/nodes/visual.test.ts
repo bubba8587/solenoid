@@ -82,7 +82,25 @@ describe("visual nodes", () => {
     expect(draw(new ChartNode({ op: "column" }), { values: [f] }).chart.labels).toEqual(["Mar 2026", "Apr 2026"]);
   });
 
+  it("facet splits a chart into small multiples on one shared range, the facet column left out", () => {
+    const f: FrameValue = { __frame: true, columns: [
+      { name: "Company", type: "string", values: ["LLC", "LLC", "GA", "GA"] },
+      { name: "Month", type: "string", values: ["Jan", "Feb", "Jan", "Feb"] },
+      { name: "Cost", type: "number", values: [5, 8, -2, 9] },
+    ] };
+    const out = draw(new ChartNode({ op: "column" }), { values: [f], options: ["facet=Company;wrap=2"] }).chart;
+    const p = out.payload as { kind: string; panels: { title: string; labels?: unknown[]; values: unknown }[]; range?: number[] };
+    expect(p.kind).toBe("facet");
+    expect(p.panels.map((x) => x.title)).toEqual(["LLC", "GA"]);
+    expect(p.panels[1]).toMatchObject({ labels: ["Jan", "Feb"], values: [-2, 9] });
+    expect(p.range).toEqual([-2, 9]);
+    expect(out.options.wrap).toBe(2);
+    const gone = draw(new ChartNode({ op: "column" }), { values: [f], options: ["facet=company"] }).chart as unknown;
+    expect(gone).toMatchObject({ __solError: true, code: "#REF!" });
+  });
+
   it("plotby picks whether the series run down the columns or across the rows", () => {
+
     const costs: FrameValue = { __frame: true, columns: [
       { name: "ID", type: "string", values: ["TB-1"] },
       { name: "Building", type: "number", values: [70] },

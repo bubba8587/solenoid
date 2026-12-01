@@ -4,7 +4,7 @@ import type { ChartShape } from "./chartCore";
 import { toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { TornadoBar } from "./chartRender";
-import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload } from "../chartValue";
+import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, FacetPayload } from "../chartValue";
 import { KpiCard, BulletBar, RecordCardView } from "./chartCards";
 import type { FormatAnnotation } from "../formatAnnotationStore";
 import { SurfaceView } from "./SurfaceView";
@@ -210,6 +210,8 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
       </div>
     );
   }
+  if (value.payload?.kind === "facet")
+    return <FacetView value={value} payload={value.payload} width={width} height={height} axes={axes} fontScale={fontScale} />;
   if (value.op === "kpi" && value.payload?.kind === "kpi") return <KpiCard payload={value.payload} fscale={fscale} format={valueFormat} />;
   if (value.op === "scale" && value.payload?.kind === "scale")
     return value.payload.style === "dial"
@@ -303,5 +305,48 @@ export function TornadoBars(props: { data: TornadoBar[]; grid: string; axis: str
     <Suspense fallback={box(218, Math.max(70, props.data.length * 22 + 16))}>
       <TornadoBarsInner {...props} />
     </Suspense>
+  );
+}
+
+/** Value-axis figures pin every panel to the shared range; the others (a pie, a funnel) have no axis to pin. */
+const FACET_AXED = new Set<string>(["column", "bar", "line", "area"]);
+const FACET_GAP = 10;
+
+/** Small multiples: a grid of panels, `wrap` to a row or as near square as fits, each the same figure on its group's
+ *  data, titled by the group and on one value range unless the options set the axis. */
+function FacetView({ value, payload, width, height, axes, fontScale }: { value: ChartValue; payload: FacetPayload; width: number; height: number; axes: boolean; fontScale?: number }) {
+  const n = payload.panels.length;
+  if (n === 0) return EMPTY_FIGURE;
+  const cols = Math.max(1, Math.min(n, value.options?.wrap ?? Math.ceil(Math.sqrt(n))));
+  const rows = Math.ceil(n / cols);
+  const pw = Math.max(60, (width - FACET_GAP * (cols - 1)) / cols);
+  const ph = Math.max(60, (height - FACET_GAP * (rows - 1)) / rows);
+  const pin = FACET_AXED.has(value.op) && payload.range;
+  return (
+    <div className="sol-facet" style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${pw}px)`, gap: FACET_GAP, width }}>
+      {payload.panels.map((p, i) => (
+        <ChartFigure
+          key={i}
+          width={pw}
+          height={ph}
+          axes={axes}
+          fontScale={fontScale}
+          value={{
+            ...value,
+            payload: undefined,
+            values: p.values,
+            labels: p.labels,
+            series: p.series,
+            options: {
+              ...value.options,
+              facet: undefined,
+              title: p.title,
+              ...(pin && value.options?.ymin === undefined ? { ymin: payload.range![0] } : null),
+              ...(pin && value.options?.ymax === undefined ? { ymax: payload.range![1] } : null),
+            },
+          }}
+        />
+      ))}
+    </div>
   );
 }

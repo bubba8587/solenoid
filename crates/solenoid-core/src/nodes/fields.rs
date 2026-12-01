@@ -140,6 +140,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("ChartBuilderNode", "center", Empty::Behavior("auto")),
     ("ChartBuilderNode", "color", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "columns", Empty::Fallback(Fill::Text(""))),
+    ("ChartBuilderNode", "facet", Empty::Behavior("one chart")),
     ("ChartBuilderNode", "fmt", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "fontsize", Empty::Behavior("auto")),
     ("ChartBuilderNode", "linewidth", Empty::Behavior("auto")),

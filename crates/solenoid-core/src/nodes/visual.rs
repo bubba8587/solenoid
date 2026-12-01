@@ -329,6 +329,8 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
             "pielabels" => word(&mut o, "pielabels", to_pie_labels(val)),
             "radarscale" => word(&mut o, "radarscale", to_radar_scale(val)),
             "plotby" => word(&mut o, "plotby", to_plot_by(val)),
+            "facet" => text(&mut o, &key),
+            "wrap" => put_num(&mut o, "wrap", to_num(val).filter(|n| *n >= 1.0).map(|n| n.floor().min(12.0))),
             "stacked" => word(&mut o, "stacked", to_stacked(val)),
             "linewidth" | "lw" => put_num(&mut o, "linewidth", to_num(val)),
             "markersize" | "ms" => put_num(&mut o, "markersize", to_num(val).filter(|n| *n > 0.0)),
@@ -942,6 +944,165 @@ fn right_axis_names(op: &str, opts: &mut Obj, series: &[&str]) -> Option<V> {
     None
 }
 
+/// The figures that split by a column into small multiples (`facet`); the XY plane and the payload figures don't yet.
+const FACET_OPS: [&str; 8] = ["column", "bar", "line", "area", "pie", "radar", "radialbar", "funnel"];
+
+/// A series chart read from a Frame's columns: its labels, its named series (two or more), its first series' values,
+/// and a right-axis name the data lacks.
+#[allow(clippy::type_complexity)]
+fn frame_series(op: &str, cols: &[Column], opts: &mut Obj) -> (Option<Vec<V>>, Option<Json>, V, Option<V>) {
+    let (mut labels, mut series, mut refused_names): (Option<Vec<V>>, Option<Json>, Option<V>) = (None, None, None);
+    let v: V;
+    let num_col = |col: &Column| -> Vec<V> { col.values.iter().map(|v| finite(v).map_or(V::Null, V::Num)).collect() };
+    let op = op.to_string();
+
+    let many = |s: &Vec<(String, Vec<V>)>| {
+        (s.len() >= 2).then(|| {
+            Json::Array(
+                s.iter().map(|(n, vs)| json!({ "name": n, "values": vs.iter().map(jv).collect::<Vec<_>>() })).collect(),
+            )
+        })
+    };
+    let num_cols: Vec<&Column> = cols.iter().skip(1).filter(|c| c.ty == FrameColType::Number).collect();
+    let by_rows = match opts.get("plotby").and_then(Json::as_str) {
+        Some("rows") => true,
+        Some(_) => false,
+        None => op == "radar",
+    };
+    if by_rows && cols.len() >= 2 {
+        let label_col = &cols[0];
+        labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
+        let rows: Vec<(String, Vec<V>)> = Vec::from_fn(label_col.values.len(), |r| {
+            let name = shown_text(label_col, r, label_col.format.as_ref()).unwrap_or_else(|| format!("Row {}", r + 1));
+            (name, num_cols.iter().map(|c| finite(&cell(c, r)).map_or(V::Null, V::Num)).collect())
+        });
+        v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
+        series = many(&rows);
+        // A pie draws only its first row, so it names that row unless a title is set.
+        if op == "pie"
+            && !matches!(opts.get("title"), Some(Json::String(t)) if !t.is_empty())
+            && let Some((name, _)) = rows.first()
+        {
+            opts.insert("title".into(), Json::String(name.clone()));
+        }
+        if op != "radar" {
+            refused_names = right_axis_names(&op, opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
+        }
+    } else if cols.len() >= 2 {
+        labels = Some(Vec::from_fn(cols[0].values.len(), |r| {
+            match format_cell(cols[0].ty, &cell(&cols[0], r), cols[0].format.as_ref()) {
+                V::Null => V::str(""),
+                x => x,
+            }
+        }));
+        let rows: Vec<(String, Vec<V>)> =
+            cols[1..].iter().filter(|c| c.ty == FrameColType::Number).map(|c| (c.name.clone(), num_col(c))).collect();
+        v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
+        series = many(&rows);
+        refused_names = right_axis_names(&op, opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
+    } else {
+        v = list(num_col(&cols[0]));
+        refused_names = right_axis_names(&op, opts, &[cols[0].name.as_str()]);
+    }
+    (labels, series, v, refused_names)
+}
+
+/// Small multiples: the Frame split by `by` in first-seen order, each group read as the whole chart reads a Frame,
+/// less the facet column, under one shared value range so the panels compare. The first panel's reading stands for
+/// the figure's own values.
+#[allow(clippy::type_complexity)]
+fn facet_panels(
+    op: &str,
+    cols: &[Column],
+    by: &str,
+    opts: &Obj,
+) -> Result<(Obj, (Option<Vec<V>>, Option<Json>, V)), V> {
+    let Some(fi) = cols.iter().position(|k| k.name == by) else {
+        let names: Vec<&str> = cols.iter().map(|k| k.name.as_str()).collect();
+        return Err(err(ErrorCode::Ref, format!("The facet {}", crate::frame::column_not_found(by, names))));
+    };
+    let key_col = &cols[fi];
+    let rows = cols.iter().map(|k| k.values.len()).max().unwrap_or(0);
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for r in 0..rows {
+        let key = shown_text(key_col, r, key_col.format.as_ref()).unwrap_or_else(|| "—".to_string());
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, rs)) => rs.push(r),
+            None => groups.push((key, vec![r])),
+        }
+    }
+    // The facet column leaves the panels: within one it holds a single value, which the panel's title says.
+    let rest: Vec<&Column> = cols.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, k)| k).collect();
+    let stacked = opts.get("stacked").and_then(Json::as_str).is_some();
+    let (mut lo, mut hi) = (0.0f64, 0.0f64);
+    let mut panels = Vec::with_capacity(groups.len());
+    let mut first = None;
+    for (key, rs) in &groups {
+        let sub: Vec<Column> = rest
+            .iter()
+            .map(|k| Column { values: rs.iter().map(|&r| cell(k, r)).collect(), raw: None, ..(*k).clone() })
+            .collect();
+        let mut o = opts.clone();
+        let (l, s, val, refused) = frame_series(op, &sub, &mut o);
+        if let Some(e) = refused {
+            return Err(e);
+        }
+        // The range every panel shares: each value, or with stacking each category's piled sums, and zero.
+        let lists: Vec<Vec<f64>> = match &s {
+            Some(Json::Array(ss)) => ss
+                .iter()
+                .map(|x| {
+                    x["values"].as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
+                })
+                .collect(),
+            _ => match &val {
+                V::List(xs) => {
+                    vec![xs.iter().filter_map(|x| if let V::Num(n) = x { Some(*n) } else { None }).collect()]
+                }
+                _ => Vec::new(),
+            },
+        };
+        if stacked {
+            let n = lists.iter().map(Vec::len).max().unwrap_or(0);
+            for i in 0..n {
+                let (p, q): (f64, f64) = lists.iter().filter_map(|l| l.get(i)).fold((0.0, 0.0), |(p, q), &x| {
+                    if x > 0.0 {
+                        (p + x, q)
+                    } else {
+                        (p, q + x)
+                    }
+                });
+                hi = hi.max(p);
+                lo = lo.min(q);
+            }
+        } else {
+            for x in lists.iter().flatten() {
+                hi = hi.max(*x);
+                lo = lo.min(*x);
+            }
+        }
+        let mut panel = Obj::new();
+        panel.insert("title".into(), Json::String(key.clone()));
+        panel.insert("values".into(), jv(&val));
+        if let Some(l) = &l {
+            panel.insert("labels".into(), Json::Array(l.iter().map(jv).collect()));
+        }
+        if let Some(s) = &s {
+            panel.insert("series".into(), s.clone());
+        }
+        panels.push(Json::Object(panel));
+        first.get_or_insert((l, s, val));
+    }
+    let mut facet = Obj::new();
+    facet.insert("kind".into(), Json::String("facet".into()));
+    facet.insert("by".into(), Json::String(by.to_string()));
+    facet.insert("panels".into(), Json::Array(panels));
+    if hi > lo {
+        facet.insert("range".into(), json!([jn(lo), jn(hi)]));
+    }
+    Ok((facet, first.unwrap_or((None, None, V::Null))))
+}
+
 fn chart(c: &mut Call) -> Answer {
     let op = c.field_str("op", "column").to_string();
     let raw = match first(c, "values") {
@@ -973,7 +1134,6 @@ fn chart(c: &mut Call) -> Answer {
     };
     let mut opts = opt_str.map(|s| parse_chart_options(&s)).unwrap_or_default();
     let (mut labels, mut series, mut payload): (Option<Vec<V>>, Option<Json>, Option<Obj>) = (None, None, None);
-    let num_col = |col: &Column| -> Vec<V> { col.values.iter().map(|v| finite(v).map_or(V::Null, V::Num)).collect() };
     let refs_shown = if refs.is_empty() { Cv::NULL } else { whole(Json::Array(refs.clone())) };
     let mut v = V::Null;
     let mut refused_names: Option<V> = None;
@@ -1031,61 +1191,18 @@ fn chart(c: &mut Call) -> Answer {
         payload = xy;
     } else if matches!(&raw, Cv::Frame(f) if !f.columns.is_empty()) {
         let Cv::Frame(f) = &raw else { unreachable!() };
-        let cols = &f.columns;
-        let many = |s: &Vec<(String, Vec<V>)>| {
-            (s.len() >= 2).then(|| {
-                Json::Array(
-                    s.iter()
-                        .map(|(n, vs)| json!({ "name": n, "values": vs.iter().map(jv).collect::<Vec<_>>() }))
-                        .collect(),
-                )
-            })
-        };
-        let num_cols: Vec<&Column> = cols.iter().skip(1).filter(|c| c.ty == FrameColType::Number).collect();
-        let by_rows = match opts.get("plotby").and_then(Json::as_str) {
-            Some("rows") => true,
-            Some(_) => false,
-            None => op == "radar",
-        };
-        if by_rows && cols.len() >= 2 {
-            let label_col = &cols[0];
-            labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
-            let rows: Vec<(String, Vec<V>)> = Vec::from_fn(label_col.values.len(), |r| {
-                let name =
-                    shown_text(label_col, r, label_col.format.as_ref()).unwrap_or_else(|| format!("Row {}", r + 1));
-                (name, num_cols.iter().map(|c| finite(&cell(c, r)).map_or(V::Null, V::Num)).collect())
-            });
-            v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
-            series = many(&rows);
-            // A pie draws only its first row, so it names that row unless a title is set.
-            if op == "pie"
-                && !matches!(opts.get("title"), Some(Json::String(t)) if !t.is_empty())
-                && let Some((name, _)) = rows.first()
-            {
-                opts.insert("title".into(), Json::String(name.clone()));
-            }
-            if op != "radar" {
-                refused_names =
-                    right_axis_names(&op, &mut opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
-            }
-        } else if cols.len() >= 2 {
-            labels = Some(Vec::from_fn(cols[0].values.len(), |r| {
-                match format_cell(cols[0].ty, &cell(&cols[0], r), cols[0].format.as_ref()) {
-                    V::Null => V::str(""),
-                    x => x,
+        match opts.get("facet").and_then(Json::as_str).map(str::to_string) {
+            Some(by) if FACET_OPS.contains(&op.as_str()) => match facet_panels(&op, &f.columns, &by, &opts) {
+                Ok((facet, first)) => {
+                    (labels, series, v) = (first.0, first.1, first.2);
+                    payload = Some(facet);
                 }
-            }));
-            let rows: Vec<(String, Vec<V>)> = cols[1..]
-                .iter()
-                .filter(|c| c.ty == FrameColType::Number)
-                .map(|c| (c.name.clone(), num_col(c)))
-                .collect();
-            v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
-            series = many(&rows);
-            refused_names = right_axis_names(&op, &mut opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
-        } else {
-            v = list(num_col(&cols[0]));
-            refused_names = right_axis_names(&op, &mut opts, &[cols[0].name.as_str()]);
+                Err(e) => refused_names = Some(e),
+            },
+            _ => {
+                let (l, s, val, refused) = frame_series(&op, &f.columns, &mut opts);
+                (labels, series, v, refused_names) = (l, s, val, refused);
+            }
         }
     } else if let Cv::V(V::List(items)) = &raw {
         v = list(items.iter().map(|x| finite(x).map_or(V::Null, V::Num)).collect());
@@ -2307,7 +2424,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 49] = [
+const CB_STR_KEYS: [&str; 50] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2342,6 +2459,7 @@ const CB_STR_KEYS: [&str; 49] = [
     "cardsize",
     "clamp",
     "lanes",
+    "facet",
     "x",
     "y",
     "s",

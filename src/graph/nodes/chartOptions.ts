@@ -27,6 +27,10 @@ export interface ChartOptions {
   radarscale?: RadarScale;
   /** Excel's `PlotBy`: the series run down the columns or across the rows. Read by the core. */
   plotby?: PlotBy;
+  /** Small multiples: the column a chart splits its Frame by, a panel per group. Read by the core. */
+  facet?: string;
+  /** Panels (or a Board's lanes) to a row. */
+  wrap?: number;
   stacked?: StackMode;
   /** pandas' `secondary_y`: every series (`True`) or the named ones on a right-hand value axis. */
   secondary_y?: true | string[];
@@ -71,7 +75,7 @@ export type ChartBuilderKey =
   | "title" | "xlabel" | "ylabel" | "color" | "grid" | "marker" | "pielabels" | "radarscale" | "plotby" | "stacked" | "secondary_y" | "brush" | "zoom"
   | "layout" | "tiers" | "fit" | "critical" | "baseline" | "arrows" | "today" | "weekends" | "labels" | "histogram" | "minutes" | "window" | "columns"
   | "collapse" | "week" | "fiscal_start" | "status" | "group_by"
-  | "cardsize" | "clamp" | "lanes" | "wrap"
+  | "cardsize" | "clamp" | "lanes" | "wrap" | "facet"
   | "x" | "y" | "s" | "c" | "annotate" | "by" | "linestyle" | "aspect" | "xmin" | "xmax"
   | "ymin" | "ymax" | "linewidth" | "markersize" | "alpha" | "fontsize"
   | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period";
@@ -85,19 +89,19 @@ export type ChartTargetId =
 
 const XY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "alpha", "fontsize"];
-const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked"];
+const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked", "facet", "wrap"];
 const COLUMN_KEYS: readonly ChartBuilderKey[] = [...BAR_KEYS, "secondary_y", "brush"];
 const LINE_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "color", "grid", "plotby", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+  ["title", "xlabel", "ylabel", "color", "grid", "plotby", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];
 const AREA_KEYS: readonly ChartBuilderKey[] = [...LINE_KEYS, "stacked", "secondary_y", "brush"];
 const SCATTER_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "yscale",
     "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
 const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "maxgap"];
-const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels"];
+const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels", "facet", "wrap"];
 const RADAR_KEYS: readonly ChartBuilderKey[] =
-  ["title", "grid", "plotby", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
-const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby"];
+  ["title", "grid", "plotby", "facet", "wrap", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "facet", "wrap"];
 const OVERLAY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize"];
 const STAT_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize"];
