@@ -26,6 +26,16 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - The text form can't cable a Dashboard box whose name holds a space (`Net cost<-…` splits on it), so a board with
     real titles has to be finished in JSON.
   - A pick's options are their own values: Top 10/20/All needs a label apart from the number it hands on.
+- [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
+  a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):
+  - **Facets**: the page's month calendar is a panel per month, every month shown, an empty one saying so, each with a
+    count badge; a Record Board makes lanes only for months present, in first-seen order, and scrolls sideways past
+    seven. A small-multiples wrapper (one panel per group, a group domain kept whole, a count on each) would make it and
+    the On hold / Deal signed / No projected open panels one card each.
+  - A row's mark beside its text (an open or filled dot by status, bold for a Purchase) has no home on a Record card
+    or a table cell: the column marks (Chip grown into bars, badges and glyphs) are where it lands.
+  - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.
+  - A click on a site opening its Record as a popover (the page's detail card) has no board equivalent.
 
 ## Leaves the code breaks
 
@@ -151,6 +161,14 @@ Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D9
 - [ ] **The ARR pass over the tree** (author-present) — early in a release, before the track
   work adds rules: walk `python3 tools/dte.py tree` and ratify node by
   node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
+
+## From the 2026-12-01 dashboard rebuild (each needs the author's call)
+
+- [ ] **Computed Column's Auto type reads a text result as a number.** `TEXT(@Opening, "YYYY")` makes `"2027"`, and
+  Auto (`inferColumn` over the cells) types the column Number, so a PIVOTBY on it keys by a number and a Heatmap paints
+  the year as a value. The formula said text; the column guessed from the characters ([[B17]] typedValueModel). Tried:
+  nothing changed; `addAs="text"` works around it. Typing Auto by the formula's result kind instead moves every saved
+  Auto column whose text looks numeric.
 
 ## From the 2026-11-18 optimization session (each needs the author's call)
 
