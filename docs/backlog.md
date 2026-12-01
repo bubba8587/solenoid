@@ -29,8 +29,9 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - A page formats every number it shows on the canvas (`TEXT(x, "$#,##0;-$#,##0")`), a card per figure, since a page
     keeps no logic (Knap is not ours to change). A slot's box and label take the page's palette and hide by the
     documented names, `.sol-box__label`, `--surface`.
-  - A row's mark beside its text (an open or filled dot by status, bold for a Purchase) has no home on a Record card
-    or a table cell: the column marks (Chip grown into bars, badges and glyphs) are where it lands.
+  - A Chip column now draws as a chip on a Record card as in a table (the calendar's Deal type). What is left of the
+    original's marks: a glyph (an open or filled dot by status) and bold by value, as column marks beside Chip, Bar and
+    Tint.
   - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.
   - **A grouped date field can't be reformatted** (author 2026-12-01: the only hardcoded date format is the ISO default;
     elsewhere there must be an affordance to reformat). The Pivot's Months grouping writes `MMM YYYY` into its headings
