@@ -644,7 +644,8 @@ Tests: `frameVerbs.test.ts`: the infinities, `NaN` and `null` key apart.
 | `range` | `[max(0, trunc(n) − 1), min(rows, trunc(to ?? n)))`, 1-based inclusive rows `n` through `to` |
 
 - **Edges:** an inverted window is empty.
-- **The card:** Head sends `head` for First N and `sliceRows` for the other three; it reads `to` only in range mode.
+- **The card:** Head sends `head` for First N and `sliceRows` for Last N, Skip first N and Rows M–N; it reads `to` only in range mode.
+- **Top N by and Bottom N by** (ops `top`, `bottom`): the N rows with the largest or smallest values in the card's Column, plans `sort` (descending or ascending, so blanks and errors come last and ties keep their order) then `head`, as Frame Sort then First N give them; on a Cube, `sort_cube` then the first N cells (`top_rows`, `nodes/verbs.rs`). Column is read only by these two ops, and an empty one passes the table on as Frame Sort does. There is no row for the rest: summing what was left out is only right for amounts that add up, so it would be a guess.
 
 ### filter and filterMulti
 

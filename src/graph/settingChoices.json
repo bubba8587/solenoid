@@ -958,10 +958,12 @@
  },
  "HeadNode": {
   "op": [
+   "bottom",
    "first",
    "last",
    "range",
-   "skip"
+   "skip",
+   "top"
   ]
  },
  "HistogramNode": {

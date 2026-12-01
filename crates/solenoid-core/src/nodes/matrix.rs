@@ -765,6 +765,13 @@ fn table_transpose(c: &mut Call) -> Answer {
     if let Some(f) = super::frames::frame_in(c, "matrix") {
         return super::frames::transpose_card(c, &f);
     }
+    if matches!(super::frames::card(c, "matrix"), Cv::Cube(_)) {
+        return result(
+            c,
+            err(ErrorCode::Type, "A Cube's cells can hold whole tables, so it has no rows to turn: Unnest it first"),
+            None,
+        );
+    }
     let Some(m) = any_matrix(&slot(c, "matrix")) else {
         return result(c, V::Null, None);
     };

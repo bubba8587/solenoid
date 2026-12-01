@@ -163,6 +163,9 @@ fn head(c: &mut Call) -> Answer {
     if f.is_nullish() {
         return one(V::Null);
     }
+    if op == "top" || op == "bottom" {
+        return top_rows(c, &f, &op, &n);
+    }
     if let Cv::Cube(k) = &f {
         let mode: SliceMode = op.parse().unwrap_or(SliceMode::Range);
         let (start, end) = slice_bounds(cube_row_count(k), mode, js_num(&n), (op == "range").then(|| js_num(&to)));
@@ -173,6 +176,33 @@ fn head(c: &mut Call) -> Answer {
     }
     let to = if op == "range" { to_json(&to) } else { to_json(&V::Undef) };
     one(plan(&f, json!({ "kind": "sliceRows", "mode": op, "n": to_json(&n), "to": to })))
+}
+
+/// Top N and Bottom N: the rows with the largest or smallest values in a column, in that order, ties keeping their
+/// order and blanks last, as Frame Sort then First N gives them. No column passes the table on, as Frame Sort does.
+fn top_rows(c: &mut Call, f: &Cv, op: &str, n: &V) -> Answer {
+    let col = str_input(c, "column", "");
+    if matches!(col, V::Null) {
+        return one(V::Null);
+    }
+    let col = trimmed(&col, "The column")?;
+    let dir = if op == "top" { "desc" } else { "asc" };
+    if let Cv::Cube(k) = f {
+        if col.is_empty() {
+            return cube_answer(c, Ok(f.clone()));
+        }
+        let sorted = match sort_cube(k, &col, dir) {
+            Ok(Cv::Cube(s)) => s,
+            other => return cube_answer(c, other),
+        };
+        let (start, end) = slice_bounds(cube_row_count(&sorted), SliceMode::First, js_num(n), None);
+        return cube_answer(c, Ok(select_cube_rows(&sorted, &(start..end).collect::<Vec<_>>())));
+    }
+    if col.is_empty() {
+        return one(pass(f));
+    }
+    let sorted = plan(f, json!({ "kind": "sort", "by": col, "dir": dir }));
+    one(plan(&sorted, json!({ "kind": "head", "n": to_json(n) })))
 }
 
 /// `Math.trunc`'s reading of a setting: a number as it is, a logical as 0 or 1, text parsed, a blank 0.

@@ -99,6 +99,25 @@ describe("a lazy verb plans over refs", () => {
     expect((rows as FrameValue).columns[0].values).toEqual(["Ada", "Bo"]);
   });
 
+  it("Top N and Bottom N plan a sort then a head, blanks last and ties in order", async () => {
+    const top = card(new HeadNode({ op: "top" }));
+    top.literals.rows = 3;
+    top.stringLiterals.column = "Amount";
+    const out = (await top.data({ frame: [sales] })).frame as FrameRef;
+    expect(planOf(out)).toEqual(["sort", "head"]);
+    const rows = (await readFrame(out)) as FrameValue;
+    expect(rows.columns[2].values).toEqual([200, 100, 100]);
+    expect(rows.columns[0].values).toEqual(["Cy", "Ada", "Ada"]);
+    const bottom = card(new HeadNode({ op: "bottom" }));
+    bottom.literals.rows = 2;
+    bottom.stringLiterals.column = "Amount";
+    const low = (await readFrame((await bottom.data({ frame: [sales] })).frame as FrameRef)) as FrameValue;
+    expect(low.columns[2].values).toEqual([50, 75]);
+    // No column to rank by passes the table on, as Frame Sort does.
+    const none = card(new HeadNode({ op: "top" }));
+    expect((await none.data({ frame: [sales] })).frame).toEqual(sales);
+  });
+
   it("answers both of Filter's outputs, and passes a value through with nothing dropped", async () => {
     const n = card(new FilterFrameNode());
     expect(await n.data({ frame: [sales] })).toEqual({ frame: sales, dropped: null });

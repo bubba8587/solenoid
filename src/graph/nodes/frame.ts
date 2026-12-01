@@ -155,13 +155,15 @@ export class DistinctNode extends GraphNode {
 
 // ─── HEAD ────────────────────────────────────────────────────────────────────
 
-export type HeadOp = "first" | "last" | "skip" | "range";
+export type HeadOp = "first" | "last" | "skip" | "range" | "top" | "bottom";
 
 export const HEAD_OP_META: Record<HeadOp, { label: string; description: string }> = {
   first: { label: "First N",      description: "Keep the first N rows." },
   last:  { label: "Last N",       description: "Keep the last N rows." },
   skip:  { label: "Skip first N", description: "Remove the first N rows, keep the rest." },
   range: { label: "Rows M–N",     description: "Keep rows M through N, 1-based inclusive." },
+  top:    { label: "Top N by",    description: "Keep the N rows with the largest values in Column, largest first. Ties keep their order; blanks come last." },
+  bottom: { label: "Bottom N by", description: "Keep the N rows with the smallest values in Column, smallest first. Ties keep their order; blanks come last." },
 };
 
 export class HeadNode extends GraphNode {
@@ -169,6 +171,7 @@ export class HeadNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     rows: "First, Last, and Skip read this as a row count. Rows M–N reads it as the 1-based start row.",
     to: "Only the Rows M–N operation reads this, as the last kept row.",
+    column: "Only Top N and Bottom N read this: the column ranked. Empty passes the table on.",
   };
 
   label: string;
@@ -176,6 +179,7 @@ export class HeadNode extends GraphNode {
   cachedResult: FrameValue | CubeValue | SolError | null = null;
   noWidenInputs: ReadonlySet<string> = new Set(["frame"]);
   literals: Record<string, number> = { rows: 10, to: 20 };
+  stringLiterals: Record<string, string> = { column: "" };
   width = 180; height = 175;
 
   constructor(init?: { label?: string; op?: HeadOp }) {
@@ -185,10 +189,13 @@ export class HeadNode extends GraphNode {
     this.addInput("frame", cubeAdoptIn("Table / Cube"));
     this.addInput("rows", numIn("Rows"));
     this.addInput("to", numIn("To"));
+    this.addInput("column", strIn("Column"));
     this.addOutput("frame", tableAdoptOut("Head"));
   }
 
   passthrough(): PassthroughSpec[] { return [{ output: "frame", inputs: ["frame"], combine: "single" }]; }
+
+  columnPickers(): ColumnPickerSpec[] { return [{ key: "column", frameInput: "frame" }]; }
 
   data(inputs: Inputs) {
     return nodeOnCore(this, inputs) as { frame: FrameOut };

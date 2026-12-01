@@ -293,7 +293,7 @@ const HEAD_OP_OPTIONS = (Object.entries(HEAD_OP_META) as [HeadOp, { label: strin
 
 export function HeadComponent({ data, emit }: NodeProps<HeadNodeType>) {
   const [op, setOp] = useNodeField(data, "op");
-  const keys = op === "range" ? ["frame", "rows", "to"] : ["frame", "rows"];
+  const keys = op === "range" ? ["frame", "rows", "to"] : op === "top" || op === "bottom" ? ["frame", "rows", "column"] : ["frame", "rows"];
   return (
     <NodeShell node={data} emit={emit}>
       <InlineInputs node={data} emit={emit} keys={keys} labelFor={(k) => (k === "rows" && op === "range" ? "From" : (data.inputs[k]?.label ?? k))} />

@@ -3,7 +3,7 @@ import { GraphNode, GraphOutput } from "../graphModel";
 import { forgetKeyed, type KeyedKind } from "../literalFields";
 import { nodeOnCore } from "../nodeOnCore";
 import { SKIP_BY_CODE, type SkipCells } from "./matrixOps";
-import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn, frameAdoptIn, trueAnyOut } from "./shared";
+import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn, cubeAdoptIn, trueAnyOut } from "./shared";
 import { rolesFrom } from "../inputRoles";
 import { pairIdsFromKeys } from "./logic";
 import type { PassthroughSpec } from "./passthrough";
@@ -254,7 +254,7 @@ export class TableTransposeNode extends GraphNode {
     super("TableTranspose");
     this.op = init?.op === "rot90" ? "rot90" : "transpose";
     this.label = init?.label ?? "TRANSPOSE";
-    this.addInput("matrix", frameAdoptIn("Table / Frame"));
+    this.addInput("matrix", cubeAdoptIn("Table / Frame"));
     if (this.op === "rot90") this.addInput("turns", numIn("Turns"));
     this.addOutput("result", trueAnyOut(this.op === "rot90" ? "Rotated" : "Transposed"));
   }

@@ -14,7 +14,7 @@ describe("reshapers are element-polymorphic", () => {
   it("TRANSPOSE flips a text matrix, and answers in kind", () => {
     const n = new TableTransposeNode();
     // Up to a Frame comes in at its own rank, and the result passes on whatever kind it was.
-    expect(dt(n.inputs.matrix?.socket)).toBe("frame");
+    expect(dt(n.inputs.matrix?.socket)).toBe("cube");
     expect(dt(n.outputs.result?.socket)).toBe("trueany");
     expect(n.data({ matrix: [[["a", "b"], ["c", "d"]]] }).result).toEqual([
       ["a", "c"],
