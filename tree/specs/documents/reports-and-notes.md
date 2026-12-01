@@ -522,9 +522,10 @@ A ⋯ menu on each label, shown on hover (always on a touch screen), rendered ou
 The board is arranged where it is read, live: every box keeps drawing its value while it moves (`DashboardEditing.tsx`).
 
 - **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up; a chip
-  with its name follows the pointer and the box dims. Over another box, its outer fifths drop the box beside it as a new
-  column of that row and its middle drops it into that column's stack, above or below; off every box, the gap between
-  rows makes a new row and a gap between columns a new column (`dropAt`). An accent bar marks the place. Near the
+  with its name follows the pointer and the box dims. A row's top or bottom edge (14 px into it, or the gap beyond) drops
+  the box as a new row there, so a new row needn't be aimed at the thin gap. Over another box, its outer fifths drop the
+  box beside it as a new column of that row and its middle drops it into that column's stack, above or below; off every
+  box, the gap between rows makes a new row and a gap between columns a new column (`dropAt`). An accent bar marks the place. Near the
   board's top or bottom edge the board scrolls. Letting go commits; Escape or a cancelled pointer drops the move. A new
   column takes the width the box had when it moves within its own row, else the average of the row it joins, so the
   other columns keep their proportions.

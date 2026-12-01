@@ -9,19 +9,28 @@ type Drag = { name: string; x: number; y: number; drop: BoardDrop | null; marker
 
 /** A pointer this near a box's left or right edge, as a share of its width, drops beside it rather than into its stack. */
 const SIDE = 0.22;
+/** How far into a row from its top or bottom edge a drop starts a new row there. */
+const ROW_EDGE = 14;
 /** A column boundary snaps to a twelfth of its row within this many pixels. */
 const SNAP_PX = 10;
 /** The narrowest a column can be dragged. */
 const MIN_COL_PX = 120;
 
-/** Where a box dragged to (x, y) on the page lands, and where its marker draws: beside the box under the pointer (its
- *  outer fifths), above or below it in its stack (its middle), or, off every box, into a new row at that height or a new
- *  column at that gap. */
+/** Where a box dragged to (x, y) on the page lands, and where its marker draws: a new row at a row's top or bottom
+ *  edge (or the gap beyond it); beside the box under the pointer (its outer fifths); above or below it in its stack (its
+ *  middle); or, off every box, into a new row at that height or a new column at that gap. */
 export function dropAt(board: BoardLayout, grid: HTMLElement, x: number, y: number, dragged: string): { drop: BoardDrop; marker: Marker } | null {
   const g = grid.getBoundingClientRect();
   const at = (r: DOMRect, dx = 0, dy = 0, w = r.width, h = r.height): Marker =>
     ({ left: r.left - g.left + grid.scrollLeft + dx, top: r.top - g.top + grid.scrollTop + dy, width: w, height: h });
   const rows = [...grid.querySelectorAll<HTMLElement>(":scope > .dashboard-row")];
+  // A row's top and bottom edges start a new row above or below it, so a new row needn't be aimed at the thin gap.
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i].getBoundingClientRect();
+    if (x < r.left || x > r.right) continue;
+    if (y >= r.top - 12 && y < r.top + ROW_EDGE) return { drop: { kind: "row", at: i }, marker: at(r, 0, -8, r.width, 4) };
+    if (y > r.bottom - ROW_EDGE && y <= r.bottom + 12) return { drop: { kind: "row", at: i + 1 }, marker: at(r, 0, r.height + 4, r.width, 4) };
+  }
   for (const el of grid.querySelectorAll<HTMLElement>("section[data-name]")) {
     const name = el.dataset.name!;
     if (name === dragged) continue;
