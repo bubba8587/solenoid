@@ -154,6 +154,14 @@ const SELECT_KEYS: readonly {
     ],
   },
   {
+    key: "plotby", label: "Series in", clearValue: "columns",
+    options: [
+      { value: "columns", label: "Columns" },
+      { value: "rows", label: "Rows" },
+      { value: "auto", label: "Whichever is fewer" },
+    ],
+  },
+  {
     key: "stacked", label: "Stacking", clearValue: "off",
     options: [
       { value: "off", label: "Side by side" },
@@ -219,6 +227,8 @@ const SELECT_KEYS: readonly {
 // A select's default is the figure's own: a Heatmap draws square cells, a 2-D histogram fills the plot with y growing upward.
 const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilderKey, string>>>> = {
   heatmap: { aspect: "equal" },
+  pie: { plotby: "auto" },
+  radar: { plotby: "rows" },
   histogram2d: { origin: "lower" },
 };
 const NUM_KEYS: readonly ChartBuilderKey[] = ["xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize", "maxgap"];

@@ -74,6 +74,43 @@ describe("visual nodes", () => {
     ]);
   });
 
+  it("plotby picks whether the series run down the columns or across the rows", () => {
+    const costs: FrameValue = { __frame: true, columns: [
+      { name: "ID", type: "string", values: ["TB-1"] },
+      { name: "Building", type: "number", values: [70] },
+      { name: "Site", type: "number", values: [20] },
+      { name: "Signage", type: "number", values: [10] },
+    ] };
+    // A one-row frame has more columns than rows, so a pie reads it across and names the row it drew.
+    const pie = draw(new ChartNode({ op: "pie" }), { values: [costs] }).chart;
+    expect(pie.labels).toEqual(["Building", "Site", "Signage"]);
+    expect(pie.values).toEqual([70, 20, 10]);
+    expect(pie.options.title).toBe("TB-1");
+    expect(draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["title=Mine"] }).chart.options.title).toBe("Mine");
+    // A long label, value frame keeps the familiar pie: a slice per row.
+    const long: FrameValue = { __frame: true, columns: [
+      { name: "Phase", type: "string", values: ["Building", "Site", "Signage"] },
+      { name: "Cost", type: "number", values: [70, 20, 10] },
+    ] };
+    const slices = draw(new ChartNode({ op: "pie" }), { values: [long] }).chart;
+    expect(slices.labels).toEqual(["Building", "Site", "Signage"]);
+    expect(slices.options.title).toBeUndefined();
+    // Asked for, any series chart flips, and a radar can read the other way.
+    const two: FrameValue = { __frame: true, columns: [
+      { name: "Laptop", type: "string", values: ["A", "B"] },
+      { name: "Speed", type: "number", values: [9, 6] },
+      { name: "Price", type: "number", values: [1800, 1400] },
+    ] };
+    const bar = draw(new ChartNode({ op: "bar" }), { values: [two], options: ["plotby=rows"] }).chart;
+    expect(bar.labels).toEqual(["Speed", "Price"]);
+    expect(bar.series).toEqual([{ name: "A", values: [9, 1800] }, { name: "B", values: [6, 1400] }]);
+    const radar = draw(new ChartNode({ op: "radar" }), { values: [two], options: ["plotby=columns"] }).chart;
+    expect(radar.labels).toEqual(["A", "B"]);
+    // The right axis takes a row's name when the series are rows.
+    const col = draw(new ChartNode({ op: "column" }), { values: [two], options: ["plotby=rows;secondary_y=b"] }).chart;
+    expect(col.options.secondary_y).toEqual(["B"]);
+  });
+
   it("bubble names its axes after the x/y columns unless the options label them", () => {
     const frame: FrameValue = { __frame: true, columns: [
       { name: "Spend", type: "number", values: [12, 25] },

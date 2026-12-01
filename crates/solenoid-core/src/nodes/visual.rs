@@ -196,6 +196,16 @@ fn to_radar_scale(v: &str) -> Option<&'static str> {
     }
 }
 
+/// Excel's `PlotBy`: the series run down the columns or across the rows, or `auto`, Excel's own pick by the frame's shape.
+fn to_plot_by(v: &str) -> Option<&'static str> {
+    match lower_text(trim_space(v)).as_ref() {
+        "columns" | "column" | "cols" => Some("columns"),
+        "rows" | "row" => Some("rows"),
+        "auto" => Some("auto"),
+        _ => None,
+    }
+}
+
 /// `stacked=True` as pandas writes it piles the series; `percent` (Excel's 100% Stacked) piles each category's share.
 fn to_stacked(v: &str) -> Option<&'static str> {
     match lower_text(trim_space(v)).as_ref() {
@@ -319,6 +329,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
             },
             "pielabels" => word(&mut o, "pielabels", to_pie_labels(val)),
             "radarscale" => word(&mut o, "radarscale", to_radar_scale(val)),
+            "plotby" => word(&mut o, "plotby", to_plot_by(val)),
             "stacked" => word(&mut o, "stacked", to_stacked(val)),
             "linewidth" | "lw" => put_num(&mut o, "linewidth", to_num(val)),
             "markersize" | "ms" => put_num(&mut o, "markersize", to_num(val).filter(|n| *n > 0.0)),
@@ -1031,9 +1042,17 @@ fn chart(c: &mut Call) -> Answer {
                 )
             })
         };
-        if op == "radar" && cols.len() >= 2 {
+        let num_cols: Vec<&Column> = cols.iter().skip(1).filter(|c| c.ty == FrameColType::Number).collect();
+        // Excel's rule for an automatic PlotBy: the series run across the rows when there are more columns than rows.
+        let auto = num_cols.len() > cols[0].values.len();
+        let by_rows = match opts.get("plotby").and_then(Json::as_str) {
+            Some("rows") => true,
+            Some("columns") => false,
+            Some(_) => auto,
+            None => op == "radar" || (op == "pie" && auto),
+        };
+        if by_rows && cols.len() >= 2 {
             let label_col = &cols[0];
-            let num_cols: Vec<&Column> = cols[1..].iter().filter(|c| c.ty == FrameColType::Number).collect();
             labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
             let rows: Vec<(String, Vec<V>)> = Vec::from_fn(label_col.values.len(), |r| {
                 let name = shown_text(label_col, r, None).unwrap_or_else(|| format!("Row {}", r + 1));
@@ -1041,6 +1060,17 @@ fn chart(c: &mut Call) -> Answer {
             });
             v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
             series = many(&rows);
+            // A pie draws only its first row, so it names that row unless a title is set.
+            if op == "pie"
+                && !matches!(opts.get("title"), Some(Json::String(t)) if !t.is_empty())
+                && let Some((name, _)) = rows.first()
+            {
+                opts.insert("title".into(), Json::String(name.clone()));
+            }
+            if op != "radar" {
+                refused_names =
+                    right_axis_names(&op, &mut opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
+            }
         } else if cols.len() >= 2 {
             labels =
                 Some(Vec::from_fn(cols[0].values.len(), |r| match format_cell(cols[0].ty, &cell(&cols[0], r), None) {
@@ -2279,7 +2309,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 47] = [
+const CB_STR_KEYS: [&str; 48] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2288,6 +2318,7 @@ const CB_STR_KEYS: [&str; 47] = [
     "marker",
     "pielabels",
     "radarscale",
+    "plotby",
     "stacked",
     "secondary_y",
     "brush",

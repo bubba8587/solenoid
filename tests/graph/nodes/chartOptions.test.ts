@@ -48,6 +48,13 @@ describe("the Chart card reads its options string", () => {
     expect(chartOptionsOf("pielabels=nonsense").pielabels).toBeUndefined();
   });
 
+  it("parses plotby as columns, rows or auto", () => {
+    expect(chartOptionsOf("plotby=rows").plotby).toBe("rows");
+    expect(chartOptionsOf("plotby=Columns").plotby).toBe("columns");
+    expect(chartOptionsOf("plotby=auto").plotby).toBe("auto");
+    expect(chartOptionsOf("plotby=diagonal").plotby).toBeUndefined();
+  });
+
   it("parses radarscale as axis/shared, with normalize and raw aliased", () => {
     expect(chartOptionsOf("radarscale=axis").radarscale).toBe("axis");
     expect(chartOptionsOf("radarscale=normalize").radarscale).toBe("axis");

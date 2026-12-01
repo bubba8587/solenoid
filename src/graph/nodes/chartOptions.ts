@@ -25,6 +25,8 @@ export interface ChartOptions {
   fontsize?: number;
   pielabels?: PieLabelMode;
   radarscale?: RadarScale;
+  /** Excel's `PlotBy`: the series run down the columns or across the rows, or `auto` by the frame's shape. Read by the core. */
+  plotby?: PlotBy;
   stacked?: StackMode;
   /** pandas' `secondary_y`: every series (`True`) or the named ones on a right-hand value axis. */
   secondary_y?: true | string[];
@@ -57,6 +59,7 @@ type AspectMode = "auto" | "equal";
 type AxisScale = "linear" | "log";
 type PieLabelMode = "off" | "outside" | "inside";
 type RadarScale = "axis" | "shared";
+type PlotBy = "columns" | "rows" | "auto";
 /** The series piled on one another, or each category's piles as shares of 100%. */
 export type StackMode = "stacked" | "percent";
 
@@ -65,7 +68,7 @@ export type StackMode = "stacked" | "percent";
 export type CalendarPeriod = "day" | "week" | "month" | "year";
 
 export type ChartBuilderKey =
-  | "title" | "xlabel" | "ylabel" | "color" | "grid" | "marker" | "pielabels" | "radarscale" | "stacked" | "secondary_y" | "brush" | "zoom"
+  | "title" | "xlabel" | "ylabel" | "color" | "grid" | "marker" | "pielabels" | "radarscale" | "plotby" | "stacked" | "secondary_y" | "brush" | "zoom"
   | "layout" | "tiers" | "fit" | "critical" | "baseline" | "arrows" | "today" | "weekends" | "labels" | "histogram" | "minutes" | "window" | "columns"
   | "collapse" | "week" | "fiscal_start" | "status" | "group_by"
   | "cardsize" | "clamp"
@@ -82,19 +85,19 @@ export type ChartTargetId =
 
 const XY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "alpha", "fontsize"];
-const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "stacked"];
+const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked"];
 const COLUMN_KEYS: readonly ChartBuilderKey[] = [...BAR_KEYS, "secondary_y", "brush"];
 const LINE_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "color", "grid", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+  ["title", "xlabel", "ylabel", "color", "grid", "plotby", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
 const AREA_KEYS: readonly ChartBuilderKey[] = [...LINE_KEYS, "stacked", "secondary_y", "brush"];
 const SCATTER_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "yscale",
     "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
 const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "maxgap"];
-const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "pielabels"];
+const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels"];
 const RADAR_KEYS: readonly ChartBuilderKey[] =
-  ["title", "grid", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
-const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize"];
+  ["title", "grid", "plotby", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby"];
 const OVERLAY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize"];
 const STAT_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize"];

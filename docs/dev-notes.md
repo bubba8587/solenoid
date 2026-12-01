@@ -6,6 +6,12 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
+- **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
+  series run down its columns or across its rows, or `auto`, Excel's pick by shape. Absent: Radar by rows as before,
+  Pie by `auto` (author let the agent choose), the rest by columns. A Pie by rows titles itself with the row it drew,
+  so Frame → Slicer → Pie draws one project's costs with no reshaping (`tree/specs/computation/chart-figures.md` § Chart).
+
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a
   command moves (`afterProgrammaticMove`), and the history's capture is written only while no save or swap has
@@ -18,7 +24,7 @@ specific item.
   argument whose unit can't be told is `#UNIT!` (`tree/specs/values/unit-flow.md`, pack functions row).
 - **Charts:** a Bar and a Histogram drop `secondary_y` (and a Histogram `brush`); an XY Merge Plots refuses a source
   carrying `secondary_y` instead of dropping it; matplotlib's other marker codes draw as the nearest shape; under the
-  range slider the value axes and label room fit the rows shown (`chart-figures.md`).
+  range slider the value axes and label room fit the rows shown (`tree/specs/computation/chart-figures.md`).
 - **Alerts and Reports:** the By-Row cap warning goes whenever By-Row no longer runs over the cap; the Clear All menu
   closes with the last alert; a carded Frame's export reads its image as the Cards view does and says No rows.
 - **A cloud container** needs `cargo install wasm-bindgen-cli --version 0.2.130 --locked` before `npm run build:wasm`.
