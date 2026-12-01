@@ -1,9 +1,10 @@
 // [[C100]] chartIsAValue
+import { formatNumberSpec } from "../numberSpec";
 import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
 import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -92,6 +93,38 @@ function yDomainOf(opts: ChartOptions | undefined): [number | string, number | s
   return opts?.ymin !== undefined || opts?.ymax !== undefined ? [opts?.ymin ?? 0, opts?.ymax ?? "auto"] : undefined;
 }
 
+/** `annot` on a Column or Bar chart: each bar's value past its end (before a negative one), in `fmt` when set, else
+ *  the axis's compact form with its currency sign. Recharts' own positions put a negative bar's label at the zero
+ *  line, so the end is worked out from the bar's rectangle. */
+function barValueLabels(horizontal: boolean, fs: number, fill: string, text: (v: number) => string) {
+  return (
+    <LabelList
+      dataKey={undefined as never}
+      content={(p: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: unknown }) => {
+        const v = typeof p.value === "number" ? p.value : Number(p.value);
+        if (!Number.isFinite(v)) return null;
+        const x = Number(p.x), y = Number(p.y), w = Number(p.width), h = Number(p.height);
+        const t = text(v);
+        if (horizontal) {
+          const neg = v < 0;
+          const end = neg ? Math.min(x, x + w) - 4 : Math.max(x, x + w) + 4;
+          return <text x={end} y={y + h / 2} dy="0.35em" textAnchor={neg ? "end" : "start"} fill={fill} fontSize={9 * fs}>{t}</text>;
+        }
+        const neg = v < 0;
+        const end = neg ? Math.max(y, y + h) + 4 : Math.min(y, y + h) - 4;
+        return <text x={x + w / 2} y={end} dy={neg ? "0.8em" : 0} textAnchor="middle" fill={fill} fontSize={9 * fs}>{t}</text>;
+      }}
+    />
+  );
+}
+
+/** The room `annot`'s labels take past the plot's edge: the widest label beside a Bar, a line above a Column. */
+function barLabelRoom(values: Iterable<number | null | undefined>, text: (v: number) => string, fs: number): number {
+  let longest = 0;
+  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) longest = Math.max(longest, text(v).length);
+  return Math.ceil(longest * 5.4 * fs) + 8;
+}
+
 export function ChartView({
   op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit,
 }: {
@@ -154,6 +187,8 @@ export function ChartView({
   const titleH = title ? titleHeight(fs) : 0;
   const chartH = height - titleH - (brushOn ? BRUSH_H : 0);
   const yFmt = valueTickFormat([...series.map((d) => d.v), opts?.ymin, opts?.ymax], undefined, unit);
+  const annot = opts?.annot === true;
+  const annotText = (v: number) => (opts?.fmt ? formatNumberSpec(v, opts.fmt) : null) ?? tickWithUnit(compactTick(v), unit);
   const yAxisW = axes ? valueAxisWidth([...series.map((d) => d.v), opts?.ymin, opts?.ymax], fs, !!yLabel, yFmt) : 0;
   const bottomM = axes ? (xLabel ? 18 : 4) : 2;
   // A line or area puts its last point on the plot's right edge, its label centered there.
@@ -198,14 +233,17 @@ export function ChartView({
     );
   } else if (op === "bar") {
     const catW = categoryAxisWidth(series.map((d) => tickFmt(d.i)), width, fs, !!yLabel);
+    const barMargin = annot ? { ...margin, right: margin.right + barLabelRoom(series.map((d) => d.v), annotText, fs) } : margin;
     chart = (
-      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={margin}>
+      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={barMargin}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
         {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {TIP}
-        <Bar dataKey="v" fill={color} fillOpacity={fillAlpha < 1 && opts?.alpha !== undefined ? fillAlpha : 1} isAnimationActive={false} />
+        <Bar dataKey="v" fill={color} fillOpacity={fillAlpha < 1 && opts?.alpha !== undefined ? fillAlpha : 1} isAnimationActive={false}>
+          {annot && barValueLabels(true, fs, axis, annotText)}
+        </Bar>
       </BarChart>
     );
   } else if (op === "pie") {
@@ -314,7 +352,7 @@ export function ChartView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={series} margin={margin}>
+      <BarChart width={width} height={chartH} data={series} margin={annot ? { ...margin, top: margin.top + 12 * fs } : margin}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
         {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} label={xLabel} height={xLabel ? 28 : undefined} />}
         {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
@@ -324,6 +362,7 @@ export function ChartView({
           {signColors && series.map((d, i) => (
             <Cell key={i} fill={d.v > 0 ? signColors.pos : d.v < 0 ? signColors.neg : grid} />
           ))}
+          {annot && barValueLabels(false, fs, axis, annotText)}
         </Bar>
       </BarChart>
     );
@@ -519,6 +558,9 @@ export function MultiSeriesView({
   const sideValues = (primary: boolean) => cols.filter((_, j) => onPrimary(j) === primary).flatMap((c) => c.slice(vLo, vHi + 1));
   const axisValues = stack === "percent" ? [0, 1] : [...sideValues(true), ...pilesOf(true), opts?.ymin, opts?.ymax];
   const yFmt = stack === "percent" ? share : valueTickFormat(axisValues, undefined, unit);
+  // `annot` labels each bar's end; a stacked bar's slices are left unlabeled, a value per slice being clutter.
+  const annot = opts?.annot === true && !stack;
+  const annotText = (v: number) => (opts?.fmt ? formatNumberSpec(v, opts.fmt) : null) ?? tickWithUnit(compactTick(v), unit);
   const yAxisW = valueAxisWidth(axisValues, fs, !!yLabel, yFmt);
   const axis2Values = !dual ? [] : stack === "percent" ? [0, 1] : [...sideValues(false), ...pilesOf(false)];
   const y2Fmt = stack === "percent" ? share : valueTickFormat(axis2Values, undefined, unit);
@@ -603,13 +645,13 @@ export function MultiSeriesView({
     );
   } else if (op === "bar") {
     chart = (
-      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={annot ? { ...margin, right: margin.right + barLabelRoom(data.flatMap((row) => series.map((_, j) => row[`s${j}`] as number | null)), annotText, fs) } : margin} stackOffset={stackOffset}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
         {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {tip}
-        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false} />)}
+        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false}>{annot && barValueLabels(true, fs, axis, annotText)}</Bar>)}
       </BarChart>
     );
   } else if (op === "radar") {
@@ -634,7 +676,7 @@ export function MultiSeriesView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} margin={annot ? { ...margin, top: margin.top + 12 * fs } : margin} stackOffset={stackOffset}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
         {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
         {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
@@ -642,7 +684,7 @@ export function MultiSeriesView({
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
         {tip}
-        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false} />)}
+        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false}>{annot && barValueLabels(false, fs, axis, annotText)}</Bar>)}
       </BarChart>
     );
   }
