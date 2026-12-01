@@ -36,6 +36,11 @@ specific item.
   axes even with the dollar unit on the data.
 - **A prefix unit sits inside the minus** (`-$15.3M`, was `$-15.3M`; `card_helpers.rs`, `number-format` refrozen),
   kept at the author's word (2026-12-01).
+- **Axis ticks wrapped early on every recharts chart**: recharts measures a tick by its `style` to decide where to
+  wrap, and the ticks gave their size only as an attribute, so a 9 px label was measured at the body's size (`Tier 2`
+  broke in two beside a one-line `Tier 1`). The tick style now carries the size (`chartRender.tsx`, `AXIS`).
+- **A board row is 160 px at least**; a chart with a title and a legend wants two layout lines, which is the layout's
+  job (the Store Openings board's chart rows now span two).
 - **Months are dates wearing a format**: the Store Openings heatmap pivots on `Months (Opening)` formatted `MMM`, so it
   heads `Jan` and sorts by value. Text gets no special handling, month names included (author 2026-12-01: dates go in
   as dates to get date handling; a month written as a month is a formatter's job, downstream or in place).

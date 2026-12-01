@@ -120,7 +120,8 @@ export function ChartView({
   // A Pie, Funnel or Radial slice spotlights on a click, as a legend entry does on a multi-series chart.
   const { dim: sliceDim, pick: pickSlice } = useSeriesSpotlight(series.map((d) => String(d.i)));
   const fs = (fontScale ?? 1) * ((opts?.fontsize ?? 10) / 10);
-  const AXIS = { fontSize: 9 * fs, fill: axis } as const;
+  // recharts measures a tick by its `style` to wrap it, so the style carries the size the tick draws at.
+  const AXIS = { fontSize: 9 * fs, fill: axis, style: { fontSize: `${9 * fs}px` } } as const;
   // A numeric index axis hands back fractional ticks (0.5, 1.5), so round to a datum.
   const tickFmt = (i: number | string) => {
     const n = Number(i);
@@ -486,7 +487,7 @@ export function MultiSeriesView({
   const paint = (j: number) => colors[j % colors.length];
   const { dim, pick } = useSeriesSpotlight(series.map((s) => s.name));
   const fs = (fontScale ?? 1) * ((opts?.fontsize ?? 10) / 10);
-  const AXIS = { fontSize: 9 * fs, fill: axis } as const;
+  const AXIS = { fontSize: 9 * fs, fill: axis, style: { fontSize: `${9 * fs}px` } } as const;
   const xLabel = axes && opts?.xlabel
     ? { value: opts.xlabel, position: "insideBottom" as const, offset: -3, fontSize: 10 * fs, fill: axis }
     : undefined;
@@ -672,7 +673,7 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const paint = (j: number) => series[j]?.color || colors[j % colors.length];
   const { dim, pick } = useSeriesSpotlight(series.map((s) => s.name));
   const fs = (fontScale ?? 1) * ((opts?.fontsize ?? 10) / 10);
-  const AXIS = { fontSize: 9 * fs, fill: axis } as const;
+  const AXIS = { fontSize: 9 * fs, fill: axis, style: { fontSize: `${9 * fs}px` } } as const;
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const n = series.reduce((m, s) => Math.max(m, s.values.length), 0);
   const cols = series.map((s) => Array.from({ length: n }, (_, i) => num(s.values[i])));
@@ -1062,7 +1063,7 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   const { grid, axis, viz } = useChartColors();
   const colors = useSeriesColors();
   const fs = (fontScale ?? 1) * ((opts?.fontsize ?? 10) / 10);
-  const AXIS = { fontSize: 9 * fs, fill: axis } as const;
+  const AXIS = { fontSize: 9 * fs, fill: axis, style: { fontSize: `${9 * fs}px` } } as const;
   const { series, xcats, names, xDate } = payload;
   const { dim, pick } = useSeriesSpotlight(series.map((s) => s.name));
   const gradId = useId().replace(/:/g, "");
