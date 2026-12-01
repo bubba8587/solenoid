@@ -1,0 +1,12 @@
+/* One table row opened whole (RecordPeek.tsx). */
+.sol-recordpeek { width: min(560px, calc(100vw - 20px)); max-height: min(80vh, 720px); }
+/* A record is a short list of fields, not a table: it opts out of the popups' 440 px floor (popupChrome.css). */
+.sol-popup.sol-recordpeek:not(.sol-popup--sized) { min-height: 0; }
+.sol-recordpeek__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; padding: 14px 18px 18px; overflow: auto; }
+.sol-recordpeek__field { min-width: 0; }
+.sol-recordpeek__field dt { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+.sol-recordpeek__field dd { margin: 0; font-size: 13px; color: var(--text); font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .sol-recordpeek__grid { grid-template-columns: minmax(0, 1fr); } }
+/* A table whose rows open: the row under the pointer says so. */
+.solenoid-table-display__row--opens { cursor: pointer; }
+.solenoid-table-display__row--opens:hover > td { background: color-mix(in srgb, var(--text) 6%, transparent); }

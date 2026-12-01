@@ -32,7 +32,6 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - A row's mark beside its text (an open or filled dot by status, bold for a Purchase) has no home on a Record card
     or a table cell: the column marks (Chip grown into bars, badges and glyphs) are where it lands.
   - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.
-  - A click on a site opening its Record as a popover (the page's detail card) has no board equivalent.
 
 ## Leaves the code breaks
 

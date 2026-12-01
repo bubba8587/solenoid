@@ -293,7 +293,7 @@ function figureFor(
     return {
       title: refKey,
       caption: null,
-      body: <FrameDisplay frame={shown} label={refKey} previewRows={rich ? 25 : 3} previewCols={rich ? 12 : 3} scroll={rich} formatNodeId={frameNodeId} />,
+      body: <FrameDisplay frame={shown} label={refKey} previewRows={rich ? 25 : 3} previewCols={rich ? 12 : 3} scroll={rich} formatNodeId={frameNodeId} openRows={rich} />,
     };
   }
   if (isCubeValue(value)) {

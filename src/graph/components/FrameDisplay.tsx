@@ -1,5 +1,6 @@
 // [[C118]] formatTravelsWithValue, [[error-values#Producers and provenance]]
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
 import { CategoryChip } from "./CategoryChip";
@@ -36,8 +37,10 @@ export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: Forma
   return formatScalar(c);
 }
 
-export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides }: {
+export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows }: {
   frame: FrameValue | SolError | null;
+  /** A click on a row opens it whole (a Dashboard's, a Report's or a page's table); a card's preview stays still. */
+  openRows?: boolean;
   label?: string;
   peek?: boolean;
   formatNodeId?: string;
@@ -60,6 +63,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   useSyncExternalStore(frameFormatStore.subscribe, frameFormatStore.version);
   const annFor = (col: { name: string; format?: FormatAnnotation }): FormatAnnotation | undefined =>
     (hostNodeId ? frameFormatStore.get(hostNodeId, col.name) : undefined) ?? col.format;
+  const [openRow, setOpenRow] = useState<number | null>(null);
 
   if (isSolError(frame)) {
     return (
@@ -118,7 +122,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
         </thead>
         <tbody>
           {Array.from({ length: maxR }, (_, i) => (
-            <tr key={i}>
+            <tr key={i} className={openRows ? "solenoid-table-display__row--opens" : undefined} onClick={openRows ? () => setOpenRow(i) : undefined}>
               {frame.columns.slice(0, maxC).map((c, j) => {
                 const cell = c.values[i] ?? null;
                 const nan = isNanCell(cell);
@@ -142,6 +146,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
           )}
         </tbody>
       </table>
+      {openRow !== null && openRow < rows && <RecordPeek frame={frame} row={openRow} annFor={annFor} onClose={() => setOpenRow(null)} />}
       {!full && !peek && (
         <div className="solenoid-table-display__chip">
           <FrameChip value={frame} label={label} size="sm" source={source} onSaveSource={onSaveSource} onCommitSource={onCommitSource} lambdaOptions={lambdaOptions} formLayout={formLayout} cardLayout={cardLayout} popupOverrides={popupOverrides} />
