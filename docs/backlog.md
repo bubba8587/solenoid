@@ -17,8 +17,6 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
     sized to its content, or a half-height row, would let a filter bar sit as one.
   - A KPI with no format reads `13637312.17`: each tile needs its own Format Controller on its Value input. A board or a
     Controls-style shared format would save five cards on a five-tile row.
-  - A chart's category labels ignore the label column's own format: PIVOTBY's `Months (Month)` carries `MMM YYYY`, yet
-    the axis reads `01-Mar-2026`.
   - UNIQUE over Get Column's list dedupes nothing unless By Columns is on (Excel's row reading of a list), so counting
     distinct IDs the obvious way answers the row count. Worth a hint on the card when a list arrives in row mode.
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by

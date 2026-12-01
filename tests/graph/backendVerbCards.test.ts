@@ -310,6 +310,15 @@ describe("PIVOTBY beyond the field filter", () => {
     expect(n.sourceColumns.map((c) => c.distinct.length)).toEqual([3, 3, 4]);
   });
 
+  it("a grouped month row key keeps its MMM YYYY format into the Frame", async () => {
+    const dated: FrameValue = { __frame: true, columns: [
+      { name: "When", type: "date", values: [46082, 46113, 46085] },
+      { name: "Amount", type: "number", values: [1, 2, 3] },
+    ] };
+    const out = await pivot().data({ frame: [dated], rowFields: [["Months (When)"]], values: [["Amount"]] });
+    expect((out.frame as FrameValue).columns[0].format).toMatchObject({ format: "date_custom", customPattern: "MMM YYYY" });
+  });
+
   it("a lazy frame with no value fields passes on", async () => {
     const ref = await lazy(sales);
     const n = pivot();

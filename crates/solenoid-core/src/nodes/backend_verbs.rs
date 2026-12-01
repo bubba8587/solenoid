@@ -1179,11 +1179,10 @@ fn pivot_over(c: &mut Call, fv: Cv, source: Option<&Cv>) -> Answer {
     // The totals are the Pivot view's, never the Frame's ([[table-popup#The Pivot view]] pivotView): the output is the leaf rows by the leaf
     // columns, the totals ride on its layout, and Export totals hands them on as their own Frames.
     let split = split_pivot_totals(&to_core(f), &out, &layout);
+    // A row key keeps its column's unit and format, as a month grouping's `MMM YYYY` ([[frame-verbs#pivot]]).
     let wire = |core: &crate::frame::FrameValue| {
         let mut w = from_core(core);
-        for (k, kc) in w.columns.iter_mut().zip(&core.columns) {
-            k.unit = kc.unit.as_ref().map(|u| u.to_json());
-        }
+        w.columns = core.columns.iter().map(refs::card_column).collect();
         w
     };
     let mut layout = layout;

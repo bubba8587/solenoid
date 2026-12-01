@@ -1051,7 +1051,8 @@ fn chart(c: &mut Call) -> Answer {
             let label_col = &cols[0];
             labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
             let rows: Vec<(String, Vec<V>)> = Vec::from_fn(label_col.values.len(), |r| {
-                let name = shown_text(label_col, r, None).unwrap_or_else(|| format!("Row {}", r + 1));
+                let name =
+                    shown_text(label_col, r, label_col.format.as_ref()).unwrap_or_else(|| format!("Row {}", r + 1));
                 (name, num_cols.iter().map(|c| finite(&cell(c, r)).map_or(V::Null, V::Num)).collect())
             });
             v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
@@ -1068,11 +1069,12 @@ fn chart(c: &mut Call) -> Answer {
                     right_axis_names(&op, &mut opts, &rows.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());
             }
         } else if cols.len() >= 2 {
-            labels =
-                Some(Vec::from_fn(cols[0].values.len(), |r| match format_cell(cols[0].ty, &cell(&cols[0], r), None) {
+            labels = Some(Vec::from_fn(cols[0].values.len(), |r| {
+                match format_cell(cols[0].ty, &cell(&cols[0], r), cols[0].format.as_ref()) {
                     V::Null => V::str(""),
                     x => x,
-                }));
+                }
+            }));
             let rows: Vec<(String, Vec<V>)> = cols[1..]
                 .iter()
                 .filter(|c| c.ty == FrameColType::Number)

@@ -74,6 +74,14 @@ describe("visual nodes", () => {
     ]);
   });
 
+  it("a chart's labels read as their column's format shows them", () => {
+    const f: FrameValue = { __frame: true, columns: [
+      { name: "Month", type: "date", values: [46082, 46113], format: { format: "date_custom", customPattern: "MMM YYYY", unit: "none" } },
+      { name: "Cost", type: "number", values: [5, 7] },
+    ] };
+    expect(draw(new ChartNode({ op: "column" }), { values: [f] }).chart.labels).toEqual(["Mar 2026", "Apr 2026"]);
+  });
+
   it("plotby picks whether the series run down the columns or across the rows", () => {
     const costs: FrameValue = { __frame: true, columns: [
       { name: "ID", type: "string", values: ["TB-1"] },
