@@ -286,6 +286,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("GroupByFrameNode", "column", Empty::Fallback(Fill::Text(""))),
     ("GroupByFrameNode", "keys", Empty::Fallback(Fill::Text(""))),
     ("HashNode", "text", Empty::Fallback(Fill::Text(""))),
+    ("HeadNode", "column", Empty::Fallback(Fill::Text(""))),
     ("HeatmapNode", "options", Empty::Fallback(Fill::Text(""))),
     ("HistogramNode", "options", Empty::Fallback(Fill::Text(""))),
     ("HistogramNode", "values", Empty::Fallback(Fill::Num(0.0))),
