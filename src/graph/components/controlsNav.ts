@@ -26,6 +26,7 @@ export async function applyControlAction(controlsId: string, a: ControlAction): 
   const node = getOwningEditor(controlsId)?.getNode(controlsId);
   if (!(node instanceof ControlsNode)) return null;
   node.controlList = node.controlList.map((c) => {
+    if (a.clear) return c.kind === "filter" ? { ...c, picked: undefined, query: undefined, from: undefined, to: undefined } : c;
     if (String(c.id) !== String(a.id)) return c;
     const next = { ...c };
     if (a.picked !== undefined) next.picked = a.picked.length ? [...a.picked] : undefined;

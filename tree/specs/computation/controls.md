@@ -93,6 +93,10 @@ itself, live, which is the card's summary of what is set; then Filtered and each
 `ControlsView` a Dashboard draws ([[B3]] sameNodeEverywhere): pills on Slicer's pill style, each control under a small
 uppercase title, the controls wrapping across the width they have.
 
+While any filter narrows the data (a pick, a search's text, a range's end), the panel ends with **Clear Filters**,
+which empties every filter at once and leaves each choice as it is, since a choice sets something rather than narrowing
+(`filtering`, `ControlsView.tsx`; `clear` on the action, `applyControlAction`).
+
 ## A pick wherever it is drawn
 
 The panel is a figure, so it goes wherever a chart does: a Display, the chart popup, a Report, a Dashboard box. Each of

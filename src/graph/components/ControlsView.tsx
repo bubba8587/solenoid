@@ -11,7 +11,12 @@ import "./SlicerNode.css";
 import "./ControlsView.css";
 
 /** A click on a control: its new picks, its new search text, or a range's new ends (null an open end). */
-export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null] }
+export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null]; clear?: true }
+
+/** Whether any filter narrows the data: a pick, a search's text or a range's end. */
+function filtering(rows: ControlRow[]): boolean {
+  return rows.some((r) => r.kind === "filter" && ((r.picked?.length ?? 0) > 0 || !!r.query?.trim() || r.from != null || r.to != null));
+}
 
 const same = (a: SlicerCell, b: SlicerCell) => a === b || (typeof a === "number" && typeof b === "number" && Number.isNaN(a) && Number.isNaN(b));
 
@@ -120,6 +125,10 @@ export function ControlsView({ payload, onAction, fscale = 1 }: { payload: Contr
               : <Pills row={row} act={act} />}
         </div>
       ))}
+      {filtering(payload.rows) && (
+        <button type="button" className="sol-controls__clear" title="Clear every filter"
+          onClick={() => act({ id: "", clear: true })}>Clear Filters</button>
+      )}
     </div>
   );
 }

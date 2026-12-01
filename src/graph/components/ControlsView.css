@@ -51,3 +51,16 @@
   color: var(--text-muted);
   font-size: calc(11px * var(--chart-fscale, 1));
 }
+.sol-controls__clear {
+  align-self: flex-end;
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: calc(11px * var(--chart-fscale, 1));
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.sol-controls__clear:hover { color: var(--text); border-color: var(--node-accent, var(--accent)); }
