@@ -51,7 +51,8 @@ specific item.
   one width stacked, and can be loosened in place). `board` is a tree (`dashboardLayout.ts`); arranging is live on the
   board (a grip, a width gap, a bottom edge, a lock), each change one undo step, none for a change that changes
   nothing. Two row-height models came first and went: one box's edge moving the whole row read wrong, and copying a
-  neighbor's height didn't keep edges together. react-grid-layout and `writeRecordLayout` are gone; seeds and benches
+  neighbor's height didn't keep edges together. A height drag holds the board's scroll height (a hidden spacer) and edge scrolling
+  runs only the way the pointer has gone, which ended a runaway scroll on the lowest box's edge. react-grid-layout and `writeRecordLayout` are gone; seeds and benches
   were converted by one-off scripts.
 - **Controls grow a Range filter** (From/To over a number or date column, either end open) and **Clear Filters**
   (shown while any filter narrows; choices keep their picks). The popup's sections read Filters and Choices.
