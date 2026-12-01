@@ -105,6 +105,21 @@ export const Minimize2Icon = (p: IconProps) => (
 export const TableIcon = (p: IconProps) => (
   <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /><path d="M12 3v18" /></Svg>
 );
+export const EyeIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Svg>
+);
+export const EyeOffIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><path d="m2 2 20 20" /></Svg>
+);
+export const FrameIcon = (p: IconProps) => (
+  <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" /></Svg>
+);
+export const AlignLeftIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M21 6H3" /><path d="M15 12H3" /><path d="M17 18H3" /></Svg>
+);
+export const AlignCenterIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M21 6H3" /><path d="M17 12H7" /><path d="M19 18H5" /></Svg>
+);
 export const LockIcon = (p: IconProps) => (
   <Svg {...p}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>
 );

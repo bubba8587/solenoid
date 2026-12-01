@@ -14,6 +14,7 @@ import { notifyGraphChanged } from "../process";
 import { resolveColor } from "../palette";
 import { boxTintVars } from "./boxTint";
 import { DashboardNode } from "../nodeClasses";
+import type { BoxStyle } from "../nodes/dashboard";
 import { isChartValue, stacksRecords } from "../chartValue";
 import { isMermaidValue } from "../mermaidValue";
 import { isSvgValue } from "../svgValue";
@@ -28,7 +29,7 @@ import { formatScalar } from "./format";
 import { commitDashboardLayout } from "./DashboardNode";
 import { SwatchGrid } from "./SwatchGrid";
 import { CloseIcon } from "./CloseIcon";
-import { FocusIcon, TableIcon, Maximize2Icon, Minimize2Icon, PencilIcon, GripIcon, LockIcon, UnlockIcon } from "./Icons";
+import { FocusIcon, TableIcon, Maximize2Icon, Minimize2Icon, PencilIcon, GripIcon, LockIcon, UnlockIcon, EyeIcon, EyeOffIcon, FrameIcon, AlignLeftIcon, AlignCenterIcon } from "./Icons";
 import { useBoardEditing } from "./DashboardEditing";
 import { useEscapeToClose } from "./useEscapeToClose";
 import { useCoversCanvas } from "./useCoversCanvas";
@@ -135,8 +136,11 @@ function BoxError({ err }: { err: SolError }) {
   );
 }
 
-function BoxMenu({ color, cards, onCards, expanded, onExpand, onLocate, onColor, onRename, onRemove }: {
+function BoxMenu({ color, cards, onCards, expanded, onExpand, onLocate, onColor, onRename, onRemove, style, onStyle }: {
   color?: string;
+  /** The box's look, and a change to it. */
+  style: BoxStyle;
+  onStyle: (next: BoxStyle) => void;
   /** Present only on a box holding a Frame: whether it shows as cards, and the switch. */
   cards?: boolean;
   onCards?: () => void;
@@ -171,6 +175,15 @@ function BoxMenu({ color, cards, onCards, expanded, onExpand, onLocate, onColor,
             <SwatchGrid value={color} onPick={(slot) => { setOpen(false); onColor(slot); }} />
             {color && <button type="button" className="dashboard-box__item" onClick={act(() => onColor(null))}>No Color</button>}
           </div>
+          <button type="button" className="dashboard-box__item" onClick={act(() => onStyle(style.label === false ? { ...style, label: undefined } : { ...style, label: false }))}>
+            {style.label === false ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}{style.label === false ? "Show Label" : "Hide Label"}
+          </button>
+          <button type="button" className="dashboard-box__item" onClick={act(() => onStyle(style.frame === false ? { ...style, frame: undefined } : { ...style, frame: false }))}>
+            <FrameIcon size={14} />{style.frame === false ? "Show Frame" : "Hide Frame"}
+          </button>
+          <button type="button" className="dashboard-box__item" onClick={act(() => onStyle(style.align === "left" ? { ...style, align: undefined } : { ...style, align: "left" }))}>
+            {style.align === "left" ? <AlignCenterIcon size={14} /> : <AlignLeftIcon size={14} />}{style.align === "left" ? "Align Center" : "Align Left"}
+          </button>
           <button type="button" className="dashboard-box__item" onClick={act(onRename)}><PencilIcon size={14} />Rename</button>
           <button type="button" className="dashboard-box__item dashboard-box__item--danger" onClick={act(onRemove)}><CloseIcon size={14} />Remove</button>
         </div>,
@@ -272,6 +285,16 @@ export function DashboardOverlay() {
     cableValueStore.bump();
   }
 
+  function setStyle(name: string, next: BoxStyle) {
+    if (!node) return;
+    const kept = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)) as BoxStyle;
+    if (Object.keys(kept).length) node.boxStyles = { ...node.boxStyles, [name]: kept };
+    else { const { [name]: _gone, ...rest } = node.boxStyles; node.boxStyles = rest; }
+    node.edited();
+    notifyGraphChanged();
+    cableValueStore.bump();
+  }
+
   const half = focus ? new Set<string>() : halfWidth(names, (n) => isCompact(node.refValue(n)));
 
   /** One box: its label row (name, Filter, menu) over its value, at its own height or its kind's. */
@@ -284,11 +307,12 @@ export function DashboardOverlay() {
     const query = filterKind ? queries[name] ?? "" : "";
     const setQuery = (q: string) => setQueries((all) => ({ ...all, [name]: q }));
     const sized = focus ? undefined : h;
+    const style: BoxStyle = node.boxStyles[name] ?? {};
     return (
       <section
         key={name}
         data-name={name}
-        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
+        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
         style={{ ...(sized ? { height: sized } : null), ...tint(name) }}
       >
         <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, .dashboard-box__grip")) setFocus(focus ? null : name); }}>
@@ -330,6 +354,8 @@ export function DashboardOverlay() {
             onColor={(slot) => setColor(name, slot)}
             onRename={() => setRenaming(name)}
             onRemove={() => void removeBox(name)}
+            style={style}
+            onStyle={(next) => setStyle(name, next)}
           />
         </div>
         <div className="dashboard-box__value sol-md" style={typeof value === "string" ? { "--chars": value.length } as CSSProperties : undefined}>

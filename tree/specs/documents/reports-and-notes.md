@@ -423,7 +423,7 @@ Tests: `reportExport.test.ts`: a Frame's format picks in the export, a Frame sho
 
 ## Dashboards
 
-A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that shows its inputs as boxes on a full-canvas grid. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors` and `boxViews` (the board and the last two through `extractInit`), and has no outputs. What it shares with the Report: its card rows (`ReportRefRow`), its window header, and every value drawn through [[#On-screen rendering of the span]].
+A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that shows its inputs as boxes on a full-canvas grid. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors`, `boxViews` and `boxStyles` (the board and the box maps through `extractInit`), and has no outputs. What it shares with the Report: its card rows (`ReportRefRow`), its window header, and every value drawn through [[#On-screen rendering of the span]].
 
 ### The layout
 
@@ -511,6 +511,9 @@ A ⋯ menu on each label, shown on hover (always on a touch screen), rendered ou
 | Show on Canvas | Closes the board and flies to the node feeding the box. |
 | Show as Cards / Table | On a box holding a Frame: the Table popup's Cards view, laid out as a grid across the box (`boxViews`). |
 | Color swatches, No Color | Tints the box as a Group is colored: a solid header bar in the palette slot's color with contrast ink, a 2 px border (darkened in light mode) and the Group's body wash, 8% dark and 14% light (`boxColors`, name → slot). A box holding a chart (a KPI card, a gauge and a Record or Cards figure among them) keeps a neutral body: the wash would shift every color the chart means something by. |
+| Hide Label, Show Label | Drops the name bar (`boxStyles`, `label: false`); its grip, Filter and ⋯ float over the box's top edge, shown on hover (always on a touch screen), so the box can still be moved, filtered and reached. |
+| Hide Frame, Show Frame | Sets the box straight on the board, with no border or background (`frame: false`). |
+| Align Left, Align Center | Sets a lone value or a KPI card at the box's left, as a written report's stat sits (`align: "left"`); centered by default. |
 | Rename | Edits the name in the label; Enter or a click away commits, Esc cancels. Refused when blank, another box's name ignoring case, or holding the grammar's marks (`\|`, `*`, `:`, a leading `#`, a lone `.`). |
 | Remove | Writes the layout without the box. |
 

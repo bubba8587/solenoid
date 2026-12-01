@@ -455,3 +455,23 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 /* Edit mode's snapshots are clones of the boxes' markup; they stay frozen rather than playing the motion again. */
 .dashboard-box--edit *,
 .dashboard-box--edit .recharts-wrapper { animation: none !important; }
+
+/* A box's look (BoxStyle, its ⋯ menu). A hidden label leaves its controls floating over the box's top edge, shown on
+   hover, so the box can still be moved, filtered and reached; a hidden frame sets the box straight on the board; a
+   left-aligned box sets its lone value or KPI at the left, as a written report's stat does. */
+.dashboard-box--nolabel .dashboard-box__label {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.dashboard-box--nolabel:hover .dashboard-box__label, .dashboard-box--nolabel:focus-within .dashboard-box__label { opacity: 1; }
+.dashboard-box--nolabel .dashboard-box__name { display: none; }
+.dashboard-box--nolabel .dashboard-box__value { padding-top: 14px; }
+@media (hover: none) { .dashboard-box--nolabel .dashboard-box__label { opacity: 1; } }
+.dashboard-box--noframe { background: transparent; border-color: transparent; }
+.dashboard-box--left .dashboard-box__value > .solenoid-ref-inline,
+.dashboard-box--left .dashboard-box__value > .dashboard-box__hint { margin: auto auto auto 0; text-align: left; }
+.dashboard-box--left .sol-kpi { align-items: flex-start; }

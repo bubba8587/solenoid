@@ -51,7 +51,7 @@ export const INIT_FIELD_ORDER = [
 export const INIT_EXTRA_FIELD_ORDER = [
   "funcs", "filterExclude", "condConfig", "fieldTypes", "titles", "selectedKeys", "varDescriptions", "varUnits", "varRequired", "bindings",
   "keyOrder", "pivotView", "detailFields", "boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues",
-  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board",
+  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board", "boxStyles",
 ] as const;
 
 /** The saved fields only the canvas reads (a card's size, fold, colour, place, text styling): a card's call leaves them
@@ -124,6 +124,7 @@ export function extractInit(src: GraphNode): Record<string, unknown> {
   if (Array.isArray(n.limitList) && n.limitList.length) init.limitList = (n.limitList as object[]).map((l) => ({ ...l }));
   // A Controls card's controls, each with its picks copied, so a save never shares them with the live card.
   if (Array.isArray(n.board) && n.board.length) init.board = JSON.parse(JSON.stringify(n.board));
+  if (n.boxStyles && typeof n.boxStyles === "object" && Object.keys(n.boxStyles).length) init.boxStyles = JSON.parse(JSON.stringify(n.boxStyles));
   if (Array.isArray(n.controlList) && n.controlList.length) {
     init.controlList = (n.controlList as { picked?: unknown[] }[]).map((c) => (c.picked ? { ...c, picked: [...c.picked] } : { ...c }));
   }

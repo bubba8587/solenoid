@@ -83,6 +83,14 @@ describe("box colors follow the layout", () => {
     expect(n.boxViews).toEqual({ Alpha: "cards" });
   });
 
+  it("a box's look follows a rename, leaves with the box, and saves through the text form", async () => {
+    const n = new DashboardNode({ board: board([["A"], ["B"]]), boxStyles: { A: { label: false, align: "left" }, B: { frame: false } } });
+    await n.setBoard(board([["Alpha"]]), new Map([["Alpha", "A"]]));
+    expect(n.boxStyles).toEqual({ Alpha: { label: false, align: "left" } });
+    const g = { v: 1, nodes: [{ id: "d", type: "DashboardNode", init: extractInit(n) }], connections: [] } as unknown as SavedGraph;
+    expect(new DashboardNode(readTextForm(writeTextForm(g)).nodes[0].init as never).boxStyles).toEqual({ Alpha: { label: false, align: "left" } });
+  });
+
   it("colors and views are saved, through the text form and back", () => {
     const n = new DashboardNode({ board: board([["A"], ["B"]]), boxColors: { A: "green" }, boxViews: { B: "cards" } });
     const g = { v: 1, nodes: [{ id: "d", type: "DashboardNode", init: extractInit(n) }], connections: [] } as unknown as SavedGraph;
