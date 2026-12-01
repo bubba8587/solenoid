@@ -48,10 +48,10 @@ describe("the Chart card reads its options string", () => {
     expect(chartOptionsOf("pielabels=nonsense").pielabels).toBeUndefined();
   });
 
-  it("parses plotby as columns, rows or auto", () => {
+  it("parses plotby as columns or rows", () => {
     expect(chartOptionsOf("plotby=rows").plotby).toBe("rows");
     expect(chartOptionsOf("plotby=Columns").plotby).toBe("columns");
-    expect(chartOptionsOf("plotby=auto").plotby).toBe("auto");
+    expect(chartOptionsOf("plotby=auto").plotby).toBeUndefined();
     expect(chartOptionsOf("plotby=diagonal").plotby).toBeUndefined();
   });
 

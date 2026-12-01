@@ -25,7 +25,7 @@ export interface ChartOptions {
   fontsize?: number;
   pielabels?: PieLabelMode;
   radarscale?: RadarScale;
-  /** Excel's `PlotBy`: the series run down the columns or across the rows, or `auto` by the frame's shape. Read by the core. */
+  /** Excel's `PlotBy`: the series run down the columns or across the rows. Read by the core. */
   plotby?: PlotBy;
   stacked?: StackMode;
   /** pandas' `secondary_y`: every series (`True`) or the named ones on a right-hand value axis. */
@@ -59,7 +59,7 @@ type AspectMode = "auto" | "equal";
 type AxisScale = "linear" | "log";
 type PieLabelMode = "off" | "outside" | "inside";
 type RadarScale = "axis" | "shared";
-type PlotBy = "columns" | "rows" | "auto";
+type PlotBy = "columns" | "rows";
 /** The series piled on one another, or each category's piles as shares of 100%. */
 export type StackMode = "stacked" | "percent";
 

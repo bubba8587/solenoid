@@ -8,9 +8,10 @@ specific item.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
-  series run down its columns or across its rows, or `auto`, Excel's pick by shape. Absent: Radar by rows as before,
-  Pie by `auto` (author let the agent choose), the rest by columns. A Pie by rows titles itself with the row it drew,
-  so Frame → Slicer → Pie draws one project's costs with no reshaping (`tree/specs/computation/chart-figures.md` § Chart).
+  series run down its columns or across its rows. Absent: Radar by rows as before, the rest by columns. Excel's
+  automatic pick by shape was tried as the Pie default and removed (author: a default that reads the data's shape is
+  an anti-pattern here, [[B17]] typedValueModel). A Pie by rows titles itself with the row it drew, so Frame → Slicer →
+  Pie with a Chart Builder set to Series in Rows draws one project's costs with no reshaping (`tree/specs/computation/chart-figures.md` § Chart).
 
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a

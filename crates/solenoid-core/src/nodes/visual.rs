@@ -196,12 +196,11 @@ fn to_radar_scale(v: &str) -> Option<&'static str> {
     }
 }
 
-/// Excel's `PlotBy`: the series run down the columns or across the rows, or `auto`, Excel's own pick by the frame's shape.
+/// Excel's `PlotBy`: the series run down the columns or across the rows.
 fn to_plot_by(v: &str) -> Option<&'static str> {
     match lower_text(trim_space(v)).as_ref() {
         "columns" | "column" | "cols" => Some("columns"),
         "rows" | "row" => Some("rows"),
-        "auto" => Some("auto"),
         _ => None,
     }
 }
@@ -1043,13 +1042,10 @@ fn chart(c: &mut Call) -> Answer {
             })
         };
         let num_cols: Vec<&Column> = cols.iter().skip(1).filter(|c| c.ty == FrameColType::Number).collect();
-        // Excel's rule for an automatic PlotBy: the series run across the rows when there are more columns than rows.
-        let auto = num_cols.len() > cols[0].values.len();
         let by_rows = match opts.get("plotby").and_then(Json::as_str) {
             Some("rows") => true,
-            Some("columns") => false,
-            Some(_) => auto,
-            None => op == "radar" || (op == "pie" && auto),
+            Some(_) => false,
+            None => op == "radar",
         };
         if by_rows && cols.len() >= 2 {
             let label_col = &cols[0];

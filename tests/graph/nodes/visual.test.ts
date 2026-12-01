@@ -81,13 +81,15 @@ describe("visual nodes", () => {
       { name: "Site", type: "number", values: [20] },
       { name: "Signage", type: "number", values: [10] },
     ] };
-    // A one-row frame has more columns than rows, so a pie reads it across and names the row it drew.
-    const pie = draw(new ChartNode({ op: "pie" }), { values: [costs] }).chart;
+    // Read across its one row, a pie draws a slice per column and names the row it drew.
+    const pie = draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["plotby=rows"] }).chart;
     expect(pie.labels).toEqual(["Building", "Site", "Signage"]);
     expect(pie.values).toEqual([70, 20, 10]);
     expect(pie.options.title).toBe("TB-1");
-    expect(draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["title=Mine"] }).chart.options.title).toBe("Mine");
-    // A long label, value frame keeps the familiar pie: a slice per row.
+    expect(draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["plotby=rows;title=Mine"] }).chart.options.title).toBe("Mine");
+    // Unasked, the shape never decides: the one-row frame stays one slice per row, as any frame does.
+    expect(draw(new ChartNode({ op: "pie" }), { values: [costs] }).chart.labels).toEqual(["TB-1"]);
+    // A long label, value frame: a slice per row.
     const long: FrameValue = { __frame: true, columns: [
       { name: "Phase", type: "string", values: ["Building", "Site", "Signage"] },
       { name: "Cost", type: "number", values: [70, 20, 10] },
