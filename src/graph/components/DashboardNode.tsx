@@ -3,7 +3,6 @@ import { useSyncExternalStore } from "react";
 import type { DashboardNode as DashboardNodeType } from "../nodeClasses";
 import { NodeShell, type NodeProps } from "./nodeKit";
 import { CollapsedInputPill } from "./CollapsedInputPill";
-import { RecordLayoutField } from "./RecordLayoutField";
 import { CardOpenButton } from "./CardOpenButton";
 import { DocumentChip } from "./DocumentChip";
 import { ReportRefRow } from "./ReportNode";
@@ -13,11 +12,20 @@ import { dashboardStore } from "../dashboardStore";
 import { getOwningView } from "../activeGraph";
 import { processGraph } from "../process";
 import { scheduleAutosave } from "../persistence";
+import { appendBox, type BoardLayout } from "../dashboardLayout";
 import "./ReportNode.css";
 
-/** Every layout change, from the card's field or the dashboard's edit mode, lands through here. */
-export async function commitDashboardLayout(node: DashboardNodeType, text: string, renames?: ReadonlyMap<string, string>): Promise<void> {
-  await node.setLayout(text.trim() ? text : "", renames);
+/** A new box's name: Box 1, Box 2…, the first no box holds, ignoring case. */
+export function freshBoxName(node: DashboardNodeType): string {
+  const taken = new Set(node.refKeys().map((k) => k.toLowerCase()));
+  let i = 1;
+  while (taken.has(`box ${i}`)) i++;
+  return `Box ${i}`;
+}
+
+/** Every layout change, from the card or the board, lands through here: one undo step each. */
+export async function commitDashboardLayout(node: DashboardNodeType, next: BoardLayout, renames?: ReadonlyMap<string, string>): Promise<void> {
+  await node.setBoard(next, renames);
   node.edited();
   scheduleAutosave();
   await getOwningView(node.id)?.rerenderNode(node.id);
@@ -42,7 +50,7 @@ export function DashboardComponent({ data, emit }: NodeProps<DashboardNodeType>)
       ) : (
         <>
           <CardOpenButton label="Open Dashboard" onOpen={() => dashboardStore.open(data.id)} />
-          <RecordLayoutField value={data.layout} onCommit={(next) => void commitDashboardLayout(data, next)} />
+          <button type="button" className="solenoid-node__add-input" onClick={(e) => { e.stopPropagation(); void commitDashboardLayout(data, appendBox(data.board, freshBoxName(data))); }}>Add Box</button>
           {refKeys.length > 0 && <div className="solenoid-node__section-divider" />}
           {refKeys.map((key) => (
             <ReportRefRow key={key} data={data} emit={emit} refKey={key} label={key} value={data.refValue(key)} />

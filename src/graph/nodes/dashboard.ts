@@ -1,8 +1,8 @@
-// [[B11]] maximalMerge: the layout is the Record figure's grammar, as Frame Input's Form view reads it.
+// [[C100]] chartIsAValue: a board of boxes in rows, columns and stacks ([[reports-and-notes#Dashboards]]).
 import { GraphNode, GraphConnection } from "../graphModel";
 import { getOwningEditor } from "../activeGraph";
 import { trueAnyIn } from "./shared";
-import { parseRecordLayout, type RecordPlacement } from "../recordLayout";
+import { boardNames, copyBoard, readBoard, type BoardLayout } from "../dashboardLayout";
 import { dropInputCables } from "../components/cablePrune";
 import type { SolenoidConnection } from "../schemes";
 
@@ -10,8 +10,10 @@ export class DashboardNode extends GraphNode {
   static socketDocs: Record<string, string> = {};
 
   /** Persisted, and read in the constructor, so a saved cable finds its socket before the first compute. */
-  layout: string;
+  board: BoardLayout;
   collapsed: boolean;
+  /** The board's layout handles are off, so a reader never drags a box by mistake. */
+  boardLocked: boolean;
   /** A palette slot per box name, for the box's tint. */
   boxColors: Record<string, string>;
   /** A box holding a Frame shows it as cards when its name is here; a table otherwise. */
@@ -20,22 +22,19 @@ export class DashboardNode extends GraphNode {
 
   private _values = new Map<string, unknown>();
 
-  constructor(init?: { label?: string; layout?: string; collapsed?: boolean; boxColors?: Record<string, string>; boxViews?: Record<string, "cards"> }) {
+  constructor(init?: { label?: string; board?: unknown; collapsed?: boolean; boardLocked?: boolean; boxColors?: Record<string, string>; boxViews?: Record<string, "cards"> }) {
     super(init?.label ?? "Dashboard");
-    this.layout = init?.layout ?? "";
+    this.board = readBoard(init?.board);
     this.boxColors = { ...init?.boxColors };
     this.boxViews = { ...init?.boxViews };
     this.collapsed = init?.collapsed ?? false;
+    this.boardLocked = init?.boardLocked === true;
     for (const key of this.refKeys()) this.addInput(key, trueAnyIn(key));
-  }
-
-  placements(): RecordPlacement[] {
-    return this.layout.trim() ? parseRecordLayout(this.layout) : [];
   }
 
   /** One input per box, in reading order. */
   refKeys(): string[] {
-    return this.placements().map((p) => p.name);
+    return boardNames(this.board);
   }
 
   refValue(key: string): unknown {
@@ -44,12 +43,12 @@ export class DashboardNode extends GraphNode {
 
   /** Departing inputs lose their cables before their sockets go ([[input-cable-pruning#The ordering rule]]).
    *  `renames` (new name → old name) carries a renamed box's cable over to its new socket. */
-  async setLayout(text: string, renames: ReadonlyMap<string, string> = new Map()): Promise<void> {
+  async setBoard(next: BoardLayout, renames: ReadonlyMap<string, string> = new Map()): Promise<void> {
     const ed = getOwningEditor(this.id);
     const carried = [...renames].flatMap(([to, from]) => (ed?.getConnections() ?? [])
       .filter((c) => c.target === this.id && c.targetInput === from)
       .map((c) => ({ to, source: c.source, sourceOutput: c.sourceOutput })));
-    this.layout = text;
+    this.board = copyBoard(next);
     const wanted = this.refKeys();
     const removed = Object.keys(this.inputs).filter((k) => !wanted.includes(k));
     await dropInputCables(this.id, removed);

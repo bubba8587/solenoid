@@ -45,19 +45,20 @@ export const INIT_FIELD_ORDER = [
   "turns",
   "reach", "ends", "orderDir", "stuck", "goal", "direction", "orderBy", "transitionsDirection", "transitionsMatch", "transitionsOf", "transitionsUnlisted",
   "styleFile",
+  "boardLocked",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [
   "funcs", "filterExclude", "condConfig", "fieldTypes", "titles", "selectedKeys", "varDescriptions", "varUnits", "varRequired", "bindings",
   "keyOrder", "pivotView", "detailFields", "boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues",
-  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList",
+  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board",
 ] as const;
 
 /** The saved fields only the canvas reads (a card's size, fold, colour, place, text styling): a card's call leaves them
  *  out, so resizing or recoloring a card leaves its call as the core holds it (graph-core.md § Direct calls). No body
  *  on the core reads one (`namedEdits.test.ts`). */
 export const VIEW_FIELDS = [
-  "width", "height", "collapsed", "color", "lockedPosition", "layoutHidden", "cardLayoutHidden", "advancedOpen", "chartFontScale",
+  "width", "height", "collapsed", "color", "lockedPosition", "layoutHidden", "cardLayoutHidden", "advancedOpen", "chartFontScale", "boardLocked",
   "textScale", "textAlign", "bold", "italic", "textMono", "textMarkdown",
 ] as const;
 
@@ -122,6 +123,7 @@ export function extractInit(src: GraphNode): Record<string, unknown> {
   if (Array.isArray(n.calcPlace) && n.calcPlace.length) init.calcPlace = (n.calcPlace as unknown[][]).map((p) => [...p]);
   if (Array.isArray(n.limitList) && n.limitList.length) init.limitList = (n.limitList as object[]).map((l) => ({ ...l }));
   // A Controls card's controls, each with its picks copied, so a save never shares them with the live card.
+  if (Array.isArray(n.board) && n.board.length) init.board = JSON.parse(JSON.stringify(n.board));
   if (Array.isArray(n.controlList) && n.controlList.length) {
     init.controlList = (n.controlList as { picked?: unknown[] }[]).map((c) => (c.picked ? { ...c, picked: [...c.picked] } : { ...c }));
   }

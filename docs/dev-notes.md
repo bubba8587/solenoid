@@ -48,6 +48,11 @@ specific item.
   the column, `chip_indexes`).
 - **XY small multiples**: Scatter, XY Line and Bubble take `facet`, every panel on one x and y range and one bubble
   scale (`xy_facet`).
+- **Dashboards are laid out as rows, columns and stacks** (author 2026-12-01: the layout text and the grid editor
+  were both clumsy, so both went). `board` replaces `layout`; heights come from content by kind (tile, figure, stack,
+  flow) unless a box is sized; arranging is live on the board (a grip, a column edge, a box's bottom edge, a lock), each
+  change one undo step. react-grid-layout and `writeRecordLayout` are gone; the seed and the benches were converted
+  once by a script cutting each old grid into rows, then columns, then stacks.
 - **Controls grow a Range filter** (From/To over a number or date column, either end open) and **Clear Filters**
   (shown while any filter narrows; choices keep their picks). The popup's sections read Filters and Choices.
 - **Waterfall facets** (a bridge per group on one scale); facet ranges round out to their tick step (`niceBounds`).

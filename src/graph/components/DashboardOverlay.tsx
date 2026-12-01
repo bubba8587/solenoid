@@ -1,9 +1,6 @@
 // [[B11]] maximalMerge
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
 import { dashboardStore } from "../dashboardStore";
 import { refreshAllConnections } from "../connectionStore";
 import { RefreshIcon } from "./RefreshIcon";
@@ -17,19 +14,22 @@ import { notifyGraphChanged } from "../process";
 import { resolveColor } from "../palette";
 import { boxTintVars } from "./boxTint";
 import { DashboardNode } from "../nodeClasses";
-import { writeRecordLayout, type RecordPlacement } from "../recordLayout";
-import { isChartValue } from "../chartValue";
-import { rowTracks } from "../dashboardRows";
+import { isChartValue, stacksRecords } from "../chartValue";
+import { isMermaidValue } from "../mermaidValue";
+import { isSvgValue } from "../svgValue";
+import { isImageValue } from "../imageValue";
+import { removeBox as withoutBox, renameBox as withRename, type BoardLayout } from "../dashboardLayout";
 import { installTouchScrollChain } from "../touchScrollChain";
 import { InlineRefValue, refPreview, useRefAnnotation } from "./inlineRefDisplay";
-import { IS_COARSE, prefersReducedMotion } from "../coarse";
+import { prefersReducedMotion } from "../coarse";
 import { FrameCards } from "./FrameCards";
 import { isFrameValue } from "../frame";
 import { formatScalar } from "./format";
 import { commitDashboardLayout } from "./DashboardNode";
 import { SwatchGrid } from "./SwatchGrid";
 import { CloseIcon } from "./CloseIcon";
-import { FocusIcon, TableIcon, GripIcon, Maximize2Icon, Minimize2Icon, PencilIcon } from "./Icons";
+import { FocusIcon, TableIcon, Maximize2Icon, Minimize2Icon, PencilIcon, GripIcon, LockIcon, UnlockIcon } from "./Icons";
+import { useBoardEditing } from "./DashboardEditing";
 import { useEscapeToClose } from "./useEscapeToClose";
 import { useCoversCanvas } from "./useCoversCanvas";
 import { useEscapeLayer } from "./escapeLayers";
@@ -42,50 +42,21 @@ import { SearchField } from "./SearchField";
 import { boxFilterKind, boxFilterCount } from "./boxFilter";
 import { recordFilterTarget, setRecordQuery } from "./recordNav";
 
-const GAP = 12;
+/** How a box takes its height when no one has set it: a tile (a number, a KPI) and a figure (a chart, a diagram, a
+ *  picture) a set default the figure fills, a stack of records a taller one it scrolls, and anything else (a table, a
+ *  document, a Controls panel, text) its content's height, up to a cap past which it scrolls. */
+export type BoxKind = "tile" | "figure" | "stack" | "flow";
 
-/** A box's rendered contents as static markup, canvases as pictures: edit mode shows this, so nothing re-renders
- *  or re-measures under a drag. It is the app's own render, already sanitized at its seams ([[engineering#Untrusted content]]). */
-type Snapshot = { html: string; w: number; h: number };
-
-function snapshotOf(el: HTMLElement): Snapshot {
-  const clone = el.cloneNode(true) as HTMLElement;
-  const live = el.querySelectorAll("canvas");
-  clone.querySelectorAll("canvas").forEach((copy, i) => {
-    try {
-      const img = document.createElement("img");
-      img.src = live[i].toDataURL();
-      img.style.cssText = live[i].style.cssText;
-      img.width = live[i].clientWidth;
-      img.height = live[i].clientHeight;
-      copy.replaceWith(img);
-    } catch { /* a tainted canvas stays blank */ }
-  });
-  return { html: clone.innerHTML, w: el.clientWidth, h: el.clientHeight };
-}
-
-function FrozenBox({ snap }: { snap?: Snapshot }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const s = snap && box.w && box.h ? Math.min(box.w / snap.w, box.h / snap.h) : 0;
-  return (
-    <div ref={ref} className="dashboard-box__frozen">
-      {snap && s > 0 && (
-        <div
-          className="dashboard-box__value sol-md"
-          style={{ width: snap.w, height: snap.h, transform: `scale(${s})`, left: (box.w - snap.w * s) / 2, top: (box.h - snap.h * s) / 2 }}
-          dangerouslySetInnerHTML={{ __html: snap.html }}
-        />
-      )}
-    </div>
-  );
+export function boxKind(value: unknown): BoxKind {
+  if (value === undefined || value === null || typeof value === "number" || typeof value === "boolean" || isSolError(value)) return "tile";
+  if (typeof value === "string") return value.length <= 24 ? "tile" : "flow";
+  if (isChartValue(value)) {
+    if (value.op === "controls") return "flow";
+    if (value.op === "kpi" || value.op === "scale") return "tile";
+    return stacksRecords(value) ? "stack" : "figure";
+  }
+  if (isMermaidValue(value) || isSvgValue(value) || isImageValue(value)) return "figure";
+  return "flow";
 }
 
 /** A box narrower than this shows its Filter as a magnifier until tapped. */
@@ -209,49 +180,6 @@ function BoxMenu({ color, cards, onCards, expanded, onExpand, onLocate, onColor,
   );
 }
 
-type EditState = { layout: Layout; snaps: Map<string, Snapshot>; rowHeight: number; cols: number };
-
-/** Its own component, so the width hook measures an element that exists from its first render. */
-function EditGrid({ edit, setEdit, box }: {
-  edit: EditState;
-  setEdit: (f: (e: EditState | null) => EditState | null) => void;
-  box: (name: string) => ReactNode;
-}) {
-  const { width, containerRef, mounted } = useContainerWidth();
-  const rows = Math.max(1, ...edit.layout.map((l) => l.y + l.h)) + 1;
-  const colW = (width - GAP * 2 - GAP * (edit.cols - 1)) / edit.cols;
-  return (
-    <div ref={containerRef} className="dashboard-edit">
-      {mounted && (
-        <>
-          {Array.from({ length: rows * edit.cols }, (_, k) => (
-            <div
-              key={k}
-              className="dashboard-edit__cell"
-              style={{
-                left: GAP + (k % edit.cols) * (colW + GAP), top: GAP + Math.floor(k / edit.cols) * (edit.rowHeight + GAP),
-                width: colW, height: edit.rowHeight,
-              }}
-            />
-          ))}
-          <ReactGridLayout
-            width={width}
-            layout={edit.layout}
-            gridConfig={{ cols: edit.cols, rowHeight: edit.rowHeight, margin: [GAP, GAP], containerPadding: [GAP, GAP] }}
-            // On touch a box moves by its label bar, so a swipe across its body still scrolls the grid, and resizes
-            // by one finger-sized corner ([[touch-gestures#Standing rules]]).
-            dragConfig={IS_COARSE ? { handle: ".dashboard-box__label", threshold: 6 } : undefined}
-            resizeConfig={{ handles: IS_COARSE ? ["se"] : ["se", "e", "s"] }}
-            onLayoutChange={(layout) => setEdit((e) => e && { ...e, layout: [...layout] })}
-          >
-            {edit.layout.map((l) => box(l.i))}
-          </ReactGridLayout>
-        </>
-      )}
-    </div>
-  );
-}
-
 export function DashboardOverlay() {
   const nodeId = useSyncExternalStore(dashboardStore.subscribe, dashboardStore.openNodeId);
   useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
@@ -261,28 +189,27 @@ export function DashboardOverlay() {
 
   const gridRef = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<string | null>(null);
-  const [edit, setEdit] = useState<EditState | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   // Each box's Filter, by name; the board starts unfiltered.
   const [queries, setQueries] = useState<Record<string, string>>({});
   // The content's motion plays inside this window only, so a chart rebuilt by a later recompute does not replay it.
   const [intro, setIntro] = useState(false);
-  const editing = !!edit;
   useEffect(() => {
-    if (!nodeId || editing) return;
+    if (!nodeId) return;
     setIntro(true);
     const t = setTimeout(() => setIntro(false), COUNT_MS + 250);
     return () => clearTimeout(t);
-  }, [nodeId, focus, editing]);
+  }, [nodeId, focus]);
 
-  useEffect(() => { setFocus(null); setEdit(null); setRenaming(null); setQueries({}); }, [nodeId]);
+  useEffect(() => { setFocus(null); setRenaming(null); setQueries({}); }, [nodeId]);
+  // Arranging runs on the live board: a draft shows while a pointer is down and lands as one commit.
+  const arrange = useBoardEditing(gridRef, node?.board ?? [], (next) => { if (node) void commitDashboardLayout(node, next); });
   useEscapeLayer(!!renaming, () => setRenaming(null));
   useEscapeLayer(!!focus, () => setFocus(null));
-  useEscapeLayer(!!edit, () => setEdit(null));
   useEscapeToClose(() => dashboardStore.close(), !!node);
   // A covered canvas stops painting, a drill-in's included.
   useCoversCanvas(!!node);
-  const hasGrid = !!node && !edit && !!node.layout.trim();
+  const hasGrid = !!node && node.board.length > 0;
   useEffect(() => (hasGrid && gridRef.current ? installTouchScrollChain(gridRef.current) : undefined), [hasGrid, node]);
   // On a phone the board opens under the app's accent bar, which stays: its height holds the notch inset, so it is measured.
   useEffect(() => {
@@ -295,9 +222,17 @@ export function DashboardOverlay() {
   }, [node]);
   if (!node) return null;
 
-  const placed = node.placements();
-  const cols = placed.length ? Math.max(...placed.map((p) => p.col + p.colSpan - 1)) : 1;
-  const rows = placed.length ? Math.max(...placed.map((p) => p.row + p.rowSpan - 1)) : 1;
+  const board: BoardLayout = arrange.shown;
+  // The handles show unless the board is locked or one box is shown alone; a phone stacks the boxes, so it has none.
+  const editable = !node.boardLocked && !focus;
+  function toggleLock() {
+    if (!node) return;
+    node.boardLocked = !node.boardLocked;
+    node.edited();
+    notifyGraphChanged();
+    cableValueStore.bump();
+  }
+  const names = node.refKeys();
   const mode = appThemeStore.getMode();
   const tint = (name: string): CSSProperties | undefined => {
     const slot = node.boxColors[name];
@@ -305,42 +240,18 @@ export function DashboardOverlay() {
   };
   const sourceOf = (name: string) => getOwningEditor(node.id)?.getConnections().find((c) => c.target === node.id && c.targetInput === name)?.source;
 
-  function startEdit() {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const snaps = new Map<string, Snapshot>();
-    grid.querySelectorAll<HTMLElement>(".dashboard-box[data-name]").forEach((el) => {
-      const value = el.querySelector<HTMLElement>(".dashboard-box__value");
-      if (value) snaps.set(el.dataset.name!, snapshotOf(value));
-    });
-    const rowHeight = Math.max(80, Math.floor((grid.clientHeight - GAP * 2 - GAP * (rows - 1)) / rows));
-    setFocus(null);
-    setEdit({ layout: placed.map((p) => ({ i: p.name, x: p.col - 1, y: p.row - 1, w: p.colSpan, h: p.rowSpan })), snaps, rowHeight, cols: Math.max(cols, 2) });
-  }
-
-  async function finishEdit() {
-    if (!edit || !node) return;
-    const byName = new Map(placed.map((p) => [p.name, p]));
-    const next: RecordPlacement[] = edit.layout.map((l) => ({
-      ...byName.get(l.i), name: l.i, row: l.y + 1, col: l.x + 1, rowSpan: l.h, colSpan: l.w,
-    }));
-    setEdit(null);
-    await commitDashboardLayout(node, writeRecordLayout(next));
-  }
-
-  /** A new name the layout can hold: not blank, not another box's, and free of the grammar's marks. */
+  /** A new name a box can take: not blank, and not another box's, ignoring case. */
   async function renameBox(from: string, raw: string) {
     setRenaming(null);
     const to = raw.trim();
-    if (!node || !to || to === from || to === "." || /[|*:\n]/.test(to) || to.startsWith("#")) return;
-    if (placed.some((p) => p.name !== from && p.name.toLowerCase() === to.toLowerCase())) return;
-    const next = placed.map((p) => (p.name === from ? { ...p, name: to } : p));
-    await commitDashboardLayout(node, writeRecordLayout(next), new Map([[to, from]]));
+    if (!node || !to || to === from) return;
+    if (names.some((n) => n !== from && n.toLowerCase() === to.toLowerCase())) return;
+    await commitDashboardLayout(node, withRename(board, from, to), new Map([[to, from]]));
   }
 
   async function removeBox(name: string) {
     if (!node) return;
-    await commitDashboardLayout(node, writeRecordLayout(placed.filter((p) => p.name !== name)));
+    await commitDashboardLayout(node, withoutBox(board, name));
   }
 
   function setColor(name: string, slot: string | null) {
@@ -361,142 +272,133 @@ export function DashboardOverlay() {
     cableValueStore.bump();
   }
 
+  const half = focus ? new Set<string>() : halfWidth(names, (n) => isCompact(node.refValue(n)));
 
-  const shown = focus ? placed.filter((p) => p.name === focus) : placed;
-  // A Controls panel is a strip, not a figure to fill: its box, and a row of nothing but such boxes, take its height.
-  const fitsContent = (name: string) => { const v = node?.refValue(name); return isChartValue(v) && v.op === "controls"; };
-  const half = focus ? new Set<string>() : halfWidth(shown.map((p) => p.name), (n) => isCompact(node.refValue(n)));
+  /** One box: its label row (name, Filter, menu) over its value, at its own height or its kind's. */
+  const renderBox = (name: string, h: number | undefined, last: boolean) => {
+    const source = sourceOf(name);
+    const value = node.refValue(name);
+    const kind = boxKind(value);
+    const asCards = !!node.boxViews[name] && isFrameValue(value);
+    const filterKind = boxFilterKind(value, source);
+    const query = filterKind ? queries[name] ?? "" : "";
+    const setQuery = (q: string) => setQueries((all) => ({ ...all, [name]: q }));
+    const sized = focus ? undefined : h;
+    return (
+      <section
+        key={name}
+        data-name={name}
+        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
+        style={{ ...(sized ? { height: sized } : null), ...tint(name) }}
+      >
+        <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, .dashboard-box__grip")) setFocus(focus ? null : name); }}>
+          {editable && (
+            <span className="dashboard-box__grip" title="Move box" onPointerDown={(e) => arrange.grip(name, e)}><GripIcon size={14} /></span>
+          )}
+          {renaming === name ? (
+            <input
+              className="dashboard-box__rename"
+              defaultValue={name}
+              autoFocus
+              spellCheck={false}
+              aria-label="Box name"
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => { if (isEnter(e)) e.currentTarget.blur(); }}
+              onBlur={(e) => { if (renaming === name) void renameBox(name, e.currentTarget.value); }}
+            />
+          ) : <span className="dashboard-box__name">{name}</span>}
+          {filterKind && (
+            <SearchField
+              collapsible
+              within={BOX_NARROW}
+              className="dashboard-box__filter"
+              value={query}
+              onChange={setQuery}
+              placeholder="Filter"
+              label={filterKind === "records" ? "Filter records" : filterKind === "gantt" ? "Filter tasks" : "Filter rows"}
+              count={boxFilterCount(filterKind, value, query, source)}
+            />
+          )}
+          {filterKind === "records" && source && <RecordQuery sourceId={source} query={query} />}
+          <BoxMenu
+            color={node.boxColors[name]}
+            cards={asCards}
+            onCards={isFrameValue(value) ? () => toggleCards(name) : undefined}
+            expanded={focus === name}
+            onExpand={() => setFocus(focus === name ? null : name)}
+            onLocate={source ? () => { dashboardStore.close(); flyToNode(source); } : undefined}
+            onColor={(slot) => setColor(name, slot)}
+            onRename={() => setRenaming(name)}
+            onRemove={() => void removeBox(name)}
+          />
+        </div>
+        <div className="dashboard-box__value sol-md" style={typeof value === "string" ? { "--chars": value.length } as CSSProperties : undefined}>
+          {value === undefined
+            ? <span className="dashboard-box__hint">—</span>
+            : isSolError(value)
+              ? <BoxError err={value} />
+            : typeof value === "number"
+              ? <CountUp nodeId={node.id} refKey={name} value={value} />
+            : asCards && isFrameValue(value)
+              ? <FrameCards frame={value} query={query} />
+              : <InlineRefValue nodeId={node.id} refKey={name} rich fill query={filterKind === "records" ? undefined : query} />}
+        </div>
+        {editable && (
+          <div className="dashboard-box__edge" title="Box height"
+            onPointerDown={(e) => arrange.boxEdge(name, e)} onDoubleClick={() => arrange.boxEdgeReset(name)} />
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className={`dashboard-overlay${intro ? " dashboard-overlay--intro" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
+      {arrange.drag && <div className="dashboard-ghost" style={{ left: arrange.drag.x + 12, top: arrange.drag.y + 12 }}>{arrange.drag.name}</div>}
       <div className="report-header">
         <span className="report-title">
           {node.label?.trim() || "Dashboard"}
           {focus && <span className="dashboard-crumb"> › {focus}</span>}
         </span>
         <div className="report-header-actions">
-          {edit ? (
-            <>
-              <span className="dashboard-cols">
-                Columns
-                <button type="button" className="dashboard-step" aria-label="Fewer columns" disabled={edit.cols <= 1} onClick={() => setEdit({ ...edit, cols: edit.cols - 1 })}>−</button>
-                <span className="dashboard-cols__n">{edit.cols}</span>
-                <button type="button" className="dashboard-step" aria-label="More columns" disabled={edit.cols >= 12} onClick={() => setEdit({ ...edit, cols: edit.cols + 1 })}>+</button>
-              </span>
-              <button type="button" className="report-embed-btn" onClick={() => setEdit(null)}>Cancel</button>
-              <button type="button" className="report-embed-btn dashboard-done" onClick={() => void finishEdit()}>Done</button>
-            </>
-          ) : (
-            <>
-              {focus && (
-                <button type="button" className="report-close" onClick={() => setFocus(null)} title="Back to the board (Esc)" aria-label="Back to the board">
-                  <Minimize2Icon size={16} />
-                </button>
-              )}
-              <button type="button" className="report-close" onClick={() => void refreshAllConnections()} title="Refresh all connections" aria-label="Refresh all connections">
-                <RefreshIcon size={14} />
-              </button>
-              {placed.length > 0 && !focus && (
-                <button type="button" className="report-embed-btn dashboard-edit-btn" onClick={startEdit}>
-                  <PencilIcon size={12} />Edit Layout
-                </button>
-              )}
-            </>
+          {focus && (
+            <button type="button" className="report-close" onClick={() => setFocus(null)} title="Back to the board (Esc)" aria-label="Back to the board">
+              <Minimize2Icon size={16} />
+            </button>
           )}
+          {!focus && board.length > 0 && (
+            <button type="button" className={`report-close dashboard-lock${node.boardLocked ? " dashboard-lock--on" : ""}`} onClick={toggleLock}
+              title={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-label={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-pressed={node.boardLocked}>
+              {node.boardLocked ? <LockIcon size={14} /> : <UnlockIcon size={14} />}
+            </button>
+          )}
+          <button type="button" className="report-close" onClick={() => void refreshAllConnections()} title="Refresh all connections" aria-label="Refresh all connections">
+            <RefreshIcon size={14} />
+          </button>
           <button className="report-close" onClick={() => dashboardStore.close()} title="Close (Esc)" aria-label="Close">
             <CloseIcon size={16} />
           </button>
         </div>
       </div>
-      {edit ? (
-        <EditGrid
-          edit={edit}
-          setEdit={setEdit}
-          box={(name) => (
-            <section key={name} className={`dashboard-box dashboard-box--edit${node.boxColors[name] ? " dashboard-box--tinted" : ""}`} style={tint(name)}>
-              <div className="dashboard-box__label"><GripIcon size={14} />{name}</div>
-              <FrozenBox snap={edit.snaps.get(name)} />
-            </section>
-          )}
-        />
-      ) : placed.length > 0 ? (
-        <div
-          ref={gridRef}
-          className="dashboard-grid"
-          style={{
-            gridTemplateColumns: focus ? "minmax(0, 1fr)" : `repeat(${cols}, minmax(0, 1fr))`,
-            ...(focus ? null : { gridTemplateRows: rowTracks(shown, fitsContent) }),
-          }}
-        >
-          {shown.map((p) => {
-            const source = sourceOf(p.name);
-            const value = node.refValue(p.name);
-            const asCards = !!node.boxViews[p.name] && isFrameValue(value);
-            const filterKind = boxFilterKind(value, source);
-            const query = filterKind ? queries[p.name] ?? "" : "";
-            const setQuery = (q: string) => setQueries((all) => ({ ...all, [p.name]: q }));
-            return (
-              <section
-                key={p.name}
-                data-name={p.name}
-                className={`dashboard-box${node.boxColors[p.name] ? " dashboard-box--tinted" : ""}${half.has(p.name) ? " dashboard-box--half" : ""}${!focus && fitsContent(p.name) ? " dashboard-box--fit" : ""}`}
-                style={{ ...(focus ? { gridRow: "1 / -1", gridColumn: "1" } : { gridRow: `${p.row} / span ${p.rowSpan}`, gridColumn: `${p.col} / span ${p.colSpan}` }), ...tint(p.name) }}
-              >
-                <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input")) setFocus(focus ? null : p.name); }}>
-                  {renaming === p.name ? (
-                    <input
-                      className="dashboard-box__rename"
-                      defaultValue={p.name}
-                      autoFocus
-                      spellCheck={false}
-                      aria-label="Box name"
-                      onFocus={(e) => e.currentTarget.select()}
-                      onKeyDown={(e) => { if (isEnter(e)) e.currentTarget.blur(); }}
-                      onBlur={(e) => { if (renaming === p.name) void renameBox(p.name, e.currentTarget.value); }}
-                    />
-                  ) : <span className="dashboard-box__name">{p.name}</span>}
-                  {filterKind && (
-                    <SearchField
-                      collapsible
-                      within={BOX_NARROW}
-                      className="dashboard-box__filter"
-                      value={query}
-                      onChange={setQuery}
-                      placeholder="Filter"
-                      label={filterKind === "records" ? "Filter records" : filterKind === "gantt" ? "Filter tasks" : "Filter rows"}
-                      count={boxFilterCount(filterKind, value, query, source)}
-                    />
-                  )}
-                  {filterKind === "records" && source && <RecordQuery sourceId={source} query={query} />}
-                  <BoxMenu
-                    color={node.boxColors[p.name]}
-                    cards={asCards}
-                    onCards={isFrameValue(value) ? () => toggleCards(p.name) : undefined}
-                    expanded={focus === p.name}
-                    onExpand={() => setFocus(focus === p.name ? null : p.name)}
-                    onLocate={source ? () => { dashboardStore.close(); flyToNode(source); } : undefined}
-                    onColor={(slot) => setColor(p.name, slot)}
-                    onRename={() => setRenaming(p.name)}
-                    onRemove={() => void removeBox(p.name)}
-                  />
-                </div>
-                <div className="dashboard-box__value sol-md" style={typeof value === "string" ? { "--chars": value.length } as CSSProperties : undefined}>
-                  {value === undefined
-                    ? <span className="dashboard-box__hint">{p.hint || "—"}</span>
-                    : isSolError(value)
-                      ? <BoxError err={value} />
-                    : typeof value === "number"
-                      ? <CountUp nodeId={node.id} refKey={p.name} value={value} />
-                    : asCards && isFrameValue(value)
-                      ? <FrameCards frame={value} query={query} />
-                      : <InlineRefValue nodeId={node.id} refKey={p.name} rich fill query={filterKind === "records" ? undefined : query} />}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+      {board.length === 0 ? (
+        <div className="dashboard-empty">No boxes yet</div>
+      ) : focus ? (
+        <div ref={gridRef} className="dashboard-board dashboard-board--focus">{renderBox(focus, undefined, true)}</div>
       ) : (
-        <div className="dashboard-empty">Empty layout</div>
+        <div ref={gridRef} className={`dashboard-board${editable ? " dashboard-board--editable" : ""}`}>
+          {board.map((row, ri) => (
+            <div key={ri} className="dashboard-row">
+              {row.cols.map((col, ci) => (
+                <div key={ci} className="dashboard-col" style={{ flexGrow: col.w }}>
+                  {col.boxes.map((b, bi) => renderBox(b.name, b.h, bi === col.boxes.length - 1))}
+                  {editable && ci < row.cols.length - 1 && (
+                    <div className="dashboard-col__edge" title="Column width" onPointerDown={(e) => arrange.colEdge(ri, ci, e)} />
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+          {arrange.drag?.marker && <div className="dashboard-drop" style={arrange.drag.marker} />}
+        </div>
       )}
     </div>
   );
