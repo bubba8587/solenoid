@@ -105,6 +105,7 @@ const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "
 const OVERLAY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize"];
 const STAT_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize"];
+const WATERFALL_KEYS: readonly ChartBuilderKey[] = [...STAT_KEYS, "facet", "wrap"];
 const GANTT_TIMELINE_KEYS: readonly ChartBuilderKey[] =
   ["title", "fontsize", "zoom", "tiers", "layout", "fit", "critical", "baseline", "arrows", "today", "status", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "group_by", "week", "fiscal_start"];
 const GANTT_CALENDAR_KEYS: readonly ChartBuilderKey[] =
@@ -136,7 +137,7 @@ export const CHART_BUILDER_TARGETS: Record<ChartTargetId, { label: string; group
   scale:     { label: "Gauge",            group: "Figures",      op: "scale", keys: STAT_KEYS },
   proportion: { label: "Proportion",      group: "Figures",      op: "proportion", keys: STAT_KEYS },
   sankey:    { label: "Sankey",           group: "Figures",      op: "sankey", keys: STAT_KEYS },
-  waterfall: { label: "Waterfall",        group: "Figures",      op: "waterfall", keys: STAT_KEYS },
+  waterfall: { label: "Waterfall",        group: "Figures",      op: "waterfall", keys: WATERFALL_KEYS },
   candle:    { label: "Candlestick",      group: "Figures",      op: "candle", keys: STAT_KEYS },
   boxplot:   { label: "Boxplot",          group: "Figures",      op: "boxplot", keys: STAT_KEYS },
   calheat:   { label: "Calendar Heatmap", group: "Figures",      op: "calheat", keys: CALHEAT_KEYS },

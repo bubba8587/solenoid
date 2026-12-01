@@ -327,7 +327,7 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
   const xyPad = (r: [number, number]): [number, number] => { const d = (r[1] - r[0]) / 20; return [r[0] - d, r[1] + d]; };
   // Each shared range rounded out to its round step, so every panel's axis ends on a tick of its own.
   const nice = (r: [number, number]) => niceBounds(r[0], r[1]);
-  const xy = payload.panels.some((p) => p.payload);
+  const xy = payload.panels.some((p) => p.payload?.kind === "xy");
   const yr = payload.range && nice(xy ? xyPad(payload.range) : payload.range);
   const xr = payload.xrange ? nice(xyPad(payload.xrange)) : undefined;
   return (
@@ -341,7 +341,8 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
           fontScale={fontScale}
           value={{
             ...value,
-            payload: p.payload,
+            // A bridge takes the span every panel's running totals share.
+            payload: p.payload?.kind === "waterfall" && payload.range ? { ...p.payload, range: payload.range } : p.payload,
             values: p.values ?? null,
             labels: p.labels,
             series: p.series,

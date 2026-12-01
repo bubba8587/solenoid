@@ -102,7 +102,7 @@ function drawWaterfall(canvas: HTMLCanvasElement, p: WaterfallPayload, W: number
   }
   if (p.total) bars.push({ name: "Total", a: 0, b: cum, kind: "total" });
 
-  let lo = 0, hi = 0;
+  let lo = p.range?.[0] ?? 0, hi = p.range?.[1] ?? 0;
   for (const b of bars) { if (b.kind !== "gap") { lo = Math.min(lo, b.a, b.b); hi = Math.max(hi, b.a, b.b); } }
   [lo, hi] = span(lo, hi);
   const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);

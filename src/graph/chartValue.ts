@@ -55,6 +55,8 @@ export interface WaterfallPayload {
   names: string[];
   values: (number | null)[];
   total: boolean;
+  /** A span the scale takes in, so small multiples share one ([[chart-figures#Chart]] facet). */
+  range?: [number, number];
 }
 export interface CandlePayload {
   kind: "candle";
@@ -266,7 +268,7 @@ export interface FacetPayload {
   kind: "facet";
   by: string;
   /** A category chart's panel carries its values, labels and series; an XY plot's panel carries its own `xy` payload. */
-  panels: { title: string; values?: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[]; payload?: XYPayload }[];
+  panels: { title: string; values?: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[]; payload?: XYPayload | WaterfallPayload }[];
   /** The value range every panel shares, zero included on a category chart; on an XY plot, the y range of every point. */
   range?: [number, number];
   /** An XY plot's x range every panel shares; absent on a categorical x. */

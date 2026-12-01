@@ -2333,11 +2333,58 @@ fn surface(c: &mut Call) -> Answer {
 fn waterfall(c: &mut Call) -> Answer {
     let frame = first(c, "frame");
     let cols = frame_columns(&frame);
+    let opts = read_options(c)?;
+    if let Some(by) = opts.get("facet").and_then(Json::as_str).map(str::to_string) {
+        return match waterfall_facet(cols, &by) {
+            Ok((facet, values)) => figure(c, "waterfall", values, Json::Object(facet), opts, "Waterfall"),
+            Err(e) => {
+                c.show("chartOptions", whole(Json::Object(opts)));
+                Ok(vec![("chart".into(), Cv::from(e))])
+            }
+        };
+    }
     let names = col_strings(cols.first());
     let values = col_numbers(cols.get(1));
-    let opts = read_options(c)?;
     let payload = json!({ "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true });
     figure(c, "waterfall", known(&values), payload, opts, "Waterfall")
+}
+
+/// A bridge per group of the facet column: each group's rows read as the whole table would be (its first other
+/// column the steps, its second the amounts), every panel on the span of all their running totals so the bridges
+/// compare. Answers the facet payload and the first panel's amounts.
+fn waterfall_facet(cols: &[Column], by: &str) -> Result<(Obj, Json), V> {
+    let (fi, groups) = facet_groups(cols, by)?;
+    let rest: Vec<&Column> = cols.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, k)| k).collect();
+    let (mut lo, mut hi) = (0.0f64, 0.0f64);
+    let mut panels = Vec::with_capacity(groups.len());
+    let mut first = None;
+    for (key, rs) in &groups {
+        let sub = |k: Option<&&Column>| {
+            k.map(|k| Column { values: rs.iter().map(|&r| cell(k, r)).collect(), raw: None, ..(*k).clone() })
+        };
+        let (n, v) = (sub(rest.first()), sub(rest.get(1)));
+        let names = col_strings(n.as_ref());
+        let values = col_numbers(v.as_ref());
+        let mut cum = 0.0;
+        for x in values.iter().flatten() {
+            cum += x;
+            lo = lo.min(cum);
+            hi = hi.max(cum);
+        }
+        first.get_or_insert_with(|| known(&values));
+        panels.push(json!({
+            "title": key,
+            "payload": { "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true },
+        }));
+    }
+    let mut facet = Obj::new();
+    facet.insert("kind".into(), Json::String("facet".into()));
+    facet.insert("by".into(), Json::String(by.to_string()));
+    facet.insert("panels".into(), Json::Array(panels));
+    if hi > lo {
+        facet.insert("range".into(), json!([jn(lo), jn(hi)]));
+    }
+    Ok((facet, first.unwrap_or_else(|| Json::Array(Vec::new()))))
 }
 
 /// The `p` quantile of sorted numbers, interpolated linearly.

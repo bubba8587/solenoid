@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import {
   SparklineNode, ChartNode, MermaidNode, GaugeNode, ChartBuilderNode, SurfaceNode,
   BoxplotNode, CalendarHeatmapNode, ProportionNode, 
-  HistogramNode, KpiNode,
+  HistogramNode, KpiNode, WaterfallNode,
   RecordNode, CardsNode, parseRecordLayout, recordImageSrc,
 } from "../../../src/graph/nodes/visual";
 import { CHART_BUILDER_FIELDS } from "../../../src/graph/nodes/visual";
@@ -940,5 +940,25 @@ describe("an XY plot in small multiples", () => {
     const frame: FrameValue = { __frame: true, columns: [{ name: "x", type: "number", values: [1, 2] }, { name: "y", type: "number", values: [3, 4] }] };
     const ch = draw(new ChartNode({ op: "scatter" }), { values: [frame], options: ["facet=Nope"] }).chart as unknown;
     expect(isSolError(ch) && ch.code).toBe("#REF!");
+  });
+});
+
+describe("a Waterfall in small multiples", () => {
+  it("draws a bridge per group on the span of every group's running totals", () => {
+    const frame: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Project", type: "string", values: ["A", "A", "B", "B"] },
+        { name: "Phase", type: "string", values: ["Build", "Credit", "Build", "Credit"] },
+        { name: "Cost", type: "number", values: [10, -4, 30, -1] },
+      ],
+    };
+    const n = new WaterfallNode();
+    const ch = n.data({ frame: [frame], options: ["facet=Project"] } as never).chart as ChartValue;
+    const p = ch.payload as unknown as { kind: string; range: number[]; panels: { title: string; payload: { names: string[]; values: number[] } }[] };
+    expect(p.kind).toBe("facet");
+    expect(p.panels.map((q) => q.title)).toEqual(["A", "B"]);
+    expect(p.panels[1].payload).toMatchObject({ names: ["Build", "Credit"], values: [30, -1] });
+    expect(p.range).toEqual([0, 30]);
   });
 });
