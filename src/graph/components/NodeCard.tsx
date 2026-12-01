@@ -11,6 +11,7 @@ import { groupMembershipStore } from "../groupMembership";
 import { appThemeStore } from "../appTheme";
 import { themeAccent, darkenAccent, contrastInk } from "../palette";
 import { measureThenWrite, observeResize } from "./layoutBatch";
+import { socketMoved } from "../flow/remeasure";
 
 // Under this many px a header pointer is a tap, not a drag; shared with the title label.
 export const HEADER_TAP_SLOP = 4;
@@ -181,8 +182,12 @@ export function NodeCard({ selected, node, className, accentOverride, collapsibl
     measureThenWrite(ref, readOutputSocketTop, (top) => {
       const el = ref.current;
       if (!el || top === undefined) return;
+      const next = top === null ? "" : `${top}px`;
+      if (el.style.getPropertyValue("--out-socket-top") === next) return;
       if (top === null) el.style.removeProperty("--out-socket-top");
-      else el.style.setProperty("--out-socket-top", `${top}px`);
+      else el.style.setProperty("--out-socket-top", next);
+      // The card's own output sockets ride this var: their cables re-anchor (a fold above the table moves them, the card's size may not).
+      if (node) socketMoved(node.id);
     });
   }
   // After every commit, which also covers the collapse toggle's re-layout.

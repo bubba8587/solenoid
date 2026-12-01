@@ -113,12 +113,14 @@ export function PortSockets({
   node,
   emit,
   side,
+  skip,
 }: {
   node: ShellNode;
   emit: Emit;
   side: "input" | "output";
+  skip?: readonly string[];
 }) {
-  const ports = Object.entries(side === "input" ? node.inputs : node.outputs);
+  const ports = Object.entries(side === "input" ? node.inputs : node.outputs).filter(([key]) => !skip?.includes(key));
   return (
     <>
       {ports.map(([key, port]) =>
@@ -277,7 +279,8 @@ export function NodeShell({
   leading?: ReactNode;
   cornerBadge?: ReactNode;
   labelPlaceholder?: string;
-  hideOutputSockets?: boolean;
+  /** True hides every output socket the shell would place; a list hides just those keys (the card places them on rows). */
+  hideOutputSockets?: boolean | readonly string[];
   collapsible?: boolean;
   squareCollapse?: boolean;
   /** Collapsed, the card is its value cell alone (`CollapsedCell`, which the card renders while collapsed): a square
@@ -391,7 +394,7 @@ export function NodeShell({
         <CommentIndicator nodeId={node.id} />
         <div className="solenoid-node__content">
           {leading}
-          {!hideOutputSockets && <PortSockets node={node} emit={emit} side="output" />}
+          {hideOutputSockets !== true && <PortSockets node={node} emit={emit} side="output" skip={hideOutputSockets || undefined} />}
           <div
             ref={bodyRef}
             className={[
