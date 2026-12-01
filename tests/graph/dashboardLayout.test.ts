@@ -1,7 +1,7 @@
 // [[C100]] chartIsAValue: a Dashboard's rows, columns and stacks.
 import { describe, it, expect } from "vitest";
 import {
-  appendBox, boardNames, locate, moveBox, readBoard, removeBox, renameBox, setBoxHeight, setColWidths, setRowHeight, MIN_BOX_H,
+  appendBox, boardNames, linkBox, linkedWith, locate, moveBox, readBoard, removeBox, renameBox, setBoxHeight, setColWidths, MIN_BOX_H,
   type BoardLayout,
 } from "../../src/graph/dashboardLayout";
 
@@ -56,12 +56,38 @@ describe("a board's layout", () => {
     expect(setColWidths(base(), 1, [1, 3])[1].cols.map((c) => c.w)).toEqual([1, 3]);
   });
 
-  it("a row's height is set with a floor, cleared, read from a save, and kept through a move within the board", () => {
-    expect(setRowHeight(base(), 1, 40)[1].h).toBe(MIN_BOX_H);
-    expect(setRowHeight(setRowHeight(base(), 1, 300), 1, undefined)[1].h).toBeUndefined();
-    expect(readBoard([{ h: 240, cols: [{ w: 1, boxes: [{ name: "A" }] }] }, { h: 5, cols: [{ w: 1, boxes: [{ name: "B" }] }] }]).map((r) => r.h))
-      .toEqual([240, undefined]);
-    expect(moveBox(setRowHeight(base(), 1, 300), "A", { kind: "stack", row: 1, col: 0, at: 0 }).map((r) => r.h)).toEqual([undefined, 300]);
+  it("a linked box takes its target's link and height, and a height set on one sets them all", () => {
+    const b = linkBox(base(), "D", "C", 200);
+    expect(linkedWith(b, "C")).toEqual(["C", "D"]);
+    expect([b[1].cols[0].boxes[0].h, b[1].cols[1].boxes[0].h]).toEqual([200, 200]);
+    const c = setBoxHeight(b, "C", 260);
+    expect([c[1].cols[0].boxes[0].h, c[1].cols[1].boxes[0].h]).toEqual([260, 260]);
+    expect(linkedWith(c, "E")).toEqual(["E"]);
+  });
+
+  it("a box links only within its row, and leaves its old link for a new one", () => {
+    expect(linkedWith(linkBox(base(), "A", "C", 200), "A")).toEqual(["A"]);
+    const b = linkBox(linkBox(base(), "D", "C", 200), "D", "E", 120);
+    expect(linkedWith(b, "C")).toEqual(["C"]);
+    expect(linkedWith(b, "D")).toEqual(["D", "E"]);
+  });
+
+  it("clearing a height unlinks, and a link left with one box, or moved away, goes", () => {
+    const b = linkBox(base(), "D", "C", 200);
+    const cleared = setBoxHeight(b, "D", undefined);
+    expect(cleared[1].cols[1].boxes[0]).toEqual({ name: "D" });
+    expect(cleared[1].cols[0].boxes[0]).toEqual({ name: "C", h: 200 });
+    expect(removeBox(b, "D")[1].cols[0].boxes[0]).toEqual({ name: "C", h: 200 });
+    expect(linkedWith(moveBox(b, "D", { kind: "row", at: 0 }), "C")).toEqual(["C"]);
+  });
+
+  it("a save's links hold only between boxes of one row, sharing the first one's height", () => {
+    const read = readBoard([
+      { cols: [{ w: 1, boxes: [{ name: "A", h: 200, link: 1 }] }, { w: 1, boxes: [{ name: "B", h: 300, link: 1 }] }] },
+      { cols: [{ w: 1, boxes: [{ name: "C", h: 200, link: 2 }, { name: "D", link: 1.5 }] }] },
+    ]);
+    expect(read[0].cols.map((c) => c.boxes[0])).toEqual([{ name: "A", h: 200, link: 1 }, { name: "B", h: 200, link: 1 }]);
+    expect(read[1].cols[0].boxes).toEqual([{ name: "C", h: 200 }, { name: "D" }]);
   });
 
   it("no operation changes the layout it was given", () => {
@@ -72,7 +98,7 @@ describe("a board's layout", () => {
     renameBox(b, "B", "X");
     setBoxHeight(b, "A", 200);
     setColWidths(b, 0, [3, 1]);
-    setRowHeight(b, 0, 300);
+    linkBox(b, "A", "B", 300);
     expect(JSON.stringify(b)).toBe(before);
   });
 });

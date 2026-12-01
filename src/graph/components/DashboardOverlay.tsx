@@ -299,8 +299,7 @@ export function DashboardOverlay() {
   const half = focus ? new Set<string>() : halfWidth(names, (n) => isCompact(node.refValue(n)));
 
   /** One box: its label row (name, Filter, menu) over its value, at its own height or its kind's. */
-  /** `rowSized`: the box is its column's last in a row a person set the height of, so it fills down to that row's bottom. */
-  const renderBox = (name: string, h: number | undefined, last: boolean, rowSized = false) => {
+  const renderBox = (name: string, h: number | undefined, last: boolean) => {
     const source = sourceOf(name);
     const value = node.refValue(name);
     const kind = boxKind(value);
@@ -308,14 +307,14 @@ export function DashboardOverlay() {
     const filterKind = boxFilterKind(value, source);
     const query = filterKind ? queries[name] ?? "" : "";
     const setQuery = (q: string) => setQueries((all) => ({ ...all, [name]: q }));
-    // A column's last box fills to its row's bottom, so it takes no height of its own.
-    const sized = focus || last ? undefined : h;
+    const sized = focus ? undefined : h;
+    const edge = arrange.edge;
     const style: BoxStyle = node.boxStyles[name] ?? {};
     return (
       <section
         key={name}
         data-name={name}
-        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized || rowSized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
+        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${edge?.lit.includes(name) ? " dashboard-box--edge-lit" : ""}${edge?.snap === name ? " dashboard-box--edge-snap" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
         style={{ ...(sized ? { height: sized } : null), ...tint(name) }}
       >
         <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, .dashboard-box__grip")) setFocus(focus ? null : name); }}>
@@ -415,10 +414,10 @@ export function DashboardOverlay() {
       ) : (
         <div ref={gridRef} className={`dashboard-board${editable ? " dashboard-board--editable" : ""}`}>
           {board.map((row, ri) => (
-            <div key={ri} className={`dashboard-row${row.h ? " dashboard-row--sized" : ""}`} style={row.h ? { height: row.h } : undefined}>
+            <div key={ri} className="dashboard-row">
               {row.cols.map((col, ci) => (
                 <div key={ci} className="dashboard-col" style={{ flexGrow: col.w }}>
-                  {col.boxes.map((b, bi) => renderBox(b.name, b.h, bi === col.boxes.length - 1, !!row.h))}
+                  {col.boxes.map((b, bi) => renderBox(b.name, b.h, bi === col.boxes.length - 1))}
                   {editable && ci < row.cols.length - 1 && (
                     <div className="dashboard-col__edge" title="Column width" onPointerDown={(e) => arrange.colEdge(ri, ci, e)} />
                   )}

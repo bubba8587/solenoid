@@ -39,8 +39,6 @@ specific item.
 - **Axis ticks wrapped early on every recharts chart**: recharts measures a tick by its `style` to decide where to
   wrap, and the ticks gave their size only as an attribute, so a 9 px label was measured at the body's size (`Tier 2`
   broke in two beside a one-line `Tier 1`). The tick style now carries the size (`chartRender.tsx`, `AXIS`).
-- **A board row is 160 px at least**; a chart with a title and a legend wants two layout lines, which is the layout's
-  job (the Store Openings board's chart rows now span two).
 - **Value labels on bars** (`annot` on Column and Bar, Value labels in the Chart Builder's Values section): each bar's
   value past its end, in the value axis's padding so the longest bar's label clears the category axis. Off by default
   there, so saved charts draw as before.
@@ -51,7 +49,9 @@ specific item.
 - **Dashboards are laid out as rows, columns and stacks** (author 2026-12-01: the layout text and the grid editor
   were both clumsy, so both went). `board` replaces `layout`; heights come from content by kind (tile, figure, stack,
   flow) unless a box is sized; arranging is live on the board (a grip, a column edge, a box's bottom edge, a lock), each
-  change one undo step. react-grid-layout and `writeRecordLayout` are gone; the seed and the benches were converted
+  change one undo step, none for a change that changes nothing. Each box resizes on its own; its edge slid sideways
+  over a neighbor snaps to that box's height and links the two, a nudge sideways within its own column unlinks it
+  (author 2026-12-01, after a row-height model where one box's edge moved the whole row felt wrong). react-grid-layout and `writeRecordLayout` are gone; the seed and the benches were converted
   once by a script cutting each old grid into rows, then columns, then stacks.
 - **Controls grow a Range filter** (From/To over a number or date column, either end open) and **Clear Filters**
   (shown while any filter narrows; choices keep their picks). The popup's sections read Filters and Choices.

@@ -429,7 +429,9 @@ A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that show
 
 The board is rows; a row splits into columns by width; a column stacks its boxes (`dashboardLayout.ts`). It is saved as
 `board`, a list of rows `{cols}`, each column `{w, boxes}` with `w` its width as a weight against the row's other
-columns, each box `{name, h?}` with `name` the input it draws and `h` a height a person set, in px. Two boxes side by
+columns, each box `{name, h?, link?}` with `name` the input it draws, `h` a height a person set, in px, and `link` a number the
+boxes of one row whose heights move together share (two or more boxes, one height; a link that doesn't hold is dropped
+on reading). Two boxes side by
 side are two columns of a row; a tall box beside three short ones is a row of two columns, the second a stack. It
 replaced a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than the
 layout people know from documents and notebooks), so there is no layout field on the card and no layout text anywhere.
@@ -464,7 +466,7 @@ Every box is one `trueany` input named exactly as the box is, spaces included, i
 
 `DashboardOverlay.tsx`, with its open state in `dashboardStore.ts`. It covers the canvas between `--chrome-top` and `--chrome-bottom` (on mobile, everything under the accent bar, measured into `--dash-top` since the bar holds the notch inset; the bar keeps its logo and hides its document switcher, which would open under the board), and the canvas under it stops painting while it is open (`useCoversCanvas`, `html.sol-canvas-covered`, [[html-in-canvas#The GPU texture budget]]), a drill-in's included. In dark mode its ground sits 65% of the way from the canvas color to the box surface, so boxes do not stand out as hard as cards on the canvas. The header carries the board's title (and the expanded box's name after it), Refresh All Connections (`refreshAllConnections`, the top bar's command), Edit Layout, and Close. Esc closes, after first closing an open menu, rename, expanded box or edit.
 
-**Heights come from content; a row ends on one line.** A column's last box always fills down to its row's bottom, so boxes side by side end together. A row nobody sized is as tall as its tallest column, the last box of each shorter column stretching to meet it. A row a person sized (`h` on the row) is that tall, every column's last box filling what its column has left of it, never under 80 px; it grows past its height only when a stack can't fit. A box above the last in its stack takes the height a person set (`h` on the box), else its kind's; a column's last box has no height of its own. A box takes its kind's height (`boxKind`): a **tile** (a number, a short text, an error, a KPI card or a gauge) is 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) is 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) is 420 px and scrolls; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the rows and columns dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
+**Heights come from content; a row ends on one line unless a person sized it otherwise.** A row is as tall as its tallest column. A column's last box nobody sized fills down to the row's bottom, so boxes side by side end together; a box a person sized (`h`) keeps that height wherever it sits, so a column whose last box is sized may end short of its neighbors (author 2026-12-01: boxes side by side may differ in height, and match only when linked). Every other box takes its kind's height. A box takes its kind's height (`boxKind`): a **tile** (a number, a short text, an error, a KPI card or a gauge) is 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) is 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) is 420 px and scrolls; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the rows and columns dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
 
 ### A box
 
@@ -525,21 +527,26 @@ The board is arranged where it is read, live: every box keeps drawing its value 
   with its name follows the pointer and the box dims. A row's top or bottom edge (14 px into it, or the gap beyond) drops
   the box as a new row there, so a new row needn't be aimed at the thin gap. Over another box, its outer fifths drop the
   box beside it as a new column of that row and its middle drops it into that column's stack, above or below; off every
-  box, the gap between rows makes a new row and a gap between columns a new column (`dropAt`). An accent bar marks the place. Near the
-  board's top or bottom edge the board scrolls. Letting go commits; Escape or a cancelled pointer drops the move. A new
+  box, the gap between rows makes a new row and a gap between columns a new column (`dropAt`). An accent bar marks the place. Letting go commits; Escape or a cancelled pointer drops the move. A new
   column takes the width the box had when it moves within its own row, else the average of the row it joins, so the
   other columns keep their proportions.
 - **Sharing a row's width.** The gap right of each column but the last is a handle: dragging it shares the width of
   that column and the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px.
-- **Setting a height.** A box's bottom edge is a handle. On a column's last box it sets the row's height, so every
-  box beside it ends on the same line (author 2026-12-01: side-by-side boxes must be able to match), never lower than
-  the row's tallest stack needs with 80 px for its last box; on a box above the last it sets that box's own height,
-  never under 80 px, the box below taking up the difference. A double-click clears the height it sets: the row's, or
-  the box's.
+- **Setting a height.** A box's bottom edge is a handle, lit while it's dragged along with every edge that moves with
+  it. Straight up or down it sets the box's height, never under 80 px, and its linked boxes' with it; nothing else
+  moves. Slid sideways over another column of its row it snaps to the height of the box there whose bottom is nearest
+  the pointer, that box's edge shown solid, and letting go links the two (author 2026-12-01: snapping a box to its
+  neighbor syncs their heights from then on, a sideways nudge unsnaps it). A box already linked leaves its link for the
+  new one. Slid more than 36 px sideways within its own column it lets go of its link and its height, back to its
+  kind's (a column's last box filling the row again). A double-click does the same. A link holds within a row: a box
+  moved elsewhere leaves it, and a link left with one box goes.
 - **The lock.** A lock in the board's header (saved as `boardLocked`) hides every handle, for a board that is read
   rather than arranged. Arranging is off while one box is shown alone, and on a phone, where the boxes stack.
 
-Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go.
+Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it
+changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. A grip picks
+its box up only once the pointer has moved 6 px, so a click moves nothing. Every drag scrolls the board near its top or
+bottom edge.
 
 ### Undo
 

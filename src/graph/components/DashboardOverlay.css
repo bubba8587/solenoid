@@ -72,7 +72,9 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   border-radius: 4px;
   z-index: 1;
 }
-.dashboard-box__edge:hover, .dashboard-col__edge:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dashboard-box__edge:hover, .dashboard-col__edge:hover, .dashboard-box--edge-lit > .dashboard-box__edge { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* While an edge is dragged, its box's edge and every edge moving with it light up; the edge it snaps to shows solid. */
+.dashboard-box--edge-snap > .dashboard-box__edge { background: var(--accent); }
 .dashboard-box--dragging { opacity: 0.45; }
 .dashboard-drop {
   position: absolute;
@@ -105,6 +107,7 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 .dashboard-board--focus > .dashboard-box { flex: 1 1 auto; min-height: 0; }
 
 .dashboard-box {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -141,13 +144,9 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: none; max-height: 480px; }
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
 .dashboard-box--sized { min-height: 0; }
-/* A column's last box fills down to its row's bottom, so boxes side by side end on one line: in a row nobody sized it
-   grows to the tallest column; in a sized row (its height set by dragging a last box's edge) every column's last box
-   fills what its column has left of that height, never under the floor, and the row grows past its height only when a
-   stack can't fit. */
-.dashboard-box--last { flex: 1 0 auto; }
-.dashboard-row--sized { min-height: min-content; }
-.dashboard-row--sized .dashboard-box--last { height: auto; flex: 1 1 0; min-height: 80px; }
+/* A column's last box nobody sized fills down to its row's bottom, so boxes side by side end on one line; a sized one
+   keeps its height, and its column may end short of its neighbors'. */
+.dashboard-box--last:not(.dashboard-box--sized) { flex: 1 0 auto; }
 
 .dashboard-box__value {
   flex: 1 1 auto;

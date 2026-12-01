@@ -1,11 +1,13 @@
 // [[C100]] chartIsAValue: moving and resizing a Dashboard's boxes in place, on the live board
 // ([[reports-and-notes#Dashboards]] § Arranging the board).
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { locate, moveBox, setBoxHeight, setColWidths, setRowHeight, MIN_BOX_H, type BoardDrop, type BoardLayout } from "../dashboardLayout";
+import { linkBox, linkedWith, locate, moveBox, setBoxHeight, setColWidths, MIN_BOX_H, type BoardDrop, type BoardLayout } from "../dashboardLayout";
 
 /** Where a drop marker draws, in the board's own coordinates (its scrolled content). */
 type Marker = { left: number; top: number; width: number; height: number };
 type Drag = { name: string; x: number; y: number; drop: BoardDrop | null; marker: Marker | null };
+/** A box's bottom edge being dragged: the boxes whose edges light up, and the one it snaps to, if any. */
+export type EdgeDrag = { name: string; lit: string[]; snap: string | null };
 
 /** A pointer this near a box's left or right edge, as a share of its width, drops beside it rather than into its stack. */
 const SIDE = 0.22;
@@ -13,8 +15,10 @@ const SIDE = 0.22;
 const ROW_EDGE = 14;
 /** A column boundary snaps to a twelfth of its row within this many pixels. */
 const SNAP_PX = 10;
-/** The gap between boxes in a column, as the board's CSS sets it. */
-const COL_GAP = 12;
+/** How far a grip moves before the box is picked up, so a click on it moves nothing. */
+const PICK_PX = 6;
+/** How far sideways within its own column a box's edge goes before it lets go of its height and its link. */
+const UNSNAP_PX = 36;
 /** The narrowest a column can be dragged. */
 const MIN_COL_PX = 120;
 
@@ -64,16 +68,31 @@ export function dropAt(board: BoardLayout, grid: HTMLElement, x: number, y: numb
 }
 
 /** The board's arranging: a box dragged by its grip, a column's edge, a box's bottom edge. Each change shows live as a
- *  draft and lands as one commit when the pointer lets go; Escape drops it. */
+ *  draft and lands as one commit when the pointer lets go, if it changed anything; Escape drops it. */
 export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>, board: BoardLayout, commit: (next: BoardLayout) => void) {
   const [draft, setDraft] = useState<BoardLayout | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [edge, setEdge] = useState<EdgeDrag | null>(null);
   const live = useRef<{ draft: BoardLayout | null; drag: Drag | null }>({ draft: null, drag: null });
   live.current = { draft, drag };
 
+  /** Near the board's top or bottom edge the board scrolls, so a drag reaches what's out of view. */
+  const autoscroll = (y: number) => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const g = grid.getBoundingClientRect();
+    if (y < g.top + 48) grid.scrollTop -= 14;
+    else if (y > g.bottom - 48) grid.scrollTop += 14;
+  };
+
+  /** A change lands only when it changes something, so a drop back where a box was leaves no undo step. */
+  const land = (next: BoardLayout | null) => {
+    if (next && JSON.stringify(next) !== JSON.stringify(board)) commit(next);
+  };
+
   const track = (move: (e: PointerEvent) => void, done: () => void) => {
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); document.body.classList.remove("dashboard-arranging"); done(); };
-    const cancel = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); document.body.classList.remove("dashboard-arranging"); setDraft(null); setDrag(null); };
+    const cancel = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); document.body.classList.remove("dashboard-arranging"); setDraft(null); setDrag(null); setEdge(null); };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
@@ -82,30 +101,30 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
 
   useEffect(() => {
     if (!drag && !draft) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setDraft(null); setDrag(null); } };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setDraft(null); setDrag(null); setEdge(null); } };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [drag, draft]);
 
-  /** A box picked up by its grip. */
+  /** A box picked up by its grip, once the pointer has moved a few pixels. */
   function grip(name: string, e: ReactPointerEvent) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setDrag({ name, x: e.clientX, y: e.clientY, drop: null, marker: null });
+    const [x0, y0] = [e.clientX, e.clientY];
+    let picked = false;
     track((m) => {
       const grid = gridRef.current;
       if (!grid) return;
-      // Near the board's top or bottom edge the board scrolls, so a box reaches a row out of view.
-      const g = grid.getBoundingClientRect();
-      if (m.clientY < g.top + 48) grid.scrollTop -= 14;
-      else if (m.clientY > g.bottom - 48) grid.scrollTop += 14;
+      if (!picked && Math.hypot(m.clientX - x0, m.clientY - y0) < PICK_PX) return;
+      picked = true;
+      autoscroll(m.clientY);
       const hit = dropAt(board, grid, m.clientX, m.clientY, name);
       setDrag({ name, x: m.clientX, y: m.clientY, drop: hit?.drop ?? null, marker: hit?.marker ?? null });
     }, () => {
       const d = live.current.drag;
       setDrag(null);
-      if (d?.drop) commit(moveBox(board, d.name, d.drop));
+      if (d?.drop) land(moveBox(board, d.name, d.drop));
     });
   }
 
@@ -133,16 +152,12 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       next[col] = (pair * leftPx) / pairPx;
       next[col + 1] = pair - next[col];
       setDraft(setColWidths(board, row, next));
-    }, () => {
-      const d = live.current.draft;
-      setDraft(null);
-      if (d) commit(d);
-    });
+    }, finish);
   }
 
-  /** A box's bottom edge. A column's last box sets its row's height, so the boxes side by side end on one line, never
-   *  lower than its tallest column's stack needs; a box above it in its stack sets its own height, the box below taking
-   *  up the difference. Neither goes under the floor. */
+  /** A box's bottom edge. Straight down or up it sets the box's height, and its linked boxes' with it. Slid sideways
+   *  over another column of its row it snaps to the height of the box there whose bottom is nearest, and on letting go
+   *  the two are linked. Slid sideways within its own column it lets go of its link and its height, back to its kind's. */
   function boxEdge(name: string, e: ReactPointerEvent) {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -150,39 +165,51 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
     const grid = gridRef.current;
     const p = locate(board, name);
     const el = grid?.querySelector<HTMLElement>(`section[data-name="${CSS.escape(name)}"]`);
-    if (!grid || !p || !el) return;
-    const y0 = e.clientY;
-    const last = p.at === board[p.row].cols[p.col].boxes.length - 1;
-    if (!last) {
-      const start = el.getBoundingClientRect().height;
-      track((m) => setDraft(setBoxHeight(board, name, Math.max(MIN_BOX_H, start + m.clientY - y0))), finish);
-      return;
-    }
-    const rowEl = grid.querySelectorAll<HTMLElement>(":scope > .dashboard-row")[p.row];
-    if (!rowEl) return;
-    const start = rowEl.getBoundingClientRect().height;
-    // The least the row can be: each column's boxes above its last one, the gaps, and a floor for the last.
-    const least = Math.max(MIN_BOX_H, ...[...rowEl.querySelectorAll<HTMLElement>(":scope > .dashboard-col")].map((col) => {
-      const boxes = [...col.querySelectorAll<HTMLElement>(":scope > section")];
-      const above = boxes.slice(0, -1).reduce((sum, b) => sum + b.getBoundingClientRect().height, 0);
-      return above + COL_GAP * (boxes.length - 1) + MIN_BOX_H;
-    }));
-    track((m) => setDraft(setRowHeight(board, p.row, Math.max(least, start + m.clientY - y0))), finish);
+    const rowEl = grid?.querySelectorAll<HTMLElement>(":scope > .dashboard-row")[p?.row ?? -1];
+    if (!grid || !p || !el || !rowEl) return;
+    const x0 = e.clientX;
+    // Heights read in the board's scrolled content, so a drag that scrolls the board keeps its place.
+    const inBoard = (clientY: number) => clientY - grid.getBoundingClientRect().top + grid.scrollTop;
+    const top = inBoard(el.getBoundingClientRect().top);
+    const linked = linkedWith(board, name);
+    const cols = [...rowEl.querySelectorAll<HTMLElement>(":scope > .dashboard-col")];
+    setEdge({ name, lit: linked, snap: null });
+    track((m) => {
+      autoscroll(m.clientY);
+      const y = inBoard(m.clientY);
+      const ci = cols.findIndex((c) => { const r = c.getBoundingClientRect(); return m.clientX >= r.left && m.clientX <= r.right; });
+      if (ci >= 0 && ci !== p.col) {
+        let best: HTMLElement | null = null;
+        for (const b of cols[ci].querySelectorAll<HTMLElement>(":scope > section[data-name]")) {
+          if (!best || Math.abs(inBoard(b.getBoundingClientRect().bottom) - y) < Math.abs(inBoard(best.getBoundingClientRect().bottom) - y)) best = b;
+        }
+        if (best) {
+          const target = best.dataset.name!;
+          setDraft(linkBox(board, name, target, best.getBoundingClientRect().height));
+          setEdge({ name, lit: [name, ...linkedWith(board, target)], snap: target });
+          return;
+        }
+      }
+      if (ci === p.col && Math.abs(m.clientX - x0) > UNSNAP_PX) {
+        setDraft(setBoxHeight(board, name, undefined));
+        setEdge({ name, lit: [name], snap: null });
+        return;
+      }
+      setDraft(setBoxHeight(board, name, Math.max(MIN_BOX_H, y - top)));
+      setEdge({ name, lit: linked, snap: null });
+    }, () => { setEdge(null); finish(); });
   }
 
   function finish() {
     const d = live.current.draft;
     setDraft(null);
-    if (d) commit(d);
+    land(d);
   }
 
-  /** A double-click on a box's bottom edge clears the height it sets: its row's for a column's last box, its own else. */
+  /** A double-click on a box's bottom edge lets go of its height and its link. */
   function boxEdgeReset(name: string) {
-    const p = locate(board, name);
-    if (!p) return;
-    const last = p.at === board[p.row].cols[p.col].boxes.length - 1;
-    commit(last ? setRowHeight(board, p.row, undefined) : setBoxHeight(board, name, undefined));
+    land(setBoxHeight(board, name, undefined));
   }
 
-  return { shown: draft ?? board, drag, grip, colEdge, boxEdge, boxEdgeReset };
+  return { shown: draft ?? board, drag, edge, grip, colEdge, boxEdge, boxEdgeReset };
 }

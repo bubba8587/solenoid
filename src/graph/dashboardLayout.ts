@@ -1,13 +1,15 @@
 // [[C100]] chartIsAValue: a Dashboard's layout ([[reports-and-notes#Dashboards]]). A board is rows; a row splits into
-// columns by width; a column stacks its boxes. Heights come from each box's content unless a box sets its own.
+// columns by width; a column stacks its boxes. Heights come from each box's content unless a box sets its own, and
+// boxes linked in a row share one.
 
-/** One box: the input it draws, and the height a person set, in px; none takes its kind's. A column's last box has no
- *  height of its own: it fills down to its row's bottom, so boxes side by side end on one line. */
-export interface BoardBox { name: string; h?: number }
+/** One box: the input it draws; the height a person set, in px (none takes its kind's, and a column's last box with none
+ *  fills down to its row's bottom); and the link it shares with boxes in its row whose heights move together, a number
+ *  the linked boxes hold in common. Linked boxes always carry one height. */
+export interface BoardBox { name: string; h?: number; link?: number }
 /** A column of a row: its share of the row's width (a weight against its neighbors) and its stack of boxes. */
 export interface BoardCol { w: number; boxes: BoardBox[] }
-/** A row: its columns, and the height a person set, in px; none takes its tallest column's. */
-export interface BoardRow { cols: BoardCol[]; h?: number }
+/** A row: its columns. It is as tall as its tallest column. */
+export interface BoardRow { cols: BoardCol[] }
 export type BoardLayout = BoardRow[];
 
 /** Where a moved box lands: a new row before row `at` (the end with `at` past the last); a new column in a row
@@ -26,7 +28,7 @@ export function boardNames(b: BoardLayout): string[] {
 }
 
 /** A layout read from a save: anything that isn't one is empty, a box without a name is dropped, a width that isn't a
- *  positive number is 1, a height under the floor is none. */
+ *  positive number is 1, a height under the floor is none, and a link that doesn't hold (see `tidyLinks`) goes. */
 export function readBoard(raw: unknown): BoardLayout {
   if (!Array.isArray(raw)) return [];
   const rows: BoardLayout = [];
@@ -37,21 +39,56 @@ export function readBoard(raw: unknown): BoardLayout {
       for (const x of (c as { boxes?: unknown })?.boxes instanceof Array ? (c as { boxes: unknown[] }).boxes : []) {
         const name = typeof (x as BoardBox)?.name === "string" ? (x as BoardBox).name : "";
         if (!name) continue;
-        const h = (x as BoardBox).h;
-        boxes.push(typeof h === "number" && Number.isFinite(h) && h >= MIN_BOX_H ? { name, h: Math.round(h) } : { name });
+        const { h, link } = x as BoardBox;
+        boxes.push({
+          name,
+          ...(typeof h === "number" && Number.isFinite(h) && h >= MIN_BOX_H ? { h: Math.round(h) } : null),
+          ...(typeof link === "number" && Number.isInteger(link) && link > 0 ? { link } : null),
+        });
       }
       const w = (c as BoardCol).w;
       if (boxes.length) cols.push({ w: typeof w === "number" && w > 0 && Number.isFinite(w) ? w : 1, boxes });
     }
-    const h = (r as BoardRow)?.h;
-    if (cols.length) rows.push(typeof h === "number" && Number.isFinite(h) && h >= MIN_BOX_H ? { cols, h: Math.round(h) } : { cols });
+    if (cols.length) rows.push({ cols });
   }
-  return rows;
+  return tidyLinks(rows);
 }
 
 /** A deep copy, for a change that must not touch the layout it came from. */
 export function copyBoard(b: BoardLayout): BoardLayout {
-  return b.map((r) => ({ ...(r.h !== undefined ? { h: r.h } : null), cols: r.cols.map((c) => ({ w: c.w, boxes: c.boxes.map((x) => ({ ...x })) })) }));
+  return b.map((r) => ({ cols: r.cols.map((c) => ({ w: c.w, boxes: c.boxes.map((x) => ({ ...x })) })) }));
+}
+
+/** A link holds only between two or more boxes in one row, sharing the first one's height; one that doesn't hold (a
+ *  box left alone, boxes in different rows, no height) goes. Mutates `b`, a copy. */
+function tidyLinks(b: BoardLayout): BoardLayout {
+  const groups = new Map<number, BoardBox[]>();
+  const rowOf = new Map<number, number>();
+  b.forEach((r, ri) => {
+    for (const c of r.cols) for (const x of c.boxes) {
+      if (x.link === undefined) continue;
+      if (rowOf.has(x.link) && rowOf.get(x.link) !== ri) { delete x.link; continue; }
+      rowOf.set(x.link, ri);
+      groups.set(x.link, [...(groups.get(x.link) ?? []), x]);
+    }
+  });
+  for (const members of groups.values()) {
+    const h = members.find((x) => x.h !== undefined)?.h;
+    for (const x of members) {
+      if (members.length < 2 || h === undefined) delete x.link;
+      else x.h = h;
+    }
+  }
+  return b;
+}
+
+/** The boxes whose heights move with `name`'s: itself and every box it is linked with. */
+export function linkedWith(b: BoardLayout, name: string): string[] {
+  const p = locate(b, name);
+  if (!p) return [];
+  const link = b[p.row].cols[p.col].boxes[p.at].link;
+  if (link === undefined) return [name];
+  return b[p.row].cols.flatMap((c) => c.boxes.filter((x) => x.link === link).map((x) => x.name));
 }
 
 /** Empty columns and rows leave, so a move or a removal never leaves a hole. */
@@ -69,7 +106,7 @@ export function appendBox(b: BoardLayout, name: string): BoardLayout {
 export function removeBox(b: BoardLayout, name: string): BoardLayout {
   const next = copyBoard(b);
   for (const r of next) for (const c of r.cols) c.boxes = c.boxes.filter((x) => x.name !== name);
-  return tidy(next);
+  return tidyLinks(tidy(next));
 }
 
 export function renameBox(b: BoardLayout, from: string, to: string): BoardLayout {
@@ -78,25 +115,39 @@ export function renameBox(b: BoardLayout, from: string, to: string): BoardLayout
   return next;
 }
 
-/** Sets a box's own height, or with none lets it take its content's. */
+/** Sets a box's height and its linked boxes' with it; none unlinks the box and lets it take its kind's again. */
 export function setBoxHeight(b: BoardLayout, name: string, h: number | undefined): BoardLayout {
   const next = copyBoard(b);
-  for (const r of next) for (const c of r.cols) for (const x of c.boxes) {
-    if (x.name !== name) continue;
-    if (h === undefined) delete x.h;
-    else x.h = Math.max(MIN_BOX_H, Math.round(h));
+  const p = locate(next, name);
+  if (!p) return next;
+  const box = next[p.row].cols[p.col].boxes[p.at];
+  if (h === undefined) {
+    delete box.h;
+    delete box.link;
+    return tidyLinks(next);
+  }
+  const link = box.link;
+  for (const c of next[p.row].cols) for (const x of c.boxes) {
+    if (x === box || (link !== undefined && x.link === link)) x.h = Math.max(MIN_BOX_H, Math.round(h));
   }
   return next;
 }
 
-/** Sets a row's height, or with none lets its tallest column decide. */
-export function setRowHeight(b: BoardLayout, row: number, h: number | undefined): BoardLayout {
+/** Links `name` to `target`, a box in the same row, at height `h`: `name` leaves any link it had and joins the
+ *  target's, and every box in it takes `h`. */
+export function linkBox(b: BoardLayout, name: string, target: string, h: number): BoardLayout {
   const next = copyBoard(b);
-  const r = next[row];
-  if (!r) return next;
-  if (h === undefined) delete r.h;
-  else r.h = Math.max(MIN_BOX_H, Math.round(h));
-  return next;
+  const p = locate(next, name);
+  const t = locate(next, target);
+  if (!p || !t || p.row !== t.row || name === target) return next;
+  const box = next[p.row].cols[p.col].boxes[p.at];
+  const tbox = next[t.row].cols[t.col].boxes[t.at];
+  delete box.link;
+  if (tbox.link === undefined) tbox.link = Math.max(0, ...next.flatMap((r) => r.cols.flatMap((c) => c.boxes.map((x) => x.link ?? 0)))) + 1;
+  box.link = tbox.link;
+  const at = Math.max(MIN_BOX_H, Math.round(h));
+  for (const c of next[p.row].cols) for (const x of c.boxes) if (x.link === box.link) x.h = at;
+  return tidyLinks(next);
 }
 
 /** A row's column widths, as weights in column order. */
@@ -127,6 +178,8 @@ export function moveBox(b: BoardLayout, name: string, to: BoardDrop): BoardLayou
   if (!from) return copyBoard(b);
   const next = copyBoard(b);
   const box = next[from.row].cols[from.col].boxes[from.at];
+  // A moved box leaves its link: the boxes it was linked with stay where they were.
+  delete box.link;
   const ownW = next[from.row].cols[from.col].boxes.length === 1 ? next[from.row].cols[from.col].w : null;
   // Mark the old place, insert, then drop the mark, so every index in `to` keeps meaning the layout before the move.
   const gone = { name: "\u0000" };
@@ -144,5 +197,5 @@ export function moveBox(b: BoardLayout, name: string, to: BoardDrop): BoardLayou
     c.boxes.splice(Math.max(0, Math.min(to.at, c.boxes.length)), 0, box);
   }
   for (const r of next) for (const c of r.cols) c.boxes = c.boxes.filter((x) => x !== gone);
-  return tidy(next);
+  return tidyLinks(tidy(next));
 }
