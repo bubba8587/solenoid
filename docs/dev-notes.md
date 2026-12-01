@@ -41,6 +41,15 @@ specific item.
   broke in two beside a one-line `Tier 1`). The tick style now carries the size (`chartRender.tsx`, `AXIS`).
 - **A board row is 160 px at least**; a chart with a title and a legend wants two layout lines, which is the layout's
   job (the Store Openings board's chart rows now span two).
+- **Value labels on bars** (`annot` on Column and Bar, Value labels in the Chart Builder's Values section): each bar's
+  value past its end, in the value axis's padding so the longest bar's label clears the category axis. Off by default
+  there, so saved charts draw as before.
+- **A record draws a Chip column as the table's chip** (Detail, Gallery, Board, List; the color by first appearance in
+  the column, `chip_indexes`).
+- **XY small multiples**: Scatter, XY Line and Bubble take `facet`, every panel on one x and y range and one bubble
+  scale (`xy_facet`).
+- **UNIQUE says `one row; repeats kept`** when a list arrives by rows with repeats ([[D85]] is contested, so the answer
+  stays). A computed column's `@name` reading 0 when its column vanishes is on the backlog for the author.
 - **Months are dates wearing a format**: the Store Openings heatmap pivots on `Months (Opening)` formatted `MMM`, so it
   heads `Jan` and sorts by value. Text gets no special handling, month names included (author 2026-12-01: dates go in
   as dates to get date handling; a month written as a month is a formatter's job, downstream or in place).
