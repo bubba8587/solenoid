@@ -98,6 +98,8 @@ interface RecordField {
   image?: string;
   hint?: string;
   isTitle?: boolean;
+  /** A Chip-styled column's color index for this value (its first appearance in the column), as the table colors it. */
+  chip?: number;
   row: number;
   col: number;
   rowSpan: number;

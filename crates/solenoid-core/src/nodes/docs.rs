@@ -18,7 +18,7 @@ use crate::frame::FrameColType;
 use crate::jsnum::{lower_text, number_to_string, trim_space};
 use crate::unit_dims::{dim_equal, Dim, UnitCell};
 use serde_json::Value as Json;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
@@ -1157,7 +1157,35 @@ struct At {
 }
 
 /// A `RecordField`: the label, the cell as shown, and where it sits.
-fn record_field(name: &str, col: Option<&Column>, row: Option<usize>, at: &At) -> Json {
+/// Each Chip-styled text column's values by first appearance, so a record's chip takes the color the table gives it
+/// (`categoryColorIndex`).
+fn chip_indexes(cols: &[Column]) -> HashMap<String, HashMap<String, usize>> {
+    let mut out = HashMap::new();
+    for col in cols {
+        let chip = col.format.as_ref().and_then(|f| f.get("chip")).and_then(Json::as_bool) == Some(true);
+        if !chip || col.ty != FrameColType::String {
+            continue;
+        }
+        let mut index: HashMap<String, usize> = HashMap::new();
+        for v in col.values.iter() {
+            if matches!(v, V::Null | V::Undef) {
+                continue;
+            }
+            let n = index.len();
+            index.entry(value_text(v).to_string()).or_insert(n);
+        }
+        out.insert(col.name.clone(), index);
+    }
+    out
+}
+
+fn record_field(
+    name: &str,
+    col: Option<&Column>,
+    row: Option<usize>,
+    at: &At,
+    chips: &HashMap<String, HashMap<String, usize>>,
+) -> Json {
     let label = col.map_or_else(|| name.to_string(), column_label);
     let shown = match (col, row) {
         (Some(c), Some(r)) => record_cell(c, r),
@@ -1173,6 +1201,11 @@ fn record_field(name: &str, col: Option<&Column>, row: Option<usize>, at: &At) -
         && let Some(src) = crate::card_helpers::record_image_src(s)
     {
         o.insert("image".into(), Json::String(src));
+    }
+    if let (V::Str(t), Some(index)) = (&shown, col.and_then(|c| chips.get(&c.name)))
+        && let Some(i) = index.get(t.as_ref() as &str)
+    {
+        o.insert("chip".into(), (*i).into());
     }
     if at.title {
         o.insert("isTitle".into(), Json::Bool(true));
@@ -1273,6 +1306,7 @@ fn record(c: &mut Call, op: &str) -> Answer {
     };
     let stack: Vec<&Column> =
         cols.iter().filter(|col| !(op == "board" && by_col.is_some_and(|b| std::ptr::eq(b, *col)))).collect();
+    let chips = chip_indexes(cols);
     let card_at = |row: Option<usize>| -> Json {
         if placed.is_empty() {
             Json::Array(
@@ -1285,6 +1319,7 @@ fn record(c: &mut Call, op: &str) -> Answer {
                             Some(col),
                             row,
                             &At { row: i + 1, col: 1, row_span: 1, col_span: 1, hint: String::new(), title: false },
+                            &chips,
                         )
                     })
                     .collect(),
@@ -1306,6 +1341,7 @@ fn record(c: &mut Call, op: &str) -> Answer {
                                 hint: p.hint.clone(),
                                 title: p.title,
                             },
+                            &chips,
                         )
                     })
                     .collect(),

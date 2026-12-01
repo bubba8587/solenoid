@@ -1,5 +1,6 @@
 // [[B11]] maximalMerge, [[C100]] chartIsAValue, [[C114]] cardsView
 import { CellImage } from "./cubeCell";
+import { CategoryChip } from "./CategoryChip";
 import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { appThemeStore } from "../appTheme";
 import { paletteStore, resolveColor } from "../palette";
@@ -71,7 +72,7 @@ function RecordGrid({ fields, cols, flow }: { fields: RecordPayload["cards"][num
             <CellImage className="sol-record__img" src={f.image} alt={f.label} />
           ) : (
             <div className={`sol-record__value${f.value === null ? (f.hint ? " sol-record__value--hint" : " sol-record__value--empty") : ""}`}>
-              {recordFieldText(f)}
+              {f.chip !== undefined && f.value !== null ? <CategoryChip value={recordFieldText(f)} index={f.chip} /> : recordFieldText(f)}
             </div>
           )}
         </div>
@@ -181,7 +182,7 @@ function RecordList({ payload }: { payload: RecordPayload }) {
             {fields.map((f, j) => j === ti ? null : (
               <div key={j} className="sol-record-list__field">
                 <span className="sol-record-list__flabel">{f.label}</span>
-                <span className="sol-record-list__fvalue">{recordFieldText(f)}</span>
+                <span className="sol-record-list__fvalue">{f.chip !== undefined && f.value !== null ? <CategoryChip value={recordFieldText(f)} index={f.chip} /> : recordFieldText(f)}</span>
               </div>
             ))}
           </div>

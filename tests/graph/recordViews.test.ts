@@ -134,3 +134,21 @@ describe("a board's number lanes", () => {
     expect(recordLaneText(p.lanes![0])).toBe("1.2346");
   });
 });
+
+describe("a Chip column on a record", () => {
+  it("draws as the table's chip: each value's color index is its first appearance in the column", async () => {
+    const deals: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Site", type: "string", values: ["A", "B", "C"] },
+        { name: "Deal", type: "string", values: ["Lease", "Purchase", "Lease"], format: { format: "auto", unit: "none", chip: true } },
+        { name: "Note", type: "string", values: ["x", "y", "z"] },
+      ],
+    };
+    const rec = new RecordNode({ op: "gallery" });
+    const p = (await rec.data({ frame: [deals] })).chart.payload as RecordPayload;
+    const deal = (i: number) => p.cards[i].find((f) => f.label === "Deal");
+    expect([deal(0)?.chip, deal(1)?.chip, deal(2)?.chip]).toEqual([0, 1, 0]);
+    expect(p.cards[0].find((f) => f.label === "Note")?.chip).toBeUndefined();
+  });
+});
