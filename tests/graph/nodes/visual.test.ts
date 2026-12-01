@@ -726,6 +726,27 @@ describe("Record node", () => {
     expect(((await n.data({ frame: [f], by: [null as unknown as string] })).chart.payload as RecordPayload).cards).toEqual([]);
   });
 
+  it("board lanes follow a named order, keep an empty named lane, and wrap to a grid", async () => {
+    const n = new RecordNode({ op: "board" });
+    n.stringLiterals.by = "Status";
+    n.stringLiterals.options = "lanes=Todo, Open ,Done;wrap=2";
+    const f = frame([
+      { name: "Item", type: "string", values: ["a", "b", "c", "d"] },
+      { name: "Status", type: "string", values: ["Open", "Done", "Open", "Blocked"] },
+    ]);
+    const p = (await n.data({ frame: [f] })).chart.payload as RecordPayload;
+    // Named lanes first in their order, an empty one kept; a lane the list leaves out still follows.
+    expect(p.lanes).toEqual([
+      { label: "Todo", cards: [] },
+      { label: "Open", cards: [0, 2] },
+      { label: "Done", cards: [1] },
+      { label: "Blocked", cards: [3] },
+    ]);
+    expect(p.wrap).toBe(2);
+    n.stringLiterals.options = "wrap=0";
+    expect(((await n.data({ frame: [f] })).chart.payload as RecordPayload).wrap).toBeUndefined();
+  });
+
   it("setOp swaps the Group-by socket with the view; Rows and Layout stay on every view", () => {
     const n = new RecordNode();
     expect(Object.keys(n.inputs)).toEqual(["frame", "rows", "layout", "options"]);

@@ -28,10 +28,9 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - A pick's options are their own values: Top 10/20/All needs a label apart from the number it hands on.
 - [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
   a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):
-  - **Facets**: the page's month calendar is a panel per month, every month shown, an empty one saying so, each with a
-    count badge; a Record Board makes lanes only for months present, in first-seen order, and scrolls sideways past
-    seven. A small-multiples wrapper (one panel per group, a group domain kept whole, a count on each) would make it and
-    the On hold / Deal signed / No projected open panels one card each. An HTML Page already draws it
+  - **Facets, what is left**: a Record Board's `lanes` and `wrap` now draw small multiples of records (every named
+    lane kept, a count on each, a grid of panels). What a Board can't do is repeat a chart or a table per group; a
+    figure-agnostic small-multiples wrapper is the general form. An HTML Page already draws it
     (`scripts/shot-graphs/pages/openings.html`): Nest Join of a twelve-month frame with the sites gives each month its
     sites, empty months included, and the page loops months then sites; a Dashboard has no such loop.
   - An HTML Page's slots draw in the app's own box, with the input's name as a label strip over a figure's own title,

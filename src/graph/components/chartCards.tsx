@@ -234,10 +234,15 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
     return (
       <div className={figClass} style={outer}>
         {titleLine}
-        <div className="sol-record-board">
+        <div className={`sol-record-board${payload.wrap ? " sol-record-board--wrap" : ""}`}
+          style={payload.wrap ? { gridTemplateColumns: `repeat(${payload.wrap}, minmax(0, 1fr))` } : undefined}>
           {(payload.lanes ?? []).map((lane, li) => (
             <div key={li} className="sol-record-lane">
-              <div className="sol-record-lane__label">{recordLaneText(lane)}</div>
+              <div className="sol-record-lane__label">
+                <span className="sol-record-lane__name">{recordLaneText(lane)}</span>
+                <span className="sol-record-lane__count">{lane.cards.length}</span>
+              </div>
+              {lane.cards.length === 0 && <div className="sol-record-lane__none">None</div>}
               {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} />)}
             </div>
           ))}

@@ -169,12 +169,19 @@
   gap: 6px;
 }
 .sol-record-lane__label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-size: calc(10px * var(--chart-fscale, 1));
   color: var(--text-dim);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.sol-record-lane__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sol-record-lane__count { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sol-record-lane__none { font-size: calc(11px * var(--chart-fscale, 1)); color: var(--text-muted); font-style: italic; }
+/* Wrapped, the lanes are a grid of panels, each its own boxed cell, rather than one row that scrolls sideways. */
+.sol-record-board--wrap { display: grid; gap: 8px; overflow-x: visible; }
+.sol-record-board--wrap .sol-record-lane { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-sunken); }
 /* Records wrap into columns at least the tile size wide, one column on a narrow host. */
 .sol-record-list {
   display: grid;

@@ -23,6 +23,9 @@ specific item.
 - **Both pages rebuilt twice** (`scripts/shot-graphs/`: `development-costs.json`, `store-openings.json`, their pages
   under `pages/`, copied into `demo-vault/Data/pages/` only to shoot them): as a Dashboard and as an HTML Page. A pick
   in a page's Controls slot filters the whole page through the graph, so a page with no script is still interactive.
+- **Record Board small multiples** (`lanes`, `wrap` options, Chart Builder rows on the Record target): lanes in a
+  named order with empty ones kept, a count on each, wrapped as a grid of panels. General for any grouped records;
+  the Store Openings calendar is its first use.
 - **KPI's Prior starts blank** (author: the literal 0 predated the empty-field kinds): its field shows 0 as an Example,
   and a KPI with no Prior draws no change.
 

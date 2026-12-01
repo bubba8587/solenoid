@@ -229,7 +229,7 @@ const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilder
   radar: { plotby: "rows" },
   histogram2d: { origin: "lower" },
 };
-const NUM_KEYS: readonly ChartBuilderKey[] = ["xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize", "maxgap"];
+const NUM_KEYS: readonly ChartBuilderKey[] = ["xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize", "maxgap", "wrap"];
 
 // A target offering more rows than this folds its secondary ones into sections; a shorter card stays uncaptioned.
 const SECTIONED_ABOVE = 10;

@@ -2305,7 +2305,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 48] = [
+const CB_STR_KEYS: [&str; 49] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2339,6 +2339,7 @@ const CB_STR_KEYS: [&str; 48] = [
     "group_by",
     "cardsize",
     "clamp",
+    "lanes",
     "x",
     "y",
     "s",
@@ -2355,7 +2356,8 @@ const CB_STR_KEYS: [&str; 48] = [
     "origin",
     "period",
 ];
-const CB_NUM_KEYS: [&str; 8] = ["linewidth", "markersize", "alpha", "fontsize", "vmin", "vmax", "center", "maxgap"];
+const CB_NUM_KEYS: [&str; 9] =
+    ["linewidth", "markersize", "alpha", "fontsize", "vmin", "vmax", "center", "maxgap", "wrap"];
 
 /// The chart options over the card's fields: each one given a value, as `key=value` joined by semicolons.
 fn chart_builder(c: &mut Call) -> Answer {

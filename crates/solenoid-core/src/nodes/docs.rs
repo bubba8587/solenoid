@@ -976,6 +976,16 @@ fn picks(v: V) -> V {
 }
 
 /// `(?:^|;)\s*key\s*=\s*` followed by one of `values` and a word boundary, caseless: the value matched.
+/// A Record option's text as written, up to its `;`: `lanes=Jan,Feb,Mar`.
+fn option_text<'a>(opts: &'a str, key: &str) -> Option<&'a str> {
+    opts.split(';').find_map(|seg| {
+        let seg = seg.trim_start_matches(crate::jsnum::is_space_char);
+        let rest = seg.get(..key.len()).filter(|h| h.eq_ignore_ascii_case(key)).map(|_| &seg[key.len()..])?;
+        let rest = rest.trim_start_matches(crate::jsnum::is_space_char).strip_prefix('=')?;
+        Some(trim_space(rest)).filter(|t| !t.is_empty())
+    })
+}
+
 fn option_word<'a>(opts: &str, key: &str, values: &[&'a str]) -> Option<&'a str> {
     opts.split(';').find_map(|seg| {
         let seg = seg.trim_start_matches(crate::jsnum::is_space_char);
@@ -1229,6 +1239,18 @@ fn record(c: &mut Call, op: &str) -> Answer {
         opt_str.as_deref().filter(|s| !s.is_empty()).map(super::visual::parse_chart_options).unwrap_or_default();
     let size = opt_str.as_deref().and_then(|o| option_word(o, "cardsize", &["s", "m", "l"]));
     let clamp_tiles = opt_str.as_deref().and_then(|o| option_word(o, "clamp", &["on", "true", "yes", "1"])).is_some();
+    // A Board's lanes in the order named, each kept though no record falls in it; and lanes wrapped N to a row.
+    let lane_names: Vec<String> = opt_str
+        .as_deref()
+        .and_then(|o| option_text(o, "lanes"))
+        .map(|t| t.split(',').map(|n| trim_space(n).to_string()).filter(|n| !n.is_empty()).collect())
+        .unwrap_or_default();
+    let wrap = opt_str
+        .as_deref()
+        .and_then(|o| option_text(o, "wrap"))
+        .and_then(|t| t.parse::<f64>().ok())
+        .filter(|n| n.is_finite() && *n >= 1.0)
+        .map(|n| n.floor().min(12.0) as usize);
 
     let by_col: Option<&Column> = if op == "board" {
         let by = c.read_input("by", text_literal(c, "by", ""));
@@ -1343,6 +1365,23 @@ fn record(c: &mut Call, op: &str) -> Answer {
                     list_[li].2.push(cards.len());
                     cards.push(card_at(Some(r)));
                 }
+                if !lane_names.is_empty() {
+                    // A lane's name as its heading reads: a number lane by its digits, any other by its text.
+                    let named = |k: &str| k[1..].to_string();
+                    let mut ordered = Vec::with_capacity(list_.len() + lane_names.len());
+                    for name in &lane_names {
+                        match list_.iter().position(|(k, ..)| named(k) == *name) {
+                            Some(at) => ordered.push(list_.remove(at)),
+                            None => {
+                                let mut o = serde_json::Map::new();
+                                o.insert("label".into(), Json::String(name.clone()));
+                                ordered.push((format!("${name}"), o, Vec::new()));
+                            }
+                        }
+                    }
+                    ordered.append(&mut list_);
+                    list_ = ordered;
+                }
                 lanes = Some(
                     list_
                         .into_iter()
@@ -1379,6 +1418,9 @@ fn record(c: &mut Call, op: &str) -> Answer {
     }
     if clamp_tiles {
         payload.insert("clamp".into(), Json::Bool(true));
+    }
+    if let (Some(n), true) = (wrap, op == "board") {
+        payload.insert("wrap".into(), n.into());
     }
     payload.insert("index".into(), index.into());
     payload.insert("total".into(), total.into());

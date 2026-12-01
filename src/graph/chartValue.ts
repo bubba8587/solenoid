@@ -151,6 +151,8 @@ export interface RecordPayload {
   cards: RecordField[][];
   /** A number column's lane keeps its number and format, read by `recordLaneText` when drawn. */
   lanes?: Array<{ label: string; value?: number; format?: FormatAnnotation | null; cards: number[] }>;
+  /** A Board's lanes wrapped this many to a row, as a grid of panels, instead of one row that scrolls sideways. */
+  wrap?: number;
   more?: number;
   size?: RecordSize;
   clamp?: boolean;
