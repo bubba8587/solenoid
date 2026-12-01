@@ -310,7 +310,7 @@ export function TornadoBars(props: { data: TornadoBar[]; grid: string; axis: str
 }
 
 /** Value-axis figures pin every panel to the shared range; the others (a pie, a funnel) have no axis to pin. */
-const FACET_AXED = new Set<string>(["column", "bar", "line", "area"]);
+const FACET_AXED = new Set<string>(["column", "bar", "line", "area", "scatter", "xyline", "bubble"]);
 const FACET_GAP = 10;
 
 /** Small multiples: a grid of panels, `wrap` to a row or as near square as fits, each the same figure on its group's
@@ -323,6 +323,10 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
   const pw = Math.max(60, (width - FACET_GAP * (cols - 1)) / cols);
   const ph = Math.max(60, (height - FACET_GAP * (rows - 1)) / rows);
   const pin = FACET_AXED.has(value.op) && payload.range;
+  // An XY plot's shared ranges are its points' own, so a twentieth of the span each side keeps an edge marker whole.
+  const xyPad = (r: [number, number]): [number, number] => { const d = (r[1] - r[0]) / 20; return [r[0] - d, r[1] + d]; };
+  const yr = payload.range && payload.xrange !== undefined ? xyPad(payload.range) : payload.range;
+  const xr = payload.xrange ? xyPad(payload.xrange) : undefined;
   return (
     <div className="sol-facet" style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${pw}px)`, gap: FACET_GAP, width }}>
       {payload.panels.map((p, i) => (
@@ -334,16 +338,18 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
           fontScale={fontScale}
           value={{
             ...value,
-            payload: undefined,
-            values: p.values,
+            payload: p.payload,
+            values: p.values ?? null,
             labels: p.labels,
             series: p.series,
             options: {
               ...value.options,
               facet: undefined,
               title: p.title,
-              ...(pin && value.options?.ymin === undefined ? { ymin: payload.range![0] } : null),
-              ...(pin && value.options?.ymax === undefined ? { ymax: payload.range![1] } : null),
+              ...(pin && value.options?.ymin === undefined ? { ymin: yr![0] } : null),
+              ...(pin && value.options?.ymax === undefined ? { ymax: yr![1] } : null),
+              ...(xr && value.options?.xmin === undefined ? { xmin: xr[0] } : null),
+              ...(xr && value.options?.xmax === undefined ? { xmax: xr[1] } : null),
             },
           }}
         />

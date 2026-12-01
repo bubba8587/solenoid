@@ -1031,12 +1031,9 @@ fn frame_series(op: &str, cols: &[Column], opts: &mut Obj) -> (Option<Vec<V>>, O
 /// less the facet column, under one shared value range so the panels compare. The first panel's reading stands for
 /// the figure's own values.
 #[allow(clippy::type_complexity)]
-fn facet_panels(
-    op: &str,
-    cols: &[Column],
-    by: &str,
-    opts: &Obj,
-) -> Result<(Obj, (Option<Vec<V>>, Option<Json>, V)), V> {
+/// The facet column's place and its groups: each shown value, in first-seen order, with the rows holding it.
+type FacetGroups = (usize, Vec<(String, Vec<usize>)>);
+fn facet_groups(cols: &[Column], by: &str) -> Result<FacetGroups, V> {
     let Some(fi) = cols.iter().position(|k| k.name == by) else {
         let names: Vec<&str> = cols.iter().map(|k| k.name.as_str()).collect();
         return Err(err(ErrorCode::Ref, format!("The facet {}", crate::frame::column_not_found(by, names))));
@@ -1051,6 +1048,88 @@ fn facet_panels(
             None => groups.push((key, vec![r])),
         }
     }
+    Ok((fi, groups))
+}
+
+/// An XY plot in small multiples: each group's rows plotted as the whole Frame would be (`build_xy`), the facet column
+/// left out, every panel on one x range and one y range, and a bubble's size and color scales shared, so the panels
+/// compare. Answers the facet payload and the first panel's plot.
+fn xy_facet(op: &str, f: &Frame, by: &str, opts: &Obj) -> Result<(Obj, Option<Obj>), V> {
+    let (fi, groups) = facet_groups(&f.columns, by)?;
+    let mut plots: Vec<(String, Obj)> = Vec::with_capacity(groups.len());
+    for (key, rs) in &groups {
+        let cols: Vec<Column> = f
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != fi)
+            .map(|(_, k)| Column { values: rs.iter().map(|&r| cell(k, r)).collect(), raw: None, ..k.clone() })
+            .collect();
+        let sub = Cv::Frame(Rc::new(Frame { columns: cols, ..f.clone() }));
+        if let Some(xy) = build_xy(op, &sub, opts)? {
+            plots.push((key.clone(), xy));
+        }
+    }
+    let span = |acc: &mut Option<(f64, f64)>, r: &Json| {
+        if let (Some(lo), Some(hi)) = (r.get(0).and_then(Json::as_f64), r.get(1).and_then(Json::as_f64)) {
+            *acc = Some(acc.map_or((lo, hi), |(a, b)| (a.min(lo), b.max(hi))));
+        }
+    };
+    let (mut xs, mut ys, mut sr, mut cr) = (None, None, None, None);
+    let categorical = plots.iter().any(|(_, xy)| xy.contains_key("xcats"));
+    for (_, xy) in &plots {
+        for s in xy["series"].as_array().into_iter().flatten() {
+            for p in s["points"].as_array().into_iter().flatten() {
+                if let (Some(x), false) = (p.get("x").and_then(Json::as_f64), categorical) {
+                    span(&mut xs, &json!([x, x]));
+                }
+                if let Some(y) = p.get("y").and_then(Json::as_f64) {
+                    span(&mut ys, &json!([y, y]));
+                }
+            }
+            if let Some(r) = s.get("sRange") {
+                span(&mut sr, r);
+            }
+            if let Some(r) = s.get("cRange") {
+                span(&mut cr, r);
+            }
+        }
+    }
+    let first = plots.first().map(|(_, xy)| xy.clone());
+    let panels: Vec<Json> = plots
+        .into_iter()
+        .map(|(title, mut xy)| {
+            if let Some(Json::Array(ss)) = xy.get_mut("series") {
+                for s in ss.iter_mut() {
+                    if let (Some(o), Some((lo, hi))) = (s.as_object_mut(), sr) {
+                        o.insert("sRange".into(), json!([jn(lo), jn(hi)]));
+                    }
+                    if let (Some(o), Some((lo, hi))) = (s.as_object_mut(), cr) {
+                        o.insert("cRange".into(), json!([jn(lo), jn(hi)]));
+                    }
+                }
+            }
+            json!({ "title": title, "payload": Json::Object(xy) })
+        })
+        .collect();
+    let mut facet = Obj::new();
+    facet.insert("kind".into(), Json::String("facet".into()));
+    facet.insert("by".into(), Json::String(by.to_string()));
+    facet.insert("panels".into(), Json::Array(panels));
+    if let Some((lo, hi)) = xs.filter(|(lo, hi)| hi > lo) {
+        facet.insert("xrange".into(), json!([jn(lo), jn(hi)]));
+    }
+    if let Some((lo, hi)) = ys.filter(|(lo, hi)| hi > lo) {
+        facet.insert("range".into(), json!([jn(lo), jn(hi)]));
+    }
+    Ok((facet, first))
+}
+
+/// A panel's labels, series and values, as `frame_series` reads them.
+type PanelRead = (Option<Vec<V>>, Option<Json>, V);
+
+fn facet_panels(op: &str, cols: &[Column], by: &str, opts: &Obj) -> Result<(Obj, PanelRead), V> {
+    let (fi, groups) = facet_groups(cols, by)?;
     // The facet column leaves the panels: within one it holds a single value, which the panel's title says.
     let rest: Vec<&Column> = cols.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, k)| k).collect();
     let stacked = opts.get("stacked").and_then(Json::as_str).is_some();
@@ -1171,7 +1250,16 @@ fn chart(c: &mut Call) -> Answer {
         )
     });
     if XY_OPS.contains(&op.as_str()) || refused.is_some() {
-        let xy = match refused.map_or_else(|| build_xy(&op, &raw, &opts), Err) {
+        let facet_by = opts.get("facet").and_then(Json::as_str).map(str::to_string);
+        let mut facet_payload: Option<Obj> = None;
+        let plot = || match (&facet_by, &raw) {
+            (Some(by), Cv::Frame(f)) => xy_facet(&op, f, by, &opts).map(|(facet, first)| {
+                facet_payload = Some(facet);
+                first
+            }),
+            _ => build_xy(&op, &raw, &opts),
+        };
+        let xy = match refused.map_or_else(plot, Err) {
             Ok(xy) => xy,
             Err(e) => {
                 for f in ["cachedLabels", "cachedSeries", "cachedPayload", "cachedResult"] {
@@ -1210,7 +1298,7 @@ fn chart(c: &mut Call) -> Answer {
                 opts.insert("ylabel".into(), n);
             }
         }
-        payload = xy;
+        payload = facet_payload.or(xy);
     } else if matches!(&raw, Cv::Frame(f) if !f.columns.is_empty()) {
         let Cv::Frame(f) = &raw else { unreachable!() };
         value_unit = shared_unit(&f.columns);

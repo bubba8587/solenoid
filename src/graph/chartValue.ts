@@ -265,9 +265,12 @@ export interface UsMapPayload {
 export interface FacetPayload {
   kind: "facet";
   by: string;
-  panels: { title: string; values: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[] }[];
-  /** The value range every panel shares, zero included; absent when the panels hold no spread. */
+  /** A category chart's panel carries its values, labels and series; an XY plot's panel carries its own `xy` payload. */
+  panels: { title: string; values?: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[]; payload?: XYPayload }[];
+  /** The value range every panel shares, zero included on a category chart; on an XY plot, the y range of every point. */
   range?: [number, number];
+  /** An XY plot's x range every panel shares; absent on a categorical x. */
+  xrange?: [number, number];
 }
 
 /** One control of a Controls card as it draws: its options and what is picked, or its search text. */

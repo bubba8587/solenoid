@@ -914,3 +914,31 @@ describe("KPI and Chart carry the value's unit", () => {
     expect(chart(col("A", [1, 2], "usd"), col("B", [3, 4], "km")).unit).toBeUndefined();
   });
 });
+
+describe("an XY plot in small multiples", () => {
+  it("splits by the facet column, every panel on one x and y range and one bubble size scale", () => {
+    const frame: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Region", type: "string", values: ["East", "West", "East", "West"] },
+        { name: "Spend", type: "number", values: [1, 2, 3, 10] },
+        { name: "Sales", type: "number", values: [5, 6, 7, 30] },
+        { name: "Stores", type: "number", values: [1, 2, 3, 40] },
+      ],
+    };
+    const ch = draw(new ChartNode({ op: "bubble" }), { values: [frame], options: ["x=Spend;y=Sales;s=Stores;facet=Region"] }).chart;
+    const p = ch.payload as unknown as { kind: string; panels: { title: string; payload: XYPayload }[]; range: number[]; xrange: number[] };
+    expect(p.kind).toBe("facet");
+    expect(p.panels.map((q) => q.title)).toEqual(["East", "West"]);
+    expect(p.xrange).toEqual([1, 10]);
+    expect(p.range).toEqual([5, 30]);
+    const sizes = p.panels.map((q) => (q.payload.series[0] as unknown as { sRange: number[] }).sRange);
+    expect(sizes[0]).toEqual(sizes[1]);
+  });
+
+  it("a facet column the data lacks is #REF!", () => {
+    const frame: FrameValue = { __frame: true, columns: [{ name: "x", type: "number", values: [1, 2] }, { name: "y", type: "number", values: [3, 4] }] };
+    const ch = draw(new ChartNode({ op: "scatter" }), { values: [frame], options: ["facet=Nope"] }).chart as unknown;
+    expect(isSolError(ch) && ch.code).toBe("#REF!");
+  });
+});

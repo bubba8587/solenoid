@@ -96,7 +96,7 @@ const LINE_KEYS: readonly ChartBuilderKey[] =
 const AREA_KEYS: readonly ChartBuilderKey[] = [...LINE_KEYS, "stacked", "secondary_y", "brush"];
 const SCATTER_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "yscale",
-    "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+    "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];
 const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "maxgap"];
 const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels", "facet", "wrap"];
 const RADAR_KEYS: readonly ChartBuilderKey[] =
