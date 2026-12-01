@@ -48,6 +48,11 @@ specific item.
   the column, `chip_indexes`).
 - **XY small multiples**: Scatter, XY Line and Bubble take `facet`, every panel on one x and y range and one bubble
   scale (`xy_facet`).
+- **Controls grow a Range filter** (From/To over a number or date column, either end open) and **Clear Filters**
+  (shown while any filter narrows; choices keep their picks). The popup's sections read Filters and Choices.
+- **Waterfall facets** (a bridge per group on one scale); facet ranges round out to their tick step (`niceBounds`).
+- **A third bench, `scripts/shot-graphs/sales.json`**, built from scratch in the text form: it put GROUPBY's
+  first-seen order and ungrouped currency (`$839795.75`) on the backlog for the author.
 - **UNIQUE says `one row; repeats kept`** when a list arrives by rows with repeats ([[D85]] is contested, so the answer
   stays). A computed column's `@name` reading 0 when its column vanishes is on the backlog for the author.
 - **Months are dates wearing a format**: the Store Openings heatmap pivots on `Months (Opening)` formatted `MMM`, so it
