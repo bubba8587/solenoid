@@ -1157,6 +1157,7 @@ fn chart(c: &mut Call) -> Answer {
     let refs_shown = if refs.is_empty() { Cv::NULL } else { whole(Json::Array(refs.clone())) };
     let mut v = V::Null;
     let mut refused_names: Option<V> = None;
+    let mut value_unit: Option<String> = None;
     // A date has no height: plotted by position it would draw its serial ([[C137]] datesNeverSerials), refused until a chart draws a date axis for values ([[chart-figures#Chart]] chartDatesHeld).
     let lone_dates = match &raw {
         Cv::V(v @ (V::List(_) | V::Date(_))) => crate::date_values::holds_date(v),
@@ -1211,6 +1212,7 @@ fn chart(c: &mut Call) -> Answer {
         payload = xy;
     } else if matches!(&raw, Cv::Frame(f) if !f.columns.is_empty()) {
         let Cv::Frame(f) = &raw else { unreachable!() };
+        value_unit = shared_unit(&f.columns);
         match opts.get("facet").and_then(Json::as_str).map(str::to_string) {
             Some(by) if FACET_OPS.contains(&op.as_str()) => match facet_panels(&op, &f.columns, &by, &opts) {
                 Ok((facet, first)) => {
@@ -1255,6 +1257,9 @@ fn chart(c: &mut Call) -> Answer {
     if !refs.is_empty() {
         chart.insert("refs".into(), Json::Array(refs));
     }
+    if let Some(u) = value_unit {
+        chart.insert("unit".into(), Json::String(u));
+    }
     c.show("cachedLabels", labels_v.unwrap_or(V::Null));
     c.show("cachedSeries", series.map_or(Cv::NULL, whole));
     c.show("cachedPayload", payload_j.map_or(Cv::NULL, whole));
@@ -1263,6 +1268,19 @@ fn chart(c: &mut Call) -> Answer {
     c.show("chartOptions", whole(options));
     c.show("cachedResult", v);
     Ok(vec![("chart".into(), whole(Json::Object(chart)))])
+}
+
+/// The unit every number column of a chart's table shares, by its display id; none where one has none or two differ.
+fn shared_unit(cols: &[Column]) -> Option<String> {
+    let mut shared: Option<String> = None;
+    for col in cols.iter().filter(|c| c.ty == FrameColType::Number) {
+        let id = col.unit.as_ref().and_then(|u| u.get("display")).and_then(Json::as_str)?.to_string();
+        match &shared {
+            Some(s) if *s != id => return None,
+            _ => shared = Some(id),
+        }
+    }
+    shared
 }
 
 // ─── Mermaid ────────────────────────────────────────────────────────────────────
@@ -1907,12 +1925,54 @@ fn kpi(c: &mut Call) -> Answer {
         u => u,
     };
     let good_up = !matches!(literal_or(c, "goodUp", V::Num(1.0)), V::Num(n) if n == 0.0);
-    let payload =
+    // The card is unit-aware: the value shows in its own unit, a plain Prior is read in it, and a Prior with a unit
+    // converts into it (a Prior of another dimension is #UNIT!, never a change between a cost and a count).
+    let (value, prev, value_unit) = match kpi_units(&value, &prev) {
+        Ok(x) => x,
+        Err(e) => {
+            c.show("cachedPayload", V::Null);
+            c.show("cachedError", e.clone());
+            return Ok(vec![("chart".into(), Cv::from(e))]);
+        }
+    };
+    c.show("cachedError", V::Null);
+    let mut payload =
         json!({ "kind": "kpi", "value": jv(&value), "prev": jv(&prev), "unit": jv(&unit), "goodUp": good_up });
+    if let Some(u) = value_unit {
+        payload["valueUnit"] = Json::String(u);
+    }
     c.show("chartOptions", whole(Json::Object(opts.clone())));
     c.show("cachedPayload", whole(payload.clone()));
     let chart = json!({ "__chart": true, "op": "kpi", "values": jv(&value), "payload": payload, "options": opts, "title": title(&opts, c, "KPI") });
     Ok(vec![("chart".into(), whole(chart))])
+}
+
+/// The KPI's value and Prior as numbers in the value's display unit, with that unit's id. A value with no unit
+/// takes a Prior's, as 5 + 2 km is 7 km.
+fn kpi_units(value: &V, prev: &V) -> Result<(V, V, Option<String>), V> {
+    use super::measure::{meet, Measure};
+    let read = |v: &V| match v {
+        V::Unit(_) => Measure::of_value(v),
+        _ => None,
+    };
+    let (vm, pm) = (read(value), read(prev));
+    if vm.is_none() && pm.is_none() {
+        return Ok((value.clone(), prev.clone(), None));
+    }
+    let none = Measure::none();
+    let m = meet(vm.as_ref().map_or(&none, |x| &x.1), pm.as_ref().map_or(&none, |x| &x.1), "Prior")?;
+    let id = match value {
+        V::Unit(u) => u.display.clone(),
+        _ => match prev {
+            V::Unit(u) => u.display.clone(),
+            _ => None,
+        },
+    };
+    let shown = |v: &V, read: &Option<(f64, Measure)>| match read {
+        Some((base, _)) => V::Num(m.shown(*base)),
+        None => v.clone(),
+    };
+    Ok((shown(value, &vm), shown(prev, &pm), id))
 }
 
 // ─── The frame-fed figures ──────────────────────────────────────────────────────

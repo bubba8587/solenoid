@@ -12,6 +12,8 @@ export interface KpiPayload {
   prev: number | null;
   unit: string;
   goodUp: boolean;
+  /** The display id of the value's own unit (usd, km): the value and its change show in it. */
+  valueUnit?: string;
 }
 export interface ScalePayload {
   kind: "scale";
@@ -326,6 +328,8 @@ export interface ChartValue {
   options: ChartOptions;
   title?: string;
   refs?: ChartRef[];
+  /** The unit every plotted number column shares, by its display id (usd, km): the value axis wears it. */
+  unit?: string;
 }
 
 export function isChartValue(v: unknown): v is ChartValue {

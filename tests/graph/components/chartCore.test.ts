@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull, [[C24]]
 import { describe, it, expect } from "vitest";
-import { axisTick, categoryAxisWidth, compactTick, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
+import { axisTick, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
 import { solError } from "../../../src/graph/errorValue";
 
 describe("axisTick", () => {
@@ -157,5 +157,15 @@ describe("dateTicks", () => {
     const span = dateTicks(serial(2025, 0, 15), serial(2025, 6, 2), 12);
     expect(span.byYear).toBe(false);
     expect(span.ticks).toEqual([1, 2, 3, 4, 5, 6].map((m) => serial(2025, m)));
+  });
+});
+
+describe("a value axis wears the unit its values share", () => {
+  it("a currency goes before the number, inside the minus; any other unit after", () => {
+    expect(tickWithUnit("15M", "usd")).toBe("$15M");
+    expect(tickWithUnit("-5M", "usd")).toBe("-$5M");
+    expect(tickWithUnit("40", "km")).toBe("40 km");
+    expect(tickWithUnit("40", undefined)).toBe("40");
+    expect(valueTickFormat([0, 15e6], undefined, "usd")(1e7)).toBe("$10M");
   });
 });

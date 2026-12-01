@@ -1,7 +1,7 @@
 // [[table-popup#The Pivot view]]
 import { useState, useSyncExternalStore } from "react";
 import { PivotTableView } from "./PivotTableView";
-import { fmtCell } from "./FrameDisplay";
+import { cellUnitOf, fmtCell } from "./FrameDisplay";
 import { frameFormatStore } from "../frameFormatStore";
 import { getPivotHostAction } from "../tablePopupStore";
 import { DEFAULT_PIVOT_VIEW, livePivotFolds, pivotAddress, type PivotLayout, type PivotViewOptions } from "../pivotLayout";
@@ -27,7 +27,7 @@ export function PivotFigure({ frame, layout, sourceId, query = "" }: { frame: Fr
     const col = frame.columns[addr.styleCol(c)];
     if (!col) return "";
     const ann = (sourceId ? frameFormatStore.get(sourceId, col.name) : undefined) ?? col.format;
-    return fmtCell(at(r, c) ?? null, col.type, ann);
+    return fmtCell(at(r, c) ?? null, col.type, ann, cellUnitOf(col));
   };
   // A value field's mark reads its own leaf column, which the Frame holds without the totals.
   const scales = new Map<number, { mark: NumberMark; scale: BarScale } | null>();

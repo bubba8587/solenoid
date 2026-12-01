@@ -655,7 +655,11 @@ pub fn format_number_with_annotation(n: f64, ann: &Annotation, d: NumberDisplay)
     } else {
         match unit_label(&ann.unit) {
             ("", _) => formatted,
-            (label, true) => format!("{label}{formatted}"),
+            // A prefix unit sits inside the minus, as Excel's currency does: -$1.2M, never $-1.2M.
+            (label, true) => match formatted.strip_prefix('-') {
+                Some(rest) => format!("-{label}{rest}"),
+                None => format!("{label}{formatted}"),
+            },
             (label, false) => format!("{formatted}{label}"),
         }
     };

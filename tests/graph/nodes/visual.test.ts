@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import {
   SparklineNode, ChartNode, MermaidNode, GaugeNode, ChartBuilderNode, SurfaceNode,
   BoxplotNode, CalendarHeatmapNode, ProportionNode, 
-  HistogramNode,
+  HistogramNode, KpiNode,
   RecordNode, CardsNode, parseRecordLayout, recordImageSrc,
 } from "../../../src/graph/nodes/visual";
 import { CHART_BUILDER_FIELDS } from "../../../src/graph/nodes/visual";
@@ -20,6 +20,9 @@ import { jsDateToSerial, parseDate } from "../../../src/graph/nodes/date";
 import type { ChartValue } from "../../../src/graph/chartValue";
 const draw = (n: ChartNode, inputs: Parameters<ChartNode["data"]>[0]) => n.data(inputs) as { chart: ChartValue };
 import { isSolError, type SolError } from "../../../src/graph/errorValue";
+import { fromUnit } from "../../../src/graph/unitValue";
+import { fcUnitToUnit } from "../../../src/graph/dimension";
+import { columnUnitFromSpec } from "../../../src/graph/unitColumn";
 import { isMermaidValue } from "../../../src/graph/mermaidValue";
 
 describe("visual nodes", () => {
@@ -879,4 +882,35 @@ describe("Sankey loops, Histogram bins, Date Range order (review pins)", () => {
     expect((histogramBins([1, 2, 3], NaN) as { code?: string }).code).toBe("#DOMAIN!");
   });
 
+});
+
+describe("KPI and Chart carry the value's unit", () => {
+  const usd = (n: number) => fromUnit(n, fcUnitToUnit("usd")!, "usd");
+  const km = (n: number) => fromUnit(n, fcUnitToUnit("km")!, "km");
+  const payload = (inputs: Record<string, unknown[]>) => {
+    const n = new KpiNode();
+    const out = n.data(inputs as never).chart as unknown;
+    return { out, payload: n.cachedPayload, error: n.cachedError };
+  };
+
+  it("a KPI shows its value in the value's unit, a plain Prior read in it", () => {
+    const { payload: p } = payload({ value: [usd(1200000)], prev: [1000000] });
+    expect(p).toMatchObject({ value: 1200000, prev: 1000000, valueUnit: "usd" });
+  });
+
+  it("a Prior of another dimension is #UNIT!, never a change between them", () => {
+    const { out, error } = payload({ value: [usd(5)], prev: [km(3)] });
+    expect(isSolError(out) && out.code).toBe("#UNIT!");
+    expect(error?.code).toBe("#UNIT!");
+  });
+
+  it("a chart's table whose number columns share a unit names it; mixed or bare names none", () => {
+    const col = (name: string, values: number[], u?: string): FrameColumn =>
+      ({ name, type: "number", values, ...(u ? { unit: columnUnitFromSpec(u)! } : {}) });
+    const label: FrameColumn = { name: "Month", type: "string", values: ["Jan", "Feb"] };
+    const chart = (...cols: FrameColumn[]) => draw(new ChartNode({ op: "column" }), { values: [{ __frame: true, columns: [label, ...cols] }] }).chart;
+    expect(chart(col("A", [1, 2], "usd"), col("B", [3, 4], "usd")).unit).toBe("usd");
+    expect(chart(col("A", [1, 2], "usd"), col("B", [3, 4])).unit).toBeUndefined();
+    expect(chart(col("A", [1, 2], "usd"), col("B", [3, 4], "km")).unit).toBeUndefined();
+  });
 });

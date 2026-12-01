@@ -8,6 +8,7 @@ import type { KpiPayload, ScalePayload, RecordPayload, RecordSize } from "../cha
 import { recordFieldText, recordLaneText, recordNumberText, titleIndexFor } from "../chartValue";
 import { formatScalar } from "./format";
 import { formatNumberWithAnnotation, type FormatAnnotation } from "../formatAnnotationStore";
+import { cellUnitAnnotation } from "../unitColumn";
 import { MasonryGallery, type Track } from "./MasonryGallery";
 import { stopDragStart } from "../coarse";
 import { AutoCard, cardChipColors } from "./AutoCard";
@@ -17,10 +18,18 @@ function fscaleStyle(fscale: number | undefined): React.CSSProperties | undefine
   return fscale && fscale !== 1 ? ({ "--chart-fscale": fscale } as React.CSSProperties) : undefined;
 }
 
+/** The format the value shows in: the one on its Value input, wearing the value's own unit where that sets none. */
+export function kpiAnnotation(format: FormatAnnotation | undefined, valueUnit: string | undefined): FormatAnnotation | undefined {
+  if (!valueUnit) return format;
+  if (format && format.unit && format.unit !== "none") return format;
+  return { format: "auto", ...format, ...cellUnitAnnotation(valueUnit) } as FormatAnnotation;
+}
+
 /** `format` is the format on the KPI's Value input (a Format Controller there or upstream): the value and its change wear it. */
 export function KpiCard({ payload, fscale, format }: { payload: KpiPayload; fscale?: number; format?: FormatAnnotation }) {
-  const num = (n: number) => (format ? formatNumberWithAnnotation(n, format) : formatScalar(n));
-  const { value, prev, unit, goodUp } = payload;
+  const { value, prev, unit, goodUp, valueUnit } = payload;
+  const ann = kpiAnnotation(format, valueUnit);
+  const num = (n: number) => (ann ? formatNumberWithAnnotation(n, ann) : formatScalar(n));
   const has = value !== null && Number.isFinite(value);
   const delta = has && prev !== null && Number.isFinite(prev) ? value! - prev : null;
   const pct = delta !== null && prev !== null && prev !== 0 ? (delta / Math.abs(prev)) * 100 : null;

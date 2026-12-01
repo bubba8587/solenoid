@@ -179,7 +179,7 @@ A style id that is not built in is looked up among the **pack formats**, whose `
 1. A non-finite number is `String(n)`; a date style renders as a date and stops.
 2. Scale divides the magnitude (only where `scaleApplies`), and a parenthesized negative style (only where `negativeApplies`) takes the absolute value.
 3. The style formats the magnitude, with grouping on unless `groupingApplies` and `grouping` is `false`; the scale suffix (`K`, `M`, `B`) follows inside the number (`1.2M`).
-4. The unit wraps that: a prefix unit before (`$1.2M`), any other after, and a custom unit's text after.
+4. The unit wraps that: a prefix unit before (`$1.2M`) and inside a minus (`-$1.2M`, as Excel's currency writes it), any other after, and a custom unit's text after.
 5. A parenthesized negative wraps outside the unit, Excel accounting style (`($1.2M)`).
 
 For example, −1,234,567 in a parenthesized-negative style with the M scale and a `$` unit:

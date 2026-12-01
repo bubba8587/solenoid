@@ -264,3 +264,21 @@ describe("frameFormatStore.rekey", () => {
     expect(frameFormatStore.get("n", "A")).toBeUndefined();
   });
 });
+
+describe("a grid writes a number column's unit in its cells", () => {
+  it("in the column's own unit, under its format, and plain where the setting is off", async () => {
+    const { cellUnitOf } = await import("../../src/graph/components/FrameDisplay");
+    const { settingsStore } = await import("../../src/graph/settingsStore");
+    const { columnUnitFromSpec } = await import("../../src/graph/unitColumn");
+    const col = { name: "Cost", type: "number" as const, values: [-1234.5], unit: columnUnitFromSpec("usd")! };
+    expect(fmtCell(-1234.5, "number", undefined, cellUnitOf(col))).toBe("-$1234.5");
+    expect(fmtCell(-1234.5, "number", { format: "decimal", unit: "none", decimalDigits: 0, decimalMode: "places" }, cellUnitOf(col))).toBe("-$1,235");
+    const was = settingsStore.get("tablePopupCellUnits");
+    settingsStore.set("tablePopupCellUnits", false);
+    try {
+      expect(fmtCell(-1234.5, "number", undefined, cellUnitOf(col))).toBe("-1234.5");
+    } finally {
+      settingsStore.set("tablePopupCellUnits", was);
+    }
+  });
+});

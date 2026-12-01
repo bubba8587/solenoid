@@ -11,7 +11,8 @@ import { cardMatches } from "../cardLayout";
 import { fullList, frameRows } from "../listPreview";
 import { frameFormatStore } from "../frameFormatStore";
 import type { FormatAnnotation } from "../formatAnnotationStore";
-import { fmtCell } from "./FrameDisplay";
+import { cellUnitOf, fmtCell } from "./FrameDisplay";
+import { settingsStore } from "../settingsStore";
 import { ganttMatching } from "./ganttFilter";
 import { recordFilterTarget } from "./recordNav";
 import type { GanttPayload } from "@solenoid/gantt-layout";
@@ -37,7 +38,7 @@ const cache = new WeakMap<FrameValue, { key: string; out: Filtered }>();
 export function filterFrameRows(frame: FrameValue, query: string, sourceId?: string): Filtered {
   const q = query.trim();
   if (!q) return { frame, matched: frameRows(frame), total: frameRows(frame) };
-  const key = `${sourceId ?? ""}\u0001${q}\u0001${frameFormatStore.version()}`;
+  const key = `${sourceId ?? ""}\u0001${q}\u0001${frameFormatStore.version()}\u0001${settingsStore.get("tablePopupCellUnits")}`;
   const hit = cache.get(frame);
   if (hit?.key === key) return hit.out;
   const whole = fullList(frame);
@@ -47,7 +48,7 @@ export function filterFrameRows(frame: FrameValue, query: string, sourceId?: str
   const total = frameRows(whole);
   const keep: number[] = [];
   for (let r = 0; r < total; r++) {
-    if (cardMatches(whole.columns.map((c, j) => fmtCell(c.values[r] ?? null, c.type, anns[j])), q)) keep.push(r);
+    if (cardMatches(whole.columns.map((c, j) => fmtCell(c.values[r] ?? null, c.type, anns[j], cellUnitOf(c))), q)) keep.push(r);
   }
   const out: Filtered = {
     frame: {

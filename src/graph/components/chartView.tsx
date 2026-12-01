@@ -57,6 +57,7 @@ type ChartViewProps = {
   labels?: (string | number)[];
   fontScale?: number;
   refs?: readonly ChartRef[];
+  unit?: string;
 };
 
 export function ChartView(props: ChartViewProps) {
@@ -94,7 +95,7 @@ function XYView(props: { payload: XYPayload; width: number; height: number; opts
 function MultiSeriesView(props: {
   op: ChartShape; series: { name: string; values: (number | null)[] }[];
   labels?: (string | number)[]; width: number; height: number; axes: boolean;
-  opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[];
+  opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[]; unit?: string;
 }) {
   return (
     <Suspense fallback={box(props.width, props.height)}>
@@ -264,11 +265,11 @@ const EMPTY_FIGURE = <div className="solenoid-node__display-value solenoid-node_
 function renderSeries(value: ChartValue, op: ChartShape, width: number, height: number, axes: boolean, fontScale?: number) {
   if (value.series && value.series.length >= 2 && MULTI_SERIES_OPS.has(op)) {
     if (!value.series.some((s) => toSeries(s.values).length > 0)) return EMPTY_FIGURE;
-    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} />;
+    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} unit={value.unit} />;
   }
   const series = partSlices(op, toSeries(value.values));
   if (series.length === 0) return EMPTY_FIGURE;
-  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={value.options} labels={value.labels} fontScale={fontScale} refs={value.refs} />;
+  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={value.options} labels={value.labels} fontScale={fontScale} refs={value.refs} unit={value.unit} />;
 }
 
 export function GaugeArc(props: { pct: number; track: string; size: number }) {

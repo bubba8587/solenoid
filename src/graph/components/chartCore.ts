@@ -8,6 +8,8 @@ import { resolveColor } from "../palette";
 import { dateTrunc, dateFromParts } from "../nodes/dateOps";
 import { serialToJsDate } from "../nodes/dateSerial";
 import type { ChartValue } from "../chartValue";
+import { unitById } from "../formatAnnotationStore";
+import { cellUnitAnnotation } from "../unitColumn";
 
 export type ChartShape =
   | "line" | "area" | "bar" | "column"       // cartesian (axes-aware)
@@ -129,7 +131,18 @@ export function compactTick(n: number, step?: number): string {
 
 /** One value axis's tick formatter: `compactTick` at the step of the axis's ticks, or of round ticks over the
  *  values' own range when the axis picks its ticks itself. */
-export function valueTickFormat(values: Iterable<unknown>, ticks?: readonly number[]): (n: number) => string {
+/** A tick wearing the unit its values share (`$15M`, `-$5M`, `40 km`): a prefix unit inside the minus, any other after. */
+export function tickWithUnit(tick: string, unit: string | undefined): string {
+  const u = cellUnitAnnotation(unit);
+  if (u.unit === "none" || tick === "") return tick;
+  if (u.unit === "custom") return `${tick}${u.customUnit ?? ""}`;
+  const a = unitById(u.unit);
+  if (!a.prefix) return `${tick}${a.label}`;
+  return tick.startsWith("-") ? `-${a.label}${tick.slice(1)}` : `${a.label}${tick}`;
+}
+
+/** `unit` is the display id the values share (the chart's `unit`), written on every tick. */
+export function valueTickFormat(values: Iterable<unknown>, ticks?: readonly number[], unit?: string): (n: number) => string {
   let step = Infinity;
   if (ticks && ticks.length > 1) for (let i = 1; i < ticks.length; i++) step = Math.min(step, Math.abs(ticks[i] - ticks[i - 1]) || Infinity);
   else {
@@ -139,7 +152,7 @@ export function valueTickFormat(values: Iterable<unknown>, ticks?: readonly numb
     if (t.length > 1) step = t[1] - t[0];
   }
   const s = Number.isFinite(step) ? step : undefined;
-  return (n: number) => compactTick(n, s);
+  return (n: number) => tickWithUnit(compactTick(n, s), unit);
 }
 
 /** Ticks on a date axis from serial `lo` to `hi`, about `count` of them, on the calendar boundaries DATETRUNC uses:

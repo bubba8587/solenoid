@@ -93,7 +93,7 @@ function yDomainOf(opts: ChartOptions | undefined): [number | string, number | s
 }
 
 export function ChartView({
-  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs,
+  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit,
 }: {
   op: ChartShape;
   series: { i: number; v: number }[];
@@ -105,6 +105,8 @@ export function ChartView({
   labels?: (string | number)[];
   fontScale?: number;
   refs?: readonly ChartRef[];
+  /** The unit the values share (`ChartValue.unit`): the value axis wears it. */
+  unit?: string;
 }) {
   const { grid, axis, viz } = useChartColors();
   const seriesColors = useSeriesColors();
@@ -150,7 +152,7 @@ export function ChartView({
   const title = opts?.title;
   const titleH = title ? titleHeight(fs) : 0;
   const chartH = height - titleH - (brushOn ? BRUSH_H : 0);
-  const yFmt = valueTickFormat([...series.map((d) => d.v), opts?.ymin, opts?.ymax]);
+  const yFmt = valueTickFormat([...series.map((d) => d.v), opts?.ymin, opts?.ymax], undefined, unit);
   const yAxisW = axes ? valueAxisWidth([...series.map((d) => d.v), opts?.ymin, opts?.ymax], fs, !!yLabel, yFmt) : 0;
   const bottomM = axes ? (xLabel ? 18 : 4) : 2;
   // A line or area puts its last point on the plot's right edge, its label centered there.
@@ -469,13 +471,15 @@ function axisSides(right: readonly boolean[]): { dual: boolean; flip: boolean } 
 }
 
 export function MultiSeriesView({
-  op, series, labels, width, height, axes, opts, fontScale, refs,
+  op, series, labels, width, height, axes, opts, fontScale, refs, unit,
 }: {
   op: ChartShape;
   series: { name: string; values: (number | null)[] }[];
   labels?: (string | number)[];
   width: number; height: number; axes: boolean;
   opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[];
+  /** The unit every series shares (`ChartValue.unit`): both value axes wear it. */
+  unit?: string;
 }) {
   const { grid, axis } = useChartColors();
   const colors = useSeriesColors();
@@ -513,10 +517,10 @@ export function MultiSeriesView({
   const share = (v: number) => `${Math.round(v * 100)}%`;
   const sideValues = (primary: boolean) => cols.filter((_, j) => onPrimary(j) === primary).flatMap((c) => c.slice(vLo, vHi + 1));
   const axisValues = stack === "percent" ? [0, 1] : [...sideValues(true), ...pilesOf(true), opts?.ymin, opts?.ymax];
-  const yFmt = stack === "percent" ? share : valueTickFormat(axisValues);
+  const yFmt = stack === "percent" ? share : valueTickFormat(axisValues, undefined, unit);
   const yAxisW = valueAxisWidth(axisValues, fs, !!yLabel, yFmt);
   const axis2Values = !dual ? [] : stack === "percent" ? [0, 1] : [...sideValues(false), ...pilesOf(false)];
-  const y2Fmt = stack === "percent" ? share : valueTickFormat(axis2Values);
+  const y2Fmt = stack === "percent" ? share : valueTickFormat(axis2Values, undefined, unit);
   const y2AxisW = dual && axes ? valueAxisWidth(axis2Values, fs, false, y2Fmt) : 0;
   // The width the value axes take on each side of the plot.
   const leftW = flip ? 0 : yAxisW;

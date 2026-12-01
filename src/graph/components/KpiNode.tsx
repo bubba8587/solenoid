@@ -6,10 +6,12 @@ import type { ChartValue } from "../chartValue";
 import { formatScalar } from "./format";
 import { useRefAnnotation } from "./inlineRefDisplay";
 import { formatNumberWithAnnotation } from "../formatAnnotationStore";
+import { kpiAnnotation } from "./chartCards";
+import { ErrorChip } from "./ErrorChip";
 
 export function KpiComponent({ data, emit }: NodeProps<KpiNodeType>) {
   const payload = data.cachedPayload;
-  const format = useRefAnnotation(data.id, "value");
+  const format = kpiAnnotation(useRefAnnotation(data.id, "value"), payload?.valueUnit);
   const cv: ChartValue = {
     __chart: true, op: "kpi", values: null, payload: payload ?? undefined,
     options: data.chartOptions, title: data.chartOptions.title || data.label || "KPI",
@@ -17,7 +19,9 @@ export function KpiComponent({ data, emit }: NodeProps<KpiNodeType>) {
   return (
     <NodeShell node={data} emit={emit} squareCollapse>
       <InlineInputs node={data} emit={emit} />
-      {payload
+      {data.cachedError
+        ? <ErrorChip err={data.cachedError} />
+        : payload
         ? <ChartFigure value={cv} width={data.width - 22} height={120} valueFormat={format} />
         : <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>}
       <div className="solenoid-node__collapsed-only solenoid-node__mini-value">

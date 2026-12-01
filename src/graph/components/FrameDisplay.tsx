@@ -19,18 +19,30 @@ import { cellImageSrc } from "../recordLayout";
 import { frameFormatStore } from "../frameFormatStore";
 import { formatNumberWithAnnotation, applyLogicalStyle, applyTextCase, isDateStyle, type FormatAnnotation } from "../formatAnnotationStore";
 import { formatScalar } from "./format";
+import { settingsStore } from "../settingsStore";
+import { cellUnitAnnotation } from "../unitColumn";
 import type { TablePopupState } from "../tablePopupStore";
 
 function isNanCell(v: FrameCell): boolean {
   return typeof v === "number" && Number.isNaN(v);
 }
 
-export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: FormatAnnotation): string {
+/** The unit a number column's cells are written with: its own, unless the Settings' units in cells is off. */
+export function cellUnitOf(col: { type: FrameColType; unit?: { display?: string } }): string | undefined {
+  return col.type === "number" && settingsStore.get("tablePopupCellUnits") ? col.unit?.display : undefined;
+}
+
+/** `unitId` is the column's unit (`cellUnitOf`): a number is written in it, unless the format names its own. */
+export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: FormatAnnotation, unitId?: string): string {
+  const number = typeof v === "number" && Number.isFinite(v);
+  const unit = () => cellUnitAnnotation(ann && ann.unit && ann.unit !== "none" ? ann.unit : unitId);
   if (ann) {
     if (type === "logical" && typeof v === "boolean") return applyLogicalStyle(v, ann.logicalStyle);
-    if (typeof v === "number" && Number.isFinite(v) && (type === "date") === isDateStyle(ann.format)) {
-      return formatNumberWithAnnotation(v, { ...ann, unit: "none" });
+    if (number && (type === "date") === isDateStyle(ann.format)) {
+      return formatNumberWithAnnotation(v, { ...ann, ...(type === "number" ? unit() : { unit: "none" }) });
     }
+  } else if (number && type === "number" && unitId) {
+    return formatNumberWithAnnotation(v, { format: "auto", ...unit() });
   }
   const c = formatFrameCell(type, v);
   if (c === null || c === undefined || c === "") return "";
@@ -38,8 +50,10 @@ export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: Forma
   return formatScalar(c);
 }
 
-export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows }: {
+export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows, chip = true }: {
   frame: FrameValue | SolError | null;
+  /** False where the surface opens the popup itself (a Dashboard box, a page slot): no chip under the grid. */
+  chip?: boolean;
   /** A click on a row opens it whole (a Dashboard's, a Report's or a page's table); a card's preview stays still. */
   openRows?: boolean;
   label?: string;
@@ -62,6 +76,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const ctxNodeId = useHostNodeId();
   const hostNodeId = formatNodeId ?? ctxNodeId;
   useSyncExternalStore(frameFormatStore.subscribe, frameFormatStore.version);
+  useSyncExternalStore(settingsStore.subscribe, () => settingsStore.get("tablePopupCellUnits"));
   const annFor = (col: { name: string; format?: FormatAnnotation }): FormatAnnotation | undefined =>
     (hostNodeId ? frameFormatStore.get(hostNodeId, col.name) : undefined) ?? col.format;
   const [openRow, setOpenRow] = useState<number | null>(null);
@@ -133,8 +148,8 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
                   {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
                     ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
                     : barCols.has(j)
-                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c))}</NumberMarkCell>
-                      : fmtCell(cell, c.type, annFor(c))}
+                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c), cellUnitOf(c))}</NumberMarkCell>
+                      : fmtCell(cell, c.type, annFor(c), cellUnitOf(c))}
                 </td>
                 );
               })}
@@ -149,7 +164,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
         </tbody>
       </table>
       {openRow !== null && openRow < rows && <RecordPeek frame={frame} row={openRow} annFor={annFor} onClose={() => setOpenRow(null)} />}
-      {!full && !peek && (
+      {!full && !peek && chip && (
         <div className="solenoid-table-display__chip">
           <FrameChip value={frame} label={label} size="sm" source={source} onSaveSource={onSaveSource} onCommitSource={onCommitSource} lambdaOptions={lambdaOptions} formLayout={formLayout} cardLayout={cardLayout} popupOverrides={popupOverrides} />
         </div>

@@ -438,6 +438,8 @@ export class KpiNode extends GraphNode {
   stringLiterals: Record<string, string> = { unit: "" };
   chartOptions: ChartOptions = {};
   cachedPayload: KpiPayload | null = null;
+  cachedError: SolError | null = null;
+  unitAware = true;
   width = 180;
   height = 170;
 

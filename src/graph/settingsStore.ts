@@ -33,7 +33,7 @@ export interface Settings {
   hideGridDots: boolean;
   tablePopupSummary: boolean;
   tablePopupFrozen: boolean;
-  /** The table and cube popups write each number's unit in its cell (`100 km`). */
+  /** The table and cube popups, and every table grid (a card, a Dashboard), write each number's unit in its cell (`100 km`). */
   tablePopupCellUnits: boolean;
 
   quickWire: boolean;

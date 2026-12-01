@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { FrameValue } from "../frame";
 import type { FormatAnnotation } from "../formatAnnotationStore";
 import { PopupShell } from "./PopupShell";
-import { fmtCell } from "./FrameDisplay";
+import { cellUnitOf, fmtCell } from "./FrameDisplay";
 import "./RecordPeek.css";
 
 /** Every column of one row as a label and its value in the column's format, titled by the row's first text cell. */
@@ -21,7 +21,7 @@ export function RecordPeek({ frame, row, annFor, onClose }: {
         {frame.columns.map((c) => (
           <div key={c.name} className="sol-recordpeek__field">
             <dt>{c.name}</dt>
-            <dd>{c.values[row] == null || c.values[row] === "" ? "—" : fmtCell(c.values[row] ?? null, c.type, annFor(c))}</dd>
+            <dd>{c.values[row] == null || c.values[row] === "" ? "—" : fmtCell(c.values[row] ?? null, c.type, annFor(c), cellUnitOf(c))}</dd>
           </div>
         ))}
       </dl>

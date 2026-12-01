@@ -17,7 +17,7 @@ import { isFrameValue, type FrameValue } from "./frame";
 import { isImageValue } from "./imageValue";
 import { isSvgValue } from "./svgValue";
 import { sanitizeSvg } from "./svgSanitize";
-import { fmtCell } from "./components/FrameDisplay";
+import { cellUnitOf, fmtCell } from "./components/FrameDisplay";
 import { frameCardText } from "./components/FrameCards";
 import { cellImageSrc } from "./recordLayout";
 import { planCards, PROFILE_ROWS } from "./cardLayout";
@@ -35,7 +35,7 @@ function frameToHtmlTable(frame: FrameValue): string {
   if (cols.length === 0) return "";
   const rows = cols.reduce((m, c) => Math.max(m, c.values.length), 0);
   const cell = (c: FrameValue["columns"][number], i: number) =>
-    escapeHtml(fmtCell(c.values[i] ?? null, c.type, c.format));
+    escapeHtml(fmtCell(c.values[i] ?? null, c.type, c.format, cellUnitOf(c)));
   const head = `<tr>${cols.map((c) => `<th>${escapeHtml(c.name)}</th>`).join("")}</tr>`;
   const body = Array.from({ length: rows }, (_, i) => `<tr>${cols.map((c) => `<td>${cell(c, i)}</td>`).join("")}</tr>`);
   return `<table><thead>${head}</thead><tbody>${body.join("")}</tbody></table>`;
