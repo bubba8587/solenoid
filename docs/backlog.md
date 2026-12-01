@@ -13,8 +13,6 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
 - [ ] **Found rebuilding a Development Costs board** (2026-12-01, `scripts/shot-graphs/development-costs.json`: Controls,
   KPIs, By month, By phase, a stacked bar and a Top N table, from 480 stand-in transactions). What it took that it
   shouldn't have:
-  - A box's height has a 160 px floor, so a one-line filter bar (a Controls box) leaves most of its box empty: a row
-    sized to its content, or a half-height row, would let a filter bar sit as one.
   - A KPI with no format reads `13637312.17`: each tile needs its own Format Controller on its Value input. A board or a
     Controls-style shared format would save five cards on a five-tile row.
   - UNIQUE over Get Column's list dedupes nothing unless By Columns is on (Excel's row reading of a list), so counting

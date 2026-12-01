@@ -24,7 +24,7 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-auto-rows: minmax(160px, 1fr);
+  grid-auto-rows: minmax(160px, 1fr); /* rows past the layout; its own rows come from rowTracks (dashboardRows.ts) */
   gap: 12px;
   padding: 12px;
 }
@@ -55,6 +55,9 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A box that takes its content's height (a Controls panel): no size containment, which would leave it none. */
+.dashboard-box--fit .dashboard-box__value { container-type: normal; flex: none; overflow: visible; }
+
 .dashboard-box__value {
   flex: 1 1 auto;
   min-height: 0;
@@ -330,7 +333,7 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
 /* Narrow screens stack the boxes in layout order, sized to their content: a phone has no room for the layout's
    columns, though two compact neighbors share a row. The box has no fixed height there, so the figures size by width alone. */
 @media (max-width: 640px) {
-  .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: max-content; gap: 8px; padding: 8px; }
+  .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: none !important; grid-auto-rows: max-content; gap: 8px; padding: 8px; }
   .dashboard-box__label { padding: 6px 4px 0 10px; }
   .dashboard-box__value { padding: 4px 10px 8px; }
   .dashboard-box .sol-kpi { padding: 4px 0; gap: 4px; }

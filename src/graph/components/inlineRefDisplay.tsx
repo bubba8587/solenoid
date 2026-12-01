@@ -173,7 +173,8 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
     return () => ro.disconnect();
   }, []);
   const width = fill ? w : Math.min(w, 640);
-  const cardOp = value.op === "kpi" || value.op === "scale";
+  // A KPI, a gauge and a Controls panel size to themselves, so they draw before the box is measured.
+  const cardOp = value.op === "kpi" || value.op === "scale" || value.op === "controls";
   const scaled = (fontScale ?? 1) * useFigureFontScale();
   return (
     <span className={`solenoid-ref-chartbody${stacksRecords(value) ? " solenoid-ref-chartbody--stack" : ""}`} ref={ref}>

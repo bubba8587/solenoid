@@ -19,6 +19,7 @@ import { boxTintVars } from "./boxTint";
 import { DashboardNode } from "../nodeClasses";
 import { writeRecordLayout, type RecordPlacement } from "../recordLayout";
 import { isChartValue } from "../chartValue";
+import { rowTracks } from "../dashboardRows";
 import { installTouchScrollChain } from "../touchScrollChain";
 import { InlineRefValue, refPreview, useRefAnnotation } from "./inlineRefDisplay";
 import { IS_COARSE, prefersReducedMotion } from "../coarse";
@@ -362,6 +363,8 @@ export function DashboardOverlay() {
 
 
   const shown = focus ? placed.filter((p) => p.name === focus) : placed;
+  // A Controls panel is a strip, not a figure to fill: its box, and a row of nothing but such boxes, take its height.
+  const fitsContent = (name: string) => { const v = node?.refValue(name); return isChartValue(v) && v.op === "controls"; };
   const half = focus ? new Set<string>() : halfWidth(shown.map((p) => p.name), (n) => isCompact(node.refValue(n)));
 
   return (
@@ -420,7 +423,10 @@ export function DashboardOverlay() {
         <div
           ref={gridRef}
           className="dashboard-grid"
-          style={{ gridTemplateColumns: focus ? "minmax(0, 1fr)" : `repeat(${cols}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: focus ? "minmax(0, 1fr)" : `repeat(${cols}, minmax(0, 1fr))`,
+            ...(focus ? null : { gridTemplateRows: rowTracks(shown, fitsContent) }),
+          }}
         >
           {shown.map((p) => {
             const source = sourceOf(p.name);
@@ -433,7 +439,7 @@ export function DashboardOverlay() {
               <section
                 key={p.name}
                 data-name={p.name}
-                className={`dashboard-box${node.boxColors[p.name] ? " dashboard-box--tinted" : ""}${half.has(p.name) ? " dashboard-box--half" : ""}`}
+                className={`dashboard-box${node.boxColors[p.name] ? " dashboard-box--tinted" : ""}${half.has(p.name) ? " dashboard-box--half" : ""}${!focus && fitsContent(p.name) ? " dashboard-box--fit" : ""}`}
                 style={{ ...(focus ? { gridRow: "1 / -1", gridColumn: "1" } : { gridRow: `${p.row} / span ${p.rowSpan}`, gridColumn: `${p.col} / span ${p.colSpan}` }), ...tint(p.name) }}
               >
                 <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input")) setFocus(focus ? null : p.name); }}>
