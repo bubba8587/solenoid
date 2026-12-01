@@ -8,7 +8,6 @@ import { resolveColor } from "../palette";
 import { dateTrunc, dateFromParts } from "../nodes/dateOps";
 import { serialToJsDate } from "../nodes/dateSerial";
 import type { ChartValue } from "../chartValue";
-import type { ChartOptions } from "../nodes/chartOptions";
 import { unitById } from "../formatAnnotationStore";
 import { cellUnitAnnotation } from "../unitColumn";
 
@@ -142,16 +141,11 @@ export function tickWithUnit(tick: string, unit: string | undefined): string {
   return tick.startsWith("-") ? `-${a.label}${tick.slice(1)}` : `${a.label}${tick}`;
 }
 
-/** Where a value axis says its unit: a prefix unit (a currency's sign) on every tick, as a money chart reads (`$15M`);
- *  any other once, in the axis title (`Distance (km)`, or `km` alone with no title), so a long unit isn't repeated
- *  down the axis. Returns the unit for the ticks and the options with the title. */
-export function axisUnit(unit: string | undefined, opts: ChartOptions): { tickUnit?: string; opts: ChartOptions } {
+/** The unit a value axis's ticks wear: a prefix unit (a currency's sign, `$15M`) only. Any other unit is left off
+ *  the axis rather than repeated down it. */
+export function tickUnit(unit: string | undefined): string | undefined {
   const u = cellUnitAnnotation(unit);
-  if (u.unit === "none") return { opts };
-  if (u.unit !== "custom" && unitById(u.unit).prefix) return { tickUnit: unit, opts };
-  const label = (u.unit === "custom" ? u.customUnit ?? "" : unitById(u.unit).label).trim();
-  if (!label) return { opts };
-  return { opts: { ...opts, ylabel: opts.ylabel ? `${opts.ylabel} (${label})` : label } };
+  return u.unit !== "none" && u.unit !== "custom" && unitById(u.unit).prefix ? unit : undefined;
 }
 
 /** `unit` is the display id the values share (the chart's `unit`), written on every tick. */

@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull, [[C24]]
 import { describe, it, expect } from "vitest";
-import { axisTick, axisUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
+import { axisTick, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
 import { solError } from "../../../src/graph/errorValue";
 
 describe("axisTick", () => {
@@ -170,11 +170,10 @@ describe("a value axis wears the unit its values share", () => {
   });
 });
 
-describe("where a value axis says its unit", () => {
-  it("a currency on every tick; any other once, in the axis title", () => {
-    expect(axisUnit("usd", {})).toEqual({ tickUnit: "usd", opts: {} });
-    expect(axisUnit("km", {})).toEqual({ opts: { ylabel: "km" } });
-    expect(axisUnit("km", { ylabel: "Distance" })).toEqual({ opts: { ylabel: "Distance (km)" } });
-    expect(axisUnit(undefined, { ylabel: "Distance" })).toEqual({ opts: { ylabel: "Distance" } });
+describe("which unit a value axis's ticks wear", () => {
+  it("a currency's sign; any other unit is left off the axis", () => {
+    expect(tickUnit("usd")).toBe("usd");
+    expect(tickUnit("km")).toBeUndefined();
+    expect(tickUnit(undefined)).toBeUndefined();
   });
 });

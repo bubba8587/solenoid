@@ -29,17 +29,16 @@ specific item.
 - **KPI's Prior starts blank** (author: the literal 0 predated the empty-field kinds): its field shows 0 as an Example,
   and a KPI with no Prior draws no change.
 - **Units reach the figures** ([[C25]] firstClassUnits): the KPI is unit-aware (a dollar sum reads `$46.2M` under a
-  Millions FC, a Prior of another dimension is `#UNIT!`); a Chart whose number columns share a unit says it on its
-  value axis (`ChartValue.unit`): a currency's sign on each tick, any other unit once in the axis title, since
-  `40 km` down every tick wastes width (author 2026-12-01); a table grid on a card, a Dashboard or a page writes a column's unit in its cells as
+  Millions FC, a Prior of another dimension is `#UNIT!`); a Chart whose number columns share a unit puts a
+  currency's sign on its value axis ticks (`ChartValue.unit`); any other unit stays off the axis (author 2026-12-01:
+  not repeated down the ticks, and not written into a label); a table grid on a card, a Dashboard or a page writes a column's unit in its cells as
   the popup does, under the same Settings switch. Before, the Development Costs board showed `46187953.78` and bare
   axes even with the dollar unit on the data.
 - **A prefix unit sits inside the minus** (`-$15.3M`, was `$-15.3M`; `card_helpers.rs`, `number-format` refrozen),
   kept at the author's word (2026-12-01).
-- **A month-of-year axis is a date column wearing `MMM`** (`DATE(2000, MONTH(@d), 1)`): the Pivot heads it `Jan` and
-  sorts it by value. Text gets no special handling, month names included (author 2026-12-01: dates go in as dates to
-  get date handling; a month written as a month is a formatter's job, downstream or in place). Excel's custom-list
-  sort of month text is not wanted.
+- **Months are dates wearing a format**: the Store Openings heatmap pivots on `Months (Opening)` formatted `MMM`, so it
+  heads `Jan` and sorts by value. Text gets no special handling, month names included (author 2026-12-01: dates go in
+  as dates to get date handling; a month written as a month is a formatter's job, downstream or in place).
 
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a
