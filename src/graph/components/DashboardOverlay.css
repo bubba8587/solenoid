@@ -41,11 +41,12 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
 .dashboard-group--col > .dashboard-cell--fill { flex: 1 0 auto; }
 .dashboard-board > .dashboard-cell--fill { flex: none; }
 /* A sized item keeps its height (top-aligned in a loose row), never under what its contents need; a box held to it (the
-   item itself, or one stretched to fill it) gives up its kind's least height for the floor. A narrowed item keeps its
+   item itself, or one stretched to fill it) takes its height from it, so neither its kind's least height nor its
+   content counts there (size containment), only the floor, and its content scrolls. A narrowed item keeps its
    width at the column's left. */
 .dashboard-group--row > .dashboard-cell--sized { align-self: flex-start; }
 .dashboard-cell--sized { min-height: min-content; }
-.dashboard-box--held { min-height: 80px; }
+.dashboard-box--held { min-height: 80px; contain: size; }
 .dashboard-cell--narrow { align-self: flex-start; }
 
 /* Arranging (DashboardEditing.tsx): a grip in each label moves the box, the gap right of a column shares the width with
@@ -96,6 +97,8 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   background: var(--accent);
   pointer-events: none;
 }
+/* Holds the board's scroll height through a height drag (DashboardEditing.tsx, boxEdge). */
+.dashboard-hold { position: absolute; top: 0; left: 0; width: 1px; pointer-events: none; visibility: hidden; }
 /* A box let go over its own place, loosened there. */
 .dashboard-drop--outline { background: none; border: 2px dashed var(--accent); border-radius: 8px; box-sizing: border-box; }
 .dashboard-ghost {

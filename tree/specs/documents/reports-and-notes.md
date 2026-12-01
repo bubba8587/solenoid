@@ -566,7 +566,11 @@ The board is arranged where it is read, live: every box keeps drawing its value 
 
 Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it
 changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag
-scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll. While one is
+scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll, and only the
+way the pointer has gone since the drag began, so a handle that starts near an edge (the lowest box's bottom) doesn't
+set it scrolling. A height drag holds the board's scroll height while it lasts (a hidden spacer), so a box shrinking at
+the end of a board scrolled to its end doesn't shorten it, pull the scroll back and slide under a still pointer; held
+past the bottom, it makes room as it goes and the box grows with the scroll. While one is
 under way the page holds its cursor and no handle lights on hover: only the edges a height drag moves stay lit, and a
 box being carried shows no handles, since it can't be resized mid-move.
 

@@ -83,8 +83,11 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
 
   /** A drag: `move` runs on each pointer move, and again each frame the board scrolls under a still pointer, since
    *  near the board's top or bottom edge it scrolls smoothly, faster the nearer, so a drag reaches what's out of view.
-   *  `cursor` names the drag for its cursor, held over the whole page while it lasts. */
-  const track = (move: (e: PointerEvent) => void, done: () => void, cursor: "grab" | "ns" | "ew") => {
+   *  It scrolls only the way the pointer has gone from where the drag began, so a handle that starts near an edge (the
+   *  lowest box's bottom) doesn't set it scrolling. `cursor` names the drag for its cursor, held over the whole page
+   *  while it lasts; `end` runs when it ends, however it ends; `room` makes room past the board's end, for a drag that
+   *  grows the board as it goes. */
+  const track = (move: (e: PointerEvent) => void, done: () => void, cursor: "grab" | "ns" | "ew", from?: number, end?: () => void, room?: (px: number) => void) => {
     let last: PointerEvent | null = null;
     let frame = 0;
     const scroll = () => {
@@ -93,9 +96,11 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       if (!grid || !last) return;
       const g = grid.getBoundingClientRect();
       const into = last.clientY < g.top + 48 ? last.clientY - (g.top + 48) : last.clientY > g.bottom - 48 ? last.clientY - (g.bottom - 48) : 0;
-      if (!into) return;
+      if (!into || (from !== undefined && Math.sign(into) !== Math.sign(last.clientY - from))) return;
+      const step = Math.max(-12, Math.min(12, into / 4));
+      if (step > 0 && room && grid.scrollTop + grid.clientHeight + step > grid.scrollHeight) room(step);
       const before = grid.scrollTop;
-      grid.scrollTop += Math.max(-12, Math.min(12, into / 4));
+      grid.scrollTop += step;
       if (grid.scrollTop === before) return;
       move(last);
       frame = requestAnimationFrame(scroll);
@@ -107,6 +112,7 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
     };
     const classes = ["dashboard-arranging", `dashboard-arranging--${cursor}`];
     const off = () => {
+      end?.();
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", up);
@@ -157,7 +163,7 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       const d = live.current.drag;
       clear();
       if (d?.drop) land(moveBox(board, d.name, d.drop));
-    }, "grab");
+    }, "grab", from.y);
   }
 
   const cellAt = (p: BoardPath) => gridRef.current?.querySelector<HTMLElement>(`[data-path="${pathKey(p)}"]`) ?? null;
@@ -220,9 +226,16 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
     const y0 = e.clientY;
     const key = pathKey(owner);
     setEdge({ lit: boardNames(board).filter((n) => { const q = locate(board, n); return !!q && pathKey(heightOwner(board, q)) === key; }) });
+    // The board keeps its scroll height while the drag lasts: a box shrinking at the bottom of a board scrolled to its
+    // end would otherwise shorten it, the browser would pull the scroll back, the box would slide under a still pointer
+    // and shrink again.
+    const hold = document.createElement("div");
+    hold.className = "dashboard-hold";
+    hold.style.height = `${grid.scrollHeight}px`;
+    grid.appendChild(hold);
     track((m) => {
       setDraft(setHeight(board, owner, Math.max(MIN_BOX_H, start + m.clientY - y0 + grid.scrollTop - scroll0)));
-    }, finish, "ns");
+    }, finish, "ns", y0, () => hold.remove(), (px) => { hold.style.height = `${grid.scrollTop + grid.clientHeight + px}px`; });
   }
 
   /** A double-click on a box's bottom edge clears the height it sets. */
