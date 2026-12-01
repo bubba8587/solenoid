@@ -13,8 +13,8 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
 - [ ] **Found rebuilding a Development Costs board** (2026-12-01, `scripts/shot-graphs/development-costs.json`: Controls,
   KPIs, By month, By phase, a stacked bar and a Top N table, from 480 stand-in transactions). What it took that it
   shouldn't have:
-  - A KPI with no format reads `13637312.17`: each tile needs its own Format Controller on its Value input. A board or a
-    Controls-style shared format would save five cards on a five-tile row.
+  - A KPI wears its value's unit now (`$13,637,312.17` from a dollar column), but a Millions scale is still a Format
+    Controller per tile. A board or a Controls-style shared format would save five cards on a five-tile row.
   - UNIQUE over Get Column's list dedupes nothing unless By Columns is on (Excel's row reading of a list), so counting
     distinct IDs the obvious way answers the row count. Worth a hint on the card when a list arrives in row mode.
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
@@ -32,6 +32,10 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - A row's mark beside its text (an open or filled dot by status, bold for a Purchase) has no home on a Record card
     or a table cell: the column marks (Chip grown into bars, badges and glyphs) are where it lands.
   - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.
+  - **A grouped date field can't be reformatted** (author 2026-12-01: the only hardcoded date format is the ISO default;
+    elsewhere there must be an affordance to reformat). The Pivot's Months grouping writes `MMM YYYY` into its headings
+    (`date_group_of`, `backend_verbs.rs`) and no pick reaches them, so a one-year heatmap reads `Jan 2027` where `Jan`
+    would do. Not a priority. Grouping the same month across years is a computed column's job, not a grouping's.
 
 ## Leaves the code breaks
 
