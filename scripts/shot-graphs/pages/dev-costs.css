@@ -24,3 +24,8 @@ h2 { font-size: 14px; margin: 0 0 12px; }
 .proj .name { font-weight: 600; }
 .strong { font-weight: 700; }
 .muted { color: var(--muted); }
+
+/* The page's own palette dresses its embedded figures, and it heads them itself (reports-and-notes.md § HTML pages). */
+:root { --surface: #fff; --surface-raised: #fff; --surface-sunken: #f6f6f7; --text: #1d1d1f; --text-dim: #5b5b60; --text-muted: #8a8a90; --border: #e4e4e7; --border-strong: #cfcfd4; }
+.sol-box__label, .sol-box__title { display: none; }
+.sol-box { border: none; background: transparent; }
