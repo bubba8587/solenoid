@@ -21,8 +21,6 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
     distinct IDs the obvious way answers the row count. Worth a hint on the card when a list arrives in row mode.
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
     its net; a computed `@[Dev. cost] + @[Land/LLR]` instead would quietly read 0 when a filter removes Land/LLR.
-  - The text form can't cable a Dashboard box whose name holds a space (`Net cost<-…` splits on it), so a board with
-    real titles has to be finished in JSON.
   - A pick's options are their own values: Top 10/20/All needs a label apart from the number it hands on.
 - [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
   a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):

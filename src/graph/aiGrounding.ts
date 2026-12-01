@@ -72,6 +72,9 @@ export function buildGroundingSpec(): string {
         if (!info) {
           // A default instance names exactly the fields the class persists; width and height are geometry, not authoring.
           const roundTrip = Object.keys(extractInit(inst)).filter((k) => k !== "width" && k !== "height");
+          // A list a card builds (Controls' controlList, Solver's limitList) saves only once it holds something, so a
+          // fresh card's snapshot leaves it out: name it all the same, since it is how the card is configured.
+          for (const k of INIT_EXTRA_FIELD_ORDER) if (Array.isArray(anyInst[k]) && !roundTrip.includes(k)) roundTrip.push(k);
           const hasLits = typeof anyInst.literals === "object" && anyInst.literals !== null;
           const hasStrs = typeof anyInst.stringLiterals === "object" && anyInst.stringLiterals !== null;
           const lits = hasLits ? Object.keys(anyInst.literals as object) : [];
@@ -143,6 +146,8 @@ export function buildGroundingSpec(): string {
   w(`- \`lit:key=…\` / \`str:key=…\` — an inline value typed into an input row instead of wiring it;`);
   w(`  only classes listing "inline:" below accept them, on the keys listed.`);
   w(`- \`input<-Source.output\` — an incoming cable, named by the source node and its output key.`);
+  w(`- A key that isn't a plain name (a Dashboard box called \`Net cost\`) is written in quotes: \`"Net cost"<-Kpi.chart\`.`);
+  w(`- Fields are split on spaces, so a JSON value has none outside its strings: \`controlList=[{"id":0,"kind":"filter"}]\`.`);
   w(`- Positions are optional (the sidecar's \`positions\` map; omitted nodes land at 0,0 —`);
   w(`  the app's Tidy can lay a generated graph out).`);
   w();
