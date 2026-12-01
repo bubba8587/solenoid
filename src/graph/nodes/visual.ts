@@ -844,7 +844,7 @@ export class RecordNode extends GraphNode {
     rows: "Picks the records, 1-based, in order: 3, or 1, 3, 5; -1 is the last. Blank shows every record. Detail pages through the picks.",
     by: "Names the column whose values become the board's lanes. Blank or unmatched draws nothing.",
     layout: "A line per row, names split by |. Repeat to merge. Photo*2 spans two, #Name titles, Qty: 40 is placeholder, a dot is blank. Empty stacks columns.",
-    options: "title=Parts;fontsize=12;cardsize=l. Tiles size s, m or l: Gallery tiles, List columns, Board lanes and the columns a record with no layout wraps into. clamp=on caps long values at three lines.",
+    options: "title=Parts;fontsize=12;cardsize=l. Tiles size s, m or l: Gallery tiles, List columns, Board lanes and the columns a record with no layout wraps into. cardstyle=plain drops the field boxes; cardstyle=line puts a record on one line. clamp=on caps long values at three lines.",
   };
 
   label: string;
@@ -963,10 +963,10 @@ export class QuiverNode extends GraphNode {
 
 // ─── Chart Builder ────────────────────────────────────────────────────────────
 
-const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "clamp", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period"] as const;
+const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period"] as const;
 /** The fields that are discrete picks (a checkbox or a dropdown): plain card settings with no socket, since nobody
  *  drives a grid line or a colormap from a cable. The rest (text, column names, numbers) keep their sockets. */
-export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period"]);
+export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period"]);
 const CB_NUM_FIELDS = ["xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "vmin", "vmax", "center", "maxgap", "wrap"] as const;
 
 export class ChartBuilderNode extends GraphNode {

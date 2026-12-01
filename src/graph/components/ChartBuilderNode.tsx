@@ -222,6 +222,10 @@ const SELECT_KEYS: readonly {
     key: "cardsize", label: "Tile size", clearValue: "m",
     options: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }],
   },
+  {
+    key: "cardstyle", label: "Card style", clearValue: "boxed",
+    options: [{ value: "boxed", label: "Boxed" }, { value: "plain", label: "Plain" }, { value: "line", label: "One line" }],
+  },
 ];
 // A select's default is the figure's own: a Heatmap draws square cells, a 2-D histogram fills the plot with y growing upward.
 const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilderKey, string>>>> = {

@@ -1272,6 +1272,8 @@ fn record(c: &mut Call, op: &str) -> Answer {
         opt_str.as_deref().filter(|s| !s.is_empty()).map(super::visual::parse_chart_options).unwrap_or_default();
     let size = opt_str.as_deref().and_then(|o| option_word(o, "cardsize", &["s", "m", "l"]));
     let clamp_tiles = opt_str.as_deref().and_then(|o| option_word(o, "clamp", &["on", "true", "yes", "1"])).is_some();
+    // How a card draws its fields: in labelled boxes (the default), as plain label-over-value text, or on one line.
+    let card_style = opt_str.as_deref().and_then(|o| option_word(o, "cardstyle", &["boxed", "plain", "line"]));
     // A Board's lanes in the order named, each kept though no record falls in it; and lanes wrapped N to a row.
     let lane_names: Vec<String> = opt_str
         .as_deref()
@@ -1454,6 +1456,9 @@ fn record(c: &mut Call, op: &str) -> Answer {
     }
     if clamp_tiles {
         payload.insert("clamp".into(), Json::Bool(true));
+    }
+    if let Some(st) = card_style.filter(|st| *st != "boxed") {
+        payload.insert("style".into(), Json::String(st.into()));
     }
     if let (Some(n), true) = (wrap, op == "board") {
         payload.insert("wrap".into(), n.into());

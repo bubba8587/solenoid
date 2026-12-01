@@ -54,11 +54,31 @@ export function KpiCard({ payload, fscale, format }: { payload: KpiPayload; fsca
   );
 }
 
-/** `flow` (no layout written) lets the stacked boxes wrap into as many columns as the figure's width fits. */
-function RecordGrid({ fields, cols, flow }: { fields: RecordPayload["cards"][number]; cols: number; flow?: boolean }) {
+/** A field's value as a card draws it: its column's chip, else its text. */
+function fieldValue(f: RecordPayload["cards"][number][number]) {
+  return f.chip !== undefined && f.value !== null ? <CategoryChip value={recordFieldText(f)} index={f.chip} /> : recordFieldText(f);
+}
+
+/** A record on one line (`cardstyle=line`): its title, then each other filled value in layout order, no labels. */
+function RecordLine({ fields }: { fields: RecordPayload["cards"][number] }) {
+  const ti = titleIndexFor(fields);
+  return (
+    <div className="sol-record-line">
+      <span className="sol-record-line__title">{ti >= 0 ? recordFieldText(fields[ti]) : "—"}</span>
+      {fields.map((f, j) => (j === ti || f.value === null || f.image ? null : (
+        <span key={j} className="sol-record-line__value" title={f.label}>{fieldValue(f)}</span>
+      )))}
+    </div>
+  );
+}
+
+/** `flow` (no layout written) lets the stacked boxes wrap into as many columns as the figure's width fits. `style` is
+ *  the payload's card style: plain drops the boxes, line draws the record on one line. */
+function RecordGrid({ fields, cols, flow, style }: { fields: RecordPayload["cards"][number]; cols: number; flow?: boolean; style?: RecordPayload["style"] }) {
+  if (style === "line") return <RecordLine fields={fields} />;
   return (
     <div
-      className={`sol-record${flow ? " sol-record--flow" : ""}`}
+      className={`sol-record${flow ? " sol-record--flow" : ""}${style === "plain" ? " sol-record--plain" : ""}`}
       style={flow ? undefined : { gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
     >
       {fields.map((f, i) => (
@@ -72,7 +92,7 @@ function RecordGrid({ fields, cols, flow }: { fields: RecordPayload["cards"][num
             <CellImage className="sol-record__img" src={f.image} alt={f.label} />
           ) : (
             <div className={`sol-record__value${f.value === null ? (f.hint ? " sol-record__value--hint" : " sol-record__value--empty") : ""}`}>
-              {f.chip !== undefined && f.value !== null ? <CategoryChip value={recordFieldText(f)} index={f.chip} /> : recordFieldText(f)}
+              {fieldValue(f)}
             </div>
           )}
         </div>
@@ -94,7 +114,7 @@ function RecordGallery({ payload }: { payload: RecordPayload }) {
       track={GALLERY_TRACK_BY_SIZE[payload.size ?? "m"]}
       className="sol-record-gallery"
       layoutKey={payload}
-      tile={(i) => <RecordGrid fields={payload.cards[i]} cols={payload.cols} flow={payload.flow} />}
+      tile={(i) => <RecordGrid fields={payload.cards[i]} cols={payload.cols} flow={payload.flow} style={payload.style} />}
     />
   );
 }
@@ -172,6 +192,9 @@ function NavChevron({ back }: { back?: boolean }) {
 }
 
 function RecordList({ payload }: { payload: RecordPayload }) {
+  if (payload.style === "line") {
+    return <div className="sol-record-lines">{payload.cards.map((fields, i) => <RecordLine key={i} fields={fields} />)}</div>;
+  }
   return (
     <div className="sol-record-list">
       {payload.cards.map((fields, i) => {
@@ -182,7 +205,7 @@ function RecordList({ payload }: { payload: RecordPayload }) {
             {fields.map((f, j) => j === ti ? null : (
               <div key={j} className="sol-record-list__field">
                 <span className="sol-record-list__flabel">{f.label}</span>
-                <span className="sol-record-list__fvalue">{f.chip !== undefined && f.value !== null ? <CategoryChip value={recordFieldText(f)} index={f.chip} /> : recordFieldText(f)}</span>
+                <span className="sol-record-list__fvalue">{fieldValue(f)}</span>
               </div>
             ))}
           </div>
@@ -253,7 +276,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
                 <span className="sol-record-lane__count">{lane.cards.length}</span>
               </div>
               {lane.cards.length === 0 && <div className="sol-record-lane__none">None</div>}
-              {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} />)}
+              {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} style={payload.style} />)}
             </div>
           ))}
         </div>
@@ -268,7 +291,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
       <div className="sol-record-card__grid">
         {payload.filtered && payload.total === 0
           ? <div className="sol-record__empty">No matches</div>
-          : <RecordGrid fields={payload.cards[0] ?? []} cols={payload.cols} flow={payload.flow} />}
+          : <RecordGrid fields={payload.cards[0] ?? []} cols={payload.cols} flow={payload.flow} style={payload.style === "line" ? "plain" : payload.style} />}
       </div>
       {onStep && payload.total > 1 && (
         <div className="sol-record-nav">

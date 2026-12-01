@@ -297,3 +297,22 @@
   color: var(--text-muted, var(--text-dim));
   text-align: right;
 }
+
+/* cardstyle=plain: the fields without their boxes, a small label over each value, as a printed sheet sets them. */
+.sol-record--plain { gap: 6px 14px; padding: 2px 0; }
+.sol-record--plain .sol-record__box { background: none; border: none; margin: 0; padding: 0; }
+/* cardstyle=line: a record on one line, its title then its values, muted, a hairline under each. */
+.sol-record-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  padding: 5px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  font-size: calc(12px * var(--chart-fscale, 1));
+}
+/* The title keeps its whole width; values that no longer fit wrap under it rather than cutting it short. */
+.sol-record-line__title { flex: 1 0 auto; max-width: 100%; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sol-record-line__value { flex: none; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sol-record-lane .sol-record-line:last-child, .sol-record-lines .sol-record-line:last-child { border-bottom: none; }

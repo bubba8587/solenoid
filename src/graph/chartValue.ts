@@ -162,6 +162,8 @@ export interface RecordPayload {
   more?: number;
   size?: RecordSize;
   clamp?: boolean;
+  /** How a card draws its fields: plain label-over-value text, or the record on one line; boxed when absent. */
+  style?: "plain" | "line";
   index: number;
   total: number;
   /** Detail only: a filter holds, so `total` counts the matching records. */

@@ -2642,7 +2642,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 50] = [
+const CB_STR_KEYS: [&str; 51] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2675,6 +2675,7 @@ const CB_STR_KEYS: [&str; 50] = [
     "status",
     "group_by",
     "cardsize",
+    "cardstyle",
     "clamp",
     "lanes",
     "facet",
