@@ -36,3 +36,4 @@ h3 { font-size: 14px; margin: 0; }
 :root { --surface: #fff; --surface-raised: #fff; --surface-sunken: #f6f6f7; --text: #1d1d1f; --text-dim: #5b5b60; --text-muted: #8a8a90; --border: #e4e4e7; --border-strong: #cfcfd4; }
 .sol-box__label, .sol-box__title { display: none; }
 .sol-box { border: none; background: transparent; }
+[data-sol-ref="frequency"] .dashboard-box { height: 120px; }
