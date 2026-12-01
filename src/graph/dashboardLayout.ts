@@ -1,11 +1,13 @@
 // [[C100]] chartIsAValue: a Dashboard's layout ([[reports-and-notes#Dashboards]]). A board is rows; a row splits into
 // columns by width; a column stacks its boxes. Heights come from each box's content unless a box sets its own.
 
-/** One box: the input it draws, and the height a person set, in px; none takes its content's. */
+/** One box: the input it draws, and the height a person set, in px; none takes its kind's. A column's last box has no
+ *  height of its own: it fills down to its row's bottom, so boxes side by side end on one line. */
 export interface BoardBox { name: string; h?: number }
 /** A column of a row: its share of the row's width (a weight against its neighbors) and its stack of boxes. */
 export interface BoardCol { w: number; boxes: BoardBox[] }
-export interface BoardRow { cols: BoardCol[] }
+/** A row: its columns, and the height a person set, in px; none takes its tallest column's. */
+export interface BoardRow { cols: BoardCol[]; h?: number }
 export type BoardLayout = BoardRow[];
 
 /** Where a moved box lands: a new row before row `at` (the end with `at` past the last); a new column in a row
@@ -41,20 +43,21 @@ export function readBoard(raw: unknown): BoardLayout {
       const w = (c as BoardCol).w;
       if (boxes.length) cols.push({ w: typeof w === "number" && w > 0 && Number.isFinite(w) ? w : 1, boxes });
     }
-    if (cols.length) rows.push({ cols });
+    const h = (r as BoardRow)?.h;
+    if (cols.length) rows.push(typeof h === "number" && Number.isFinite(h) && h >= MIN_BOX_H ? { cols, h: Math.round(h) } : { cols });
   }
   return rows;
 }
 
 /** A deep copy, for a change that must not touch the layout it came from. */
 export function copyBoard(b: BoardLayout): BoardLayout {
-  return b.map((r) => ({ cols: r.cols.map((c) => ({ w: c.w, boxes: c.boxes.map((x) => ({ ...x })) })) }));
+  return b.map((r) => ({ ...(r.h !== undefined ? { h: r.h } : null), cols: r.cols.map((c) => ({ w: c.w, boxes: c.boxes.map((x) => ({ ...x })) })) }));
 }
 
 /** Empty columns and rows leave, so a move or a removal never leaves a hole. */
 function tidy(b: BoardLayout): BoardLayout {
   return b
-    .map((r) => ({ cols: r.cols.filter((c) => c.boxes.length > 0) }))
+    .map((r) => ({ ...r, cols: r.cols.filter((c) => c.boxes.length > 0) }))
     .filter((r) => r.cols.length > 0);
 }
 
@@ -83,6 +86,16 @@ export function setBoxHeight(b: BoardLayout, name: string, h: number | undefined
     if (h === undefined) delete x.h;
     else x.h = Math.max(MIN_BOX_H, Math.round(h));
   }
+  return next;
+}
+
+/** Sets a row's height, or with none lets its tallest column decide. */
+export function setRowHeight(b: BoardLayout, row: number, h: number | undefined): BoardLayout {
+  const next = copyBoard(b);
+  const r = next[row];
+  if (!r) return next;
+  if (h === undefined) delete r.h;
+  else r.h = Math.max(MIN_BOX_H, Math.round(h));
   return next;
 }
 

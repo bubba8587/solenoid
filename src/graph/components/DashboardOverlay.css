@@ -141,9 +141,13 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: none; max-height: 480px; }
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
 .dashboard-box--sized { min-height: 0; }
-/* The last box of a column stretches to meet its row's tallest column, unless a person set its height: a sized box
-   keeps exactly that, so it can be made shorter than its neighbors. */
-.dashboard-box--last:not(.dashboard-box--sized) { flex: 1 0 auto; }
+/* A column's last box fills down to its row's bottom, so boxes side by side end on one line: in a row nobody sized it
+   grows to the tallest column; in a sized row (its height set by dragging a last box's edge) every column's last box
+   fills what its column has left of that height, never under the floor, and the row grows past its height only when a
+   stack can't fit. */
+.dashboard-box--last { flex: 1 0 auto; }
+.dashboard-row--sized { min-height: min-content; }
+.dashboard-row--sized .dashboard-box--last { height: auto; flex: 1 1 0; min-height: 80px; }
 
 .dashboard-box__value {
   flex: 1 1 auto;

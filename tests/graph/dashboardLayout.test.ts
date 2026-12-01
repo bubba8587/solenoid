@@ -1,7 +1,7 @@
 // [[C100]] chartIsAValue: a Dashboard's rows, columns and stacks.
 import { describe, it, expect } from "vitest";
 import {
-  appendBox, boardNames, locate, moveBox, readBoard, removeBox, renameBox, setBoxHeight, setColWidths, MIN_BOX_H,
+  appendBox, boardNames, locate, moveBox, readBoard, removeBox, renameBox, setBoxHeight, setColWidths, setRowHeight, MIN_BOX_H,
   type BoardLayout,
 } from "../../src/graph/dashboardLayout";
 
@@ -56,6 +56,14 @@ describe("a board's layout", () => {
     expect(setColWidths(base(), 1, [1, 3])[1].cols.map((c) => c.w)).toEqual([1, 3]);
   });
 
+  it("a row's height is set with a floor, cleared, read from a save, and kept through a move within the board", () => {
+    expect(setRowHeight(base(), 1, 40)[1].h).toBe(MIN_BOX_H);
+    expect(setRowHeight(setRowHeight(base(), 1, 300), 1, undefined)[1].h).toBeUndefined();
+    expect(readBoard([{ h: 240, cols: [{ w: 1, boxes: [{ name: "A" }] }] }, { h: 5, cols: [{ w: 1, boxes: [{ name: "B" }] }] }]).map((r) => r.h))
+      .toEqual([240, undefined]);
+    expect(moveBox(setRowHeight(base(), 1, 300), "A", { kind: "stack", row: 1, col: 0, at: 0 }).map((r) => r.h)).toEqual([undefined, 300]);
+  });
+
   it("no operation changes the layout it was given", () => {
     const b = base();
     const before = JSON.stringify(b);
@@ -64,6 +72,7 @@ describe("a board's layout", () => {
     renameBox(b, "B", "X");
     setBoxHeight(b, "A", 200);
     setColWidths(b, 0, [3, 1]);
+    setRowHeight(b, 0, 300);
     expect(JSON.stringify(b)).toBe(before);
   });
 });

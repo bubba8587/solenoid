@@ -1,7 +1,7 @@
 // [[C100]] chartIsAValue: moving and resizing a Dashboard's boxes in place, on the live board
 // ([[reports-and-notes#Dashboards]] § Arranging the board).
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { locate, moveBox, setBoxHeight, setColWidths, MIN_BOX_H, type BoardDrop, type BoardLayout } from "../dashboardLayout";
+import { locate, moveBox, setBoxHeight, setColWidths, setRowHeight, MIN_BOX_H, type BoardDrop, type BoardLayout } from "../dashboardLayout";
 
 /** Where a drop marker draws, in the board's own coordinates (its scrolled content). */
 type Marker = { left: number; top: number; width: number; height: number };
@@ -13,6 +13,8 @@ const SIDE = 0.22;
 const ROW_EDGE = 14;
 /** A column boundary snaps to a twelfth of its row within this many pixels. */
 const SNAP_PX = 10;
+/** The gap between boxes in a column, as the board's CSS sets it. */
+const COL_GAP = 12;
 /** The narrowest a column can be dragged. */
 const MIN_COL_PX = 120;
 
@@ -138,25 +140,48 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
     });
   }
 
-  /** A box's bottom edge: its height follows the pointer, never under the floor. */
+  /** A box's bottom edge. A column's last box sets its row's height, so the boxes side by side end on one line, never
+   *  lower than its tallest column's stack needs; a box above it in its stack sets its own height, the box below taking
+   *  up the difference. Neither goes under the floor. */
   function boxEdge(name: string, e: ReactPointerEvent) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    const el = gridRef.current?.querySelector<HTMLElement>(`section[data-name="${CSS.escape(name)}"]`);
-    if (!el) return;
-    const start = el.getBoundingClientRect().height;
+    const grid = gridRef.current;
+    const p = locate(board, name);
+    const el = grid?.querySelector<HTMLElement>(`section[data-name="${CSS.escape(name)}"]`);
+    if (!grid || !p || !el) return;
     const y0 = e.clientY;
-    track((m) => setDraft(setBoxHeight(board, name, Math.max(MIN_BOX_H, start + m.clientY - y0))), () => {
-      const d = live.current.draft;
-      setDraft(null);
-      if (d) commit(d);
-    });
+    const last = p.at === board[p.row].cols[p.col].boxes.length - 1;
+    if (!last) {
+      const start = el.getBoundingClientRect().height;
+      track((m) => setDraft(setBoxHeight(board, name, Math.max(MIN_BOX_H, start + m.clientY - y0))), finish);
+      return;
+    }
+    const rowEl = grid.querySelectorAll<HTMLElement>(":scope > .dashboard-row")[p.row];
+    if (!rowEl) return;
+    const start = rowEl.getBoundingClientRect().height;
+    // The least the row can be: each column's boxes above its last one, the gaps, and a floor for the last.
+    const least = Math.max(MIN_BOX_H, ...[...rowEl.querySelectorAll<HTMLElement>(":scope > .dashboard-col")].map((col) => {
+      const boxes = [...col.querySelectorAll<HTMLElement>(":scope > section")];
+      const above = boxes.slice(0, -1).reduce((sum, b) => sum + b.getBoundingClientRect().height, 0);
+      return above + COL_GAP * (boxes.length - 1) + MIN_BOX_H;
+    }));
+    track((m) => setDraft(setRowHeight(board, p.row, Math.max(least, start + m.clientY - y0))), finish);
   }
 
-  /** A double-click on a box's bottom edge gives it back its content's height. */
+  function finish() {
+    const d = live.current.draft;
+    setDraft(null);
+    if (d) commit(d);
+  }
+
+  /** A double-click on a box's bottom edge clears the height it sets: its row's for a column's last box, its own else. */
   function boxEdgeReset(name: string) {
-    commit(setBoxHeight(board, name, undefined));
+    const p = locate(board, name);
+    if (!p) return;
+    const last = p.at === board[p.row].cols[p.col].boxes.length - 1;
+    commit(last ? setRowHeight(board, p.row, undefined) : setBoxHeight(board, name, undefined));
   }
 
   return { shown: draft ?? board, drag, grip, colEdge, boxEdge, boxEdgeReset };
