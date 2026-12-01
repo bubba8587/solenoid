@@ -14,6 +14,9 @@ ignore = [
   # (src-tauri/.cargo/audit.toml carries the same two).
   "RUSTSEC-2026-0194",
   "RUSTSEC-2026-0195",
+  # parquet bloom filters left plaintext when writing encrypted files: solenoid-parquet only reads, without the
+  # encryption feature. Drop once its lock takes parquet >= 60.2 (younger than the week's publish age on 2026-12-01).
+  "RUSTSEC-2026-0595",
 ]
 
 [licenses]
