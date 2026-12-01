@@ -152,13 +152,6 @@ Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D9
   work adds rules: walk `python3 tools/dte.py tree` and ratify node by
   node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
 
-## From the 2026-12-01 dashboard rebuild (each needs the author's call)
-
-- [ ] **A KPI with no Prior shows a change against 0.** Its Prior field declares an Example (`fields.rs`: the card
-  computes nothing from it) but the class keeps a literal 0 (`literals: { prev: 0 }`, `nodes/visual.ts`), so an unset
-  Prior draws `▲ 46187953.78` under a value of 46187953.78. Tried: nothing changed; a wired blank already gives no
-  comparison. Dropping the literal makes an unset Prior read as none, which moves every saved KPI that never set one.
-
 ## From the 2026-11-18 optimization session (each needs the author's call)
 
 - [ ] **Monte Carlo mode for a composite whose randomness is inside it** (`runMonteCarlo`, `composite.ts`): the mode draws

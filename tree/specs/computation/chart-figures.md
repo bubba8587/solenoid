@@ -193,7 +193,7 @@ The dial's 0% and 100% sit on a row under the arc, clear of its ends. Given a he
 
 ### KPI
 
-`value` and `prev` read with `readInput`, card literals default to 0. `unit` is the card text, `goodUp` the card flag (default on). A wired blank `prev` gives null (no comparison). The card draws the value and the size of the change in the format on the KPI's Value input (a Format Controller docked there or one upstream through passthroughs, `resolveRefAnnotation(kpi, "value")`), on the KPI's own card and wherever the figure is embedded (a Report, a Dashboard box: `ChartFigure`'s `valueFormat`); with none, the General style. The change's percentage shows one decimal place.
+`value` and `prev` read with `readInput`. Value starts at 0 on a new card; Prior starts blank, its field showing 0 as an Example ([[D96]] emptySlotShowsItsValue), so a KPI with no Prior draws no comparison rather than a change against 0 (author 2026-12-01). `unit` is the card text, `goodUp` the card flag (default on). A wired blank `prev` gives null (no comparison). The card draws the value and the size of the change in the format on the KPI's Value input (a Format Controller docked there or one upstream through passthroughs, `resolveRefAnnotation(kpi, "value")`), on the KPI's own card and wherever the figure is embedded (a Report, a Dashboard box: `ChartFigure`'s `valueFormat`); with none, the General style. The change's percentage shows one decimal place.
 
 ### Frame-fed payload figures
 

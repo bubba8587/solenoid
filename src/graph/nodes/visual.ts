@@ -434,7 +434,7 @@ export class GaugeNode extends GraphNode {
 
 export class KpiNode extends GraphNode {
   label: string;
-  literals: Record<string, number> = { value: 0, prev: 0, goodUp: 1 };
+  literals: Record<string, number> = { value: 0, goodUp: 1 };
   stringLiterals: Record<string, string> = { unit: "" };
   chartOptions: ChartOptions = {};
   cachedPayload: KpiPayload | null = null;

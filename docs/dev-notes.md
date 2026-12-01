@@ -20,6 +20,8 @@ specific item.
 - **Controls** (`tree/specs/computation/controls.md`): a filter bar built in an Edit Controls popup (pills, dropdowns,
   search over Data's columns, and picks over wired options), its panel a figure on the chart socket. A pick on a
   Dashboard, Display, Report or the chart popup is a pick on the card ([[C100]] extended at the author's ruling).
+- **KPI's Prior starts blank** (author: the literal 0 predated the empty-field kinds): its field shows 0 as an Example,
+  and a KPI with no Prior draws no change.
 
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a

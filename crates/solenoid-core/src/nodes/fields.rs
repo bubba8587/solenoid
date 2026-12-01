@@ -331,7 +331,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("JoinNode", "rightKey", Empty::Behavior("as left")),
     ("JoinNode", "tolerance", Empty::Behavior("exact")),
     ("KpiNode", "options", Empty::Fallback(Fill::Text(""))),
-    ("KpiNode", "prev", Empty::Example("1100")),
+    ("KpiNode", "prev", Empty::Example("0")),
     ("KpiNode", "value", Empty::Example("1250")),
     ("ListIndexNode", "column", Empty::Behavior("all")),
     ("ListIndexNode", "index", Empty::Behavior("all")),
