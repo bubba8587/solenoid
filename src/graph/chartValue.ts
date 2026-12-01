@@ -277,7 +277,7 @@ export interface FacetPayload {
 export interface ControlRow {
   id: number | string;
   kind: "filter" | "pick";
-  style: "pills" | "dropdown" | "search";
+  style: "pills" | "dropdown" | "search" | "range";
   label: string;
   multi: boolean;
   column?: string;
@@ -288,6 +288,10 @@ export interface ControlRow {
   labels?: string[];
   picked?: (number | string | boolean)[];
   query?: string;
+  /** A range's ends (a date's as its serial; null open) and its column's own span. */
+  from?: number | null;
+  to?: number | null;
+  bounds?: [number, number];
 }
 /** A Controls card's panel ([[controls]]): drawn on the card and wherever the figure goes, and clicked in either. */
 export interface ControlsPayload {

@@ -30,6 +30,7 @@ export async function applyControlAction(controlsId: string, a: ControlAction): 
     const next = { ...c };
     if (a.picked !== undefined) next.picked = a.picked.length ? [...a.picked] : undefined;
     if (a.query !== undefined) next.query = a.query || undefined;
+    if (a.range) { next.from = a.range[0] ?? undefined; next.to = a.range[1] ?? undefined; }
     return next;
   });
   await processGraph(controlsId);

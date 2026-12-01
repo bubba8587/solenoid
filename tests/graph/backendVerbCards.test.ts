@@ -187,6 +187,26 @@ describe("Controls", () => {
     expect(cols(none.data)?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
   });
 
+  it.each([false, true])("a range keeps the rows between its ends, each kept and either open (lazy %s)", async (isLazy) => {
+    const src = isLazy ? await lazy(sales) : sales;
+    const both = await run(src, [{ id: 0, kind: "filter", style: "range", column: "Amount", from: 50, to: 100 }]);
+    expect(cols(both.data)?.Rep).toEqual(["Ada", "Bo"]);
+    expect(both.rows[0]).toMatchObject({ style: "range", type: "number", bounds: [30, 200], from: 50, to: 100 });
+    const open = await run(src, [{ id: 0, kind: "filter", style: "range", column: "Amount", from: 100 }]);
+    expect(cols(open.data)?.Rep).toEqual(["Ada", "Cy"]);
+    const none = await run(src, [{ id: 0, kind: "filter", style: "range", column: "Amount" }]);
+    expect(cols(none.data)?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
+  });
+
+  it("a date range compares dates", async () => {
+    const days: FrameValue = { __frame: true, columns: [
+      { name: "Site", type: "string", values: ["a", "b", "c"] },
+      { name: "Opening", type: "date", values: [46000, 46100, 46200] },
+    ] };
+    const r = await run(days, [{ id: 0, kind: "filter", style: "range", column: "Opening", from: 46050, to: 46200 }]);
+    expect(cols(r.data)?.Site).toEqual(["b", "c"]);
+  });
+
   it("refuses a filter on a column the data lacks, naming the control", async () => {
     const r = await run(sales, [{ id: 0, kind: "filter", style: "pills", column: "rep", picked: ["Ada"] }]);
     expect(r.data).toMatchObject({ __solError: true, code: "#REF!" });

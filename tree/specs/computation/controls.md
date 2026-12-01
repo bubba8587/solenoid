@@ -43,6 +43,12 @@ A filter names a column of Data and a style.
   every pick is gone, no row passes, as Slicer's does. A multi-pick filter draws as pills, since a dropdown holds one.
 - **Search** keeps the rows whose cell in its column holds the typed text, ignoring case (a `contains` condition); with
   no column, a row holding it in any text column. A blank search keeps every row. The text commits on Enter or blur.
+- **Range** keeps the rows whose number or date lies between its two ends, From and To, each end kept (`gte` and
+  `lte` conditions joined by and) and either left blank for an open end; both blank keeps every row. The ends are saved
+  as numbers, a date's as its serial, and the panel shows the column's own smallest and largest values muted in the
+  blank fields (`bounds`). A date end reads as the app reads a typed date (`15-Jan-2027`, `2027-01-15`), a number as
+  typed with commas or a `$` allowed; text either can't read is refused and the field shows its last value. Each end
+  commits on Enter or blur. A blank cell, or text in the column, never lies in a range.
 - A filter's column that Data lacks makes Filtered `#REF!`, naming the control and the column as Data spells it when it
   differs only in case: a misspelled column never reads as "keep everything".
 
@@ -58,24 +64,26 @@ pressed rather than as nothing. With nothing wired it offers nothing and hands o
 ### Titles
 
 A control's title is the one set in the popup, else its column, else Search for a search across every text column, else
-Pick N. A pick's input and output carry its title, so the card and its cables read Show, not Options 3.
+Choice N. A pick's input and output carry its title, so the card and its cables read Show, not Options 3.
 
 ## Setting it up
 
 The configuration is a list a person builds and no cable sets, so it lives in a popup ([[config-popups]]): the card's
-accent **Edit Controls** button opens `ControlsPopup`, built from the `RulesPopup` kit. It has two sections, **Filters
-narrow the data** and **Picks hand on one option**, each a numbered list of sentences with a remove ×:
+accent **Edit Controls** button opens `ControlsPopup`, built from the `RulesPopup` kit. It has two sections, **Filters**
+and **Choices** (a pick is a choice in the app's words), each a numbered list of sentences with a remove × and an
+**Add Filter** or **Add Choice** button:
 
-- a filter: *[Pills / Dropdown / Search] of [column] picking [one at a time / several at once] titled [text]* (a search
-  reads *in [column]*, its blank column every text column, and has no picking clause);
-- a pick: *[Pills / Dropdown] titled [text]*; the footer notes that a pick's options are wired on the card.
+- a filter: *[Pills / Dropdown / Search / Range] of [column] picking [one at a time / several at once] titled [text]*
+  (a search reads *in [column]*, its blank column every text column, and has no picking clause; a range has none either);
+- a choice: *[Pills / Dropdown] titled [text]*; the footer notes that a choice's options come from its input on the
+  card.
 
 A new filter takes the first column of Data no filter uses yet. Adding or removing a pick adds or removes its input and
 output, its cables pruned first ([[input-cable-pruning]]); a retitled pick relabels both. Every change saves and
 recalculates at once, undoable as a card edit is.
 
 The list is saved as `controlList` (`ControlSpec[]`: `id`, `kind`, `style`, `column`, `label`, `multi`, `picked`,
-`query`), copied whole into a save by `extractInit` and read by the body as a field. A control's `id` never changes and
+`query`, `from`, `to`), copied whole into a save by `extractInit` and read by the body as a field. A control's `id` never changes and
 is never reused while the card lives, so a pick's sockets and cables keep their keys.
 
 ## The card
@@ -98,5 +106,5 @@ into a document) draws the panel without acting on a pick.
 ## Tests
 
 `backendVerbCards.test.ts` § Controls: every filter together over a whole and a lazy frame, options from the whole of
-Data, search across the text columns, a missing column's `#REF!`, a pick's default and its sockets following the list,
+Data, search across the text columns, a range with either end open over a whole and a lazy frame and over dates, a missing column's `#REF!`, a pick's default and its sockets following the list,
 and the save round trip.

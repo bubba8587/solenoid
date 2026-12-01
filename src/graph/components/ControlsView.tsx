@@ -3,13 +3,15 @@ import type { ControlRow, ControlsPayload } from "../chartValue";
 import type { FrameColType } from "../frame";
 import type { SlicerCell } from "../nodes/control";
 import { slicerCellText } from "./SlicerNode";
-import { useDraftCommit } from "./inlineInput";
+import { useDraftCommit, INVALID_DRAFT } from "./inlineInput";
+import { parseDate } from "../nodes/dateSerial";
+import { isSolError } from "../errorValue";
 import { stopDragStart } from "../coarse";
 import "./SlicerNode.css";
 import "./ControlsView.css";
 
-/** A click on a control: its new picks, or its new search text. */
-export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string }
+/** A click on a control: its new picks, its new search text, or a range's new ends (null an open end). */
+export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null] }
 
 const same = (a: SlicerCell, b: SlicerCell) => a === b || (typeof a === "number" && typeof b === "number" && Number.isNaN(a) && Number.isNaN(b));
 
@@ -65,6 +67,40 @@ function Search({ row, act }: { row: ControlRow; act: (a: ControlAction) => void
   );
 }
 
+/** One end of a range: blank is open, a date reads as the app reads dates, a number as typed (commas and a $ allowed). */
+function RangeEnd({ value, type, hint, label, onCommit }: { value: number | null; type: FrameColType; hint: string; label: string; onCommit: (v: number | null) => void }) {
+  const date = type === "date";
+  const field = useDraftCommit<number | null>(
+    value,
+    (v) => (v === null ? "" : slicerCellText(v, type)),
+    (t) => {
+      const text = t.trim();
+      if (!text) return null;
+      if (date) { const d = parseDate(text); return isSolError(d) ? INVALID_DRAFT : d; }
+      const n = Number(text.replace(/[,$\s]/g, ""));
+      return Number.isFinite(n) ? n : INVALID_DRAFT;
+    },
+    onCommit,
+  );
+  return (
+    <input className="sol-controls__search sol-controls__range-end" aria-label={label} placeholder={hint}
+      value={field.draft} onChange={(e) => field.setDraft(e.target.value)} onBlur={field.onBlur} onKeyDown={field.onKeyDown} />
+  );
+}
+
+function Range({ row, act }: { row: ControlRow; act: (a: ControlAction) => void }) {
+  const type = (row.type ?? "number") as FrameColType;
+  const from = row.from ?? null, to = row.to ?? null;
+  const hint = (v: number | undefined) => (v === undefined ? "" : slicerCellText(v, type));
+  return (
+    <div className="sol-controls__range">
+      <RangeEnd value={from} type={type} hint={hint(row.bounds?.[0])} label={`${row.label} from`} onCommit={(v) => act({ id: row.id, range: [v, to] })} />
+      <span className="sol-controls__range-to">to</span>
+      <RangeEnd value={to} type={type} hint={hint(row.bounds?.[1])} label={`${row.label} to`} onCommit={(v) => act({ id: row.id, range: [from, v] })} />
+    </div>
+  );
+}
+
 /** The panel: each control under its label, wrapping across the width it has. */
 export function ControlsView({ payload, onAction, fscale = 1 }: { payload: ControlsPayload; onAction?: (a: ControlAction) => void; fscale?: number }) {
   const act = onAction ?? (() => {});
@@ -75,7 +111,9 @@ export function ControlsView({ payload, onAction, fscale = 1 }: { payload: Contr
       {payload.rows.map((row) => (
         <div key={String(row.id)} className={`sol-controls__control sol-controls__control--${row.style}`}>
           <span className="sol-controls__label">{row.label}</span>
-          {row.style === "search" && row.kind === "filter"
+          {row.style === "range" && row.kind === "filter"
+            ? <Range row={row} act={act} />
+            : row.style === "search" && row.kind === "filter"
             ? <Search row={row} act={act} />
             : row.style === "dropdown" && !(row.kind === "filter" && row.multi)
               ? <Dropdown row={row} act={act} />

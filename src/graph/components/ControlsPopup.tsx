@@ -12,16 +12,17 @@ import { RulesPopup, RulesSection, RulesItem, RulesWord, RulesChoice, RulesColum
 
 const FILTER_STYLES: { value: ControlStyle; label: string }[] = [
   { value: "pills", label: "Pills" }, { value: "dropdown", label: "Dropdown" }, { value: "search", label: "Search" },
+  { value: "range", label: "Range" },
 ];
 const PICK_STYLES: { value: ControlStyle; label: string }[] = [
   { value: "pills", label: "Pills" }, { value: "dropdown", label: "Dropdown" },
 ];
 const MULTI = [{ value: "one", label: "one at a time" }, { value: "many", label: "several at once" }];
 
-/** A control as the card's step list names it: "Pills of Company", "Search in Project", "Pick: Show". */
+/** A control as the card's step list names it: "Pills of Company", "Search in Project", "Pills choice: Show". */
 export function controlSummary(c: ControlSpec): string {
   const style = (c.kind === "pick" ? PICK_STYLES : FILTER_STYLES).find((s) => s.value === c.style)?.label ?? "Pills";
-  if (c.kind === "pick") return `${style} pick${c.label?.trim() ? `: ${c.label.trim()}` : ""}`;
+  if (c.kind === "pick") return `${style} choice${c.label?.trim() ? `: ${c.label.trim()}` : ""}`;
   if (c.style === "search") return `Search in ${c.column?.trim() || "every text column"}`;
   return `${style} of ${c.column?.trim() || "?"}`;
 }
@@ -67,16 +68,16 @@ export function ControlsPopup() {
   const picks = list.filter((c) => c.kind === "pick");
 
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={() => controlsEditor.close()} note="A pick's options are wired on the card.">
-      <RulesSection title="Filters narrow the data" action={{ label: "+ Add filter", onClick: addFilter }}>
+    <RulesPopup title={state.title} accent={state.accent} onClose={() => controlsEditor.close()} note="A choice's options come from its input on the card.">
+      <RulesSection title="Filters" action={{ label: "Add Filter", onClick: addFilter }}>
         {filters.length === 0 && <div className="sol-rules__empty">No filters: every row of the data passes through.</div>}
         {filters.map((c, i) => (
           <RulesItem key={c.id} index={i + 1} onRemove={() => void remove(c)} removeLabel="Remove filter" clauses={[]}
             sentence={<>
               <RulesChoice label="Style" value={c.style} options={FILTER_STYLES} onChange={(v) => patch(c.id, { style: v })} />
               <RulesWord>{c.style === "search" ? "in" : "of"}</RulesWord>
-              <RulesColumn label="Column" value={c.column ?? ""} columns={columns} blank={c.style === "search" ? "every text column" : "choose a column"} onChange={(v) => patch(c.id, { column: v, picked: undefined })} />
-              {c.style !== "search" && <>
+              <RulesColumn label="Column" value={c.column ?? ""} columns={columns} blank={c.style === "search" ? "every text column" : "choose a column"} onChange={(v) => patch(c.id, { column: v, picked: undefined, from: undefined, to: undefined })} />
+              {c.style !== "search" && c.style !== "range" && <>
                 <RulesWord>picking</RulesWord>
                 <RulesChoice label="Picks" value={c.multi ? "many" : "one"} options={MULTI} onChange={(v) => patch(c.id, { multi: v === "many", picked: v === "many" ? c.picked : c.picked?.slice(0, 1) })} />
               </>}
@@ -85,14 +86,14 @@ export function ControlsPopup() {
             </>} />
         ))}
       </RulesSection>
-      <RulesSection title="Picks hand on one option" action={{ label: "+ Add pick", onClick: addPick }}>
-        {picks.length === 0 && <div className="sol-rules__empty">No picks. A pick offers the options wired into it and hands on the one picked, for a card's setting like a Top N or a sort.</div>}
+      <RulesSection title="Choices" action={{ label: "Add Choice", onClick: addPick }}>
+        {picks.length === 0 && <div className="sol-rules__empty">No choices. A choice lists the options wired into it and passes on the one chosen, to set something like a Top N or a sort order.</div>}
         {picks.map((c, i) => (
-          <RulesItem key={c.id} index={i + 1} onRemove={() => void remove(c)} removeLabel="Remove pick" clauses={[]}
+          <RulesItem key={c.id} index={i + 1} onRemove={() => void remove(c)} removeLabel="Remove choice" clauses={[]}
             sentence={<>
               <RulesChoice label="Style" value={c.style === "search" ? "pills" : c.style} options={PICK_STYLES} onChange={(v) => patch(c.id, { style: v })} />
               <RulesWord>titled</RulesWord>
-              <RulesText label="Title" value={c.label ?? ""} placeholder={`Pick ${c.id + 1}`} onChange={(v) => patch(c.id, { label: v.trim() || undefined })} />
+              <RulesText label="Title" value={c.label ?? ""} placeholder={`Choice ${c.id + 1}`} onChange={(v) => patch(c.id, { label: v.trim() || undefined })} />
             </>} />
         ))}
       </RulesSection>

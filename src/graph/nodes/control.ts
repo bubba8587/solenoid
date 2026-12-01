@@ -450,8 +450,8 @@ export class SlicerNode extends GraphNode {
 
 /** What a control does: narrow the data by a column, or hand on one of its wired options. */
 export type ControlKind = "filter" | "pick";
-/** How it is drawn: a row of pills, a dropdown, or a search field (a filter's only). */
-export type ControlStyle = "pills" | "dropdown" | "search";
+/** How it is drawn: a row of pills, a dropdown, or a search field or a From/To range (a filter's only). */
+export type ControlStyle = "pills" | "dropdown" | "search" | "range";
 
 /** One control of a Controls card, as its popup sets it and a click on it (on the card or a Dashboard) picks. */
 export interface ControlSpec {
@@ -465,6 +465,9 @@ export interface ControlSpec {
   multi?: boolean;
   picked?: SlicerCell[];
   query?: string;
+  /** A range filter's ends, a date's as its serial; absent is open. */
+  from?: number;
+  to?: number;
 }
 
 export class ControlsNode extends GraphNode {
@@ -495,7 +498,7 @@ export class ControlsNode extends GraphNode {
   private addPickSockets(c: ControlSpec): void {
     this.addInput(`options${c.id}`, frameIn(c.label?.trim() || `Options ${c.id + 1}`));
     this.noWidenInputs.add(`options${c.id}`);
-    this.addOutput(`pick${c.id}`, valueTypedOut(c.label?.trim() || `Pick ${c.id + 1}`));
+    this.addOutput(`pick${c.id}`, valueTypedOut(c.label?.trim() || `Choice ${c.id + 1}`));
   }
 
   /** A pick's sockets follow its label. */
@@ -504,7 +507,7 @@ export class ControlsNode extends GraphNode {
     const input = this.inputs[`options${c.id}`];
     const output = this.outputs[`pick${c.id}`];
     if (input) input.label = name || `Options ${c.id + 1}`;
-    if (output) output.label = name || `Pick ${c.id + 1}`;
+    if (output) output.label = name || `Choice ${c.id + 1}`;
   }
 
   /** Adds a control; a pick brings its options input and its output. */

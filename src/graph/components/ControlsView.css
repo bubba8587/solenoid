@@ -41,3 +41,13 @@
   padding: 4px 8px;
 }
 .sol-controls__search:focus { outline: none; border-color: var(--node-accent, var(--accent)); }
+.sol-controls__range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sol-controls__range-end { width: 9.5em; flex: 0 1 auto; }
+.sol-controls__range-to {
+  color: var(--text-muted);
+  font-size: calc(11px * var(--chart-fscale, 1));
+}

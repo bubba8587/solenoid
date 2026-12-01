@@ -400,6 +400,9 @@ struct ControlSpec {
     multi: bool,
     picked: Vec<V>,
     query: String,
+    /// A range filter's ends, a date's as its serial; either open.
+    from: Option<f64>,
+    to: Option<f64>,
 }
 
 fn control_specs(c: &Call) -> Vec<ControlSpec> {
@@ -415,7 +418,7 @@ fn control_specs(c: &Call) -> Vec<ControlSpec> {
             Some(ControlSpec {
                 kind: if text(j, "kind") == "pick" { "pick".into() } else { "filter".into() },
                 style: match text(j, "style").as_str() {
-                    s @ ("dropdown" | "search") => s.to_string(),
+                    s @ ("dropdown" | "search" | "range") => s.to_string(),
                     _ => "pills".into(),
                 },
                 column: trim_space(&text(j, "column")).to_string(),
@@ -427,6 +430,8 @@ fn control_specs(c: &Call) -> Vec<ControlSpec> {
                     .map(|a| a.iter().map(super::decode).collect())
                     .unwrap_or_default(),
                 query: text(j, "query"),
+                from: j.get("from").and_then(Json::as_f64).filter(|n| n.is_finite()),
+                to: j.get("to").and_then(Json::as_f64).filter(|n| n.is_finite()),
                 id,
             })
         })
@@ -457,7 +462,7 @@ fn controls(c: &mut Call) -> Answer {
         let shown = if spec.label.is_empty() {
             match (spec.column.is_empty(), spec.kind == "pick", spec.style == "search") {
                 (false, _, _) => spec.column.clone(),
-                (true, true, _) => format!("Pick {}", i + 1),
+                (true, true, _) => format!("Choice {}", i + 1),
                 (true, false, true) => "Search".to_string(),
                 (true, false, false) => format!("Control {}", i + 1),
             }
@@ -551,6 +556,38 @@ fn controls(c: &mut Call) -> Answer {
         };
         let values = col.as_ref().map(|k| k.values.clone()).unwrap_or_default();
         row["type"] = Json::String(col.as_ref().map_or("string", |k| k.ty.as_str()).to_string());
+        if spec.style == "range" {
+            // A range keeps the rows whose number or date lies between its ends, each end kept and either open; the
+            // column's own span rides along for the fields to show while blank.
+            let date = col.as_ref().is_some_and(|k| k.ty == FrameColType::Date);
+            let nums: Vec<f64> = values
+                .iter()
+                .filter_map(|v| match v {
+                    V::Num(n) | V::Date(n) if n.is_finite() => Some(*n),
+                    _ => None,
+                })
+                .collect();
+            if let (Some(lo), Some(hi)) = (nums.iter().copied().reduce(f64::min), nums.iter().copied().reduce(f64::max))
+            {
+                row["bounds"] = json!([lo, hi]);
+            }
+            row["from"] = spec.from.map_or(Json::Null, |n| json!(n));
+            row["to"] = spec.to.map_or(Json::Null, |n| json!(n));
+            rows.push(row);
+            let Some(k) = &kept else { continue };
+            if col.is_none() {
+                continue;
+            }
+            let end = |n: f64| super::frames::to_json(&if date { V::Date(n) } else { V::Num(n) });
+            let conditions: Vec<Json> = [("gte", spec.from), ("lte", spec.to)]
+                .into_iter()
+                .filter_map(|(op, n)| n.map(|n| json!({ "column": spec.column, "op": op, "value": end(n) })))
+                .collect();
+            if !conditions.is_empty() {
+                kept = Some(plan(k, json!({ "kind": "filterMulti", "combine": "and", "conditions": conditions })));
+            }
+            continue;
+        }
         row["options"] = Json::Array(slicer_uniques(&values).iter().map(super::frames::to_json).collect());
         let picks = slicer_picks(&spec.picked, &values);
         row["picked"] = Json::Array(
