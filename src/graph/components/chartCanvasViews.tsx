@@ -841,7 +841,8 @@ export function BoxplotView({ payload, width, height, fscale = 1 }: { payload: B
 }
 
 /** A canvas that redraws only when `deps` change, keeping the layout it drew for hit tests: hovering re-renders the
- *  view, and a big grid is too costly to repaint per move. */
+ *  view, and a big grid is too costly to repaint per move. The draw lands after the first render, so a pointer handler
+ *  reads `layout.current` when it fires, never a copy taken while rendering. */
 function useHoverCanvas<L>(draw: (c: HTMLCanvasElement) => L | null, deps: unknown[]) {
   const theme = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   const faces = useAppFaces();
@@ -904,6 +905,7 @@ function CalPeriodView({ payload, options, width, height, fscale = 1, period }: 
   return (
     <HoverFrame width={width} height={height} canvasRef={ref}
       onMove={(x, y) => {
+        const P = layout.current;
         const cell = P ? heatCellAt(P.L, x, y) : null;
         setHover(cell && P!.g.start(cell.r, cell.c) !== null ? { ...cell, x, y } : null);
       }}
@@ -924,7 +926,7 @@ function CalDayView({ payload, options, width, height, fscale = 1 }: CalViewProp
   const L = layout.current;
   return (
     <HoverFrame width={width} height={height} canvasRef={ref}
-      onMove={(x, y) => { const day = L ? calDayAt(L, x, y) : null; setHover(day === null ? null : { day, x, y }); }}
+      onMove={(x, y) => { const L = layout.current; const day = L ? calDayAt(L, x, y) : null; setHover(day === null ? null : { day, x, y }); }}
       hover={hover && L ? {
         x: hover.x, y: hover.y,
         cell: { ...(({ x, y }) => ({ left: x, top: y }))(calCellXY(L, Math.floor((hover.day - L.gridStart) / 7), (hover.day - L.gridStart) % 7)), width: L.cell - L.gap, height: L.cell - L.gap },
@@ -943,7 +945,7 @@ export function HeatmapView({ payload, options, width, height, fscale = 1 }: { p
   const L = layout.current;
   return (
     <HoverFrame width={width} height={height} canvasRef={ref}
-      onMove={(x, y) => { const cell = L ? heatCellAt(L, x, y) : null; setHover(cell ? { ...cell, x, y } : null); }}
+      onMove={(x, y) => { const L = layout.current; const cell = L ? heatCellAt(L, x, y) : null; setHover(cell ? { ...cell, x, y } : null); }}
       hover={hover && L ? {
         x: hover.x, y: hover.y,
         cell: { left: L.gx + hover.c * L.cw, top: heatRowY(L, hover.r), width: L.cw, height: L.ch },
@@ -973,10 +975,10 @@ export function ContourView({ payload, options, width, height, fscale = 1 }: { p
   const [hover, setHover] = useState<{ px: number; py: number; x: number; y: number } | null>(null);
   const empty = payload.xs.length < 2 || payload.ys.length < 2 || !payload.z.some((r) => r.some((v) => v != null && Number.isFinite(v)));
   if (empty) return <Empty />;
-  const L = layout.current;
   return (
     <HoverFrame width={width} height={height} canvasRef={ref}
       onMove={(px, py) => {
+        const L = layout.current;
         if (!L || px < L.x0 || px > L.x1 || py < L.y0 || py > L.y1) { setHover(null); return; }
         setHover({ px, py, x: L.xmin + ((px - L.x0) / (L.x1 - L.x0)) * (L.xmax - L.xmin), y: L.ymax - ((py - L.y0) / (L.y1 - L.y0)) * (L.ymax - L.ymin) });
       }}

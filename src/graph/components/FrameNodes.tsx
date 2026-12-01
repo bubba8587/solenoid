@@ -100,11 +100,12 @@ import { ResultDisplay } from "./ResultDisplay";
 import { nodeOutputElemFamily } from "./valueDisplayFormat";
 import { ArrayChip } from "./ArrayChip";
 import { readChipPopupStyle } from "./chipStyle";
-import { NodeShell, ValueDisplay, OpSelect, ArgSelect, useNodeField, MarkdownDiv, type NodeProps, type OpOption } from "./nodeKit";
+import { NodeShell, ValueDisplay, OpSelect, ArgSelect, useNodeField, MarkdownDiv, type NodeProps, type OpOption, type Emit } from "./nodeKit";
 import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { cableValueStore } from "../cableValueStore";
 import { ChartChip } from "./ChartChip";
 import { applyLadderAction } from "./ladderNav";
 import type { LadderAction } from "../nodes/ladderOps";
@@ -576,13 +577,15 @@ function pivotSummary(data: PivotNodeType): string {
   return parts.join(" · ");
 }
 
+const PIVOT_ROW_OUTPUTS = ["rowTotals", "colTotals"] as const;
+
 export function PivotComponent({ data, emit }: NodeProps<PivotNodeType>) {
   const openEditor = (e: MouseEvent<HTMLButtonElement>) => {
     const { accent } = readChipPopupStyle(e.currentTarget);
     pivotEditor.open({ node: data, nodeId: data.id, title: nodeDisplayName(data), accent });
   };
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} hideOutputSockets={PIVOT_ROW_OUTPUTS}>
       <InlineInputs node={data} emit={emit} keys={["frame", "rowFields", "colFields", "values", "filter"]} cableOnlyKeys={PIVOT_CABLE_ONLY} />
       <button
         type="button"
@@ -598,7 +601,25 @@ export function PivotComponent({ data, emit }: NodeProps<PivotNodeType>) {
         <PairedExtensibleInputs node={data} emit={emit} rowNoun="calculated field" minRows={0} />
       </CardSection>
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
+      <PivotTotalsRow data={data} emit={emit} socketKey="rowTotals" label="Row Totals" />
+      <PivotTotalsRow data={data} emit={emit} socketKey="colTotals" label="Column Totals" />
     </NodeShell>
+  );
+}
+
+/** An exported totals output on its own row under the table, so it never shares the table's socket. */
+function PivotTotalsRow({ data, emit, socketKey, label }: { data: PivotNodeType; emit: Emit; socketKey: "rowTotals" | "colTotals"; label: string }) {
+  useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
+  const port = data.outputs[socketKey];
+  if (!port) return null;
+  const value = cableValueStore.get(data.id, socketKey);
+  return (
+    <MeasuredSocketRow side="output" socketKey={socketKey} nodeId={data.id} emit={emit} payload={port.socket}>
+      <span className="solenoid-node__io-label">{label}</span>
+      <span className="solenoid-node__output-value" style={{ display: "flex", justifyContent: "flex-end" }}>
+        {isFrameValue(value) ? <FrameChip value={value} label={`${nodeDisplayName(data)}: ${label.toLowerCase()}`} size="sm" /> : "—"}
+      </span>
+    </MeasuredSocketRow>
   );
 }
 
