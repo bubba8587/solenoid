@@ -23,7 +23,7 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
     Land/LLR column (tried 2026-12-01: `@Dev + @[Land/LLR]` over a table without it answers Dev): an `@name` that matches
     no column grows a side input, and an unwired one reads 0 ([[computed-columns]] § Side inputs). Proposed: an
     unwired, untyped `@name` side input is `#REF!` naming the column, as the case-slip one already is, so a column a
-    pivot or filter drops never reads as zero. It moves saved answers, so it is the author's call.
+    pivot or filter drops never reads as zero. Approved by the author 2026-12-01, low priority.
 - [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
   a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):
   - **Facets, what is left**: a Record Board's `lanes` and `wrap` now draw small multiples of records (every named
