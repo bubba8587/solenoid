@@ -4,8 +4,9 @@ import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
 import { CategoryChip } from "./CategoryChip";
-import { DataBar } from "./DataBar";
-import { barScale, type BarScale } from "../dataBar";
+import { NumberMarkCell } from "./DataBar";
+import { barScale, tintScale, type BarScale } from "../dataBar";
+import type { NumberMark } from "../formatAnnotationStore";
 import { categoryColorIndexOf } from "../categoryColor";
 import { formatFrameCell, type FrameCell, type FrameColType, type FrameValue, type FrameSourceColumn } from "../frame";
 import type { SourceCommitRefresh } from "../tablePopupStore";
@@ -97,11 +98,12 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const maxC = full ? frame.columns.length : Math.min(frame.columns.length, previewCols ?? 3);
   const extraCols = !full && frame.columns.length > maxC;
   const chipCols = new Map<number, Map<string, number>>();
-  const barCols = new Map<number, BarScale>();
+  const barCols = new Map<number, { mark: NumberMark; scale: BarScale }>();
   frame.columns.slice(0, maxC).forEach((c, j) => {
     if (c.type === "string" && annFor(c)?.chip) chipCols.set(j, categoryColorIndexOf(c.values, () => c.values as (string | null)[]));
-    const scale = c.type === "number" && annFor(c)?.bar ? barScale(c.values) : null;
-    if (scale) barCols.set(j, scale);
+    const mark = c.type === "number" ? annFor(c)?.mark : undefined;
+    const scale = mark === "bar" ? barScale(c.values) : mark === "tint" ? tintScale(c.values) : null;
+    if (mark && scale) barCols.set(j, { mark, scale });
   });
 
   return (
@@ -131,7 +133,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
                   {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
                     ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
                     : barCols.has(j)
-                      ? <DataBar value={cell} scale={barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c))}</DataBar>
+                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c))}</NumberMarkCell>
                       : fmtCell(cell, c.type, annFor(c))}
                 </td>
                 );

@@ -1,6 +1,6 @@
 // [[C118]]
 import { describe, it, expect } from "vitest";
-import { barScale, barSpan } from "../../src/graph/dataBar";
+import { barScale, barSpan, tintScale, tintOf } from "../../src/graph/dataBar";
 import { describeAnnotation } from "../../src/graph/frameFormatStore";
 
 describe("data bars", () => {
@@ -18,8 +18,16 @@ describe("data bars", () => {
     expect(barSpan(0, s).width).toBe(0);
   });
 
+  it("tint across a column's own range, or out from zero when it crosses zero", () => {
+    expect(tintScale([10, 20, 30])).toEqual({ lo: 10, hi: 30 });
+    expect(tintOf(20, { lo: 10, hi: 30 })).toEqual({ strength: 0.5, negative: false });
+    expect(tintOf(-5, { lo: -10, hi: 20 })).toEqual({ strength: 0.25, negative: true });
+    expect(tintScale([4, 4])).toBeNull();
+  });
+
   it("names itself in the column's format summary", () => {
-    expect(describeAnnotation({ format: "decimal", unit: "none", bar: true }, "number")).toMatch(/· Bar$/);
+    expect(describeAnnotation({ format: "decimal", unit: "none", mark: "bar" }, "number")).toMatch(/· Bar$/);
+    expect(describeAnnotation({ format: "decimal", unit: "none", mark: "tint" }, "number")).toMatch(/· Tint$/);
     expect(describeAnnotation({ format: "decimal", unit: "none" }, "number")).not.toMatch(/Bar/);
   });
 });

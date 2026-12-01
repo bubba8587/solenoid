@@ -127,7 +127,7 @@ function styleValueOf(ann: FormatAnnotation, type: FrameColType): string {
 
 export function describeAnnotation(ann: FormatAnnotation, type: FrameColType): string {
   const text = describeStyle(ann, type);
-  return type === "number" && ann.bar ? `${text} · Bar` : text;
+  return type === "number" && ann.mark ? `${text} · ${ann.mark === "bar" ? "Bar" : "Tint"}` : text;
 }
 
 function describeStyle(ann: FormatAnnotation, type: FrameColType): string {

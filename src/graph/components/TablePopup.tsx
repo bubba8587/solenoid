@@ -21,8 +21,9 @@ import { processGraph } from "../process";
 import { formatListCell } from "./valueDisplayFormat";
 import { FormatStyleSelect, DateStyleSelect, UnitSelect, LogicalStyleSelect, TextCaseSelect, CustomPatternField } from "./fcControls";
 import { CategoryChip } from "./CategoryChip";
-import { DataBar } from "./DataBar";
-import { barScale, type BarScale } from "../dataBar";
+import { NumberMarkCell } from "./DataBar";
+import { barScale, tintScale, type BarScale } from "../dataBar";
+import type { NumberMark } from "../formatAnnotationStore";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
@@ -468,9 +469,13 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
           />
         ) : null}
         {type === "number" && (
-          <label className="table-popup__fmtbar" title="Draw each value as a bar, every row on one scale with zero at one place">
-            <input type="checkbox" checked={!!annFor(c).bar} onChange={(e) => persistColFmt(c, { bar: e.target.checked })} />
-            Bar
+          <label className="table-popup__fmtbar" title="Draw each value beside its text: a bar from zero, every row on one scale, or a tint by where it sits in the column">
+            Mark
+            <select className="table-popup__fmtselect" value={annFor(c).mark ?? ""} onChange={(e) => persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined })}>
+              <option value="">None</option>
+              <option value="bar">Bar</option>
+              <option value="tint">Tint</option>
+            </select>
           </label>
         )}
       </ColumnFormatButton>
@@ -924,12 +929,14 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
       }
     }
   }
-  const barCols = new Map<number, BarScale>();
+  const barCols = new Map<number, { mark: NumberMark; scale: BarScale }>();
   if (!vertical) {
     for (let cc = 0; cc < viewCols; cc++) {
-      if (colTypeAt(cc) !== "number" || !annFor(cc).bar) continue;
-      const scale = barScale(Array.from({ length: viewRows }, (_, r) => rawAt(r, cc)));
-      if (scale) barCols.set(cc, scale);
+      const mark = colTypeAt(cc) === "number" ? annFor(cc).mark : undefined;
+      if (!mark) continue;
+      const values = Array.from({ length: viewRows }, (_, r) => rawAt(r, cc));
+      const scale = mark === "bar" ? barScale(values) : tintScale(values);
+      if (scale) barCols.set(cc, { mark, scale });
     }
   }
   // A selected read-only number shows its exact value, which the display may round or put in scientific form.
@@ -952,7 +959,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         focusGridCell(target);
       }}
     >
-      {cellImageSrc(content) ? <CellImage src={cellImageSrc(content)!} /> : chipCols.has(c) && content !== "" ? <CategoryChip value={content} index={chipCols.get(c)!.get(content) ?? 0} /> : barCols.has(c) ? <DataBar value={rawAt(visibleOrder[vi], c)} scale={barCols.get(c)!}>{content === "" ? " " : content}</DataBar> : content === "" ? " " : content}
+      {cellImageSrc(content) ? <CellImage src={cellImageSrc(content)!} /> : chipCols.has(c) && content !== "" ? <CategoryChip value={content} index={chipCols.get(c)!.get(content) ?? 0} /> : barCols.has(c) ? <NumberMarkCell value={rawAt(visibleOrder[vi], c)} {...barCols.get(c)!}>{content === "" ? " " : content}</NumberMarkCell> : content === "" ? " " : content}
     </div>
     );
   };

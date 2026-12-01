@@ -23,3 +23,22 @@ export function barSpan(v: number, s: BarScale): { left: number; width: number; 
   const at = ((v - s.lo) / span) * 100;
   return { left: Math.min(zero, at), width: Math.abs(at - zero), zero, negative: v < 0 };
 }
+
+/** The span a column's tints share: its own smallest and largest values. Crossing zero, the tints diverge from it. */
+export function tintScale(values: readonly unknown[]): BarScale | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of values) {
+    if (typeof v !== "number" || !Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return hi > lo ? { lo, hi } : null;
+}
+
+/** How strongly a value tints its cell, 0 to 1, and which way: across the column's range, or out from zero when the
+ *  column holds values either side of it, the farthest from zero full strength. */
+export function tintOf(v: number, s: BarScale): { strength: number; negative: boolean } {
+  if (s.lo < 0 && s.hi > 0) return { strength: Math.abs(v) / Math.max(-s.lo, s.hi), negative: v < 0 };
+  return { strength: (v - s.lo) / (s.hi - s.lo), negative: false };
+}

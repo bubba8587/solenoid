@@ -280,6 +280,9 @@ export const SCALE_MODE_LABELS: Record<ScaleMode, string> = {
   b:    "Billions (B)",
 };
 
+/** How a number column draws each value beside its text: a bar from zero, or a tint by where it sits in the column. */
+export type NumberMark = "bar" | "tint";
+
 export type FormatAnnotation = {
   format: FormatStyleId;
   customPattern?: string;
@@ -293,8 +296,8 @@ export type FormatAnnotation = {
   textMarkdown?: boolean;
   textMono?: boolean;
   chip?: boolean;
-  /** A number column drawn as bars on one scale, its value over each ([[format-model#The control truth table]]). */
-  bar?: boolean;
+  /** A number column's mark ([[format-model#The control truth table]]): bars on one scale, or cells tinted by value. */
+  mark?: NumberMark;
   decimalDigits?: number;
   decimalMode?: DecimalMode;
   logicalStyle?: LogicalStyle;
