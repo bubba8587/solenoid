@@ -238,14 +238,15 @@ const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] =
   { label: "Columns", keys: ["x", "y", "s", "c", "annotate", "by"] },
   { label: "Style", keys: ["stacked", "color", "linestyle", "linewidth", "marker", "markersize", "alpha", "maxgap"] },
   { label: "Axes", keys: ["grid", "brush", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
-  { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar", "annot", "fmt"] },
+  { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
+  { label: "Values", keys: ["annot", "fmt"] },
   { label: "Timeline", keys: ["zoom", "tiers", "fit", "window", "columns", "collapse", "group_by"] },
   { label: "Shown", keys: ["critical", "baseline", "arrows", "today", "status", "weekends", "labels", "histogram", "minutes"] },
   { label: "Calendar", keys: ["week", "fiscal_start"] },
 ];
 // Inside its section a row drops the words the caption already says; the socket keeps its full name for the collapsed card and cables.
 const SECTION_LABELS: Partial<Record<ChartBuilderKey, string>> = {
-  x: "X", y: "Y", s: "Size", c: "Color", annotate: "Labels",
+  x: "X", y: "Y", s: "Size", c: "Color", annotate: "Labels", fmt: "Format",
   linestyle: "Line",
   vmin: "Min", vmax: "Max", center: "Center",
 };
@@ -255,6 +256,13 @@ const KIND_ORDER: readonly ChartBuilderKey[] = [
 ];
 const TOGGLE_BY_KEY = new Map(TOGGLE_KEYS.map((t) => [t.key, t]));
 const SELECT_BY_KEY = new Map(SELECT_KEYS.map((t) => [t.key, t]));
+// A bar's `annot` labels its bars, off unless asked (a Heatmap's writes its cells when they fit).
+const BAR_ANNOT = {
+  key: "annot" as ChartBuilderKey, label: "Value labels", clearValue: "",
+  options: [{ value: "", label: "Hidden" }, { value: "on", label: "Shown" }],
+};
+const selectFor = (key: ChartBuilderKey, target: string) =>
+  key === "annot" && (target === "bar" || target === "column") ? BAR_ANNOT : SELECT_BY_KEY.get(key);
 
 /** The rows for `keys` in order: runs of text and number keys share one InlineInputs, toggles and selects draw their own rows. */
 function BuilderRows({ node, emit, keys, clearFor, short }: {
@@ -277,7 +285,7 @@ function BuilderRows({ node, emit, keys, clearFor, short }: {
   };
   for (const key of keys) {
     const toggle = TOGGLE_BY_KEY.get(key);
-    const select = SELECT_BY_KEY.get(key);
+    const select = selectFor(key, node.target);
     if (toggle) { flush(); toggles.push({ key, label: labelOf(key, toggle.label), on: toggle.on }); continue; }
     flushToggles();
     if (select) {

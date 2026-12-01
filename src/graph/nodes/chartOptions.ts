@@ -89,7 +89,7 @@ export type ChartTargetId =
 
 const XY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "alpha", "fontsize"];
-const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked", "facet", "wrap"];
+const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked", "annot", "fmt", "facet", "wrap"];
 const COLUMN_KEYS: readonly ChartBuilderKey[] = [...BAR_KEYS, "secondary_y", "brush"];
 const LINE_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "plotby", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];

@@ -118,11 +118,18 @@ function barValueLabels(horizontal: boolean, fs: number, fill: string, text: (v:
   );
 }
 
-/** The room `annot`'s labels take past the plot's edge: the widest label beside a Bar, a line above a Column. */
-function barLabelRoom(values: Iterable<number | null | undefined>, text: (v: number) => string, fs: number): number {
-  let longest = 0;
-  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) longest = Math.max(longest, text(v).length);
-  return Math.ceil(longest * 5.4 * fs) + 8;
+/** The axis padding `annot`'s labels need past the value axis's ends, in px: on a Bar the widest positive label's on
+ *  the right and the widest negative one's on the left; on a Column a line above and below. Padding the axis, not the
+ *  plot, keeps the label of the longest bar clear of the category axis. */
+function barLabelPad(values: Iterable<number | null | undefined>, text: (v: number) => string, fs: number, horizontal: boolean) {
+  let pos = 0, neg = 0, anyPos = false, anyNeg = false;
+  for (const v of values) {
+    if (typeof v !== "number" || !Number.isFinite(v)) continue;
+    if (v < 0) { anyNeg = true; neg = Math.max(neg, text(v).length); } else { anyPos = true; pos = Math.max(pos, text(v).length); }
+  }
+  if (!horizontal) return { top: anyPos ? Math.ceil(12 * fs) : 0, bottom: anyNeg ? Math.ceil(12 * fs) : 0 };
+  const room = (n: number) => (n ? Math.ceil(n * 5.4 * fs) + 8 : 0);
+  return { left: room(neg), right: room(pos) };
 }
 
 export function ChartView({
@@ -233,11 +240,10 @@ export function ChartView({
     );
   } else if (op === "bar") {
     const catW = categoryAxisWidth(series.map((d) => tickFmt(d.i)), width, fs, !!yLabel);
-    const barMargin = annot ? { ...margin, right: margin.right + barLabelRoom(series.map((d) => d.v), annotText, fs) } : margin;
     chart = (
-      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={barMargin}>
+      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={margin}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, true) : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {TIP}
@@ -352,10 +358,10 @@ export function ChartView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={series} margin={annot ? { ...margin, top: margin.top + 12 * fs } : margin}>
+      <BarChart width={width} height={chartH} data={series} margin={margin}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
         {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, false) : undefined} />}
         {axes && refEls}
         {TIP}
         <Bar dataKey="v" fill={color} fillOpacity={opts?.alpha !== undefined ? fillAlpha : 1} isAnimationActive={false}>
@@ -633,7 +639,7 @@ export function MultiSeriesView({
       <Container width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset}>
         {showGrid && <CartesianGrid stroke={grid} />}
         {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, false) : undefined} />}
         {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} />}
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
@@ -645,9 +651,9 @@ export function MultiSeriesView({
     );
   } else if (op === "bar") {
     chart = (
-      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={annot ? { ...margin, right: margin.right + barLabelRoom(data.flatMap((row) => series.map((_, j) => row[`s${j}`] as number | null)), annotText, fs) } : margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={margin} stackOffset={stackOffset}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, true) : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {tip}
@@ -676,7 +682,7 @@ export function MultiSeriesView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={data} margin={annot ? { ...margin, top: margin.top + 12 * fs } : margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
         {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
         {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
