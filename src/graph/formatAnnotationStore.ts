@@ -293,6 +293,8 @@ export type FormatAnnotation = {
   textMarkdown?: boolean;
   textMono?: boolean;
   chip?: boolean;
+  /** A number column drawn as bars on one scale, its value over each ([[format-model#The control truth table]]). */
+  bar?: boolean;
   decimalDigits?: number;
   decimalMode?: DecimalMode;
   logicalStyle?: LogicalStyle;

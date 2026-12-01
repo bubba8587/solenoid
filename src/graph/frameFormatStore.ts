@@ -126,6 +126,11 @@ function styleValueOf(ann: FormatAnnotation, type: FrameColType): string {
 }
 
 export function describeAnnotation(ann: FormatAnnotation, type: FrameColType): string {
+  const text = describeStyle(ann, type);
+  return type === "number" && ann.bar ? `${text} · Bar` : text;
+}
+
+function describeStyle(ann: FormatAnnotation, type: FrameColType): string {
   if (type === "logical") return LOGICAL_STYLE_LABELS[ann.logicalStyle ?? "truefalse"];
   if (type === "string") return ann.chip ? "Chip" : TEXT_CASE_LABELS[ann.textCase ?? "none"];
   const label = FORMAT_STYLE_LABELS[ann.format as FormatStyle] ?? ann.format;

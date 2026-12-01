@@ -157,7 +157,7 @@ results get retried and settled rulings relapse.
 | `inputRoles.ts`, `readRole` (`nodes/shared.ts`) | `../tree/specs/values/input-roles.md`; [[D86]] blankRoles |
 | `fcReconcile.ts`, `fcFacts.ts`, `crates/solenoid-graph/src/fc.rs`, `settleFacts.ts`, `crates/solenoid-graph/src/settle.rs`, in-place socket retype | [[B11]] maximalMerge; `../tree/specs/values/type-propagation-on-in-place-socket-retype.md` |
 | `unitFlow.ts`, `annotationFacts.ts`, `crates/solenoid-graph/src/annotate.rs`, `unitBridge.ts`, `unitValue.ts`, `crates/solenoid-graph/src/boundary.rs` (the unit boundary), `crates/solenoid-core/src/unit_*.rs` | `../tree/specs/values/unit-flow.md`; [[C25]] firstClassUnits |
-| `formatModel.ts`, `formatController.ts`, FC controls | `tree/specs/values/format-model.md` |
+| `formatModel.ts`, `formatController.ts`, FC controls, `dataBar.ts` and `DataBar.tsx` (a number column's Bar) | `tree/specs/values/format-model.md` |
 | `alertStore.ts` | [[alert-node-alerts-hud#When it fires]]; `../tree/specs/computation/alert-node-alerts-hud.md` |
 | `nodeNameStore.ts` | [[B16]] oneFormulaSurface; `../tree/specs/documents/addressable-model.md` |
 | `persistence.ts`, `textForm.ts`, `crates/solenoid-graph/src/text_form.rs`, `graphValidate.ts`, `fileSession.ts` | [[save-format#A save loses nothing quietly]]; `../tree/specs/documents/save-format.md` (names: `../tree/specs/documents/addressable-model.md`) |

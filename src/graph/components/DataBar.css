@@ -1,0 +1,5 @@
+/* A number cell drawn as a bar on its column's scale (DataBar.tsx). */
+.sol-databar { position: relative; display: block; min-width: 72px; }
+.sol-databar__fill { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
+.sol-databar__zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-strong); }
+.sol-databar__text { position: relative; }

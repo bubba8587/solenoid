@@ -1027,3 +1027,6 @@
 .table-popup__unsaved-discard {
   margin-right: auto;
 }
+
+/* A number column's Bar pick, under its style and unit (DataBar.tsx). */
+.table-popup__fmtbar { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--text-dim); cursor: pointer; }

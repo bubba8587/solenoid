@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
 import { CategoryChip } from "./CategoryChip";
+import { DataBar } from "./DataBar";
+import { barScale, type BarScale } from "../dataBar";
 import { categoryColorIndexOf } from "../categoryColor";
 import { formatFrameCell, type FrameCell, type FrameColType, type FrameValue, type FrameSourceColumn } from "../frame";
 import type { SourceCommitRefresh } from "../tablePopupStore";
@@ -91,8 +93,11 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const maxC = full ? frame.columns.length : Math.min(frame.columns.length, previewCols ?? 3);
   const extraCols = !full && frame.columns.length > maxC;
   const chipCols = new Map<number, Map<string, number>>();
+  const barCols = new Map<number, BarScale>();
   frame.columns.slice(0, maxC).forEach((c, j) => {
     if (c.type === "string" && annFor(c)?.chip) chipCols.set(j, categoryColorIndexOf(c.values, () => c.values as (string | null)[]));
+    const scale = c.type === "number" && annFor(c)?.bar ? barScale(c.values) : null;
+    if (scale) barCols.set(j, scale);
   });
 
   return (
@@ -121,7 +126,9 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
                 <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: full ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: full ? 13 : 12, fontFamily: "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: full ? "nowrap" : undefined, ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
                   {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
                     ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
-                    : fmtCell(cell, c.type, annFor(c))}
+                    : barCols.has(j)
+                      ? <DataBar value={cell} scale={barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c))}</DataBar>
+                      : fmtCell(cell, c.type, annFor(c))}
                 </td>
                 );
               })}

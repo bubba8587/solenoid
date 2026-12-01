@@ -113,6 +113,7 @@ Which controls exist per family, both as popup rows and as resolution axes (`con
 | case (Aa) | — | — | ✔ | — | — |
 | bold, italic, size | — | — | ✔ | — | — |
 | show-as | — | — | — | ✔ | — |
+| bar (a column's values as bars) | ✔ (a Frame column's format) | — | — | — | — |
 | **advanced tier** (behind the chip's expander): | | | | | |
 | · 1,000 separator toggle | `decimal`, `integer`, `percent` | — | — | — | — |
 | · negative style (−1,234 · (1,234) · red · red parens) | every style but `custom`, whose pattern owns its negative form | — | — | — | — |
@@ -122,6 +123,8 @@ Which controls exist per family, both as popup rows and as resolution axes (`con
 | · monospace | — | — | ✔ (text is sans by default) | — | — |
 
 The text case dropdown's **Chip** value colors each distinct string by category, with the shared chart palette and one `CategoryChip`, keyed by first appearance in source row order. A chip wears its color the way a card's header band does: opaque, the hue at `--header-tint` toward `--surface`, its text at `--mix-ink` toward `--text`, and no border, which stays the mark of a chip that is a button. It shares the text style dropdown, so it excludes a case pick. The on-canvas grid, read-only popups and an editable popup cell all render the pill; an editable cell shows the pill while unfocused and swaps to the raw text on focus, and Source mode keeps raw text throughout.
+
+A number column's **Bar** (a checkbox under its style and unit, `bar` on the annotation) draws each value as a bar behind its text, Chip's twin for numbers: every row of the column on one scale (`barScale`, `dataBar.ts`: the column's smallest and largest values widened to take in zero), each bar running from the zero line to its value, either side (`barSpan`), so the zero line sits at one place on every row and a credit stacks left of it. A positive bar takes the palette's first slot and a negative one its second, at 38% toward transparent (DESIGN.md § Quiet Accent); the text keeps the column's number format. A blank or non-number cell keeps its text alone, and a column with no spread draws no bars. The card's grid and a Dashboard's table (`FrameDisplay`) and the popup's read-only grid (`TablePopup`) draw it; an editable popup cell shows its plain text. The column's summary ends `· Bar`. It is a display pick like Chip, saved with the column's format, and never changes a value.
 
 The two object families each carry exactly one control:
 
@@ -135,6 +138,7 @@ Both are display-only and ride the annotation like `logicalStyle`. The lambda's 
 Tests:
 
 - `fcTextStylePick.test.ts`: picking Chip clears a letter case, and a letter case clears Chip and the `—` pick.
+- `dataBar.test.ts`: one scale per column taking in zero, a bar from the zero line either side, and Bar in the column's summary.
 - `fcLambdaChart.test.ts`: the view-as and text-scale picks reach a downstream Display through the Display's own resolution chain, with real node classes.
 
 ## Styles

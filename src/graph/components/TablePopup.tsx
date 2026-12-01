@@ -21,6 +21,8 @@ import { processGraph } from "../process";
 import { formatListCell } from "./valueDisplayFormat";
 import { FormatStyleSelect, DateStyleSelect, UnitSelect, LogicalStyleSelect, TextCaseSelect, CustomPatternField } from "./fcControls";
 import { CategoryChip } from "./CategoryChip";
+import { DataBar } from "./DataBar";
+import { barScale, type BarScale } from "../dataBar";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
@@ -465,6 +467,12 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
             title={`Unit: ${columnUnitLabel(state.columnUnits[c])} (inherited from the source)`}
           />
         ) : null}
+        {type === "number" && (
+          <label className="table-popup__fmtbar" title="Draw each value as a bar, every row on one scale with zero at one place">
+            <input type="checkbox" checked={!!annFor(c).bar} onChange={(e) => persistColFmt(c, { bar: e.target.checked })} />
+            Bar
+          </label>
+        )}
       </ColumnFormatButton>
     );
   };
@@ -916,6 +924,14 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
       }
     }
   }
+  const barCols = new Map<number, BarScale>();
+  if (!vertical) {
+    for (let cc = 0; cc < viewCols; cc++) {
+      if (colTypeAt(cc) !== "number" || !annFor(cc).bar) continue;
+      const scale = barScale(Array.from({ length: viewRows }, (_, r) => rawAt(r, cc)));
+      if (scale) barCols.set(cc, scale);
+    }
+  }
   // A selected read-only number shows its exact value, which the display may round or put in scientific form.
   const readOnlyCell = (shown: string, className: string, vi: number, c: number, exact: string | null = null) => {
     const content = exact !== null && (roFocus?.vi === vi && roFocus.c === c || activeAt(visibleOrder[vi], c)) ? exact : shown;
@@ -936,7 +952,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         focusGridCell(target);
       }}
     >
-      {cellImageSrc(content) ? <CellImage src={cellImageSrc(content)!} /> : chipCols.has(c) && content !== "" ? <CategoryChip value={content} index={chipCols.get(c)!.get(content) ?? 0} /> : content === "" ? " " : content}
+      {cellImageSrc(content) ? <CellImage src={cellImageSrc(content)!} /> : chipCols.has(c) && content !== "" ? <CategoryChip value={content} index={chipCols.get(c)!.get(content) ?? 0} /> : barCols.has(c) ? <DataBar value={rawAt(visibleOrder[vi], c)} scale={barCols.get(c)!}>{content === "" ? " " : content}</DataBar> : content === "" ? " " : content}
     </div>
     );
   };
