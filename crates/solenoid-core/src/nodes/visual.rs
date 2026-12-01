@@ -963,23 +963,29 @@ fn frame_series(op: &str, cols: &[Column], opts: &mut Obj) -> (Option<Vec<V>>, O
             )
         })
     };
-    let num_cols: Vec<&Column> = cols.iter().skip(1).filter(|c| c.ty == FrameColType::Number).collect();
     let by_rows = match opts.get("plotby").and_then(Json::as_str) {
         Some("rows") => true,
         Some(_) => false,
         None => op == "radar",
     };
-    if by_rows && cols.len() >= 2 {
-        let label_col = &cols[0];
-        labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
-        let rows: Vec<(String, Vec<V>)> = Vec::from_fn(label_col.values.len(), |r| {
-            let name = shown_text(label_col, r, label_col.format.as_ref()).unwrap_or_else(|| format!("Row {}", r + 1));
-            (name, num_cols.iter().map(|c| finite(&cell(c, r)).map_or(V::Null, V::Num)).collect())
+    // Read by rows, a text first column names the rows, as a Heatmap's does; a number first column is data like the rest.
+    let named = cols.first().is_some_and(|c| c.ty != FrameColType::Number);
+    let num_cols: Vec<&Column> =
+        cols.iter().skip(if by_rows && !named { 0 } else { 1 }).filter(|c| c.ty == FrameColType::Number).collect();
+    if by_rows && (cols.len() >= 2 || !named) {
+        let rows: Vec<(String, Vec<V>)> = Vec::from_fn(cols.iter().map(|c| c.values.len()).max().unwrap_or(0), |r| {
+            let name = if named { shown_text(&cols[0], r, cols[0].format.as_ref()) } else { None };
+            (
+                name.unwrap_or_else(|| format!("Row {}", r + 1)),
+                num_cols.iter().map(|c| finite(&cell(c, r)).map_or(V::Null, V::Num)).collect(),
+            )
         });
+        labels = Some(num_cols.iter().map(|c| V::str(&c.name)).collect());
         v = rows.first().map_or(V::Null, |(_, vs)| list(vs.clone()));
         series = many(&rows);
         // A pie draws only its first row, so it names that row unless a title is set.
         if op == "pie"
+            && named
             && !matches!(opts.get("title"), Some(Json::String(t)) if !t.is_empty())
             && let Some((name, _)) = rows.first()
         {
@@ -1003,6 +1009,20 @@ fn frame_series(op: &str, cols: &[Column], opts: &mut Obj) -> (Option<Vec<V>>, O
     } else {
         v = list(num_col(&cols[0]));
         refused_names = right_axis_names(&op, opts, &[cols[0].name.as_str()]);
+    }
+    // A pie draws one series: more is data it would leave out, so it says so rather than drawing the first.
+    if op == "pie"
+        && refused_names.is_none()
+        && let Some(Json::Array(ss)) = &series
+    {
+        let what = if by_rows { "rows" } else { "number columns" };
+        refused_names = Some(err(
+            ErrorCode::Value,
+            format!(
+                "A pie draws one series, but the data has {} {what}: keep one, or draw a pie for each with facet",
+                ss.len()
+            ),
+        ));
     }
     (labels, series, v, refused_names)
 }

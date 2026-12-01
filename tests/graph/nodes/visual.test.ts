@@ -99,6 +99,22 @@ describe("visual nodes", () => {
     expect(gone).toMatchObject({ __solError: true, code: "#REF!" });
   });
 
+  it("a pie with more than one series is an error, and facet draws a pie for each", () => {
+    const costs: FrameValue = { __frame: true, columns: [
+      { name: "ID", type: "string", values: ["TB-1", "TB-2"] },
+      { name: "Building", type: "number", values: [70, 50] },
+      { name: "Site", type: "number", values: [30, 50] },
+    ] };
+    const two = draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["plotby=rows"] }).chart as unknown;
+    expect(two).toMatchObject({ __solError: true, code: "#VALUE!" });
+    expect(String((two as { message: string }).message)).toMatch(/2 rows.*facet/);
+    // A pie per project: each panel is one row, and with the facet column gone every column is a value.
+    const per = draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["plotby=rows;facet=ID"] }).chart;
+    const panels = (per.payload as { panels: { title: string; labels?: unknown[]; values: unknown }[] }).panels;
+    expect(panels.map((p) => p.title)).toEqual(["TB-1", "TB-2"]);
+    expect(panels[0]).toMatchObject({ labels: ["Building", "Site"], values: [70, 30] });
+  });
+
   it("plotby picks whether the series run down the columns or across the rows", () => {
 
     const costs: FrameValue = { __frame: true, columns: [
@@ -113,8 +129,9 @@ describe("visual nodes", () => {
     expect(pie.values).toEqual([70, 20, 10]);
     expect(pie.options.title).toBe("TB-1");
     expect(draw(new ChartNode({ op: "pie" }), { values: [costs], options: ["plotby=rows;title=Mine"] }).chart.options.title).toBe("Mine");
-    // Unasked, the shape never decides: the one-row frame stays one slice per row, as any frame does.
-    expect(draw(new ChartNode({ op: "pie" }), { values: [costs] }).chart.labels).toEqual(["TB-1"]);
+    // Unasked, the shape never decides: read by columns, a one-row frame of three number columns is three series,
+    // which a pie refuses rather than drawing the first.
+    expect(draw(new ChartNode({ op: "pie" }), { values: [costs] }).chart).toMatchObject({ __solError: true, code: "#VALUE!" });
     // A long label, value frame: a slice per row.
     const long: FrameValue = { __frame: true, columns: [
       { name: "Phase", type: "string", values: ["Building", "Site", "Signage"] },

@@ -150,6 +150,18 @@
         "w": 340,
         "h": 300
       }
+    },
+    {
+      "id": "pie-cols",
+      "type": "PickColumnsNode",
+      "x": 760,
+      "y": 1230,
+      "init": {
+        "label": "Pie: category and allocation"
+      },
+      "stringLiterals": {
+        "columns": "Category, Allocation"
+      }
     }
   ],
   "connections": [
@@ -186,8 +198,8 @@
     {
       "source": "alloc",
       "sourceOutput": "frame",
-      "target": "chart",
-      "targetInput": "values"
+      "target": "pie-cols",
+      "targetInput": "frame"
     },
     {
       "source": "style",
@@ -200,6 +212,12 @@
       "sourceOutput": "chart",
       "target": "chartdisp",
       "targetInput": "in"
+    },
+    {
+      "source": "pie-cols",
+      "sourceOutput": "frame",
+      "target": "chart",
+      "targetInput": "values"
     }
   ],
   "standoffs": [
