@@ -297,6 +297,10 @@ export class FilterFrameNode extends GraphNode {
     ];
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return this.valuePairKeys().map(([key]) => ({ key, frameInput: "frame" }));
+  }
+
   data(inputs: Inputs) {
     return nodeOnCore(this, inputs) as { frame: FrameOut; dropped: FrameOut };
   }
@@ -382,6 +386,10 @@ export class PickColumnsNode extends GraphNode {
     this.addOutput("frame", tableAdoptOut("Frame"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "columns", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input || ctx.wired("columns")) return null;
@@ -435,6 +443,10 @@ export class GroupByFrameNode extends GraphNode {
     this.addInput("keys", strListIn("Group by"));
     this.addInput("column", strIn("Aggregate"));
     this.addOutput("frame", frameOut("Grouped"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "keys", frameInput: "frame" }, { key: "column", frameInput: "frame" }];
   }
 
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
@@ -610,6 +622,10 @@ export class UnpivotNode extends GraphNode {
     this.addOutput("frame", frameOut("Long"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "idColumns", frameInput: "frame" }, { key: "valueColumns", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input || ctx.wired("idColumns") || ctx.wired("valueColumns")) return null;
@@ -640,6 +656,10 @@ export class NestNode extends GraphNode {
     this.addOutput("cube", cubeOut("Cube"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "keys", frameInput: "frame" }];
+  }
+
   data(inputs: Record<string, unknown[] | undefined>): { cube: CubeValue | SolError | null } {
     return nodeOnCore(this, inputs) as { cube: CubeValue | SolError | null };
   }
@@ -662,6 +682,10 @@ export class UnnestNode extends GraphNode {
     this.addInput("column", strIn("Nested column"));
     // A Frame where the nested cells are Frames, a Cube where they nest further: known once it has run.
     this.addOutput("frame", valueTypedOut("Flat"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "column", frameInput: "cube" }];
   }
 
   data(inputs: Record<string, unknown[] | undefined>): { frame: FrameValue | CubeValue | SolError | null } {
@@ -802,6 +826,10 @@ export class RenameNode extends GraphNode {
     this.addOutput("frame", frameOut("Frame"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "from", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input || ctx.wired("from") || ctx.wired("to")) return null;
@@ -836,6 +864,10 @@ export class SplitColumnNode extends GraphNode {
     this.addInput("delimiter", strIn("Delimiter"));
     this.addInput("into", strListIn("Into"));
     this.addOutput("frame", frameOut("Frame"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "column", frameInput: "frame" }];
   }
 
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
@@ -901,6 +933,10 @@ export class FillBlanksNode extends GraphNode {
     this.addOutput("frame", frameOut("Frame"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "columns", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input || ctx.wired("columns")) return null;
@@ -939,6 +975,10 @@ export class ReplaceValuesNode extends GraphNode {
     this.addOutput("frame", frameOut("Frame"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "column", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input || ctx.wired("column")) return null;
@@ -970,6 +1010,10 @@ export class MergeColumnsNode extends GraphNode {
     this.addInput("separator", strIn("Separator"));
     this.addInput("name", strIn("Name"));
     this.addOutput("frame", frameOut("Frame"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "columns", frameInput: "frame" }];
   }
 
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
@@ -1083,6 +1127,10 @@ export class EditFrameNode extends GraphNode {
     this.addInput("key", strIn("Key"));
     this.addOutput("frame", frameOut("Frame"));
     this.addOutput("edits", frameOut("Edits"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "key", frameInput: "frame" }];
   }
 
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
@@ -1494,6 +1542,11 @@ export class ReconcileNode extends GraphNode {
     this.addOutput("summary", strOut("Summary"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    // The key names a column both sides share; Price and Qty must be shared too, so the before side lists them.
+    return ["key", "priceColumn", "qtyColumn"].map((key) => ({ key, frameInput: "left" }));
+  }
+
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
     if (outKey !== "frame") return null;
     const left = ctx.inputShape("left");
@@ -1873,6 +1926,10 @@ export class ComputedColumnNode extends GraphNode {
     });
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "after", frameInput: "frame" }];
+  }
+
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
     const input = ctx.inputShape("frame");
     if (!input) return null;
@@ -2024,6 +2081,10 @@ export class XLookupNode extends GraphNode {
     // Names match as the core's lookup does, ignoring case.
     const col = shape && !shape.dynamic ? shape.columns.find((c) => c.name.toLowerCase() === name.toLowerCase()) : undefined;
     return { frame: col ? comboOfFamily(col.type) ?? "trueany" : "trueany", cube: "trueany", tables: "trueany" };
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "inColumn", frameInput: "frame" }, { key: "returnColumn", frameInput: "frame" }];
   }
 
   data(inputs: Record<string, unknown[] | undefined>): { value: CubeCell | null } {
@@ -2181,6 +2242,10 @@ export class LogisticNode extends GraphNode {
     this.addOutput("probabilities", numListOut("Probabilities"));
   }
 
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "target", frameInput: "frame" }];
+  }
+
   data(inputs: Record<string, unknown[] | undefined>): { coefficients: FrameValue | SolError | null; probabilities: (number | null)[] | null } {
     return nodeOnCore(this, inputs) as { coefficients: FrameValue | SolError | null; probabilities: (number | null)[] | null };
   }
@@ -2248,6 +2313,10 @@ export class WindowNode extends GraphNode {
 
   private outColumnName(name: string, column: string): string {
     return name.trim() || `${WINDOW_FN_META[this.agg].label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/_$/, "")}${column.trim() ? "_" + column.trim() : ""}`;
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return ["keys", "orderBy", "column"].map((key) => ({ key, frameInput: "frame" }));
   }
 
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {

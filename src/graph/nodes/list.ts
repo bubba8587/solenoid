@@ -1,4 +1,5 @@
 // [[B11]], [[C48]], [[C49]]
+import type { ColumnPickerSpec } from "./columnPickerHook";
 import { GraphInput, GraphNode, GraphOutput } from "../graphModel";
 import { type KeyedKind } from "../literalFields";
 import { nodeOnCore } from "../nodeOnCore";
@@ -1001,6 +1002,10 @@ export class SumIfsNode extends GraphNode {
     this.removeInput(`value${id}`);
     delete this.stringLiterals[`column${id}`];
     delete this.stringLiterals[`value${id}`];
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "values", frameInput: "frame" }, ...this.valuePairKeys().map(([key]) => ({ key, frameInput: "frame" }))];
   }
 
   data(inputs: Record<string, unknown[] | undefined>) {
