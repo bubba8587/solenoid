@@ -566,7 +566,9 @@ The board is arranged where it is read, live: every box keeps drawing its value 
 
 Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it
 changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag
-scrolls the board near its top or bottom edge.
+scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll. While one is
+under way the page holds its cursor and no handle lights on hover: only the edges a height drag moves stay lit, and a
+box being carried shows no handles, since it can't be resized mid-move.
 
 ### Undo
 

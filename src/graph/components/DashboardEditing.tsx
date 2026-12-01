@@ -73,14 +73,6 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
   const live = useRef<{ draft: BoardLayout | null; drag: Drag | null }>({ draft: null, drag: null });
   live.current = { draft, drag };
 
-  /** Near the board's top or bottom edge the board scrolls, so a drag reaches what's out of view. */
-  const autoscroll = (y: number) => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const g = grid.getBoundingClientRect();
-    if (y < g.top + 48) grid.scrollTop -= 14;
-    else if (y > g.bottom - 48) grid.scrollTop += 14;
-  };
 
   /** A change lands only when it changes something, so a drop back where a box was leaves no undo step. */
   const land = (next: BoardLayout | null) => {
@@ -89,19 +81,44 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
 
   const clear = () => { setDraft(null); setDrag(null); setEdge(null); };
 
-  const track = (move: (e: PointerEvent) => void, done: () => void) => {
+  /** A drag: `move` runs on each pointer move, and again each frame the board scrolls under a still pointer, since
+   *  near the board's top or bottom edge it scrolls smoothly, faster the nearer, so a drag reaches what's out of view.
+   *  `cursor` names the drag for its cursor, held over the whole page while it lasts. */
+  const track = (move: (e: PointerEvent) => void, done: () => void, cursor: "grab" | "ns" | "ew") => {
+    let last: PointerEvent | null = null;
+    let frame = 0;
+    const scroll = () => {
+      frame = 0;
+      const grid = gridRef.current;
+      if (!grid || !last) return;
+      const g = grid.getBoundingClientRect();
+      const into = last.clientY < g.top + 48 ? last.clientY - (g.top + 48) : last.clientY > g.bottom - 48 ? last.clientY - (g.bottom - 48) : 0;
+      if (!into) return;
+      const before = grid.scrollTop;
+      grid.scrollTop += Math.max(-12, Math.min(12, into / 4));
+      if (grid.scrollTop === before) return;
+      move(last);
+      frame = requestAnimationFrame(scroll);
+    };
+    const onMove = (e: PointerEvent) => {
+      last = e;
+      move(e);
+      if (!frame) frame = requestAnimationFrame(scroll);
+    };
+    const classes = ["dashboard-arranging", `dashboard-arranging--${cursor}`];
     const off = () => {
-      window.removeEventListener("pointermove", move);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
-      document.body.classList.remove("dashboard-arranging");
+      document.body.classList.remove(...classes);
     };
     const up = () => { off(); done(); };
     const cancel = () => { off(); clear(); };
-    window.addEventListener("pointermove", move);
+    window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
-    document.body.classList.add("dashboard-arranging");
+    document.body.classList.add(...classes);
   };
 
   useEffect(() => {
@@ -134,14 +151,13 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       if (!grid) return;
       if (!picked && Math.hypot(m.clientX - from.x, m.clientY - from.y) < PICK_PX) return;
       picked = true;
-      autoscroll(m.clientY);
       const hit = dropAt(board, grid, m.clientX, m.clientY, name, from);
       setDrag({ name, x: m.clientX, y: m.clientY, drop: hit?.drop ?? null, marker: hit?.marker ?? null });
     }, () => {
       const d = live.current.drag;
       clear();
       if (d?.drop) land(moveBox(board, d.name, d.drop));
-    });
+    }, "grab");
   }
 
   const cellAt = (p: BoardPath) => gridRef.current?.querySelector<HTMLElement>(`[data-path="${pathKey(p)}"]`) ?? null;
@@ -169,7 +185,7 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       next[i] = (pair * leftPx) / pairPx;
       next[i + 1] = pair - next[i];
       setDraft(setWeights(board, row, next));
-    }, finish);
+    }, finish, "ew");
   }
 
   /** The right edge of an item of a loose column: its own width, as a share of the column's, snapping to twelfths. */
@@ -186,7 +202,7 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       const snapped = Math.round(f * 12) / 12;
       if (Math.abs(snapped - f) * width < SNAP_PX) f = snapped;
       setDraft(setShare(board, path, Math.max(MIN_COL_PX / width, f)));
-    }, finish);
+    }, finish, "ew");
   }
 
   /** A box's bottom edge: it sets the height of whatever that edge belongs to (`heightOwner`), so boxes snapped side by
@@ -205,9 +221,8 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
     const key = pathKey(owner);
     setEdge({ lit: boardNames(board).filter((n) => { const q = locate(board, n); return !!q && pathKey(heightOwner(board, q)) === key; }) });
     track((m) => {
-      autoscroll(m.clientY);
       setDraft(setHeight(board, owner, Math.max(MIN_BOX_H, start + m.clientY - y0 + grid.scrollTop - scroll0)));
-    }, finish);
+    }, finish, "ns");
   }
 
   /** A double-click on a box's bottom edge clears the height it sets. */

@@ -112,7 +112,14 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   pointer-events: none;
   white-space: nowrap;
 }
-body.dashboard-arranging, body.dashboard-arranging * { user-select: none !important; cursor: grabbing; }
+/* While anything is dragged, the page holds the drag's cursor and no handle lights on hover: only the edges the drag
+   moves stay lit, and a box being carried shows no handles at all. */
+body.dashboard-arranging, body.dashboard-arranging * { user-select: none !important; cursor: grabbing !important; }
+body.dashboard-arranging--ns, body.dashboard-arranging--ns * { cursor: ns-resize !important; }
+body.dashboard-arranging--ew, body.dashboard-arranging--ew * { cursor: ew-resize !important; }
+body.dashboard-arranging :is(.dashboard-box__edge, .dashboard-gap, .dashboard-share):hover { background: none; }
+body.dashboard-arranging .dashboard-box--edge-lit > .dashboard-box__edge { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 .dashboard-lock--on { color: var(--text); }
 @media (pointer: coarse) {
   .dashboard-box__grip { opacity: 1; top: 2px; padding: 4px 0; }
