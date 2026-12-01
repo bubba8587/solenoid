@@ -7,6 +7,8 @@ import { getPivotHostAction } from "../tablePopupStore";
 import { DEFAULT_PIVOT_VIEW, livePivotFolds, pivotAddress, type PivotLayout, type PivotViewOptions } from "../pivotLayout";
 import { isSolError } from "../errorValue";
 import type { FrameValue } from "../frame";
+import type { NumberMark } from "../formatAnnotationStore";
+import { markScale, type BarScale } from "../dataBar";
 
 /** A PIVOTBY output where a Dashboard box or a Report shows a value: the popup's Pivot view in the Pivot node's own
  *  options, without the ribbon. A fold here is the node's, as in the popup. */
@@ -27,9 +29,23 @@ export function PivotFigure({ frame, layout, sourceId, query = "" }: { frame: Fr
     const ann = (sourceId ? frameFormatStore.get(sourceId, col.name) : undefined) ?? col.format;
     return fmtCell(at(r, c) ?? null, col.type, ann);
   };
+  // A value field's mark reads its own leaf column, which the Frame holds without the totals.
+  const scales = new Map<number, { mark: NumberMark; scale: BarScale } | null>();
+  const cellMark = (r: number, c: number) => {
+    const oc = addr.styleCol(c);
+    if (!scales.has(oc)) {
+      const col = frame.columns[oc];
+      const mark = col?.type === "number" ? ((sourceId ? frameFormatStore.get(sourceId, col.name) : undefined) ?? col.format)?.mark : undefined;
+      const scale = mark ? markScale(mark, col.values) : null;
+      scales.set(oc, mark && scale ? { mark, scale } : null);
+    }
+    const m = scales.get(oc);
+    return m ? { ...m, value: at(r, c) } : null;
+  };
   return (
     <div className="pivot-figure">
       <PivotTableView
+        cellMark={cellMark}
         layout={layout}
         options={options}
         onOptions={onOptions}

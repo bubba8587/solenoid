@@ -22,7 +22,7 @@ import { formatListCell } from "./valueDisplayFormat";
 import { FormatStyleSelect, DateStyleSelect, UnitSelect, LogicalStyleSelect, TextCaseSelect, CustomPatternField } from "./fcControls";
 import { CategoryChip } from "./CategoryChip";
 import { NumberMarkCell } from "./DataBar";
-import { barScale, tintScale, type BarScale } from "../dataBar";
+import { barScale, tintScale, markScale, type BarScale } from "../dataBar";
 import type { NumberMark } from "../formatAnnotationStore";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
@@ -1023,20 +1023,39 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     if (displayMode === "source") return raw === null ? "" : isSolError(raw) ? raw.code : String(raw);
     return controlledCell(raw, pivotAddress(state.pivot!).styleCol(c));
   };
+  const pivotScales = new Map<number, { mark: NumberMark; scale: BarScale } | null>();
+  const pivotCellMark = (r: number, c: number) => {
+    const oc = pivotAddress(state.pivot!).styleCol(c);
+    if (!pivotScales.has(oc)) {
+      const mark = colTypeAt(oc) === "number" ? annFor(oc).mark : undefined;
+      const scale = mark ? markScale(mark, state.data.map((row) => row[oc] ?? null)) : null;
+      pivotScales.set(oc, mark && scale ? { mark, scale } : null);
+    }
+    const m = pivotScales.get(oc);
+    return m ? { ...m, value: pivotAt(r, c) } : null;
+  };
   /** One Number format per value field, written to each of its columns. */
   const pivotValueFormat = state.pivot && state.formatControls === "columns" ? (v: number) => {
     const colsOf = valueColumns(state.pivot!, v);
     if (!colsOf.length || colTypeAt(colsOf[0]) !== "number") return null;
     return (
-      <FormatStyleSelect
-        className="table-popup__fmtselect"
-        inherit
-        value={fmtRow(colsOf[0]).value}
-        onChange={(f) => {
-          for (const c of colsOf) { if (f) persistColFmt(c, { format: f }, false); else clearColFmt(c, false); }
-          if (state.pinNodeId) void processGraph(state.pinNodeId);
-        }}
-      />
+      <>
+        <FormatStyleSelect
+          className="table-popup__fmtselect"
+          inherit
+          value={fmtRow(colsOf[0]).value}
+          onChange={(f) => {
+            for (const c of colsOf) { if (f) persistColFmt(c, { format: f }, false); else clearColFmt(c, false); }
+            if (state.pinNodeId) void processGraph(state.pinNodeId);
+          }}
+        />
+        <select className="table-popup__fmtselect" title="Mark: a bar from zero, or a tint by where each value sits" value={annFor(colsOf[0]).mark ?? ""}
+          onChange={(e) => { for (const c of colsOf) persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined }, false); }}>
+          <option value="">No mark</option>
+          <option value="bar">Bar</option>
+          <option value="tint">Tint</option>
+        </select>
+      </>
     );
   } : undefined;
 
@@ -1136,6 +1155,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
           options={pivotOpts}
           onOptions={setPivotView}
           cellText={pivotCellText}
+          cellMark={displayMode === "source" ? undefined : pivotCellMark}
           isErrorAt={(r, c) => isSolError(pivotAt(r, c))}
           query={query}
           ribbon={pivotRibbonProps && <PivotRibbon {...pivotRibbonProps} />}

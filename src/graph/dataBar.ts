@@ -42,3 +42,8 @@ export function tintOf(v: number, s: BarScale): { strength: number; negative: bo
   if (s.lo < 0 && s.hi > 0) return { strength: Math.abs(v) / Math.max(-s.lo, s.hi), negative: v < 0 };
   return { strength: (v - s.lo) / (s.hi - s.lo), negative: false };
 }
+
+/** A column's scale under its mark: a bar's takes in zero, a tint's is the column's own range. */
+export function markScale(mark: "bar" | "tint", values: readonly unknown[]): BarScale | null {
+  return mark === "bar" ? barScale(values) : tintScale(values);
+}

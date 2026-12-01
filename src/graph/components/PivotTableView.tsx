@@ -5,7 +5,9 @@ import {
   type GrandMode, type PivotBodyRow, type PivotEmpty, type PivotForm, type PivotLayout, type PivotTotals, type PivotViewOptions, type SubtotalMode,
 } from "../pivotLayout";
 import { formatFrameCell, type FrameCell } from "../frame";
-import type { FormatAnnotation } from "../formatAnnotationStore";
+import type { FormatAnnotation, NumberMark } from "../formatAnnotationStore";
+import type { BarScale } from "../dataBar";
+import { NumberMarkCell } from "./DataBar";
 import { ChevronDownIcon, ChevronRightIcon, MinusSquareIcon, PlusSquareIcon, SlidersIcon } from "./Icons";
 import { PopupChoice, segmentsWidth, useFitsWidth } from "./PopupChoice";
 import { useEscapeLayer } from "./escapeLayers";
@@ -182,8 +184,10 @@ function PivotDetails({ layout, item, indent }: { layout: PivotLayout; item: num
   );
 }
 
-export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt, query, ribbon, menuHost, copyText, valueFormat }: {
+export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt, query, ribbon, menuHost, copyText, valueFormat, cellMark }: {
   layout: PivotLayout;
+  /** A value cell's mark (a Bar or a Tint of its value field), by frame row and column: leaf cells only, never a total. */
+  cellMark?: (r: number, c: number) => { mark: NumberMark; scale: BarScale; value: unknown } | null;
   options: PivotViewOptions;
   onOptions: (next: PivotViewOptions) => void;
   /** A value cell's shown text, by frame row and frame column. */
@@ -368,7 +372,10 @@ export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt
                           className={`pivot-view__value${col.kind !== "leaf" ? " pivot-view__value--total" : ""}${options.bandedCols && j % 2 === 1 ? " pivot-view__value--band" : ""}`}
                           onContextMenu={onMenu({ kind: "value", value: col.value, text })}
                         >
-                          {err ? <span className="sol-error-chip">{text}</span> : text === "" && row.src !== null ? empty : text}
+                          {err ? <span className="sol-error-chip">{text}</span> : text === "" && row.src !== null ? empty : (() => {
+                            const m = cellMark && row.src !== null && row.kind === "leaf" && col.kind === "leaf" ? cellMark(row.src, c) : null;
+                            return m ? <NumberMarkCell {...m}>{text}</NumberMarkCell> : text;
+                          })()}
                         </td>
                       );
                     })}
