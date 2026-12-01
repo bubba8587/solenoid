@@ -105,6 +105,7 @@ import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { ColumnPickerField } from "./ColumnPickerField";
 import { cableValueStore } from "../cableValueStore";
 import { ChartChip } from "./ChartChip";
 import { applyLadderAction } from "./ladderNav";
@@ -435,7 +436,7 @@ export function FilterFrameComponent({ data, emit }: NodeProps<FilterFrameNodeTy
                   {connected.has(colKey) ? (
                     <span className="solenoid-node__io-wired" title="Driven by an incoming cable">↩ wired</span>
                   ) : (
-                    <InlineTextField value={strLiterals[colKey]} onChange={(v) => setStr(colKey, v)} />
+                    <ColumnPickerField nodeId={data.id} frameInput="frame" value={strLiterals[colKey]} onChange={(v) => setStr(colKey, v)} />
                   )}
                 </MeasuredSocketRow>
                 <ArgSelect value={c.op} options={FILTER_OP_OPTIONS_WITH_LIST} onChange={(op) => updateCfg(id, { op })} />

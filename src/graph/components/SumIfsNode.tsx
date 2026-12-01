@@ -12,6 +12,7 @@ import { useConnectedInputs, InlineInputs, InlineTextField } from "./inlineInput
 import { NodeShell, OpSelect, ArgSelect, ValueDisplay, useNodeField, type NodeProps } from "./nodeKit";
 import { SegToggle } from "./SegToggle";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { ColumnPickerField } from "./ColumnPickerField";
 import { FILTER_OP_OPTIONS, TEXT_MATCH_OPS, VALUELESS_OPS } from "./FrameNodes";
 import { stopDragStart } from "../coarse";
 import { dropInputCables } from "./cablePrune";
@@ -80,7 +81,7 @@ export function SumIfsComponent({ data, emit }: NodeProps<SumIfsNodeType>) {
           {connected.has("values") ? (
             <span className="solenoid-node__io-wired" title="Driven by an incoming cable">↩ wired</span>
           ) : (
-            <InlineTextField value={strLiterals.values} onChange={(v) => setStr("values", v)} />
+            <ColumnPickerField nodeId={data.id} frameInput="frame" value={strLiterals.values} onChange={(v) => setStr("values", v)} />
           )}
         </MeasuredSocketRow>
       )}
@@ -95,7 +96,7 @@ export function SumIfsComponent({ data, emit }: NodeProps<SumIfsNodeType>) {
               {connected.has(colKey) ? (
                 <span className="solenoid-node__io-wired" title="Driven by an incoming cable">↩ wired</span>
               ) : (
-                <InlineTextField value={strLiterals[colKey]} onChange={(v) => setStr(colKey, v)} />
+                <ColumnPickerField nodeId={data.id} frameInput="frame" value={strLiterals[colKey]} onChange={(v) => setStr(colKey, v)} />
               )}
             </MeasuredSocketRow>
             <ArgSelect value={c.op} options={FILTER_OP_OPTIONS} onChange={(next) => updateCfg(id, { op: next })} />

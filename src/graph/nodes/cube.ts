@@ -1,4 +1,5 @@
 // [[C10]] socketLattice (the Cube is the lattice supremum), [[C28]] literalsIffEditable
+import type { ColumnPickerSpec } from "./columnPickerHook";
 import { GraphNode } from "../graphModel";
 import { forgetKeyed, type KeyedKind } from "../literalFields";
 import { nodeOnCore } from "../nodeOnCore";
@@ -147,6 +148,10 @@ export class CubeRollupNode extends GraphNode {
     this.addInput("column", strIn("Column to roll up"));
     this.addInput("as", strIn("Output name"));
     this.addOutput("frame", frameOut("Frame"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "nested", frameInput: "cube" }];
   }
 
   data(inputs: Record<string, unknown[] | undefined>): { frame: FrameValue | SolError | null } {

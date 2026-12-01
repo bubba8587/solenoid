@@ -1,4 +1,5 @@
 // [[C25]] firstClassUnits
+import type { ColumnPickerSpec } from "./columnPickerHook";
 import { GraphNode } from "../graphModel";
 import { cubeIn, dateIn, dateListIn, strIn, frameOut, numOut } from "./shared";
 import { type FrameValue, type FrameCell } from "../frame";
@@ -45,6 +46,10 @@ export class EarnedValueNode extends GraphNode {
   };
 
   /** The summary's columns, from the card's own body over its sample schedule. */
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "cost", frameInput: "schedule" }];
+  }
+
   frameShape(outKey: string): Shape | null {
     return outKey === "frame" ? cardShapeOnCore(this, "frame", { schedule: [hintFrame(EarnedValueNode.frameHints.schedule)] }) : null;
   }
