@@ -1,7 +1,7 @@
 // [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChartShape } from "./chartCore";
-import { tickUnit, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
+import { tickUnit, niceBounds, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { TornadoBar } from "./chartRender";
 import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, FacetPayload } from "../chartValue";
@@ -325,8 +325,11 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
   const pin = FACET_AXED.has(value.op) && payload.range;
   // An XY plot's shared ranges are its points' own, so a twentieth of the span each side keeps an edge marker whole.
   const xyPad = (r: [number, number]): [number, number] => { const d = (r[1] - r[0]) / 20; return [r[0] - d, r[1] + d]; };
-  const yr = payload.range && payload.xrange !== undefined ? xyPad(payload.range) : payload.range;
-  const xr = payload.xrange ? xyPad(payload.xrange) : undefined;
+  // Each shared range rounded out to its round step, so every panel's axis ends on a tick of its own.
+  const nice = (r: [number, number]) => niceBounds(r[0], r[1]);
+  const xy = payload.panels.some((p) => p.payload);
+  const yr = payload.range && nice(xy ? xyPad(payload.range) : payload.range);
+  const xr = payload.xrange ? nice(xyPad(payload.xrange)) : undefined;
   return (
     <div className="sol-facet" style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${pw}px)`, gap: FACET_GAP, width }}>
       {payload.panels.map((p, i) => (

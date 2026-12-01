@@ -48,6 +48,12 @@ interface ClassInfo {
   hidden: boolean;
 }
 
+/** What each item of a list a card builds holds, since a fresh card's empty list shows none. */
+const LIST_SHAPES: Record<string, string> = {
+  controlList: "a list of `{id, kind, style, column, label, multi, picked, query, from, to}`: `kind` `filter` (narrows `data` by `column`) or `pick` (a choice: its options wired into `options{id}`, the one chosen out of `pick{id}`); `style` `pills` | `dropdown` | `search` | `range`; `picked` the values chosen, `query` a search's text, `from`/`to` a range's ends (a date as its serial)",
+  limitList: "a list of `{of, measure, by, where, is, sign, limit, limitColumn}`: `sign` `le` | `ge` | `eq`",
+};
+
 export function buildGroundingSpec(): string {
   const classes = new Map<string, ClassInfo>();
   const order: string[] = [];
@@ -244,6 +250,7 @@ export function buildGroundingSpec(): string {
       w(`- out: ${first.outputs || "—"}`);
     }
     if (info.initKeys.length > 0) w(`- init: ${info.initKeys.join(", ")}`);
+    for (const k of info.initKeys) if (LIST_SHAPES[k]) w(`- ${k}: ${LIST_SHAPES[k]}`);
     // The settings that take one of a fixed set of words; `op` and an aggregator are listed with their labels below.
     const choices = (settingChoices as Record<string, Record<string, string[]>>)[ctorName] ?? {};
     for (const k of info.initKeys) {

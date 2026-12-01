@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull, [[C24]]
 import { describe, it, expect } from "vitest";
-import { axisTick, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
+import { axisTick, niceBounds, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
 import { solError } from "../../../src/graph/errorValue";
 
 describe("axisTick", () => {
@@ -175,5 +175,14 @@ describe("which unit a value axis's ticks wear", () => {
     expect(tickUnit("usd")).toBe("usd");
     expect(tickUnit("km")).toBeUndefined();
     expect(tickUnit(undefined)).toBeUndefined();
+  });
+});
+
+describe("niceBounds", () => {
+  it("rounds a range out to the step its ticks are drawn at", () => {
+    expect(niceBounds(0, 63812)).toEqual([0, 80000]);
+    expect(niceBounds(-3220000, 8160000)).toEqual([-5000000, 10000000]);
+    expect(niceBounds(0, 60000)).toEqual([0, 60000]);
+    expect(niceBounds(5, 5)).toEqual([5, 5]);
   });
 });

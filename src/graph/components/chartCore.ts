@@ -222,6 +222,16 @@ export function niceTicks(lo: number, hi: number, count = 5): number[] {
   return out;
 }
 
+/** A range rounded out to the round step `niceTicks` would draw it at, so a pinned axis ends on a tick of its own
+ *  (63.8K pinned reads 80K, not an odd top label). */
+export function niceBounds(lo: number, hi: number, count = 5): [number, number] {
+  const raw = (hi - lo) / count;
+  if (!(raw > 0) || !Number.isFinite(raw)) return [lo, hi];
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
+  return [Number((Math.floor(lo / step + 1e-9) * step).toPrecision(12)), Number((Math.ceil(hi / step - 1e-9) * step).toPrecision(12))];
+}
+
 /** A value axis's gutter in px: its widest compact tick at 5.8 · fs a character (never under three), measured over
  *  the data's extremes rounded to two figures (recharts' nice ends) and the round ticks between them, since a 0–1
  *  axis's 0.25 is wider than either end, and over the round ticks of the data's own range, read by the axis's `fmt`.

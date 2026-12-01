@@ -169,6 +169,13 @@ Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D9
   node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
 
 ## From the 2026-12-01 dashboard rebuild (each needs the author's call)
+- [ ] **GROUPBY lists its groups in first-seen order** (the verb, the card and the formula, `frame-verbs.md` § groupBy),
+  where Excel's GROUPBY sorts by its row fields ascending unless told otherwise; it isn't listed in
+  `excel-divergences.md`. Found building a sales board: Region, Month groups came out South/June first, and a line per
+  region zigzagged until a Sort by Month went after it. Either sort by default as Excel does, or list the divergence.
+- [ ] **A currency value with no format reads `$839795.75`**: the General style with the unit's sign, no thousands
+  commas (a KPI, a table cell). Excel turns a typed `$` into a currency format (`$#,##0.00`). Proposed: a value whose
+  unit is a currency, with no format of its own, groups its thousands. It moves how saved values display.
 
 - [ ] **Computed Column's Auto type reads a text result as a number.** `TEXT(@Opening, "YYYY")` makes `"2027"`, and
   Auto (`inferColumn` over the cells) types the column Number, so a PIVOTBY on it keys by a number and a Heatmap paints
