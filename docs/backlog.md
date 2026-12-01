@@ -15,8 +15,9 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   shouldn't have:
   - A KPI wears its value's unit now (`$13,637,312.17` from a dollar column), but a Millions scale is still a Format
     Controller per tile. A board or a Controls-style shared format would save five cards on a five-tile row.
-  - UNIQUE over Get Column's list dedupes nothing unless By Columns is on (Excel's row reading of a list), so counting
-    distinct IDs the obvious way answers the row count. Worth a hint on the card when a list arrives in row mode.
+  - UNIQUE over Get Column's list dedupes nothing unless By Columns is on ([[D85]] columnsStayColumns: a list is one
+    row), so counting distinct IDs the obvious way answers the row count. The card now says `one row; repeats kept`
+    when that happens; whether a list should dedupe its items by rows is the author's call (D85 is contested).
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
     its net; a computed `@[Dev. cost] + @[Land/LLR]` instead would quietly read 0 when a filter removes Land/LLR.
 - [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
