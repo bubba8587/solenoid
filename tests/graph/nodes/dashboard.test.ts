@@ -6,12 +6,16 @@ import { extractInit } from "../../../src/graph/nodeInit";
 import { readTextForm, writeTextForm } from "../../../src/graph/textForm";
 import type { SavedGraph } from "../../../src/graph/persistence";
 import { throughBoundary } from "../boundaryKit";
-import type { BoardLayout } from "../../../src/graph/dashboardLayout";
+import { readBoard, type BoardLayout } from "../../../src/graph/dashboardLayout";
 
-const board = (...rows: string[][][]): BoardLayout => rows.map((cols) => ({ cols: cols.map((boxes) => ({ w: 1, boxes: boxes.map((name) => ({ name })) })) }));
+/** Rows of snapped columns, each a snapped stack of boxes. */
+const board = (...rows: string[][][]): BoardLayout => readBoard({
+  dir: "col",
+  items: rows.map((cols) => ({ dir: "row", snap: true, items: cols.map((boxes) => ({ dir: "col", snap: true, items: boxes.map((box) => ({ box })) })) })),
+});
 
 describe("DashboardNode: one input per box", () => {
-  it("mints a trueany input per box, row by row, column by column, down each stack", () => {
+  it("mints a trueany input per box, in reading order", () => {
     const n = new DashboardNode({ board: board([["Revenue"], ["Costs"]], [["Chart"], ["Total", "Count"]]) });
     expect(n.refKeys()).toEqual(["Revenue", "Costs", "Chart", "Total", "Count"]);
     expect(Object.keys(n.inputs)).toEqual(["Revenue", "Costs", "Chart", "Total", "Count"]);
@@ -47,7 +51,7 @@ describe("DashboardNode: one input per box", () => {
   });
 
   it("the board saves, a set height included, and a cable into a name with a space survives the text form", () => {
-    const b: BoardLayout = [{ cols: [{ w: 2, boxes: [{ name: "Unit Price", h: 240 }] }, { w: 1, boxes: [{ name: "Sales" }] }] }];
+    const b: BoardLayout = { dir: "col", items: [{ dir: "row", h: 240, items: [{ box: "Unit Price", w: 2, h: 240 }, { box: "Sales", w: 1 }] }] };
     const n = new DashboardNode({ board: b });
     const g: SavedGraph = {
       v: 1,

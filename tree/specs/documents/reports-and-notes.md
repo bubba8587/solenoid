@@ -427,18 +427,27 @@ A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that show
 
 ### The layout
 
-The board is rows; a row splits into columns by width; a column stacks its boxes (`dashboardLayout.ts`). It is saved as
-`board`, a list of rows `{cols}`, each column `{w, boxes}` with `w` its width as a weight against the row's other
-columns, each box `{name, h?, link?}` with `name` the input it draws, `h` a height a person set, in px, and `link` a number the
-boxes of one row whose heights move together share (two or more boxes, one height; a link that doesn't hold is dropped
-on reading). Two boxes side by
-side are two columns of a row; a tall box beside three short ones is a row of two columns, the second a stack. It
-replaced a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than the
-layout people know from documents and notebooks), so there is no layout field on the card and no layout text anywhere.
+The board is a tree of groups (`dashboardLayout.ts`). A group lays its items side by side (a row) or stacked (a
+column), and is **snapped** or **loose**. Snapped side by side, its items share their top and bottom edges, so they are
+one height, always, and keep their own widths; snapped stacked, they share their left and right edges, so they are one
+width, always, and keep their own heights. Loose, each item sizes on its own, and one nobody sized fills its place, so a
+loose group looks like a snapped one until a person sizes an item (author 2026-12-01: boxes that touch on a side are
+snapped together on that side, and a box can be unsnapped in place and then sized on its own). Groups nest: a box
+snapped to one neighbor and loose beside another is a loose row holding a snapped row and the other box. The board
+itself is a loose column. It replaced rows of columns of stacks, which could not say which neighbors were snapped, and
+before that a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than
+the layout people know from documents and notebooks), so there is no layout field on the card and no layout text
+anywhere.
+
+It is saved as `board`: the board's group `{dir: "col", items}`, an item a box `{box}` (the input it draws) or a group
+`{dir, snap, items}` (`dir` `row` or `col`, `snap` true when snapped). An item may carry `w` and `h`, read by the group
+it sits in: in a row, `w` is its width as a weight against its neighbors, and `h` its own height in px, held only in a
+loose row (a snapped row's items take the row's); in a column, `h` is its height in px, and `w` its own share of the
+column's width, held only in a loose column (a snapped column's items take the column's).
 
 ```mermaid
 flowchart LR
-    board["board: rows of columns of stacks"] --> inputs["one trueany input<br>per box, in reading order"]
+    board["board: snapped and loose groups"] --> inputs["one trueany input<br>per box, in reading order"]
     board --> draw["the board drawn live"]
     draw -->|"a grip, an edge:<br>a draft while held"| commit["commitDashboardLayout"]
     card["the card's Add Box"] --> commit
@@ -447,26 +456,32 @@ flowchart LR
 ```
 
 Every change, from the card or the board, is one call to `commitDashboardLayout` and one undo step. The operations
-(`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setBoxHeight`, `setColWidths`) return a new layout and never change
-the one they were given; an empty column or row leaves with its last box. A save that isn't a layout reads as an empty
-board, and a box without a name, a width that isn't positive or a height under the floor (80 px) is dropped or cleared
-(`readBoard`).
+(`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setHeight`, `setWeights`, `setShare`) return a new layout and never
+change the one they were given. Each ends in `tidy`: an empty group goes; a group of one is its item, which takes the
+group's place and sizes; a group inside one of the same direction and kind joins it, a row's weights scaled to keep
+every width; a size its group doesn't read goes. A save that isn't a layout reads as an empty board, and an item that
+isn't one, a width that isn't positive or a height under the floor (80 px) is dropped (`readBoard`).
 
-Tests: `dashboardLayout.test.ts`: reading order, a bad save, each operation, the widths a move keeps.
+Tests: `dashboardLayout.test.ts`: reading order, a bad save, tidying, each kind of drop, loosening, whose bottom edge a
+box's is, sizes.
 
 ### Inputs
 
-Every box is one `trueany` input named exactly as the box is, spaces included, in reading order (row by row, column by column, down each stack). The constructor mints them from the saved layout, so a saved cable finds its socket at load. `setBoard` drops the cables of departing names before removing their sockets ([[input-cable-pruning#The ordering rule]]), adds the new names, carries a renamed box's cable, color and view to its new name (a rename map, new name → old), and drops a removed box's. `DashboardNode` is in the graph core's `SEES_ERRORS`, so an error reaches its box as a value. `refValue(name)` is the wired value, `null` for a wired blank, and `undefined` while unwired.
+Every box is one `trueany` input named exactly as the box is, spaces included, in reading order (down the board, across a row, down a column). The constructor mints them from the saved layout, so a saved cable finds its socket at load. `setBoard` drops the cables of departing names before removing their sockets ([[input-cable-pruning#The ordering rule]]), adds the new names, carries a renamed box's cable, color and view to its new name (a rename map, new name → old), and drops a removed box's. `DashboardNode` is in the graph core's `SEES_ERRORS`, so an error reaches its box as a value. `refValue(name)` is the wired value, `null` for a wired blank, and `undefined` while unwired.
 
 ### The card
 
-`DashboardNode.tsx`: an Open Dashboard button, an **Add Box** button (a new box, `Box 1`, `Box 2`…, alone on a row at the board's end, its input ready to wire), and one row per box with the Report card's preview. A row whose figure is titled like the row shows the figure's kind instead (`chart`), so no row reads its name twice; this holds on the Report card too. Collapsed, every input converges on one pill and the card ends on a Dashboard chip that opens the board (the Document chip's look, `DocumentChip` with its own label and opener), as a collapsed Report ends on its Document chip; the Open Dashboard button is the expanded card's.
+`DashboardNode.tsx`: an Open Dashboard button, an **Add Box** button (a new box, `Box 1`, `Box 2`…, loose at the board's end, its input ready to wire), and one row per box with the Report card's preview. A row whose figure is titled like the row shows the figure's kind instead (`chart`), so no row reads its name twice; this holds on the Report card too. Collapsed, every input converges on one pill and the card ends on a Dashboard chip that opens the board (the Document chip's look, `DocumentChip` with its own label and opener), as a collapsed Report ends on its Document chip; the Open Dashboard button is the expanded card's.
 
 ### The board
 
 `DashboardOverlay.tsx`, with its open state in `dashboardStore.ts`. It covers the canvas between `--chrome-top` and `--chrome-bottom` (on mobile, everything under the accent bar, measured into `--dash-top` since the bar holds the notch inset; the bar keeps its logo and hides its document switcher, which would open under the board), and the canvas under it stops painting while it is open (`useCoversCanvas`, `html.sol-canvas-covered`, [[html-in-canvas#The GPU texture budget]]), a drill-in's included. In dark mode its ground sits 65% of the way from the canvas color to the box surface, so boxes do not stand out as hard as cards on the canvas. The header carries the board's title (and the expanded box's name after it), Refresh All Connections (`refreshAllConnections`, the top bar's command), Edit Layout, and Close. Esc closes, after first closing an open menu, rename, expanded box or edit.
 
-**Heights come from content; a row ends on one line unless a person sized it otherwise.** A row is as tall as its tallest column. A column's last box nobody sized fills down to the row's bottom, so boxes side by side end together; a box a person sized (`h`) keeps that height wherever it sits, so a column whose last box is sized may end short of its neighbors (author 2026-12-01: boxes side by side may differ in height, and match only when linked). Every other box takes its kind's height. A box takes its kind's height (`boxKind`): a **tile** (a number, a short text, an error, a KPI card or a gauge) is 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) is 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) is 420 px and scrolls; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the rows and columns dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
+**Heights come from content unless a person sized an item.** Every item sits in a cell that carries its size. An
+unsized item takes its content's height, stretches across a row's height, and, last in a column, fills down to the
+column's bottom, so a group has no holes; a group is as tall as its contents. A sized item keeps its height (at the top
+of a loose row), never under what its contents need. A box held to a set height (sized itself, or stretched to fill a
+sized group) may shrink to the 80 px floor; any other box is at least its kind's least height. A box's kind (`boxKind`) sets its least height: a **tile** (a number, a short text, an error, a KPI card or a gauge) 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) 420 px, scrolling; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the groups and cells dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
 
 ### A box
 
@@ -523,30 +538,35 @@ A ⋯ menu on each label, shown on hover (always on a touch screen), rendered ou
 
 The board is arranged where it is read, live: every box keeps drawing its value while it moves (`DashboardEditing.tsx`).
 
-- **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up; a chip
-  with its name follows the pointer and the box dims. A row's top or bottom edge (14 px into it, or the gap beyond) drops
-  the box as a new row there, so a new row needn't be aimed at the thin gap. Over another box, its outer fifths drop the
-  box beside it as a new column of that row and its middle drops it into that column's stack, above or below; off every
-  box, the gap between rows makes a new row and a gap between columns a new column (`dropAt`). An accent bar marks the place. Letting go commits; Escape or a cancelled pointer drops the move. A new
-  column takes the width the box had when it moves within its own row, else the average of the row it joins, so the
-  other columns keep their proportions.
-- **Sharing a row's width.** The gap right of each column but the last is a handle: dragging it shares the width of
-  that column and the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px.
-- **Setting a height.** A box's bottom edge is a handle, lit while it's dragged along with every edge that moves with
-  it. Straight up or down it sets the box's height, never under 80 px, and its linked boxes' with it; nothing else
-  moves. Slid sideways over another column of its row it snaps to the height of the box there whose bottom is nearest
-  the pointer, that box's edge shown solid, and letting go links the two (author 2026-12-01: snapping a box to its
-  neighbor syncs their heights from then on, a sideways nudge unsnaps it). A box already linked leaves its link for the
-  new one. Slid more than 36 px sideways within its own column it lets go of its link and its height, back to its
-  kind's (a column's last box filling the row again). A double-click does the same. A link holds within a row: a box
-  moved elsewhere leaves it, and a link left with one box goes.
+- **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up once
+  the pointer has moved 6 px, so a click moves nothing; a chip with its name follows the pointer and the box dims. Where
+  it lands (`dropAt`), an accent bar marking the place:
+  - **Beside a box** (that box's outer fifths): snapped beside it. In a snapped row it joins the row, taking half the
+    box's width; otherwise the two become a snapped row in the box's place, taking its size, so the moved box takes the
+    other's height.
+  - **Above or below a box** (its upper or lower half): snapped into a column with it, the same way: one width.
+  - **On the board** (an item of the board's top or bottom edge, 14 px into it, or the gap beyond, so a new place
+    needn't be aimed at the thin gap): loose there, full width.
+  - **Over its own place**, carried 24 px or more from where it was picked up, a snapped box is **loosened** where it
+    is, an outline marking it: it leaves its group, the boxes before and after it staying snapped to each other (at the
+    height they shared), and lets go of the size it shared, so it fills its place until sized. Carried on to a
+    neighbor's side, it snaps to that neighbor instead.
+
+  Letting go commits; Escape or a cancelled pointer drops the move.
+- **Widths.** The gap after each item of a row but the last is a handle: dragging it shares the width of that item and
+  the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px. An item of a loose
+  column (the board's included) has a handle on its right edge setting its own share of the column's width, snapping to
+  twelfths; a double-click lets it fill again.
+- **Heights.** A box's bottom edge is a handle. It sets the height of whatever that edge belongs to (`heightOwner`): a
+  box snapped beside others ends on its row's bottom, and a column's last box, unsized, on its column's bottom when a row
+  stretches the column or the column is sized, so the drag sizes that row or column and every box ending on that line
+  moves with it, all their edges lit; otherwise it sizes the box. Never under 80 px; a double-click clears it.
 - **The lock.** A lock in the board's header (saved as `boardLocked`) hides every handle, for a board that is read
   rather than arranged. Arranging is off while one box is shown alone, and on a phone, where the boxes stack.
 
 Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it
-changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. A grip picks
-its box up only once the pointer has moved 6 px, so a click moves nothing. Every drag scrolls the board near its top or
-bottom edge.
+changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag
+scrolls the board near its top or bottom edge.
 
 ### Undo
 

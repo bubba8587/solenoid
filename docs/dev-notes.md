@@ -46,13 +46,13 @@ specific item.
   the column, `chip_indexes`).
 - **XY small multiples**: Scatter, XY Line and Bubble take `facet`, every panel on one x and y range and one bubble
   scale (`xy_facet`).
-- **Dashboards are laid out as rows, columns and stacks** (author 2026-12-01: the layout text and the grid editor
-  were both clumsy, so both went). `board` replaces `layout`; heights come from content by kind (tile, figure, stack,
-  flow) unless a box is sized; arranging is live on the board (a grip, a column edge, a box's bottom edge, a lock), each
-  change one undo step, none for a change that changes nothing. Each box resizes on its own; its edge slid sideways
-  over a neighbor snaps to that box's height and links the two, a nudge sideways within its own column unlinks it
-  (author 2026-12-01, after a row-height model where one box's edge moved the whole row felt wrong). react-grid-layout and `writeRecordLayout` are gone; the seed and the benches were converted
-  once by a script cutting each old grid into rows, then columns, then stacks.
+- **Dashboards are laid out as snapped and loose groups** (author 2026-12-01: the layout text and the grid editor
+  were both clumsy; then, on arranging, boxes touching on a side are snapped on that side, one height side by side,
+  one width stacked, and can be loosened in place). `board` is a tree (`dashboardLayout.ts`); arranging is live on the
+  board (a grip, a width gap, a bottom edge, a lock), each change one undo step, none for a change that changes
+  nothing. Two row-height models came first and went: one box's edge moving the whole row read wrong, and copying a
+  neighbor's height didn't keep edges together. react-grid-layout and `writeRecordLayout` are gone; seeds and benches
+  were converted by one-off scripts.
 - **Controls grow a Range filter** (From/To over a number or date column, either end open) and **Clear Filters**
   (shown while any filter narrows; choices keep their picks). The popup's sections read Filters and Choices.
 - **Waterfall facets** (a bridge per group on one scale); facet ranges round out to their tick step (`niceBounds`).

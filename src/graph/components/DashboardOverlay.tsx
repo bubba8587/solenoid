@@ -1,5 +1,5 @@
 // [[B11]] maximalMerge
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { dashboardStore } from "../dashboardStore";
 import { refreshAllConnections } from "../connectionStore";
@@ -19,7 +19,7 @@ import { isChartValue, stacksRecords } from "../chartValue";
 import { isMermaidValue } from "../mermaidValue";
 import { isSvgValue } from "../svgValue";
 import { isImageValue } from "../imageValue";
-import { removeBox as withoutBox, renameBox as withRename, type BoardLayout } from "../dashboardLayout";
+import { isBox, removeBox as withoutBox, renameBox as withRename, type BoardLayout, type BoardGroup, type BoardNode, type BoardPath } from "../dashboardLayout";
 import { installTouchScrollChain } from "../touchScrollChain";
 import { InlineRefValue, refPreview, useRefAnnotation } from "./inlineRefDisplay";
 import { prefersReducedMotion } from "../coarse";
@@ -62,6 +62,7 @@ export function boxKind(value: unknown): BoxKind {
 }
 
 /** A box narrower than this shows its Filter as a magnifier until tapped. */
+const EMPTY_BOARD: BoardLayout = { dir: "col", items: [] };
 const BOX_NARROW = { selector: ".dashboard-box", px: 380 };
 
 /** A Record or Cards box's Filter narrows its records on the core, as the popup's does; it clears when the box goes
@@ -217,13 +218,13 @@ export function DashboardOverlay() {
 
   useEffect(() => { setFocus(null); setRenaming(null); setQueries({}); }, [nodeId]);
   // Arranging runs on the live board: a draft shows while a pointer is down and lands as one commit.
-  const arrange = useBoardEditing(gridRef, node?.board ?? [], (next) => { if (node) void commitDashboardLayout(node, next); });
+  const arrange = useBoardEditing(gridRef, node?.board ?? EMPTY_BOARD, (next) => { if (node) void commitDashboardLayout(node, next); });
   useEscapeLayer(!!renaming, () => setRenaming(null));
   useEscapeLayer(!!focus, () => setFocus(null));
   useEscapeToClose(() => dashboardStore.close(), !!node);
   // A covered canvas stops painting, a drill-in's included.
   useCoversCanvas(!!node);
-  const hasGrid = !!node && node.board.length > 0;
+  const hasGrid = !!node && node.board.items.length > 0;
   useEffect(() => (hasGrid && gridRef.current ? installTouchScrollChain(gridRef.current) : undefined), [hasGrid, node]);
   // On a phone the board opens under the app's accent bar, which stays: its height holds the notch inset, so it is measured.
   useEffect(() => {
@@ -299,7 +300,7 @@ export function DashboardOverlay() {
   const half = focus ? new Set<string>() : halfWidth(names, (n) => isCompact(node.refValue(n)));
 
   /** One box: its label row (name, Filter, menu) over its value, at its own height or its kind's. */
-  const renderBox = (name: string, h: number | undefined, last: boolean) => {
+  const renderBox = (name: string, sized = false, held = false) => {
     const source = sourceOf(name);
     const value = node.refValue(name);
     const kind = boxKind(value);
@@ -307,15 +308,14 @@ export function DashboardOverlay() {
     const filterKind = boxFilterKind(value, source);
     const query = filterKind ? queries[name] ?? "" : "";
     const setQuery = (q: string) => setQueries((all) => ({ ...all, [name]: q }));
-    const sized = focus ? undefined : h;
     const edge = arrange.edge;
     const style: BoxStyle = node.boxStyles[name] ?? {};
     return (
       <section
         key={name}
         data-name={name}
-        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${last ? " dashboard-box--last" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${edge?.lit.includes(name) ? " dashboard-box--edge-lit" : ""}${edge?.snap === name ? " dashboard-box--edge-snap" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
-        style={{ ...(sized ? { height: sized } : null), ...tint(name) }}
+        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${held ? " dashboard-box--held" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${edge?.lit.includes(name) ? " dashboard-box--edge-lit" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
+        style={tint(name)}
       >
         <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, .dashboard-box__grip")) setFocus(focus ? null : name); }}>
           {editable && (
@@ -379,6 +379,42 @@ export function DashboardOverlay() {
     );
   };
 
+  /** An item of a group in its cell: the cell carries the item's size as its group reads it (`dashboardLayout.ts`) and
+   *  the handles on its edges; a group draws its own items inside. */
+  /** `squeeze`: the group is held to a height a person set, so an item stretched to fill it may shrink to the floor. */
+  const renderItem = (item: BoardNode, path: BoardPath, group: BoardGroup, squeeze = false): ReactNode => {
+    const i = path[path.length - 1];
+    const inRow = group.dir === "row";
+    const last = i === group.items.length - 1;
+    const ownH = item.h !== undefined && !(inRow && group.snap) ? item.h : undefined;
+    const fills = inRow || (last && ownH === undefined);
+    const held = ownH !== undefined || (squeeze && fills);
+    const ownW = !inRow && !group.snap && item.w !== undefined ? item.w : undefined;
+    const style: CSSProperties = {
+      ...(inRow ? { flexGrow: item.w ?? 1 } : null),
+      ...(ownH !== undefined ? { height: ownH } : null),
+      ...(ownW !== undefined ? { width: `${ownW * 100}%` } : null),
+    };
+    return (
+      <div key={isBox(item) ? item.box : `g${i}`} data-path={path.join(".")} style={style}
+        className={`dashboard-cell${ownH !== undefined ? " dashboard-cell--sized" : ""}${ownW !== undefined ? " dashboard-cell--narrow" : ""}${!inRow && last && ownH === undefined ? " dashboard-cell--fill" : ""}`}>
+        {isBox(item)
+          ? renderBox(item.box, ownH !== undefined, held)
+          : (
+            <div className={`dashboard-group dashboard-group--${item.dir}${item.snap ? " dashboard-group--snap" : ""}`}>
+              {item.items.map((x, j) => renderItem(x, [...path, j], item, held))}
+            </div>
+          )}
+        {editable && inRow && !last && (
+          <div className="dashboard-gap" title="Width" onPointerDown={(e) => arrange.gap(path.slice(0, -1), i, e)} />
+        )}
+        {editable && !inRow && !group.snap && (
+          <div className="dashboard-share" title="Width" onPointerDown={(e) => arrange.share(path, e)} onDoubleClick={() => arrange.shareReset(path)} />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className={`dashboard-overlay${intro ? " dashboard-overlay--intro" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
       {arrange.drag && <div className="dashboard-ghost" style={{ left: arrange.drag.x + 12, top: arrange.drag.y + 12 }}>{arrange.drag.name}</div>}
@@ -393,7 +429,7 @@ export function DashboardOverlay() {
               <Minimize2Icon size={16} />
             </button>
           )}
-          {!focus && board.length > 0 && (
+          {!focus && board.items.length > 0 && (
             <button type="button" className={`report-close dashboard-lock${node.boardLocked ? " dashboard-lock--on" : ""}`} onClick={toggleLock}
               title={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-label={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-pressed={node.boardLocked}>
               {node.boardLocked ? <LockIcon size={14} /> : <UnlockIcon size={14} />}
@@ -407,25 +443,17 @@ export function DashboardOverlay() {
           </button>
         </div>
       </div>
-      {board.length === 0 ? (
+      {board.items.length === 0 ? (
         <div className="dashboard-empty">No boxes yet</div>
       ) : focus ? (
-        <div ref={gridRef} className="dashboard-board dashboard-board--focus">{renderBox(focus, undefined, true)}</div>
+        <div ref={gridRef} className="dashboard-board dashboard-board--focus">{renderBox(focus)}</div>
       ) : (
-        <div ref={gridRef} className={`dashboard-board${editable ? " dashboard-board--editable" : ""}`}>
-          {board.map((row, ri) => (
-            <div key={ri} className="dashboard-row">
-              {row.cols.map((col, ci) => (
-                <div key={ci} className="dashboard-col" style={{ flexGrow: col.w }}>
-                  {col.boxes.map((b, bi) => renderBox(b.name, b.h, bi === col.boxes.length - 1))}
-                  {editable && ci < row.cols.length - 1 && (
-                    <div className="dashboard-col__edge" title="Column width" onPointerDown={(e) => arrange.colEdge(ri, ci, e)} />
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
-          {arrange.drag?.marker && <div className="dashboard-drop" style={arrange.drag.marker} />}
+        <div ref={gridRef} data-path="" className={`dashboard-board dashboard-group dashboard-group--col${editable ? " dashboard-board--editable" : ""}`}>
+          {board.items.map((item, i) => renderItem(item, [i], board))}
+          {arrange.drag?.marker && (() => {
+            const { outline, ...at } = arrange.drag.marker;
+            return <div className={`dashboard-drop${outline ? " dashboard-drop--outline" : ""}`} style={at} />;
+          })()}
         </div>
       )}
     </div>

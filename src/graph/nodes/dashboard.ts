@@ -1,4 +1,4 @@
-// [[C100]] chartIsAValue: a board of boxes in rows, columns and stacks ([[reports-and-notes#Dashboards]]).
+// [[C100]] chartIsAValue: a board of boxes in snapped and loose groups ([[reports-and-notes#Dashboards]]).
 import { GraphNode, GraphConnection } from "../graphModel";
 import { getOwningEditor } from "../activeGraph";
 import { trueAnyIn } from "./shared";

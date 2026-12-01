@@ -19,8 +19,9 @@ html.is-mobile .dashboard-overlay .report-header { padding: 8px 12px; }
 /* The accent bar shows over a phone's board; its document switcher would open under the board, so it goes. */
 html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden; }
 
-/* The board: rows of columns, each column a stack of boxes (dashboardLayout.ts). A row is as tall as its tallest
-   column; the last box of a shorter column stretches to meet it, so a row has no holes. */
+/* The board: a loose column of groups, each a row or a column of items, snapped or loose (dashboardLayout.ts). Every
+   item sits in a cell that carries its size; unsized, an item stretches across a row's height and a column's width, and
+   a column's last one fills down to the column's bottom, so a group has no holes. */
 .dashboard-board {
   flex: 1 1 auto;
   min-height: 0;
@@ -31,8 +32,21 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   padding: 12px;
 }
 .dashboard-board { position: relative; }
-.dashboard-row { display: flex; gap: 12px; flex: none; min-width: 0; }
-.dashboard-col { position: relative; display: flex; flex-direction: column; gap: 12px; flex: 1 1 0; min-width: 0; }
+.dashboard-group { display: flex; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.dashboard-group--row { flex-direction: row; }
+.dashboard-group--col { flex-direction: column; }
+.dashboard-cell { position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
+.dashboard-cell > .dashboard-box, .dashboard-cell > .dashboard-group { flex: 1 1 auto; }
+.dashboard-group--row > .dashboard-cell { flex: 1 1 0; }
+.dashboard-group--col > .dashboard-cell--fill { flex: 1 0 auto; }
+.dashboard-board > .dashboard-cell--fill { flex: none; }
+/* A sized item keeps its height (top-aligned in a loose row), never under what its contents need; a box held to it (the
+   item itself, or one stretched to fill it) gives up its kind's least height for the floor. A narrowed item keeps its
+   width at the column's left. */
+.dashboard-group--row > .dashboard-cell--sized { align-self: flex-start; }
+.dashboard-cell--sized { min-height: min-content; }
+.dashboard-box--held { min-height: 80px; }
+.dashboard-cell--narrow { align-self: flex-start; }
 
 /* Arranging (DashboardEditing.tsx): a grip in each label moves the box, the gap right of a column shares the width with
    the next, a box's bottom edge sets its height. The handles show on hover and stay out of a locked board. */
@@ -61,7 +75,7 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   touch-action: none;
   border-radius: 4px;
 }
-.dashboard-col__edge {
+.dashboard-gap, .dashboard-share {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -72,9 +86,8 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   border-radius: 4px;
   z-index: 1;
 }
-.dashboard-box__edge:hover, .dashboard-col__edge:hover, .dashboard-box--edge-lit > .dashboard-box__edge { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-/* While an edge is dragged, its box's edge and every edge moving with it light up; the edge it snaps to shows solid. */
-.dashboard-box--edge-snap > .dashboard-box__edge { background: var(--accent); }
+.dashboard-box__edge:hover, .dashboard-gap:hover, .dashboard-share:hover, .dashboard-box--edge-lit > .dashboard-box__edge { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* While a bottom edge is dragged, every edge moving with it lights up. */
 .dashboard-box--dragging { opacity: 0.45; }
 .dashboard-drop {
   position: absolute;
@@ -83,6 +96,8 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   background: var(--accent);
   pointer-events: none;
 }
+/* A box let go over its own place, loosened there. */
+.dashboard-drop--outline { background: none; border: 2px dashed var(--accent); border-radius: 8px; box-sizing: border-box; }
 .dashboard-ghost {
   position: fixed;
   z-index: 9100;
@@ -102,7 +117,7 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 @media (pointer: coarse) {
   .dashboard-box__grip { opacity: 1; top: 2px; padding: 4px 0; }
   .dashboard-box__edge { height: 14px; }
-  .dashboard-col__edge { width: 12px; right: -12px; }
+  .dashboard-gap, .dashboard-share { width: 12px; right: -12px; }
 }
 .dashboard-board--focus > .dashboard-box { flex: 1 1 auto; min-height: 0; }
 
@@ -136,17 +151,12 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 /* A box's height, unless a person set one: a tile and a figure take a default the figure fills; a stack of records a
    taller one it scrolls; a flow box (a table, a document, a Controls panel) its content's, up to a cap past which it
    scrolls, with no size containment, which would leave it none. */
-.dashboard-box { flex: none; }
-.dashboard-box--tile { height: 150px; }
-.dashboard-box--figure { height: 320px; }
-.dashboard-box--stack { height: 420px; }
+.dashboard-box--tile { min-height: 150px; }
+.dashboard-box--figure { min-height: 320px; }
+.dashboard-box--stack { min-height: 420px; }
 .dashboard-box--flow { min-height: 150px; }
-.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: none; max-height: 480px; }
+.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: 0 1 auto; max-height: 480px; }
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
-.dashboard-box--sized { min-height: 0; }
-/* A column's last box nobody sized fills down to its row's bottom, so boxes side by side end on one line; a sized one
-   keeps its height, and its column may end short of its neighbors'. */
-.dashboard-box--last:not(.dashboard-box--sized) { flex: 1 0 auto; }
 
 .dashboard-box__value {
   flex: 1 1 auto;
@@ -372,9 +382,8 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
    columns, though two compact neighbors share a row. The box has no fixed height there, so the figures size by width alone. */
 @media (max-width: 640px) {
   .dashboard-board:not(.dashboard-board--focus) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 8px; }
-  .dashboard-row, .dashboard-col { display: contents; }
-  .dashboard-box__grip, .dashboard-box__edge, .dashboard-col__edge, .dashboard-lock { display: none; }
-  .dashboard-box, .dashboard-box--sized { height: auto !important; }
+  .dashboard-board .dashboard-group, .dashboard-cell { display: contents; }
+  .dashboard-box__grip, .dashboard-box__edge, .dashboard-gap, .dashboard-share, .dashboard-lock { display: none; }
   .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { max-height: none; }
   .dashboard-box--flow { min-height: 0; }
   .dashboard-box__label { padding: 6px 4px 0 10px; }

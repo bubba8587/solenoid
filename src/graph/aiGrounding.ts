@@ -52,7 +52,7 @@ interface ClassInfo {
 const LIST_SHAPES: Record<string, string> = {
   controlList: "a list of `{id, kind, style, column, label, multi, picked, query, from, to}`: `kind` `filter` (narrows `data` by `column`) or `pick` (a choice: its options wired into `options{id}`, the one chosen out of `pick{id}`); `style` `pills` | `dropdown` | `search` | `range`; `picked` the values chosen, `query` a search's text, `from`/`to` a range's ends (a date as its serial)",
   limitList: "a list of `{of, measure, by, where, is, sign, limit, limitColumn}`: `sign` `le` | `ge` | `eq`",
-  board: "a list of rows `{cols}`, each column `{w, boxes}` (`w` its width against the row's other columns), each box `{name, h, link}` (`name` the input it draws, `h` a height in px, absent for its kind's, `link` a number boxes of one row share to keep one height): `[{\"cols\":[{\"w\":2,\"boxes\":[{\"name\":\"Sales\"}]},{\"w\":1,\"boxes\":[{\"name\":\"Total\"},{\"name\":\"Count\"}]}]}]`",
+  board: "a tree of groups: the board is `{dir:\"col\", items}`; an item is a box `{box}` (`box` the input it draws) or a group `{dir, snap, items}` laying its items side by side (`row`) or stacked (`col`), `snap` true when they share edges (a snapped row's items one height, a snapped column's one width). An item may carry `w` (in a row, its width as a weight; in a loose column, its share of the width) and `h` (its height in px): `{\"dir\":\"col\",\"items\":[{\"dir\":\"row\",\"snap\":true,\"items\":[{\"box\":\"Sales\",\"w\":2},{\"dir\":\"col\",\"snap\":true,\"items\":[{\"box\":\"Total\"},{\"box\":\"Count\"}]}]}]}`",
 };
 
 export function buildGroundingSpec(): string {

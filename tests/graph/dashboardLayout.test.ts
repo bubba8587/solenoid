@@ -1,104 +1,113 @@
-// [[C100]] chartIsAValue: a Dashboard's rows, columns and stacks.
+// [[C100]] chartIsAValue: a Dashboard's snapped and loose groups.
 import { describe, it, expect } from "vitest";
 import {
-  appendBox, boardNames, linkBox, linkedWith, locate, moveBox, readBoard, removeBox, renameBox, setBoxHeight, setColWidths, MIN_BOX_H,
-  type BoardLayout,
+  appendBox, boardNames, heightOwner, isBox, locate, moveBox, nodeAt, readBoard, removeBox, renameBox, setHeight, setShare, setWeights,
+  MIN_BOX_H, type BoardLayout, type BoardNode,
 } from "../../src/graph/dashboardLayout";
 
-// Two rows: [A | B] and [C | (D over E)].
-const base = (): BoardLayout => [
-  { cols: [{ w: 1, boxes: [{ name: "A" }] }, { w: 1, boxes: [{ name: "B" }] }] },
-  { cols: [{ w: 2, boxes: [{ name: "C" }] }, { w: 1, boxes: [{ name: "D" }, { name: "E" }] }] },
-];
-const shape = (b: BoardLayout) => b.map((r) => r.cols.map((c) => c.boxes.map((x) => x.name).join("/")).join(" | "));
+// [A | B] snapped side by side, then [C | (D over E)]: C beside a snapped stack of D and E.
+const base = (): BoardLayout => readBoard({
+  dir: "col", items: [
+    { dir: "row", snap: true, items: [{ box: "A" }, { box: "B" }] },
+    { dir: "row", snap: true, items: [{ box: "C", w: 2 }, { dir: "col", snap: true, items: [{ box: "D" }, { box: "E" }] }] },
+  ],
+});
+/** A compact picture: `[a b]` a snapped row, `(a b)` a loose one, `{a b}` a snapped column, `<a b>` a loose one. */
+const shape = (n: BoardNode): string => {
+  if (isBox(n)) return n.box;
+  const [o, c] = n.dir === "row" ? (n.snap ? "[]" : "()") : (n.snap ? "{}" : "<>");
+  return o + n.items.map(shape).join(" ") + c;
+};
 
 describe("a board's layout", () => {
-  it("reads row by row, column by column, down each stack", () => {
+  it("reads in reading order and finds a box by its path", () => {
     expect(boardNames(base())).toEqual(["A", "B", "C", "D", "E"]);
-    expect(locate(base(), "E")).toEqual({ row: 1, col: 1, at: 1 });
+    expect(locate(base(), "E")).toEqual([1, 1, 1]);
+    expect(shape(base())).toBe("<[A B] [C {D E}]>");
   });
 
-  it("a save that isn't a layout reads as empty, and a nameless box, an empty column or row, a bad width or height go", () => {
-    expect(readBoard("A | B")).toEqual([]);
-    expect(readBoard([{ cols: [{ w: -1, boxes: [{ name: "A", h: 10 }, { name: "" }] }, { w: 1, boxes: [] }] }, { cols: [] }]))
-      .toEqual([{ cols: [{ w: 1, boxes: [{ name: "A" }] }] }]);
+  it("a save that isn't a layout is an empty board; a group of one is its item; a group in its own kind joins it", () => {
+    expect(readBoard("A | B")).toEqual({ dir: "col", items: [] });
+    expect(shape(readBoard({ dir: "col", items: [{ dir: "row", snap: true, items: [{ box: "A" }] }, { box: "" }] }))).toBe("<A>");
+    const nested = readBoard({ dir: "col", items: [{ dir: "row", snap: true, w: 1, items: [{ box: "A", w: 1 }, { dir: "row", snap: true, w: 2, items: [{ box: "B" }, { box: "C" }] }] }, { box: "Z" }] });
+    expect(shape(nested)).toBe("<[A B C] Z>");
+    expect((nodeAt(nested, [0]) as { items: BoardNode[] }).items.map((x) => x.w)).toEqual([1, 1, 1]);
   });
 
-  it("a new box takes a row of its own at the end; a removed box leaves no empty column or row", () => {
-    expect(shape(appendBox(base(), "F"))).toEqual(["A | B", "C | D/E", "F"]);
-    expect(shape(removeBox(removeBox(base(), "D"), "E"))).toEqual(["A | B", "C"]);
-    expect(shape(removeBox(base(), "A"))).toEqual(["B", "C | D/E"]);
+  it("a new box sits loose at the board's end; a removed box leaves no empty or one-item group", () => {
+    expect(shape(appendBox(base(), "F"))).toBe("<[A B] [C {D E}] F>");
+    expect(shape(removeBox(removeBox(base(), "D"), "E"))).toBe("<[A B] C>");
+    expect(shape(removeBox(base(), "A"))).toBe("<B [C {D E}]>");
+    expect(shape(renameBox(base(), "D", "Dee"))).toBe("<[A B] [C {Dee E}]>");
   });
 
-  it("a rename keeps the box where it is", () => {
-    expect(shape(renameBox(base(), "D", "Dee"))).toEqual(["A | B", "C | Dee/E"]);
+  it("a box dropped beside another snaps into a row with it, taking half its width", () => {
+    const b = moveBox(base(), "E", { kind: "beside", target: "A", side: "after" });
+    expect(shape(b)).toBe("<[A E B] [C D]>");
+    expect((nodeAt(b, [0]) as { items: BoardNode[] }).items.map((x) => x.w)).toEqual([0.5, 0.5, undefined]);
+    expect(shape(moveBox(base(), "A", { kind: "beside", target: "D", side: "before" }))).toBe("<B [C {[A D] E}]>");
   });
 
-  it("a box moves into a new row, beside another, or into a stack; indexes read the layout before the move", () => {
-    expect(shape(moveBox(base(), "E", { kind: "row", at: 0 }))).toEqual(["E", "A | B", "C | D"]);
-    expect(shape(moveBox(base(), "A", { kind: "row", at: 2 }))).toEqual(["B", "C | D/E", "A"]);
-    expect(shape(moveBox(base(), "E", { kind: "col", row: 0, at: 1 }))).toEqual(["A | E | B", "C | D"]);
-    expect(shape(moveBox(base(), "B", { kind: "stack", row: 1, col: 1, at: 0 }))).toEqual(["A", "C | B/D/E"]);
-    expect(shape(moveBox(base(), "D", { kind: "stack", row: 1, col: 1, at: 2 }))).toEqual(["A | B", "C | E/D"]);
+  it("a box dropped above or below another snaps into a column with it", () => {
+    expect(shape(moveBox(base(), "A", { kind: "stack", target: "B", side: "before" }))).toBe("<{A B} [C {D E}]>");
+    expect(shape(moveBox(base(), "B", { kind: "stack", target: "E", side: "after" }))).toBe("<A [C {D E B}]>");
+    expect(shape(moveBox(base(), "E", { kind: "stack", target: "C", side: "after" }))).toBe("<[A B] [{C E} D]>");
   });
 
-  it("a column joining another row takes that row's average width; moved within its own row it keeps its own", () => {
-    const b = moveBox(base(), "A", { kind: "col", row: 1, at: 2 });
-    expect(b[0].cols.map((c) => c.w)).toEqual([1]);
-    expect(b[1].cols.map((c) => c.w)).toEqual([2, 1, 1.5]);
-    expect(moveBox(base(), "D", { kind: "col", row: 1, at: 0 })[1].cols.map((c) => c.w)).toEqual([1.5, 2, 1]);
-    expect(moveBox(base(), "C", { kind: "col", row: 1, at: 2 })[1].cols.map((c) => c.w)).toEqual([1, 2]);
+  it("a box dropped on the board sits loose there", () => {
+    expect(shape(moveBox(base(), "E", { kind: "board", at: 0 }))).toBe("<E [A B] [C D]>");
+    expect(shape(moveBox(base(), "A", { kind: "board", at: 2 }))).toBe("<B [C {D E}] A>");
   });
 
-  it("a set height has a floor and can be cleared; widths set by weight", () => {
-    expect(setBoxHeight(base(), "C", 20)[1].cols[0].boxes[0].h).toBe(MIN_BOX_H);
-    expect(setBoxHeight(setBoxHeight(base(), "C", 300), "C", undefined)[1].cols[0].boxes[0]).toEqual({ name: "C" });
-    expect(setColWidths(base(), 1, [1, 3])[1].cols.map((c) => c.w)).toEqual([1, 3]);
+  it("a box loosened where it is leaves its group, the boxes on either side staying snapped", () => {
+    const three = readBoard({ dir: "col", items: [{ dir: "row", snap: true, h: 200, items: [{ box: "A" }, { box: "B" }, { box: "C" }] }] });
+    const b = moveBox(three, "B", { kind: "unsnap" });
+    expect(shape(b)).toBe("<(A B C)>");
+    expect((nodeAt(b, [0]) as { items: BoardNode[] }).items.map((x) => x.h)).toEqual([200, undefined, 200]);
+    const four = readBoard({ dir: "col", items: [{ dir: "row", snap: true, items: [{ box: "A" }, { box: "B" }, { box: "C" }, { box: "D" }] }] });
+    expect(shape(moveBox(four, "B", { kind: "unsnap" }))).toBe("<(A B [C D])>");
+    // Snapping it to the next box again: the loose row keeps A and B loose, B snapped to C.
+    expect(shape(moveBox(moveBox(three, "B", { kind: "unsnap" }), "B", { kind: "beside", target: "C", side: "before" }))).toBe("<(A [B C])>");
+    // A box loosened from a stack lets go of the width it shared.
+    expect(shape(moveBox(base(), "E", { kind: "unsnap" }))).toBe("<[A B] [C <D E>]>");
+    expect(shape(moveBox(base(), "C", { kind: "unsnap" }))).toBe("<[A B] (C {D E})>");
   });
 
-  it("a linked box takes its target's link and height, and a height set on one sets them all", () => {
-    const b = linkBox(base(), "D", "C", 200);
-    expect(linkedWith(b, "C")).toEqual(["C", "D"]);
-    expect([b[1].cols[0].boxes[0].h, b[1].cols[1].boxes[0].h]).toEqual([200, 200]);
-    const c = setBoxHeight(b, "C", 260);
-    expect([c[1].cols[0].boxes[0].h, c[1].cols[1].boxes[0].h]).toEqual([260, 260]);
-    expect(linkedWith(c, "E")).toEqual(["E"]);
+  it("a bottom edge belongs to whatever ends on it", () => {
+    const b = base();
+    // Boxes snapped side by side end on their row's bottom.
+    expect(heightOwner(b, locate(b, "A")!)).toEqual([0]);
+    // A stack's last box, stretched by its row, ends on the row's bottom too; a box above it ends on its own.
+    expect(heightOwner(b, locate(b, "E")!)).toEqual([1]);
+    expect(heightOwner(b, locate(b, "D")!)).toEqual([1, 1, 0]);
+    // A loose item ends on its own bottom.
+    const loose = moveBox(b, "B", { kind: "unsnap" });
+    expect(heightOwner(loose, locate(loose, "B")!)).toEqual([0, 1]);
+    // A box alone on the board ends on its own.
+    expect(heightOwner(appendBox(b, "F"), [2])).toEqual([2]);
   });
 
-  it("a box links only within its row, and leaves its old link for a new one", () => {
-    expect(linkedWith(linkBox(base(), "A", "C", 200), "A")).toEqual(["A"]);
-    const b = linkBox(linkBox(base(), "D", "C", 200), "D", "E", 120);
-    expect(linkedWith(b, "C")).toEqual(["C"]);
-    expect(linkedWith(b, "D")).toEqual(["D", "E"]);
-  });
-
-  it("clearing a height unlinks, and a link left with one box, or moved away, goes", () => {
-    const b = linkBox(base(), "D", "C", 200);
-    const cleared = setBoxHeight(b, "D", undefined);
-    expect(cleared[1].cols[1].boxes[0]).toEqual({ name: "D" });
-    expect(cleared[1].cols[0].boxes[0]).toEqual({ name: "C", h: 200 });
-    expect(removeBox(b, "D")[1].cols[0].boxes[0]).toEqual({ name: "C", h: 200 });
-    expect(linkedWith(moveBox(b, "D", { kind: "row", at: 0 }), "C")).toEqual(["C"]);
-  });
-
-  it("a save's links hold only between boxes of one row, sharing the first one's height", () => {
-    const read = readBoard([
-      { cols: [{ w: 1, boxes: [{ name: "A", h: 200, link: 1 }] }, { w: 1, boxes: [{ name: "B", h: 300, link: 1 }] }] },
-      { cols: [{ w: 1, boxes: [{ name: "C", h: 200, link: 2 }, { name: "D", link: 1.5 }] }] },
-    ]);
-    expect(read[0].cols.map((c) => c.boxes[0])).toEqual([{ name: "A", h: 200, link: 1 }, { name: "B", h: 200, link: 1 }]);
-    expect(read[1].cols[0].boxes).toEqual([{ name: "C", h: 200 }, { name: "D" }]);
+  it("a height has a floor and clears; widths set by weight and by share", () => {
+    expect(setHeight(base(), [1], 20).items[1].h).toBe(MIN_BOX_H);
+    expect(setHeight(setHeight(base(), [1], 300), [1], undefined).items[1].h).toBeUndefined();
+    expect((setWeights(base(), [1], [1, 3]).items[1] as { items: BoardNode[] }).items.map((x) => x.w)).toEqual([1, 3]);
+    expect(setShare(base(), [0], 0.5).items[0].w).toBe(0.5);
+    expect(setShare(setShare(base(), [0], 0.5), [0], 0.99).items[0].w).toBeUndefined();
+    // A snapped column's items share its width: none of their own.
+    expect(nodeAt(setShare(base(), [1, 1, 0], 0.5), [1, 1, 0])!.w).toBeUndefined();
   });
 
   it("no operation changes the layout it was given", () => {
     const b = base();
     const before = JSON.stringify(b);
-    moveBox(b, "A", { kind: "row", at: 9 });
+    moveBox(b, "A", { kind: "board", at: 9 });
+    moveBox(b, "B", { kind: "unsnap" });
+    moveBox(b, "E", { kind: "beside", target: "A", side: "before" });
     removeBox(b, "C");
     renameBox(b, "B", "X");
-    setBoxHeight(b, "A", 200);
-    setColWidths(b, 0, [3, 1]);
-    linkBox(b, "A", "B", 300);
+    setHeight(b, [0], 200);
+    setWeights(b, [0], [3, 1]);
+    setShare(b, [0], 0.5);
     expect(JSON.stringify(b)).toBe(before);
   });
 });
