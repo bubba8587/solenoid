@@ -44,15 +44,16 @@ import { boxFilterKind, boxFilterCount } from "./boxFilter";
 import { recordFilterTarget, setRecordQuery } from "./recordNav";
 
 /** How a box takes its height when no one has set it: a tile (a number, a KPI) and a figure (a chart, a diagram, a
- *  picture) a set default the figure fills, a stack of records a taller one it scrolls, and anything else (a table, a
- *  document, a Controls panel, text) its content's height, up to a cap past which it scrolls. */
-export type BoxKind = "tile" | "figure" | "stack" | "flow";
+ *  picture) a set default the figure fills, a stack of records a taller one it scrolls, a bar (a Controls panel) its
+ *  content's, and anything else (a table, a document, text) its content's between a tile's height and a cap past which
+ *  it scrolls. */
+export type BoxKind = "tile" | "figure" | "stack" | "flow" | "bar";
 
 export function boxKind(value: unknown): BoxKind {
   if (value === undefined || value === null || typeof value === "number" || typeof value === "boolean" || isSolError(value)) return "tile";
   if (typeof value === "string") return value.length <= 24 ? "tile" : "flow";
   if (isChartValue(value)) {
-    if (value.op === "controls") return "flow";
+    if (value.op === "controls") return "bar";
     if (value.op === "kpi" || value.op === "scale") return "tile";
     return stacksRecords(value) ? "stack" : "figure";
   }

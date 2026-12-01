@@ -137,9 +137,13 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
 .dashboard-box--tile { height: 150px; }
 .dashboard-box--figure { height: 320px; }
 .dashboard-box--stack { height: 420px; }
-.dashboard-box--flow .dashboard-box__value { container-type: normal; flex: none; max-height: 480px; }
-.dashboard-box--flow.dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
-.dashboard-box--last { flex: 1 0 auto; }
+.dashboard-box--flow { min-height: 150px; }
+.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: none; max-height: 480px; }
+.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
+.dashboard-box--sized { min-height: 0; }
+/* The last box of a column stretches to meet its row's tallest column, unless a person set its height: a sized box
+   keeps exactly that, so it can be made shorter than its neighbors. */
+.dashboard-box--last:not(.dashboard-box--sized) { flex: 1 0 auto; }
 
 .dashboard-box__value {
   flex: 1 1 auto;
@@ -368,7 +372,8 @@ body.dashboard-arranging, body.dashboard-arranging * { user-select: none !import
   .dashboard-row, .dashboard-col { display: contents; }
   .dashboard-box__grip, .dashboard-box__edge, .dashboard-col__edge, .dashboard-lock { display: none; }
   .dashboard-box, .dashboard-box--sized { height: auto !important; }
-  .dashboard-box--flow .dashboard-box__value { max-height: none; }
+  .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { max-height: none; }
+  .dashboard-box--flow { min-height: 0; }
   .dashboard-box__label { padding: 6px 4px 0 10px; }
   .dashboard-box__value { padding: 4px 10px 8px; }
   .dashboard-box .sol-kpi { padding: 4px 0; gap: 4px; }
