@@ -467,10 +467,32 @@ fn controls(c: &mut Call) -> Answer {
         let mut row =
             json!({ "id": spec.id, "kind": spec.kind, "style": spec.style, "label": shown, "multi": spec.multi });
         if spec.kind == "pick" {
-            let options: Vec<V> = match first(c, &format!("options{}", spec.id)) {
-                Cv::V(V::List(items)) => items.iter().filter(|v| !nullish(v)).cloned().collect(),
-                Cv::V(v) if !nullish(&v) => vec![v],
-                _ => Vec::new(),
+            // A list is its own options; a table's first column names them and its second is what they hand on.
+            let text = |k: &Column, v: &V| match v {
+                V::Num(n) | V::Date(n) if k.ty == FrameColType::Date => {
+                    crate::date_serial::format_date_serial(*n, crate::date_serial::DEFAULT_DATE_FORMAT)
+                }
+                other => value_text(other),
+            };
+            let (options, labels): (Vec<V>, Option<Vec<String>>) = match first(c, &format!("options{}", spec.id)) {
+                Cv::V(V::List(items)) => (items.iter().filter(|v| !nullish(v)).cloned().collect(), None),
+                Cv::Frame(f) if f.columns.len() >= 2 => {
+                    let (names, vals) = (&f.columns[0], &f.columns[1]);
+                    let kept: Vec<usize> = (0..vals.values.len()).filter(|&i| !nullish(&vals.values[i])).collect();
+                    (
+                        kept.iter().map(|&i| vals.values[i].clone()).collect(),
+                        Some(
+                            kept.iter()
+                                .map(|&i| names.values.get(i).map_or_else(String::new, |v| text(names, v)))
+                                .collect(),
+                        ),
+                    )
+                }
+                Cv::Frame(f) if f.columns.len() == 1 => {
+                    (f.columns[0].values.iter().filter(|v| !nullish(v)).cloned().collect(), None)
+                }
+                Cv::V(v) if !nullish(&v) => (vec![v], None),
+                _ => (Vec::new(), None),
             };
             // A pick always holds one option: the one picked while it is still offered, else the first.
             let chosen = spec
@@ -481,6 +503,9 @@ fn controls(c: &mut Call) -> Answer {
                 .cloned()
                 .unwrap_or(V::Null);
             row["options"] = Json::Array(options.iter().map(super::frames::to_json).collect());
+            if let Some(l) = labels {
+                row["labels"] = Json::Array(l.into_iter().map(Json::String).collect());
+            }
             row["picked"] =
                 Json::Array(if nullish(&chosen) { Vec::new() } else { vec![super::frames::to_json(&chosen)] });
             outs.push((format!("pick{}", spec.id), Cv::V(chosen)));

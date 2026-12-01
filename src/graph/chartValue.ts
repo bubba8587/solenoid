@@ -268,6 +268,8 @@ export interface ControlRow {
   /** A filter's column type, for how its options read (a date as a date). */
   type?: string;
   options?: (number | string | boolean)[];
+  /** A pick's options as it shows them, when a table's first column names them. */
+  labels?: string[];
   picked?: (number | string | boolean)[];
   query?: string;
 }

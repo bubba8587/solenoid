@@ -48,7 +48,10 @@ A filter names a column of Data and a style.
 
 ### Picks
 
-A pick offers the items of the list wired into its Options input (blanks left out) and hands on one of them. It always
+A pick offers the items of the list wired into its Options input (blanks left out) and hands on one of them. A table
+wired there names its options by its first column and hands on its second, so a pick can read Top 10, Top 20 and All
+and hand on 10, 20 and 1000; a one-column table is a list. The input is Frame-typed and kept at its rank
+(`noWidenInputs`, kept current as picks come and go), since widening would lay a list out as one row. It always
 holds one: the picked item while the list still offers it, else the first, so a fresh pick reads as its first option
 pressed rather than as nothing. With nothing wired it offers nothing and hands on a blank. Picks are Pills or a Dropdown.
 

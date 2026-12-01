@@ -211,6 +211,20 @@ describe("Controls", () => {
     expect(Object.keys(n.outputs)).not.toContain(`pick${c.id}`);
   });
 
+  it("a pick's options may be a table whose first column names what the second hands on", async () => {
+    const n = new ControlsNode({ controlList: [{ id: 0, kind: "pick", style: "pills", label: "Show", picked: [1000] }] });
+    const labeled: FrameValue = { __frame: true, columns: [
+      { name: "Label", type: "string", values: ["Top 10", "Top 20", "All"] },
+      { name: "N", type: "number", values: [10, 20, 1000] },
+    ] };
+    const out = (await n.data({ options0: [labeled] })) as Record<string, unknown>;
+    expect(out.pick0).toBe(1000);
+    expect((out.controls as { payload: ControlsPayload }).payload.rows[0]).toMatchObject({ labels: ["Top 10", "Top 20", "All"], options: [10, 20, 1000] });
+    // A list stays a list of options, never a one-row table.
+    const listed = (await n.data({ options0: [["a", "b"]] })) as Record<string, unknown>;
+    expect((listed.controls as { payload: ControlsPayload }).payload.rows[0].options).toEqual(["a", "b"]);
+  });
+
   it("saves its controls with their picks, and loads them back with a pick's sockets", () => {
     const n = new ControlsNode({ controlList: [
       { id: 0, kind: "filter", style: "pills", column: "Rep", picked: ["Ada"] },

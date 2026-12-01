@@ -33,7 +33,7 @@ function Pills({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
       )}
       {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Wire a list of options</span>}
       {options.map((v, i) => {
-        const text = slicerCellText(v, type);
+        const text = row.labels?.[i] ?? slicerCellText(v, type);
         return (
           <button key={i} type="button" title={text} className={`slicer-node__pill${isOn(v) ? " slicer-node__pill--selected" : ""}`}
             onClick={() => toggle(v)}>{text}</button>
@@ -51,7 +51,7 @@ function Dropdown({ row, act }: { row: ControlRow; act: (a: ControlAction) => vo
     <select className="solenoid-node__select sol-controls__select" value={at < 0 ? "" : String(at)}
       onChange={(e) => act({ id: row.id, picked: e.target.value === "" ? [] : [options[Number(e.target.value)]] })}>
       {row.kind === "filter" && <option value="">All</option>}
-      {options.map((v, i) => <option key={i} value={String(i)}>{slicerCellText(v, type)}</option>)}
+      {options.map((v, i) => <option key={i} value={String(i)}>{row.labels?.[i] ?? slicerCellText(v, type)}</option>)}
     </select>
   );
 }

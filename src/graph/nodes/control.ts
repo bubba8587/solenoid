@@ -2,7 +2,7 @@
 import { GraphInput, GraphNode, GraphOutput } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
 import { numberSocket, stringSocket, dateSocket, logicalSocket, AdoptiveSocket, MutableSocket, type SocketDataType } from "../sockets";
-import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput, anyListIn, chartOut, valueTypedOut } from "./shared";
+import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput, chartOut, valueTypedOut } from "./shared";
 import type { ChartValue } from "../chartValue";
 import type { PassthroughSpec } from "./passthrough";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
@@ -474,6 +474,8 @@ export class ControlsNode extends GraphNode {
   };
   label: string;
   controlList: ControlSpec[] = [];
+  /** A pick's options arrive at their own rank: a list stays a list, where widening would lay it out as one row. */
+  noWidenInputs = new Set<string>();
   cachedColumns: string[] = [];
   cachedResult: FrameRef | FrameValue | SolError | null = null;
   cachedChart: ChartValue | SolError | null = null;
@@ -491,7 +493,8 @@ export class ControlsNode extends GraphNode {
   }
 
   private addPickSockets(c: ControlSpec): void {
-    this.addInput(`options${c.id}`, anyListIn(c.label?.trim() || `Options ${c.id + 1}`));
+    this.addInput(`options${c.id}`, frameIn(c.label?.trim() || `Options ${c.id + 1}`));
+    this.noWidenInputs.add(`options${c.id}`);
     this.addOutput(`pick${c.id}`, valueTypedOut(c.label?.trim() || `Pick ${c.id + 1}`));
   }
 
@@ -521,6 +524,7 @@ export class ControlsNode extends GraphNode {
   removeControl(id: number): void {
     this.controlList = this.controlList.filter((c) => c.id !== id);
     if (this.inputs[`options${id}`]) this.removeInput(`options${id}`);
+    this.noWidenInputs.delete(`options${id}`);
     if (this.outputs[`pick${id}`]) this.removeOutput(`pick${id}`);
   }
 
