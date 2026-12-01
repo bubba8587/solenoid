@@ -20,6 +20,9 @@ specific item.
 - **Controls** (`tree/specs/computation/controls.md`): a filter bar built in an Edit Controls popup (pills, dropdowns,
   search over Data's columns, and picks over wired options), its panel a figure on the chart socket. A pick on a
   Dashboard, Display, Report or the chart popup is a pick on the card ([[C100]] extended at the author's ruling).
+- **Both pages rebuilt twice** (`scripts/shot-graphs/`: `development-costs.json`, `store-openings.json`, their pages
+  under `pages/`, copied into `demo-vault/Data/pages/` only to shoot them): as a Dashboard and as an HTML Page. A pick
+  in a page's Controls slot filters the whole page through the graph, so a page with no script is still interactive.
 - **KPI's Prior starts blank** (author: the literal 0 predated the empty-field kinds): its field shows 0 as an Example,
   and a KPI with no Prior draws no change.
 

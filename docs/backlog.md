@@ -31,7 +31,13 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - **Facets**: the page's month calendar is a panel per month, every month shown, an empty one saying so, each with a
     count badge; a Record Board makes lanes only for months present, in first-seen order, and scrolls sideways past
     seven. A small-multiples wrapper (one panel per group, a group domain kept whole, a count on each) would make it and
-    the On hold / Deal signed / No projected open panels one card each.
+    the On hold / Deal signed / No projected open panels one card each. An HTML Page already draws it
+    (`scripts/shot-graphs/pages/openings.html`): Nest Join of a twelve-month frame with the sites gives each month its
+    sites, empty months included, and the page loops months then sites; a Dashboard has no such loop.
+  - An HTML Page's slots draw in the app's own box, with the input's name as a label strip over a figure's own title,
+    so a chart or a Controls panel in a page reads as pasted in; and Knap has no arithmetic or `abs`, so every number a
+    page shows is formatted on the canvas (`TEXT(x, "$#,##0;-$#,##0")`), which is the rule, but a sign-aware money
+    filter would save a card per figure.
   - A row's mark beside its text (an open or filled dot by status, bold for a Purchase) has no home on a Record card
     or a table cell: the column marks (Chip grown into bars, badges and glyphs) are where it lands.
   - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.

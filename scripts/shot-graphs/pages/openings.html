@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head><title>Store Openings</title></head>
+<body>
+  <h1>Store Openings</h1>
+  <section class="card">{{ filters }}</section>
+
+  <div class="layout">
+    <main>
+      <div class="legend">
+        <h2>Openings <span class="year">{{ year }}</span></h2>
+        <span><i class="dot"></i> Projected</span><span><b>Bold:</b> Purchase, otherwise ground lease</span>
+      </div>
+      <section class="months">
+        {% for m in calendar %}
+        <article class="month">
+          <header><h3>{{ m.Month }}</h3><span class="badge">{{ m.Sites | length }}</span></header>
+          {% for s in m.Sites %}
+          <div class="site {{ s.Weight }}"><i class="dot"></i><span class="name">{{ s.Site }}</span><span class="st">{{ s.State }}</span><span class="when">{{ s.When }}</span></div>
+          {% endfor %}
+          {% if m.Sites %}{% else %}<p class="none">No openings dated this month.</p>{% endif %}
+        </article>
+        {% endfor %}
+      </section>
+
+      <section class="card">
+        <h2>Current red dates</h2>
+        <div class="red head"><span>Site</span><span>Missed target</span><span>Target date</span><span class="num">Days late</span></div>
+        {% for r in red %}
+        <div class="red"><span>{{ r.Site }}</span><span>Lease signing</span><span class="mono">{{ r.Target }}</span><span class="num"><b class="late">{{ r.Late }}</b></span></div>
+        {% endfor %}
+      </section>
+    </main>
+
+    <aside>
+      <section class="card">
+        <h2>Pipeline</h2>
+        {% for p in pipeline %}
+        <div class="pipe"><span>{{ p.Status }}</span><span class="badge">{{ p.Site }}</span></div>
+        {% endfor %}
+      </section>
+      <section class="card"><h2>Frequency</h2>{{ frequency }}</section>
+      <section class="card list">
+        <header class="band red-band"><h3>Deal signed, awaiting dates</h3></header>
+        {% for s in signed %}<div class="pipe"><span>{{ s.Site }}</span><span class="st">{{ s.State }}</span></div>{% endfor %}
+      </section>
+      <section class="card list">
+        <header class="band dark-band"><h3>On hold</h3></header>
+        {% for s in held %}<div class="pipe"><span>{{ s.Site }}</span><span class="st">{{ s.State }}</span></div>{% endfor %}
+      </section>
+      <section class="card">
+        <h2>No projected open yet</h2>
+        <div class="chips">{% for s in undated %}<span class="chip">{{ s.Site }} <span class="st">{{ s.State }}</span></span>{% endfor %}</div>
+      </section>
+      <section class="card"><h2>Due diligence tiers</h2>{{ tiers }}</section>
+    </aside>
+  </div>
+</body>
+</html>
