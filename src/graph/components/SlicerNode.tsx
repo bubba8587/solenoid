@@ -11,7 +11,7 @@ import "./SlicerNode.css";
 import { stopDragStart } from "../coarse";
 
 /** A chip's text as its column shows it, so a date column's chips read as dates ([[C137]] datesNeverSerials). */
-function label(v: SlicerCell, type: FrameColType = "number"): string {
+export function slicerCellText(v: SlicerCell, type: FrameColType = "number"): string {
   if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
   if (typeof v === "number" && type === "date") return String(formatFrameCell("date", v) ?? "");
   return typeof v === "number" ? formatScalar(v) : v;
@@ -20,7 +20,7 @@ function label(v: SlicerCell, type: FrameColType = "number"): string {
 // These classes override the default frame "wide" tier by CSS specificity.
 function widthClass(vals: SlicerCell[], type: FrameColType): string | undefined {
   if (vals.length === 0) return undefined;
-  const maxLen = vals.reduce<number>((m, v) => Math.max(m, label(v, type).length), 0);
+  const maxLen = vals.reduce<number>((m, v) => Math.max(m, slicerCellText(v, type).length), 0);
   const n = vals.length;
   if (maxLen > 18 || n > 30) return "solenoid-node--slicer-w3";
   if (maxLen > 9 || n > 10) return "solenoid-node--slicer-w2";
@@ -139,10 +139,10 @@ export function SlicerComponent({ data, emit }: NodeProps<SlicerNode>) {
               <button
                 key={String(v)}
                 className={`slicer-node__pill${isSelected(v) ? " slicer-node__pill--selected" : ""}`}
-                title={label(v, data.cachedColumnType)}
+                title={slicerCellText(v, data.cachedColumnType)}
                 onClick={() => toggleValue(v)}
               >
-                {label(v, data.cachedColumnType)}
+                {slicerCellText(v, data.cachedColumnType)}
               </button>
             ))
           )}

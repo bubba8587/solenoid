@@ -15,6 +15,7 @@ import { ganttSvg, type GanttPayload } from "@solenoid/gantt-layout";
 import { LadderView } from "./ladderView";
 import { ForecastView } from "./forecastView";
 import type { LadderAction } from "../nodes/ladderOps";
+import { ControlsView, type ControlAction } from "./ControlsView";
 import { registerChartSvgProvider } from "../canvasCapture";
 import { useHostNodeId } from "./nodeContext";
 import { ChartTitle, titleHeight, UNTITLED_FIGURES } from "./chartTitle";
@@ -140,6 +141,8 @@ type FigureProps = {
   recordNav?: (delta: number) => void;
   /** A Choice Ladder's figure can change its node's choices when the surface knows the node. */
   ladderAction?: (a: LadderAction) => void;
+  /** A Controls panel picks on its node when the surface knows the node. */
+  controlAction?: (a: ControlAction) => void;
   virtualize?: boolean;
   /** A KPI card's number format, from its Value input. */
   valueFormat?: FormatAnnotation;
@@ -190,7 +193,7 @@ export const ChartFigure = memo(function ChartFigure(props: FigureProps) {
   );
 });
 
-const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, ladderAction, virtualize, valueFormat }: FigureProps) {
+const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, ladderAction, controlAction, virtualize, valueFormat }: FigureProps) {
   const fscale = (fontScale ?? 1) * ((value.options?.fontsize ?? 10) / 10);
   // Before any early return: a conditional hook here black-screens the app.
   const seriesColors = useSeriesColors();
@@ -202,7 +205,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
         <ChartTitle text={title} fs={fscale} />
         <FigureBody
           value={{ ...value, options: { ...value.options, title: undefined } }}
-          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} virtualize={virtualize} valueFormat={valueFormat}
+          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} virtualize={virtualize} valueFormat={valueFormat}
         />
       </div>
     );
@@ -244,6 +247,8 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
     return <GanttView payload={value.payload} width={width} height={height} virtualize={virtualize} fontScale={fscale} />;
   if (value.op === "ladder" && value.payload?.kind === "ladder")
     return <LadderView payload={value.payload} width={width} height={height} fscale={fscale} onAction={ladderAction} />;
+  if (value.op === "controls" && value.payload?.kind === "controls")
+    return <ControlsView payload={value.payload} onAction={controlAction} fscale={fscale} />;
   if (value.op === "forecast" && value.payload?.kind === "forecast")
     return <ForecastView payload={value.payload} width={width} height={height} fscale={fscale} />;
   if (value.op === "usmap" && value.payload?.kind === "usmap")

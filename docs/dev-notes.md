@@ -12,6 +12,14 @@ specific item.
   automatic pick by shape was tried as the Pie default and removed (author: a default that reads the data's shape is
   an anti-pattern here, [[B17]] typedValueModel). A Pie by rows titles itself with the row it drew, so Frame → Slicer →
   Pie with a Chart Builder set to Series in Rows draws one project's costs with no reshaping (`tree/specs/computation/chart-figures.md` § Chart).
+- **TRANSPOSE has a Frame mode** (a shape mode, `applyShapeMode`, at the author's word): a Frame turns as Excel turns a
+  range with its header row. One adoptive socket was tried first and broke `dimensional-flow` (a list into TRANSPOSE
+  typed its table answer as a list), so each mode keeps its own honest sockets ([[frame-verbs#Frame tidies]]).
+- **Head: Top N by and Bottom N by** a column (sort then head, planned lazily); no row for the rest, a sum of what was
+  left out being a guess.
+- **Controls** (`tree/specs/computation/controls.md`): a filter bar built in an Edit Controls popup (pills, dropdowns,
+  search over Data's columns, and picks over wired options), its panel a figure on the chart socket. A pick on a
+  Dashboard, Display, Report or the chart popup is a pick on the card ([[C100]] extended at the author's ruling).
 
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a

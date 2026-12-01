@@ -40,6 +40,8 @@ import { getOwningEditor } from "../activeGraph";
 import { renderNoteMarkdown } from "../noteMarkdown";
 import { recordNavTarget, stepRecordRow } from "./recordNav";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
+import { controlsTarget, applyControlAction } from "./controlsNav";
+import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
 import { substituteRefCodes, escapeHtml } from "../noteInlineRefs";
@@ -157,6 +159,7 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
   const value = useMemo(() => filterGantt(given, query).chart, [given, query]);
   const recordId = sourceId && value.op === "record" ? recordNavTarget(sourceId) : null;
   const ladderId = sourceId && value.op === "ladder" ? ladderTarget(sourceId) : null;
+  const controlsId = sourceId && value.op === "controls" ? controlsTarget(sourceId) : null;
   const ref = useRef<HTMLSpanElement>(null);
   const [w, setW] = useState(0);
   const [h, setH] = useState(0);
@@ -183,6 +186,7 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
             recordNav={recordId ? (delta: number) => { void stepRecordRow(recordId, delta); } : undefined}
             valueFormat={sourceId && value.op === "kpi" ? resolveRefAnnotation(sourceId, "value") : undefined}
             ladderAction={ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined}
+            controlAction={controlsId ? (a: ControlAction) => { void applyControlAction(controlsId, a); } : undefined}
           />
         : null}
     </span>

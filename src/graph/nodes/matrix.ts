@@ -3,7 +3,7 @@ import { GraphNode, GraphOutput } from "../graphModel";
 import { forgetKeyed, type KeyedKind } from "../literalFields";
 import { nodeOnCore } from "../nodeOnCore";
 import { SKIP_BY_CODE, type SkipCells } from "./matrixOps";
-import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn, cubeAdoptIn, trueAnyOut } from "./shared";
+import { numIn, numOut, listIn, numListOut, anyIn, anyDataIn, anyListIn, anyTableIn, adoptiveTableIn, adoptiveTableOut, adoptiveListOut, adoptiveDataOut, tableIn, tableOut, frameIn, frameOut } from "./shared";
 import { rolesFrom } from "../inputRoles";
 import { pairIdsFromKeys } from "./logic";
 import type { PassthroughSpec } from "./passthrough";
@@ -236,32 +236,54 @@ export const TABLE_TRANSPOSE_OP_META: Record<TableTransposeOp, { label: string; 
   rot90:     { label: "Rotate 90°", fx: "ROT90",     description: "Turns a table a quarter turn counterclockwise, Turns times (negative turns clockwise). numpy `rot90`, MATLAB `rot90`." },
 };
 
+/** A table turns as a grid of cells; a Frame turns with its header row. Each has its own sockets ([[B11]] maximalMerge). */
+export type TransposeMode = "table" | "frame";
+export const TRANSPOSE_MODE_META: Record<TransposeMode, { label: string; title: string }> = {
+  table: { label: "Table", title: "Turn a table, a list or a matrix" },
+  frame: { label: "Frame", title: "Turn a Frame with its headers: the first column names the new columns" },
+};
+
 export class TableTransposeNode extends GraphNode {
+  /** The modes the card switches between; the Reference offers them as chips. */
+  static modeMeta = TRANSPOSE_MODE_META;
   static inputRoles = rolesFrom("ROT90", { turns: 1 });
   static socketDocs: Record<string, string> = {
     turns: "Quarter turns counterclockwise; negative turns clockwise.",
   };
-  passthrough = (): PassthroughSpec[] => [{ output: "result", inputs: ["matrix"], combine: "single" }];
-  /** A Frame arrives as a Frame and a table as a table, so each comes back in kind. */
-  noWidenInputs: ReadonlySet<string> = new Set(["matrix"]);
+  passthrough = (): PassthroughSpec[] => (this.mode === "frame" ? [] : [{ output: "result", inputs: ["matrix"], combine: "single" }]);
   label: string;
+  mode: TransposeMode;
   op: TableTransposeOp;
   literals: Record<string, number> = {};
   cachedResult: CellMat | FrameValue | null = null;
   width = 180; height = 180;
 
-  constructor(init?: { label?: string; op?: TableTransposeOp }) {
+  constructor(init?: { label?: string; op?: TableTransposeOp; mode?: TransposeMode }) {
     super("TableTranspose");
     this.op = init?.op === "rot90" ? "rot90" : "transpose";
+    this.mode = init?.mode === "frame" ? "frame" : "table";
     this.label = init?.label ?? "TRANSPOSE";
-    this.addInput("matrix", cubeAdoptIn("Table / Frame"));
-    if (this.op === "rot90") this.addInput("turns", numIn("Turns"));
-    this.addOutput("result", trueAnyOut(this.op === "rot90" ? "Rotated" : "Transposed"));
+    this._rebuildSockets();
   }
 
-  /** The departing input keys, for the caller to prune first. */
+  // Removes every socket, so callers prune all of this node's cables first (applyShapeMode).
+  _rebuildSockets(): void {
+    for (const key of Object.keys(this.inputs)) this.removeInput(key);
+    for (const key of Object.keys(this.outputs)) this.removeOutput(key);
+    this.cachedResult = null;
+    if (this.mode === "frame") {
+      this.addInput("frame", frameIn("Frame"));
+      this.addOutput("result", frameOut("Transposed"));
+      return;
+    }
+    this.addInput("matrix", adoptiveTableIn("Matrix"));
+    if (this.op === "rot90") this.addInput("turns", numIn("Turns"));
+    this.addOutput("result", adoptiveTableOut(this.op === "rot90" ? "Rotated" : "Transposed"));
+  }
+
+  /** The departing input keys, for the caller to prune first. Only a table turns a quarter at a time. */
   setOp(next: TableTransposeOp): string[] {
-    if (next === this.op) return [];
+    if (next === this.op || this.mode === "frame") return [];
     this.op = next;
     if (next === "rot90" && !this.inputs.turns) this.addInput("turns", numIn("Turns"));
     const gone = next === "transpose" && this.inputs.turns ? ["turns"] : [];

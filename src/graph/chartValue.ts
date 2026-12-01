@@ -255,15 +255,34 @@ export interface UsMapPayload {
   /** Rows without a finite latitude and longitude in range. */
   skipped: number;
 }
+/** One control of a Controls card as it draws: its options and what is picked, or its search text. */
+export interface ControlRow {
+  id: number | string;
+  kind: "filter" | "pick";
+  style: "pills" | "dropdown" | "search";
+  label: string;
+  multi: boolean;
+  column?: string;
+  /** A filter's column type, for how its options read (a date as a date). */
+  type?: string;
+  options?: (number | string | boolean)[];
+  picked?: (number | string | boolean)[];
+  query?: string;
+}
+/** A Controls card's panel ([[controls]]): drawn on the card and wherever the figure goes, and clicked in either. */
+export interface ControlsPayload {
+  kind: "controls";
+  rows: ControlRow[];
+}
 export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload
   | ContourPayload | WaterfallPayload | CandlePayload | BoxplotPayload
   | CalHeatPayload | HeatmapPayload | QuiverPayload | RecordPayload | OverlayPayload
-  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload;
+  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | ControlsPayload;
 
 const CHART_SPECIAL_OPS = [
   "kpi", "scale", "proportion", "sankey", "surface", "contour", "waterfall",
-  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap",
+  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "controls",
 ] as const;
 
 export type ChartValueOp = ChartOp | (typeof CHART_SPECIAL_OPS)[number];

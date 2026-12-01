@@ -15,6 +15,7 @@ import { ElementPicker } from "../components/ElementPicker";
 import { FilePicker } from "../components/FilePicker";
 import { PivotEditorPopup } from "../components/PivotEditorPopup";
 import { SolverLimitsPopup } from "../components/SolverLimitsPopup";
+import { ControlsPopup } from "../components/ControlsPopup";
 import { QueueRulesPopup } from "../components/QueueRulesPopup";
 import "./NodeShowcase.css";
 
@@ -171,6 +172,7 @@ function LoadedShowcase({ initialType }: { initialType: string }) {
       <FilePicker />
       <PivotEditorPopup />
       <SolverLimitsPopup />
+      <ControlsPopup />
       <QueueRulesPopup />
     </div>
   );

@@ -1650,6 +1650,10 @@
   ]
  },
  "TableTransposeNode": {
+  "mode": [
+   "frame",
+   "table"
+  ],
   "op": [
    "rot90",
    "transpose"

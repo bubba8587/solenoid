@@ -1,6 +1,6 @@
 // [[B16]] oneFormulaSurface, [[composite-nodes#Manual refresh and Pipeline]]
 import {
-  AngleDialNode, SlicerNode, CableSwitchNode, DelayedPassNode, ValueInputNode, DateRangeNode, XYPadNode,
+  AngleDialNode, SlicerNode, ControlsNode, CableSwitchNode, DelayedPassNode, ValueInputNode, DateRangeNode, XYPadNode,
   PointPlotterNode, CurveNode, GridPainterNode,
   SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, HistogramNode, KpiNode, ProportionNode, SankeyNode, SurfaceNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode,
   WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, UsMapNode, QuiverNode, RecordNode, CardsNode, GanttNode,
@@ -199,6 +199,7 @@ export const NODE_CATALOG: CatalogEntry[] = [
           { type: "color-picker", label: "Color", description: "A color in RGB or HSV, out as a hex or `rgb()` string.", create: () => new ColorPickerNode(), parity: false },
           { type: "color-blend", label: "Color Blend", description: "Blends two colors with a standard blend mode: mix, multiply, screen, overlay, darken, lighten, difference, dodge, burn. Any CSS color string in, hex out.", create: () => new ColorBlendNode(), parity: false, keywords: "color blend mix multiply screen overlay tint shade combine average darken lighten" },
           { type: "slicer",      label: "Slicer",      description: "Filters a Frame like an Excel slicer: choose a column, then the values whose rows to keep.", create: () => new SlicerNode() },
+          { type: "controls", added: NEXT_RELEASE, label: "Controls", description: "A panel of filters and picks, set up in Edit Controls: pills, dropdowns and search boxes that narrow the Data by its columns, all together, and picks that hand on one of their wired options. On a Dashboard they work as they do on the card.", create: () => new ControlsNode(), parity: false, keywords: "controls filter bar filters panel slicers pills dropdown search box picker toggle dashboard interactive widget form" },
           { type: "cable-switch", label: "Input Switch", description: "Passes on the value from the named slot you pick, of any type. Unlike `SWITCH`, it picks by name, not by matching a value. Many mode passes several, as a Cube of name and value rows.", create: () => new CableSwitchNode(), parity: false, keywords: "switch multiplexer select choose route mux named cube collect multi" },
           { type: "delayed-pass", added: "1.6", label: "Delayed Pass", description: "Hands on the value it received one recalculation earlier, so a loop can feed back through it without `#CIRC!`. Each recalculation moves the loop one step; Reset starts it again from blank.", create: () => new DelayedPassNode(), parity: false, keywords: "delay loop feedback circular cycle iterate step previous counter accumulate recursion z-1" },
         ],
@@ -661,7 +662,7 @@ export const NODE_CATALOG: CatalogEntry[] = [
             { type: "table-outer",     label: "OUTER",     description: "Outer product of two lists: the matrix of every product a×b. `numpy.outer`.",                                                                          create: () => new TableOuterNode(),                  parity: false },
             { type: "vector-cross",    label: "Cross Product", description: "Cross product of two 3-D vectors: the vector perpendicular to both. `numpy.cross`.",                                                          create: () => new CrossNode(),                       parity: false, keywords: "cross product vector perpendicular normal 3d numpy physics torque" },
           ]},
-          { type: "table-transpose", label: "TRANSPOSE", description: "Flips rows and columns of a table, or of a Frame with its headers, where the first column names the new columns. Rotate 90° turns a table a quarter at a time. Excel: `TRANSPOSE`, numpy `rot90`, pandas `set_index(…).T`.", updated: NEXT_RELEASE, keywords: "transpose flip swap rows columns pivot wide long frame headers rotate rot90",                                                    create: () => new TableTransposeNode(),              parity: false },
+          { type: "table-transpose", label: "TRANSPOSE", description: "Flips rows and columns of a table, or, in Frame mode, of a Frame with its headers, where the first column names the new columns. Rotate 90° turns a table a quarter at a time. Excel: `TRANSPOSE`, numpy `rot90`, pandas `set_index(…).T`.", updated: NEXT_RELEASE, keywords: "transpose flip swap rows columns pivot wide long frame headers rotate rot90",                                                    create: () => new TableTransposeNode(),              parity: false },
         ],
       },
       { type: "table-info",  label: "Table Size", description: "Number of rows and number of columns in a table. Excel: `ROWS` / `COLUMNS`.", create: () => new TableInfoNode(), parity: false, keywords: "rows columns count size dimensions" },

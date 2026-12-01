@@ -11,11 +11,15 @@ const dt = (s: unknown): SocketDataType | undefined =>
   s instanceof SolenoidSocket ? s.dataType : undefined;
 
 describe("reshapers are element-polymorphic", () => {
-  it("TRANSPOSE flips a text matrix, and answers in kind", () => {
+  it("TRANSPOSE flips a text matrix and outputs `anytable`; its Frame mode takes and gives a Frame", () => {
+    const f = new TableTransposeNode({ mode: "frame" });
+    expect(dt(f.inputs.frame?.socket)).toBe("frame");
+    expect(dt(f.outputs.result?.socket)).toBe("frame");
+    expect(f.inputs.matrix).toBeUndefined();
     const n = new TableTransposeNode();
-    // Up to a Frame comes in at its own rank, and the result passes on whatever kind it was.
-    expect(dt(n.inputs.matrix?.socket)).toBe("cube");
-    expect(dt(n.outputs.result?.socket)).toBe("trueany");
+    expect(dt(n.outputs.result?.socket)).toBe("anytable");
+    // The 2-D input is the grid wildcard too (a 1-D list widens in); see sockets.ts.
+    expect(dt(n.inputs.matrix?.socket)).toBe("anytable");
     expect(n.data({ matrix: [[["a", "b"], ["c", "d"]]] }).result).toEqual([
       ["a", "c"],
       ["b", "d"],

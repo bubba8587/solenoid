@@ -11,6 +11,8 @@ import { clamp } from "../nodes/mathUtils";
 import { recordNavTarget, recordFilterTarget, setRecordQuery, stepRecordRow } from "./recordNav";
 import { ganttMatching } from "./ganttFilter";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
+import { controlsTarget, applyControlAction } from "./controlsNav";
+import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { ganttSvg, type GanttPayload } from "@solenoid/gantt-layout";
 import { stacksRecords } from "../chartValue";
@@ -141,6 +143,14 @@ export function ChartPopup() {
       }
     : undefined;
 
+  const controlsId = state.value?.op === "controls" && state.pinNodeId ? controlsTarget(state.pinNodeId) : null;
+  const controlAct = controlsId
+    ? (a: ControlAction) => {
+        void applyControlAction(controlsId, a).then((fresh) => {
+          if (fresh) chartPopup.open({ ...state, value: fresh });
+        });
+      }
+    : undefined;
   const ladderId = state.value?.op === "ladder" && state.pinNodeId ? ladderTarget(state.pinNodeId) : null;
   const ladderAct = ladderId
     ? (a: LadderAction) => {
@@ -179,6 +189,7 @@ export function ChartPopup() {
             fontScale={fontScale}
             recordNav={recordStep}
             ladderAction={ladderAct}
+            controlAction={controlAct}
             virtualize={isGantt}
           />
         ) : !state.series || state.series.length === 0 ? (

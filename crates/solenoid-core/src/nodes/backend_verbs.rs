@@ -8,7 +8,7 @@ use super::refs;
 use super::stats::first_raw;
 use super::verbs::{column_list, drop_nothing, flat_column, nullish, pass, plan, shown};
 use super::Cv;
-use super::{kit, list, Answer, Call, Column, Cube, CubeColumn, Frame};
+use super::{err, kit, list, Answer, Call, Column, Cube, CubeColumn, Frame};
 use crate::error_value::{sol_error, ErrorCode};
 use crate::excel_functions::{value_text, V};
 use crate::frame::{case_twin, column_not_found, FrameCell, FrameColType, FrameValue};
@@ -29,6 +29,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         "AppendNode" | "BindColumnsNode" => stack(c, kind == "AppendNode"),
         "TableInfoNode" => return Some(table_info(c)),
         "SlicerNode" => slicer(c),
+        "ControlsNode" => controls(c),
         "PivotNode" => pivot(c),
         _ => return None,
     };
@@ -385,6 +386,184 @@ fn slicer(c: &mut Call) -> Answer {
         })
         .collect();
     one("result", Cv::Frame(Rc::new(Frame { columns, total_rows: None, approx: None, source: None, layout: None })))
+}
+
+// ─── Controls ───────────────────────────────────────────────────────────────────
+
+/// One control of a Controls card, as its popup saves it in `controlList`.
+struct ControlSpec {
+    id: String,
+    kind: String,
+    style: String,
+    column: String,
+    label: String,
+    multi: bool,
+    picked: Vec<V>,
+    query: String,
+}
+
+fn control_specs(c: &Call) -> Vec<ControlSpec> {
+    let Some(Json::Array(list)) = c.field("controlList") else { return Vec::new() };
+    let text = |j: &Json, k: &str| j.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+    list.iter()
+        .filter_map(|j| {
+            let id = match j.get("id")? {
+                Json::Number(n) => number_to_string(n.as_f64()?),
+                Json::String(s) => s.clone(),
+                _ => return None,
+            };
+            Some(ControlSpec {
+                kind: if text(j, "kind") == "pick" { "pick".into() } else { "filter".into() },
+                style: match text(j, "style").as_str() {
+                    s @ ("dropdown" | "search") => s.to_string(),
+                    _ => "pills".into(),
+                },
+                column: trim_space(&text(j, "column")).to_string(),
+                label: trim_space(&text(j, "label")).to_string(),
+                multi: j.get("multi").and_then(Json::as_bool).unwrap_or(false),
+                picked: j
+                    .get("picked")
+                    .and_then(Json::as_array)
+                    .map(|a| a.iter().map(super::decode).collect())
+                    .unwrap_or_default(),
+                query: text(j, "query"),
+                id,
+            })
+        })
+        .collect()
+}
+
+/// A Controls card ([[controls]]): each filter control narrows the data by one column, all of them together, and each
+/// pick control hands on one of its wired options. The panel itself leaves as a figure, so a Dashboard draws the same
+/// controls and a click there is a click on the card.
+fn controls(c: &mut Call) -> Answer {
+    let raw = first(c, "data");
+    let source = if raw.is_nullish() { None } else { refs::planned(&raw) };
+    let schema = match &source {
+        Some(r) => match refs::schema(r) {
+            Ok(f) => Some(f),
+            Err(e) => return one("data", e),
+        },
+        None => None,
+    };
+    let names: Vec<String> =
+        schema.as_ref().map(|f| f.columns.iter().map(|k| k.name.clone()).collect()).unwrap_or_default();
+    c.show("cachedColumns", texts(&names));
+    let mut kept: Option<Cv> = source.as_ref().map(|r| Cv::Ref(r.clone()));
+    let mut failed: Option<V> = None;
+    let mut rows: Vec<Json> = Vec::new();
+    let mut outs: Vec<(String, Cv)> = Vec::new();
+    for (i, spec) in control_specs(c).into_iter().enumerate() {
+        let shown = if spec.label.is_empty() {
+            match (spec.column.is_empty(), spec.kind == "pick", spec.style == "search") {
+                (false, _, _) => spec.column.clone(),
+                (true, true, _) => format!("Pick {}", i + 1),
+                (true, false, true) => "Search".to_string(),
+                (true, false, false) => format!("Control {}", i + 1),
+            }
+        } else {
+            spec.label.clone()
+        };
+        let mut row =
+            json!({ "id": spec.id, "kind": spec.kind, "style": spec.style, "label": shown, "multi": spec.multi });
+        if spec.kind == "pick" {
+            let options: Vec<V> = match first(c, &format!("options{}", spec.id)) {
+                Cv::V(V::List(items)) => items.iter().filter(|v| !nullish(v)).cloned().collect(),
+                Cv::V(v) if !nullish(&v) => vec![v],
+                _ => Vec::new(),
+            };
+            // A pick always holds one option: the one picked while it is still offered, else the first.
+            let chosen = spec
+                .picked
+                .first()
+                .and_then(|p| options.iter().find(|o| same_value_zero(p, o)))
+                .or(options.first())
+                .cloned()
+                .unwrap_or(V::Null);
+            row["options"] = Json::Array(options.iter().map(super::frames::to_json).collect());
+            row["picked"] =
+                Json::Array(if nullish(&chosen) { Vec::new() } else { vec![super::frames::to_json(&chosen)] });
+            outs.push((format!("pick{}", spec.id), Cv::V(chosen)));
+            rows.push(row);
+            continue;
+        }
+        row["column"] = Json::String(spec.column.clone());
+        if !spec.column.is_empty() && schema.is_some() && !names.contains(&spec.column) {
+            failed.get_or_insert_with(|| {
+                err(
+                    ErrorCode::Ref,
+                    format!(
+                        "The {shown} control's {}",
+                        column_not_found(&spec.column, names.iter().map(String::as_str))
+                    ),
+                )
+            });
+        }
+        if spec.style == "search" {
+            row["query"] = Json::String(spec.query.clone());
+            let needle = trim_space(&spec.query);
+            let searched: Vec<&str> = match &schema {
+                Some(_) if !spec.column.is_empty() => vec![spec.column.as_str()],
+                Some(f) => f.columns.iter().filter(|k| k.ty == FrameColType::String).map(|k| k.name.as_str()).collect(),
+                None => Vec::new(),
+            };
+            if let (Some(k), false, false) = (&kept, needle.is_empty(), searched.is_empty()) {
+                let conditions: Vec<Json> = searched
+                    .iter()
+                    .map(|n| json!({ "column": n, "op": "contains", "value": needle, "matchCase": false }))
+                    .collect();
+                kept = Some(plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions })));
+            }
+            rows.push(row);
+            continue;
+        }
+        let col = match (&source, spec.column.is_empty()) {
+            (Some(r), false) => match refs::column(r, &spec.column) {
+                Ok(k) => k,
+                Err(e) => return one("data", e),
+            },
+            _ => None,
+        };
+        let values = col.as_ref().map(|k| k.values.clone()).unwrap_or_default();
+        row["type"] = Json::String(col.as_ref().map_or("string", |k| k.ty.as_str()).to_string());
+        row["options"] = Json::Array(slicer_uniques(&values).iter().map(super::frames::to_json).collect());
+        let picks = slicer_picks(&spec.picked, &values);
+        row["picked"] = Json::Array(
+            spec.picked
+                .iter()
+                .filter(|p| values.iter().any(|v| !nullish(v) && same_value_zero(p, v)))
+                .map(super::frames::to_json)
+                .collect(),
+        );
+        rows.push(row);
+        let Some(k) = &kept else { continue };
+        if spec.picked.is_empty() || col.is_none() {
+            continue;
+        }
+        kept = Some(if picks.is_empty() {
+            plan(k, json!({ "kind": "head", "n": 0 }))
+        } else {
+            let conditions: Vec<Json> = picks
+                .iter()
+                .map(|t| json!({ "column": spec.column, "op": "eq", "value": t, "matchCase": true }))
+                .collect();
+            plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions }))
+        });
+    }
+    let label = c.field_str("label", "");
+    let title = if label.is_empty() { "Controls" } else { label };
+    let chart = json!({ "__chart": true, "op": "controls", "values": null, "payload": { "kind": "controls", "rows": rows }, "options": {}, "title": title });
+    let data = match (failed, kept) {
+        (Some(e), _) => Cv::V(e),
+        (None, Some(k)) => k,
+        (None, None) => Cv::NULL,
+    };
+    c.show("cachedResult", data.clone());
+    let chart = Cv::Json(Rc::new(chart));
+    c.show("cachedChart", chart.clone());
+    let mut answer = vec![("data".to_string(), data), ("controls".to_string(), chart)];
+    answer.extend(outs);
+    Ok(answer)
 }
 
 // ─── PIVOTBY ────────────────────────────────────────────────────────────────────

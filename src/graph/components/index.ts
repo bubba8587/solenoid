@@ -8,6 +8,7 @@ export { NoticeToasts } from "./NoticeToasts";
 
 export { AngleDialComponent } from "./AngleDialNode";
 export { SlicerComponent } from "./SlicerNode";
+export { ControlsComponent } from "./ControlsNode";
 
 export { ConstantComponent } from "./ConstantNode";
 export { SliderInputComponent } from "./SliderInputNode";

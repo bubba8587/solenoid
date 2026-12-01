@@ -25,6 +25,7 @@ import { ElementPicker } from "./graph/components/ElementPicker";
 import { FilePicker } from "./graph/components/FilePicker";
 import { PivotEditorPopup } from "./graph/components/PivotEditorPopup";
 import { SolverLimitsPopup } from "./graph/components/SolverLimitsPopup";
+import { ControlsPopup } from "./graph/components/ControlsPopup";
 import { QueueRulesPopup } from "./graph/components/QueueRulesPopup";
 import { CategorizePopup } from "./graph/components/CategorizePopup";
 import { ShortcutsOverlay } from "./graph/ShortcutsOverlay";
@@ -147,6 +148,7 @@ function MainApp() {
       <FilePicker />
       <PivotEditorPopup />
       <SolverLimitsPopup />
+      <ControlsPopup />
       <QueueRulesPopup />
       <CategorizePopup />
       <ShortcutsOverlay />

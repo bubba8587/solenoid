@@ -16,7 +16,7 @@ use wasm_bindgen_futures::JsFuture;
 use crate::value::Val;
 
 /// Classes that receive a lazy frame as its ref, uncollected.
-pub(crate) const LAZY_FRAME_NODES: [&str; 25] = [
+pub(crate) const LAZY_FRAME_NODES: [&str; 26] = [
     "DistinctNode",
     "HeadNode",
     "SortFrameNode",
@@ -41,6 +41,7 @@ pub(crate) const LAZY_FRAME_NODES: [&str; 25] = [
     "WriteFileNode",
     "PivotNode",
     "SlicerNode",
+    "ControlsNode",
     "ComputedColumnNode",
 ];
 

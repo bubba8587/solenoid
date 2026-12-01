@@ -6,7 +6,9 @@ import { readFrame, isFrameRef, type FrameRef } from "../../src/graph/frameBacke
 import { planned, planOf } from "./frameRefKit";
 import { JoinNode, AppendNode, BindColumnsNode, PivotNode } from "../../src/graph/nodes/frame";
 import { TableInfoNode } from "../../src/graph/nodes/matrix";
-import { SlicerNode } from "../../src/graph/nodes/control";
+import { SlicerNode, ControlsNode, type ControlSpec } from "../../src/graph/nodes/control";
+import { extractInit } from "../../src/graph/nodeInit";
+import type { ControlsPayload } from "../../src/graph/chartValue";
 import { makeCube, type FrameValue } from "../../src/graph/frame";
 import { pivotLayoutOf } from "../../src/graph/pivotLayout";
 
@@ -159,6 +161,67 @@ describe("Table Size", () => {
     expect((rows as { code?: string }).code).toBe("#REF!");
     expect(colsOut).toEqual(rows);
     expect([cr, cc]).toEqual([null, null]);
+  });
+});
+
+describe("Controls", () => {
+  const run = async (f: unknown, controlList: ControlSpec[], extra: Record<string, unknown[]> = {}) => {
+    const n = new ControlsNode({ controlList });
+    const out = (await n.data({ data: [f], ...extra })) as Record<string, unknown>;
+    return { n, out, data: await shown(out.data), rows: (out.controls as { payload: ControlsPayload }).payload.rows };
+  };
+
+  it.each([false, true])("narrows by every filter together: picks within one are either, search is any text column (lazy %s)", async (isLazy) => {
+    const src = isLazy ? await lazy(sales) : sales;
+    const both = await run(src, [
+      { id: 0, kind: "filter", style: "pills", column: "Rep", multi: true, picked: ["Ada", "Cy"] },
+      { id: 1, kind: "filter", style: "dropdown", column: "Region", picked: ["N"] },
+    ]);
+    expect(cols(both.data)?.Rep).toEqual(["Ada", "Ada"]);
+    // Each filter lists its column's values from the whole table, not what the others left.
+    expect(both.rows[0]).toMatchObject({ label: "Rep", options: ["Ada", "Bo", "Cy"], picked: ["Ada", "Cy"] });
+    const search = await run(src, [{ id: 0, kind: "filter", style: "search", query: "b" }]);
+    expect(cols(search.data)?.Rep).toEqual(["Bo"]);
+    expect(search.rows[0].label).toBe("Search");
+    const none = await run(src, [{ id: 0, kind: "filter", style: "pills", column: "Rep" }]);
+    expect(cols(none.data)?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
+  });
+
+  it("refuses a filter on a column the data lacks, naming the control", async () => {
+    const r = await run(sales, [{ id: 0, kind: "filter", style: "pills", column: "rep", picked: ["Ada"] }]);
+    expect(r.data).toMatchObject({ __solError: true, code: "#REF!" });
+    expect(String((r.data as { message?: string }).message)).toMatch(/Rep/);
+  });
+
+  it("hands on the picked option, the first while none is, and its own sockets follow the list", async () => {
+    const n = new ControlsNode();
+    const c = n.addControl("pick");
+    expect(Object.keys(n.inputs)).toContain(`options${c.id}`);
+    n.controlList = n.controlList.map((x) => ({ ...x, label: "Show" }));
+    n.relabel(n.controlList[0]);
+    expect(n.outputs[`pick${c.id}`]?.label).toBe("Show");
+    const first = (await n.data({ [`options${c.id}`]: [[10, 20, 50]] })) as Record<string, unknown>;
+    expect(first[`pick${c.id}`]).toBe(10);
+    n.controlList = n.controlList.map((x) => ({ ...x, picked: [50] }));
+    expect(((await n.data({ [`options${c.id}`]: [[10, 20, 50]] })) as Record<string, unknown>)[`pick${c.id}`]).toBe(50);
+    // A pick no longer offered falls back to the first.
+    expect(((await n.data({ [`options${c.id}`]: [[10, 20]] })) as Record<string, unknown>)[`pick${c.id}`]).toBe(10);
+    n.removeControl(c.id);
+    expect(Object.keys(n.inputs)).not.toContain(`options${c.id}`);
+    expect(Object.keys(n.outputs)).not.toContain(`pick${c.id}`);
+  });
+
+  it("saves its controls with their picks, and loads them back with a pick's sockets", () => {
+    const n = new ControlsNode({ controlList: [
+      { id: 0, kind: "filter", style: "pills", column: "Rep", picked: ["Ada"] },
+      { id: 3, kind: "pick", style: "dropdown", label: "Show" },
+    ] });
+    const init = extractInit(n) as { controlList: ControlSpec[] };
+    expect(init.controlList).toEqual(n.controlList);
+    expect(init.controlList[0].picked).not.toBe(n.controlList[0].picked);
+    const back = new ControlsNode(init);
+    expect(Object.keys(back.inputs)).toEqual(["data", "options3"]);
+    expect(Object.keys(back.outputs)).toEqual(["data", "controls", "pick3"]);
   });
 });
 

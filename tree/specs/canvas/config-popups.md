@@ -10,7 +10,7 @@ Serves [[A6]] divergeByDesign (a visible graph: a card shows its work) and [[B19
 PivotTable's fields and a Solver model in a pane and a dialog). It says when a card edits its configuration in a popup,
 what its face must still show, and how the popup is built, so the next card that needs one looks and behaves like the
 ones that have it. Code: `RulesPopup.tsx` and `RulesPopup.css` (the kit), `PivotEditorPopup.tsx` (the first, its own
-layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`; stores `pivotEditorStore.ts`, `solverLimitsStore.ts`,
+layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, `ControlsPopup.tsx` ([[controls]]); stores `pivotEditorStore.ts`, `solverLimitsStore.ts`, `controlsEditorStore.ts`,
 `queueRulesStore.ts`.
 
 ## When a card gets one

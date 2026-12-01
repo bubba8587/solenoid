@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { applyShapeMode } from "./shapeMode";
 import type {
   MatDetNode as MatDetNodeType, MatDetOp,
   TableMultNode as TableMultNodeType, TableMultOp,
@@ -6,7 +8,7 @@ import type {
   TableOuterNode as TableOuterNodeType,
   MatSolveNode as MatSolveNodeType,
   MatEigenNode as MatEigenNodeType, MatEigenOp,
-  TableTransposeNode as TableTransposeNodeType, TableTransposeOp,
+  TableTransposeNode as TableTransposeNodeType, TableTransposeOp, TransposeMode,
   StackNode as StackNodeType, StackOp,
   TableReshapeNode as TableReshapeNodeType, TableReshapeOp,
   TableSelectNode as TableSelectNodeType, TableSelectOp,
@@ -16,7 +18,7 @@ import type {
 } from "../nodeClasses";
 import { dropInputCables } from "./cablePrune";
 import {
-  MAT_DET_OP_META, TABLE_MULT_OP_META, MAT_EIGEN_OP_META, TABLE_TRANSPOSE_OP_META, TABLE_RESHAPE_OP_META, TABLE_SELECT_OP_META, TAKEDROP_OP_META, STACK_OP_META,
+  MAT_DET_OP_META, TABLE_MULT_OP_META, MAT_EIGEN_OP_META, TABLE_TRANSPOSE_OP_META, TRANSPOSE_MODE_META, TABLE_RESHAPE_OP_META, TABLE_SELECT_OP_META, TAKEDROP_OP_META, STACK_OP_META,
 } from "../nodeClasses";
 import { InlineInputs } from "./inlineInput";
 import { ExtensibleInputs } from "./ExtensibleInputs";
@@ -145,8 +147,11 @@ const TABLE_TRANSPOSE_OPS = (Object.keys(TABLE_TRANSPOSE_OP_META) as TableTransp
   value: op, label: TABLE_TRANSPOSE_OP_META[op].label, title: TABLE_TRANSPOSE_OP_META[op].description,
 }));
 
+const TRANSPOSE_MODES = (Object.keys(TRANSPOSE_MODE_META) as TransposeMode[]).map((m) => ({ value: m, ...TRANSPOSE_MODE_META[m] }));
+
 export function TableTransposeComponent({ data, emit }: NodeProps<TableTransposeNodeType>) {
   const [op, setOpField] = useNodeField(data, "op");
+  const [mode, setMode] = useState<TransposeMode>(data.mode);
   async function pickOp(next: TableTransposeOp) {
     if (next === data.op) return;
     if (next === "transpose") await dropInputCables(data.id, ["turns"]);
@@ -156,7 +161,8 @@ export function TableTransposeComponent({ data, emit }: NodeProps<TableTranspose
   }
   return (
     <NodeShell node={data} emit={emit}>
-      <OpSelect value={op} onChange={(o) => void pickOp(o)} options={TABLE_TRANSPOSE_OPS} />
+      {mode === "table" && <OpSelect value={op} onChange={(o) => void pickOp(o)} options={TABLE_TRANSPOSE_OPS} />}
+      <SegToggle value={mode} options={TRANSPOSE_MODES} onChange={(next) => { setMode(next); void applyShapeMode(data, next); }} />
       <InlineInputs node={data} emit={emit} />
       {isFrameValue(data.cachedResult)
         ? <FrameDisplay frame={data.cachedResult} label={nodeDisplayName(data)} />

@@ -29,11 +29,13 @@ import { LambdaValueView } from "./LambdaView";
 import { isSolError } from "../errorValue";
 import { recordNavTarget, stepRecordRow } from "./recordNav";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
+import { controlsTarget, applyControlAction } from "./controlsNav";
+import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { nodeDisplayName } from "../catalogUtils";
 
 // Only for a definite size: measuring a content-driven card feeds back (chart size to card size) and oscillates.
-function MeasuredChart({ value, fontScale, recordNav, ladderAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void }) {
+function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void; controlAction?: (a: ControlAction) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 210, h: 130 });
   useLayoutEffect(() => {
@@ -53,7 +55,7 @@ function MeasuredChart({ value, fontScale, recordNav, ladderAction }: { value: C
     // A Record scrolls in its box. Its gutter is kept whether or not the bar shows: a bar taking width as it appears would
     // re-lay the cards narrower and shorter, the bar would go, the width come back, and the bar flash on and off.
     <div ref={ref} className={value.op === "record" ? "nowheel" : undefined} style={{ width: "100%", height: "100%", overflow: value.op === "record" ? "auto" : "hidden", scrollbarGutter: value.op === "record" ? "stable" : undefined }}>
-      <ChartFigure value={value} width={size.w} height={size.h} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} />
+      <ChartFigure value={value} width={size.w} height={size.h} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} />
     </div>
   );
 }
@@ -81,6 +83,8 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
   const recordStep = recordId ? (delta: number) => { void stepRecordRow(recordId, delta); } : undefined;
   const ladderId = isChartValue(v) && v.op === "ladder" ? ladderTarget(data.id) : null;
   const ladderAct = ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined;
+  const controlsId = isChartValue(v) && v.op === "controls" ? controlsTarget(data.id) : null;
+  const controlAct = controlsId ? (a: ControlAction) => { void applyControlAction(controlsId, a); } : undefined;
   const isFrame = isFrameValue(v);
   const isCube = isCubeValue(v);
   // Object-valued figures must not reach the number formatter, which calls .toFixed.
@@ -130,8 +134,8 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
         ) : (
           <div style={{ position: "relative", width: sized ? "100%" : undefined, height: sized ? "100%" : undefined }}>
             {sized
-              ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} />
-              : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} />}
+              ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />
+              : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />}
             <ChartExpandButton value={v} op={v.op as ChartShape} axes series={[]} title={v.title || nodeDisplayName(data)} />
           </div>
         )

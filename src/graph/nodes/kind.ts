@@ -54,7 +54,7 @@ import { WriteObsidianNode } from "./obsidian";
 import { ExpectNode } from "./quality";
 import { TornadoNode } from "./tornado";
 import { ReconcileNode } from "./frame";
-import { SlicerNode, CableSwitchNode, DelayedPassNode, ValueInputNode, XYPadNode, PointPlotterNode, CurveNode, GridPainterNode } from "./control";
+import { SlicerNode, ControlsNode, CableSwitchNode, DelayedPassNode, ValueInputNode, XYPadNode, PointPlotterNode, CurveNode, GridPainterNode } from "./control";
 import { ProbabilityBetweenNode, AbTestNode, BootstrapNode } from "./probability";
 import { SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode, ProportionNode, SankeyNode, HistogramNode, SurfaceNode, WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, QuiverNode, RecordNode, CardsNode, KpiNode, UsMapNode } from "./visual";
 import { GanttNode } from "./gantt";
@@ -235,7 +235,8 @@ export function explicitKindOf(node: GraphNode): NodeKind | null {
     node instanceof NestJoinNode ||
     node instanceof CubeColumnsNode ||
     node instanceof CubeRollupNode ||
-    node instanceof SlicerNode
+    node instanceof SlicerNode ||
+    node instanceof ControlsNode
   ) return "frame";
   if (node instanceof FormatControllerNode) return "format";
   if (node instanceof LambdaNode) return "lambda";

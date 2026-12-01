@@ -1,0 +1,43 @@
+/* [[C100]] chartIsAValue: a Controls card's panel, on the card and wherever the figure is drawn. */
+.sol-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 16px;
+  width: 100%;
+  min-width: 0;
+}
+.sol-controls__control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sol-controls__control--search { flex: 1 1 180px; }
+.sol-controls__label {
+  font-size: calc(10px * var(--chart-fscale, 1));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.sol-controls__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sol-controls__select { min-width: 140px; }
+.sol-controls__search {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  font-size: calc(12px * var(--chart-fscale, 1));
+  padding: 4px 8px;
+}
+.sol-controls__search:focus { outline: none; border-color: var(--node-accent, var(--accent)); }

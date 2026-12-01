@@ -2,7 +2,8 @@
 import { GraphInput, GraphNode, GraphOutput } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
 import { numberSocket, stringSocket, dateSocket, logicalSocket, AdoptiveSocket, MutableSocket, type SocketDataType } from "../sockets";
-import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput } from "./shared";
+import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput, anyListIn, chartOut, valueTypedOut } from "./shared";
+import type { ChartValue } from "../chartValue";
 import type { PassthroughSpec } from "./passthrough";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
 import type { FrameShapeContext } from "./frameShapeHook";
@@ -444,6 +445,91 @@ export class SlicerNode extends GraphNode {
 
   data(inputs: Record<string, unknown[] | undefined>) {
     return nodeOnCore(this, inputs) as { result: FrameRef | FrameValue | SolError | null };
+  }
+}
+
+/** What a control does: narrow the data by a column, or hand on one of its wired options. */
+export type ControlKind = "filter" | "pick";
+/** How it is drawn: a row of pills, a dropdown, or a search field (a filter's only). */
+export type ControlStyle = "pills" | "dropdown" | "search";
+
+/** One control of a Controls card, as its popup sets it and a click on it (on the card or a Dashboard) picks. */
+export interface ControlSpec {
+  id: number;
+  kind: ControlKind;
+  style: ControlStyle;
+  /** A filter's column; a search with none looks in every text column. */
+  column?: string;
+  label?: string;
+  /** A filter's pills or dropdown may hold several picks at once. */
+  multi?: boolean;
+  picked?: SlicerCell[];
+  query?: string;
+}
+
+export class ControlsNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    data: "The table the filter controls narrow. Pick controls work without it.",
+    controls: "The panel itself: wire it into a Dashboard to use the controls there.",
+  };
+  label: string;
+  controlList: ControlSpec[] = [];
+  cachedColumns: string[] = [];
+  cachedResult: FrameRef | FrameValue | SolError | null = null;
+  cachedChart: ChartValue | SolError | null = null;
+  width = 260;
+  height = 220;
+
+  constructor(init?: { label?: string; controlList?: ControlSpec[] }) {
+    super("Controls");
+    this.label = init?.label ?? "Controls";
+    if (Array.isArray(init?.controlList)) this.controlList = init.controlList.map((c) => ({ ...c, picked: c.picked ? [...c.picked] : undefined }));
+    this.addInput("data", frameIn("Data"));
+    this.addOutput("data", frameOut("Filtered"));
+    this.addOutput("controls", chartOut("Controls"));
+    for (const c of this.controlList) if (c.kind === "pick") this.addPickSockets(c);
+  }
+
+  private addPickSockets(c: ControlSpec): void {
+    this.addInput(`options${c.id}`, anyListIn(c.label?.trim() || `Options ${c.id + 1}`));
+    this.addOutput(`pick${c.id}`, valueTypedOut(c.label?.trim() || `Pick ${c.id + 1}`));
+  }
+
+  /** A pick's sockets follow its label. */
+  relabel(c: ControlSpec): void {
+    const name = c.label?.trim();
+    const input = this.inputs[`options${c.id}`];
+    const output = this.outputs[`pick${c.id}`];
+    if (input) input.label = name || `Options ${c.id + 1}`;
+    if (output) output.label = name || `Pick ${c.id + 1}`;
+  }
+
+  /** Adds a control; a pick brings its options input and its output. */
+  addControl(kind: ControlKind, column = ""): ControlSpec {
+    const id = this.controlList.reduce((m, c) => Math.max(m, c.id + 1), 0);
+    const c: ControlSpec = kind === "pick" ? { id, kind, style: "pills" } : { id, kind, style: "pills", column };
+    this.controlList = [...this.controlList, c];
+    if (kind === "pick") this.addPickSockets(c);
+    return c;
+  }
+
+  /** The socket keys a control's removal takes away, for the caller to prune their cables first. */
+  socketsOf(id: number): string[] {
+    return [`options${id}`, `pick${id}`].filter((k) => this.inputs[k] || this.outputs[k]);
+  }
+
+  removeControl(id: number): void {
+    this.controlList = this.controlList.filter((c) => c.id !== id);
+    if (this.inputs[`options${id}`]) this.removeInput(`options${id}`);
+    if (this.outputs[`pick${id}`]) this.removeOutput(`pick${id}`);
+  }
+
+  frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
+    return outKey === "data" ? ctx.inputShape("data") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined>) {
+    return nodeOnCore(this, inputs) as Record<string, unknown>;
   }
 }
 
