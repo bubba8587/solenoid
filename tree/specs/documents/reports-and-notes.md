@@ -607,7 +607,7 @@ where it was. The page is sanitized (`sanitizeNoteHtml`, with the document's net
 Report's preview is, with each slot's value portalled in. A number, text, a date, a list or an error draws inline in
 the page's text. A **figure** (a chart, a Frame, a Cube, a diagram, a picture, an SVG or a document) draws as a Dashboard
 box (`dashboard-box`): its name as the label, its value `rich` and `fill`. A chart, diagram or picture's box is 320 px
-high and fills it; a table, cube or document keeps its own height up to 480 px and scrolls. A table, cube or matrix
+high and fills it; a table, cube, document or Controls panel keeps its own height up to 480 px and scrolls. A table, cube or matrix
 shows without its size chip (`[6×2 Frame]`): on a page it is content, not a value to open; a Dashboard and a Report keep it. A page sizes or hides a box
 by its slot (`[data-sol-ref="sales"] .dashboard-box { height: 200px }`), its rule scoped like the rest. A value in the
 page's text takes the page's font and ink, an error keeping its red.
