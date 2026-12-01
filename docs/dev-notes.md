@@ -33,11 +33,12 @@ specific item.
   value axis (`ChartValue.unit`); a table grid on a card, a Dashboard or a page writes a column's unit in its cells as
   the popup does, under the same Settings switch. Before, the Development Costs board showed `46187953.78` and bare
   axes even with the dollar unit on the data.
-- **A prefix unit sits inside the minus** (`-$15.3M`, was `$-15.3M`; `card_helpers.rs`, `number-format` refrozen). This
-  moves how every saved negative currency displays: the author's call to keep, flagged on 2026-12-01.
-- **A month-of-year axis** is a date column (`DATE(2000, MONTH(@d), 1)`) wearing `MMM`: the Pivot heads it `Jan`
-  and sorts it by value. Month names as text sort Apr, Aug, Dec; Excel sorts them by its built-in custom lists,
-  which Solenoid doesn't have (open, for the author).
+- **A prefix unit sits inside the minus** (`-$15.3M`, was `$-15.3M`; `card_helpers.rs`, `number-format` refrozen),
+  kept at the author's word (2026-12-01).
+- **A month-of-year axis is a date column wearing `MMM`** (`DATE(2000, MONTH(@d), 1)`): the Pivot heads it `Jan` and
+  sorts it by value. Text gets no special handling, month names included (author 2026-12-01: dates go in as dates to
+  get date handling; a month written as a month is a formatter's job, downstream or in place). Excel's custom-list
+  sort of month text is not wanted.
 
 ### SESSION DIGEST (2026-11-22: an audit of 2026-11-21's work, fixed; cloud session)
 - **Autosave:** comments and pins ask for an autosave (the subscription loop in `persistence.ts`), so does a card a
