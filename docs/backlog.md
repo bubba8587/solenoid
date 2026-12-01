@@ -10,6 +10,23 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
 
 - [ ] **A chart box's settings gear opens a Chart Builder with no sockets.** Author's design: with a real Chart Builder wired into the chart's Options, the gear edits that builder and locks every slot wired into it; with nothing wired, the gear writes the options straight into the chart's Options field; Dashboards take exceptions to graph rules for this. Found so far: the builder's rows (`ChartBuilderNode.tsx`, `BuilderRows`, `InlineInputs`) edit the node's own literals and already show a wired slot as `↩ Source`, so rendering a real builder's rows in a panel locks for free; outside a canvas a socket is a plain dot (`useFlowSocket` is null), hideable by CSS. A standalone builder needs a commit seam, since every row ends in `processGraph(node.id)` on a node no graph holds: a context `InlineInputs`, `TogglePicks` and `SelectPickRow` read, defaulting to today's call. Its options text comes from the core (`chart_builder`, `nodes/visual.rs`: `k=v` joined by `;`, `xlim=lo,hi` for the axis bounds, no escaping, so a `;` in a title would split it), and the parse back into fields must keep pairs the builder has no field for. Open: what the gear does when Options is wired from something that is not a Chart Builder (read-only, most likely).
 
+- [ ] **Found rebuilding a Development Costs board** (2026-12-01, `scripts/shot-graphs/development-costs.json`: Controls,
+  KPIs, By month, By phase, a stacked bar and a Top N table, from 480 stand-in transactions). What it took that it
+  shouldn't have:
+  - A box's height has a 160 px floor, so a one-line filter bar (a Controls box) leaves most of its box empty: a row
+    sized to its content, or a half-height row, would let a filter bar sit as one.
+  - A KPI with no format reads `13637312.17`: each tile needs its own Format Controller on its Value input. A board or a
+    Controls-style shared format would save five cards on a five-tile row.
+  - A chart's category labels ignore the label column's own format: PIVOTBY's `Months (Month)` carries `MMM YYYY`, yet
+    the axis reads `01-Mar-2026`.
+  - UNIQUE over Get Column's list dedupes nothing unless By Columns is on (Excel's row reading of a list), so counting
+    distinct IDs the obvious way answers the row count. Worth a hint on the card when a list arrives in row mode.
+  - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
+    its net; a computed `@[Dev. cost] + @[Land/LLR]` instead would quietly read 0 when a filter removes Land/LLR.
+  - The text form can't cable a Dashboard box whose name holds a space (`Net cost<-…` splits on it), so a board with
+    real titles has to be finished in JSON.
+  - A pick's options are their own values: Top 10/20/All needs a label apart from the number it hands on.
+
 ## Leaves the code breaks
 
 Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*Unenforced:*` bullet pointing here ([dte.md](dte.md) § Solenoid practice). Highest stakes first; delete a line when the code keeps the rule, and delete the leaf's bullet with it.
@@ -134,6 +151,13 @@ Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D9
 - [ ] **The ARR pass over the tree** (author-present) — early in a release, before the track
   work adds rules: walk `python3 tools/dte.py tree` and ratify node by
   node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
+
+## From the 2026-12-01 dashboard rebuild (each needs the author's call)
+
+- [ ] **A KPI with no Prior shows a change against 0.** Its Prior field declares an Example (`fields.rs`: the card
+  computes nothing from it) but the class keeps a literal 0 (`literals: { prev: 0 }`, `nodes/visual.ts`), so an unset
+  Prior draws `▲ 46187953.78` under a value of 46187953.78. Tried: nothing changed; a wired blank already gives no
+  comparison. Dropping the literal makes an unset Prior read as none, which moves every saved KPI that never set one.
 
 ## From the 2026-11-18 optimization session (each needs the author's call)
 
