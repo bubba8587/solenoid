@@ -29,8 +29,9 @@ specific item.
 - **KPI's Prior starts blank** (author: the literal 0 predated the empty-field kinds): its field shows 0 as an Example,
   and a KPI with no Prior draws no change.
 - **Units reach the figures** ([[C25]] firstClassUnits): the KPI is unit-aware (a dollar sum reads `$46.2M` under a
-  Millions FC, a Prior of another dimension is `#UNIT!`); a Chart whose number columns share a unit writes it on its
-  value axis (`ChartValue.unit`); a table grid on a card, a Dashboard or a page writes a column's unit in its cells as
+  Millions FC, a Prior of another dimension is `#UNIT!`); a Chart whose number columns share a unit says it on its
+  value axis (`ChartValue.unit`): a currency's sign on each tick, any other unit once in the axis title, since
+  `40 km` down every tick wastes width (author 2026-12-01); a table grid on a card, a Dashboard or a page writes a column's unit in its cells as
   the popup does, under the same Settings switch. Before, the Development Costs board showed `46187953.78` and bare
   axes even with the dollar unit on the data.
 - **A prefix unit sits inside the minus** (`-$15.3M`, was `$-15.3M`; `card_helpers.rs`, `number-format` refrozen),

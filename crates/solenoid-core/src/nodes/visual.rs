@@ -1179,6 +1179,7 @@ fn chart(c: &mut Call) -> Answer {
                 }
                 c.show("cachedError", e.clone());
                 c.show("cachedRefs", refs_shown);
+                c.show("cachedUnit", V::Null);
                 c.show("chartOptions", whole(Json::Object(opts)));
                 return Ok(vec![("chart".into(), Cv::from(e))]);
             }
@@ -1239,6 +1240,7 @@ fn chart(c: &mut Call) -> Answer {
         }
         c.show("cachedError", e.clone());
         c.show("cachedRefs", refs_shown);
+        c.show("cachedUnit", V::Null);
         c.show("chartOptions", whole(Json::Object(opts)));
         return Ok(vec![("chart".into(), Cv::from(e))]);
     }
@@ -1257,6 +1259,7 @@ fn chart(c: &mut Call) -> Answer {
     if !refs.is_empty() {
         chart.insert("refs".into(), Json::Array(refs));
     }
+    c.show("cachedUnit", value_unit.as_deref().map_or(V::Null, V::str));
     if let Some(u) = value_unit {
         chart.insert("unit".into(), Json::String(u));
     }

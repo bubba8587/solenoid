@@ -54,7 +54,8 @@ export function ChartComponent({ data, emit }: NodeProps<ChartNodeType>) {
     payload: data.cachedPayload ?? undefined,
     options: opts, title,
     ...(data.cachedRefs ? { refs: data.cachedRefs } : {}),
-  }), [op, data.cachedResult, data.cachedSeries, data.cachedLabels, data.cachedPayload, data.cachedRefs, opts, title]);
+    ...(data.cachedUnit ? { unit: data.cachedUnit } : {}),
+  }), [op, data.cachedResult, data.cachedSeries, data.cachedLabels, data.cachedPayload, data.cachedRefs, data.cachedUnit, opts, title]);
 
   const chartRef = useRef<HTMLDivElement>(null);
   const [valuesTop, setValuesTop] = useState<number | undefined>(undefined);

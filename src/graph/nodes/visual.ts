@@ -86,6 +86,8 @@ export class ChartNode extends GraphNode {
   cachedPayload: XYPayload | null = null;
   cachedError: SolError | null = null;
   cachedRefs: ChartRef[] | null = null;
+  /** The unit every plotted number column shares (`ChartValue.unit`). */
+  cachedUnit: string | null = null;
   // Uncoerced, because coercion would widen a wired list into a single frame row.
   rawInputs: ReadonlySet<string> = new Set(["values"]);
   chartOptions: ChartOptions = {};

@@ -1,7 +1,7 @@
 // [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChartShape } from "./chartCore";
-import { toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
+import { axisUnit, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { TornadoBar } from "./chartRender";
 import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, FacetPayload } from "../chartValue";
@@ -265,11 +265,11 @@ const EMPTY_FIGURE = <div className="solenoid-node__display-value solenoid-node_
 function renderSeries(value: ChartValue, op: ChartShape, width: number, height: number, axes: boolean, fontScale?: number) {
   if (value.series && value.series.length >= 2 && MULTI_SERIES_OPS.has(op)) {
     if (!value.series.some((s) => toSeries(s.values).length > 0)) return EMPTY_FIGURE;
-    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} unit={value.unit} />;
+    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={axisUnit(value.unit, value.options).opts} fontScale={fontScale} refs={value.refs} unit={axisUnit(value.unit, value.options).tickUnit} />;
   }
   const series = partSlices(op, toSeries(value.values));
   if (series.length === 0) return EMPTY_FIGURE;
-  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={value.options} labels={value.labels} fontScale={fontScale} refs={value.refs} unit={value.unit} />;
+  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={axisUnit(value.unit, value.options).opts} labels={value.labels} fontScale={fontScale} refs={value.refs} unit={axisUnit(value.unit, value.options).tickUnit} />;
 }
 
 export function GaugeArc(props: { pct: number; track: string; size: number }) {
