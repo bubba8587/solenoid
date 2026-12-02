@@ -182,7 +182,7 @@ A `0x`, `0b` or `0o` radix prefix and `Infinity` are text, as in Excel. A column
 
 **`coerceLogical`** (`valueKinds.ts`; the core's `coerce_logical`, `value_kinds.rs`) is the one reading of a value as a logical.
 
-- It serves the explicit paths: Cast to Boolean, Get Column's read-as Logical, a Frame Input logical column, a list read as logical, a filter or lookup value on a logical column, the NAND/NOR/XNOR arguments, and the logical settings of INTERPOLATE, TOROW and TOCOL.
+- It serves the explicit paths: Cast to Boolean, Get Column's read-as Logical, a Frame Input logical column, a list read as logical, a filter or lookup value on a logical column, and the logical settings of INTERPOLATE, TOROW and TOCOL.
 - A boolean reads as itself.
 - A finite number or numeric text (`1`, `0`, `-2.5`) is true when non-zero.
 - Other text reads only as `true` or `false`, in any case and trimmed.
@@ -609,7 +609,7 @@ Every verb below has its corpus file, `fixtures/frame-verbs/<verb>.json` ([[#The
 ### sort
 
 - **Op:** `{ kind: "sort", by, dir: "asc" | "desc" }`. Orders rows by one column.
-- **Order:** present values compare within the column's type: numbers and dates numerically, strings by code-unit order, logicals false before true. `±Infinity` sorts as a real magnitude.
+- **Order:** present values compare within the column's type: numbers and dates numerically, strings by code-point order, logicals false before true. `±Infinity` sorts as a real magnitude.
 - **The tail:** blank cells, error cells and `NaN` form a tail that comes last in both directions, in input order. `NaN` must be pulled into the tail explicitly: every comparison with it is false, so a subtraction comparator would place it by input position.
 - **Ties** keep input order: the sort is stable in both directions.
 - **The card:** Frame Sort passes through when the column is blank.
@@ -621,7 +621,7 @@ Tests: `frameVerbs.test.ts`: error cells sort last with their rows.
 
 - **Op:** `{ kind: "distinct", columns? }`.
 - **Rows:** the first occurrence of each distinct row, in input order, keyed with `cell_key` over the listed columns or every column. The kept rows are whole rows.
-- **Edges:** an unknown listed column is `#REF!`. Frame Distinct merges error cells with the same code, unlike list UNIQUE ([[C45]] excelComparisons), and `+∞`, `−∞`, `NaN` and `null` are four keys.
+- **Edges:** an unknown listed column is `#REF!`. Frame Distinct merges error cells with the same code, unlike list UNIQUE ([[C24]] arraySemantics), and `+∞`, `−∞`, `NaN` and `null` are four keys.
 - **The card:** Distinct sends no `columns` (whole-row distinct).
 
 Tests: `frameVerbs.test.ts`: the infinities, `NaN` and `null` key apart.
@@ -670,8 +670,8 @@ A row passes `filter_rows(f, column, op, value, match_case)` (`frame_verbs.rs`) 
 3. `isblank` keeps `null` cells; `notblank` keeps everything else (an error cell and `NaN` are present).
 4. Otherwise a blank or error cell fails, and a `null` value matches nothing.
 5. Text predicates compare the cell text with the value text, both folded unless `matchCase`.
-6. On a string column, `eq`/`neq` compare folded text unless `matchCase`; `lt`/`lte`/`gt`/`gte` compare by code-unit order without folding.
-7. On a number or date column, the cell is compared numerically with the value read by `decimal_from_text` (`value_kinds.rs`), the reading "Reads as a number" names. A value that does not parse to a finite number matches no rows (under `or`, other conditions still can). A blank value never gets here, because the node leaves a condition with a blank value out. A date column compares against a serial; date text is not parsed.
+6. On a string column, `eq`/`neq` compare folded text unless `matchCase`; `lt`/`lte`/`gt`/`gte` compare by code-point order without folding.
+7. On a number or date column, the cell is compared numerically with the value read by `decimal_from_text` (`value_kinds.rs`), the reading "Reads as a number" names. A value that does not parse to a finite number matches no rows (under `or`, other conditions still can). A blank value never gets here, because the node leaves a condition with a blank value out. A date column reads date text as a date, and a date the text leaves ambiguous is an error (`filter_value_to_number`).
 8. On a logical column, the cell is 1 or 0 and the value goes through `logical_or_type_error` (`value_kinds.rs`: `TRUE`/`FALSE` in any case, or any number `decimal_from_text` reads, non-zero being true; other text is `#TYPE!` naming it), so `eq 12` matches TRUE rows. A NaN or blank cell in a logical column matches no op, `neq` included.
 
 **The Frame Filter node.**
@@ -700,19 +700,19 @@ Tests: `frameVerbs.test.ts`: error cells in `filter` and `filterMulti`, the text
 | `count` | Count of non-null cells (errors and `NaN` count) | 0 | number | no |
 | `sum` | Sum | 0 | number | yes |
 | `avg` | Mean | null | number | yes |
-| `min`, `max` | Minimum, maximum; over a text column, the first and last text in code-unit order | null | the source type (a date stays a date; a logical returns TRUE/FALSE; text stays text) | yes |
-| `product` | Product | 1 | number | no |
+| `min`, `max` | Minimum, maximum; over a text column, the first and last text in code-point order | null | the source type (a date stays a date; a logical returns TRUE/FALSE; text stays text) | yes |
+| `product` | Product | 1 | number | no (a gap: [[C25]] firstClassUnits asks for the unit's power) |
 | `median` | Middle value; an even count averages the middle pair `(lo + hi) / 2` | null | number | yes |
 | `mode` | Most frequent value, ties to the first occurrence | null | number | yes |
-| `stdev`, `var` | Sample (n − 1); null under two points | null | number | no |
-| `stdevp`, `varp` | Population (n); 0 for one point | null | number | no |
+| `stdev`, `var` | Sample (n − 1); null under two points | null | number | stdev keeps it, var squares it |
+| `stdevp`, `varp` | Population (n); 0 for one point | null | number | stdevp keeps it, varp squares it |
 | `percentof` | null (it needs a total set; only Pivot computes it) | null | number | no |
 
 What a group's cells do, checked in this order:
 
 1. **Errors.** An error cell anywhere in the group makes the result that error (the first in row order), `count` aside.
 2. **Text.** Every op but `count` reads only numeric cells, logical cells as 1/0. Non-empty text in a group answers what the op's formula answers over the same cells: `#VALUE!` for `sum`, `avg`, `product` and the spreads, `#TYPE!` for `min`, `max` and `median`, with the formula's message (`text_refused`, the formula's own `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl). `mode` leaves text out, as MODE.SNGL does, and so does Pivot's `percentof` (`sum_group`).
-3. **Text columns.** The exception is `min` and `max` over a text column ([[C24]] arraySemantics): they compare the group's cells as text by code unit ([[C59]] byteStringOrder), the order Sort uses, so the comparison is case-sensitive and a number stored as text orders as text (`"10"` before `"9"`). A column mixing numbers and text is already a text column (`typedColumn`), so it follows the same rule. Blanks and empty strings are skipped, and a group with nothing else is blank. The caller passes the column type, since the cells alone cannot tell a text column from a number column holding one stray string.
+3. **Text columns.** The exception is `min` and `max` over a text column ([[C24]] arraySemantics): they compare the group's cells as text by code point ([[C59]] byteStringOrder), the order Sort uses, so the comparison is case-sensitive and a number stored as text orders as text (`"10"` before `"9"`). A column mixing numbers and text is already a text column (`typedColumn`), so it follows the same rule. Blanks and empty strings are skipped, and a group with nothing else is blank. The caller passes the column type, since the cells alone cannot tell a text column from a number column holding one stray string.
 4. **The non-finite guard.** A `NaN` input makes the group `#DOMAIN!`, checked before aggregating because a `NaN` inside a reduce gives an order-dependent answer. A `NaN` result is `#DOMAIN!`; an infinite result from all-finite inputs is `#OVERFLOW!`; an infinite result when an input was infinite passes. The guard lives inside `aggregate_group`, so pivot's re-aggregating totals get it too.
 5. **Unknown op.** An op name outside the list is `#NAME?` (`Unknown aggregation "<op>"`) for the whole verb, raised when the core first aggregates a group with numeric cells.
 
@@ -722,12 +722,12 @@ Variance is the sequential two-pass form (sum, mean, sum of squared deviations) 
 
 - `min`, `max`, `avg`, `median` and `mode` answer a Date column (`AggOp::keeps_dates`);
 - the spreads answer a number of days, and `count` a count;
-- whatever refuses a reading (`sum`, `product`, `percentof`; Window's running, rolling and group sums, `share` and `pct_change`) is `#TYPE!` in every cell (`dates_plan`), never a total of serials. Cast to Number first for the serials. The SUMIFS card refuses a SUMIFS of dates the same way.
+- whatever refuses a reading (`sum`, `product`, `percentof`; Window's running, rolling and group sums, `share` and `pct_change`) is `#POINT!` in every cell (`dates_plan`, [[E20]] pointError), never a total of serials. Cast to Number first for the serials. The SUMIFS card refuses a SUMIFS of dates the same way.
 
 **Readings on an offset scale** (a °C or °F column) answer as a formula does ([[C25]] firstClassUnits, [[unit-flow]]); the core holds both the cells' rule and the unit's (`agg_unit_plan`, `agg_unit`):
 
-- `sum`, `product` and `percentof` are `#UNIT!` in every group, since the op, not a cell, is at fault, and the column carries no unit;
-- `stdev` and `stdevp` are a delta in kelvin and `var` and `varp` a squared one: the value scales by the unit's scale per power (5/9 for °F) and the column unit is the bare temperature dimension;
+- `sum`, `product` and `percentof` are `#POINT!` in every group ([[E20]] pointError), since the op, not a cell, is at fault, and the column carries no unit;
+- `stdev` and `stdevp` are a delta in kelvin and `var` and `varp` a squared one (today; [[C25]] firstClassUnits asks for Δ°C or Δ°F, `backlog.md` § Leaves the code breaks): the value scales by the unit's scale per power (5/9 for °F) and the column unit is the bare temperature dimension;
 - `count` is plain;
 - the rest stay readings in the column's unit.
 
@@ -804,7 +804,7 @@ Tests: `frameVerbs.test.ts`: the id column's unit and a shared value unit.
 
 - **Columns:** one key column per row field (names through `makeHeaders`), then one body column per column slot and value.
 - **Key cells:** a leaf shows its tuple; a subtotal shows its prefix, `Total` in the next field, and blanks after; the grand row shows `Grand Total` in the first key column. A key column that receives a `Total` or `Grand Total` marker becomes a string column, its other cells formatted as display text (`formatFrameCell`: dates as `DD-MMM-YYYY`, logicals as `TRUE`/`FALSE`).
-- **Body headers:** the column tuple's values joined with ` | `, each converted with `String()`, so a date shows its serial and a blank shows `null`. The grand total's column is headed `Grand Total`, and a subtotal's is its prefix plus `Total`. With more than one value, ` | <value header>` follows. With no column fields and one value, the header is just the value's header. Body headers go through `makeHeaders`. A summarized value is headed by its caption, `Sum of Cost`, `Count of Projected Year`, `Average of Cost` (`agg_caption`, the Pivot view's `FUNC_CAPTION` words), as the Pivot view heads it: a group's total is not one row's Cost, and a count of years is not a year, so a chart or a lookup downstream never reads a summary as the field it summarized (author 2026-11-13). A calculated field keeps the name it was given. The layout kept for the Pivot view keeps the field names, which it captions itself. GROUPBY's totals run through this pivot but head the value column with the column's own name, as Excel's GROUPBY and the totals-free GROUPBY do. Tests: `pivot_value_names.rs` (core).
+- **Body headers:** the column tuple's values joined with ` | `, each as its key's text, so a date shows as a date in its column's format (`key_text`, [[C137]] datesNeverSerials) and a blank shows `null`. The grand total's column is headed `Grand Total`, and a subtotal's is its prefix plus `Total`. With more than one value, ` | <value header>` follows. With no column fields and one value, the header is just the value's header. Body headers go through `makeHeaders`. A summarized value is headed by its caption, `Sum of Cost`, `Count of Projected Year`, `Average of Cost` (`agg_caption`, the Pivot view's `FUNC_CAPTION` words), as the Pivot view heads it: a group's total is not one row's Cost, and a count of years is not a year, so a chart or a lookup downstream never reads a summary as the field it summarized (author 2026-11-13). A calculated field keeps the name it was given. The layout kept for the Pivot view keeps the field names, which it captions itself. GROUPBY's totals run through this pivot but head the value column with the column's own name, as Excel's GROUPBY and the totals-free GROUPBY do. Tests: `pivot_value_names.rs` (core).
 - **Body types:** number, except a `min` or `max` over a text value column, which is a string column ([[C24]] arraySemantics).
 - **Units and formats:** each body column carries the unit its value field's aggregate takes (as groupBy's, above) and no format; the key columns carry neither. The layout's Details columns take their source columns' formats ([[table-popup#The Pivot view]]).
 
@@ -822,7 +822,7 @@ Tests: `frameVerbs.test.ts`: the id column's unit and a shared value unit.
 - **Missing fields:** it skips a saved field whose column the input lacks, keeping it saved so it counts again when the column comes back (Configure Fields marks it).
 - **The layout** rides on the frame it answers (the Pivot view reads it).
 - **Totals are the view's** ([[table-popup#The Pivot view]]; author 2026-11-11). The card's Frame is the leaf rows by the leaf columns: no subtotal or grand total row, and no subtotal or grand total column, so a column of it sums to its own total and a chart of it has no Grand Total bar. `rowTotalDepth` and `colTotalDepth` (Configure Fields, the ribbon) set what the Pivot view, a Dashboard box and a Report draw; the totals ride on the layout as `totals` (each total row's cells across every view column, each total column's cells down every view row, by place), and `pivotAddress` reads a view place from them or from the Frame (`split_pivot_totals` in `frame_verbs.rs`; `pivotLayout.ts`). The row keys of the Frame keep their columns' types and formats, where the full pivot turns a key column to text to hold "Total". **Export totals** (`exportTotals`, off by default, a checkbox in Configure Fields) adds two outputs: **Row Totals**, a row per leaf row with the row keys, then each total column (the grand total and the column subtotals); and **Column Totals**, the column headers turned into rows, a row per leaf column item with its column keys (and its value's caption under `Value` where there are several, `Sum of Sales`, a calculated field's name), then a column per total row, headed as the row reads (`East | Total`, `Grand Total`). The corner cells, where a total row meets a total column, are in neither; the view draws them. Turning it off drops the two outputs' cables first.
-- **An exception to card and formula agreeing** (author 2026-11-11: "for such a complex surface it's ok"): `PIVOTBY()` in a formula answers Excel's spill, totals among its rows and columns, while the card's Frame leaves them out. Everything else about the pivot is the same body (`pivot_frame_calc`).
+- **In a formula** `PIVOTBY()` is `#TYPE!`: Frames stay out of formulas ([[C15]] matricesInFormulas), so the card is the pivot. Should a formula PIVOTBY come back, answering Excel's spill with its totals among the rows and columns while the card's Frame leaves them out is an accepted difference between the two (author 2026-11-11).
 - **Field lists:** its Rows, Columns and Values are list literals written by `listLiteralText` beside the list-literal reader (`listLiterals.ts`) and read by `csvList`, so a field name holding a comma or a quote survives. Configure Fields signals the graph changed on every edit (`notifyGraphChanged`), saving it whether or not a pass runs.
 - **Dragging fields** in Configure Fields (`PivotEditorPopup.tsx`) is HTML5 drag and drop: each chip's `dragstart` puts the field's name on the drag (Firefox starts none without data), and the desktop window turns Tauri's native drop handler off (`dragDropEnabled: false`, `tauri.conf.json`), without which Windows' webview delivers no HTML5 drag events. Solenoid reads no dropped file paths, so the handler had no use.
 - **Value exclusions:** its per-field exclusions (keys formed by `pivot_cell_key` in `nodes/backend_verbs.rs`: blank as `""`, an error as its code, a logical as `TRUE`/`FALSE`, anything else `String()`) are combined with the wired logical mask into `filter`, so excluded rows drop before the pivot aggregates.
@@ -868,7 +868,7 @@ Tests:
 | `first`, `last` | The partition's first or last value in order, on every row |
 
 - **Output type:** `lag`, `lead`, `first` and `last` take the value column's type; everything else is number.
-- **Units:** the unit is kept for the cumulative, lag, lead, diff, rolling, group sum/avg/min/max, first and last functions, and not for a rank or a count. Over readings on an offset scale (as on groupBy), `cumsum`, `rolling_sum`, `group_sum`, `share` and `pct_change` are `#UNIT!` in every row, and `diff` is a delta in kelvin.
+- **Units:** the unit is kept for the cumulative, lag, lead, diff, rolling, group sum/avg/min/max, first and last functions, and not for a rank or a count. Over readings on an offset scale (as on groupBy), `cumsum`, `rolling_sum`, `group_sum`, `share` and `pct_change` are `#POINT!` in every row, and `diff` is a delta in kelvin (Δ°C or Δ°F owed, as on groupBy).
 - **The card:** Window always sends `orderDir: "asc"`, derives `as` from the function label and Value column when the name is blank, sends `n` only for the functions that read it, and passes through when a value-reading function has no Value column. A Cube input stays a Cube: `window_cube` (below) appends the column, and the output socket adopts the input's rank.
 
 Tests:
@@ -1072,7 +1072,7 @@ Tests: `frameVerbs.test.ts`: split and add index, merge, the two header tools, d
 The XLookup card finds a row in a Frame or a Cube. A Frame is converted with `frameToCube` first, so one path serves both.
 
 - **Input.** `xlookup` (`nodes/frames.rs`) normalizes the card's input: a Cube or Frame passes, and a matrix becomes a Frame by rows. The Table input skips rank widening (`noWidenInputs`), so a wired Frame keeps its column types (a date column still matches an ISO lookup) and a scalar or bare list reaches the card's shape guard, which answers `#VALUE!` pointing at Build Frame instead of a silent widen. As fallbacks behind that guard, a flat list becomes a one-row Frame and a scalar a 1×1 Frame.
-- **Output type.** The Table input adopts what is wired and the output follows (`passthrough`, `project`): a named Return column on a Frame of known shape types the output as that column's family on the combo rung, so a date column's cell shows as a date, not its serial ([[C44]] dateSerials); a blank Return with an unwired Lookup is a one-row Frame or Cube; anything else stays `trueany`.
+- **Output type.** The Table input adopts what is wired and the output follows (`passthrough`, `project`): a named Return column on a Frame of known shape types the output as that column's family on the combo rung, so a date column's cell shows as a date, not its serial ([[C137]] datesNeverSerials); a blank Return with an unwired Lookup is a one-row Frame or Cube; anything else stays `trueany`.
 
 **Across.** The card's direction (`direction`, Rows or Columns, saved) chooses which way it reads the table, Excel's XLOOKUP over a row instead of a column.
 
@@ -1456,7 +1456,7 @@ Tests: the cards' frozen answers (`fixtures/core/nodes/KMeansNode`, `PcaNode`, `
 
 - Every column: `count` (present cells, errors included), `blank`, `error` (the error cells among `count`) and `distinct` (distinct present non-error values, type-aware, so `1` and `"1"` differ).
 - A number column adds `mean`, `std` (sample), `min`, the quartiles `q25`, `median`, `q75` (PERCENTILE.INC, pandas' linear method) and `max`, over its finite numbers.
-- A date column adds only `min` and `max`, as serials.
+- A date column adds only `min` and `max`, as dates in the column's format.
 - Other columns leave the statistics blank.
 
 `describeFrame(f)` returns one row per input column: `column`, `type`, `count`, `blank`, `distinct`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`.
