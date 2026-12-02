@@ -7,50 +7,42 @@ tags: [spec, canvas]
 
 # Spec: Group Expand Push
 
-Serves [[A1]] visualGraphCalculator. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[A1]] visualGraphCalculator. This spec defines how expanding a collapsed group pushes neighboring cards aside and restores them on collapse, how LayoutFx passes enforce the canvas no-overlap rule, how groups map onto React Flow sub-flows, and how group membership changes.
 
-A collapsed group draws as a small card. Expanding it back to full size would cover whatever sits nearby, so the expansion pushes those neighbors just far enough aside, remembers each push, and slides them back exactly when the group collapses again. A neighbor the user has moved since the push stays where the user put it. This spec covers that push, how groups map onto React Flow, and the rules for who is a member of a group.
+A collapsed group renders as a compact card. Expanding it back to full size would otherwise cover nearby cards, so the expansion pushes neighboring items just far enough aside, records each displacement in memory, and returns them to their previous positions when the group collapses again. Any neighbor moved manually by the user after the push remains where the user placed it.
 
 ## The world the push works on
 
-The push runs over plain boxes, with no editor or DOM, so the core (`computeExpandPush` and `separateAll` in `groupPushCore.ts`) is pure. `groupPush.ts` builds the boxes and applies the result.
+- **Files:** The pure layout core (`computeExpandPush` and `separateAll`) is implemented in `groupPushCore.ts` over plain bounding boxes with no editor or DOM dependency. `groupPush.ts` builds the box snapshot from the live graph and applies the resulting displacements.
+- **Movable boxes:** Movable entities are every group plus every loose node (any node that is neither a group member nor a docked Format Controller).
+- **Loose node boxes:** Because a docked Format Controller (FC) has no independent box, a loose node's box extends over its docked FCs by FC width plus 8 px—rightward for an output-docked FC and leftward for an input-docked FC.
+- **Expanded group boxes:** An expanded group uses its stored dimensions, which match its rendered size immediately (whereas React Flow's measured size lags a resize by one frame).
+  - The group box expands further to cover any FC docked to a member that protrudes past the group edge (such as an input FC on a member near the left padding), because that FC moves with the member.
+  - When such a group expands, its collapsed card reference widens to the same top-left corner so the right and bottom seams stay aligned with the card's original edges.
+- **Collapsed group boxes:** A collapsed group uses its compact card size, because its members and their FCs are hidden.
+- **Coupled movement:** Moving a group moves all of its members and every FC docked to those members; moving a loose node moves every FC docked to it.
+- **Shared box state:** Every pass reads and mutates the same in-memory box map, and the cumulative displacements apply once at the end, because `view.moveNode` is asynchronous and DOM positions would be stale between passes.
+- **Setting gate:** The expand push runs only when the `groupPush` setting ("Auto-arrange groups on expand") is enabled. Currently, disabling `groupPush` also skips the No-Overlap Pass on expand, which violates the LayoutFx no-overlap invariant ([[#LayoutFx]]); running the No-Overlap Pass even when the setting is off is tracked in `docs/backlog.md` § Canvas and chrome.
 
-- **Movable boxes** are every group plus every loose node: a node that is in no group and is not a docked Format Controller (FC).
-- **A loose node's box** reaches over its docked FCs (FC width plus 8), rightward for an FC docked to an output and leftward for one docked to an input, because a docked FC has no box of its own.
-- **An expanded group** is read at its stored size, which is exactly the size it renders at; React Flow's measure lags a resize by a frame.
-  - Its box then reaches over any FC docked to a member that hangs past its edge (an input FC on a member at the left pad does), since that FC rides the member.
-  - When such a group expands, its collapsed card is widened to the same top-left corner, so the right and bottom seams stay where the card's were.
-- **A collapsed group** is read at its card size; its members' FCs are hidden with them.
-- **What moves together.** A group moves with its members and with every FC docked to one of them; a loose node moves with any FC docked to it.
-- **One set of boxes.** All passes read and write the same in-memory boxes, and the totals are applied once at the end, because `view.moveNode` is async and the DOM would show stale positions between passes.
-
-The push runs only while the `groupPush` setting ("Auto-arrange groups on expand") is on. Turning it off also skips the No-Overlap Pass on expand, which the no-overlap rule ([[#LayoutFx]]) doesn't allow; the pass should run with the setting off too (`docs/backlog.md` § Canvas and chrome).
-
-Tests: `pushWorldDockedFc.test.ts`: a neighbor under a host's docked FC, on either side, is separated from it, and so is a neighbor under a member's FC that hangs past an open group's edge.
+Tests: `pushWorldDockedFc.test.ts` verifies that a neighbor underneath a host's docked FC on either side is separated, and that a neighbor underneath a member's protruding FC on an open group is also separated.
 
 ## The push, per expanding group
 
-When several groups expand at once, they are processed in order of `x + y` of their boxes (top-left first), each against the boxes as earlier groups left them.
+When multiple groups expand together, they process in ascending `x + y` order (top-left first), with each group operating against the box positions produced by earlier groups in the batch.
 
-For one group, the expanded box starts at the group's position with its full size; the collapsed card is the same corner with the card's size. The right and bottom edges of the card are the "seams" the expansion grows from.
+For each expanding group, the expanded box starts at the group's top-left corner at full size, and the collapsed card occupies that same corner at card size. The card's right and bottom edges act as the seams from which the expansion grows.
 
-**Satellites.** A loose node wired to the group's members is a satellite:
-
-- **Its side.** Count its cables into members (upstream) and out of members (downstream). The larger count decides its side: upstream nodes are feeders, downstream nodes are consumers.
-- **A tie.** A node with equal counts has no side and is not a satellite.
-- **Its target height** is the mean vertical center of the members it is wired to, in world coordinates, corrected by however far this group has already moved within the batch, since members move physically only when the batch applies.
-
-**Anchors.** For every other box, its anchors are the centers of the entities its cables lead to:
-
-- each cable end resolves to a push entity: a member becomes its group, a docked FC becomes its host;
-- satellites and groups get no anchors, so a group always clears by geometry, never toward its cables: a group chasing its connections would pile interconnected groups onto one spot when several expand at once.
-
-**Exempt boxes.** These are never moved by the steps below:
-
-- a position-locked group ([[auto-arrange-tidy#Position-locked groups]]);
-- a box that already overlaps the collapsed card (the user parked it there).
-
-Pairs of boxes that already overlap each other before the push are recorded as baseline pairs, and the cascade never tries to separate them: both may still be cleared, and their offset may close up, but neither moves further than one clearing distance. The backstop below separates all of these anyway.
+- **Satellites:** A loose node wired to any member of the expanding group is classified as a satellite based on its cable counts:
+  - Counting cables entering the group's members (upstream) versus leaving them (downstream) determines the satellite's side: strictly more upstream cables make it a feeder, and strictly more downstream cables make it a consumer.
+  - A node with equal upstream and downstream cable counts has no dominant side and is not treated as a satellite.
+  - A satellite's target height is the mean vertical center of the members it connects to in world coordinates, adjusted by any displacement the group has already accumulated in the current batch (since member coordinates update only when the batch applies).
+- **Anchors:** Every non-satellite loose box computes anchor points from the centers of the push entities its cables connect to:
+  - Each cable endpoint resolves to a push entity by mapping group members to their group and docked FCs to their host node.
+  - Satellites and groups receive no anchors, ensuring groups clear purely by geometry rather than moving toward connected items and piling interconnected groups onto one spot during batch expansion.
+- **Exempt boxes:** Two kinds of boxes are never moved by the per-group push steps:
+  - Position-locked groups ([[auto-arrange-tidy#Position-locked groups]]).
+  - Boxes that already overlapped the collapsed card before expansion (placed there deliberately by the user).
+- **Baseline pairs:** Pairs of boxes that already overlap each other before the push are recorded as baseline pairs. The cascade step never separates baseline pairs—both boxes may still clear the expanding group and their offset may shrink, but neither moves farther than a single clearing distance—leaving full separation to the final No-Overlap Pass.
 
 ```mermaid
 flowchart TD
@@ -61,60 +53,56 @@ flowchart TD
     casc --> next["the next expanding group (top-left first),<br>then: standoff clusters as blocks,<br>a Standoff Solve, the No-Overlap Pass"]
 ```
 
-The steps, in order:
+The four push steps execute in order:
 
-1. **Rails.** Each satellite that the expanded box would touch is placed on its dataflow side.
-   - Feeders go just left of the box and consumers just right of it, each `PUSH_GAP` (28) clear of the edge and vertically centered on its target height, clamped within the box's vertical span.
-   - A consumer that is already right of the group and would clear rightward is left for step 2 (cleared, not re-placed).
-   - Satellites on the same side are then stacked downward in y order, `RAIL_STACK_GAP` (12) apart.
-   - A satellite the expansion doesn't touch stays put.
-2. **Clear.** Every other box that the expanded box covers moves just past an edge plus `PUSH_GAP`. Only covered boxes move; free space is expanded into without moving anything.
-   - A box with anchors tries all four directions (right, down, left, up) and takes the one with the smallest score: mean distance from its new center to its anchors plus 0.5 times the length of the move. A node wired to something on the left therefore hops left out of the way.
-   - A box without anchors moves right if its center is past the right seam and it overlaps the box vertically, down if its center is below the bottom seam and it overlaps horizontally. If both apply, it takes the axis along which its center is farther from the card's center. If neither applies, it waits for step 3.
-3. **Residual clear.** Any box, satellites included, still overlapping the expanded box after steps 1 and 2 adds the cheaper of a move right or a move down to clear it plus `PUSH_GAP`.
-4. **Cascade.** Each moved box, in order of its original `x + y`, pushes any box it now lands on just clear of itself (plus `PUSH_GAP`) along its main direction of travel.
-   - It pushes only boxes that started ahead of it on that axis, and never exempt boxes or baseline pairs.
-   - Each pushed box then cascades in turn.
-   - A band of cleared boxes therefore restacks in its original order instead of flattening or reversing.
+1. **Rails:** Each satellite touched by the expanded box moves onto its dataflow side.
+   - Feeders move left of the expanded box and consumers move right of it, separated by `PUSH_GAP` (28 px) and vertically centered on their target height (clamped within the expanded box's vertical span).
+   - A consumer already positioned to the right of the group that would clear rightward is deferred to step 2 so it clears cleanly without changing rows.
+   - Multiple satellites on the same side stack downward in ascending y order separated by `RAIL_STACK_GAP` (12 px).
+   - Satellites not touched by the expanded box remain in place.
+2. **Clear:** Every remaining box overlapped by the expanded box moves past an edge plus `PUSH_GAP`; untouched boxes remain in place when the group expands into free space.
+   - A box with anchors evaluates all four directions (right, down, left, up) and chooses the direction minimizing the mean distance from its new center to its anchors plus `0.5` times the move distance, allowing a node wired to the left to move left out of the way.
+   - A box without anchors moves right if its center is past the right seam and it overlaps vertically, or down if its center is below the bottom seam and it overlaps horizontally. When both conditions hold, it moves along the axis where its center is farther from the collapsed card's center; when neither holds, it waits for step 3.
+3. **Residual clear:** Any box (including satellites) still overlapping the expanded box after steps 1 and 2 takes the shorter of a rightward or downward move to clear the box by `PUSH_GAP`.
+4. **Cascade:** Each moved box, processed in ascending order of its original `x + y`, pushes any box it now overlaps clear by `PUSH_GAP` along its primary direction of travel.
+   - A cascading box pushes only boxes that started ahead of it along that axis and never moves exempt boxes or splits baseline pairs.
+   - Every box displaced by the cascade cascades recursively, preserving the original ordering of a displaced band rather than flattening or reversing it.
 
 Tests:
 
-- `groupPushCore.test.ts`, on plain boxes: the clear (just past the edge, the short way out of a deep overlap, a corner neighbor by its dominant axis, never left or up without anchors, free space taken without moving anything, parked boxes exempt), the rails (feeders left, consumers right, a consumer already right kept on its row, an untouched satellite left alone, two on one side stacked), the cascade (in the direction of travel, the original order kept, no cascade onto an out-of-band neighbor, baseline pairs not pried apart), the anchors (left, up and right hops, untouched boxes, a satellite keeping its rail), and no growth moving nothing.
-- `layoutInvariants.test.ts`: `computeExpandPush` stays finite over random fixtures.
+- `groupPushCore.test.ts` verifies clearing on plain boxes (clearing past edges, shortest exit from deep overlap, corner dominant axis, no left/up moves without anchors, expanding into free space without moving neighbors, exempt parked boxes), rails (feeders left, consumers right, consumers already to the right keeping their row, untouched satellites unchanged, vertical stacking), cascading (following direction of travel, preserving original order, skipping out-of-band neighbors, respecting baseline pairs), anchors (left, up, and right clearing, untouched boxes, satellites staying on rails), and zero movement when a group does not grow.
+- `layoutInvariants.test.ts` verifies that `computeExpandPush` always produces finite coordinates across randomized fixtures.
 
 ## After all groups: the Standoff Solve and the No-Overlap Pass
 
-Three more passes run over the same boxes, after every expanding group has had its push:
+After all expanding groups complete their per-group steps, three canvas-wide passes run on the same box map:
 
-1. **Standoff clusters move as one block** ([[standoffs]]). For each cluster of boxes joined by standoffs, every member except a locked group takes the largest displacement any member received, and the cluster's contributing groups become the union of its members'. A lone push is therefore not pulled partway back.
-2. **Standoff Solve.** `solveStandoffs` runs with `forceLock` over the clusters this expansion touched (`standoffsTouching`: those holding an expanding group or a moved box), with the expanding groups and any position-locked group pinned. An unrelated cluster keeps its slant. Its corrections are added to the same totals, credited to every expanding group.
-3. **No-Overlap Pass** ([[#LayoutFx]]). `separateAll` removes every overlap left among the boxes, with no exemptions: an overlap the user made before the expand is separated too.
-   - Each standoff cluster moves as one unit, so it can't tear, but only its members' own boxes collide: a card sitting between a group and its standoff partner, touching neither, stays put.
-   - Locked groups are fixed; the expanding groups are preferred, so they hold still while a partner can yield.
-   - Its moves are credited to every expanding group.
+1. **Rigid standoff cluster propagation:** For each cluster of boxes connected by standoffs ([[standoffs]]), every non-locked member adopts the largest displacement received by any member of the cluster, and the cluster's contributing group set becomes the union of all members' contributing groups. This prevents a subsequent standoff solve from pulling a single pushed item halfway back.
+2. **Standoff Solve:** `solveStandoffs` runs with `forceLock` over all clusters touched by the expansion (`standoffsTouching`: clusters containing any expanding group or moved box), pinning expanding groups and position-locked groups while leaving unrelated unlocked clusters at their existing slant. Corrections are added to the cumulative displacements and credited to all expanding groups.
+3. **No-Overlap Pass:** `separateAll` removes every remaining overlap across the canvas with no exemptions, separating even pre-existing user overlaps ([[#LayoutFx]]).
+   - Each standoff cluster translates as a single rigid unit so bands never tear, while collision checks test only individual member boxes (so an unrelated card located between two standoff partners stays unmoved).
+   - Position-locked groups are fixed, and expanding groups are preferred so non-expanding neighbors yield first.
+   - All displacements from this pass are credited to every expanding group.
 
-How `separateAll` places the boxes:
+How `separateAll` resolves overlaps:
 
-- **Two passes.** It runs its placement pass (`separateUnits`) twice. The first pass pins the fixed and the preferred units; the second pins only the fixed ones, clearing any overlap the first had to leave between two pinned units.
-- **The order.** The pass places the boxes one at a time, pinned ones first, then the rest from the top-left (by `x + y`).
-- **A pinned box** stays where it is.
-- **Every other box**, while it overlaps one already placed, moves right or down, whichever is cheaper, to clear the placed box it overlaps most by `PUSH_GAP`.
-- **What follows.** The top-left box keeps its anchor corner, a pinned box's partner yields (even when the free box is the top-left one), and two pinned boxes are left alone. Afterwards only two fixed units can still overlap.
-- **Cost.** Moves only ever go right or down, so it always finishes, and a few hundred boxes take milliseconds.
+- **Two passes:** `separateAll` invokes `separateUnits` twice—first pinning both fixed and preferred units, and second pinning only fixed units to resolve any overlap left between two pinned units in the first pass.
+- **Placement order:** Each pass places pinned units first, followed by remaining units in ascending `x + y` order (top-left first).
+- **Pinned units:** Pinned boxes stay at their current coordinates.
+- **Unpinned units:** While an unpinned box overlaps any already-placed box, it shifts right or down (whichever distance is shorter) to clear the most deeply overlapped placed box by `PUSH_GAP`.
+- **Properties:** The top-left anchor keeps its corner, free partners yield to pinned units (even when the free partner is further top-left), and only two fixed units can still overlap afterward. Because boxes move only right or down, termination is guaranteed and hundreds of boxes resolve in milliseconds.
 
 Tests:
 
-- `groupPushCore.test.ts`: `separateAll` on coincident boxes and a packed grid, only right or down, no move without an overlap, a pinned box holding while its partner yields, two pinned boxes left overlapping, and a standoff cluster moving whole while a box between its members stays put.
-- `layoutInvariants.test.ts`: randomized boxes and every op's final pass leave no overlap.
+- `groupPushCore.test.ts` verifies `separateAll` on coincident boxes and packed grids, right/down-only movement, zero movement when non-overlapping, free partners yielding to pinned boxes, two pinned boxes remaining overlapping, and standoff clusters moving intact without disturbing a card located between their members.
+- `layoutInvariants.test.ts` verifies zero remaining overlaps across randomized boxes and after every layout operation's final pass.
 
 ## LayoutFx
 
-A **LayoutFx** is a process that moves cards the user didn't move: Tidy, Cleanup, Align, Distribute, the group Expand Push, the Collapse Restore, Autofit and a card opening ("Fx" names a process, keeping it apart from the graph's items). No LayoutFx leaves two nodes or groups overlapping anywhere on the canvas. Every LayoutFx ends the same way:
+A **LayoutFx** is any automated process that moves cards the user did not manually drag: Tidy, Cleanup, Align, Distribute, Group Expand Push, Collapse Restore, Autofit, and expanding a card's body chevron ("Fx" distinguishes processes from graph items). No LayoutFx may leave two nodes or groups overlapping anywhere on the canvas, and no LayoutFx may move a position-locked group ([[auto-arrange-tidy#Position-locked groups]]). Every LayoutFx terminates with the same two steps:
 
-1. a `forceLock` Standoff Solve of what it moved ([[standoffs]]);
-2. the No-Overlap Pass, which pulls apart anything that overlaps.
-
-None moves a position-locked group ([[auto-arrange-tidy#Position-locked groups]]).
+1. A `forceLock` Standoff Solve scoped to the items it moved ([[standoffs]]).
+2. The No-Overlap Pass to separate any remaining overlaps.
 
 ```mermaid
 flowchart LR
@@ -124,129 +112,117 @@ flowchart LR
     user["the user's moves: a drag,<br>a nudge, paste"] --> stay["stay where they're put"]
 ```
 
-What is not a LayoutFx, and what is:
+Classification of canvas operations:
 
-- **A drag** is the user's own move: it puts cards where the user put them, and no No-Overlap Pass follows it.
-- **A paste** is an explicit exception: it lands at the pointer plus a small offset and may cover a card, since where the user pastes is where they want it.
-- **Align, Distribute, and a card whose body chevron expands,** are LayoutFx and end with the No-Overlap Pass, the cards just placed or opened holding still where they can (`selectionOps.ts`: `settle`, `cardsExpanded`). Inside an open group that holds one of those cards the same pass runs over its members first (`settleMemberOverlaps`, `groupLogic.ts`), and the group's box grows over a member pushed past an edge, keeping the edges nothing passed; the top-level pass then separates the grown group from its neighbors (`groupMemberOverlaps.test.ts`).
-- **A card that grows with its live content** (a Display showing a longer value, a list that gains rows) pushes nothing, since that can happen on any recalculation. It can cover a neighbor until the next LayoutFx's No-Overlap Pass separates them, which measures the grown card.
-- **Content that overflows a constant-size body** ([[resizable-content-nodes]]) is never counted at all, since the pass reads the card's box.
+- **Manual drags:** Dragging is a direct user move; cards remain where dropped and do not trigger the No-Overlap Pass.
+- **Paste:** Pasting is an intentional exception; pasted cards land at the pointer plus a small offset and may overlap existing cards.
+- **Align, Distribute, and card chevron expansion:** All three are LayoutFx operations ending in the No-Overlap Pass while preferring the newly placed or expanded cards (`settle` and `cardsExpanded` in `selectionOps.ts`). When an affected card belongs to an open group, `settleMemberOverlaps` (`groupLogic.ts`) runs the pass on that group's members first and grows only the group edges crossed by displaced members before the top-level pass separates the grown group from its neighbors (`groupMemberOverlaps.test.ts`).
+- **Live content growth:** A card that grows dynamically during recalculation (such as a Display showing a longer value or a list gaining rows) pushes nothing immediately; any resulting overlap clears on the next LayoutFx's No-Overlap Pass, which measures the grown card.
+- **Constant-body overflow:** Content overflowing a constant-size body ([[resizable-content-nodes]]) is never counted in overlap checks because the pass reads the card's body box.
 
-Tests: `groupPushRecords.test.ts`, no layout op leaves an overlap: an expand separates an overlap the user made far from the group, an expand never moves a locked group, and a collapse separates a restore that lands on a card placed while the group was open.
+Tests: `groupPushRecords.test.ts` verifies that layout operations never leave overlaps, including separating pre-existing overlaps distant from an expanding group, keeping locked groups stationary on expand, and separating a collapsed-group restore that lands on a card added while the group was open.
 
 ## Records and restore
 
-Each moved box gets a push record in memory (never saved; a reload keeps everything where it is). A record holds:
+Each displaced box receives an in-memory push record (never persisted; reloading keeps current positions). Every record stores:
 
-- the position before the first push;
-- the position the latest push left it at;
-- `dueTo`, the set of groups whose expansion moved it.
+- The box's position before the first push.
+- The position where the most recent push placed the box.
+- `dueTo`, the set of expanding groups responsible for moving it.
 
-What happens to a record:
+Record lifecycle:
 
-- **Merging.** When a later expansion moves the same box again, the push merges into the existing record only if the box is still within `EPS` (2px) of where the last push left it. A merge keeps the original position, plus whatever nudged the box since the last push, and adds to `dueTo`. Otherwise the old record is void, because something moved the box in between (Tidy, Cleanup, align or distribute move boxes without a drag), and a fresh record starts from the current position.
-- **Restore.** After a collapse, and when a group is deleted, `restoreSettledPushes` checks every record whose contributing groups are all collapsed or deleted.
-  - If the box is still within `EPS` of where the push left it, it slides back by what the pushes moved it: to its original position when nothing else moved it, and keeping a nudge within `EPS` (a Tidy's pixel) when something did, so a collapse and expand cycle never walks a box away from the cards around it.
-  - If not, it stays put. Manual moves win.
-  - Either way the record is dropped.
-- **Invalidation.** Dragging a node or group ends in RF's `onNodeDragStop`, which drops every record for the dragged item and every record that item's expansion caused (`groupPushStore.invalidateGroup`). A click never starts an RF drag, so only a real move invalidates.
+- **Merging:** When a subsequent expansion moves the same box again, the push merges into the existing record only if the box is still within `EPS` (2 px) of where the previous push left it. Merging preserves the original baseline (adjusted by any tiny nudge within `EPS`) and unions the new groups into `dueTo`. If the box moved farther than `EPS` in the meantime (for example via Tidy, Cleanup, Align, or Distribute), the prior record is discarded and a fresh record begins at the box's current position.
+- **Restoring:** After a group collapses or is deleted, `restoreSettledPushes` inspects every record whose `dueTo` groups are all collapsed or deleted.
+  - If the box is still within `EPS` of where its last push placed it, it translates back by the recorded push delta—returning exactly to its original position if untouched, or preserving a sub-`EPS` nudge (such as a 1 px Tidy shift) so repeated expand/collapse cycles never drift a card away from its neighbors.
+  - If the box has moved beyond `EPS`, it stays where it is so manual moves always win.
+  - In either case, the record is deleted.
+- **Invalidation:** Finishing a manual drag in React Flow's `onNodeDragStop` deletes all records for the dragged item as well as all records caused by expanding that item (`groupPushStore.invalidateGroup`). A plain click never initiates a React Flow drag, so only actual moves invalidate records.
 
-Tests: `groupPushRecords.test.ts`: a pixel a Tidy moved the box after the push survives the collapse; a nudge between two merged pushes carries into where the box returns; a second push after a move without a drag (a Tidy's `view.translate`) starts a fresh record, so the box returns to where it stood before that push and not to where it stood before the move; and a single group's expand and collapse restores exactly.
+Tests: `groupPushRecords.test.ts` verifies that a 1 px Tidy nudge after a push survives collapse, that a nudge between merged pushes carries into the restored position, that a programmatic move outside `EPS` (such as Tidy's `view.translate`) starts a fresh record so collapse returns only to the post-move position, and that a single group's expand/collapse round trip restores exactly.
 
 ## Entry points
 
-`setGroupsCollapsed` is the one entry point for toggling. The group's chevron, the Outline panel and the collapse hotkey (`E`) all call it. It runs these steps:
+`setGroupsCollapsed` is the sole entry point for toggling group collapse state, called by the group header chevron, the Outline panel, and the `E` hotkey. It runs four steps:
 
-1. **Measure** the collapsed card size of each group about to expand, before the flip re-renders it at full size. These are the seam origins. A collapsed card's size is read from its painted element first: React Flow's measured size still holds the old size in the frame of a toggle.
-2. **Flip** `collapsed`, recompute collapse state (`syncGroupCollapse`), wait for each group to re-render so the footprints measured next are current, and settle the cable endpoints (`settleCollapse`).
-3. **On collapse:**
-   - restore settled pushes;
-   - re-solve standoffs with `forceLock` over the clusters holding a collapsed group or a restored box, because the shrink moved their anchors (a no-op when the restores already landed everything in band);
-   - a collapse never rearranges the canvas: a cluster whose re-solve would land a box on another stays where it is, its bar stretched past the band until the group opens;
-   - each move the re-solve makes is recorded like a push. On expand, before the push, every record whose groups are all open again slides its box back, by what the re-solve moved it, if it is still within `EPS` of where the collapse left it;
-   - two frames later, once React Flow has measured the cards, `settleOverlapsAfterPaint` runs the No-Overlap Pass, preferring the collapsed groups: a restore can land a card on one placed while the group was open.
+1. **Measure collapsed sizes:** Before toggling, `setGroupsCollapsed` records the collapsed card dimensions of every group about to expand as seam origins, reading the painted DOM element first because React Flow's measured size still reflects the pre-toggle size during the toggle frame.
+2. **Toggle and sync:** It flips `collapsed`, recomputes collapse state (`syncGroupCollapse`), waits for affected groups to re-render so measured footprints are current, and updates cable endpoints (`settleCollapse`).
+3. **Run collapse or expand passes:**
+   - **On collapse:** It runs `restoreSettledPushes`, then re-solves standoffs with `forceLock` on clusters containing any collapsed group or restored box because shrinking groups shifts anchor coordinates (a no-op if restores already satisfied every band). Collapsing never rearranges the canvas: any cluster whose re-solve would overlap another box stays in place with its standoff bar stretched until the group re-expands. Applied re-solve moves are recorded like push records so re-expanding slides them back by the re-solve delta if they remain within `EPS`. Two animation frames later, after React Flow remeasures the cards, `settleOverlapsAfterPaint` runs the No-Overlap Pass preferring collapsed groups in case a restored card overlaps a card placed while the group was open.
+   - **On expand:** When `groupPush` is enabled, it executes the expand push pipeline.
+4. **Autosave:** It schedules an autosave.
 
-   **On expand** (with `groupPush` on): run the push.
-4. **Schedule** an autosave.
+ELK (the layout engine behind Tidy) is never invoked during expand or collapse.
 
-ELK (the automatic layout engine behind Tidy) is never used in this path.
-
-`pushForGrownGroups` reuses the same engine outside a toggle, when a Tidy inside a group grows its box ([[auto-arrange-tidy]]). The size before the grow is the box as it stood, not a collapsed card, so a neighbor the grown edge newly covers is pushed and one already clear of the grown box stays. It records nothing, so that displacement is permanent and never restores on collapse.
+`pushForGrownGroups` reuses the same push engine outside collapse toggles when a within-group Tidy enlarges a group box ([[auto-arrange-tidy]]). It uses the pre-growth box rather than a collapsed card as the seam origin so newly covered neighbors move aside while already-clear neighbors stay in place. Because it creates no push records, growth displacements are permanent and do not undo on collapse.
 
 Tests:
 
-- `groupPushRecords.test.ts`: across a collapse round trip, the collapse pulls a standoff partner in and the expand puts it back exactly, a collapse leaves the partner in place when the re-solve would land it on another box, and a toggle leaves an unrelated slanted standoff alone; a member the collapse hides leaves the selection while a visible card stays ([[C52]] visibleSelection).
-- `groupPushCore.test.ts`: the grow push.
-- `tidyArrangeGroups.test.ts`: a within-group Tidy grows, pushes a right-hand neighbor clear and autofits.
+- `groupPushRecords.test.ts` verifies that collapsing pulls a standoff partner in and expanding restores it exactly, that collapsing skips a standoff re-solve that would overlap another box, that toggling leaves unrelated slanted standoffs untouched, and that collapsing deselects hidden members while keeping visible cards selected ([[C52]] visibleSelection).
+- `groupPushCore.test.ts` verifies `pushForGrownGroups`.
+- `tidyArrangeGroups.test.ts` verifies that a within-group Tidy grows the group, pushes a right-hand neighbor clear, and autofits cleanly.
 
 ## Groups are React Flow sub-flows
 
-A member is the group's RF child: it sets `parentId`, its RF position is relative to the group box, and parents come before children in the node array (`flowModel.toFlowNodes`). RF then tows members with the group and stacks them above it.
+Each group member projects as a React Flow child node (`flowModel.toFlowNodes`) with `parentId` set to its group, a React Flow position relative to its group's top-left corner, and parents ordered before children in the node array. React Flow automatically drags members with their group and stacks them above it.
 
-The model stays absolute. Saves, Tidy, standoffs, the lasso and docking all read `view.position` / `node.position` unchanged. Conversion lives only at the boundary:
+The underlying graph model remains strictly in absolute world coordinates so saves, Tidy, standoffs, lasso selection, and docking read `view.position` and `node.position` unchanged. Coordinate conversion happens exclusively at the React Flow boundary:
 
-- `toFlowPosition` / `fromFlowPosition`;
-- `handlers.moveNode`, where moving a group re-bases every member, so a Tidy that moves members before their group still ends consistent;
-- `onNodesChange`, which applies RF-driven moves to the model, groups first.
+- `toFlowPosition` and `fromFlowPosition` convert between world and parent-relative coordinates.
+- `handlers.moveNode` rebases every member whenever a group moves so a Tidy moving members before their group ends in a consistent state.
+- `onNodesChange` applies React Flow drag changes back to the model, processing groups before members.
 
-A membership change re-projects the nodes through the `groupMembershipStore` subscription. During a group drag, the model's member positions follow the group by its per-frame delta (`moveGroupMembers`), collapsed groups included. Drag callers pass `skipSelected`, because RF already moves selected members as part of the selection, and a selected member moved again would outrun its group; a programmatic push leaves it off.
+Any membership change triggers a node re-projection via the `groupMembershipStore` subscription. During a group drag, `moveGroupMembers` updates member model positions by the group's per-frame delta (including for collapsed groups). Interactive drag callers pass `skipSelected` because React Flow already moves selected members as part of the multi-selection and moving them again would make them outrun their group; programmatic pushes leave `skipSelected` off.
 
 Tests:
 
-- `flow/flowModel.test.ts`: a member projects relative to its group, the group first.
-- `groupLogic.test.ts`: `moveGroupMembers` moves every member with `skipSelected` off, skips a selected member with it on, and does nothing on a zero delta.
+- `flow/flowModel.test.ts` verifies that members project relative to their group and that groups precede their members in the output array.
+- `groupLogic.test.ts` verifies that `moveGroupMembers` moves all members when `skipSelected` is off, skips selected members when `skipSelected` is on, and performs no work on a zero delta.
 
 ## Creating and fitting a group
 
-- **Group** (the `G` key, or the menu) wraps the current selection (`createGroupFromSelection`, `groupLogic.ts`).
-  - A selected member of another group leaves that group, since membership is exclusive.
-  - The new box may cover cards outside the selection; the No-Overlap Pass pushes them off it.
-  - Nodes hidden inside a collapsed group are left out, since they already belong to one and a selection path such as Ctrl+A then G would otherwise absorb them ([[C52]] visibleSelection).
-  - The cable selection is cleared first, because a selected cable carried into the group-forming reflow garbles its rendering.
-- **The box** is the members' bounding box (through `measuredBox`) plus `GROUP_PAD` (24) on each side and `GROUP_HEADER` (34, matching GroupNode.css) on top.
-  - Each edge is rounded to a whole pixel on its own. A fractional edge puts the selection ring on a half-pixel, and rounding the size instead of the edges left the interior up to half a pixel lopsided, which a within-group Tidy (it centers members in the interior) turned into a quarter-pixel creep on every Cleanup.
-  - Creation, the within-group Tidy and Autofit share these two constants; if they disagreed, Cleanup's tidy-then-autofit cycle would drift the box a few pixels on every run.
-- **The group's color** is the most common card color in the selection, read as the palette slot the card wears (`nodeAccentSlot`, the slot behind `nodeAccent`, so an unfiled card counts its output's color per [[palette-and-theme#Card colors]]). A tie, or all kinds distinct, falls back to gray (`GROUP_DEFAULT_COLOR`). The members tint at once.
-- **Autofit** (the `F` key, or a double-press on the resize grip) wraps the box tightly around its current members with the same padding, clamped to the grip's own minimums (`GROUP_MIN_W` 140, `GROUP_MIN_H` 90) and to integers.
-  - `autofitGroupWithHistory` records one undo entry for position, size and members together, so both entry points undo as a single step.
-  - It then re-settles the standoffs as a rigid block, pinning the fitted group, and runs the No-Overlap Pass preferring it, since a box that grows can land on a neighbor.
-  - A locked group keeps its corner: the members move to it instead ([[auto-arrange-tidy#Position-locked groups]]).
-- **The group element** stacks behind its members and behind member Conduits (−1), so a Conduit inside a group stays selectable ([[react-flow-surface-contract#Stacking]]).
-- **The position lock** is set only through `setGroupLocked`; its re-projection repaints the RF `draggable` flag and the header lock icon ([[auto-arrange-tidy#Position-locked groups]]). Every Standoff Solve pins every locked group and its members (`withLockedGroupsPinned`), since the solver works on raw endpoint ids and a member's standoff would otherwise slide the member out of the locked box.
+- **Grouping (`G` key or menu):** `createGroupFromSelection` (`groupLogic.ts`) wraps the current selection into a new group.
+  - Because membership is exclusive, any selected member already belonging to another group leaves its previous group.
+  - The No-Overlap Pass pushes any non-selected bystanders overlapped by the new group box out of the way.
+  - Nodes hidden inside collapsed groups are excluded so actions like Ctrl+A followed by `G` never absorb hidden members ([[C52]] visibleSelection).
+  - Cable selection clears before grouping so selected cables do not render artifacts during group reflow.
+- **Box sizing and integer edges:** The group box wraps its members' bounding box (from `measuredBox`) with `GROUP_PAD` (24 px) on each side and `GROUP_HEADER` (34 px, matching GroupNode.css) on top.
+  - Each box edge rounds independently to an integer pixel. Fractional edges place the selection ring on half-pixels, and rounding width/height instead of edges left up to 0.5 px of interior asymmetry that caused within-group Tidy (which centers members) to creep by 0.25 px on every Cleanup.
+  - Group creation, within-group Tidy, and Autofit share `GROUP_PAD` and `GROUP_HEADER` so Cleanup's tidy-then-autofit sequence is a fixed point with zero drift.
+- **Group color:** A new group takes the most frequent card accent slot among its selected members (`nodeAccentSlot`, the slot underlying `nodeAccent`, so uncategorized cards contribute their output's color per [[palette-and-theme#Card colors]]). Ties or all-distinct selections fall back to gray (`GROUP_DEFAULT_COLOR`), and members adopt the group tint immediately.
+- **Autofit (`F` key or double-clicking the resize grip):** Autofit wraps the group tightly around its current members using the same padding, clamped to the resize minimums (`GROUP_MIN_W` 140, `GROUP_MIN_H` 90) and rounded to integers.
+  - `autofitGroupWithHistory` records position, size, and member updates as a single undo entry across both entry points.
+  - Autofit then runs a `forceLock` Standoff Solve pinning the fitted group, followed by the No-Overlap Pass preferring the fitted group so any growth clears neighbors.
+  - A position-locked group keeps its top-left corner and translates its members into the fitted box instead ([[auto-arrange-tidy#Position-locked groups]]).
+- **Stacking:** Group boxes stack behind their members and behind member Conduits (`-1`) so Conduits inside a group remain selectable ([[react-flow-surface-contract#Stacking]]).
+- **Position lock:** Position locks are toggled exclusively through `setGroupLocked`, whose re-projection updates both React Flow's `draggable` flag and the header lock icon ([[auto-arrange-tidy#Position-locked groups]]). Every Standoff Solve wraps pinned IDs with `withLockedGroupsPinned` to pin every locked group and its members so a member's standoff cannot slide it out of a locked group.
 
 Tests:
 
-- `groupPushRecords.test.ts`: Autofit keeps a locked group's corner and brings the members to it, an Autofit that grows the box pushes a neighbor off it, and grouping takes a node out of its old group and pushes a bystander off the new box.
-- `tidyArrangeGroups.test.ts`: a group Tidy then Autofit is a fixed point.
-- `groupLogic.test.ts`: `withLockedGroupsPinned` pins every locked group and keeps the caller's set.
+- `groupPushRecords.test.ts` verifies that Autofit keeps a locked group's corner while moving members to it, that a growing Autofit pushes neighbors clear, and that grouping removes a node from its prior group and clears bystanders off the new box.
+- `tidyArrangeGroups.test.ts` verifies that within-group Tidy followed by Autofit is a fixed point.
+- `groupLogic.test.ts` verifies that `withLockedGroupsPinned` pins all locked groups while preserving caller-specified pins.
 
 ## Who is a member
 
-Membership changes only on an explicit gesture that puts a node in a group or takes it out:
+Group membership changes only through explicit gestures that add or remove nodes:
 
-- **Dragging a node in or out** (`reconcileGroupMembership`, run on RF drag stop for each dragged non-group node).
-  - Membership is exclusive and stable: a node belongs to at most one group, and keeps it while its center stays inside that group's rendered box.
-  - Once its center leaves, it leaves; it then joins the first other expanded group whose rendered box contains its center.
-  - Any FC docked to the node follows its host's membership.
-- **A select-then-group action.**
-- **A manual resize of the box** (`reconcileGroupBox`, from the grip drag). Every non-group node whose center is inside the new box joins, unless it already belongs to another group, and every member whose center is outside leaves.
-- **Creating a node inside a group** (`absorbIntoContainingGroup`, for live creation such as the Add menu or paste). The node joins the first expanded group whose rendered box contains it entirely, unless it is already a member of some group. During a load or seed rebuild, membership comes from the saved list instead.
+- **Dragging a node in or out:** On React Flow drag stop, `reconcileGroupMembership` runs for every dragged non-group node. Membership is exclusive and sticky: a node belongs to at most one group and remains in it as long as its center stays inside that group's rendered box. Once its center exits, it leaves that group and joins the first other expanded group whose rendered box contains its center. Any FC docked to a node automatically follows its host's membership.
+- **Select and group:** Invoking Group wraps selected visible nodes into a new group.
+- **Manual resize:** Dragging a group's resize grip invokes `reconcileGroupBox`, which adds every non-group node whose center falls inside the new box (unless it already belongs to another group) and removes every current member whose center falls outside.
+- **Creating a node inside a group:** Live node creation (Add menu or paste) invokes `absorbIntoContainingGroup`, which adds an ungrouped node to the first expanded group whose rendered box fully contains it. During document loads or seed rebuilds, membership comes directly from the saved member list instead.
 
-The terms and edges:
+Rules and edge cases:
 
-- **Groups don't nest:** a group is never a member.
-- **"Rendered box"** means the group element's live size, falling back to the stored one, because a collapsed group draws as a small card and its stored size would absorb nodes dropped where the expanded box would be.
-- **Deleting a node** drops its id from every member list.
+- **No nested groups:** A group can never become a member of another group.
+- **Rendered box definition:** "Rendered box" refers to the group element's live DOM dimensions (falling back to stored size), ensuring a collapsed group's small card does not absorb nodes dropped over where its expanded box would be.
+- **Node deletion:** Deleting a node removes its ID from every group's member list.
+- **Autofit preserves membership:** Because Autofit wraps only existing members, `autofitGroupWithHistory` never calls `reconcileGroupBox` (which would accidentally absorb bystanders inside the bounding box); it calls `rebuildGroupMembership` to refresh color markers from the unchanged member list.
+- **Collapsed groups never gain members:** Adding a node to a collapsed group would immediately hide it on the next collapse sync. All three membership editors guard against this:
+  - `reconcileGroupMembership` skips collapsed groups as join targets.
+  - `absorbIntoContainingGroup` skips collapsed groups.
+  - `reconcileGroupBox` is a no-op while the group is collapsed (which also prevents reconciling against the small card from dropping existing members).
 
-**Autofit does not change membership.** It wraps the box around the existing members, so `autofitGroupWithHistory` never runs `reconcileGroupBox`, which would absorb any bystander whose center the shrunk box happens to cover. It does run `rebuildGroupMembership`, which only refreshes the color markers from the unchanged list.
+Changing membership of a collapsed group requires expanding it first.
 
-**A collapsed group never gains members.** A node that joined one would be hidden by the next collapse sync and vanish from the canvas. All three editors guard it:
-
-- `reconcileGroupMembership` skips collapsed groups as join targets;
-- `absorbIntoContainingGroup` skips collapsed groups;
-- `reconcileGroupBox` does nothing while the group is collapsed (reconciling against the small card would also drop every member).
-
-To change membership, expand the group first.
-
-Tests: `groupLogic.test.ts`: a drop onto a collapsed group's card doesn't join it while a drop into an expanded group does, and a new node fully over a collapsed card isn't absorbed while one over an expanded box is.
-
+Tests: `groupLogic.test.ts` verifies that dropping a node onto a collapsed group's card does not add it while dropping into an expanded group does, and that creating a new node over a collapsed card does not absorb it while creating one inside an expanded box does.

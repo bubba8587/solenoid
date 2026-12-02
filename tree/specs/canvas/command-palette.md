@@ -7,58 +7,51 @@ tags: [spec, canvas]
 
 # Spec: Command Palette
 
-Serves [[A1]] visualGraphCalculator, and in AI mode [[B13]] aiInScope. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[A1]] visualGraphCalculator and, in AI mode, [[B13]] aiInScope. This spec defines what commands appear in the Command Palette, how search and keyboard focus work in modal and docked modes, and how AI mode proposes and applies whole-document rewrites.
 
-The Command Palette is the menubar in searchable form: a list of every action the app can take from its menus, plus the canvas and selection operations that have no menu home. It opens as a modal, or stays docked as a bar when the `commandPaletteAlwaysOn` setting is on (desktop only).
-
-Code: `CommandPalette.tsx`, `menuModel.ts` (`buildMenus`, `fireMenuKey`), `aiService.ts`, `aiGrounding.ts`, `aiDemo.ts`, `aiKey.ts`.
+- **Files:** The UI lives in `CommandPalette.tsx`, menu command assembly and synthetic key dispatch in `menuModel.ts` (`buildMenus`, `fireMenuKey`), and AI mode in `aiService.ts`, `aiGrounding.ts`, `aiDemo.ts`, and `aiKey.ts`.
+- **Overview:** The Command Palette exposes every enabled menubar action in a searchable list alongside canvas and selection commands that have no menubar entry. It opens as a modal overlay by default, or remains docked as a bar on desktop when `commandPaletteAlwaysOn` is enabled.
 
 ## What it lists
 
-- **Every enabled menubar item** (`buildMenus`), so a new menu item is a palette command automatically.
-- **Canvas operations with no menu home:** Isolate selection (I, listed only while isolate is switched on, `ISOLATE_ON`, which it is not today) and Expand or collapse groups (E). The palette presses them as synthetic keys (`fireMenuKey`), as the menus do Tidy (T) and Cleanup (C), so the canvas's own keyboard handler runs them with every gate it applies: a locked canvas refuses Tidy from the menu as it does from T.
-  - The key goes down on the document, where React Flow's Delete listens, and bubbles on to the canvas keyboard on `window`.
-  - It is released a task later, since RF's key trackers would otherwise hold it pressed and a later Ctrl-click would stop multi-selecting.
-- **Selection layout:** the six aligns, whose labels name the end effect ("Align center (vertical)" runs `center-h` and stacks nodes in a column), the two distributes, and Collapse and Expand selection.
-- **Never settings:** they live in the Settings dialog.
-- **Never node types:** the Add menu is the one place to browse the catalog.
-
-Tests: `fireMenuKey.test.ts`: a pressed key goes down on the document and is released a task later, and the menus' Tidy and Cleanup press T and C.
+- **Enabled menubar items (`buildMenus`):** Every enabled menubar action is included automatically, so new menu entries appear in the palette without duplicate registration.
+- **Canvas operations without a menu entry:** The palette lists Isolate selection (I, shown only when `ISOLATE_ON` is enabled, which is currently off) and Expand or collapse groups (E). Like Tidy (T) and Cleanup (C) from the menus, the palette dispatches these commands as synthetic keyboard events via `fireMenuKey` so the canvas keyboard handler enforces all normal gates (for example, refusing Tidy on a locked canvas):
+  - The synthetic keydown fires on `document`—where React Flow's Delete listener attaches—and bubbles to the canvas keyboard handler on `window`.
+  - The keyup is dispatched one task later so React Flow's key-tracking state does not leave the key stuck pressed and break subsequent Ctrl-click multi-selection.
+- **Selection layout commands:** The palette includes all six alignments (labeled by their visual result, so "Align center (vertical)" runs `center-h` to stack cards in a column), both distributions, and Collapse and Expand selection.
+- **Excluded items:** Settings are excluded because they belong in the Settings dialog, and node types are excluded because the Add menu is the single place to browse the node catalog.
+- **Tests:** `fireMenuKey.test.ts` verifies that synthetic key presses fire keydown on `document` and release a task later, and that menu Tidy and Cleanup dispatch T and C.
 
 ## Searching and running
 
-- With an empty query the palette shows 8 previews, led by up to 3 recently run commands (`commandRecents`, recorded by label and marked "recent"). A docked bar shows nothing until it is focused.
-- A query scores command labels with `fieldScore` and shows the best 20.
-- Nothing is selected until the user types; then the top result is. A blind Enter never runs an action the user did not pick.
-- Running an item records it as recent and closes the palette before the command runs, since an open palette owns the keyboard ([[react-flow-surface-contract]] gate 4) and would refuse the command's own key; a docked bar is then cleared and refocused.
-- Escape closes the modal, or clears and blurs the bar.
-- The modal takes focus when it opens. The docked bar never takes focus on mount; the palette hotkey (the `paletteStore` flag) means "focus the bar" instead.
+- **Empty query preview:** When the search box is empty, the modal displays 8 preview commands, starting with up to 3 recently executed commands (`commandRecents`, tracked by label and badged "recent"). A docked bar hides its dropdown list until focused.
+- **Scoring:** Non-empty queries score command labels with `fieldScore` and show the top 20 matches.
+- **Safe selection default:** No row is highlighted until text is typed, at which point the top match becomes active; pressing Enter on an empty query never fires an unintended command.
+- **Execution order:** Running a command records it in recents and closes the palette before executing the action, because an open palette owns keyboard input ([[react-flow-surface-contract]] gate 4) and would block the command's own synthetic key. In docked mode, the input clears and regains focus after running.
+- **Focus and Escape:** Escape closes the modal, or clears and blurs the docked bar. The modal focuses its input on open, whereas the docked bar never steals focus on mount; pressing the palette hotkey (`paletteStore`) focuses the docked bar instead.
 
 ## AI mode
 
-When an AI key is connected, a sparkle button switches the palette to AI mode ([[B13]] aiInScope). The mode is local to one palette session, so a reopened modal comes back in command mode, and it drops back to command mode when the key is cleared.
+When an AI API key is stored, a sparkle button switches the palette into AI mode ([[B13]] aiInScope). Mode state is scoped to the active palette session, so reopening the modal resets to command mode, and clearing the stored key returns immediately to command mode.
 
-1. There is no result list. Enter sends the prompt with the document's text form, one turn at a time.
-2. The reply is an answer, an error, or an edit. An edit shows as a line diff with any warnings, plus Cancel and Apply; an empty diff reads "The document already matches that request."
-3. Apply loads the rewritten text form through `loadGraph`, the same path a file open takes, then animates in only the nodes the edit added (`revealAddedNodes`). A failed load reports "The rewrite failed to load. The document is unchanged."
-4. Escape first dismisses a shown result, then the palette.
+1. **Prompt submission:** The command result list is hidden, and pressing Enter submits the prompt together with the current document's text form, one turn at a time.
+2. **Response types:** Replies are an answer, an error, or a proposed edit. An edit displays a line diff, any validation warnings, and Cancel / Apply buttons; an empty diff displays "The document already matches that request."
+3. **Applying an edit:** Clicking Apply loads the rewritten text form through `loadGraph` (the same path used when opening a file) and animates in only the newly added nodes (`revealAddedNodes`). If loading fails, the palette reports "The rewrite failed to load. The document is unchanged."
+4. **Escape handling:** Pressing Escape dismisses a displayed AI result first, and a second Escape closes the palette.
 
-**The rewrite path** ([[B13]] aiInScope).
-
-- **A whole-document rewrite.** An edit is a rewrite of the text form: the model emits a full replacement in a fence, the strict validator gates it, and there is no edit-operation layer. A reply without a fence is an answer; a refusal is an error; a legal cycle stays on the edit as a warning.
-- **Nothing touches the document.** Nothing in the AI service touches the document; a validated rewrite reaches only the approval diff above.
-- **Canonical.** The rewrite is canonicalized through the text-form writer before the diff, so the diff shows only semantic change.
-- **Repair.** Each repair round feeds the validator's issues back to the model; once the repair budget is spent, the reply is an error naming the surviving issues.
-- **No key.** Without a stored key the prompt errors before any request.
-- **The demo.** The `demo` key swaps only the transport, so validation, repair and canonicalization run for real in the demo too. The demo model's replies are what a good real reply would be: its staged build (data, then totals, then a chart) is validator-clean, wired and placed at each stage, computes the right numbers when run, builds to the right of an existing document without disturbing it, and a question gets a summary of the document instead of an edit.
-
-The result surface stays neutral in AI mode: the accent marks the input's rerouted Enter, not the output.
-
-**Provider, grounding and the off switch** ([[B13]] aiInScope). The provider is Anthropic (`aiService.ts`). The model's grounding is generated from `nodeCatalog.ts` and the live node classes (`aiGrounding.ts`), never hand-written ([[engineering#One declaration per fact]]). It is built once per session, so the system prompt stays byte-identical across turns and the provider's prompt cache hits. The assistant ships switched off through `AI_ENABLED` in `aiKey.ts`; off, the sparkle, the Settings section and the What's New slide all hide, even with a key stored, and turning the flag on restores the whole surface. With the flag on, the palette counts as connected (`aiConnected`) exactly when a key for the provider is stored, with no separate flag that could drift from the key.
-
-Tests:
-
-- `aiService.test.ts`, over a fake transport with the real validator: no key, an answer, a canonicalized edit, a repair round, the exhausted budget, a refusal, and a cycle kept as a warning.
-- `aiDemo.test.ts`: the staged build, validator-clean at each stage and right when run, an existing document kept, a question answered, and the demo transport running the real pipeline from the key alone.
-- `aiKey.test.ts`: with `AI_ENABLED` off, the palette is disconnected with or without a key.
-
+- **The rewrite pipeline ([[B13]] aiInScope):**
+  - **Whole-document rewrite:** Every edit is emitted by the model as a complete replacement text form inside a fenced code block and checked by the strict validator, with no separate patch-operation layer. A reply without a fence is treated as an answer, a refusal is shown as an error, and a legal graph cycle is preserved on the edit as a warning.
+  - **Document isolation:** Nothing inside `aiService.ts` mutates the live document; validated rewrites reach only the approval diff UI.
+  - **Canonical diffs:** Rewrites pass through the text-form writer before diffing so the diff reflects only semantic changes.
+  - **Automated repair:** Each repair round sends validator diagnostics back to the model; once the repair budget is exhausted, the response becomes an error listing the remaining issues.
+  - **Missing key check:** Submitting without a stored key returns an error before issuing any network request.
+  - **Demo transport:** Setting the key to `demo` swaps only the transport layer while running real validation, repair, and canonicalization. The demo model's staged workflow (adding data, then totals, then a chart) produces validator-clean, wired, well-placed graphs that compute accurate results, places additions to the right of existing document content without disturbing it, and responds to questions with a document summary instead of an edit.
+- **Result surface styling:** The AI result container stays visually neutral; the accent color highlights only the input's rerouted Enter action, not the output area.
+- **Provider, grounding, and feature flag ([[B13]] aiInScope):**
+  - The AI service targets Anthropic (`aiService.ts`).
+  - System grounding is generated dynamically from `nodeCatalog.ts` and live node classes in `aiGrounding.ts` rather than maintained by hand ([[engineering#One declaration per fact]]), and is built once per session so the system prompt remains byte-identical across turns for prompt caching.
+  - The entire AI feature is gated by `AI_ENABLED` in `aiKey.ts` (currently off). While off, the sparkle toggle, Settings section, and What's New slide are hidden even if a key is stored; enabling the flag restores all three surfaces. When enabled, `aiConnected` is true if and only if a provider key is stored, eliminating any separate toggle that could drift from key presence.
+- **Tests:**
+  - `aiService.test.ts` exercises a fake transport against the real validator for missing keys, answers, canonicalized edits, repair rounds, exhausted repair budgets, refusals, and cycle warnings.
+  - `aiDemo.test.ts` verifies the staged build (validator-clean and numerically accurate at each stage), preservation of existing document content, question answering, and full pipeline execution under the demo key.
+  - `aiKey.test.ts` verifies that disabling `AI_ENABLED` reports the palette as disconnected regardless of stored keys.

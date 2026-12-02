@@ -6,19 +6,17 @@ tags: [spec, canvas]
 
 # Spec: Group collapse
 
-Serves [[C88]] collapsedGroupCard. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C88]] collapsedGroupCard. Collapsing a group shrinks it to a compact summary card displaying the group's outputs as readout rows while leaving all internal nodes wired and evaluating normally. This spec defines which nodes and cables are hidden, how summary readout rows are selected, and how camera navigation targets nodes inside collapsed groups.
 
-Collapsing a group shrinks it to a small card that shows the group's results as readout rows. Collapse is visual only: members stay wired and keep computing. This spec covers what is hidden, which readouts the card shows, and how the camera finds a node inside a collapsed group.
+- **Files:** Collapse computation and cable settlement live in `groupCollapse.ts` (`recomputeGroupCollapse`, `settleCollapse`, `groupReadouts`), visibility classes in `flowModel.nodeClassName` and `flow.css`, and collapsed-aware camera framing in `flyToNode.ts`, `zoomAt.ts` (`frameSize`), and `Minimap.tsx` (`collapsedAwareNodesRect`).
 
 ## What collapse hides
 
-Code: `recomputeGroupCollapse` and `settleCollapse` in `groupCollapse.ts`; `flowModel.nodeClassName`, `flow.css`.
+`recomputeGroupCollapse(editor)` (invoked via `syncGroupCollapse`) recalculates collapse visibility and pill mappings for all collapsed groups in one editor at once. Although the underlying store is shared, entries are partitioned per editor so a composite drill-in recompute never wipes out the main canvas's hidden members or pills, and each drill-in computes its own groups once hydrated.
 
-`recomputeGroupCollapse(editor)` rebuilds the collapse state for every collapsed group of one editor at once. `syncGroupCollapse` calls it. The store is shared, but each editor's entries are kept apart, so a drill-in's recompute never clears the main canvas's hidden members or pills, and the drill-in computes its own groups once it has hydrated.
-
-- **Hidden nodes.** Every member is hidden, along with any FC docked to a member (the group's "extended members"), even an FC that was never absorbed as a member itself. A docked FC collapses with its host, and everything downstream treats it exactly like a member. An FC docked to a host outside the group is untouched.
-- **Hidden cables.** A cable is hidden only when both ends are hidden in the same collapsed group. A cable that crosses the group's edge stays visible and is redirected to a pill on the card: outbound cables to a pill on the right, next to that value's readout row, and inbound cables to a pill on the left, one per member input. A cable between two different collapsed groups stays visible and runs between both groups' pills.
-- **Conduit bundles.** Outputs of a hidden Conduit that land on one external destination share one combined row and pill, so their cables draw as a single ribbon; a combined row shows the lane count instead of one lane's value. Inbound cables from one external Conduit likewise share one left pill, since their ribbon trunk ends whole and needs one anchor. The bundling destination is derived from membership, not from the order pills are computed in, so a first pass maps every hidden member to its group, for every collapsed group, before any group is processed: bundling needs to know whether a target is hidden in a different collapsed group.
+- **Hidden nodes:** Every group member is hidden along with any Format Controller docked to a member (forming the group's "extended members"), even if that FC was never absorbed into the group itself. Downstream logic treats a docked FC identically to a member, whereas an FC docked to a host outside the group remains unaffected.
+- **Hidden and redirected cables:** A cable is hidden only when both of its endpoints are hidden inside the same collapsed group. Any cable crossing a collapsed group's boundary stays visible and redirects to a pill on the collapsed card: outbound cables attach to a right-side pill beside their value's readout row, and inbound cables attach to a left-side pill (one per member input). A cable connecting two different collapsed groups remains visible and runs between the two groups' pills.
+- **Conduit bundling:** Multiple outputs leaving a hidden Conduit toward the same external destination share one combined readout row and output pill so their cables bundle into a single ribbon; the combined row displays the lane count instead of a single lane's value. Inbound cables from one external Conduit likewise share a single left-side pill so their ribbon trunk terminates whole on one anchor. Because bundling must know whether a target node is hidden in another collapsed group, an initial pass maps every hidden member to its collapsed group across the entire editor before processing individual groups.
 
 ```mermaid
 flowchart TD
@@ -30,27 +28,17 @@ flowchart TD
     dir -->|"between two<br>collapsed groups"| two["runs between<br>both groups' pills"]
 ```
 
-**Pills.**
-
-A pill is keyed by the socket it stands in for (`nodeId::socketKey`), not by a connection, so a cable being dragged out of an output pill redirects to the pill instead of anchoring at the hidden member's origin. A pill's index is its row, which sets its vertical offset; the row gap must match the `.solenoid-group__summary` flex `gap` in GroupNode.css, or cable ends drift a gap further off with every row down.
-
-**Settling cable ends** (`settleCollapse`).
-
-Pills reuse the members' socket keys, so an expand re-renders the members a frame before re-measuring, and a collapse must not re-render them, which would clobber the pills' positions. A docked FC gets the same treatment even when it was never absorbed as a member, since a retained Display-to-FC hop registers a pill on the FC's `out` socket.
-
-**How hiding is applied.**
-
-- `flowModel.nodeClassName` adds `sol-member-hidden` to each hidden member, and flow.css turns that into `visibility: hidden !important` (with pointer events off). `FlowSurface` re-stamps the classes when the collapse store notifies.
-- React Flow owns the wrapper's inline `visibility` and writes `visible` after measuring, so writing visibility on the element directly does not stick; a class rule does.
-- Hiding uses `visibility`, never `display`, because a hidden member must stay laid out, or its measured size and socket positions drop to zero.
-
-Tests: `groupCollapse.test.ts`: an FC docked to a member hides with its host though never absorbed, an FC docked to a non-member is untouched, and a drill-in's recompute leaves the main canvas's hidden members alone.
+- **Pill keys and vertical alignment:** Each pill is keyed by the underlying socket (`nodeId::socketKey`) rather than by a connection ID, ensuring that dragging a new cable from an output pill anchors to the pill instead of the hidden member's origin. Each pill's vertical offset derives from its row index, so the row gap must match `.solenoid-group__summary`'s flex `gap` in GroupNode.css to keep cable endpoints aligned down the list.
+- **Settling cable endpoints (`settleCollapse`):** Because pills reuse member socket keys, expanding a group re-renders its members one frame before re-measuring handles, whereas collapsing must skip re-rendering members so their socket positions do not overwrite the pills' positions. Docked FCs follow the same rule even when unabsorbed, since a retained Display-to-FC chain registers its pill on the FC's `out` socket.
+- **CSS hiding mechanism:**
+  - `flowModel.nodeClassName` assigns `sol-member-hidden` to every hidden member, which `flow.css` styles as `visibility: hidden !important` with pointer events disabled; `FlowSurface` updates these classes whenever the collapse store notifies.
+  - A CSS class rule is required because React Flow owns the node wrapper's inline `visibility` style and overwrites it with `visible` after measurement.
+  - Hiding uses `visibility` rather than `display` so hidden members stay laid out and retain non-zero measured dimensions and socket positions.
+- **Tests:** `groupCollapse.test.ts` verifies that an unabsorbed FC docked to a member hides with its host, an FC docked to an external node stays visible, and a drill-in recompute leaves the main canvas's hidden members untouched.
 
 ## Which readouts the card shows
 
-Code: `recomputeGroupCollapse`, `groupReadouts` in `groupCollapse.ts`.
-
-A readout row shows one of the group's terminals: a value that leaves the group or goes nowhere. Rows are built in three passes.
+A collapsed group's readout rows represent the group's terminals—values that exit the group or have no downstream consumer—built by `recomputeGroupCollapse` in three passes:
 
 ```mermaid
 flowchart TD
@@ -63,36 +51,26 @@ flowchart TD
     leaf -->|"no: feeds members only"| none["hidden, no row"]
 ```
 
+1. **Display members:** Display nodes serve as the primary visible readouts. A Display's "effective output" is its own `out` socket unless it feeds a Format Controller that is also a member, in which case the FC's `out` becomes the effective output (the Display remains the readout while the FC stays hidden). The Display gets a readout row whenever its effective output is unwired or has any cable exiting the group:
+   - Display → nothing produces a row.
+   - Display → FC → outside produces a row under the Display.
+   - Display → FC → inside only produces no row.
+   - If a shown Display read through an FC also sends a direct cable outside the group, that direct cable attaches to the same Display row so no crossing cable points to a hidden socket.
+2. **Other crossing outputs:** Every remaining member output socket with a cable exiting the group gets one generic readout row per source socket, displaying the member's label and live value from `cableValueStore`. `recomputeGroupCollapse` applies two additional refinements:
+   - If the output already feeds a shown Display, its exiting cable attaches as a pill on that Display's row instead of creating a duplicate row.
+   - For a Conduit lane, the row takes the label of the upstream node feeding that Conduit's matching input lane, reflecting the true origin of the value.
+3. **Leaf members:** Any member that has an output socket with no outgoing cables gets a generic row for the first output socket currently visible on its card (`presentSocketKeys`, [[stores]] § Node-keyed stores in brief), ensuring hidden mode-specific sockets never appear; unrendered cards fall back to their first declared output.
 
-1. **Display members.** A Display is the special visible readout. Its "effective output" is its own `out`, unless the Display feeds a Format Controller (FC) that is also a member; then the FC's `out` is the effective output (the Display stays the visible readout and the FC is hidden). The Display gets a row when its effective output has no connection, or has any connection that leaves the group.
-   - Display → nothing: shown.
-   - Display → FC → outside: shown, as the Display.
-   - Display → FC → inside only: no row.
-   - A shown Display read through its FC that also feeds outside directly: that direct cable leaves from the Display's row too, so no crossing cable is left pointing at a hidden socket.
-2. **Other outputs that cross the edge.** Any other member output socket with a cable leaving the group gets a generic row: the member's label and its live value from `cableValueStore`. There is one row per source socket. Two refinements apply only in `recomputeGroupCollapse`:
-   - if the value's source already feeds a shown Display, the crossing gets a pill on that Display's row instead of a second row;
-   - for a Conduit lane, the row is labeled with the node that feeds the matching input lane, since that is where the value comes from.
-3. **Leaf members.** A member that has an output socket but no outgoing cable at all gets a generic row for its first output its card shows (`presentSocketKeys`, [[stores]] § Node-keyed stores in brief), so a socket its current mode hides is never the row; a card that has not rendered offers its first declared output. A value that goes nowhere is a terminal too.
-
-A member whose outputs all feed members only is hidden with no row. Members already shown in pass 1 (a Display and its FC hop) are not counted again.
-
-`groupReadouts()` computes the same rows for a pinned group without collapsing it (used by `PinLayer`). It runs the same three passes but skips Conduit bundling and the two pass-2 refinements above. Keep the passes in the two functions matched.
-
-Tests: `groupCollapse.test.ts`: the Display-to-FC hop is followed through an unabsorbed docked FC (the row shows the Display, its value the FC's `out`), a Display read through a member FC shares its row's pill with its own cable leaving the group, and an unwired member's row uses its first shown output, not its first declared one.
+- **Excluded internal members:** Members whose outputs feed only other members inside the same group are hidden without a readout row. Members already emitted in pass 1 (a Display and its FC hop) are skipped in later passes.
+- **Pinned-group readouts:** `groupReadouts()` computes the same readout list for pinned groups without collapsing them (consumed by `PinLayer`), running the same three passes while skipping Conduit bundling and the two pass-2 refinements. The three passes in `recomputeGroupCollapse` and `groupReadouts()` must remain synchronized.
+- **Tests:** `groupCollapse.test.ts` verifies that Display-to-FC hops work through unabsorbed docked FCs (displaying the Display with the FC's `out` value), a Display read through a member FC shares its pill with direct outbound cables, and unwired leaf rows select the first shown output rather than the first declared output.
 
 ## Camera targets across collapsed groups
 
-Code: `flyToNode.ts`, `zoomAt.ts` (`frameSize`), `collapsedAwareNodesRect` in `Minimap.tsx`.
+`flyToNode.ts` handles every "go to node" navigation request—from the Pins HUD, Alerts HUD, cable inspector, and Presentation—and routes to the composite drill-in camera when the target node belongs to an open composite.
 
-`flyToNode.ts` serves every "go to this node" caller: the pins and alerts HUD, the cable inspector and Presentation. It is drill-in aware: a node inside an open composite moves the drill-in's camera.
-
-- **Resolve a visible target.** A node hidden in a collapsed group has no visible element, so framing it would target a stale point near (0,0) and jump the view off-screen. Before framing, `resolveVisibleTarget` walks up from the node to its group for as long as the target is still hidden.
-- **Frame a collapsed group by its rendered size.** `zoomAt` sizes each node through `frameSize`: React Flow's measure, then the rendered element, and the stored `width` / `height` only last, since a collapsed group still carries its expanded dimensions. A collapsed group is also passed as a sizeless reference (only its id), so even that last tier cannot frame it at its expanded size. Plain nodes pass the real node.
-- `flashNode` flashes the same resolved target, so a node inside a collapsed group lights up its group card.
-
-The minimap draws from React Flow's own node set, with colors from `minimapFillForNode`. The fit-all math in `NavMenu` uses `collapsedAwareNodesRect`, which sizes collapsed groups the same way.
-
-Tests:
-
-- `groupCollapse.test.ts`: flying to a hidden docked FC resolves to its group card.
-- `surfaceReviewPins.test.ts`: `frameSize` takes React Flow's measure before the declared size.
+- **Resolving a visible target (`resolveVisibleTarget`):** Because a node hidden inside a collapsed group has no visible DOM element at the collapsed card's position, framing it directly would jump to a stale coordinate near (0, 0). Before framing, `resolveVisibleTarget` walks upward from the target node to its enclosing group until it reaches a visible node, and `flashNode` highlights that same resolved group card.
+- **Sizing collapsed groups (`frameSize` and `collapsedAwareNodesRect`):** `zoomAt` measures each framed node via `frameSize`, checking React Flow's measurement first, the live DOM element second, and stored `width` / `height` last (since a collapsed group still stores its expanded dimensions). Collapsed groups are also passed to `zoomAt` as sizeless ID-only references so even the fallback tier cannot frame them at their expanded size, whereas plain nodes pass the full node object. The minimap reads directly from React Flow's node set (colored by `minimapFillForNode`), and `NavMenu`'s fit-all calculation uses `collapsedAwareNodesRect` to apply the same collapsed sizing.
+- **Tests:**
+  - `groupCollapse.test.ts` verifies that flying to a hidden docked FC resolves to its enclosing group card.
+  - `surfaceReviewPins.test.ts` verifies that `frameSize` prioritizes React Flow's measurement over declared stored dimensions.

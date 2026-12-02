@@ -6,44 +6,61 @@ tags: [spec, canvas]
 
 # Spec: Configuration popups
 
-Serves [[A6]] divergeByDesign (a visible graph: a card shows its work) and [[B19]] spreadsheetHabits (Excel edits a PivotTable's fields and a Solver model in a pane and a dialog). It says when a card edits its configuration in a popup, what its face must still show, and how the popup is built, so the next card that needs one looks and behaves like the ones that have it. Code: `RulesPopup.tsx` and `RulesPopup.css` (the kit), `PivotEditorPopup.tsx` (the first, its own layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, `ControlsPopup.tsx` ([[controls]]); stores `pivotEditorStore.ts`, `solverLimitsStore.ts`, `controlsEditorStore.ts`, `queueRulesStore.ts`.
+Serves [[A6]] divergeByDesign (cards show their work directly on the graph) and [[B19]] spreadsheetHabits (matching Excel's PivotTable field pane and Solver dialog). This spec defines when a card uses a configuration popup, what summary and sockets must remain visible on the card face, and how configuration popups are structured for consistency across cards.
+
+- **Files:** The shared kit is in `RulesPopup.tsx` and `RulesPopup.css`; specific popups are `PivotEditorPopup.tsx` (the first, using a custom drag-zone layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, and `ControlsPopup.tsx` ([[controls]]); transient open-popup stores are `pivotEditorStore.ts`, `solverLimitsStore.ts`, `controlsEditorStore.ts`, and `queueRulesStore.ts`.
 
 ## When a card gets one
 
-Everything a card does fits on the card where it can (the author, 2026-11-18: "where possible, we want to fit everything on to cards"). A card edits its configuration in a popup only when the configuration is one of these:
+Whenever possible, a card keeps all of its controls directly on the card face. A card moves configuration into a popup only when its configuration meets one of three criteria:
 
-- **many settings linked to one operation**: a solver's or a system's rules, where the settings only mean something together (Greedy Queue's order, cost, groups, steps and fit; a Solver's limits);
-- **set apart from what is wired in**: settings a person picks, not values that flow in on cables;
-- **arranged by drag and drop rather than by cables**: PIVOTBY's fields moved between Rows, Columns and Values.
+- **Interdependent multi-rule configuration:** Many settings belong to one operation and only make sense together, such as Greedy Queue's ordering, cost, group, step, and fit rules, or a Solver's limits.
+- **Non-wired choices:** Settings are chosen interactively by the user rather than supplied as cabled objects.
+- **Drag-and-drop field arrangement:** Configuration relies on dragging fields across zones rather than wiring sockets, such as assigning PIVOTBY fields between Rows, Columns, and Values.
 
-A card with a few settings, or with settings a person wires, keeps them on its face, folded into a section where they are secondary (`CardSection`, DESIGN.md § Card sections). Moving settings into a popup is not a way to shorten a card that is long for other reasons.
+Cards with a small number of settings, or settings that accept cables, keep them on the card face—folding secondary settings into collapsible sections (`CardSection`, DESIGN.md § Card sections). Popups are never used merely to shorten a tall card.
 
 ## What stays on the card
 
-The card stays readable without opening anything. From top to bottom:
+Every card with a configuration popup remains readable without opening the popup. From top to bottom, the card displays:
 
-1. **What is wired in**: its tables, the formulas (LAMBDA sockets) and the numbers a person wires as named value cards (a Budget, a capacity). Secondary ones fold into sections (Greedy Queue's Formulas, Numbers and Columns), each open once one of its inputs is wired or set; a folded section keeps a wired socket live on its caption.
-2. **A column-name socket** that a cable could set, even when its value is picked in the popup: a folded section keeps the socket (Greedy Queue's Columns). The popup shows such a setting as "wired" while a cable sets it.
-3. **The accent open button** (`CardOpenButton`: Configure fields…, Edit Limits, Edit Rules), named for what it edits.
-4. **A summary of what is set**, in the step list (the Pipeline card's `solenoid-pipeline__step`, as Edit Frame lists its edits): a number, a name and its value per line, the value never cut (the name gives way first), the whole line on hover. A list the popup builds (Solver's limits) is listed item by item, each with a remove ×; rules (Greedy Queue's) are a line per question in plain words ("Next: cheapest first", "Cost: Hours + transitions", "Per step: within Budget, skip what won't fit"), and a rule with nothing set either says its default ("Steps: all at once") or is left out when it has none to say. A summary line says only what the engine does: "Ends: back at the start" only with a Start to go back to, "Next: as listed (no cost to compare)" for Cheapest first with nothing to cost, "Per step: within Budget" only once the engine ran with one (a wired Budget that is blank sets none, and the popup's Oversize items says so), a step start that resets each step named even without an Opens at column. PIVOTBY's summary is its one-line field list.
-5. **The outputs.**
+1. **Wired inputs:** Input Frames or tables, formulas (LAMBDA sockets), and numbers wired from named value cards (such as Budget or capacity). Secondary inputs fold into collapsible sections (for example, Greedy Queue's Formulas, Numbers, and Columns), each opening automatically once any socket inside it is wired or set; collapsed sections still expose wired sockets on their caption row.
+2. **Wireable column-name sockets:** Any column-name socket that a cable can drive remains on the card inside a folded section (such as Greedy Queue's Columns), even when the column can also be chosen inside the popup. While a cable drives that socket, the popup displays the setting as "wired".
+3. **Open button:** An accent button (`CardOpenButton`) named for what it edits (for example, Configure fields…, Edit Limits, or Edit Rules).
+4. **Configuration summary:** A step list using the Pipeline card's `solenoid-pipeline__step` layout (matching Edit Frame's edit list) showing a number, label, and value per line:
+   - Values are never truncated (the label truncates first), and hovering shows the full line.
+   - Popup-managed lists (such as Solver limits) render item by item with an inline remove `×` on each row.
+   - Rule-based configurations (such as Greedy Queue) render one plain-language line per question ("Next: cheapest first", "Cost: Hours + transitions", "Per step: within Budget, skip what won't fit"), displaying the default ("Steps: all at once") or omitting the line when no rule applies.
+   - Every summary line reflects only what the engine actually executes: "Ends: back at the start" appears only when a Start is configured; "Next: as listed (no cost to compare)" replaces Cheapest first when nothing provides a cost; "Per step: within Budget" appears only once the engine runs with an active Budget (a wired blank Budget sets no limit, and the popup's Oversize items row notes this); and a per-step reset start is named even without an Opens at column.
+   - PIVOTBY summarizes its configuration as a single-line field list.
+5. **Outputs:** Standard output sockets at the bottom of the card.
 
-The summary is the card's account of its configuration, so it changes with every popup edit: the card redraws on the popup store's version.
+Because the summary is the card's live representation of its configuration, the card subscribes to its popup store's version and redraws on every popup edit.
 
 ## The popup
 
-Built on the kit (`RulesPopup`), except PIVOTBY's, whose drag zones are its own:
+All configuration popups except PIVOTBY (which needs custom drag zones) are built with the shared `RulesPopup` kit:
 
-- **Chrome:** `PopupShell` with the card's accent (`popupCardVars`), titled "Card name: what it edits" ("Nearest next: Rules"), resizable, centered, Escape and the × close it.
-- **Body:** Settings' grammar. A section per question under a 10px uppercase caption in the muted ink (Next item, Cost of an item, Groups, Steps, Budget per step; The plan must keep), a hairline between sections. A row is a label (13px) with an optional help line (11.5px, muted) on the left and its control on the right.
-- **Controls:** a segmented choice for two to four options (Settings' segment; the selected segment filled in the card's accent and its ink, per DESIGN.md's Nearest-Accent Rule), a select for a column or a longer list (recessed, 28px, a saved name the input lacks stays listed so another never shows in its place), number and text fields that commit on Enter or blur ([[B19]] spreadsheetHabits), percentages typed and shown as percents.
-- **Settings of one thing, or that need the row above** sit indented on the guide line a limit's clauses hang on (`RulesGroup`), under a small caption when they share a subject: Transitions' four settings under "Transitions"; Turn order and Item moves under Group column. The hierarchy shows on the page rather than in the help text.
-- **A setting the other rules leave without effect** stays, its label dimmed and its help saying what it needs ("Needs a Budget on the card", "Not used by Cheapest first"). Nothing hides because a cable arrived or a choice changed (the author, 2026-11-18).
-- **A list** (limits) is numbered items, each a sentence of fields with a remove ×; its clauses and its **Add Condition** button hang under the sentence, indented on a guide line, so they read as belonging to it, with every × on the item's right edge; with no clause yet the button stands alone, no guide line beside it. An optional clause is a line of its own with its own ×, opened from the item's one **Add Condition** button: a plain secondary button with no caret, since it isn't a dropdown, that opens the app's popup menu (`sol-popup-menu`) of the clauses not yet on the item, even when one is left, so the button always does the same thing; it hides once none are left. The menu sits in the popup's overlay, placed from the button, so the body's scroll never clips it, and opens upward when there is no room below; the section's action ("Add Limit") sits on its caption row, where the Pivot editor puts "Add Field". An empty list says what having none means.
-- **Footer:** a muted note on the left when the card holds something the popup doesn't ("Formulas and numbers are wired on the card."), then the accent **Done**.
-- **Editing:** every change saves and recalculates at once, as a card's own edit does (`processEdited`, with the type reconcile), and is undoable the same way; there is no Apply. The popup reads the input's columns from its shape (`useFeedShape`), so it lists them before the first compute.
-- **Phone and touch:** under 640px the popup takes the screen's width less 20px, every row puts its control under its label (the same in every row; wrapping wherever the width ran out left some beside and some below, the author, 2026-11-18: "it looks bad how much it's wrapping"), and a sentence of fields breaks at its one marked break (`RulesBreak`: what is measured, then its rule), never wherever the width runs out. The number and a line's × sit level with the first row of fields. On a coarse pointer the controls take the sizes the other popups take, never new ones (the author, 2026-11-18): segments, selects, fields and the Add condition button the table popup's pill height (30px) with their desktop type, a remove × a Pivot chip's (24px), Done the Pivot editor's (13px, 9px by 16px).
+- **Chrome:** Each popup uses `PopupShell` tinted with the card's accent (`popupCardVars`), titled "Card name: what it edits" (for example, "Nearest next: Rules"). The dialog is centered and resizable, and closes on Escape or the `×` button.
+- **Body layout:** The popup body follows Settings grammar, grouping related controls by question under 10px uppercase muted section captions (such as Next item, Cost of an item, Groups, Steps, Budget per step, or The plan must keep) separated by hairlines. Each row places a 13px label and optional 11.5px muted help line on the left and its control on the right.
+- **Controls:**
+  - Two to four choices use a Settings segmented control whose active segment uses the card's accent fill and ink (per DESIGN.md's Nearest-Accent Rule).
+  - Column pickers and longer option lists use a recessed 28px select control; any previously saved column name absent from the current input remains in the dropdown so another column is never silently substituted.
+  - Number and text fields commit on Enter or blur ([[B19]] spreadsheetHabits), and percentages are typed and displayed as percents.
+- **Visual hierarchy (`RulesGroup`):** Sub-settings that belong to one topic or depend on the preceding row indent along the same vertical guide line used by limit clauses, under a small subject caption when grouped (for example, Transitions' four settings under "Transitions", or Turn order and Item moves under Group column). Indentation conveys hierarchy visually instead of relying on explanatory help text.
+- **Inactive settings stay visible:** A setting rendered inactive by other rules or missing inputs remains visible rather than hiding dynamically when cables arrive or options change. Its label dims and its help text explains the prerequisite ("Needs a Budget on the card", "Not used by Cheapest first").
+- **Rule lists and clauses:**
+  - Numbered list items (such as Solver limits) render as a sentence of inline fields with a remove `×` aligned to the item's right edge.
+  - Optional clauses and the **Add Condition** button indent beneath the sentence on a vertical guide line, with each clause on its own row and right-aligned `×`; before any clause exists, the button appears alone without a guide line.
+  - **Add Condition** is a plain secondary button without a dropdown caret that opens the app's popup menu (`sol-popup-menu`) listing all unused clauses—even when only one clause remains so the button behaves consistently—and hides once all clauses are attached. The menu mounts in the popup overlay positioned from the button (avoiding scroll clipping and flipping upward when bottom space runs short).
+  - Section-level creation actions ("Add Limit") appear on the section caption row, matching "Add Field" in the Pivot editor. Empty lists explain what having zero items means.
+- **Footer:** The footer displays a muted note on the left whenever parts of the card remain outside the popup ("Formulas and numbers are wired on the card."), paired with the accent **Done** button on the right.
+- **Immediate live editing:** Every change saves and recalculates immediately through `processEdited` (including type reconciliation) and integrates directly into undo history, with no Apply button. Column selectors read available columns from input shape (`useFeedShape`) so dropdowns populate even before the first compute pass.
+- **Phone and touch responsiveness:**
+  - Below 640px width, the popup spans viewport width minus 20px, and every row stacks its control below its label uniformly (preventing ragged mixes of side-by-side and wrapped rows).
+  - Sentences of fields wrap only at an explicit `RulesBreak` marker (separating what is measured from its rule) rather than breaking arbitrarily, with the item number and remove `×` aligned to the first row of fields.
+  - On coarse touch pointers, controls reuse established touch dimensions from existing popups rather than introducing custom sizes: segments, selects, inputs, and **Add Condition** match the table popup's 30px pill height with desktop font sizing, remove `×` buttons match Pivot chips (24px), and **Done** matches the Pivot editor (13px text, 9px by 16px padding).
 
 ## A new one
 
-Give the card a store (`createValueStore`, sanctioned in `sourceInvariants.test.ts` as one transient open popup), mount the popup in `App.tsx` and `NodeShowcase.tsx`, build it from the kit, write the card's summary lines and redraw them on the store's version, and list the card above. The card's spec says what each setting means; this one says where it sits.
+Adding a configuration popup to a new card requires creating a transient store via `createValueStore` (registered as a sanctioned single-open-popup store in `sourceInvariants.test.ts`), mounting the popup in `App.tsx` and `NodeShowcase.tsx`, building its UI from `RulesPopup`, rendering the card's summary lines keyed to the store's version, and adding the popup to the file list at the top of this spec. Each card's own spec documents what its settings compute; this spec governs how they are presented.

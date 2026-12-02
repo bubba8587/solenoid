@@ -6,23 +6,21 @@ tags: [spec, canvas]
 
 # Spec: Drawn cables
 
-Serves [[A1]] visualGraphCalculator. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[A1]] visualGraphCalculator. This spec defines free-drawn annotation curves—multi-point paths rendered with the same spline, diagonal, and straight drawers as wired cables inside React Flow's world-coordinate viewport portal (`ViewportLayer`, [[react-flow-surface-contract#World-coordinate overlays]]), matching the standoff overlay architecture. The layer is gated by the main-graph `hooks.drawnCables` hook and owns its own store, exclusive selection, and docked inspector panel.
 
-A drawn cable is a free-drawn annotation curve: a list of points the user places, rendered with the same three drawers (spline, diagonal, straight) as wired cables. Drawn cables live in a world-coordinate layer inside React Flow's viewport portal (through `ViewportLayer`, [[react-flow-surface-contract#World-coordinate overlays]]), the same pattern the standoffs use. The layer is gated on the main-graph hook `hooks.drawnCables` and has its own store, its own exclusive selection and a docked panel.
-
-Code: `drawnCables.ts` (the stores), `drawnCablePath.ts` (the pure geometry), `DrawnCableLayer.tsx`, `DrawnCableCapture.tsx`, `DrawnCableInspector.tsx` (the panel).
+- **Files:** State stores are in `drawnCables.ts`, pure path geometry in `drawnCablePath.ts`, rendering and interaction in `DrawnCableLayer.tsx` and `DrawnCableCapture.tsx`, styling in `drawnCableLayer.css`, and the docked inspector in `DrawnCableInspector.tsx`.
 
 ## Annotation, not wiring
 
-A drawn cable has no sockets, no value, no Conduit run, no ribbon and no part in the engine. It borrows the wired cables' drawers so it reads as part of the same visual language, which is why nothing else about it may look like it carries a value. It never touches `cableShapeStore`: the toolbar's shape setting governs wired cables only. Each drawn cable carries its own style:
+A drawn cable is strictly a visual annotation with no sockets, value, Conduit run, ribbon membership, or participation in graph evaluation. It shares the wired cable path drawers to maintain visual consistency, while remaining independent of `cableShapeStore` (the toolbar's shape selector affects wired cables only). Each drawn cable stores its own style properties:
 
 | Field | Values | Default |
 |---|---|---|
 | `shape` | spline, diagonal, straight | spline |
 | `arrows` | none, start, end, both | end |
-| `width` | canvas units; the panel offers Hairline 1.2, Thin 1.8, Medium 2.4, Thick 3.6, Heavy 5.2 | 2.4 |
-| `headScale` | a multiple of the arrowhead size, independent of `width`; Small 0.7, Medium 1, Large 1.5, Huge 2.2 | 1 |
-| `color` | a palette slot id, resolved to a color at render | gray |
+| `width` | canvas units; panel presets are Hairline 1.2, Thin 1.8, Medium 2.4, Thick 3.6, Heavy 5.2 | 2.4 |
+| `headScale` | arrowhead size multiplier independent of `width`; presets are Small 0.7, Medium 1, Large 1.5, Huge 2.2 | 1 |
+| `color` | a palette slot ID resolved to a color at render time | gray |
 
 ```mermaid
 mindmap
@@ -39,89 +37,69 @@ mindmap
 
 ## Stacking
 
-Code: `drawnCableLayer.css`.
-
-The layer's svg sits above every card (`z-index: 6`). Standoffs sit under the graph at `z-index: -3`.
+In `drawnCableLayer.css`, the drawn-cable SVG layer renders above all cards (`z-index: 6`), whereas standoffs render beneath the graph (`z-index: -3`).
 
 ## Geometry
 
-- The path is one `getCablePath` call per span between consecutive points, chained into one subpath: each later span's leading `M` is rewritten to `L`, because a second `M` would break the joins.
-- Every point hands both of its spans the same heading, so the drawers' end stubs are collinear and a joint never kinks. The heading is the point's pinned `angle` if it has one. Otherwise it is the chord from the previous point to the next (at an end, the chord to its only neighbor), snapped to the 45° grid (`drawnHeadings`). A degenerate chord falls back to the previous point's heading, or 0 at the head of the run.
-- Arrowheads are drawn paths, not SVG markers, with the tip on the endpoint; the start head points back out of the run. `ARROW_LEN` (10) stays under the drawers' `DIR_LEAD` (14), so the directional stub still shows behind the head.
-- An arrowhead is a closed triangle sized by its own scale about its tip, so resizing a head never moves the point it marks.
-- The stroke stops at a head's base, not its tip. The path is built with that endpoint pulled back by the head length, capped at half the end span. Otherwise a thick stroke shows through the triangle and its round cap pokes past the point.
-- Coincident points draw without NaN: a degenerate chord takes the fallback heading above.
-
-Tests: `drawnCablePath.test.ts`: nothing below two points, one subpath, exact first and last points, every interior point passed through, the stroke stopping at a head's base (a span shorter than two heads keeping half of itself), the shared heading at each joint (the chord inside, the end's own span at an end), a coincident point, a derived heading snapping to the 45° grid, and the arrowheads (none and both, the start head pointing back, a closed triangle tipped on the endpoint, scaled about its tip).
+- **Chained subpath:** The complete curve calls `getCablePath` for each span between consecutive points and chains them into a single SVG subpath by rewriting each subsequent span's leading `M` command to `L` so stroke joins stay continuous.
+- **Collinear joint headings:** Every point supplies the same heading to both of its adjacent spans so directional stubs stay collinear and joints never kink. If a point has a pinned `angle`, that value is used; otherwise `drawnHeadings` computes the chord from the previous point to the next (or to the single neighbor at an endpoint) snapped to the 45° grid. A degenerate zero-length chord (from coincident points) falls back to the previous point's heading, or 0° at the start of the curve, preventing NaN geometry.
+- **Arrowheads and stroke pullback:** Arrowheads are closed triangular SVG paths rather than SVG markers, scaled about their tip (which lies exactly on the endpoint) so changing `headScale` never shifts the marked point. The start arrowhead points outward from the start of the run. `ARROW_LEN` (10) stays shorter than the drawers' `DIR_LEAD` (14) so the directional stub remains visible behind the arrowhead. The main stroke pulls back from each arrowed endpoint by the arrowhead length (capped at half the end span) so thick strokes and round caps do not bleed through or poke past the triangle tip.
+- **Tests:** `drawnCablePath.test.ts` verifies empty output below two points, single-subpath chaining, exact start/end/interior point traversal, stroke pullback to arrowhead bases (preserving at least half of short end spans), shared collinear joint headings, coincident-point fallback, 45° grid snapping for derived headings, and arrowhead geometry (none/both, reversed start head, tip anchoring, and tip-centered scaling).
 
 ## Per-point heading
 
-`DrawnPoint.angle` is an optional heading override in degrees clockwise from +X, the same convention as `AngleDial`; unset means the derived chord. A pinned angle is stored normalized to [0, 360) however it arrived, because a loaded or hand-typed −90 must read the same as 270, or the history digest records a spurious edit.
+`DrawnPoint.angle` is an optional heading override in degrees clockwise from +X (matching `AngleDial`); leaving it unset uses the derived chord heading. Pinned angles are always normalized into `[0, 360)` on write and load so equivalent values such as −90 and 270 serialize identically without creating spurious undo diffs.
 
-- The panel's dial edits the **active point**, which is set by clicking a handle or by the panel's point stepper.
-- The dial shows the live heading, pinned or derived. Auto releases the pin.
-- The step is 45° only (`DRAWN_ANGLE_STEP`, defined in `drawnCablePath.ts`, re-exported from `drawnCables.ts`). The derived chord heading snaps to the same grid, so a freshly drawn auto heading already sits where the dial would pin it. A pinned angle is the user's and is never snapped, even off the grid.
-- A pinned angle replaces the derived chord for both spans at its point, so it rotates the cable through the point instead of opening a kink.
-- A pinned point grows a needle.
-- `movePoint` and `translate` spread the point object, so dragging keeps its `angle`.
-- The active point follows insertions and removals and never dangles: removing the active point leaves none active, an out-of-range index never sticks, and selecting another cable drops it.
-
-Tests: `drawnCablePath.test.ts`: a point's own angle replacing the chord and passing through off the grid, pinning and releasing a heading (wrapped into [0, 360)), a drag keeping a pinned heading, the active point following insertions and removals, and another cable's selection dropping it.
+- **Active point and dial:** Clicking a point handle or using the inspector panel's point stepper selects the **active point**. The panel's dial displays the active point's live heading (pinned or derived), and clicking Auto clears the pin.
+- **45° stepping vs. arbitrary pinned angles:** Dial stepping uses `DRAWN_ANGLE_STEP` (45°, defined in `drawnCablePath.ts` and re-exported from `drawnCables.ts`), matching the 45° snapping grid of derived headings so auto headings align with dial stops. Explicit user-pinned angles are preserved verbatim without snapping, even off the 45° grid.
+- **Visual indicator and preservation:** Pinning a heading overrides both adjacent spans at that point (rotating the curve smoothly through the point without kinking) and displays a heading needle on the handle. Both `movePoint` and `translate` spread the point object so dragging preserves pinned `angle` values.
+- **Active-point bookkeeping:** The active point index adjusts across point insertions and removals without ever dangling: deleting the active point clears active selection, out-of-range indices are rejected, and selecting another cable clears the active point.
+- **Tests:** `drawnCablePath.test.ts` verifies angle overrides (including off-grid angles), pinning and unpinning with `[0, 360)` normalization, heading preservation during drags, active-point tracking across edits, and clearing on cable switch.
 
 ## Sizes on screen
 
-Affordances are sized for the screen and content for the canvas. Handles, the hit path and the needle divide by the live zoom so they keep a constant on-screen size; the line and heads are in world units and scale with the canvas. Handle color arrives as the `--handle-ink` custom property, because a CSS `fill` rule beats a `fill` attribute.
+Interactive affordances scale to screen pixels while curve artwork scales with the canvas. Handles, hit paths, and heading needles divide their sizes by the live viewport zoom to maintain constant screen dimensions, whereas stroke `width` and arrowheads stay in canvas world units. Handle fill color is passed via the `--handle-ink` CSS custom property because CSS `fill` rules override SVG `fill` attributes.
 
 ## Pointer and touch
 
-- Everything that can be grabbed carries the `nopan` class: the hit path while the cable is grabbable, and the handles always. React Flow's d3 pan listens to native touch and mouse events that React's `stopPropagation` never reaches, so `nopan` is what makes it stand down.
-- On touch, an unselected cable body is pan surface: a tap selects it through its click, and a drag pans (a finger never selects on pointerdown; see [[touch-gestures]]). A selected body drags the cable. A pinch in the middle of a drag aborts the drag.
-- With a mouse, pressing on the body selects and drags in one motion. Alt-click on a handle removes that point; double-click on the body inserts one.
-- The panel's `+` and `✕` buttons beside the point stepper are the finger's versions of insert and remove. `+` splits the span after the active point at its midpoint (on the last point, the span before it). A mouse insert goes before a given index, from 1 to length − 1, splitting the span that ends there. A cable never drops below two points.
-- The panel's style pickers select the listed option nearest the cable's value, so a hand-edited value still selects something.
-
-Tests: `drawnCablePath.test.ts`: a cable is never made or left with fewer than two points, a point inserts only inside the run, `translate` moves every point, `+` splits the span after the active point (before it on the last point), and `nearestOption` snaps a hand-edited size to a listed one.
+- **Preventing canvas pan (`nopan`):** Every draggable element—the hit path while grabbable and all point handles at all times—carries the `nopan` class so React Flow's d3 pan handler yields to native mouse and touch drags that React's `stopPropagation` cannot intercept.
+- **Touch interaction:** On touch screens, an unselected drawn cable body acts as a pan surface: tapping selects it via click and dragging pans the canvas (touch never selects on pointerdown; [[touch-gestures]]). Dragging a selected cable translates it, and starting a pinch mid-drag aborts the drag.
+- **Mouse interaction:** Pressing a cable body with a mouse selects and drags it in one motion. Alt-clicking a handle deletes that point, and double-clicking a cable body inserts a point before the clicked span's target index (from 1 to length − 1).
+- **Panel editing controls:** The inspector panel's `+` and `✕` buttons beside the point stepper provide touch-friendly insertion and deletion: `+` bisects the span after the active point (or before it when the last point is active). Deletion never reduces a cable below two points. Style pickers highlight the preset nearest the cable's numeric value so hand-edited saves always map to an active option.
+- **Tests:** `drawnCablePath.test.ts` verifies the two-point minimum, interior-only point insertion, whole-cable `translate`, `+` midpoint splitting (including the last-point case), and `nearestOption` snapping.
 
 ## Drawing mode
 
-The armed tool is modal. `DrawnCableCapture` is a screen-space sheet over the pane, mounted only while the tool is armed.
+When armed, drawing mode mounts `DrawnCableCapture`, a modal screen-space capture overlay above the canvas pane.
 
-- The sheet spans the whole window, so its `z-index` (4) must stay below the header's 6, or it swallows the menu bar and toolbar.
-- It is a sibling of the pane, so it owns panning itself: a drag pans, and a tap that moves less than `TAP_SLOP` (12 px on a coarse pointer, 4 px otherwise) places a point. A repeat tap on the last point is dropped.
-- Points place on **click**, not pointerdown, because a `PointerEvent`'s `detail` is always 0 and the double-click that ends a run is only readable in `onClick`.
-- Pinch zoom works through the sheet, because `flowPinch` listens in the capture phase.
-- **Finish** with Enter, a mouse double-click, a right-click, or the hint strip's Finish button. Finishing leaves the tool and selects the new cable, so its panel opens. Finishing with fewer than two points does nothing and the tool stays armed. Double-tap is not a finish gesture on touch.
-- **Cancel** with Esc or the Cancel button, which discards the run. Backspace or Undo drops the last placed point.
-- `canvasKeyboard` gives the armed tool its keys before the Command Palette and isolate get them.
-- The store has two notifiers. The cursor moves at pointer rate, and only the rubber-band preview subscribes to `subscribeCursor`, so nothing else (the toolbar toggle, the menu bar) re-renders on every move. A structural change wakes both, since it moves the preview too.
-
-Tests: `drawnCablePath.test.ts`: placing, undoing and finishing; a repeat tap dropped; a one-point finish committing nothing and staying armed; disarming discarding a half-drawn run; a cursor move waking only the cursor subscribers; no placement while disarmed.
+- **Overlay layering and panning:** Because the capture sheet spans the viewport, its `z-index` (4) stays below the Header's `z-index` (6) so the menu bar and toolbar remain clickable. As a sibling of the pane, the sheet implements its own panning: drags pan the canvas, while taps moving less than `TAP_SLOP` (12 px on coarse pointers, 4 px otherwise) place points. Repeated taps at the same coordinates as the last point are ignored.
+- **Click placement and pinch zoom:** Points commit in `onClick` rather than pointerdown because `PointerEvent` always reports `detail` as 0, whereas double-click detection requires `onClick`. Pinch zooming continues working through the sheet because `flowPinch` listens in the capture phase.
+- **Finishing and canceling:** Pressing Enter, double-clicking with a mouse, right-clicking, or clicking the hint strip's Finish button completes the curve, disarms the tool, and selects the new cable so its inspector opens (double-tap does not finish on touch, and finishing with fewer than two points is a no-op that leaves the tool armed). Pressing Esc or clicking Cancel discards the draft, and Backspace or Undo removes the most recently placed point. `canvasKeyboard` routes keys to the armed drawing tool before the Command Palette or isolate handlers.
+- **Dual store notifications:** Cursor tracking runs at pointer frequency, so only the rubber-band preview subscribes to `subscribeCursor`, keeping the toolbar and menu bar from re-rendering on pointer movement. Structural edits notify both cursor and structural subscribers so the preview updates alongside the model.
+- **Tests:** `drawnCablePath.test.ts` verifies placing, undoing, finishing, duplicate-tap filtering, ignoring single-point finish attempts, discarding drafts on disarm, isolated cursor notifications, and ignoring clicks while disarmed.
 
 ## How to reach it
 
-Insert ▸ Draw an arrow in the menu bar (Draw Arrow in the heading of the phone menu's Insert section) is the only entry point; the menu says arrow because a person reads "cable" as wiring, which this never is, and it also appears in the Command Palette from the same `menuModel.ts` entry. There is no toolbar button and no hotkey: the tool is too minor to spend chrome or a key on.
+The sole entry point is Insert ▸ Draw an arrow in the menu bar (labeled Draw Arrow in the phone menu's Insert section), which also populates the Command Palette from the same `menuModel.ts` definition. The menu uses "arrow" rather than "cable" so users do not confuse annotations with data-carrying wiring. No toolbar button or dedicated hotkey is allocated to this tool.
 
 ## Selection and editing
 
-- Drawn-cable selection is exclusive with node, cable and standoff selection, in both directions. Arming the tool clears it.
-- On the main canvas, `deleteSelection` deletes a selected drawn cable before anything else; a drill-in's delete scope leaves drawn cables alone.
-- Every settled edit goes through `commitDrawn()`, which `FlowCanvas` registers as autosave plus `flowHistory.schedule()`, so `drawnCables.ts` never imports persistence or the history. A drawn cable therefore gets undo entries like any graph edit, and the history digest labels them "Drew a cable", "Edited a drawn cable" and "Removed a drawn cable".
-
-Tests:
-
-- `drawnCablePath.test.ts`: finishing a run selects the new cable exclusively, dropping the cable and standoff selections, and a selected cable's removal clears the selection.
-- `flow/flowHistoryDigest.test.ts`: the digest names drawn-cable changes.
+- **Exclusive selection:** Drawn-cable selection is mutually exclusive with node, wired-cable, and standoff selection in both directions, and arming drawing mode clears any existing selection.
+- **Deletion scope:** On the main canvas, `deleteSelection` removes a selected drawn cable before deleting other items; a composite drill-in's delete scope ignores drawn cables.
+- **Undo and autosave (`commitDrawn()`):** Every committed edit calls `commitDrawn()`, which `FlowCanvas` binds to autosave plus `flowHistory.schedule()` so `drawnCables.ts` does not import persistence or history modules. Drawn-cable edits participate in normal undo history with digest labels "Drew a cable", "Edited a drawn cable", and "Removed a drawn cable".
+- **Tests:**
+  - `drawnCablePath.test.ts` verifies exclusive selection upon finishing a curve (clearing cable and standoff selections) and clearing selection when a selected cable is deleted.
+  - `flow/flowHistoryDigest.test.ts` verifies the drawn-cable history digest labels.
 
 ## Saving and loading
 
-Drawn cables persist as `SavedGraph.drawnCables`, a plain pass-through in the text form (`text_form.rs`), since nothing in one refers to a node. The JSON save is generated by a round trip through the text form, so a field the text form drops does not save; a graph with no drawn cables carries no `drawnCables` field at all. Ids are not saved; they are regenerated on load. `registerNodeForgetAll` clears the store when the graph rebuilds, and the restore tail loads the saved list. On load, a malformed entry is skipped, invalid points are dropped, and an entry left with fewer than two points is skipped. A missing or invalid field takes its default, and `width` and `headScale` are clamped (0.2 to 40, and 0.1 to 10). A pinned angle loads normalized to [0, 360) (see Per-point heading).
-
-Tests:
-
-- `drawnCablePath.test.ts`: a round trip through serialize and load, a pinned heading round-tripping (an unset one staying absent), clamping, a malformed entry skipped, and a loaded −90 reading 270.
-- `textForm.test.ts`: every drawn-cable field, per-point angles included, round-trips the text form, and a graph with none omits the field.
+- **Persistence format:** Drawn cables serialize under `SavedGraph.drawnCables` as a plain pass-through in the text form (`text_form.rs`), since drawn cables reference no nodes. Because JSON saves round-trip through the text form, any field omitted from the text form is not persisted; graphs with no drawn cables omit `drawnCables` completely. Runtime IDs are regenerated on load rather than saved.
+- **Lifecycle and validation:** `registerNodeForgetAll` clears the drawn-cable store on graph rebuilds, and the restore tail loads persisted entries. During load, malformed entries are skipped, invalid points are filtered out, entries left with fewer than two valid points are discarded, missing or invalid style fields fall back to defaults, `width` clamps to `[0.2, 40]`, `headScale` clamps to `[0.1, 10]`, and pinned angles normalize to `[0, 360)` (see [[#Per-point heading]]).
+- **Tests:**
+  - `drawnCablePath.test.ts` verifies serialize/load round-trips, pinned-angle round-trips (leaving unset angles absent), value clamping, skipping malformed entries, and normalizing −90 to 270.
+  - `textForm.test.ts` verifies that every drawn-cable field including per-point angles round-trips through the text form, and that empty graphs omit `drawnCables`.
 
 ## Known limits
 
-- Nothing tows a drawn cable when the cards it annotates move.
-- The composite drill-in has no drawn-cable layer: `drawnCables` is a main-graph hook only, matching the rule that saves bind to the main graph.
+- Moving annotated cards does not automatically move or follow drawn cables.
+- Composite drill-ins have no drawn-cable layer because `drawnCables` is a main-graph-only hook, matching the rule that saves bind exclusively to the main graph.

@@ -6,83 +6,67 @@ tags: [spec, canvas]
 
 # Spec: Auto-arrange / Tidy
 
-Serves [[A1]] visualGraphCalculator; the position lock is [[#Position-locked groups]], the size read is [[#Size reads]], standoff clusters are [[standoffs]]. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[A1]] visualGraphCalculator. This spec defines how Tidy and Cleanup rearrange nodes with the ELK layered layout engine, how sizes are measured ([[#Size reads]]), how position-locked groups behave ([[#Position-locked groups]]), how standoff clusters move as units ([[standoffs]]), and how manual align and distribute commands operate.
 
-Tidy rearranges cards into a left-to-right (or top-to-bottom) flow using the ELK layered layout engine. It only moves cards; it never resizes them. Cleanup is a bigger pass built on Tidy: it tidies inside every group, fits and collapses the groups, then tidies the top level.
-
-Code: `tidyArrange.ts` (`makeArrangeFn`, `makeCleanupFn`), `nodeSize.ts`, `selectionOps.ts`.
-
-The integration harness is `tidyArrangeGroups.test.ts`. It drives the real arrange and Cleanup with real elkjs over a fake area that models the DOM contract: a position, and a measurable element whose size follows React's (a group's expanded box or collapsed card) and whose inline pins persist until cleared. Animation frames are queued and flushed by the test, so the deferred FC snap-back and Standoff Solve run when the test says so.
+- **Files:** Layout orchestration is in `tidyArrange.ts` (`makeArrangeFn`, `makeCleanupFn`), shared size reads in `nodeSize.ts`, and selection layout commands in `selectionOps.ts`.
+- **Overview:** Tidy arranges cards into a left-to-right or top-to-bottom flow without ever resizing them. Cleanup builds a larger pass on top of Tidy: it tidies the members inside every unlocked group, autofits and collapses those groups, and then tidies the top-level canvas.
+- **Integration test harness:** `tidyArrangeGroups.test.ts` runs the real arrange and Cleanup functions with real elkjs against a fake area that models the DOM contract: node positions, measurable elements whose dimensions track React state (expanded group boxes and collapsed cards), and inline size pins that persist until explicitly cleared. The test manually queues and flushes animation frames so deferred Format Controller snap-backs and Standoff Solves execute deterministically.
 
 ## What Tidy guarantees
 
-Tidy is an ELK layered layout, called directly, that only moves nodes. Ports sit at their sockets' heights (or symmetrically) so two connected nodes line up; the result is anchored to the flow's leading edge and its cross-axis center; no LayoutFx leaves a fixed inline size on a card. A global Tidy keeps each group as a rigid unit and never enters it; a group's own Tidy arranges exactly that group's members.
+Tidy invokes the ELK layered layout directly and moves cards without resizing them. Ports are aligned to socket heights (or placed symmetrically) so connected cards align cleanly, the resulting footprint is anchored to the leading edge and cross-axis center of the original layout, and no LayoutFx leaves a fixed inline size on a card. A global Tidy treats every group as a rigid unit without entering it, whereas a group's own Tidy arranges only that group's members.
 
-Why: each of these closes a failure the opposite choice produced.
-
-- rete-auto-arrange's `classic` preset put outputs at the top and inputs at the bottom, so every link staircased its target upward and the graph looked as if it floated high.
-- Anchoring by the top-left corner dropped a flattened row to the top of the old footprint, the same symptom from the other side.
-- Its applier stamped an inline height on every card, which froze it. Moving without resizing keeps cards content-driven, as [[react-flow-surface-contract#Node width and height]] demands of everything else.
-- Symmetric ports and leading-edge anchoring give the same answer in either direction, so Cleanup's cycle of Tidy then Autofit is a fixed point.
-
-**Reopen if:** ELK is replaced, or React Flow starts owning card sizes (then the guard that drops pinned sizes becomes the wrong tool).
-
-Tests: `tidyArrangeGroups.test.ts`: a global Tidy carries an expanded group's members rigidly, never lands a loose card inside the group's box, leaves the group's box unchanged, and is idempotent within 1px under RIGHT, under DOWN and with a width cap of 3.
+- **Why each guarantee exists:**
+  - The legacy rete-auto-arrange `classic` preset placed outputs at the top and inputs at the bottom, staircasing every connected target upward so graphs drifted high.
+  - Anchoring to the top-left corner dropped flattened rows to the top edge of the old bounding box, producing the opposite drift.
+  - The old applier wrote an inline height onto every card, freezing card dimensions; moving without resizing keeps cards content-driven as required by [[react-flow-surface-contract#Node width and height]].
+  - Symmetric ports combined with leading-edge anchoring produce identical results in both layout directions, ensuring Cleanup's Tidy-then-Autofit cycle reaches a fixed point.
+- **Reopen conditions:** Revisit these guarantees if ELK is replaced or if React Flow takes over owning card dimensions (which would make the inline-size pin-drop guard obsolete).
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that a global Tidy moves an expanded group's members rigidly, never places a loose card inside the group's box, preserves the group's box dimensions, and is idempotent within 1px under RIGHT, under DOWN, and with a width cap of 3.
 
 ## Entry points
 
-- **Tidy** runs from the top-bar Tidy button, View ▸ Tidy in the menu bar, or the `T` key. It lays out the selection if there is one, otherwise the whole canvas. A selection that lies entirely inside one group becomes a within-group Tidy of that group. Above `TIDY_CONFIRM_THRESHOLD` layout units (docked FCs and group members do not count) it asks for confirmation first. The count uses the same predicate as `layoutTargets`, or the dialog would misstate the scope.
-- **Group Tidy** is the button in a group's header. It runs a within-group arrange (`arrangeFn({ groupId })`), waits two animation frames so the deferred docked-FC snap-back lands, then autofits the box to its members. A locked group keeps its corner through the Autofit: its members move to it instead.
-- **Cleanup** runs from View ▸ Cleanup or the `C` key. Above `TIDY_CONFIRM_THRESHOLD` units it asks for confirmation first.
-- The composite drill-in has its own arrange (`FlowCompositeOverlay.tsx`) that reads the same Tidy settings.
-
-Tests: `tidyArrangeGroups.test.ts`: the group Tidy button's flow (arrange, two frames, Autofit) lands every member inside the final box and pushes a right-hand neighbor clear.
+- **Tidy:** Tidy runs from the top-bar Tidy button, View ▸ Tidy in the menu bar, or the `T` key. When a selection exists, Tidy arranges only the selection; otherwise it arranges the entire canvas. A selection contained entirely inside one group runs as a within-group Tidy of that group. When the scope exceeds `TIDY_CONFIRM_THRESHOLD` layout units (excluding docked FCs and group members, using the same predicate as `layoutTargets` so the prompt matches the actual scope), Tidy asks for confirmation first.
+- **Group Tidy:** Group Tidy runs from the Tidy button in a group's header. It executes a within-group arrange (`arrangeFn({ groupId })`), waits two animation frames so deferred docked-FC snap-backs complete, and then autofits the group box around its members. A position-locked group keeps its origin corner during Autofit by moving its members relative to the box.
+- **Cleanup:** Cleanup runs from View ▸ Cleanup or the `C` key, requesting confirmation above `TIDY_CONFIRM_THRESHOLD` layout units.
+- **Composite drill-in:** The composite drill-in (`FlowCompositeOverlay.tsx`) runs its own arrange instance configured by the same Tidy settings.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that the Group Tidy flow (arrange, two frames, Autofit) places every member inside the final box and pushes a right-hand neighbor clear.
 
 ## Size reads
 
-Code: `measuredBox()` in `nodeSize.ts`.
+Every size measurement in the movement stack (Tidy, group push, standoffs, splice, align, Autofit, focus, and the Outline panel) calls `measuredBox()` in `nodeSize.ts`. It never returns a zero dimension and checks four tiers in order:
 
-Every size read in the movement stack (tidy, push, standoffs, splice, align, Autofit, focus, the Outline panel) goes through `measuredBox()` in `nodeSize.ts`. It never returns a zero size. Its tiers, in order:
+1. **React Flow measurement (`view.measured`):** The first tier uses the mounted card's cached React Flow size at zero layout cost, avoiding a forced synchronous DOM reflow after pending writes.
+2. **Live DOM size (`offsetWidth` / `offsetHeight`):** The second tier reads live DOM dimensions once both are non-zero, reflecting the painted DOM including collapse state.
+3. **Stored node dimensions (`width` / `height`):** The third tier reads the ResizeObserver mirror supplied via the `editor` argument.
+4. **Fallback default:** The final tier returns `FALLBACK_NODE_W` × `FALLBACK_NODE_H` (180 × 100).
 
-1. React Flow's own measure of the mounted card (`view.measured`), which costs nothing; a DOM read forces a synchronous reflow after any pending write.
-2. The live rendered size (`offsetWidth` / `offsetHeight`), once both are non-zero. Once a card has painted, the live DOM is the truth and already includes its collapse state.
-3. The node's stored `width` / `height`, the ResizeObserver's mirror, supplied through the `editor` argument.
-4. A default of `FALLBACK_NODE_W` × `FALLBACK_NODE_H` (180 × 100).
-
-Tiers 3 and 4 are collapse-aware: an unpainted collapsed card reports `COLLAPSED_NODE_H` (52) as its height instead of its taller expanded one.
-
-**MUST:** no feature reads `offsetWidth || node.width || 100` on its own. Separate reads disagreed exactly where it mattered: before first paint an unpainted member read as zero, which shrank a bounding box to its corner, and on a collapsed group the stored size is the taller expanded one (OutlinePanel, which tried the sources in the opposite order, once centered the camera on a collapsed group's expanded box).
-
-A source sweep enforces it: a direct `offsetWidth` or `offsetHeight` read in a movement-stack module outside `nodeSize.ts` fails unless the line above carries `measuredBox exception:` and its reason (one marker covers a read split over two lines). A bare `void el.offsetWidth`, which forces a reflow and reads no size, is not a size read. Five exceptions stand, each the same ladder with a different last step, and each goes away when `measuredBox` accepts a fallback from its caller:
-
-- `zoomAt.frameSize` takes a narrower surface, so callers outside the flow view can frame a node.
-- The push world reads an expanded group at its stored size, which is exactly what it renders, since React Flow's measure lags a resize by a frame.
-- The Expand Push reads a collapsed card by its layout formula.
-- Group containment falls back to the stored box.
-- A docked FC's caller supplies the fallback.
-
-**Reopen if:** React Flow's measure becomes reliable before first paint, which would collapse the ladder to one step.
-
-Tests:
-
-- `sourceInvariants.test.ts`: no unsanctioned `offsetWidth` or `offsetHeight` read in the movement stack (`tidyArrange.ts`, `groupPush.ts`, `groupPushCore.ts`, `groupLogic.ts`, `groupCollapse.ts`, `standoffs.ts`, `standoffSolver.ts`, `flyToNode.ts`, `fcDocking.ts`, `canvasActions.ts`, `OutlinePanel.tsx`, `zoomAt.ts`).
-- `tidyArrangeGroups.test.ts`: Tidy reserves a plain card's measured box, not a constructor size that went stale.
+- **Collapse awareness:** Tiers 3 and 4 account for collapse state, reporting `COLLAPSED_NODE_H` (52) for an unpainted collapsed card instead of its taller expanded height.
+- **MUST:** Features must never perform ad-hoc `offsetWidth || node.width || 100` reads. Independent readers diverged on critical edge cases: unpainted members measured as zero and collapsed bounding boxes to a corner, while reading stored dimensions before live DOM sizes caused OutlinePanel to center the camera on a collapsed group's expanded footprint.
+- **Enforced exceptions:** A source invariant sweep rejects any direct `offsetWidth` or `offsetHeight` read inside movement-stack modules outside `nodeSize.ts` unless the preceding line includes `measuredBox exception:` and a reason (covering two-line reads too; `void el.offsetWidth` reflow triggers are excluded). Five sanctioned exceptions remain, each following the same ladder with a custom final fallback until `measuredBox` accepts caller-supplied fallbacks:
+  - `zoomAt.frameSize` accepts a narrower surface interface so callers outside the flow view can frame nodes.
+  - The push engine reads expanded groups at their stored size, which matches what they render because React Flow's measure lags resizes by one frame.
+  - Expand Push reads collapsed cards via its layout formula.
+  - Group containment falls back to the stored box.
+  - Docked FC callers supply their own fallback dimensions.
+- **Reopen conditions:** If React Flow's measurement becomes reliable before first paint, the multi-tier ladder can collapse to a single step.
+- **Tests:**
+  - `sourceInvariants.test.ts` checks for unsanctioned `offsetWidth` or `offsetHeight` reads across `tidyArrange.ts`, `groupPush.ts`, `groupPushCore.ts`, `groupLogic.ts`, `groupCollapse.ts`, `standoffs.ts`, `standoffSolver.ts`, `flyToNode.ts`, `fcDocking.ts`, `canvasActions.ts`, `OutlinePanel.tsx`, and `zoomAt.ts`.
+  - `tidyArrangeGroups.test.ts` verifies that Tidy reserves a plain card's measured box rather than a stale constructor size.
 
 ## Building the ELK graph
 
-Code: `elkTidyLayout`, `makeEnsureElk` in `tidyArrange.ts`.
+`elkTidyLayout` and `makeEnsureElk` in `tidyArrange.ts` construct the ELK graph and apply positions through a `translate` callback. Because elkjs is a large bundle, `makeEnsureElk` loads it lazily on the first Tidy; a failed load clears the cache so subsequent attempts retry, and a surface destroyed mid-load returns null.
 
-`elkTidyLayout` builds the graph and applies the result through a `translate` callback. elkjs is a heavy chunk, so it loads lazily on the first Tidy (`makeEnsureElk`); a failed load clears the cache so the next Tidy retries, and a surface destroyed during the load returns null.
-
-- The root options are `ELK_ROOT_OPTIONS`: `elk.algorithm = layered`, `elk.edgeRouting = POLYLINE`. There is no `elk.hierarchyHandling`: the graph ELK sees is flat (a group is one rectangle), and `INCLUDE_CHILDREN` switches off ELK's packing of disconnected components, which stacked every unconnected card or collapsed group into one tall column. Packing lays them out as a block. This constant is their one home: `elkTidyLayout` spreads it and the integration test consumes it verbatim, so the two cannot drift ([[engineering#One declaration per fact]]). `tidyLayerSplitFor` is shared with the test the same way.
-- Each card becomes a child with its ports sorted by socket index and `portConstraints: FIXED_POS`. Its ports are the sockets its card shows, wired or not (`presentSocketStore`), plus any socket a cable reaches, since ELK throws on an edge to a missing port; a card that has not rendered offers every declared socket. A card declares every socket it can have and several show only some (a Chart Builder's rows follow its target), and reserving the declared set laid such a card out as its largest variant, its symmetric ports running far past its edges. Edges connect port ids (`${nodeId}_${key}_${side}`); an edge with an empty socket key connects the node itself.
-- Docked Format Controllers are adornments, not layout nodes. They are left out, and their inline cables are bridged (host → FC → consumer becomes host → consumer) so the real graph still lays out.
-- ELK only sees edges whose both ends are in the layout, because an edge to an excluded node makes ELK throw. Edges into a group's members are remapped onto the group as node-level edges, and edges into a cluster follower are remapped onto its cluster leader.
-- A group lays out as one portless rectangle at its measured size. Its members are held out and carried rigidly by the group's net move afterwards.
-- A Conduit exposes only its wired lanes as ports, whatever it shows, (one in and one out when nothing is wired), so ELK does not treat it as a tall multi-port card.
-- Cards are handed to ELK as Proxies. A Proxy keeps the card's `id`, so the applier still translates the real card, and any reserved size lives only on the proxy.
-- A plain card reserves its measured box. A cluster leader (a standoff cluster, see [[standoffs]]) reserves the whole cluster's bounding box, and its followers are placed back at their offsets from the leader before the anchor step.
-- A card with a docked output Format Controller reserves the host plus FC as one inflated box, its socket's height read from the card's layout offsets (`socketLocalCenter`), never a screen rect divided by the zoom (the zoom quantizes that read, and the fraction of a pixel changed the layout from run to run), so ELK does not pack a neighbor into the FC's area. The width grows by the FC width plus 8 per docked FC; the height covers the FC centered on its socket. This reservation is made only for hosts that are themselves layout targets, and it lives only in the proxy handed to ELK. Nothing is written to the card.
+- **Root options:** `ELK_ROOT_OPTIONS` sets `elk.algorithm = layered` and `elk.edgeRouting = POLYLINE` without `elk.hierarchyHandling`. ELK receives a flat graph in which each group is a single rectangle; enabling `INCLUDE_CHILDREN` disables ELK's disconnected-component packing, which would stack unconnected cards and collapsed groups into one tall column instead of packing them into a compact block. Both `elkTidyLayout` and the integration test import `ELK_ROOT_OPTIONS` and `tidyLayerSplitFor` directly so production and test configurations cannot drift ([[engineering#One declaration per fact]]).
+- **Card ports and edges:** Each card becomes an ELK child with `portConstraints: FIXED_POS` and ports sorted by socket index. Included ports cover all currently visible sockets (`presentSocketStore`) plus any socket referenced by an edge (since ELK throws on missing ports); unrendered cards expose all declared sockets. Restricting ports to visible sockets prevents multi-mode cards like Chart Builder from reserving inflated dimensions for hidden fields. Edges connect port IDs formatted as `${nodeId}_${key}_${side}`, falling back to the node itself when a socket key is empty.
+- **Docked Format Controllers:** Docked FCs are visual adornments rather than layout nodes. They are omitted from ELK, and inline cables passing through them are bridged (`host → FC → consumer` becomes `host → consumer`) so graph topology remains intact.
+- **Edge filtering and remapping:** ELK receives only edges whose endpoints are both in the layout targets (preventing ELK errors on dangling edges). Edges targeting group members are remapped to node-level edges on the group, and edges targeting standoff cluster followers are remapped to the cluster leader.
+- **Groups and Conduits:** A group enters ELK as a single portless rectangle at its measured size, and its members are translated rigidly by the group's net delta afterward. A Conduit exposes only its wired lanes as ports (or one input and one output if unwired) so ELK does not reserve space for unused lanes.
+- **Proxy boxes and reservations:** Cards are passed to ELK via Proxy wrappers that preserve `id` for translation while holding reserved dimensions without mutating the card:
+  - A plain card reserves its measured box.
+  - A standoff cluster leader ([[standoffs]]) reserves the entire cluster's bounding box, and its followers are restored to their relative offsets before anchoring.
+  - A layout-target host carrying docked output FCs reserves an expanded proxy box covering the host plus its FCs: width increases by each FC's width plus 8, and height covers the FC centered on its socket. Socket height is read from card layout offsets (`socketLocalCenter`) rather than screen rects divided by zoom, avoiding zoom-quantization jitter across runs.
 
 ```mermaid
 flowchart LR
@@ -94,164 +78,127 @@ flowchart LR
     move --> after["one frame later: FCs re-dock,<br>standoffs settle, overlaps pushed apart"]
 ```
 
-Tests:
-
-- `tidyArrangeGroups.test.ts`: nine unconnected cards lay out as a block, not one tall column; a card reserves the sockets it shows (a Chart Builder its target's rows, not every field); two expanded groups with a docked FC on a member ride rigidly with no overlap.
-- `tidyDisplayFcWidth.test.ts`: a docked FC's host socket is read from the card's layout, with no screen read.
-- `layoutTidyIntegration.test.ts`: `ELK_ROOT_OPTIONS` with the knobs, handed to elkjs directly, wraps a fat layer without overlaps.
+- **Tests:**
+  - `tidyArrangeGroups.test.ts` verifies that nine unconnected cards pack as a block rather than one column, cards reserve only shown sockets (such as Chart Builder's active target rows), and two expanded groups with a docked FC on a member move rigidly without overlap.
+  - `tidyDisplayFcWidth.test.ts` verifies that a docked FC's host socket offset is read from card layout without screen-rect measurement.
+  - `layoutTidyIntegration.test.ts` verifies that `ELK_ROOT_OPTIONS` combined with Tidy knobs wraps wide layers in elkjs without overlaps.
 
 ## Ports
 
-Ports sit at the **same offset on both sides** of every card, so two connected cards line up instead of staircasing. `symmetricPortPreset(direction)` builds the preset per layout, so a settings change needs no re-registration. Ports are 15 × 15 and spaced 16 apart.
+Ports are positioned at matching offsets on both sides of each card so connected cards align instead of staircasing. `symmetricPortPreset(direction)` builds the preset dynamically per layout so settings changes need no re-registration. Each port is 15 × 15 with 16px spacing.
 
-- Under **RIGHT**, inputs sit on the WEST side and outputs on the EAST side, spread down the card's height.
-- Under **DOWN**, inputs sit on NORTH and outputs on SOUTH, spread across the width.
-
-The `tidyAlign` setting chooses where the ports sit:
-
-- **Balanced** (the default) puts each port halfway between the Center placement and its socket's real height on the card, read from the card's layout offsets (`socketLocalCenter`).
-- **Sockets** puts each port at its socket's real height, so ELK lines up the sockets a cable joins and the cable runs level.
-- **Center** puts the ports around the middle of the card, so card centers align, and cables slant wherever a socket sits off the middle.
-- **Top** puts the first port 20 from the leading edge, so card top edges (or left edges under DOWN) align.
-
-Balanced and Sockets apply under RIGHT only, since sockets sit on a card's left and right edges; under DOWN, and for a socket that is not drawn (an unmounted card, the landing scene), the Center placement stands.
-
-Why Balanced is the default: most cards put their output at the bottom and their inputs down the side, so lining every socket up walks a chain of cards down a staircase, and a level cable is not the goal in itself. Scored per cable against the two cards it joins (level enough when its rise is within half their mean height; a staircase when their centers sit apart), over eight seeds Balanced kept as many or more cables level enough than Center on every seed (53 to 73 percent where Center had 46 to 62 on the four that differed) with about half the center offset of Sockets, and the same side-by-side placement as Center.
-
-`tidyAlign` lives in `settingsStore` and shows as a Balanced / Sockets / Center / Top segmented control (a `"segment"` field type) in Settings ▸ Canvas.
-
-Tests: `tidyArrangeGroups.test.ts`: a drawn socket's port sits at its row (halfway there under Balanced), and an undrawn one where the spaced ports put it.
+- **Side assignment:** Under **RIGHT**, inputs are placed on WEST and outputs on EAST along card height. Under **DOWN**, inputs are placed on NORTH and outputs on SOUTH across card width.
+- **Alignment modes:** The `tidyAlign` setting is stored in `settingsStore` and exposed as a Balanced / Sockets / Center / Top segmented control (`"segment"` field type) in Settings ▸ Canvas:
+  - **Balanced** (default) places each port halfway between the Center position and the socket's actual card offset (`socketLocalCenter`).
+  - **Sockets** places each port at the socket's actual offset so ELK aligns connected sockets and runs cables horizontally.
+  - **Center** distributes ports around the card's midpoint so card centers align while cables angle toward off-center sockets.
+  - **Top** places the first port 20px from the leading edge so card top edges (or left edges under DOWN) align.
+- **Mode fallbacks:** Balanced and Sockets apply only under RIGHT because sockets lie along left and right edges. Under DOWN, or for unrendered sockets (unmounted cards and landing scenes), Center placement is used.
+- **Why Balanced is default:** Most cards place outputs near the bottom and inputs along the left side, so pure socket alignment staircases chains downward. Benchmarked across eight seed graphs (counting a cable as level when its rise is within half the mean height of its two cards), Balanced kept at least as many cables level as Center on every seed (53–73% vs. 46–62% on the four differing seeds) while cutting center offset roughly in half compared to Sockets and preserving Center's side-by-side placement.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that drawn sockets place ports at their row (or halfway under Balanced) while undrawn sockets use the evenly spaced fallback.
 
 ## The three Tidy knobs
 
-Code: `tidyLayoutOptions`, `tidyLayerSplitFor` in `tidyArrange.ts`; `TidyOptionsPopover.tsx`.
-
-`tidyLayoutOptions` turns the settings into ELK options; the port preset's own `spacing` only places ports. Both call sites (the main canvas and the drill-in) read them at layout time through `tidyOptionsFromSettings`. The popover off the top-bar Tidy button (`.solenoid-tidy-options`) mirrors the Settings rows.
+`tidyLayoutOptions` and `tidyLayerSplitFor` in `tidyArrange.ts` translate user settings into ELK options, while `TidyOptionsPopover.tsx` (`.solenoid-tidy-options`) mirrors the Settings rows off the top-bar Tidy button. Both the main canvas and the composite drill-in read settings live via `tidyOptionsFromSettings`; the port preset's own `spacing` affects only port placement.
 
 | Setting | ELK option | Values |
 |---|---|---|
 | `tidyDirection` | `elk.direction` | `right` → RIGHT, `down` → DOWN (ports and anchor transpose with it) |
 | `tidyDensity` | `elk.layered.spacing.nodeNodeBetweenLayers` / `elk.spacing.nodeNode` | compact 36 / 24, normal 55 / 38, airy 80 / 56 |
-| `tidyWidthCap` | layer unzipping | off, 2, 3 or 4 cards per layer |
+| `tidyWidthCap` | layer unzipping | off, 2, 3, or 4 cards per layer |
 
-A width cap switches on ELK's layer unzipping:
+Enabling `tidyWidthCap` activates ELK layer unzipping (requiring elkjs 0.11+; the project uses 0.12):
 
-- **The root** gets `elk.layered.layerUnzipping.strategy = ALTERNATING` (omitted when the cap is off).
-- **Every card** gets `elk.layered.layerUnzipping.layerSplit`, stamped by the port preset's per-node `options` hook. The split must be per card, because ELK ignores it on the root.
-- **Per layout.** `elkTidyLayout` computes the split for each layout from the node count and the setting, so every caller, the landing page's scene included, gets its own; no split outlives a layout.
-- **Its value** is `tidyLayerSplitFor(nodeCount, cap) = ceil(nodeCount / cap)`, at least 1 (and none when the cap is off). The count is the whole layout's node count, since per-layer widths are unknown before ELK runs. That over-splits a graph with cards outside the widest layer, which is safe: a layer of W cards has W ≤ nodeCount, so W / split ≤ cap.
-- Layer unzipping needs elkjs 0.11 or later; the project is on 0.12.
-
-Tests: `layoutTidyIntegration.test.ts`: each knob maps to its ELK option, `tidyLayerSplitFor` rounds up and floors at 1, and under RIGHT and DOWN each cap wraps a nine-card fan so no column (or row) holds more than the cap, shorter than uncapped and with no overlap.
+- **Root strategy:** The root graph receives `elk.layered.layerUnzipping.strategy = ALTERNATING` when capped, and omits it when the cap is off.
+- **Per-card split:** Every card receives `elk.layered.layerUnzipping.layerSplit` through the port preset's per-node `options` hook because ELK ignores that option on the root.
+- **Per-layout calculation:** `elkTidyLayout` computes `tidyLayerSplitFor(nodeCount, cap) = ceil(nodeCount / cap)` with a minimum of 1 (or omitted when off) fresh for each layout, so every caller—including the landing page scene—receives an isolated value. Using the total node count (since per-layer widths are unknown before ELK runs) safely over-splits multi-layer graphs: any layer of width W satisfies W ≤ nodeCount and therefore W / split ≤ cap.
+- **Tests:** `layoutTidyIntegration.test.ts` verifies each knob's ELK option mapping, `tidyLayerSplitFor` rounding and floor behavior, and wrapping of a nine-card fan under RIGHT and DOWN without exceeding the cap or creating overlaps.
 
 ## Flipped cards
 
-A card in `socketFlipStore` reads from its right and emits to its left, so Tidy lays it out as a predecessor. Whenever either end of an edge is flipped, the edge is reversed and its ports are dropped, making it a node-level edge so the mirrored side never fights the symmetric ports. The test reads each end's ELK-visible id, so a grouped member counts as its group, which is never flipped. In a RIGHT layout a flipped sink lands to the left of its source.
+A card recorded in `socketFlipStore` accepts inputs on its right and emits outputs on its left, so Tidy treats it as a predecessor in the flow.
 
-A flipped sink joins its source's layer, so its order within the layer, not the edge reversal, decides whether it lands above or below. It lands below its layer-mates, not above. When any ELK-visible card is flipped, `elkTidyLayout` lists the flipped cards last among the children and adds `FLIPPED_MODEL_ORDER_OPTIONS` (`elk.layered.considerModelOrder.strategy = NODES_AND_EDGES`, `elk.layered.crossingMinimization.forceNodeModelOrder = true` and `elk.hierarchyHandling = INCLUDE_CHILDREN`). ELK needs the strategy set alongside the force flag, because the flag assumes the model order has survived into crossing minimization, and the forced order places a flipped card last in its layer only under `INCLUDE_CHILDREN`, so a layout with a flipped card gives up component packing. Forced model order then sorts them to the trailing edge of their layer. A layout with no flipped card gets neither change, so it is identical to an ordinary layout.
-
-Tests: `tidyArrangeGroups.test.ts`: an unflipped sink lands right of its source, a flipped one left and below, and a layout with no flip keeps the plain options and children order.
+- **Edge reversal:** Whenever either endpoint of an edge is flipped (checked by ELK-visible ID, so grouped members inherit their group's unflipped state), the edge is reversed and converted to a portless node-level edge so mirrored sockets do not conflict with symmetric port placement. Under RIGHT, a flipped sink therefore lands to the left of its source.
+- **Layer ordering:** Because a flipped sink shares a layer with its source, within-layer ordering determines whether it lands above or below its layer-mates. Whenever any ELK-visible target is flipped, `elkTidyLayout` moves flipped cards to the end of the child list and adds `FLIPPED_MODEL_ORDER_OPTIONS` (`elk.layered.considerModelOrder.strategy = NODES_AND_EDGES`, `elk.layered.crossingMinimization.forceNodeModelOrder = true`, and `elk.hierarchyHandling = INCLUDE_CHILDREN`). ELK requires the strategy alongside the force flag so model order survives into crossing minimization, and `INCLUDE_CHILDREN` is required for forced model order to place flipped cards at the trailing edge of their layer (trading off component packing only when flipped cards are present). Layouts without flipped cards keep standard options and child order.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that unflipped sinks land right of their source, flipped sinks land left and below, and unflipped layouts leave options and child order untouched.
 
 ## Anchoring the result
 
-ELK lays out from the origin, so the result is shifted back. The anchor keeps the flow's **leading edge and cross-axis center**, not the top-left corner. The footprint before and the footprint ELK returns are both the union of the boxes ELK was handed (a cluster's block, a host with its docked FC's reservation, a group at its measured size), so the same measure stands on both sides.
+Because ELK lays out graphs starting from the origin, the result is shifted back to anchor the **leading edge and cross-axis center** rather than the top-left corner. Both the pre-layout and post-layout footprints are computed as the union of the exact boxes passed to ELK (cluster blocks, host-plus-FC reservations, and measured group boxes) so both sides use identical geometry.
 
-- Under RIGHT it keeps the old cluster's left edge and vertical center.
-- Under DOWN it keeps the top edge and horizontal center.
-- Within a group, the reference is the box interior (inset by `GROUP_PAD`, below `GROUP_HEADER`). The shift is clamped so centering never pushes members above the header under RIGHT, or past the left pad under DOWN.
-
-Both references are deterministic in either direction, so Cleanup's tidy-then-autofit cycle is a fixed point.
-
-Tests: `tidyArrangeGroups.test.ts`: a second Tidy stays within 1px under RIGHT, under DOWN and with a width cap of 3.
+- **Under RIGHT:** The shift preserves the original left edge and vertical center.
+- **Under DOWN:** The shift preserves the original top edge and horizontal center.
+- **Within a group:** The shift anchors to the group interior (inset by `GROUP_PAD` and below `GROUP_HEADER`), clamping so centering never pushes members above the header under RIGHT or past the left padding under DOWN.
+- **Determinism:** Both reference frames are deterministic in either direction, making Cleanup's Tidy-then-Autofit cycle converge to a fixed point.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that a second Tidy stays within 1px under RIGHT, under DOWN, and with a width cap of 3.
 
 ## After the layout
 
-The selection is cleared for the layout and restored afterwards, because translating a selected card triggers the group-follow, which would compound across the per-card placement. These steps run in order after ELK returns:
+Selection is temporarily cleared during placement and restored afterward because translating a selected card triggers group-follow, which would compound across per-card moves. Once ELK returns, five steps execute in order:
 
-1. Every card moves once, straight to its final spot on a whole pixel: ELK's position plus the anchor shift, a cluster's cards at their offsets from their block, and a laid-out group's members by the group's move. Nothing is re-measured between ELK and the move.
-2. The pin-drop loop clears inline sizes (see Cards stay content-sized).
-3. Within a group: the box grows to wrap its members, and may push its neighbors (see Growing a group).
-4. Autosave is scheduled, the selection is restored, and a Tidy of a selection zooms to it. Scheduling here is enough: `view.moveNode` schedules nothing, and the autosave debounce reads positions when it flushes, so the deferred settle below is still captured.
-5. One frame later, so the sockets have rendered at the new host positions before they are measured, docked FCs snap back onto their hosts; standoffs settle with `forceLock`, so a cluster is pulled back into a rigid block rather than merely band-satisfied; the No-Overlap Pass runs ([[group-expand-push#LayoutFx]], skipped under Cleanup's `skipPush`, whose own top-level Tidy runs it), preferring the layout targets (or the group, within a group), so a selection Tidy that lands on an unselected card pushes that card aside and a tidied card on a locked group moves off it; and a whole-canvas Tidy waits one more frame and then fits the view with `fitAll`. Never a raw `zoomAt`, which centers in the full container and lands content under the docked panels.
-
-Tests: `tidyArrangeGroups.test.ts`: a selection Tidy never leaves its cards on an unselected neighbor (a pair straddling a group, stacked around its old center, would land on it).
+1. **Single integer move:** Every card moves once directly to whole-pixel coordinates: ELK's position plus the anchor shift, cluster followers at their offsets from their cluster block, and laid-out group members by their group's net delta. Nothing is re-measured between ELK and translation.
+2. **Pin-drop cleanup:** Inline size overrides are cleared (see [[#Cards stay content-sized]]).
+3. **Within-group box growth:** For a within-group Tidy, the group box expands to enclose its members and pushes neighbors if enabled (see [[#Growing a group]]).
+4. **Autosave and selection restore:** Autosave is scheduled (`view.moveNode` does not schedule autosave itself, and the debounce flushes after the deferred settle frame so final positions are saved), the selection is restored, and a selection-scoped Tidy zooms to the selection.
+5. **Deferred settle frame:** One animation frame later—after sockets have rendered at the updated host positions—docked FCs snap back to their hosts, standoffs settle with `forceLock` so clusters re-tighten into rigid blocks, and the No-Overlap Pass runs ([[group-expand-push#LayoutFx]], skipped when Cleanup passes `skipPush` because Cleanup's top-level Tidy runs it). The No-Overlap Pass prefers layout targets (or the group during a within-group Tidy) so unselected neighbors yield to a selection Tidy while tidied cards yield to position-locked groups. For a whole-canvas Tidy, one additional frame elapses before calling `fitAll` (never raw `zoomAt`, which ignores docked panels).
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that a selection Tidy never leaves cards overlapping an unselected neighbor.
 
 ## Cards stay content-sized
 
-No LayoutFx may leave a fixed inline `height` on a card. A pinned height freezes the card: collapse can no longer shrink it and a grown value clips. The `View` has no resize verb, and `elkTidyLayout` only reports positions through its `translate` callback, so nothing stamps sizes today. The pin-drop loop in `arrangeFn` stays as a guard. For each layout target:
+No LayoutFx may leave a fixed inline `height` on a card, because a pinned height prevents collapse from shrinking the card and clips growing values. Although `View` has no resize operation and `elkTidyLayout` only emits positions via `translate`, `arrangeFn` keeps a pin-drop loop as an active guard across all layout targets:
 
-- **A `.solenoid-node` root** (a NodeCard) loses its inline `height`. Its inline `width` is then either re-applied from a manual width in `nodeSizeStore` (React won't re-diff what an imperative write set) or removed. The card is content-box and `offsetWidth` reads border-box, so a width read off the card and stamped back would grow it by its border on every Tidy.
-- **A collapsed card** keeps its own compact width, so it gets no manual width, the way NodeCard drops the manual size while collapsed.
-- **Other roots** (Note, Image, Conduit, the Obsidian cards) are skipped. They set their inline width from React's `style` prop and React doesn't re-stamp an unchanged style, so removing it would leave nothing to re-stamp it: the unsized root shrink-wraps against the zoom plane until its resize grip is touched.
-
-Tests:
-
-- `tidyDisplayFcWidth.test.ts`: a Display host with a docked FC keeps its width across three Tidies, a manually resized card keeps its chosen width, and a Note's inline width is never cleared while the standard cards' pins are.
-- `tidyArrangeGroups.test.ts`: no card is left with a pinned height after a Tidy of two groups, and a collapsed card gets no manual width while an expanded sized one does.
+- **Standard NodeCards (`.solenoid-node`):** The loop removes any inline `height`. For inline `width`, it either re-applies an explicit manual width from `nodeSizeStore` (because React does not re-diff imperatively mutated inline styles) or removes it. Reading `offsetWidth` (border-box) and writing it back to a content-box card would inflate its width by its border on every Tidy.
+- **Collapsed cards:** Collapsed cards retain their compact width and never receive a manual width, matching NodeCard's own collapse behavior.
+- **Non-NodeCard roots (Note, Image, Conduit, Obsidian cards):** The pin-drop loop skips these roots because their components apply inline width through React's `style` prop; clearing that style imperatively would leave React unable to restore it until the resize grip is touched, causing the card to shrink-wrap against the zoom plane.
+- **Tests:**
+  - `tidyDisplayFcWidth.test.ts` verifies that a Display host with a docked FC keeps its width across three Tidies, a manually resized card preserves its width, and a Note's inline width stays untouched while standard cards lose height pins.
+  - `tidyArrangeGroups.test.ts` verifies that no card retains a pinned height after tidying two groups, and that collapsed cards receive no manual width while manually sized expanded cards keep theirs.
 
 ## Position-locked groups
 
-A group locked in place never moves in any LayoutFx: Tidy, Cleanup, the Expand Push, the Collapse Restore and Autofit, and the Standoff Solve and No-Overlap Pass that end each one, all treat it as a fixed obstacle and move everything else around it ([[group-expand-push#LayoutFx]]). A lock that a LayoutFx could move isn't a lock, and since every LayoutFx ends with nothing overlapping, the locked group can't just sit the action out: everything else has to move around it. The lock holds the box, not its contents. **Reopen if:** the lock should also freeze the group's contents, or people expect a locked group to still move in a Tidy.
+A position-locked group (`GroupNode.lockedPosition`, persisted via `INIT_FIELD_ORDER`) acts as a fixed obstacle across every LayoutFx—Tidy, Cleanup, Expand Push, Collapse Restore, Autofit, Standoff Solve, and the No-Overlap Pass ([[group-expand-push#LayoutFx]]). The lock fixes the group box's coordinates rather than its internal layout, so everything else yields around it to keep layouts overlap-free.
 
-A group with `GroupNode.lockedPosition` set (persisted through `INIT_FIELD_ORDER`) sits out global Tidy and Cleanup as a fixed obstacle.
-
-- It is dropped from `layoutTargets`, so global Tidy never places it or carries its members.
-- Cleanup skips it in its member tidy, Autofit and collapse steps. It stays exactly where it was pinned.
-- The final No-Overlap Pass holds every locked box fixed, so any tidied card that lands on one yields, moving right or down. A pushed group tows its members and a pushed host its docked FCs.
-- Its own header Tidy button still works; the lock only fixes the box's corner.
-- The lock also wins over a Standoff band. Every `solveStandoffs` call site pins locked groups (`withLockedGroupsPinned`), so a locked standoff end holds and the whole correction falls on the other end.
-
-The lock is toggled from the group's right-click menu ("Lock position" / "Unlock position") or the header lock icon, which sits left of the Tidy icon and shows only while locked. `setGroupLocked` in `groupLogic.ts` is the one entry point.
-
-Tests:
-
-- `tidyArrangeGroups.test.ts`: a locked group and its members stay put through a Tidy and no tidied card lands on it.
-- `groupPushRecords.test.ts`: an expand never moves a locked group (the neighbor yields), and Autofit keeps a locked group's corner, bringing the members to it.
-- `selectionOps.test.ts`: a locked group is never in the move set, while its members still move on their own.
+- **Global Tidy and Cleanup:** Locked groups are excluded from `layoutTargets`, so global Tidy never moves them or their members. Cleanup skips locked groups during member Tidy, Autofit, and collapse.
+- **No-Overlap Pass and Standoffs:** The final No-Overlap Pass holds locked group boxes fixed, moving colliding tidied cards right or down (with pushed groups carrying their members and pushed hosts carrying docked FCs). Every `solveStandoffs` call wraps locked groups with `withLockedGroupsPinned` so standoff adjustments fall entirely on the unlocked end.
+- **Within-group Tidy:** A locked group's header Tidy button remains usable; only the box's origin corner is fixed.
+- **Toggling the lock:** Users toggle the lock from the group context menu ("Lock position" / "Unlock position") or the header lock icon (placed left of the Tidy icon and shown only while locked), with `setGroupLocked` in `groupLogic.ts` acting as the single entry point.
+- **Reopen conditions:** Revisit if locking should also freeze internal member layout or if users expect global Tidy to move locked groups.
+- **Tests:**
+  - `tidyArrangeGroups.test.ts` verifies that locked groups and their members do not move during Tidy and no tidied card lands on them.
+  - `groupPushRecords.test.ts` verifies that expand pushes yield to locked groups and Autofit preserves a locked group's corner while moving its members.
+  - `selectionOps.test.ts` verifies that a locked group is excluded from the move set while its members remain individually movable.
 
 ## Growing a group
 
-Code: `pushForGrownGroups` in `groupPush.ts`.
+After a within-group Tidy positions its members, the group box grows to enclose them: `width` and `height` become the maximum of their previous values and the members' extent plus `GROUP_PAD`, rounded to whole integers so edges never fall on half-pixels.
 
-After laying out its members, a within-group Tidy grows the box to wrap them: `width` and `height` become the larger of the old value and the members' extent plus `GROUP_PAD`, rounded to integers so the edge never lands on a half-pixel.
-
-If the box grew by more than half a pixel, `tidyArrange.ts` calls `pushForGrownGroups`. It uses the same `runExpandPushes` engine as expanding a collapsed group, with the pre-grow size as `preSizes`, so neighbors are shoved off the grown edges. It passes `record: false`: a Tidy is a deliberate manual action, so the displacement is permanent. No restore record is written, and pushed neighbors stay put when the group later collapses. A neighbor that already had an expand-push record from before now counts as manually moved, so it does not snap back either. The push only runs when the `groupPush` setting is on.
-
-Cleanup passes `skipPush: true` to its per-group arranges, because it runs its own Autofit, collapse and top-level re-tidy right after. A selection or whole-canvas Tidy runs no grow push, because it moves groups as whole units and leaves their interiors alone; only the final No-Overlap Pass moves what it lands on.
-
-Tests: `tidyArrangeGroups.test.ts`: three members crammed into a box too small for their row land inside the grown box, and a neighbor parked just past its right edge is pushed clear.
+- **Neighbor push (`pushForGrownGroups` in `groupPush.ts`):** If either dimension grows by more than 0.5px and the `groupPush` setting is enabled, `tidyArrange.ts` calls `pushForGrownGroups`. It reuses the `runExpandPushes` engine with pre-grow sizes as `preSizes` and passes `record: false`: because Tidy is an explicit manual action, neighbor displacement is permanent, no restore record is written, and any neighbor that previously held an expand-push record is marked manually moved so later collapses do not pull it back.
+- **When grow push is skipped:** Cleanup passes `skipPush: true` during per-group Tidies because it immediately follows with Autofit, collapse, and a top-level Tidy. Selection and whole-canvas Tidies move groups as rigid units without modifying their interiors and rely on the final No-Overlap Pass for collisions.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that three members cramped into an undersized box fit inside the grown box and push an adjacent right-hand neighbor clear.
 
 ## Cleanup
 
-Code: `makeCleanupFn` in `tidyArrange.ts`.
+`makeCleanupFn` in `tidyArrange.ts` arranges group interiors before laying out collapsed groups and loose cards at the top level so nothing is arranged twice:
 
-`makeCleanupFn` lays members out inside their boxes first and then arranges the collapsed groups and loose cards as units, so nothing is tidied twice. The steps, in order:
-
-1. Clear the node and cable selection.
+1. Clear node and cable selections.
 2. Tidy every unlocked group's members with `skipPush: true`.
-3. Wait two frames (the snap-back's animation frame, then its translate) so the deferred FC snap-backs land, then Autofit every unlocked group. Autofitting earlier would pad the boxes around stale FC positions.
-4. Collapse every unlocked group that is still expanded, then wait two frames: React Flow measures a card a frame after it renders, and a top-level Tidy that read the expanded sizes laid the collapsed groups out far apart, so a second Cleanup moved everything again.
-5. Tidy the top level, with groups as rigid collapsed units and no confirmation. That Tidy fits the view and schedules the autosave.
+3. Wait two animation frames (one for the snap-back frame, one for its translation) so deferred docked-FC snap-backs finish, then Autofit every unlocked group without padding around stale FC positions.
+4. Collapse every unlocked expanded group and wait two animation frames so React Flow updates its measurements; reading stale expanded sizes during the top-level Tidy would space collapsed groups too far apart and cause a second Cleanup to shift the layout again.
+5. Run a top-level Tidy with groups as rigid collapsed units and no confirmation dialog, fitting the viewport and scheduling autosave.
 
-A second Tidy or Cleanup moves nothing unless a card's content changed size in between. ELK is deterministic, but a sub-pixel change in any size it is handed can flip its ordering and move cards by hundreds of pixels, so every input is kept exact: whole-pixel positions from Tidy, the Standoff Solve and Autofit, and zoom-free socket offsets.
-
-Tests: `tidyArrangeGroups.test.ts`: members ride their group through tidy, Autofit, collapse and the top-level Tidy, ending inside the group's stored expanded box so a later expand shows them inside it, and a second and third group Tidy and Autofit cycle moves nothing, even with fractional card heights.
+- **Stability across repeated runs:** A second Tidy or Cleanup moves nothing unless card content changed size in between. Because even sub-pixel input drift can flip ELK ordering and move cards hundreds of pixels, all inputs stay deterministic through whole-pixel outputs from Tidy, Standoff Solve, and Autofit alongside zoom-free socket offsets.
+- **Tests:** `tidyArrangeGroups.test.ts` verifies that members follow their group through Tidy, Autofit, collapse, and top-level Tidy while staying inside the stored expanded box for later expansion, and that a second and third group Tidy-and-Autofit cycle moves nothing even with fractional card heights.
 
 ## Align and distribute
 
-Code: `selectionOps.ts`.
+`selectionOps.ts` provides manual layout commands over the active selection—align, distribute, and batch collapse—invoking the `process.ts` singletons so they can be called from any UI surface.
 
-`selectionOps.ts` holds the manual layout verbs over the selection: align, distribute and batch collapse. It works through the `process.ts` singletons, so it is callable from anywhere.
-
-- **The move set.** Each selected card carries its group's members (when it is a group) and its whole standoff cluster (`expandMoveSet`), so moving one end of a pair can't wrench it away from its bar. A position-locked group is never in the move set, whether selected or reached through a cluster ([[#Position-locked groups]]); the arrow-key nudge uses the same set. Every physical card moves exactly once: a card carried by two seeds follows the first only, since the deltas come from boxes captured up front and would drift. The selection is dropped while the cards move, because translating a selected card triggers the group-follow, which compounds.
-- **Align** (`alignDeltas`, pure) aligns the boxes to an edge or the center of the selection's own bounding box, the way Figma and Illustrator do: left, right, top, bottom, or center on either axis. The deltas alone are not overlap-free, so cards that share the other axis can land on top of each other; `alignSelection` then ends with the No-Overlap Pass, as every LayoutFx does ([[group-expand-push#LayoutFx]]).
-- **Distribute** (`distributeDeltas`, pure) spaces the gaps between edges evenly, not the centers, because card heights vary so widely that equal-center spacing overlaps big cards. It needs at least three cards, and it guarantees no overlap and at least `DISTRIBUTE_GAP` (40, close to Tidy's normal node spacing of 38, so distribute and auto-arrange feel alike) between neighbors:
-  - if the span from the first to the last card already fits every box plus that gap, both ends stay fixed and the interior evens out, with gaps of at least `DISTRIBUTE_GAP`;
-  - otherwise the cards are too close to fit, so the first stays put and each next card is pushed out at exactly `DISTRIBUTE_GAP`, and the run grows.
-- **Batch collapse** (`collapseSelection`) collapses or expands the selected cards, silently skipping groups, Notes, Conduits and cards without a chevron. A card built with `collapsible={false}` carries `.solenoid-node--no-chevron`, and that class is the only signal readable outside the render tree.
-
-Tests:
-
-- `selectionOps.test.ts`: each align edge and center, distribute's even gaps (nothing for fewer than three cards, gaps not centers, either axis, a stacked run expanded to `DISTRIBUTE_GAP`), the move set (a locked group never in it, a standoff partner hidden in a collapsed group left behind), and a collapse toggle reporting a graph change.
-- `layoutInvariants.test.ts`: over random boxes, distribute leaves at least `DISTRIBUTE_GAP` between neighbors along its axis. `alignDeltas` alone is not overlap-free, so nothing asserts that of it.
-
+- **Move set (`expandMoveSet`):** Each selected card brings along its group members (if it is a group) and its entire standoff cluster so linked bars stay attached. Position-locked groups are always excluded from the move set whether selected directly or reached via a cluster ([[#Position-locked groups]]); arrow-key nudging shares this exact move set. Each physical card moves at most once (following its first seed if reached twice) using upfront box snapshots so deltas do not compound. Selection is cleared during translation and restored afterward to suppress compounding group-follow.
+- **Align (`alignDeltas`, `alignSelection`):** The pure `alignDeltas` function aligns card edges or centers to the selection's bounding box (left, right, top, bottom, or center along either axis, matching Figma and Illustrator). Because raw alignment can stack cards sharing the cross axis, `alignSelection` finishes with the No-Overlap Pass like every other LayoutFx ([[group-expand-push#LayoutFx]]).
+- **Distribute:** The pure `distributeDeltas` function spaces the gaps between card edges evenly—rather than card centers, which would overlap tall cards—when at least three cards are selected, guaranteeing no overlap and a minimum gap of `DISTRIBUTE_GAP` (40px, matching Tidy's 38px normal spacing):
+  - When the span from the first card to the last card already accommodates all cards plus `DISTRIBUTE_GAP` between neighbors, both endpoints stay fixed and interior cards are spaced evenly with gaps of at least `DISTRIBUTE_GAP`.
+  - When the cards are too cramped to fit, the first card stays fixed and each subsequent card is placed at exactly `DISTRIBUTE_GAP` past the previous card, expanding the span.
+- **Batch collapse:** `collapseSelection` collapses or expands selected cards while silently skipping groups, Notes, Conduits, and non-collapsible cards. Cards rendered with `collapsible={false}` carry `.solenoid-node--no-chevron`, which serves as the sole DOM signal readable outside the React tree.
+- **Tests:**
+  - `selectionOps.test.ts` verifies every alignment edge and center, gap-based distribution (no-op below three cards, gaps rather than centers, both axes, cramped expansion to `DISTRIBUTE_GAP`), move-set rules (excluding locked groups and leaving hidden collapsed-group standoff partners behind), and graph-change reporting on batch collapse.
+  - `layoutInvariants.test.ts` checks over random boxes that distribute enforces at least `DISTRIBUTE_GAP` between neighbors along its axis, without asserting overlap-freedom on bare `alignDeltas`.

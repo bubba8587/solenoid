@@ -6,23 +6,25 @@ tags: [spec, documents]
 
 # Spec: Reports, Notes, Dashboards and the Knap template layer
 
-Serves [[C68]] knapIsTheDocumentSyntax, [[B1]] obsidianBet and [[B18]] safeToShare. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C68]] knapIsTheDocumentSyntax, [[B1]] obsidianBet, and [[B18]] safeToShare. This spec defines Markdown document nodes, the Knap templating pipeline, Dashboards, HTML Pages, vault writing, webpage export, and sanitization boundaries.
 
-Two node classes hold markdown documents. A **Note** (`NoteNode`, `nodes/annotation.ts`) is a pure source: its frontmatter keys become typed output sockets and it mints no inputs. A **Report** (`ReportNode`, `nodes/report.ts`) is a pure sink for values: its template variables mint inputs, and it emits one rendered document. Both bodies are **Knap** templates. Knap is Obsidian's template language (the `knap` npm package, version 0.6.0), and `knapTemplate.ts` is the only module that renders with it (the overlay's Filters list reads the package's `standardFilterMetadata`). Both nodes emit a **DocumentValue** on a `document` output, which Write to Obsidian, the Document chip and a Report's own inputs consume. A **Dashboard** is the Report's sibling without the text: the same bones (inputs minted from what the author writes, values drawn by one shared renderer, a full-size window) laid out as a grid of boxes ([[#Dashboards]]).
+- **Document nodes:** A **Note** (`NoteNode`, `nodes/annotation.ts`) is a pure source whose frontmatter keys become typed output sockets with no inputs. A **Report** (`ReportNode`, `nodes/report.ts`) is a sink for values whose template variables become dynamic inputs and emits one rendered document. Both emit a **DocumentValue** on their `document` output, consumed by Write to Obsidian, Document chips, and other Reports.
+- **Template engine:** Both Note and Report bodies use **Knap** (Obsidian's template syntax, `knap` npm package v0.6.0). `knapTemplate.ts` is the sole rendering wrapper (the overlay's Filters catalog reads `standardFilterMetadata` from the package).
+- **Visual siblings:** A **Dashboard** ([[#Dashboards]]) shares dynamic inputs, the value renderer, and full-window chrome with Reports, arranging wired objects in a grid of boxes without surrounding prose. An **HTML Page** ([[#HTML pages]]) combines Knap templates with custom HTML and CSS.
 
 ## The DocumentValue
 
-`documentValue.ts` defines the value every document cable carries. `makeDocument` is the one place the `__document: true` brand is stamped, and `isDocumentValue` checks the brand, never the structure, because a DocumentValue crosses React roots. Serializing it to markdown is the consumer's job, since each ref resolves by kind and a chart needs the DOM.
+`documentValue.ts` defines the object carried on every `document` cable. `makeDocument` is the sole constructor that stamps `__document: true`, and `isDocumentValue` checks that brand rather than structural shape because `DocumentValue` objects cross React roots. Consumers handle Markdown serialization because each reference resolves by value kind and charts require live DOM measurement.
 
 | Field | Meaning |
 |---|---|
-| `body` | The rendered markdown. Internal `` `=name` `` spans are still present; a consumer resolves them against `refs`. |
-| `refs` | `name → value` for every span the body may contain. A Note's is always `{}`. |
-| `frontmatter` | Optional YAML fields, serialized ahead of the body at write time. No producer sets it today: a Note's frontmatter travels inside `body` as text. |
-| `sourceId` | The producing node's id, so the Document chip can open it. Runtime only: documents are recomputed, never persisted on cables. |
-| `source` | The un-rendered Knap text. A Note sets it to its raw body so a Report can use the Note as its template. |
-| `pages` | `[{ name, body }]`, one per record, present only on a mail merge. |
-| `total` | The record count, present only when it exceeds `pages.length` (the merge hit the page cap). |
+| `body` | Rendered Markdown containing internal `` `=name` `` spans that consumers resolve against `refs`. |
+| `refs` | Map of `name → value` for every internal span the body may contain (always `{}` on a Note). |
+| `frontmatter` | Optional YAML fields prepended at write time. No producer populates this field today, because a Note's frontmatter travels inside `body` as text. |
+| `sourceId` | Producing node's id so clicking a Document chip opens it. Runtime-only: documents recompute rather than persisting on cables. |
+| `source` | Unrendered Knap template text. A Note sets this to its raw body so a Report can wire the Note as a template. |
+| `pages` | Array of `{ name, body }` entries (one per record), present only on mail-merge documents. |
+| `total` | Total record count, present only when records exceed `pages.length` (the mail-merge page cap). |
 
 ```mermaid
 mindmap
@@ -37,38 +39,35 @@ mindmap
     ["frontmatter: no producer sets it"]
 ```
 
-A batch document's `body` is its page bodies joined by `PAGE_SEPARATOR` (`"\n\n---\n\n"`), for a consumer that reads one document.
-
-Tests: `documentValue.test.ts`: the DocumentValue's shape (a Report carries no frontmatter key); the `document` socket's connection rules are in `socketReference.test.ts`.
+- For single-document consumers, a batch document's `body` joins its page bodies with `PAGE_SEPARATOR` (`"\n\n---\n\n"`).
+- **Tests:** `documentValue.test.ts` checks the `DocumentValue` shape (including Reports carrying no `frontmatter` key); `socketReference.test.ts` covers `document` socket connection rules.
 
 ## What an author types
 
-A body is markdown with Knap tags. `hasKnapSyntax` treats a body as templated when it contains `{{`, `{%` or `{#` anywhere; a body without any of the three never touches the engine, and its node's `data()` stays synchronous.
+A document body contains Markdown mixed with Knap tags. `hasKnapSyntax` flags a body as templated whenever it contains `{{`, `{%`, or `{#` anywhere; bodies without those markers bypass the Knap engine so `data()` stays synchronous.
 
 | Syntax | Meaning |
 |---|---|
-| `{{ expr }}` | Print a value. `expr` is an identifier, a dotted path (`record.Name`), a literal, a comparison or logic (`a > 1 and b`), or `??` (fallback when undefined), followed by any number of `\| filter` or `\| filter:arg` stages. There are no arithmetic operators; the `calc` filter does arithmetic. |
-| `{% if c %}` … `{% elseif c %}` … `{% else %}` … `{% endif %}` | Conditional section. |
-| `{% for x in list %}` … `{% endfor %}` | Repeat. Inside, `x` and `loop` are bound. |
-| `{% set n = expr %}` | Bind a template-local name. |
-| `{# … #}` | Comment, may span lines, removed from the output. |
+| `{{ expr }}` | Prints a value. `expr` may be an identifier, dotted path (`record.Name`), literal, comparison or boolean logic (`a > 1 and b`), or `??` fallback (for undefined values), followed by any number of `\| filter` or `\| filter:arg` stages. Arithmetic uses the `calc` filter rather than infix operators. |
+| `{% if c %}` … `{% elseif c %}` … `{% else %}` … `{% endif %}` | Conditional block. |
+| `{% for x in list %}` … `{% endfor %}` | Loop block binding `x` and `loop` inside its body. |
+| `{% set n = expr %}` | Binds a template-local variable. |
+| `{# … #}` | Single-line or multi-line comment stripped from rendered output. |
 
-The filter set is Knap's `standardFilters` (`date`, `table`, `join`, `number_format`, `sort`, `slice`, `where`, `map`, `unique`, `sum`, `list`, `wikilink`, `yaml_property`, `highlight`, `calc` and the rest). Whitespace trim markers (`{{-`, `-}}`) are a parse error in this Knap version. Knap renders an undefined name as empty.
-
-Nobody types the `` `=name` `` span. It is internal (see [[#The bare tag and the internal span]]).
+- **Filters and engine limits:** Available filters come from Knap's `standardFilters` (`date`, `table`, `join`, `number_format`, `sort`, `slice`, `where`, `map`, `unique`, `sum`, `list`, `wikilink`, `yaml_property`, `highlight`, `calc`, and others). Whitespace trim markers (`{{-`, `-}}`) are parse errors in Knap 0.6.0. Undefined variable names render as empty strings.
+- **Internal spans:** Authors never write `` `=name` `` directly; it is an internal placeholder generated during bare-tag rewriting ([[#The bare tag and the internal span]]).
 
 ### Root variables
 
-`extractKnapVariables(body)` returns the names a template reads from its host: the ordered, de-duplicated root names, sorted by the offset of their first use. The root of `author.name` is `author`. A name is not a root variable when the template binds it itself: a `for` iterator and `loop` are local inside that loop's body, and a `set` name is local everywhere once the template sets it (it is removed from the result even when used before the `set`). A body with a syntax error still yields the names from what parsed, so sockets do not vanish mid-edit.
+`extractKnapVariables(body)` returns the deduplicated list of root variable names a template reads from its host node, ordered by first-use offset. For dotted paths such as `author.name`, the root variable is `author`. Template-bound names are excluded: a `for` iterator and `loop` are local inside their loop body, and a `set` variable is excluded globally once set (even if referenced earlier). When a template has a syntax error, `extractKnapVariables` still returns all names parsed before the error so sockets do not disappear mid-edit.
 
 ## The bare tag and the internal span
 
-In a Report, a **bare tag** is exactly `{{ name }}` (optional inner spaces) or `{{ name | highlight }}`, where `name` matches `[A-Za-z_][A-Za-z0-9_]*`. Before the render, `embedBareVariables(body, inputs)` rewrites every bare tag whose name is one of the Report's inputs to the internal span:
+In a Report node, a **bare tag** is strictly `{{ name }}` (with optional inner whitespace) or `{{ name | highlight }}`, where `name` matches `[A-Za-z_][A-Za-z0-9_]*`. Before Knap runs, `embedBareVariables(body, inputs)` rewrites every bare tag whose name matches a Report input into an internal code span:
 
-- `{{ name }}` becomes `` `=name` ``.
-- `{{ name | highlight }}` becomes `` `=name!` ``. The `!` is display-only tinting and is not part of the name, so `=rate` and `=rate!` share one input.
-
-The rewrite walks tags left to right. A `{# … #}` comment is passed through verbatim before anything else matches, so a commented-out block never affects scope. A `{% for x in … %}` pushes `x` onto a shadow stack and `{% endfor %}` pops it; a `{% set n = … %}` adds `n` to a set of shadowed names from that point on. A bare tag is left for Knap when its name is shadowed or is not an input; a tag with any other filter, a path or an expression is never a bare tag. The input list is the Report's variable inputs, plus `template` when a template is wired and `records` when records are wired.
+- `{{ name }}` rewrites to `` `=name` ``.
+- `{{ name | highlight }}` rewrites to `` `=name!` ``. The trailing `!` enables inline tinting without altering the variable name, so `=rate` and `=rate!` share one input.
+- **Scope tracking:** The rewriter scans tags left to right. `{# … #}` comments pass through verbatim first so commented tags never alter scope. `{% for x in … %}` pushes `x` onto a shadow stack and `{% endfor %}` pops it; `{% set n = … %}` adds `n` to the shadowed set from that point onward. Bare tags whose names are shadowed or absent from `inputs` are left for Knap, and tags containing paths, expressions, or other filters never qualify as bare tags. `inputs` includes all variable inputs plus `template` when wired and `records` when wired.
 
 ```mermaid
 flowchart LR
@@ -81,82 +80,79 @@ flowchart LR
     other["any other use of a name:<br>a path, a filter, an expression"] --> data["Knap reads the<br>value's data form"]
 ```
 
-After the rewrite the body goes through Knap. Knap copies a backtick code span through untouched, so the spans survive the render. Each consumer then resolves them by kind: `inlineRefDisplay.tsx` on screen, `obsidianMarkdown.ts` at write, `reportExport.ts` at export. The span grammar is `` /`=([A-Za-z_][A-Za-z0-9_]*)!?`/ ``: `obsidianMarkdown.ts` reads it in the markdown, and `noteInlineRefs.ts`'s `substituteRefCodes` reads the rendered `<code>` form for the screen and the export. `inlineRefDisplay.tsx` repeats the identifier grammar locally; `obsidianMarkdown.test.ts` checks that the write copy agrees.
-
-A bare tag embeds the value as the canvas shows it. Any other use of a name reads the value's **data form**.
-
-Tests: `noteInlineRefs.test.ts`: `substituteRefCodes` finds every span in source order and ignores a plain code span and a bare `=`; `obsidianMarkdown.test.ts`: the write copy of the span grammar agrees.
+- **Downstream resolution:** Because Knap passes backtick code spans through untouched, internal spans survive rendering and are resolved per kind by `inlineRefDisplay.tsx` on screen, `obsidianMarkdown.ts` on vault write, and `reportExport.ts` on webpage export. The span grammar is `` /`=([A-Za-z_][A-Za-z0-9_]*)!?`/ ``: `obsidianMarkdown.ts` matches it in raw Markdown, `substituteRefCodes` (`noteInlineRefs.ts`) matches rendered `<code>` elements for screen and HTML export, and `inlineRefDisplay.tsx` mirrors the identifier pattern locally (checked for agreement by `obsidianMarkdown.test.ts`).
+- **Bare tags versus expressions:** A bare tag embeds the object visually as shown on the canvas, whereas any other tag expression operates on the object's **data form**.
+- **Tests:** `noteInlineRefs.test.ts` verifies that `substituteRefCodes` finds spans in source order while ignoring ordinary code spans and bare `=`; `obsidianMarkdown.test.ts` verifies span grammar parity.
 
 ### The data form
 
-`toTemplateValue(value, sourceType)` (`templateValue.ts`, apart from `knapTemplate.ts` so the Obsidian plugin can bundle the engine without the value modules) turns a wired value into what Knap reads. `sourceType` is the data type of the source socket feeding the input, because a `trueany` input cannot tell a date serial from a number.
+`toTemplateValue(value, sourceType)` (`templateValue.ts`, kept separate from `knapTemplate.ts` so the Obsidian plugin can bundle Knap without value modules) converts wired objects into plain values for Knap expressions. `sourceType` carries the upstream socket's data type so `trueany` inputs can distinguish date serials from ordinary numbers.
 
 | Value | Data form |
 |---|---|
-| null or undefined | `null` |
-| error value | its code text (`"#DIV/0!"`) |
-| Frame | rows: an array of `{ column: value }`, date columns as ISO text, error cells as their code, missing cells as `null` (`frameToTemplateRows`) |
-| Cube | rows, where a cell may be nested rows (a sub-cube or sub-frame), a list, or a unit cell's display magnitude (`cubeToTemplateRows`) |
-| DocumentValue | its `body` text |
-| Mermaid | a fenced `mermaid` code block |
-| LAMBDA | `lambdaToMarkdown` (display math, see [[#Write to Obsidian]]) |
-| unit cell | its magnitude in the display unit |
-| array | each item converted; items become ISO dates when the source type is a date type |
-| number | the number, or ISO text when the source type is a date type and the number is finite |
-| text, logical | unchanged |
-| chart, picture, SVG | `null` (they have no data form; a bare tag embeds them) |
+| `null` or `undefined` | `null` |
+| Error value | Error code string (`"#DIV/0!"`) |
+| Frame | Array of `{ column: value }` row objects via `frameToTemplateRows`, with date columns as ISO strings, error cells as code strings, and missing cells as `null`. |
+| Cube | Row objects via `cubeToTemplateRows`, where cells may contain nested row arrays (sub-Cubes or sub-Frames), lists, or a unit cell's display magnitude. |
+| `DocumentValue` | Its `body` string. |
+| Mermaid | Fenced `mermaid` code block. |
+| LAMBDA | Display math Markdown via `lambdaToMarkdown` ([[#Write to Obsidian]]). |
+| Unit cell | Numeric magnitude in its display unit. |
+| Array | Recursively converted items, formatting elements as ISO dates when `sourceType` is a date type. |
+| Number | Numeric value, or ISO date string when `sourceType` is a date type and the number is finite. |
+| Text, logical | Passed through unchanged. |
+| Chart, picture, SVG | `null` (visual objects have no data form and must be embedded via bare tags). |
 
-A date serial becomes `YYYY-MM-DD` when whole and `YYYY-MM-DDTHH:mm:ss` when it has a time part. This is the form Knap's `date` filter parses; the Format Controller's display format does not apply here.
+- Date serials serialize as `YYYY-MM-DD` when whole and `YYYY-MM-DDTHH:mm:ss` when carrying a time component so Knap's `date` filter can parse them; Format Controller display formats do not apply to data forms.
 
 ## Rendering
 
-`renderKnap(body, variables, { keepUnknown })` never throws. It returns `{ output, errors }`; when any error exists the output is `""`. Each error carries a line and column, and `knapErrorText` formats them as one `line:column message` line each. A render error makes the node's `document` output a `#SYNTAX!` error value whose message is that text; the card and overlay previews show the same lines in place of the rendered body.
-
-**keepUnknown** is the Note's mode. Before the render, every `{{ … }}` tag whose leading identifier is neither a known variable nor a template-local (any `for` iterator, `loop` or `set` name anywhere in the body) is replaced by an index sentinel, and restored verbatim after. Bare, dotted and filtered tags on an unknown name all survive as literal text, so a template Note reads as a template on the canvas and writes to the vault with its tags intact. The leading identifier is the first variable the tag reads, found by Knap's own parser, so an operator (`{{ not done }}` leads with `done`) or a literal keyword (`{{ true }}`) is never taken for one, and a tag that reads no variable (`{{ "{" }}`) is not parked. The template-locals are collected over the whole body, ignoring scope, so a Note that loops over a frontmatter list never parks its own iterator. An `if` or `for` on an unknown name still renders empty, as Knap does, because a block region cannot be parked without evaluating it. A Report renders without keepUnknown.
-
-The Knap render is the one asynchronous `data()` in the document family, and the engine and the input boundary await it.
-
-Tests:
-
-- `knapEngine.test.ts`: through the real engine and the input boundary, a Note's render is awaited, its bare tags arrive as spans and an embedded Note arrives rendered.
-- `knapTemplate.test.ts`: the Knap language as the templates use it (`>=` and `<=` at equality, the newline after a block tag dropped), and the engine edges the help's Gotchas list, so a `knap` bump that fixes or breaks one fails and the help follows.
-- `knapTemplateScope.test.ts`: a template's loop iterators, `loop` and `set` names render and are never parked as unknown tags, an iterator sharing a wired name is not rewritten inside its loop, and two records that render one page name get distinct names.
+- **Error handling (`renderKnap`):** `renderKnap(body, variables, { keepUnknown })` never throws; it returns `{ output, errors }`, setting `output` to `""` when any error occurs. Each error carries a line and column, formatted by `knapErrorText` as one `line:column message` line per error. Render errors emit `#SYNTAX!` with that text on the node's `document` output and replace card and overlay previews with the same error lines.
+- **Preserving unknown tags (`keepUnknown`):**
+  - Notes render with `keepUnknown` enabled, while Reports render without it.
+  - Before rendering, every `{{ … }}` tag whose leading identifier is neither a known variable nor a template-local name (`for` iterators, `loop`, or `set` names collected across the entire body regardless of scope) is swapped for an index sentinel and restored verbatim afterward. Bare, dotted, and filtered tags referencing unknown names survive intact so a template Note displays as a template on the canvas and exports to the vault with tags preserved.
+  - Knap's parser identifies the leading variable so unary operators (`{{ not done }}` leads with `done`), boolean keywords (`{{ true }}`), and variable-free literals (`{{ "{" }}`) are handled accurately. Because block regions cannot be parked without evaluation, `if` and `for` blocks on unknown names still render empty.
+- **Async boundary:** Knap rendering is the sole asynchronous `data()` path in the document node family, awaited by both the graph engine and the input boundary.
+- **Tests:** `knapEngine.test.ts` tests async Note rendering, bare-tag span preservation, and embedded Notes through the real engine; `knapTemplate.test.ts` pins Knap language semantics (`>=`/`<=` equality, newline dropping after block tags) and documented gotchas across `knap` upgrades; `knapTemplateScope.test.ts` tests loop iterators, `loop`/`set` scoping, shadowed bare tags, and mail-merge page name deduplication.
 
 ## Notes
 
 ### Fields and persistence
 
-A Note persists `label`, `body`, `color` (a palette slot id, default `amber`), `width` (default 345), `height` (default 150), `collapsed` and `fieldTypes`. Everything else derives from `body`. `columnPicks` (per-frame-key column types recorded by the Solenoid Properties plugin) are read with an imported vault note and are not saved. `ImportObsidianNode` extends `NoteNode`, reusing all of the frontmatter machinery below and reserving an extra `path` output.
+- A Note node persists `label`, `body`, `color` (a palette slot id, default `amber`), `width` (default 345), `height` (default 150), `collapsed`, and `fieldTypes`; all other state derives from `body`.
+- `columnPicks` (per-Frame-key column types recorded by the Solenoid Properties plugin) load with imported vault notes and are not persisted on the node.
+- `ImportObsidianNode` extends `NoteNode`, reusing all frontmatter parsing and reconciliation while reserving an additional `path` output.
 
 ### Frontmatter becomes output sockets
 
-`parseNoteFrontmatter(text)` in `noteFrontmatter.ts` is the pure parser.
+`parseNoteFrontmatter(text)` in `noteFrontmatter.ts` is the pure frontmatter parser:
 
-- The block exists only when the first line trims to `---` and a later line trims to `---`. Without a closing fence there is no block and the whole text is the body.
-- The render body is everything after the closing fence, with leading blank lines removed.
-- The YAML between the fences is parsed with the `yaml` package (core schema, duplicate keys allowed). A line's trailing carriage return is dropped first, so a note saved with Windows line endings reads as Obsidian reads it. Where the core schema and Obsidian's js-yaml type a plain spelling differently, Obsidian wins: a signed dot-float (`-.5`) is text, and a signed or binary radix literal (`+0x1F`, `0b101`, `-0o17`) is a number. A key that repeats keeps its first occurrence. A parse failure yields no fields but still strips the block.
-- Keys are trimmed; an empty key is skipped.
+- A frontmatter block exists only when the first line trims to `---` and a subsequent line trims to `---`. Without a closing fence, no frontmatter block exists and the entire text is treated as the body.
+- The render body consists of everything after the closing fence with leading blank lines stripped.
+- YAML between the fences parses via the `yaml` package (core schema, duplicate keys allowed) after stripping trailing carriage returns so Windows line endings match Obsidian. Where the core schema and Obsidian's js-yaml disagree, Obsidian takes precedence: signed dot-floats (`-.5`) parse as text, and signed or binary radix literals (`+0x1F`, `0b101`, `-0o17`) parse as numbers. Duplicate keys retain their first occurrence. A YAML parse failure yields no fields while still stripping the frontmatter block.
+- Keys are trimmed, and empty keys are skipped.
 
-The field types are a subset of the socket data types with identical names, so the node maps a field to its socket by identity (`FIELD_SOCKETS` in `nodes/annotation.ts`). Each key's value is guessed into one:
+Field types share identical names with a subset of socket data types, so the Note node maps each field directly to its socket (`FIELD_SOCKETS` in `nodes/annotation.ts`):
 
 | YAML value | Emitted value | Guessed type |
 |---|---|---|
-| number (plain) | the number (non-finite becomes null) | `number` |
-| `true` / `false` | logical | `logical` |
-| plain `YYYY-MM-DD` | rounded date serial | `date` |
-| plain `YYYY-MM-DDTHH:mm`, with optional seconds and fraction and no zone (Obsidian's Date & time) | the date-time serial | `date` |
-| plain complex text with an imaginary part (`3+4i`, `-2i`) | the text | `complex` |
-| any quoted scalar | the text, always | `string` |
-| other text, null or empty | the text or null | `string` |
-| sequence of scalars | a list. All present items dates gives `datelist`; any complex (numbers allowed beside them) gives `complexlist`; all logical gives `logicallist`; all numbers or dates gives `list`; any other mix gives `strlist`, never typed by its first item; empty or all null gives `list` | list types |
-| sequence whose every item is a sequence of scalars | a rectangular matrix (short rows padded with null), typed like a list of all its cells, lifted to rank 2 | `table`, `strtable`, `datetable`, `logicaltable`, `complextable` |
-| sequence whose every item is a map of scalars, scalar lists or nested row lists | rows | `frame`, or `cube` when any row value is a list |
-| a bare `{{ … }}` or `{% … %}` (YAML reads it as a flow map whose key is a map; the field is flagged `knapUnquoted`) | `#SYNTAX!` "Knap vars in frontmatter require quoted "{{var}}" syntax" on a `string` socket | `string` |
-| any other map | null | `string` |
+| Plain number | The number (non-finite values become `null`). | `number` |
+| `true` / `false` | Logical boolean. | `logical` |
+| Plain `YYYY-MM-DD` | Rounded date serial. | `date` |
+| Plain `YYYY-MM-DDTHH:mm` (optional seconds and fractional seconds, no timezone; Obsidian Date & time) | Date-time serial. | `date` |
+| Plain complex text with an imaginary part (`3+4i`, `-2i`) | Raw complex text. | `complex` |
+| Any quoted scalar | Always plain text. | `string` |
+| Other text, `null`, or empty | Text or `null`. | `string` |
+| Sequence of scalars | A typed list: all non-null dates yield `datelist`; any complex (numbers allowed alongside) yields `complexlist`; all logicals yield `logicallist`; all numbers or dates yield `list`; any other mix yields `strlist` (never inferred from only the first item); empty or all-null yields `list`. | List types |
+| Sequence of scalar sequences | A rectangular matrix (short rows padded with `null`), typed like a list over all cells and promoted to rank 2. | `table`, `strtable`, `datetable`, `logicaltable`, `complextable` |
+| Sequence of maps (scalars, scalar lists, or nested row lists) | Row records. | `frame`, or `cube` if any row value is a list |
+| Bare `{{ … }}` or `{% … %}` (parsed by YAML as a flow map with a map key; flagged `knapUnquoted`) | `#SYNTAX!` (`"Knap vars in frontmatter require quoted \"{{var}}\" syntax"`) on a `string` socket. | `string` |
+| Any other map | `null`. | `string` |
 
-A non-scalar item inside an otherwise scalar sequence is kept as its YAML text. In a row, a plain ISO date or date-time stays as the text written; the column's type decides what it becomes. The date shapes are `noteDateSerial` in `nodes/dateSerial.ts`, and dates are written back by `noteDateText` (the day, or the day and time when it has one); the plugin reads and writes with the same pair.
-
-A **frame** field builds a Frame (`rowsToFrame`). Columns are the row keys in first-appearance order, a missing key is a null cell, a list cell keeps its first scalar and a nested table cell becomes null. A column's type is the plugin's pick when present, else `date` when every present cell in that column read as an ISO date (`dateColumns`), else `logical` or `number` when every present cell is one, else `string` (`guessNoteColumnType` in `frame.ts`, which the Obsidian plugin also guesses with). Every cell passes through `coerceFrameCell` with its source text kept as `raw`, so a cell the type cannot read shows NaN over its text ([[C58]] tableInputRawText). A **cube** field is built by `recordsToCube`, which keeps a list value as a list cell. The row shape, `{ name: value }`, is the Script node's, so what one emits the other reads.
+- **Non-scalars and dates:** Any non-scalar item inside an otherwise scalar sequence stays as its YAML text. Inside row records, plain ISO dates and date-times stay as raw text until column typing resolves them. `noteDateSerial` (`nodes/dateSerial.ts`) parses date strings and `noteDateText` formats them back (date only, or date and time when a time component is present); the Obsidian plugin shares the same pair.
+- **Frames and Cubes from frontmatter:**
+  - A `frame` field builds a Frame via `rowsToFrame`. Columns follow first-appearance key order across rows; missing keys become `null` cells, list cells keep their first scalar, and nested table cells become `null`. Column types use the plugin's pick when present, else `date` if every non-null cell parses as an ISO date (`dateColumns`), else `logical` or `number` when all non-null cells agree, else `string` (`guessNoteColumnType` in `frame.ts`, shared with the Obsidian plugin). Every cell passes through `coerceFrameCell` preserving its source text as `raw` so unparseable cells display `NaN` over their raw text ([[C58]] tableInputRawText).
+  - A `cube` field builds a Cube via `recordsToCube`, preserving list values as list cells. The `{ name: value }` row shape matches Script nodes for interoperability.
 
 ```mermaid
 flowchart TD
@@ -169,78 +165,68 @@ flowchart TD
     guess --> sock["an output socket of that type<br>(syncFields adds, retypes, removes)"]
 ```
 
-Tests:
-
-- `noteFrontmatter.test.ts`: each YAML shape and the socket it makes, what Obsidian's Properties editor writes back, a column's type deciding what its text becomes, and YAML's infinity reading as ∞.
-- `noteFrontmatterCube.test.ts`: a row list whose values include a list is a Cube, so a list is never a string inside a cell.
-- `noteNodeRanks.test.ts`: the socket for every rank, a matrix and complex text included.
-
-
-**An imported note's body gives two more outputs.** The Import Obsidian Note node also mints `note-tasks` (a Cube, a row per checklist item) when the note has a checklist item and `note-tables` (a Frame, the note's tables stacked) when it has a table, holding what the Vault Folder node's columns of those names hold for one note ([[vault-read#The body as data]]). They come and go with the note's content as a frontmatter output does: a note that loses its last table loses the output, and the cables on it are dropped. A frontmatter key named `note-tasks` or `note-tables` keeps the name for itself. A Note node written in Solenoid mints neither (`bodyFields`, `nodes/annotation.ts` and `nodes/obsidian.ts`).
-
-Tests: `noteBody.test.ts`: the two outputs minted beside the frontmatter's when the note has tasks and a table, neither for a note of prose, both removed when they leave the note, and a frontmatter key of the same name kept.
+- **Body-derived outputs on Import Obsidian Note:** The Import Obsidian Note node also creates `note-tasks` (a Cube with one row per checklist item) when the note contains checklist items and `note-tables` (a Frame stacking the note's Markdown tables) when the note contains tables, matching Vault Folder's columns of the same names ([[vault-read#The body as data]]). These outputs appear and disappear as note content changes, dropping stranded cables when removed. Frontmatter keys named `note-tasks` or `note-tables` take precedence. Native Note nodes authored inside Solenoid never create these outputs (`bodyFields`, `nodes/annotation.ts` and `nodes/obsidian.ts`).
+- **Tests:** `noteFrontmatter.test.ts` covers every YAML shape, Obsidian Properties round-trips, column typing, and YAML infinity parsing as `∞`; `noteFrontmatterCube.test.ts` verifies that row sequences containing lists become Cubes; `noteNodeRanks.test.ts` covers sockets across all ranks including matrices and complex values; `noteBody.test.ts` tests `note-tasks` and `note-tables` creation, removal, and frontmatter precedence.
 
 ### Type pins
 
-`fieldTypes[key]` is the user's pick, made from the glyph on the field row. A pin holds only the element family (number, text, date, logical, complex). On every sync the pin is reshaped onto the guessed rank (`typeAtRank`), so a scalar pin on a list value becomes the matching list type. A pin is dropped when either side is a frame or cube, and a pin for a key that no longer exists is pruned. Frame and cube rows show no picker. When a pin disagrees with the guess, `coerceScalar` converts each element: to number with `Number()` (logical gives 1 or 0, non-finite gives null); to text with `String()`; to logical as `true` for `1`, `"1"` or case-insensitive `"true"`; to date by parsing the text to a rounded serial.
+- `fieldTypes[key]` stores a user's explicit type pin selected via the field row's type glyph, recording only the element family (number, text, date, logical, or complex).
+- On every sync, `typeAtRank` reshapes the pin onto the field's guessed rank (for example, applying a scalar pin to a list value yields the matching list type). Pins are dropped if either side is a Frame or Cube, and pins for deleted keys are pruned; Frame and Cube rows display no type picker.
+- When a pin overrides the guessed type, `coerceScalar` converts each element: to number via `Number()` (logicals map to `1` or `0`, non-finite values map to `null`), to text via `String()`, to logical (`true` for `1`, `"1"`, or case-insensitive `"true"`), or to date by parsing text into a rounded date serial.
 
 ### Reconcile
 
-`syncFields()` reconciles the output sockets to the parsed fields and returns `{ removed, retyped }`. A vanished key's output is removed; a key whose socket type changed has its output removed and re-added under the same key; new keys are added. The `document` output (and a subclass's reserved outputs) is never touched. The node has no editor handle, so the caller cleans up cables: `dropStrandedFrontmatterCables` removes every cable from a removed key, and keeps a retyped key's cable only when `canConnect(newType, targetInputType)` still holds. After a retype the caller re-adapts downstream Format Controllers (`reconcileFcTypes`), because a pure retype fires no connection event.
-
-The body is a local draft while the textarea has focus and reaches the node on blur; the card reconciles then and after a type pick, never per keystroke ([[B19]] spreadsheetHabits). A blur whose body equals the last reconciled body does nothing.
-
-Tests: `noteFrontmatterSync.test.ts`: a retype judges each cable by the input's declared rung, keeping one into an adoptive input that adopted the old type; `noteFcPropagation.test.ts`: a retype re-adapts the Format Controllers downstream ([[type-propagation-on-in-place-socket-retype]]); `noteNodeRanks.test.ts`: a pin reshaped onto the value's rank.
+- `syncFields()` reconciles output sockets against parsed fields and returns `{ removed, retyped }`: vanished keys remove their outputs, keys whose socket type changed remove and re-add their output under the same key, and new keys add outputs. The `document` output (plus reserved subclass outputs such as `path`) is never touched.
+- Because `NoteNode` holds no editor handle, the caller cleans up cables: `dropStrandedFrontmatterCables` deletes cables from removed keys and keeps a retyped key's cable only when `canConnect(newType, targetInputType)` still holds. After a retype, the caller calls `reconcileFcTypes` to adapt downstream Format Controllers, since an in-place socket retype fires no connection event.
+- While the Note textarea has focus, edits remain in a local draft and commit to the node on blur; the card reconciles on blur (only when the body differs from the last reconciled body) and on type-pin changes, never per keystroke ([[B19]] spreadsheetHabits).
+- **Tests:** `noteFrontmatterSync.test.ts` verifies that retyping evaluates cables against each input's declared rung (preserving cables into adoptive inputs); `noteFcPropagation.test.ts` verifies downstream Format Controller adaptation ([[type-propagation-on-in-place-socket-retype]]); `noteNodeRanks.test.ts` verifies rank-preserving type pins.
 
 ### Knap in a Note
 
-A Note's variables are its own fields: `templateVariables()` maps each field value through `toTemplateValue` with the field's socket type, so date fields read as ISO text. `data()` returns the field values plus `document`:
-
-- With no Knap syntax, the document is `makeDocument(body, {}, …, { source: body })`, synchronously.
-- With Knap syntax, the whole body (frontmatter block included) renders with keepUnknown. On success the document body is the rendered text; on failure the document is `#SYNTAX!` and the field outputs still emit.
-
-A **quoted Knap field** (`total: "{{ price | round }}"`) puts its rendered value on its socket. After a successful render, `renderedFields` re-parses the rendered frontmatter and reads each such field's text the way an unquoted scalar would read (`guessScalarText`: blank, `~` or `null` gives null; then `true`/`false`, numeric, ISO date as a serial, complex, else text). It stores the value and guessed type keyed by the raw tag text, and a later sync reuses that rendered value while the tag text is unchanged. When the rendered type differs from the socket's and no pin exists, the node re-runs `syncFields` in a microtask, drops stranded cables, re-renders itself and reconciles Format Controllers.
+- A Note node exposes its own frontmatter fields as template variables: `templateVariables()` converts each field via `toTemplateValue` using its socket type so dates become ISO text.
+- `data()` returns all field outputs plus `document`:
+  - Without Knap syntax, `data()` returns `makeDocument(body, {}, …, { source: body })` synchronously.
+  - With Knap syntax, the entire text (including the frontmatter block) renders with `keepUnknown`. On success, `document` carries the rendered text; on failure, `document` emits `#SYNTAX!` while frontmatter field outputs still emit normally.
+- **Quoted Knap fields:** A frontmatter field holding a quoted Knap tag (such as `total: "{{ price | round }}"`) emits its rendered value on its output socket. After a successful render, `renderedFields` re-parses the rendered frontmatter and infers each quoted Knap field's value and type like an unquoted scalar (`guessScalarText`: blank, `~`, or `null` yields `null`; then `true`/`false`, numbers, ISO dates as serials, complex text, else string). Rendered values are cached by raw tag text and reused across syncs while unchanged. If the rendered type differs from the current socket type and no type pin is set, the Note node runs `syncFields` in a microtask, drops stranded cables, re-renders itself, and reconciles Format Controllers.
 
 ### The Note card
 
-The card (`NoteNode.tsx`) shows a title bar (collapse chevron, editable title, color swatch), a strip of field rows, the `document` socket and the body. Each field row shows the type glyph, the key, a preview and the output socket; an attached Format Controller formats a numeric preview. Frames preview as `rows×cols Frame`, cubes as `rows×cols×depth Cube`, matrices as `rows×cols Table`, lists as their first four items, and dates in `DD-MMM-YYYY` ([[C44]] dateSerials). The field strip renders even when collapsed, so its sockets and cables survive. The resize floor is 160 by 80 px, plus 22 px per field row and 6 px of padding when any row exists. A resize writes no undo entry; it autosaves on release. When standoffs exist, the release settles them a frame later (the solver measures the painted size) with this note pinned, so its partner re-aligns to it, never the reverse.
-
-The read view renders the Knap output (variables from the last committed sync, keepUnknown) with the frontmatter stripped. A Note renders no `` `=name` `` spans, since it has no inputs. When the Knap render left the body unchanged, the rendered GFM task checkboxes are enabled, and ticking the Nth one toggles the source marker behind it (`toggleTaskMarker` in `noteMarkdown.ts`). The toggle asks the renderer rather than scanning lines: it flips each `[ ]`/`[x]` in the source in turn and takes the one that flips the Nth rendered box and no other, so ordered lists, blockquotes, callouts, code, comments and the frontmatter all count exactly as the read view counts them. Any other click enters edit mode.
+- **Chrome and field strip (`NoteNode.tsx`):** The card displays a title bar (collapse chevron, editable title, color swatch), a strip of field rows, the `document` socket, and the body. Each field row shows a type glyph, the key, a preview (formatted by an attached Format Controller for numeric fields), and the output socket. Frames preview as `rows×cols Frame`, Cubes as `rows×cols×depth Cube`, tables as `rows×cols Table`, lists as their first four items, and dates as `DD-MMM-YYYY` ([[C44]] dateSerials). The field strip stays mounted when collapsed so sockets and cables survive.
+- **Resizing:** Minimum card size is 160 by 80 px, plus 22 px per field row and 6 px of padding when any field row exists. Resizing writes no undo entry and autosaves on pointer release. When standoffs exist, release settles them one frame later (after measuring painted size) with the resized Note pinned so partners align to it.
+- **Read view and interactive checkboxes:** The read view renders the Knap output (using variables from the last committed sync with `keepUnknown`) with frontmatter stripped and without resolving `` `=name` `` spans (since Notes have no inputs). When Knap rendering leaves the body unchanged, GFM task checkboxes are interactive: ticking the Nth rendered checkbox calls `toggleTaskMarker` (`noteMarkdown.ts`), which probes each `[ ]`/`[x]` marker in source through the renderer and commits the one that flips only the Nth rendered checkbox, ensuring ordered lists, blockquotes, callouts, code blocks, comments, and frontmatter count identically to the read view. Clicking anywhere else switches the Note card into edit mode.
 
 ## Reports
 
 ### Fields and inputs
 
-A Report persists `label`, `body` (default empty), `width` (200), `height` (96), `collapsed`, `sideVars` and `pageName`. It has three fixed sockets:
+A Report node persists `label`, `body` (empty by default), `width` (200), `height` (96), `collapsed`, `sideVars`, and `pageName`. It defines three fixed sockets:
 
 | Socket | Kind | Role |
 |---|---|---|
-| `template` (Template) | document input | A wired Note used as the template text. |
-| `records` (Records) | cube input, uncoerced (`rawInputs`) | The mail-merge rows. A Frame arrives as a Frame, keeping typed date columns. |
-| `document` (Document) | document output | The rendered report. |
+| `template` (Template) | document input | A wired Note object supplying the template text. |
+| `records` (Records) | cube input, uncoerced (`rawInputs`) | Mail-merge rows. A Frame arrives intact as a Frame, preserving typed date columns. |
+| `document` (Document) | document output | The rendered report document. |
 
-Every other input is a **variable input**: one `trueany` input per root variable of the active source, in first-use order. The names `template` and `records` are never minted as variables, and `record` and `index` are not minted while records are wired.
-
-`activeSource()` is the wired template's `source` (else its `body`) when a template is wired, and the Report's own `body` otherwise.
+- **Variable inputs:** Every root variable of the active source creates one `trueany` input in first-use order. The fixed names `template` and `records` are never created as variable inputs, and `record` and `index` are omitted while `records` is wired.
+- **Active source:** `activeSource()` returns the wired template's `source` (falling back to its `body`) when `template` is wired, or the Report node's own `body` otherwise.
 
 ### Socket reconcile
 
-`syncRefs()` runs when the overlay commits a body. Without a template, the wanted inputs are the root variables of `body`; with a template, they are the persisted `sideVars`. Before the first compute, every `sideVars` name is also kept, so cables restored at load find their sockets before the template's value is known. Departing variable inputs are removed and returned as `removedInputs`, and the overlay removes their cables.
-
-During `data()`, when the active source's variables differ from the current ones, `reconcileInputs` updates the key list immediately and changes sockets in a microtask: it adds new inputs, drops the departing inputs' cables through `dropInputCables` before removing them ([[input-cable-pruning#The ordering rule]]), then re-renders the card. `sideVars` is set to the active variables while a template is wired and cleared otherwise.
+- `syncRefs()` runs whenever the overlay commits a body. Without a wired template, required inputs match the root variables of `body`; with a wired template, they match the persisted `sideVars`. Before the first compute, all `sideVars` names are preserved so saved cables reconnect before the template object resolves. Departing variable inputs are removed and returned in `removedInputs`, and the overlay drops their cables.
+- During `data()`, if the active source's variables differ from the current sockets, `reconcileInputs` updates the key list immediately and reconciles sockets in a microtask: it adds new inputs, drops cables on departing inputs via `dropInputCables` before removing them ([[input-cable-pruning#The ordering rule]]), and re-renders the card. `sideVars` stores the active variable names while a template is wired and clears otherwise.
 
 ### Compute
 
-`data(inputs)` does the following, in order:
+`data(inputs)` executes in order:
 
-1. Read `template` (kept only if it is a DocumentValue) and `records` (any non-null value).
-2. Reconcile the variable inputs to the active source.
-3. With a template wired, build a throwaway `NoteNode` from the source to read its frontmatter as **defaults**. A variable left unwired takes the template's field of the same name, and that field's socket type stands in for the missing source type.
-4. Record each variable's value: the wired value, else the default, else null. The card rows and the on-screen spans read these (`refValue`), which also answers the fixed inputs: `refValue("template")` is the wired Note and `refValue("records")` the wired records (collected when lazy), each undefined while unwired. A variable counts as **present** only when wired or defaulted. An absent variable is left out of the template variables entirely rather than set to null, so a bare filter argument like `list:numbered` falls back to the word and `{{ x ?? "none" }}` works.
-5. Build `refs` from the variables, adding `template` (the wired DocumentValue) and `records` (the wired value) when present.
-6. Rewrite bare tags (`templateSource`). When records are unwired and no Knap syntax remains, return `makeDocument(src, refs)` synchronously.
-7. Otherwise go async. If the template source has Knap syntax, render the throwaway Note first, so an unwired variable defaults to the field's rendered value rather than its tag text. Convert every present variable with `toTemplateValue` (a lazy frame reference is read in full first). With a template wired, the `template` variable is the raw source text.
-8. With records wired, convert them to rows (a Frame or Cube becomes rows; anything that is not an array of plain objects contributes nothing), bind them as the `records` variable, and run the mail merge. Without records, render once.
+1. **Read fixed inputs:** Read `template` (kept only when it is a `DocumentValue`) and `records` (any non-null object).
+2. **Reconcile variable inputs:** Align variable sockets with the active source.
+3. **Extract template defaults:** When `template` is wired, construct a throwaway `NoteNode` from the template source to read its frontmatter fields as **defaults**. Any unwired variable falls back to the template field of the same name and adopts that field's socket type as its source type.
+4. **Resolve variable values:** Record each variable's value as its wired object, else its default, else `null`. Card rows and on-screen spans read these via `refValue`, which also returns the wired Note for `refValue("template")` and the wired records (collected if lazy) for `refValue("records")`, returning `undefined` when unwired. A variable counts as **present** only when wired or defaulted; absent variables are omitted from template variables rather than set to `null` so bare filter arguments like `list:numbered` fall back to the literal word and `{{ x ?? "none" }}` triggers its fallback.
+5. **Build `refs`:** Populate `refs` from the variables, adding `template` (the wired `DocumentValue`) and `records` (the wired object) when present.
+6. **Rewrite bare tags:** Run bare-tag rewriting (`templateSource`). When `records` is unwired and no Knap syntax remains, return `makeDocument(src, refs)` synchronously.
+7. **Prepare async render:** Otherwise execute asynchronously. If the template source contains Knap syntax, render the throwaway Note first so unwired variables default to rendered field values rather than raw tag text. Convert each present variable with `toTemplateValue` (reading any lazy Frame reference in full first). When a template is wired, the `template` variable holds the raw source text.
+8. **Render output:** When `records` is wired, convert it to rows (Frames and Cubes expand to row arrays; values that are not arrays of plain objects contribute no rows), bind the rows to `records`, and run the mail merge. Otherwise render once.
 
 ```mermaid
 flowchart TD
@@ -256,180 +242,172 @@ flowchart TD
     merge -->|no| once["render once"]
 ```
 
-A render or page-name error yields `#SYNTAX!` on `document`. `templateVars` (the data form of every input as of the last compute) and `pages` stay on the node for the overlay and the export. `renderedBody()` re-renders the current source against the last compute's variables for the webpage export; errors render as empty.
+- Any render or page-name error emits `#SYNTAX!` on `document`.
+- The Report node caches `templateVars` (the data forms from the last compute) and `pages` for the overlay and webpage export. `renderedBody()` re-renders the current source against the last compute's variables for webpage export, treating errors as empty output.
 
 ### Mail merge
 
-`renderKnapPages(body, variables, records, nameTemplate)` renders one page per record:
+`renderKnapPages(body, variables, records, nameTemplate)` generates one page per record:
 
-- The first `MAX_PAGES` (500) records render; the rest are dropped, and `total` reports the true count.
-- Each page renders the body with the host variables plus `record` (that row) and `index` (1-based).
-- The page name is `nameTemplate` (the Report's `pageName`) rendered with the same variables and trimmed; a blank result names the page by its index.
-- Names are unique ignoring case: a repeat becomes `Name (2)`, then `Name (3)`, and so on, so a batch never writes two pages into one note.
-- The first page whose body or name fails to render stops the batch, and its errors become the document's `#SYNTAX!`.
-
-The document carries `pages`, the joined body, and `total` when truncated. `batchTruncation(total)` returns `{ truncated, shown, total }` for the callers that say "500 of N": the overlay's stepper and Write to Obsidian.
-
-Tests: `mailMergeSeed.test.ts`: the Mail Merge seed, the worked example of the two fixed inputs (a template Note wired into Template, its tags the inputs and its frontmatter the defaults; a ledger wired into Records, one page per row named by the page name), each page keeping its frontmatter, and the batch reaching Write to Obsidian.
+- Up to `MAX_PAGES` (500) records are rendered; additional records are dropped and `total` records the full count.
+- Each page renders the body with the host variables plus `record` (the current row) and `index` (1-based).
+- Each page's name renders `nameTemplate` (the Report node's `pageName`) with the same variables and trims whitespace; a blank result defaults to the 1-based index.
+- Page names are deduplicated case-insensitively by appending ` (2)`, ` (3)`, and so on so a batch never writes two pages to the same note.
+- The first page whose body or page name fails to render aborts the batch and emits its errors as the document's `#SYNTAX!`.
+- The resulting `DocumentValue` stores `pages`, the joined `body`, and `total` when truncated. `batchTruncation(total)` returns `{ truncated, shown, total }` for UI callers displaying `"500 of N"` (the overlay pager and Write to Obsidian).
+- **Tests:** `mailMergeSeed.test.ts` exercises the Mail Merge seed end to end: a template Note wired into `template` (supplying variable inputs and frontmatter defaults), a ledger wired into `records` producing one named page per row with frontmatter intact, and the resulting batch reaching Write to Obsidian.
 
 ### The Report card
 
-The card (`ReportNode.tsx`) is an anchor, not an editor. It shows the Template row, the Records row, a divider, one row per variable input (label plus the ref preview described below, formatted by an attached Format Controller), a divider, and a hero box. The hero is the Document chip, which opens the overlay, or the error code when `document` is an error; clicking an error with an origin flies to the node that minted it. Collapsed, every input converges on one pill (`CollapsedInputPill`) so cables survive.
+- The Report card (`ReportNode.tsx`) acts as a canvas anchor and preview surface (template editing happens in the overlay).
+- It renders the Template row, the Records row, a divider, one row per variable input (showing the label and its `refPreview` formatted by any attached Format Controller), a second divider, and a hero box.
+- The hero box displays the Document chip (which opens the overlay) or the error code when `document` is an error; clicking an error with a known origin navigates to the producing node.
+- When collapsed, all inputs converge onto one `CollapsedInputPill` so cables stay intact.
 
 ## On-screen rendering of the span
 
-`InlineRefBody` renders a Report preview. It sets the sanitized HTML imperatively, finds every `<code>` element whose text matches `^=name!?$`, replaces it with an empty `<span>`, and portals an `InlineRefValue` into each. React never owns the parsed HTML, so re-renders do not orphan the portals. Each `InlineRefValue` subscribes to the cable-value store and re-renders only when its own `refValue(name)` changes.
+- **Portal architecture (`InlineRefBody`):** `InlineRefBody` injects sanitized HTML imperatively, locates every `<code>` element matching `^=name!?$`, swaps it for an empty `<span>`, and portals an `InlineRefValue` component into each slot. Because React never owns the parsed HTML tree, re-renders never orphan portals. Each `InlineRefValue` subscribes to the cable-value store and re-renders only when its own `refValue(name)` changes.
+- **Shared renderer (`InlineRefValue`):** Both Report previews and Dashboard boxes ([[#A box]]) render values through `InlineRefValue`, with Dashboards enabling `rich` (25 scrolling rows for Frames) and `fill` (uncapped container sizing for charts). Because `InlineRefValue` tracks the feeding node, interactive figures such as Record pagers and Choice Ladder buttons update their source node directly, KPI cards use their Value input's `valueFormat`, and embedded document spans resolve formatting through the producing Report's `sourceId`.
+- **Format resolution:** Span formatting uses the Format Controller docked on the Report input, or the first one reachable upstream through passthrough nodes (`resolveRefAnnotation`). Embedded Frames read per-column formats from the node feeding the input rather than from the Report node.
 
-`InlineRefValue` is the one renderer both surfaces draw values with: the Report's preview places it in the text, a Dashboard places one per box ([[#A box]]) with `rich` (a Frame's 25 scrolling rows) and `fill` (a chart sized to its container, uncapped). Either way it knows the node feeding the ref, and through it: a Record's pager and a Choice Ladder's actions step that node, as a Display's do; a KPI card draws in its Value input's format (`valueFormat`); and a document's own spans resolve each value through the Report that made the document (its `sourceId`), so that Report's Format Controllers apply wherever the document is shown.
-
-The formatting annotation for a span is the Format Controller docked on that Report input, else one reachable upstream through passthroughs (`resolveRefAnnotation`). A Frame embed reads per-column formats from the node feeding the input, not from the Report.
-
-| Value kind | Rendered as |
+| Value kind | Rendered output |
 |---|---|
-| number | `formatNumberWithAnnotation` when an annotation exists, else `formatScalar` |
-| date | `formatNumberWithAnnotation` on its serial when an annotation exists, else `DD-MMM-YYYY`; the card rows and the webpage export read the same |
-| text | the annotation's text case, else as is |
-| logical | the annotation's logical style |
-| complex | complex formatting, with the annotation when there is one |
-| unit cell | magnitude in the annotation's display unit, then formatted as a number |
-| list | the first four items formatted, in brackets, with `…` when longer |
-| null or missing | `—` |
-| error | its code, error-styled, with the error tooltip |
-| LAMBDA | KaTeX display math `f(p1,\,p2) = <body as LaTeX>` (`formulaToLatex`). It falls back to `λ(params) = expr` plain text while KaTeX loads or when the body does not convert. Parameter descriptions add a "where" legend. The annotation's `lambdaView` can pick `signature` (`λ(params)`), `mono` (plain text in monospace) or `syntax` (formula-highlighted) instead of the default `katex`. |
-| chart | the chart figure at the container's width (at most 640 px, 320 when unmeasured) and 200 px high, with the annotation's font scale; KPI and scale cards render without waiting for a width |
-| Mermaid | the diagram (`MermaidView`) |
-| picture | an `<img>` at the value's height, or "no image attached" |
-| SVG | the sanitized figure (`SvgFigure`) with the selected layer highlighted, or "no SVG loaded" |
-| Frame | a grid (`FrameDisplay`), 25 rows by 12 columns and scrollable in the Report overlay |
-| Cube | the compact cube display |
-| DocumentValue | its body as markdown with the frontmatter stripped; its own spans substitute from its `refs` as preview text, and a name its `refs` lack stays a literal span |
+| number | Formats with `formatNumberWithAnnotation` when an annotation exists, or `formatScalar` otherwise. |
+| date | Formats the serial with `formatNumberWithAnnotation` when an annotation exists, or `DD-MMM-YYYY` otherwise; card rows and webpage export follow the same rule. |
+| text | Applies the annotation's text case if present, or displays unchanged. |
+| logical | Applies the annotation's logical style. |
+| complex | Formats as a complex number using the annotation when present. |
+| unit cell | Extracts the magnitude in the annotation's display unit and formats it as a number. |
+| list | Formats the first four items in brackets, appending `…` when longer. |
+| null or missing | Displays `—`. |
+| error | Displays its error code with error styling and tooltip. |
+| LAMBDA | Renders KaTeX display math `f(p1,\,p2) = <body as LaTeX>` (`formulaToLatex`), falling back to plain `λ(params) = expr` while KaTeX loads or if conversion fails, plus a "where" legend for parameter descriptions. The annotation's `lambdaView` can select `signature` (`λ(params)`), `mono` (monospace plain text), or `syntax` (syntax-highlighted formula) instead of the default `katex`. |
+| chart | Renders at the container's width (capped at 640 px, or 320 px before measurement) by 200 px tall with the annotation's font scale; KPI and scale cards render immediately without waiting for width measurement. |
+| Mermaid | Renders the diagram via `MermaidView`. |
+| picture | Renders an `<img>` at the object's height, or `"no image attached"`. |
+| SVG | Renders sanitized markup via `SvgFigure` with the selected layer highlighted, or `"no SVG loaded"`. |
+| Frame | Renders a scrollable `FrameDisplay` grid (25 rows by 12 columns in the Report overlay). |
+| Cube | Renders the compact cube display. |
+| DocumentValue | Renders its Markdown body with frontmatter stripped, substituting inner spans from its `refs` as preview text and leaving unknown names as literal spans. |
 
-In the Report overlay every figure kind (chart, Mermaid, picture, SVG, Frame, Cube, document) folds under a titled collapsible bar, open by default; the title is the value's title or the input name. The `!` flag tints only the inline text forms. A united value reaches a Report input with its unit tag stripped (a Report is not unit-aware; see [[unit-flow]]), so a unit shows only through a resolved annotation.
+- **Collapsible figure bars and units:** In the Report overlay, every figure kind (chart, Mermaid, picture, SVG, Frame, Cube, document) renders inside an open-by-default collapsible bar titled with the object's title or input name. The `!` highlight flag tints inline text forms only. Because Report nodes are not unit-aware ([[unit-flow]]), united values arrive with their unit tag stripped and display units only via a resolved annotation.
 
 ### The view of a Frame embed
 
-A Frame embed in the Report overlay carries a Show as Cards button beside its bar (Show as Table once switched): the Table popup's Cards view (`FrameCards.tsx`, the component a Dashboard box's Show as Cards draws), laid out as a grid across the preview's width and running with the text rather than scrolling in its own column. The choice is kept per input on the Report (`refViews`, name → `"cards"`, saved with the document), so it holds for every page of a mail merge and for the Records input too; a view whose input leaves the card is dropped (`keepRefViews`). It overrides a frame's own view (a Pivot, a Profile) as a Dashboard box's does. The Report card's rows, an embedded document's spans and Write to Obsidian are unaffected: the vault still gets a markdown table.
-
-Tests: `reportRefViews.test.ts`: the view saved per input and loaded back, dropped when its input leaves and kept on Records.
-
-`refPreview` is the short text form that the card rows and the webpage export use: the inline text forms above, and for a figure the value's title, the selected layer (SVG) or the kind word (`chart`, `diagram`, `image`, `svg`, `frame`, `cube`, `document`).
-
-Tests: `reportShowcaseSeed.test.ts`: the Report Showcase seed renders each embed path end to end through a bare tag (a scalar, an inline Frame table, a chart, a LAMBDA as a KaTeX equation, a Mermaid diagram, an embedded Note), and the mail-merge Report renders one page per record.
+- In the Report overlay, every Frame embed includes a Show as Cards button beside its title bar (toggling to Show as Table once active). Switching displays the Table popup's Cards view (`FrameCards.tsx`, shared with Dashboard boxes) laid out as a grid across the preview width so it flows with surrounding text instead of scrolling in its own column.
+- View choices persist per input on the Report node (`refViews`, mapping input name to `"cards"`), applying to all pages of a mail merge as well as the `records` input. `keepRefViews` prunes entries when their inputs leave the card.
+- Switching to Cards overrides any specialized Frame view (such as Pivot or Profile), matching Dashboard boxes. Report card rows, embedded document spans, and Write to Obsidian are unaffected (vault writes always emit a GFM pipe table).
+- **Short previews (`refPreview`):** Card rows and webpage export use `refPreview`, which outputs the inline text forms above and, for figures, the object's title, selected SVG layer, or kind label (`chart`, `diagram`, `image`, `svg`, `frame`, `cube`, `document`).
+- **Tests:** `reportRefViews.test.ts` tests per-input persistence, pruning on removal, and support for `records`. `reportShowcaseSeed.test.ts` tests the Report Showcase seed end to end across bare-tag embeds (scalar, inline Frame, chart, KaTeX LAMBDA, Mermaid diagram, embedded Note) and multi-page mail merge output.
 
 ## The markdown renderer
 
-`renderNoteMarkdown` (`noteMarkdown.ts`) renders all Note-shaped text: Note cards, the overlay, a document embed and the webpage export. It is its own `marked` instance (GFM, single newlines as line breaks), so help prose and catalog descriptions (`Markdown.tsx`, `descriptionMd.ts`) are unaffected, and an error code in a description is never a tag. It returns unsanitized HTML, and every caller sanitizes. Before parsing, outside fenced code, it removes `%% comments %%` (a comment alone on its line takes the line with it) and trailing ` ^block-id` markers. Extensions:
+`renderNoteMarkdown` (`noteMarkdown.ts`) renders all Note-shaped Markdown: Note cards, the overlay, embedded documents, and webpage exports. It uses an isolated `marked` instance configured for GFM with single newlines treated as line breaks, keeping help prose and catalog descriptions (`Markdown.tsx`, `descriptionMd.ts`) unaffected so error codes in documentation are never parsed as tags. It returns unsanitized HTML that every caller sanitizes. Outside fenced code blocks, it strips `%% comments %%` (removing the whole line when a comment stands alone) and trailing ` ^block-id` markers before parsing.
 
-| Form | Rendered as |
+| Form | Rendered output |
 |---|---|
-| `[[target#heading\|alias]]`, `![[…]]` | a `sol-md__wikilink` span (the embed variant for `!`); its text is the alias, else the target plus heading |
-| `#tag` at a word start (the start of the text, or after whitespace or an opening bracket) | a `sol-md__tag` span. A tag is `#`, then letters, digits, `_`, `-` or `/`, not all digits, as Obsidian reads one; Vault Folder's `tags` column reads inline tags by the same rule (`TAG_BODY` in `vaultCube.ts`). An error code (`#NAME?`, `#DIV/0!`, `#N/A`) and an all-digit tag (a heading count) are not tags. |
-| `==text==` | `<mark class="sol-md__hl">` |
-| `$tex$` (no space just inside the dollars, no digit after) and `$$tex$$` | KaTeX once its chunk has loaded, else the source in a pending span; a KaTeX failure shows the TeX escaped |
-| `> [!kind]± Title` | a callout. The kind picks an icon and, for failure, fail, missing, danger, error and bug, the danger ink. An unknown kind reads as `note`, and a blank title uses the capitalized kind. |
+| `[[target#heading\|alias]]`, `![[…]]` | Renders as a `sol-md__wikilink` span (using the embed variant for `!`), displaying the alias if present or the target and heading otherwise. |
+| `#tag` at a word boundary (start of text, after whitespace, or after an opening bracket) | Renders as a `sol-md__tag` span. A valid tag starts with `#` followed by letters, digits, `_`, `-`, or `/` and cannot be all digits, matching Obsidian and Vault Folder's `tags` column (`TAG_BODY` in `vaultCube.ts`). Error codes (`#NAME?`, `#DIV/0!`, `#N/A`) and all-digit tokens are not tags. |
+| `==text==` | Renders as `<mark class="sol-md__hl">`. |
+| `$tex$` (no whitespace adjacent to inner delimiters, no trailing digit) and `$$tex$$` | Renders via KaTeX once loaded, or shows the raw source in a pending span beforehand; KaTeX parse errors display the escaped TeX. |
+| `> [!kind]± Title` | Renders as a callout with an icon chosen by kind; `failure`, `fail`, `missing`, `danger`, `error`, and `bug` use danger styling. Unknown kinds default to `note`, and a blank title uses the capitalized kind. |
 
-KaTeX loads lazily (`katexLoader.ts`): `useKatexRender` starts the load, `useKatexReady` only listens, and a site re-renders when the chunk lands. In the app KaTeX renders HTML output only, with no MathML copy; the webpage export renders MathML only.
-
-Tests: `noteMarkdown.test.ts`: Obsidian's inline forms (wikilinks with their alias, heading and embed forms, tags and what isn't one); `noteTaskToggle.test.ts`: the Nth rendered checkbox ticks its own line; `knapHighlight.test.ts`: the editor's highlighting keeps every character and marks the tag and markdown tokens.
+- **KaTeX loading (`katexLoader.ts`):** KaTeX loads lazily. `useKatexRender` initiates loading, `useKatexReady` subscribes to readiness, and consumers re-render once the chunk loads. In-app KaTeX renders HTML only (without MathML), while webpage export renders MathML only.
+- **Tests:** `noteMarkdown.test.ts` covers Obsidian inline syntax (wikilinks with aliases, headings, embeds, and valid versus non-tag `#` forms); `noteTaskToggle.test.ts` verifies that toggling the Nth rendered checkbox updates its exact source line; `knapHighlight.test.ts` confirms that editor highlighting preserves every character while marking Knap and Markdown tokens.
 
 ## The overlay
 
-`ReportOverlay.tsx` is the editing surface. `reportStore` holds which node is open and whether the panel is docked. While one is open and docked, the root element carries `html.sol-report-docked` (see [[layout-chrome]]). Closing clears the dock. The Document chip opens whichever Report or Note produced a document, in whichever graph holds it (`documentSource.ts`), a composite's inside included; the overlay resolves the open id the same way and shows nothing, with Esc idle, when it finds no such node.
+`ReportOverlay.tsx` provides the full editing and reading surface, with open and docked state stored in `reportStore`. When open and docked, the root element carries `html.sol-report-docked` ([[layout-chrome]]), and closing clears the dock state. Clicking a Document chip opens whichever Report or Note node produced that document across any graph including composite subgraphs (`documentSource.ts`); if no matching node exists, the overlay renders nothing and leaves Escape unhandled.
 
-Opened on a **Note**, the panel is read-only: the title, the dock and close buttons, and the note's raw body rendered with its frontmatter stripped. This panel does not run the Knap render.
-
-Opened on a **Report**:
-
-- **Source pane.** A transparent textarea over a highlighted backdrop (`knapHighlight.ts`: markdown structure plus Knap tokens inside every tag, every character preserved and escaped first). Typing keeps a local draft ([[B19]] spreadsheetHabits). The draft reaches `node.body`, with an autosave and a socket reconcile, on blur, on close (Escape, the close button, a backdrop click) and on switching to the Preview tab; inserting an embed commits it at once. With a template wired, the pane shows the template's highlighted source read-only, under "Template from the wired Note. Edit it there."
-- **Preview pane.** Renders `templateSource(draft)` against the last compute's `templateVars`, 250 ms after the last keystroke. It renders from a debounced copy of the draft because re-parsing on every keystroke would remount the whole pane, jumping the scroll and remounting embeds. The previous render stays up while the next one settles. Errors replace the preview with their `line:column` lines.
-- **Embed Note.** Lists every Note in the graph. Picking one inserts `{{ <name> }}` as its own paragraph at the caret (the Note's addressable name, minted if missing), mints the input, and wires the Note's `document` output to it.
-- **Filters.** A searchable list of every standard filter with its example; a click inserts ` | <example>` at the caret.
-- **Export.** The webpage export, when the site chrome allows it.
-- **Dock.** Toggles a right-side docked panel (440 px, `--report-dock-w`) with no backdrop. Docked, a small Draft/Preview toggle replaces the side-by-side split; on mobile, a full-width tab bar does the same. The Dock button shows on desktop only, since on a narrow screen the report is already full-screen. Docked, the canvas area narrows by the dock width, and the viewport-fixed nav pill, HUD column, socket legend and command palette shift left with it.
-
-**Layout.** On desktop, the overlay is positioned beneath the Header and fills the remaining height of the canvas. At a viewport width of 760 px or less the side-by-side split becomes Draft and Preview tabs, decided by width alone, never by device detection. An image or SVG embed with nothing loaded shows a quiet inline hint ("no image attached", "no SVG loaded"), not an error. A Frame embed never scrolls vertically, so its chip stays in view; a wide one scrolls sideways.
-
-Embed Note and Filters are disabled while a template is wired. With records wired, the preview shows one page at a time. A header row holds a stepper (`‹`, `name.md`, `i / N`, `›`), "first N of M" when the merge was capped, and the **Page name** field, which commits on blur or Enter and recomputes the graph.
+- **Opened on a Note:** The overlay displays a read-only panel with the title, dock and close buttons, and the Note's raw body rendered with frontmatter stripped, without executing Knap rendering.
+- **Opened on a Report:**
+  - **Source pane:** A transparent textarea overlays a syntax-highlighted backdrop (`knapHighlight.ts`), which HTML-escapes all characters before highlighting Markdown and Knap tokens. Edits stay in a local draft ([[B19]] spreadsheetHabits) and commit to `node.body` (triggering autosave and socket reconciliation) on blur, close (Escape, close button, or backdrop click), or switching to the Preview tab; inserting an embed commits immediately. When a template Note is wired, the pane displays the template source read-only under `"Template from the wired Note. Edit it there."`
+  - **Preview pane:** The pane renders `templateSource(draft)` against the latest `templateVars` 250 ms after the last keystroke. Debouncing avoids remounting embeds and jumping scroll on every keystroke, keeping the prior render visible until the new render completes. Render errors replace the preview with their `line:column` messages.
+  - **Embed Note:** A picker lists every Note in the graph. Selecting one inserts `{{ <name> }}` as its own paragraph at the caret (minting an addressable name if needed), creates the variable input, and wires the Note's `document` output to it.
+  - **Filters:** A searchable catalog lists every standard Knap filter with an example; clicking an entry inserts ` | <example>` at the caret.
+  - **Export:** The Export button triggers webpage export when enabled by site chrome.
+  - **Dock:** On desktop only (narrow screens are already full-screen), Dock toggles a 440 px right-side panel (`--report-dock-w`) with no backdrop. While docked, a compact Draft/Preview toggle replaces the side-by-side split, the canvas narrows by the dock width, and viewport-fixed chrome (navigation pill, HUD column, socket legend, and command palette) shifts left accordingly.
+- **Responsive layout and embeds:** On desktop, the overlay fills the height beneath the Header. At viewport widths of 760 px or less, layout switches to Draft and Preview tabs based solely on width rather than device detection. Empty image or SVG embeds display muted inline hints (`"no image attached"`, `"no SVG loaded"`) rather than errors. Frame embeds scroll horizontally when wide and never scroll vertically so their chip stays visible.
+- **Template and mail-merge controls:** Embed Note and Filters are disabled while a template Note is wired. When `records` is wired, the preview displays one page at a time under a header bar containing a pager (`‹`, `name.md`, `i / N`, `›`), a `"first N of M"` notice when capped, and the **Page name** field, which commits on blur or Enter and triggers a graph recompute.
 
 ## Write to Obsidian
 
-Write to Obsidian's Note target takes a DocumentValue on `in` and writes markdown that Obsidian renders natively, never HTML. It acts only from its Run button and loads disarmed ([[B18]] safeToShare). Run refuses, with a status message, when the node is disarmed, the vault is the read-only demo vault, the app has no filesystem (web), no vault folder is set, the note has no name, the input is an error (the message is its code) or the input is not a document. The Properties target (rows to frontmatter) is a separate behavior of the same sink and is not covered here.
+The Write to Obsidian node's Note target accepts a `DocumentValue` on `in` and writes native Obsidian Markdown (never HTML). It executes only when the Run button is clicked and loads disarmed ([[B18]] safeToShare). Clicking Run refuses with a status message if the node is disarmed, the vault is the read-only demo vault, the app lacks filesystem access (web), no vault folder is configured, the note has no name, the input object is an error (reporting its code), or the input object is not a document. The Properties target (writing rows to frontmatter) is a separate mode of the same sink.
 
-**Target.** The `path` input or literal names the note; a leading `folder/` prepends to the node's subfolder and a trailing `.md` is dropped. A blank name falls back to the node's label, then `note`. Path segments that are empty, `.` or `..` are dropped, so a write cannot leave the vault. File names pass through `sanitizeName` (the last path segment, with `<>:"|?*` and control characters removed). Preview reports the action it would take (Create, Overwrite, Append to, Rewrite the block in) with a character count.
+- **Target path and preview:** The `path` input or literal names the target note; a leading `folder/` prepends to the node's subfolder and a trailing `.md` is stripped. A blank name falls back to the node's label and then to `note`. Empty, `.`, and `..` path segments are discarded so writes cannot escape the vault, and file names pass through `sanitizeName` (stripping `<>:"|?*` and control characters from the final segment). Preview reports the planned action (Create, Overwrite, Append to, or Rewrite the block in) along with the character count.
+- **Pages:** A document carrying `pages` writes one note per page named after that page; if a page name sanitizes to empty, it falls back to `<target>-<position>` (for example, `Report-2`). Collisions within a run (ignoring case, whether from sanitization or numbered fallbacks) append ` (2)`, ` (3)`, and so on to prevent overwrites on case-insensitive filesystems. An empty `pages` array writes nothing and reports that in the status. A single document without `pages` writes one note under the target name. Status text reports `Wrote N notes` (or `N of total` when capped) plus any asset count.
+- **Markdown assembly:** For each page, `assembleDocumentMarkdown` resolves every distinct span name once via a callback resolver (keeping DOM rendering and file I/O out of the pure assembly module), substitutes each span, and prepends YAML frontmatter when `frontmatter` is set. A highlighted span (`` `=name!` ``) whose resolved output is a single non-empty line becomes `==result==`; multi-line block outputs stay unmarked, and empty outputs remove the span.
 
-**Pages.** A document with `pages` writes one note per page, named by the page; a page whose name sanitizes to nothing takes the target name numbered by its position (`Report-2`). A name already taken in this run, ignoring case (two pages that sanitize alike, or a page named like a numbered fallback), gains ` (2)`, ` (3)` and so on, so pages never overwrite each other even on a case-insensitive filesystem. A merge with no rows (`pages` empty) writes nothing, and the status says so. A document without `pages` writes one note under the target name. The status reads `Wrote N notes` (or `N of total` when capped), plus any asset count.
-
-**Markdown assembly.** For each page, `assembleDocumentMarkdown` resolves every distinct span name once through the resolver, replaces each span with the result, and prepends the frontmatter YAML when the document carries `frontmatter`. A `` `=name!` `` span whose result is one non-empty line becomes `==result==`; a block result is left unmarked, since an embed cannot sit in a mark. An empty result removes the span. The resolver is a callback, which keeps the DOM render and the file writes out of the pure module. It maps values as follows:
-
-| Value | Written as |
+| Value | Written Markdown |
 |---|---|
-| Frame | a GFM pipe table, cells formatted by column type (`formatFrameCell`), `\|` escaped and newlines turned into spaces; a frame with no columns writes nothing |
-| Mermaid | a fenced `mermaid` block |
-| LAMBDA | `$$` display math `f(params) = body` plus a "where" list (`- *param* — description`); a body that does not convert writes `` `λ(params) = expr` `` |
-| DocumentValue | its body without its own frontmatter |
-| picture | a web URL as `![alt](url)`, the alt's brackets and backslashes escaped, its line breaks spaced, and the URL's spaces, parentheses and angle brackets percent-encoded; an attached file (a `data:` URL) written as an asset and embedded as `![[file]]`; any other source writes nothing |
-| chart | the source node's live SVG (or the SVG a provider supplies, such as the Gantt figure) rasterized to PNG at 2 to 4 times scale (targeting at least 640 px wide), written as an asset and embedded as `![[file]]`; nothing when the chart is not on the live canvas or is under 8 px. The vault has none of the app's CSS, so computed styles are baked into the SVG first. A live element is sized from its measured box, since a recharts root has no reliable intrinsic size until drawn; a provider's SVG from its root `width`/`height` (unit stripped), else its `viewBox`. This is why charts write only from the Run click. |
-| null | nothing |
-| anything else (a number, text, a logical, an error, a list, a unit value, a complex, a Cube) | the text the screen shows: `refPreview` with the source Report's format pick for that ref (`resolveRefAnnotation`) |
+| Frame | Renders as a GFM pipe table with cells formatted by column type (`formatFrameCell`), `\|` escaped, and newlines replaced by spaces; a Frame with no columns writes nothing. |
+| Mermaid | Renders as a fenced `mermaid` code block. |
+| LAMBDA | Renders as `$$` display math (`f(params) = body`) followed by a "where" list (`- *param* — description`); bodies that cannot convert fall back to `` `λ(params) = expr` ``. |
+| DocumentValue | Writes its body with its own frontmatter stripped. |
+| picture | Writes web URLs as `![alt](url)` (escaping brackets and backslashes in alt text, replacing line breaks with spaces, and percent-encoding spaces, parentheses, and angle brackets in the URL), saves attached `data:` URLs as vault assets embedded via `![[file]]`, and omits any other source. |
+| chart | Rasterizes the source node's live SVG (or a provider-supplied SVG such as Gantt) to PNG at 2× to 4× scale (targeting at least 640 px wide), saves it as an asset, and embeds `![[file]]`; writes nothing if the chart is not mounted on the live canvas or is under 8 px. Computed styles are baked into the SVG because the vault lacks app CSS. Live elements measure their rendered bounding box (since Recharts roots lack reliable intrinsic dimensions before paint), while provider SVGs use root `width`/`height` (units stripped) or `viewBox`. Because live DOM measurement is required, charts only export on Run. |
+| null | Writes nothing. |
+| anything else (number, text, logical, error, list, unit value, complex, Cube) | Writes the same text shown on screen via `refPreview` with the source Report's resolved annotation (`resolveRefAnnotation`). |
 
-Assets are named `<note name>-<ref name>.<ext>` with `#`, `^`, `[`, `]` and `|` removed (each would break the wikilink), and go to the asset subfolder setting, else beside the note. The embed takes Obsidian's shortest-path link (`assetLinkTarget`): the bare file name when no other file in the vault shares it, ignoring case, else the asset's vault path, so a same-named file in another folder never takes the embed. The vault is listed once per write, six folders deep with hidden folders skipped (`listVaultFiles`); a failed listing links by bare name. An asset name already written in this run, ignoring case, gains ` (2)`, ` (3)` and so on. A rerun writes the same names, overwriting the previous run's assets. A chart's source node is found by following the cable into the producer's input of the same name.
-
-**Modes.** `mergeNoteText(existing, md, mode, blockName)`:
-
-- `overwrite`: the note becomes the markdown.
-- `append`: the markdown is added after the existing text, with trailing whitespace trimmed and one blank line between.
-- `block`: the writer owns the span between `%% solenoid:begin <label> %%` and `%% solenoid:end %%` (`managedBlock.ts`). An existing pair outside code fences has its span replaced; otherwise a new pair is appended after one blank line, and an orphan begin marker is left alone. An end marker closes the nearest begin marker of any name before it, so an orphan never pairs with a later block's end and a rewrite never swallows the text between them. Content carrying `%%` outside a fence is refused, since Obsidian would hide it.
-
-A note that does not exist yet is written as the markdown (wrapped in markers for `block`). In `block` mode the writer's addressable name keys the pair, so two writers own two blocks; the markers are Obsidian comments, hidden in reading view. An unclosed code fence runs to the end of the note.
-
-**Patching an existing note's frontmatter** ([[vault-bridge#What every VaultBridgeFx holds to]]). `frontmatterPatch.ts` is the one writer of a note's YAML: it patches the raw text line by line and never parses and reserializes, so every byte the write did not target stays identical, and what it writes uses Obsidian's block style. Write Properties, the stamp and every other note write go through it. `frontmatterPatch.test.ts` proves untouched bytes identical and a cube round-trip unchanged. A key whose note text already reads back as the value (`url: https://x`, which the writer would quote) is unchanged and is not rewritten (`readsAs`). A cell holding an error is refused at planning (`cellError`, the row's `held` reason) and never written; a number with a unit writes as it shows, in its own unit, and a date anywhere in a cell as its day. Reading stays permissive: any spelling Obsidian or a person writes still parses (`noteFrontmatter.ts`).
-
-**Frontmatter YAML** (`frontmatterToYaml` in `obsidianMarkdown.ts`; `yamlScalar` is shared with `frontmatterPatch.ts`). The block is `---`-fenced with a trailing newline, keys in insertion order, and empty when there are no keys. A list is a block sequence (`key: []` when empty). A scalar is written bare unless YAML would misread it:
-
-- null is empty, a finite number is bare, ∞ and −∞ are YAML's `.inf` and `-.inf`, which the note reader reads back as ∞ ([[C24]] arraySemantics; `.nan` reads blank), NaN is quoted, and a logical is `true` or `false`;
-- text is quoted when it is empty, has surrounding whitespace, contains any of `:#[]{}",` or a newline or tab, reads as `true`, `false`, `null`, `yes`, `no`, `on` or `off` in any case, starts like a YAML number (an optional sign, then a digit or a dot and a digit: `+1`, `-.5`), starts with a YAML indicator (`*&!|>%@'` or a backtick, or `~`), is a bare or space-followed `-` or `?`, or is an infinity or NaN word (`.inf`, `-.inf`, `.nan`, any case); a test reads every such value back through the `yaml` package;
-- quoted text is a double-quoted scalar with backslash, quote, newline, carriage return and tab escaped, so a multi-line value stays valid on one line; text holding a character YAML calls non-printable (a C0 or C1 control other than tab and line breaks) is quoted with it escaped as `\xNN`, since js-yaml refuses a block that holds one raw.
-
-A key is quoted by the same rules as text, so a key YAML would read as anything but itself (`007`, `1.50`, `null`, `~`, `yes`) reads back as typed, and `<<` is always quoted, since js-yaml takes a bare one as a merge key and refuses the block.
-
-**A property write never copies the body's data into the frontmatter.** The columns the Vault Folder node reads for a note without their being its properties are never written back: the file columns, `note-tasks`, `note-tables` and `backlinks` (`BUILTIN_READONLY`). A column that came from an inline field in the note's body (`Owner:: Ada`, read by Vault Folder's Fields box) is treated the same way when the note's frontmatter has no such key: the same value is `unchanged`, and a different one is `refused` with "an inline field in the note's body, edit it there" (`resolveKeyOrField`). So reading a folder and writing it straight back changes nothing.
-
-**The Tasks target ticks checklist items.** Set to Tasks, the Write to Obsidian node reads only its `rows`, and each row sets one checklist item's mark in one note. A row needs three columns: `path` (the note), `line` (the item's line in the note's file, a whole number from 1) and `done` (TRUE or FALSE). These are the columns an Unnest node gives from the Vault Folder node's `note-tasks`, so the usual chain is Vault Folder with Tasks ticked, Unnest, whatever decides `done`, then the write. A row missing any of the three is left out of the plan. Auto never picks this target: it is chosen by name.
-
-- **Only the character between the brackets changes** ([[vault-bridge#What every VaultBridgeFx holds to]]; `planTaskMark` and `setTaskMarks`, `noteBody.ts`). `done` TRUE makes the mark `x`, leaving an `x` or `X` already there as it is. `done` FALSE clears an `x` or `X` to a space, and leaves any other mark (`/` in progress, `-` canceled) alone, so a custom status is never wiped. Every other character of the note, its line endings included, is written back as it was.
-- **A row is refused when its line is not the item it named.** A line that is no checklist item, is inside a code fence or is past the end of the note is refused with "line N is not a checklist item". When the rows carry a `task` column, the item's text on that line must still read as that text, or the row is refused with "the item at line N has changed": a note edited since it was read is never ticked on the wrong line.
-- **The plan** has a row per task row: `path`, `key` (`line N`), `before` and `after` (the mark with its brackets, filled by Preview) and `action` (`update`, `unchanged`, `refused` with its reason, or `unreadable` for a note that cannot be read).
-- **Run** writes each note once, with every mark its rows update, and reports the items changed, the notes written, and the rows refused or failed. It stamps nothing and adds no completion date. The guards are the Note target's: only Run writes, the node loads disarmed, and the demo vault refuses.
-
-**Stamp.** When `stamp` is on and exactly one note was written, the note's frontmatter gains a `solenoid:` link to a `Solenoid/<doc>` stub note through `patchFrontmatter` ([[vault-bridge#What every VaultBridgeFx holds to]]), and the stub note is merged. Stamping never fails the write. This is the only frontmatter write on the document path; a Note's own frontmatter reaches the vault as the text of its body.
-
-Tests: `noteBody.test.ts`: a mark set, cleared and left alone by what it holds; a line refused for being no checklist item, in a fence, past the end or no longer the item read; the note written back with only the marks changed; the body-derived columns left out of a property write, and an inline field unchanged when equal and refused when not. `run-graph-vault.test.ts`: the Tasks target over a copy of the sample vault refuses while disarmed, previews, changes one character of the note per item ticked, and finds nothing to change on a second Run. `frontmatterPatch.test.ts`: untouched bytes stay identical, and a cube round-trips through a note unchanged; `managedBlock.test.ts`: a block between markers is appended once and replaced in place after, each name owning its own; `obsidianMarkdown.test.ts`: values written as YAML, quoted where a plain scalar would misread and never splitting a line.
+- **Assets:** Exported assets are named `<note name>-<ref name>.<ext>` with wikilink metacharacters (`#`, `^`, `[`, `]`, `|`) stripped, and are saved to the configured asset subfolder or alongside the note. Embeds use Obsidian's shortest-path link (`assetLinkTarget`): a bare file name when unique across the vault ignoring case, or the full vault path otherwise. The vault is scanned once per write up to six folders deep skipping hidden folders (`listVaultFiles`), falling back to bare names if listing fails. Duplicate asset names within a run (ignoring case) append ` (2)`, ` (3)`, and so on, while reruns overwrite previous assets under the same names. Chart source nodes are located by following the cable into the producing node's input of the same name.
+- **Write modes (`mergeNoteText(existing, md, mode, blockName)`):**
+  - `overwrite` replaces the entire note with the generated Markdown.
+  - `append` appends the Markdown after existing content with trailing whitespace trimmed and one blank line between.
+  - `block` owns the region between `%% solenoid:begin <label> %%` and `%% solenoid:end %%` (`managedBlock.ts`), keyed by the writer node's addressable name so multiple writers can target one note independently while keeping markers hidden as Obsidian comments in reading view. An existing marker pair outside code fences is replaced in place; otherwise a new pair is appended after one blank line. Orphan begin markers are left untouched, and each end marker closes the nearest preceding begin marker of any name so rewrites never swallow intermediate text. Content containing `%%` outside code fences is refused.
+  - When the target note does not yet exist, it is created with the generated Markdown (wrapped in markers for `block` mode). Unclosed code fences extend to the end of the note.
+- **Frontmatter patching (`frontmatterPatch.ts`, [[vault-bridge#What every VaultBridgeFx holds to]]):**
+  - `frontmatterPatch.ts` is the sole writer for existing notes' YAML (used by Write Properties, stamping, and all other note writes). It patches raw text line by line without parsing and reserializing, leaving all untouched bytes identical and writing new values in Obsidian block style (`frontmatterPatch.test.ts` verifies byte preservation and Cube round-trips).
+  - Keys whose existing note text already parses to the target value (`readsAs`, such as an unquoted `url: https://x`) are left untouched. Error cells are refused during planning (`cellError`, recorded as the row's `held` reason) and never written. Numbers with units write as formatted in their own unit, and dates write as their calendar day. Reading remains permissive across all Obsidian and hand-authored YAML spellings (`noteFrontmatter.ts`).
+- **Frontmatter YAML serialization (`frontmatterToYaml` in `obsidianMarkdown.ts`, sharing `yamlScalar` with `frontmatterPatch.ts`):**
+  - Blocks are fenced with `---` and end with a trailing newline, preserving key insertion order and omitting output when no keys exist. Lists serialize as block sequences (or `key: []` when empty).
+  - Scalars serialize bare unless YAML would misinterpret them: `null` is empty, finite numbers are bare, `∞` and `−∞` write as `.inf` and `-.inf` (parsed back as `∞` by the note reader, while `.nan` parses blank; [[C24]] arraySemantics), `NaN` is quoted, and logicals write as `true` or `false`.
+  - Text is double-quoted whenever it is empty, has leading or trailing whitespace, contains any of `:#[]{}",`, a newline, or a tab, matches `true`, `false`, `null`, `yes`, `no`, `on`, or `off` in any case, starts like a YAML number (optional sign followed by a digit or `.` and digit, such as `+1` or `-.5`), starts with a YAML indicator (`*&!|>%@'`, backtick, or `~`), is a bare or space-followed `-` or `?`, or matches an infinity or NaN keyword (`.inf`, `-.inf`, `.nan` in any case). Tests verify every case round-trips through the `yaml` package.
+  - Double-quoted strings escape backslashes, quotes, newlines, carriage returns, and tabs so multi-line values stay valid on one line; C0/C1 control characters outside tab and line breaks are escaped as `\xNN` because js-yaml rejects raw non-printable characters.
+  - Keys follow the same quoting rules so keys like `007`, `1.50`, `null`, `~`, or `yes` survive unchanged, and `<<` is always quoted so js-yaml never interprets it as a merge key.
+- **Protecting body-derived columns:** Property writes never copy body-derived columns back into frontmatter. Built-in file columns, `note-tasks`, `note-tables`, and `backlinks` (`BUILTIN_READONLY`) are skipped. Columns originating from inline body fields (`Owner:: Ada` from Vault Folder's Fields option) when absent from frontmatter are marked `unchanged` if equal and `refused` with `"an inline field in the note's body, edit it there"` if modified (`resolveKeyOrField`), ensuring a read-then-write pass makes zero unintended edits.
+- **Tasks target:**
+  - When set to Tasks (always chosen explicitly; Auto never selects it), Write to Obsidian reads only `rows`, where each row updates one checklist mark in one note using three required columns: `path` (the note), `line` (1-based line number), and `done` (TRUE or FALSE). These match the output of Unnest applied to Vault Folder's `note-tasks`. Rows missing any required column are excluded from the plan.
+  - `planTaskMark` and `setTaskMarks` (`noteBody.ts`, [[vault-bridge#What every VaultBridgeFx holds to]]) modify only the single character inside the brackets: `done` TRUE sets the mark to `x` (leaving existing `x` or `X` untouched), and `done` FALSE clears `x` or `X` to a space while preserving custom status marks (`/` in progress, `-` canceled). Every other byte and line ending in the file stays untouched.
+  - A row targeting a non-checklist line, a line inside a code fence, or a line past EOF is refused with `"line N is not a checklist item"`. When `rows` includes a `task` column, the text on that line must still match or the row is refused with `"the item at line N has changed"`, preventing stale writes to edited notes.
+  - The plan lists one row per task with `path`, `key` (`line N`), `before` and `after` (bracketed marks populated by Preview), and `action` (`update`, `unchanged`, `refused` with reason, or `unreadable`).
+  - Run writes each affected note once with all its updates and reports changed items, written notes, and refused or failed rows without stamping or adding completion dates. The same safety guards apply: Run-only execution, disarmed on load, and demo vault refusal.
+- **Stamping:** When `stamp` is enabled and exactly one note was written, `patchFrontmatter` adds a `solenoid:` link pointing to a `Solenoid/<doc>` stub note ([[vault-bridge#What every VaultBridgeFx holds to]]) and merges the stub note. Stamping errors never fail the main write. This is the only frontmatter write on the document path, because a Note's own frontmatter travels inside its body text.
+- **Tests:** `noteBody.test.ts` covers task mark updates, custom mark preservation, line and text refusal rules, byte-preserving rewrites, and skipping or refusing body-derived columns during property writes; `run-graph-vault.test.ts` tests the Tasks target end to end against a sample vault copy; `frontmatterPatch.test.ts` tests untouched byte preservation and Cube round-trips; `managedBlock.test.ts` tests managed block insertion, replacement, and isolation; `obsidianMarkdown.test.ts` tests YAML scalar quoting and single-line escaping.
 
 ## Webpage export
 
-The overlay's Export button writes one self-contained `.html` file (`reportExport.ts`), through the native save dialog on desktop or a download on web. There is no PDF export, and no markdown export from the overlay; the vault write is the markdown path.
+Clicking Export in the Report overlay saves a single self-contained `.html` file (`reportExport.ts`) through the native save dialog on desktop or a browser download on web. The overlay provides neither PDF nor Markdown export (Write to Obsidian is the Markdown path).
 
-1. Take `renderedBody()` (a mail merge joins its pages with the page rule; a merge with no rows exports an empty body under the title).
-2. Load KaTeX through the loader (`loadKatexRenderer`, which fills the cache the renderer reads) when that body or a wired document's body contains `$`, so a template's or an embed's math renders rather than exporting as pending source. The export renders math as MathML (`renderNoteMarkdown(md, { math: "mathml" })`) with the TeX annotation removed, so it lays out with no KaTeX stylesheet or fonts and the file stays self-contained.
-3. Capture a canvas snapshot image (`captureCanvasImage`).
-4. Split the body at each span whose name is an input and whose value is a document (`exportBodyHtml`). Each embedded document renders as a `report-export__embed` block headed by the escaped input name, with its frontmatter stripped and its own spans replaced by the escaped `refPreview` of its `refs` (a name its `refs` lack stays a span), as on screen.
-5. Render each other segment to sanitized HTML, then **freeze** every rendered span (`<code>=name</code>`, `substituteRefCodes`) whose name is a variable input, `template` or `records` (`frozenRefHtml`). The value is escaped after the render, so its text never reads as markdown or HTML. A span whose value is unknown (an unwired fixed input) is left as a span. A Frame becomes an HTML table (replacing its paragraph when it stands alone), each cell written as on screen (`fmtCell`) under the format the column carries (`FrameColumn.format`), which already holds the pick on the card that produced it, since that card's output is stamped with its `frameFormatStore` picks. An SVG value with markup becomes its figure, sanitized again (`sanitizeSvg`) and sized to the value's height, replacing its paragraph when it stands alone; the selected layer's glow is not exported. A Frame shown as cards ([[#The view of a Frame embed]]) becomes a grid of cards instead (`frameToHtmlCards`): a card per row, its image, title and subtitle the columns the Cards view's plan picks (`planCards`), and every other filled cell under its column's name, each written as a card shows it (`frameCardText`). An image with a web or attached (`data:image`) source becomes an `<img>`, and any other value its `refPreview` text with the resolved annotation; a highlighted span (`=name!`) wraps the text in a highlight. A chart freezes to its title; its figure appears in the export's Charts section. A span inside a fenced code block is not a rendered span and stays literal, as on screen.
-6. Append a **Charts** section with the largest SVG (over 40 by 40 px) on every node wired directly into the Report or into a Note wired into it, serialized from the live canvas with computed styles baked in, each labeled with its node's display name; a multi-series chart's legend, which the card draws as DOM beside the plot, is drawn into the exported SVG as a row of swatches and names under it (`nodeChartSvgString`), so the series stay apart in the export and in a vault PNG. That is a chart's figure, and also a Mermaid diagram or an SVG Picker's figure. Then a **Canvas snapshot** section with the image.
-7. Title the page with the escaped label (default "Report") and an "Exported from Solenoid" timestamp. The stylesheet is inline and dark. The accent (the `sky` slot) tints the title and section rules only when the document declares a report palette; wikilinks, highlights, callouts and tags always take the accent.
+1. **Collect body:** The exporter reads `renderedBody()` (mail merges join pages with the page rule; an empty merge exports an empty body under the title).
+2. **Load math:** If the body or any wired document body contains `$`, the exporter loads KaTeX via `loadKatexRenderer` and renders math as MathML (`renderNoteMarkdown(md, { math: "mathml" })`) with TeX annotations stripped so equations display cleanly without external KaTeX stylesheets or fonts.
+3. **Capture canvas:** The exporter captures a canvas snapshot via `captureCanvasImage`.
+4. **Expand document embeds:** `exportBodyHtml` splits the body at every span referencing a wired document input, rendering each as a `report-export__embed` block titled with the escaped input name, frontmatter stripped, and nested spans substituted with escaped `refPreview` values from its `refs` (leaving unknown names as literal spans).
+5. **Render and freeze spans:** Remaining segments render to sanitized HTML, and `substituteRefCodes` / `frozenRefHtml` freeze every rendered `<code>=name</code>` span naming a variable input, `template`, or `records` (leaving unwired fixed inputs and spans inside fenced code blocks untouched). Frozen values are escaped after rendering so text never parses as HTML or Markdown:
+   - A Frame converts to an HTML table (replacing a standalone paragraph) with cells formatted via `fmtCell` using `FrameColumn.format` (carrying the producing card's `frameFormatStore` picks), or to a card grid via `frameToHtmlCards` when switched to Cards view ([[#The view of a Frame embed]]), using `planCards` for image, title, and subtitle and `frameCardText` for remaining filled cells.
+   - An SVG object with markup re-sanitizes through `sanitizeSvg` and renders at its configured height (replacing a standalone paragraph, omitting the selected-layer glow).
+   - An image with an `http(s)` or `data:image` source renders as an `<img>`.
+   - A chart freezes to its title while its graphic appears in the Charts section.
+   - Any other object freezes to its `refPreview` text with its resolved annotation, wrapped in a highlight when using `=name!`.
+6. **Append Charts and Canvas snapshot:** A **Charts** section collects the largest SVG (over 40 by 40 px) from every node wired directly into the Report or into an embedded Note, serializing it from the live canvas with computed styles baked in and labeled with the node's display name. Multi-series chart legends (drawn in DOM beside plots on screen) are rendered directly into the exported SVG beneath the plot as swatches and labels (`nodeChartSvgString`) for both HTML export and vault PNG export. This section includes charts, Mermaid diagrams, and SVG Picker figures. A **Canvas snapshot** section follows with the captured image.
+7. **Assemble HTML shell:** The page displays the escaped label (defaulting to `"Report"`) and an `"Exported from Solenoid"` timestamp using an inline dark stylesheet. The `sky` accent tints the title and section rules only when the document declares a report palette, whereas wikilinks, highlights, callouts, and tags always use the accent.
 
-The file name is the label with every character other than word characters, spaces and hyphens removed, plus `.html`; `report.html` when nothing survives. A failure raises an error notice.
-
-Tests: `reportExport.test.ts`: a Frame's format picks in the export, a Frame shown as cards exported as a card per row, the Charts section taking only the sources wired into the Report (and into its embedded Notes), and the stylesheet identical when no report palette is declared, taking the brand accent once one is. The page assembly itself runs DOMPurify, which needs a real DOM the test environment doesn't have, so the branding is tested in the stylesheet builder.
+- **File naming and errors:** The export filename strips everything except word characters, spaces, and hyphens from the label and appends `.html` (defaulting to `report.html` if empty). Any failure shows an error notice.
+- **Tests:** `reportExport.test.ts` verifies Frame format picks, Cards view export, Charts section scoping to wired Report and embedded Note sources, and report palette stylesheet branding (tested in the stylesheet builder because DOMPurify requires a real DOM).
 
 ## Dashboards
 
-A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that shows its inputs as boxes on a full-canvas grid. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors`, `boxViews` and `boxStyles` (the board and the box maps through `extractInit`), and has no outputs. What it shares with the Report: its card rows (`ReportRefRow`), its window header, and every value drawn through [[#On-screen rendering of the span]].
+A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that displays its wired objects as boxes on a full-canvas layout. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors`, `boxViews`, and `boxStyles` (the board and box maps via `extractInit`) and has no outputs. Dashboards share card rows (`ReportRefRow`), window header controls, and value rendering ([[#On-screen rendering of the span]]) with Reports.
 
 ### The layout
 
-The board is a tree of groups (`dashboardLayout.ts`). A group lays its items side by side (a row) or stacked (a column), and is **snapped** or **loose**. Snapped side by side, its items share their top and bottom edges, so they are one height, always, and keep their own widths; snapped stacked, they share their left and right edges, so they are one width, always, and keep their own heights. Loose, each item sizes on its own, and one nobody sized fills its place, so a loose group looks like a snapped one until a person sizes an item (author 2026-12-01: boxes that touch on a side are snapped together on that side, and a box can be unsnapped in place and then sized on its own). Groups nest: a box snapped to one neighbor and loose beside another is a loose row holding a snapped row and the other box. The board itself is a loose column. It replaced rows of columns of stacks, which could not say which neighbors were snapped, and before that a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than the layout people know from documents and notebooks), so there is no layout field on the card and no layout text anywhere.
-
-It is saved as `board`: the board's group `{dir: "col", items}`, an item a box `{box}` (the input it draws) or a group `{dir, snap, items}` (`dir` `row` or `col`, `snap` true when snapped). An item may carry `w` and `h`, read by the group it sits in: in a row, `w` is its width as a weight against its neighbors, and `h` its own height in px, held only in a loose row (a snapped row's items take the row's); in a column, `h` is its height in px, and `w` its own share of the column's width, held only in a loose column (a snapped column's items take the column's).
+- **Group tree (`dashboardLayout.ts`):**
+  - The board is a nested tree of groups whose root is a loose column. Each group arranges its items either side by side (a row) or stacked vertically (a column), and each group is either **snapped** or **loose**.
+  - Items in a snapped row share top and bottom edges so they always keep one uniform height while retaining independent widths. Items in a snapped column share left and right edges so they always keep one uniform width while retaining independent heights.
+  - Items in a loose group size independently, and any unsized item fills its available space; a loose group therefore aligns like a snapped one until an item is explicitly resized. Groups nest freely: a box snapped to one neighbor and loose beside another is stored as a loose row containing a snapped row and the other box.
+  - Layout is manipulated directly on the board and through card controls; there is no layout text field on the card and no layout text syntax.
+- **Persistence format:**
+  - The layout is saved as `board`: the root group `{dir: "col", items}`, where each item is either a box `{box}` (referencing its input name) or a nested group `{dir, snap, items}` (`dir` is `row` or `col`, and `snap` is `true` when snapped).
+  - Items may store `w` and `h`, interpreted by their parent group: inside a row, `w` is a relative width weight against siblings and `h` is an explicit height in px (honored only in a loose row, since a snapped row's items inherit the row's height); inside a column, `h` is an explicit height in px and `w` is a width share of the column (honored only in a loose column, since a snapped column's items inherit the column's width).
 
 ```mermaid
 flowchart LR
@@ -441,105 +419,126 @@ flowchart LR
     commit --> board
 ```
 
-Every change, from the card or the board, is one call to `commitDashboardLayout` and one undo step. The operations (`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setHeight`, `setWeights`, `setShare`) return a new layout and never change the one they were given. Each ends in `tidy`: an empty group goes; a group of one is its item, which takes the group's place and sizes; a group inside one of the same direction and kind joins it, a row's weights scaled to keep every width; a size its group doesn't read goes. A save that isn't a layout reads as an empty board, and an item that isn't one, a width that isn't positive or a height under the floor (80 px) is dropped (`readBoard`).
-
-Tests: `dashboardLayout.test.ts`: reading order, a bad save, tidying, each kind of drop, loosening, whose bottom edge a box's is, sizes.
+- **Immutable edits and tidying:**
+  - Every layout change from either the card or the board runs through one `commitDashboardLayout` call and creates one undo step.
+  - Layout operations (`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setHeight`, `setWeights`, `setShare`) return a new tree without mutating the input and finish by running `tidy`.
+  - `tidy` removes empty groups, unwraps single-item groups (promoting the item into the group's slot and dimensions), merges a child group into a parent of the same direction and snap mode (rescaling row weights to preserve widths), and drops any `w` or `h` ignored by its parent group.
+  - `readBoard` treats invalid saved data as an empty board and discards malformed items, non-positive widths, and heights below the 80 px floor.
+- **Tests:** `dashboardLayout.test.ts` covers reading order, malformed saves, tidying, all drop targets, loosening, bottom-edge ownership, and sizing.
 
 ### Inputs
 
-Every box is one `trueany` input named exactly as the box is, spaces included, in reading order (down the board, across a row, down a column). The constructor mints them from the saved layout, so a saved cable finds its socket at load. `setBoard` drops the cables of departing names before removing their sockets ([[input-cable-pruning#The ordering rule]]), adds the new names, carries a renamed box's cable, color and view to its new name (a rename map, new name → old), and drops a removed box's. `DashboardNode` is in the graph core's `SEES_ERRORS`, so an error reaches its box as a value. `refValue(name)` is the wired value, `null` for a wired blank, and `undefined` while unwired.
+- Every box creates one `trueany` input with the box's exact name (including spaces) in reading order (top to bottom down the board, left to right across a row, top to bottom down a column).
+- The `DashboardNode` constructor creates these inputs from the saved layout so saved cables reconnect on load.
+- `setBoard` drops cables on departing inputs before removing their sockets ([[input-cable-pruning#The ordering rule]]), adds sockets for new names, transfers cables, colors, and views across renames using a new-to-old rename map, and clears metadata for removed boxes.
+- `DashboardNode` belongs to the graph core's `SEES_ERRORS`, so error objects reach boxes as displayable values. `refValue(name)` returns the wired object, `null` for a wired blank, or `undefined` when unwired.
 
 ### The card
 
-`DashboardNode.tsx`: an Open Dashboard button, an **Add Box** button (a new box, `Box 1`, `Box 2`…, loose at the board's end, its input ready to wire), and one row per box with the Report card's preview. A row whose figure is titled like the row shows the figure's kind instead (`chart`), so no row reads its name twice; this holds on the Report card too. Collapsed, every input converges on one pill and the card ends on a Dashboard chip that opens the board (the Document chip's look, `DocumentChip` with its own label and opener), as a collapsed Report ends on its Document chip; the Open Dashboard button is the expanded card's.
+- The Dashboard card (`DashboardNode.tsx`) displays an Open Dashboard button, an **Add Box** button (which appends `Box 1`, `Box 2`, and so on as a loose box at the bottom of the board with a ready-to-wire input), and one preview row per box matching the Report card.
+- When a figure's own title matches the row name, the row displays the figure's kind (such as `chart`) instead of repeating the name; Report cards follow the same rule.
+- When collapsed, all inputs converge onto one pill and the card displays a Dashboard chip (`DocumentChip` with its own label and opener) instead of the expanded card's Open Dashboard button.
 
 ### The board
 
-`DashboardOverlay.tsx`, with its open state in `dashboardStore.ts`. It covers the canvas between `--chrome-top` and `--chrome-bottom` (on mobile, everything under the accent bar, measured into `--dash-top` since the bar holds the notch inset; the bar keeps its logo and hides its document switcher, which would open under the board), and the canvas under it stops painting while it is open (`useCoversCanvas`, `html.sol-canvas-covered`, [[html-in-canvas#The GPU texture budget]]), a drill-in's included. In dark mode its ground sits 65% of the way from the canvas color to the box surface, so boxes do not stand out as hard as cards on the canvas. The header carries the board's title (and the expanded box's name after it), Refresh All Connections (`refreshAllConnections`, the top bar's command), Edit Layout, and Close. Esc closes, after first closing an open menu, rename, expanded box or edit.
-
-**Heights come from content unless a person sized an item.** Every item sits in a cell that carries its size. An unsized item takes its content's height, stretches across a row's height, and, last in a column, fills down to the column's bottom, so a group has no holes; a group is as tall as its contents. A sized item keeps its height (at the top of a loose row), never under what its contents need. A box held to a set height (sized itself, or stretched to fill a sized group) may shrink to the 80 px floor; any other box is at least its kind's least height. A box's kind (`boxKind`) sets its least height: a **tile** (a number, a short text, an error, a KPI card or a gauge) 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) 420 px, scrolling; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the groups and cells dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
+- **Overlay chrome (`DashboardOverlay.tsx`, `dashboardStore.ts`):**
+  - The board covers the canvas between `--chrome-top` and `--chrome-bottom`. On mobile, it covers everything below the accent bar (measured into `--dash-top` to account for the notch inset), while the accent bar keeps its logo and hides the document switcher.
+  - While the board is open (including inside a drill-in), `useCoversCanvas` applies `html.sol-canvas-covered` to pause canvas painting underneath ([[html-in-canvas#The GPU texture budget]]).
+  - In dark mode, the board background blends 65% from the canvas color toward the box surface so boxes have softer contrast than canvas cards.
+  - The board header shows the Dashboard title (followed by the expanded box name when one is expanded), Refresh All Connections (`refreshAllConnections`), Edit Layout, and Close. Pressing Escape dismisses an open menu, inline rename, expanded box, or edit state before closing the board.
+- **Sizing and responsive stacking:**
+  - Every item lives inside a cell that carries its size. Unsized items take their content height, stretch across their row's height, and (when last in a column) extend to the column's bottom so groups never leave gaps; a group's height matches its contents.
+  - Explicitly sized items retain their height (aligned to the top in a loose row) while never shrinking below what their content requires. A box constrained to a fixed height (explicitly sized or stretched inside a sized group) can shrink down to the 80 px floor; all other boxes respect their kind's minimum height.
+  - `boxKind` sets each kind's minimum height and flow behavior: **tile** boxes (numbers, short text, errors, KPI cards, gauges) have a 150 px minimum with scaled figures; **figure** boxes (charts, diagrams, pictures) have a 320 px minimum and fill the box; **stack** boxes (Record in Gallery, Board, or List view, and Cards) have a 420 px minimum and scroll; **bar** boxes (Controls panels) size to their content height; and **flow** boxes (Frames, tables, Cubes, documents, long text, Frames shown as cards) size to their content between 150 px and 480 px before scrolling. Bar and flow boxes disable size containment unless explicitly sized.
+  - At 640 px width or less, groups and cells dissolve (`display: contents`) and boxes stack in reading order sized to their content, with tighter gaps and padding and arranging handles hidden. Two adjacent compact boxes (numbers, blanks, text of 24 characters or fewer, KPI cards, or gauges) share a row with each value scaled by length to fit, while a lone compact box occupies its own row. Non-KPI charts keep a 300 px minimum height, documents, tables, and cards cap at 480 px (or 65% of the screen), and diagrams cap at 360 px.
+  - When a scrollable box reaches its scroll limit, wheel and touch gestures hand remaining scroll to the board: new gestures chain naturally, and an in-progress touch swipe hands off through `installTouchScrollChain` (`touchScrollChain.ts`).
 
 ### A box
 
-A box is a grid placement, its name as the label, its value drawn by the shared renderer (`InlineRefValue`) with `rich` (a Frame's 25 rows, scrolling, with no chip under them, since the box's menu opens the table) and `fill` (a chart measures the box's width and height, uncapped). A chart's own Title shows under the label, the chart's other options as the chart draws them anywhere; a Title that repeats the box's name, ignoring case, is left out (`figureFor`).
+Each box renders its name as a label and displays its wired object through `InlineRefValue` with `rich` (a Frame's 25 scrolling rows with no trailing chip, since the box menu opens the popup) and `fill` (charts measure the box width and height without a cap). A chart's own Title appears beneath the box label unless it duplicates the box name ignoring case (`figureFor`), while all other chart options render normally.
 
-- **A lone value** is the box's figure, centered and scaled to the box (container query units): a number, a KPI card's number, an error code or a date in the UI face at weight 750, 28 to 84 px; text, a list and a hint smaller, 18 to 40 px. Numbers take their format from a Format Controller, as everywhere; the box adds none.
-- **A frame whose popup opens on a view of its own** draws in that view (`specialFrameView`, `SpecialFrameView.tsx`), so a surface shows the frame the way its popup does: a PIVOTBY output as the Pivot view (`PivotFigure`, [[table-popup#The Pivot view]]) in the Pivot node's saved options, without the ribbon, a fold made here being the node's, as in the popup; Describe's profile as its Profile tiles (the popup's Profile view). A Report's expanded embed and an open Display card on the canvas draw it the same way; a card's three-row preview and a collapsed Display stay a table. A view a popup newly opens on joins `specialFrameView`, so every surface follows.
-- **A chart, diagram or picture** fits the box, a diagram scaled keeping its shape. Cards, and a Record in Gallery, Board or List, are a stack taller than the box, not a drawing that scales: the box scrolls it from its top, as the popup does (`stacksRecords`). Its scrollbar's room is kept whether the bar shows or not (`scrollbar-gutter: stable`, as a sized Display keeps it, and a Frame's Cards view in a box too): a bar taking width as it appears re-lays the masonry narrower and shorter, the bar goes, and it flashes on and off. **A document, a table, a cube or a Frame's cards** keep their own height and the box scrolls them; a table (a Frame's grid, a Cube's, a Pivot) runs to the box's edges on its own sunken ground under a hairline from the name (right under a tint's name bar), its grid kept, its header row held at the top as it scrolls, its first and last columns inset to line up with the name; its ground stays neutral under a tint, as a chart's does. A Pivot keeps its own grid under the Markdown table styles a box carries (its rules sit under `.pivot-view`, out-ranking `.sol-md table`, `th` and `td`): separate borders, so its frozen first column scrolls without a seam, right-aligned numbers, and a header on the neutral ground.
-- **A table's row opens whole**: a click on a row of a Frame drawn as a table (`FrameDisplay`'s `openRows`, which every rich embed sets, so a Report and a page's slot too) opens it as a record (`RecordPeek.tsx`): every column the Frame holds, those past the twelve a box draws included, as a label over its value in the column's format, titled by the row's first text cell, in the app's popup (portalled to the page, since a box's size containment would hold it), sized to its fields rather than the popups' 440 px floor. A card's preview stays still.
-- **An error** shows its code, its message (else its explanation) and, when it knows its origin, a Caused by button that closes the board and flies to that node.
-- **Nothing wired** shows a muted dash, or the box's hint.
-- **Interactive figures** work as on a Display: a Record pages with its ‹ › buttons and a Choice Ladder takes its actions, both stepping the node feeding the box; a KPI card draws in its Value input's format.
+- **Lone values:** Numbers, KPI card numbers, error codes, and dates render centered and scaled via container query units in the UI font at weight 750 (28 to 84 px). Text, lists, and hints render smaller (18 to 40 px). Numbers inherit Format Controller formatting with no extra box override.
+- **Specialized Frame views:** Frames whose popup opens on a custom view render in that view (`specialFrameView`, `SpecialFrameView.tsx`): PIVOTBY outputs draw as `PivotFigure` ([[table-popup#The Pivot view]]) using the Pivot node's saved options without the ribbon (folds made in the box persist on the Pivot node), and Describe outputs draw as Profile tiles. Expanded Report embeds and expanded Display cards use the same rule, while compact card previews and collapsed Displays stay plain tables. Any future popup view added to `specialFrameView` propagates to all surfaces automatically.
+- **Charts, diagrams, pictures, stacks, and tables:**
+  - Charts, diagrams, and pictures fit the box (diagrams preserve aspect ratio).
+  - Cards and Record Gallery, Board, or List views stack taller than the box and scroll from the top (`stacksRecords`). Their containers reserve scrollbar space (`scrollbar-gutter: stable`, matching sized Displays and Frame Cards views) so appearing scrollbars do not trigger reflow loops in masonry layouts.
+  - Documents, Frames, Cubes, and Frame Cards views keep their natural height and scroll within the box. Tables (Frame grids, Cubes, and Pivots) span edge to edge on a sunken neutral ground beneath a hairline under the label (or directly under a tinted header bar), keeping gridlines, a sticky header row, and first/last column padding aligned with the label. Pivot tables override Markdown table rules via `.pivot-view` (outranking `.sol-md table`, `th`, and `td`) to keep separate borders for seamless frozen first-column scrolling, right-aligned numbers, and a neutral header ground.
+- **Row peek:** Clicking any row in a Frame rendered as a table (`FrameDisplay` with `openRows`, enabled on every rich embed including Dashboards, Reports, and HTML Pages) opens `RecordPeek.tsx` showing every column (including columns past the 12-column preview cap) formatted by column type, titled by the row's first text cell. The peek is portaled to the page to escape box size containment and sizes to its fields without enforcing the 440 px popup floor. Compact card previews do not open row peeks.
+- **Errors, unwired boxes, and interactive figures:**
+  - An error box displays its error code, its message (or standard explanation), and, when an origin node is known, a Caused by button that closes the board and navigates to that node.
+  - An unwired box displays a muted dash or the box's hint.
+  - Interactive figures behave just as they do on a Display: Record ‹ › buttons and Choice Ladder actions update the upstream node, and KPI cards apply their Value input's format.
 
 ### The box's Filter
 
-A box whose value's popup carries a Filter carries the same one in its label row (`SearchField`, `boxFilter.ts`), narrowing the box as the popup narrows its view: a table's rows hold every word of it, read as the box shows each cell, across the whole table rather than the 25 rows drawn, the field trailing `n of N`; a Frame shown as Cards narrows its cards; a Pivot and a Profile narrow themselves; a Gantt keeps its matching tasks, and a Record or Cards figure its matching records, both trailing `n matches`. A Record's filter is the popup's, on the core (`setRecordQuery`), so it narrows that card's output while it holds, and clears when its box leaves the board (the board closing, another box expanded). Each box filters on its own, the board opens unfiltered, and Escape with text clears it before it closes anything. A box 380 px wide or less, and every box on a narrow screen, shows the Filter as its magnifier until tapped. A value whose popup has no Filter (a number, a chart, a cube, a document) shows none.
+- Any box holding an object whose popup supports filtering displays the same Filter input in its label bar (`SearchField`, `boxFilter.ts`).
+- Filtering matches all typed words across formatted cell text across the entire Frame (beyond the 25 rendered rows, displaying `n of N`), narrows Frame Cards, Pivots, and Profiles, filters Gantt tasks, and filters Record or Cards figures (displaying `n matches`).
+- A Record box's filter updates the core query (`setRecordQuery`) while active and clears automatically when the box leaves the board (when closing the board or expanding another box).
+- Each box filters independently, the board opens unfiltered, and pressing Escape while the Filter contains text clears the filter before closing anything else. Boxes 380 px wide or narrower (and all boxes on narrow screens) collapse the Filter to a magnifier icon until tapped. Boxes holding objects without popup filters (numbers, charts, Cubes, documents) omit the Filter.
 
 ### Motion
 
-A box's content animates in the board's intro window: the board opening, a box expanded or returned from. Every box moves at once, within about 900 ms, each kind in its own way (`DashboardOverlay.css` § Motion), under the overlay's `dashboard-overlay--intro` class, held for 1150 ms. Outside the window nothing replays: a chart rebuilt by a later recompute (a Record paged elsewhere on the board) just shows its shapes, while a number whose value changes still counts to the new one. It is the content that moves; the boxes themselves never fly in.
+Content inside boxes animates during the board's intro window whenever the board opens, a box expands, or an expanded box returns to the board. All boxes animate together within roughly 900 ms (`DashboardOverlay.css` § Motion) while the overlay holds the `dashboard-overlay--intro` class for 1150 ms. Outside that window, recomputed charts appear immediately without replaying intro animations, while changing numbers still count smoothly to their new values. Only content animates; box containers never fly in.
 
 | Content | Motion |
 |---|---|
-| A number | Counts up to its value (`CountUp`, ease-out), formatted every frame as the box shows it; a later change counts from the old value to the new. A date does not count. |
-| Text, a list, a hint, a document, a Record card, a KPI's value | Rises into place; a KPI's change follows a beat behind. |
-| A line or area chart | Draws from the left. |
+| Number | Counts up to its value (`CountUp`, ease-out), formatted on every frame; subsequent updates count from the previous value to the new one. Dates do not count. |
+| Text, list, hint, document, Record card, KPI value | Rises into place; a KPI change value follows a beat behind. |
+| Line or area chart | Draws from left to right. |
 | Bars | Grow from their baseline. |
-| Funnel bands | Grow out from their middle. |
-| Pie slices, treemap cells | Pop out of their centers. |
-| The gauge | Its arc sweeps from the left end. |
-| Table rows, Frame cards | Cascade in, the cascade held inside the window. |
-| A diagram | Fades in. |
-| An error | Settles in. |
+| Funnel bands | Expand outward from their center. |
+| Pie slices, treemap cells | Pop outward from their centers. |
+| Gauge | Arc sweeps from the left end. |
+| Table rows, Frame cards | Cascade in within the intro window. |
+| Diagram | Fades in. |
+| Error | Settles in. |
 
-Under reduced motion everything shows at rest, and a number shows its value at once.
+Under reduced motion, all content renders immediately at rest and numbers show their final values with no counting animation.
 
 ### The box menu
 
-A ⋯ menu on each label, shown on hover (always on a touch screen), rendered outside the box (on the page, above the board) so a box's clipping never cuts it:
+Each box label includes a ⋯ menu shown on hover (and always visible on touch screens), rendered on the page outside the box so box clipping never cuts it off:
 
-| Item | Does |
+| Item | Behavior |
 |---|---|
-| Expand, Back to Board | Shows the box alone across the board; Back to Board (the same item there), Esc, the header's back button or a double-click on the label returns. A double-click on a label also expands. |
-| Show on Canvas | Closes the board and flies to the node feeding the box. |
-| Show as Cards / Table | On a box holding a Frame: the Table popup's Cards view, laid out as a grid across the box (`boxViews`). |
-| Color swatches, No Color | Tints the box as a Group is colored: a solid header bar in the palette slot's color with contrast ink, a 2 px border (darkened in light mode) and the Group's body wash, 8% dark and 14% light (`boxColors`, name → slot). A box holding a chart (a KPI card, a gauge and a Record or Cards figure among them) keeps a neutral body: the wash would shift every color the chart means something by. |
-| Hide Label, Show Label | Drops the name bar (`boxStyles`, `label: false`); its grip, Filter and ⋯ float over the box's top edge, shown on hover (always on a touch screen), so the box can still be moved, filtered and reached. |
-| Hide Frame, Show Frame | Sets the box straight on the board, with no border or background (`frame: false`). |
-| Align Left, Align Center | Sets a lone value or a KPI card at the box's left, as a written report's stat sits (`align: "left"`); centered by default. |
-| Rename | Edits the name in the label; Enter or a click away commits, Esc cancels. Refused when blank, another box's name ignoring case, or holding the grammar's marks (`\|`, `*`, `:`, a leading `#`, a lone `.`). |
-| Remove | Writes the layout without the box. |
+| Expand, Back to Board | Expands the box to fill the board alone; choosing Back to Board, pressing Escape, clicking the header back button, or double-clicking the label returns to the board. Double-clicking a label on the board also expands the box. |
+| Show on Canvas | Closes the board and navigates to the node feeding the box. |
+| Show as Cards / Table | Toggles a Frame box between grid view and the Table popup's Cards view laid out across the box (`boxViews`). |
+| Color swatches, No Color | Tints the box like a canvas Group (`boxColors`, mapping name to palette slot): a solid header bar with contrast ink, a 2 px border (darkened in light mode), and a body wash at 8% opacity in dark mode or 14% in light mode. Chart boxes (including KPI cards, gauges, Records, and Cards figures) keep a neutral body so the wash never distorts data colors. |
+| Hide Label, Show Label | Hides the name bar (`boxStyles`, `label: false`) and floats the drag grip, Filter, and ⋯ button over the box's top edge on hover (always on touch screens) so the box remains movable and configurable. |
+| Hide Frame, Show Frame | Places the box directly on the board without a border or background (`frame: false`). |
+| Align Left, Align Center | Aligns a lone value or KPI card to the left edge (`align: "left"`); centered by default. |
+| Rename | Edits the box name inline in the label (Enter or clicking away commits; Escape cancels). Rejects blank names, case-insensitive duplicates, and names containing reserved characters (`\|`, `*`, `:`, a leading `#`, or a lone `.`). |
+| Remove | Commits the layout without the box. |
 
 ### Arranging the board
 
-The board is arranged where it is read, live: every box keeps drawing its value while it moves (`DashboardEditing.tsx`).
+The board is arranged live in place while every box continues rendering its current object (`DashboardEditing.tsx`):
 
-- **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up once the pointer has moved 6 px, so a click moves nothing; a chip with its name follows the pointer and the box dims. Where it lands (`dropAt`), an accent bar marking the place:
-  - **Beside a box** (that box's outer fifths): snapped beside it. In a snapped row it joins the row, taking half the box's width; otherwise the two become a snapped row in the box's place, taking its size, so the moved box takes the other's height.
-  - **Above or below a box** (its upper or lower half): snapped into a column with it, the same way: one width.
-  - **On the board** (an item of the board's top or bottom edge, 14 px into it, or the gap beyond, so a new place needn't be aimed at the thin gap): loose there, full width.
-  - **Over its own place**, carried 24 px or more from where it was picked up, a snapped box is **loosened** where it is, an outline marking it: it leaves its group, the boxes before and after it staying snapped to each other (at the height they shared), and lets go of the size it shared, so it fills its place until sized. Carried on to a neighbor's side, it snaps to that neighbor instead.
-
-  Letting go commits; Escape or a canceled pointer drops the move.
-- **Widths.** The gap after each item of a row but the last is a handle: dragging it shares the width of that item and the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px. An item of a loose column (the board's included) has a handle on its right edge setting its own share of the column's width, snapping to twelfths; a double-click lets it fill again.
-- **Heights.** A box's bottom edge is a handle. It sets the height of whatever that edge belongs to (`heightOwner`): a box snapped beside others ends on its row's bottom, and a column's last box, unsized, on its column's bottom when a row stretches the column or the column is sized, so the drag sizes that row or column and every box ending on that line moves with it, all their edges lit; otherwise it sizes the box. Never under 80 px; a double-click clears it.
-- **The lock.** A lock in the board's header (saved as `boardLocked`) hides every handle, for a board that is read rather than arranged. Arranging is off while one box is shown alone, and on a phone, where the boxes stack.
-
-Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll, and only the way the pointer has gone since the drag began, so a handle that starts near an edge (the lowest box's bottom) doesn't set it scrolling. A height drag holds the board's scroll height while it lasts (a hidden spacer), so a box shrinking at the end of a board scrolled to its end doesn't shorten it, pull the scroll back and slide under a still pointer; held past the bottom, it makes room as it goes and the box grows with the scroll. While one is under way the page holds its cursor and no handle lights on hover: only the edges a height drag moves stay lit, and a box being carried shows no handles, since it can't be resized mid-move.
+- **Moving a box:** Dragging the grip at the left of a label (visible on hover, always on touch screens) starts a move after 6 px of pointer travel so plain clicks do nothing. The box dims, a floating chip carrying its name follows the pointer, and an accent bar indicates the drop target (`dropAt`):
+  - **Beside a box** (within its outer fifths): The moved box snaps beside that box. If the target is already in a snapped row, the moved box joins that row taking half of the target's width; otherwise the pair forms a new snapped row taking the target's slot and height.
+  - **Above or below a box** (within its upper or lower half): The moved box snaps into a column with that box, sharing one width.
+  - **On the board** (within 14 px of a top-level item's top or bottom edge, or in the open gap beyond): The moved box drops loose at full width.
+  - **Over its own slot** (after dragging at least 24 px from the start point): A snapped box loosens in place, marked by an outline. The box leaves its group while remaining neighbors stay snapped at their shared height, and the box clears its shared dimension so it fills its space until resized. Continuing onto a neighbor's edge snaps it to that neighbor instead.
+  - Releasing the pointer commits the move; pressing Escape or canceling the pointer aborts it.
+- **Resizing widths:** Each gap between adjacent items in a row acts as a drag handle that redistributes width between the two items (never below 120 px each), snapping to twelfths of the row width within 10 px. Items in a loose column (including the root board) have a right-edge handle setting their width share (snapping to twelfths), and double-clicking the handle resets the item to full width.
+- **Resizing heights:** A box's bottom edge acts as a drag handle targeting `heightOwner`: when a box belongs to a snapped row, its bottom edge resizes the row; when an unsized box is last in a column stretched by a row or sized column, its bottom edge resizes that column, moving and lighting the edges of every box ending on that line; otherwise it resizes the box itself. Heights never shrink below 80 px, and double-clicking clears the explicit height.
+- **Locking:** The header lock toggle (saved as `boardLocked`) hides all drag and resize handles for read-only viewing. Arranging is also disabled while a single box is expanded and on mobile layouts where boxes stack.
+- **Drag polish:** Active drags preview as a live draft and commit a single undo step on release only if the layout actually changed (returning a box to its original spot or clicking a handle adds no undo entry). Dragging near the top or bottom edge smoothly auto-scrolls the board at a speed proportional to proximity, strictly in the direction of pointer travel so starting near an edge does not trigger unwanted scrolling. During a height drag, a hidden spacer preserves total scroll height so shrinking the bottom box does not collapse the scroll position under the pointer, while dragging past the bottom extends scroll space smoothly. While any drag is active, the page holds the drag cursor, unrelated hover handles stay hidden, and a dragged box hides its own resize handles.
 
 ### Undo
 
-Each change on the board is one undo step. Layout changes are recorded when the graph recomputes, and color and view changes are recorded through `notifyGraphChanged`. Ctrl+Z works with the board open and the board stays open: an undo reloads the graph under new node ids, so `dashboardStore` keeps the board's addressable name beside its id, resolves the name again (`openNodeId`), and skips the closes a rebuild sends.
+Every board edit creates one undo step: layout changes record on graph recompute, while color and view changes record through `notifyGraphChanged`. Pressing Ctrl+Z works while the board is open without closing it: because undo rebuilds the graph with new node ids, `dashboardStore` tracks the Dashboard's addressable name alongside its id, resolves it again via `openNodeId`, and ignores close signals triggered by graph rebuilds.
 
 ### The showcase
 
-`dashboard-showcase.json` (Charts & reports, beside the Report showcase) is a live model: monthly sales, channel shares, pipeline stages and an annual target feed formulas for the total, the margin, the last two months, the share of target and a status read from the margin. Its board shows formatted numbers, a KPI card, text, a line chart, a target gauge, a channel treemap, a deal funnel, the monthly table, a paged Record and a live Report.
+`dashboard-showcase.json` (in Charts & reports beside the Report showcase) provides a live end-to-end model: monthly sales, channel shares, pipeline stages, and an annual target feed formulas for total revenue, margin, the last two months, share of target, and a margin-derived status. Its board displays formatted numbers, a KPI card, text, a line chart, a target gauge, a channel treemap, a deal funnel, the monthly Frame, a paged Record, and a live Report.
 
 ## HTML pages
 
-An **HTML Page** (`HtmlPageNode`, `nodes/htmlPage.ts`) is a page a person designs in HTML and CSS, filled from the graph and shown full screen as a Dashboard is. It is a sink, as a Dashboard is: no outputs, its card ending on a Page chip that opens it. What it shares with the Report: Knap ([[C68]] knapIsTheDocumentSyntax) and its variable inputs; with the Dashboard: its board's chrome and its boxes.
+An **HTML Page** (`HtmlPageNode`, `nodes/htmlPage.ts`) renders user-authored HTML and CSS populated with graph objects in a full-screen view. Like a Dashboard, an HTML Page node is a sink with no outputs, and its card ends with a Page chip that opens the view. It shares Knap templates ([[C68]] knapIsTheDocumentSyntax) and dynamic variable inputs with Reports, and shares full-screen chrome and value boxes with Dashboards.
 
-**What it is for** (the author, 2026-11-18): the page is only the last layer. The usual way an agent makes a report is a pipeline from source data to an HTML wrapper, in a script nobody audits; here the agent builds that pipeline in the graph, where every step (an import, a filter, a join, a chart) is a card a person can see and change directly, and the page only lays out what the graph already answered. So a page keeps no logic a card could hold: it formats, loops and places, and the numbers, filters and figures stay on the canvas.
+- **Role in the graph:** An HTML Page serves strictly as the final presentation layer. Data retrieval, filtering, joining, and charting live in graph nodes where each step can be inspected and modified directly, while the HTML Page only formats, loops over, and lays out the resulting objects.
 
 ```mermaid
 flowchart LR
@@ -552,47 +551,67 @@ flowchart LR
     css --> view
 ```
 
-**Files.** It persists `label`, `fileName` (the page's `.html`), `styleFile` (its `.css`, optional), `sideVars` and `collapsed`. Both files are named relative to the data folder (Settings ▸ Data), as Local File's are, and read through the same file bridge: the desktop app's folder, the headless runner's, or on the web the demo vault, whose `.html` and `.css` files the build bundles (`demoVaultData.ts`). The card picks each with the data folder's file picker, which lists only that kind. The files are read once per name, folder and Refresh (the window coming back into focus while the page is open, or Refresh All Connections), not every compute. A file that can't be read is `#REF!` naming it; the inputs stay. On the desktop a card with no page offers **New page**: it writes a starter `.html` and `.css` (`STARTER_HTML`, `STARTER_CSS`) under the data folder's `pages/` at the first free name (`starterName`: `page`, `page-2`…), never over a file that's there, and picks both. The starter shows each kind of tag (a value, a filtered value, a figure, a loop), so the card has an input of each at once.
-
-**The page.** A whole document gives its `<body>` and every `<style>` block in it; a fragment is its own body. Scripts, event handlers and anything else the note sanitizer refuses never reach the screen ([[#What is sanitized, and where]]), so a page can't run code: it is a document, not an app.
-
-**Inputs.** Every root variable of the body's Knap is one `trueany` input named as the page spells it, in first-use order; departing inputs lose their cables first ([[input-cable-pruning#The ordering rule]]), and `sideVars` keeps the names so a saved cable finds its socket before the files are read. `HtmlPageNode` is in the graph core's `SEES_ERRORS`, so an error reaches its slot as a value.
-
-**The render.** A bare `{{ name }}` on a wired input becomes a slot (`embedBareVariables`, then `slotsFor`: a `<span data-sol-ref="name">`), drawn on screen by the shared renderer (`InlineRefValue`) in the input's format, so a Format Controller formats it here as in a Report. One inside a tag's attributes (`style="width: {{ pct }}%"`), where no value can draw, prints as text instead (`attributeSlotsAsText`), escaped. Every other tag prints through Knap, with what it prints escaped as HTML after its own filters (`renderKnapHtml` appends an escape filter to each tag's chain), so `{{ title | upper }}` of `Q<3` reads `Q<3`, never markup, and `{% for r in sales %}{{ r.Region }}{% endfor %}` loops over a Frame's rows. A tag naming an input left unwired stays as written, so the page shows what it still needs. A Knap error is `#SYNTAX!` with its lines.
-
-**The stylesheet.** The style blocks and the CSS file are one stylesheet, scoped to the page (`scopeCss`): every rule's selectors under `.sol-htmlpage__doc`, `html`, `body` and `:root` naming the page itself, rules in `@media`, `@supports`, `@container` and `@layer` scoped the same, `@keyframes` and `@font-face` left as they are. So a page styles nothing else on screen, and the app's look reaches the page only where the page leaves it unset. Nothing in it fetches: `@import` goes, and so does every `url()` that isn't an inline image or font (it reads `none`). A selector list splits only on its own commas (`:is(h1, h2)`, `[title="a,b"]` stay whole); a statement (`@charset`, `@layer a, b;`) ends at its semicolon, so the rule after it is still scoped; and every at-rule that holds rules, known or not (`@media`, `@scope`, `@starting-style`…), has them scoped, only the ones that hold declarations (`@font-face`, `@keyframes`, `@page`, `@property`…) passing through as written. The page's scroller is its own stacking context, so a page's z-index never covers the way back. A `<form>` is dropped by the sanitizer (its fields stay), since submitting one would move the app's own page; that holds for Notes and Reports too.
-
-**Pictures and fonts from the data folder.** A page names its own files as a web page would: `<img src="images/logo.svg">`, `style="background: url(images/grain.png)"`, `@font-face { src: url(fonts/Fraunces.woff2) }`. A path is relative to the file it's written in (`localAssetPath`; a leading `/` starts at the data folder), and the card reads each file and puts it inline as a `data:` URI (`assetRefs`, `withAssets`), so the page still fetches nothing and the sanitizer stays as it is. The stylesheet's files resolve when it is read; the page's after its Knap render, so a path that comes from the data (`<img src="{{ p.Photo }}">` over a Photo column of `photos/ada.png`) draws too. Only pictures (png, jpg, gif, webp, avif, svg) and fonts (woff2, woff, ttf, otf) are read (`ASSET_TYPES`), only inside the data folder (a `..` that climbs out names nothing), at most 8 MB each (`MAX_ASSET_BYTES`). In the page's HTML only a tag names a file: a `src` or `url()` shown as text (`<code>&lt;img src="a.png"&gt;</code>`) stays as written. Each file is read once a Refresh, with the page. A file the card can't read stays as written and is named on the card ("pages/img/gone.png isn't in the data folder"); the page still draws. The demo vault's pictures and fonts ship in the web build beside its workbooks (`DEMO_VAULT_BINARY`), so the examples show on the web.
-
-**On screen** (`HtmlPageOverlay.tsx`, open state in `htmlPageStore.ts`): the page has the whole window, none of the app's chrome (menu, toolbar, status bar, a header) over it, the canvas under it not painting (`useCoversCanvas`). The one control is a way back: a button in the top-left corner with the Solenoid mark (`sol-htmlpage__back`), neutral in the app's light or dark whatever the page's colors, clear of a phone's notch. It hides while the page scrolls down and returns on a scroll up, at the top, on a pointer near it or on keyboard focus; it and Esc close the page. **Back** (the browser's, or Android's gesture, `androidBack.ts`) steps one page at a time: a page a link opened returns to the page that linked it, the first page to the canvas, never out of the app. The store (`htmlPageStore.ts`) keeps the trail and pushes a history entry for each page opened, so a browser's Back pops it; a close unwinds the entries it pushed. A page never pans sideways as a whole (the scroller's `overflow-x` is hidden); a wide thing that should scroll, a code sample or a big table, scrolls in its own box. The files are read again when the app's window comes back into focus, so an edit made in another editor shows on return. The page's doc pads its top clear of the button. The keyboard reads the page while it's open: its scroller takes focus on open, so arrows, space and Page Down scroll it and the canvas's shortcuts can't act on the cards behind; a close gives focus back to where it was. The page is sanitized (`sanitizeNoteHtml`, with the document's network gate) and set imperatively, as a Report's preview is, with each slot's value portalled in. A number, text, a date, a list or an error draws inline in the page's text. A **figure** (a chart, a Frame, a Cube, a diagram, a picture, an SVG or a document) draws as a Dashboard box (`dashboard-box`): its name as the label, its value `rich` and `fill`. A chart, diagram or picture's box is 320 px high and fills it; a table, cube, document or Controls panel keeps its own height up to 480 px and scrolls. A table, cube or matrix shows without its size chip (`[6×2 Frame]`): on a page it is content, not a value to open; a Dashboard and a Report keep it. A page sizes or hides a box by its slot (`[data-sol-ref="sales"] .dashboard-box { height: 200px }`), its rule scoped like the rest. A value in the page's text takes the page's font and ink, an error keeping its red.
-
-**The page's palette and type.** The app's colors and faces are CSS variables, so a page that sets them (`:root { --surface: #fff; --text: #1f2430; --border: #e7e1d6; --font-sans: Georgia, serif }`, scoped to the page like every rule) dresses its boxes, tables and charts in its own palette and type; a page that doesn't gets the app's, light or dark. A figure reads its styling from where it draws, not from the app's root: each slot is the figure's scope (`FigureScope`, `chartCore.ts`), so an SVG chart's axis, grid and series colors (`--text-dim`, `--border-strong`, `--chart-1` to `--chart-12` over the palette's series colors; a one-series chart takes `--chart-1`), the US Map's land, borders and ink (`--surface-raised`, `--border-strong`, `--text-dim`), a Waterfall's or Candlestick's rise, fall and total (`--chart-up`, `--chart-down`, `--chart-neutral`, unset in the app, so the palette's green, vermilion and blue), a Gauge's track (`--gauge-track`) and a canvas chart's face (read from its own canvas) follow the page, or one box's own rule (`[data-sol-ref="trend"] { --chart-1: #c2410c }`). `--chart-font-scale` multiplies a chart's text over its Format Controller's scale. A page's `@media (prefers-color-scheme: …)` follows the app's light or dark, not the system's (its rules scoped under `:where(html[data-theme="…"])`, no extra specificity), so a page can carry both themes. A page's raised surface (a chart's tooltip, a map's land) follows its own ground and ink when it sets those two but not `--surface-raised` (`HtmlPageOverlay.css`, at no specificity), so a light page in the dark app never pairs its dark ink with the app's dark tooltip. Outside a page nothing sets a scope, so every other surface reads the app's as before.
-
-**Names a page styles.** A figure's box is `.sol-box`, its name bar `.sol-box__label`, its value `.sol-box__value` and a figure's own title `.sol-box__title`, so a page that heads a figure itself hides the label and title (`.sol-box__label, .sol-box__title { display: none }`). These names stay; the app's own classes beside them may change.
-
-**Print.** While a page is open, Print (Ctrl+P or ⌘P, which the page answers itself since the desktop webview has no shortcut, or the browser's menu) prints the page alone (`sol-printing-page` on the root for the dialog, an `@media print` block in `HtmlPageOverlay.css`): the app and the back button hidden, the page across as many sheets as it needs with its backgrounds kept (`print-color-adjust: exact`), and a box never split between sheets. A page's own `@media print` rules apply too. Saving as PDF is the print dialog's.
-
-**Links.** A link goes where `pageLink` says, and the app's own address never changes. A link to an id in the page (`<a href="#chairs">`) scrolls the page to it, smoothly. A link to another `.html` in the data folder, relative to the page's file (`team.html`, `../q3.html#east`), opens the HTML Page in the same graph that shows that file, at the id it names; when none does, a notice says so. An `http(s):` or `mailto:` link opens outside the app (`openExternal`). Anything else (another scheme, a path out of the data folder, a file that isn't a page) does nothing. So a graph's pages make a site: the showcase's Contents page links the rest, each under a cover, a picture of the page's top (`pages/images/thumbs/`). The covers are screenshots: after a page changes, `node scripts/page-covers.mjs [seed] [page…]` opens each page with its group's cards in the running app and writes them again. A section a link names carries the `id` (`<section id="{{ c | lower }}">`, Knap fills it). On a phone a page's own `@media` rules answer the screen's width.
-
-Tests: `tests/graph/nodes/htmlPage.test.ts`: the CSS scoped (page selectors, lists, `@media`, `@keyframes` left alone) and kept from fetching; a document split into its body and styles; a bare tag's slot; the card's inputs in first-use order; a render over its inputs (a slot per bare tag, a filtered tag escaped, a loop over a Frame's rows); an unwired tag left as written; a missing file named; the save round-trip with its sockets; a local file's path (relative, from the root, none that climbs out or has a scheme or another kind), found in a src and a url() and put inline, a path from the data drawn, a missing picture named on the card; a quoted inline font kept while a quoted web url() goes. The demo pages render in the HTML Showcase example.
+- **Files and persistence:**
+  - An HTML Page node persists `label`, `fileName` (its `.html` file), `styleFile` (an optional `.css` file), `sideVars`, and `collapsed`.
+  - Both file paths are relative to the data folder (Settings ▸ Data), matching Local File, and are read through the same file bridge: the desktop app's folder, the headless runner, or on the web the bundled demo vault (`demoVaultData.ts`). The card uses the data folder's file picker filtered to each file type.
+  - The node reads its files once per file name, folder, or Refresh (when the window regains focus while the page is open, or on Refresh All Connections) rather than on every compute. An unreadable file emits `#REF!` naming the file while keeping existing inputs intact.
+  - On desktop, an HTML Page card with no page selected offers **New page**, which writes starter `.html` and `.css` files (`STARTER_HTML`, `STARTER_CSS`) under `pages/` in the data folder at the first unused name (`starterName`: `page`, `page-2`, and so on) without overwriting existing files and selects both. The starter template includes a value, a filtered value, a figure, and a loop so the card exposes one input of each kind immediately.
+- **Document structure:** A full HTML document contributes its `<body>` and all `<style>` blocks, while an HTML fragment serves as its own body. Scripts, event handlers, and any other elements rejected by the note sanitizer never reach the screen ([[#What is sanitized, and where]]), preventing embedded pages from executing code.
+- **Inputs:** Every root variable in the body's Knap template creates one `trueany` input with that exact spelling in first-use order. Departing inputs drop their cables before socket removal ([[input-cable-pruning#The ordering rule]]), and `sideVars` preserves the names so saved cables reconnect before the files are loaded. `HtmlPageNode` belongs to the graph core's `SEES_ERRORS`, allowing error objects to flow into slots as values.
+- **Rendering:**
+  - A bare `{{ name }}` tag referencing a wired input becomes a slot (`embedBareVariables`, then `slotsFor`: `<span data-sol-ref="name">`) rendered by `InlineRefValue` with the input's resolved Format Controller annotation.
+  - A bare tag inside an HTML attribute (such as `style="width: {{ pct }}%"`) cannot host a portaled component, so `attributeSlotsAsText` prints it as escaped text instead.
+  - Every other tag renders through `renderKnapHtml`, which appends an HTML-escape filter after the tag's own filters so `{{ title | upper }}` for `Q<3` outputs `Q<3` rather than raw markup, and `{% for r in sales %}{{ r.Region }}{% endfor %}` iterates over a Frame's rows.
+  - A tag referencing an unwired input remains verbatim in the output so missing bindings stay visible. Any Knap error produces `#SYNTAX!` with its line and column messages.
+- **Stylesheet scoping:**
+  - `scopeCss` combines inline `<style>` blocks and the external CSS file into one stylesheet scoped under `.sol-htmlpage__doc`, rewriting `html`, `body`, and `:root` to target the page container itself. Styles therefore never leak to the rest of the app, and app styles apply only where the page leaves them unset.
+  - `@import` rules are stripped, and any `url()` other than an inline image or font is replaced with `none` so the stylesheet never performs network fetches.
+  - Selector lists split only on top-level commas (leaving `:is(h1, h2)` and `[title="a,b"]` intact). Statement at-rules (`@charset`, `@layer a, b;`) terminate at their semicolon so following rules are still scoped. Every nested rule-bearing at-rule (`@media`, `@supports`, `@container`, `@layer`, `@scope`, `@starting-style`, and any unknown block at-rule) scopes its inner rules, while declaration-only at-rules (`@font-face`, `@keyframes`, `@page`, `@property`, and similar) pass through verbatim.
+  - The page's scroll container forms its own stacking context so page `z-index` values never cover the back button. The sanitizer strips `<form>` elements while keeping their inner fields so form submission cannot navigate the app; Notes and Reports enforce the same rule.
+- **Local pictures and fonts:**
+  - A page can reference local assets with standard web paths such as `<img src="images/logo.svg">`, `style="background: url(images/grain.png)"`, or `@font-face { src: url(fonts/Fraunces.woff2) }`.
+  - `localAssetPath` resolves each path relative to the file containing it (a leading `/` resolves from the data folder root). The node reads matching files and inlines them as `data:` URIs (`assetRefs`, `withAssets`), preserving zero network fetches and unchanged sanitizer rules.
+  - Stylesheet assets resolve when the stylesheet is read; HTML assets resolve after Knap renders so data-driven paths (such as `<img src="{{ p.Photo }}">` reading `photos/ada.png`) work as well.
+  - Only supported image formats (png, jpg, gif, webp, avif, svg) and font formats (woff2, woff, ttf, otf) in `ASSET_TYPES` are loaded, strictly inside the data folder (paths climbing out with `..` resolve to nothing), up to `MAX_ASSET_BYTES` (8 MB) per file.
+  - Within HTML, only actual tag attributes trigger asset resolution, so literal `src` or `url()` text inside code (`<code>&lt;img src="a.png"&gt;</code>`) stays untouched. Assets reload once per Refresh with the page. Unreadable asset paths remain as written and are listed on the card (`"pages/img/gone.png isn't in the data folder"`) while the rest of the page still renders. Demo vault images and fonts ship in the web build via `DEMO_VAULT_BINARY`.
+- **On-screen display (`HtmlPageOverlay.tsx`, `htmlPageStore.ts`):**
+  - The overlay fills the entire window with no app chrome (menu, toolbar, status bar, or Header) above it, and `useCoversCanvas` pauses canvas painting underneath.
+  - A top-left back button with the Solenoid mark (`sol-htmlpage__back`) uses neutral light or dark app styling regardless of page colors and clears mobile notches. It hides while scrolling down and reappears on upward scroll, at the top, when the pointer approaches it, or on keyboard focus; clicking it or pressing Escape closes the page.
+  - Browser Back and Android back gestures (`androidBack.ts`) step backward one page at a time: a page opened via link returns to the linking page, and the first page returns to the canvas without leaving the app. `htmlPageStore.ts` tracks this trail and pushes a browser history entry per opened page, unwinding those entries on close.
+  - The outer page scroller disables horizontal panning (`overflow-x` hidden) so wide code blocks or tables scroll within their own containers, and the document pads its top clear of the back button. Returning window focus reloads the page's files so external edits appear immediately.
+  - On open, the page scroller takes keyboard focus so arrow keys, Space, and Page Down scroll the page while blocking canvas shortcuts behind it; closing restores previous focus.
+  - Rendered HTML passes through `sanitizeNoteHtml` (with the document's network gate) and is injected imperatively like a Report preview, with each slot's value portaled into place. Scalars, text, dates, lists, and errors render inline using the page's font and text color (errors keep their red styling).
+  - Figures (charts, Frames, Cubes, diagrams, pictures, SVGs, and documents) render inside a Dashboard box (`dashboard-box`) with the input name as the label and `rich` and `fill` enabled. Chart, diagram, and picture boxes default to 320 px tall and fill their box; Frames, Cubes, documents, and Controls panels size to their content up to 480 px and then scroll. Frames, Cubes, and tables omit their size chip (`[6×2 Frame]`) on an HTML Page while keeping it on Dashboards and Reports. Pages can size or hide individual boxes via scoped slot selectors such as `[data-sol-ref="sales"] .dashboard-box { height: 200px }`.
+- **Palette and typography:**
+  - App colors and fonts are CSS variables, so a page setting them in `:root` (for example `:root { --surface: #fff; --text: #1f2430; --border: #e7e1d6; --font-sans: Georgia, serif }`) styles its boxes, Frames, and charts automatically; unset variables inherit the active light or dark app theme.
+  - Each slot establishes a `FigureScope` (`chartCore.ts`) so figures read CSS variables from their local container rather than the app root. This lets page-wide or per-slot rules (such as `[data-sol-ref="trend"] { --chart-1: #c2410c }`) theme SVG chart axes, grids, and series (`--text-dim`, `--border-strong`, `--chart-1` through `--chart-12`, with single-series charts using `--chart-1`), US Map land, borders, and labels (`--surface-raised`, `--border-strong`, `--text-dim`), Waterfall and Candlestick colors (`--chart-up`, `--chart-down`, `--chart-neutral`, defaulting to the palette's green, vermilion, and blue), Gauge tracks (`--gauge-track`), and canvas chart fonts. `--chart-font-scale` multiplies a chart's text size on top of any Format Controller scale.
+  - Page `@media (prefers-color-scheme: …)` rules are rewritten under `:where(html[data-theme="…"])` with zero extra specificity so pages follow the app's active theme rather than the OS preference. When a page sets its own ground and ink without setting `--surface-raised`, `HtmlPageOverlay.css` derives the raised surface (such as chart tooltips and map land) from the page's ground and ink at zero specificity so a light page inside the dark app never shows dark tooltips with dark text. Surfaces outside HTML Pages set no scope and read app variables as usual.
+- **Stable CSS hook classes:** Figure containers expose `.sol-box`, `.sol-box__label`, `.sol-box__value`, and `.sol-box__title` so a page that supplies its own headings can hide built-in titles (`.sol-box__label, .sol-box__title { display: none }`). These class names are stable, whereas internal app classes alongside them may change.
+- **Printing:** While an HTML Page is open, pressing Ctrl+P / ⌘P (handled directly by the overlay because the desktop webview has no built-in shortcut) or using the browser Print menu adds `sol-printing-page` to the root element and activates an `@media print` block in `HtmlPageOverlay.css`. Printing hides the app chrome and back button, paginates across as many sheets as needed with preserved backgrounds (`print-color-adjust: exact`), avoids splitting boxes across page breaks, and honors the page's own `@media print` rules. PDF export is handled through the system print dialog.
+- **Links:**
+  - `pageLink` handles clicks on links inside an HTML Page without changing the app's own URL.
+  - Fragment links (`<a href="#chairs">`) smoothly scroll to the matching `id` (which Knap can populate, such as `<section id="{{ c | lower }}">`).
+  - Relative links to another `.html` file inside the data folder (`team.html`, `../q3.html#east`) open the HTML Page node in the same graph targeting that file and scroll to any fragment `id`, showing a notice if no matching node exists.
+  - `http(s):` and `mailto:` links open externally through `openExternal`. Any other scheme, path outside the data folder, or non-page file does nothing.
+  - Graphs can link multiple HTML Pages into a multi-page site: the showcase's Contents page links to sibling pages under thumbnail covers in `pages/images/thumbs/`, regenerated after edits via `node scripts/page-covers.mjs [seed] [page…]`. Responsive layouts on mobile rely on the page's own `@media` rules.
+- **Tests:** `tests/graph/nodes/htmlPage.test.ts` covers stylesheet scoping (selectors, lists, `@media`, untouched `@keyframes`, and blocked fetches), document splitting, bare-tag slots, first-use input ordering, Knap rendering and escaping, Frame row loops, unwired tags, missing file errors, save round-trips, local asset resolution and rejection of traversal or unsupported types, data-driven asset paths, missing asset notices, and quoted inline fonts versus stripped web `url()` values. The HTML Showcase example exercises the demo pages end to end.
 
 ## What is sanitized, and where
 
-A body arrives in shared documents (`.json` files), so no rendered body is trusted. Each guard sits at one seam ([[engineering#Untrusted content]]).
+Because document bodies arrive in shared `.json` files, rendered content is never trusted. Each sanitization guard operates at a single boundary ([[engineering#Untrusted content]]):
 
 | Surface | Guard |
 |---|---|
-| Note card read view, and a text value shown as markdown | `sanitizeNoteHtml` (`noteHtml.ts`, DOMPurify plus the network gate: without a grant, a foreign document's web pictures, video and audio, an SVG picture's `href`, a `background`, and any style or `<style>` that can fetch are held back, since loading one is a fetch; which addresses count is [[live-connections#The network gate]]) on every render. Checkboxes are re-enabled after sanitizing, on marked's own `<input>` elements only. |
-| Report preview, Note panel, embedded document, Import Obsidian Note | `sanitizeNoteHtml` on the rendered HTML. |
-| HTML Page | `sanitizeNoteHtml` on the rendered page; each tag's print HTML-escaped first (`renderKnapHtml`); its CSS scoped to the page with `@import` and every `url()` that isn't an inline picture or font removed (`scopeCss`); a local picture or font only from inside the data folder, inline (`localAssetPath`, [[#HTML pages]]). An inline `data:` URL never counts as a fetch for the network gate (`CSS_FETCH`, `webUrl.ts`). |
-| Webpage export | each markdown segment passes DOMPurify; the title, embed names, chart labels and every frozen value pass `escapeHtml` after the render; an image source must be `http(s)` or `data:image`; an SVG value's markup passes `sanitizeSvg`. The palette accent is written into the stylesheet, so a palette override loaded from a file must be a `#rrggbb` hex (`palette.ts`). Chart SVG is serialized from the live canvas, where every SVG source was already sanitized at its seam (Pele with links and images off, the SVG Picker's class at intake). |
-| Source highlight | the source is HTML-escaped before any span is added. |
-| Links in rendered markdown | one capture-phase document click guard (`installExternalLinkGuard`, installed by `App.tsx`) opens `http(s)` links to another origin, and `mailto:` links, in the system browser (a new tab on web), and never navigates the app's webview. Same-origin, hash and relative links are left alone. |
-| File links | a file link opens in the OS only after a confirm when it would run a program or came with a foreign document or was pasted out of one (`fileBridge.openFilePath`, `writtenElsewhere`), since a shared file can carry any path. |
-| SVG | markup is sanitized once at intake, in the SVG Picker's class: its `source` getter scrubs whatever sits in `stringLiterals.source` and writes the clean text back, so typed, fetched, file-picked, loaded and pasted markup all pass the same guard before `data()` sends it down a cable (`svgSanitize.ts`). It must be clean everywhere it lands, because the picker and every `SvgFigure` downstream inline it into the live DOM (hit-testing needs real elements) and it persists in the document. A text pass, which works headless and is what the tests pin, removes scripting elements, `on*` handlers (quoted or bare), every external `href` or `xlink:href` (a `use` or `image` beacon, an anchor) while keeping a local `#fragment`, and `javascript:` or `data:text/html` in any value; ids, names, classes, paths and fills stay. DOMPurify's SVG profile then runs wherever a DOM exists, with `inkscape:label` added to its allowed attributes because it is inert text and the layer name the picker shows. An SVG embedded in a Report is already clean; the webpage export sanitizes it again, since the file leaves the app. |
-| KaTeX and the lambda syntax view | KaTeX output and `highlightFormula` output are the only unsanitized HTML inserted, both generated from the value rather than copied from it. |
-| Vault write | markdown only; `..` segments dropped; file names sanitized and made unique; asset names stripped of wikilink metacharacters; web image alt and URL escaped; a managed block refuses `%%` content; frame cells escape pipes and newlines. |
+| Note card read view and Markdown text values | Every render passes through `sanitizeNoteHtml` (`noteHtml.ts`), which applies DOMPurify and the network gate: without permission, external images, video, audio, SVG `href` attributes, `background` attributes, and fetching styles or `<style>` blocks are blocked ([[live-connections#The network gate]]). Checkboxes are re-enabled after sanitization on marked's own `<input>` elements only. |
+| Report preview, Note panel, embedded document, Import Obsidian Note | Rendered HTML passes through `sanitizeNoteHtml`. |
+| HTML Page | Rendered HTML passes through `sanitizeNoteHtml`, every non-slot Knap output is HTML-escaped by `renderKnapHtml`, CSS is scoped with `@import` and non-inline `url()` rules stripped by `scopeCss`, and local images or fonts are restricted to the data folder and inlined (`localAssetPath`, [[#HTML pages]]). Inline `data:` URLs are exempt from the network gate (`CSS_FETCH`, `webUrl.ts`). |
+| Webpage export | Each Markdown segment passes through DOMPurify; titles, embed headers, chart labels, and frozen values pass through `escapeHtml` after rendering; image sources must use `http(s)` or `data:image`; SVG markup passes through `sanitizeSvg`. Palette accent overrides loaded from files must match `#rrggbb` hex (`palette.ts`). Chart SVGs serialize from the live canvas where each source was already sanitized at intake (Pele with links and images disabled, and SVG Picker at intake). |
+| Source highlight | Source text is HTML-escaped before highlight spans are inserted. |
+| Links in rendered Markdown | A capture-phase click guard (`installExternalLinkGuard`, installed by `App.tsx`) opens cross-origin `http(s)` and `mailto:` links in the system browser (or a new tab on web) and never navigates the app webview. Same-origin, hash, and relative links are left untouched. |
+| File links | Opening a file path in the OS (`fileBridge.openFilePath`) requires confirmation whenever the target is executable, came from a foreign document, or was pasted from one (`writtenElsewhere`). |
+| SVG | SVG Picker sanitizes markup once at intake inside its `source` getter, scrubbing `stringLiterals.source` and writing the clean text back before `data()` emits it (`svgSanitize.ts`) so typed, fetched, file-picked, loaded, and pasted SVGs share one guard. Upstream sanitization guarantees safety everywhere downstream `SvgFigure` inlines SVG into the live DOM for hit-testing and persistence. A headless text pass removes script elements, `on*` handlers (quoted or bare), external `href` and `xlink:href` references (`use`, `image`, and anchors) while preserving local `#fragment` references, and any `javascript:` or `data:text/html` values while keeping ids, names, classes, paths, and fills. Where a DOM exists, DOMPurify's SVG profile runs next with `inkscape:label` allowed for layer names. SVGs embedded in Reports arrive pre-sanitized, and webpage export sanitizes them again before writing out of the app. |
+| KaTeX and lambda syntax view | KaTeX output and `highlightFormula` output are the only unsanitized HTML inserted, as both are generated from parsed values rather than copied from user input. |
+| Vault write | Outputs Markdown only; drops `..` segments; sanitizes and deduplicates file names; strips wikilink metacharacters from asset names; escapes web image alt text and URLs; rejects `%%` content in managed blocks; escapes pipes and newlines in Frame cells. |
 
-Tests: `svgSanitize.test.ts`: the SVG Picker's intake strips scripts, handlers, `foreignObject`, external image and `use` references and `javascript:` URLs, keeps what the picker needs (ids, names, classes, paths, fills, a local `use`), and runs headless.
-
-The other two seams under [[engineering#Untrusted content]] live elsewhere: CSV formula-injection escaping on every export (`csvSafety.ts`, the popup's Copy and Export and the Write File sink; [[table-popup]]), and the per-document network gate (`docMetaStore.networkAllowed`, asked once per foreign document, which every fetch path asks; [[live-connections]]).
+- **Tests:** `svgSanitize.test.ts` verifies that SVG Picker's intake runs headless, strips scripts, handlers, `foreignObject`, external `image` and `use` references, and `javascript:` URLs, and preserves ids, names, classes, paths, fills, and local `use` references.
+- **Related boundaries:** The remaining two boundaries under [[engineering#Untrusted content]] live in sibling specs: CSV formula-injection escaping on every export (`csvSafety.ts`, covered in [[table-popup]]), and the per-document network gate (`docMetaStore.networkAllowed`, covered in [[live-connections]]).

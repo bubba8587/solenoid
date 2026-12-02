@@ -6,34 +6,32 @@ tags: [spec, canvas]
 
 # Spec: Input-cable pruning
 
-Serves [[B11]] maximalMerge through [[type-propagation-on-in-place-socket-retype#Control-driven socket swaps]]: a node that changes its own sockets updates what is wired to them. The prune is one loop, declared once ([[engineering#One declaration per fact]]). It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[B11]] maximalMerge through [[type-propagation-on-in-place-socket-retype#Control-driven socket swaps]]. This spec defines the shared helper that removes cables before a node hides or deletes its sockets, the ordering requirement callers must follow, and the narrow set of sanctioned direct callers.
 
-Many nodes change their own sockets: a mode or op switch hides some inputs, a variadic row is deleted, a formula variable or a side socket disappears. Whenever input sockets are about to go away, the cables wired into them are removed first, through one helper. This spec says what that helper does and when code may bypass it.
+Many nodes modify their own sockets at runtime: a mode or op switch hides inputs, a variadic row is deleted, or a formula variable or side socket disappears. Whenever sockets are about to disappear, any cables attached to them must be removed first through a single shared helper ([[engineering#One declaration per fact]]).
 
 ## The helper
 
-Code: `dropInputCables`, `dropOutputCables` in `components/cablePrune.ts`.
+- **Files:** `dropInputCables` and `dropOutputCables` are defined in `components/cablePrune.ts`.
 
-`dropInputCables(nodeId, gone)` removes every cable wired into the given input sockets of one node.
+`dropInputCables(nodeId, gone)` removes every cable wired into the specified input sockets of a node.
 
-- The `gone` argument tells `dropInputCables` which inputs to clear, in one of two ways: a list of socket keys, or a yes-or-no check it runs on each input. The check is simpler when a mode switch hides several inputs at once. It asks whether the new mode shows the input, and every input the new mode doesn't show loses its cables.
-- It works on the editor that owns the node (`getOwningEditor(nodeId)`), not the active one: a reconciler that runs as its node computes (Computed Column, Report, a direct card's `coreWatched()` such as Template's) can run for a main-canvas node while a drill-in is open, or for a drill-in node. A node inside a closed composite resolves too: `getOwningEditor` falls back to walking the composites' internal editors, at any depth.
-- It filters the matching cables into their own list first (`getConnections()` already returns a fresh array), then removes them one at a time, awaiting each `removeConnection`.
-- It is async. Callers await it before they change the sockets.
+- **Socket selection:** The `gone` argument accepts either a list of socket keys or a predicate function evaluated on each input. A predicate is simpler when a mode switch hides multiple inputs at once, checking whether each input remains visible in the new mode and pruning all others.
+- **Owning editor resolution:** The helper operates on the editor that owns the node (`getOwningEditor(nodeId)`) rather than the currently active editor. Reconcilers that run during computation (such as Computed Column, Report, or a direct card's `coreWatched()` like Template) can execute for a main-canvas node while a composite drill-in is open, or vice versa. `getOwningEditor` also walks closed composites' internal editors recursively so nested nodes resolve at any depth.
+- **Safe removal:** The helper filters matching cables into a separate list first (`getConnections()` already returns a fresh array) and then awaits each `removeConnection` call sequentially.
+- **Async ordering:** Because `dropInputCables` is asynchronous, callers must await it before mutating the node's sockets.
+- **Undo grouping:** Because undo is snapshot-based and debounced (`flowHistory.schedule`, 400 ms), the pruned cables normally land in the same undo step as the edit that removed the sockets.
+- **Output counterpart:** `dropOutputCables(nodeId, gone)` provides the identical behavior on the output side for op switches that remove output sockets, matching cables by `sourceOutput` instead of `targetInput`.
 
-Undo is snapshot-based and debounced (`flowHistory.schedule`, 400 ms), so the pruned cables normally land in the same undo entry as the edit that removed the sockets.
-
-`dropOutputCables(nodeId, gone)` is the same helper for the output side, for an op switch that removes an output socket. It matches cables by `sourceOutput` instead of `targetInput`.
-
-Tests: `closedCompositePrune.test.ts`: a node inside a closed composite, nested too, resolves to the composite's internal editor, so its prune reaches its cables.
+Tests: `closedCompositePrune.test.ts` verifies that a node inside a closed composite (including nested composites) resolves to the composite's internal editor so pruning removes its cables.
 
 ## The ordering rule
 
-Prune **before** the socket is hidden or removed:
+Callers must always prune cables **before** hiding or removing the corresponding sockets:
 
-1. Work out which input keys are going away.
-2. `await dropInputCables(node.id, keys)`.
-3. Then hide the sockets or call `removeInput`, and re-render.
+1. The caller determines which input keys are about to disappear.
+2. The caller awaits `dropInputCables(node.id, keys)`.
+3. The caller hides the sockets or calls `removeInput`, then triggers a re-render.
 
 ```mermaid
 flowchart LR
@@ -43,26 +41,26 @@ flowchart LR
     h -.->|"never first: a live cable<br>into a gone socket"| bad["an invisible wire"]
 ```
 
-A cable that references a removed socket is unsafe, and a hidden socket with a live cable is an invisible wire.
+A cable referencing a deleted socket is unsafe, and a cable remaining on a hidden socket creates an invisible wire.
 
 ## Who must use it
 
-The rule binds node classes and pack code as much as components: Computed Column's side-socket reconcile, for one, runs inside a node class. A source sweep scans every file under `src/graph/components`, `src/graph/nodes` and `src/graph/packs` and fails on any direct `.removeConnection(` call outside its sanctioned list. A second check fails when a sanctioned file no longer exists or no longer calls `removeConnection`, so the list cannot go stale.
+The pruning rule applies to node classes and pack code as well as UI components; for example, Computed Column's side-socket reconciliation runs inside a node class. An automated source check scans every file under `src/graph/components`, `src/graph/nodes`, and `src/graph/packs` and fails on any direct `.removeConnection(` call outside a sanctioned allowlist. A companion check fails if any sanctioned file no longer exists or no longer calls `removeConnection`, preventing the allowlist from going stale.
 
-The sanctioned direct callers, each with a genuinely different shape:
+The sanctioned direct callers each serve a distinct purpose that differs from single-side socket pruning:
 
 | File | Why it calls `removeConnection` directly |
 |---|---|
-| `components/cablePrune.ts` | The helper itself. |
-| `nodes/composite.ts` | `restoreInternal` tears down the whole internal graph before rebuilding it on an undo restore. That is a full clear, not a prune by input key. |
-| `components/ConnectionDialog.tsx` | Deletes one user-selected cable (and, on an edit, the cable it replaces). |
-| `components/shapeMode.ts` | The List / Grid switch (Interpolate, Smooth, Convolve, Integrate) swaps the entire socket set, so it prunes inputs and outputs together. |
-| `components/expressionEdit.ts` | The Equation prune covers both directions, because a variable owns an output socket too. Expression and LAMBDA already use the helper. |
+| `components/cablePrune.ts` | Implements the shared helper itself. |
+| `nodes/composite.ts` | `restoreInternal` clears the entire internal graph before rebuilding it on undo restore, which is a full teardown rather than a prune by input key. |
+| `components/ConnectionDialog.tsx` | Deletes one user-selected cable (and, during an edit, the cable being replaced). |
+| `components/shapeMode.ts` | The List / Grid switch (Interpolate, Smooth, Convolve, Integrate) replaces the entire socket set and prunes inputs and outputs together. |
+| `components/expressionEdit.ts` | The Equation prune clears both directions because a variable owns an output socket as well; Expression and LAMBDA already use the helper. |
 
-A new direct caller needs its reason added to that list in the test.
+Any new direct caller must add its justification to the sanctioned list in the test suite.
 
-Tests: `sourceInvariants.test.ts`: no file under components, nodes or packs calls `removeConnection` outside the sanctioned list, and every sanctioned file still exists and still calls it.
+Tests: `sourceInvariants.test.ts` verifies that no file under components, nodes, or packs calls `removeConnection` outside the sanctioned list, and that every sanctioned file still exists and still calls `removeConnection`.
 
 ## Why one helper
 
-Eleven hand-rolled copies of the loop had drifted, one of them inside a node class (Computed Column's side-socket reconcile) where a components-only sweep could not see it. They disagreed on the details that matter: some snapshotted the connection list before removing and some iterated it live while awaiting removals, and some remembered that a drill-in edits its own graph while the next copy would not have. The helper also carries the ordering rule the copies each half-remembered.
+Previously, eleven hand-rolled copies of the pruning loop had drifted apart, including one inside a node class (Computed Column's side-socket reconciliation) that a components-only check could not catch. Those copies disagreed on critical details: some snapshotted the connection array while others mutated it during async iteration, and some failed to target the owning editor during composite drill-in. Consolidating them into one helper enforces both the safe iteration pattern and the prune-before-remove ordering rule in one place.

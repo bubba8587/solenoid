@@ -6,25 +6,26 @@ tags: [spec, documents]
 
 # Spec: Addressable model
 
-Serves [[B16]] oneFormulaSurface. It covers what the system does and blocks, and the decision each behavior serves.
-
-Every node has a **name**: a stable identifier the user can edit, used wherever one part of a document refers to a node. This spec says what a name is and what it is not. The text form's grammar and round-trip rules are in [[save-format]].
+Serves [[B16]] oneFormulaSurface. This spec defines node **names**: the stable, user-editable identifiers used whenever one part of a document references a node. The text form's grammar and round-trip rules live in [[save-format]].
 
 ## Names and ids
 
-- A node's name is separate from its `id`. The id is random and is minted fresh on every load (`rebuildGraph`'s `idMap` maps saved ids to live ones), so nothing that must survive a reload may assume an id is stable.
-- A name must be an identifier (`^[A-Za-z_][A-Za-z0-9_]*$`) and is unique within a document.
-- A new node gets a default name from a counter scoped to its type: the class name without its trailing `Node`, then `_` and the next free number (`Filter_1`, `Filter_2`). The user can rename it, and the rename is validated for uniqueness.
-- A rename releases the node's old name. A claim of a name that is taken or not an identifier keeps the node's current name.
+- A node's name is separate from its runtime `id`. The loader mints a fresh random `id` on every load (using `idMap` inside `rebuildGraph` to map saved ids to live ones), so nothing that persists across reloads may rely on an `id` remaining stable.
+- A node name must match the identifier pattern `^[A-Za-z_][A-Za-z0-9_]*$` and must be unique within its document.
+- Each newly created node receives a default name from a per-type counter: the class name without its trailing `Node` suffix, followed by `_` and the next unused integer (such as `Filter_1` and `Filter_2`). Users can rename any node, and each rename is validated for uniqueness and identifier syntax.
+- A valid rename releases the node's previous name. Attempting to claim a name that is already taken or fails identifier validation leaves the node's current name unchanged.
 
-Tests: `nodeNameStore.test.ts`: a claim releases the old name, and a taken or invalid claim keeps the current one.
+Tests: `nodeNameStore.test.ts` verifies that claiming a new name releases the old one and that taken or invalid claims preserve the current name.
 
 ## The label is not the name
 
-`label` is a separate per-instance display field. It persists, and Note, Group, Image, SVG Picker and Presentation cards edit it directly, but it is not the addressable name, and nothing resolves a reference through it.
+- A node's `label` is a separate per-instance display field that persists across saves.
+- Note, Group, Image, SVG Picker, and Presentation cards allow direct editing of `label`, but `label` is never an addressable name and nothing resolves references through it.
 
 ## The text form addresses by name
 
-The text form (one node per line) is a second view of the same document, beside the canvas and the JSON save. Every reference in it, on node lines and in the sidecar alike, is by name, never by id. Its grammar, line order, canonicalization, sidecar and round trip are [[save-format#The text form]].
+- The text form (one node per line) is a second representation of a document alongside the canvas and the JSON save.
+- Every reference in the text form—both on node lines and in the JSON sidecar—addresses nodes by name rather than by `id`.
+- The grammar, line ordering, canonicalization, sidecar schema, and round-trip behavior are specified in [[save-format#The text form]].
 
-Tests: `textForm.test.ts`: every connection survives a round trip, addressed by name.
+Tests: `textForm.test.ts` verifies that every connection survives a text-form round trip addressed by name.
