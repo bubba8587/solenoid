@@ -47,8 +47,8 @@ specific item.
 - **Controls** (`tree/specs/computation/controls.md`): a filter bar built in an Edit Controls popup (pills, dropdowns,
   search over Data's columns, and picks over wired options), its panel a figure on the chart socket. A pick on a
   Dashboard, Display, Report or the chart popup is a pick on the card ([[C100]] extended at the author's ruling).
-- **Both pages rebuilt twice** (`scripts/shot-graphs/`: `development-costs.json`, `store-openings.json`, their pages
-  under `pages/`, copied into `demo-vault/Data/pages/` only to shoot them): as a Dashboard and as an HTML Page. A pick
+- **Both pages rebuilt twice**, as a Dashboard and as an HTML Page (temporary shot graphs, deleted 2026-12-02 at the
+  author's word; what they taught is on the backlog's Dashboard lines). A pick
   in a page's Controls slot filters the whole page through the graph, so a page with no script is still interactive.
 - **Record Board small multiples** (`lanes`, `wrap` options, Chart Builder rows on the Record target): lanes in a
   named order with empty ones kept, a count on each, wrapped as a grid of panels. General for any grouped records;

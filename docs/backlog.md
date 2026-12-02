@@ -145,7 +145,7 @@ code does. Biggest first.
   a stack drop aimed at a box's bottom edge in that item. A slow height drag on snapped boxes flashed its handle; the
   fix (no hover lighting mid-drag, smooth per-frame edge scrolling) is unconfirmed with a real mouse.
 - [ ] **A chart box's settings gear opens a Chart Builder with no sockets.** Author's design: with a real Chart Builder wired into the chart's Options, the gear edits that builder and locks every slot wired into it; with nothing wired, the gear writes the options straight into the chart's Options field; Dashboards take exceptions to graph rules for this. Found so far: the builder's rows (`ChartBuilderNode.tsx`, `BuilderRows`, `InlineInputs`) edit the node's own literals and already show a wired slot as `↩ Source`, so rendering a real builder's rows in a panel locks for free; outside a canvas a socket is a plain dot (`useFlowSocket` is null), hideable by CSS. A standalone builder needs a commit seam, since every row ends in `processGraph(node.id)` on a node no graph holds: a context `InlineInputs`, `TogglePicks` and `SelectPickRow` read, defaulting to today's call. Its options text comes from the core (`chart_builder`, `nodes/visual.rs`: `k=v` joined by `;`, `xlim=lo,hi` for the axis bounds, no escaping, so a `;` in a title would split it), and the parse back into fields must keep pairs the builder has no field for. Open: what the gear does when Options is wired from something that is not a Chart Builder (read-only, most likely).
-- [ ] **Found rebuilding a Development Costs board** (2026-12-01, `scripts/shot-graphs/development-costs.json`: Controls,
+- [ ] **Found rebuilding a Development Costs board** (2026-12-01, a temporary rebuild since deleted: Controls,
   KPIs, By month, By phase, a stacked bar and a Top N table, from 480 stand-in transactions). What it took that it
   shouldn't have:
   - A KPI wears its value's unit now (`$13,637,312.17` from a dollar column), but a Millions scale is still a Format
@@ -156,12 +156,12 @@ code does. Biggest first.
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
     its net. The obvious alternative, a computed `@[Dev. cost] + @[Land/LLR]`, now answers `#REF!` naming the column
     when a filter has removed Land/LLR, rather than a quiet Dev, but still needs the column to be there.
-- [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
+- [ ] **Found rebuilding a Store Openings board** (2026-12-01, a temporary rebuild since deleted: Controls,
   a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):
   - **Facets, what is left**: a Record Board's `lanes` and `wrap` now draw small multiples of records (every named
     lane kept, a count on each, a grid of panels). What a Board can't do is repeat a chart or a table per group; a
     figure-agnostic small-multiples wrapper is the general form. An HTML Page already draws it
-    (`scripts/shot-graphs/pages/openings.html`): Nest Join of a twelve-month frame with the sites gives each month its
+    (the rebuild's page): Nest Join of a twelve-month frame with the sites gives each month its
     sites, empty months included, and the page loops months then sites; a Dashboard has no such loop.
   - A page formats every number it shows on the canvas (`TEXT(x, "$#,##0;-$#,##0")`), a card per figure, since a page
     keeps no logic (Knap is not ours to change). A slot's box and label take the page's palette and hide by the
