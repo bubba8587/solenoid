@@ -626,7 +626,7 @@ Add-on node bundles in `src/graph/packs/`. Pack nodes live in per-pack files (`p
 - A formula preset is pure data compiled into a locked Expression (or, with `equation: true`, a locked Equation, one relation replacing several solved forms), so it saves as a plain Expression and reloads even with its pack off. Presets carry no accent; the Add-menu highlight is for key nodes. Seeded `literals` let an idiom be a configuration of an existing preset rather than a sibling (Fiscal Quarter's start month of 1); an unseeded variable is 0.
 - A real node class is for what the formula engine can't do: a list reducer, root-finding, a fact table, a custom widget.
 - A pack's formula functions (`PackFormula`) are always registered for resolution and advertised only while the pack is active. Their names follow [[C51]] formulaNaming, and `formulaExtensions.ts` refuses to shadow a core name.
-- `tags` claim existing core types, hidden when every claiming pack is off; `dependsOn` activates the packs this one needs; a placement with no path lands under "Docs & Files". HYPOTENUSE (TwoInputMath's `hypot` op) is a Geometry placement.
+- `tags` claim existing core types, hidden when every claiming pack is off; `dependsOn` activates the packs this one needs; a placement with no path lands under "Docs & Files". HYPOTENUSE (TwoInputMath's `hypot` op) is claimed by both Geometry and Timesavers, and the catalog dedupes it by type.
 
 The built-in set. Geometry, Common Excel Timesavers and Sets & Comparisons ship on; the rest ship off.
 
