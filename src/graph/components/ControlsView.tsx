@@ -99,6 +99,9 @@ function RangeEnd({ value, type, show, unit, hint, label, onCommit }: { value: n
     (t) => {
       const text = t.trim();
       if (!text) return null;
+      // Text left as shown is the value it shows: a formatted end (`$1,435,954`, `Mar 2026`) never re-reads as a
+      // rounded or month-start value just because the field lost focus.
+      if (value !== null && text === show(value).trim()) return value;
       if (date) { const d = parseDate(text); return isSolError(d) ? INVALID_DRAFT : d; }
       return readNumber(text, unit) ?? INVALID_DRAFT;
     },

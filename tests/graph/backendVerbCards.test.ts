@@ -222,6 +222,18 @@ describe("Controls", () => {
     expect(r.rows[2].format).toBeUndefined();
   });
 
+  it.each([false, true])("a pill or dropdown pick on a date column keeps that date's rows (lazy %s)", async (isLazy) => {
+    const days: FrameValue = { __frame: true, columns: [
+      { name: "Site", type: "string", values: ["a", "b", "c"] },
+      { name: "Opening", type: "date", values: [46000, 46100, 46000] },
+    ] };
+    const src = isLazy ? await lazy(days) : days;
+    for (const style of ["pills", "dropdown"] as const) {
+      const r = await run(src, [{ id: 0, kind: "filter", style, column: "Opening", picked: [46000] }]);
+      expect(cols(r.data)?.Site, style).toEqual(["a", "c"]);
+    }
+  });
+
   it("refuses a filter on a column the data lacks, naming the control", async () => {
     const r = await run(sales, [{ id: 0, kind: "filter", style: "pills", column: "rep", picked: ["Ada"] }]);
     expect(r.data).toMatchObject({ __solError: true, code: "#REF!" });
@@ -280,6 +292,15 @@ describe("Slicer", () => {
     const out = await n.data({ frame: [f] });
     return { n, out: await shown(out.result) };
   };
+
+  it.each([false, true])("a pick on a date column keeps that date's rows (lazy %s)", async (isLazy) => {
+    const days: FrameValue = { __frame: true, columns: [
+      { name: "Site", type: "string", values: ["a", "b", "c"] },
+      { name: "Opening", type: "date", values: [46000, 46100, 46000] },
+    ] };
+    const r = await slice(isLazy ? await lazy(days) : days, { selectedColumn: "Opening", selectedValues: [46000] });
+    expect(cols(r.out)?.Site).toEqual(["a", "c"]);
+  });
 
   it.each([false, true])("lists a column's values in order and filters to the picked ones (lazy %s)", async (isLazy) => {
     const src = isLazy ? await lazy(mixed) : mixed;

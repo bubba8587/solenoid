@@ -37,7 +37,7 @@ A filter names a column of Data and a style.
 - **Pills** and **Dropdown** offer the column's distinct filled values, sorted, numbers by value and anything else by its
   text (Slicer's `slicer_uniques`), always from the whole of Data rather than from what the other filters left, so a
   value never vanishes from one filter because of another. A pick keeps the rows whose cell is that very value
-  (Slicer's comparison, `slicer_picks`). With **several at once**, any picked value keeps a row; with **one at a time**, a
+  (Slicer's comparison, `slicer_picks`), the pick reaching the filter as itself: a date or number as its number, never as its text, which a Date column would read as typed date text and match nothing. With **several at once**, any picked value keeps a row; with **one at a time**, a
   new pick replaces the last. An All pill or option clears the picks, and picking every value is the same as none, so
   All shows pressed then too. A picked value no longer in the column is kept in the save and dropped from the figure; if
   every pick is gone, no row passes, as Slicer's does. A multi-pick filter draws as pills, since a dropdown holds one.
@@ -53,7 +53,7 @@ A filter names a column of Data and a style.
   (`format`, `unit` on its row, [[C118]] formatTravelsWithValue) and the panel writes each option, a range's muted bounds
   and its ends through the table's cell formatter (`fmtCell`), so a month column formatted `MMM YYYY` offers `Mar 2026`
   and a dollar column's range reads `$1,435,954`. A typed range end reads back through a currency sign, commas, the
-  column's unit and a percent; text in a scaled format (`$1.4M`) is refused and the field keeps its last value.
+  column's unit and a percent; text in a scaled format (`$1.4M`) is refused and the field keeps its last value. Text left as the field shows it is the value it shows, so an end never re-reads as a rounded or month-start value on blur.
 - A filter's column that Data lacks makes Filtered `#REF!`, naming the control and the column as Data spells it when it
   differs only in case: a misspelled column never reads as "keep everything".
 

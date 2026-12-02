@@ -27,6 +27,9 @@ specific item.
 - **Controls write a filter's values in their column's format and unit** (author's ask): the row carries the column's
   `format` and `unit` and the panel writes options, range bounds and ends through `fmtCell`, as a table does
   ([[controls]] § Filters). A pick's options still read plainly: a wired list carries no column format.
+  Then a date pick filtered to nothing, on Controls and Slicer alike (older than the format change, exposed by it):
+  `slicer_picks` sent the pick to the filter as its text, which a Date column reads as typed date text. A pick now
+  reaches the filter as itself; a range end left as shown no longer re-reads on blur. Pinned in `backendVerbCards.test.ts`.
 - **`node-coverage.md` checked against the code**: the cards since 1.6.2 added; 37 drifted lines fixed (menu paths,
   op counts, edge answers). A checker's claim about HYPOTENUSE was wrong and is put back: verify a removal first.
 

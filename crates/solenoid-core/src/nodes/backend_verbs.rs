@@ -282,8 +282,10 @@ fn slicer_uniques(values: &[V]) -> Vec<V> {
 /// The picks that are one of the column's filled values, as the text the filter compares by the column's type: a
 /// pick matches a cell only when it is that very value, as the card's pressed buttons show, on a value and a ref
 /// alike.
-fn slicer_picks(picked: &[V], values: &[V]) -> Vec<String> {
-    picked.iter().filter(|p| values.iter().any(|v| !nullish(v) && same_value_zero(p, v))).map(value_text).collect()
+/// The picks the column still holds, as themselves: a date or number pick reaches the filter as its number, never as its
+/// text, which a Date column would read as typed date text.
+fn slicer_picks(picked: &[V], values: &[V]) -> Vec<V> {
+    picked.iter().filter(|p| values.iter().any(|v| !nullish(v) && same_value_zero(p, v))).cloned().collect()
 }
 
 fn slicer(c: &mut Call) -> Answer {
@@ -329,8 +331,10 @@ fn slicer(c: &mut Call) -> Answer {
         if kept.is_empty() {
             return one("result", plan(&raw, json!({ "kind": "head", "n": 0 })));
         }
-        let conditions: Vec<Json> =
-            kept.iter().map(|t| json!({ "column": name, "op": "eq", "value": t, "matchCase": true })).collect();
+        let conditions: Vec<Json> = kept
+            .iter()
+            .map(|t| json!({ "column": name, "op": "eq", "value": super::frames::to_json(t), "matchCase": true }))
+            .collect();
         return one("result", plan(&raw, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions })));
     }
     let frame = match &raw {
@@ -350,8 +354,7 @@ fn slicer(c: &mut Call) -> Answer {
     if picked.is_empty() {
         return one("result", raw);
     }
-    let needles: Vec<FrameCell> =
-        slicer_picks(&picked, &col.values).into_iter().map(|t| FrameCell::Str(t.into())).collect();
+    let needles: Vec<FrameCell> = slicer_picks(&picked, &col.values).iter().map(core_cell).collect();
     let mut preds = Vec::with_capacity(needles.len());
     for n in &needles {
         preds.push(compile_filter(FilterOp::Eq, n, col.ty, true).map_err(V::err)?);
@@ -617,7 +620,7 @@ fn controls(c: &mut Call) -> Answer {
         } else {
             let conditions: Vec<Json> = picks
                 .iter()
-                .map(|t| json!({ "column": spec.column, "op": "eq", "value": t, "matchCase": true }))
+                .map(|t| json!({ "column": spec.column, "op": "eq", "value": super::frames::to_json(t), "matchCase": true }))
                 .collect();
             plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions }))
         });
