@@ -129,7 +129,7 @@ export default class SolenoidPropertiesPlugin extends Plugin {
     this.registerView(WHATS_NEW_VIEW, (leaf) => new WhatsNewView(leaf, this));
     this.addCommand({ id: "show-whats-new", name: "Show what's new", callback: () => void this.openWhatsNew() });
     this.app.workspace.onLayoutReady(() => void this.whatsNewOnChange());
-    this.addCommand({ id: "add-agent-guide", name: "Add the guide for agents to this vault", callback: () => void this.addAgentGuideNote() });
+    this.addCommand({ id: "add-agent-guide", name: "Add agent guide note to vault", callback: () => void this.addAgentGuideNote() });
     this.app.workspace.onLayoutReady(() => void this.writeAgentGuide());
   }
 
@@ -422,7 +422,7 @@ class SolenoidSettingTab extends PluginSettingTab {
         },
       },
       {
-        name: "Solenoid look",
+        name: "Solenoid Look",
         render: (setting) => {
           setting.addToggle((toggle) => toggle.setValue(this.plugin.look).onChange(async (on) => {
             await this.plugin.setLook(on);

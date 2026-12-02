@@ -11,7 +11,7 @@ export const SETS_PACK: Pack = {
   seed: "pack-sets",
   group: "Everyday",
   name: "Sets & Comparisons",
-  description: "Tests and set operations on lists: the comparison functions (IS, ABOVE and the rest), Between, Sets, Is In (the ISNUMBER(MATCH()) idiom), Tally (value counts) and COUNT DISTINCT. Join's semi and anti modes cover tables.",
+  description: "Comparisons and set operations on lists: IS and ABOVE helpers, Between, Sets, Is In, Tally, and COUNT DISTINCT. Use Join's semi and anti modes for tables.",
   builtin: true,
   defaultActive: true,
   nodes: [

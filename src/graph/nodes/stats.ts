@@ -399,8 +399,8 @@ export const HYPOTHESIS_TEST_OP_META = {
   kruskal:    { label: "Kruskal–Wallis",     description: "Nonparametric one-way ANOVA over k groups (table columns), tie-corrected H against χ². scipy `kruskal`, R `kruskal.test`." },
   fisher:     { label: "Fisher exact",       description: "Fisher's exact test on a 2×2 table of counts, two-sided: the small-sample answer where `CHISQ.TEST` is unreliable. R `fisher.test`, scipy `fisher_exact`." },
   ks:         { label: "KS (2-sample)",      description: "Two-sample Kolmogorov–Smirnov: are two samples from the same distribution? Asymptotic two-sided p. scipy `ks_2samp`, R `ks.test`." },
-  proptest:   { label: "Two-proportion z",   description: "Are two success rates different? x₁ of n₁ vs x₂ of n₂, pooled z, two-sided, no continuity correction (statsmodels `proportions_ztest`; R `prop.test(correct=FALSE)`)." },
-  binomtest:  { label: "Binomial test",      description: "Exact test of k successes in n against a hypothesised rate p₀, two-sided. scipy `binomtest`, R `binom.test`." },
+  proptest:   { label: "Two-proportion z",   description: "Two-sided pooled z-test comparing two success rates (x₁ of n₁ vs. x₂ of n₂) without continuity correction. statsmodels `proportions_ztest`; R `prop.test(correct=FALSE)`." },
+  binomtest:  { label: "Binomial test",      description: "Exact two-sided test of k successes in n trials against a hypothesized rate p₀. scipy `binomtest`, R `binom.test`." },
 } satisfies Record<HypothesisTestOp, { label: string; description: string }>;
 
 interface HypothesisTestSpec {

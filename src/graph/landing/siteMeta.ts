@@ -15,38 +15,38 @@ export type SitePage = "about" | "obsidian" | "download" | "examples" | "packs";
 export const SITE_PAGES: Record<SitePage, SitePageMeta> = {
   about: {
     path: "/about",
-    title: "Solenoid · Your workbooks, now in node-graph form",
+    title: "Solenoid · Spreadsheets as a node graph",
     description:
-      "Build your spreadsheets piece by piece. Each step is a card on a canvas, wired to the next, so a complex calculation stays easy to follow.",
+      "Build calculations as connected cards on a canvas. Every intermediate step is visible and editable, from simple formulas to multi-table analysis.",
     image: "/og-hero.png",
     imageAlt: "A Solenoid graph in dark and light themes: inputs wired into formulas, a payback chart and a break-even date",
   },
   obsidian: {
     path: "/obsidian",
-    title: "Solenoid · The computation layer for your vault",
+    title: "Solenoid · Spreadsheet calculations over your Obsidian vault",
     description:
-      "The Solenoid Properties plugin puts lists, tables, frames and cubes into Obsidian's properties, and the Solenoid app computes over your vault and writes the results back.",
+      "The Solenoid Properties plugin adds lists, matrices, frames, and cubes to Obsidian properties, and the Solenoid app computes over your vault and writes results back.",
     image: "/og-obsidian.png",
     imageAlt: "A folder of Obsidian daily notes read as a table, averaged over seven days and charted in Solenoid",
   },
   download: {
     path: "/download",
     title: "Solenoid · Download",
-    description: "Free and open source. Runs in the browser, or as a desktop app on Windows and Linux.",
+    description: "Free and open source. Use Solenoid in your browser, or install the desktop app on Windows and Linux.",
     image: "/og-download.png",
     imageAlt: "Solenoid on a desktop and on a phone",
   },
   examples: {
     path: "/examples",
     title: "Solenoid · Examples",
-    description: "Every graph here ships in the app. Open one to load it on your canvas and take it apart.",
+    description: "Explore interactive example graphs that ship inside Solenoid.",
     image: "/og-examples.png",
     imageAlt: "Four example graphs in Solenoid: a sales leaderboard, unit conversions, typed lists and a rendered report",
   },
   packs: {
     path: "/packs",
     title: "Solenoid · Packs",
-    description: "Packs add nodes and functions for a domain, from geometry and health to circuits, fluids and chemistry.",
+    description: "Optional packs add domain-specific nodes, formula functions, and units for geometry, health, circuits, fluids, chemistry, and data science.",
     image: "/og-packs.png",
     imageAlt: "Pack cards in Solenoid: moon phase, a resistor color code, gold from the periodic table and the molar mass of glucose",
   },

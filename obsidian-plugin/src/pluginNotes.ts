@@ -41,7 +41,7 @@ export const PLUGIN_NOTES: PluginNotes[] = [
     version: "0.1.10",
     notes: [
       {
-        title: "General improvements to the editor pop-ups",
+        title: "General improvements to the editor popups",
         body: "",
       },
       {

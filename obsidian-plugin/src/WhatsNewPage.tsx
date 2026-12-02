@@ -1,6 +1,5 @@
 // [[obsidian-plugin]], [[obsidian-plugin#What's new]]
-import { SLIDES } from "../../src/graph/whatsNewSlides";
-import { WHATS_NEW_VERSION } from "../../src/graph/helpDialogStore";
+import { SLIDES, WHATS_NEW_TITLE } from "../../src/graph/whatsNewSlides";
 import type { PluginNotes } from "./pluginNotes";
 import wordmark from "../../src/logo/solenoidwordmark.svg";
 import "./WhatsNewPage.css";
@@ -42,12 +41,12 @@ export function WhatsNewPage({ version, notes }: { version: string; notes: Plugi
         <span className="solenoid-whatsnew__wordmark" role="img" aria-label="Solenoid" style={{ WebkitMaskImage: `url("${wordmark}")`, maskImage: `url("${wordmark}")` }} />
         <p className="solenoid-whatsnew__tagline">
           The chips and table editors in your properties come from Solenoid, a node-graph alternative to Excel for data tables.
-          It reads your vault's notes and properties, so the tables you keep here can feed charts, pivots and dashboards there.
+          Solenoid reads your vault&apos;s notes and properties so your tables can drive charts, pivots, and dashboards.
         </p>
         <Links />
       </section>
       <section>
-        <div className="solenoid-whatsnew__eyebrow">What's new in Solenoid {WHATS_NEW_VERSION}</div>
+        <div className="solenoid-whatsnew__eyebrow">{WHATS_NEW_TITLE}</div>
         <div className="solenoid-whatsnew__slides">
           {SLIDES.map((s) => (
             <div key={s.title} className="solenoid-whatsnew__slide">

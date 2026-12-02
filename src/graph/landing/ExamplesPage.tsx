@@ -26,8 +26,8 @@ export default function ExamplesPage() {
               </Reveal>
               <Reveal delay={110}>
                 <p>
-                  Every graph below ships in the app. Open one to load it on your canvas and take
-                  it apart. Your own documents stay where they are.
+                  Every example below ships inside Solenoid. Open any graph to inspect and edit it
+                  on the canvas without affecting your own documents.
                 </p>
               </Reveal>
               <Reveal delay={220}>
@@ -61,7 +61,7 @@ export default function ExamplesPage() {
 
           <section className="sol-landing__strip">
             <Reveal className="sol-landing__strip-in">
-              <p>Open any of these from New from example, or start from a blank canvas.</p>
+              <p>Open any example from the Documents menu, or start from a blank canvas.</p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
                 <a className="sol-landing__cta" href="/download">Download</a>

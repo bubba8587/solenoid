@@ -37,12 +37,12 @@ export default function LandingPage() {
           <section className="sol-landing__hero">
             <div className="sol-landing__hero-copy">
               <Reveal>
-                <h1>Your workbooks, now in node-graph form.</h1>
+                <h1>Spreadsheets as a node graph.</h1>
               </Reveal>
               <Reveal delay={110}>
                 <p>
-                  Build your spreadsheets piece by piece. Each step is a card on a canvas, wired
-                  to the next, so a complex calculation stays easy to follow.
+                  Build calculations as connected cards on a canvas. Every intermediate step is
+                  visible and editable, from simple formulas to multi-table analysis.
                 </p>
               </Reveal>
               <Reveal delay={220}>
@@ -64,7 +64,7 @@ export default function LandingPage() {
             <Reveal>
               <LandingGraph />
               <p className="sol-landing__demo-note">
-                This graph is live. Try editing the input table or rotating the 3D figure.
+                This graph is live. Edit the input table, or switch tabs above to try a join and a 3D surface.
               </p>
             </Reveal>
           </section>
@@ -73,8 +73,8 @@ export default function LandingPage() {
             <Reveal>
               <h2>Typed sockets and cables</h2>
               <p className="sol-landing__lede">
-                Sockets and cables are colored by value type. Types and dimensions carry
-                through every step, so a date never passes for a number or a piece of text.
+                Every socket and cable is colored by data type and shaped by dimension. Types carry
+                through the whole graph, so dates, numbers, and text can&apos;t get mixed up by mistake.
               </p>
             </Reveal>
             <Reveal delay={100}>
@@ -84,47 +84,48 @@ export default function LandingPage() {
 
           <Feature title="Units" scene={<UnitsScene />}>
             <p>
-              Values carry real units through the math. <code>SUM(5 km, 3)</code> is{" "}
-              <code>8 km</code>, and <code>2 m × 4 m</code> makes <code>8 m²</code>.
+              Values carry physical and currency units through calculations. <code>SUM(5 km, 3)</code>{" "}
+              equals <code>8 km</code>, and <code>2 m × 4 m</code> equals <code>8 m²</code>.
             </p>
           </Feature>
 
           <Feature title="Solve for any variable" flip scene={<EquationScene />}>
             <p>
-              Write an equation once in the Equation node, with no rearranging. Fill in all
-              but one variable and it solves for the one that's left. A quadratic gives both
-              roots; any other equation with several solutions gives the one nearest zero.
+              Enter an equation once in the Equation node without rearranging it. Supply every
+              variable except one and Solenoid solves for the missing variable. Quadratics return
+              both roots; other multi-solution equations return the root closest to zero.
             </p>
           </Feature>
 
-          <Feature title="Relational verbs" scene={<VerbsScene />}>
+          <Feature title="Relational table operations" scene={<VerbsScene />}>
             <p>
-              Filter, Sort, Join, GROUPBY, Append, Distinct, Pivot and Unpivot, on Solenoid&apos;s own
-              Rust engine in the browser and on desktop alike.
+              Run Filter, Sort, Join, GROUPBY, PIVOTBY, Append, Distinct, and Unpivot directly on
+              the canvas. Both the browser and desktop apps run the same Rust engine.
             </p>
           </Feature>
 
           <Feature title="Draw your data" flip scene={<DrawScene />}>
             <p>
-              Sketch a curve or place points by hand, and the graph reads them as data.
+              Plot points or sketch a response curve directly on a card to feed custom data into
+              the rest of the graph.
             </p>
           </Feature>
 
           <Feature title="Frontmatter inputs" scene={<ObsidianScene />}>
             <p>
-              Write a Markdown note with frontmatter properties, or import one, and use each
-              property as an input in the graph.
+              Write a Markdown note with YAML frontmatter, or import one from disk, and use each
+              property as a typed input in your calculation.
             </p>
           </Feature>
 
-          <Feature title="Live documents and slideshows" flip scene={<PresenterScene />}>
+          <Feature title="Live documents and presentations" flip scene={<PresenterScene />}>
             <p>
-              Write a live document that pulls values from the graph: a number, a table,
-              a chart or a typeset equation, each updating as the data changes.
+              Write a Markdown report that embeds live numbers, tables, charts, and typeset
+              equations from the graph. Everything updates automatically when your inputs change.
             </p>
             <p>
-              Or present the canvas itself as a slideshow, the view flying from one step
-              to the next.
+              You can also step through the canvas as a slideshow, moving the camera from one
+              section of the graph to the next.
             </p>
           </Feature>
 
@@ -132,7 +133,7 @@ export default function LandingPage() {
             <Reveal>
               <h2>Excel parity</h2>
               <p className="sol-landing__lede">
-                Solenoid's functions use Excel's names, syntax and math.
+                Solenoid uses Excel&apos;s function names, syntax, and calculation rules.
               </p>
             </Reveal>
             <Reveal delay={100}>
@@ -143,7 +144,7 @@ export default function LandingPage() {
           <section className="sol-landing__strip">
             <Reveal className="sol-landing__strip-in">
               <p>
-                Free and open source. Runs in the browser, or as a desktop app on Windows and Linux.
+                Solenoid is free and open source. Use it in your browser, or download the desktop app for Windows and Linux.
               </p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="./">Open Solenoid</a>

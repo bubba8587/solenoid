@@ -25,7 +25,7 @@ export default function DownloadPage() {
                 <h1>Get Solenoid</h1>
               </Reveal>
               <Reveal delay={110}>
-                <p>Free and open source. Runs in the browser, or as a desktop app on Windows and Linux.</p>
+                <p>Solenoid is free and open source. Use it in your browser, or install the desktop app on Windows and Linux.</p>
               </Reveal>
             </div>
           </section>
@@ -34,7 +34,7 @@ export default function DownloadPage() {
             <div className="sol-get__grid">
               <Reveal className="sol-get__card">
                 <h2>In your browser</h2>
-                <p>Runs in your browser, on desktop and mobile. Nothing to install.</p>
+                <p>Run Solenoid directly in your browser on desktop or mobile, with nothing to install.</p>
                 <div className="sol-landing__actions">
                   <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
                 </div>
@@ -43,8 +43,9 @@ export default function DownloadPage() {
               <Reveal className="sol-get__card" delay={90}>
                 <h2>On your desktop</h2>
                 <p>
-                  The desktop app runs the same Rust engine as the web build, so a table gives the
-                  same answer in both. It adds the files on your disk and your Obsidian vaults.
+                  The desktop app runs the same Rust engine as the web build, so every calculation
+                  gives the same result in both. It adds direct access to local files and Obsidian
+                  vaults.
                 </p>
                 <div className="sol-landing__actions">
                   <DownloadLink primary />
@@ -55,17 +56,18 @@ export default function DownloadPage() {
 
           <section className="sol-landing__section">
             <Reveal>
-              <h2>What the desktop build adds</h2>
+              <h2>What the desktop app adds</h2>
             </Reveal>
             <Reveal delay={90}>
               <ul className="sol-get__list">
                 <li>
-                  <strong>Obsidian vaults.</strong> Point Solenoid at a vault folder to import and
-                  write notes directly to it.
+                  <strong>Obsidian vaults.</strong> Point Solenoid at a local vault folder to read
+                  notes and write properties, reports, and tasks directly.
                 </li>
                 <li>
-                  <strong>Local files.</strong> Read a CSV or Parquet file from disk and write a table
-                  back out for Excel to open.
+                  <strong>Local files.</strong> Read Excel workbooks (<code>.xlsx</code>,{" "}
+                  <code>.xlsm</code>), CSV, and Parquet files from disk, and export tables back to
+                  CSV or JSON.
                 </li>
               </ul>
             </Reveal>
@@ -77,8 +79,8 @@ export default function DownloadPage() {
             </Reveal>
             <Reveal delay={90}>
               <p className="sol-landing__lede">
-                The web build needs only Node 20 and up. The desktop build additionally needs the
-                Rust toolchain and Tauri&apos;s platform prerequisites. It builds on Windows and Linux.
+                The web build requires only Node 20 or newer. The desktop build also requires the
+                Rust toolchain and Tauri&apos;s platform prerequisites on Windows or Linux.
               </p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta" href={GITHUB_URL} target="_blank" rel="noreferrer">
@@ -90,7 +92,7 @@ export default function DownloadPage() {
 
           <section className="sol-landing__strip">
             <Reveal className="sol-landing__strip-in">
-              <p>MIT licensed. No accounts, no cloud, no telemetry.</p>
+              <p>MIT licensed, with no accounts, no cloud lock-in, and no telemetry.</p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
                 <a className="sol-landing__cta" href={HOME_HREF}>What is Solenoid?</a>

@@ -9,14 +9,14 @@ export const PROBABILITY_PACK: Pack = {
   id: "probability",
   seed: "pack-probability",
   name: "Probability",
-  description: "Probability Between, A/B Test and Bootstrap, each drawing the distribution behind its answer.",
+  description: "Probability Between, A/B Test, and Bootstrap, with inline distribution plots.",
   builtin: true,
   defaultActive: false,
   group: "Analysis",
   nodes: [
     { path: PATH, entry: {
       type: "prob-between", added: "1.6.2", label: "Probability Between",
-      description: "The chance a value lands between two numbers, shaded on the distribution's curve. Drag the handles or type the ends. Excel: `NORM.DIST` at each end, subtracted.",
+      description: "Probability that a value falls between two bounds, shaded on the distribution curve. Excel: difference of two `NORM.DIST` calls.",
       create: () => new ProbabilityBetweenNode(), parity: false,
       keywords: "probability between range interval area under curve shade normal bell tail chance odds likelihood cdf",
     } },

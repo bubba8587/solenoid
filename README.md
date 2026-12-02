@@ -1,50 +1,50 @@
 # Solenoid
 
-Solenoid is a node graph calculator visual alternative/companion to Excel. It contains all relevant Excel functions, plus many additional functions and utilities. 
+Solenoid is a visual node-graph calculator and alternative to Excel. It includes current Excel functions alongside relational table operations, first-class units, charts, and Markdown reporting.
 
 ![A solar payback graph in Solenoid: collapsed inputs feed a net-savings formula, a column chart crossing zero, the payback count and a break-even date](docs/assets/hero.png)
 
 ## Data Type Separation
 
-Solenoid distinguishes between the Numeric, String, Date, Complex, & Boolean data types and doesn't allow you to mistakenly wire a data type to a function which doesn't accept it. It also enforces a dimensionality pattern- singular values can flow into 1-D lists (CSV rows), which can flow into 2-D arrays of a uniform data type, and the reverse is blocked.
+Solenoid distinguishes Numeric, Text, Date, Complex, and Boolean values and blocks wiring a value into a function that doesn't accept its type. It also enforces dimensionality: single values widen into 1-D lists, lists widen into 2-D tables of a uniform type, and the reverse is blocked.
 
 ### Dimensionality
 
-Solenoid sockets also carry information about their dimensionality for their inputs and outputs. A value can be a Scalar, List (1-D CSV row), Matrix (2-D CSV), Frame, or Cube.
+Solenoid sockets encode dimensionality alongside data type. A value can be a Scalar, List (1-D row), Matrix (2-D grid), Frame, or Cube.
 
-The Frame object consists of uniform data-type columns with headers. The Cube object is a 3D data table where cells can themselves hold any value or dimensioned object, allowing you to nest arrays within arrays and quickly drill down to the data you need.
+A Frame is a data table of named, typed columns with headers. A Cube is a nested table where any cell can hold a scalar, list, Frame, or another Cube, letting you drill into hierarchical data without flattening it.
 
 ![A team roster Frame split into typed lists, each reduced to a result, with the Frame also nested into a Cube by one column](docs/assets/types.png)
 
 ## Unit Passthrough
 
-The Value Input and Format Controller nodes assign both a display format and units to your data. A value with an assigned unit (such as USD, radians, or square meters) is locked to that unit until transformed by some other function, so a value of 5 with the unit "meters", multiplied by 2, will become 10+"meters". 
+The Value Input and Format Controller nodes assign both a display format and a unit to numeric values. Once a value carries a unit (such as USD, radians, or square meters), that unit propagates through every calculation until explicitly converted: 5 meters multiplied by 2 becomes 10 meters.
 
 ![Road-trip legs in miles summed, divided by hours into a speed, converted to mph and km, and gallons times a dollar price](docs/assets/units.png)
 
 ## Formula Surface
 
-The Expression (1-way) and Equation (2-way) nodes allow you to input formulas for any node in typical Excel syntax. The LAMBDA node allows you to input a formula which can be re-used in various places. 
+The Expression (one-way) and Equation (two-way) nodes accept formulas in standard Excel syntax. The LAMBDA node defines a reusable formula that you can pass to array helpers like MAP, BYROW, and REDUCE or use inside computed columns.
 
 ![An Expression computing a mortgage payment with PMT, and an Equation solving the same relation backwards for the largest loan a budget allows](docs/assets/formulas.png)
 
 ## Data Operations
 
-Solenoid contains the table verb nodes for which you'd normally need to use Power Query. These operate on Frames and Cubes; table verb nodes are not accessible via the Formula input surfaces. 
+Solenoid includes relational table nodes (Filter, Sort, Join, GROUPBY, PIVOTBY, Append, Unpivot, and more) for workflows that normally require Power Query. These nodes operate on Frames and Cubes directly on the canvas rather than inside formula expressions.
 
 ![An Orders table grouped by rep, sorted and charted as a leaderboard, and pivoted into a region by product table](docs/assets/table-verbs.png)
 
 ## Form Input and Records
 
-The Frame Input node allows you to define a custom Form Input layout for inputting and browsing records with checkboxes and date pickers. The Record node lets you browse records and renders them as a Chart for re-use.
+The Frame Input node supports custom form layouts for entering and browsing records with checkboxes and date pickers. The Record node renders rows as a detail view, gallery, board, or list that you can embed in reports and dashboards.
 
 ![A reading list Frame in Form view, light theme, beside the same records in Cards view, dark theme](docs/assets/records.png)
 
 ## Document Surface
 
-- The Note node is a free-floating in-canvas markdown text box node which takes YAML frontmatter and exposes the values as output sockets. 
-- The Report node allows you to write a markdown document in Knap, Obsidian's template language: `{{ name }}` defines an input socket and renders the wired value inline with the text. You can input values, lists, tables, and even Charts directly into a markdown document for easy report generation, or wire a table into the Records socket to generate one page per row.
-- On the desktop version of the app, define an Obsidian vault folder to import and write notes directly to the vault, read a whole folder of notes as one table, and pull tasks from the TaskNotes plugin. The web version bundles a demo vault so you can try it without one.
+- The Note node is a free-floating Markdown card on the canvas. Add a YAML frontmatter block at the top to expose each key as a typed output socket.
+- The Report node renders a Markdown document using Knap, Obsidian's template language. Each `{{ name }}` tag creates an input socket and embeds the wired value (a number, list, table, or chart) inline. Wire a table into the Records input to generate one page per row.
+- On the desktop app, point Solenoid at an Obsidian vault folder to import and write notes directly, read a folder of notes as one table, and pull tasks from the TaskNotes plugin. The web version includes a demo vault so you can try these nodes without a local vault.
 
 ![A Report's Knap template beside its rendered page, with the ledger table and the bookings chart inline](docs/assets/report.png)
 
@@ -54,7 +54,7 @@ The Frame Input node allows you to define a custom Form Input layout for inputti
 
 ![The same Solenoid graph on a desktop under six looks (dark, light, Orchard, Blueprint, Neon, Dawn and Dusk), on a tablet and on a phone](docs/assets/everywhere.png)
 
-[solenoid-ngc.com](https://solenoid-ngc.com) runs in your browser, on desktop and mobile. For improved performance, you can enable the HTML-in-Canvas experimental Chrome flag and enable usage of that renderer in Settings.
+[solenoid-ngc.com](https://solenoid-ngc.com) runs in your browser on desktop and mobile. For smoother panning and zooming on large graphs in Chrome 157+, you can switch to the HTML-in-Canvas GPU renderer in Settings.
 
 ## Unsupported Features
 
@@ -63,7 +63,7 @@ The Frame Input node allows you to define a custom Form Input layout for inputti
 
 ## Desktop
 
-The desktop app (Windows and Linux) runs the same Rust engine as the web build, compiled to WebAssembly, and adds the files on your disk and your Obsidian vaults.
+The desktop app (Windows and Linux) runs the same Rust engine as the web build, compiled to WebAssembly, and adds direct access to local files (CSV, Parquet, Excel workbooks) and Obsidian vaults.
 
 ## From source
 
@@ -75,21 +75,21 @@ npm run dev          # http://localhost:1420, hot reload
 ```
 
 The **desktop build** additionally needs the [Rust toolchain](https://rustup.rs) and
-Tauri's platform prerequisites, see
+Tauri's platform prerequisites; see
 [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/). On Windows: the
 WebView2 runtime (preinstalled on Windows 11) and the MSVC C++ build tools. On Linux:
-WebKitGTK 4.1 and the build packages that page lists for your distro.
+WebKitGTK 4.1 and the build packages listed on that page for your distro.
 
 ```
 npm run tauri dev    # runs the desktop window live (starts the frontend itself)
 npm run tauri build  # production build → src-tauri/target/release/
 ```
 
-On Windows `tauri build` emits the portable `solenoid.exe` plus an installer under
-`target/release/`; on Linux, the `solenoid` binary plus an AppImage, a `.deb` and an `.rpm` (releases ship only the `.deb`).
-Add `-- --no-bundle` to build just the binary.
+On Windows, `tauri build` outputs a portable `solenoid.exe` and an installer under
+`target/release/`. On Linux, it builds the `solenoid` binary along with AppImage, `.deb`, and `.rpm` packages; GitHub releases publish the `.deb`.
+Add `-- --no-bundle` to build only the binary.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The node canvas is built on [React Flow](https://reactflow.dev) by [xyflow](https://xyflow.com); the graph model runs on [Rete.js](https://retejs.org). Full third-party credits are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT, see [LICENSE](LICENSE). The node canvas is built on [React Flow](https://reactflow.dev) by [xyflow](https://xyflow.com); the graph engine runs on `netcore-rs` (a Rust dataflow engine inspired by [Rete.js](https://retejs.org)). Full third-party credits are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

@@ -264,7 +264,7 @@ export function ObsidianScene() {
             "opened: 2026-01-15\n" +
             "---\n" +
             "Refinancing the 30-year fixed. `rate` is the monthly rate (APR / 12) and\n" +
-            "`balance` is the payoff target. Edit any figure and the payment re-solves.",
+            "`balance` is the payoff target. Edit any figure to recalculate the payment.",
         });
         const pmt = new TvmNode({ label: "Payment" });
         await addNodes(s, [note, pmt]);
@@ -293,7 +293,7 @@ export function NoteImportScene() {
             "started: 2026-07-30\n" +
             "finished: 2026-08-21\n" +
             "---\n" +
-            "Every frontmatter property is exposed as a typed value you can wire as an input.",
+            "Every frontmatter property becomes a typed output you can connect into downstream nodes.",
         });
         const disp = new DisplayNode({ label: "rating" });
         await addNodes(s, [note, disp]);

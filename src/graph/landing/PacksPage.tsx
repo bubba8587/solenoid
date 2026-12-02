@@ -28,9 +28,9 @@ export default function PacksPage() {
               </Reveal>
               <Reveal delay={110}>
                 <p>
-                  Packs add nodes and functions for a domain. Geometry and the Excel timesavers
-                  are on out of the box; turn the rest on under Settings ▸ Packs. A pack's functions
-                  also work in formulas, and its units show up in the Format Controller.
+                  Packs add specialized nodes, formula functions, and units for specific domains.
+                  Geometry, Common Excel Timesavers, and Sets &amp; Comparisons are enabled by
+                  default; enable any others under Settings ▸ Node Packs.
                 </p>
               </Reveal>
             </div>
@@ -60,7 +60,7 @@ export default function PacksPage() {
 
           <section className="sol-landing__strip">
             <Reveal className="sol-landing__strip-in">
-              <p>Turn on the packs you need under Settings ▸ Packs. The rest stay out of your way.</p>
+              <p>Enable only the packs you need under Settings ▸ Node Packs.</p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
                 <a className="sol-landing__cta" href="/examples">Examples</a>

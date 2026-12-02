@@ -3,7 +3,7 @@
   "name": "Solenoid Properties",
   "version": "0.1.12",
   "minAppVersion": "1.9.0",
-  "description": "List, Matrix, Frame and Cube property types, with Solenoid's chips and table editors.",
+  "description": "Complex, List, Matrix, Frame, and Cube property types with Solenoid's chips and table editors.",
   "author": "Solenoid",
   "authorUrl": "https://solenoid-ngc.com",
   "isDesktopOnly": false
