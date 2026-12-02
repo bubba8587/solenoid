@@ -40,6 +40,17 @@ specific item.
   unit, and SUMIFS hands on its Values column's format; the 10 left format a percent, finance results and Expressions.
   The seed comes from `scripts/gen-personal-finance-seed.cjs`; edit the generator, never the JSON.
 - **The Format Controller grew on hover** (a regression since `LazySelect`'s floor became `--lazy-min`): fixed.
+- **The dashboard seed reads as cards, not Expressions** (author: single-function Expressions are generally bad; an
+  Expression earns its place compressing much graph into one fixed step): Share of target is Arithmetic ÷, Status a
+  Comparison into IF, Latest month and Month before INDEX 2 and 1 of one TAKE of the last two months; Margin stays a
+  formula. IF now reads its slots' kinds from its saved init (a text slot reloaded as a number).
+- **A list's box is always its chip**, except an expanded Display's (author's call); a format no longer turns it to text.
+- **Report, Dashboard and HTML Page keep units** (they were stripped at the input boundary, hidden by the FCs the seeds
+  carried): a Dashboard box treats a number with a unit as a number, so it scales and counts up as one figure.
+- **A collapsed KPI** is one line in its change's color with its arrow, a step larger, as wide as its text; Slider and
+  World Clock's collapsed lines take their text's width too.
+- **Open:** `run-graph`'s headless loader should be checked against the app's load path for saved card state (it ignored
+  IF's text kinds before the constructor fix); nothing else is known to differ.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
