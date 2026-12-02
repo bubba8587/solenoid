@@ -1,4 +1,6 @@
 // [[B11]] maximalMerge
+import { isUnitCell, type UnitCell } from "../unitValue";
+import { annotationForValue, unwrapUnitCells } from "./valueDisplayFormat";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { dashboardStore } from "../dashboardStore";
@@ -49,8 +51,11 @@ import { recordFilterTarget, setRecordQuery } from "./recordNav";
  *  it scrolls. */
 export type BoxKind = "tile" | "figure" | "stack" | "flow" | "bar";
 
+/** A lone number, a unit's amount included ($697,500): a box draws it as one figure that scales to fit. */
+const isAmount = (value: unknown): value is number | UnitCell => typeof value === "number" || isUnitCell(value);
+
 export function boxKind(value: unknown): BoxKind {
-  if (value === undefined || value === null || typeof value === "number" || typeof value === "boolean" || isSolError(value)) return "tile";
+  if (value === undefined || value === null || isAmount(value) || typeof value === "boolean" || isSolError(value)) return "tile";
   if (typeof value === "string") return value.length <= 24 ? "tile" : "flow";
   if (isChartValue(value)) {
     if (value.op === "controls") return "bar";
@@ -79,8 +84,10 @@ const COUNT_MS = 900;
 
 /** A number as the box's figure, counting up to its value when it appears and from the old value to a new one,
  *  formatted every frame as the box shows it. A date never counts: the days in between mean nothing. */
-function CountUp({ nodeId, refKey, value }: { nodeId: string; refKey: string; value: number }) {
-  const ann = useRefAnnotation(nodeId, refKey);
+function CountUp({ nodeId, refKey, value: given }: { nodeId: string; refKey: string; value: number | UnitCell }) {
+  // An amount counts up in the unit it shows in, and is written with that unit.
+  const ann = annotationForValue(given, useRefAnnotation(nodeId, refKey));
+  const value = typeof given === "number" ? given : unwrapUnitCells(given, ann) as number;
   const still = prefersReducedMotion();
   const [shown, setShown] = useState(still ? value : 0);
   const from = useRef(still ? value : 0);
@@ -108,7 +115,7 @@ function CountUp({ nodeId, refKey, value }: { nodeId: string; refKey: string; va
 
 /** A box small enough to share a phone's row: a lone value, short text, or a widget figure (a KPI card or a gauge). */
 function isCompact(value: unknown): boolean {
-  if (value === undefined || value === null || typeof value === "number" || typeof value === "boolean") return true;
+  if (value === undefined || value === null || isAmount(value) || typeof value === "boolean") return true;
   if (typeof value === "string") return value.length <= 24;
   return isChartValue(value) && (value.op === "kpi" || value.op === "scale");
 }
@@ -365,7 +372,7 @@ export function DashboardOverlay() {
             ? <span className="dashboard-box__hint">—</span>
             : isSolError(value)
               ? <BoxError err={value} />
-            : typeof value === "number"
+            : isAmount(value)
               ? <CountUp nodeId={node.id} refKey={name} value={value} />
             : asCards && isFrameValue(value)
               ? <FrameCards frame={value} query={query} />
