@@ -12,6 +12,7 @@
 // Steps run in order after the load, and every node's text is printed again after them:
 //   --popup [N]          open the Nth frame chip's table (1 by default); the shot is then that popup
 //   --click <css>        click the first match
+//   --hover <css>        move the mouse onto the first match and leave it there (a :hover state, a tooltip)
 //   --click-edge <css>   click the first match 5px in from its top-left corner (a popup's overlay, outside the card)
 //   --type <css> <text>  focus the first match, select all, type the text
 //   --press <key>        press a key (Enter, Escape, Tab…) or a combo (Control+Shift+Equal)
@@ -39,6 +40,7 @@ for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--out") opt.out = argv[++i];
   else if (a === "--click") opt.steps.push({ click: argv[++i] });
+  else if (a === "--hover") opt.steps.push({ hover: argv[++i] });
   else if (a === "--click-edge") opt.steps.push({ click: argv[++i], edge: true });
   else if (a === "--rclick") opt.steps.push({ click: argv[++i], right: true });
   else if (a === "--type") opt.steps.push({ type: argv[++i], text: argv[++i] });
@@ -60,7 +62,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--popup") opt.steps.push({ popup: /^\d+$/.test(argv[i + 1] ?? "") ? Number(argv[++i]) : 1 });
   else opt.file = a;
 }
-if (!opt.file) { console.error("usage: node scripts/shot-graph.mjs <graph.json> [--out file.png] [--popup [N]] [--click css] [--click-edge css] [--type css text] [--press key] [--eval js] [--hscroll css px] [--wheel css dy] [--drag css dx dy] [--drag-hold css dx dy]… [--wait ms] [--palette name] [--light] [--setting key=value] [--full] [--size WxH] [--insets top,bottom] [--scale N]"); process.exit(2); }
+if (!opt.file) { console.error("usage: node scripts/shot-graph.mjs <graph.json> [--out file.png] [--popup [N]] [--click css] [--hover css] [--click-edge css] [--type css text] [--press key] [--eval js] [--hscroll css px] [--wheel css dy] [--drag css dx dy] [--drag-hold css dx dy]… [--wait ms] [--palette name] [--light] [--setting key=value] [--full] [--size WxH] [--insets top,bottom] [--scale N]"); process.exit(2); }
 
 // A text-form file (the AI grounding's format) is validated and read by the app's own reader first.
 const source = readFileSync(opt.file, "utf8");
@@ -146,6 +148,7 @@ try {
       const b = await el.boundingBox();
       await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
     }
+    else if (step.hover) { await page.hover(step.hover); await new Promise((r) => setTimeout(r, 400)); }
     else if (step.click) await page.click(step.click, { ...(step.edge ? { offset: { x: 5, y: 5 } } : {}), ...(step.right ? { button: "right" } : {}) });
     else if (step.type) {
       await page.click(step.type);
