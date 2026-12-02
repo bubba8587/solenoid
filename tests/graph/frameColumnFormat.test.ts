@@ -7,8 +7,10 @@ import type { Schemes } from "../../src/graph/schemes";
 import { frameFormatStore, columnFormatRow, describeAnnotation } from "../../src/graph/frameFormatStore";
 import { fmtCell } from "../../src/graph/components/FrameDisplay";
 import {
-  FrameInputNode, SortFrameNode, PickColumnsNode, ComputedColumnNode, AddIndexNode, DescribeNode,
+  FrameInputNode, SortFrameNode, PickColumnsNode, ComputedColumnNode, AddIndexNode, DescribeNode, GetColumnNode,
 } from "../../src/graph/nodes/frame";
+import { AggregateNode } from "../../src/graph/nodes/list";
+import { makeAnnotationResolver } from "../../src/graph/unitFlow";
 import {
   frameSourceToText, frameColumnsToInputText, isFrameValue,
   type FrameColumn, type FrameSource, type FrameValue,
@@ -114,6 +116,31 @@ describe("a per-column format rides the frame downstream", () => {
     const out = await collected(await chain([input, new SortFrameNode()]));
     expect(col(out, "A").format).toBeUndefined();
     expect(col(out, "B").format).toEqual(DEC3);
+  });
+});
+
+describe("Get Column carries its column's format onto the list", () => {
+  it("a number read keeps it, and a SUM of the list reads it on; a text read does not", async () => {
+    const input = new FrameInputNode({ frameText: source([{ name: "Revenue", type: "number", cells: ["42000", "45500"] }]) });
+    frameFormatStore.set(input.id, "Revenue", DEC0);
+    const get = new GetColumnNode();
+    get.stringLiterals.name = "Revenue";
+    const sum = new AggregateNode({ op: "sum" });
+    const editor = new GraphEditor<Schemes>();
+    const engine = new DataflowEngine<Schemes>();
+    editor.use(engine);
+    for (const n of [input, get, sum]) await editor.addNode(n as Schemes["Node"]);
+    await editor.addConnection(new GraphConnection(input, "frame", get, "frame") as Schemes["Connection"]);
+    await editor.addConnection(new GraphConnection(get, "values", sum, "list") as Schemes["Connection"]);
+    await engine.fetch(sum.id);
+    expect(get.cachedFormat).toEqual(DEC0);
+    const r = makeAnnotationResolver(editor as never);
+    expect(r.outAnnotation(get.id, "values")).toMatchObject({ format: "decimal", decimalDigits: 0 });
+    expect(r.outAnnotation(sum.id, "result")).toMatchObject({ format: "decimal", decimalDigits: 0 });
+    get.setReadAs("text");
+    engine.reset();
+    await engine.fetch(get.id);
+    expect(get.cachedFormat).toBeNull();
   });
 });
 
@@ -271,7 +298,7 @@ describe("a grid writes a number column's unit in its cells", () => {
     const { settingsStore } = await import("../../src/graph/settingsStore");
     const { columnUnitFromSpec } = await import("../../src/graph/unitColumn");
     const col = { name: "Cost", type: "number" as const, values: [-1234.5], unit: columnUnitFromSpec("usd")! };
-    expect(fmtCell(-1234.5, "number", undefined, cellUnitOf(col))).toBe("-$1234.5");
+    expect(fmtCell(-1234.5, "number", undefined, cellUnitOf(col))).toBe("-$1,234.5");
     expect(fmtCell(-1234.5, "number", { format: "decimal", unit: "none", decimalDigits: 0, decimalMode: "places" }, cellUnitOf(col))).toBe("-$1,235");
     const was = settingsStore.get("tablePopupCellUnits");
     settingsStore.set("tablePopupCellUnits", false);

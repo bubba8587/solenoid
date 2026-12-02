@@ -98,9 +98,6 @@ code does. Biggest first.
   where Excel's GROUPBY sorts by its row fields ascending unless told otherwise; it isn't listed in
   `tree/specs/computation/excel-divergences.md`. Found building a sales board: Region, Month groups came out South/June first, and a line per
   region zigzagged until a Sort by Month went after it. Either sort by default as Excel does, or list the divergence.
-- [ ] **A currency value with no format reads `$839795.75`**: the General style with the unit's sign, no thousands
-  commas (a KPI, a table cell). Excel turns a typed `$` into a currency format (`$#,##0.00`). Proposed: a value whose
-  unit is a currency, with no format of its own, groups its thousands. It moves how saved values display.
 
 ### Tables, notes and cubes
 - [ ] **A pivot's blank column item heads its column `null`** (a pivot whose column field has blanks: `js_string` of a null key in `col_header`, `frame_verbs.rs`); Excel heads it `(blank)`, as the Pivot view's labels already read. Renaming moves the output's column names, which a saved graph reads, so it waits (2026-11-11).

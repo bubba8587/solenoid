@@ -626,6 +626,37 @@ fn apply_format_style(n: f64, ann: &Annotation, grouping: bool, d: NumberDisplay
     }
 }
 
+fn is_auto_style(f: &str) -> bool {
+    f.is_empty() || f == "auto"
+}
+
+fn is_currency_unit(id: &str) -> bool {
+    crate::unit_catalog::fc_unit_to_unit(id).is_some_and(|u| crate::unit_dims::is_pure_currency(&u.dim))
+}
+
+/// Plain digits (`-839795.75`) with commas between their thousands; anything else (an exponent, a word) as it is.
+fn group_plain_digits(text: &str) -> String {
+    let (sign, body) = text.strip_prefix('-').map_or(("", text), |b| ("-", b));
+    let (int, frac) = body.split_once('.').map_or((body, None), |(i, f)| (i, Some(f)));
+    if int.is_empty()
+        || !int.bytes().all(|b| b.is_ascii_digit())
+        || frac.is_some_and(|f| !f.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return text.to_string();
+    }
+    let mut grouped = String::with_capacity(int.len() + int.len() / 3);
+    for (i, ch) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(ch);
+    }
+    match frac {
+        Some(f) => format!("{sign}{grouped}.{f}"),
+        None => format!("{sign}{grouped}"),
+    }
+}
+
 pub fn format_number_with_annotation(n: f64, ann: &Annotation, d: NumberDisplay) -> String {
     if !n.is_finite() {
         return number_to_string(n);
@@ -649,7 +680,11 @@ pub fn format_number_with_annotation(n: f64, ann: &Annotation, d: NumberDisplay)
     let paren = matches!(ann.negative_style.as_deref(), Some("paren" | "redparen")) && f != "custom" && n < 0.0;
     let magnitude = (if paren { -n } else { n }) / divisor;
     let grouping = if f == "decimal" || f == "integer" || f == "percent" { ann.grouping != Some(false) } else { true };
-    let formatted = format!("{}{suffix}", apply_format_style(magnitude, ann, grouping, d));
+    let mut formatted = format!("{}{suffix}", apply_format_style(magnitude, ann, grouping, d));
+    // Money with no format of its own groups its thousands, as Excel's typed `$` does: $839,795.75, never $839795.75.
+    if is_auto_style(f) && ann.grouping != Some(false) && is_currency_unit(&ann.unit) {
+        formatted = group_plain_digits(&formatted);
+    }
     let out = if ann.unit == "custom" {
         format!("{formatted}{}", ann.custom_unit.as_deref().unwrap_or(""))
     } else {
@@ -1553,5 +1588,33 @@ mod name_words_tests {
         assert_eq!(name_words("orderTotal"), ["order", "total"]);
         assert_eq!(name_words("unit_price"), ["unit", "price"]);
         assert_eq!(name_words("#"), ["#"]);
+    }
+}
+
+#[cfg(test)]
+mod currency_grouping_tests {
+    use super::{format_number_with_annotation, group_plain_digits, number_display, Annotation};
+
+    fn shown(n: f64, ann: &str) -> String {
+        let j: serde_json::Value = serde_json::from_str(ann).unwrap();
+        format_number_with_annotation(n, &Annotation::from_json(&j), number_display())
+    }
+
+    #[test]
+    fn money_with_no_format_groups_its_thousands() {
+        assert_eq!(shown(839795.75, r#"{"format":"auto","unit":"usd"}"#), "$839,795.75");
+        assert_eq!(shown(-2022322.69, r#"{"format":"auto","unit":"usd"}"#), "-$2,022,322.69");
+        assert_eq!(shown(950.0, r#"{"format":"auto","unit":"eur"}"#), "€950");
+        // A unit that isn't money, or a grouping turned off, keeps the plain digits.
+        assert_eq!(shown(839795.75, r#"{"format":"auto","unit":"km"}"#), "839795.75 km");
+        assert_eq!(shown(839795.75, r#"{"format":"auto","unit":"usd","grouping":false}"#), "$839795.75");
+    }
+
+    #[test]
+    fn grouping_leaves_what_is_not_plain_digits() {
+        assert_eq!(group_plain_digits("1234567"), "1,234,567");
+        assert_eq!(group_plain_digits("-1234.5"), "-1,234.5");
+        assert_eq!(group_plain_digits("123"), "123");
+        assert_eq!(group_plain_digits("1.2e+21"), "1.2e+21");
     }
 }

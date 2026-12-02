@@ -699,6 +699,7 @@ fn no_such_column<'a>(c: &mut Call, name: &str, has: impl Iterator<Item = &'a st
 /// Get Column's answer, beside what the card shows.
 fn values_answer(c: &mut Call, shown: V, values: V) -> Answer {
     c.show("cachedResult", shown);
+    c.show("cachedFormat", Cv::NULL);
     Ok(vec![("values".into(), Cv::from(values))])
 }
 
@@ -773,7 +774,13 @@ fn read_column(c: &mut Call, col: &Column) -> Answer {
         }
     };
     let out = if read_as == "date" { crate::date_values::wrap(&list(out)) } else { list(out) };
-    values_answer(c, out.clone(), out)
+    let answer = values_answer(c, out.clone(), out);
+    // A number or date read keeps its column's format, so the list's totals read as the column did ([[C118]]
+    // formatTravelsWithValue); text and logical reads have made the column something else.
+    if let Some(f) = col.format.as_ref().filter(|_| read_as == "number" || read_as == "date") {
+        c.show("cachedFormat", Cv::Json(Rc::new(f.clone())));
+    }
+    answer
 }
 
 fn get_column(c: &mut Call) -> Answer {

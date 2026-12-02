@@ -1,4 +1,5 @@
 // [[B17]], [[C48]]
+import type { FormatAnnotation } from "../formatAnnotationStore";
 import { GraphNode } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
 import { chartOut, adoptiveListOut } from "./shared";
@@ -1770,6 +1771,8 @@ export class GetColumnNode extends GraphNode {
   /** Read as Date's order for dates written in numbers alone. */
   dateOrder: DateOrder;
   cachedResult: (number | UnitCell | null | SolError)[] | string[] | (boolean | null | SolError)[] | null = null;
+  /** The read column's own format, carried onto the list as its values' format ([[C118]] formatTravelsWithValue). */
+  cachedFormat: FormatAnnotation | null = null;
   noWidenInputs: ReadonlySet<string> = new Set(["frame"]);
   stringLiterals: Record<string, string> = { name: "" };
   width = 200; height = 205;
@@ -1809,6 +1812,10 @@ export class GetColumnNode extends GraphNode {
   }
 
   columnPickers(): ColumnPickerSpec[] { return [{ key: "name", frameInput: "frame" }]; }
+
+  annotationFor(outKey: string): FormatAnnotation | undefined {
+    return outKey === "values" ? this.cachedFormat ?? undefined : undefined;
+  }
 
   data(inputs: Inputs) {
     return nodeOnCore(this, inputs) as { values: GetColumnValues };
