@@ -1,5 +1,5 @@
 ---
-title: "The Format Controller card goes, and the Display card gets its format control"
+title: "Remove the Format Controller card and move formatting onto Display"
 proposed_ring: C
 ask: human
 made_by: ai
@@ -10,14 +10,14 @@ parents:
 ---
 ## Decision
 
-Checked on 2026-10-29. The Value Input card already sets a value's display format and unit where the value starts. What's left is the other end and the old card: the Display card gets the same format control, and the Format Controller (the separate card you dock onto another card to format its box) goes away. Today, to format a computed result, you dock a Format Controller onto the card that makes it. After, you set the format on a Display, or on the Value Input upstream, and it carries downstream.
+Value Input already sets display formats and units at the start of a chain. This decision removes the separate Format Controller card (and its docking behavior) and adds the same format controls to Display cards. Instead of docking a Format Controller onto an intermediate card, you set units/formats on Value Input at the source or on Display at the output.
 
 ## Why
 
-You proposed this and held it until you'd lived with formats set at the source. Value Input now does that, so the remaining question is whether the Format Controller still earns its place.
+Now that Value Input sets formats and units upstream and they propagate downstream, the Format Controller may no longer justify a separate card and docking UI.
 
 ## What ratifying means
 
-- **Lean:** Your call; you held it for a reason.
-- **Ratify:** Display gets a format control, the Format Controller and its docking go, and example graphs using it are reworked.
-- **Reject:** The Format Controller stays beside Value Input's own format control.
+- **Lean:** Your call — you held this to test source-side formatting first.
+- **Ratify:** Display gains format controls, Format Controller and card docking are removed, and example graphs are updated.
+- **Reject:** Format Controller remains alongside Value Input's built-in format controls.

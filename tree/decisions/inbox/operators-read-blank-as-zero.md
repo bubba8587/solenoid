@@ -1,24 +1,24 @@
 ---
-title: "A blank in a formula comparison reads as 0 or empty text, as in Excel"
+title: "A blank in a formula comparison acts as 0 or empty text, matching Excel"
 proposed_ring: B
 ask: human
 made_by: ai
 by: Claude
 date: 2026-11-04
 parents:
-  - "[[D124]]"
-  - "[[C24]]"
+  - "[[A5]]"
+  - "[[A6]]"
 ---
 ## Decision
 
-Today a formula comparison with a blank side answers blank: with `x` blank, `x > 5`, `x = 0` and `ABOVE(x, 5)` are all blank. Excel reads the blank as 0 or empty text, so `x = 0` is TRUE and `x > 5` FALSE. The comparison functions now answer exactly as the operators do, so this one choice sets both; the cards answer blank either way.
+Currently, comparing against a blank in a formula returns blank: with `x` blank, `x > 5`, `x = 0`, and `ABOVE(x, 5)` all return blank. In Excel, blanks coerce to `0` or `""`, so `x = 0` is `TRUE` and `x > 5` is `FALSE`. Because comparison functions match operators, this choice decides both on the formula surface; comparison cards still return blank either way.
 
 ## Why
 
-The new comparison rule says the functions match the operators "as Excel's operators do (a blank reads as 0 or empty text)", but Solenoid's operators keep a blank blank, so a missing value never turns into a made-up 0. Both can't hold.
+Excel parity and keeping blanks distinct from zero directly conflict here. Turning a missing value into `0` hides missing data, while keeping blanks blank breaks standard Excel `IF(x > 5, ...)` formulas.
 
 ## What ratifying means
 
-- **Lean:** Reject: keep a blank blank in formulas, and drop the Excel parenthetical from the rule.
-- **Ratify:** every formula comparison reads a blank as 0 or empty text, so `IF(x > 5, …)` with `x` empty takes the "no" branch instead of answering blank.
-- **Reject:** formulas keep answering blank for a blank comparison, as now.
+- **Lean:** Reject — keep blanks blank in formulas and document the divergence from Excel.
+- **Ratify:** Formula comparisons coerce blanks to `0` or `""`, so `IF(x > 5, ...)` with blank `x` takes the false branch.
+- **Reject:** Formula comparisons continue returning blank when either operand is blank.
