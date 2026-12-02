@@ -278,7 +278,7 @@ The governing principle: keep types separate (a Cast crosses element families, a
 - **Outputs:**
   - `frame` = Task · BCWS · BCWP · ACWP · SV · CV · SPI · CPI · EAC · VAC · TCPI (declared `frameShape`). The money columns carry the Cost column's currency through the `...unit` copy idiom; the indices stay unitless. The card keeps its inputs' units (the per-input unit strip is off), or the currency would be gone before the computation.
   - `spi` · `cpi` · `eac` totals as scalars. Each total ratio comes from the summed components, never averaged. EAC carries the unit through `tagFrameCellUnit`.
-- Seed: `earned-value.json`. Tests: `nodes/earnedValueOps.test.ts`, `nodes/earnedValue.test.ts`.
+- Seed: `product-launch-gantt.json` (hidden with the card, `backlog.md` § Gantt, Schedule and the cards hidden until their review). Tests: `nodes/earnedValueOps.test.ts`, `nodes/earnedValue.test.ts`.
 
 ### Decision support
 
