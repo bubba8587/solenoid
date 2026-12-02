@@ -8,7 +8,7 @@ tags: [spec, documents]
 
 Serves [[C132]] workspaceTree and [[D103]] folderOnDisk. It covers what the system does and blocks, and the decision each behavior serves.
 
-**Status: planned, prototyped in the pane.** The plan and its open author calls are `../../../docs/v2.0/26-navigator-tree.md`; the page model it reads is `../../../docs/v2.0/20-pages.md`. Sections marked *(built)* describe code on `rust-port`; the rest is the contract the build follows. The node outline below the tree keeps its own spec, [[outline-panel]].
+**Status: planned, prototyped in the pane.** The plan and its open author calls are `../../../docs/v2.0/26-navigator-tree.md`; the page model it reads is `../../../docs/v2.0/20-pages.md`. Sections marked *(built)* describe built code; the rest is the contract the build follows. The node outline below the tree keeps its own spec, [[outline-panel]].
 
 ## The rows
 

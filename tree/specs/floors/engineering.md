@@ -117,7 +117,7 @@ Tests: `sourceInvariants.test.ts`: exactly one file under `src/` imports from `r
 
 ## Untrusted content
 
-**MUST:** content entering or leaving the app is made safe at the one place it crosses, so every new way in or out gets the guard. A shared `.solenoid` file can carry anything, so nothing it brings in is trusted. The seams and their guards are listed in [[reports-and-notes#What is sanitized, and where]]: rendered markdown, the webpage export, SVG, links, file links and the vault write, plus CSV formula-injection escaping on every export ([[table-popup]]). The network gate, which every fetch path asks before reaching out for a foreign document, is [[live-connections#The network gate]].
+**MUST:** content entering or leaving the app is made safe at the one place it crosses, so every new way in or out gets the guard. A shared document (a `.json` file) can carry anything, so nothing it brings in is trusted. The seams and their guards are listed in [[reports-and-notes#What is sanitized, and where]]: rendered markdown, the webpage export, SVG, links, file links and the vault write, plus CSV formula-injection escaping on every export ([[table-popup]]). The network gate, which every fetch path asks before reaching out for a foreign document, is [[live-connections#The network gate]].
 
 ## Comments
 

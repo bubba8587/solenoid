@@ -65,7 +65,7 @@ A Note and a Report are documents, not VaultBridge Nodes: they reach a vault thr
 
 **A new property's type.** When Write to Obsidian adds a property a vault has no type for, it registers the Solenoid Properties type that matches the column: a list, a matrix, a Frame, a Cube or a complex number gets its Solenoid type, and a plain number, text, date or true/false keeps Obsidian's own (`docs/node-coverage.md` § Write to Obsidian, Properties target). It assumes the plugin is installed. Obsidian's own tags, aliases and cssclasses are never retyped. In a vault without the plugin, a Solenoid type shows as unknown.
 
-`obsidianLinks.ts` builds the `obsidian://` links a card opens a note with. On the web, and whenever "Use demo vault" is on, the reads go to the read-only demo vault instead ([[live-connections#The demo vault]], [[D62]] demoVaultResolution).
+`obsidianLinks.ts` builds the `obsidian://` links a card opens a note with. With no vault configured (on the web, say) and "Use demo vault" on, the reads go to the read-only demo vault instead; the demo is a fallback and never shows beside a configured vault (`getVaultRoot`) ([[live-connections#The demo vault]], [[D62]] demoVaultResolution).
 
 ## What every VaultBridgeFx holds to
 

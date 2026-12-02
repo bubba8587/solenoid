@@ -722,7 +722,7 @@ a missing picture named on the card; a quoted inline font kept while a quoted we
 
 ## What is sanitized, and where
 
-A body arrives in shared `.solenoid` files, so no rendered body is trusted. Each guard sits at one seam ([[engineering#Untrusted content]]).
+A body arrives in shared documents (`.json` files), so no rendered body is trusted. Each guard sits at one seam ([[engineering#Untrusted content]]).
 
 | Surface | Guard |
 |---|---|

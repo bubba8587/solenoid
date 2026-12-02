@@ -28,7 +28,7 @@ flowchart TD
 - **The folder** is the Vault Folder node's Folder field, or the text cabled into its Folder socket, relative to the vault with leading and trailing slashes dropped. A blank folder reads the whole vault. A folder that resolves outside the vault is refused with `"<folder>" is not inside the vault`.
 - **The notes** are every `.md` file under the folder, down to six folders deep, with hidden files and folders (a name starting with a dot, so `.obsidian` and `.trash`) skipped, and every folder named `_types` skipped (an mdbase collection keeps its type definitions there, and they are not notes).
 - **The Filter** keeps the notes whose file name matches a pattern, ignoring case: `*` stands for any run of characters and `?` for exactly one. The pattern is matched against the whole file name including `.md`, so `2026-*` keeps `2026-03-01.md` and `2026-03-01` alone keeps nothing. A blank Filter keeps every note.
-- **Row order** is the notes' paths in alphabetical order, so a folder of daily notes named by date reads oldest first.
+- **Row order** is the notes' paths in alphabetical order (`localeCompare`, the machine's locale, not [[C59]] byteStringOrder's code order), so a folder of daily notes named by date reads oldest first.
 - A note renamed or deleted between the listing and its read is left out, with no error.
 - **Where it runs:** the desktop app, the demo vault, and the headless runner given `--vault <path>`. On the web with a real vault path the Vault Folder node shows "Reading a vault is available in the desktop app only".
 
