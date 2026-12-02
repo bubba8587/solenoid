@@ -6,11 +6,18 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
-### SESSION DIGEST (2026-12-02: an `@name` that finds no column; cloud session)
+### SESSION DIGEST (2026-12-02: an `@name` that finds no column; the plans and specs reconciled; cloud session)
 - **An unwired, untyped `@name` or `[name]` in a computed column is `#REF!` naming the column** (author-approved
   2026-12-01), never a quiet 0, so a column a filter or pivot drops can't total as zero. A bare variable still reads 0;
   the side input still grows and wiring or typing a value makes it an input (`missing_column`, `nodes/columns.rs`;
   [[computed-columns]] § Side inputs). Four ComputedColumnNode card fixtures refrozen.
+- **Planning docs reconciled**: the backlog regrouped (leaves the code breaks, one list of author calls, risks, then
+  the product areas, platforms and author-run work); `1.6-plan.md` archived; `1.7-plan.md` proposed (the board
+  release, awaiting the author's cut); `2.0-plan.md` says where its arcs stand.
+- **Every spec checked against the tree**: the stale lines fixed where the code already follows the leaf (autosave
+  writes desktop files, `#POINT!` for readings and dates, dates shown as dates in pivots and Describe, Align settles,
+  isolate off, and more); [[C100]] chartIsAValue marked unenforced (a Display of a Surface can't rotate it). What
+  waits on the author is `backlog.md` § Needs the author's call, "Where the code or a spec has moved past a leaf".
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
