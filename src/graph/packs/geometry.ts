@@ -109,7 +109,6 @@ function toDMS(n: number): string {
   return `${sign}${d}°${m}′${s}″`;
 }
 
-// Claimed by both Geometry and Timesavers; the catalog builder dedupes by `type` and records both owners.
 export const HYPOTENUSE_ENTRY: NodeCatalogEntry = {
   type: "twomath-hypot",
   label: TWO_INPUT_MATH_OP_META.hypot.label,
