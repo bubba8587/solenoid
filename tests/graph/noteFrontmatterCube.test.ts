@@ -1,4 +1,4 @@
-// [[B1]] obsidianBet, [[C68]], [[C24]] arraySemantics, [[reports-and-notes#Frontmatter becomes output sockets]], [[C68]] knapIsTheDocumentSyntax, [[frame-verbs#The Cube value]]
+// [[B1]] obsidianBet, [[C68]], [[C24]] arraySemantics, [[reports-and-notes#Frontmatter becomes output sockets]], [[C68]] knapIsTheDocumentSyntax, [[frame-model#The Cube value]]
 import { describe, it, expect } from "vitest";
 import { parseNoteFrontmatter } from "../../src/graph/noteFrontmatter";
 import { NoteNode } from "../../src/graph/nodes/annotation";

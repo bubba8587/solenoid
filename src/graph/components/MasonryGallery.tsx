@@ -1,4 +1,4 @@
-// [[chart-figures#The Record figure]]
+// [[chart-figure-catalog#The Record figure]]
 // The masonry the Record figure's Gallery and Cards and Describe's Profile pack tiles into, the Pinterest pack of
 // `masonryLayout.ts`: measured tile heights, absolute placements, tracks floored to whole pixels.
 import { useLayoutEffect, useRef, useState } from "react";

@@ -1,5 +1,5 @@
-// [[C24]] arraySemantics, [[C44]] dateSerials, [[B11]] maximalMerge, [[frame-verbs#Type inference]], [[frame-verbs#Names]],
-// [[frame-verbs#Building a Frame]], [[frame-verbs#Frame Input's source]]
+// [[C24]] arraySemantics, [[C44]] dateSerials, [[B11]] maximalMerge, [[frame-model#Type inference]], [[frame-model#Names]],
+// [[frame-model#Building a Frame]], [[frame-model#Frame Input's source]]
 import { describe, it, expect } from "vitest";
 import {
   inferColumn,

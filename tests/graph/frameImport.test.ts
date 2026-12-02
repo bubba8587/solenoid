@@ -1,4 +1,4 @@
-// [[C24]] arraySemantics, [[C44]] dateSerials, [[B11]] maximalMerge, [[frame-verbs#Type inference]], [[frame-verbs#Building a Frame]]
+// [[C24]] arraySemantics, [[C44]] dateSerials, [[B11]] maximalMerge, [[frame-model#Type inference]], [[frame-model#Building a Frame]]
 import { describe, it, expect } from "vitest";
 import { frameFromCells, frameFromRecords, frameFromColumnar, frameFromRows, formatFrameCell } from "../../src/graph/frame";
 import { jsDateToSerial } from "../../src/graph/nodes/date";

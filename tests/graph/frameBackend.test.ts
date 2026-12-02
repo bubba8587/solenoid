@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[C24]] arraySemantics, [[frame-verbs#Readers]]
+// [[C130]] rustCore, [[C24]] arraySemantics, [[frame-model#Readers]]
 import { describe, it, expect } from "vitest";
 import { readFrame, collectPreview, refWithFormats, isFrameRef } from "../../src/graph/frameBackend";
 import { isSolError } from "../../src/graph/errorValue";

@@ -1,4 +1,4 @@
-// [[B17]] typedValueModel, [[D99]] rustIsSpec, [[frame-verbs#Type inference]]
+// [[B17]] typedValueModel, [[D99]] rustIsSpec, [[frame-model#Type inference]]
 import { it, expect } from "vitest";
 import { frozen, readFrozen, sameJson } from "./coreFixtures";
 import { inferColumn, inferColumns } from "../../src/graph/frame";

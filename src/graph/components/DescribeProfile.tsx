@@ -11,7 +11,7 @@ import { TypeIcon } from "./TypeIcon";
 import { setProfileView } from "../tablePopupStore";
 import "./DescribeProfile.css";
 
-/** A tile's track: the masonry fits as many as it can between these widths ([[chart-figures#The Record figure]]). */
+/** A tile's track: the masonry fits as many as it can between these widths ([[chart-figure-catalog#The Record figure]]). */
 const TILE_TRACK = { ideal: 250, min: 200, max: 340 };
 const GAP = 10;
 /** A tile's padding and border, which its charts sit inside. */

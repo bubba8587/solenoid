@@ -1,4 +1,4 @@
-// [[C23]] calcModes, [[frame-verbs#Sketch mode and the aggregate guard]]
+// [[C23]] calcModes, [[frame-model#Sketch mode and the aggregate guard]]
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const written: string[] = [];

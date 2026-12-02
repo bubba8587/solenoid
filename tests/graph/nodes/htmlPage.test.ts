@@ -1,4 +1,4 @@
-// [[C68]] knapIsTheDocumentSyntax, [[reports-and-notes#HTML pages]], [[engineering#Untrusted content]]
+// [[C68]] knapIsTheDocumentSyntax, [[dashboards-and-html-pages#HTML pages]], [[engineering#Untrusted content]]
 import { describe, it, expect, afterEach } from "vitest";
 import { HtmlPageNode } from "../../../src/graph/nodes/htmlPage";
 import { pageParts, scopeCss, slotsFor, localAssetPath, assetRefs, withAssets, starterName, pageLink, STARTER_HTML, STARTER_CSS, PAGE_SCOPE, SLOT_ATTR } from "../../../src/graph/htmlPageText";

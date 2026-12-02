@@ -1,4 +1,4 @@
-// [[C44]] dateSerials, [[frame-verbs#Type inference]]
+// [[C44]] dateSerials, [[frame-model#Type inference]]
 import { describe, it, expect } from "vitest";
 import { isSolDate } from "../../../src/graph/dateValue";
 import { isSolError } from "../../../src/graph/errorValue";

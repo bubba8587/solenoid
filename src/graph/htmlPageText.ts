@@ -1,4 +1,4 @@
-// [[C68]] knapIsTheDocumentSyntax, [[reports-and-notes#HTML pages]], [[engineering#Untrusted content]]
+// [[C68]] knapIsTheDocumentSyntax, [[dashboards-and-html-pages#HTML pages]], [[engineering#Untrusted content]]
 // An HTML Page's text, before and after its Knap render: the page split from a whole document, its CSS scoped to the
 // page and kept from fetching, a bare tag turned into the slot a value draws in. Pure: no DOM, so the tests run headless.
 

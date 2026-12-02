@@ -1,5 +1,5 @@
 // [[C130]] rustCore, [[D99]] rustIsSpec
-// The core's frames from TypeScript ([[frame-verbs#Lazy frames]]): a lazy frame is a core value (`frame_ref.rs`) read
+// The core's frames from TypeScript ([[frame-model#Lazy frames]]): a lazy frame is a core value (`frame_ref.rs`) read
 // through the core; beside it, the cards' eager frame tools, CSV text as a frame, and the desktop's Parquet reader.
 import type { FrameValue, FrameColumn, FrameCell, FrameColType } from "./frame";
 import type { XlsxTableInfo } from "./engineWasm";

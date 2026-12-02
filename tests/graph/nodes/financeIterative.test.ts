@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[formula-language#Finance kernels]], [[formula-language#Finance]]
+// [[C17]] shareImpl, [[shared-kernels#Finance kernels]], [[formula-functions#Finance]]
 import { describe, it, expect } from "vitest";
 import { dated } from "../datedInputs";
 import { solDate } from "../../../src/graph/dateValue";

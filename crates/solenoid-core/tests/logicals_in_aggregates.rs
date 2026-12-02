@@ -1,4 +1,4 @@
-// [[D108]] aggregatesCountLogicals, [[formula-language#Statistics]]
+// [[D108]] aggregatesCountLogicals, [[formula-functions#Statistics]]
 //! The leaf's worked table of TRUE and FALSE in the aggregates, with `x = 1, 6, 7`.
 
 use solenoid_core::eval::{formula, Env};

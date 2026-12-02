@@ -30,7 +30,7 @@ flowchart LR
 ## What a record holds
 
 - **File naming and family grouping:** Each function has one file at `fixtures/functions/<NAME>.json`, where `<NAME>` matches the formula spelling (such as `STDEV.S.json`). Every non-refused name in the core call table (`data/call_traits.json`) and every pack function gets a record. A function's family matches the top-level Add menu group of its Function Reference node (so TEXT and VALUE belong to Output and LEFT belongs to Text); functions without a node belong to "Formula only". Work proceeds per family: one workbook and one review per family.
-- **Cube format:** Each record file is Cube Input JSON (an array of objects) so Cube Input and the Cube popup load it directly without custom parsing ([[frame-verbs#Frames and Cubes]]). Columns remain untyped and all recorded results are stored as text so no column asserts a single type across heterogeneous cells.
+- **Cube format:** Each record file is Cube Input JSON (an array of objects) so Cube Input and the Cube popup load it directly without custom parsing ([[frame-model#Frames and Cubes]]). Columns remain untyped and all recorded results are stored as text so no column asserts a single type across heterogeneous cells.
 - **Group rows:** Each top-level row represents a group of cases with four keys:
   - `group`: Display name shown in the Function Reference (for example, "ignore_empty: empty slot" or "Examples").
   - `axis`: What the group varies — `examples` (cases harvested from tests or workbooks), `argument` (one argument swept across the edge grid), `mode` (one setting-argument value such as XMATCH's `match_mode` of -1), or `pair` (two interacting arguments authored by hand).
@@ -191,5 +191,5 @@ A record is ready once it contains zero `unexplained` and zero `gap` verdicts. C
 ## Where the old content goes
 
 - Hand-written Excel parity cases (`excel_doc_sweep.rs`, `excel_examples.rs`, `excelChecked.test.ts`, and Excel-checked portions of finance, rounding, date, and distribution tests) migrate into function records, leaving only non-case tests in those files.
-- Per-function notes in [[formula-language#Function notes]] and [[excel-divergences]] migrate into cited record cases, while those specs retain family-wide rules and mechanisms.
+- Per-function notes in [[formula-functions]] and [[excel-divergences]] migrate into cited record cases, while those specs retain family-wide rules and mechanisms.
 - Whenever two legacy sources disagree on a function's result, the conflict becomes a record case settled by Excel or a Solenoid ruling, and the losing assertion is deleted.

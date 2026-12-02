@@ -1,4 +1,4 @@
-// [[C58]] tableInputRawText, [[D99]] rustIsSpec, [[formula-language#Date kernels]]
+// [[C58]] tableInputRawText, [[D99]] rustIsSpec, [[shared-kernels#Date kernels]]
 // Text a typed date input reads, against the core's frozen answers.
 import { it, expect } from "vitest";
 import { frozen, sameJson } from "./coreFixtures";

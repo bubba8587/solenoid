@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[C10]] socketLattice, [[frame-verbs#Nulls, errors and non-finite numbers]], [[frame-verbs#filter and filterMulti]],
+// [[C130]] rustCore, [[C10]] socketLattice, [[frame-model#Nulls, errors and non-finite numbers]], [[frame-verbs#filter and filterMulti]],
 // [[frame-verbs#groupBy]], [[frame-verbs#pivot]], [[frame-verbs#replaceValues]], [[frame-verbs#Nest and Unnest]], [[frame-verbs#Frame tidies]]
 import { describe, it, expect } from "vitest";
 import { sortByColumn, distinctRows, filterRows, filterRowsMulti, groupByFrame, unpivotFrame, pivotFrame, nestFrame, unnestCube, splitColumn, addIndexColumn, fillBlanks, replaceValues, mergeColumns, promoteHeaders, demoteHeaders, dropBlankRows, sliceRows } from "./coreVerbs";

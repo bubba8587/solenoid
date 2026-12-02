@@ -1,4 +1,4 @@
-// [[C118]] formatTravelsWithValue, [[unit-flow#A Frame's per-column format rides the value]], [[frame-verbs#Units and formats]]
+// [[C118]] formatTravelsWithValue, [[unit-flow#A Frame's per-column format rides the value]], [[frame-model#Units and formats]]
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { GraphEditor } from "../../src/graph/graphEditor";
 import { GraphConnection, GraphNode } from "../../src/graph/graphModel";

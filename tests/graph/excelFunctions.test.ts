@@ -1,4 +1,4 @@
-// [[B16]] oneFormulaSurface, [[C17]] shareImpl, [[formula-language#Lexical grammar]], [[formula-language#The registry]], [[formula-language#Broadcast]], [[formula-language#Scalar operators]], [[formula-language#Logic and choice]], [[formula-language#Math]], [[formula-language#Dates and times]], [[formula-language#Statistics]], [[formula-language#Finance]], [[formula-language#Lookup and reference]]
+// [[B16]] oneFormulaSurface, [[C17]] shareImpl, [[formula-language#Lexical grammar]], [[formula-language#The registry]], [[formula-language#Broadcast]], [[formula-language#Scalar operators]], [[formula-functions#Logic and choice]], [[formula-functions#Math]], [[formula-functions#Dates and times]], [[formula-functions#Statistics]], [[formula-functions#Finance]], [[formula-functions#Lookup and reference]]
 import { solDate, isSolDate, type SolDate } from "../../src/graph/dateValue";
 import { describe, it, expect } from "vitest";
 import { formulaFunctionNames } from "../../src/graph/excelFunctions";

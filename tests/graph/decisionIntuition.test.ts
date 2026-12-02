@@ -1,4 +1,4 @@
-// [[B17]] typedValueModel, [[frame-verbs#Decision Matrix and Decision Sensitivity]], [[frame-verbs#Choice Ladder]]
+// [[B17]] typedValueModel, [[frame-analysis-verbs#Decision Matrix and Decision Sensitivity]], [[frame-analysis-verbs#Choice Ladder]]
 import { describe, it, expect } from "vitest";
 import { type DecisionNormalize } from "../../src/graph/frameOps";
 import { decisionMatrix, decisionCube, flipPoints, resolveDecisionWeights, decisionCriteria, relateFramesToCube, relateCubeToFrame } from "./coreVerbs";

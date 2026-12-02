@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[formula-language#Shared kernels]]
+// [[C17]] shareImpl, [[shared-kernels]]
 import { isSolDate, solDate } from "../../src/graph/dateValue";
 import { describe, it, expect } from "vitest";
 import { NODE_EXCEL } from "../../src/graph/nodeExcel";

@@ -1,4 +1,4 @@
-// [[C10]] socketLattice, [[frame-verbs#Frames and Cubes]]
+// [[C10]] socketLattice, [[frame-model#Frames and Cubes]]
 import { describe, it, expect } from "vitest";
 import { WindowNode, GroupByFrameNode, ChartNode, AddColumnNode, PickColumnsNode } from "../../src/graph/nodeClasses";
 import { throughBoundary } from "./boundaryKit";

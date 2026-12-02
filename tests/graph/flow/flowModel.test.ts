@@ -1,4 +1,4 @@
-// [[A1]], [[B3]], [[react-flow-surface-contract#The flow model]], [[react-flow-surface-contract#Groups are sub-flows]], [[react-flow-surface-contract#Isolate]]
+// [[A1]], [[B3]], [[react-flow-surface-contract#The flow model]], [[react-flow-surface-contract#Groups are sub-flows]], [[canvas-interactions#Isolate]]
 import { describe, it, expect } from "vitest";
 import { buildModel, toFlowNodes, toFlowEdges, toFlowPosition, fromFlowPosition, nodeClassName } from "../../../src/graph/flow/flowModel";
 import { isolateStore } from "../../../src/graph/isolateStore";

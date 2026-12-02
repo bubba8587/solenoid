@@ -1,4 +1,4 @@
-// [[B17]] typedValueModel, [[frame-verbs#Decision Matrix and Decision Sensitivity]]
+// [[B17]] typedValueModel, [[frame-analysis-verbs#Decision Matrix and Decision Sensitivity]]
 import { describe, it, expect } from "vitest";
 import { decisionMatrix, decisionCriteria, decisionSensitivity, flipPoints, decisionCube, relateFramesToCube, relateCubeToFrame } from "./coreVerbs";
 import { DecisionSensitivityNode } from "../../src/graph/nodeClasses";

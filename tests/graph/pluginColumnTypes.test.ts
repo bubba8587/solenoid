@@ -1,4 +1,4 @@
-// [[obsidian-plugin]], [[C67]] mdbaseCeiling, [[frame-verbs#The Cube value]], [[obsidian-plugin#The app reads the picks]]
+// [[obsidian-plugin]], [[C67]] mdbaseCeiling, [[frame-model#The Cube value]], [[obsidian-plugin#The app reads the picks]]
 import { describe, it, expect } from "vitest";
 import { parsePluginColumnTypes, parsePluginNestedTables } from "../../src/graph/pluginColumnTypes";
 

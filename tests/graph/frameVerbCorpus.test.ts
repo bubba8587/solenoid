@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[C10]] socketLattice, [[frame-verbs#The corpus]]
+// [[C130]] rustCore, [[C10]] socketLattice, [[frame-model#The corpus]]
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";

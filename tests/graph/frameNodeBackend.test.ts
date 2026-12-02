@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[C24]] arraySemantics, [[C23]] calcModes, [[frame-verbs#Readers]], [[frame-verbs#Sketch mode and the aggregate guard]]
+// [[C130]] rustCore, [[C24]] arraySemantics, [[C23]] calcModes, [[frame-model#Readers]], [[frame-model#Sketch mode and the aggregate guard]]
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFrame, collectPreview } from "../../src/graph/frameBackend";
 import { planned, SKETCH_SAMPLE_ROWS } from "./frameRefKit";

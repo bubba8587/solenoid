@@ -220,10 +220,10 @@ export const plan: Omit<Plan, "family" | "functions" | "sources"> = {
     "tree/specs/computation/formula-language.md:901": { why: "names the tests that pin it; their cases moved" },
     "tree/specs/computation/formula-language.md:1114": { why: "the lookup equality kernel; EXACT's cases are its own" },
     "tree/specs/computation/formula-language.md:1378": { cases: [
-      { fn: "TEXTAFTER", formula: 'TEXTAFTER("no delimiter here", "@")', truth: "rule", expect: "blank:", cite: "[[formula-language#Text kernels]]" },
-      { fn: "TEXTBEFORE", formula: 'TEXTBEFORE(t, "c")', env: ['t=text:"a-b-C-d"'], truth: "rule", expect: "blank:", cite: "[[formula-language#Text kernels]]" },
-      { fn: "TEXTAFTER", formula: 'TEXTAFTER(t, "-", 4)', env: ['t=text:"a-b-C-d"'], truth: "rule", expect: "blank:", cite: "[[formula-language#Text kernels]]" },
-      { fn: "TEXTAFTER", formula: 'TEXTAFTER("abc", "")', truth: "rule", expect: "blank:", cite: "[[formula-language#Text kernels]]" },
+      { fn: "TEXTAFTER", formula: 'TEXTAFTER("no delimiter here", "@")', truth: "rule", expect: "blank:", cite: "[[shared-kernels#Text kernels]]" },
+      { fn: "TEXTBEFORE", formula: 'TEXTBEFORE(t, "c")', env: ['t=text:"a-b-C-d"'], truth: "rule", expect: "blank:", cite: "[[shared-kernels#Text kernels]]" },
+      { fn: "TEXTAFTER", formula: 'TEXTAFTER(t, "-", 4)', env: ['t=text:"a-b-C-d"'], truth: "rule", expect: "blank:", cite: "[[shared-kernels#Text kernels]]" },
+      { fn: "TEXTAFTER", formula: 'TEXTAFTER("abc", "")', truth: "rule", expect: "blank:", cite: "[[shared-kernels#Text kernels]]" },
       { fn: "TEXTAFTER", formula: 'TEXTAFTER("a-b-c", "-", 1, 0, 1)' },
     ] },
     "tree/specs/computation/formula-language.md:1379": { cases: [

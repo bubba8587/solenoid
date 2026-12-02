@@ -144,7 +144,7 @@ export class NoteNode extends GraphNode {
   collapsed: boolean;
   fieldTypes: Record<string, FrontmatterFieldType>;
   columnPicks: PluginColumnTypes = {};
-  /** This note's nested-table picks, per property ([[frame-verbs#The Cube value]]). */
+  /** This note's nested-table picks, per property ([[frame-model#The Cube value]]). */
   nestedPicks: Readonly<Record<string, NestedTables>> = {};
 
   private _renderBody = "";

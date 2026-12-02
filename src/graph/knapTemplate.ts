@@ -167,7 +167,7 @@ export async function renderKnap(body: string, variables: Record<string, unknown
 const ESCAPE = "sol_html_text";
 const htmlEngine = createEngine({ filters: { ...standardFilters, [ESCAPE]: (v: string) => escapeHtmlText(v) } });
 
-/** Knap for an HTML page ([[reports-and-notes#HTML pages]]): what each tag prints is escaped after its own filters ran,
+/** Knap for an HTML page ([[dashboards-and-html-pages#HTML pages]]): what each tag prints is escaped after its own filters ran,
  *  so a value reads as the text it is, never as markup. A tag naming nothing known stays as written. */
 export async function renderKnapHtml(body: string, variables: Record<string, unknown>): Promise<KnapRender> {
   if (!hasKnapSyntax(body)) return { output: body, errors: [] };

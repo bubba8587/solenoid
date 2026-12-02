@@ -1,4 +1,4 @@
-// [[reports-and-notes#HTML pages]], [[engineering#Untrusted content]]
+// [[dashboards-and-html-pages#HTML pages]], [[engineering#Untrusted content]]
 // An HTML Page shown full screen: its body sanitized, its CSS scoped to the page, and each bare tag's value drawn in
 // place, a figure as a Dashboard box.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";

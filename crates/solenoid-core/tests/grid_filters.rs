@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[formula-language#Shared kernels]]
+// [[C17]] shareImpl, [[shared-kernels]]
 //! The smoothing, convolution and integration functions on a grid, through the formula path: a grid reaches the body
 //! whole, an empty slot reads its declared value, and text where a number belongs is refused.
 

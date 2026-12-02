@@ -1237,7 +1237,7 @@ fn chart(c: &mut Call) -> Answer {
     let mut v = V::Null;
     let mut refused_names: Option<V> = None;
     let mut value_unit: Option<String> = None;
-    // A date has no height: plotted by position it would draw its serial ([[C137]] datesNeverSerials), refused until a chart draws a date axis for values ([[chart-figures#Chart]] chartDatesHeld).
+    // A date has no height: plotted by position it would draw its serial ([[C137]] datesNeverSerials), refused until a chart draws a date axis for values ([[chart-figure-catalog#Chart]] chartDatesHeld).
     let lone_dates = match &raw {
         Cv::V(v @ (V::List(_) | V::Date(_))) => crate::date_values::holds_date(v),
         Cv::Frame(f) => f.columns.len() == 1 && f.columns[0].ty == FrameColType::Date,

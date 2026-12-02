@@ -1,4 +1,4 @@
-// [[B17]] typedValueModel, [[C48]] appendLadder, [[C24]] arraySemantics, [[frame-verbs#Allocator]]
+// [[B17]] typedValueModel, [[C48]] appendLadder, [[C24]] arraySemantics, [[frame-analysis-verbs#Allocator]]
 import { describe, it, expect } from "vitest";
 import { AllocatorNode } from "../../../src/graph/nodes/frame";
 import { type FrameValue, type FrameColumn, frameFromInputText } from "../../../src/graph/frame";

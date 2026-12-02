@@ -1,4 +1,4 @@
-// [[A1]], [[B3]], [[C25]], [[react-flow-surface-contract#Deleting a selection]]
+// [[A1]], [[B3]], [[C25]], [[canvas-interactions#Deleting a selection]]
 import type { View } from "../../src/graph/view";
 import { describe, it, expect } from "vitest";
 import { GraphEditor } from "../../src/graph/graphEditor";

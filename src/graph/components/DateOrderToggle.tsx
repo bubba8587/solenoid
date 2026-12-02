@@ -1,4 +1,4 @@
-// [[B19]] spreadsheetHabits, [[frame-verbs#Type inference]]
+// [[B19]] spreadsheetHabits, [[frame-model#Type inference]]
 import { SegToggle } from "./SegToggle";
 import { useNodeField } from "./nodeKit";
 import { DATE_ORDER_OPTIONS, type DateOrder } from "../dateOrder";

@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[D99]] rustIsSpec, [[frame-verbs#FrameRef]]
+// [[C130]] rustCore, [[D99]] rustIsSpec, [[frame-model#FrameRef]]
 import { describe, it, expect } from "vitest";
 import { GraphNode } from "../../src/graph/graphModel";
 import { throughBoundary } from "./boundaryKit";

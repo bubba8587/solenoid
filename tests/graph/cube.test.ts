@@ -1,4 +1,4 @@
-// [[C24]] arraySemantics, [[C44]] dateSerials, [[C25]] firstClassUnits, [[frame-verbs#The Cube value]], [[frame-verbs#Units and formats]]
+// [[C24]] arraySemantics, [[C44]] dateSerials, [[C25]] firstClassUnits, [[frame-model#The Cube value]], [[frame-model#Units and formats]]
 import { describe, it, expect } from "vitest";
 import {
   isCubeValue,

@@ -1,4 +1,4 @@
-// [[reports-and-notes#HTML pages]], [[B19]] spreadsheetHabits
+// [[dashboards-and-html-pages#HTML pages]], [[B19]] spreadsheetHabits
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { HtmlPageNode as HtmlPageNodeType } from "../nodeClasses";
 import { NodeShell, type NodeProps } from "./nodeKit";

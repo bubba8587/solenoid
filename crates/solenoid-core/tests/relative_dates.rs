@@ -1,4 +1,4 @@
-// [[C44]] dateSerials, [[formula-language#Date kernels]]
+// [[C44]] dateSerials, [[shared-kernels#Date kernels]]
 //! Relative date phrases as a date Value Input reads them, natively in UTC from Wednesday 2026-11-04 at 15:00.
 
 use solenoid_core::relative_date::{is_relative, relative_date};

@@ -1,4 +1,4 @@
-// [[B11]] maximalMerge, [[reports-and-notes#A box]]
+// [[B11]] maximalMerge, [[dashboards-and-html-pages#A box]]
 // A Dashboard box's Filter: which values carry one, and a table's rows narrowed over the whole table.
 import { describe, it, expect } from "vitest";
 import { boxFilterKind, filterFrameRows, boxFilterCount } from "../../src/graph/components/boxFilter";

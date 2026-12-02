@@ -1,5 +1,5 @@
 // [[C100]] chartIsAValue: moving and resizing a Dashboard's boxes in place, on the live board
-// ([[reports-and-notes#Dashboards]] § Arranging the board).
+// ([[dashboards-and-html-pages#Dashboards]] § Arranging the board).
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   boardNames, heightOwner, isSnapped, locate, moveBox, nodeAt, setHeight, setShare, setWeights, MIN_BOX_H,

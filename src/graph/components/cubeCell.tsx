@@ -23,7 +23,7 @@ import { WebImage } from "./WebImage";
 import { isWebUrl } from "../webUrl";
 
 /** A text cell holding a picture ([[engineering#Untrusted content]]): a web one waits for the network grant ([[B18]]
- *  safeToShare); a sparkline paints in the active palette ([[formula-language#Lists]]). */
+ *  safeToShare); a sparkline paints in the active palette ([[formula-functions#Lists]]). */
 export function CellImage({ src, className = "sol-cell-img", alt = "" }: { src: string; className?: string; alt?: string }): ReactNode {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   if (isWebUrl(src)) return <WebImage className={className} src={src} alt={alt} />;

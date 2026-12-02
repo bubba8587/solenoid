@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[C24]] arraySemantics, [[C44]] dateSerials, [[frame-verbs#Readers]]
+// [[C130]] rustCore, [[C24]] arraySemantics, [[C44]] dateSerials, [[frame-model#Readers]]
 import { describe, it, expect } from "vitest";
 import { coreStore } from "./coreStore";
 import type { FrameValue } from "../../src/graph/frame";

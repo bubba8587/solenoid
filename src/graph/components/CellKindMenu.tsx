@@ -1,4 +1,4 @@
-// [[frame-verbs#The Cube value]]
+// [[frame-model#The Cube value]]
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHangUnder } from "./columnHeadControls";

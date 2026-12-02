@@ -1,4 +1,4 @@
-// [[C24]] arraySemantics, [[C44]] dateSerials, [[C10]] socketLattice, [[frame-verbs#Nest Join]], [[frame-verbs#The Cube value]]
+// [[C24]] arraySemantics, [[C44]] dateSerials, [[C10]] socketLattice, [[frame-model#Nest Join]], [[frame-model#The Cube value]]
 import { describe, it, expect } from "vitest";
 import {
   buildFrame, isCubeValue, isFrameValue, cubeDepth, cubeRowCount, frameRowCount,

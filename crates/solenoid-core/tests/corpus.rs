@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[frame-verbs#The corpus]]
+// [[C130]] rustCore, [[frame-model#The corpus]]
 //! The frame-verb corpus (`fixtures/frame-verbs`), natively.
 
 use std::fs;

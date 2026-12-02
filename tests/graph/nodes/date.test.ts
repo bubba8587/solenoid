@@ -1,4 +1,4 @@
-// [[C44]] dateSerials, [[B11]] maximalMerge, [[formula-language#Date kernels]]
+// [[C44]] dateSerials, [[B11]] maximalMerge, [[shared-kernels#Date kernels]]
 import { solDate, type SolDate } from "../../../src/graph/dateValue";
 import { describe, it, expect, afterEach } from "vitest";
 import { AT_ONCE_MS } from "../timing";

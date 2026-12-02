@@ -1,4 +1,4 @@
-// [[reports-and-notes#HTML pages]] (module-singleton store, storeKit)
+// [[dashboards-and-html-pages#HTML pages]] (module-singleton store, storeKit)
 import { createNotifier } from "./storeKit";
 import { registerNodeForget, registerNodeForgetAll } from "./nodeStoreRegistry";
 import { isGraphRebuilding } from "./process";

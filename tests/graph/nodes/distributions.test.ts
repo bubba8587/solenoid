@@ -1,4 +1,4 @@
-// [[B11]] maximalMerge, [[formula-language#Numeric kernels]], [[formula-language#Distribution table]]
+// [[B11]] maximalMerge, [[shared-kernels#Numeric kernels]], [[shared-kernels#Distribution table]]
 import { describe, it, expect } from "vitest";
 import { DistributionsNode, formAfterSwitch } from "../../../src/graph/nodes/distribution";
 import { compileEvaluator } from "../../../src/graph/excelFormula";

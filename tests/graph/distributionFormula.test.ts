@@ -1,4 +1,4 @@
-// [[B11]] maximalMerge, [[A1]] visualGraphCalculator, [[C17]] shareImpl, [[formula-language#Statistics]], [[formula-language#Distribution table]]
+// [[B11]] maximalMerge, [[A1]] visualGraphCalculator, [[C17]] shareImpl, [[formula-functions#Statistics]], [[shared-kernels#Distribution table]]
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { DistributionsNode } from "../../src/graph/nodes/distribution";

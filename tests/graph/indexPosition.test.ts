@@ -1,4 +1,4 @@
-// [[D85]] columnsStayColumns, [[formula-language#Lists, columns and tables]], [[formula-language#Index access]]
+// [[D85]] columnsStayColumns, [[formula-language#Lists, columns and tables]], [[shared-kernels#Index access]]
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { ListIndexNode } from "../../src/graph/nodes/list";

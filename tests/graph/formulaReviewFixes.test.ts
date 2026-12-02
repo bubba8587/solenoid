@@ -1,4 +1,4 @@
-// [[B16]] oneFormulaSurface, [[formula-language#The dispatch ladder]], [[formula-language#Whole-list natives]], [[formula-language#Range functions]], [[formula-language#Statistics]], [[formula-language#Lists]], [[formula-language#Text]]
+// [[B16]] oneFormulaSurface, [[formula-language#The dispatch ladder]], [[formula-language#Whole-list natives]], [[formula-language#Range functions]], [[formula-functions#Statistics]], [[formula-functions#Lists]], [[formula-functions#Text]]
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { isSolError } from "../../src/graph/errorValue";

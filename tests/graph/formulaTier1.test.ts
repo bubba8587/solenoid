@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[B16]] oneFormulaSurface, [[formula-language#Blocked and wrong-surface names]], [[formula-language#Shared kernels]]
+// [[C17]] shareImpl, [[B16]] oneFormulaSurface, [[formula-language#Blocked and wrong-surface names]], [[shared-kernels]]
 import { solDate } from "../../src/graph/dateValue";
 import { describe, it, expect } from "vitest";
 import { isFunctionName, formulaFunctionNames, LEGACY_ALIASES, POSITION_NAMES, NODE_SURFACE_NAMES, ELIMINATED_FUNCTIONS } from "../../src/graph/excelFunctions";

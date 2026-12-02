@@ -1,5 +1,5 @@
 // [[save-format#A save loses nothing quietly]], [[C10]] socketLattice, [[conduit-lane-faces#Rotation]], [[conduit-lane-faces#Lane count and expansion]],
-// [[conduit-lane-faces#The toolbar]], [[react-flow-surface-contract#Deleting a selection]]
+// [[conduit-lane-faces#The toolbar]], [[canvas-interactions#Deleting a selection]]
 import { describe, it, expect } from "vitest";
 import { ConduitNode, conduitGhostSpecs, conduitLaneOf, conduitSeqTaken } from "../../../src/graph/nodes/conduit";
 

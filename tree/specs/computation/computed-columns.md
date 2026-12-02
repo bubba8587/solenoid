@@ -165,8 +165,8 @@ Tests:
 
 ## Fx columns in Cube Input
 
-- **Storage:** A Cube Input formula column is stored as a `{ name, expr }` entry in the node's column list ([[frame-verbs#The Cube value]], Cube Input's source). It stores no cells of its own, and any raw records carrying its key are ignored.
-- **Reading:** Formulas read the Cube through `cube_row_table` after typed columns are parsed by their declared types ([[frame-verbs#The Cube value]]), so expressions like `SPARKLINE(@history)` draw each row's typed list and rows may return lists (matching the Computed Column node's Cube rules).
+- **Storage:** A Cube Input formula column is stored as a `{ name, expr }` entry in the node's column list ([[frame-model#The Cube value]], Cube Input's source). It stores no cells of its own, and any raw records carrying its key are ignored.
+- **Reading:** Formulas read the Cube through `cube_row_table` after typed columns are parsed by their declared types ([[frame-model#The Cube value]]), so expressions like `SPARKLINE(@history)` draw each row's typed list and rows may return lists (matching the Computed Column node's Cube rules).
 - **Dependency order and cycles:** Columns order by their referenced variables and `@` reads just as in Frame Input. Any columns remaining unfilled when no progress is possible (including self-referential columns) fill with `#REF!` "Circular computed columns: A → B".
 - **No side inputs:** Cube Input accepts no wired inputs, so any unresolved name returns `#REF!` "No column "x"", and Cube Input has no LAMBDA inputs.
 - **Blank and invalid formulas:** An Fx column with an empty formula produces blank cells; a formula that fails to parse fills the column with `#VALUE!` "The formula does not parse".

@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[equation-solver#Which cards are relations]], [[formula-language#Finance kernels]]
+// [[C17]] shareImpl, [[equation-solver#Which cards are relations]], [[shared-kernels#Finance kernels]]
 import { solDate } from "../../../src/graph/dateValue";
 import { dated } from "../datedInputs";
 import { describe, it, expect } from "vitest";

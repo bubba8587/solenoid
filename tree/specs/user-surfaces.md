@@ -35,7 +35,7 @@ flowchart TD
 | Main canvas | Users build and run the graph by placing nodes, wiring cables, and reading results on cards. | Opening a document | Switching documents | [[react-flow-surface-contract]], [[layout-chrome]] |
 | Composite inner canvas | Users build the subgraph inside a Composite node using the same canvas surface. | Edit contents on a Composite node's card or its context menu | Clicking a breadcrumb level, or pressing Escape to step up one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
 | Report overlay | Users write a Report node's Knap template and read its rendered document, or read a Note node. | The Document chip on a Report or Note node | Pressing Escape, clicking the close button, or clicking the backdrop | [[reports-and-notes#The overlay]] |
-| Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[reports-and-notes#Dashboards]] |
+| Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[dashboards-and-html-pages#Dashboards]] |
 | Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or a Display node's expand button | Pressing Escape, clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
 
 ## What covers what
@@ -75,7 +75,7 @@ flowchart LR
 
 - A number takes its display format from a Format Controller on every surface, and no surface adds a competing format of its own ([[format-model]], [[C118]] formatTravelsWithValue). The documented exceptions still apply: a Constant card and chart axis ticks keep their own formatting rules, and a source card such as Value Input sets its own value format.
 - A chart retains its interactive controls on every surface: a Record pages on a Display node, in a Dashboard box, and in the chart popup alike, and a Choice Ladder accepts actions on both a Display node and a Dashboard box ([[chart-figures#Surfaces and sizing]]).
-- An error displays its code and message on every surface. When an error's origin is known, both a Report's card and a Dashboard box offer a link that flies to the producing node ([[error-values]], [[reports-and-notes#A box]]).
+- An error displays its code and message on every surface. When an error's origin is known, both a Report's card and a Dashboard box offer a link that flies to the producing node ([[error-values]], [[dashboards-and-html-pages#A box]]).
 
 ## The main canvas
 
@@ -122,7 +122,7 @@ flowchart LR
 Two full-window surfaces present graph results for reading and layout. Both cover the canvas region beneath the Header and render wired values through the same shared value renderer ([[reports-and-notes#On-screen rendering of the span]]).
 
 - **Report overlay:** The Report overlay opens from the Document chip on a Report or Note node. On a Report node, it provides a source pane for the Knap template alongside a live preview pane rendered against the latest values (side by side on wide screens, or as Draft and Preview tabs on narrow screens), and it can dock to the right of the canvas so the graph remains visible while editing. On a Note node, the overlay opens as a read-only view; when a Records object is wired into a Report node, the preview pages through one rendered document per record ([[reports-and-notes#The overlay]], [[reports-and-notes#What an author types]]).
-- **Dashboard board:** The Dashboard board opens from Open Dashboard on a Dashboard node's card. It arranges the node's wired inputs into a grid of boxes defined with the Record figure's layout grammar, scaling numbers as hero figures, fitting charts to their boxes, and scrolling Frames or documents inside their boxes. Any box can expand to fill the board, Edit Layout rearranges the grid, and narrow screens stack boxes in reading order ([[reports-and-notes#Dashboards]]).
+- **Dashboard board:** The Dashboard board opens from Open Dashboard on a Dashboard node's card. It arranges the node's wired inputs into a grid of boxes defined with the Record figure's layout grammar, scaling numbers as hero figures, fitting charts to their boxes, and scrolling Frames or documents inside their boxes. Any box can expand to fill the board, Edit Layout rearranges the grid, and narrow screens stack boxes in reading order ([[dashboards-and-html-pages#Dashboards]]).
 - **Exporting documents:** Rendered documents can also leave Solenoid: Write to Obsidian saves a document into a vault note, and webpage export saves it as a standalone page ([[reports-and-notes#Write to Obsidian]], [[reports-and-notes#Webpage export]]).
 
 ```mermaid

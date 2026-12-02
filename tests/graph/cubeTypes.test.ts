@@ -1,4 +1,4 @@
-// [[C10]] socketLattice, [[frame-verbs#The Cube value]]
+// [[C10]] socketLattice, [[frame-model#The Cube value]]
 import { describe, it, expect } from "vitest";
 import { readNestedTables, typesAt, isFrameAt, withFrame, withNestedType, renameNestedColumn, dropNestedColumn, dropNestedUnder, tableKey } from "../../src/graph/cubeTypes";
 

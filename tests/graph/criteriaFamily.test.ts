@@ -1,4 +1,4 @@
-// [[C45]] excelComparisons, [[C24]] arraySemantics, [[B11]] maximalMerge, [[D123]] typedCriteria, [[formula-language#Criteria]]
+// [[C45]] excelComparisons, [[C24]] arraySemantics, [[B11]] maximalMerge, [[D123]] typedCriteria, [[formula-functions#Criteria]]
 import { describe, it, expect } from "vitest";
 import { solDate } from "../../src/graph/dateValue";
 import type { FrameValue } from "../../src/graph/frame";

@@ -1,4 +1,4 @@
-// [[reports-and-notes#HTML pages]], [[A1]] visualGraphCalculator
+// [[dashboards-and-html-pages#HTML pages]], [[A1]] visualGraphCalculator
 // The covers a Contents page shows: each HTML Page in a seed, opened in the running app with the cards of its group, its
 // top in the light theme, as pages/images/thumbs/<page>.webp in the demo vault. Run after a page changes; needs the dev
 // server (`node scripts/dev-up.mjs`).

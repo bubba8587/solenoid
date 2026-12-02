@@ -1,4 +1,4 @@
-// [[B11]] maximalMerge, [[reports-and-notes#A box]]
+// [[B11]] maximalMerge, [[dashboards-and-html-pages#A box]]
 // A Dashboard box's Filter: the one its value's popup carries, narrowing the box the way the popup narrows the view. A
 // table's rows hold every word (`cardMatches`, the Table popup's test), read from the whole table, not its preview; a
 // Pivot and a Profile narrow themselves; a Gantt keeps its matching tasks (`ganttMatching`); a Record or Cards figure

@@ -1,4 +1,4 @@
-// [[C44]] dateSerials, [[formula-language#Date kernels]]
+// [[C44]] dateSerials, [[shared-kernels#Date kernels]]
 import { solDate, type SolDate } from "../../../src/graph/dateValue";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { parseDate, parseDateToSerial, isRelativeDateText } from "../../../src/graph/nodes/dateSerial";

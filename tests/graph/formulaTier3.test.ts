@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[B16]] oneFormulaSurface, [[C51]] formulaNaming, [[C26]] opArgDistinct, [[formula-language#Lists]], [[formula-language#Derived names are unique]], [[formula-language#Whole-list natives]], [[formula-language#Blocked and wrong-surface names]], [[formula-language#List kernels]]
+// [[C17]] shareImpl, [[B16]] oneFormulaSurface, [[C51]] formulaNaming, [[C26]] opArgDistinct, [[formula-functions#Lists]], [[formula-language#Derived names are unique]], [[formula-language#Whole-list natives]], [[formula-language#Blocked and wrong-surface names]], [[shared-kernels#List kernels]]
 import { isSolError } from "../../src/graph/errorValue";
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";

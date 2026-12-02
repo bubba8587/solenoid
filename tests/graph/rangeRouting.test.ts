@@ -1,4 +1,4 @@
-// [[C17]], [[B16]] oneFormulaSurface, [[C24]] arraySemantics, [[engineering#Lists of names are generated]], [[C17]] shareImpl, [[formula-language#Argument routing]], [[formula-language#Range functions]], [[formula-language#Statistics]]
+// [[C17]], [[B16]] oneFormulaSurface, [[C24]] arraySemantics, [[engineering#Lists of names are generated]], [[C17]] shareImpl, [[formula-language#Argument routing]], [[formula-language#Range functions]], [[formula-functions#Statistics]]
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { isRange } from "./callTraits";

@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[frame-verbs#Reading Parquet]]
+// [[C130]] rustCore, [[frame-model#Reading Parquet]]
 //! A Parquet file read as the frame Local File gives.
 use std::sync::Arc;
 

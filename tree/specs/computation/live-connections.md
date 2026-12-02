@@ -141,7 +141,7 @@ Serves [[vault-read#Which notes are read]]. Solenoid bundles a read-only demo va
 ## Dates and column types of a file
 
 - **CSV date order:** Local File's Dates toggle (`dateOrder`: Auto, MDY, DMY, YMD) controls how numeric-only dates in CSV files are parsed (`csvToFrame(text, order)`, `frame_columnar`, and `infer_text_column_ordered` in `csv.rs`).
-  - In Auto mode, a column infers Date only for ISO dates ([[C44]] dateSerials, [[frame-verbs#Type inference]]).
+  - In Auto mode, a column infers Date only for ISO dates ([[C44]] dateSerials, [[frame-model#Type inference]]).
   - Under an explicit order, columns whose cells parse in that order (such as `1/2/26` under MDY) also infer Date with the same stray-cell tolerance as numeric columns, while columns that fail the order (such as `3/15/26` under DMY) remain Text rather than partially converting.
   - `dateOrder` is part of the cache key, so changing it re-reads the file (or every file in a pattern). File previews always parse in Auto mode.
 - **Column retyping from the Table popup:** Local File's output opens in the Table popup with live header type buttons (`onRetypeColumn`, cycling Number / Text / Date / Boolean just like Frame Input; [[table-popup]]).

@@ -1,4 +1,4 @@
-// [[B11]] maximalMerge, [[formula-language#Finance kernels]]
+// [[B11]] maximalMerge, [[shared-kernels#Finance kernels]]
 import { describe, it, expect } from "vitest";
 import { dated } from "../datedInputs";
 import { solDate } from "../../../src/graph/dateValue";

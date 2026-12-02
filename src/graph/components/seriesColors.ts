@@ -14,7 +14,7 @@ export const SERIES_SLOTS: PaletteSlot[] = [
 
 // recharts writes colors as SVG attributes, where CSS var() doesn't resolve.
 /** Where a figure draws, for the styling it reads: an HTML Page's slot, so the page's CSS variables (its colors,
- *  `--chart-1`…, `--chart-font-scale`) reach the charts in it ([[reports-and-notes#HTML pages]]); none reads the app's. */
+ *  `--chart-1`…, `--chart-font-scale`) reach the charts in it ([[dashboards-and-html-pages#HTML pages]]); none reads the app's. */
 export const FigureScope = createContext<Element | null>(null);
 
 /** The series colors in order: a scope's `--chart-1`, `--chart-2`… where it sets them, else the palette's. */

@@ -55,7 +55,7 @@ export interface WaterfallPayload {
   names: string[];
   values: (number | null)[];
   total: boolean;
-  /** A span the scale takes in, so small multiples share one ([[chart-figures#Chart]] facet). */
+  /** A span the scale takes in, so small multiples share one ([[chart-figure-catalog#Chart]] facet). */
   range?: [number, number];
 }
 export interface CandlePayload {

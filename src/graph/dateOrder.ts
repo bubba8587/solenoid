@@ -1,4 +1,4 @@
-// [[C44]] dateSerials, [[frame-verbs#Type inference]]
+// [[C44]] dateSerials, [[frame-model#Type inference]]
 /** Which number is the month in a date of numbers alone (`1/2/26`): blank reads it as DATEVALUE does, `#AMBIGUOUS!` when
  *  both could be; the others say which, a two-digit year read as DATEVALUE reads it. The core reads it (`DateOrder`). */
 export type DateOrder = "" | "MDY" | "DMY" | "YMD";

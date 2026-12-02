@@ -1,4 +1,4 @@
-// [[A1]] visualGraphCalculator, [[C44]] dateSerials, [[react-flow-surface-contract#The canvas keyboard]]
+// [[A1]] visualGraphCalculator, [[C44]] dateSerials, [[canvas-interactions#The canvas keyboard]]
 import { describe, it, expect, afterEach } from "vitest";
 import { modalOwnsKeyboard, markIfUnderModal, keyUnderModal, MODAL_SELECTOR } from "../../src/graph/modalGuard";
 import { paletteStore } from "../../src/graph/paletteStore";

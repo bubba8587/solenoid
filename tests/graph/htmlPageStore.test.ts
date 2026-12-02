@@ -1,4 +1,4 @@
-// [[reports-and-notes#HTML pages]], [[C68]] knapIsTheDocumentSyntax
+// [[dashboards-and-html-pages#HTML pages]], [[C68]] knapIsTheDocumentSyntax
 import { describe, it, expect, afterEach } from "vitest";
 import { htmlPageStore } from "../../src/graph/htmlPageStore";
 

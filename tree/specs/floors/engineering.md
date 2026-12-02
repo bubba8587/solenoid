@@ -149,7 +149,7 @@ One exception applies in the opposite direction: typed inputs arrive at nodes as
 
 ### Drawing stops at the screen
 
-**MUST:** Views convert and draw only what fits on screen. The engine's preview slices its rows before converting them (`preview_of`); cards scan only the columns they draw; chart series denser than screen pixels emit only points that change the rendered picture; and figures with thousands of points stretch their last bitmap during a resize drag and redraw once resizing settles ([[chart-figures#The recharts figures]]). Undo and save structures share unchanged data instead of copying it (such as undo history's per-node strings, [[react-flow-surface-contract#Undo history]]).
+**MUST:** Views convert and draw only what fits on screen. The engine's preview slices its rows before converting them (`preview_of`); cards scan only the columns they draw; chart series denser than screen pixels emit only points that change the rendered picture; and figures with thousands of points stretch their last bitmap during a resize drag and redraw once resizing settles ([[chart-figure-catalog#The recharts figures]]). Undo and save structures share unchanged data instead of copying it (such as undo history's per-node strings, [[canvas-interactions#Undo history]]).
 
 ### No spread of a collection into a call
 

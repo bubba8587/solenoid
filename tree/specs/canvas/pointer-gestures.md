@@ -163,7 +163,7 @@ Canvas locking combines CSS and React Flow props, applied consistently across bo
 - The surface sets `nodesDraggable`, `nodesConnectable`, and `elementsSelectable` to `!locked`.
 - The Add menu cannot open while locked—via the `A` key, the menu bar, pane right-click, or a dropped cable—and `[` / `]` rotation and `Ctrl+Shift+G` are blocked alongside the other edit keys listed in the surface contract's lock gate.
 
-Both surfaces must keep `.solenoid-canvas--locked` so a locked drill-in cannot leave fields or sockets editable. Keyboard lock rules are specified in [[react-flow-surface-contract#The canvas keyboard]], and view-only context menus in [[react-flow-surface-contract#Context menus]].
+Both surfaces must keep `.solenoid-canvas--locked` so a locked drill-in cannot leave fields or sockets editable. Keyboard lock rules are specified in [[canvas-interactions#The canvas keyboard]], and view-only context menus in [[canvas-interactions#Context menus]].
 
 Per-group position locking is finer-grained: `toFlowNodes` emits `draggable: false` for a group with `lockedPosition` (a per-node setting overrides board-wide `nodesDraggable`), and `syncTopology` compares `draggable` so toggling the lock re-projects the node. Resize grips remain active on locked groups because they use a custom grip rather than React Flow node dragging.
 

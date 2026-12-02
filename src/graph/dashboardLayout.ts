@@ -1,4 +1,4 @@
-// [[C100]] chartIsAValue: a Dashboard's layout ([[reports-and-notes#Dashboards]]). A board is a tree of groups. A group
+// [[C100]] chartIsAValue: a Dashboard's layout ([[dashboards-and-html-pages#Dashboards]]). A board is a tree of groups. A group
 // lays its items side by side (a row) or stacked (a column), snapped or loose. Snapped side by side, items share their
 // top and bottom edges, so one height, and keep their own widths; snapped stacked, they share their left and right
 // edges, so one width, and keep their own heights. Loose, each item sizes on its own and, unsized, fills its place.

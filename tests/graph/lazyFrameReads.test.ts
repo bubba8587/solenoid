@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[frame-verbs#Who receives a ref]], [[frame-verbs#Sketch mode and the aggregate guard]]
+// [[C130]] rustCore, [[frame-model#Who receives a ref]], [[frame-model#Sketch mode and the aggregate guard]]
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { readFrame } from "../../src/graph/frameBackend";
 import { planned, SKETCH_SAMPLE_ROWS } from "./frameRefKit";

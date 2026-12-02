@@ -1,4 +1,4 @@
-// [[C17]] shareImpl, [[formula-language#Signal and forecasting kernels]]
+// [[C17]] shareImpl, [[shared-kernels#Signal and forecasting kernels]]
 import { describe, it, expect } from "vitest";
 import { coreFunction } from "../coreFunction";
 

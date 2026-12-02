@@ -1,4 +1,4 @@
-// [[C10]] socketLattice, [[frame-verbs#The Cube value]]
+// [[C10]] socketLattice, [[frame-model#The Cube value]]
 import { describe, it, expect, afterEach } from "vitest";
 import { cubePopup, gridPosOf } from "../../src/graph/cubePopupStore";
 

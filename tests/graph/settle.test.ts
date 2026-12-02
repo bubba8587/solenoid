@@ -1,4 +1,4 @@
-// [[B17]] typedValueModel, [[C48]] appendLadder, [[frame-verbs#Group Cost Settle]]
+// [[B17]] typedValueModel, [[C48]] appendLadder, [[frame-analysis-verbs#Group Cost Settle]]
 import { describe, it, expect } from "vitest";
 import { SettleNode, type SettleSplit } from "../../src/graph/nodes/frame";
 import { recordsToCube, type CubeValue, type FrameValue } from "../../src/graph/frame";

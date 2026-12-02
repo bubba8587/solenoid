@@ -25,15 +25,20 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 | `../tree/specs/computation/compute-pass.md` | the recompute pass, calc modes, the per-node wrappers and arrival coercion | `graphCompute.ts`, `process.ts`, `passSession.ts`, `nodeBoundary.ts`, `listLiterals.ts`, `nodeRegistry.ts`, `crates/solenoid-graph/src/boundary.rs` |
 | `../tree/specs/computation/controls.md` | Controls: a filter bar built in a popup, its panel a figure a pick on a Dashboard drives | `backend_verbs.rs` (`controls`), `ControlsNode`, `ControlsPopup.tsx`, `ControlsView.tsx`, `controlsNav.ts` |
 | `../tree/specs/computation/edit-frame.md` | Edit Frame: cells of a computed table changed by hand, each kept as an edit found by its row's key | `nodes/edit_frame.rs`, `EditFrameNode`, `editFramePopup.ts` |
-| `../tree/specs/computation/formula-language.md` | the formula grammar, operators, name resolution, dispatch, broadcasting, LAMBDA, Expression | `excelFormula.ts`, `excelFunctions.ts`, `formulaSignatures.ts` |
+| `../tree/specs/computation/formula-language.md` | the formula grammar, operators, name resolution, dispatch, broadcasting, LAMBDA, Expression, parity measurement | `excelFormula.ts`, `excelFunctions.ts`, `formulaSignatures.ts` |
+| `../tree/specs/computation/formula-functions.md` | per-function formula behavior notes across logic, math, text, dates, statistics, finance, lookup, lists, matrices, and criteria | `crates/solenoid-core/src/excel_functions.rs`, `fns_*.rs` |
+| `../tree/specs/computation/shared-kernels.md` | Rust kernels shared between formula functions and card nodes (list, statistics, numeric, distribution, finance, date, text, matrix, signal, unit conversion, index) | `crates/solenoid-core/src/fns_*.rs`, `crates/solenoid-core/src/nodes/` |
 | `../tree/specs/computation/excel-divergences.md` | where Solenoid answers otherwise than Excel, and where it answers as Excel where Formula.js did not, and why | `crates/solenoid-core/src/excel_functions.rs`, `fns_*.rs` |
-| `../tree/specs/computation/function-records.md` | one record per function: its cases, Excel's answers beside Solenoid's, the edge grid, the Excel round trip, readiness | `fixtures/functions/` (not built yet) |
+| `../tree/specs/computation/function-records.md` | one record per function: its cases, Excel's answers beside Solenoid's, the edge grid, the Excel round trip, readiness | `fixtures/functions/`, `scripts/function-records/`, `functionRecords.ts` |
 | `../tree/specs/computation/computed-columns.md` | per-row formulas on a Frame: Fx columns and the Computed Column node | `crates/solenoid-core/src/nodes/columns.rs`, `nodes/frame.ts` |
 | `../tree/specs/computation/graph-core.md` | the dataflow engine and the graph walks on netcore-rs, in the one wasm module with the core: hosting the JS nodes, calling the cards on the core directly, errors and `Cancelled`, traps | `crates/solenoid-graph/`, `dataflowEngine.ts`, `engineWasm.ts` |
 | `../tree/specs/computation/rust-core.md` | the Rust core in wasm: the port rule, what it carries, why nothing falls back, the rebase routine | `crates/solenoid-core/`, `engineWasm.ts`, `frameBackend.ts` |
-| `../tree/specs/computation/frame-verbs.md` | the Frame value, lazy frames, the backend seam, every relational verb | `frame.ts`, `frameOps.ts`, `frameBackend.ts`, `crates/solenoid-core/src/frame_verbs.rs` |
+| `../tree/specs/computation/frame-model.md` | the Frame and Cube data models, CSV/Parquet ingestion, type inference, lazy FrameRefs, and the frame store | `frame.ts`, `frameBackend.ts`, `cubeTypes.ts`, `crates/solenoid-core/src/frame_backend.rs`, `crates/solenoid-parquet` |
+| `../tree/specs/computation/frame-verbs.md` | shared verb rules, static shape, core relational and reshaping verb contracts, and eager Frame/Cube verbs | `frameOps.ts`, `frameBackend.ts`, `crates/solenoid-core/src/frame_verbs.rs` |
+| `../tree/specs/computation/frame-analysis-verbs.md` | analytical, optimization, scheduling, and decision-modeling verbs on Frames and Cubes (Reconcile, Decision Matrix, Choice Ladder, Solver, Earned Value, Describe, etc.) | `nodes/ladderOps.ts`, `crates/solenoid-core/src/nodes/backend_verbs.rs`, `crates/solenoid-core/src/nodes/frames.rs` |
 | `../tree/specs/computation/composite-nodes.md` | composite nodes: ports, run modes, the heavy-mode hold, loops, save and load | `nodes/composite.ts`, `components/CompositeNode.tsx` |
-| `../tree/specs/computation/chart-figures.md` | the values on the `chart` socket, the figure nodes, the options string, rendering | `nodes/visual.ts`, `nodes/chartOptions.ts`, `chartRender.tsx` |
+| `../tree/specs/computation/chart-figures.md` | the values on the `chart` socket, the options string, render dispatch, surfaces and sizing, Format Controller styling, and errors | `chartValue.ts`, `nodes/chartOptions.ts`, `chartRender.tsx` |
+| `../tree/specs/computation/chart-figure-catalog.md` | per-figure node contracts (Chart, XY plots, Heatmap, Record, US Map, Mermaid, etc.) and Recharts, CSS/Canvas, and Mermaid renderers | `nodes/visual.ts`, `chartView.tsx`, `chartCanvasViews.tsx`, `chartCards.tsx` |
 | `../tree/specs/computation/schedule-and-gantt.md` | the tasks cube, the Schedule and Gantt nodes, plan import, the Gantt figure, dates and precision | `nodes/schedule.ts`, `nodes/gantt.ts`, `crates/solenoid-core/src/nodes/sched.rs`, `crates/solenoid-schedule`, `crates/solenoid-core/src/plan_files.rs`, `planImport.ts`, `packages/gantt-layout`, `packages/gantt-react` |
 | `../tree/specs/computation/equation-solver.md` | solving a relation for any one variable | `nodes/equation.ts`, `crates/solenoid-core/src/nodes/formula.rs` |
 | `../tree/specs/computation/probability-pack.md` | the Probability pack: Probability Between, A/B Test, Bootstrap | `nodes/probability.ts`, `packs/probability.ts`, `crates/solenoid-core/src/nodes/probability.rs`, `components/probabilityPlot.tsx` |
@@ -61,7 +66,8 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 |---|---|---|
 | `../tree/specs/documents/save-format.md` | the saved document, the text form, loading | `persistence.ts`, `textForm.ts`, `graphValidate.ts` |
 | `../tree/specs/documents/table-popup.md` | the Table popup: modes, editing, write-back, the Form view, copy and export | `components/TablePopup.tsx`, `tablePopupStore.ts` |
-| `../tree/specs/documents/reports-and-notes.md` | Notes, Reports, Dashboards and Knap: the body syntax, the shared value renderer, mail merge, vault writes, export, the Dashboard's layout, board, boxes and edit mode | `knapTemplate.ts`, `templateValue.ts`, `nodes/report.ts`, `nodes/annotation.ts`, `nodes/dashboard.ts`, `DashboardOverlay.tsx`, `inlineRefDisplay.tsx` |
+| `../tree/specs/documents/reports-and-notes.md` | Notes, Reports, and Knap: the body syntax, the shared value renderer, mail merge, vault writes, webpage export, and sanitization | `knapTemplate.ts`, `templateValue.ts`, `nodes/report.ts`, `nodes/annotation.ts`, `inlineRefDisplay.tsx` |
+| `../tree/specs/documents/dashboards-and-html-pages.md` | Dashboards (layout, board, boxes, filters, edit mode) and data-bound HTML Page nodes | `nodes/dashboard.ts`, `DashboardOverlay.tsx`, `dashboardLayout.ts`, `HtmlPageNode.tsx`, `HtmlPageOverlay.tsx` |
 | `../tree/specs/documents/addressable-model.md` | node names and name-addressed references | `nodeNameStore.ts`, `nodeNaming.ts` |
 | `../tree/specs/documents/per-doc-autosave-persistence.md` | per-document autosave slots | `documentStore.ts` |
 | `../tree/specs/documents/workspace-tree.md` | the Navigator's tree of folders, documents and pages (planned; prototyped in the pane) | `WorkspaceTree.tsx` |
@@ -73,7 +79,8 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 
 | Spec | Subsystem | Main code |
 |---|---|---|
-| `../tree/specs/canvas/react-flow-surface-contract.md` | what React Flow owns, sub-flows, cables, sockets, overlays, ghost cables | `flow/*` |
+| `../tree/specs/canvas/react-flow-surface-contract.md` | what React Flow owns, sub-flows, cables, sockets, overlays, ghost cables, and drag/load performance | `flow/*` |
+| `../tree/specs/canvas/canvas-interactions.md` | canvas selection, context menus, keyboard shortcuts, deletion, copy and paste, Format Controller docking, isolate mode, and undo history | `flow/selectionMirror.ts`, `flow/flowHistory.ts`, `graphDelta.ts`, `isolate.ts`, `canvasActions.ts` |
 | `../tree/specs/canvas/pointer-gestures.md` | pinch, pan, drag and their priority (with `tree/specs/canvas/touch-gestures.md`) | `pointerGesture.ts`, `flow/flowPinch.ts`, `flow/flowTouchPan.ts` |
 | `../tree/specs/canvas/html-in-canvas.md` | the HTML-in-Canvas gesture layer | `htmlCanvasRenderer.ts`, `HtmlCanvasLayer.tsx` |
 | `../tree/specs/canvas/cable-rendering-knobs.md` | cable shapes, ribbons and the walk router | `cablePaths.ts`, `flow/FlowCableEdge.tsx` |

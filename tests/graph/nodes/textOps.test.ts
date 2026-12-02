@@ -1,4 +1,4 @@
-// [[C24]] arraySemantics, [[formula-language#Text kernels]]
+// [[C24]] arraySemantics, [[shared-kernels#Text kernels]]
 import { describe, it, expect } from "vitest";
 import { coreFunction } from "../coreFunction";
 import { compileEvaluator } from "../../../src/graph/excelFormula";

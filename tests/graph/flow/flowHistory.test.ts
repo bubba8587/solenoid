@@ -1,4 +1,4 @@
-// [[A1]] visualGraphCalculator, [[react-flow-surface-contract#Undo history]]
+// [[A1]] visualGraphCalculator, [[canvas-interactions#Undo history]]
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { SavedGraph } from "../../../src/graph/persistence";
 

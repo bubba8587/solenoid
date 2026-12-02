@@ -1,4 +1,4 @@
-// [[C15]] matricesInFormulas, [[C17]] shareImpl, [[formula-language#Matrices and dynamic arrays]], [[formula-language#The dispatch ladder]], [[formula-language#Whole-list natives]], [[formula-language#Lists, columns and tables]], [[formula-language#Blocked and wrong-surface names]], [[formula-language#Statistics]]
+// [[C15]] matricesInFormulas, [[C17]] shareImpl, [[formula-functions#Matrices and dynamic arrays]], [[formula-language#The dispatch ladder]], [[formula-language#Whole-list natives]], [[formula-language#Lists, columns and tables]], [[formula-language#Blocked and wrong-surface names]], [[formula-functions#Statistics]]
 import { describe, it, expect } from "vitest";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { callTraits } from "./callTraits";

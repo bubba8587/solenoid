@@ -158,7 +158,7 @@ Then one Type Settle and FC reconcile, then one pass over the union of targets. 
 runs inside a "remote" scope so its own changes don't echo back out.
 
 **Shipped for undo (2026-11-12): `graphDelta.ts`.** `diffGraphs` (pure) and `applyGraphDelta` now carry undo and
-redo ([[react-flow-surface-contract#Undo history]]), keyed by card name, with a read-back that falls back to a whole
+redo ([[canvas-interactions#Undo history]]), keyed by card name, with a read-back that falls back to a whole
 load on any miss. `graphDelta.test.ts` is the property test above over every shipped example and two kinds of step,
 answers included. The hot-field row shipped too (`IN_PLACE`: the inline fields, titles, input values, table text, group
 members, set on the live card). What the room still needs from it: keying by `sid` instead of name.

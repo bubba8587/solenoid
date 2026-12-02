@@ -1,4 +1,4 @@
-// [[C24]] arraySemantics, [[value-semantics#Propagation, by context]], [[value-semantics#Boundaries and bridges]], [[frame-verbs#Type inference]]
+// [[C24]] arraySemantics, [[value-semantics#Propagation, by context]], [[value-semantics#Boundaries and bridges]], [[frame-model#Type inference]]
 import { describe, it, expect } from "vitest";
 import { coerceLogical } from "../../src/graph/valueKinds";
 
