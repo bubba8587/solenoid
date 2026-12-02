@@ -184,6 +184,8 @@ code does. Biggest first.
   the table, but the optimize seed's staffing chart runs its axis 0 to 1. Chart-wide: an axis would take its column's
   format where every series on it shares one.
 
+- [ ] **The US Map has no fit-to-pins view**: a regional data set draws small on the whole country. Its Chart Builder
+  target waits on the inbox item `chart-builder-offers-what-draws`.
 ### Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
 Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item lands as Chart Builder options and a spec line in `tree/specs/computation/chart-figures.md`.
 - [ ] **Stacking:** streamgraph (`silhouette`, `wiggle`); `BarStack`. (Stacked and 100% stacked Column, Bar and Area landed: the `stacked` option.)
@@ -287,6 +289,8 @@ verified in the desktop app against the demo vault. Landed ledger: the bundle's 
 - [ ] **Import Obsidian Note: every property as one Cube** (author 2026-11-09, for 1.7): an option that answers the note's properties as a single Cube, a column per property, in place of a socket each, to simplify the card.
 - [ ] **Solenoid Properties: a unit on a Frame column** (author 2026-11-16, blocked on § Units and formatting, a column's format options): the editor's column type pick also takes a unit, built-in or custom, saved with the column types in `data.json` (`columnTypes`), and Vault Folder and Import Obsidian Note read it as the column's unit, so a `cost` column arrives in USD without a Convert ([[C25]] firstClassUnits). The plugin only stores and shows the tag; nothing computes there.
 - [ ] **Plugin chips easy to tap on a phone**: a chip is 15 px tall in Obsidian's 41 px phone row. Keep the small look and give it a taller tap area (the `md` size overpowers a property row, `../tree/specs/integrations/obsidian-plugin.md`).
+- [ ] **The plugin lets a cell's web image load** (`networkAllowed()` is true there, a vault note never being foreign),
+  where the plugin's README says it makes no network access. Say so in the README, or gate images as the app does.
 - [ ] **The body as data, what's left** (built 2026-11-10 as Vault Folder's Tasks, Tables, Fields and Backlinks boxes; `tree/specs/integrations/vault-read.md` § The body as data): the boxes are off by default so no saved graph's Cube changed, and whether Tasks should be on for a new card is the author's call; Import Obsidian Note gives one note's tasks and tables as outputs whenever the note has them (its inline fields are not read yet); Write to Obsidian's Tasks target ticks an item back by its `path`, `line` and `done` (built 2026-11-10), on Run only, and Edit Frame is where a person ticks them by hand first (built 2026-11-10, `tree/specs/computation/edit-frame.md`); writing a completion date beside the mark is not built (the author's call: should a tick write the Tasks plugin's `✅ YYYY-MM-DD`?), nor an example graph chaining Vault Folder, Edit Frame and the Tasks write; a task's own extra inline fields (`[effort:: 3]`) stay in its text.
 - [ ] **`whatsnew` video (plugin 0.1.5, approved 2026-09-28) to `assets/video/`** on the author's word: re-render with
   `DEMO_FPS=60`, recording `wn-cards` in its own run after the rest (`demo-video` skill).
@@ -351,6 +355,8 @@ Schedule. Each comes back once its review is done.
   (`pack-architecture.md` § Physical constants). Add the op (with Earth's mass and standard gravity's neighbors) or
   decide geodesy constants are a separate card.
 - [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
+- [ ] **Common random numbers in the service-territory runs**: a seeded draw per run, so two assignments are compared
+  on the same incidents rather than on fresh ones.
 - [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
 
 ## Canvas and chrome (author 2026-09-07: "not top priority")

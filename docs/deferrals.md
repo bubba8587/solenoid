@@ -17,7 +17,8 @@ the decision tree (`dte.md`).
 - **Feature/value copy doc** for landing/marketing — author will initiate; ranked candidate
   copy lines per feature, author ranks value.
 - **Table/cube popup virtualization for wide EDITABLE frames** (author 2026-08-30: "don't
-  really care" — parked; `archive/1.4-plan.md` B9 HOLD). Read-only cells already render plain text
+  really care" — parked; `archive/1.4-plan.md` B9 HOLD). Since then the `tan` branch virtualizes the popup's rows with
+  TanStack Virtual, waiting on upstream (`backlog.md` § Performance); the notes below stay for the editable case. Read-only cells already render plain text
   (~50% off every read-only popup, landed 2026-08-24; `scripts/table-popup-probe.mjs` has the
   measurements). The open call is Path A (keep the `<table>`, window the `<tr>`s ourselves,
   ~60 lines) vs Path B (div-grid rewrite on `react-window` — settled: react-window CANNOT wrap
@@ -88,9 +89,6 @@ the decision tree (`dte.md`).
   FRED keyless / Alpha Vantage keyed). Stays Excel STOCKHISTORY scope — no crypto/FX/
   real-time/options/fundamentals (FX itself is the widget-node call, `archive/1.4-plan.md` C1).
   Reopen on a user ask. (`archive/1.4-plan.md` C3 HOLD.)
-- **Lazy handles, the ruled-out tail** (Slicer went lazy 7c34d874; plan doc deleted): Rust
-  store as `LazyFrame` plans (would make an intermediate flush free but breaks the eager-
-  independent-frames drop rule) and `WireOp::pivot` — both out-of-scope separate calls.
 - **Distribution accuracy widening** — representative-point validation only today; widen if
   accuracy is ever in doubt.
 - **Pack variant-switch reconciles the socket set** — a variant dropdown would add/remove
@@ -113,26 +111,13 @@ the decision tree (`dte.md`).
 - **Group-by-into-nesting / a top-edge "grid" Build Cube** — considered-and-dropped ideas
   the cube doc keeps on the table; add only on demand.
 - **Two-axis board (swimlanes)** — Airtable's kanban lacks it; a differentiator if the board
-  ever grows. HOLD until 1.4's grouped gallery (B1) proves the lane machinery.
+  ever grows. The one-axis lanes landed (a Record Board's `lanes` and `wrap`, 2026-12-01); a second axis reopens on a
+  real board that needs it.
 
-- **Blend / mix to a spec** — Allocator-family (2026-09-04 domain sweep, parked). Rows are
-  ingredients with a cost + one attribute (protein %, octane, ABV); find the cheapest blend that
-  hits a target attribute. Closed-form for the two-source case (alligation), greedy beyond.
-  Reopen on a real mixing use case. Sibling to `archive/1.4-plan.md` Track H (Allocator family).
 - **Loan / annuity term solver** — Allocator-family (parked same sweep). principal + rate +
   payment → months to payoff (closed-form log), the inverse of an amortization; or the payment
   for a given term. Small — likely a formula or a composite run mode (A6), not its own node;
   its amortization kernel overlaps Track H's **H1 Payoff Planner**, so build it there if at all.
-- **Shift Assignment (best one-to-one matching)** — scheduling sweep 2026-09-04b, parked. A
-  people × shifts score matrix → the best matching + total (Hungarian: exact, but it reads as a
-  solver and answers a question a simple user rarely asks). If it returns, it is the Optimize
-  run mode (A6), not a node. The calendar-shaped siblings are `archive/1.4-plan.md` Track H H4–H7.
-- **Staffing requirement (Erlang C)** — same sweep, parked: demand per interval + a service
-  target → minimum staff per interval. Closed-form but call-center specific; the schedule that
-  covers it is set-cover (solver). Reopen on a real contact-center use case.
-
-## Parked bugs (explicitly parked by the author)
-
 - **Choppy zoom BAND (parked by the author 2026-08-25: "something we've been chasing our
   tail on massively").** An interior range of camera scales zooms choppier than both
   extremes; not pinned to a `k` range. The full record — what is ruled out (gesture-exit
@@ -156,7 +141,7 @@ the decision tree (`dte.md`).
     (`withExactPass`) leaves the canvas on exact values until the next edit, and the table popup's Copy/Export CSV
     export the sampled table it shows.
   - *Pack follow-ups:* inputs in units with no unit id (coulomb, farad, henry, tesla, weber, mAh, years, bpm) stay
-    undeclared and results come back bare (`preset-declared-units` in the inbox); Forecast (ETS) needs a confidence
+    undeclared and results come back bare (`backlog.md` § Units and formatting, preset units); Forecast (ETS) needs a confidence
     socket (D73); FORECAST.ETS ignores `data_completion` and `aggregation`; DECOMPOSE, FUZZYMATCH, RANDDIST,
     SHARPE/SORTINO and REGEX case options unchecked against their cards; Antoine has no per-substance range check.
   - *Node showcase* (`flow/StaticFlowStage.tsx`): a hand-built React Flow surface beside `FlowSurface`'s `locked` +
@@ -168,20 +153,9 @@ the decision tree (`dte.md`).
 - **Vault Folder vs Write Properties collection lookup** (author 2026-10-05: no call yet). Vault Folder finds mdbase
   collections only at or below the folder it reads, while Write Properties walks up to the vault root; one rule should
   serve both.
-- **TYPE with Solenoid's own answers** (author 2026-10-05: keep TYPE, deferred). Mostly redundant beside the socket
-  types, but friendly: give TYPE a code for every Solenoid kind, including the ones Excel has no number for (blank,
-  LAMBDA, complex, unit value, frame), and move it out of `EXCEL_GAP`'s `oos` rows. Today it leaks Formula.js:
-  `undefined` for a blank, a LAMBDA or a complex number, one answer per element on a list, `#SHAPE!` on a matrix,
-  and `TYPE(1/0)` is `#DIV/0!` (Excel checked 2026-10-05: 16 for an error, 64 for an array). N, T and ERROR.TYPE
-  stay `oos` until then.
-- **An Excel parity checker** (author 2026-10-05: deferred). A script writes a workbook of every Excel-named function
-  in `EXCEL_IMPL_META` at its edge cases (empty slots in every position, blank and text arguments, out-of-domain
-  values, fractional counts, month-end and leap dates, list arguments), each row a live Excel formula beside
-  Solenoid's answer and a Same/Differs cell, errors written as text; a reader takes the workbook back after the
-  author saves it in Excel, records Excel's answers as a fixture, and fails a test on each row where Solenoid
-  differs until it is fixed or listed as a deliberate difference. Excel-only names need the `_xlfn.` prefix, and
-  Solenoid's list arguments stand in for `{…}` constants. The two one-off sheets (2026-10-05) are pinned in
-  `excelChecked.test.ts`; their generator lived in a scratchpad, so start fresh.
+- **TYPE with Solenoid's own answers** (author 2026-10-05: keep TYPE, deferred). TYPE answers Excel's codes (16 for an
+  error, 64 for a list); what is parked is a code for each kind Excel has no number for (blank, LAMBDA, complex, unit
+  value, frame), after which N, T and ERROR.TYPE leave `EXCEL_GAP`'s `oos` rows.
 - **Array constants and nested arrays in formulas** (author 2026-09-26: "let's defer in-array constants indefinitely
   until Excel nested syntax reaches stable channel"; author 2026-09-24: take Excel's syntax). Excel's Beta
   Channel (Insider post 2026-09-24) lets a cell hold an array: braces nest (`={{1,2,3};{4,5,6}}`),
