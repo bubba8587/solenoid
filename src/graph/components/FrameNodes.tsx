@@ -1095,7 +1095,7 @@ export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>)
 const ADD_COLUMN_OPTIONS: { value: AddColumnAddAs; label: ReactNode; title: string }[] = [
   { value: "number", label: <TypeIcon type="number" />, title: "Add a numeric column" },
   { value: "text", label: <TypeIcon type="text" />, title: "Add a text column" },
-  { value: "date", label: <TypeIcon type="date" />, title: "Add a date column of Excel serials" },
+  { value: "date", label: <TypeIcon type="date" />, title: "Add a date column" },
   { value: "logical", label: <TypeIcon type="logical" />, title: "Add a logical column (TRUE/FALSE). A 0/1 list coerces." },
 ];
 

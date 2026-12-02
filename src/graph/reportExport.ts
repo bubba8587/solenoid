@@ -236,7 +236,7 @@ function buildReportExportHtml(
 <body>
 <div class="report-export">
   <div class="report-export__title">${title}</div>
-  <div class="report-export__meta">Exported from Solenoid — ${exportedAt}</div>
+  <div class="report-export__meta">Exported from Solenoid · ${exportedAt}</div>
   ${bodyHtml}
   ${chartsHtml ? `<section><h2>Charts</h2>${chartsHtml}</section>` : ""}
   ${snapshotHtml}

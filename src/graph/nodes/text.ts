@@ -44,7 +44,7 @@ export const TEXT_TRANSFORM_OP_META = {
   upper:  { label: "UPPER",  description: "Converts all characters to uppercase. Excel: `UPPER`." },
   lower:  { label: "LOWER",  description: "Converts all characters to lowercase. Excel: `LOWER`." },
   trim:   { label: "TRIM",   description: "Removes leading and trailing spaces and collapses internal spaces. Excel: `TRIM`." },
-  proper: { label: "PROPER", description: "Capitalize the first letter of each word. Excel: `PROPER`." },
+  proper: { label: "PROPER", description: "Capitalizes the first letter of each word. Excel: `PROPER`." },
   clean:  { label: "CLEAN",  description: "Removes non-printable control characters (ASCII 0–31). Excel: `CLEAN`." },
   unaccent: { label: "UNACCENT", description: "Strips accents and diacritics: `Crème Brûlée` → `Creme Brulee`. `unidecode`, R `stri_trans_general` `Latin-ASCII`." },
   slugify:  { label: "SLUGIFY",  description: "URL / filename slug: accents stripped, lowercase, every non-alphanumeric run a hyphen. `python-slugify`, R `make_clean_names`." },

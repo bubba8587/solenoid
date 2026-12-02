@@ -685,7 +685,7 @@ export function ValueDisplay({
           onClick={handleCopy}
           onPointerDown={stopDragStart}
           onMouseDown={(e) => e.stopPropagation()}
-          title={copied ? "Copied!" : "Copy value"}
+          title={copied ? "Copied" : "Copy value"}
           style={{
             position: "absolute",
             left: 6,

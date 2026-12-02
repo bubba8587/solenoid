@@ -416,7 +416,7 @@ export function propertyPlanFrame(rows: readonly PlanRow[]): FrameValue {
       { name: "key",    type: "string", values: rows.map((r) => r.key) },
       { name: "before", type: "string", values: rows.map((r) => r.before) },
       { name: "after",  type: "string", values: rows.map((r) => r.after) },
-      { name: "action", type: "string", values: rows.map((r) => (r.reason ? `${r.action} — ${r.reason}` : r.action)) },
+      { name: "action", type: "string", values: rows.map((r) => (r.reason ? `${r.action}: ${r.reason}` : r.action)) },
     ],
   };
 }

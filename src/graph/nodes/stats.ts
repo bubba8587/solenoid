@@ -534,9 +534,9 @@ export class InterpolateNode extends GraphNode {
   /** The modes the card switches between; the Reference offers them as chips. */
   static modeMeta = INTERPOLATE_MODE_META;
   static socketDocs: Record<string, string> = {
-    ys: "In LIST mode pairs with Known Xs by position (a pair blank on either side is dropped); in GRID mode one Y coordinate per row, unwired means 1, 2, 3…",
+    ys: "In LIST mode pairs with Known Xs by position (a pair blank on either side is dropped); in GRID mode one Y coordinate per row, defaulting to 1, 2, 3… when empty.",
     new_xs: "A query outside the known range clamps to the nearest end. Nothing extrapolates.",
-    xs: "LIST mode: the known x values. GRID mode: one X coordinate per column; unwired means 1, 2, 3…. POINTS mode: each point's x.",
+    xs: "LIST mode: known x values. GRID mode: one X coordinate per column (defaults to 1, 2, 3… when empty). POINTS mode: each point's x.",
     zs: "Each point's value. A point missing its x, y or z is left out.",
     gx: "The grid's X coordinates, one per column.",
     gy: "The grid's Y coordinates, one per row.",

@@ -67,7 +67,7 @@ export function TornadoComponent({ data, emit }: NodeProps<TornadoNodeType>) {
           </button>
           {results.length === 0 ? (
             <div className="solenoid-node__text-empty" style={{ padding: "6px 2px" }}>
-              {busy ? "perturbing upstream inputs…" : "no upstream Number/Slider inputs found yet"}
+              {busy ? "Perturbing upstream inputs…" : "No upstream Value Input or Slider inputs found yet"}
             </div>
           ) : (
             <TornadoBars data={normalized} grid={grid} axis={axis} />

@@ -901,11 +901,11 @@ export class FilterNode extends GraphNode {
 export type CondAggOp = "sumifs" | "countifs" | "averageifs" | "minifs" | "maxifs";
 
 export const COND_AGG_OP_META = {
-  sumifs:     { label: "SUMIFS",     description: "Sum the Values column over the rows where every criteria row passes. Excel: `SUMIFS` / `SUMIF`." },
-  countifs:   { label: "COUNTIFS",   description: "Count the rows where every criteria row passes (needs no Values column). Excel: `COUNTIFS` / `COUNTIF`." },
-  averageifs: { label: "AVERAGEIFS", description: "Average the Values column where every criteria row passes. Nothing matching is `#DIV/0!` like Excel. Excel: `AVERAGEIFS` / `AVERAGEIF`." },
-  minifs:     { label: "MINIFS",     description: "Smallest Values-column cell where every criteria row passes. Nothing matching is `0` like Excel. Excel: `MINIFS`." },
-  maxifs:     { label: "MAXIFS",     description: "Largest Values-column cell where every criteria row passes. Nothing matching is `0` like Excel. Excel: `MAXIFS`." },
+  sumifs:     { label: "SUMIFS",     description: "Sums the Values column over rows where every criteria row passes. Excel: `SUMIFS` / `SUMIF`." },
+  countifs:   { label: "COUNTIFS",   description: "Counts rows where every criteria row passes (needs no Values column). Excel: `COUNTIFS` / `COUNTIF`." },
+  averageifs: { label: "AVERAGEIFS", description: "Averages the Values column where every criteria row passes. Returns `#DIV/0!` when nothing matches, like Excel. Excel: `AVERAGEIFS` / `AVERAGEIF`." },
+  minifs:     { label: "MINIFS",     description: "Smallest Values-column cell where every criteria row passes. Returns `0` when nothing matches, like Excel. Excel: `MINIFS`." },
+  maxifs:     { label: "MAXIFS",     description: "Largest Values-column cell where every criteria row passes. Returns `0` when nothing matches, like Excel. Excel: `MAXIFS`." },
 } satisfies Record<CondAggOp, { label: string; description: string }>;
 
 export class SumIfsNode extends GraphNode {
@@ -1496,8 +1496,8 @@ export class InterleaveNode extends GraphNode {
 export type PadDir = "right" | "left";
 
 export const PAD_OP_META = {
-  right: { label: "PADRIGHT", description: "Append Fill until list reaches N elements" },
-  left:  { label: "PADLEFT",  description: "Prepend Fill until list reaches N elements" },
+  right: { label: "PADRIGHT", description: "Appends Fill until the list reaches N elements." },
+  left:  { label: "PADLEFT",  description: "Prepends Fill until the list reaches N elements." },
 } satisfies Record<PadDir, { label: string; description: string }>;
 
 export class PadNode extends GraphNode {
@@ -1578,7 +1578,7 @@ export const REDUCE_OP_META = {
   countdistinct: { label: "COUNT DISTINCT", description: "Number of unique values. Excel: `COUNTA(UNIQUE(range))`." },
   countblank: { label: "COUNTBLANK", description: "Number of blank (missing) cells. Excel: `COUNTBLANK`." },
   median:  { label: "MEDIAN",  description: "Middle value. Excel: `MEDIAN`." },
-  product: { label: "PRODUCT", description: "Multiply all values. Excel: `PRODUCT`." },
+  product: { label: "PRODUCT", description: "Multiplies all values. Excel: `PRODUCT`." },
   stdev:   { label: "STDEV.S", description: "Sample standard deviation (`n−1`). Excel: `STDEV.S`.", keywords: "std sd standard deviation" },
   stdev_p: { label: "STDEV.P", description: "Population standard deviation (`n`). Excel: `STDEV.P`.", keywords: "std sd standard deviation" },
   var_s:   { label: "VAR.S",   description: "Sample variance (`n−1`). Excel: `VAR.S`." },
@@ -1811,15 +1811,15 @@ export type FillOp =
 
 // `fx` is declared, not despaced: despacing would split the FILL* family and collide with stats.ts INTERPOLATE.
 export const FILL_OP_META = {
-  constant:    { label: "Constant",       fx: "FILLVALUE",       description: "Replace each missing (`null`) cell with a constant. Excel: `IF`." },
-  ffill:       { label: "Forward fill",   fx: "FILLFORWARD",     description: "Carry the last present value forward over gaps. Pandas: `ffill`." },
-  bfill:       { label: "Backward fill",  fx: "FILLBACKWARD",    description: "Carry the next present value back over gaps. Pandas: `bfill`." },
-  mean:        { label: "Mean",           fx: "FILLMEAN",        description: "Impute gaps with the mean of present values" },
-  median:      { label: "Median",         fx: "FILLMEDIAN",      description: "Impute gaps with the median of present values" },
-  mode:        { label: "Mode",           fx: "FILLMODE",        description: "Impute gaps with the most common present value" },
-  interpolate: { label: "Interpolate",    fx: "FILLINTERPOLATE", description: "Linearly interpolate interior gaps between bracketing present values" },
-  drop:        { label: "Drop missing",   fx: "FILLDROP",        description: "Remove missing (`null`) cells, shortening the list. Pandas: `dropna`." },
-  coalesce:    { label: "Coalesce",       fx: "COALESCE",        description: "First present of List then each Else in order, per position. SQL: `COALESCE`." },
+  constant:    { label: "Constant",       fx: "FILLVALUE",       description: "Replaces each missing (`null`) cell with a constant. Excel: `IF`." },
+  ffill:       { label: "Forward fill",   fx: "FILLFORWARD",     description: "Carries the last present value forward over gaps. Pandas: `ffill`." },
+  bfill:       { label: "Backward fill",  fx: "FILLBACKWARD",    description: "Carries the next present value back over gaps. Pandas: `bfill`." },
+  mean:        { label: "Mean",           fx: "FILLMEAN",        description: "Imputes gaps with the mean of present values." },
+  median:      { label: "Median",         fx: "FILLMEDIAN",      description: "Imputes gaps with the median of present values." },
+  mode:        { label: "Mode",           fx: "FILLMODE",        description: "Imputes gaps with the most common present value." },
+  interpolate: { label: "Interpolate",    fx: "FILLINTERPOLATE", description: "Linearly interpolates interior gaps between bracketing present values." },
+  drop:        { label: "Drop missing",   fx: "FILLDROP",        description: "Removes missing (`null`) cells, shortening the list. Pandas: `dropna`." },
+  coalesce:    { label: "Coalesce",       fx: "COALESCE",        description: "First present value from List then each Else in order, per position. SQL: `COALESCE`." },
 } satisfies Record<FillOp, { label: string; fx: string; description: string }>;
 
 type Cell = number | null | SolError;

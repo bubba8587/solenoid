@@ -19,6 +19,7 @@ import { networkWaits, allowNetwork } from "./connectionStore";
 import { foreignCardStore } from "./foreignCardStore";
 import { scriptsWait, allowScripts } from "./scriptGate";
 import { SwatchGrid } from "./components/SwatchGrid";
+import { CloseIcon } from "./components/CloseIcon";
 import "./Settings.css";
 import { isEnter } from "./enterKey";
 
@@ -80,7 +81,7 @@ function PackRow({ pack }: { pack: Pack }) {
   return (
     <div ref={ref} className="solenoid-settings__row solenoid-settings__row--pack">
       <button type="button" className="solenoid-settings__row-text solenoid-settings__pack-link" onClick={show}
-        title={`Show what ${pack.name} adds, in the Function Reference`}>
+        title={`View ${pack.name} in the Function Reference`}>
         <span className="solenoid-settings__row-label">{pack.name}<span className="solenoid-settings__pack-arrow" aria-hidden="true"> ›</span></span>
         <span className="solenoid-settings__row-help">{pack.description}</span>
       </button>
@@ -289,7 +290,7 @@ function PaletteSection() {
               </svg>
             </span>
             <button type="button" className="solenoid-settings__palette-edit" onClick={() => paletteEditorPanel.open()}>
-              Edit custom…
+              Edit Custom…
             </button>
           </div>
           <SwatchGrid value={appThemeStore.getAccent()} onPick={(c) => appThemeStore.setAccent(c)} />
@@ -358,7 +359,7 @@ function PacksSection() {
       {custom.length === 0 ? (
         <div className="solenoid-settings__note">
           No custom packs.
-          <span className="solenoid-settings__muted"> Custom-pack loading from <code>{customPacksFolder()}</code> isn’t wired up yet.</span>
+          <span className="solenoid-settings__muted"> Loading custom packs from <code>{customPacksFolder()}</code> is not yet supported.</span>
         </div>
       ) : (
         custom.map((p) => (
@@ -367,7 +368,7 @@ function PacksSection() {
       )}
 
       <button type="button" className="solenoid-settings__store-btn" disabled title="Coming soon">
-        Browse pack store…
+        Browse Pack Store…
       </button>
     </div>
   );
@@ -430,10 +431,10 @@ function AiSection() {
       <ApiKeyRow
         id={AI_PROVIDER}
         label="Anthropic API key"
-        help="Connects an AI account. The command palette gains a sparkle that switches it to asking the AI."
+        help="Enables AI assistant mode in the Command Palette."
       />
       <div className="solenoid-settings__note">
-        Stored only on this device and sent only to Anthropic. Type demo instead of a key
+        Stored only on this device and sent only to Anthropic. Enter demo instead of a key
         to preview the assistant with canned replies.
       </div>
     </div>
@@ -529,7 +530,9 @@ export function Settings() {
         <div className="solenoid-settings__header">
           <span className="solenoid-settings__title">Settings</span>
           <SearchField className="solenoid-settings__search" value={query} onChange={setQuery} placeholder="Search settings" label="Search settings" />
-          <button className="solenoid-settings__close" onClick={() => settingsPanel.close()} aria-label="Close">×</button>
+          <button className="solenoid-settings__close" onClick={() => settingsPanel.close()} aria-label="Close">
+            <CloseIcon />
+          </button>
         </div>
         {/* Section order: Appearance, Canvas, View, Data, Obsidian (the schema, in
             array order), Renderer, Packs — then the credential sections (AI, API

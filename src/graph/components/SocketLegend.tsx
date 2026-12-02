@@ -299,9 +299,9 @@ export function DimensionalityFlow() {
       </p>
       <p className="solenoid-dimflow__note">
         Split-square sockets (every family's <em>combo</em>) accept either
-        a single value or a list. The gray <em>Any</em> sockets are the untyped ladder —
-        circle = one value of any type, square = any list, grid = any table — and the
-        hollow ring accepts anything at all.
+        a single value or a list. The gray <em>Any</em> sockets form the untyped ladder
+        (circle = any scalar, square = any list, grid = any table), and the
+        hollow ring accepts any value.
       </p>
     </div>
   );

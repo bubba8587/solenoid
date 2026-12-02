@@ -1,6 +1,7 @@
 // [[B2]] webTryDesktopFull
 import { useState } from "react";
 import { isDesktop } from "./fileBridge";
+import { CloseIcon } from "./components/CloseIcon";
 import "./WebDemoBanner.css";
 
 // Web frontend only, never the Tauri shell; off at the author's request.
@@ -15,9 +16,8 @@ export function WebDemoBanner() {
   return (
     <div className="solenoid-webdemo" onPointerDown={stop} onMouseDown={stop}>
       <span className="solenoid-webdemo__text">
-        You're on the <strong>web demo</strong>. Your graph isn't saved between visits.
+        You're on the <strong>web app</strong>. Graphs autosave in this browser; desktop adds local files and Obsidian vault access.
       </span>
-      {/* Link disabled while the repo isn't public: restore href/target/rel. */}
       <a
         className="solenoid-webdemo__download solenoid-webdemo__download--disabled"
         aria-disabled="true"
@@ -32,7 +32,7 @@ export function WebDemoBanner() {
         aria-label="Dismiss"
         onClick={() => setDismissed(true)}
       >
-        ×
+        <CloseIcon />
       </button>
     </div>
   );

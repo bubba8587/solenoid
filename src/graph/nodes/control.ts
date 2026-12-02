@@ -473,7 +473,7 @@ export interface ControlSpec {
 export class ControlsNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     data: "The table the filter controls narrow. Pick controls work without it.",
-    controls: "The panel itself: wire it into a Dashboard to use the controls there.",
+    controls: "The interactive controls panel, for display on a Dashboard.",
   };
   label: string;
   controlList: ControlSpec[] = [];

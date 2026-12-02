@@ -302,7 +302,7 @@ export class WriteTasksNode extends GraphNode {
         }
       }
       this.status = failed ? "error" : "ok";
-      this.statusMessage = `${created} created, ${updated} updated${failed ? `, ${failed} failed — ${failures.join("; ")}` : ""}`;
+      this.statusMessage = `${created} created, ${updated} updated${failed ? `, ${failed} failed: ${failures.join("; ")}` : ""}`;
     } catch (e) {
       this.status = "error";
       this.statusMessage = e instanceof Error ? e.message : String(e);

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { noticeStore, dismissNotice } from "../noticeStore";
+import { CloseIcon } from "./CloseIcon";
 import "./noticeToasts.css";
 
 /** The active-notice stack, mounted once near the canvas root. */
@@ -40,7 +41,7 @@ export function NoticeToasts() {
               dismissNotice(n.id);
             }}
           >
-            ×
+            <CloseIcon />
           </button>
         </div>
       ))}

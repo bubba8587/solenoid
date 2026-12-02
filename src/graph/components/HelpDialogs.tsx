@@ -48,10 +48,11 @@ function About() {
         A node-graph alternative to Excel for data tables.
       </p>
       <p className="solenoid-helpdlg__about-body">
-        Each node is one operation, and typed cables carry values between them: scalars, lists,
-        tables, and frames. The graph recomputes as its inputs change, so the steps of a
-        calculation stay visible on the canvas. Cables enforce their types, a number can't wire
-        into a date, and a value's unit and format travel with it until a calculation changes it.
+        Each node performs one operation, and typed cables carry scalars, lists, tables,
+        and frames between them. Graphs recalculate live as inputs change, keeping every
+        intermediate step visible on the canvas. Sockets enforce types so a number cannot
+        connect to a date, and units and formatting travel with each value until a
+        calculation changes them.
       </p>
       <button
         className="solenoid-helpdlg__btn solenoid-helpdlg__btn--accent"

@@ -61,7 +61,7 @@ export function FormulaBox({ node }: { node: FormulaNode }) {
             className="solenoid-expr__lambda-hint"
             title="Used but not declared as a parameter, so it binds as a captured constant, not the live value."
           >
-            {undeclared.join(", ")} not declared — λ({formatLambdaSig(node.lambdaSig!)})
+            {undeclared.join(", ")} not declared: λ({formatLambdaSig(node.lambdaSig!)})
           </div>
         )}
       </>

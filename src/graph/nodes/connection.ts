@@ -622,7 +622,7 @@ export class WeatherNode extends GraphNode {
     lon: "Longitude.",
     daily: "One row per day: date, rain mm, rain %, high, low, ET₀, condition. Past and future in one frame; split with a Frame Filter against TODAY.",
     temp: "The current temperature, carrying its °C/°F unit downstream.",
-    chart: "The forecast as a figure: each day's high and low, rain and sky, today marked. Wire it into a Dashboard or a Display.",
+    chart: "Forecast figure showing daily highs, lows, rain, and sky conditions with today marked, ready for a Dashboard or Display.",
   };
   label: string;
   literals: Record<string, number> = { lat: 0, lon: 0 };

@@ -16,7 +16,7 @@ export type CastOp = "number" | "text" | "date" | "complex" | "logical";
 export const CAST_OP_META: Record<CastOp, { label: string; title: string; keywords: string; accents: readonly SocketDataType[] }> = {
   number:  { label: "To Number",  title: "Parse text, a logical's 1/0, or a complex value's real part. Pass numbers through", keywords: "to number parse value numbervalue", accents: ["number"] },
   text:    { label: "To Text",    title: "Format numbers and dates (with the format pattern) or complex values as text", keywords: "to text format string", accents: ["string"] },
-  date:    { label: "To Date",    title: "Parse date text to an Excel serial. Numbers pass through as serials", keywords: "to date parse datevalue serial", accents: ["date"] },
+  date:    { label: "To Date",    title: "Parse date text into a Date value, or interpret numbers as Excel date serials", keywords: "to date parse datevalue serial", accents: ["date"] },
   complex: { label: "To Complex", title: "Parse \"a+bi\" text. Numbers become re+0i", keywords: "to complex parse imaginary", accents: ["complex"] },
   logical: { label: "To Boolean", title: "Parse TRUE/FALSE text (or a nonzero number) to a logical TRUE/FALSE", keywords: "to boolean logical true false parse", accents: ["logical"] },
 };

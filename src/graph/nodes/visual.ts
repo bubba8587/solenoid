@@ -288,8 +288,8 @@ export class ConditionalRegionsNode extends GraphNode {
 
 export type HistogramMode = "1d" | "2d";
 export const HISTOGRAM_MODE_META = {
-  "1d": { label: "1-D", description: "Bin one list of numbers into equal-width buckets, plotted as columns." },
-  "2d": { label: "2-D", description: "Bin paired X and Y numbers into a grid, drawn as a density plot. numpy `histogram2d`." },
+  "1d": { label: "1-D", description: "Bins one list of numbers into equal-width buckets, plotted as columns." },
+  "2d": { label: "2-D", description: "Bins paired X and Y numbers into a grid, drawn as a density plot. numpy `histogram2d`." },
 } satisfies Record<HistogramMode, { label: string; description: string }>;
 
 export class HistogramNode extends GraphNode {

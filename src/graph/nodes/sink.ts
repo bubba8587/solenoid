@@ -113,7 +113,7 @@ export class WriteFileNode extends GraphNode {
       try {
         await writeTextFilePath(path, text);
         this.status = "ok";
-        this.statusMessage = "written";
+        this.statusMessage = "Written";
       } catch (e) {
         this.status = "error";
         this.statusMessage = e instanceof Error ? e.message : String(e);

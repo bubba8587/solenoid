@@ -451,7 +451,7 @@ export class WriteObsidianNode extends GraphNode {
       }
       this.status = failed ? "error" : "ok";
       this.statusMessage = `${changed} change${changed === 1 ? "" : "s"} across ${wrote} note${wrote === 1 ? "" : "s"}` +
-        `${failed ? `, ${failed} failed — ${failures.join("; ")}` : ""}`;
+        `${failed ? `, ${failed} failed: ${failures.join("; ")}` : ""}`;
     } catch (e) { this.status = "error"; this.statusMessage = e instanceof Error ? e.message : String(e); }
   }
 

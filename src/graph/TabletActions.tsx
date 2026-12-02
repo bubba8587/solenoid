@@ -26,7 +26,7 @@ export function TabletActions() {
       <div className="solenoid-topbar__group solenoid-topbar__group--tablet solenoid-topbar__group--tablet-edit">
         <button
           className="solenoid-nav__btn"
-          title="Commands (Ctrl+K)"
+          title="Commands (Enter)"
           aria-label="Command palette"
           onClick={() => paletteStore.open()}
         >

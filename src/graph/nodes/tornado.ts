@@ -16,7 +16,7 @@ export interface TornadoResult {
 
 export class TornadoNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    value: "A run perturbs every Number and Slider upstream of this input and ranks them by how far this value swings.",
+    value: "A run perturbs every upstream Value Input and Slider by ±10% and ranks them by how much this output swings.",
   };
 
   label: string;

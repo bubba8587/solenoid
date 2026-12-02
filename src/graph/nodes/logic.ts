@@ -397,7 +397,7 @@ export class ChooseNode extends GraphNode {
 export class SwitchNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     expr: "Cases match by exact equality, with no numeric tolerance. A blank expression gives a blank result rather than matching a blank case.",
-    default: "Left unset, an unmatched expression is #N/A. Any typed or wired value, even blank or zero, returns instead.",
+    default: "When unset, an unmatched expression returns #N/A. Any supplied value, including blank or zero, returns instead.",
   };
 
   label: string;
@@ -465,7 +465,7 @@ export class SwitchNode extends GraphNode {
 
 export class IfsNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    otherwise: "Left unset, falling through every condition is #N/A. Any typed or wired value, even blank or zero, returns instead.",
+    otherwise: "When unset, falling through every condition returns #N/A. Any supplied value, including blank or zero, returns instead.",
   };
 
   label: string;

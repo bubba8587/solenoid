@@ -33,8 +33,8 @@ const isBetweenOp = (op: unknown): op is ProbBetweenOp => typeof op === "string"
 
 export class ProbabilityBetweenNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    lo: "Drag the left handle on the curve, or type a value. Empty, the range starts at −∞.",
-    hi: "Drag the right handle on the curve, or type a value. Empty, the range runs to ∞.",
+    lo: "Lower bound of the shaded range. Empty starts at −∞.",
+    hi: "Upper bound of the shaded range. Empty extends to ∞.",
     result: "The share of the distribution between Low and High. A counting distribution includes both ends.",
   };
 
@@ -148,9 +148,9 @@ export class AbTestNode extends GraphNode {
 export type BootstrapOp = "mean" | "median" | "stdev";
 
 export const BOOTSTRAP_OP_META = {
-  mean:   { label: "Mean",    description: "How far the average could be off" },
-  median: { label: "Median",  description: "How far the middle value could be off" },
-  stdev:  { label: "Std dev", description: "How far the spread could be off" },
+  mean:   { label: "Mean",    description: "Bootstrap confidence interval for the mean." },
+  median: { label: "Median",  description: "Bootstrap confidence interval for the median." },
+  stdev:  { label: "Std dev", description: "Bootstrap confidence interval for the standard deviation." },
 } satisfies Record<BootstrapOp, { label: string; description: string }>;
 
 const isBootstrapOp = (op: unknown): op is BootstrapOp => typeof op === "string" && op in BOOTSTRAP_OP_META;
@@ -158,7 +158,7 @@ const isBootstrapOp = (op: unknown): op is BootstrapOp => typeof op === "string"
 export class BootstrapNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     list: "Blanks and text are skipped.",
-    seed: "Which shuffle the resamples come from. Empty, it comes from the values, so the same values always give the same interval. Wire a Slider here to watch how much Low and High move from one shuffle to the next.",
+    seed: "Random seed for resampling. When empty, the seed derives from the input values so identical inputs produce the same interval. Vary the seed to see how Low and High shift across shuffles.",
     low: "With High, the middle 95% of the statistic across thousands of resamples of the values.",
     high: "With Low, the middle 95% of the statistic across thousands of resamples of the values.",
   };

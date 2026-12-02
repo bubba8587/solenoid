@@ -87,7 +87,7 @@ export function ControlsPopup() {
         ))}
       </RulesSection>
       <RulesSection title="Choices" action={{ label: "Add Choice", onClick: addPick }}>
-        {picks.length === 0 && <div className="sol-rules__empty">No choices. A choice lists the options wired into it and passes on the one chosen, to set something like a Top N or a sort order.</div>}
+        {picks.length === 0 && <div className="sol-rules__empty">No choices. A choice lists its connected options and passes the selected one on to drive settings such as Top N or a sort order.</div>}
         {picks.map((c, i) => (
           <RulesItem key={c.id} index={i + 1} onRemove={() => void remove(c)} removeLabel="Remove choice" clauses={[]}
             sentence={<>

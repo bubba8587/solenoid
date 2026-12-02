@@ -69,7 +69,7 @@ export const MATH_FN_OP_META = {
   sqrt:    { label: "SQRT",    group: "Functions",    description: "Square root. Excel: `SQRT`." },
   sqrtpi:  { label: "SQRTPI",  group: "Functions",    description: "`√(x × π)`. Excel: `SQRTPI`." },
   exp:     { label: "EXP",     group: "Functions",    description: "e raised to the power x. Excel: `EXP`." },
-  trunc:   { label: "TRUNC",   group: "Rounding",     description: "Truncate toward zero: `TRUNC(−3.7) = −3`. Excel: `TRUNC`." },
+  trunc:   { label: "TRUNC",   group: "Rounding",     description: "Truncates toward zero: `TRUNC(−3.7) = −3`. Excel: `TRUNC`." },
   int:     { label: "INT",     group: "Rounding",     description: "Rounds down toward −∞: `INT(−3.7) = −4`. Excel: `INT`." },
   even:    { label: "EVEN",    group: "Rounding",     description: "Rounds away from zero to nearest even integer. Excel: `EVEN`." },
   odd:     { label: "ODD",     group: "Rounding",     description: "Rounds away from zero to nearest odd integer. Excel: `ODD`." },
@@ -217,9 +217,9 @@ export class ClampNode extends GraphNode {
 export type MRoundOp = "nearest" | "up" | "down";
 
 export const MROUND_OP_META = {
-  nearest: { label: "MROUND",  description: "Round to the nearest multiple. Excel: `MROUND`." },
-  up:      { label: "CEILING", description: "Round up to a multiple (toward +∞). Excel: `CEILING.MATH`." },
-  down:    { label: "FLOOR",   description: "Round down to a multiple (toward −∞). Excel: `FLOOR.MATH`." },
+  nearest: { label: "MROUND",  description: "Rounds to the nearest multiple. Excel: `MROUND`." },
+  up:      { label: "CEILING", description: "Rounds up to a multiple (toward +∞). Excel: `CEILING.MATH`." },
+  down:    { label: "FLOOR",   description: "Rounds down to a multiple (toward −∞). Excel: `FLOOR.MATH`." },
 } satisfies Record<MRoundOp, { label: string; description: string }>;
 
 export class MRoundNode extends GraphNode {

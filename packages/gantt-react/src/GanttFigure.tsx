@@ -279,7 +279,7 @@ function GanttTimeline({ payload, width, height, virtualize, fontScale = 1 }: Ga
             })}
             {capped && (
               <div className="solenoid-gantt__more" style={{ top: CANVAS_CAP * rowHeight }}>
-                +{rows.length - CANVAS_CAP} more — expand to see all
+                +{rows.length - CANVAS_CAP} more · expand to see all
               </div>
             )}
           </div>

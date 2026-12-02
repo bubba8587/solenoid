@@ -145,7 +145,7 @@ function LambdaFormula({ value, view }: { value: LambdaValue; view?: LambdaView 
         <span className="solenoid-ref-where__lead">where</span>
         {described.map((k) => (
           <span key={k} className="solenoid-ref-where__item">
-            <em>{k}</em> — {desc![k]}
+            <em>{k}</em>: {desc![k]}
           </span>
         ))}
       </span>

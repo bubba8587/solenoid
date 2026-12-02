@@ -86,7 +86,7 @@ export function SolverLimitsPopup() {
 
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close}>
-      <RulesSection title="The plan must keep" action={{ label: "+ Add limit", onClick: add }}>
+      <RulesSection title="The plan must keep" action={{ label: "Add Limit", onClick: add }}>
         {list.length === 0 && <div className="sol-rules__empty">No limits: every option may take any amount within its Min and Max.</div>}
         {list.map((l, i) => {
           const m = measureOf(l);
@@ -99,7 +99,7 @@ export function SolverLimitsPopup() {
             ...(!grouped && m !== "each" ? [{ label: "Once for each value of a column", onPick: () => patch(i, { by: "" }) }] : []),
           ];
           return (
-            <RulesItem key={i} index={i + 1} onRemove={() => remove(i)} removeLabel="Remove limit" add={{ label: "+ Add condition", options: conditions }}
+            <RulesItem key={i} index={i + 1} onRemove={() => remove(i)} removeLabel="Remove limit" add={{ label: "Add Condition", options: conditions }}
               sentence={<>
                 <RulesChoice label="Measure" value={m} options={SOLVER_MEASURE_OPTIONS} onChange={(v) => pickMeasure(i, v)} />
                 {m !== "used" && (

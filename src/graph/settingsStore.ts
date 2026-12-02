@@ -106,7 +106,7 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "frontOnExpand",
         label: "Bring a card to the front on expand",
-        help: "So an expanded card isn't stuck behind its neighbors",
+        help: "Keeps an expanded card above its neighbors.",
       },
       {
         key: "tidyAlign",
@@ -156,12 +156,12 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "quickWire",
         label: "Quick-wire",
-        help: "Dropping a cable on empty canvas",
+        help: "Dropping a cable on empty canvas opens the Add Node menu and connects the chosen node.",
       },
       {
         key: "semanticZoom",
         label: "Semantic zoom",
-        help: "Simplify node cards when zoomed far out",
+        help: "Simplifies node cards when zoomed far out.",
       },
       {
         key: "headerTitleCase",
@@ -203,8 +203,8 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       },
       {
         key: "sciAbove",
-        label: "Scientific from",
-        help: "Numbers without a format this large or larger show in scientific notation.",
+        label: "Scientific notation threshold",
+        help: "Unformatted numbers at or above this magnitude display in scientific notation.",
         type: "segment",
         options: [
           { value: "3", label: "1K" },
@@ -239,12 +239,12 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "relativeDates",
         label: "Relative dates",
-        help: "A date Value Input can parse \"next Tuesday\". WARNING: this adds volatility!",
+        help: "Allows date Value Inputs to parse phrases such as \"next Tuesday\". Adds volatility because values change with the current date.",
       },
       {
         key: "alwaysAllowNetwork",
         label: "Always allow network",
-        help: "Opened and imported documents fetch without asking. Off: each foreign document asks once.",
+        help: "Opened and imported documents fetch without asking. When off, each foreign document asks once.",
       },
     ],
   },
@@ -254,13 +254,13 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "obsidianVault",
         label: "Vault folder",
-        help: "For the Import from and Write To Obsidian nodes",
+        help: "Used by Import Obsidian Note, Vault Folder, and Write to Obsidian.",
         type: "folder",
       },
       {
         key: "useDemoVault",
         label: "Use demo vault",
-        help: "Use the demo vault on the web app and whenever no other vault is selected. Off with no vault configured, several nodes will not work.",
+        help: "Uses the bundled demo vault on the web and whenever no local vault is configured. Turning this off without a local vault disables Obsidian nodes.",
       },
       {
         key: "obsidianAssetSubfolder",

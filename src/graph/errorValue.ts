@@ -28,7 +28,7 @@ export interface SolError {
 
 export const ERROR_EXPLANATIONS: Record<SolErrorCode, string> = {
   "#DIV/0!": "Divided by zero. Check the divisor; the usual cause is an empty or zeroed field upstream.",
-  "#N/A":    "A lookup or match found nothing. Check the search value, or wire an If-not-found fallback.",
+  "#N/A":    "A lookup or match found nothing. Check the search value, or provide an If-not-found fallback.",
   "#DOMAIN!": "An input was outside what the function accepts, such as the square root or log of a negative number, or ASIN beyond ±1.",
   "#CONV!":  "An iterative solver didn't converge. Try a different starting guess, or check the inputs are solvable.",
   "#OVERFLOW!": "The result is too large or small to represent. Reduce the input magnitudes.",

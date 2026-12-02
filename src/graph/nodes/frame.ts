@@ -159,12 +159,12 @@ export class DistinctNode extends GraphNode {
 export type HeadOp = "first" | "last" | "skip" | "range" | "top" | "bottom";
 
 export const HEAD_OP_META: Record<HeadOp, { label: string; description: string }> = {
-  first: { label: "First N",      description: "Keep the first N rows." },
-  last:  { label: "Last N",       description: "Keep the last N rows." },
-  skip:  { label: "Skip first N", description: "Remove the first N rows, keep the rest." },
-  range: { label: "Rows M–N",     description: "Keep rows M through N, 1-based inclusive." },
-  top:    { label: "Top N by",    description: "Keep the N rows with the largest values in Column, largest first. Ties keep their order; blanks come last." },
-  bottom: { label: "Bottom N by", description: "Keep the N rows with the smallest values in Column, smallest first. Ties keep their order; blanks come last." },
+  first: { label: "First N",      description: "Keeps the first N rows." },
+  last:  { label: "Last N",       description: "Keeps the last N rows." },
+  skip:  { label: "Skip first N", description: "Removes the first N rows and keeps the rest." },
+  range: { label: "Rows M–N",     description: "Keeps rows M through N, 1-based inclusive." },
+  top:    { label: "Top N by",    description: "Keeps the N rows with the largest values in Column, largest first. Ties keep their order; blanks come last." },
+  bottom: { label: "Bottom N by", description: "Keeps the N rows with the smallest values in Column, smallest first. Ties keep their order; blanks come last." },
 };
 
 export class HeadNode extends GraphNode {
@@ -369,8 +369,8 @@ export class JoinNode extends GraphNode {
 export type ColumnsOp = "keep" | "drop";
 
 export const COLUMNS_OP_META: Record<ColumnsOp, { label: string; description: string; fx: string }> = {
-  keep: { label: "Keep", fx: "KEEPCOLS", description: "Keep only the named columns, in the order given." },
-  drop: { label: "Drop", fx: "DROPCOLS", description: "Remove the named columns; the rest pass through." },
+  keep: { label: "Keep", fx: "KEEPCOLS", description: "Keeps only the named columns, in the order given." },
+  drop: { label: "Drop", fx: "DROPCOLS", description: "Removes the named columns; the rest pass through." },
 };
 
 export class PickColumnsNode extends GraphNode {
@@ -1073,8 +1073,8 @@ export class HeadersNode extends GraphNode {
 export type BlankRowMode = "all" | "any";
 
 export const BLANK_ROW_OP_META: Record<BlankRowMode, { label: string; description: string }> = {
-  all: { label: "All cells blank", description: "Drop only fully-blank rows, the spacers." },
-  any: { label: "Any cell blank",  description: "Keep only complete rows." },
+  all: { label: "All cells blank", description: "Drops only completely blank spacer rows." },
+  any: { label: "Any cell blank",  description: "Keeps only complete rows with no blank cells." },
 };
 
 export class DropBlankRowsNode extends GraphNode {
@@ -1303,7 +1303,7 @@ export class ChoiceLadderNode extends GraphNode {
     frame: "The Decision Matrix's options frame plus a cost column per limit, named as in Limits. Optional Requires and Excludes text columns list other options by name; optional Must and Never logical columns force an option in or out; options sharing a One of value exclude each other.",
     limits: "A row per resource naming an Options column (a logical one counts TRUE as 1). At most caps it and At least sets a floor, like at least two vegetarian; with neither it is a rough cost, like political capital, that orders the ladder by value for what it costs.",
     close: "Two options whose places differ by no more than this share of the larger fork the ladder. 0.05 or 5 both read as 5%.",
-    chart: "The ladder: value flows down and each rung takes what it serves. Click a card at a fork to take it.",
+    chart: "The ladder: value flows down and each rung serves its options. Select a card at a fork to choose that branch.",
   };
 
   label: string;

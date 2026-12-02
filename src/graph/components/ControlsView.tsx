@@ -45,7 +45,7 @@ function Pills({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
         <button type="button" className={`slicer-node__pill${picked.length === 0 ? " slicer-node__pill--selected" : ""}`}
           onClick={() => act({ id: row.id, picked: [] })}>All</button>
       )}
-      {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Wire a list of options</span>}
+      {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Connect a list of options</span>}
       {options.map((v, i) => {
         const text = row.labels?.[i] ?? cellText(v, row, type);
         return (

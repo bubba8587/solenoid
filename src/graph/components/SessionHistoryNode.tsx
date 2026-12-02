@@ -44,7 +44,7 @@ export function SessionHistoryComponent({ data }: NodeProps<SessionHistoryNodeTy
         <button
           type="button"
           className="solenoid-history__copy sol-copy-icon"
-          title={copied ? "Copied!" : "Copy digest"}
+          title={copied ? "Copied" : "Copy digest"}
           onClick={handleCopy}
           onPointerDown={stopDragStart}
           onMouseDown={stopDragStart}

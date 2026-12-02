@@ -18,8 +18,8 @@ export { serialToJsDate, jsDateToSerial, parseDateToSerial, parseDate, readDate,
 export type TodayNowOp = "today" | "now";
 
 export const TODAY_NOW_OP_META = {
-  today: { label: "TODAY", description: "Today's date as a serial number. Excel: `TODAY`." },
-  now:   { label: "NOW",   description: "Current date + time as a serial. The fractional part encodes time of day. Excel: `NOW`." },
+  today: { label: "TODAY", description: "Today's calendar date. Excel: `TODAY`." },
+  now:   { label: "NOW",   description: "Current date and time. Excel: `NOW`." },
 } satisfies Record<TodayNowOp, { label: string; description: string }>;
 
 export class TodayNowNode extends GraphNode {
@@ -93,7 +93,7 @@ export class TimeConstructNode extends GraphNode {
 export type DateTimeValueOp = "date" | "time";
 
 export const DATE_TIME_VALUE_OP_META = {
-  date: { label: "DATEVALUE", description: "Parses a date string to a serial: ISO, day-first numeric, ordinals, month names. Readable both ways gives `#AMBIGUOUS!`. Excel: `DATEVALUE`." },
+  date: { label: "DATEVALUE", description: "Parses a date string into a Date: ISO, day-first numeric, ordinals, or month names. Ambiguous numeric dates return `#AMBIGUOUS!`. Excel: `DATEVALUE`." },
   time: { label: "TIMEVALUE", description: "Parses a time string such as `\"14:30:00\"` into a fraction of a day, 0 to 1. Excel: `TIMEVALUE`." },
 } satisfies Record<DateTimeValueOp, { label: string; description: string }>;
 
@@ -142,9 +142,9 @@ export const DATE_PART_OP_META = {
   year:   { label: "YEAR",   description: "Year component of a date. Excel: `YEAR`." },
   month:  { label: "MONTH",  description: "Month component 1–12. Excel: `MONTH`." },
   day:    { label: "DAY",    description: "Day of month 1–31. Excel: `DAY`." },
-  hour:   { label: "HOUR",   description: "Hour 0–23 from a date+time serial. Excel: `HOUR`." },
-  minute: { label: "MINUTE", description: "Minute 0–59 from a date+time serial. Excel: `MINUTE`." },
-  second: { label: "SECOND", description: "Second 0–59 from a date+time serial. Excel: `SECOND`." },
+  hour:   { label: "HOUR",   description: "Hour 0–23 from a date with time. Excel: `HOUR`." },
+  minute: { label: "MINUTE", description: "Minute 0–59 from a date with time. Excel: `MINUTE`." },
+  second: { label: "SECOND", description: "Second 0–59 from a date with time. Excel: `SECOND`." },
 } satisfies Record<DatePartOp, { label: string; description: string }>;
 
 export class DatePartNode extends GraphNode {

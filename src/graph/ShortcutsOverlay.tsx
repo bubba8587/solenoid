@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ISOLATE_ON } from "./isolateStore";
 import { shortcutsStore } from "./shortcutsStore";
 import { useEscapeToClose } from "./components/useEscapeToClose";
+import { CloseIcon } from "./components/CloseIcon";
 import "./ShortcutsOverlay.css";
 
 /** A hand-kept mirror of the bindings in Canvas's keydown handler: keep the two in step. */
@@ -21,8 +22,10 @@ const GROUPS: Group[] = [
       { keys: ["E"], label: "Expand or collapse groups, selected or all" },
       { keys: ["F"], label: "Autofit the group box to members, selected or all" },
       { keys: ["C"], label: "Cleanup: tidy groups, collapse, fit" },
-      { keys: ["N"], label: "Toggle the Navigator (outline) panel" },
+      { keys: ["N"], label: "Toggle the Navigator panel" },
       { keys: ["[", "]"], label: "Rotate the selected Conduit, Angle Dial, or Standoff" },
+      { keys: ["Ctrl", "]"], label: "Bring selection forward (add Shift for front)" },
+      { keys: ["Ctrl", "["], label: "Send selection backward (add Shift for back)" },
       { keys: ["←", "↑", "→", "↓"], label: "Nudge the selection. Shift takes a larger step" },
       { keys: ["Tab"], label: "Expand or collapse all chrome: Navigator, legend, pins, alerts" },
     ],
@@ -40,7 +43,7 @@ const GROUPS: Group[] = [
       { keys: ["Ctrl", "V"], label: "Paste" },
       { keys: ["Del"], label: "Delete selection" },
       { keys: ["Ctrl", "A"], label: "Select all nodes" },
-      { keys: ["Ctrl", "F"], label: "Find node in the outline" },
+      { keys: ["Ctrl", "F"], label: "Find node in the Navigator" },
       { keys: ["Ctrl", "Shift", "L"], label: "Reload document and replay the load reveal" },
     ],
   },
@@ -49,7 +52,7 @@ const GROUPS: Group[] = [
     rows: [
       { keys: ["Enter"], label: "Command palette" },
       { keys: ["Right-click"], label: "Add node menu" },
-      { keys: ["Shift", "drag"], label: "Box / lasso select" },
+      { keys: ["Shift", "drag"], label: "Lasso select" },
       { keys: ["Drag"], label: "Pan the canvas" },
       { keys: ["Scroll"], label: "Zoom in / out" },
       { keys: ["Ctrl", "click"], label: "Toggle a node in the selection" },
@@ -78,7 +81,9 @@ export function ShortcutsOverlay() {
       <div className="solenoid-shortcuts__panel" onPointerDown={(e) => e.stopPropagation()}>
         <div className="solenoid-shortcuts__header">
           <span className="solenoid-shortcuts__title">Keyboard shortcuts</span>
-          <button className="solenoid-shortcuts__close" onClick={() => shortcutsStore.close()} aria-label="Close">×</button>
+          <button className="solenoid-shortcuts__close" onClick={() => shortcutsStore.close()} aria-label="Close">
+            <CloseIcon />
+          </button>
         </div>
         <div className="solenoid-shortcuts__grid">
           {GROUPS.map((g) => (
