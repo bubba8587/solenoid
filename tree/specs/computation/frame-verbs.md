@@ -7,44 +7,44 @@ tags: [spec, computation]
 
 # Spec: Frame model and relational verbs
 
-Serves [[C130]] rustCore, [[C24]] arraySemantics, [[C45]] excelComparisons, [[C59]] byteStringOrder and [[C10]] socketLattice. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C130]] rustCore, [[C24]] arraySemantics, [[C45]] excelComparisons, [[C59]] byteStringOrder, and [[C10]] socketLattice. This spec defines the Frame and Cube data models, lazy execution, and every relational, reshaping, and analysis verb.
 
-A Frame is Solenoid's version of an Excel table, a table with headers: named, typed columns of cells. The relational verbs (select, sort, filter, group, join and the rest) take Frames and return new ones. They run behind one seam on the Rust core ([[rust-core]]), compiled to WebAssembly on the web and desktop alike, and a corpus of cases pins their answers. A Cube is the Frame's nested sibling, whose cells may hold lists and whole Frames.
+A Frame is Solenoid's version of an Excel table—a table with headers consisting of named, typed columns of cells. Relational verbs (`select`, `sort`, `filter`, `groupBy`, `join`, and the rest) accept Frames and return new Frames. All verbs execute behind one seam on the Rust core ([[rust-core]]), compiled to WebAssembly on both web and desktop, and a shared fixture corpus verifies their outputs. A Cube is the Frame's nested sibling whose cells can hold lists and whole Frames.
 
 | File | Holds |
 |---|---|
-| `src/graph/frame.ts` | The Frame and Cube values, builders, type inference |
-| `crates/solenoid-core/src/frame_verbs.rs`, `frame_fns.rs` | The verbs (cells, units and formats), the eager table tools and the analysis verbs |
-| `src/graph/frameOps.ts` | The verbs' vocabulary: `FrameOp` and its settings |
-| `src/graph/frameBackend.ts` | The seam, lazy refs, materialization, sketch mode |
-| `src/graph/nodes/frame.ts` | The verb cards |
-| `crates/solenoid-parquet` | The desktop's Parquet reader |
-| `fixtures/frame-verbs/` | The verb corpus |
+| `src/graph/frame.ts` | The Frame and Cube values, builders, and type inference |
+| `crates/solenoid-core/src/frame_verbs.rs`, `frame_fns.rs` | The verbs (cells, units, and formats), eager table tools, and analysis verbs |
+| `src/graph/frameOps.ts` | The verb vocabulary: `FrameOp` and its settings |
+| `src/graph/frameBackend.ts` | The core seam, lazy refs, materialization, and sketch mode |
+| `src/graph/nodes/frame.ts` | The verb node cards |
+| `crates/solenoid-parquet` | The desktop Parquet reader |
+| `fixtures/frame-verbs/` | The verb fixture corpus |
 
-Computed columns (Frame Input's Fx column and the Computed Column node) have their own spec, [[computed-columns]]. A verb's output columns are predicted before any data flows ([[#Static shape]]).
+Computed columns (Frame Input's Fx column and the Computed Column node) have their own spec in [[computed-columns]]. A verb's output columns are predicted statically before any data flows ([[#Static shape]]).
 
 ## The Frame value
 
 ### Shape
 
-A Frame is a `FrameValue`: `{ __frame: true, columns: FrameColumn[] }`. A Frame object is marked with a `__frame` field. Code decides whether an object is a Frame by that field alone, never by the object's shape (`isFrameValue`), so a Frame is recognized the same way on any wildcard socket, `trueany` included. Three optional fields, listed below, appear only on a Frame computed out of a lazy frame into real columns, such as a card's preview of its first rows:
+A Frame is a `FrameValue` object with the structure `{ __frame: true, columns: FrameColumn[] }`. Code identifies a Frame solely by the `__frame` marker field via `isFrameValue`, never by structural inspection, so wildcard sockets (including `trueany`) recognize Frames uniformly. Three optional fields appear only when a lazy Frame materializes into concrete columns, such as a card preview:
 
 | Field | Set when | Meaning |
 |---|---|---|
-| `__totalRows` | a head-N card preview | The true row count; only the first N rows are in `columns`. |
-| `__ref` | the same preview | The lazy handle it came from, so the grid popup and Copy CSV fetch the whole frame instead of exporting the preview. |
-| `__approx` | a sketch-mode aggregate | `{ factor }`: sum and count columns were scaled up from a sample; the chip must never present them as exact. |
+| `__totalRows` | A head-N card preview is materialized | The true row count when only the first N rows are populated in `columns`. |
+| `__ref` | A head-N card preview is materialized | The underlying lazy handle, so the table popup and Copy CSV fetch the full Frame instead of exporting the preview. |
+| `__approx` | A sketch-mode aggregate is materialized | `{ factor }`: sum and count columns were scaled up from a sample, so chips must never present them as exact. |
 
-A `FrameColumn` is:
+Each entry in `columns` is a `FrameColumn`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | string | Unique within the frame (see Names). |
-| `type` | `"number" \| "string" \| "date" \| "logical"` | The column's element family. A date column holds day serials; the tag is the only thing that says those numbers are dates ([[C44]] dateSerials). |
+| `name` | string | Unique column name within the Frame (see Names). |
+| `type` | `"number" \| "string" \| "date" \| "logical"` | The column's element family. A date column stores day serials, and this type tag is the only marker identifying those numbers as dates ([[C44]] dateSerials). |
 | `values` | `FrameCell[]` | One cell per row: `number \| string \| boolean \| null \| SolError`. |
-| `unit` | `ColumnUnit`, optional | Only on a number column. The cells stay the bare magnitudes as typed, in the display unit, not base SI ([[C25]] firstClassUnits). |
-| `format` | `FormatAnnotation`, optional | The display format stamped by the producing node; never saved. |
-| `raw` | `string[]`, optional | The source text per cell before type inference, present only on a source frame (Frame Input, an import). A blank cell's raw entry is `""`. |
+| `unit` | `ColumnUnit`, optional | Present only on number columns. Cells store bare magnitudes as typed in the display unit, not base SI ([[C25]] firstClassUnits). |
+| `format` | `FormatAnnotation`, optional | Display format stamped by the producing node; never persisted to saved files. |
+| `raw` | `string[]`, optional | Source text per cell before type inference, present only on source Frames (Frame Input or imports). A blank cell stores `""`. |
 
 ```mermaid
 mindmap
@@ -62,267 +62,203 @@ mindmap
       ["__approx: a sketch-mode scale factor"]
 ```
 
-Tests: `frame.test.ts`: `isFrameValue` knows a built frame and refuses everything else.
+- **Tests:** `frame.test.ts` verifies that `isFrameValue` accepts constructed Frames and rejects all other values.
 
 ### Rows
 
-- A frame has no row identifier. A row is a position.
-- The row count is the length of the longest column (`frameRowCount`), and a read past the end of a shorter column is `null` (the core's `cell_at`, `frame.rs`), so ragged columns behave as if padded with blanks.
-- Every verb returns a new frame and leaves its inputs untouched.
-- A verb that moves or rewrites cells (sort, distinct, head, filter, slice, fill, replace, drop blank rows, and every verb built on `reorder_rows`) drops `raw`, because a derived column has no source text that lines up with its values.
-
-Tests:
-
-- `frameVerbCorpus.test.ts`: every corpus case leaves its input frames as they were, so no verb needs a test of its own for it.
-- `frameVerbsEdge.test.ts`: a column shorter than the row count reads as blanks through a row verb.
+- A Frame has no intrinsic row identifier; a row is identified purely by its positional index.
+- The Frame's row count equals the length of its longest column (`frameRowCount`), and reading past the end of a shorter column returns `null` via the core's `cell_at` (`frame.rs`), so ragged columns behave as if padded with blanks.
+- Every verb returns a new Frame and never mutates its input Frames.
+- Any verb that reorders, filters, or rewrites cells (`sort`, `distinct`, `head`, `filter`, `slice`, `fill`, `replace`, drop blank rows, and every verb built on `reorder_rows`) drops `raw`, because derived columns no longer correspond to original source text.
+- **Tests:**
+  - `frameVerbCorpus.test.ts` verifies that every corpus case leaves its input Frames untouched.
+  - `frameVerbsEdge.test.ts` verifies that a column shorter than the Frame's row count produces blanks through a row verb.
 
 ### Names
 
-- **`makeHeaders(names, ncols)`** is the one naming rule, used by every builder and every verb that emits new names. It returns exactly `ncols` names. Each given name is trimmed; a blank becomes `Col{i+1}` (1-based position); a repeat takes the smallest free integer suffix starting at 2 (`Date, Name, Date` becomes `Date, Name, Date2`). Names are processed left to right, so the later of two colliding columns is the one renamed. The Rust engine's `make_headers` is the same algorithm.
-- **Strict lookup.** Column lookup is exact and case-sensitive everywhere a verb needs a column (`require_column`); a missing name is `#REF!` with the message `column "<name>" not found`.
-- **Loose lookup.** `getColumn` (used by Get Column and the `column` backend call) trims the name, matches exactly and case-sensitively, and otherwise accepts a bare integer string as a 1-based column index; a blank name, a miss or an index out of range is `null`. The engine's `engine_column` follows the same rule. The Get Column card reads names only, never a position: one text field can't carry two meanings, since "2" typed where no column is named "2" would quietly read the second column, and renaming a column to "2" would quietly move an existing card (author 2026-11-21, "just names only"). SUMIFS and the other verbs keep the loose lookup. The Get Column card answers a blank name with a blank, and a name the table has no column for with `#REF!` naming the columns it has, as the verbs do for a missing column (`no_such_column`, `nodes/verbs.rs`): a blank there fed a SUM that showed 0.
-- **`addColumn(f, name, values, type = "number")`** appends a column, or replaces the column already holding that name in place. A `Name (unit)` suffix is split off first and tags a number column with the unit; an appended name is de-duplicated with `makeHeaders`, and a replaced column drops its `raw`. The Add Column node pads a values list shorter than the frame with blanks to the row count.
-
-Tests: `frame.test.ts`: `makeHeaders`, `getColumn` by name and by index, `addColumn`, and Add Column padding a short list.
+- **Header normalization (`makeHeaders(names, ncols)`):** Every builder and verb that produces new column names runs them through `makeHeaders(names, ncols)` (mirrored in Rust by `make_headers`). It always returns exactly `ncols` names: each input name is trimmed, blank names become `Col{i+1}` (1-based position), and duplicates receive the smallest unused integer suffix starting at `2` (for example, `Date, Name, Date` becomes `Date, Name, Date2`). Processing runs left to right, so the later colliding column is renamed.
+- **Strict lookup (`require_column`):** Every relational verb that references a column looks it up with an exact, case-sensitive match. A missing column fails with `#REF!` and the message `column "<name>" not found`.
+- **Loose lookup (`getColumn`):** `getColumn` (used by SUMIFS and the `column` backend call, mirrored by `engine_column`) trims the name, tries an exact case-sensitive match first, and otherwise accepts a bare integer string as a 1-based column index. A blank name, missing name, or out-of-range index returns `null`.
+- **Get Column node lookup:** The Get Column node matches column names only and never interprets an integer string as a column position, preventing ambiguity when a column is named `"2"`. A blank column name on Get Column returns blank, while an unmatched name returns `#REF!` listing the available columns (`no_such_column` in `nodes/verbs.rs`), matching the relational verbs rather than feeding a blank into downstream aggregates like SUM.
+- **Adding columns (`addColumn(f, name, values, type = "number")`):** `addColumn` appends a new column or replaces an existing column with the same name in place. A trailing `Name (unit)` suffix is stripped first and applied as the unit on number columns. Appended names are deduplicated via `makeHeaders`, and replacing an existing column drops its `raw` array. The Add Column node pads any input list shorter than the Frame's row count with blanks.
+- **Tests:** `frame.test.ts` covers `makeHeaders`, `getColumn` by name and index, `addColumn`, and Add Column padding a short list.
 
 ### Building a Frame
 
 | Builder | Input | Rule |
 |---|---|---|
-| `buildFrame(matrix, names?)` | A numeric row-major matrix | Every column is number; a missing cell, a ragged row's included, is `null`; `Name (unit)` headers lock units. The column count comes from the matrix alone. |
-| The Build Frame card (its body the core's) | A matrix of any cells | Each column typed as `typedColumn` types it; the adopted matrix socket's element family applies to every column, and an unadopted socket means infer per column. A numeric matrix builds exactly what `buildFrame` builds. |
-| `frameFromCells(headers, rows)` | Rows of cells (an HTML table, a test) | Each column through `inferColumn`; the width is the larger of the header and the widest row. |
-| `csvToFrame(text)` (`frameBackend.ts`) | A CSV file's text | On the core ([[#Reading CSV text]]): the first row is the header, each column typed as `inferColumn` types text, the width as `frameFromCells`. |
-| `frameFromRecords(records)` | JSON array of objects | Columns are the union of keys in first-seen order; a key a record lacks is `null` there. |
-| `frameFromRows(rows, headers?)` | JSON array of arrays | Positional columns. |
-| `frameFromColumnar(obj)` | `{ col: [values] }` | A scalar value becomes a one-row column. |
+| `buildFrame(matrix, names?)` | Numeric row-major matrix | Every column is typed as number; missing cells (including ragged rows) become `null`; `Name (unit)` headers lock column units; column count comes solely from the matrix. |
+| Build Frame node (core body) | Matrix of any cell values | Each column is typed by `typedColumn`: an adopted matrix socket's element family applies to every column, while an unadopted socket infers each column independently. A numeric matrix produces the exact same Frame as `buildFrame`. |
+| `frameFromCells(headers, rows)` | Row-major cells (HTML tables, tests) | Each column runs through `inferColumn`; width is the maximum of the header length and the widest row. |
+| `csvToFrame(text)` (`frameBackend.ts`) | CSV text | Parsed on the Rust core ([[#Reading CSV text]]): the first row supplies column headers, each column is typed as `inferColumn` types text, and width follows `frameFromCells`. |
+| `frameFromRecords(records)` | JSON array of objects | Columns are the union of keys in first-seen order; missing keys in any record become `null`. |
+| `frameFromRows(rows, headers?)` | JSON array of arrays | Positional columns built from row arrays. |
+| `frameFromColumnar(obj)` | `{ col: [values] }` map | Each entry becomes a column; a scalar value becomes a single-row column. |
 
-`colTypeForSocket(dataType)` turns a socket's element family into a column type: number, string, date or logical, and null for a wildcard rung or `complex`, where the caller falls back to inference.
-
-For display:
-
-- `formatFrameCell(type, v, format?)` shows an error as its code, a logical as `TRUE`/`FALSE`, and a finite date serial through the format annotation's date pattern or the default `DD-MMM-YYYY`; anything else is returned as is.
-- `frameToGrid` builds the popup's row-major grid: a blank is `""`, a logical is `TRUE`/`FALSE`, and an error cell passes through.
-
-Tests:
-
-- `frame.test.ts`: `frameFromCells`, ragged `buildFrame` rows, `colTypeForSocket`, the Build Frame card per adopted socket, Frame from Lists, and `formatFrameCell`.
-- `frameImport.test.ts`: the record, row and columnar builders.
+- **Socket type mapping:** `colTypeForSocket(dataType)` maps a socket's element family to `"number"`, `"string"`, `"date"`, or `"logical"`, returning `null` for wildcard rungs or `complex` so callers fall back to inference.
+- **Display formatting:**
+  - `formatFrameCell(type, v, format?)` formats an error as its code, a logical as `TRUE`/`FALSE`, and a finite date serial with the format annotation's date pattern or the default `DD-MMM-YYYY`; all other values return unchanged.
+  - `frameToGrid` builds a row-major grid for the table popup, converting blanks to `""` and logicals to `TRUE`/`FALSE` while passing error cells through unchanged.
+- **Tests:**
+  - `frame.test.ts` covers `frameFromCells`, ragged `buildFrame` rows, `colTypeForSocket`, Build Frame across adopted sockets, Frame from Lists, and `formatFrameCell`.
+  - `frameImport.test.ts` covers the record, row, and columnar builders.
 
 ### Type inference
 
-There are four entry paths, and they do not infer the same way.
+Four distinct entry paths infer or coerce Frame column types, each with its own rules:
 
-**`inferColumn(name, cells)`**, and `inferColumns` for many columns in one core call.
+- **`inferColumn(name, cells)` (and batched `inferColumns`):**
+  - This path serves CSV import (via `infer_text_column` in `csv.rs`, using the same rule over text cells), HTML tables (`frameFromCells`), JSON records, row arrays, columnar objects, Cube-to-Frame conversions, and Unnest.
+  - Cells equal to `null`, `undefined`, or whitespace-only text count as blank, and error cells remain unchanged in any column type without affecting inference.
+  - An all-blank column infers as string. Otherwise, the column takes the first type that matches every non-blank, non-error cell:
+    1. Every cell is a JS boolean → `logical`.
+    2. Every cell parses as a number → `number`.
+    3. Every cell is the text `TRUE` or `FALSE` (case-insensitive) → `logical`.
+    4. Every cell is an unambiguous ISO date → `date` (converted to day serials).
+    5. Otherwise → `string`, with each cell trimmed.
+  - CSV text (`infer_text_column`) additionally tolerates stray non-matching cells in a number or date column ([[C58]] tableInputRawText): missing markers (`N/A`, `NaN`, `null`, `-`, or error codes such as `#DIV/0!`) and up to 10% of filled cells containing other text parse as `NaN` while retaining the original text in `raw`. A column containing only missing markers stays `string`. Value-based `inferColumn` does not apply this tolerance.
+  - The `raw` array stores each cell's trimmed text (and an error's code for error cells).
+  - Inference executes on the Rust core (`nodes::infer_cells` via `engine_infer_bin`): cells transfer in columnar binary form, the core returns column types plus parsed numbers, logicals, and dates, and text remains on the TypeScript side because text cells and `raw` arrays already hold the trimmed strings. List or object cells cross as their string representation, so a single-element numeric list parses as that number.
+- **`typedColumn(name, cells, length, knownType)`:**
+  - This path serves Build Frame (from a matrix or lists) and flat Cube-to-Frame conversion.
+  - When `knownType` is supplied from a socket, it always wins; this is the only way Build Frame recovers a `date` column.
+  - Without `knownType`, inference inspects runtime types without parsing text: all numbers (including unit cells) infer as `number`, all booleans infer as `logical`, and any other mix infers as `string` (so `"1"` stays text).
+  - Cells are then coerced to the chosen type: string columns stringify values, logical columns treat non-booleans as true only for the text `true`, and unparseable number or date cells become `NaN`. Blanks and errors pass through unchanged, and columns shorter than `length` pad with blanks.
+- **`coerceFrameCell(type, raw)` via `deriveFrame`:**
+  - This path serves Frame Input, whose column types are explicitly declared rather than inferred.
+  - Blank text produces `null`, string columns retain text verbatim, logical columns pass through `coerceLogical`, and number columns parse trimmed text or yield `NaN`.
+  - Date columns first try parsing a bare number as a day serial, then fall back to `parseDate`; parse errors such as `#AMBIGUOUS!` remain as error cells, and non-finite results become `NaN`.
+- **CSV path of `parseFrameSource` (`source_columns` in `csv.rs`):**
+  - This path serves hand-typed or CSV-shaped `frameText`.
+  - It infers column types only (testing number, logical, ISO date, then string over trimmed non-blank cells) while keeping all cells as raw text. A column mixing `1` and `TRUE` infers as `string` with both literals preserved verbatim.
 
-- Used by CSV import (the core's `infer_text_column` in `csv.rs`, the same rule over text cells), HTML tables (`frameFromCells`), JSON records, arrays and columnar objects, cube-to-frame reads, and Unnest.
-- A cell is blank when it is `null`, `undefined` or whitespace text.
-- The type is the first that fits every non-blank cell:
-  1. every cell a JS boolean: logical;
-  2. every cell reads as a number: number;
-  3. every cell the text `TRUE` or `FALSE` (any case): logical;
-  4. every cell an unambiguous ISO date: date (cells become serials);
-  5. otherwise string, with each cell trimmed.
-- An all-blank column is string.
-- CSV text (`infer_text_column`) also tolerates stray cells in a number or date column ([[C58]] tableInputRawText): a missing marker (`N/A`, `NaN`, `null`, `-`, an error code such as `#DIV/0!`) and up to a tenth of the filled cells of any other text read as NaN, the source text kept in the column's `raw`. A column of markers alone is string. `inferColumn` over values doesn't.
-- An error cell stays that error in any column type and takes no part in the inference.
-- `raw` keeps each cell's trimmed text, and an error's code.
-- The reading runs on the core (`nodes::infer_cells`, through `engine_infer_bin`): the cells cross in the columnar hand-off, the types and the read numbers, logicals and dates come back, and the text stays on the TypeScript side, since a text column's cells and every `raw` are the trimmed text it sent. A list or object cell crosses as its text, so it reads as that text would (a list of one number reads as that number).
-
-**`typedColumn(name, cells, length, knownType)`**
-
-- Used by Build Frame from a matrix or lists, and a flat cube to frame.
-- A known type from the socket wins; it is the only way to recover date.
-- Without one, inference goes by runtime type and preserves it: all numbers (unit cells included) is number, all booleans is logical, anything else is string (the string `"1"` stays text).
-- Cells are then coerced to the column type: a string column stringifies, a logical column reads a non-boolean as true only for the text `true`, and a number or date cell that cannot become a number is `NaN`.
-- Errors and blanks pass through, and a column shorter than `length` pads with blanks.
-
-**`coerceFrameCell(type, raw)` via `deriveFrame`**
-
-- Used by Frame Input, whose column type is stored, never inferred.
-- Blank text is `null`.
-- A string column keeps the text verbatim.
-- A logical column goes through `coerceLogical`.
-- A number column parses the trimmed text or is `NaN`.
-- A date column tries a number, then `parseDate`; a parse error (such as `#AMBIGUOUS!`) is kept as that error cell, and a non-finite result is `NaN`.
-
-**The CSV half of `parseFrameSource`** (`source_columns` in `csv.rs`)
-
-- Used by a hand-typed or CSV-shaped `frameText`.
-- Type only, cells kept raw: number, then logical, then ISO date, then string, over trimmed non-blank cells. So a column mixing `1` and `TRUE` is string, and both literals stay as typed.
-
-**One text reading** ([[C58]] tableInputRawText). `coerceFrameCell` is the one reading wherever text becomes a value of a declared type:
-
-- a Frame Input cell;
-- a List Input item, typed or wired;
-- an inline list field on any card;
-- an item in a typed Cube list (`coerceListItem`);
-- Get Column's Number or Date read;
-- a typed or guessed note property from the vault.
-
-So text the type can't read is `NaN` everywhere, never a silent blank, and a date the type can't settle stays its error. Following from the one reader:
-
-- a bare number typed into a Date list is a day serial, as in a Frame's Date column (2024 is 16-Jul-1905);
-- `yes` and `no` are not Booleans in a list field, as in a Frame cell;
-- a NaN item is a number, so COUNT counts it;
-- a date list shows a NaN item as `NaN` in its value box and popup.
-
-List Input keeps its typed text beside each value, so the list popup's Source view shows what was typed ([[literal-input-editors]]).
-
-**Reads as a number** (`cellToNumber`) accepts:
-
-- a finite number;
-- a boolean, as 1 or 0;
-- a `UnitCell`, as its display magnitude;
-- text that `decimalFromText` (`valueKinds.ts`; the core's `decimal_from_text`, `value_kinds.rs`) reads: trimmed plain decimal or scientific text, or thousands grouped by commas (`^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$`), so the European `3,5` stays text instead of reading as 35, and malformed grouping is text too.
-
-A `0x`, `0b` or `0o` radix prefix and `Infinity` are text, as in Excel. A column whose non-blank cells are all JS booleans infers logical before the number test runs; a mix of booleans and numbers reads as number with 1/0 cells. A 0/1 column stays number, because inference reads only the literals `TRUE`/`FALSE` as logical.
-
-**Units.** `inferColumn` also recovers units. When any cell is a `UnitCell` (a Cube column read back), `matrixCellsFromList` unwraps the cells to their display magnitudes before inference and returns the one unit they share, which tags the resulting number column; cells that disagree give no unit. So a Frame to Cube to Frame round trip keeps its units.
-
-**`coerceLogical`** (`valueKinds.ts`; the core's `coerce_logical`, `value_kinds.rs`) is the one reading of a value as a logical.
-
-- It serves the explicit paths: Cast to Boolean, Get Column's read-as Logical, a Frame Input logical column, a list read as logical, a filter or lookup value on a logical column, and the logical settings of INTERPOLATE, TOROW and TOCOL.
-- A boolean reads as itself.
-- A finite number or numeric text (`1`, `0`, `-2.5`) is true when non-zero.
-- Other text reads only as `true` or `false`, in any case and trimmed.
-- Blank is null.
-- Any other text (`yes`, `maybe`, `0x1`) is NaN ([[C58]] tableInputRawText, [[B17]] typedValueModel): a cell holds and shows `NaN`, and a computation turns it into `#TYPE!` naming the value (the core's `logical_or_type_error`). A NaN cell in a logical column matches no filter.
-
-**Dates.** An unambiguous ISO date is `YYYY-MM-DD` with an optional ` ` or `T` time `hh:mm[:ss[.f]]` and an optional `Z` or `±hh[:]mm` zone, and it must parse to a finite serial. Bare years and slash dates such as `1/2/26` never infer as dates. Reading text as a date (Get Column read as Date, Cast to Date, a Frame Input Date column) goes through `read_date_text`: in Auto, the shared reader, so a slash date needs a four-digit year (`1/2/26` is NaN, `1/2/2026` `#AMBIGUOUS!`, `3/15/2026` a date); under the card's date order (`dateOrder`: MDY, DMY or YMD; a Frame Input's applies to all its Date columns), a date of numbers alone takes that order with a two-digit year read as DATEVALUE reads it (`1/2/26` as MDY is 2 January 2026), and one that doesn't fit it (`13/2/26` as MDY) is NaN. Each card offers the order beside its Date choice (`DateOrderToggle`). One cell that isn't an unambiguous ISO date keeps the whole column as text: declining to guess is always safe, and a wrong date never is ([[C44]] dateSerials).
-
-Tests:
-
-- `frame.test.ts`: `inferColumn`'s types, blanks and `raw`, `typedColumn`, logical columns and per-cell errors, and Get Column's readings of a logical column.
-- `frameImport.test.ts`: ISO-only date inference and a column that goes text on one cell.
-- `coreInferColumn.test.ts`: the core's reading of imported columns, one at a time and many in one call, frozen (`fixtures/core/infer-column`; `FREEZE_CORE=infer-column` re-records it after a deliberate change).
-- `valueKinds.test.ts`: `coerceLogical` and the `#TYPE!` a computation makes of its NaN.
-- `cube.test.ts`: a Frame to Cube to Frame round trip keeps the unit.
+- **Unified text parsing ([[C58]] tableInputRawText):** `coerceFrameCell` is the single parser wherever text becomes a value of a declared type—Frame Input cells, typed or wired List Input items, inline list fields on any card, typed Cube list items (`coerceListItem`), Get Column's Number or Date conversion, and typed or inferred vault note properties. Because all six paths share one parser:
+  - Text that fails to parse for the declared type becomes `NaN` everywhere rather than silently turning blank, while ambiguous dates preserve their error cell.
+  - A bare number typed into a Date list is a day serial just as in a Frame Date column (`2024` is 16-Jul-1905).
+  - `yes` and `no` are never parsed as booleans in list fields or Frame cells.
+  - A `NaN` item is numeric, so COUNT includes it, and a Date list displays a `NaN` item as `NaN` in its value box and popup.
+  - List Input retains typed text alongside each parsed value so the list popup's Source view displays the original text ([[literal-input-editors]]).
+- **Numeric parsing (`cellToNumber`):**
+  - `cellToNumber` accepts finite numbers, booleans (as `1` or `0`), `UnitCell` values (as their display magnitude), and text accepted by `decimalFromText` (`valueKinds.ts`; mirrored by `decimal_from_text` in `value_kinds.rs`).
+  - `decimalFromText` accepts trimmed plain decimal or scientific notation, as well as comma-grouped thousands matching `^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$`, so European decimals like `3,5` and malformed comma groupings remain text.
+  - Radix prefixes (`0x`, `0b`, `0o`) and `Infinity` remain text, matching Excel.
+  - Because all-boolean columns infer as `logical` before numeric inference runs, a column of booleans stays `logical`, whereas a mix of booleans and numbers infers as `number` with `1`/`0` cells. A `0`/`1` column stays `number` because logical inference recognizes only `TRUE`/`FALSE`.
+- **Unit recovery:** When `inferColumn` encounters any `UnitCell` (such as reading a Cube column back into a Frame), `matrixCellsFromList` unwraps cells to their display magnitudes and extracts their shared unit to tag the resulting number column; mixed units drop the unit tag. A Frame → Cube → Frame round trip therefore preserves column units.
+- **Logical coercion (`coerceLogical`):**
+  - `coerceLogical` (`valueKinds.ts`; mirrored by `coerce_logical` in `value_kinds.rs`) handles all explicit logical conversions: Cast to Boolean, Get Column read as Logical, Frame Input logical columns, lists parsed as logical, filter and lookup values on logical columns, and logical settings of INTERPOLATE, TOROW, and TOCOL.
+  - Booleans return unchanged, finite numbers or numeric text (`1`, `0`, `-2.5`) evaluate to true when non-zero, other trimmed text accepts only `true` or `false` (case-insensitive), and blank returns `null`.
+  - Any other text (`yes`, `maybe`, `0x1`) becomes `NaN` ([[C58]] tableInputRawText, [[B17]] typedValueModel). The cell stores and displays `NaN`, downstream computations turn it into `#TYPE!` naming the invalid text (`logical_or_type_error`), and a `NaN` cell in a logical column matches no filter.
+- **Date inference and parsing:**
+  - Unambiguous ISO dates match `YYYY-MM-DD` with an optional space or `T` time `hh:mm[:ss[.f]]` and optional `Z` or `±hh[:]mm` offset, and must produce a finite day serial. Bare years and slash dates such as `1/2/26` never infer as dates.
+  - Explicit text-to-date parsing (Get Column read as Date, Cast to Date, Frame Input Date columns) uses `read_date_text`. In Auto mode, slash dates require a four-digit year (`1/2/26` yields `NaN`, `1/2/2026` yields `#AMBIGUOUS!`, and `3/15/2026` parses as a date). When a card sets `dateOrder` (`MDY`, `DMY`, or `YMD`; Frame Input's setting applies to all its Date columns), numeric dates use that order with two-digit years parsed like DATEVALUE (`1/2/26` under MDY is 2 January 2026), while values violating the order (`13/2/26` under MDY) yield `NaN`. Each relevant card exposes this selector via `DateOrderToggle`.
+  - A single cell that is not an unambiguous ISO date keeps an inferred column as `string`: declining to guess is always safe, whereas guessing the wrong date silently corrupts data ([[C44]] dateSerials).
+- **Tests:**
+  - `frame.test.ts` covers `inferColumn` types, blanks, and `raw`, `typedColumn`, logical columns, per-cell errors, and Get Column logical reads.
+  - `frameImport.test.ts` covers ISO-only date inference and fallback to text on one non-ISO cell.
+  - `coreInferColumn.test.ts` snapshots core column inference (single and batched) in `fixtures/core/infer-column` (re-record with `FREEZE_CORE=infer-column`).
+  - `valueKinds.test.ts` covers `coerceLogical` and `#TYPE!` propagation from `NaN`.
+  - `cube.test.ts` verifies that a Frame → Cube → Frame round trip preserves units.
 
 ### Reading CSV text
 
-CSV text is read in one place, the core's `csv.rs` ([[C130]] rustCore), on the `csv` crate (BurntSushi's `rust-csv`); Solenoid adds only the newline normalization, the delimiter guess, the blank-line options and the column typing. A Parquet file is the one exception (below). Everything else comes here: Web Source, Local File's CSV and plan files, the data feed presets, a Frame Input's CSV text, a Table Input's and a list literal's text, and the Table popup's CSV view.
+All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore), built on BurntSushi's `csv` crate (`rust-csv`). Solenoid layers newline normalization, delimiter detection, blank-line handling, and column typing on top. Except for Parquet files (below), every text-table entry point uses this parser: Web Source, Local File CSV and plan files, data feed presets, Frame Input CSV text, Table Input and list literal text, and the Table popup's CSV view.
 
-- **Rows** (`parseCsvRows(text, opts)`).
-  - `\r\n` and `\r` read as `\n` first, inside quotes too, and a leading BOM is dropped.
-  - Then the crate reads RFC 4180: a field that starts with `"` is quoted, its `""` read as `"`; a `"` that isn't a field's first character is data. Rows may be ragged.
-  - Malformed quoting reads as the crate reads it: after a closing quote, whatever follows up to the next delimiter or newline joins the field (`"a" ,b` is `a ` and `b`; `"a"b"c"` is `ab"c"`), and an unclosed quote takes the rest of the text, its `""` read as `"`.
-- **The delimiter.** Without `detectDelimiter` the delimiter is `,`, even when the text holds semicolons. `detectDelimiter` (file ingestion) guesses among `,` tab `|` `;` and the record and unit separators, over each one's first ten rows as the crate reads them:
-  - the smallest total change in field count from row to row wins;
-  - the larger average breaks a tie;
-  - a delimiter averaging under two fields never wins;
-  - nothing qualifying means `,`. No maintained sniffer crate fits: `csv-sniffer` is unmaintained, and `qsv-sniffer` is built for qsv, wants a seekable reader and pulls in regex and a date parser.
-- **Blank lines.** `keepBlankLines` (a literal source, where a typed blank row is data) reads each empty line as a row of one empty field, which the crate would skip; a final newline ends the last row and adds none. Without it, a row whose fields are all whitespace is no row.
-- **A typed frame** (`csvToFrame`).
-  - Rows with the delimiter guessed and blank lines skipped.
-  - The first row, trimmed, names the columns through `makeHeaders`, and each column is typed as `inferColumn` types text.
-  - The frame crosses back in the columnar hand-off (`engine_csv_frame`, `binary.rs`), each non-text column followed by its trimmed source text, which becomes its `raw`; a text column's `raw` is its cells.
-  - The rows cross the same way (`engine_csv_rows`), so a big file's text crosses in once and its cells come back as buffers.
-- **Writing** (`unparseCsv`, the Sink's CSV). The crate's writer:
-  - the header row, then each row padded or cut to the header's width (as it stands with no header);
-  - every line ended by `\r\n`, the last one too;
-  - a field quoted, its `"` doubled, when it holds a comma, `"`, `\r` or `\n`;
-  - a row of one empty field written as `""`, so it reads back as a row;
-  - no rows still write the header line.
-- **The editors' helpers.** The editors' own writer is `joinCsvRows`, and `csvFieldSpans` marks fields in place for the CSV editor; neither is a parser. A blank one-column row survives `joinCsvRows` and a read back, a trailing one and a lone one too, and `csvFieldSpans` marks the fields the parser reads.
-- **Well-formed text**, the repo's own CSV files among it, reads as it did on Papa Parse 5.7.
-
-Tests:
-
-- `coreCsv.test.ts`: the core's rows under each option, a file's typed frame, a Frame Input's CSV text and the Sink's writes, over a seeded generator of awkward CSV and the repo's own CSV files, frozen through the callers (`fixtures/core/csv-rows`, `csv-frames`, `csv-sources`, `csv-unparse`; `FREEZE_CORE=csv-rows,csv-frames,csv-sources,csv-unparse` re-records them after a deliberate change). A sample runs in wasm.
-- `csv.rs` (solenoid-core): every frozen case replayed natively.
-- `csv.test.ts`: `parseCsvRows`, `parseCsvLine`, the delimiter guess, `csvFieldSpans` and `joinCsvRows`.
+- **Row parsing (`parseCsvRows(text, opts)`):**
+  - Newlines `\r\n` and `\r` normalize to `\n` first (including inside quoted fields), and any leading BOM is stripped.
+  - The `csv` crate parses RFC 4180 fields: a field starting with `"` is quoted with `""` unescaped to `"`, while a `"` after the first character is literal data. Rows may be ragged.
+  - Malformed quotes follow the `csv` crate's behavior: characters after a closing quote up to the next delimiter or newline append to the field (`"a" ,b` parses as `a ` and `b`; `"a"b"c"` parses as `ab"c"`), and an unclosed quote consumes the rest of the input with `""` unescaped to `"`.
+- **Delimiter detection (`detectDelimiter`):**
+  - When `detectDelimiter` is off, the delimiter is always `,`, even if the text contains semicolons.
+  - When `detectDelimiter` is enabled (file ingestion), the parser tests `,`, tab, `|`, `;`, record separator, and unit separator over the first ten parsed rows of each candidate: the candidate with the lowest total row-to-row change in field count wins, ties break in favor of the larger mean field count, candidates averaging under two fields are disqualified, and `,` is the fallback if none qualify. (No maintained sniffer crate fits: `csv-sniffer` is unmaintained, and `qsv-sniffer` targets qsv, requires a seekable reader, and adds regex and date-parser dependencies.)
+- **Blank lines (`keepBlankLines`):** When `keepBlankLines` is set (literal sources where typed blank rows are meaningful data), each empty line becomes a row containing one empty field, while a trailing newline terminates the final row without adding an extra row. When unset, rows whose fields are all whitespace are dropped.
+- **Typed Frames (`csvToFrame`):**
+  - `csvToFrame` parses rows with delimiter detection on and blank lines skipped.
+  - The trimmed first row names columns via `makeHeaders`, and each column is typed with `inferColumn`'s text rules.
+  - The Frame returns across the columnar binary boundary (`engine_csv_frame` in `binary.rs`), appending each non-text column's trimmed source text as `raw` while text columns reuse their cells as `raw`. Row arrays cross the same binary path (`engine_csv_rows`) so large files cross once and return as typed buffers.
+- **Writing CSV (`unparseCsv`):** The Sink's CSV writer outputs the header row followed by each data row padded or truncated to the header width (or unmodified without a header), terminates every line including the last with `\r\n`, quotes fields containing `,`, `"`, `\r`, or `\n` (doubling internal `"`), encodes a single-empty-field row as `""` so it round-trips as a row, and still emits the header line when there are zero data rows.
+- **Editor helpers:** `joinCsvRows` serializes rows for literal editors and `csvFieldSpans` locates field spans in place for the CSV editor; neither parses CSV into typed values. Blank single-column rows (including trailing or lone blank rows) round-trip cleanly through `joinCsvRows`, and `csvFieldSpans` matches the parser's field boundaries.
+- **Compatibility:** Well-formed CSV (including all repository fixture CSV files) parses identically to Papa Parse 5.7.
+- **Tests:**
+  - `coreCsv.test.ts` snapshots `parseCsvRows`, typed Frames, Frame Input CSV sources, and Sink writes over a seeded generator and repository CSV files in `fixtures/core/csv-rows`, `csv-frames`, `csv-sources`, and `csv-unparse` (re-record with `FREEZE_CORE=csv-rows,csv-frames,csv-sources,csv-unparse`), with a subset also run in WebAssembly.
+  - `csv.rs` (in `solenoid-core`) replays every frozen case natively.
+  - `csv.test.ts` covers `parseCsvRows`, `parseCsvLine`, delimiter detection, `csvFieldSpans`, and `joinCsvRows`.
 
 ### Reading Parquet
 
-Local File reads a `.parquet` file on desktop only, from `folder/name` joined as the CSV path joins it. The shell's `read_parquet` command (`src-tauri/src/ipc.rs`) reads it with Apache's `parquet` and `arrow` crates (`crates/solenoid-parquet`) and answers the frame as one buffer of the columnar hand-off (`read_bytes`, `Columnar::to_bytes`), which crosses IPC as bytes and the app reads as a plain frame (`readParquetFrame`, `binaryFromBytes`). The command is async and decodes on a blocking thread, and a file of more than `MAX_CELLS` (25 million) cells is `#VALUE!` from its footer's row count, before anything decodes (`read_capped`).
+Local File reads `.parquet` files on desktop only, joining `folder/name` with the same path rules used for CSV files. On the web, selecting a Parquet file reports that Parquet is desktop-only.
 
-- **Column types** are the file's own, narrowed to the frame's:
-  - Boolean is logical;
-  - text is string, a dictionary-encoded text column included, read as its values;
-  - `Date` becomes a serial (Unix days plus 25569, since serial 1 is 1900-01-01 and the Unix epoch is serial 25569);
-  - a timestamp becomes a fractional serial by its time unit;
-  - every other column that casts to a float is a number column.
-- **An empty file** keeps its columns and their types, with no rows.
-- **Refusals.** A column that doesn't cast (a list, a struct, binary) fails the read with `#VALUE!` naming it. A missing file is `#REF!`, and so is a name that would reach outside the folder (`inside`): a blank name, `..`, an absolute path, a `./` prefix, or a link that points out of the folder.
-- **On the web** Local File's Parquet says it is desktop only.
-
-Tests: `read.rs` (solenoid-parquet): the column types and date serials, a dictionary column, an empty file, the `#VALUE!` naming a column that won't cast, a missing file, and a name outside the folder.
+- **Decode pipeline:** The desktop shell's async `read_parquet` command (`src-tauri/src/ipc.rs`) decodes on a blocking thread using Apache's `parquet` and `arrow` crates (`crates/solenoid-parquet`), serializes the result into a single columnar buffer (`read_bytes`, `Columnar::to_bytes`), transfers those bytes over IPC, and reconstructs a plain Frame in the app (`readParquetFrame`, `binaryFromBytes`).
+- **Cell cap:** Before decoding any row groups, `read_capped` checks the Parquet footer's row count and rejects files exceeding `MAX_CELLS` (25 million cells) with `#VALUE!`.
+- **Column type mapping:** Parquet column types map to Frame column types as follows:
+  - Boolean columns become `logical`.
+  - Text columns (including dictionary-encoded text) become `string` using their decoded string values.
+  - `Date` columns convert to day serials (`Unix days + 25569`, since serial 1 is 1900-01-01 and the Unix epoch is 25569).
+  - Timestamp columns convert to fractional day serials according to their time unit.
+  - All other columns that cast to float become `number`.
+- **Empty files:** A zero-row Parquet file preserves its column names and types with zero rows.
+- **Errors and path safety:** Columns that cannot cast to a Frame type (lists, structs, or binary data) fail the read with `#VALUE!` naming the column. A missing file or a path escaping the configured folder (`inside` rejects blank names, `..`, absolute paths, `./` prefixes, and symlinks pointing outside the folder) returns `#REF!`.
+- **Tests:** `read.rs` (in `solenoid-parquet`) tests column types, date serials, dictionary columns, empty files, `#VALUE!` on uncastable columns, missing files, and path-escape rejections.
 
 ### Frame Input's source
 
-Frame Input is the editable literal Frame. Its stored text is never rewritten; the typed Frame flowing downstream is derived from it at compute time. A computed error or logical is never stored, since it is computed again.
+Frame Input is the editable literal Frame node. Its stored source text is never rewritten automatically; instead, the typed Frame flowing downstream is derived from the source text at compute time, so computed errors and logical values are always recomputed rather than stored.
 
-- **`FrameSource`** is a list of `{ name, type, cells, unit?, expr? }`: `cells` are the raw typed strings, never coerced; `unit` is a Format Controller unit id; `expr` makes the column computed ([[computed-columns]]), and its raw cells are then ignored.
-- **`deriveFrame(source)`** coerces every cell through `coerceFrameCell` and keeps the raw strings as `raw`, so a read-only viewer still shows the literal source. A `unit` applies only to a number column, through `columnUnitFromSpec`.
-- **`frameText`** is stored as JSON: `[{ name, type, cells, unit?, expr? }]` (`frameSourceToText`; `unit` and `expr` only when set).
-- **`parseFrameSource`** reads it back:
-  - the names go through `makeHeaders`;
-  - an unrecognized `type` reads as number, and a blank `expr` is dropped;
-  - a typed-`values` JSON (the form `frameColumnsToInputText` writes for a caller holding a typed Frame) is read too, its values stringified back to raw cells with booleans as `TRUE`/`FALSE`;
-  - anything else, malformed JSON included, goes to the CSV reader (`engine_csv_source`), where each cell is trimmed and the column's type is read off its cells.
-- **`frameFromInputText`** is `deriveFrame` of `parseFrameSource`.
-
-Tests: `frame.test.ts`: a blank CSV cell is `null`, the CSV and JSON forms of `frameText` keep logical columns and blanks over a save and reload, a mixed `1`/`TRUE` Boolean column and a date column keep their typed text while the derived value is typed, and the Form and Card layouts hide without deleting.
+- **`FrameSource`:** A `FrameSource` is a list of `{ name, type, cells, unit?, expr? }` column descriptors. `cells` holds raw typed strings without coercion, `unit` holds a Format Controller unit ID, and a non-empty `expr` marks the column as computed ([[computed-columns]]), ignoring its raw `cells`.
+- **`deriveFrame(source)`:** `deriveFrame` builds a typed `FrameValue` by coercing each cell through `coerceFrameCell` while retaining the original strings in `raw` so read-only viewers can still inspect the literal source. A column's `unit` applies only when the column type is `number`, resolved via `columnUnitFromSpec`.
+- **Serialization (`frameText` and `frameSourceToText`):** `frameText` persists as JSON matching `[{ name, type, cells, unit?, expr? }]`, omitting `unit` and `expr` when unset.
+- **Deserialization (`parseFrameSource`):**
+  - All column names pass through `makeHeaders`; unrecognized `type` values default to `number`, and blank `expr` strings are dropped.
+  - Typed-`values` JSON (the format `frameColumnsToInputText` produces from an existing typed Frame) is also accepted, converting values back into raw cell strings with booleans formatted as `TRUE`/`FALSE`.
+  - Any other text, including malformed JSON, falls back to the CSV source parser (`engine_csv_source`), which trims cells and infers each column's type from its text.
+- **Entry point:** `frameFromInputText` composes `parseFrameSource` followed by `deriveFrame`.
+- **Tests:** `frame.test.ts` verifies blank CSV cells becoming `null`, CSV and JSON round-trips preserving logical columns and blanks, mixed `1`/`TRUE` logical columns and date columns keeping their typed text alongside derived typed values, and Form/Card layouts hiding fields without deleting data.
 
 ### Nulls, errors and non-finite numbers
 
-- **`null`** is an empty cell. It is skipped by aggregates, dropped by comparisons, sorted last, and is its own key in grouping and dedupe ([[C24]] arraySemantics).
-- **A `SolError`** in a cell is a present value: it is not blank, it propagates through aggregates, sorts last, and keys by its code ([[C24]] arraySemantics).
-- **`±Infinity`** is a real value in a number column.
-- **`NaN`** is present but dirty: it is counted, it is not blank, it sorts into the tail, it fails every predicate except `neq`, and it poisons an aggregate to `#DOMAIN!`.
-
-Tests: `frameVerbs.test.ts`: error cells through sort, filter, `filterMulti` and groupBy. The corpus (`fixtures/frame-verbs/`) holds each verb's blanks, errors and non-finite cells by code.
+- **`null`:** A `null` value represents an empty cell. Aggregates skip `null`, comparisons exclude it, sorting places it last, and grouping and deduplication treat `null` as its own distinct key ([[C24]] arraySemantics).
+- **`SolError`:** A `SolError` cell is a present value rather than a blank. It propagates through aggregates, sorts last, and keys by its error code ([[C24]] arraySemantics).
+- **`±Infinity`:** Positive and negative infinity are valid values in number columns.
+- **`NaN`:** A `NaN` cell is present but invalid: aggregates count it as non-blank and poison to `#DOMAIN!`, sorting places it in the tail, and every filter predicate except `neq` rejects it.
+- **Tests:** `frameVerbs.test.ts` covers error cells across sort, filter, `filterMulti`, and groupBy; the corpus (`fixtures/frame-verbs/`) checks blanks, errors, and non-finite cells per verb by error code.
 
 ### Units and formats
 
-A number column gets a fixed unit in one of two ways: from its header when the frame is built (`buildFrame`, the Build Frame node, `addColumn`), or from a Frame Input column's `unit` field.
+A number column receives a fixed unit either from its header when the Frame is built (`buildFrame`, the Build Frame node, `addColumn`) or from a Frame Input column's `unit` field.
 
-- If a number column's header ends in a unit in parentheses, like `Price (USD)`, the column is named `Price` and tagged with that unit.
-- Text in parentheses that isn't a known unit, like `Notes (draft)`, stays part of the name.
-- Name clashes are checked on the name without the unit.
-- Crossing into a Cube, a locked column's cells become per-cell base-SI `UnitCell`s (`cubeCellsFromColumn`, the one bridge), each carrying its display unit, and a plain column's cells stay bare; reading a cube column back through `inferColumn` recovers a uniform unit.
-
-The `format` annotation ([[C118]] formatTravelsWithValue):
-
-- It is stamped on a node's FrameValue outputs by the input-coercion wrapper from `frameFormatStore`, per node and column; a nearer pick overrides a farther one.
-- Picks are keyed `<nodeId>::<columnName>`, so a pick survives a column reorder but stays with the name.
-- The annotation's own `unit` field is ignored, since a column's unit belongs to its value.
-- A verb's output column carries a format only where it also carries a unit, as Add Index's column and an appended computed column carry neither; the reverse need not hold, since a groupBy key keeps its unit and drops its format.
-- The store is the one saved home; a stamped `format` is never written to a saved document.
-- The store's `load` replaces the whole set, and its caller has already rewritten node ids after an id remap.
-
-The table popup's column-format row and its inherit hint are [[format-model]]. Unit and format behavior per verb is listed under each verb; unit rules themselves belong to [[unit-flow]].
-
-Tests:
-
-- `frameColumnFormat.test.ts`: a column's format rides the frame downstream and a nearer pick wins, a derived column carries the format only where it carries the unit, and a stamped format is never serialized.
-- `cube.test.ts`: a locked column crosses into a Cube as per-cell unit cells, and a plain one stays bare.
+- **Header units:**
+  - When a number column's header ends with a recognized unit in parentheses (such as `Price (USD)`), the column is named `Price` and tagged with that unit.
+  - Unrecognized parenthetical text (such as `Notes (draft)`) remains part of the column name.
+  - Name collisions are checked against the stripped column name without the unit suffix.
+  - When a Frame converts into a Cube, `cubeCellsFromColumn` converts cells of a unit-locked column into per-cell base-SI `UnitCell` objects carrying their display unit, while plain columns keep bare magnitudes. Reading a Cube column back through `inferColumn` recovers a uniform unit.
+- **Display formats ([[C118]] formatTravelsWithValue):**
+  - The input-coercion wrapper stamps `format` annotations from `frameFormatStore` onto a node's `FrameValue` outputs per node and column; a closer downstream pick overrides an upstream one.
+  - Store entries key on `<nodeId>::<columnName>`, so picks follow a column across reorders as long as its name is unchanged.
+  - The annotation's own `unit` field is ignored because a column's unit belongs to its value rather than its display format.
+  - A verb's output column preserves a `format` only where it also preserves a `unit` (so Add Index and appended computed columns carry neither); the converse does not always hold, because a groupBy key keeps its unit while dropping its format.
+  - `frameFormatStore` is the single persisted location; stamped `format` fields on runtime `FrameValue` objects are never written to saved documents. Calling `load` on the store replaces the entire map, after the caller has already remapped node IDs.
+- **Related specs and tests:** The table popup's column-format row and inherit hint are defined in [[format-model]], per-verb unit and format behavior appears under each verb below, and unit arithmetic rules belong to [[unit-flow]]. `frameColumnFormat.test.ts` verifies format propagation, override precedence, unit-format coupling, and non-serialization; `cube.test.ts` verifies unit-locked versus plain column conversion into Cubes.
 
 ### Frames and Cubes
 
-A Cube never enters a Frame socket ([[C10]] socketLattice). A verb card that accepts a Cube declares a cube-adoptive input with `noWidenInputs` (Window, GROUPBY and Chart among them) and either runs its own cube branch (the cube row verbs under Eager verbs outside the seam) or calls `flatCubeToFrame(cube, only?)`. A bare list or matrix wired to a cube-adoptive input still widens to a frame as it would into a Frame socket.
+A Cube never enters a Frame socket ([[C10]] socketLattice). A verb node that accepts a Cube declares a cube-adoptive input via `noWidenInputs` (including Window, GROUPBY, and Chart) and either executes its dedicated Cube branch (see Eager verbs outside the seam) or converts the Cube via `flatCubeToFrame(cube, only?)`. A bare list or matrix wired to a cube-adoptive input still widens to a Frame just as it does on a Frame socket.
 
-`flatCubeToFrame`:
-
-- Each column is typed through `typedColumn` with the cube column's carried type, and keeps its display format.
-- A column of `UnitCell`s reads in their shared unit, which the column then carries (`matrixCellsFromList`, as `inferColumn` does); cells that disagree read as bare base-SI values with no unit.
-- `only` picks the columns: all of them, the named ones (`#REF!` for a missing name), or `"scalar"` (every column without nested cells).
-- A list, Frame or Cube cell in a picked column is `#SHAPE!` (`Column "<name>" holds nested cells; this reads flat rows`).
-- GROUPBY picks its keys and value column (its scalar columns while unconfigured); PIVOTBY, SUMIFS and Chart read `"scalar"`, so a list column is simply not a field.
-
-`frameToCube` goes the other way: depth 1, element type and format carried, locked cells tagged.
-
-Tests: `cubeAdoptiveVerbs.test.ts`: `flatCubeToFrame`'s types, `#SHAPE!` and format, the cube-adoptive inputs, GROUPBY reading only its own columns, and a wired list or matrix widening.
+- **`flatCubeToFrame(cube, only?)`:**
+  - Each selected column runs through `typedColumn` using the Cube column's carried type and retains its display format.
+  - A column of `UnitCell` objects extracts their shared unit via `matrixCellsFromList` (matching `inferColumn`) and tags the resulting Frame column; cells with conflicting units convert to bare base-SI numbers with no unit.
+  - The `only` parameter chooses which columns to extract: all columns, a list of named columns (failing with `#REF!` on any missing name), or `"scalar"` (every column that contains no nested cells).
+  - Any list, Frame, or Cube cell inside a selected column fails with `#SHAPE!` (`Column "<name>" holds nested cells; this reads flat rows`).
+  - GROUPBY extracts only its key and value columns (or its `"scalar"` columns when unconfigured); PIVOTBY, SUMIFS, and Chart request `"scalar"`, so list columns are simply omitted from their fields.
+- **`frameToCube`:** `frameToCube` converts in the opposite direction, producing a depth-1 Cube that preserves column element types and formats while tagging unit-locked cells.
+- **Tests:** `cubeAdoptiveVerbs.test.ts` tests `flatCubeToFrame` types, `#SHAPE!`, format preservation, cube-adoptive inputs, GROUPBY column selection, and list/matrix widening.
 
 ### The Cube value
 
-A Cube is a `CubeValue`: `{ __cube: true, columns: CubeColumn[], depth }`, recognized by its `__cube` brand (`isCubeValue`). A cell (`CubeCell`) is any value, recursively: a Frame cell, a whole Frame, a Cube, a `UnitCell`, or a list of cells. A Cube is heterogeneous per cell ([[C25]] firstClassUnits), so a dimensioned cell carries its unit as a value, a base-SI `UnitCell`.
+A Cube is a `CubeValue` object with the structure `{ __cube: true, columns: CubeColumn[], depth }`, identified solely by its `__cube` marker via `isCubeValue`. A `CubeCell` can hold any value recursively: a Frame cell, a whole Frame, a nested Cube, a `UnitCell`, or a list of cells. Because Cubes are heterogeneous per cell ([[C25]] firstClassUnits), dimensioned values carry their units per cell as base-SI `UnitCell` objects.
 
-A `CubeColumn` is `{ name, cells, type?, format? }`.
+Each entry in `columns` is a `CubeColumn` with fields `{ name, cells, type?, format? }`:
 
-- **`type`** is the column's element type. A declared type (Cube Input's column type, a Solenoid Properties pick, a source Frame column's type) holds the column's values and list items to it, never a Frame nested in it. Every table in a Cube, nested or not, types its own columns: a Frame nested in a cell declares its own types rather than taking its column's, at every depth. A type reads what was typed and never rewrites it. One inferred for a column nobody typed is a display hint, not a promise that every cell matches. A hand-built Cube has no column types. A list column's type is its items' type, so its chips tint and print by it.
-- **`format`** is the Cube counterpart of `FrameColumn.format`: a producing verb can stamp a date pattern on a column (a Minutes-mode Schedule stamps `DD-MMM-YYYY HH:mm` on Start and Finish).
+- **`type`:** A column's `type` records its element type. A declared type (from Cube Input, a Solenoid Properties pick, or a source Frame column) governs scalar values and list items in that column, never a Frame nested inside a cell. Every nested Frame or Cube types its own columns independently at every depth. Declaring a type changes how typed text is parsed without rewriting stored text; an inferred type on an undeclared column is only a display hint, and hand-built Cubes carry no column types. A list column's `type` describes its element type so its chips color and format accordingly.
+- **`format`:** A column's `format` is the Cube counterpart of `FrameColumn.format`, allowing producing verbs to stamp display formats (for example, a Minutes-mode Schedule stamps `DD-MMM-YYYY HH:mm` on `Start` and `Finish`).
 
 ```mermaid
 flowchart LR
@@ -335,75 +271,61 @@ flowchart LR
     cell --> sub["a Cube:<br>depth + 1"]
 ```
 
-- **Depth.** `depth` is cached at construction, bottom-up, so it never needs a re-walk: a Cube's depth is 1 plus the deepest Cube found in any of its cells. A Cube cell contributes its own cached depth, a list cell contributes the deepest of its items, and everything else, a nested Frame included, contributes nothing. So a flat Cube is depth 1 and a Cube of Cubes is depth 2. `makeCube` is the only constructor, so every Cube carries its depth.
-- **Rows.** The row count is the longest column (`cubeRowCount`).
-- **Constructors.**
-  - `cubeFromColumns(cols)` names the columns through `makeHeaders` and keeps each `type` and `format`.
-  - `cubeFromRows(rows, headers?)` builds from a row-major grid, padding short rows with `null`.
-  - `toCube(v)` widens any value, as arrival coercion widens into a Frame ([[compute-pass#Arrival coercion]]): a Cube passes, a Frame goes through `frameToCube`, a 2-D array is a grid, a 1-D list is one row, and a scalar is 1×1.
-  - Build Cube reads one wired value as a column (`cube_column_from_value`, `nodes/frames.rs`): a list gives its elements, a single-column Cube gives that column's cells (so a cell-wise Build Cube pipes straight in), a Frame, matrix or scalar is one cell holding it, and `null` is no cells. The Cube Columns card makes one column per input, each read the same way, padded to the longest.
-- **Row subsets.** The core's `select_cube_rows` (`nodes/frames.rs`) keeps whole rows by index, with nested cells carried by reference, so the Cube row verbs reorder rows without a verb ever reading a nested cell. An index past the end gives a blank row.
-
-**Records to a Cube.** `recordsToCube(records, picks?, nested?, base?)` is the rows-of-objects reader that frontmatter and the vault readers share. The records are never rewritten.
-
-- **Columns** are the keys in first-appearance order, named through `makeHeaders`.
-- **Cells.** A list value becomes a list cell (never joined into text), a list of lists a 2-D cell. A list whose present items are all objects becomes a nested Cube, a `null` beside the objects counting as an empty record; a single object becomes a one-row nested Cube.
-- **Picks.** `picks` types the top level's columns only, since each nested table types its own, through `typedCubeCell`:
-  - a scalar crosses the type's own value boundary, `coerceFrameCell`, as a Frame Input cell would, so what the type cannot read becomes `NaN`, never a silent blank ([[C58]] tableInputRawText);
-  - the items of a list or 2-D cell cross `coerceListItem`, which reads text as `coerceFrameCell` does, so what the type cannot read is NaN there too (Date over `[10-Sep-2026, apple]` is a date and a NaN);
-  - a nested Cube or Frame passes untouched.
-- **Nested tables.** Each nested Frame is read by its own declarations. `nested` (`cubeTypes.ts`) maps a table's records path from the top (`tableKey`: row and key down, a list index where a list holds it; `base` is the path of the records being read) to `{ frame?, types? }`, so two rows of one column declare their Frames independently. A table with `frame: true` becomes a Frame cell (`frameCellFromRecords`: a picked column through `coerceFrameCell` with its text as `raw`, the rest through `inferColumn`, a nested value blank); any other becomes a nested Cube read the same way one level down.
-- **Unpicked columns.** An unpicked column of scalars keeps its cells as they came and takes `inferColumn`'s type as its hint; an unpicked column of lists or Frames carries no type.
-
-**Cube Input's source.** `cubeText` is a JSON array of records while nothing, at any level, is typed or computed, and `{ columns, rows, nested? }` once something is (`cubeSourceToText`). The card's body reads it on the core (`nodes/cube_source.rs`), and the Cube popup's editor reads the same text with `parseCubeSource` into a `CubeSource`; the two read alike:
-
-- `columns` lists every column in order, each `{ name, type?, expr? }`: a type outside the four is none, and a repeated or blank name is dropped. Any record key the list lacks is appended in first-seen order (a record's keys in JavaScript's order, an array index first).
-- `nested` is the nested tables' declarations: `readNestedTables` drops a key that is not a records path, a `frame` that is not `true` and a pick that is not a type.
-- `rows` are the records as typed.
-- The body builds the typed columns as `recordsToCube` does, each non-formula column typed by its declared type and each nested table by `nested`, places every column in the list's order, and fills the formula columns ([[computed-columns]], `nodes/columns.rs`).
-- Formula columns belong to the top level only: a Frame nested in a cell types its own columns but has no formula columns.
-- Blank text is an empty cube; anything else that is not one of the two forms is one `#VALUE!` with its reason.
-- An unchanged text gives the same cube object each pass, one calling TODAY or NOW a new one each recalculation ([[graph-core#Direct calls]]).
-
-Tests:
-
-- `cube.test.ts`: the brand, row count, the constructors, cells of any value, cached depth (a nested Frame adding none, the deepest branch winning, a list cell searched), `toCube`, and `frameToCube`'s types.
-- `cubeNodes.test.ts`: Build Cube and the Cube Columns card.
-- `noteFrontmatterCube.test.ts`: `recordsToCube`'s list cells and nested Cubes, and a `null` beside records read as an empty row.
-- `cubeTypes.test.ts`: the nested tables' declarations ([[table-popup#Editing a Cube Input]]).
+- **Depth:** `makeCube` is the sole Cube constructor and caches `depth` bottom-up so no later traversal is needed. A Cube's depth is `1` plus the maximum depth of any nested Cube in its cells: a Cube cell contributes its cached depth, a list cell contributes the maximum depth among its items, and scalars or nested Frames contribute `0`. A flat Cube therefore has depth `1` and a Cube of Cubes has depth `2`.
+- **Rows:** A Cube's row count equals the length of its longest column (`cubeRowCount`).
+- **Constructors:**
+  - `cubeFromColumns(cols)` normalizes column names with `makeHeaders` while preserving each column's `type` and `format`.
+  - `cubeFromRows(rows, headers?)` builds a Cube from a row-major grid, padding short rows with `null`.
+  - `toCube(v)` widens any value analogously to Frame arrival coercion ([[compute-pass#Arrival coercion]]): a Cube passes through, a Frame converts via `frameToCube`, a 2-D array becomes a grid, a 1-D list becomes a single row, and a scalar becomes a 1×1 Cube.
+  - The Build Cube node reads each wired value as a column via `cube_column_from_value` (`nodes/frames.rs`): a list supplies its elements, a single-column Cube supplies that column's cells (so cell-wise Build Cube chains cleanly), a Frame, matrix, or scalar becomes a single cell holding that object, and `null` produces an empty column. The Cube Columns node builds one column per input using the same rule and pads shorter columns to the longest length.
+- **Row subsets:** The core's `select_cube_rows` (`nodes/frames.rs`) extracts whole rows by index while carrying nested cells by reference, allowing Cube row verbs to reorder rows without inspecting nested cells. Out-of-bounds indices produce blank rows.
+- **Records to a Cube (`recordsToCube(records, picks?, nested?, base?)`):**
+  - Frontmatter and vault readers share `recordsToCube` to build Cubes from arrays of record objects without mutating the source records.
+  - Columns are the union of record keys in first-seen order, normalized through `makeHeaders`.
+  - List values become list cells (never concatenated into strings), and lists of lists become 2-D list cells. A list whose non-null items are all objects becomes a nested Cube (with any `null` item alongside objects becoming an empty record), and a single object becomes a one-row nested Cube.
+  - `picks` types top-level columns only via `typedCubeCell` (nested tables declare their own types): scalars parse through `coerceFrameCell` so unparseable text becomes `NaN` rather than blank ([[C58]] tableInputRawText), items of lists or 2-D cells parse through `coerceListItem` with the same `NaN` rule (for example, Date over `[10-Sep-2026, apple]` yields a date and `NaN`), and nested Cubes or Frames pass through untouched.
+  - `nested` (`cubeTypes.ts`) maps each nested table's records path from the root (`tableKey`: row index and property key at each level, plus list index when inside a list; `base` is the current path) to `{ frame?, types? }`, allowing different rows of one column to declare independent Frame schemas. A path with `frame: true` builds a Frame cell via `frameCellFromRecords` (picked columns use `coerceFrameCell` keeping text in `raw`, unpicked columns use `inferColumn`, and nested values become blank); all other nested tables recursively build nested Cubes.
+  - Unpicked scalar columns keep their values as received and take `inferColumn`'s type as a display hint; unpicked list or Frame columns carry no column type.
+- **Cube Input's source (`cubeText`):**
+  - `cubeSourceToText` serializes `cubeText` as a plain JSON array of records when no column at any depth is typed or computed, and switches to `{ columns, rows, nested? }` once any type, formula, or nested declaration exists. Both the core body (`nodes/cube_source.rs`) and the Cube popup editor (`parseCubeSource` returning `CubeSource`) parse both forms identically.
+  - `columns` lists every column in order as `{ name, type?, expr? }`; unrecognized types are ignored, blank or duplicate names are dropped, and any record key absent from `columns` is appended in first-seen order (following JavaScript property order with array indices first).
+  - `nested` stores nested-table declarations; `readNestedTables` discards invalid paths, `frame` flags other than `true`, and unrecognized type picks.
+  - `rows` holds the raw typed records. The node builds columns like `recordsToCube`, applies `columns` ordering, and evaluates top-level formula columns ([[computed-columns]], `nodes/columns.rs`). Formula columns are allowed at the top level only; nested Frames can type their columns but cannot hold formulas.
+  - Blank `cubeText` produces an empty Cube, while malformed text outside those two JSON shapes returns `#VALUE!` with a reason. Unchanged `cubeText` returns the same Cube object across passes unless it calls `TODAY` or `NOW`, which rebuilds on each recalculation ([[graph-core#Direct calls]]).
+- **Tests:**
+  - `cube.test.ts` covers `__cube`, row counts, constructors, heterogeneous cells, cached depth (nested Frames adding `0`, deepest branch winning, list traversal), `toCube`, and `frameToCube` types.
+  - `cubeNodes.test.ts` covers Build Cube and the Cube Columns node.
+  - `noteFrontmatterCube.test.ts` covers `recordsToCube` list cells, nested Cubes, and `null` beside records becoming an empty row.
+  - `cubeTypes.test.ts` covers nested-table declarations ([[table-popup#Editing a Cube Input]]).
 
 ### Nest Join
 
-The Nest Join node relates two Frames on a shared key column and returns a Cube. Its function is `relate_frames(parent, child, key, nested_name)` in `nodes/frames.rs`.
+The Nest Join node relates two Frames on a shared key column and outputs a Cube via `relate_frames(parent, child, key, nested_name)` (`nodes/frames.rs`).
 
-- **Output.** The Cube has every parent column plus one nested column, and each parent row's cell in that column holds the child rows whose key matches; a parent with no match keeps its row with an empty sub-frame or sub-cube. The nested column is named `items` by default, and its name goes through `makeHeaders`. Each parent cell is tagged with its column's unit (`tag_cell_unit`).
-- **Missing key.** It returns `null` when either side lacks the key column. The card is empty until its parent, child and key are all present.
-- **Children.** A Frame child's matching rows form a sub-frame that keeps each column's type, unit, format and `raw`, so a Cube of Frames is depth 1. A Cube child's matching rows form a sub-cube (`select_cube_rows`), keeping its own nesting.
-- **Keys compare as quantities.**
-  - A logical keys as 1 or 0.
-  - A `UnitCell` keys by its dimension and base-SI magnitude, so `5 km` matches `5000 m` but not `5 kg` or a bare `5`.
-  - A currency keys by its display code as well (no exchange rates, so $5 ≠ 5€).
-  - A dimensionless ratio keys as its bare magnitude.
-  - A number in a unit-locked column is converted to its base-SI quantity first, so it matches a `UnitCell` of the same quantity.
-  - The base-SI magnitude rounds at the 15th significant digit of the larger of its two terms (`round_at_larger_term`, `unit_value.rs`, the rounding Join's converted key uses), so `1 in` matches `2.54 cm` and `−459.67 °F` matches `−273.15 °C`.
-- **Keys that never match.** A blank or error key never matches, as in Join, and a nested Frame, Cube or list cell is never a key.
-- **A Cube parent.** `relate_cube(parent, child, key, nested_name)` deepens a chain by one level per call. It finds the first parent column holding a Frame or Cube cell (the first, so a hand-built Cube with several is deterministic) and relates inside each cell, recursing through nested Cubes; with no such column it returns the parent unchanged.
-
-Tests:
-
-- `cubeNodes.test.ts`: nesting on a key, a parent with no match, the nested name, a missing key, unit and currency keys, a Cube child, and `relate_cube` deepening a chain or returning a Cube with no nested column unchanged.
-- `joinUnits.test.ts`: Nest Join's keys with units.
+- **Output shape:** The resulting Cube contains every parent column plus one nested column (named `items` by default, normalized via `makeHeaders`). Each parent row's nested cell holds the matching child rows; unmatched parent rows remain with an empty sub-Frame or sub-Cube. Parent cells are tagged with their column units via `tag_cell_unit`.
+- **Missing key:** Nest Join returns `null` if either side lacks the key column, and the node outputs blank until parent, child, and key are all supplied.
+- **Child containers:** Matching rows from a Frame child form a sub-Frame preserving column types, units, formats, and `raw` (so a Cube of Frames has depth `1`). Matching rows from a Cube child form a sub-Cube via `select_cube_rows`, preserving its nesting.
+- **Quantity-aware key matching:**
+  - Logicals key as `1` or `0`.
+  - A `UnitCell` keys by dimension and base-SI magnitude, so `5 km` matches `5000 m` but never `5 kg` or bare `5`.
+  - Currencies also include their display code in the key (with no exchange-rate conversion, so \$5 does not match 5€).
+  - Dimensionless ratios key by bare magnitude.
+  - Numbers in unit-locked columns convert to base-SI quantities first so they match equivalent `UnitCell` keys.
+  - Base-SI magnitudes round at the 15th significant digit of the larger term (`round_at_larger_term` in `unit_value.rs`, matching Join), so `1 in` matches `2.54 cm` and `−459.67 °F` matches `−273.15 °C`.
+- **Non-matching keys:** Blank cells, error cells, and nested Frame, Cube, or list cells never match any key.
+- **Cube parents (`relate_cube`):** `relate_cube(parent, child, key, nested_name)` extends a hierarchy by one level per call. It locates the first parent column containing a Frame or Cube cell (choosing the first deterministically when multiple exist) and recurses into each cell; if no such column exists, it returns the parent Cube unchanged.
+- **Tests:** `cubeNodes.test.ts` covers nesting on a key, unmatched parents, custom nested names, missing keys, unit and currency keys, Cube children, and `relate_cube`; `joinUnits.test.ts` covers unit-aware Nest Join keys.
 
 ## Lazy frames
 
 ### FrameRef
 
-A Frame on a cable between verb cards is usually a lazy frame: a core value (`Cv::Ref`, `crates/solenoid-core/src/frame_ref.rs`) holding a base frame, a plan of ops not yet run, and the ref it extends by one op.
+A Frame passed along a cable between verb nodes is typically a lazy Frame—a Rust core value (`Cv::Ref` in `crates/solenoid-core/src/frame_ref.rs`) holding a base Frame, a plan of deferred ops, and the parent ref it extends by one op.
 
-- The verb cards are direct ([[graph-core#Direct calls]]), so a ref passes between them inside the core and a verb's body only plans: it extends the ref it got, or starts one on a FrameValue it takes in (`refs::planned`, once per value by identity).
-- A card with nothing to do passes its input through: a FrameValue as itself, a ref as a new ref planning nothing more.
-- JavaScript sees a ref as `{ __frameRef: id }` (`isFrameRef`), the id the core keeps it under (`heldValues.ts`); after a trap that id reads `#REF!` ("The frame isn't held any more").
-- Join, Append and Bind Columns run their verb on their inputs' flushed frames and answer a ref with nothing planned.
+- **Deferred planning:** Because verb nodes are direct ([[graph-core#Direct calls]]), refs travel inside the core and each verb body only builds a plan—either extending an incoming ref or wrapping an incoming `FrameValue` via `refs::planned` (ingested once per value by object identity).
+- **No-op passthrough:** A verb card with nothing to apply forwards its input object: a `FrameValue` passes through unchanged, and a ref produces a new ref with no additional op.
+- **JavaScript handle:** JavaScript sees a ref as `{ __frameRef: id }` (`isFrameRef`), keyed by the core's handle ID (`heldValues.ts`). After a WebAssembly trap, stale IDs evaluate to `#REF!` ("The frame isn't held any more").
+- **Multi-input verbs:** Join, Append, and Bind Columns flush their input refs, execute their verb eagerly, and return a new ref with an empty plan.
 
 ```mermaid
 flowchart LR
@@ -416,52 +338,45 @@ flowchart LR
     f --> one["column / schema"]
 ```
 
-Tests: `lazyVerbBodies.test.ts`: each lazy verb card plans over a frame value or extends a ref's plan, passes through what came in, answers both of Filter's outputs and runs a Cube's verb on its cells, and a sweep drives each card over its ops and settings.
+- **Tests:** `lazyVerbBodies.test.ts` verifies that every lazy verb card plans over a `FrameValue` or extends a ref, passes through no-ops, populates both Filter outputs, runs Cube verbs on Cube cells, and exercises all ops and settings in a sweep.
 
 ### Flushing
 
-- A ref's flush runs once per sketch mode and is kept with the ref, so every reader of it shares one run.
-- It runs its own op on its parent's flush, so a chain of N previewing cards costs one op per card.
-- A ref whose ops include a GROUPBY runs its plan from the base instead, since the aggregate guard reads the plan's own input.
-- Op JSON is normalized as JavaScript passed it on (`as_js`).
+- A ref caches its flush result once per sketch mode so every downstream reader shares a single execution.
+- Flushing a ref runs only its single op on its parent ref's cached flush, so a chain of N previewing verb cards executes one op per card.
+- A ref whose plan includes a `groupBy` instead runs its plan from the base Frame because the aggregate guard inspects the plan's original input.
+- Op JSON normalizes identically to JavaScript's serialization (`as_js`).
 
 ### Readers
 
 | Reader | Call | Result |
 |---|---|---|
-| Whole frame | `refs::collect` (JS: `readFrame`, `frameRefRead`) | The frame, kept with the ref, so a ref fanned out to several readers collects once. |
-| Card preview | `refs::preview(r, 5)` (JS: `collectPreview`, `frameRefPreview`) | What a card's box draws: a frame of at most 5 rows is the whole one; a longer one is its first 5 rows with `total_rows` the true count and `source` (JS: `__ref`) the ref. |
-| Schema | `refs::schema` | Column names and types with no rows, and the row count (Table Size, Pivot). |
-| One column | `refs::column` | One column by `getColumn` rules (Get Column, SUMIFS, Pivot, Slicer). |
+| Whole Frame | `refs::collect` (JS: `readFrame`, `frameRefRead`) | The full Frame, cached on the ref so fan-out across multiple readers collects only once. |
+| Card preview | `refs::preview(r, 5)` (JS: `collectPreview`, `frameRefPreview`) | Preview for a card's body: Frames of 5 or fewer rows return whole, while longer Frames return their first 5 rows with `total_rows` holding the full count and `source` (JS: `__ref`) pointing to the ref. |
+| Schema | `refs::schema` | Column names, column types, and row count without materializing row data (used by Table Size and Pivot). |
+| One column | `refs::column` | Single column resolved by `getColumn` rules (used by Get Column, SUMIFS, Pivot, and Slicer). |
 
-- Every reader applies the aggregate guard (below) to what it reads (`Flushed::finish`).
-- A plan that fails reads as its error value, and a preview of it throws that error.
-- A value that isn't a ref (a frame, `null`, an error) reads as itself.
-- `frame_ref::take_stats` (`engine_frame_stats`) counts runs, ops, frames taken in and whole collects.
-
-Tests:
-
-- `frameBackend.test.ts`: a whole read runs the plan once however often it is read, a preview carries its row count and its ref, a short frame previews whole, a failing plan, a value read as itself, and format picks riding as one more op.
-- `frameNodeBackend.test.ts`: a plan, a join and a stack read back whole answer exactly what the verb answers, and a structural failure reads back as an error value, not a throw.
-- `lazyChain.test.ts`: a chain of verb cards takes its source in once, runs one op a card and never reads it whole, and a pass whose inputs stand runs nothing again.
-- `frameVerbsPipeline.test.ts`: a join, a groupBy and a sort chained through the store, each intermediate handle still readable on its own.
+- Every reader applies the aggregate guard (below) via `Flushed::finish`.
+- A failing plan evaluates to its error value on normal reads and throws that error on previews.
+- Non-ref values (plain Frames, `null`, or errors) pass through any reader unchanged.
+- `frame_ref::take_stats` (`engine_frame_stats`) records flush counts, op counts, ingested Frames, and full collects for diagnostics and tests.
+- **Tests:**
+  - `frameBackend.test.ts` verifies single-execution caching on whole reads, preview metadata (`__totalRows` and `__ref`), short-Frame whole previews, failing plans, non-ref passthrough, and format picks appending as an op.
+  - `frameNodeBackend.test.ts` verifies that lazy plans, joins, and appends match eager verb outputs and that structural errors return error values rather than throwing.
+  - `lazyChain.test.ts` verifies that a verb chain ingests its source once, executes one op per card without full collects, and skips recomputation when inputs do not change.
+  - `frameVerbsPipeline.test.ts` verifies chained join, groupBy, and sort handles where every intermediate handle remains independently readable.
 
 ### Who receives a ref
 
-`LAZY_FRAME_NODES` (`crates/solenoid-graph/src/boundary.rs`) lists the classes that receive a ref as is: the verb cards, Get Column, SUMIFS, Table Size, Write File, PIVOTBY, Slicer and Computed Column, which read through the readers above instead of a whole collect. Every other card, direct or JavaScript, gets the whole frame: the engine collects the ref in the core first (`value::collected`), shared by every reader of it. Every class whose body plans over a ref must be in the set.
+`LAZY_FRAME_NODES` (`crates/solenoid-graph/src/boundary.rs`) lists every node class that receives a `FrameRef` directly: all verb cards, Get Column, SUMIFS, Table Size, Write File, PIVOTBY, Slicer, and Computed Column. Every node whose body plans over a ref must appear in this set. All other nodes (direct or JavaScript) receive a materialized Frame collected once inside the core via `value::collected` and shared across readers.
 
-- Table Size counts without reading the frame whole.
-- SUMIFS reads only the named columns, and resolves a positional column against the upstream frame.
-- Write File holds the ref through `data()` and reads it whole only when it runs.
-- Slicer reads one column and plans its row filter as a `filterMulti` op; with no selection it forwards the ref (an empty `drop`).
-- PIVOTBY reads only its field columns.
-
-A ref lives while something holds it: the cell on a cable, a kept answer (`nodes::KEEPS_ANSWER`, which the verb cards are in, so a pass whose inputs stand runs nothing again), a JavaScript object (`heldValues.ts`). Its flush and readers' values live and die with it.
-
-Tests:
-
-- `lazyChain.test.ts`: the lazy set covers every class whose body plans over a ref, and the readers above on a lazy upstream.
-- `lazyFrameReads.test.ts`: readers on a lazy upstream answer as on the same frame held eagerly.
+- Table Size reads only the schema's row count without materializing rows.
+- SUMIFS reads only its referenced columns and resolves positional column indices against the upstream Frame.
+- Write File retains the ref through `data()` and materializes the full Frame only when executing a write.
+- Slicer reads one column and plans its filter as a `filterMulti` op, or forwards the ref via an empty `drop` when nothing is selected.
+- PIVOTBY reads only its configured field columns.
+- **Lifetime:** A ref stays alive while referenced by a cable value, a cached node output (`nodes::KEEPS_ANSWER`, which includes verb cards so unchanged passes skip work), or a JavaScript handle (`heldValues.ts`). Its cached flush and reader results are freed when the ref drops.
+- **Tests:** `lazyChain.test.ts` verifies that `LAZY_FRAME_NODES` includes every ref-planning class and tests each lazy reader; `lazyFrameReads.test.ts` confirms that lazy readers match eager Frame reads identically.
 
 ### Sketch mode and the aggregate guard
 
@@ -474,87 +389,70 @@ flowchart LR
     g -->|no| plain["the sampled rows as they are"]
 ```
 
-In the sketch calculation mode (`frame_ref::set_sketch`, kept current by every step of the session):
+In sketch calculation mode (`frame_ref::set_sketch`, kept synchronized on every session step):
 
-- **Sample.** A flush first takes a deterministic sample of its input (`SKETCH_SAMPLE_ROWS = 10,000`): evenly strided rows `floor(i × total / n)`, order kept, never random. A flush on a parent already sampled doesn't sample again, and a frame at or under the sample size is never sampled.
-- **Scale.** The factor is `total / sampled`. When the plan contains a `groupBy`, the output columns of the first `groupBy`'s `sum` and `count` aggregates are multiplied by the factor as soon as it runs (`scale_sums`), so every op after it reads whole-table totals (a filter on a total keeps what the exact pass keeps), and the read value carries `approx`. An average is never scaled, since scaling one would make it wrong, not approximate. A later `groupBy` groups the groups, which are no sample, so it isn't scaled again.
-- **Mode.** A flush and its readers' values are kept per sketch mode, so leaving sketch reads the exact frame, and so does an F9 forced exact pass (`beginForceExact`) while sketch is selected.
-- **Preview rows.** `sampleFrame(f, n)` (`engine_sample`) takes n evenly spaced rows, the first row included and in order, and hands back the frame itself when it is no longer than n or n is not positive.
-- **Writes.** A write or export (Write File's run) reads every row exact, even while sketch samples the passes.
-
-The aggregate guard classifies non-finite aggregate results at read time ([[C24]] arraySemantics): for a frame produced by a plan with a `groupBy`, any aggregate output column holding a non-finite number goes through `guard_finite`, with an infinite input assumed when the source column of the plan's input holds `±Infinity`. So a sum past the largest double from finite cells is `#OVERFLOW!`, and a sum over an infinite cell stays infinite. A ref extending one past a GROUPBY inherits its guard and its scaled totals, so a card downstream of GROUPBY (SUMIFS, Get Column, PIVOTBY, Slicer) classifies as the GROUPBY card does and reads the same totals, and a truncated preview is scaled like the whole collect.
-
-Tests:
-
-- `frameNodeBackend.test.ts`: the exact sum outside sketch, a sample scaled back toward the true total and marked approx, a truncated preview scaled alike, F9 forcing an exact pass, a small frame never sampled, approx carried through a verb after groupBy, and the aggregate guard on a collected groupBy.
-- `lazyFrameReads.test.ts`: one-column readers downstream of GROUPBY read the totals the GROUPBY card reads.
-- `sketchExport.test.ts`: Write File writes every row of a lazy input the pass sampled.
-- `frameVerbs.test.ts`: `sampleFrame`'s rows.
+- **Deterministic sampling:** Before running a plan, a flush draws a deterministic strided sample of `SKETCH_SAMPLE_ROWS = 10,000` rows at indices `floor(i × total / n)` in source order (never randomly). Flushes over an already-sampled parent do not re-sample, and Frames with at most 10,000 rows are never sampled.
+- **Aggregate scaling:** When a sampled plan contains a `groupBy`, `scale_sums` immediately multiplies the first `groupBy`'s `sum` and `count` output columns by `total / sampled` and tags the result with `approx`. Downstream ops (such as filters on totals) therefore operate on whole-table estimates. Averages are never scaled, and subsequent `groupBy` ops are not re-scaled because they aggregate already-grouped rows rather than a sample.
+- **Mode separation and exact override:** Flush caches and reader results are keyed by sketch mode, so switching out of sketch mode or triggering an F9 forced exact pass (`beginForceExact`) reads exact results immediately.
+- **Preview sampling helper:** `sampleFrame(f, n)` (`engine_sample`) returns `n` evenly spaced rows in order (including row 0), or returns `f` unchanged when `f` has at most `n` rows or `n` is non-positive.
+- **Exports stay exact:** Write File and exports always materialize all exact rows even while sketch mode samples interactive passes.
+- **Aggregate guard ([[C24]] arraySemantics):** Whenever a plan containing a `groupBy` is read, any aggregate output column holding a non-finite number runs through `guard_finite`, which checks whether the corresponding source column in the plan's input contains `±Infinity`. Overflow from finite inputs therefore becomes `#OVERFLOW!`, whereas sums over actual infinite inputs stay infinite. Refs extending a GROUPBY ref inherit both its guard and scaled totals, so downstream readers (SUMIFS, Get Column, PIVOTBY, Slicer) and truncated previews classify non-finite values and read scaled totals identically to the GROUPBY card.
+- **Tests:**
+  - `frameNodeBackend.test.ts` covers exact sums outside sketch, scaled `approx` sums and previews in sketch, F9 exact override, small-Frame bypass, `approx` propagation past `groupBy`, and the aggregate guard on collected `groupBy` results.
+  - `lazyFrameReads.test.ts` verifies that single-column readers downstream of GROUPBY observe the same totals as GROUPBY.
+  - `sketchExport.test.ts` verifies that Write File exports all exact rows of a sampled lazy input.
+  - `frameVerbs.test.ts` covers `sampleFrame`.
 
 ## The frame store
 
-The core also stores eager frames by handle (`rs:<n>`, numbered past a trapped instance's, `engine_handle_base`).
+Alongside lazy refs, the Rust core maintains an eager handle store (`rs:<n>`, with handle numbers advancing past any trapped instance via `engine_handle_base`).
 
-- **Users.** The eager Frame tools that run a verb over values outside a pass (`onCoreFrames`, `bindSchema`, `pivotOnEngine`, `frameFnOnCore`, CSV), and the corpus.
-- **Commands.** `engine_source`, `engine_apply`, `engine_apply_many`, `engine_join`, `engine_append`, `engine_bind_columns`, `engine_preview`, `engine_collect`, `engine_column`, `engine_drop`, `engine_sample`. A missing handle is `#REF!` (`frame handle <h> not found (dropped or never created)`).
-- **Frames** cross as columnar buffers (`wasmSourceBin`, `wasmReadBin`, `crates/solenoid-core/src/binary.rs`).
-- **An op's own cells** (a filter's value) and a pivot layout's cells cross as JSON (`encodeWireCell`, `decodeWireCell`, the core's `wire.rs`):
-  - a non-finite number as `{"__nf": "inf" | "-inf" | "nan"}`;
-  - a SolError as `{"__err": code, "msg", "ref"}`, where `ref` names the original error in a registry of weak references (`errorRef`), so the cell reads back as that same SolError, message and origin included, while the original is alive.
-
-A column carries its name, type, cells, `unit` and `format`; `raw` stays behind. The core's `FrameColumn` holds the unit as a `ColumnUnit` (dimension and display) and the format as the annotation it never reads, and each verb decides what its output columns carry, as listed under each verb ([[C25]] firstClassUnits, [[C118]] formatTravelsWithValue): a column that keeps its cells keeps both. The verbs that read a unit read it there: an aggregate or window over readings on an offset scale, a variance over a scaled linear unit, and a join's keys. The eager Frame tools and computed columns send cells only, since a formula reads its units its own way ([[computed-columns]]).
+- **Callers:** Eager Frame helpers operating outside a compute pass (`onCoreFrames`, `bindSchema`, `pivotOnEngine`, `frameFnOnCore`, and CSV conversion) and the fixture corpus use the handle store.
+- **Store commands:** The store exposes `engine_source`, `engine_apply`, `engine_apply_many`, `engine_join`, `engine_append`, `engine_bind_columns`, `engine_preview`, `engine_collect`, `engine_column`, `engine_drop`, and `engine_sample`. Addressing a missing handle returns `#REF!` (`frame handle <h> not found (dropped or never created)`).
+- **Binary and JSON wire encoding:**
+  - Whole Frames cross the WebAssembly boundary as columnar binary buffers (`wasmSourceBin`, `wasmReadBin`, `crates/solenoid-core/src/binary.rs`).
+  - Inline op cells (such as filter criteria) and pivot layout cells cross as JSON via `encodeWireCell` and `decodeWireCell` (`wire.rs`): non-finite numbers encode as `{"__nf": "inf" | "-inf" | "nan"}`, and `SolError` values encode as `{"__err": code, "msg", "ref"}`, where `ref` points into a weak-reference registry (`errorRef`) so the original `SolError` instance, message, and origin are recovered while alive.
+- **Column metadata across the seam:** Every column transfers its name, type, cells, `unit`, and `format`, leaving `raw` behind. Inside the core, `FrameColumn` carries `unit` as a `ColumnUnit` (dimension and display) and treats `format` as an opaque annotation. Each verb governs propagation per its contract below ([[C25]] firstClassUnits, [[C118]] formatTravelsWithValue): any column whose cells pass through keeps both `unit` and `format`, while unit-sensitive verbs inspect `unit` directly (aggregates and windows on offset temperature scales, variance on scaled linear units, and join keys). Eager Frame tools and computed columns send cells without units because formula evaluation resolves units independently ([[computed-columns]]).
 
 ### The corpus
 
-Every verb in `FRAME_OP_KINDS` and the binary verbs `join`, `append`, `bindColumns` has a fixture file in `fixtures/frame-verbs/<verb>.json`, plus `pipeline.json`.
+Every verb in `FRAME_OP_KINDS`, along with the binary verbs `join`, `append`, and `bindColumns` plus multi-step `pipeline.json`, is specified by a JSON fixture file in `fixtures/frame-verbs/<verb>.json`.
 
-- **A file** is `{ verb, cases: [{ name, frames, op, expect | expectError }] }`. Exactly one of `expect` and `expectError` is present, and case names are unique per file.
-- **`frames`** maps names to wire frames: `in` for unary verbs, `left` and `right` for join, any names listed in `op.frames` for append and bind columns (a list, since the map can't carry their order).
-- **`op`** is the wire op: for join `{ kind: "join", …JoinOpts }`, for a pipeline `{ kind: "pipeline", ops }`, applied one after another. The binary verbs are store commands, not `FrameOp`s, so the runners list them by hand.
-- **`expect`** is a wire frame and **`expectError`** an error code.
-- **Cells** take the wire's own form in both directions, since the corpus format is the wire format: a non-finite number as `{"__nf": …}`, an error cell as `{"__err": code}`.
-- **Comparison** is on name, type, unit, format and values, and `raw` stays out. `-0` compares equal to `0`, since JSON can't write `-0`, so the wire loses the sign of zero as every frame crossing it does, and no surface tells them apart. Error cells compare by code alone.
-- **Completeness.** A verb in the inventory without a file fails, and so does a file naming a verb outside it; `FRAME_OP_KINDS` is checked against the `FrameOp` union at compile time, so a new op kind fails to compile until it is listed and then fails until it ships with cases.
-
-**MUST:** every verb is specified by corpus cases, and a verb without them doesn't ship.
-
-Tests:
-
-- `frameVerbCorpus.test.ts`: every case through the core in wasm, every input left untouched, and the inventory and case names.
-- `corpus.rs` (solenoid-core): the same files natively, through the store's own commands.
+- **File schema:** Each file has the shape `{ verb, cases: [{ name, frames, op, expect | expectError }] }`, with unique case names per file and exactly one of `expect` or `expectError` per case.
+- **Inputs (`frames` and `op`):** `frames` maps input names to wire Frames (`in` for unary verbs, `left` and `right` for `join`, and the ordered names listed in `op.frames` for `append` and `bindColumns`, since JSON object key order is not relied upon). `op` holds the wire op—`{ kind: "join", …JoinOpts }` for join and `{ kind: "pipeline", ops }` for sequential pipelines. Because binary verbs are store commands rather than `FrameOp` variants, test runners dispatch them explicitly.
+- **Expected output and wire cells:** `expect` holds an expected wire Frame and `expectError` holds an error code. Because the corpus uses the wire JSON format, non-finite numbers appear as `{"__nf": …}` and error cells as `{"__err": code}`.
+- **Equality rules:** Comparisons check column name, type, `unit`, `format`, and cell values while ignoring `raw`. `-0` compares equal to `0` (matching JSON wire serialization, and no UI surface distinguishes them), and error cells compare by error code alone.
+- **Completeness enforcement:** Missing fixture files for any verb in `FRAME_OP_KINDS`, or fixture files for unlisted verbs, fail the test suite. A compile-time check binds `FRAME_OP_KINDS` to the `FrameOp` union so adding a new op kind fails compilation until listed and fails tests until corpus cases exist.
+- **MUST:** Every verb must be specified by corpus cases; a verb without corpus coverage must not ship.
+- **Tests:** `frameVerbCorpus.test.ts` runs every fixture through WebAssembly while verifying input immutability, inventory completeness, and unique case names; `corpus.rs` (in `solenoid-core`) replays the exact same files natively through store commands.
 
 ## Rules shared by every verb
 
-- **Structural failures throw.** A verb throws a tagged SolError: a missing column is `#REF!`, a type conflict `#TYPE!`, a bad configuration `#VALUE!`, an unknown aggregate `#NAME?`. The calling card turns the throw into its output value (a flush answers it as the ref's error, `frame_ref.rs`).
-- **Degenerate shapes answer.** A frame with no rows, a ragged frame, a key column of blanks and a take of zero rows never throw: a row verb answers no rows and keeps the schema, a schema verb (select, drop, rename) reshapes the columns as usual, groupBy, pivot, unpivot and nest of no rows answer their columns with no rows, and an append of empty frames is the union schema with no rows.
-- **Row verbs select indices.** Sort, distinct, head and filter compute a list of row indices and rebuild every column from it (`reorder_rows`), so a column's type, unit and format ride along, and a cell in a column the verb doesn't read, an error included, rides along untouched.
-- **Work is linear in rows** ([[engineering#Performance]]). A window or an aggregate over one partition of 200,000 rows runs in linear time and never spreads the partition into a call's arguments.
-- **Identity keys.** Distinct, GROUPBY, Window partitions, Pivot's axes and Join keys read each cell through `cell_key` (`frame_verbs.rs`), its equality class: blank, a logical, a number, a string, or an error by its code.
-  - `1` and `"1"` differ;
-  - `null` differs from `0` and `""`, and two nulls are equal;
-  - `0` and `-0` are one key;
-  - every `NaN` is one key, and each infinity is its own;
-  - an error keys by its code;
-  - keys compare case-sensitively ([[C45]] excelComparisons).
-- **Comparisons fold case; keys do not.** String `eq`/`neq` and the text predicates in Filter lowercase both sides with the plain Unicode lowercase (`toLowerCase` / Rust `to_lowercase`) unless `matchCase` is set. String ordering (`lt`, `gt`, sort) never folds.
-- **String order.** Every data sort and ordered comparison compares strings by code point (`compare_text`) ([[C59]] byteStringOrder). The order is case- and accent-sensitive: "B" comes before "a", and "é" after "z". Lists in the app's own interface (menus, the Navigator, a table popup's column sort) keep a friendly alphabetical order; only data sorts and compares by code. Language-aware data sorting, if ever wanted, needs a language fixed per document.
-- **New names go through `makeHeaders`.** Any verb that combines or invents column names de-duplicates them left to right.
-
-Tests: `frameVerbsEdge.test.ts`: every verb on an empty frame, a join with an empty side, ragged and all-null columns, and a window and the aggregates over one 200,000-row partition.
+- **Structural errors throw:** Every verb throws a tagged `SolError` on structural invalidity: `#REF!` for missing columns, `#TYPE!` for type conflicts, `#VALUE!` for invalid settings, and `#NAME?` for unknown aggregates. The calling node converts thrown errors into its output error value, and lazy flushes store them as the ref's error (`frame_ref.rs`).
+- **Degenerate shapes succeed:** Empty (zero-row) Frames, ragged Frames, all-null key columns, and zero-row takes never throw. Row verbs return zero rows with the original schema; schema verbs (`select`, `drop`, `rename`) reshape columns as normal; `groupBy`, `pivot`, `unpivot`, and `nest` return their output columns with zero rows; and `append` over empty Frames returns the union schema with zero rows.
+- **Row verbs preserve metadata via `reorder_rows`:** `sort`, `distinct`, `head`, and `filter` compute row indices and rebuild every column through `reorder_rows`, preserving column types, units, and formats and passing untouched columns (including error cells) through intact.
+- **Linear time in row count ([[engineering#Performance]]):** Windows and aggregates over a single 200,000-row partition execute in linear time without spreading partition arrays into variadic function calls.
+- **Identity keys (`cell_key`):** `distinct`, `groupBy`, Window partitions, Pivot axes, and Join keys classify each cell with `cell_key` (`frame_verbs.rs`) into blank, logical, number, string, or error-by-code:
+  - `1` and `"1"` are distinct keys.
+  - `null` differs from `0` and `""`, and two `null` values share one key.
+  - `0` and `-0` share one key.
+  - All `NaN` values share one key, while `+Infinity` and `-Infinity` each have their own key.
+  - Error cells key by error code.
+  - Keys always compare case-sensitively ([[C45]] excelComparisons).
+- **Case folding in comparisons vs. keys:** String `eq`/`neq` and Filter text predicates fold both sides with plain Unicode lowercase (`toLowerCase` / Rust `to_lowercase`) unless `matchCase` is enabled. Ordering comparisons (`lt`, `gt`, and `sort`) and identity keys never fold case.
+- **Code-point string order ([[C59]] byteStringOrder):** Every data sort and ordered string comparison uses code-point order (`compare_text`), which is case- and accent-sensitive (`"B"` precedes `"a"`, and `"é"` follows `"z"`). UI lists (menus, the Navigator, and the table popup's interactive sort) use friendly alphabetical order; language-aware data sorting would require a per-document locale setting.
+- **Header deduplication:** Any verb that combines or invents column names runs them through `makeHeaders`, deduplicating left to right.
+- **Tests:** `frameVerbsEdge.test.ts` tests every verb on empty Frames, joins with an empty side, ragged and all-null columns, and a 200,000-row partition for windows and aggregates.
 
 ## Static shape
 
-`frameShape.ts` predicts a verb's output columns before any data flows: `shapeOf(op, input)`, and `shapeOfJoin`, `shapeOfAppend`, `shapeOfAddIndex` and `shapeOfSplitColumn` for the verbs that aren't a single op over one frame. A picker downstream offers the predicted columns, and a passthrough projects their types.
+`frameShape.ts` predicts each verb's output columns before data flows via `shapeOf(op, input)`—plus `shapeOfJoin`, `shapeOfAppend`, `shapeOfAddIndex`, and `shapeOfSplitColumn` for verbs outside a single unary op—so downstream column pickers list available columns and passthroughs project column types.
 
-- A prediction reports exactly the columns a real `preview()` would, with their types.
-- Where the columns depend on the data, the shape is marked `dynamic` and declares only the columns known in advance: a pivot's row-key columns, a split's untouched columns.
-- A structural failure throws the code the verb throws (`#REF!`, `#VALUE!`, `#TYPE!`).
-- An empty split delimiter predicts the input's shape, as the verb answers it.
-
-Tests:
-
-- `frameShape.test.ts`: each prediction against the verb's real output columns for the same op and frame.
-- `coreShapes.test.ts`: the core's predictions, frozen (`fixtures/core/shapes`): each op, join or append over shapes answers a shape or an error code.
+- Predictions report the exact column names and types that a real `preview()` produces.
+- When output columns depend on runtime data (such as pivoted columns or split columns), the predicted shape is marked `dynamic` and includes only the columns known statically (pivot row keys, untouched columns in a split).
+- Structural failures throw the same error code as the verb (`#REF!`, `#VALUE!`, `#TYPE!`).
+- An empty split delimiter predicts the input Frame's shape unchanged, matching the verb's output.
+- **Tests:** `frameShape.test.ts` compares every static prediction against the verb's actual output columns; `coreShapes.test.ts` snapshots the core's shape predictions and error codes in `fixtures/core/shapes`.
 
 ## Verb contracts
 
@@ -583,57 +481,55 @@ Tests:
 | `append` | Append | `#TYPE!` |
 | `bindColumns` | Bind Columns | nothing |
 
-Every verb below has its corpus file, `fixtures/frame-verbs/<verb>.json` ([[#The corpus]]), which pins its answers; a section's Tests line names only what is held elsewhere.
+Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[#The corpus]]) verifying its outputs; the **Tests** bullet under each section lists only additional tests outside the corpus.
 
 ### select
 
-- **Op:** `{ kind: "select", columns }`.
-- **Columns:** the named columns in the order given; a repeated name keeps its first occurrence only. They keep their type, unit, format and `raw`.
-- **Edges:** any unknown name is `#REF!`. An empty list yields a frame with no columns.
-- **The card:** the Keep card passes its input through when its list is empty.
+- **Op:** `{ kind: "select", columns }` selects columns by name.
+- **Columns:** The verb returns the listed columns in the given order, keeping only the first occurrence of any repeated name and preserving each column's type, unit, format, and `raw`.
+- **Edges:** Any unknown column name fails with `#REF!`. An empty column list returns a Frame with zero columns.
+- **Pick Columns (Keep) node:** The Keep node passes its input Frame through unchanged when its column list is empty.
 
 ### drop
 
-- **Op:** `{ kind: "drop", columns }`.
-- **Columns:** the named columns are removed; a name not present is ignored. The remaining columns keep their order and everything they carry.
-- **Edges:** dropping every column leaves a frame with no columns. `drop` with an empty list is the no-op a verb with nothing to do plans, so it forwards a ref of its own.
+- **Op:** `{ kind: "drop", columns }` removes columns by name.
+- **Columns:** Listed columns are removed, unknown names are ignored, and remaining columns retain their order and all metadata.
+- **Edges:** Dropping every column yields a zero-column Frame. A `drop` with an empty list serves as the canonical no-op plan emitted by idle verb cards to forward a ref unchanged.
 
 ### rename
 
-- **Op:** `{ kind: "rename", map }`, old name to new name.
-- **Columns:** every column's proposed name is `map[name]` or its own name; the whole list then goes through `makeHeaders`, so a collision renames the later column (renaming `a` to `b` in `a, b` gives `b, b2`) and every name is trimmed. Column order is unchanged.
-- **Edges:** a key naming no column does nothing.
-- **The card:** Rename pairs its From and To lists by index and skips a pair with an empty side; with no complete pair it passes through.
+- **Op:** `{ kind: "rename", map }` renames columns using an old-name to new-name mapping.
+- **Columns:** Each column takes `map[name]` if present or keeps its existing name, and the full list then runs through `makeHeaders` so names are trimmed and collisions rename the later column (renaming `a` to `b` in `a, b` produces `b, b2`). Column order never changes.
+- **Edges:** Map entries naming absent columns are ignored.
+- **Rename node:** The Rename node pairs its From and To lists by index, skips pairs with a blank side, and passes its input Frame through when no complete pair exists.
 
 ### sort
 
-- **Op:** `{ kind: "sort", by, dir: "asc" | "desc" }`. Orders rows by one column.
-- **Order:** present values compare within the column's type: numbers and dates numerically, strings by code-point order, logicals false before true. `±Infinity` sorts as a real magnitude.
-- **The tail:** blank cells, error cells and `NaN` form a tail that comes last in both directions, in input order. `NaN` must be pulled into the tail explicitly: every comparison with it is false, so a subtraction comparator would place it by input position.
-- **Ties** keep input order: the sort is stable in both directions.
-- **The card:** Frame Sort passes through when the column is blank.
-- **Shared math:** `sorted_index_order` is the index math: the frame sort calls it, and a Cube's sort (`sort_cube`, `nodes/verbs.rs`) runs that frame sort over its scalar column, so a Frame and a Cube of the same data sort identically. `distinct_index_order` plays the same role for Distinct.
-
-Tests: `frameVerbs.test.ts`: error cells sort last with their rows.
+- **Op:** `{ kind: "sort", by, dir: "asc" | "desc" }` orders rows by one column.
+- **Comparison order:** Present values compare within the column's type: numbers and dates compare numerically (with `±Infinity` ordered by magnitude), strings compare in code-point order, and logicals order `FALSE` before `TRUE`.
+- **Tail placement:** Blank cells, error cells, and `NaN` form a tail placed last in both ascending and descending directions in their original input order. `NaN` is explicitly routed into the tail because all comparisons against `NaN` are false and would otherwise depend on comparator order.
+- **Stability:** The sort is stable in both directions, keeping ties in input order.
+- **Frame Sort node:** The Frame Sort node passes its input Frame through when its sort column is blank.
+- **Shared index kernels:** `sorted_index_order` computes row ordering for both Frame sort and Cube sort (`sort_cube` in `nodes/verbs.rs` runs Frame sort over the scalar column), guaranteeing identical ordering across Frames and Cubes. `distinct_index_order` plays the same shared role for Distinct.
+- **Tests:** `frameVerbs.test.ts` verifies that error cells sort last alongside their rows.
 
 ### distinct
 
-- **Op:** `{ kind: "distinct", columns? }`.
-- **Rows:** the first occurrence of each distinct row, in input order, keyed with `cell_key` over the listed columns or every column. The kept rows are whole rows.
-- **Edges:** an unknown listed column is `#REF!`. Frame Distinct merges error cells with the same code, unlike list UNIQUE ([[C24]] arraySemantics), and `+∞`, `−∞`, `NaN` and `null` are four keys.
-- **The card:** Distinct sends no `columns` (whole-row distinct).
-
-Tests: `frameVerbs.test.ts`: the infinities, `NaN` and `null` key apart.
+- **Op:** `{ kind: "distinct", columns? }` deduplicates rows.
+- **Rows:** The verb keeps the first occurrence of each distinct row in input order, keying on `cell_key` across the listed columns (or across all columns when omitted) and returning whole rows.
+- **Edges:** Any unknown listed column fails with `#REF!`. Unlike list UNIQUE, Frame Distinct merges error cells sharing the same error code ([[C24]] arraySemantics), while `+∞`, `−∞`, `NaN`, and `null` remain four distinct keys.
+- **Distinct node:** The Distinct node omits `columns` to perform whole-row deduplication.
+- **Tests:** `frameVerbs.test.ts` verifies that `+∞`, `−∞`, `NaN`, and `null` form distinct keys.
 
 ### head
 
-- **Op:** `{ kind: "head", n }`.
-- **Rows:** the first `trunc(n)` rows, clamped to `[0, rowCount]`.
-- **Edges:** a negative `n` gives no rows and the schema is kept.
+- **Op:** `{ kind: "head", n }` takes leading rows.
+- **Rows:** The verb returns the first `trunc(n)` rows, clamped to `[0, rowCount]`.
+- **Edges:** A negative `n` returns zero rows while preserving the schema.
 
 ### sliceRows
 
-- **Op:** `{ kind: "sliceRows", mode, n, to? }`. A contiguous window `[start, end)` from `slice_bounds`, with `N = max(0, trunc(n))`:
+- **Op:** `{ kind: "sliceRows", mode, n, to? }` extracts a contiguous slice `[start, end)` computed by `slice_bounds`, where `N = max(0, trunc(n))`:
 
 | Mode | Window |
 |---|---|
@@ -642,820 +538,590 @@ Tests: `frameVerbs.test.ts`: the infinities, `NaN` and `null` key apart.
 | `skip` | `[min(rows, N), rows)` |
 | `range` | `[max(0, trunc(n) − 1), min(rows, trunc(to ?? n)))`, 1-based inclusive rows `n` through `to` |
 
-- **Edges:** an inverted window is empty.
-- **The card:** Head sends `head` for First N and `sliceRows` for Last N, Skip first N and Rows M–N; it reads `to` only in range mode.
-- **Top N by and Bottom N by** (ops `top`, `bottom`): the N rows with the largest or smallest values in the card's Column, plans `sort` (descending or ascending, so blanks and errors come last and ties keep their order) then `head`, as Frame Sort then First N give them; on a Cube, `sort_cube` then the first N cells (`top_rows`, `nodes/verbs.rs`). Column is read only by these two ops, and an empty one passes the table on as Frame Sort does. There is no row for the rest: summing what was left out is only right for amounts that add up, so it would be a guess.
+- **Edges:** An inverted window returns zero rows with the schema preserved.
+- **Head node:** The Head node emits `head` for First N and `sliceRows` for Last N, Skip first N, and Rows M–N, reading `to` only in range mode.
+- **Top N by and Bottom N by (`top`, `bottom`):** These modes return the N rows with the largest or smallest values in the card's Column by planning `sort` (descending or ascending, keeping blanks and errors last and preserving tie order) followed by `head`, matching Frame Sort plus First N. On a Cube, `top_rows` (`nodes/verbs.rs`) runs `sort_cube` and takes the first N rows. Column is read only for these two ops, and an empty Column passes the input object through unchanged. No "Other" summary row is synthesized because summing excluded rows is only valid for additive quantities.
 
 ### filter and filterMulti
 
-- **`filter`:** `{ kind: "filter", column, op, value, matchCase? }` keeps rows whose cell passes one predicate.
-- **`filterMulti`:** `{ kind: "filterMulti", combine: "and" | "or", conditions: [{ column, op, value, matchCase? }], complement? }` keeps rows passing every condition (`and`) or any condition (`or`). An error or blank cell fails its own condition only, so under `or` another condition can still keep the row.
-- **No conditions** is the identity under both combines; `complement` then gives the empty frame with the schema kept.
-- **`complement`** keeps exactly the rows the plain filter drops: the row complement, not the negated predicate, so a row whose predicate was unknown (a blank or error cell) lands in the complement.
-- **Order:** kept rows stay in input order.
-- **Unknown column:** `#REF!`, checked for every condition before any row is tested.
-- **An error as the value** is the filter's answer, whatever the column.
-
-**Text predicates** (`contains`, `startsWith`, `endsWith`) read a text column only ([[C10]] socketLattice):
-
-- On a column that is not string they are `#TYPE!`, and the message names the column, its type and the two fixes: a Computed Column such as `TEXT(@<col>, "@")`, or Cast to Text. One such condition fails the whole filter, under `or` too.
-- There is one gate, `require_text_column` in the core's `frame_verbs.rs`, called by every frame filter entry (the Filter verbs, the *IFS criteria). No filter path ever compares `String(cell)` of a number, date or logical, so results never depend on JavaScript's number printing.
-- The List Filter applies the list twin (in `filter`, `crates/solenoid-core/src/nodes/list.rs`) to a list holding no text: an empty or all-blank list passes (and keeps nothing), and a list of numbers, dates or logicals is `#TYPE!`, one such condition failing the whole filter, under `or` too. A list mixing text with other values is answered item by item: the text items are filtered, and each item that isn't text stays in the result, in its place, as its own `#TYPE!`.
-
-A row passes `filter_rows(f, column, op, value, match_case)` (`frame_verbs.rs`) when its cell does:
-
-1. The list-cell ops (`listContains`, `listContainsAny`, `listContainsAll`, `listEmpty`) never match a frame cell.
-2. `iserror` keeps error cells; `noterror` keeps everything else, blanks included.
-3. `isblank` keeps `null` cells; `notblank` keeps everything else (an error cell and `NaN` are present).
-4. Otherwise a blank or error cell fails, and a `null` value matches nothing.
-5. Text predicates compare the cell text with the value text, both folded unless `matchCase`.
-6. On a string column, `eq`/`neq` compare folded text unless `matchCase`; `lt`/`lte`/`gt`/`gte` compare by code-point order without folding.
-7. On a number or date column, the cell is compared numerically with the value read by `decimal_from_text` (`value_kinds.rs`), the reading "Reads as a number" names. A value that does not parse to a finite number matches no rows (under `or`, other conditions still can). A blank value never gets here, because the node leaves a condition with a blank value out. A date column reads date text as a date, and a date the text leaves ambiguous is an error (`filter_value_to_number`).
-8. On a logical column, the cell is 1 or 0 and the value goes through `logical_or_type_error` (`value_kinds.rs`: `TRUE`/`FALSE` in any case, or any number `decimal_from_text` reads, non-zero being true; other text is `#TYPE!` naming it), so `eq 12` matches TRUE rows. A NaN or blank cell in a logical column matches no op, `neq` included.
-
-**The Frame Filter node.**
-
-- **Conditions:** each condition row is a column, an op and a value. `filter_value` in `nodes/verbs.rs` reads a wired scalar as text, and an error value as its code.
-- **What applies:** a filter starts from the whole object and keeps what passes the conditions that are applied. A condition with a blank column, or a blank value for an op that takes one, isn't applied, whether the blank was typed or wired ([[D86]] blankRoles). With no conditions applied, Kept is the input object unchanged and Dropped is blank.
-- **Outputs:** Kept and Dropped are both permanent outputs: `filterMulti` and the same op with `complement: true`. Dropped is a ref too, with no preview of its own, so it stays lazy until a consumer reads it.
-- **Shapes:** a list-cell op on a frame input is `#SHAPE!`, telling the user to connect a Cube. A Cube input runs `filter_cube` (see Eager verbs).
-- **The op list** is `FILTER_OP_OPTIONS_WITH_ERROR` (the base `FILTER_OP_OPTIONS` plus `noterror` and `iserror`), and `FILTER_OP_OPTIONS_WITH_LIST` adds the four list-cell ops for a Cube input. The error ops stay off the base list so SUMIFS, which shares it, never offers them.
-- **Value-free ops** (`VALUELESS_FILTER_OPS`: the blank and error ops and `listEmpty`) hide the Value field and ignore a wired value.
-- **The case toggle** (Aa) shows only for the ops where case matters (`TEXT_MATCH_OPS`: `eq`, `neq`, `contains`, `startsWith`, `endsWith`); numeric, date and logical comparisons ignore it.
-
-Tests: `frameVerbs.test.ts`: error cells in `filter` and `filterMulti`, the text-predicate `#TYPE!` and its message, and a logical column's NaN and unreadable values.
+- **`filter`:** `{ kind: "filter", column, op, value, matchCase? }` keeps rows whose cell satisfies a single predicate.
+- **`filterMulti`:** `{ kind: "filterMulti", combine: "and" | "or", conditions: [{ column, op, value, matchCase? }], complement? }` keeps rows satisfying all conditions (`and`) or any condition (`or`). An error or blank cell fails only its own condition, so under `or` another condition can still keep the row.
+- **Empty conditions:** An empty condition list acts as the identity under both `and` and `or`; with `complement: true`, it returns zero rows with the original schema.
+- **`complement`:** Setting `complement: true` returns the exact set of rows dropped by the plain filter (the row complement rather than predicate negation), so rows with blank or error cells land in the complement.
+- **Row order and validation:** Kept rows retain input order. All condition column names are validated up front (`#REF!` on any unknown column), and an error supplied as the filter `value` returns that error for the entire filter regardless of column.
+- **Text predicates (`contains`, `startsWith`, `endsWith`) ([[C10]] socketLattice):**
+  - Text predicates accept string columns only. On any non-string column they fail with `#TYPE!` naming the column, its type, and the two remedies: a Computed Column such as `TEXT(@<col>, "@")` or Cast to Text. One such condition fails the entire filter even under `or`.
+  - Every Frame filter entry point (Filter verbs and `*IFS` criteria) calls the single gate `require_text_column` (`frame_verbs.rs`). No filter path coerces numbers, dates, or logicals via `String(cell)`, keeping results independent of JavaScript formatting.
+  - The List Filter node applies the list counterpart (`filter` in `crates/solenoid-core/src/nodes/list.rs`): an empty or all-blank list succeeds with zero items, a list of numbers, dates, or logicals fails with `#TYPE!` (even under `or`), and a list mixing text with other values evaluates item by item—filtering the text items while keeping each non-text item in place as `#TYPE!`.
+- **Cell evaluation (`filter_rows(f, column, op, value, match_case)` in `frame_verbs.rs`):** A row passes according to the following precedence:
+  1. List-cell ops (`listContains`, `listContainsAny`, `listContainsAll`, `listEmpty`) never match a Frame cell.
+  2. `iserror` keeps error cells; `noterror` keeps all non-error cells, including blanks.
+  3. `isblank` keeps `null` cells; `notblank` keeps all non-null cells (including error cells and `NaN`).
+  4. For all remaining ops, a blank or error cell fails, and a `null` criterion value matches nothing.
+  5. Text predicates compare cell text against criterion text with case folding unless `matchCase` is set.
+  6. On string columns, `eq`/`neq` compare folded text unless `matchCase` is set, while `lt`/`lte`/`gt`/`gte` compare by code-point order without case folding.
+  7. On number or date columns, cells compare numerically against `decimal_from_text` (`value_kinds.rs`, matching numeric parsing above). Non-numeric criteria match zero rows (other `or` conditions can still match); blank criteria never reach the core because the node omits them. Date columns parse date text via `filter_value_to_number`, returning an error on ambiguous dates.
+  8. On logical columns, cells convert to `1`/`0` and criteria pass through `logical_or_type_error` (`value_kinds.rs`: case-insensitive `TRUE`/`FALSE` or any number accepted by `decimal_from_text` where non-zero is true, and `#TYPE!` naming any other text), so `eq 12` matches `TRUE` rows. Blank and `NaN` cells in logical columns match no op, including `neq`.
+- **Frame Filter node:**
+  - Each condition row specifies a column, an op, and a value. `filter_value` (`nodes/verbs.rs`) converts wired scalar values to text and error values to their error code.
+  - A condition with a blank column, or a blank value for an op that requires one, is skipped whether typed or wired ([[D86]] blankRoles). When no conditions apply, **Kept** forwards the input object unchanged and **Dropped** outputs blank.
+  - Both **Kept** and **Dropped** are permanent outputs (`filterMulti` with `complement` false and true). **Dropped** also emits a lazy ref with no preview of its own so it stays deferred until consumed.
+  - Using a list-cell op on a Frame input returns `#SHAPE!` instructing the user to connect a Cube. On a Cube input, the node runs `filter_cube` (see Eager verbs outside the seam).
+  - The op picker uses `FILTER_OP_OPTIONS_WITH_ERROR` (`FILTER_OP_OPTIONS` plus `noterror` and `iserror`) on Frames and `FILTER_OP_OPTIONS_WITH_LIST` (adding the four list-cell ops) on Cubes; error ops stay off `FILTER_OP_OPTIONS` so SUMIFS never offers them.
+  - Value-free ops (`VALUELESS_FILTER_OPS`: blank ops, error ops, and `listEmpty`) hide the Value field and ignore wired values. The case toggle (`Aa`) appears only for case-sensitive text ops (`TEXT_MATCH_OPS`: `eq`, `neq`, `contains`, `startsWith`, `endsWith`) and is ignored by numeric, date, and logical comparisons.
+- **Tests:** `frameVerbs.test.ts` covers error cells in `filter` and `filterMulti`, text-predicate `#TYPE!` errors and messages, and logical columns with `NaN` or unreadable criteria.
 
 ### groupBy
 
-- **Op:** `{ kind: "groupBy", keys, aggs: [{ column, op, as }] }`.
-- **Rows:** one output row per distinct key tuple (keyed by `cell_key`), in first-seen order. A null key is its own group, and each non-finite key value and each error code is its own group. With no keys the whole frame is one group, and a frame with no rows has none.
-- **Columns:** the key columns (type and unit kept, format dropped), each holding the group's first-seen cell, then one column per aggregate named `as`. All output names go through `makeHeaders`, so an aggregate named after a key becomes `k2` and the key keeps its name.
-- **Edges:** an unknown key or aggregate column is `#REF!`.
+- **Op:** `{ kind: "groupBy", keys, aggs: [{ column, op, as }] }` groups rows and aggregates each group.
+- **Rows:** The verb emits one row per distinct key tuple (keyed by `cell_key`) in first-seen order. `null`, each non-finite number, and each error code form separate groups. An empty `keys` list treats the whole Frame as one group, and a zero-row Frame produces zero output rows.
+- **Columns:** Output columns contain the key columns (preserving type and unit, dropping format, taking each group's first-seen cell) followed by one column per aggregate named `as`. All output names run through `makeHeaders`, so an aggregate colliding with a key renames to `k2` while the key keeps its name.
+- **Edges:** Any unknown key or aggregate column fails with `#REF!`.
 
-`aggregate_group(cells, op, type?)`:
+`aggregate_group(cells, op, type?)` defines each aggregation:
 
 | Op | Result | Empty group | Output type | Unit kept |
 |---|---|---|---|---|
 | `count` | Count of non-null cells (errors and `NaN` count) | 0 | number | no |
 | `sum` | Sum | 0 | number | yes |
 | `avg` | Mean | null | number | yes |
-| `min`, `max` | Minimum, maximum; over a text column, the first and last text in code-point order | null | the source type (a date stays a date; a logical returns TRUE/FALSE; text stays text) | yes |
-| `product` | Product | 1 | number | no (a gap: [[C25]] firstClassUnits asks for the unit's power) |
+| `min`, `max` | Minimum or maximum; on a text column, first or last string in code-point order | null | source type (date stays date; logical returns TRUE/FALSE; text stays text) | yes |
+| `product` | Product | 1 | number | no (known gap: [[C25]] firstClassUnits asks for the unit's power) |
 | `median` | Middle value; an even count averages the middle pair `(lo + hi) / 2` | null | number | yes |
-| `mode` | Most frequent value, ties to the first occurrence | null | number | yes |
-| `stdev`, `var` | Sample (n − 1); null under two points | null | number | stdev keeps it, var squares it |
-| `stdevp`, `varp` | Population (n); 0 for one point | null | number | stdevp keeps it, varp squares it |
-| `percentof` | null (it needs a total set; only Pivot computes it) | null | number | no |
+| `mode` | Most frequent value, breaking ties by first occurrence | null | number | yes |
+| `stdev`, `var` | Sample (`n − 1`); `null` when fewer than two points | null | number | `stdev` keeps it; `var` squares it |
+| `stdevp`, `varp` | Population (`n`); `0` for one point | null | number | `stdevp` keeps it; `varp` squares it |
+| `percentof` | `null` (requires a total set; computed only by Pivot) | null | number | no |
 
-What a group's cells do, checked in this order:
-
-1. **Errors.** An error cell anywhere in the group makes the result that error (the first in row order), `count` aside.
-2. **Text.** Every op but `count` reads only numeric cells, logical cells as 1/0. Non-empty text in a group answers what the op's formula answers over the same cells: `#VALUE!` for `sum`, `avg`, `product` and the spreads, `#TYPE!` for `min`, `max` and `median`, with the formula's message (`text_refused`, the formula's own `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl). `mode` leaves text out, as MODE.SNGL does, and so does Pivot's `percentof` (`sum_group`).
-3. **Text columns.** The exception is `min` and `max` over a text column ([[C24]] arraySemantics): they compare the group's cells as text by code point ([[C59]] byteStringOrder), the order Sort uses, so the comparison is case-sensitive and a number stored as text orders as text (`"10"` before `"9"`). A column mixing numbers and text is already a text column (`typedColumn`), so it follows the same rule. Blanks and empty strings are skipped, and a group with nothing else is blank. The caller passes the column type, since the cells alone cannot tell a text column from a number column holding one stray string.
-4. **The non-finite guard.** A `NaN` input makes the group `#DOMAIN!`, checked before aggregating because a `NaN` inside a reduce gives an order-dependent answer. A `NaN` result is `#DOMAIN!`; an infinite result from all-finite inputs is `#OVERFLOW!`; an infinite result when an input was infinite passes. The guard lives inside `aggregate_group`, so pivot's re-aggregating totals get it too.
-5. **Unknown op.** An op name outside the list is `#NAME?` (`Unknown aggregation "<op>"`) for the whole verb, raised when the core first aggregates a group with numeric cells.
-
-Variance is the sequential two-pass form (sum, mean, sum of squared deviations) and median the midpoint `(lo + hi) / 2`.
-
-**Dates** are points in time, like readings ([[C137]] datesNeverSerials). Over a date column:
-
-- `min`, `max`, `avg`, `median` and `mode` answer a Date column (`AggOp::keeps_dates`);
-- the spreads answer a number of days, and `count` a count;
-- whatever refuses a reading (`sum`, `product`, `percentof`; Window's running, rolling and group sums, `share` and `pct_change`) is `#POINT!` in every cell (`dates_plan`, [[E20]] pointError), never a total of serials. Cast to Number first for the serials. The SUMIFS card refuses a SUMIFS of dates the same way.
-
-**Readings on an offset scale** (a °C or °F column) answer as a formula does ([[C25]] firstClassUnits, [[unit-flow]]); the core holds both the cells' rule and the unit's (`agg_unit_plan`, `agg_unit`):
-
-- `sum`, `product` and `percentof` are `#POINT!` in every group ([[E20]] pointError), since the op, not a cell, is at fault, and the column carries no unit;
-- `stdev` and `stdevp` are a delta in kelvin and `var` and `varp` a squared one (today; [[C25]] firstClassUnits asks for Δ°C or Δ°F, `backlog.md` § Leaves the code breaks): the value scales by the unit's scale per power (5/9 for °F) and the column unit is the bare temperature dimension;
-- `count` is plain;
-- the rest stay readings in the column's unit.
-
-**Linear units.** `stdev` and `stdevp` keep the column's unit, and `var` and `varp` square it, landing in base SI as a formula's VAR does (a km column's variance is in m², the value scaled by the unit's scale squared). An aggregate's column carries the unit for `sum`, `avg`, `min`, `max`, `median` and `mode`, and the spreads' units above; `count` and `percentof` carry none, nor does any aggregate carry a format.
-
-**Cube Rollup** runs the same aggregate over a nested sub-frame's column (`nodes/frames.rs`), passing that column's type and unit, so a roll-up and a GROUPBY agree on every op's edge cases and units.
-
-- A nested cube's column reads its tagged cells in one unit first (`matrixCellsFromList`); when it carries no type, `inferColumn` reads its non-error cells for one, as a cube-to-frame read does, and its error cells stay errors.
-- A roll-up that produced any text cell is a string column; otherwise it is number, carrying the unit its rows agree on.
-- The Window verb's `group_min`, `rolling_min`, `cummin` and their max twins do not share it and stay numeric. The formula MIN and MAX over a list keep Excel's answer and ignore text; only the Frame aggregates read text ([[C24]] arraySemantics).
-
-**The GROUPBY card.**
-
-- It sends one aggregate over its Aggregate column with `as` equal to that column's name.
-- With a totals depth other than 0 it collects its input and runs `pivot` with that column as the only value field and no column fields (the totals re-aggregate the source).
-- A Cube input is flattened with `flatCubeToFrame`.
-- With no keys or no column it passes through.
-- The GROUPBY and Pivot cards' aggregate selector derives from `AGG_OP_META` ([[engineering#One declaration per fact]]) and leaves out the `pivotOnly` ops, which only the pivot assembly can run.
-
-Tests:
-
-- `frameVerbs.test.ts`: an error cell through sum, avg and count, a text column's min and max in GROUPBY and PIVOTBY, and the units a key and each aggregate keep.
-- `frame_aggregates_refuse_text.rs` (solenoid-core): a group holding text answers its formula's error and message, an error still wins, and a text column's min and max order its text.
-- `frameReadings.test.ts`: GROUPBY, PIVOTBY and Cube Rollup over readings and linear units, through the cards in wasm.
-- `datesNeverSerials.test.ts`: the table verbs over a Date column ([[date-values#Functions]]).
+- **Cell evaluation order inside a group:**
+  1. **Errors:** Except for `count`, any error cell in the group returns the first error in row order.
+  2. **Text refusal:** Every op except `count` operates on numeric cells (treating logicals as `1`/`0`). Non-empty text in a group returns the same error and message as the corresponding spreadsheet formula (`text_refused`, sharing `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl): `#VALUE!` for `sum`, `avg`, `product`, and spreads; `#TYPE!` for `min`, `max`, and `median`. `mode` ignores text (matching `MODE.SNGL`), as does Pivot's `percentof` (`sum_group`).
+  3. **Text columns for `min`/`max`:** On a string column ([[C24]] arraySemantics), `min` and `max` compare text by code point ([[C59]] byteStringOrder), matching Sort—case-sensitive with numeric strings compared lexicographically (`"10"` before `"9"`). Mixed number/text columns are already string columns (`typedColumn`) and follow this rule. Blanks and empty strings are skipped, returning blank if none remain. Callers pass the column type explicitly because cell values alone cannot distinguish a string column from a number column containing a stray string.
+  4. **Non-finite guard:** Any `NaN` input fails the group with `#DOMAIN!` before reduction so results never depend on order. A `NaN` result becomes `#DOMAIN!`, an infinite result from all-finite inputs becomes `#OVERFLOW!`, and an infinite result from an infinite input stays infinite. Placing this guard inside `aggregate_group` automatically covers Pivot's re-aggregated totals as well.
+  5. **Unknown op:** Any unrecognized op name fails the entire verb with `#NAME?` (`Unknown aggregation "<op>"`) when the core first aggregates a group with numeric cells.
+- **Numerical methods:** Variance uses the two-pass sequential algorithm (sum, mean, sum of squared deviations), and median averages the middle pair `(lo + hi) / 2` for even counts.
+- **Date columns ([[C137]] datesNeverSerials):** Dates represent points in time rather than summable quantities:
+  - `min`, `max`, `avg`, `median`, and `mode` return a `date` column (`AggOp::keeps_dates`).
+  - Spreads (`stdev`, `var`, `stdevp`, `varp`) return numeric day counts, and `count` returns a count.
+  - Ops invalid on point readings (`sum`, `product`, `percentof`; Window's running, rolling, and group sums, `share`, and `pct_change`; and SUMIFS over dates) return `#POINT!` in every cell (`dates_plan`, [[E20]] pointError) instead of summing day serials. Cast to Number first if raw serial sums are intended.
+- **Offset-scale readings (°C, °F):** Offset-scale columns match formula semantics ([[C25]] firstClassUnits, [[unit-flow]]), governed by `agg_unit_plan` and `agg_unit`:
+  - `sum`, `product`, and `percentof` return `#POINT!` in every group ([[E20]] pointError) with no output unit.
+  - `stdev` and `stdevp` return deltas in kelvin and `var` and `varp` return squared kelvin (scaling by the unit scale per power, e.g., `5/9` for °F, with the bare temperature dimension; [[C25]] firstClassUnits notes `Δ°C`/`Δ°F` as a known gap tracked in `backlog.md` § Leaves the code breaks).
+  - `count` carries no unit, and all remaining ops keep the source column's reading unit.
+- **Linear units:** `stdev` and `stdevp` preserve the source column's unit, while `var` and `varp` square it into base SI to match formula `VAR` (for example, a `km` column's variance reports in `m²`, scaled by the unit scale squared). Aggregate columns keep units for `sum`, `avg`, `min`, `max`, `median`, `mode`, and the spreads above; `count` and `percentof` carry no unit, and no aggregate output carries a display format.
+- **Cube Rollup:** Cube Rollup runs `aggregate_group` over each nested sub-Frame column (`nodes/frames.rs`), forwarding its type and unit so Cube Rollup and GROUPBY share all edge cases and unit rules.
+  - For a nested Cube column, tagged `UnitCell` values first unwrap to a shared unit via `matrixCellsFromList`; if the column has no declared type, `inferColumn` infers one from non-error cells while preserving error cells.
+  - A roll-up producing any text cell outputs a string column; otherwise it outputs a number column carrying any unit agreed on across rows.
+  - Window's `group_min`, `rolling_min`, `cummin`, and their max counterparts remain numeric, and list formulas `MIN`/`MAX` keep Excel's behavior of ignoring text; only Frame aggregates compare text columns ([[C24]] arraySemantics).
+- **GROUPBY node:**
+  - The GROUPBY node runs one aggregate on its Aggregate column with `as` equal to that column's name.
+  - When totals depth is non-zero, it collects its input and delegates to `pivot` with that single value field and no column fields so totals re-aggregate the source rows.
+  - Cube inputs flatten through `flatCubeToFrame`, and missing keys or aggregate column pass the input through unchanged.
+  - Both GROUPBY and PIVOTBY derive their aggregate selectors from `AGG_OP_META` ([[engineering#One declaration per fact]]), omitting `pivotOnly` ops from GROUPBY.
+- **Tests:**
+  - `frameVerbs.test.ts` covers error cells in `sum`/`avg`/`count`, text `min`/`max` in GROUPBY and PIVOTBY, and key/aggregate unit preservation.
+  - `frame_aggregates_refuse_text.rs` (in `solenoid-core`) verifies formula-matching text refusal errors, error precedence, and text `min`/`max`.
+  - `frameReadings.test.ts` verifies GROUPBY, PIVOTBY, and Cube Rollup on offset readings and linear units in WebAssembly.
+  - `datesNeverSerials.test.ts` verifies table verbs on Date columns ([[date-values#Functions]]).
 
 ### unpivot
 
-- **Op:** `{ kind: "unpivot", idColumns, valueColumns, variableName?, valueName? }`. Wide to long.
-- **Rows:** for each input row, in order, one output row per value column, in the listed order.
-- **Columns:**
-  - the id columns (type and unit kept);
-  - a string column named `variableName` (default `variable`) holding the value column's name;
-  - a column named `valueName` (default `value`) holding the cell. It takes the value columns' shared type, and their unit when they all share one.
-  - All names go through `makeHeaders`.
-- **Edges:** value columns of different types are `#TYPE!` (`Unpivot value columns must share a type (…)`); an unknown column is `#REF!`.
-- **The card:** Unpivot passes through when Melt is empty.
-
-Tests: `frameVerbs.test.ts`: the id column's unit and a shared value unit.
+- **Op:** `{ kind: "unpivot", idColumns, valueColumns, variableName?, valueName? }` reshapes wide columns into long rows.
+- **Rows:** For each input row in order, the verb emits one output row per column in `valueColumns` in the listed order.
+- **Columns:** Output columns include the `idColumns` (preserving type and unit), a string column named `variableName` (default `variable`) holding the source column name, and a column named `valueName` (default `value`) holding the cell value with the value columns' shared type and shared unit (if all agree). All output names run through `makeHeaders`.
+- **Edges:** Value columns with mismatched types fail with `#TYPE!` (`Unpivot value columns must share a type (…)`); any unknown column fails with `#REF!`.
+- **Unpivot node:** The Unpivot node passes its input Frame through when Melt is empty.
+- **Tests:** `frameVerbs.test.ts` verifies ID column unit preservation and shared value unit preservation.
 
 ### pivot
 
-`{ kind: "pivot", rowFields, colFields, values, funcs, rowTotalDepth?, colTotalDepth?, rowSort?, colSort?, relativeTo?, filter?, details? }`, Excel's PIVOTBY. The PIVOTBY node runs it (`nodes/backend_verbs.rs`); GROUPBY's totals run it through `pivotOnEngine`. It always runs eagerly on a collected frame.
+The `pivot` verb (`{ kind: "pivot", rowFields, colFields, values, funcs, rowTotalDepth?, colTotalDepth?, rowSort?, colSort?, relativeTo?, filter?, details? }`) implements Excel's PIVOTBY. The PIVOTBY node executes it (`nodes/backend_verbs.rs`), and GROUPBY totals run it through `pivotOnEngine`. Pivot always runs eagerly on a collected Frame.
 
-**Setup.**
-
-- Blank field names are dropped.
-- No value fields is `#VALUE!` (`PIVOTBY needs at least one value field`); an unknown field is `#REF!`.
-- `funcs[i]` applies to `values[i]`, falling back to `funcs[0]`, then `sum`.
-- `filter`, when present, keeps only source rows whose mask entry is `true`.
-- `details` names columns for the Pivot view only ([[table-popup#The Pivot view]]): the output is the same with or without it, and with row fields the layout kept beside the output records each row leaf's source rows and those columns' values ([[table-popup#The Pivot view]]); an unknown name is `#REF!`.
-
-**Axes.** Each axis (rows, columns) has leaf groups: the distinct field tuples among the kept rows. Leaves are ordered hierarchically: each field level ranks its values ascending by the column type's comparator (text by character code, [[C59]] byteStringOrder; numbers and dates by value; blanks and errors last), as Excel's PIVOTBY lists them (author 2026-11-11, replacing first-appearance order, which no reader could follow), and tuples sort by those ranks level by level, so each outer group stays contiguous. GROUPBY's totals run here too, so its groups follow the same order. An axis with no fields has one anonymous leaf.
-
-**Sorting.** In the op, `rowSort` and `colSort` are signed 1-based indices into `[fields…, values…, calculated fields on the pivot…]`, negative for descending, as PIVOTBY's own `sort_order` is. The card never saves a position (author 2026-11-12: "fully fix" a sort that passed to another field when the fields changed). It saves what each axis sorts by, `{ by: "field" | "value" | "calc", name, desc? }` (`PivotSort`, `pivotConfig.ts`): one of the axis's own fields or a value by name, or a calculated field by its id. The core turns that into the op's position on every pass (`sort_position`, `nodes/backend_verbs.rs`) from the lists as they stand then, typed or wired, so a field added, removed, reordered, dragged out or regrouped around the sorted one leaves the sort on it. While the sorted field is away (a wired list that dropped it, a column the input lacks for now, a calculated field whose cable is pulled) the order is the default one, and the sort is back when the field is. An editor that takes the field off the pivot itself ends the sort: Configure Fields and the Pivot view's menu through `writePivotConfig` (a field or value the typed list held and no longer does), a calculated field dragged out to the Fields list, and a calculated field's row removed on the card. Regrouping a date field carries a sort by it to the new name (`regroupField`). Configure Fields' Sort lists the axis's fields, the values and the calculated fields on the pivot, each way; a saved sort whose field is away is listed as it stands, marked "(not on the pivot)", never shown as another. A save from before 2026-11-12 holds a number, which reads as no sort ([[B7]] preAlphaBreakFreely). `validate-graph` refuses a number there, and a `calcPlace` written as indices, with the form that works, so a graph written by hand or by an agent can't lose its sort quietly.
-
-- A field index sorts that level the default way, and descending reverses that level's whole order, which puts blanks first.
-- A value index reorders the leaves flatly by that value's aggregate over the whole axis (a `percentof` scores by sum; a text `min` or `max` scores by code unit, [[C24]] arraySemantics). A blank, `NaN` or error score sorts last, and the reorder happens only when the axis has more than one leaf.
-
-**Totals.** `rowTotalDepth`/`colTotalDepth`:
-
-- 0 adds nothing, 1 adds a grand total, 2 or more adds subtotals too, and a negative depth places totals before their groups.
-- Totals need at least one field on the axis.
-- Subtotal levels are `min(|depth| − 1, fields − 1)`; for each prefix length p from 1 to that, every contiguous run of leaves sharing a p-field prefix gets a subtotal slot.
-- By default a subtotal follows its run's last leaf, inner levels first, and the grand total comes last; placed at top, a subtotal precedes its run's first leaf, outer levels first, and the grand total comes first.
-
-**Cells.**
-
-- A cell for value v over a set of row slots and column slots aggregates the source cells of every covered leaf pair with that value's function, so totals re-aggregate the source: a grand average is the average of all source rows, not the average of the cells' averages.
-- A combination with no source rows is blank.
-- `percentof` is `SUM(cell) / SUM(total set)`, where `relativeTo` picks the total set: 0 the column total, 1 the row total, 2 the grand total, 3 the parent column group (leaves sharing all but the last column field), 4 the parent row group. A zero denominator is blank; an error cell propagates.
-
-**Output.**
-
-- **Columns:** one key column per row field (names through `makeHeaders`), then one body column per column slot and value.
-- **Key cells:** a leaf shows its tuple; a subtotal shows its prefix, `Total` in the next field, and blanks after; the grand row shows `Grand Total` in the first key column. A key column that receives a `Total` or `Grand Total` marker becomes a string column, its other cells formatted as display text (`formatFrameCell`: dates as `DD-MMM-YYYY`, logicals as `TRUE`/`FALSE`).
-- **Body headers:** the column tuple's values joined with ` | `, each as its key's text, so a date shows as a date in its column's format (`key_text`, [[C137]] datesNeverSerials) and a blank shows `null`. The grand total's column is headed `Grand Total`, and a subtotal's is its prefix plus `Total`. With more than one value, ` | <value header>` follows. With no column fields and one value, the header is just the value's header. Body headers go through `makeHeaders`. A summarized value is headed by its caption, `Sum of Cost`, `Count of Projected Year`, `Average of Cost` (`agg_caption`, the Pivot view's `FUNC_CAPTION` words), as the Pivot view heads it: a group's total is not one row's Cost, and a count of years is not a year, so a chart or a lookup downstream never reads a summary as the field it summarized (author 2026-11-13). A calculated field keeps the name it was given. The layout kept for the Pivot view keeps the field names, which it captions itself. GROUPBY's totals run through this pivot but head the value column with the column's own name, as Excel's GROUPBY and the totals-free GROUPBY do. Tests: `pivot_value_names.rs` (core).
-- **Body types:** number, except a `min` or `max` over a text value column, which is a string column ([[C24]] arraySemantics).
-- **Units and formats:** each body column carries the unit its value field's aggregate takes (as groupBy's, above) and no format; the key columns carry neither. The layout's Details columns take their source columns' formats ([[table-popup#The Pivot view]]).
-
-**Calculated fields** (author 2026-11-10: explicit formulas, through LAMBDA slots). A calculated value field is a LAMBDA whose parameters name columns ([[C50]] lambdaBindsByName), such as `LAMBDA(Miles, Gallons, SUM(Miles) / SUM(Gallons))`. It runs for every cell, leaves, subtotals and grand totals alike, over that cell's own source rows: each parameter is the list of its column's values in those rows (a Date column's as dates), so a ratio of sums is right at every level, where a ratio computed first and then aggregated would average ratios (`pivot_frame_calc`, `PivotCalc` in `frame_verbs.rs`, `calc_fields` and `calc_cell` in `nodes/backend_verbs.rs`).
-
-- **Explicit, not Excel's.** The formula says its own aggregation. Excel's calculated field applies SUM to every field it names and can take no other function; here AVERAGE, MAX, SUMPRODUCT, COUNTIFS and the rest all work, and a field with no aggregate answers a list, `#SHAPE!`. A cell with one source row hands one-item lists, which read as their item, so such a formula shows a number there: the `#SHAPE!` in the other cells shows the mistake.
-- **No row.** `@` reads the current row, and a pivot cell is many rows, so `@x` is `#REF!` (the evaluator's own message); a parameter naming no column is `#NAME?`, with the column a case slip missed.
-- **Brackets.** A column with a space is a bracketed parameter, `LAMBDA([Miles Driven], [Fuel Gallons], SUM([Miles Driven]) / SUM([Fuel Gallons]))` ([[computed-columns#Names inside a row]]: a bracketed parameter is a plain one named with a space, and its body reads it in its brackets). A `[Column]` in the body that no parameter names reads that column over the cell's rows, as a parameter would (`Eval::with_slices`), so a field can name no parameters at all: `SUM([Miles Driven]) / SUM([Fuel Gallons])`. Until 2026-11-11 the first was refused as no plain name and the second was `#REF!`, so a column with a space had no way in (author). A bare name works the same: the LAMBDA card makes it a capture, and a capture naming a column reads that column's slice over its own slot, as a column outranks a capture in a computed column ([[C22]] rowFormulaRefs; `lambda_body`); a name with no binding at all reads the slice too. A capture that names no column reads the value its LAMBDA card gives it, wired or typed; one the card leaves empty would read the empty slot's 0, so it is `#NAME?` (author 2026-11-12: "The calculated field reads Milage, which is no column of the table and has no value on its LAMBDA card"), and a misspelled column never computes quietly. The LAMBDA carries the names its card left empty for this (`LambdaV::empty`, the wire's `empty`). A capture off a column only by letter case is `#NAME?` with the case hint. Until 2026-11-11 a field with its parameters cleared read each bare name as its slot's 0, so every cell was `#DIV/0!` (author, on the MPG seed).
-- **Its column.** It follows the spec's values, headed as a value is (its name, `<column> | <name>` under column fields), Date when every answer is a date, Text when every answer is text, else Number. The layout's `funcs` carries `calc` for it, and the Pivot view captions it by its name ([[table-popup#The Pivot view]]). It is not sortable by value and carries no unit.
-- **On the card.** A Calculated fields section holds a Name and a λ socket per field (`calcName{id}`, `calcFn{id}`, `PairedExtensibleInputs`, saved through `valueKeys`), none by default; a blank name is `Calculated N`, a row with no LAMBDA wired is skipped, and the summary lists the fields after `λ`. Configure Fields shows each wired field as a λ chip in Values, dragged among the values like one (author 2026-11-12, replacing 2026-11-11's fixed place after them): its column sits where its chip does. The card saves the fields' places by id, in the Values zone's order (`calcPlace`, `CalcPlaces`: a list of `[id, place]`): the name of the value the field sits before, null for after the values, which is where a newly wired field lands, and false once dragged out to the Fields list (or its ×), which takes it off the pivot and its summary and leaves its cable be; dragged back, it returns, and so does one whose λ cable is pulled and wired again (`inputUnwired`, which the graph editor calls on the card when a cable to it goes). A place is a name, not an index (author 2026-11-12), so a value removed, added or reordered anywhere, in Configure Fields, a typed or wired list or the view's menu, leaves every field where it was put; a field whose value is away sits after the values until the value is back. Two fields before one value, or both after the values, stand in the list's order, so they can be dragged past each other. The core reads the fields in that order (`calc_fields_all`), which is also the order a sort counts them in. The layout names every wired field by id (`calcNames`), a wired name included and one dragged out too, which Configure Fields and the card's summary show (`calcFieldName`). A field on the pivot sorts rows and columns like a value, named in the saved sort by its id (§ Sorting), and a row or column scores by the field's answer over its rows. `valuesWithCalcs` and `placesFrom` (`pivotConfig.ts`) turn the zone's order into places and back, and the core lays the columns and the layout's values out by them (`PivotCalc::at`, `pivot_frame_calc`). Any chip dropped on the Fields list leaves its zone. A field's formula is still the LAMBDA card's: the popup has no editor for it (author 2026-11-11). With a calculated field the card declares no output shape ahead of its compute. A lazy input also reads the columns the LAMBDAs name: their parameters, their captures and every `[Column]` or bare name in their bodies (`body_names`), since a column left out would read as the card's empty slot, a 0, and a ratio of them `#DIV/0!` (the author's report, 2026-11-12).
-
-**The PIVOTBY card.**
-
-- **No value fields:** it forwards its input unchanged.
-- **Missing fields:** it skips a saved field whose column the input lacks, keeping it saved so it counts again when the column comes back (Configure Fields marks it).
-- **The layout** rides on the frame it answers (the Pivot view reads it).
-- **Totals are the view's** ([[table-popup#The Pivot view]]; author 2026-11-11). The card's Frame is the leaf rows by the leaf columns: no subtotal or grand total row, and no subtotal or grand total column, so a column of it sums to its own total and a chart of it has no Grand Total bar. `rowTotalDepth` and `colTotalDepth` (Configure Fields, the ribbon) set what the Pivot view, a Dashboard box and a Report draw; the totals ride on the layout as `totals` (each total row's cells across every view column, each total column's cells down every view row, by place), and `pivotAddress` reads a view place from them or from the Frame (`split_pivot_totals` in `frame_verbs.rs`; `pivotLayout.ts`). The row keys of the Frame keep their columns' types and formats, where the full pivot turns a key column to text to hold "Total". **Export totals** (`exportTotals`, off by default, a checkbox in Configure Fields) adds two outputs: **Row Totals**, a row per leaf row with the row keys, then each total column (the grand total and the column subtotals); and **Column Totals**, the column headers turned into rows, a row per leaf column item with its column keys (and its value's caption under `Value` where there are several, `Sum of Sales`, a calculated field's name), then a column per total row, headed as the row reads (`East | Total`, `Grand Total`). The corner cells, where a total row meets a total column, are in neither; the view draws them. Turning it off drops the two outputs' cables first.
-- **In a formula** `PIVOTBY()` is `#TYPE!`: Frames stay out of formulas ([[C15]] matricesInFormulas), so the card is the pivot. Should a formula PIVOTBY come back, answering Excel's spill with its totals among the rows and columns while the card's Frame leaves them out is an accepted difference between the two (author 2026-11-11).
-- **Field lists:** its Rows, Columns and Values are list literals written by `listLiteralText` beside the list-literal reader (`listLiterals.ts`) and read by `csvList`, so a field name holding a comma or a quote survives. Configure Fields signals the graph changed on every edit (`notifyGraphChanged`), saving it whether or not a pass runs.
-- **Dragging fields** in Configure Fields (`PivotEditorPopup.tsx`) is HTML5 drag and drop: each chip's `dragstart` puts the field's name on the drag (Firefox starts none without data), and the desktop window turns Tauri's native drop handler off (`dragDropEnabled: false`, `tauri.conf.json`), without which Windows' webview delivers no HTML5 drag events. Solenoid reads no dropped file paths, so the handler had no use.
-- **Value exclusions:** its per-field exclusions (keys formed by `pivot_cell_key` in `nodes/backend_verbs.rs`: blank as `""`, an error as its code, a logical as `TRUE`/`FALSE`, anything else `String()`) are combined with the wired logical mask into `filter`, so excluded rows drop before the pivot aggregates.
-- **A lazy input:** it reads the schema through a zero-row preview and fetches only the columns the pivot, the filter editor and its Details columns (`detailFields`, pruned with the fields) use. That read is a pass as a verb card's is (`beginPass`): if a newer pass started while it awaited, it writes nothing and returns `null`.
-- **Grouped date fields** (Excel's Group): a field named `Years (When)`, `Quarters (When)`, `Months (When)`, `Weeks (When)` or `Days (When)` is the date column `When` bucketed (`date_group_of`, `with_date_groups` in `nodes/backend_verbs.rs`), derived before the pivot from each name in its rows, columns, values and filters. Years is the year's number; Quarters is text `2026 Q1`, which sorts as text in time order; Months is the month's first day, a date carrying `MMM YYYY`, so it reads `Jan 2026` and sorts by value; Weeks is the Monday that starts the week; Days is the day without its time. A blank date stays blank and an error stays itself. Buckets are periods in time, so Jan 2025 and Jan 2026 are two months (Excel's month-of-year grouping is not offered). A real column of that name wins, a source that is no date column groups nothing (the field is then missing, as any is), and on a lazy input the date column is the one read. Several groupings of one column place at several levels (Years › Months). Configure Fields groups a date chip in Rows or Columns with its select (`regroupField`, `pivotConfig.ts`, which renames the entry in place and drops a filter on the old grouping), and the Pivot view's menu offers the same Group By. The key columns still carry no format (below), so the Grid shows a month as its first day; a date key with a custom pattern heads its column in that pattern (`key_text`), so a month across the columns heads `Jan 2026`, and the layout carries each field's format (`rowFormats`, `colFormats`), so the Pivot view reads `Jan 2026` too.
-- **Source columns:** each compute stashes `sourceColumns` (every column's name, type, distinct keys and `distinctTotal`), so the editor popup lists fields without fetching. A field with an exclusion list (a Filters field) lists all its keys, numbers and dates by value, text by character code ([[C59]] byteStringOrder), the blank last, capped at 10,000 as Excel's filter list is, with `distinctTotal` counting them all; any other field lists its first 200 first-seen keys and stops reading there. With a lazy input only the fetched columns get keys, and the rest keep an empty list. The exclusion mask looks each row's key up in a set, so hiding thousands of values costs a row one lookup per filtering field.
-- **The filter list** (`PivotFilterList.tsx`): a search over the values' shown text; All and None act on what the search matches; Only on a line hides every listed value but it (values past the cap keep their state); a date field lists as year › month › day, a year or month checked, unchecked or mixed over the days beneath it, and flat while searching; only the lines in view are drawn, and the list's bottom edge drags it taller. A capped list says so (`first 10,000 of 25,310 values`). Configure Fields itself resizes from its corner.
-
-Tests:
-
-- `frameVerbs.test.ts`: re-aggregating grand totals and subtotals, totals at the top, per-value functions, a grand total column, value and field sorts, the mask, `percentof`, the extra functions, and composite headers.
-- `pivotNodeFilter.test.ts`: field names with commas and quotes, and a missing field kept saved.
-- `pivotDateGroups.test.ts`: each grouping's buckets and headers, Years › Months, a grouped filter field, a non-date source and a real column of the name, the lazy input, and regrouping a placed field.
-- `pivotFilterValues.test.ts`: a filtering field's keys sorted with the blank last, the 10,000 cap with its total, and 5,000 hidden keys filtering 12,000 rows.
-- `pivotLayout.test.ts`: the layout beside the frame and Details ([[table-popup#The Pivot view]]).
-- `lazyChain.test.ts`: on a lazy upstream the card reads only its field columns.
+- **Setup:**
+  - Blank field names are discarded. Omitting all value fields fails with `#VALUE!` (`PIVOTBY needs at least one value field`), and any unknown field fails with `#REF!`.
+  - `funcs[i]` applies to `values[i]`, falling back to `funcs[0]` and then `sum`.
+  - When `filter` is provided, only source rows whose mask entry is `true` participate.
+  - `details` specifies extra columns retained for the Pivot view only ([[table-popup#The Pivot view]]): the Frame output is identical with or without it, while the attached layout records each row leaf's source rows and detail values when row fields exist. Any unknown detail column fails with `#REF!`.
+- **Axis ordering:** Each axis (rows and columns) builds leaf groups from distinct field tuples among the kept rows. Leaves sort hierarchically: each level ranks values ascending by column type (text by code point per [[C59]] byteStringOrder, numbers and dates numerically, blanks and errors last), and tuples sort level by level so outer groups stay contiguous. GROUPBY totals use the same pivot engine and therefore share this ordering. An axis with no fields has one anonymous leaf.
+- **Sorting:**
+  - In the wire op, `rowSort` and `colSort` are signed 1-based indices into `[fields…, values…, calculated fields on the pivot…]` (negative for descending, matching PIVOTBY's `sort_order`).
+  - Rather than persisting positional indices, the PIVOTBY node saves `{ by: "field" | "value" | "calc", name, desc? }` (`PivotSort` in `pivotConfig.ts`), naming an axis field, a value field, or a calculated field ID. On every pass, `sort_position` (`nodes/backend_verbs.rs`) resolves that name against the live typed or wired lists so adding, removing, reordering, or regrouping other fields never shifts the sort target.
+  - While a sorted field is temporarily absent (dropped from a wired list, missing from upstream data, or unwired), the axis falls back to default order and automatically restores the sort when the field returns. Removing a field explicitly through an editor clears its sort: Configure Fields and the Pivot view menu do so via `writePivotConfig`, dragging a calculated field back to the Fields list clears it, and removing a calculated field row on the card clears it. Regrouping a date field carries any sort on it to the new grouped name (`regroupField`).
+  - Configure Fields' Sort picker lists every axis field, value, and active calculated field in both directions; a saved sort targeting a missing field remains visible marked `"(not on the pivot)"` rather than silently switching targets. Legacy saved graphs holding a numeric sort index treat it as no sort ([[B7]] preAlphaBreakFreely), and `validate-graph` rejects numeric sort values and index-based `calcPlace` entries with guidance toward the supported format.
+  - A field sort sorts that level by default order (descending reverses the whole level, placing blanks first). A value sort reorders leaves flatly by that value's axis-wide aggregate (`percentof` scores by sum; text `min`/`max` scores by code unit per [[C24]] arraySemantics), placing blank, `NaN`, and error scores last and reordering only when the axis has multiple leaves.
+- **Totals (`rowTotalDepth`, `colTotalDepth`):**
+  - `0` adds no totals, `1` adds a grand total, `2` or more adds subtotals as well, and negative depths place totals before their groups. Totals require at least one field on the axis.
+  - Subtotal levels equal `min(|depth| − 1, fields − 1)`; for each prefix length `p` from `1` up to that limit, every contiguous run of leaves sharing a `p`-field prefix receives a subtotal slot.
+  - With positive depth, subtotals follow their run (inner levels first) and the grand total comes last; with negative depth, subtotals precede their run (outer levels first) and the grand total comes first.
+- **Cell calculation:**
+  - Each cell for value `v` aggregates the raw source cells across all covered row and column leaves with `v`'s function, so totals always re-aggregate source rows (a grand average is the mean of all source rows, not the mean of group averages). Combinations with no source rows are blank.
+  - `percentof` evaluates `SUM(cell) / SUM(total set)`, where `relativeTo` selects the denominator: `0` column total, `1` row total, `2` grand total, `3` parent column group (leaves sharing all but the last column field), and `4` parent row group. A zero denominator yields blank, and errors propagate.
+- **Output schema and headers:**
+  - Output columns contain one key column per row field (normalized via `makeHeaders`), followed by one body column per column slot and value.
+  - Leaf key cells hold the row tuple; subtotal rows hold the prefix, `Total` in the next field, and blanks after; grand total rows place `Grand Total` in the first key column. Any key column receiving `Total` or `Grand Total` becomes a string column with other cells formatted via `formatFrameCell` (dates as `DD-MMM-YYYY`, logicals as `TRUE`/`FALSE`).
+  - Body headers join column tuple values with ` | ` formatted via `key_text` (so dates keep their column format per [[C137]] datesNeverSerials and blanks print `null`). Grand total columns use `Grand Total`, and subtotal columns append `Total` to their prefix. When multiple values exist, ` | <value header>` is appended; with no column fields and one value, the header is just the value header. All body headers run through `makeHeaders`.
+  - Summarized value headers use captions such as `Sum of Cost`, `Count of Projected Year`, and `Average of Cost` (`agg_caption`, matching the Pivot view's `FUNC_CAPTION` labels) so downstream charts and lookups never confuse an aggregate with a raw column. Calculated fields keep their given names. The Pivot view layout keeps raw field names and applies captions itself; GROUPBY totals keep the raw column name to match Excel's GROUPBY and totals-free GROUPBY (`pivot_value_names.rs` in core).
+  - Body columns have type `number`, except `min` or `max` over a text column, which has type `string` ([[C24]] arraySemantics). Each body column keeps the unit produced by its aggregate (matching `groupBy`) and drops its display format; key columns carry neither unit nor format. Layout Details columns keep their source column formats ([[table-popup#The Pivot view]]).
+- **Calculated fields:**
+  - A calculated field is an explicit LAMBDA whose parameters bind column names ([[C50]] lambdaBindsByName), such as `LAMBDA(Miles, Gallons, SUM(Miles) / SUM(Gallons))`. It runs on every leaf, subtotal, and grand total over that cell's source rows (`pivot_frame_calc` and `PivotCalc` in `frame_verbs.rs`; `calc_fields` and `calc_cell` in `nodes/backend_verbs.rs`), passing each referenced column as a list of its values in those rows (Date columns as dates) so ratios of sums stay exact at every total level.
+  - Because aggregation is explicit rather than Excel's implicit `SUM`, `AVERAGE`, `MAX`, `SUMPRODUCT`, `COUNTIFS`, and other functions all work; returning an unaggregated list yields `#SHAPE!` on multi-row cells (single-row cells unwrap single-item lists, making the error clear on multi-row cells).
+  - Row references (`@`, `@x`) fail with `#REF!` because pivot cells span multiple rows, and any parameter naming a non-existent column fails with `#NAME?` (with a case-mismatch hint when applicable).
+  - Columns with spaces work as bracketed parameters (`LAMBDA([Miles Driven], [Fuel Gallons], SUM([Miles Driven]) / SUM([Fuel Gallons]))`, per [[computed-columns#Names inside a row]]) or as direct `[Column]` body references (`SUM([Miles Driven]) / SUM([Fuel Gallons])` via `Eval::with_slices`). Bare names work identically: captures matching a column bind that column's slice (column names outrank captures, per [[C22]] rowFormulaRefs and `lambda_body`), captures not matching a column use their wired or typed LAMBDA card value, and an empty LAMBDA capture slot fails with `#NAME?` (tracked via `LambdaV::empty` / wire `empty`, with a case hint when close to a column name) so misspelled columns never evaluate silently to `0` or `#DIV/0!`.
+  - Calculated field columns use headers `<name>` or `<column> | <name>`, take type `date` if all results are dates, `string` if all are text, and `number` otherwise, record `calc` in layout `funcs`, carry no unit, and display by their own name in the Pivot view ([[table-popup#The Pivot view]]).
+  - On the PIVOTBY card, the Calculated fields section manages paired Name and `λ` sockets (`calcName{id}`, `calcFn{id}` via `PairedExtensibleInputs`, saved in `valueKeys`), empty by default; blank names default to `Calculated N`, unwired rows are skipped, and the card summary lists active calculated fields after `λ`.
+  - In Configure Fields, each wired calculated field appears as a `λ` chip draggable anywhere in Values. Placements save in `calcPlace` (`CalcPlaces`, a list of `[id, place]` pairs): `place` is the name of the value field it precedes, `null` for after all values (the default for newly wired fields), or `false` when removed to the Fields list (leaving its cable attached, and restoring on drag-back or re-wiring via `inputUnwired`). Saving by value name rather than index preserves relative placement when values are added, removed, or reordered; if the anchor value is absent, the field appears after all values until it returns. Multiple fields at the same anchor maintain list order (`calc_fields_all`), which also defines their sort indices (`valuesWithCalcs` and `placesFrom` in `pivotConfig.ts`; `PivotCalc::at` in `pivot_frame_calc`). The layout exposes all wired field names by ID (`calcNames`, `calcFieldName`). Active calculated fields sort rows and columns just like values (scored by their cell result and saved by ID), while editing the formula stays on the LAMBDA card. When calculated fields are present, static shape prediction is disabled, and lazy upstream fetches also pull every column referenced in parameters, captures, or bodies (`body_names`).
+- **PIVOTBY node behavior:**
+  - When no value fields are configured, PIVOTBY forwards its input object unchanged. Saved fields absent from the current upstream Frame are skipped without deleting them from configuration so they resume once the column returns (marked in Configure Fields).
+  - The PIVOTBY card's main Frame output contains leaf rows by leaf columns only—no subtotal or grand total rows or columns—so downstream sums and charts never double-count totals, and row key columns retain their native types and formats ([[table-popup#The Pivot view]]). `rowTotalDepth` and `colTotalDepth` still drive the Pivot view, Dashboard boxes, and Reports via `totals` carried on the layout (`split_pivot_totals` in `frame_verbs.rs`; `pivotLayout.ts` and `pivotAddress`).
+  - Enabling **Export totals** (`exportTotals`, off by default in Configure Fields) adds two outputs: **Row Totals** (one row per leaf row with row keys followed by grand total and column subtotal columns) and **Column Totals** (one row per leaf column item with column keys, a `Value` caption column such as `Sum of Sales` or calculated field name when multiple values exist, and one column per total row headed like `East | Total` or `Grand Total`). Corner intersections appear only in the Pivot view; disabling `exportTotals` prunes cables on both outputs first.
+  - Inside formulas, `PIVOTBY()` returns `#TYPE!` because Frames stay out of formulas ([[C15]] matricesInFormulas); if formula `PIVOTBY()` is ever re-enabled, spilling totals inline while the card separates them is an accepted difference.
+  - Rows, Columns, and Values serialize as list literals via `listLiteralText` (`listLiterals.ts`) and parse via `csvList` so field names with commas or quotes round-trip cleanly. Every edit in Configure Fields calls `notifyGraphChanged` so changes persist even without a compute pass.
+  - Configure Fields (`PivotEditorPopup.tsx`) uses HTML5 drag and drop (attaching the field name in `dragstart` for Firefox compatibility); the desktop shell disables Tauri's native file-drop interceptor (`dragDropEnabled: false` in `tauri.conf.json`) so Windows WebView2 delivers HTML5 drag events.
+  - Per-field value exclusions (keyed by `pivot_cell_key` in `nodes/backend_verbs.rs`: blank as `""`, error as its code, logical as `TRUE`/`FALSE`, others via `String()`) combine with any wired logical mask into `filter`, removing excluded rows before aggregation.
+  - On a lazy input, PIVOTBY reads the schema via a zero-row preview and fetches only columns needed for pivot fields, active filters, calculated fields, and Details (`detailFields`, pruned alongside fields). This async fetch participates in `beginPass` cancellation, discarding stale results if a newer pass starts.
+  - **Grouped date fields:** Fields named `Years (When)`, `Quarters (When)`, `Months (When)`, `Weeks (When)`, or `Days (When)` derive period buckets from date column `When` before pivoting (`date_group_of`, `with_date_groups` in `nodes/backend_verbs.rs`): Years outputs numeric years, Quarters outputs text `2026 Q1` (sorting chronologically as text), Months outputs the first day of each month as a date formatted `MMM YYYY` (displaying `Jan 2026` and sorting by value), Weeks outputs the week's Monday date, and Days strips time of day. Blanks and errors pass through unchanged; buckets always represent distinct calendar periods (so Jan 2025 and Jan 2026 stay separate). An actual column with the same name takes precedence, non-date columns do not group, and lazy inputs fetch the underlying date column. Multiple groupings can nest (`Years › Months`). Configure Fields (`regroupField` in `pivotConfig.ts`, renaming in place and clearing filters on the old grouping) and the Pivot view menu expose Group By; `key_text` formats column headers using custom date patterns (such as `Jan 2026`), and the layout preserves `rowFormats` and `colFormats` for the Pivot view.
+  - **Source column metadata and filter UI:** Each compute caches `sourceColumns` (name, type, distinct keys, and `distinctTotal`) so Configure Fields opens without re-fetching. Fields with active exclusions sort all keys (numbers/dates numerically, text by code point per [[C59]] byteStringOrder, blank last) capped at 10,000 entries while `distinctTotal` records the full count; other fields sample only their first 200 first-seen keys (unfetched columns on lazy inputs keep empty lists). Row filtering checks exclusions via a hash set lookup per row. `PivotFilterList.tsx` provides text search, All/None over search matches, Only (leaving values beyond the 10,000 cap untouched), a hierarchical year › month › day tree for dates (flattening during search), virtualized rendering, a draggable bottom edge, a cap notice (`first 10,000 of 25,310 values`), and corner resizing on Configure Fields.
+- **Tests:**
+  - `frameVerbs.test.ts` covers re-aggregating totals, top totals, per-value functions, grand total columns, value and field sorting, masks, `percentof`, extra functions, and composite headers.
+  - `pivotNodeFilter.test.ts` covers field names with commas/quotes and preserving missing fields.
+  - `pivotDateGroups.test.ts` covers date buckets, headers, `Years › Months`, grouped filters, non-date sources, real-column precedence, lazy inputs, and regrouping.
+  - `pivotFilterValues.test.ts` covers sorted filter keys, blank-last ordering, the 10,000 cap, and filtering 12,000 rows with 5,000 hidden keys.
+  - `pivotLayout.test.ts` covers the attached layout and Details ([[table-popup#The Pivot view]]).
+  - `lazyChain.test.ts` verifies that PIVOTBY fetches only its referenced columns from a lazy upstream.
 
 ### window
 
-- **Op:** `{ kind: "window", partitionBy, orderBy?, orderDir?, fn, column?, as, n? }`. Adds one column computed per partition and writes it back in the original row order; every other column is unchanged.
-- **Partitions** are distinct `partitionBy` tuples by `cell_key` (empty means the whole frame).
-- **Order:** within a partition, rows are ordered by `orderBy` (blank, NaN and error keys last, stable, `desc` reversing present keys; a NaN key ranks blank, as Sort reads it) or kept in input order.
-- **N** is `max(1, round(n ?? 1))`.
-- **Edges:** an unknown partition, order or value column is `#REF!`. An unknown function name is `#VALUE!`.
-- **The output column:** an existing column named `as` (or `fn` when `as` is blank) is removed and the new one appended last.
-- **Values:** the arithmetic functions read a numeric view of `column`: a number is present (an infinity included), a logical is 1 or 0, and NaN or text counts as blank. `lag`, `lead`, `first` and `last` read the raw cells. An error anywhere in the partition's value column makes every row's result that error for the cumulative, difference, rolling, group, share, first and last functions.
+- **Op:** `{ kind: "window", partitionBy, orderBy?, orderDir?, fn, column?, as, n? }` computes one column per partition and writes it back in original row order without modifying other columns.
+- **Partitions and ordering:** Partitions group by distinct `partitionBy` tuples via `cell_key` (empty means the entire Frame). Within each partition, rows either keep input order or sort stably by `orderBy` (placing blank, `NaN`, and error keys last, with `desc` reversing present keys and treating `NaN` like blank, matching Sort). `N` equals `max(1, round(n ?? 1))`.
+- **Errors and placement:** Any unknown partition, order, or value column fails with `#REF!`, and an unknown function name fails with `#VALUE!`. If a column named `as` (or `fn` when `as` is blank) already exists, it is replaced by appending the new column at the end.
+- **Value handling:** Arithmetic window functions read a numeric view of `column` (finite and infinite numbers as numbers, logicals as `1`/`0`, and `NaN` or text as blank), while `lag`, `lead`, `first`, and `last` read raw cells. An error cell anywhere in a partition's value column propagates to every row in that partition for cumulative, difference, rolling, group, share, `first`, and `last` functions.
 
-| Function | Result per row (p is the 1-based position in the ordered partition, m its size) |
+| Function | Result per row (`p` is 1-based position in the ordered partition, `m` is partition size) |
 |---|---|
-| `row_number`, `cumcount` | p |
-| `rank` | Competition rank on the order key (ties share the first tied position); p without an order column; blank key gives blank |
-| `dense_rank` | Rank counting distinct keys; p without an order column; blank key gives blank |
-| `percent_rank` | `(rank − 1) / (ranked − 1)`, `ranked` being the rows with a present key; 0 when `ranked ≤ 1` |
+| `row_number`, `cumcount` | `p` |
+| `rank` | Competition rank on the order key (ties share the first tied position); `p` without an order column; blank key gives blank |
+| `dense_rank` | Dense rank counting distinct keys; `p` without an order column; blank key gives blank |
+| `percent_rank` | `(rank − 1) / (ranked − 1)`, where `ranked` is the count of rows with a present key; `0` when `ranked ≤ 1` |
 | `ntile` | `floor((p − 1) × N / m) + 1` |
-| `cumsum`, `cumavg`, `cummin`, `cummax` | Over the present values up to this row; blank when this row's value is blank |
-| `lag`, `lead` | The value N rows before or after, raw (a blank included); blank past the edge |
-| `diff` | This value minus the previous row's; blank when either is blank |
-| `pct_change` | `(cur − prev) / prev`; blank when either is blank (checked first); `#DIV/0!` when prev is 0 |
-| `rolling_sum`, `rolling_avg`, `rolling_min`, `rolling_max` | Over the present values among the last N rows; blank until p ≥ N and when this row's value is blank |
-| `group_sum`, `group_avg`, `group_min`, `group_max` | The partition aggregate on every row; blank when the partition has no present value |
-| `group_count` | Count of present values (0 when none) |
-| `share` | This value over the partition's sum; blank when this value is blank (checked first, so an all-blank partition is all blank); `#DIV/0!` when the sum is 0 |
-| `first`, `last` | The partition's first or last value in order, on every row |
+| `cumsum`, `cumavg`, `cummin`, `cummax` | Aggregate over present values up to this row; blank when this row's value is blank |
+| `lag`, `lead` | Raw value `N` rows before or after (including blanks); blank past partition edges |
+| `diff` | Current value minus previous row's value; blank when either is blank |
+| `pct_change` | `(cur − prev) / prev`; blank when either is blank (checked first); `#DIV/0!` when `prev` is `0` |
+| `rolling_sum`, `rolling_avg`, `rolling_min`, `rolling_max` | Aggregate over present values in the last `N` rows; blank until `p ≥ N` or when this row's value is blank |
+| `group_sum`, `group_avg`, `group_min`, `group_max` | Partition aggregate broadcast to every row; blank when the partition has no present values |
+| `group_count` | Count of present values in the partition (`0` when none) |
+| `share` | Current value divided by partition sum; blank when current value is blank (checked first, so an all-blank partition stays blank); `#DIV/0!` when sum is `0` |
+| `first`, `last` | First or last raw value in the ordered partition, broadcast to every row |
 
-- **Output type:** `lag`, `lead`, `first` and `last` take the value column's type; everything else is number.
-- **Units:** the unit is kept for the cumulative, lag, lead, diff, rolling, group sum/avg/min/max, first and last functions, and not for a rank or a count. Over readings on an offset scale (as on groupBy), `cumsum`, `rolling_sum`, `group_sum`, `share` and `pct_change` are `#POINT!` in every row, and `diff` is a delta in kelvin (Δ°C or Δ°F owed, as on groupBy).
-- **The card:** Window always sends `orderDir: "asc"`, derives `as` from the function label and Value column when the name is blank, sends `n` only for the functions that read it, and passes through when a value-reading function has no Value column. A Cube input stays a Cube: `window_cube` (below) appends the column, and the output socket adopts the input's rank.
-
-Tests:
-
-- `frameReadings.test.ts`: Window over readings, a Cube's window included.
-- `frameVerbs.test.ts`: the unit on a running sum, and none on a rank.
+- **Output types and units:** `lag`, `lead`, `first`, and `last` preserve the value column's type; all other window functions produce `number`. Units carry over for cumulative, `lag`, `lead`, `diff`, rolling, group sum/avg/min/max, `first`, and `last` functions, but not for ranks or counts. On offset-scale temperature readings (matching `groupBy`), `cumsum`, `rolling_sum`, `group_sum`, `share`, and `pct_change` return `#POINT!` on every row, and `diff` returns a kelvin delta (`Δ°C`/`Δ°F` remains a known gap).
+- **Window node:** The Window node always passes `orderDir: "asc"`, derives `as` from the function label and Value column when blank, includes `n` only for functions that use it, and passes through when a value-reading function has no Value column. On a Cube input, `window_cube` (below) appends the computed column and the output socket adopts the Cube rank.
+- **Tests:** `frameReadings.test.ts` covers Window over temperature readings (including Cubes); `frameVerbs.test.ts` covers unit retention on running sums versus ranks.
 
 ### fillBlanks
 
-- **Op:** `{ kind: "fillBlanks", columns, dir: "down" | "up" }`.
-- **Cells:** in each listed column (every column when the list is empty), a `null` cell takes the nearest present value above (`down`) or below (`up`); a leading (or trailing) run stays blank.
-- **Errors:** an error cell is a value: it is never filled, and it fills the blanks after it like any other.
-- **Edges:** an unknown column is `#REF!`.
+- **Op:** `{ kind: "fillBlanks", columns, dir: "down" | "up" }` fills blank cells from adjacent non-blank values.
+- **Cells and errors:** In each listed column (or all columns when `columns` is empty), every `null` cell copies the nearest non-blank value above (`down`) or below (`up`), leaving leading (for `down`) or trailing (for `up`) blank runs empty. Error cells count as present values: they are never overwritten and propagate forward/backward into subsequent blanks.
+- **Edges:** Any unknown column fails with `#REF!`.
 
 ### replaceValues
 
-- **Op:** `{ kind: "replaceValues", column, find, replaceWith, mode: "cell" | "substring", matchCase? }`.
-- **Target:** one column, or every column when `column` is blank.
-- **Edges:** an empty `find` is the identity. An unknown column is `#REF!`.
-- **Case:** text matching ignores case unless `matchCase` is set, the card's Aa beside Find, as Filter's is; a logical always matches either case.
-- **`substring`:** in string columns only, every literal occurrence of `find` inside a text cell is replaced (no regex), the rest of the cell kept as written (`replace_caseless` when case is ignored).
-- **`cell`:** a whole cell matches when
-  - a number (or date serial) equals `decimal_from_text(find)`, so `5.0` and `5` both match 5 and a non-numeric find matches no number;
-  - a logical's `TRUE`/`FALSE` equals `find` in upper case, so `1` and `0` never match a logical;
-  - a string equals `find` (exactly under `matchCase`, else ignoring case). Blank and error cells never match.
-- **The replacement** is read into the column's type ([[C58]] tableInputRawText):
-  - blank text becomes `null`;
-  - a number column takes a finite number, a date column a date (`date_text_serial`), a logical `true`/`1` or `false`/`0` (any case);
-  - text the column's type can't read is written as `NaN` in each matched cell, as a Frame Input cell reads it, never skipped and never a blank: replacing 5 with `apple` in a number column leaves a NaN where the 5 was, so a total over the column answers `#DOMAIN!` instead of quietly keeping the 5. An upstream type pick that makes the column text lets the same card write `apple` itself;
-  - a string column takes the text verbatim. The card never errors over a replacement: the answer is the frame, each matched cell holding what was written. The text itself isn't kept beside the NaN, since a rewritten column carries no `raw` (above).
-- **The card:** Find and Replace take a wired value of any type, read as text by `filter_value` (`nodes/verbs.rs`), as Filter reads its values; typed, they are text kept exactly as typed.
-
-Tests:
-
-- `frameVerbs.test.ts`: the cell match rule, text a number, date or logical column can't read written as NaN, and `raw` dropped from a rewritten column.
-- `frameNodeBackend.test.ts`: a wired number or Boolean matches, and the typed Find and Replace stay as typed.
+- **Op:** `{ kind: "replaceValues", column, find, replaceWith, mode: "cell" | "substring", matchCase? }` replaces matching cell values or substrings.
+- **Scope and edges:** The verb targets `column` or every column when `column` is blank. An empty `find` acts as the identity, and an unknown column fails with `#REF!`.
+- **Case sensitivity:** Text matching ignores case unless `matchCase` is set (controlled by the `Aa` toggle beside Find, matching Filter); logical matching always ignores case.
+- **Substring mode (`substring`):** In string columns only, every literal occurrence of `find` is replaced without regular expressions (`replace_caseless` when case-insensitive), leaving surrounding text intact.
+- **Whole-cell mode (`cell`):** Blank and error cells never match; otherwise a cell matches when:
+  - In a number or date column, its value equals `decimal_from_text(find)` (so `5.0` and `5` both match `5`, while non-numeric `find` matches nothing).
+  - In a logical column, its `TRUE`/`FALSE` string equals uppercased `find` (so `1` and `0` never match).
+  - In a string column, its text equals `find` (case-sensitive when `matchCase` is set, otherwise case-insensitive).
+- **Replacement parsing ([[C58]] tableInputRawText):** Each matched cell parses `replaceWith` into the column's type:
+  - Blank text becomes `null`.
+  - Number columns require a finite number, date columns parse via `date_text_serial`, and logical columns accept case-insensitive `true`/`1` or `false`/`0`.
+  - Text that cannot parse for the column's type writes `NaN` into each matched cell (matching Frame Input rather than silently skipping or blanking it), so replacing `5` with `apple` in a number column writes `NaN` and surfaces `#DOMAIN!` in downstream totals; picking Text type upstream lets the same card write `"apple"` as text.
+  - String columns accept replacement text verbatim. The verb never fails the Frame over an unparseable replacement, and `raw` is dropped from rewritten columns.
+- **Replace Values node:** Find and Replace accept wired values of any type (converted to text via `filter_value` in `nodes/verbs.rs`, matching Filter), while typed values stay exact as typed.
+- **Tests:** `frameVerbs.test.ts` covers whole-cell matching, `NaN` on unparseable replacements, and dropping `raw`; `frameNodeBackend.test.ts` covers wired numbers/booleans and verbatim typed Find/Replace values.
 
 ### formats
 
-- **Op:** `{ kind: "formats", formats }`. Sets each named column's display `format` and leaves the cells alone.
-- **Who emits it:** no card. The coercion wrapper appends it to a lazy node's output ref, carrying that node's own `frameFormatStore` picks ([[C118]] formatTravelsWithValue), as it stamps a materialized Frame. The core applies it as any op (`with_formats`, `frame_verbs.rs`).
-- **Edges:** a column it names keeps its unit; a name no column holds does nothing. A pivot followed only by `formats` ops still leaves its layout.
-
-Tests: `frameBackend.test.ts`: format picks ride as one more op of the plan.
+- **Op:** `{ kind: "formats", formats }` stamps each named column's display `format` without modifying cells (`with_formats` in `frame_verbs.rs`).
+- **Producer:** No user-facing card emits this op directly; the coercion wrapper appends it to a lazy node's output ref to apply `frameFormatStore` picks ([[C118]] formatTravelsWithValue) identically to materialized Frames.
+- **Edges:** Named columns keep their units, unknown column names are ignored, and a `pivot` followed only by `formats` ops preserves its attached layout.
+- **Tests:** `frameBackend.test.ts` verifies that format picks ride as an op in lazy plans.
 
 ### join
 
-`join_frames(left, right, { leftKey, rightKey, how, asofDirection?, asofTolerance?, rightKeyScale?, rightKeyOffset? })`.
+`join_frames(left, right, { leftKey, rightKey, how, asofDirection?, asofTolerance?, rightKeyScale?, rightKeyOffset? })` joins two Frames (or Cubes with nested columns).
 
-**A Cube on either side** (a vault folder's notes): the join runs on the Cube's plain columns, and its columns holding lists or tables ride along. Each such side gets a row-number column before the join (`join_side`, `nodes/backend_verbs.rs`), and after it the answer is a Cube whose carried columns are read back by those numbers (`with_nested`), blank on a row the join gave no partner; the row-number columns are dropped. Two Frames, or Cubes with nothing nested, join as Frames and answer one. The card's Left and Right take a Frame or a Cube, and its output adopts what it carries. Tests: `linkTarget.test.ts`.
-
-**Keys.**
-
-- The key columns must exist (`#REF!`) and share a type (`#TYPE!`, `Join keys must share a type ("<l>" vs "<r>")`); a Cross join needs neither. Keys of two types could never match, since element families never cross on their own ([[C10]] socketLattice), so the join refuses instead of returning a silent empty result.
-- Key cells match by `cell_key` identity, case-sensitive.
-- A `null`, error or non-finite key never matches anything, including another of its kind; such rows still flow through the outer sides.
-
-**Whole rows.** With both keys blank (spaces count as blank), the join matches whole rows (`join_whole_rows`), so two tables can be compared whatever their column order: Anti lists the rows the left has and the right lacks, Semi the rows both hold.
-
-- The rows match on every column the two frames hold by name (case-sensitive), in the left frame's order; a column on one side only never decides a match and rides along as a non-key column does.
-- Each cell compares by `cell_key`, as Distinct compares rows: a blank matches a blank and an error the same error, so a row is always found in a copy of its own frame. A key join's rule, that a blank or error key never matches, would make every row holding an empty cell look missing.
-- Each shared column's two sides must share a type (`#TYPE!`, `Join columns must share a type ("<name>" is <l> on the left, <r> on the right)`), and a shared number column with units converts as a key does. No shared column is `#VALUE!` (`The tables share no column to match rows on. Name a key, or give them a column in common`): a join that could match nothing refuses rather than answering an empty or full anti.
-- Duplicates pair as keys do: identical rows fan out in inner, left, right and outer, and Anti drops every copy of a row the other side holds at all.
-- The output lays out as a key join's with every shared column a key: each appears once, under the left's name, filled from whichever side has the row.
-- As-of reads a sorted key, so the card waits for one (empty, and `#VALUE!` `An as-of join needs a key column` on the plan path). A right key with the left blank is `#VALUE!` (`Name the left key too, or leave both keys blank to match whole rows`), once both tables are wired. The empty Left key shows `whole rows`, the empty Right key `as left` ([[D96]] emptySlotShowsItsValue).
-
-Tests: `join_whole_rows.rs` (core): anti and semi in either column order, the shared columns' layout, blanks matching, one-sided columns, duplicates, units, and the refusals.
-
-**Keys with units** compare as quantities ([[C25]] firstClassUnits): `5 km` matches `5000 m`.
-
-- When both key columns carry a unit and the units differ, the join (`join_key_transform`) reads the right key in the left key's unit as `right × scale + offset` (the offset is for temperatures, so 0 °C matches 273.15 K).
-- It treats each display unit as affine to base SI, `base = a·x + b`, reading `a` and `b` off the unit's own scale and offset; then `scale = a_right / a_left` and `offset = (b_right − b_left) / a_left`.
-- The converted key rounds half up at the 15th significant digit of the larger of `right × scale` and `offset` (0 when it falls below that digit), so conversion noise cannot block a match: 68 °F matches 20 °C, 32 °F matches 0 °C and 0.3048 m matches 1 ft (`convert_key`, which reads the exact decimal expansion as JS `toPrecision` does).
-- The transform is applied to a number key only, and not at all when it is the identity.
-- Keys that measure different things, or two different currencies, are `#UNIT!` (`Join keys measure different things (<l> and <r>). Convert one key first`).
-- A unit on only one side converts nothing.
-
-**Output layout** for the equality and as-of joins:
-
-- every left column, then every right column except the right key, names through `makeHeaders` (a colliding right column becomes `name2`);
-- the key appears once, under the left key's name, filled from whichever side has the row, so an outer join's right-only key arrives in the left key's unit;
-- unmatched cells are `null`;
-- every output column keeps its source column's unit and format, a semi or anti join's left columns included; the key keeps the left key's.
+- **Cube inputs:** When either side is a Cube (such as a vault folder's notes), `join_side` (`nodes/backend_verbs.rs`) attaches a row-number column, joins the plain scalar columns, and `with_nested` reattaches nested list/Frame/Cube columns into a Cube output (filling unmatched rows with blanks and dropping the temporary row-number columns). Two plain Frames (or Cubes with no nested columns) output a Frame; the Join node's Left and Right inputs accept Frames or Cubes and its output adopts the matching rank (`linkTarget.test.ts`).
+- **Key validation and matching:**
+  - Both key columns must exist (`#REF!`) and share the same column type (`#TYPE!`, `Join keys must share a type ("<l>" vs "<r>")`), except for `cross` joins, which require no keys ([[C10]] socketLattice).
+  - Key cells compare case-sensitively by `cell_key`. `null`, error, and non-finite keys never match anything (not even identical values), though unmatched rows still flow through outer joins.
+- **Whole-row joins (`join_whole_rows`):** Leaving both keys blank (including whitespace) matches whole rows across all columns shared by exact case-sensitive name in the left Frame's order:
+  - One-sided columns do not participate in matching and carry through as non-key columns.
+  - Shared cells compare via `cell_key` like Distinct, so blanks match blanks and identical error codes match (ensuring every row matches itself in a copy of its own Frame).
+  - Each shared column must have the same type on both sides (`#TYPE!`, `Join columns must share a type ("<name>" is <l> on the left, <r> on the right)`), and shared unit-locked number columns convert like keys. Having zero shared columns fails with `#VALUE!` (`The tables share no column to match rows on. Name a key, or give them a column in common`).
+  - Duplicates fan out in `inner`, `left`, `right`, and `outer` joins, while `anti` removes every copy of any row present on the right. Each shared column appears once in the output under the left's name, filled from whichever side provides the row.
+  - `asof` always requires a key column (waiting empty on the card, or failing with `#VALUE!` `An as-of join needs a key column` on the plan path). Supplying only a right key with a blank left key fails with `#VALUE!` (`Name the left key too, or leave both keys blank to match whole rows`) once both tables are wired. Empty key fields display placeholders `whole rows` (Left key) and `as left` (Right key) ([[D96]] emptySlotShowsItsValue). (`join_whole_rows.rs` in core tests all whole-row cases.)
+- **Unit-aware keys ([[C25]] firstClassUnits):**
+  - When both numeric key columns carry different units of the same dimension, `join_key_transform` converts the right key into the left key's unit via `right × scale + offset` (handling temperature offsets so `0 °C` matches `273.15 K`). Treating each unit as affine to base SI (`base = a·x + b`), `scale = a_right / a_left` and `offset = (b_right − b_left) / a_left`.
+  - `convert_key` rounds half-up at the 15th significant digit of `max(|right × scale|, |offset|)` (zeroing residuals below that precision using exact decimal expansion matching JavaScript `toPrecision`), so `68 °F` matches `20 °C`, `32 °F` matches `0 °C`, and `0.3048 m` matches `1 ft`.
+  - The transform applies only to numeric keys and skips identity transforms. Mismatched dimensions or distinct currencies fail with `#UNIT!` (`Join keys measure different things (<l> and <r>). Convert one key first`). A unit on only one side performs no conversion.
+- **Output layout (equality and as-of joins):** Output columns include every left column followed by every right column except the right key, normalized via `makeHeaders` (colliding right columns become `name2`). The key appears once under the left key's name (carrying the left key's unit and format, with right-only outer rows converted into the left key's unit). Unmatched cells are `null`, and every column preserves its source unit and format (including `semi` and `anti`).
 
 | `how` | Rows |
 |---|---|
 | `inner` | For each left row in order, one row per matching right row in right order (fan-out). |
-| `left` | As inner, plus each unmatched left row once, in place. |
-| `right` | For each right row in order, one row per matching left row in left order, or the right row alone. |
-| `outer` | The left join's rows, then each right row that matched no left row, in right order. |
-| `semi` | Left rows with a match, in order, no fan-out, left columns only (units and formats kept). |
-| `anti` | Left rows without a match (null and non-finite keys included), in order, left columns only. |
-| `asof` | Every left row once, in order, paired with at most one right row (no fan-out). |
-| `cross` | Every left row with every right row, left-major; all columns of both sides, each keeping its unit and format, names through `makeHeaders`; no keys. An empty side gives no rows and the full header. |
+| `left` | As `inner`, plus each unmatched left row once in place. |
+| `right` | For each right row in order, one row per matching left row in left order, or the unmatched right row alone. |
+| `outer` | All `left` join rows, followed by each unmatched right row in right order. |
+| `semi` | Matching left rows in order with no fan-out, keeping left columns only (with units and formats). |
+| `anti` | Unmatched left rows (including null and non-finite keys) in order, keeping left columns only. |
+| `asof` | Every left row once in order, paired with at most one right row (no fan-out). |
+| `cross` | Cartesian product of left and right rows (left-major) with all columns from both sides (keeping units and formats, names via `makeHeaders`) and no keys; an empty side yields zero rows with full headers. |
 
-**As-of.**
-
-- Both keys must be number or date (`#VALUE!`, `As-of join requires a numeric or date key`).
-- Right rows with a finite key are sorted ascending (ties by row order).
-- `backward` (the default) takes the last right key ≤ the left key; `forward` the first right key ≥ it; `nearest` whichever is closer, with a tie going backward. An exact key tie matches.
-- When `asofTolerance` is set, a pick farther than it is no match.
-- A left row with a blank or non-finite key has no match.
-
-An unknown `how` is `#VALUE!`.
-
-**The Join card.** A blank Right key reuses the Left key; a blank Left key yields nothing unless the join is Cross; Tolerance is read only for as-of, and a wired blank there (or a wired blank key) makes the output blank.
-
-Tests:
-
-- `joinUnits.test.ts`: keys across units, conversion noise, temperatures, different dimensions and currencies, a unit on one side, an outer join's right-only key, and the units and formats every kind of join keeps.
-- `frameVerbsEdge.test.ts`: a join with an empty side.
+- **As-of join rules:** Both keys must be `number` or `date` (`#VALUE!`, `As-of join requires a numeric or date key`). Finite right keys sort ascending (ties in row order). `backward` (default) picks the last right key `≤` left key, `forward` picks the first right key `≥` left key, and `nearest` picks the closer key (breaking ties backward); exact matches always win. Matches farther than `asofTolerance` (when set) are rejected, and left rows with blank or non-finite keys never match. An unknown `how` fails with `#VALUE!`.
+- **Join node:** A blank Right key reuses the Left key; a blank Left key outputs nothing unless `how` is `cross` (or both keys are blank for whole-row matching). Tolerance is read only for `asof`, and a wired blank in Tolerance or a wired blank key makes the output blank.
+- **Tests:** `joinUnits.test.ts` covers cross-unit keys, rounding, temperatures, dimension/currency errors, one-sided units, outer-join right keys, and metadata preservation; `frameVerbsEdge.test.ts` covers joins with empty sides.
 
 ### append
 
-- **Function:** `append_frames(frames)`. Stacks frames in order, matching columns by name.
-- **Columns:** the union of names in first-seen order; a frame lacking a column contributes blanks for its rows.
-- **Types:** a name with different types in two frames is `#TYPE!` (`append: column "<n>" is <t1> in one frame and <t2> in another`); nothing is coerced.
-- **Units and formats:** a column keeps its unit and its format when every frame holding it agrees on them (the same unit, display included, and the same format), and loses whichever they disagree on; a frame holding the column with no unit disagrees with one that has a unit, and a frame lacking the column has no say.
-- **The card:** Append stacks its wired rows in row order and passes a single frame through.
-
-Tests: `frameVerbsEdge.test.ts`: the unit and format every frame agrees on, and an append of empty frames.
+- **Function:** `append_frames(frames)` stacks Frames vertically in order, matching columns by exact name.
+- **Columns and types:** Output columns are the union of column names in first-seen order; Frames missing a column contribute blanks for their rows. Conflicting column types across Frames fail with `#TYPE!` (`append: column "<n>" is <t1> in one frame and <t2> in another`) without implicit coercion.
+- **Units and formats:** A column retains its unit or format only if every Frame containing that column agrees exactly (including display unit); a Frame containing the column with no unit disagrees with one carrying a unit, while Frames omitting the column do not vote.
+- **Append node:** The Append node stacks wired inputs in row order and passes a single Frame through unchanged.
+- **Tests:** `frameVerbsEdge.test.ts` covers unit/format agreement and appending empty Frames.
 
 ### bindColumns
 
-- **Function:** `bind_columns(frames)`. Places every column of every frame side by side in order, names through `makeHeaders`.
-- **Rows:** the row count is the longest frame's, and shorter frames pad with blanks. A frame with no columns contributes nothing.
-- **Units and formats:** every column keeps its unit and format.
-- **The card:** Bind Columns passes a single frame through.
-
-Tests: `joinUnits.test.ts`: bind columns keeps each column's unit and format.
+- **Function:** `bind_columns(frames)` concatenates columns from each Frame side by side in order, normalizing names via `makeHeaders`.
+- **Rows and metadata:** The output row count equals the longest input Frame (padding shorter Frames with blanks), zero-column Frames contribute nothing, and every column retains its unit and format.
+- **Bind Columns node:** The Bind Columns node passes a single Frame through unchanged.
+- **Tests:** `joinUnits.test.ts` verifies unit and format retention across `bindColumns`.
 
 ## Eager verbs outside the seam
 
-These run in `frame_fns.rs`, on the collected value. They have no `FrameOp` and no corpus file; each card's answers are frozen with every other card's (`fixtures/core/nodes/<Class>.json.gz`, replayed by `nodes.rs` (solenoid-core) and `coreNodes.test.ts`, [[node-bodies]]).
+These verbs execute eagerly in `frame_fns.rs` over collected values rather than through `FrameOp` plans or corpus fixtures. Their node outputs are snapshot-tested alongside all other node classes in `fixtures/core/nodes/<Class>.json.gz`, replayed by `nodes.rs` (in `solenoid-core`) and `coreNodes.test.ts` ([[node-bodies]]).
 
 ### Verbs on a Cube
 
-**Cube column verbs** (`select_cube_columns`, `window_cube`, `nodes/verbs.rs`): the Columns and Window cards on a Cube input.
-
-- `select_cube_columns` keeps the listed columns in the listed order (a missing name is `#REF!`) or drops the listed ones (missing names ignored).
-- `window_cube` reads only the partition, order and value columns, each through the scalar reading below, so a list or table cell in one of them is `#SHAPE!`, plus a hidden row index that keeps the row count when the function reads no column. It runs the window over them and appends the result as a cube column in the unit `window_frame` gives it, replacing one of the same name, and typed as the frame's window types it (a lag of a date column is a date column).
-- Every other column, nested cells included, rides through, so a vault table (whose `tags`, `links` and `embeds` are lists) runs a rolling average and trims to flat columns for a chart.
-
-**Cube row verbs** (`sort_cube`, `distinct_cube`, the Head card's slice, `filter_cube`, `nodes/verbs.rs`): the row verbs on a Cube input.
-
-- Row order comes from the same index functions the frame verbs use, computed over a scalar reading of the needed column (`inferColumn`, or the column's declared type, so a declared text column sorts as text); a list or table cell in it is `#SHAPE!`. So a Cube sorts, dedupes, slices and filters its scalar columns exactly as a Frame would.
-- Every column, nested cells included, rides along by reference.
-- Distinct keys every column, nested cells encoded structurally.
-- `filter_cube` adds the list-cell ops: a non-list cell counts as a one-item list and a blank as empty; membership folds case unless `matchCase`; any and all split the value on commas. A scalar op on a list column is `#SHAPE!`.
-
-The Computed Column and Add Column cards on a Cube input answer a Cube ([[computed-columns]]).
-
-Tests: `cubeRowVerbs.test.ts`: sort, distinct, head and filter on a Cube against the frame path, whole rows carried, the list-cell ops and their `#SHAPE!`, Computed Column and Add Column on a Cube, and the Cube verbs reading a column by its declared type.
+- **Cube column verbs (`select_cube_columns`, `window_cube` in `nodes/verbs.rs`):** These implement the Columns and Window nodes when the input object is a Cube:
+  - `select_cube_columns` keeps listed columns in order (failing with `#REF!` on any missing name) or drops listed columns (ignoring absent names).
+  - `window_cube` extracts only the partition, order, and value columns via scalar conversion (failing with `#SHAPE!` if any of them contains a list, Frame, or Cube cell), plus a hidden row index to preserve row count when a window function reads no column. It runs `window_frame` on those columns and appends (or replaces) the output Cube column with the unit and type returned by the Frame window (for example, lagging a date column produces a date column).
+  - All other columns, including nested cells, pass through untouched, allowing a vault Cube (whose `tags`, `links`, and `embeds` are lists) to run a rolling average and trim down to flat columns for charting.
+- **Cube row verbs (`sort_cube`, `distinct_cube`, Head's slice, and `filter_cube` in `nodes/verbs.rs`):** These implement row verbs on a Cube input:
+  - Row ordering reuses the Frame index kernels over a scalar view of the target column (using its declared type if present, else `inferColumn`, so a declared text column sorts as text; any nested list or table cell fails with `#SHAPE!`), guaranteeing identical sort, distinct, slice, and filter behavior between Frames and Cubes.
+  - Every column, including nested cells, carries along by reference.
+  - `distinct_cube` keys across every column, encoding nested cells structurally.
+  - `filter_cube` adds the four list-cell ops: scalar cells act as single-item lists, blanks act as empty lists, membership folds case unless `matchCase` is set, and `listContainsAny`/`listContainsAll` split criteria on commas. Applying a scalar op to a list column fails with `#SHAPE!`.
+- **Computed and added columns:** The Computed Column and Add Column nodes also output a Cube when given a Cube input ([[computed-columns]]).
+- **Tests:** `cubeRowVerbs.test.ts` covers sort, distinct, head, and filter on Cubes versus Frames, whole-row retention, list-cell ops and `#SHAPE!`, Computed Column and Add Column on Cubes, and declared column types.
 
 ### Nest and Unnest
 
-**Nest.** `nest_frame(f, keyColumns, nestedName = "items")` groups one flat Frame into a Cube.
-
-- One row per distinct key tuple (by `cell_key`, first-seen order), then a nested column whose cell holds that group's rows of every non-key column as a sub-frame (type, unit and format kept).
-- The key columns carry their type and format, so a date key stays date-matchable in a Cube XLOOKUP.
-- Names go through `makeHeaders`, and a blank nested name is `items`.
-- A missing key is `#REF!`.
-- It is the single-Frame sibling of Nest Join and the inverse of Unnest.
-
-**Unnest.** `unnest_cube(c, nestedColumn)` peels one level off a nested column (`#REF!` when it is missing).
-
-- Each nested cell votes for a kind: a non-empty list votes list, a Frame votes Frame, a Cube votes Cube, and an empty list votes nothing, since it means "no children".
-- Two kinds is `#TYPE!` (`nested cells must all be lists, all tables, or all cubes`).
-- With no votes, the list path runs if any cell is a list, else the Frame path.
+- **Nest (`nest_frame(f, keyColumns, nestedName = "items")`):** The Nest node groups a flat Frame into a Cube—the single-Frame counterpart of Nest Join and the inverse of Unnest:
+  - Each distinct key tuple (by `cell_key`, in first-seen order) produces one row containing the key columns (preserving their type and format so date keys remain date-matchable in Cube XLOOKUP) plus one nested column holding the matching non-key rows as a sub-Frame (preserving type, unit, and format).
+  - A blank nested name defaults to `items`, all output names run through `makeHeaders`, and any missing key column fails with `#REF!`.
+- **Unnest (`unnest_cube(c, nestedColumn)`):** The Unnest node expands one level of a nested column (failing with `#REF!` if the nested column is missing):
+  - Each cell in the nested column votes on container kind: non-empty lists vote list, Frames vote Frame, Cubes vote Cube, and empty lists abstain because they represent zero children. Mixing two kinds fails with `#TYPE!` (`nested cells must all be lists, all tables, or all cubes`). If no cell votes, the list path runs when any cell is an empty list; otherwise the Frame path runs.
 
 | Path | Result |
 |---|---|
-| List | A Frame. Each parent row repeats once per item, and the item sits under the same column name (so a Predecessors list round-trips into the Schedule Links input). An empty or missing list keeps its row once with a blank, so a task with no predecessors survives. Every column is re-inferred; parent columns keep their format. |
-| Table | A Frame. Each parent row repeats once per child row, with the children's columns appended: every column any child has, in the order first met, each typed as the first child holding it types it, and blank in the rows of a child without it. A column only a later child holds is kept (the first child's columns alone once dropped it without a word, a file with one more column than the first among a folder's). A row with no child rows, an empty list beside the tables included, is dropped. Parent columns are re-inferred and keep their format, child columns keep their type, unit and format, and names go through `makeHeaders`. |
-| Cube | A Cube one level shallower. As the table path, the columns gathered the same way over every Cube cell, carried types and formats kept, and each child's own nested columns left nested. So a depth-2 Cube unnests to depth 1, and a second Unnest recovers the flat rows. |
+| List | Returns a Frame. Each parent row repeats once per list item under the same column name (so a `Predecessors` list round-trips into Schedule's Links input). An empty or missing list keeps its parent row once with a blank cell so tasks without predecessors survive. All columns re-infer their types, and parent columns keep their formats. |
+| Table | Returns a Frame. Each parent row repeats once per child row with child columns appended in first-seen order across all child sub-Frames (each column takes the type from the first child containing it and pads with blanks for children lacking it, ensuring columns present only in later children are never dropped). Parent rows with zero child rows (including empty lists alongside tables) are omitted. Parent columns re-infer and keep formats, child columns keep type, unit, and format, and names run through `makeHeaders`. |
+| Cube | Returns a Cube one level shallower. Columns gather across all child Cubes exactly as in the Table path, preserving column types, formats, and deeper nested columns so a depth-2 Cube unnests to depth 1 and a second Unnest yields flat rows. |
 
-Tests: `frameVerbs.test.ts`: nest and unnest as inverses, the key's type, units and formats kept, a missing column, peeling a depth-2 Cube, the list path, the mixed-kind `#TYPE!`, and an empty list beside tables.
+- **Tests:** `frameVerbs.test.ts` covers Nest/Unnest round-trips, key types, units, formats, missing columns, peeling a depth-2 Cube, the list path, mixed-kind `#TYPE!`, and empty lists alongside tables.
 
 ### Frame tidies
 
-The Power Query column and row tools. Each returns a new Frame, and names go through `makeHeaders`. Split Column, Add Index, Merge Columns and Drop Blank Rows are also `FrameOp`s (`splitColumn`, `addIndex`, `mergeColumns`, `dropBlankRows`), so their cards run lazily like the other verbs. Headers stays a direct call.
+These Power Query-style column and row verbs return new Frames with output names normalized through `makeHeaders`. `splitColumn`, `addIndex`, `mergeColumns`, and `dropBlankRows` are also `FrameOp` variants executed lazily like relational verbs, while Headers (`promoteHeaders` and `demoteHeaders`) and `transposeFrame` run directly.
 
 | Function | Card | Rule |
 |---|---|---|
-| `splitColumn(f, column, delimiter, names?)` | Split Column | Splits each cell's display text (`formatFrameCell`, so a date splits as `15-Mar-2023` and a logical as `TRUE`) on `delimiter` into N string columns, N being the largest part count over the rows; a short row pads with blanks, and a blank or error cell gives blanks. The new columns replace the source in place, named from `names` (trimmed; a part past the given names auto-numbers) or `<column> 1` … `<column> N`. An empty delimiter changes nothing. |
-| `add_index_column(f, name, start)` | Add Index | Prepends a number column counting up from `start` (default 1) in steps of 1, named `name` trimmed (default `Index`). The index name is de-duplicated first, so an existing column with that name is the one renamed. |
-| `mergeColumns(f, columns, separator, name)` | Merge Columns | Needs at least two columns (`#VALUE!`, `Merge needs at least two columns`). Joins each row's cells as display text (`formatFrameCell`, so a date merges as its date text and an error as its code; a blank contributes `""`) with `separator` into one string column named `name` trimmed (default `Merged`), placed where the first source sat. The sources are removed. It is the inverse of Split Column. |
-| `promoteHeaders(f)` | Headers | The first row becomes the column names (a blank or error cell becomes `Col{i}`, any other cell its display text trimmed; repeats made unique). Column types stay and the first row is removed. An empty frame is unchanged. |
-| `demoteHeaders(f)` | Headers | The column names become a first row, and every column becomes a string column named `Col1`, `Col2` and so on (the header row is text, so a typed column would be mixed). Cells become display text; blanks and errors pass through. |
-| `transposeFrame(f)` | TRANSPOSE | Excel's `TRANSPOSE` of a range with its header row: column 0's cells name the new columns (read as Promote Headers reads a row: display text trimmed, a blank or error `Col{i}`, repeats made unique), column 0's own name stays the first column's, and that column holds the old headers as text. The other columns' cells change places, so they must share a type (`#TYPE!`, `Transposed columns must share a type (…)`, as Unpivot's value columns must), and their unit carries when they all share one. The card's Frame mode reaches it (`transpose_card`), with a Frame input and a Frame output of its own; its Table mode keeps the grid sockets, where a list widens to a one-row table, and only it offers Rotate 90°, since a quarter turn would set the names down a side. The modes are a shape mode (`applyShapeMode`), not adoption: one adoptive socket can't both widen a list to a table and keep a Frame a Frame. |
-| `dropBlankRows(f, mode)` | Drop Blank Rows | `all` drops only rows where every cell is blank (spacer rows); `any` keeps only complete rows. An error cell is a value, not a blank. |
+| `splitColumn(f, column, delimiter, names?)` | Split Column | Splits each cell's display text (`formatFrameCell`, so dates split as `15-Mar-2023` and logicals as `TRUE`) on `delimiter` into `N` string columns, where `N` is the maximum part count across rows. Short rows pad with blanks, blank or error cells yield blanks, and the new columns replace `column` in place using trimmed `names` (auto-numbering parts beyond `names`) or `<column> 1` … `<column> N`. An empty delimiter returns the Frame unchanged. |
+| `add_index_column(f, name, start)` | Add Index | Prepends a number column counting up from `start` (default `1`) by `1`, named trimmed `name` (default `Index`). Because the index column precedes existing columns, `makeHeaders` renames any colliding existing column. |
+| `mergeColumns(f, columns, separator, name)` | Merge Columns | Requires at least two columns (`#VALUE!`, `Merge needs at least two columns`). Joins each row's display text (`formatFrameCell`, formatting errors as codes and blanks as `""`) with `separator` into one string column named trimmed `name` (default `Merged`) at the first source column's position, removing the source columns. This is the inverse of Split Column. |
+| `promoteHeaders(f)` | Headers | Turns the first row into column names (blank or error cells become `Col{i}`, other cells use trimmed display text, deduplicated via `makeHeaders`), removes the first row, and keeps all column types. Empty Frames return unchanged. |
+| `demoteHeaders(f)` | Headers | Inserts existing column names as row 0, renames columns to `Col1`, `Col2`, …, and converts every column to `string` using display text (passing blanks and errors through) because the header row is text. |
+| `transposeFrame(f)` | TRANSPOSE | Implements Excel `TRANSPOSE` with headers: column 0's cells become the new column names (following Promote Headers rules), column 0's name remains the first column's header, and the first column holds the old headers as text. All remaining columns swap axes and must share a type (`#TYPE!`, `Transposed columns must share a type (…)`, matching Unpivot), keeping their unit when all agree. TRANSPOSE exposes this via its Frame shape mode (`transpose_card`, `applyShapeMode`) with dedicated Frame sockets, while Table mode uses grid sockets (widening lists to 1-row tables) and is the only mode offering Rotate 90° because a quarter turn would place headers along a side. |
+| `dropBlankRows(f, mode)` | Drop Blank Rows | In `all` mode, removes rows where every cell is blank (spacer rows); in `any` mode, keeps only rows with no blank cells. Error cells count as present values, not blanks. |
 
-`distinctColumnValues(cells, isExcluded?)` (`TablePopup.tsx`) feeds a constrained-entry list: the distinct cell texts of one column in first-seen order, skipping blanks (`null` or `""`) and anything `isExcluded` rejects (the caller passes error codes).
-
-Tests: `frameVerbs.test.ts`: split and add index, merge, the two header tools, drop blank rows, and the row and value verbs dropping `raw`.
+- **Constrained-entry helper:** `distinctColumnValues(cells, isExcluded?)` (`TablePopup.tsx`) returns distinct non-blank cell texts (`null` and `""` skipped) in first-seen order while skipping entries rejected by `isExcluded` (used to exclude error codes).
+- **Tests:** `frameVerbs.test.ts` covers Split Column, Add Index, Merge Columns, Promote/Demote Headers, Drop Blank Rows, and dropping `raw` on row and value verbs.
 
 ### Lookup over a Frame
 
-The XLookup card finds a row in a Frame or a Cube. A Frame is converted with `frameToCube` first, so one path serves both.
+The XLookup node searches a Frame or Cube for a matching row or column; Frames convert via `frameToCube` first so one implementation serves both.
 
-- **Input.** `xlookup` (`nodes/frames.rs`) normalizes the card's input: a Cube or Frame passes, and a matrix becomes a Frame by rows. The Table input skips rank widening (`noWidenInputs`), so a wired Frame keeps its column types (a date column still matches an ISO lookup) and a scalar or bare list reaches the card's shape guard, which answers `#VALUE!` pointing at Build Frame instead of a silent widen. As fallbacks behind that guard, a flat list becomes a one-row Frame and a scalar a 1×1 Frame.
-- **Output type.** The Table input adopts what is wired and the output follows (`passthrough`, `project`): a named Return column on a Frame of known shape types the output as that column's family on the combo rung, so a date column's cell shows as a date, not its serial ([[C137]] datesNeverSerials); a blank Return with an unwired Lookup is a one-row Frame or Cube; anything else stays `trueany`.
-
-**Across.** The card's direction (`direction`, Rows or Columns, saved) chooses which way it reads the table, Excel's XLOOKUP over a row instead of a column.
-
-- Columns swaps In column and Return for In row and Return row (number fields, the swap pruning the departing cables first).
-- The lookup searches the column names, or row `inRow` (1-based) when one is given, and returns the matched column whole as a list, or its cell in row `returnRow` (`xlookup_across`, `nodes/frames.rs`). A row past the table is `#REF!`.
-- Match mode, First or Last, If not found and a list of lookups read as they do in Rows.
-- Names compare as text, ignoring case; a row holding numbers reads a lookup that parses as a number as one.
-- The output's family is known only when a typed lookup names, ignoring case, a column of a known shape among the names; otherwise it stays `trueany`.
-
-`lookupRowIndex(cube, lookupColumn, lookup, matchMode = "exact", searchMode = "first")` returns the matching 0-based row, or −1.
-
-1. The key column must exist (`#REF!`). Only top-level columns are searched, never nested cells.
-2. The key type is the column's carried type, so a date column matches an ISO date lookup. A hand-built Cube column with no type falls back to `infer_cube_key_type`: all numbers is number, all booleans is logical, and anything else (text, containers, a mix of numbers and booleans, or nothing) is string. Blanks and errors are ignored, and inference never gives date, since a date and a number are the same serial.
-3. The lookup arrives as text and is parsed by the key type (`lookup_needle`, `frame_fns.rs`): logical through `logical_or_type_error` (unreadable text is `#TYPE!`), date as a serial when it is plain digits and otherwise through `parse_date` (an ambiguous or unreadable date is NaN, which matches nothing), number through `decimal_from_text`, string as is.
-4. A key column that carries a unit (`frameToCube` makes its cells base-SI unit cells) is read as the numbers it shows: each key in the first keyed cell's display unit, or in base SI when that cell has none, and a key of another dimension never matches (`keys_in_display_unit`). So `5` in a USD column finds $5, for exact and approximate match alike, as XLOOKUP in a formula reads a united list in its display unit ([[C25]] firstClassUnits, [[unit-flow#Expression]]).
-5. The match is delegated to the formula surface's `xmatch_index`, so the card and XLOOKUP cannot drift. A string key matches case-insensitively. A blank, error or container key cell never matches.
-
-**`matchMode`** takes Filter's ops ([[B11]] maximalMerge), in Filter's order, the four comparisons labeled as the nearest match they are (≤ equal or nearest below, ≥ equal or nearest above, ＜ nearest below, ＞ nearest above): `eq` (default), `lte`, `gte`, `lt`, `gt`, `neq`, `contains`, `startsWith`, `endsWith`, `isblank`, `notblank`.
-
-- `eq`, `lte` and `gte` are Excel's match_mode 0, −1 and 1: the equal key, else the closest key at most or at least the lookup (numbers and dates by value, text caseless in character-code order, [[C59]] byteStringOrder).
-- `lt` and `gt` take the closest key strictly below or above.
-- A logical column refuses all four (`#VALUE!`, `A closest-match lookup needs a number, date or text column`), and a number or date key needs a finite lookup, or nothing matches.
-- The rest take the first row (or last, under `last`) that Filter's own test passes (`compile_filter`), so a text test on a non-text column is Filter's `#TYPE!`, and `isblank` and `notblank` ignore the lookup.
-- Every path, Frame, Cube and across, runs through `lookupRowIndex` (`frame_fns.rs`).
-
-**`searchMode`** is `first` (default) or `last`, Excel's search_mode 1 and −1: which of several equal keys wins. An approximate match already picks the closest key.
-
-**The return.** `lookupCell(cube, lookupColumn, returnColumn, …)` returns the matched row's cell in the return column whole, so a nested Frame or Cube comes out intact; `undefined` on no match, and `#REF!` for a missing return column, checked even when nothing matched. The whole-row return (a blank Return, its field showing `all`) is `frameRowAt` (a one-row Frame, `raw` dropped) or `cube_row_at` (a one-row Cube, each cell whole, types kept).
-
-Tests: `frameLookup.test.ts`: the card's match is XMATCH's, the cell and whole-row returns, the coercion that keeps a Frame typed and refuses a scalar or bare list, approximate match, a key with a unit, the across direction, and Filter's ops as modes.
+- **Input normalization:** `xlookup` (`nodes/frames.rs`) passes Cubes and Frames directly and converts matrices to Frames by rows. Because the Table input sets `noWidenInputs`, wired Frames preserve column types (so date columns match ISO date lookups) while bare scalars or lists reach the node's shape guard and return `#VALUE!` suggesting Build Frame instead of silently widening. Behind that guard, fallback helpers widen a flat list to a 1-row Frame and a scalar to a 1×1 Frame.
+- **Output typing:** The Table input adopts the wired object and the output projects from it (`passthrough`, `project`): a named Return column on a Frame of known shape projects that column's element family onto the combo rung (so date cells display as dates rather than serials per [[C137]] datesNeverSerials), a blank Return with a single lookup returns a 1-row Frame or Cube, and all other cases stay `trueany`.
+- **Across direction (`direction`):** Switching `direction` between Rows and Columns lets XLookup search horizontally across columns:
+  - Columns mode replaces In column and Return with numeric fields In row and Return row (pruning departing cables first).
+  - `xlookup_across` (`nodes/frames.rs`) searches column headers (or 1-based row `inRow` when specified) and returns either the matched column as a list or its cell at `returnRow`, failing with `#REF!` if a row index exceeds the table height.
+  - Match mode, First/Last, If not found, and list lookups work identically to Rows mode. Header names compare case-insensitively as text, while numeric rows parse numeric lookup strings as numbers. Output typing is known only when a typed lookup matches a known column name case-insensitively; otherwise it stays `trueany`.
+- **Row matching (`lookupRowIndex` in `frame_fns.rs`):** `lookupRowIndex(cube, lookupColumn, lookup, matchMode = "exact", searchMode = "first")` returns the 0-based matching row index or `-1`:
+  1. The lookup column must exist at the top level (`#REF!` if absent); nested cells are never searched.
+  2. The key type comes from the column's declared type (allowing ISO date matching on date columns). Untyped hand-built Cube columns fall back to `infer_cube_key_type` (all numbers → `number`, all booleans → `logical`, anything else → `string`, ignoring blanks and errors and never inferring `date`).
+  3. `lookup_needle` (`frame_fns.rs`) parses the lookup text according to the key type: logical via `logical_or_type_error` (`#TYPE!` on invalid text), date as a serial for plain digits or via `parse_date` (ambiguous or invalid dates become `NaN`, matching nothing), number via `decimal_from_text`, and string verbatim.
+  4. For unit-locked key columns (stored as base-SI `UnitCell` objects after `frameToCube`), `keys_in_display_unit` converts every key into the first keyed cell's display unit (or base SI if unitless) and rejects keys of incompatible dimensions, so searching `5` in a USD column finds \$5 for both exact and approximate matches, matching formula XLOOKUP ([[C25]] firstClassUnits, [[unit-flow#Expression]]).
+  5. Matching delegates to `xmatch_index` so the XLookup node and formula XLOOKUP never diverge. String keys match case-insensitively; blank, error, and container cells never match.
+- **Match and search modes:**
+  - `matchMode` reuses Filter's ops in Filter's order ([[B11]] maximalMerge), labeling the four ordering ops as nearest matches (`≤` equal or nearest below, `≥` equal or nearest above, `＜` nearest below, `＞` nearest above): `eq` (default), `lte`, `gte`, `lt`, `gt`, `neq`, `contains`, `startsWith`, `endsWith`, `isblank`, `notblank`.
+  - `eq`, `lte`, and `gte` match Excel's match_mode `0`, `-1`, and `1` (exact match, or closest value at most / at least the lookup; text compares case-insensitively in code-point order per [[C59]] byteStringOrder). `lt` and `gt` select the closest key strictly below or above. All four ordering modes reject logical columns with `#VALUE!` (`A closest-match lookup needs a number, date or text column`) and require a finite lookup for number/date keys.
+  - All other ops pick the first (or last, when `searchMode` is `last`) row passing `compile_filter` (so text predicates on non-text columns raise Filter's `#TYPE!`, and `isblank`/`notblank` ignore the lookup value). Frame, Cube, and Across lookups all route through `lookupRowIndex`.
+  - `searchMode` (`first` default, or `last`, matching Excel's search_mode `1` and `-1`) selects which tie wins among equal keys.
+- **Return value:** `lookupCell(cube, lookupColumn, returnColumn, …)` validates `returnColumn` (`#REF!` even on miss) and returns the matched cell intact (preserving nested Frames or Cubes) or `undefined` on miss. Leaving Return blank (displaying `all`) returns a 1-row Frame via `frameRowAt` (dropping `raw`) or a 1-row Cube via `cube_row_at` (preserving nested cells and types).
+- **Tests:** `frameLookup.test.ts` verifies XMATCH parity, cell and whole-row returns, type-preserving coercion and scalar/list guards, approximate matching, unit-locked keys, Across mode, and Filter-op match modes.
 
 ## Analysis verbs
 
-These also run on the collected value, and their cards' answers are frozen with the other cards' (`fixtures/core/nodes/`, [[node-bodies]]).
+Analysis verbs execute eagerly on collected values, with node outputs snapshot-tested in `fixtures/core/nodes/` ([[node-bodies]]).
 
 ### Reconcile
 
-The Reconcile node compares a before Frame (left) with an after Frame (right) row by row on a key, through `reconcileFrames(left, right, { leftKey, rightKey, priceColumn?, qtyColumn? })`. Both keys must exist (`#REF!`).
+The Reconcile node compares a before Frame (left) against an after Frame (right) row by row on a key via `reconcileFrames(left, right, { leftKey, rightKey, priceColumn?, qtyColumn? })`. Both key columns must exist (`#REF!`).
 
-- **Keys.** Keys are indexed as in Join, so a blank, error or non-finite key is not matched. Keys are visited in first-seen order, left first, then keys found only on the right.
-- **Columns.** A shared column is a left non-key column that the right also has by name. A non-key column on only one side is listed in the summary as removed or added and never drives a row's status, since it would apply to every matched row equally; a renamed column so shows as one removed and one added.
-- **Rows.** For each key, duplicate rows pair up by position; the extra rows on the longer side are their own added or removed rows, so the row total stays exact. A row present only on the right is `added`, only on the left `removed`; a matched row is `changed` when any shared column differs (two blanks are equal, and an error cell is never unchanged) and `unchanged` otherwise. A row whose key is blank, an error or a non-finite number cannot be matched, so it is emitted after the rest (left rows, then right) as `skipped`, and counted only there.
-- **Output.**
-  - the key column (the left key's name and type, filled from whichever side has the row);
-  - `Status`;
-  - per shared column `<name> (before)` and `<name> (after)`, plus `<name> Δ` (after − before when both are numbers) for a number column;
-  - then `<name> (removed)` holding the before values and `<name> (added)` holding the after values, blank on a row where that side is absent.
-  - Names go through `makeHeaders`.
-  - The summary counts `added`, `removed`, `changed`, `unchanged` and `skipped`.
-- **Price, volume, mix.** When `priceColumn` and `qtyColumn` both name shared columns that are numbers on both sides, the summary adds `pvm`.
-  - Per row, a factor on a side where the row is absent is a genuine 0 (a new or removed row).
-  - A present cell that is not a number (a blank or an error) is unknown, and the row is left out of the decomposition and counted in `excluded`, never read as 0.
-  - Over the included rows: `totalBefore = Σ P0·Q0`, `totalAfter = Σ P1·Q1`, `price = Σ (P1−P0)·Q0`, `volume = Σ (Q1−Q0)·P0`, `mix = Σ (P1−P0)·(Q1−Q0)`, and `delta = totalAfter − totalBefore`, which the three terms sum to exactly.
-
-Tests: `reconcile.test.ts`: keyless rows emitted and counted as skipped, one-sided and renamed columns, the removed and added columns' alignment, and the price, volume and mix exclusions.
+- **Keys and columns:** Keys index using Join's rules (ignoring blank, error, and non-finite keys) and emit in first-seen order (left keys first, then right-only keys). Shared columns are left non-key columns that also exist by exact name on the right. One-sided non-key columns appear in the summary as removed or added and never affect a row's status (a renamed column therefore reports as one removed and one added).
+- **Row pairing and status:** Duplicate keys pair positionally, with excess rows on the longer side marked `added` or `removed` so row totals stay exact. Right-only rows are `added`, left-only rows are `removed`, and paired rows are `changed` if any shared column differs (two blanks count as equal; error cells are never unchanged) or `unchanged` otherwise. Rows with blank, error, or non-finite keys cannot match; they append after all matched rows (left then right) with status `skipped` and count only in `skipped`.
+- **Output Frame and summary:** Output columns consist of the key column (left key's name and type, populated from whichever side has the row), `Status`, `<name> (before)` and `<name> (after)` per shared column (plus `<name> Δ` equal to `after − before` when both sides are numeric), followed by `<name> (removed)` and `<name> (added)` (blank where that side is absent), all normalized through `makeHeaders`. The summary counts `added`, `removed`, `changed`, `unchanged`, and `skipped`.
+- **Price, volume, mix (`pvm`):** When `priceColumn` and `qtyColumn` name shared numeric columns on both sides, the summary includes `pvm`. Missing sides on added/removed rows contribute genuine `0` factors, whereas any non-numeric cell (blank or error) on a present side excludes the row from `pvm` and increments `excluded`. Across included rows: `totalBefore = Σ P0·Q0`, `totalAfter = Σ P1·Q1`, `price = Σ (P1−P0)·Q0`, `volume = Σ (Q1−Q0)·P0`, `mix = Σ (P1−P0)·(Q1−Q0)`, and `delta = totalAfter − totalBefore = price + volume + mix`.
+- **Tests:** `reconcile.test.ts` covers skipped keyless rows, one-sided and renamed columns, removed/added column alignment, and `pvm` exclusions.
 
 ### Decision Matrix and Decision Sensitivity
 
-The Decision Matrix node scores and ranks a Frame of options, through `decisionMatrix(f, weights, normalize, breakdown = false, normalizeOverrides = {}, bounds = null)` ([[B17]] typedValueModel).
+The Decision Matrix node scores and ranks a Frame (or Cube) of options via `decisionMatrix(f, weights, normalize, breakdown = false, normalizeOverrides = {}, bounds = null)` ([[B17]] typedValueModel).
 
-1. **Columns** (`decision_columns`). The label is the first string column, if any; the criteria are every other number or logical column. A date column is never a criterion, since a serial is not a score. No criteria is `#VALUE!` (`Decision Matrix needs at least one numeric criterion column`), and an error cell in a criterion is returned as the result. Without a label column the options are `Option 1`, `Option 2` and so on.
-2. **Cells.** A finite number scores as itself and a logical as 1 or 0. A cell with no number (a blank, text or a non-finite number) is a missing score and takes the median of the column's finite numbers before normalizing (the mean of the middle two when their count is even), or 0 when the column has none; a blank in a logical column is FALSE. The output names each option's filled criteria (step 7).
-3. **Normalize**, per criterion (`normalizeOverrides[name]`, else `normalize`; a criterion named like a JavaScript object member, such as `constructor`, takes the default too):
-   - `none` keeps the raw value;
-   - `max` divides by the column's largest absolute value (all zero stays zero), landing in [0, 1], or [−1, 1] with negatives;
-   - `range` maps the column's lowest value to 0 and its highest to 1, `(v − min) / (max − min)` (a column of one value is all 0), so ratings bunched between 6 and 10 spread across the whole scale and the cheapest price takes no penalty;
-   - `rank` scores each value by the fraction of the other rows it strictly beats, `count(o < v) / (n − 1)`, so ties share and a lone row is 1. So normalized columns of any mode stay comparable.
-4. **Score.** A weight that is not a finite number is 1. `Score = round4(Σ effective × weight / Σ |weight|)`, or 0 when the weights sum to 0. `round4` rounds to 4 decimals on compute, not display, and turns −0 into 0, so two options that print the same score share a rank.
-5. **Deal-breakers** (`decision_screen`). A criterion with an `At least` or `At most` rules out every option whose finite value (a logical as 1 or 0) falls below or above it; a cell with no number fails nothing. Screening comes first: steps 2 to 4 then run on the options left, so a ruled-out option neither takes part in a median nor sets a column's scale. A weight of 0 makes a criterion a screen only.
-6. **Rank** is the competition rank on the rounded score, highest first: equal scores share a rank and the next distinct score skips past them.
-7. **Output**, best first:
-   - the label column (its own name, or `Option`);
-   - with `breakdown`, each criterion's signed contribution `round4(effective × weight / Σ |weight|)`, which sum to the Score (to within the rounding) and show a negative-weight criterion as the penalty it is;
-   - `Score` and `Rank`;
-   - ruled-out options follow the ranked ones in their input order with every number blank, and when any option is ruled out a column `Ruled out by` says why, comma-separated, as `Rent over 2,400` or `Support under 6` (the bound in American digits), or for a chained row `no acceptable <nested>`; with no bound set there is no such column;
-   - when any ranked option had a number criterion filled by the median, a last column `Filled in` names those criteria for each ranked option.
-   - Names go through `makeHeaders`, so a criterion named `Score` or `Rank` cannot collide.
-
-**Chained decisions** (`rank_cube`, `nodes/frames.rs`). A Cube in is ranked level by level.
-
-- **Criteria.** Its scalar columns score as above, and each column holding nested Frames (a Nest Join's) is one more criterion of its level, named after the column: the score of the best acceptable option inside the row's Frame.
-- **Keys.** A parent column every Frame repeats row for row is the Nest Join's key, matched as Nest Join matches keys (a quantity across units, a number by its text): it never scores at either level, and a number key labels the rows by its shown text where no text column does. A nested column that holds its parent row's own value in every cell of every Frame under the nested column is dropped before scoring, since it says where a row hangs, not how good an option is; a column merely named like a parent column counts, as does one whose value happens to match the parent's in one Frame.
-- **Pooling.** The Frames under one nested column are pooled and scored together (one median, one scale per criterion, one screen), so an option in one row's Frame compares with every other row's; each is then ranked within its own row, ranks recounted there.
-- **Depth.** A nested Cube recurses, so a city counts its best neighborhood, which counts its best apartment. One Weights Frame serves every level, matched by name.
-- **Labels.** Pooled Frames name their options in one column: each Frame's first text column that isn't a key takes the first Frame's label name, so a child whose key comes before its name column still names its options.
-- **Unscored columns.** A nested column whose Frames have no criterion (notes, say) is carried along at the end, not scored.
-- **Ruled out.** A row whose Frame is empty, missing or fully ruled out is ruled out as `no acceptable <nested>`.
-- **Output.** A Cube, ranked as a Frame would be, with `Best in <nested>` (the best option's label) after the label column, a breakdown's nested contribution named `<nested> score`, and the ranked nested Frames last under their own names. A nested column named `Score` leaves the real Score alone. The node's ports adopt, so a Frame in gives a Frame out and a Cube in a Cube out.
-
-**Weights.** `resolve_weights(weights_frame, criteria)` (`decision.rs`) aligns a weights frame to the criteria by name.
-
-- The first string column holds the criterion names, matched trimmed and case-insensitive, first row winning.
-- The weight is the number column named `Weight`, `Weights` or `Value`, else the first number column. Number columns named `At least` and `At most` are the bounds, never the weight column.
-- A weight cell that is not a finite number (a logical counts as 1 or 0) gives 1, as does a criterion the frame omits or an unwired frame, except on a row that sets an `At least` or `At most`, where a blank weight gives 0: a row naming only a limit is a screen. Sensitivity reads a Scenarios row the same way, per scenario.
-- An error cell in either is returned as itself.
-- An optional column named `Norm` sets per-criterion overrides through `parse_normalize`, which lowercases, strips `÷` and spaces, and reads `raw` or `none`, `max` or `divmax`, `range` or `minmax`, and `rank`; anything else inherits the default.
-
-**Sensitivity.** `decision_sensitivity(scores, scenarios, normalize)` reruns the matrix once per scenario.
-
-- Scenarios is the weights frame widened: the first string column names the criteria, each number column other than `At least` and `At most` is one scenario named by its header, and one optional `Norm` column and the bounds apply to all of them.
-- No number column is `#VALUE!` (`Scenarios needs a number column per scenario`). When no row is named after any criterion, every weight would default to 1 and every scenario would agree, so that is `#VALUE!` too (`No Scenarios row is named after a criterion`).
-- A criterion a scenario omits weighs 1.
-- The result is a Cube with one row per scenario: `Scenario` (the header), `Winner` (the top option, or every option tied at rank 1 as `Tie: A, B`), `Margin` (`round4(top − runner-up)`, blank with one option) and `Ranking` (the scenario's full label · Score · Rank frame, nested).
-
-**Flip points.** `flipPoints(scores, weights, normalize)` is the node's Flip points mode.
-
-- It reads the Decision Matrix's own Weights Frame (bounds included; unwired, every weight is 1), screens, and takes the winner W as the matrix's own first row: the top rounded score, the first in input order on a tie. A ruled-out option never wins, and with one option left nothing flips.
-- For each criterion c, with every other weight held, option i's score orders by `A_i + e_ic · t`, where `t` is c's weight, `e` the normalized value and `A_i` the rest of its weighted sum, since every score shares the denominator `Σ|w|`.
-- An option with a larger `e_ic` than W's overtakes W at `t = (A_W − A_i) / (e_ic − e_Wc)` going up, a smaller one going down; the nearest such crossing on each side is the flip, kept on the weight's side of zero, so a cost stays a cost.
-- A weight of 0 can't matter less, so its Less side is blank, and its More side is the nearer crossing either way, as a benefit or a cost.
-- The result is a Frame, one row per criterion: `Criterion` · `Weight` · `Less at` · `Winner if less` · `More at` · `Winner if more`. Less and more are how much the criterion matters, toward zero or away from it, so for a weight against (a cost) less is the crossing above and more the one below.
-- The weights are rounded to 2 decimals; where no crossing exists the weight is blank and the winner column names the current winner, who stays. Options are named by their own label after screening.
-- At the flip itself the two options tie; past it the named one wins. A crossing exactly at zero is only a tie, since the weight can't pass it, so it isn't a flip. The flips are unrounded, so the rounded ranking can show the tie a hair beyond one.
-
-**Why these rules** ([[B17]] typedValueModel). Each removes a plausible wrong reading.
-
-- **Scaling by `max`.** Both cards scale by `max` unless told otherwise (the card's `normalize`), because unscaled values mislead the moment criteria use different scales (dollars beside a 1 to 5 rating), and comparing unlike criteria is the nodes' reason to exist. The scenario battery (`decisionIntuition.test.ts` over `tests/fixtures/decision-scenarios.json`, scenarios written apart from the engine with the answer a careful person expects) bears the default out: `max` misses fewer of its scenarios than `range` or `rank` (the test file exports `answer`, which answers a scenario under any mode). Each of `max`'s misses passes once the person adds what they would reach for: a deal-breaker for an absurd outlier or for below-average options summed in a ladder, and Norm `Range` for values bunched far from zero (interest rates). A miss the math is right about carries its reason as a `ruling` in the scenario.
-- **Signed breakdowns.** The breakdown shows signed contributions because bare normalized values read backwards under a negative weight: the priciest option showed Price 1.0 while taking the largest penalty. A breakdown of unscaled values, if wanted back, is a third detail choice beside summary and breakdown rather than a redefinition of this one.
-- **Ranking on the shown score** means the displayed score and the rank never disagree, and Sensitivity's Margin is 0 exactly when its Winner names a tie (`Tie: A, B`).
-- **The no-matching-row `#VALUE!`** catches the trap a renamed criterion springs, where every scenario would silently come out identical. A Scenarios Frame that legitimately runs with no matching criteria would reopen it.
-- **A missing score is unknown**, not the worst or the best: counted as 0 it made an unpriced option look cheapest whenever price was weighted against, so a gap in the data won the decision. The median treats it as a typical option, as the author's Decision Matrix plugin for Obsidian does, and the `Filled in` column keeps the guess from being silent. A decision that needs a missing score to count against the option would reopen it.
-- **Deal-breakers screen before anything is weighed**, because people rule options out before they weigh what's left: an apartment over budget isn't a cheap apartment scored down, and scoring it down would let a high score elsewhere buy back a hard limit and bend every other option's scale. A need for a soft limit, a penalty that grows past a threshold, would reopen it.
-- **Flip points** answer how sure a weighted score is, one number per criterion in the units the person set, where named scenarios answer only for the scenarios someone thought to write; they replace nudging every weight by ±10%. A need to see two weights moving together would reopen it.
-- **Chained decisions** score each step with the best it leads to, as a person reasons backward from the end: judging a neighborhood on its own picks one whose apartments are all poor. Choices made in the face of chance, where what follows the first choice isn't known, are not this; they need probabilities. A chain whose second step needs its own Weights Frame would reopen it.
-
-Tests:
-
-- `decisionMatrix.test.ts`: the score, weights, every normalization and its overrides, the median fill, the breakdown, deal-breakers, Sensitivity, flip points, chained decisions, and `Filled in`.
-- `decisionIntuition.test.ts`: the scenario battery, Choice Ladder scenarios included.
-- `decisionSeed.test.ts`: the Decision Matrix seed's notes state the outcomes its own data gives (the winner, where the winner flips, the tie).
+- **Scoring pipeline:**
+  1. **Columns (`decision_columns`):** The first string column serves as the option label (defaulting to `Option 1`, `Option 2`, … when absent), and every other number or logical column serves as a criterion. Date columns are never criteria because serials are not scores. Having zero criteria fails with `#VALUE!` (`Decision Matrix needs at least one numeric criterion column`), and any error cell inside a criterion returns that error directly.
+  2. **Deal-breaker screening (`decision_screen`):** Screening runs before imputation, normalization, and scoring so excluded options never skew column medians or scales. Any criterion with an `At least` or `At most` bound rules out options whose finite value (logical as `1`/`0`) violates the bound; non-numeric cells never fail a bound. A criterion with weight `0` acts purely as a screen.
+  3. **Missing-score imputation:** Finite numbers score directly and logicals score as `1`/`0`. Missing numeric cells (blank, text, or non-finite) take the median of the remaining options' finite numbers in that column (averaging the middle pair for even counts, or `0` if none exist), while blank logical cells become `FALSE`. Imputed criteria are disclosed in the `Filled in` output column.
+  4. **Normalization:** Each criterion uses `normalizeOverrides[name]` if present (safe against JavaScript prototype keys like `constructor`), otherwise `normalize`:
+     - `none` keeps raw values unchanged.
+     - `max` (default) divides by the column's maximum absolute value (leaving all-zero columns at `0`), mapping values into `[0, 1]` or `[−1, 1]`.
+     - `range` maps the column minimum to `0` and maximum to `1` via `(v − min) / (max − min)` (constant columns become `0`), spreading bunched values like ratings or interest rates across the full range.
+     - `rank` maps each value to the fraction of other rows it strictly beats, `count(o < v) / (n − 1)` (ties share the same fraction; a single row scores `1`).
+  5. **Weighted score:** Non-finite weights default to `1`. `Score = round4(Σ effective × weight / Σ |weight|)` (or `0` when weights sum to `0`). `round4` rounds to 4 decimal places during computation (converting `-0` to `0`) so options displaying the same score always tie.
+  6. **Ranking and output:** Options sort highest rounded score first using competition ranking (ties share a rank and skip subsequent ranks). Output columns include the label column (its source name or `Option`), optional signed per-criterion contributions `round4(effective × weight / Σ |weight|)` when `breakdown` is enabled (summing to `Score` within rounding and showing negative-weight criteria as penalties), `Score`, and `Rank`. Ruled-out options append at the bottom in input order with blank numbers and a `Ruled out by` column listing reasons such as `Rent over 2,400`, `Support under 6` (formatted with American comma grouping), or `no acceptable <nested>` (omitted if no bounds are set). If any ranked option used median imputation, a final `Filled in` column names those criteria. All column names run through `makeHeaders`.
+- **Chained decisions on Cubes (`rank_cube` in `nodes/frames.rs`):** When a Cube enters Decision Matrix, the node ranks level by level and outputs a Cube (ports adopt Frame → Frame and Cube → Cube):
+  - Each column holding nested Frames (such as from Nest Join) acts as an extra criterion whose value is the best acceptable option's score inside that row's Frame. Nested Cubes recurse cleanly, sharing a single Weights Frame matched by name across all levels.
+  - Parent columns repeated verbatim in every cell of every nested Frame (matched using Nest Join's quantity/text key rules) are recognized as join keys and excluded from scoring at both levels; a numeric key labels rows by its display text when no text column exists. Non-key columns merely sharing a name or matching coincidentally in one Frame still score.
+  - All nested Frames under one nested column pool together for screening, imputation, and normalization so options compare across parent rows before each nested Frame ranks its own rows. Pooled Frames unify option labels using each Frame's first non-key text column under the first Frame's label name.
+  - Nested columns whose Frames have no scorable criteria (such as notes) carry through untouched at the end. Parent rows whose nested Frame is empty, missing, or completely ruled out are ruled out with `no acceptable <nested>`.
+  - The output Cube inserts `Best in <nested>` (the top child's label) after the parent label column, names nested breakdown contributions `<nested> score`, and appends the ranked nested Frames at the end under their original names without colliding with `Score`.
+- **Weights table (`resolve_weights(weights_frame, criteria)` in `decision.rs`):**
+  - The first string column names criteria (trimmed, case-insensitive, first row wins). The weight column is the number column named `Weight`, `Weights`, or `Value` (else the first number column excluding `At least` and `At most`, which define bounds).
+  - Non-finite weights (logicals count as `1`/`0`), omitted criteria, and unwired Weights Frames default to `1`—except on rows specifying `At least` or `At most` with a blank weight, where the weight defaults to `0` so limit-only rows act purely as screens (Sensitivity applies the same rule per scenario). Error cells return directly.
+  - An optional `Norm` column overrides normalization per criterion via `parse_normalize` (lowercasing and stripping `÷` and spaces to match `raw`/`none`, `max`/`divmax`, `range`/`minmax`, or `rank`; anything else inherits the default).
+- **Decision Sensitivity (`decision_sensitivity(scores, scenarios, normalize)`):**
+  - The Scenarios Frame extends the Weights Frame: its first string column lists criteria, every number column other than `At least` and `At most` defines one named scenario, and optional `Norm` and bound columns apply to all scenarios. Omitted criteria default to weight `1`.
+  - Missing scenario columns fail with `#VALUE!` (`Scenarios needs a number column per scenario`), and a Scenarios Frame whose rows match zero criteria fails with `#VALUE!` (`No Scenarios row is named after a criterion`) to catch renamed criteria instead of silently producing identical scenarios.
+  - Output is a Cube with one row per scenario: `Scenario` (column header), `Winner` (top option, or `Tie: A, B` on rank-1 ties), `Margin` (`round4(top − runner-up)`, blank for one option, `0` exactly on ties), and `Ranking` (nested Frame with label, `Score`, and `Rank`).
+- **Flip points (`flipPoints(scores, weights, normalize)`):**
+  - Flip points mode reads the Decision Matrix's Weights Frame (including bounds; default all `1` if unwired), screens options, and identifies winner `W` as the first row of the ranked matrix (first in input order on ties). Nothing flips if one or zero options remain.
+  - Holding all other weights fixed, option `i`'s score orders linearly by `A_i + e_ic · t` as criterion `c`'s weight `t` varies (sharing denominator `Σ|w|`). Options with `e_ic > e_Wc` overtake `W` when `t` increases past `t = (A_W − A_i) / (e_ic − e_Wc)`, and options with `e_ic < e_Wc` overtake when `t` decreases past that threshold. Crossings are constrained to stay on the current weight's side of zero so costs never flip sign into benefits; a crossing exactly at `0` is only a tie, not a flip. For a weight of `0`, the Less side is blank and the More side reports the nearer crossing in either direction.
+  - Output is a Frame with one row per criterion: `Criterion`, `Weight`, `Less at`, `Winner if less`, `More at`, `Winner if more` (moving toward or away from zero in magnitude, so for negative cost weights Less is higher/closer to zero and More is more negative). Weights round to 2 decimals; absent crossings leave the threshold blank and repeat the current winner. Because crossings are unrounded, ties in the rounded 4-decimal ranking can appear slightly before a flip point.
+- **Design rationale ([[B17]] typedValueModel):**
+  - Defaulting to `max` normalization outperforms `range` and `rank` on the independent intuition battery (`decisionIntuition.test.ts` over `tests/fixtures/decision-scenarios.json`, exporting `answer` and recording intentional mathematical rulings in `ruling`) while remaining fixable via deal-breakers or `range` overrides when needed.
+  - Signed breakdown contributions avoid displaying an expensive, negatively weighted option with a positive `1.0`; unscaled values would be a separate detail option rather than replacing signed contributions.
+  - Ranking on rounded scores guarantees consistency between displayed scores, ranks, and Sensitivity's zero-margin ties; median imputation prevents missing prices from winning as `$0` while `Filled in` keeps imputation transparent; screening before scoring prevents eliminated outliers from distorting scales; and flip points report exact single-criterion sensitivity in user weights (while multi-weight simultaneous sensitivity, soft penalty thresholds, probabilistic decision trees, or per-level Weights Frames would each reopen these choices).
+- **Tests:** `decisionMatrix.test.ts` covers scoring, weights, normalizations, overrides, median fill, breakdown, deal-breakers, Sensitivity, flip points, chained Cubes, and `Filled in`; `decisionIntuition.test.ts` covers the scenario battery including Choice Ladder; `decisionSeed.test.ts` verifies the Decision Matrix seed notes against computed outputs.
 
 ### Choice Ladder
 
-`choiceLadder(f, weights, limits, normalize, close, choices)` orders a Decision Matrix's options into the sequence to take them in under limits. The kernels are the core's `ladder.rs`; a viewer's next choices are `nodes/ladderOps.ts` (`nextChoices`: taking a choice, moving a retaken pick to the end, undoing by name, clearing); the figure is the ladder figure in [[chart-figures#The CSS and canvas figures]].
+`choiceLadder(f, weights, limits, normalize, close, choices)` turns a Decision Matrix's options into a prioritized action sequence under resource limits and dependencies. Core kernels live in `ladder.rs`, interactive choice updates live in `nodes/ladderOps.ts` (`nextChoices`: taking a choice, moving a retaken pick to the end, undoing by name, clearing), and the visual figure is specified in [[chart-figures#The CSS and canvas figures]].
 
-1. **Limits.** One row per resource: the first text column names it, matched to an Options number or logical column trimmed and case-insensitive (first row wins). The number column `At most` holds its cap and `At least` its floor; without an `At most` header the first other number column is the cap. A resource with a finite cap or floor is **countable**; with neither (blanks) it is a **rough** cost with no total, like political capital. A floor the kept options' costs can't sum to is `#VALUE!` (`Choice Ladder: the options can't reach …'s At least`). No text column is `#VALUE!`; an error cell is returned as itself; a name with no Options number column is `#VALUE!` (`Choice Ladder: no Options number column is named …`). Unwired Limits means no resource.
-2. **Relations.** An optional text column named `Requires` (or `Needs`, `Prerequisites`, `Depends on`) and one named `Excludes` (or `Conflicts`, `Conflicts with`) list other options by name, split on commas or semicolons, matched trimmed and case-insensitive; an unknown name or an option naming itself is ignored. Excludes works both ways. Optional logical columns named `Must` (or `Must have`) and `Never` flag options, and an optional text column named `One of` groups them: options sharing a value (trimmed, case-insensitive; blank is no group) exclude each other, so at most one per group is taken.
-3. **Screen.** Before scoring, an option is left out when it fails a deal-breaker from the Weights (as Decision Matrix step 5), is marked Never, or requires an option left out, repeatedly. The left-out options are the figure's `ruledOut`, in input order; the rest of the steps see only the options kept, and a Requires or Excludes naming a left-out option means nothing more. A Must left out is `#VALUE!` saying why (`Choice Ladder: Must option … is also marked Never`, `… is ruled out by …`, `… needs an option that is ruled out`).
-4. **Scores.** Cost columns are left out of the criteria unless the Weights frame names them; the relation and flag columns never are criteria and never the label. The rest scores exactly as Decision Matrix (`decision_scores`): the same columns, normalization, weights and `round4` score. Each option's **value** per criterion is its contribution, or for a criterion weighted against, the share of the weight its lowness earns (`|w|/Σ|w| + contribution`), so no value is negative. An option scoring 0 is worth nothing and is taken only when it fits (step 8); one scoring below 0 does harm and is taken only when another needs it.
-5. **Costs.** A countable cost below 0 counts as 0; a rough cost keeps its sign, so a negative one earns capital back. A logical cell counts TRUE as 1 and anything else as 0. In a number column, a cell that isn't a finite number is a missing cost and takes the median of the kept options' costs in that column, 0 when none has one; an error is returned as itself.
-6. **Order** (`priorities`). With rough costs, an option's place is its score over its share of the rough costs, each cost divided by that column's largest magnitude; one costing nothing rough or earning some back comes first (by score). With none, the place is the score.
-7. **Close** (`is_close`). Two options in the same tier are close when their places differ by no more than `close` of the larger. `close` is a fraction; 1 or more reads as a percent, a negative or non-finite one is 0. The card's default is 0.05; a wired blank is 0.
-8. **The plan from a point** (`best_plan`).
-   - With any countable resource (a cap or a floor, met or not): the most total score within every cap that meets every floor (what each still needs), honoring Requires and Excludes, by exact branch and bound, pruning a branch whose remaining options can't reach a floor. On a tie in total score the plan taking more options wins, so a worthless option that fits rides along, and a harmful one comes only when a Requires makes it pay. None meeting the floors at the top is `#VALUE!` (`Choice Ladder: no plan meets every At least`). More than 40 options (`MAX_OPTIONS` in `ladder.rs`) or two million steps is `#VALUE!`.
-   - With none: everything open scoring 0 or more in order, each at its own turn together with what it requires, all of them or none when any would clash with what's in or their scores sum below 0 (so a harmful requirement comes only when the group pays, as in the exact search). An option whose Requires still can't come is then banned and the pass reruns, so an option that only clashed with it gets in.
-9. **Rungs** (`build_ladder`), level by level from the full limits:
-   - **Musts first:** while a Must isn't taken, the pick is the first such in order (`must`), with no fork and nothing struck. Musts that, with what they require, exclude each other or overspend a countable limit are `#VALUE!` naming the pair or the resource (`must_clash`), checked before any rung.
-   - Otherwise the pick is the first option in order that the plan takes. Every open option ahead of it that its side's best plan leaves out is struck there (`struck`) and closed to that side only, so the other side of a fork works out its own; whatever clashes with the pick, ahead of it or not, is its `conflicts` instead.
-   - An option whose Requires aren't taken brings the first of them in first (`required`), repeatedly.
-   - A pick the plan takes only because a floor still needs it (the plan with the floors dropped leaves it) is `quota`.
-   - **A fork:** only at a pick taken on its own merits (never a `must`, `required` or `quota` one), the open, affordable option nearest the pick in place whose own Requires are already taken, when close, leaving every floor reachable, and when taking it instead ends with a different set (`same_set`): a swap of order is no choice. The flow splits between the two in proportion to their scores (`close`). The option not taken stays open. A fork's two sides don't fork again on their next rung. A saved choice that names either option settles the fork on it (`chosen`, the later choice winning), and the side passed over stays as a `passed` rung with no share that goes nowhere; a choice whose fork never comes does nothing. At most 6 paths run at once; past that, no new fork.
-   - **Merging:** two paths whose futures match (the same options open, the same Requires met, the same caps left and floors owed) become one state carrying the sum of their flow, even when they took different options to get there. So an excluded pair rejoins once the rest of the ladder is the same.
-   - A state with nothing left to take ends its path.
-   - The **main line** follows, from the top, the side with more of the flow at each fork. With no fork it is the best plan in order.
-10. **Output.**
-    - `Plan`, the main line: `Rung` · the label column (its name, or `Option`) · `Choice` (`Clear pick`, `Close`, `Your pick`, `Must`, or `Needed` for `required` and `quota`) · `Score` · one column per resource with the cost column's unit and format · then `<resource> so far`, each resource's running total down the plan, so a rough cost can be cut where the person judges it runs out, and, when any pick had a score or cost filled by the median, `Filled in` naming them. Names go through `makeHeaders`; the node's `frameShape` declares the first four and is dynamic.
-    - `Ladder` is the figure value, carrying the states, the edges and the choices that settled a fork.
-
-**Why the ladder works this way.** Whatever the limit, the question is what to do next with what's left, so the answer is an order, and a rough cost still makes a favorite that eats everything worth less. Close scores are where the person, not the weights, should decide, and only where deciding changes the outcome, so a fork appears only there. Reopened by order in time starting to matter (an option that earns capital back enabling others), or by plans needing a value for capital left unspent.
-
-Tests:
-
-- `choiceLadder.test.ts`: the two seed plans, forks and saved choices, Close, deal-breakers, Must and Never, floors, unknown costs, One of, and the `#VALUE!`s.
-- `ladder.rs` (solenoid-core) unit tests: the plan search against exhaustive search on 1,500 random problems.
-- `ladderOps.test.ts`: `nextChoices`.
-- `decisionIntuition.test.ts`: the ladder scenarios.
+- **Inputs and validation:**
+  1. **Limits:** Each row defines one resource: its first text column names an Options number or logical column (trimmed, case-insensitive, first row wins), `At most` sets its cap (defaulting to the first other number column if absent), and `At least` sets its floor. Resources with a finite cap or floor are **countable**; resources with neither are **rough** costs with no fixed budget (such as political capital). Unwired Limits means zero resources. Missing text columns, missing Options columns (`Choice Ladder: no Options number column is named …`), unreachable floors (`Choice Ladder: the options can't reach …'s At least`), and cell errors fail with `#VALUE!` (or propagate the cell error).
+  2. **Relations and flags:** Optional text columns `Requires` (`Needs`, `Prerequisites`, `Depends on`) and `Excludes` (`Conflicts`, `Conflicts with`) list option names separated by commas or semicolons (trimmed, case-insensitive; self-references and unknown names are ignored; `Excludes` is symmetric). Optional logical columns `Must` (`Must have`) and `Never` flag options, and optional text column `One of` forms mutually exclusive groups (trimmed, case-insensitive; blank means ungrouped).
+  3. **Screening:** Before scoring, options failing a Weights deal-breaker (Decision Matrix step 2), flagged `Never`, or transitively requiring an excluded option are removed into `ruledOut` in input order; remaining steps ignore them. Any `Must` option excluded here fails with `#VALUE!` explaining why (`Choice Ladder: Must option … is also marked Never`, `… is ruled out by …`, or `… needs an option that is ruled out`).
+  4. **Scoring and costs:** Cost columns are excluded from criteria unless explicitly named in the Weights Frame; relation and flag columns are never criteria or labels. Remaining criteria score identically to Decision Matrix (`decision_scores`). Each criterion's **value** is its contribution—or `|w|/Σ|w| + contribution` for negatively weighted criteria—so values stay non-negative. Options scoring `0` are taken only when they fit; options scoring below `0` are taken only when required by another option. Negative countable costs clamp to `0`, while rough costs retain their sign so negative rough costs earn capital back. Logical cost cells map `TRUE` to `1` and all else to `0`; non-finite numeric costs impute the kept options' column median (`0` if none), and error cells propagate.
+  5. **Priority order (`priorities`) and closeness (`is_close`):** With rough costs, priority equals score divided by the option's share of rough costs (each rough cost divided by its column's max magnitude), putting zero- or negative-rough-cost options first by score; without rough costs, priority equals score. Two options in the same tier are close when their priorities differ by at most `close` of the larger (`close` is a fraction, with values `≥ 1` interpreted as percents, negative/non-finite/wired blank becoming `0`, and card default `0.05`).
+- **Planning and rung construction:**
+  - **Optimal plan (`best_plan`):** When any countable resource exists, exact branch-and-bound maximizes total score subject to every cap, floor, `Requires`, and `Excludes` constraint (pruning branches unable to meet remaining floors, breaking score ties toward more options so zero-score options ride along and negative-score options enter only when required). Exceeding `MAX_OPTIONS` (`40` in `ladder.rs`) or two million steps, or having no feasible plan meeting all floors (`Choice Ladder: no plan meets every At least`), fails with `#VALUE!`. Without countable resources, open options scoring `≥ 0` enter in priority order along with their prerequisites if conflict-free and net score `≥ 0`, banning options with unsatisfiable prerequisites and rerunning so options blocked only by them can enter.
+  - **Rung building (`build_ladder`):** Starting from full limits:
+    - Any untaken `Must` option is picked first (`must`) with no forks or strikes. Conflicting or over-budget `Must` sets (including their prerequisites) fail up front with `#VALUE!` (`must_clash`).
+    - Otherwise, the ladder picks the highest-priority open option included in the current `best_plan`. Earlier open options omitted by that side's best plan are marked `struck` on that branch only, while options conflicting with the pick record in `conflicts`. Unmet prerequisites pull in ahead of their dependent (`required`), and options taken solely to satisfy a remaining floor mark as `quota`.
+    - **Forks:** Only merit picks (never `must`, `required`, or `quota`) can fork, pairing with the nearest open affordable option whose prerequisites are met, provided it is close, preserves floor feasibility, and yields a different final option set (`same_set`—mere reordering does not fork). Flow splits proportionally to scores (`close`), the unpicked option stays open, neither child forks on its immediately following rung, and active parallel paths cap at `6`. Saved choices settle matching forks (`chosen`, later choice winning) and leave the skipped branch as a dead-end `passed` rung with zero flow; choices whose fork never arises are ignored.
+    - **Merging and main line:** Paths reaching identical future states (same open options, met prerequisites, remaining caps, and remaining floors) merge and sum their flow even after different earlier picks. Paths end when nothing remains to take, and the **main line** follows the higher-flow branch at each fork (matching the optimal plan in order when no forks occur).
+- **Outputs:**
+  - `Plan` lists the main line with columns `Rung`, the label column (or `Option`), `Choice` (`Clear pick`, `Close`, `Your pick`, `Must`, or `Needed` for `required` and `quota`), `Score`, one column per resource (carrying the cost column's unit and format), `<resource> so far` running totals (letting readers cut rough costs where they judge capacity runs out), and `Filled in` when any score or cost was median-imputed. Names run through `makeHeaders`; `frameShape` declares the first four columns and marks the shape `dynamic`.
+  - `Ladder` outputs the figure value carrying states, edges, and fork-settling choices.
+- **Design scope:** Choice Ladder focuses on sequential prioritization with optional human judgment at close, outcome-changing forks; time-dependent capital recovery or valuing unspent capital would reopen this design.
+- **Tests:** `choiceLadder.test.ts` covers seed plans, forks, saved choices, `close`, deal-breakers, `Must`/`Never`, floors, missing costs, `One of`, and `#VALUE!` errors; `ladder.rs` unit tests compare `best_plan` against exhaustive search on 1,500 random problems; `ladderOps.test.ts` tests `nextChoices`; `decisionIntuition.test.ts` tests ladder scenarios.
 
 ### Allocator
 
-`allocateFrame(f, mode, amount)` spreads an amount across categories within each one's range, through `allocate_frame` (`decision.rs`, no solver).
+`allocateFrame(f, mode, amount)` distributes an amount across categories within per-row bounds using exact closed-form kernels in `decision.rs` (`allocate_frame`, `allocate_budget`, `allocate_min_target`, `allocate_proportional`) with no general solver.
 
-- **Columns** are found by trimmed, case-insensitive name:
-  - the weight column is `weight`, `weights` or `value`; a weight that is not a finite number is 1, and ordered weights ride this column rather than a wired list;
-  - the range is `min` and `max`, falling back to the first two number columns that are not the weight column. Without both it is `#VALUE!` (`Allocator needs a min and a max number column`). Every min and max cell must be a finite number (`#VALUE!`, `Allocator: every min must be a number`; an error cell is returned as itself);
-  - the category name is the first string column, else `Item 1`, `Item 2` and so on.
-- **Output:** `<name column or Category>` · `Allocation` · `Share`. Allocation comes first among the numbers, so a wired chart plots it, and carries the min column's unit and format. Share is each allocation's raw fraction of the total (0 when the total is not positive), to be formatted as a percent downstream. Comparing prices against the range is left to a join or computed column downstream.
-
-The kernels (`allocate_budget`, `allocate_min_target`, `allocate_proportional`, `decision.rs`) are three closed-form modes, each exact. Each row's range is normalized first, so a row whose min exceeds its max uses the smaller as the floor and the larger as the ceiling. Weights are read as non-negative (a non-finite or non-positive weight is 0), and when every weight is 0 they all become 1, so dividing by Σw is safe.
-
-- **`budget`** (Fit budget, water-filling) spends `amount` in proportion to weight, each category clamped to its range: every weighted category takes `clamp(λ·wᵢ, minᵢ, maxᵢ)` for the one level λ at which they sum to the budget, found among the breakpoints `minᵢ/wᵢ` and `maxᵢ/wᵢ`; a zero-weight category sits at its floor. So a category capped early leaves the rest to the others, and one whose floor is above an even split still fits. When the weighted categories all reach their ceilings short of the budget, the remainder splits equally among the zero-weight ones. A budget at or below Σmin gives every floor, and one at or above Σmax gives every ceiling.
-- **`minTarget`** (Min for target, a fractional knapsack) finds the least spend that reaches a weighted value Σwᵢaᵢ ≥ `amount`. Floors come first; then the extra value is bought from the highest-weight category (most value per dollar) up to its ceiling, spilling to the next. A target unreachable even at every ceiling is `#VALUE!` naming the most reachable, Σwᵢ·maxᵢ (`The target is out of reach: the most is <n>`).
-- **`minProportional`** (Min proportional, `amount` ignored) finds the least spend keeping each aᵢ proportional to wᵢ above the floors: `k = maxᵢ(minᵢ / wᵢ)` and `aᵢ = clamp(k·wᵢ)`. A zero-weight category cannot be proportional to 0, so it takes its floor.
-
-Tests: `allocator.test.ts`: the seed's allocation, each mode's worked examples and edges, and range normalization.
+- **Columns (trimmed, case-insensitive):**
+  - The weight column matches `weight`, `weights`, or `value` (non-finite weights default to `1`; ordered weights use this column rather than a wired list).
+  - Range columns match `min` and `max`, falling back to the first two non-weight number columns; missing either fails with `#VALUE!` (`Allocator needs a min and a max number column`), non-finite bounds fail with `#VALUE!` (`Allocator: every min must be a number`), and error cells return directly. Each row swaps `min`/`max` if inverted so the smaller value is the floor and the larger is the ceiling.
+  - The first string column names categories (defaulting to `Item 1`, `Item 2`, …).
+- **Weight normalization and output:** Non-finite or non-positive weights clamp to `0`; if every weight is `0`, all weights become `1` so dividing by `Σw` is always valid. Output columns are `<name column or Category>`, `Allocation` (carrying the `min` column's unit and format, placed first among numbers for charting), and `Share` (raw fraction of total allocation, or `0` when total is non-positive).
+- **Modes:**
+  - **`budget` (Fit budget, water-filling):** This mode allocates `amount` proportionally to weights within bounds via `clamp(λ·wᵢ, minᵢ, maxᵢ)`, finding the exact level `λ` among breakpoints `minᵢ/wᵢ` and `maxᵢ/wᵢ`. Zero-weight categories take their floor unless all weighted categories hit their ceilings with budget remaining, in which case the surplus splits equally among zero-weight categories. Budgets `≤ Σmin` return all floors, and budgets `≥ Σmax` return all ceilings.
+  - **`minTarget` (Min for target, fractional knapsack):** This mode finds the minimum total spend achieving weighted value `Σwᵢaᵢ ≥ amount` by funding all floors first and then buying additional allocation from highest-weight categories down to their ceilings. Unreachable targets fail with `#VALUE!` reporting `Σwᵢ·maxᵢ` (`The target is out of reach: the most is <n>`).
+  - **`minProportional` (Min proportional, ignoring `amount`):** This mode finds the minimum spend keeping positive-weight categories proportional above their floors via `k = maxᵢ(minᵢ / wᵢ)` and `aᵢ = clamp(k·wᵢ)`, setting zero-weight categories to their floor.
+- **Tests:** `allocator.test.ts` covers the seed allocation, worked examples and edge cases for all three modes, and inverted-range normalization.
 
 ### Greedy Queue
 
-`greedy_queue` (`nodes/queue.rs`) runs the sequential loop of a run-optimization model and nothing else: step by step, items open and wait, and groups pick them, while the rule (what goes first, what a pick spends, who may take what) is LAMBDA cards in the graph, where anyone can read and change it. One card covers dispatch (severity, then age, then distance), a job shop (earliest due date or shortest first on machines with a working day), loading (heaviest first into a capacity), a route (the nearest next) and their variants. A loop of table cards in a Simulation Composite gives the same answers at about 5 s a simulated year against well under one here; that speed is the only reason the loop is a card.
+`greedy_queue` (`nodes/queue.rs`) runs the sequential construction loop of a run-optimization model while leaving domain rules (priority order, pick cost, and eligibility) as readable, editable LAMBDA cards in the graph. One node covers dispatch (severity, age, distance), job-shop scheduling (earliest due date or shortest processing time on machines with daily capacity), bin packing (heaviest first), and nearest-neighbor routing, executing a simulated year in well under a second compared to ~5 s in a Simulation Composite.
 
-- **Items** is a frame, a row per item. **Group column** (Behavior: one group) gives an item to its group alone; a blank cell, or items without the column when Start names it, makes the item anyone's, and the groups share it. **Opening step** (`step`, a column; Behavior: all at step 1) is the step an item opens on, floored; a row without one is `#VALUE!` naming the row. A named column the items lack is `#REF!`.
-- **Groups** come from Start's rows, in order, then each new group the items name; with no group column, one group takes everything. **Groups** (`start`, a table) is a frame with the group column: the picking group's own row reads as `group_<column>` in every formula, and, before the group's first pick, as `last_<column>` where Start has a column of the items' name.
-- **Order by** and **Cost** are columns first (a column picker over the items, Behavior: none for both; with neither an Order by column nor an Order formula, items go first in line), since a rule is most often a column: the due day, the hours, the weight. The Order by column runs either way, a blank last both ways; The card's one order toggle reads **Smallest first / Largest first / Cheapest first**: the first two run the Order by column (`orderBy: column`, `orderDir`); **Cheapest first** (`orderBy: cost`) orders by each item's own cost (the Cost column plus the Cost formula, as the group would spend it), lowest first, so the nearest-next rule needs the distance formula wired once, into Cost. The Order by row steps aside under it (unless the column is wired), and an Order formula breaks ties. **Order formula** (`order`) is a LAMBDA for an order the columns don't hold (the distance from the last pick), its keys after the column's, so it breaks the column's ties or, without one, is the whole order. **Cost formula** is a LAMBDA added to the Cost column (a drive on top of a job's hours). **Transitions** (`transitions`, a frame) is what it costs to take an item right after another, by name: **From**, **To** and a number column, in any unit the column carries ([[C25]] firstClassUnits: minutes of driving, km, a changeover's minutes, dollars of setup). Each item's transition from the group's last pick (or its Start row; none before a first pick without Start) is added to its cost, so a route from a drive-time table, a road network, or a sequence of changeovers needs no formula (author 2026-11-18: a route took a SWITCH over every place; then "does it have to be roads? certain units of time & distance?", so nothing in its words or rules assumes a road or a unit). Its rules popup sets four things: **Direction** (`transitionsDirection`: Both ways, the least of two kept, or From → To only, for one-way streets and changeovers, where white to black is quicker than black to white); **Unlisted pairs** (`transitionsUnlisted`): **Go through others** (`through`, the default) costs the cheapest chain of listed pairs, a listed pair included when a chain undercuts it (Floyd–Warshall over every name up front, at most 500 names, else `#DOMAIN!`), as a road network routes, while **Not allowed** (`none`) takes the rows as written, for a table that lists every pair, where a chain would be a changeover nobody listed; **Name column** (`transitionsMatch`: the items' column of the names From and To use, else their first text column that isn't the group column, since a group's name would make every item one name and every transition free; a Start row's, the Start column of that name, else Start's first such column); and **Value column** (`transitionsOf`: the column to add, else the first number column besides From and To). An item named as the one before costs 0. A column the tables lack is `#REF!`, and so are items with no text column to match. A name the table never uses is `#REF!` "Transitions never names X"; a pair with no row, `#VALUE!` "Transitions has no row from X to Y" (Not allowed) or "no way from X to Y" (no chain reaches it); a row below 0, a blank cost (a free transition every chain could run through) or one that isn't a number, `#VALUE!` naming the row; an item or Start row with no name, `#VALUE!`. The cost's unit is the Cost column's, or the transitions' where there is none; two different units are `#UNIT!`. A Budget may spend from transitions alone. A column cell that isn't a number is `#VALUE!` naming the row; a column the items lack, `#REF!`. A rule that only repeats a column is never a LAMBDA card: the card picks the column, and its conditions (the hours in a day, a truck's capacity) are named value cards wired into Budget and the rest, whose names the card shows whole.
-- **The formulas** are LAMBDA inputs whose parameters bind by name ([[C50]] lambdaBindsByName, `matrix::wired_lambda`): every item column by its name, `last_<column>` for the group's last pick (blank before it, without Start), `group_<column>`, and `wait` (steps since it opened), `step` and `used` (the budget spent this step). A parameter naming nothing is `#VALUE!`. **Order formula** answers a number or a list compared in turn (sort by this, then this), smallest first; a blank reads 0; unwired with no Order by column, every item ties. A tie goes to the item that opened first, then to the earlier row. **Cost formula** answers a number (its first value), unwired 0. **Allowed** answers TRUE or FALSE (a number, non-zero; a blank, FALSE); unwired, every item is allowed. Anything else from a formula, text say, is `#VALUE!` naming the row, and an error is the card's answer.
-- **Groups** match by name ignoring case and the spaces at their ends ("T1" and " t1 " are one group, named by its first spelling), as Local Search's do. **Each step** (from the first item's step; **Step count** set, that many, else until every item is picked: every step with an item waiting picks at least one, so it ends) items opening by then join their queues. With **Step start: Back at its start** (`stepStart`) a group's `last_` reads its Start row again. Then picks run until no group can pick: with **Turn order: Each group in turn** (`turns: rotate`) each group in order makes one pick a round; with **Best match, any group** (`best`) each pick is the group and item whose key comes first among every group's choice, a tie going to the earlier group. A group's choice is its first item by Order by among those Allowed lets it take, from its own queue and the shared one, that fits: it may pick while under **Picks per step** and while its used plus the item's Cost stays within **Budget per step**, its first pick of a step always fitting, so an item costing more than a step can't wait forever; the card shows **Over budget** with the count of picks over the budget on their own when there are any, so an overweight truck can't pass unseen. A Budget with neither a Cost column nor a Cost formula is `#VALUE!` saying so: nothing would spend from it. With neither Picks per step nor Budget set, a group picks once a step. When the first item in order doesn't fit, **Oversize items: Stop** (`mode: stop`) ends the group's step, and **Skip it** (`skip`) tries the next in order, as first-fit packing does.
-- **Out:** Picks, the items in the order picked, their own columns and `Picked` (the step), `Wait`, `Cost` and `Used Before`, a pooled item's group column set to the group that took it (and added first when the items had none); an item column of one of those names is replaced. Left: the items never picked, in input order. Total: every pick's Cost added up. A run of more than 100,000 steps is `#DOMAIN!`.
-
-The rules the examples use are textbook heuristics: earliest due date (Jackson's rule, optimal for maximum lateness on one machine), shortest processing time (total completion time), first-fit decreasing (at most 11/9 of the optimum plus 6/9 bins, Dósa 2007) and the nearest-neighbor route. "Each group in turn" is a round-robin, not Graham's list scheduling (which gives each job to the earliest-free machine); that rule is Best match, any group, with an Order by on the group's `used`.
-
-**The card** keeps what is wired and what it answers; every setting is asked in its **rules popup** (§ The rules popups, [[config-popups]]; author 2026-11-18: "Greedy Queue & Local Search are really, really huge and complex cards now. Every addition is further UX harm"). Its face, top to bottom: the tables it reads (Items, Groups, Transitions); three folded sections, **Formulas** (Order formula, Cost formula, Allowed if), **Numbers** (Budget per step, Picks per step, Step count) and **Columns** (the column-name sockets, wired rarely: Order by, Cost, Group column, Opening step), each open once one of its inputs is wired or set, and a folded one keeps a wired socket live on its caption; the accent **Edit Rules** button (`CardOpenButton`); the rules it runs by, a line each in the pipeline stepper ("Next: cheapest first", "Next: largest Severity first, then by formula" when the Order formula breaks its ties, "Cost: Hours + transitions", "Groups: by Machine, in turn", "Steps: all at once", "Per step: within Budget, skip what won't fit", the last only with a budget in force, which a wired blank Budget is not), a column a cable sets reading "wired"; then the outputs. Local Search's face is the same with Plan, its formulas Cost, Penalty and Allowed if, its number Rounds, its columns Cost and Group column, and the rules Cost, Groups, Ends and Search. The other optimization cards head their choices on the card: Solver's **Goal** (Maximize | Minimize, **Column total**, **Formula total**, **Balancing column**) and **Limits**, Assignment's **Goal**, Shortest Path's **Each link** (Cost, the direction) and **Route** (From, To), Pareto Front's **Columns** (**Lower-is-better**, **Higher-is-better**), and Staffing's **Work** and **Target**.
-
-Tests: `queue.test.ts` (ordering by a list, the budget and both fits, the Start row, Allowed with `group_`, shared items and both kinds of turn, the refusals, the save).
-
-Each setting's label is a noun phrase that names what it sets, the choices carrying the verbs (DESIGN.md § Voice): **Oversize items** Stop, Skip it.
+- **Inputs and groups:**
+  - **Items** is a Frame with one row per item. **Group column** (Behavior: one group) assigns each item to a group; blank cells (or omitting the column when Start names it) place items in a shared pool available to any group. **Opening step** (`step`, Behavior: all at step 1) is the floored step when an item opens (non-numeric cells fail with `#VALUE!` naming the row). Any named column missing from Items fails with `#REF!`.
+  - **Groups** (`start`) is a Frame carrying the group column; groups register in Start's row order followed by any new group names found in Items (matching trimmed, case-insensitive, keeping first spelling, matching Local Search). Without a group column, one group takes every item. Inside formulas, the picking group's Start row exposes `group_<column>` and also supplies `last_<column>` before the group's first pick wherever Start shares an item column name.
+- **Ordering, cost, and transitions:**
+  - **Order by** and **Cost** are item column pickers (Behavior: none); with neither an Order by column nor an Order formula, items pick in input order. The card's order toggle selects **Smallest first**, **Largest first** (both using the Order by column via `orderBy: column` and `orderDir`, blanks last in both directions), or **Cheapest first** (`orderBy: cost`, ordering lowest total pick cost first so nearest-neighbor routing wires its distance formula once into Cost, hiding the Order by column unless wired).
+  - **Order formula** (`order`) is a LAMBDA whose return value (a number or comparison list, smallest first, blank as `0`) breaks ties after the Order by column or defines the full order alone; remaining ties break by earliest opening step and then input row order. **Cost formula** is a LAMBDA returning a number (its first value; `0` if unwired) added to the Cost column.
+  - **Transitions** (`transitions`) is a Frame with **From**, **To**, and a numeric value column in any unit ([[C25]] firstClassUnits: drive minutes, kilometers, changeover time, or setup dollars). Each item's transition cost from the group's previous pick (or its Start row; `0` before the first pick without Start, and `0` when the item has the same name as the previous pick) adds to its pick cost. Its rules popup sets four options:
+    - **Direction (`transitionsDirection`):** Either **Both ways** (keeping the minimum of both directions) or **From → To only** (for one-way streets and asymmetric changeovers).
+    - **Unlisted pairs (`transitionsUnlisted`):** **Go through others** (`through`, default) computes all-pairs shortest chains upfront via Floyd–Warshall (up to 500 distinct names, else `#DOMAIN!`), allowing chains to undercut direct rows, whereas **Not allowed** (`none`) uses listed rows directly.
+    - **Name column (`transitionsMatch`):** The Items column matching From/To (defaulting to the first text column other than the group column, and matched by name or first non-group text column on Start).
+    - **Value column (`transitionsOf`):** The numeric cost column in Transitions (defaulting to the first number column other than From and To).
+  - Missing columns or Items lacking a text match column fail with `#REF!`; unknown place names fail with `#REF!` (`"Transitions never names X"`). Unlisted or unreachable pairs fail with `#VALUE!` (`"Transitions has no row from X to Y"` or `"no way from X to Y"`), as do negative, blank, or non-numeric transition costs, blank item/Start names, and non-numeric Cost column cells. The pick cost inherits the Cost column's unit or the transitions' unit (mismatched units fail with `#UNIT!`), and Budget can spend from transitions alone.
+- **LAMBDA parameter bindings ([[C50]] lambdaBindsByName, `matrix::wired_lambda`):** Formulas bind item columns by name, `last_<column>`, `group_<column>`, `wait` (steps since opening), `step`, and `used` (budget spent this step). Unrecognized parameters fail with `#VALUE!`. **Allowed** returns `TRUE`/`FALSE` (non-zero numbers are true, blanks are false, unwired allows every item). Non-numeric/non-boolean returns fail with `#VALUE!` naming the row, and formula errors become the card's output.
+- **Step loop and turn order:**
+  - Starting from the earliest item's opening step, the loop runs for **Step count** steps (or until all items are picked; exceeding 100,000 steps fails with `#DOMAIN!`). At each step, newly opened items join their queues, and **Step start: Back at its start** (`stepStart`) resets `last_` to each group's Start row.
+  - Picks continue until no group can pick. Under **Turn order: Each group in turn** (`turns: rotate`), groups take one pick per round in order; under **Best match, any group** (`best`), every pick selects the best-keyed `(group, item)` pair across all groups (ties go to the earlier group).
+  - A group picks its best-ordered allowed item from its own queue or the shared pool that fits within **Picks per step** and **Budget per step** (`used + cost ≤ budget`). A group's first pick of a step always fits so oversized items cannot deadlock, and the card surfaces **Over budget** with the count of solo over-budget picks. Setting Budget without a Cost column, Cost formula, or Transitions fails with `#VALUE!`; leaving both Picks per step and Budget unset allows one pick per group per step. When the best item does not fit, **Oversize items: Stop** (`mode: stop`) ends the group's step, while **Skip it** (`skip`) tries the next item (first-fit packing).
+- **Outputs:** **Picks** returns picked items in pick order with their original columns plus `Picked` (step), `Wait`, `Cost`, and `Used Before` (updating or adding the group column for pooled items and replacing colliding column names). **Left** returns unpicked items in input order. **Total** sums every pick's `Cost`.
+- **Heuristics and card face:** Standard examples implement earliest due date (Jackson's rule), shortest processing time, first-fit decreasing (Dósa 2007, at most 11/9 OPT + 6/9 bins), and nearest-neighbor routing; Graham's list scheduling corresponds to **Best match, any group** ordered by `used`. Settings live in the rules popup ([[config-popups]]) so the card face stays compact: tables (Items, Groups, Transitions), three collapsible socket sections (**Formulas**, **Numbers**, **Columns**, opening automatically when wired/set and keeping wired sockets live on captions), the accent **Edit Rules** button (`CardOpenButton`), a pipeline-stepper summary of active rules (e.g., `"Next: cheapest first"`, `"Next: largest Severity first, then by formula"`, `"Cost: Hours + transitions"`, `"Groups: by Machine, in turn"`, `"Steps: all at once"`, `"Per step: within Budget, skip what won't fit"`, showing `"wired"` for cabled columns), and outputs. Local Search follows the same face layout with Plan, Cost/Penalty/Allowed if formulas, Rounds, Cost/Group column sockets, and Cost/Groups/Ends/Search summaries. Optimization cards head their controls consistently: Solver (**Goal**: Maximize | Minimize, **Column total**, **Formula total**, **Balancing column**, and **Limits**), Assignment (**Goal**), Shortest Path (**Each link** and **Route**), Pareto Front (**Columns**: **Lower-is-better**, **Higher-is-better**), and Staffing (**Work** and **Target**). Each setting label is a noun phrase while its choices carry verbs (DESIGN.md § Voice, such as **Oversize items**: Stop, Skip it).
+- **Tests:** `queue.test.ts` covers list ordering, budget and both oversize modes, Start rows, Allowed with `group_`, shared items, both turn modes, error refusals, and persistence.
 
 ### The rules popups
 
-Greedy Queue and Local Search edit their settings in a rules popup, the kit and the card-face contract being [[config-popups]]. Greedy Queue's popup asks: **Next item** (Order: Smallest first | Largest first | Cheapest first; Order column, dimmed under Cheapest first), **Cost of an item** (Cost column; under Transitions: Direction, Unlisted pairs, Name column, Value column, dimmed without a Transitions table wired), **Groups** (Group column; Turn order), **Steps** (Opening step; Step start, dimmed without Groups wired) and **Budget per step** (Oversize items, dimmed without a Budget). Local Search's: **Cost of an item** (as Greedy Queue's), **Groups** (Group column; Item moves; Group end) and **Search** (Search effort: Quick | Thorough). Store: `queueRulesStore.ts`; popup: `QueueRulesPopup.tsx`.
+Greedy Queue and Local Search configure their settings through dedicated rules popups following [[config-popups]] (store: `queueRulesStore.ts`; component: `QueueRulesPopup.tsx`):
+
+- **Greedy Queue popup:** The Greedy Queue popup presents **Next item** (Order: Smallest first | Largest first | Cheapest first; Order column, dimmed under Cheapest first), **Cost of an item** (Cost column; Transitions Direction, Unlisted pairs, Name column, and Value column, dimmed without a wired Transitions Frame), **Groups** (Group column; Turn order), **Steps** (Opening step; Step start, dimmed without Groups), and **Budget per step** (Oversize items, dimmed without a Budget).
+- **Local Search popup:** The Local Search popup presents **Cost of an item** (matching Greedy Queue), **Groups** (Group column; Item moves; Group end), and **Search** (Search effort: Quick | Thorough).
 
 ### Local Search
 
-`local_search` (`nodes/improve.rs`) is the improvement half of a run-optimization model, Greedy Queue being the construction half: the standard two-phase recipe of routing and scheduling solvers (OR-Tools' first solution strategy, then local search operators). It takes a plan and makes the textbook neighborhood moves while one lowers the plan's total. As with Greedy Queue, the rule is LAMBDA cards in the graph; the card runs only the moves, which a graph of table cards can't do in useful time.
+`local_search` (`nodes/improve.rs`) implements the improvement phase paired with Greedy Queue's construction phase (mirroring OR-Tools' first-solution + local-search architecture). Given a plan and LAMBDA rules in the graph, it applies classic neighborhood moves while lowering the total objective.
 
-- **Items** is a plan: a row per item, each group's items in row order, as Greedy Queue's Picks come. **Group column** (Behavior: one group) says whose; a column the items lack is `#REF!`, and Start without it too. **Groups** come from Start's rows, then each new name among the items (compared ignoring case); a Start group with no items can take some.
-- **The walk.** Each group's sequence is walked in order. An item's cost is its **Cost** column (a picker; blank 0) plus the **Cost formula**, a LAMBDA over the item's columns, `last_<column>` (the item before, or before the first, the group's Start row where Start has a column of that name, else blank), `group_<column>`, `before` (the group's cost so far) and `position` (1 first); it can't read `at` (`#VALUE!`). `at` is before plus this cost, so a Cost column of hours and a Cost formula of `MAX(0, ready - before)` model release times. **Penalty** is a LAMBDA over the same names and `at`, added to the total and not to `at` (tardiness: `MAX(0, at - due)`). **Allowed if** answers TRUE or FALSE over the same names; an item it refuses counts against the plan. With **Group end: Back at its start** (`ends: return`) a group with a Start row adds one more Cost, its Start row read as the item after its last. **Transitions** reads as Greedy Queue's: each item's transition from the one before (or from Start) joins its cost, and with Back at its start the one home too. The trip home counts in Total and shows on each group's last item as **Back Home** (a column only with Back at its start), so the plan's Cost column and Back Home add up to Total. Unwired, Cost and Penalty are 0 and every place is allowed; a value that isn't a number is `#VALUE!` naming the row.
-- **The objective** is lexicographic: fewer refusals first, then the lower total (Σ Cost + Σ Penalty), a move needing to win by more than rounding (1e-9 of the starting total). Infeasibility first is the usual way to repair a plan that breaks a constraint without a separate repair phase.
-- **The moves** (Lin 1965; Or 1976; Croes 1958 for 2-opt): **move** (relocate; with **move 2 together** and **move 3 together**, Or-opt's runs of neighbors kept in order) an item to any place in its group or, with **Item moves: Move between groups** (`reach: across`, the default; **Stay in their group** is `within`), another group's; **swap** it with another item, in any group under `across`; **flip** (2-opt) the run from it through a later item of its group. A pass takes each item in turn, group by group, and makes the best of its moves that lowers the plan, then looks at the item now in that place; an item that finds no move is passed over until a link beside it changes (don't-look bits, Bentley 1992); passes repeat until one changes nothing, or **Rounds** of them (`passes`; 0 scores the plan as it is). A search runs at most 1,000 passes and 20 million item evaluations, then stops with its plan so far and a "time limit" row; the limit is counted work, so every machine answers the same.
-- **Scoring a move.** When no formula reads `before`, `at` or `position`, each item's figures depend only on the item before it, so a move is scored by the links it breaks and makes, a flip's reversed run kept as a running sum as it grows (O(1) a move); each formula's answer for an item, its last and its group is kept. Otherwise each changed sequence is walked from its first changed position, the walk up to there kept per position. Both give the same plan (`localSearch.test.ts`).
-- **Out:** Plan, each group's items in order, groups in order, with the group column set and `Position`, `Cost`, `So Far` (the formulas' `at`), `Penalty` and `Allowed` after the items' own columns (replacing any of those names). Total. Changes: a row per change from the plan as it came (`Change` 0, `Kind` start), with `Kind` (move, move 2 together, move 3 together, swap, flip, time limit), `Total` and `Not Allowed`.
-
-**Search** (`stuck`) says how hard to look. **Quick** (`stop`) ends at the first plan no move improves. **Thorough** (`look`) then runs guided local search (Voudouris & Tsang 1999; OR-Tools' recommended metaheuristic for routing): at each dead end it marks the plan's links whose cost is highest for the marks they already carry, a mark adding 0.1 of the average link's cost to the total the moves see, re-wakes the items at their ends and searches on; after each dead end the plan is scored without marks and kept if it is the best yet (a "kept looking" row). It looks for at most ten times the work the Quick search took (a floor of 200,000 for a quick one) and the passes Rounds allows, so it is never worse than Quick and its extra time is bounded: 100 random stops 7,808 to 7,612 km, 250 stops 12,375 to 12,164 km, at about 0.1 s and 1.2 s more.
-
-**Speed.** Each formula call builds only the names its LAMBDA reads (`Body::call_by`). A formula reading `before`, `at` or `position` keeps its answers by the item, the item before, the group and the place in the walk (up to 400,000 kept), since the same item after the same one at the same cost so far recurs as moves are tried; and a changed sequence's walk stops where it is back where the old walk was (past the change, the same item after the same one at the same cost so far), adding on the old walk's rest.
-
-
-Tests: `localSearch.test.ts` (a route uncrossed, the round trip, jobs moved between machines by a lateness penalty with a release time, refusals put first, improving Greedy Queue's route, links and walks agreeing, the refusals, the save).
+- **Inputs and sequence walk:**
+  - **Items** is an ordered plan Frame (such as Greedy Queue's Picks). **Group column** (Behavior: one group) partitions rows by group (missing column on Items or Start fails with `#REF!`); groups register from Start's rows followed by new item group names (case-insensitive), allowing empty Start groups to receive items.
+  - Each group's sequence is walked in order. Each item's cost equals its **Cost** column (`0` if blank) plus **Cost formula** (binding item columns, `last_<column>` from the previous item or Start row, `group_<column>`, `before` as cumulative group cost, and 1-based `position`; reading `at` in Cost formula fails with `#VALUE!`). `at` equals `before + cost` (modeling release times via `MAX(0, ready - before)`). **Penalty** binds the same variables plus `at` and adds to the objective without advancing `at` (such as tardiness `MAX(0, at - due)`). **Allowed if** returns `TRUE`/`FALSE` over the same variables, counting refusals against the plan.
+  - With **Group end: Back at its start** (`ends: return`), every group with a Start row adds a return leg back to its Start row, included in **Total** and reported on each group's last item in the **Back Home** column so `Cost` plus `Back Home` equals `Total`. **Transitions** works identically to Greedy Queue (including the return leg under `ends: return`). Unwired Cost and Penalty default to `0`, unwired Allowed allows every position, and non-numeric outputs fail with `#VALUE!` naming the row.
+- **Objective and neighborhood moves:**
+  - The objective is lexicographic: minimize constraint refusals first (repairing infeasible plans automatically), then minimize `Σ Cost + Σ Penalty`, requiring improvement exceeding `1e-9` of the starting total to avoid floating-point noise.
+  - Neighborhood moves (Lin 1965; Or 1976; Croes 1958 for 2-opt) include **move** (relocate 1 item, plus **move 2 together** and **move 3 together** for Or-opt chains), **swap** two items, and **flip** (2-opt segment reversal within a group). Under **Item moves: Move between groups** (`reach: across`, default), moves and swaps span all groups; under **Stay in their group** (`within`), they stay inside each group.
+  - Passes sweep items group by group, taking each item's best improving move and skipping quiescent items via don't-look bits (Bentley 1992) until an adjacent link changes. Search stops at a local optimum, after **Rounds** (`passes`; `0` evaluates the input plan without moving), or at a deterministic work cap of 1,000 passes / 20 million item evaluations (recording a `"time limit"` row).
+- **Search effort (`stuck`):** **Quick** (`stop`) halts at the first local optimum. **Thorough** (`look`) adds guided local search (Voudouris & Tsang 1999): at each local optimum, it penalizes links with the highest cost-to-penalty ratio (each mark adds `0.1 × mean link cost` to the guided objective), reactivates endpoint items, continues searching, and scores each new optimum unpenalized (logging `"kept looking"` when a new best is found). Thorough search budgets up to 10× Quick's work (floor 200,000 evaluations) within `passes`, ensuring it is never worse than Quick while bounding runtime (for example, 100 random stops improve from 7,808 to 7,612 km in ~0.1 s extra, and 250 stops from 12,375 to 12,164 km in ~1.2 s extra).
+- **Fast move evaluation:** Each LAMBDA call builds only the variable bindings it reads (`Body::call_by`). When no formula reads `before`, `at`, or `position`, move scoring evaluates only broken/created links in O(1) using cached item/pair/group evaluations and running sums for 2-opt flips. When prefix-dependent variables are read, changed sequences walk from the first modified position, memoizing up to 400,000 `(item, prev, group, cost-so-far)` evaluations and short-circuiting whenever the walk rejoins the previous walk's state. Both paths produce identical plans.
+- **Outputs:** **Plan** returns ordered groups and items with updated group column plus `Position`, `Cost`, `So Far` (`at`), `Penalty`, and `Allowed` (replacing colliding names). **Total** returns the final objective. **Changes** logs each improvement starting from `Change` `0` (`Kind` `start`) with `Kind` (`move`, `move 2 together`, `move 3 together`, `swap`, `flip`, `time limit`), `Total`, and `Not Allowed`.
+- **Tests:** `localSearch.test.ts` covers route uncrossing, round trips, machine-job tardiness with release times, refusal-first repair, improving Greedy Queue routes, fast-link vs. full-walk equivalence, error refusals, and persistence.
 
 ### Solver
 
-`solver` (`nodes/solver.rs`) is Excel's Solver (Simplex LP) as a card: the amounts of each option that maximize or minimize a goal within limits. Its engine is `crate::lp`: a dense two-phase simplex (Dantzig's rule, Bland's after 50 degenerate pivots so it can't cycle) with each row's dual value, and depth-first branch and bound on the most fractional whole-number option, the branch nearer the relaxation's value first, pruned by the relaxation's bound, at most 20,000 sub-problems.
+`solver` (`nodes/solver.rs`) brings Excel's Simplex LP (plus MIP, separable piecewise-linear, and trust-region nonlinear optimization) to a single card. Its core engine `crate::lp` runs dense two-phase simplex (Dantzig's rule switching to Bland's rule after 50 degenerate pivots to prevent cycling) with dual values and depth-first branch-and-bound on the most fractional integer variable (preferring the branch nearer the LP relaxation, capped at 20,000 sub-problems).
 
-- **Options** is a frame, a row per decision. **Goal** (a column picker; Behavior: the amounts if no formula) is the column whose total, each option's number times its amount, is made as large (**Maximize**, `goal: max`) or as small (**Minimize**) as possible. Columns read by name: **Min** (blank 0, Excel's non-negative default), **Max** (blank, no limit), **Whole** (TRUE, 1 or yes: a whole amount).
-- **Limits** are the card's own, saved as `limitList` (`{ measure?, of, by?, where?, is?, sign, limit, limitColumn? }`, `sign` one of `le`, `ge`, `eq`) and edited in the **Limits popup** ([[config-popups]]; `SolverLimitsPopup.tsx`, opened by the card's **Edit Limits** button (`CardOpenButton`) in its Limits section; limits are the problem's statement, so they get their own editor, as PIVOTBY's fields do, rather than a table whose headers must be keyed exactly). Each limit is a sentence: [measure] [an Options column, or **Amount**: the amounts themselves] **must be** [**at most** / **at least** / **exactly**] [a number, or with For each or Each **its** [column]], with two optional conditions, each a line opened from the limit's **Add Condition** menu ("Only where a column is a value", "Once for each value of a column"): **only where** [a column] **is** [a value] and **for each** [a column] (read as SUMIFS reads a criterion: numbers by value, text ignoring case). The measures, each kept an exact LP or whole-number program:
-  - **Total** (`total`, the default): Σ column × amount.
-  - **Average** (`average`): the column's average weighted by the amounts, Σ c·x ÷ Σ x, held as Σ (c − bound)·x against 0, so it stays linear (a blend's fat, a fleet's mileage). Needs a column.
-  - **Share of** (`share`): the counted options' part of a total. With Only where, the counted options' share of their group (of all options without For each); without it, each group's share of the whole. Needs one or the other. Its number is a fraction, typed and shown as a percent ("30%").
-  - **Number used** (`used`): how many counted options get any amount. Each counted option gets a whole-number switch: its amount is at most its reach (its Max, else the most the plain limits allow with every Min If Used option's Min at 0, an LP each; none is `#SOLVE!` "Nothing limits … give it a Max") times the switch, and at least a sliver, 1e-6 (1 for a Whole option), times it. A switch counts as whole only when its distance from 0 or 1 times its reach is under 1e-7 (`lp::solve_scaled`), so a switch at 1e-7 can't pass for off while a reach of ten million lets 1 through. An option a switch counts, and an option an average or share counts, may not have a Min below 0 (`#VALUE!` naming it), and a share's column may not be negative: each is held as a sum against 0, whose sense holds only while what it divides by can't go below 0. Leaving Each for a measure without For each drops a number read from a column, so no hidden column holds the limit.
-  - **Each option's** (`each`): column × amount for every counted option on its own, a row each, labeled "Amount of Chair" by the option's first text cell.
-  - **For each** (`by`) repeats the limit per value of a column, in first-seen order, a blank its own group ("Total Amount for From A"): supply and demand of a transport plan from a long From/To table. A limit's number may be **its** column (`limitColumn`), read across the group's (or the option's) rows; blanks are skipped, and two values that differ are `#VALUE!` "Limit N: Supply differs within From A, so it can't be one limit". The number commits on Enter or blur, commas allowed; blank saves none, which is `#VALUE!` "Limit N has no number". Every edit saves and recalculates at once. **Add limit** starts a Total of the first column no limit measures yet, at most. A measure that can't stand alone opens what it needs: picking Average with Amount picks the first number column, and picking Share with neither condition opens Only where.
-- **Balancing column** (`balance`, a column picker; Behavior: none) evens the goal out over a column's groups instead of adding it up: minimizing makes the largest group's goal total as small as it can be, maximizing the smallest as large (machine loads, crew hours). A free variable t, split as t⁺ − t⁻, with a row per group; Best is t. It reads the goal column alone, so with a goal formula wired it is ignored, and the card moves its row under a plain caption, "Not used by a goal formula", as Chart Builder does for the options its chart ignores (author 2026-11-18: a row that hides when a cable lands isn't the house style). Shadow prices are blank with it.
-- **Min If Used**, an Options column: an option either gets 0 or at least that much (a minimum order), by the same switch as Number used; its Min is then 0.
-
-- **Formula total** (`goalFormula`, a wired LAMBDA) is Excel Solver's goal cell that is a formula of the decision cells, on one card (author 2026-11-18: "most of that on a single card vs composite"). It runs per option, reading the option's columns by name and its `amount`, and the goal is its answers added up, plus the goal column's total when one is set too (with a formula, an unset goal column counts 0, not the amounts). It is separable programming (Dantzig 1960; `curved`): each option's range is its Min to its Max, or to the most the limits let it reach (an LP per unbounded option; none at all is `#SOLVE!` "Nothing limits option row N: give it a Max or a limit"); the formula is read at 17 points across it (every whole number when a Whole option's range is at most 32), each piece between two points becomes a variable carrying that stretch of the amount at the piece's slope, and the LP or branch and bound solves that. Where every option's slopes fall (rise, minimizing: diminishing returns, a rising cost) the LP fills the pieces in order by itself and the answer is **Optimal**. Elsewhere (a setup cost, a bulk discount, a formula that rises and falls) a whole-number switch sits at each kink only, the k where piece k+1 pays better than piece k: on, piece k is full; off, every piece after k is empty (gating only k+1 would let the plan skip past the kink to a later, better-paying piece). Between kinks the slopes fall, so the LP fills those pieces in order unprompted. A setup fee is then one switch, not one per piece (a switch per piece took 20,000 branches and 29 s to stop short on three suppliers). Branch and bound picks them, and the status reads "Best found: the goal formula rises and falls, so it was searched in steps". Thirteen more rounds each read five points around the last answer at half the spacing of the round before, so an answer between grid points is found to within about 1/260,000 of the range (60.0002 where 60 is exact over a range of 100); the coarse points stay every round, so a far-off better region stays in view. Best is the formula read at the final amounts, not its line. Limits stay linear. The size check counts what the engine builds: the rows, and a row for each piece, switch and option with an upper bound, so a thousand options is `#DOMAIN!` "Too large for the Solver with a goal formula", not a stopped engine.
-- **The plan's totals in the goal formula** (author 2026-11-18: "would you want to add a GRG nonlinear too?"): the formula may also read `total_amount` (Σ amounts) and `total_<column>` (Σ column × amount, text and blanks 0), so an option's worth can depend on the whole plan (a price that falls as total output rises, a cost shared across the order). A formula that reads any total is no longer separable, so it goes to `search`: sequential linear programming in a trust region (Griffith & Stewart 1961), Excel GRG's role by another method, named as what it is. From a plan meeting every limit, the goal's slope in each amount (central differences, a step of a millionth of the option's range, one-sided at a bound so a formula is never read past its range: `SQRT(amount)` from 0) is maximized by the LP inside a box around the plan, a quarter of each range at first; an improving step is taken and the box doubles (at most the whole range), otherwise it quarters, until it is under a ten-millionth of the ranges or 200 steps. It runs from six starting plans (the LP's best for the goal column, then five corners the limits allow in fixed pseudo-random directions, xorshift-seeded, so a graph gives the same answer every time) and keeps the best, with the status "Best found: the best of 6 searches from different starting plans, each to a plan no small change improves": each a local best, none proven best overall. Whole options and switches stay whole in each step's LP. A formula with jumps (an IF on a total) can stop at the jump, as GRG does. Shadow prices are blank. 30 options solve in about 150 ms. A formula's answer must be a number (a list adds up, a blank is 0, a quantity counts as the number it shows); anything else is `#VALUE!` naming the row. The tableau check counts the pieces and switches, so a formula is for tens of options, not thousands.
-- **Out:** Plan, the Options with **Amount** after; **Best**, the goal's total; Limits, a row per built limit (**Limit**, its words: "Average Fat where Blend is House"; **Must Be**; **Bound**) with **Used** (an average or share as the ratio, Number used as a count), **Slack** (room left, 0 on =) and **Shadow Price** (the Best's change for one more unit of the Limit; blank when whole numbers are involved, where it has no meaning, and for an average, a share or a count, whose row isn't its bound times a constant). Values within 1e-9 of 0 read 0. The card shows a status only when it isn't Optimal: "Best found: stopped after 20000 branches".
-- **Refusals:** a column Options lacks is `#REF!` naming the limit; a limit with no number, or a coefficient that isn't one, is `#VALUE!` naming it; no plan within every limit is `#SOLVE!` "No plan meets every limit"; a goal that grows without end is `#SOLVE!` saying a limit is missing; more than 5,000 options or 2,000 limits, or a tableau (a row per limit and per Max-bounded option, a column per option and per row) of more than 25 million cells, is `#DOMAIN!`. A 40 × 40 transport plan (1,600 options, 80 limits) solves in well under a second.
-
-Tests: `lp.rs` (Wyndor's mix and its duals, a diet at least cost, equalities and bounds, infeasible and unbounded, a knapsack by branch and bound; 300 random whole-number programs against every integer point, 300 random programs against their duals, which must be feasible and meet the best total, and 200 assignments against every permutation); `solver.test.ts` (the mix with slack and shadow prices, a transport plan counting only where, a project set with Whole and Max, a goal formula's diminishing returns against the exact split, a setup cost and a bulk discount, the range refusal, a weighted average and a share, a transport plan for each From and To from its columns, Number used, Each option's against its own column, six jobs balanced across two machines, Min If Used, the review's five (a switch with a large reach, a Min If Used option's Min in another's reach, a negative Min under a count or an average, a formula read past its range, a formula too large), the refusals, the save).
+- **Options and linear goal:** **Options** is a Frame with one row per decision variable. **Goal** (Behavior: sum of amounts if no formula) names the column whose weighted sum (`Σ column × amount`) is maximized (**Maximize**, `goal: max`) or minimized (**Minimize**). Built-in option columns are **Min** (blank defaults to `0`), **Max** (blank means unbounded), **Whole** (`TRUE`, `1`, or `yes` constrains the amount to integers), and **Min If Used** (semi-continuous lower bound enforced with a binary switch, setting `Min` to `0`).
+- **Limits (`limitList` and `SolverLimitsPopup.tsx`):** Limits are stored as `{ measure?, of, by?, where?, is?, sign, limit, limitColumn? }` (`sign` in `le`, `ge`, `eq`) and edited via the **Edit Limits** button (`CardOpenButton`, [[config-popups]]). Each limit is written as a structured sentence: `[measure] [Options column or Amount] must be [at most / at least / exactly] [number or its column]`, with optional **Add Condition** clauses (`"Only where a column is a value"` and `"Once for each value of a column"`, matching values like SUMIFS: numbers numerically, text case-insensitively):
+  - **Total (`total`, default):** This measure constrains `Σ column × amount`.
+  - **Average (`average`, requires a column):** This measure constrains the weighted average `Σ c·x ÷ Σ x` linearly as `Σ (c − bound)·x` against `0`.
+  - **Share of (`share`, requires Only where or For each):** This measure constrains a subset's or group's share of its parent total (fraction entered/displayed as percent like `"30%"`); columns cannot be negative so the linearized inequality preserves direction.
+  - **Number used (`used`):** This measure constrains the count of positive-amount options using a binary switch per option (`sliver × switch ≤ amount ≤ reach × switch`, where `sliver` is `1` for Whole options or `1e-6` otherwise, and `reach` is `Max` or the LP maximum with every Min If Used option's Min at `0`, failing with `#SOLVE!` `"Nothing limits … give it a Max"` if unbounded). `lp::solve_scaled` requires `|switch − round(switch)| × reach < 1e-7` so huge reaches cannot leak non-zero amounts through near-zero switches. Options counted by `used`, `average`, or `share` cannot have negative `Min` (`#VALUE!` naming the option). Switching away from `each` without `by` clears any column-sourced bound.
+  - **Each option's (`each`):** This measure emits one row per counted option (`column × amount`), labeled `"Amount of Chair"` from the option's first text cell.
+  - **For each (`by`):** This clause repeats the limit per distinct value of `by` in first-seen order (blank as its own group, e.g., `"Total Amount for From A"`). Bounds can reference a column (`limitColumn`, skipping blanks and failing with `#VALUE!` `"Limit N: Supply differs within From A, so it can't be one limit"` if values disagree within a group). Numeric bounds commit on Enter/blur (commas allowed; blank fails with `#VALUE!` `"Limit N has no number"`), saving and recalculating immediately. **Add limit** initializes a Total on the first unconstrained column, and measures that require columns or conditions auto-populate them.
+- **Balancing column (`balance`):** When set (Behavior: none), Solver minimax/maximin balances the goal column across `balance` groups (minimizing the maximum group total or maximizing the minimum group total via free variable `t = t⁺ − t⁻` with `Best = t`). Balancing applies only to the linear goal column; when a goal formula is wired, it is ignored and its row moves beneath `"Not used by a goal formula"`. Shadow prices are blank under balancing.
+- **Separable goal formula (`goalFormula`, `curved`):** A wired LAMBDA evaluates per option using the option's columns and `amount`, summing across options plus any configured goal column (an unset goal column contributes `0` when a formula is wired). Using separable programming (Dantzig 1960), each option's range `[Min, Max]` (or LP-derived upper bound; unbounded fails with `#SOLVE!` `"Nothing limits option row N: give it a Max or a limit"`) is sampled at 17 points (every integer if Whole with range ≤ 32) into piecewise-linear variables:
+  - For concave-maximizing / convex-minimizing curves, the LP fills pieces in order automatically and reports **Optimal**.
+  - For non-convex kinks (setup costs, bulk discounts, rising-and-falling curves), binary switches are added only at kinks where piece `k+1` beats piece `k` (switch on forces piece `k` full; switch off zeros all pieces after `k`), solved by branch-and-bound with status `"Best found: the goal formula rises and falls, so it was searched in steps"`.
+  - Thirteen refinement rounds sample 5 points around the previous solution at half the prior spacing (retaining coarse points so distant regions stay visible), reaching ~1/260,000 precision (`60.0002` for exact `60` on `[0, 100]`). **Best** reports the exact formula value at the final amounts, limits stay linear, and the size guard counts pieces, switches, and bounded options upfront (failing with `#DOMAIN!` `"Too large for the Solver with a goal formula"`).
+- **Coupled nonlinear goal formula (`search`):** When `goalFormula` reads plan totals (`total_amount` for `Σ amounts`, or `total_<column>` for `Σ column × amount` with text and blanks as `0`), the problem is non-separable and runs sequential linear programming in a trust region (Griffith & Stewart 1961), filling Excel GRG's role:
+  - Starting from a feasible plan, central-difference gradients (step `1e-6 × range`, one-sided at bounds so formulas like `SQRT(amount)` never evaluate outside `[Min, Max]`) are optimized by LP inside a trust box starting at 25% of each range (doubling up to full range on improvement, quartering on rejection, stopping under `1e-7` of range or 200 steps). Whole variables and switches stay integer inside every step's LP.
+  - Solver runs 6 deterministic starts (the linear LP optimum plus 5 xorshift-seeded feasible corners) and returns the best local optimum with status `"Best found: the best of 6 searches from different starting plans, each to a plan no small change improves"`. Discontinuous jumps (like `IF` on a total) can halt at the jump, shadow prices are blank, 30 options solve in ~150 ms, and formula returns must evaluate to numbers (lists sum, blanks count as `0`, quantities use display magnitude; anything else fails with `#VALUE!` naming the row).
+- **Outputs and limits:** **Plan** appends **Amount** to Options; **Best** holds the objective total; **Limits** lists each built constraint (**Limit**, e.g., `"Average Fat where Blend is House"`, **Must Be**, **Bound**, **Used**, **Slack** with `0` on `=`, and **Shadow Price**, blank when integer variables, averages, shares, or counts apply). Magnitudes within `1e-9` of `0` snap to `0`. Non-optimal runs display their status (such as `"Best found: stopped after 20000 branches"`). Missing columns fail with `#REF!`, invalid numbers/coefficients fail with `#VALUE!`, infeasible or unbounded models fail with `#SOLVE!` (`"No plan meets every limit"` or missing-limit notice), and models exceeding 5,000 options, 2,000 limits, or a 25M-cell tableau fail with `#DOMAIN!` (a 40×40 transport plan with 1,600 options and 80 limits solves well under a second).
+- **Tests:** `lp.rs` tests Wyndor's mix/duals, diet, equalities/bounds, infeasible/unbounded cases, branch-and-bound knapsack, 300 random MIPs vs. brute force, 300 random LPs vs. duals, and 200 assignments vs. all permutations; `solver.test.ts` covers all linear/MIP/separable/coupled features, limits, balancing, Min If Used, edge-case regressions, error refusals, and persistence.
 
 ### Assignment
 
-`assignment` (`nodes/solver.rs`) pairs each row of a cost grid with at most one column, each column with at most one row, for the least total (**Least total**, `goal: min`) or the greatest (**Greatest total**, `max`). Exact, by the Hungarian method with potentials (Kuhn 1955, Munkres 1957; `lp::assign`, O(rows² × columns)), on the grid or its transpose so the shorter side is assigned.
+`assignment` (`nodes/solver.rs`) solves optimal 1-to-1 matching on a cost grid for **Least total** (`goal: min`) or **Greatest total** (`max`) using the exact Hungarian algorithm with potentials (Kuhn 1955; Munkres 1957; `lp::assign`, O(`rows² × columns`)), transposing automatically so the shorter side is assigned.
 
-- **Costs** is a frame: the first column names the rows when it holds text; every column holding a number is a job. A blank cell is a pair that can't be made: priced above any plan, it is taken only where nothing else fits, and then left unassigned. A cell that is neither a number nor blank is `#VALUE!` naming it.
-- **Out:** Pairs, a row per input row (the name column, **Assigned**, the job's column name or blank, and **Cost**), and **Total**, the assigned cells added up. More rows than jobs leaves the extra rows blank.
+- **Costs input:** The first column names rows when it holds text, and every numeric column represents a job. Blank cells denote forbidden pairs (priced above any valid plan so they are left unassigned unless forced, then cleared); non-numeric non-blank cells fail with `#VALUE!` naming the cell.
+- **Outputs:** **Pairs** returns one row per input row (name column, **Assigned** job header or blank, and **Cost**), leaving excess rows blank when rows outnumber jobs; **Total** sums assigned costs.
 
 ### Shortest Path
 
-`shortest_path` (`nodes/solver.rs`) is Dijkstra's algorithm over a table of links. **Links** needs columns named **From** and **To** (rows with either blank are skipped); **Cost** is a column picker (Behavior: 1 a link, so a path counts its links), a cost below 0 or not a number being `#VALUE!`. Each link goes **Both ways** (`direction: both`) or **From → To only** (`one`). Places match ignoring case; the first spelling names one.
+`shortest_path` (`nodes/solver.rs`) runs Dijkstra's algorithm over a **Links** Frame containing **From** and **To** columns (rows with either blank are skipped) and an optional **Cost** column picker (Behavior: `1` per link to count hops; negative or non-numeric costs fail with `#VALUE!`). Links traverse **Both ways** (`direction: both`) or **From → To only** (`one`), and place names match case-insensitively while preserving first-seen spelling.
 
-- **From** names the start (empty: no answer yet); a place no link names is `#REF!`. With **To**, Path is the way step by step (**Step** from 0, **Place**, **Leg**, **So Far**) and **Total** its cost; no way there is `#SOLVE!`. With To empty (Behavior: every place), Path is every place reached, nearest first (**Place**, **Distance**, **Route**, the way there written out, "Depot → Downtown → Sequoyah"; author 2026-11-18: a column of the place before, Via, didn't say via what), and **Total** every distance added up, the figure that compares one start, a depot or a hub, with another. A tie keeps the first way found.
+- **Single-target vs. all-destinations mode:** **From** names the origin (empty outputs blank; unknown place fails with `#REF!`). When **To** is set, **Path** lists the route step by step (**Step** from `0`, **Place**, **Leg**, **So Far**) and **Total** gives total cost (`#SOLVE!` if unreachable). When **To** is empty (Behavior: every place), **Path** lists every reachable place nearest first (**Place**, **Distance**, **Route** written out like `"Depot → Downtown → Sequoyah"`) and **Total** sums all distances to compare hub candidates. Ties keep the first path found.
 
 ### Pareto Front
 
-`pareto` (`nodes/solver.rs`) keeps the options no other option beats: at least as good on every measure and better on one. **Lower-is-better columns** and **Higher-is-better columns** are column lists (comma-separated, read with `Call::csv_text`, or wired lists); with neither, no answer. A measure cell that isn't a number is `#VALUE!` naming the row; a column Options lacks, `#REF!`. **Out:** Front, the options on it in input order; All, every option with **On Front** and **Beaten By** (how many options beat it). O(options² × measures), at most 5,000 options.
+`pareto` (`nodes/solver.rs`) filters options to the non-dominated Pareto front—options that no other option beats on one measure while matching or beating on all others—in O(`options² × measures`) up to 5,000 options.
 
-Tests: `networks.test.ts` (least and greatest assignment, blank pairs and extra rows; a path both ways and one way, link counting, every place's distance, the refusals, the save; a front over two measures and with one turned to higher is better).
+- **Inputs and outputs:** **Lower-is-better columns** and **Higher-is-better columns** accept comma-separated lists (`Call::csv_text`) or wired lists (both empty outputs blank). Missing columns fail with `#REF!`, and non-numeric measure cells fail with `#VALUE!` naming the row. **Front** returns non-dominated options in input order; **All** returns every option with **On Front** and **Beaten By** (dominating count).
+- **Tests:** `networks.test.ts` covers Assignment, Shortest Path (both/one-way, hop counts, all-destinations, refusals, persistence), and Pareto Front.
 
 ### Staffing (Erlang C)
 
-`staffing` (`nodes/solver.rs`) is the M/M/c queue (Erlang 1917): jobs arrive at random at **Arrival rate** (per hour) and each takes a random time averaging **Job time** (minutes) (both required; empty, no answer; 0 or below, `#DOMAIN!`). The load is arrivals × minutes / 60 servers' worth of work; c servers keep up only above it. Erlang B by its recursion, then C = cB / (c − load(1 − B)), stable where the factorial form overflows. For each c from the fewest that keep up: **Busy** (load / c), **Chance to Wait** (Erlang C), **Mean Wait** (C × minutes / (c − load), in minutes) and **In Time** (1 − C·e^(−(c − load) × target / minutes)), with each row's **Staff** count, the table being **Staff levels**. Busy, Chance to Wait and In Time carry a percent display format (one decimal) and Mean Wait a one-decimal one, so 0.84 reads 84.0%; the numbers stay whole. **Target wait** (minutes) (Fallback 0) and **On-time share** (Fallback 0.8, a fraction below 1, else `#DOMAIN!`) set **Staff needed**, the fewest meeting the share; times and rates may carry units ([[unit-flow#Optimization cards]]); the table runs three rows past it (at most 200 rows). A load above 10,000 servers is `#DOMAIN!`.
+`staffing` (`nodes/solver.rs`) models an M/M/c queue (Erlang 1917) from required inputs **Arrival rate** (per hour) and **Job time** (minutes)—empty outputs blank, non-positive values fail with `#DOMAIN!`, and inputs may carry compatible time/rate units ([[unit-flow#Optimization cards]]).
 
-Tests: `networks.test.ts` (100 calls an hour at 3 minutes, 80% within 20 seconds: 8 agents, and each row's service level against Erlang C computed directly).
+- **Calculation:** Offered load equals `arrivals × minutes / 60` servers (loads above 10,000 servers fail with `#DOMAIN!`). Starting from the fewest servers `c > load`, Erlang B computes recursively and Erlang C evaluates as `C = cB / (c − load(1 − B))` to avoid factorial overflow.
+- **Outputs:** **Target wait** (minutes, Fallback `0`) and **On-time share** (Fallback `0.8`, must be `< 1` else `#DOMAIN!`) determine **Staff needed**, the fewest servers meeting the target share. **Staff levels** tabulates rows up to 3 servers past Staff needed (capped at 200 rows) with **Staff**, **Busy** (`load / c`), **Chance to Wait** (`C`), **Mean Wait** (`C × minutes / (c − load)` in minutes), and **In Time** (`1 − C·e^(−(c − load) × target / minutes)`). **Busy**, **Chance to Wait**, and **In Time** carry a 1-decimal percent display format (`0.84` displays as `84.0%` while remaining fractional), and **Mean Wait** carries a 1-decimal numeric format.
+- **Tests:** `networks.test.ts` verifies 100 calls/hour at 3 minutes targeting 80% within 20 seconds (8 agents) and checks every row's service level against direct Erlang C computation.
 
 ### Group Cost Settle
 
-The Group Cost Settle card answers who pays whom in the fewest transfers, with no solver. Its kernels are the core's `planners.rs`, and both modes feed one greedy core, `min_transfers(balances)`:
+The Group Cost Settle node computes who pays whom in the fewest transfers using greedy kernels in `planners.rs` without a solver. Both modes feed `min_transfers(balances)`:
 
-1. Balances for the same name net first, so nobody ever pays themselves. Names compare ignoring case, and the first spelling names the person.
-2. Creditors (net above half a cent) and debtors are each sorted largest first with a stable sort, so ties keep input order and the result is deterministic.
-3. The biggest creditor takes from the biggest debtor until one of them is even, and every amount rounds to cents.
+1. Balances for the same person net first (names match case-insensitively, keeping first spelling) so nobody pays themselves.
+2. Creditors (net above half a cent) and debtors sort stably largest-first so ties preserve input order deterministically.
+3. The largest creditor repeatedly settles against the largest debtor until one reaches zero, rounding every transfer to cents.
 
-**Totals mode** (`settle_frame`, `planners.rs`).
-
-- Each row is a name, what they paid, and an optional `share` weight (1 is an equal share).
-- Weights apply when any row carries one (or when the card's `split` asks for them), and then a blank, negative or non-finite weight counts as 1; otherwise everyone owes an equal share.
-- A person's fair share is `paid total × weight / Σ weights`, their balance is `paid − share` (positive is owed, negative owes), and a non-finite paid amount counts as 0.
-
-**Ledger mode** (`settleLedger(expenses)`).
-
-- Each expense is an amount fronted by one or more payers and split equally among its beneficiaries. Payers and beneficiaries are independent name sets, and a null beneficiary list means the whole group, everyone named anywhere in the ledger.
-- Every named person is registered before any split is computed, so a whole-group split covers the full roster rather than only the people seen so far. The roster is in first-appearance order (payers before beneficiaries, row by row); duplicate names within one expense count once; an expense with no payers or no beneficiaries is skipped.
-- Each expense credits its payers an equal part of the amount and debits its beneficiaries an equal part; a negative amount (a refund) keeps its sign.
-- The per-person paid totals, fair shares and nets round to cents, and the nets feed `min_transfers`. Ledger mode is equal-split only.
-
-**Outputs.** `transfers` is From · To · Amount. `net` is Person · Paid · Owes · Owed · Net: Net is each person's fair share, their true cost; Owes is what they still owe the group (positive), Owed what comes back to them (negative), and Paid + Owes + Owed is Net.
-
-Tests: `settle.test.ts`: both modes' worked examples, share weights, cents, an empty group, the whole-group roster, names in any case, and a refund.
+- **Totals mode (`settle_frame` in `planners.rs`):** Each row provides a name, amount paid (non-finite treated as `0`), and optional `share` weight (`1` for equal share). Weights apply whenever any row supplies one or the card's `split` requests weighted shares (blank, negative, or non-finite weights default to `1`). Fair share equals `paid total × weight / Σ weights` and balance equals `paid − share` (positive is owed, negative owes).
+- **Ledger mode (`settleLedger(expenses)`):** Each expense specifies an amount fronted by one or more payers and split equally across its beneficiaries (`null` beneficiaries means the full group roster). The entire roster registers upfront in first-appearance order (payers before beneficiaries, row by row; duplicate names within one expense count once; expenses without payers or beneficiaries skip). Each expense credits payers equally and debits beneficiaries equally (negative amounts represent refunds). Per-person paid totals, fair shares, and nets round to cents before feeding `min_transfers`; Ledger mode is equal-split only.
+- **Outputs:** `transfers` has columns `From`, `To`, and `Amount`. `net` has columns `Person`, `Paid`, `Owes`, `Owed`, and `Net`, where `Net` is each person's fair share (true cost), `Owes` is positive remaining balance owed to the group, `Owed` is negative amount coming back, and `Paid + Owes + Owed = Net`.
+- **Tests:** `settle.test.ts` covers both modes, weighted shares, cent rounding, empty groups, full-group rosters, case-insensitive names, and refunds.
 
 ### Payoff Planner
 
-The Payoff Planner node runs on the kernels in the core's `planners.rs`, a month-by-month amortization with no solver.
+The Payoff Planner node runs month-by-month debt amortization in `planners.rs` without a solver.
 
-- **Debts.** Each debt has a name, a balance, an APR and a minimum monthly payment. An APR is a fraction (0.18), and a value of 1 or more reads as a percent (18); the monthly rate is APR / 12, and a negative or non-finite APR is 0.
-- **Order** (`payoff_plan`, `planners.rs`). The debts are ranked head first: avalanche by the monthly rate the plan charges, highest first (so 18 and 0.24 compare correctly), and snowball by balance, smallest first. Ties keep input order.
-
-Each month of `payoff_plan(debts, extra, order)`:
-
-1. Interest accrues on every open debt, and every open debt gets its minimum, never more than it owes.
-2. The pot is the extra, plus each cleared debt's minimum (only for a debt that was open at the start; a debt that started clear frees nothing), plus the unused part of any minimum larger than its balance.
-3. The pot pays the head debt and cascades down the order.
-
-- **Clear.** A balance at or below half a cent counts as clear.
-- **The plan** answers the months until the last debt clears, the schedule of balances (`[month][debt]`, month 0 the starting balances, rounded to cents), per debt the month it cleared (0 for one already clear) and its interest, and the total interest.
-- **A runaway plan.** Past 600 months the payments never clear a debt: the kernel throws naming the first such debt in the order, and the Payoff Planner node answers `#VALUE!`.
-- **The node.** A wired blank extra is 0. Its Summary is one row per debt (Debt · Months · Interest in the Balance column's unit · Payoff date, the months added to the start date as EDATE adds them, so a start on the 31st lands on a short month's last day); its Schedule is Month and one balance column per debt.
-
-Tests: `payoffPlanner.test.ts`: the plan's cascade and both orders, an APR read as a percent, a single or already-clear debt, the node's Summary and Schedule, a wired extra and a runaway plan.
+- **Debts and priority (`payoff_plan` in `planners.rs`):** Each debt has a name, balance, APR (fractions like `0.18`, or `≥ 1` interpreted as percents like `18`; negative/non-finite defaults to `0`; monthly rate is `APR / 12`), and minimum monthly payment. Avalanche orders debts highest monthly rate first (so `18` and `0.24` compare accurately), while snowball orders smallest balance first; ties keep input order.
+- **Monthly step (`payoff_plan(debts, extra, order)`):**
+  1. Interest accrues on every open debt, and each open debt pays its minimum capped at its balance.
+  2. The cascade pot collects `extra`, freed minimums from debts that started open and cleared, and any unused portion of a minimum exceeding a debt's balance.
+  3. The pot pays down the highest-priority open debt and cascades down the order.
+- **Completion and limits:** Balances at or below half a cent count as cleared. The plan returns total months to clear, monthly balances (`[month][debt]` rounded to cents, with month `0` as starting balances), per-debt payoff month (`0` if already clear) and interest, and total interest. If any debt remains open past 600 months, the kernel throws naming the first unpayable debt and the node returns `#VALUE!`.
+- **Outputs:** A wired blank `extra` defaults to `0`. **Summary** has one row per debt (`Debt`, `Months`, `Interest` in the Balance column's unit, and `Payoff date` adding months to the start date using `EDATE` month-end clamping); **Schedule** has `Month` plus one balance column per debt.
+- **Tests:** `payoffPlanner.test.ts` covers payment cascades, avalanche and snowball orders, percent APRs, single/already-clear debts, Summary/Schedule outputs, wired extra payments, and runaway plans.
 
 ### Earned Value
 
-The Earned Value node runs on the kernels of `earned_value_card` in `crates/solenoid-core/src/nodes/sched.rs` (`metrics_for`, `planned_fraction`). They are unit-free, magnitudes in and metrics out; the Earned Value node carries the Cost column's currency onto the money columns, never onto the indices. Its inputs are a schedule Cube and an optional baseline Cube, joined to the schedule by task name for the budget and the planned span; with no schedule it answers blank, and a schedule with no Task column is `#VALUE!`. Per task:
+The Earned Value node computes project earned-value metrics in `earned_value_card` (`crates/solenoid-core/src/nodes/sched.rs`: `metrics_for`, `planned_fraction`). Kernels operate on unit-free magnitudes while the node attaches the Cost column's currency to monetary columns (never to dimensionless indices). Inputs are a schedule Cube and optional baseline Cube joined by task name for budget and planned span; a missing schedule outputs blank, and a schedule lacking a `Task` column fails with `#VALUE!`.
 
-- BAC (budget at completion) is the Cost column.
-- BCWS (planned value, PV) is BAC times the planned fraction.
-- BCWP (earned value, EV) is BAC × percent complete / 100.
-- ACWP (actual cost, AC) is the Actual cost column when present, else BCWP.
-
-The planned fraction (`planned_fraction`) is the share of the baseline span, counted in working days, elapsed by the end of the status date:
-
-- 0 without a baseline or before its start day;
-- 1 on or after its finish;
-- otherwise `count(start, status) / count(start, finish)`, so the start day itself is 1 / total.
-
-The counter is the schedule engine's `count_between` (`crates/solenoid-schedule/src/calendar.rs`, inclusive of both ends), so weekends and holidays match the schedule: a holiday inside the span lowers the planned value.
-
-The metrics:
-
-- SV = BCWP − BCWS and CV = BCWP − ACWP;
-- SPI = BCWP / BCWS and CPI = BCWP / ACWP;
-- EAC = BAC / CPI, or BAC when CPI is unknown or not positive, assuming the rest runs to budget;
-- VAC = BAC − EAC;
-- TCPI = (BAC − BCWP) / (BAC − ACWP).
-
-A ratio whose denominator is 0 is null and draws blank. Project totals compute each ratio from the summed components, never by averaging the tasks' ratios, the project-management convention.
-
-Tests:
-
-- `earnedValueOps.test.ts`: the planned fraction in working days, both ends in, the metrics and totals from components, and a cost overrun.
-- `earnedValue.test.ts`: the node's Summary and totals, the baseline joined by name, the currency on the money columns only, a holiday, and the blank and `#VALUE!` inputs.
+- **Per-task base values:** `BAC` (budget at completion) equals the `Cost` column; `BCWS` (planned value, `PV`) equals `BAC × planned_fraction`; `BCWP` (earned value, `EV`) equals `BAC × percent complete / 100`; and `ACWP` (actual cost, `AC`) equals the `Actual cost` column if present, else `BCWP`.
+- **Planned fraction (`planned_fraction`):** `planned_fraction` measures the working-day share of the baseline span elapsed through the status date using the schedule calendar's inclusive `count_between` (`crates/solenoid-schedule/src/calendar.rs`, respecting weekends and holidays): `0` without a baseline or before baseline start, `1` on or after baseline finish, and `count(start, status) / count(start, finish)` otherwise (so the start day yields `1 / total`).
+- **Derived metrics and totals:**
+  - `SV = BCWP − BCWS` and `CV = BCWP − ACWP`.
+  - `SPI = BCWP / BCWS` and `CPI = BCWP / ACWP`.
+  - `EAC = BAC / CPI` (or `BAC` when `CPI` is unknown or non-positive, assuming remaining work runs to budget).
+  - `VAC = BAC − EAC` and `TCPI = (BAC − BCWP) / (BAC − ACWP)`.
+  - Ratios with a zero denominator return `null` (displaying blank). Project-level totals compute each ratio from summed components rather than averaging task ratios.
+- **Tests:** `earnedValueOps.test.ts` covers working-day planned fractions, metrics, component-based totals, and cost overruns; `earnedValue.test.ts` covers Summary/totals, baseline joins, currency propagation, holidays, and blank/`#VALUE!` inputs.
 
 ### K-Means, PCA and Logistic Regression
 
-The kernels are the core's (`planners.rs`, `nodes/frames.rs`) and take rows × features numbers; the frame cards pick the numeric columns and drop rows with a blank.
+These statistical kernels live in `planners.rs` and `nodes/frames.rs`, operating on `rows × features` numeric matrices extracted from numeric Frame columns after dropping rows containing any blank.
 
-- **`kmeans(points, k)`** runs Lloyd's algorithm from k-means++ seeding, with 10 restarts of up to 300 iterations each, and keeps the run with the lowest inertia (the sum of squared distances to the assigned centers).
-  - The generator is seeded (`mulberry32`, default seed `0x5eed`), so a recalculation repeats itself ([[C23]] calcModes). A cluster that empties re-seeds at a random point.
-  - Labels are 1-based and renumbered by first appearance, so the same partition always reads the same.
-  - A frame with no rows answers blank. A k that isn't a number, rounds below 1, is infinite, or exceeds the rows with every number filled in is `#VALUE!` on both outputs, naming which (`K-Means needs at least 1 cluster`, `K-Means can't make 8 clusters from 7 rows with every number filled in`).
-- **`pca(points, { standardize })`** takes the principal components of the covariance matrix, centered as sklearn and `prcomp` do, through `mat_eigh`.
-  - With `standardize` it uses the correlation matrix, dividing each feature by its sample standard deviation (or 1 when that is zero).
-  - `scores` is rows × components; `loadings` is features × components, each column a unit-length axis whose largest-magnitude entry is positive; `variance` is each component's variance in descending order (negative values floor at 0); and `ratio` is its share of the total.
-  - Fewer than two rows answers null.
-- **`logistic_fit(X, y)`** is unregularized maximum likelihood by iteratively reweighted least squares on `[1 | X]` against a 0/1 target (R `glm(binomial)`, statsmodels `Logit`), up to 100 iterations until the largest coefficient change is below 10⁻¹⁰.
-  - Coefficients are the intercept first, then one per feature. It also gives Wald standard errors from the final information matrix, z-scores, two-sided normal p-values, the fitted P(y = 1) per row in input order, and the log-likelihood.
-  - No rows, a mismatched target, no more rows than columns, a constant target or a singular system answer null.
-  - Perfectly separable data reaches the iteration cap with huge coefficients and `converged: false`, like glm's warning.
-
-Tests: the cards' frozen answers (`fixtures/core/nodes/KMeansNode`, `PcaNode`, `LogisticNode`), replayed by `nodes.rs` (solenoid-core) and `coreNodes.test.ts`.
+- **`kmeans(points, k)`:** `kmeans` runs Lloyd's algorithm with k-means++ seeding over 10 restarts of up to 300 iterations each, keeping the lowest-inertia partition (sum of squared distances to cluster centers).
+  - Randomness uses deterministic `mulberry32` (default seed `0x5eed`) so recalculations are reproducible ([[C23]] calcModes); empty clusters re-seed at a random point.
+  - Cluster labels are 1-based and renumbered in first-appearance order so identical partitions always produce identical labels.
+  - Zero-row Frames output blank; non-numeric, infinite, `< 1`, or oversized `k` fail with `#VALUE!` on both outputs naming the reason (`K-Means needs at least 1 cluster`, `K-Means can't make 8 clusters from 7 rows with every number filled in`).
+- **`pca(points, { standardize })`:** `pca` computes principal components of the centered covariance matrix via `mat_eigh` (matching scikit-learn and R `prcomp`), or the correlation matrix when `standardize` is enabled (dividing each feature by its sample standard deviation, or `1` if zero). It outputs `scores` (`rows × components`), `loadings` (`features × components`, unit-length columns sign-oriented so the largest-magnitude entry is positive), `variance` (descending, floored at `0`), and `ratio` (variance share). Fewer than two rows returns `null`.
+- **`logistic_fit(X, y)`:** `logistic_fit` fits unregularized binary logistic regression via iteratively reweighted least squares on `[1 | X]` against a `0`/`1` target (matching R `glm(binomial)` and statsmodels `Logit`) for up to 100 iterations until maximum coefficient change falls below `10⁻¹⁰`. It outputs intercept-first coefficients, Wald standard errors from the final information matrix, z-scores, two-sided normal p-values, fitted `P(y = 1)` per row in input order, and log-likelihood. Empty data, mismatched targets, `rows ≤ columns`, constant targets, or singular matrices return `null`; perfectly separable data stops at the iteration cap with `converged: false`.
+- **Tests:** Snapshot tests live in `fixtures/core/nodes/KMeansNode`, `PcaNode`, and `LogisticNode`, replayed by `nodes.rs` (in `solenoid-core`) and `coreNodes.test.ts`.
 
 ### Describe and Correlation Matrix
 
-`describe_column(values, type)` (`frame_fns.rs`) profiles one column, for the Describe card and, through `columnProfiles`, the table popup's summary footer.
-
-- Every column: `count` (present cells, errors included), `blank`, `error` (the error cells among `count`) and `distinct` (distinct present non-error values, type-aware, so `1` and `"1"` differ).
-- A number column adds `mean`, `std` (sample), `min`, the quartiles `q25`, `median`, `q75` (PERCENTILE.INC, pandas' linear method) and `max`, over its finite numbers.
-- A date column adds only `min` and `max`, as dates in the column's format.
-- Other columns leave the statistics blank.
-
-`describeFrame(f)` returns one row per input column: `column`, `type`, `count`, `blank`, `distinct`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`.
-
-`correlationMatrix(f, method)` compares every pair of number columns by `pearson`, `spearman`, `kendall` or `covariance` (the sample covariance), like pandas `df.corr` and `df.cov`.
-
-- Each pair uses only the rows where both cells are finite numbers (pairwise complete), so a patchy frame still answers; a pair with too little data or no variance is blank.
-- The output is a `column` string column naming the variables, then one number column per variable, headers through `makeHeaders` (a variable called `column` heads `column2`).
-
-Tests:
-
-- The Describe card's frozen answers (`fixtures/core/nodes/DescribeNode`), replayed by `nodes.rs` (solenoid-core) and `coreNodes.test.ts`.
-- `describeProfile.test.ts`: Describe's dashboard tiles come from the node's own pass ([[table-popup]]).
+- **`describe_column(values, type)` (`frame_fns.rs`):** `describe_column` profiles one column for the Describe node and, through `columnProfiles`, the table popup summary footer:
+  - Every column computes `count` (non-null cells including errors), `blank`, `error` (error cells within `count`), and `distinct` (type-aware distinct non-error values, so `1` and `"1"` differ).
+  - Number columns add `mean`, sample `std`, `min`, quartiles `q25`, `median`, `q75` (`PERCENTILE.INC`, pandas' linear method), and `max` over finite numbers.
+  - Date columns add `min` and `max` formatted in the column's date format; other column types leave numeric statistics blank.
+- **`describeFrame(f)`:** `describeFrame` emits one row per input column with columns `column`, `type`, `count`, `blank`, `distinct`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, and `max`.
+- **`correlationMatrix(f, method)`:** `correlationMatrix` computes pairwise-complete matrices over all numeric columns using `pearson`, `spearman`, `kendall`, or sample `covariance` (matching pandas `df.corr` and `df.cov`). Each pair uses rows where both columns hold finite numbers (returning blank on insufficient data or zero variance). The output consists of a `column` string column followed by one numeric column per variable, normalized via `makeHeaders` (so a variable named `column` renames to `column2`).
+- **Tests:** Describe snapshots live in `fixtures/core/nodes/DescribeNode` (replayed by `nodes.rs` and `coreNodes.test.ts`), and `describeProfile.test.ts` verifies that Describe dashboard tiles come from the node's own compute pass ([[table-popup]]).
