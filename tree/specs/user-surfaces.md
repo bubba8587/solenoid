@@ -71,7 +71,7 @@ flowchart LR
     obj --> pin["a HUD pin"]
 ```
 
-- A number takes its format from a Format Controller on every surface; no surface adds its own ([[format-model]], [[C118]] formatTravelsWithValue).
+- A number takes its format from a Format Controller on every surface; no surface adds its own ([[format-model]], [[C118]] formatTravelsWithValue). The leaf's exceptions stand: a Constant card and a chart's axis ticks keep their own rule, and a source card such as Value Input sets its value's format itself.
 - A chart carries its own controls wherever it is drawn: a Record pages on a Display, a Dashboard box and the chart popup alike, and a Choice Ladder takes its actions on a Display and a Dashboard box ([[chart-figures#Surfaces and sizing]]).
 - An error shows its code and message on every surface. Where it knows its origin, a Report's card and a Dashboard box offer a way to fly to the node that made it ([[error-values]], [[reports-and-notes#A box]]).
 

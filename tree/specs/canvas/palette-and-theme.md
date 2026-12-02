@@ -287,7 +287,7 @@ Tests:
 
 `syncNativeAccent(hex)` sets the Windows 11 window border to the accent through the Tauri command `set_window_border` (`{ r, g, b }`). It does nothing on web, and the Rust command does nothing off Windows 11; a failed call is ignored.
 
-The marketing pages' `.sol-landing` wrapper overrides the four accent variables (`--accent`, `--accent-soft`, `--accent-mid`, `--accent-ink`) with the brand coil gold, whatever accent the visitor picked ([[C3]] brandGoldChrome). Only chrome that reads them changes color; the node and socket colors on the scene canvases use their own variables and are untouched.
+The marketing pages' `.sol-landing` wrapper overrides the four accent variables (`--accent`, `--accent-soft`, `--accent-mid`, `--accent-ink`) with the brand coil gold, whatever accent the visitor picked ([[C3]] brandGoldChrome). Only chrome that reads them changes color: the node and socket colors on the scene canvases use their own variables, so a visitor's own palette still reaches them. C3 asks for the Default palette there too, chrome and scenes alike, and the code doesn't keep that yet (`backlog.md` § Leaves the code breaks).
 
 ## Palette-derived color for charts and chips
 

@@ -16,7 +16,7 @@ Code: `CommandPalette.tsx`, `menuModel.ts` (`buildMenus`, `fireMenuKey`), `aiSer
 ## What it lists
 
 - **Every enabled menubar item** (`buildMenus`), so a new menu item is a palette command automatically.
-- **Canvas operations with no menu home:** Isolate selection (I) and Expand or collapse groups (E). The palette presses them as synthetic keys (`fireMenuKey`), as the menus do Tidy (T) and Cleanup (C), so the canvas's own keyboard handler runs them with every gate it applies: a locked canvas refuses Tidy from the menu as it does from T.
+- **Canvas operations with no menu home:** Isolate selection (I, listed only while isolate is switched on, `ISOLATE_ON`, which it is not today) and Expand or collapse groups (E). The palette presses them as synthetic keys (`fireMenuKey`), as the menus do Tidy (T) and Cleanup (C), so the canvas's own keyboard handler runs them with every gate it applies: a locked canvas refuses Tidy from the menu as it does from T.
   - The key goes down on the document, where React Flow's Delete listens, and bubbles on to the canvas keyboard on `window`.
   - It is released a task later, since RF's key trackers would otherwise hold it pressed and a later Ctrl-click would stop multi-selecting.
 - **Selection layout:** the six aligns, whose labels name the end effect ("Align center (vertical)" runs `center-h` and stacks nodes in a column), the two distributes, and Collapse and Expand selection.

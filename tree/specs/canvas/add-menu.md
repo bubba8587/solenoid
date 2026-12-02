@@ -101,7 +101,7 @@ flowchart LR
     act -->|no| prune["prune empty<br>categories only"]
 ```
 
-The Packs category is declared empty so it sits last among the core categories; the build fills it per active pack and prunes it when no pack targets it. Docs & Files, as the placement fallback, is never empty. A pack switched off leaves the menu but stays registered, so saved graphs still load ([[C79]]).
+The Packs category is declared empty so it sits last among the core categories; the build fills it per active pack and prunes it when no pack targets it. Docs & Files, as the placement fallback, is never empty. A pack switched off leaves the menu but stays registered, so saved graphs still load ([[C79]] packActivationIsPresentation).
 
 Tests: `catalogSearch.test.ts`: a pack's leaf is in the tree only while the pack is active.
 

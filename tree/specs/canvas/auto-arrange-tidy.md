@@ -244,7 +244,7 @@ Code: `selectionOps.ts`.
 `selectionOps.ts` holds the manual layout verbs over the selection: align, distribute and batch collapse. It works through the `process.ts` singletons, so it is callable from anywhere.
 
 - **The move set.** Each selected card carries its group's members (when it is a group) and its whole standoff cluster (`expandMoveSet`), so moving one end of a pair can't wrench it away from its bar. A position-locked group is never in the move set, whether selected or reached through a cluster ([[#Position-locked groups]]); the arrow-key nudge uses the same set. Every physical card moves exactly once: a card carried by two seeds follows the first only, since the deltas come from boxes captured up front and would drift. The selection is dropped while the cards move, because translating a selected card triggers the group-follow, which compounds.
-- **Align** (`alignDeltas`, pure) aligns the boxes to an edge or the center of the selection's own bounding box, the way Figma and Illustrator do: left, right, top, bottom, or center on either axis. It is a manual gesture and deliberately not overlap-free, so cards that share the other axis land on top of each other.
+- **Align** (`alignDeltas`, pure) aligns the boxes to an edge or the center of the selection's own bounding box, the way Figma and Illustrator do: left, right, top, bottom, or center on either axis. The deltas alone are not overlap-free, so cards that share the other axis can land on top of each other; `alignSelection` then ends with the No-Overlap Pass, as every LayoutFx does ([[group-expand-push#LayoutFx]]).
 - **Distribute** (`distributeDeltas`, pure) spaces the gaps between edges evenly, not the centers, because card heights vary so widely that equal-center spacing overlaps big cards. It needs at least three cards, and it guarantees no overlap and at least `DISTRIBUTE_GAP` (40, close to Tidy's normal node spacing of 38, so distribute and auto-arrange feel alike) between neighbors:
   - if the span from the first to the last card already fits every box plus that gap, both ends stay fixed and the interior evens out, with gaps of at least `DISTRIBUTE_GAP`;
   - otherwise the cards are too close to fit, so the first stays put and each next card is pushed out at exactly `DISTRIBUTE_GAP`, and the run grows.
@@ -253,5 +253,5 @@ Code: `selectionOps.ts`.
 Tests:
 
 - `selectionOps.test.ts`: each align edge and center, distribute's even gaps (nothing for fewer than three cards, gaps not centers, either axis, a stacked run expanded to `DISTRIBUTE_GAP`), the move set (a locked group never in it, a standoff partner hidden in a collapsed group left behind), and a collapse toggle reporting a graph change.
-- `layoutInvariants.test.ts`: over random boxes, distribute leaves at least `DISTRIBUTE_GAP` between neighbors along its axis. Align is not overlap-free, so nothing asserts that of it.
+- `layoutInvariants.test.ts`: over random boxes, distribute leaves at least `DISTRIBUTE_GAP` between neighbors along its axis. `alignDeltas` alone is not overlap-free, so nothing asserts that of it.
 
