@@ -1,4 +1,5 @@
 // [[B11]], [[C48]], [[C49]]
+import type { FormatAnnotation } from "../formatAnnotationStore";
 import type { ColumnPickerSpec } from "./columnPickerHook";
 import { GraphInput, GraphNode, GraphOutput } from "../graphModel";
 import { type KeyedKind } from "../literalFields";
@@ -921,6 +922,8 @@ export class SumIfsNode extends GraphNode {
   nextPairId = 0;
   readonly pairLabels: [string, string] = ["Column", "Value"];
   cachedResult: number | UnitCell | SolError | null = null;
+  /** The Values column's format, which a total, average, least or most keeps ([[C118]] formatTravelsWithValue). */
+  cachedFormat: FormatAnnotation | null = null;
   width = 210;
   height = 280;
 
@@ -1006,6 +1009,10 @@ export class SumIfsNode extends GraphNode {
 
   columnPickers(): ColumnPickerSpec[] {
     return [{ key: "values", frameInput: "frame" }, ...this.valuePairKeys().map(([key]) => ({ key, frameInput: "frame" }))];
+  }
+
+  annotationFor(outKey: string): FormatAnnotation | undefined {
+    return outKey === "result" ? this.cachedFormat ?? undefined : undefined;
   }
 
   data(inputs: Record<string, unknown[] | undefined>) {

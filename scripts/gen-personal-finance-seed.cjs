@@ -121,9 +121,6 @@ c("sumif-in","result","cd-cash","in_1");
 c("expr-savet","result","cd-cash","in_4");
 c("sumif-out","result","cd-cash","in_2");
 c("expr-rate","result","cd-cash","in_3");
-fc("fc-net", "disp-net", "currency_usd", GRP_CASH);
-fc("fc-in", "disp-in", "currency_usd", GRP_CASH);
-fc("fc-out", "disp-out", "currency_usd", GRP_CASH);
 
 // ─── C · Spending pivot (expenses only) ─────────────────────────────────────────
 note("note-pivot", 40, -600,
@@ -195,7 +192,6 @@ c("red-nw","result","cd-acct","in_0");
 c("sumif-assets","result","cd-acct","in_1");
 c("expr-debt","result","cd-acct","in_2");
 c("chart-type","chart","cd-acct","in_3");
-fc("fc-nw", "disp-nw", "currency_usd", GRP_ACCT);
 
 // ─── S · Assumptions (stray external inputs) ────────────────────────────────────
 note("note-assump", -1920, 820,
@@ -345,7 +341,6 @@ c("expr-gabs","result","alert-g","value");
 c("expr-qbud","result","alert-g","high");
 c("expr-gabs","result","cd-bud","in_0");
 c("expr-qbud","result","cd-bud","in_1");
-fc("fc-g", "disp-g", "currency_usd", GRP_BUD);
 fc("fc-bud", "disp-bud", "currency_usd", GRP_BUD);
 
 // ─── V · New in 1.2 (Waterfall / Calendar / Fill Down) ──────────────────────────
@@ -428,17 +423,11 @@ c("cd-mort","out_1","d-mort-int","in");
 c("cd-bud","out_0","d-bud-spent","in");
 c("cd-bud","out_1","d-bud-bud","in");
 // Format the dashboard readouts: money as $, the rate as %.
-fc("fc-d-net", "d-cash-net", "currency_usd", GRP_DASH);
-fc("fc-d-in", "d-cash-in", "currency_usd", GRP_DASH);
-fc("fc-d-out", "d-cash-out", "currency_usd", GRP_DASH);
 fc("fc-d-rate", "d-cash-rate", "percent", GRP_DASH);
 fc("fc-d-proj", "d-proj", "currency_usd", GRP_DASH);
-fc("fc-d-nw", "d-acct-nw", "currency_usd", GRP_DASH);
-fc("fc-d-ast", "d-acct-assets", "currency_usd", GRP_DASH);
 fc("fc-d-liab", "d-acct-liab", "currency_usd", GRP_DASH);
 fc("fc-d-pmt", "d-mort-pmt", "currency_usd", GRP_DASH);
 fc("fc-d-int", "d-mort-int", "currency_usd", GRP_DASH);
-fc("fc-d-bspent", "d-bud-spent", "currency_usd", GRP_DASH);
 fc("fc-d-bbud", "d-bud-bud", "currency_usd", GRP_DASH);
 
 // ─── I · Advisor report (live prose over the whole graph) ───────────────────────
@@ -514,16 +503,16 @@ c("cd-bud","out_1","report-adv","spendLimit");
 // Report refs — the dashboard FCs' formatted scalars bundle through cd-adv
 // (lane order = reading order in the letter; `budget` direct, 8-lane cap) and
 // figures from the group conduits' chart lanes.
-c("fc-d-in","out","cd-adv","in_0");
-c("fc-d-net","out","cd-adv","in_1");
+c("d-cash-in","out","cd-adv","in_0");
+c("d-cash-net","out","cd-adv","in_1");
 c("fc-d-rate","out","cd-adv","in_2");
-c("fc-d-nw","out","cd-adv","in_3");
+c("d-acct-nw","out","cd-adv","in_3");
 c("fc-d-proj","out","cd-adv","in_4");
 c("fc-d-pmt","out","cd-adv","in_5");
 c("fc-d-int","out","cd-adv","in_6");
-c("fc-d-bspent","out","cd-adv","in_7");
+c("d-bud-spent","out","cd-adv","in_7");
 c("cd-adv","out_0","report-adv","income");
-c("fc-adv-out","out","report-adv","outflow");
+c("disp-outflow","out","report-adv","outflow");
 c("cd-adv","out_1","report-adv","net");
 c("cd-adv","out_2","report-adv","savingsRate");
 c("chart-cat","chart","report-adv","spendChart");
@@ -535,7 +524,6 @@ c("cd-adv","out_5","report-adv","payment");
 c("cd-adv","out_6","report-adv","interest");
 c("cd-adv","out_7","report-adv","spent");
 c("fc-d-bbud","out","report-adv","budget");
-fc("fc-adv-out", "disp-outflow", "currency_usd", GRP_ADVISOR);
 
 // ─── Groups (rects auto-computed from members) ──────────────────────────────────
 const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd]));
@@ -590,7 +578,17 @@ const standoffs = NOTE_TIES.map(([noteId, groupId]) => (
   { a: { nodeId: noteId, anchor: "s" }, b: { nodeId: groupId, anchor: "n" }, min: 30, max: 160 }
 ));
 
-const graph = { v: 2, order: 500, label: "Personal finance", group: "Worked examples", nodes, connections: conns, standoffs, pins };
+// The money columns carry USD and two places as the Local Files' own column picks, so every total that keeps their
+// meaning (Get Column, a SUM, SUMIFS) reads as dollars and cents with no Format Controller; the FCs left format what no
+// column can: a percent, the finance results, and the free-form Expressions.
+const MONEY = { format: "decimal", decimalDigits: 2, decimalMode: "places", unit: "usd" };
+const frameFormats = [
+  { nodeId: "ws-tx", column: "Amount", ann: MONEY },
+  { nodeId: "ws-acct", column: "Balance", ann: MONEY },
+  { nodeId: "ws-bud", column: "MonthlyBudget", ann: MONEY },
+];
+
+const graph = { v: 2, order: 500, label: "Personal finance", group: "Worked examples", nodes, connections: conns, standoffs, pins, frameFormats };
 
 // Geometry is owned by the COMMITTED JSON, structure by this generator. The
 // seed-tune harness (scripts/tune-seeds.mjs) writes real tidy/autofit geometry

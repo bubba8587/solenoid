@@ -36,7 +36,9 @@ specific item.
   hands its list the column's format, so a SUM of a dollar column reads as the column did. A column's *display* unit
   doesn't survive a transform, only a real unit does, which is why the dashboard seed's columns now carry USD as a unit.
   The dashboard seed lost two Format Controllers and its COUNT-indexed Expressions (TAKE −1, TAKE −2 into INDEX).
-  Personal Finance's 22 stay for now: its CSVs can't carry a unit (a CSV header `Amount (USD)` is not read as one).
+  Personal Finance then lost 12 of its 22: a unit picked on any card's column (a Local File's) is now that column's real
+  unit, and SUMIFS hands on its Values column's format; the 10 left format a percent, finance results and Expressions.
+  The seed comes from `scripts/gen-personal-finance-seed.cjs`; edit the generator, never the JSON.
 - **The Format Controller grew on hover** (a regression since `LazySelect`'s floor became `--lazy-min`): fixed.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)

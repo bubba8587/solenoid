@@ -245,75 +245,6 @@
       }
     },
     {
-      "id": "fc-net",
-      "type": "FormatControllerNode",
-      "x": 4639,
-      "y": 6052,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-net",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-in",
-      "type": "FormatControllerNode",
-      "x": 4161,
-      "y": 6626,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-in",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-out",
-      "type": "FormatControllerNode",
-      "x": 4161,
-      "y": 7138,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-out",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
       "id": "note-pivot",
       "type": "NoteNode",
       "x": 5349,
@@ -649,29 +580,6 @@
       "init": {
         "angle": 0,
         "seq": 2
-      }
-    },
-    {
-      "id": "fc-nw",
-      "type": "FormatControllerNode",
-      "x": 2352,
-      "y": -428,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-nw",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
       }
     },
     {
@@ -1341,29 +1249,6 @@
       }
     },
     {
-      "id": "fc-g",
-      "type": "FormatControllerNode",
-      "x": 4794,
-      "y": 1818,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-g",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
       "id": "fc-bud",
       "type": "FormatControllerNode",
       "x": 4794,
@@ -1597,75 +1482,6 @@
       }
     },
     {
-      "id": "fc-d-net",
-      "type": "FormatControllerNode",
-      "x": 6010,
-      "y": 1654,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-cash-net",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-d-in",
-      "type": "FormatControllerNode",
-      "x": 6417,
-      "y": 1654,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-cash-in",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-d-out",
-      "type": "FormatControllerNode",
-      "x": 6010,
-      "y": 1788,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-cash-out",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
       "id": "fc-d-rate",
       "type": "FormatControllerNode",
       "x": 6417,
@@ -1696,52 +1512,6 @@
       "init": {
         "label": "$",
         "hostNodeId": "d-proj",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-d-nw",
-      "type": "FormatControllerNode",
-      "x": 6010,
-      "y": 1922,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-acct-nw",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-d-ast",
-      "type": "FormatControllerNode",
-      "x": 6417,
-      "y": 1922,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-acct-assets",
         "socketKey": "out",
         "side": "output",
         "format": "decimal",
@@ -1811,29 +1581,6 @@
       "init": {
         "label": "$",
         "hostNodeId": "d-mort-int",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
-      "id": "fc-d-bspent",
-      "type": "FormatControllerNode",
-      "x": 6417,
-      "y": 2056,
-      "init": {
-        "label": "$",
-        "hostNodeId": "d-bud-spent",
         "socketKey": "out",
         "side": "output",
         "format": "decimal",
@@ -1928,29 +1675,6 @@
       }
     },
     {
-      "id": "fc-adv-out",
-      "type": "FormatControllerNode",
-      "x": 8087,
-      "y": 1340,
-      "init": {
-        "label": "$",
-        "hostNodeId": "disp-outflow",
-        "socketKey": "out",
-        "side": "output",
-        "format": "decimal",
-        "customPattern": "0.00",
-        "decimalDigits": 2,
-        "decimalMode": "places",
-        "unit": "usd",
-        "customUnit": "",
-        "socketDataType": "number",
-        "textCase": "none",
-        "bold": false,
-        "italic": false,
-        "textScale": 14
-      }
-    },
-    {
       "id": "grp-data",
       "type": "GroupNode",
       "x": 21,
@@ -1988,10 +1712,7 @@
           "sld-savetarget",
           "expr-savet",
           "alert-rate",
-          "cd-cash",
-          "fc-net",
-          "fc-in",
-          "fc-out"
+          "cd-cash"
         ],
         "color": "green",
         "collapsed": true,
@@ -2045,8 +1766,7 @@
           "chart-type",
           "disp-type",
           "alert-nw",
-          "cd-acct",
-          "fc-nw"
+          "cd-acct"
         ],
         "color": "violet",
         "collapsed": true,
@@ -2156,7 +1876,6 @@
           "disp-bud",
           "alert-g",
           "cd-bud",
-          "fc-g",
           "fc-bud"
         ],
         "color": "amber",
@@ -2207,17 +1926,11 @@
           "d-mort-int",
           "d-bud-spent",
           "d-bud-bud",
-          "fc-d-net",
-          "fc-d-in",
-          "fc-d-out",
           "fc-d-rate",
           "fc-d-proj",
-          "fc-d-nw",
-          "fc-d-ast",
           "fc-d-liab",
           "fc-d-pmt",
           "fc-d-int",
-          "fc-d-bspent",
           "fc-d-bbud"
         ],
         "color": "gray",
@@ -2237,8 +1950,7 @@
           "expr-outflow",
           "disp-outflow",
           "cd-adv",
-          "report-adv",
-          "fc-adv-out"
+          "report-adv"
         ],
         "color": "sky",
         "collapsed": false,
@@ -2355,24 +2067,6 @@
       "sourceOutput": "result",
       "target": "cd-cash",
       "targetInput": "in_3"
-    },
-    {
-      "source": "disp-net",
-      "sourceOutput": "out",
-      "target": "fc-net",
-      "targetInput": "in"
-    },
-    {
-      "source": "disp-in",
-      "sourceOutput": "out",
-      "target": "fc-in",
-      "targetInput": "in"
-    },
-    {
-      "source": "disp-out",
-      "sourceOutput": "out",
-      "target": "fc-out",
-      "targetInput": "in"
     },
     {
       "source": "ws-tx",
@@ -2535,12 +2229,6 @@
       "sourceOutput": "chart",
       "target": "cd-acct",
       "targetInput": "in_3"
-    },
-    {
-      "source": "disp-nw",
-      "sourceOutput": "out",
-      "target": "fc-nw",
-      "targetInput": "in"
     },
     {
       "source": "in-emerg",
@@ -2909,12 +2597,6 @@
       "targetInput": "in_1"
     },
     {
-      "source": "disp-g",
-      "sourceOutput": "out",
-      "target": "fc-g",
-      "targetInput": "in"
-    },
-    {
       "source": "disp-bud",
       "sourceOutput": "out",
       "target": "fc-bud",
@@ -3017,24 +2699,6 @@
       "targetInput": "in"
     },
     {
-      "source": "d-cash-net",
-      "sourceOutput": "out",
-      "target": "fc-d-net",
-      "targetInput": "in"
-    },
-    {
-      "source": "d-cash-in",
-      "sourceOutput": "out",
-      "target": "fc-d-in",
-      "targetInput": "in"
-    },
-    {
-      "source": "d-cash-out",
-      "sourceOutput": "out",
-      "target": "fc-d-out",
-      "targetInput": "in"
-    },
-    {
       "source": "d-cash-rate",
       "sourceOutput": "out",
       "target": "fc-d-rate",
@@ -3044,18 +2708,6 @@
       "source": "d-proj",
       "sourceOutput": "out",
       "target": "fc-d-proj",
-      "targetInput": "in"
-    },
-    {
-      "source": "d-acct-nw",
-      "sourceOutput": "out",
-      "target": "fc-d-nw",
-      "targetInput": "in"
-    },
-    {
-      "source": "d-acct-assets",
-      "sourceOutput": "out",
-      "target": "fc-d-ast",
       "targetInput": "in"
     },
     {
@@ -3074,12 +2726,6 @@
       "source": "d-mort-int",
       "sourceOutput": "out",
       "target": "fc-d-int",
-      "targetInput": "in"
-    },
-    {
-      "source": "d-bud-spent",
-      "sourceOutput": "out",
-      "target": "fc-d-bspent",
       "targetInput": "in"
     },
     {
@@ -3149,13 +2795,13 @@
       "targetInput": "spendLimit"
     },
     {
-      "source": "fc-d-in",
+      "source": "d-cash-in",
       "sourceOutput": "out",
       "target": "cd-adv",
       "targetInput": "in_0"
     },
     {
-      "source": "fc-d-net",
+      "source": "d-cash-net",
       "sourceOutput": "out",
       "target": "cd-adv",
       "targetInput": "in_1"
@@ -3167,7 +2813,7 @@
       "targetInput": "in_2"
     },
     {
-      "source": "fc-d-nw",
+      "source": "d-acct-nw",
       "sourceOutput": "out",
       "target": "cd-adv",
       "targetInput": "in_3"
@@ -3191,7 +2837,7 @@
       "targetInput": "in_6"
     },
     {
-      "source": "fc-d-bspent",
+      "source": "d-bud-spent",
       "sourceOutput": "out",
       "target": "cd-adv",
       "targetInput": "in_7"
@@ -3203,7 +2849,7 @@
       "targetInput": "income"
     },
     {
-      "source": "fc-adv-out",
+      "source": "disp-outflow",
       "sourceOutput": "out",
       "target": "report-adv",
       "targetInput": "outflow"
@@ -3273,12 +2919,6 @@
       "sourceOutput": "out",
       "target": "report-adv",
       "targetInput": "budget"
-    },
-    {
-      "source": "disp-outflow",
-      "sourceOutput": "out",
-      "target": "fc-adv-out",
-      "targetInput": "in"
     }
   ],
   "standoffs": [
@@ -3435,6 +3075,38 @@
     {
       "nodeId": "expr-absp",
       "outputKey": "result"
+    }
+  ],
+  "frameFormats": [
+    {
+      "nodeId": "ws-tx",
+      "column": "Amount",
+      "ann": {
+        "format": "decimal",
+        "decimalDigits": 2,
+        "decimalMode": "places",
+        "unit": "usd"
+      }
+    },
+    {
+      "nodeId": "ws-acct",
+      "column": "Balance",
+      "ann": {
+        "format": "decimal",
+        "decimalDigits": 2,
+        "decimalMode": "places",
+        "unit": "usd"
+      }
+    },
+    {
+      "nodeId": "ws-bud",
+      "column": "MonthlyBudget",
+      "ann": {
+        "format": "decimal",
+        "decimalDigits": 2,
+        "decimalMode": "places",
+        "unit": "usd"
+      }
     }
   ]
 }

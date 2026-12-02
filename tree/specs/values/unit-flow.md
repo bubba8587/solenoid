@@ -446,6 +446,7 @@ Which steps keep a value's meaning ([[C118]] formatTravelsWithValue):
 - **Carries:** add and subtract (5% + 3% is a percent, a date + days is a date); mean, min, max, standard deviation, moving windows and EWMA; ABS, ROUND, MROUND and clamp; EDATE and WORKDAY keep a date.
 - **Doesn't carry:** multiply, divide, power and MOD; count, variance and product; z-scores and correlation; every finance result's format (NPV, a rate, CAGR, Sharpe; a money result still carries its currency as a unit, [[C25]] firstClassUnits); a free-form Expression; date − date or NETWORKDAYS, which give a span, not a date; and a date style through a sum or a spread of dates. A change of kind, like number to text, carries nothing.
 - **Pass-through nodes** (Sort, Reverse, Slice, Filter, INDEX, TRANSPOSE) compute nothing new, so they forward the format unchanged.
+- **SUMIFS** hands its result the Values column's format for a sum, average, least or most, never a count (`cachedFormat`, its `annotationFor`).
 - **Get Column** hands its list the read column's own format (`cachedFormat`, its `annotationFor`), so a column's format crosses from the Frame into the list and on through what carries: a SUM of a dollar column reads as the column did. A Text or Logical read has made the column something else and carries nothing. Its display unit rides only as format; a real unit on the column is what a total keeps.
 
 ### Both directions, bounded only upstream

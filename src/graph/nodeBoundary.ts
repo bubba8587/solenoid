@@ -5,6 +5,7 @@ import { setBoundaryHost } from "./engineWasm/solenoid_graph.js";
 import { flushPortEdits } from "./graphEditor";
 import { whenWasmEngineLoads } from "./engineWasm";
 import { frameFromRows, toCube, isFrameValue, type FrameValue } from "./frame";
+import { columnUnitFromSpec } from "./unitColumn";
 import { isFrameRef, refWithFormats, type FrameRef } from "./frameBackend";
 import { displayMagnitudeOf } from "./unitBridge";
 import { carryMatrixUnit, withMatrixUnit, type ColumnUnit, type UnitCell } from "./unitValue";
@@ -27,7 +28,9 @@ function stampFrameFormats(nodeId: string, f: FrameValue): FrameValue {
     const ann = frameFormatStore.get(nodeId, c.name);
     if (ann === undefined || ann === c.format) return c;
     changed = true;
-    return { ...c, format: ann };
+    // A unit picked in the column's format becomes its own on a number column that has none ([[C25]] firstClassUnits).
+    const unit = c.unit ?? (c.type === "number" && ann.unit && ann.unit !== "none" ? columnUnitFromSpec(ann.unit) ?? undefined : undefined);
+    return { ...c, format: ann, ...(unit ? { unit } : {}) };
   });
   if (!changed) return f;
   const out = { ...f, columns };

@@ -360,6 +360,15 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const idx = state?.formatControls === "matrix" ? 0 : c;
     return colFmt[idx] ?? { format: "auto", unit: "none" };
   }
+  /** A column that came in with no unit, or whose unit was picked here, takes its unit in the popup on any card that
+   *  doesn't keep units in its own cells ([[C25]] firstClassUnits: an arriving unit is never replaced). */
+  function pickableUnit(c: number): boolean {
+    const nodeId = state?.pinNodeId;
+    const key = colFmtKey(c);
+    if (!nodeId || !key || state?.formatControls !== "columns") return false;
+    const own = frameFormatStore.get(nodeId, key)?.unit;
+    return !state.columnUnits?.[c] || (own !== undefined && own !== "none");
+  }
   function colHeaderLabel(c: number): string {
     return headers?.[c] ?? colLabel(c);
   }
@@ -395,7 +404,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const col = colFmtKey(c);
     if (!nodeId || !col) return;
     if (state?.formatControls === "columns" && !liveNames.current.includes(col)) unsavedPicks.current.add(col);
-    frameFormatStore.set(nodeId, col, { ...annFor(c), ...patch, unit: "none" });
+    // A table the popup edits keeps its units in its own cells; any other card keeps only a unit picked here.
+    const unit = state?.unitTaggable ? "none" : patch.unit ?? frameFormatStore.get(nodeId, col)?.unit ?? "none";
+    frameFormatStore.set(nodeId, col, { ...annFor(c), ...patch, unit });
     scheduleAutosave();
     if (recompute) void processGraph(nodeId);
   }
@@ -458,6 +469,13 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
               setColFmtAt(c, { unit: u });
               if (colExprs[c] !== undefined) void commitLive({ units: { [c]: u } });
             }}
+          />
+        ) : pickableUnit(c) ? (
+          <UnitSelect
+            className="table-popup__fmtselect"
+            value={annFor(c).unit}
+            onChange={(u) => persistColFmt(c, { unit: u })}
+            title="Unit: a number column read in without one takes it here, as its own"
           />
         ) : state.columnUnits?.[c] ? (
           <UnitSelect

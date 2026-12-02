@@ -384,11 +384,26 @@ fn with_formats(f: &FrameValue, formats: &serde_json::Map<String, Json>) -> Fram
         f.columns
             .iter()
             .map(|c| match formats.get(&c.name) {
-                Some(ann) => FrameColumn { format: Some(Rc::new(ann.clone())), ..c.clone() },
+                Some(ann) => FrameColumn {
+                    format: Some(Rc::new(ann.clone())),
+                    unit: c.unit.clone().or_else(|| picked_unit(c.ty, ann)),
+                    ..c.clone()
+                },
                 None => c.clone(),
             })
             .collect(),
     )
+}
+
+/// A unit picked in a column's format becomes the column's own on a number column that has none, as a Format
+/// Controller authors one onto a unit-less value; an arriving unit is never replaced ([[C25]] firstClassUnits).
+fn picked_unit(ty: FrameColType, ann: &Json) -> Option<Rc<ColumnUnit>> {
+    if ty != FrameColType::Number {
+        return None;
+    }
+    let id = ann.get("unit")?.as_str()?;
+    let u = crate::unit_catalog::fc_unit_to_unit(id)?;
+    Some(Rc::new(ColumnUnit { dim: u.dim, display: Some(id.to_string()) }))
 }
 
 /// A number's bits as an unsigned key in the number's order, -0 with 0 (`compare_numbers` holds them equal).

@@ -947,15 +947,28 @@ fn sum_ifs(c: &mut Call) -> Answer {
             let name = value_text(&str_input(c, "values", ""));
             s.find(trim_space(&name)).is_some_and(|col| col.ty == FrameColType::Date)
         });
+    // A total, an average, a least or a most keeps the Values column's meaning, so its format; a count does not
+    // ([[C118]] formatTravelsWithValue).
+    let format = (c.field_str("op", "sumifs") != "countifs")
+        .then(|| {
+            let name = value_text(&str_input(c, "values", ""));
+            source.as_ref().and_then(|s| s.find(trim_space(&name)).and_then(|col| col.format.clone()))
+        })
+        .flatten();
     let r = match source {
         Some(s) => sum_ifs_over(c, &s)?,
         None => V::Null,
     };
-    sum_ifs_answer(c, if dated { crate::date_values::wrap(&r) } else { r })
+    let answer = sum_ifs_answer(c, if dated { crate::date_values::wrap(&r) } else { r });
+    if let Some(f) = format {
+        c.show("cachedFormat", Cv::Json(Rc::new(f)));
+    }
+    answer
 }
 
 fn sum_ifs_answer(c: &mut Call, r: V) -> Answer {
     c.show("cachedResult", r.clone());
+    c.show("cachedFormat", Cv::NULL);
     Ok(vec![("result".into(), Cv::from(r))])
 }
 
