@@ -239,7 +239,7 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "relativeDates",
         label: "Relative dates",
-        help: "Allows date Value Inputs to parse phrases such as \"next Tuesday\". Adds volatility because values change with the current date.",
+        help: "Allows date Value Inputs to parse phrases such as \"next Tuesday\". WARNING: Adds Volatility!",
       },
       {
         key: "alwaysAllowNetwork",
