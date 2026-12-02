@@ -25,6 +25,59 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
 Each was tried or reasoned through and either moves an answer a saved graph already gives or is a product call, so it
 waits for the author's word however much it reads like a plain bug (CLAUDE.md § Reflexes).
 
+### Where the code or a spec has moved past a leaf (found 2026-12-02, checking every spec against the tree)
+The specs now describe what the code does; each line asks whether the leaf changes (an exception, a rewrite) or the
+code does. Biggest first.
+- [ ] **[[D114]] dateIsAKind vs dates held as serials.** A Frame's date column holds numbers and its tag says they are
+  dates (`tree/specs/computation/frame-verbs.md` § The Frame value); a display still decides a number is a date by its socket
+  (`nodeOutputElemFamily`, `dateFormatDisplay`, `valueDisplayFormat.ts`, called by CableInspector, PinLayer and
+  GroupNode); a lookup on a Date column reads plain digits as a date (`lookup_needle`, against [[D123]] typedCriteria
+  too); Schedule's plan cells take a serial or text as a date. `tree/specs/values/socket-lattice.md` req. 7, `tree/specs/values/format-model.md` and
+  `tree/specs/floors/components.md` still say so. The leaf is ahead of the code.
+- [ ] **[[C24]] arraySemantics vs the quiet readings.** AND, OR and XOR over a list skip blanks in a formula where the
+  Boolean Op card reads them as unknown (`tree/specs/computation/formula-language.md` cites C24 as sanctioning the split; C24 says the split
+  never follows the surface). Blanks read as 0 in NPV, SERIESSUM, IRR, MIRR, XIRR, CONVOLVE and SPECTRUM (sound for
+  cash flows, but C24 names Fill as its only exception). STDEV of one value is `#DIV/0!` in a formula and blank in
+  GROUPBY. Errors and text a display drops: a Chart's top-level error draws nothing, Surface swallows `#SHAPE!`,
+  Proportion and Sankey read null as 0, the bordered grid fill turns an error cell into a filled number, Categorize
+  skips an error item, a malformed web reply reads as empty.
+- [ ] **[[B16]] oneFormulaSurface and [[A5]] excelParity vs the blocklist.** `tree/specs/computation/formula-language.md` refuses LET, the
+  A forms (AVERAGEA, MINA, MAXA), SUMIF, the D* database family and CEILING.PRECISE / FLOOR.PRECISE, which current
+  Excel hasn't replaced; the leaves allow refusing only the replaced, deprecated and grid-only. Widen the leaves to
+  "superseded by composition or by the typed model", or bring the functions back.
+- [ ] **[[C80]] blankArgIsExcelBlank vs the card's Fallback.** Where Excel's empty value would error, a formula's empty
+  slot reads the card's Fallback (`CARD_FALLBACK_SLOT`, `tree/specs/values/input-roles.md`, ruled 2026-11-06). C80 says every slot reads
+  Excel's own value; extend it.
+- [ ] **[[C25]] firstClassUnits: two currencies combine in a formula SUM** (`tree/specs/values/unit-flow.md`: codes drop at a function
+  call) where the cards refuse it, against C17 shareImpl too. Not yet confirmed in the engine; a `#UNIT!` there would
+  move a saved answer.
+- [ ] **[[C70]] oneScheduleRule vs the Schedule card**: per-task ALAP and Elapsed columns, an Actual start that pins,
+  and card-wide Mode, Critical and Progress switches, where the leaf says four columns and no modes or switches.
+- [ ] **[[B18]] safeToShare vs a deployment's allowlist**: hosts in `solenoid.config.json` let Web Source, Import HTML
+  and Import XML fetch with no prompt in any document (`tree/specs/computation/live-connections.md`); B18 says "Reopen if: never". Needs a
+  ratified exception or the allowlist goes.
+- [ ] **[[C23]] calcModes lacks the Delayed Pass exception** (`tree/specs/computation/compute-pass.md` names it and what would remove it); and
+  [[C130]] rustCore says only the UI stays TypeScript, where [[E18]] portWhenWorthIt keeps layout, vault and YAML code
+  there.
+- [ ] **[[C59]] byteStringOrder**: interface lists (menus, the Navigator, the popup's column sort) keep a locale order,
+  an exception written only in `tree/specs/computation/frame-verbs.md`; and Vault Folder orders its rows, which are data, by `localeCompare`.
+- [ ] **Notes and Reports**: a Note's bare `{{ name }}` prints a list or frame as data, not as the canvas shows it
+  ([[C68]] knapIsTheDocumentSyntax); Escape keeps a Report body's draft against [[B19]] spreadsheetHabits (the inbox
+  item `escape-in-long-text` waits to be placed); a Note pin reads unreadable text as blank and "yes" as FALSE
+  ([[C58]] tableInputRawText, [[B28]] wysiwygValues), as TaskNotes blanks an impossible date.
+- [ ] **Smaller ones**: [[D96]] emptySlotShowsItsValue has an unrecorded exception (a formula's variables read 0 when
+  empty); an Alert's boolean mode fires only on exactly 1 where [[C133]] logicalIsZeroOrOne reads any nonzero number
+  as TRUE; a composite's hidden ports compute from a default no one can see ([[C28]] literalsIffEditable); motion
+  graphics rebuild cards in three.js ([[B3]] sameNodeEverywhere has no exception); a chart option the build doesn't
+  know is ignored, where [[B12]] noForwardCompat voids the stated reason; TREND and GROWTH's omitted-X defaults have no
+  socket ([[D73]] nodeCoversFormula); [[C114]] cardsView's reopen condition fired (authored card layouts); [[C136]]
+  typesKnownAfterCalc against today's Auto ruling for a computed column; [[D99]] rustIsSpec's MUST names Excel's
+  documented examples where `tree/specs/computation/function-records.md` takes only Excel's computed answers; [[D115]] datesArePoints still
+  says `#TYPE!` where its child [[E20]] pointError answers `#POINT!`.
+- [ ] **Rules living only in spec prose that may want leaves**: one name per node on every surface (`tree/specs/canvas/add-menu.md`,
+  credited to B16), a name in capitals is a function you can type (`tree/specs/computation/formula-language.md`), text is always well-formed
+  with a lone surrogate read as U+FFFD (`tree/specs/computation/rust-core.md`), and a pie draws one series (`tree/specs/computation/chart-figures.md`).
+
 ### Formulas and values
 - [ ] **The author's lean for the walk below (2026-11-04):** the formula surface reads a blank one way, functions and operators alike (today a blank answers blank, [[C24]] arraySemantics; Excel's 0 or "" is the inbox item operators-read-blank-as-zero); a card differs only in its defaults and placeholders ([[formula-language#Scalar operators]]).
 - [ ] **The kinds of "nothing" under C134**, walked in `p7-walk.md`: the empty field and empty slot are built; empty text `""` is ruled (the same as typing nothing), with its card side next; a blank on a cable, a formula variable left empty (`x`) and NaN are still to walk. NaN is common, not rare: "a" typed in a number column is NaN with its raw text kept ([[C58]] tableInputRawText); probe that path, not just a bare NaN. Today a bare NaN is `#DOMAIN!` in SUM/AVERAGE/MAX and `2 + x`, but COUNT counts it and AND reads it FALSE.
