@@ -103,7 +103,7 @@ Tests:
 
 The type is read off the computed values ([[D114]] dateIsAKind, [[C136]] typesKnownAfterCalc): a Date column's cells enter the formula as dates, the formula's functions and operators keep or refuse them by their class ([[date-values]] § Functions), and a column whose every value is a date is a Date column (`computed_column_type`, `nodes/columns.rs`). A column mixing dates with another kind holds `#TYPE!` where each date would be (`settled_cells`), since one column has one kind ([[C137]] datesNeverSerials). A date a formula turns into text reads as a date, so `"Due " & @d` reads `Due 15-Jan-2026`. Otherwise the type is inferred from the cells (`inferColumn`).
 
-The Computed Column node can also pin the type instead of inferring it (Number, Text, Date or Boolean). Its output type picker (`addAs`) defaults to Auto, which infers from the computed cells; Date is offered to read a column of numbers as days.
+The Computed Column node can also pin the type instead of inferring it (Number, Text, Date or Boolean). Its output type picker (`addAs`) defaults to Auto, which infers from the computed cells; Date is offered to read a column of numbers as days. Auto reads the cells, not the formula, so text that looks numeric (`TEXT(@Opening, "YYYY")` making `"2027"`) types the column Number; that inference stands, and a column meant as text is pinned Text (author 2026-12-02).
 
 Tests: `computedColumn.test.ts`: text results infer a text column; Auto keeps a date a date through date ± days and refuses to scale one, and `addAs` declares what the formula can't show; a Frame Input formula that keeps a date a date types its column Date, while a span stays a number.
 

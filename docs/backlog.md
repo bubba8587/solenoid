@@ -178,12 +178,6 @@ Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D9
   commas (a KPI, a table cell). Excel turns a typed `$` into a currency format (`$#,##0.00`). Proposed: a value whose
   unit is a currency, with no format of its own, groups its thousands. It moves how saved values display.
 
-- [ ] **Computed Column's Auto type reads a text result as a number.** `TEXT(@Opening, "YYYY")` makes `"2027"`, and
-  Auto (`inferColumn` over the cells) types the column Number, so a PIVOTBY on it keys by a number and a Heatmap paints
-  the year as a value. The formula said text; the column guessed from the characters ([[B17]] typedValueModel). Tried:
-  nothing changed; `addAs="text"` works around it. Typing Auto by the formula's result kind instead moves every saved
-  Auto column whose text looks numeric.
-
 ## From the 2026-11-18 optimization session (each needs the author's call)
 
 - [ ] **Monte Carlo mode for a composite whose randomness is inside it** (`runMonteCarlo`, `composite.ts`): the mode draws
