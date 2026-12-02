@@ -23,11 +23,8 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
     row), so counting distinct IDs the obvious way answers the row count. The card now says `one row; repeats kept`
     when that happens; whether a list should dedupe its items by rows is the author's call (D85 is contested).
   - PIVOTBY's per-row total is a separate Row Totals output named `Grand Total`, joined back by hand to sort a project by
-    its net. The obvious alternative, a computed `@[Dev. cost] + @[Land/LLR]`, quietly reads 0 when a filter removes the
-    Land/LLR column (tried 2026-12-01: `@Dev + @[Land/LLR]` over a table without it answers Dev): an `@name` that matches
-    no column grows a side input, and an unwired one reads 0 ([[computed-columns]] § Side inputs). Proposed: an
-    unwired, untyped `@name` side input is `#REF!` naming the column, as the case-slip one already is, so a column a
-    pivot or filter drops never reads as zero. Approved by the author 2026-12-01, low priority.
+    its net. The obvious alternative, a computed `@[Dev. cost] + @[Land/LLR]`, now answers `#REF!` naming the column
+    when a filter has removed Land/LLR, rather than a quiet Dev, but still needs the column to be there.
 - [ ] **Found rebuilding a Store Openings board** (2026-12-01, `scripts/shot-graphs/store-openings.json`: Controls,
   a month calendar as a Record Board, Pipeline, Frequency, On hold, red dates, DD tiers, a variance bar and the table):
   - **Facets, what is left**: a Record Board's `lanes` and `wrap` now draw small multiples of records (every named

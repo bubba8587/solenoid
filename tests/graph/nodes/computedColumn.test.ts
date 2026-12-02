@@ -253,11 +253,13 @@ describe("ComputedColumnNode — bracket references, rows, and placement", () =>
     expect(getColumn(whole, "shr")!.values.map((v) => (v as number).toFixed(4))).toEqual(["0.4167", "0.5833"]);
   });
 
-  it("a bracket reference to an absent column becomes a side port reading its default, like an unknown variable", () => {
+  it("a bracket reference to an absent column becomes a side port, #REF! until something is wired or typed", () => {
     const n = named("@[nope] + 1", "x");
     const r = run(n, sales) as FrameValue;
-    expect(getColumn(r, "x")!.values).toEqual([1, 1, 1]);
+    const v = getColumn(r, "x")!.values[0];
+    expect(isSolError(v) && v.code).toBe("#REF!");
     expect(n.sideVars).toContain("nope");
+    expect(getColumn(run(n, sales, { nope: [2] }) as FrameValue, "x")!.values).toEqual([3, 3, 3]);
   });
 
   it("a whole column is a column, as in an Excel table: ROWS(price) is the row count", () => {
@@ -660,6 +662,20 @@ describe("@ over side values — row-aligned lists (no capture, no column)", () 
     expect(getColumn(r, "adj")!.values).toEqual([20, 0, 30]);
     const s = run(n, sales, { factor: [10] }) as FrameValue;
     expect(getColumn(s, "adj")!.values).toEqual([100, 200, 300]);
+  });
+
+  it("an unwired, untyped @name is #REF! naming the column, never a quiet 0; a bare name still reads 0", () => {
+    const n = named("@price + @[Land/LLR]", "net");
+    const r = run(n, sales) as FrameValue;
+    expect(n.sideVars).toEqual(["Land/LLR"]); // the input still grows, so it can be wired
+    const v = getColumn(r, "net")!.values[0];
+    expect(isSolError(v) && v.code).toBe("#REF!");
+    expect(isSolError(v) && v.message).toBe('column "Land/LLR" not found');
+    const typed = named("@price + @[Land/LLR]", "net");
+    typed.literals["Land/LLR"] = 5;
+    expect(getColumn(run(typed, sales) as FrameValue, "net")!.values).toEqual([15, 25, 35]);
+    const bare = named("@price + bonus", "net");
+    expect(getColumn(run(bare, sales) as FrameValue, "net")!.values).toEqual([10, 20, 30]);
   });
 
   it("a side list that doesn't line up with the rows is a per-row #SHAPE! naming both", () => {

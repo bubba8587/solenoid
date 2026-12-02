@@ -6,6 +6,12 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-02: an `@name` that finds no column; cloud session)
+- **An unwired, untyped `@name` or `[name]` in a computed column is `#REF!` naming the column** (author-approved
+  2026-12-01), never a quiet 0, so a column a filter or pivot drops can't total as zero. A bare variable still reads 0;
+  the side input still grows and wiring or typing a value makes it an input (`missing_column`, `nodes/columns.rs`;
+  [[computed-columns]] § Side inputs). Four ComputedColumnNode card fixtures refrozen.
+
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
   series run down its columns or across its rows. Absent: Radar by rows as before, the rest by columns. Excel's
