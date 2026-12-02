@@ -586,7 +586,6 @@ rationale, point-in-time research, the dev-notes history) is indexed in
 | `canvas-frame-cost-findings.md` | living report | pan/zoom frame-cost measurements and Chromium mechanisms |
 | `p7-walk.md` | working log | card-vs-formula empty/nothing walk rulings and evidence ledger |
 | `settings-audit.md` | working draft | settings-sweep proposed blank roles for review |
-| `google-style/` | reference | Google developer style guide text used for UI-copy register checks |
 | `agent-coordination.md` | parallel-session board | the live claim list; the protocol is its node |
 | `archive/` | index | everything finished/inactive — see `archive/README.md` |
 

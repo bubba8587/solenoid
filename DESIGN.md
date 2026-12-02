@@ -296,91 +296,19 @@ Not every card gets one. A small card (INDEX, a two-input verb) stays uncaptione
 
 ## 7. Voice & copy
 
-Rules for shipped UI text — headings, dialog bodies, What's New slides, tooltips, empty states,
-`src/graph/help/*.md`, every `nodeCatalog` description. The house voice is plain and declarative:
-name the feature, say what it does, stop. These were distilled from a pass that rewrote the
-What's New / About copy (before → after shown).
+Rules for shipped UI text: headings, labels, tooltips, dialog bodies, empty states, `src/graph/help/*.md`, `nodeCatalog` descriptions, socket docs, and Excel notes. The house voice is plain, direct, and declarative: name the thing, say what it does, stop. (Other prose has its own home: spec prose follows `tree/specs/floors/spec-prose.md`; code comments follow `tree/specs/floors/engineering.md` § Comments.)
 
-**Zero learning curve from Excel is a mandate for MECHANISMS, never for prose.** Every element is
-self-documenting through hover tooltips (with Excel equivalents), the Socket Legend, the formula
-editor's syntax highlighting, per-node descriptions from the catalog, and the Function Reference
-overlay (Ctrl+/) — someone who knows Excel but has never seen a node graph needs zero Googling.
-The app is visual and is NOT to be explained by elaborate text: the Reference tab docs exist
-SOLELY for systems normal usage cannot make obvious (the socket lattice, unit flow). If a legend,
-tooltip, glyph or on-screen control already carries it, the text must NOT restate it
-(`data-types.md` once held a nine-row shape table rendered directly beneath the Socket Legend
-that already draws and labels all nine).
+**Zero learning curve from Excel is a mandate for mechanisms, never for prose.** Every element is self-documenting through hover tooltips (with Excel equivalents), the Socket Legend, formula syntax highlighting, catalog descriptions, and the Function Reference overlay (`Ctrl+/`). The app is visual and is not explained by elaborate text: Reference help pages exist only for systems normal usage cannot make obvious (such as the socket lattice or unit flow). If a legend, tooltip, glyph, or on-screen control already shows it, the text must not restate it.
 
-**No "Captain Obvious" UI strings.** Never narrate the affordance ("Click to add", "Drag fields
-between boxes"), no placeholder sentences, no redundant subtitles restating a name. Prefer a
-single muted word over a sentence; nothing over a word; let the control carry the meaning. A
-genuine STATE explanation is fine ("— connect a frame" on an empty list explains WHY it is empty).
-Descriptions and tooltips never explain wiring (no sockets/cables/"typed or wired"/"flows out"):
-wiring is the app. Tooltips are structural only — never dynamic data (names, values); visible
-text carries the flexible part. UI copy only — docs and code comments can be as explicit as
-needed. The rules below are about tone once the string earns its place.
+**No "Captain Obvious" UI strings.** Never narrate basic mouse affordances ("Click to add", "Drag fields between boxes"), add placeholder filler sentences, or repeat a control's name as a subtitle. Prefer a single muted word over a sentence, and nothing over a word. Genuine state explanations ("— connect a frame" on an empty list) are fine when they explain why something is empty. Descriptions and tooltips never explain wiring (no sockets, cables, "wired or typed", or "flows out"): wiring is the app. Tooltips stay structural, never dynamic values; visible text carries the live data.
 
-`uiCopy.test.ts` enforces the machine-checkable subset of this section over the help markdown and
-the node catalog: teased counts, the slogan phrases, conventional-affordance narration, chummy
-asides, and the em-dash ban over every shipped string, seeds included. The rest stays a human
-call. No-trailing-parenthetical is enforced over catalog descriptions, socket docs and Excel notes
-only; help and seed prose need a sweep before it can cover them.
-**Marketing copy is looser than UI copy** (author 2026-11-06). The What's New slides
-(`src/graph/whatsNewSlides.ts`), release posts and the selling list in `docs/release-notes-features.md` may be
-casual and funny: asides, second-person banter, a wink at the competition. The rules below are for the app's own
-UI. What still holds for marketing: no em dashes, American spelling, and every claim true and checkable. The
-UI-copy sweep skips `whatsNewSlides.ts`.
+- **American spelling.** `color`, `gray`, `center`, `behavior`, `labeled`, `neighbor`, `meter`, `analyze`, `normalize`, `catalog`, `dialog`. Applies to every shipped string (code identifiers and CSS classes are separate).
+- **No em dashes.** Use a period, colon, or restructure in shipped strings.
+- **Control actions are verbs.** "Cycle Number / Text / Date / Boolean", "Open the Problems panel", "Drill in", and "Rename" name what the control does. Strip the gesture in front ("Click to cycle …" → "Cycle …"), and keep the verb.
+- **Node descriptions use third-person declarative.** Describe what the node does ("Rounds a number to the nearest integer"), matching Excel's function reference. End Excel-equivalent notes cleanly as `"Excel: XLOOKUP."`
+- **Setting labels are noun phrases, noun last, in sentence case.** Name what is set with modifiers in front of the noun, and let the choices carry the verbs: "Unlisted pairs" (Go through others, Not allowed), "Turn order", "Oversize items" (Stop, Skip it), "Item moves" (Move between groups, Stay in their group), "Card layout", "QR content". Exceptions: sentence-style rows built from fields (Solver limits: `"Total Wood must be at most 300"`), checkboxes (which name the choice they turn on: `"Export totals"`), control actions (`"Show in Files"`), and Excel function argument names (`"If not found"`).
+- **Card label parentheticals stay** when they name the variant or familiar term: "Chart (Recharts)", "DATE (Build)", "Spectrum (FFT)", "Growth Rate (CAGR)".
 
-A card **label's** parenthetical is deliberate and stays (author 2026-11-05): "Chart (Recharts)", "DATE (Build)",
-"Spectrum (FFT)", "Growth Rate (CAGR)" name the variant or the familiar term, so a review doesn't count them as jargon.
+**Marketing copy is looser than UI copy.** The What's New slides (`src/graph/whatsNewSlides.ts`), release posts, and `docs/release-notes-features.md` may be casual, witty, and playful. What still holds for marketing: American spelling, no em dashes, and true, checkable claims.
 
-- **A control's own action is a verb, and that is not "imperative tone."** "Cycle Number / Text /
-  Date / Boolean", "Open the Problems panel", "Drill in", "Rename" are correct on a button, chip
-  or menu item: they name what the control does, the same register as its label. Only a GESTURE
-  in front of the verb is wrong — "Click to cycle …" → "Cycle …". Strip the gesture, keep the
-  verb. (The third-person rule below is about NODE DESCRIPTIONS, which describe a thing rather
-  than offer an action; do not carry it onto controls.)
-- **American spelling.** color, not colour. Also gray, center, behavior, labeled, neighbor, meter,
-  analyze, normalize, catalog, dialog. Applies to every shipped string; code identifiers and CSS
-  classes are a separate matter. `uiCopy.test.ts` enforces this one.
-- **No em dashes.** Use a period, a colon, or restructure. The em dash is the tell of the machine-written
-  aside. _"the whole app comes with you — toolbar, minimap, zoom"_ → _"…the whole editor. The minimap,
-  zoom, right-click menu…"_
-- **Name the feature; don't slogan it.** A heading is a label, not ad copy. Kill "and then some", "built in",
-  "made simple", "…, meet …". _"Every chart Excel has, and then some"_ → _"More chart types"_. _"Make it
-  yours"_ → _"Theming and shortcuts"_.
-- **Don't tease a count.** No "three ways", "and more", "…, four ways". Say the thing. _"Ask 'what if' —
-  four ways"_ → _"What-if analysis"_.
-- **Define by what it is, not what it isn't.** Drop the "X, not Y" / "not a stripped-down Y" antithesis and
-  its strawman. _"A real canvas, not a stripped-down popup."_ → (cut; the sentence before it already said
-  the editor comes with you).
-- **No knowing wink, no editorializing clause.** State the mechanism instead of the attitude; don't
-  anthropomorphize or take a swipe at the alternative. _"so nothing recomputes behind your back"_ →
-  _"recompute when you press Solve, and a marker shows when the result no longer matches its inputs"_.
-  _"visible in a way a spreadsheet hides"_ → _"the steps of a calculation stay visible on the canvas"_.
-- **Complete sentences, not headline fragments strung on dashes.** Subject, verb, period. A colon or "plus"
-  for a genuine enumeration is fine; the dash as a rhythmic beat is not. _"…with your own API keys —
-  refreshes on a timer, charts in a click, and never bakes the data into the file."_ → _"…with your own
-  API keys. They refresh on a timer and are never saved into the file."_
-- **A setting's label is a noun phrase, the noun last.** It names what is set, with its modifiers in front of the
-  noun rather than a clause after it: no verb and no pronoun pointing back at the card or its table. The choices carry
-  the verbs. _"Pairs it doesn't list"_ → _"Unlisted pairs"_ (Go through others, Not allowed); _"Who picks next"_ →
-  _"Turn order"_; _"If an item won't fit"_ → _"Oversize items"_ (Stop, Skip it); _"Items may"_ → _"Item moves"_ (Move
-  between groups, Stay in their group). Sentence case, as Settings' rows are. A sentence built of fields (a Solver
-  limit: "Total Wood must be at most 300") is a sentence, not a label, and keeps its words (the author, 2026-11-18).
-  The rule covers every label that names a setting, a tooltip standing in for one on a select included ("Card layout",
-  not "How cards are laid out"; "QR content", not "What the QR encodes"). Two things are not setting labels and keep
-  their verbs: a checkbox's label, which is the one choice it turns on ("Export totals"), and a control's own action
-  ("Show in Files"). A function's argument keeps its Excel name ("If not found").
-- **Representative, not exhaustive.** List a few concrete examples; don't inventory every feature (and never
-  list the same one twice for cadence). One definition per noun — no stacked appositives. _"A node-based
-  computation graph — an Excel alternative for data tables."_ → _"A node-graph alternative to Excel for data
-  tables."_
-- **Second person for instructions, not for asides.** "Pull … onto the canvas" is fine; "behind your back"
-  is not. Address the user to tell them what to do, never to be chummy.
-- **No trailing parenthetical.** A string that ends with "(…)" is a sentence that didn't commit. Fold the
-  aside into the sentence, promote it to its own sentence, or delete it. _"Stores the series id, not the
-  data (refresh to re-pull)."_ → _"Stores the series id, not the data; refresh to re-pull."_ A parenthesis
-  mid-sentence for a genuinely optional gloss is fine, sparingly — never two in one string, and never as
-  the string's sign-off. The Excel-equivalent note in a tooltip becomes a plain trailing sentence:
-  _"Excel: XLOOKUP."_
+`tests/graph/uiCopy.test.ts` checks the mechanical rules across the shipped corpus (`whatsNewSlides.ts` is exempt from UI-register rules): American spelling, no em dashes, no gesture/widget/wiring narration, and third-person node descriptions.

@@ -69,10 +69,6 @@ is parked there.
   ring map and everyday commands. Read before creating or changing a decision leaf;
   `python3 tools/dte.py validate` must print `OK` before you finish.
 
-- **`google-style/`** — fetched text of the Google developer style guide (2026-08-18),
-  the ARBITER for the UI-copy register experiment; overrides DESIGN.md §7 for that
-  work by author ruling. `word-list.txt` is the dictionary; see its README.
-
 ## Work queue (forward-looking — verify against code; these rot)
 
 - **`backlog.md`** — OPEN items only; **the single source of truth for tasks.**

@@ -5,7 +5,7 @@ tags: [spec, floors]
 
 # Spec: Spec prose
 
-How sentences in the specs are written. These are the author's decisions, collected one sentence at a time while reviewing sentences picked at random from the specs. This stands apart from the other style rules for now and may merge into them later.
+How sentences in `tree/specs/` are written. Shipped UI copy follows `DESIGN.md` §7; code comments follow `engineering.md` § Comments.
 
 ## What a spec is for
 

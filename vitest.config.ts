@@ -1,7 +1,7 @@
 // [[C69]]
 import { defineConfig } from "vitest/config";
 
-// Headless logic tests — no DOM, no Rete rendering. Node compute lives in
+// Headless logic tests — no DOM, no React Flow rendering. Node compute lives in
 // pure `data()` methods and standalone helper modules (excelFormula, mathUtils,
 // coerce, unit conversion), all exercisable without the UI.
 import path from "node:path";
@@ -39,15 +39,14 @@ export default defineConfig({
       "@solenoid/gantt-react": path.resolve("packages/gantt-react/src/index.ts"),
     },
   },
-  esbuild: { keepNames: true },
   test: {
     environment: "node",
     // The run's own summary, then a tally of its tests by bucket (tests/buckets.mjs).
     reporters: ["default", "./tests/setup/bucketReporter.ts"],
     maxWorkers: 4,
-    // A dozen tests take 1 to 3 s alone and pass 5 s on a loaded machine (a Rust build beside the run, a busy CI
-    // runner); 20 s still fails a real hang.
-    testTimeout: 20_000,
+    // Heavy seed tests (delta chain, edit reach) can pass 20 s under full parallel load;
+    // 45 s avoids flaky timeouts while still catching real hangs.
+    testTimeout: 45_000,
     // Re-importing the node catalog per file was most of the run, so files share each
     // worker's module cache; tests/setup/sharedWorker.ts undoes a file's global edits.
     // A file that mocks a module would leak the mock, so it runs isolated.

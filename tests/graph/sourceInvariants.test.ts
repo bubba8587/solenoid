@@ -347,11 +347,11 @@ describe("[[save-format#A save loses nothing quietly]] — class names are load-
   // a dispatch key (the graph core's SEES_ERRORS and LAZY_FRAME_NODES, groupCollapse, pinStore…). A build without
   // keepNames mangles class names, so production saves carry one-letter types
   // (permanent corruption) and error-sink dispatch silently stops matching —
-  // while dev and tests, which keep names, stay green.
-  it("vite.config.ts and vitest.config.ts both declare esbuild keepNames", () => {
-    for (const cfg of ["vite.config.ts", "vitest.config.ts"]) {
+  // while dev and tests, which do not minify, stay green.
+  it("production bundler configs declare keepNames", () => {
+    for (const cfg of ["vite.config.ts", "scripts/run-graph.vite.config.ts"]) {
       const src = fs.readFileSync(path.resolve(SRC, "../..", cfg), "utf8");
-      expect(/keepNames:\s*true/.test(src), `${cfg} lost esbuild keepNames — class-name dispatch and save types break in production only`).toBe(true);
+      expect(/keepNames:\s*true/.test(src), `${cfg} lost keepNames — class-name dispatch and save types break in production only`).toBe(true);
     }
   });
 });

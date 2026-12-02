@@ -32,7 +32,8 @@ describe("search", () => {
     expect(total).toBeGreaterThan(300);
     expect(entriesAt(tree, "").length).toBe(40);
     expect(ROW_CAP).toBeLessThanOrEqual(300);
-    expect(ms).toBeLessThan(1500);
+    // 3 s ceiling tolerates parallel test-worker contention while still catching O(n²) regressions.
+    expect(ms).toBeLessThan(3000);
   });
 });
 

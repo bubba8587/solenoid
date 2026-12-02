@@ -64,7 +64,6 @@ docs/release-notes-1.7.md
 docs/subsystem-invariants.md
 docs/archive
 docs/v2.0
-docs/google-style
 docs/assets
 
 why: fixtures and sample data are inputs to tests and demos, not artifacts that serve a decision

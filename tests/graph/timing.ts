@@ -11,11 +11,16 @@ const timed = (f: () => void): number => {
   return performance.now() - t0;
 };
 
-/** How much longer `run` takes at four times the size: about 4 when linear, about 16 when quadratic. The best of
- *  five runs at each size, after a warm-up, so a garbage collection or a busy neighbour doesn't decide it; pick `n`
- *  so one run takes tens of milliseconds, or the noise is as large as the work. */
+/** How much longer `run` takes at four times the size: about 4 when linear, about 16 when quadratic. Warms up both
+ *  sizes (including heap/WASM growth) and interleaves five paired runs so parallel worker load affects both equally. */
 export function growthAt4x(run: (n: number) => void, n: number): number {
   run(n);
-  const best = (m: number) => Math.min(...Array.from({ length: 5 }, () => timed(() => run(m))));
-  return best(4 * n) / Math.max(best(n), 0.05);
+  run(4 * n);
+  let best1 = Infinity;
+  let best4 = Infinity;
+  for (let i = 0; i < 5; i++) {
+    best1 = Math.min(best1, timed(() => run(n)));
+    best4 = Math.min(best4, timed(() => run(4 * n)));
+  }
+  return best4 / Math.max(best1, 0.05);
 }
