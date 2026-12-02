@@ -6,9 +6,11 @@ tags: [spec, computation]
 
 # Spec: Edit Frame
 
-Serves [[A1]] visualGraphCalculator. The Edit Frame card changes cells of a table another card computed, by hand: a person opens the table, types a value or ticks a box, and each change is kept on the card as an edit of one cell. The card that computed the table is never touched, and every hand edit stays in plain sight on the Edit Frame card. The code is `EditFrameNode` (`nodes/frame.ts`), its body `nodes/edit_frame.rs`, its card `EditFrameComponent` (`FrameNodes.tsx`) and its popup `editFramePopup.ts`.
+Serves [[A1]] visualGraphCalculator. This spec defines the Edit Frame node, which applies manual per-cell overrides to an upstream Frame without modifying the upstream node.
 
-The usual chain is a vault's tasks ticked by hand and written back: Vault Folder with Tasks ticked, Unnest of `note-tasks`, Edit Frame keyed by `path, task`, then Write to Obsidian set to Tasks, which writes only on Run from an armed card ([[B18]] safeToShare; [[reports-and-notes#Write to Obsidian]]). Edit Frame itself only changes the table; a count or a chart off its Frame sees the ticks before anything is written.
+When a person opens the output Frame in the Table popup and edits a value or checks a box, the **Edit Frame** node records each change as an explicit cell edit kept visible on the card. A common workflow checks off vault tasks and writes them back: Vault Folder (with Tasks enabled) feeds Unnest of `note-tasks`, into Edit Frame keyed by `path, task`, and into Write to Obsidian in Tasks mode (which writes only when armed and Run is pressed, [[B18]] safeToShare; [[reports-and-notes#Write to Obsidian]]). Edit Frame itself modifies only its output Frame object, so downstream counts and charts reflect edits immediately before anything is written to disk.
+
+- **Files:** `EditFrameNode` lives in `nodes/frame.ts`, its Rust body lives in `nodes/edit_frame.rs`, its card `EditFrameComponent` lives in `FrameNodes.tsx`, and its popup controller lives in `editFramePopup.ts`.
 
 ```mermaid
 flowchart LR
@@ -21,50 +23,60 @@ flowchart LR
 
 ## The card
 
-- **Inputs:** `frame` (the table) and `key`, text naming the columns that find a row, split at commas and trimmed. A name matches a column exactly, else ignoring case and spaces at its ends. Empty, its Behavior is `[row number]`: a row's key is its 1-based number. A key column the table lacks answers `#REF!` ("No column "x" for the key"); a key that isn't text is `#TYPE!`.
-- **Outputs:** `frame`, the table with its edits applied, and `edits`, a table of the edits.
-- **Saved:** `cellEdits`, a list of `{ row, column, value }`: the key of the edit's row, its column's name and the text typed, kept as typed ([[C58]] tableInputRawText). The key text rides in `stringLiterals.key`.
-- **The card shows**, top to bottom, an Edit Cells button above its inputs, as Frame Input's Edit Frame and Table Input's Edit Table sit (`CardOpenButton`, theirs too; with no table wired it opens nothing), the edit list with the Edits socket beside it, centered on the list, and the Frame output row. It is a 340 px card (`nodeXWide`), so each edit's key and value fit on its line.
+- **Inputs:** The Edit Frame node takes `frame` (the input Frame object) and `key` (comma-separated, trimmed column names identifying each row). Key column names match exactly first, falling back to case-insensitive and edge-trimmed matching. When `key` is empty, its Behavior placeholder shows `[row number]` and each row is keyed by its 1-based row number. A key naming a column absent from the Frame returns `#REF!` ("No column "x" for the key"), and a non-text `key` returns `#TYPE!`.
+- **Outputs:** The node outputs `frame` (the Frame object with edits applied) and `edits` (a Frame listing all unsettled edits).
+- **Persistence:** Edits persist in `cellEdits` as a list of `{ row, column, value }` entries holding the row key, column name, and raw typed text preserved verbatim ([[C58]] tableInputRawText). The key string persists in `stringLiterals.key`.
+- **Card layout:** From top to bottom, the card renders an Edit Cells button (`CardOpenButton`, matching Frame Input's Edit Frame and Table Input's Edit Table; inactive when no Frame is wired), the input sockets, the edit list with the Edits output socket centered beside it, and the Frame output row. The card uses the 340 px width (`nodeXWide`) so each edit's row key and value fit on one line.
 
 ## A row's key
 
-A row's key is its key cells as the table shows them, joined by ` · `: text as it is, a logical as TRUE or FALSE, a number in its shortest exact digits, a date as its date in its column's pattern, a blank as empty text (`cell_text`). So `path, task` keys a task as `Projects/Alpha.md · Call Bob`. An edit finds its row again by that text whatever order the rows come in, so it survives a sort upstream, a row added above it or a note edited above the item. A key built from `line` alone would not, which is why the tasks chain keys on the item's text.
+The Edit Frame node builds each row's key by joining its key cells' displayed text with ` · ` via `cell_text`: text verbatim, logicals as TRUE or FALSE, numbers in shortest exact digits, dates formatted with their column's pattern, and blanks as empty text. For example, keying by `path, task` yields keys such as `Projects/Alpha.md · Call Bob`.
+
+Matching rows by displayed key allows edits to follow their target rows across upstream sorts, inserted rows, or text edits earlier in a note (whereas keying by `line` alone would shift whenever lines above change).
 
 ## Applying an edit
 
-Each edit, in the order saved:
+The Edit Frame node applies each saved edit in saved order:
 
-1. **Its column** is found by name as a key column is. None: the edit is `stale`.
-2. **Its row** is the one row whose key is the edit's `row`. None: `stale`. Two or more: `ambiguous`, and it changes none of them.
-3. **Its value** is read into a cell of its column's type as Frame Input reads typed text (`frame_cell_of`, [[C58]] tableInputRawText): a Number column's text as a number; a Date column's text as a date; a Logical column's `TRUE` or `FALSE`; text as it is, empty text a blank; text a Number, Date or Logical column can't read is NaN, never refused (an upstream type pick can make the column text). A column that carries typed text (`raw`) takes the typed value there too.
-4. **Equal to the cell already there:** the edit is `settled`, and it drops (below). Otherwise it is `applied`, and the cell takes the new value.
+1. **Locate the column:** The node matches the edit's column using the same matching rules as key columns. If no column matches, the edit becomes `stale`.
+2. **Locate the row:** The node searches for the single row whose key equals the edit's `row`. Zero matches mark the edit `stale`; two or more matches mark it `ambiguous` and modify none of the matching rows.
+3. **Parse the value:** The node parses the typed text into the column's type using Frame Input's cell parser (`frame_cell_of`, [[C58]] tableInputRawText): numbers for Number columns, dates for Date columns, `TRUE` or `FALSE` for Logical columns, verbatim text for Text columns, and blank for empty text. Text that a Number, Date, or Logical column cannot parse becomes NaN rather than throwing (allowing an upstream type change to convert the column to text). Columns storing typed text (`raw`) also receive the typed string.
+4. **Compare and apply:** If the parsed value already equals the existing upstream cell, the edit becomes `settled` and drops (below). Otherwise, the edit becomes `applied` and updates the cell.
 
-A stale or ambiguous edit is kept on the card, listed struck through with its status in the error ink, and stays in the `edits` table. It is never dropped silently: the table above may come back (a vault folder not yet read, a filter loosened), and a person decides when to take it back.
+Stale and ambiguous edits remain stored on the node, appear struck through with their status in error ink in the edit list, and stay in the `edits` output Frame. They are never dropped silently because the upstream Frame may recover (such as when a vault finishes loading or a filter widens), leaving removal to the user.
 
 ## Settled edits drop
 
-An edit whose cell already holds its value has nothing left to do: a task ticked by hand, written to the vault and read back ticked; or a cell typed back to what the table gives. The body names those edits in the `settled` field (each `column` and `row` joined by U+001F), and the card removes them from `cellEdits` (`coreWatched`, [[node-bodies]]), then marks itself edited so the next save leaves them out. They are matched by column and row, never by position, so an edit added meanwhile is never the one dropped. A settled edit is left out of the `edits` table.
+An edit whose target cell already holds its edited value has nothing left to override (for example, a task checked manually, written to the vault, and read back checked, or a cell reverted to its upstream value).
+
+- The Rust body lists settled edits in the `settled` field, joining each `column` and `row` with U+001F.
+- Inside `coreWatched` ([[node-bodies]]), the Edit Frame node removes those entries from `cellEdits` and marks itself edited so the next save excludes them.
+- Settled edits match by column and row key rather than list index so concurrently added edits are never removed by mistake, and settled edits are omitted from the `edits` Frame.
 
 ## The Edits table
 
-A row per edit that is not settled, in saved order, every column text:
+The `edits` output emits a Frame with one row per unsettled edit in saved order, with every column typed as Text:
 
 | Column | What |
 |---|---|
 | `column` | the edit's column |
 | `row` | its row's key |
-| `previous` | the cell as the table above gave it, as shown (blank for a stale or ambiguous edit) |
+| `previous` | the cell as the upstream Frame gave it, as shown (blank for a stale or ambiguous edit) |
 | `new` | the cell as the edit makes it, as shown (the typed text for a stale or ambiguous edit) |
 | `status` | `applied`, `stale` or `ambiguous` |
 
 ## The edit list
 
-The edits list as a Pipeline lists its steps ([[composite-nodes#Manual refresh and Pipeline]]): numbered rows in a Recess that scrolls past about seven (216 px, `nowheel`). Each row is its number, its row's key, then `column = value` (`blank` for an empty value) or, for a stale or ambiguous edit, its status, whose tooltip says why it changes nothing; a remove button takes that edit back. The list shows the first 20 edits (`EDIT_LIST_CAP`) and counts the rest under them, `+57 more…`; the card keeps every edit and the Edits table lists every one. With none it reads `no edits`.
+- **Layout:** The card displays edits in the same style as a Pipeline step list ([[composite-nodes#Manual refresh and Pipeline]]): numbered rows inside a Recess that scrolls past roughly seven entries (216 px, `nowheel`).
+- **Row content:** Each row shows its number, row key, and either `column = value` (`blank` for an empty value) or the `stale`/`ambiguous` status with a tooltip explaining why it changes nothing, alongside a remove button that deletes that edit.
+- **Display cap:** The card renders at most the first 20 edits (`EDIT_LIST_CAP`) and shows a remainder count below (`+57 more…`), while persisting all edits and emitting every edit in the `edits` Frame. When empty, the list displays `no edits`.
 
 ## The popup
 
-Edit Cells opens the card's output, its edits applied, in the Table popup as an editor (`openEditFramePopup`): every cell takes typing, a Logical cell is a checkbox and a Date cell has its calendar ([[table-popup]]). The columns and the rows are fixed (`fixedCols`, `fixedRows`): nothing adds, removes or renames one, and the CSV view only reads. The grid opens with each cell's text as the edit list shows it (a date as `DD-MMM-YYYY`); Save compares each cell with what it opened with and sets an edit on every one that differs, keyed by the row's key as the body last read it (`rowKeys`) and the column's name (`changedCells`, `setCellEdits`). A second change to the same cell replaces its edit, and a cell typed back to the table's own value settles and drops.
+- **Editing:** Clicking Edit Cells opens the Edit Frame node's edited output Frame in the Table popup (`openEditFramePopup`), where every cell is editable, Logical cells render as checkboxes, and Date cells provide a calendar picker ([[table-popup]]).
+- **Fixed structure:** Columns and rows are locked (`fixedCols`, `fixedRows`) so columns or rows cannot be added, removed, or renamed, and the CSV view is read-only.
+- **Saving diffs:** The grid initializes with each cell's formatted text as shown in the edit list (dates as `DD-MMM-YYYY`). Saving compares each cell against its initial text and records edits for every changed cell using the Rust body's last `rowKeys` and column names (`changedCells`, `setCellEdits`). Editing the same cell again replaces its existing edit, and reverting a cell to the upstream value settles and drops the edit.
 
 ## Tests
 
-`tests/graph/nodes/editFrame.test.ts`: the table unchanged with no edits; a row found by its key and its cell typed by its column; an edit following its row through a reorder; stale and ambiguous edits listed, kept and changing nothing; a settled edit dropping while the rest stay; a missing key column's `#REF!`; nothing wired; a typed date read as its day; `cellEdits` through `extractInit`; a second change to a cell replacing the first; the popup saving only the cells that changed.
+`tests/graph/nodes/editFrame.test.ts`: verifies unchanged output with no edits, row lookup by key and column-typed cell parsing, edits tracking rows across reorders, stale and ambiguous edits staying listed without mutating data, settled edits dropping while remaining edits stay, `#REF!` on missing key columns, unwired input behavior, typed dates parsed as days, `cellEdits` serialization through `extractInit`, overwriting an existing edit on the same cell, and popup saves recording only changed cells.

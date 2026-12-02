@@ -6,57 +6,72 @@ tags: [spec, computation]
 
 # Spec: Controls
 
-Serves [[C100]] chartIsAValue (a control drawn as a figure is its card drawn elsewhere) and [[B19]] spreadsheetHabits (a filter bar of slicers and dropdowns, as a dashboard over a spreadsheet has). It covers what the Controls card answers, how its controls are set up and saved, and how a pick anywhere they are drawn reaches the card.
+Serves [[C100]] chartIsAValue (a control rendered as a figure acts as its card rendered elsewhere) and [[B19]] spreadsheetHabits (a filter bar of slicers and dropdowns, like a spreadsheet dashboard). This spec defines the Controls node's outputs, filter and choice rules, configuration popup, card layout, and remote interaction from figures.
 
-A Controls card is a filter bar built in one place: pills, dropdowns and search boxes that narrow a table by its columns, and picks that hand on one of a few options (Top 10, 20 or 50; sort by cost or by net). The class is `ControlsNode` (`nodes/control.ts`), its body `controls` (`crates/solenoid-core/src/nodes/backend_verbs.rs`, beside Slicer's), its card `components/ControlsNode.tsx`, its popup `components/ControlsPopup.tsx` with `controlsEditorStore.ts`, its figure `components/ControlsView.tsx`, and the route from a figure back to the card `components/controlsNav.ts`.
+The **Controls** node builds an interactive filter bar in one place: pills, dropdowns, search boxes, and ranges that narrow a Frame by its columns, alongside choice controls ("picks") that output one of several options (such as Top 10, 20, or 50, or sorting by cost vs. net).
+
+- **Files:** `ControlsNode` lives in `nodes/control.ts`, its Rust body `controls` lives in `crates/solenoid-core/src/nodes/backend_verbs.rs` (alongside Slicer), its card lives in `components/ControlsNode.tsx`, its configuration popup lives in `components/ControlsPopup.tsx` with `controlsEditorStore.ts`, its figure component lives in `components/ControlsView.tsx`, and figure-to-node routing lives in `components/controlsNav.ts`.
 
 ## What it answers
 
-**Data** is the table being controlled: a Frame, lazy or whole (the card is in `LAZY_FRAME_NODES`, so a ref arrives as one and the filters plan onto it). It is the card's only Frame input. Every other setting is made in the popup, and each pick's options are wired into its own input.
+The **Data** input takes the Frame object to control (materialized or lazy; `ControlsNode` is in `LAZY_FRAME_NODES`, so lazy refs arrive as refs and filters plan onto them). It is the node's only Frame input; all filter settings live in the popup, and each pick's options wire into its own input socket.
 
-- **Filtered** (`data`) is Data with every filter applied, all of them together: a row stays only where every filter keeps it. With no filters, or none picking anything, Data passes through. With no Data, it is blank.
-- **Controls** (`controls`, on the `chart` socket) is the panel itself, a figure of op `controls` whose payload lists each control's style, title, options and picks (`ControlsPayload`, `chartValue.ts`). Its title is the card's label, else Controls.
-- **One output per pick** (`pick{id}`), the option picked. Its type is the value's once the card has run (`valueTypedOut`, [[C136]] typesKnownAfterCalc), since the options may be numbers, text or dates.
+- **Filtered (`data`):** The Filtered output returns Data with every active filter applied together (a row stays only if every filter keeps it). With no filters or no active selections, Data passes through unchanged; with no Data input, it outputs blank.
+- **Controls (`controls`, on the `chart` socket):** The Controls output emits the control panel as a figure of op `controls` whose payload lists each control's style, title, options, and current selections (`ControlsPayload`, `chartValue.ts`). Its title is the node's label, defaulting to Controls when blank.
+- **One output per pick (`pick{id}`):** Each pick output emits the selected option for that choice control. Its socket type adopts the value's type once the node has run (`valueTypedOut`, [[C136]] typesKnownAfterCalc), supporting numbers, text, or dates.
 
 ### Filters
 
-A filter names a column of Data and a style.
+Each filter targets a column of Data with one of four styles:
 
-- **Pills** and **Dropdown** offer the column's distinct filled values, sorted, numbers by value and anything else by its text (Slicer's `slicer_uniques`), always from the whole of Data rather than from what the other filters left, so a value never vanishes from one filter because of another. A pick keeps the rows whose cell is that very value (Slicer's comparison, `slicer_picks`), the pick reaching the filter as itself: a date or number as its number, never as its text, which a Date column would read as typed date text and match nothing. With **several at once**, any picked value keeps a row; with **one at a time**, a new pick replaces the last. An All pill or option clears the picks, and picking every value is the same as none, so All shows pressed then too. A picked value no longer in the column is kept in the save and dropped from the figure; if every pick is gone, no row passes, as Slicer's does. A multi-pick filter draws as pills, since a dropdown holds one.
-- **Search** keeps the rows whose cell in its column holds the typed text, ignoring case (a `contains` condition); with no column, a row holding it in any text column. A blank search keeps every row. The text commits on Enter or blur.
-- **Range** keeps the rows whose number or date lies between its two ends, From and To, each end kept (`gte` and `lte` conditions joined by and) and either left blank for an open end; both blank keeps every row. The ends are saved as numbers, a date's as its serial, and the panel shows the column's own smallest and largest values muted in the blank fields (`bounds`). A date end reads as the app reads a typed date (`15-Jan-2027`, `2027-01-15`), a number as typed with commas or a `$` allowed; text either can't read is refused and the field shows its last value. Each end commits on Enter or blur. A blank cell, or text in the column, never lies in a range.
-- A filter's values read as its column writes them: the column's own format and unit ride on the control (`format`, `unit` on its row, [[C118]] formatTravelsWithValue) and the panel writes each option, a range's muted bounds and its ends through the table's cell formatter (`fmtCell`), so a month column formatted `MMM YYYY` offers `Mar 2026` and a dollar column's range reads `$1,435,954`. A typed range end reads back through a currency sign, commas, the column's unit and a percent; text in a scaled format (`$1.4M`) is refused and the field keeps its last value. Text left as the field shows it is the value it shows, so an end never re-reads as a rounded or month-start value on blur.
-- A filter's column that Data lacks makes Filtered `#REF!`, naming the control and the column as Data spells it when it differs only in case: a misspelled column never reads as "keep everything".
+- **Pills and Dropdown:**
+  - Both styles offer the column's distinct non-blank values, sorted numerically for numbers and lexicographically for other types (using Slicer's `slicer_uniques`), always computed from the full Data Frame rather than from rows left by other filters so options never vanish due to another filter.
+  - Matching keeps rows whose cell equals a picked value (Slicer's `slicer_picks`), passing each selection as its native value (numbers and dates as numbers, rather than formatted text that would fail to match a Date column).
+  - With **several at once**, rows matching any picked value stay, and the control renders as pills because a dropdown holds only one value. With **one at a time**, each new pick replaces the previous selection.
+  - An All pill or option clears all selections, and picking every available value is equivalent to picking none (so All displays as active).
+  - A saved selection that disappears from the column remains in the saved state while hiding from the figure; if every saved selection is gone, no rows pass (matching Slicer).
+- **Search:** A Search filter keeps rows whose cell in the chosen column contains the typed text case-insensitively (`contains`), or rows containing it in any text column when no column is chosen. A blank search keeps all rows, and edits commit on Enter or blur.
+- **Range:**
+  - A Range filter keeps rows whose numeric or date cell lies between From and To inclusive (`gte` and `lte` joined with AND), with either bound optional for an open end and both blank keeping all rows. Blank cells and text cells never match a range.
+  - Bounds persist as numbers (dates as serials), while empty From and To fields show the column's minimum and maximum values muted (`bounds`).
+  - Date bounds parse using the app's standard date parser (`15-Jan-2027`, `2027-01-15`), and numeric bounds accept commas or a `$`; unparseable input is rejected and reverts the field to its previous value. Bounds commit on Enter or blur.
+- **Column formatting:** Every filter displays values using its column's format and unit (`format`, `unit` on its row, [[C118]] formatTravelsWithValue) via `fmtCell`, so a month column formatted `MMM YYYY` offers `Mar 2026` and a dollar range displays `$1,435,954`. Typed range bounds accept a currency sign, commas, the column's unit, and percent, while rejecting scaled formats (`$1.4M`) and reverting to the previous value. Unmodified displayed text keeps its underlying value on blur so bounds never re-parse as rounded or month-start values.
+- **Missing columns:** If Data lacks a filter's target column, Filtered returns `#REF!` naming the control (and naming Data's spelling when it differs only in case), ensuring a misspelled column never silently passes every row.
 
 ### Picks
 
-A pick offers the items of the list wired into its Options input (blanks left out) and hands on one of them. A table wired there names its options by its first column and hands on its second, so a pick can read Top 10, Top 20 and All and hand on 10, 20 and 1000; a one-column table is a list. The input is Frame-typed and kept at its rank (`noWidenInputs`, kept current as picks come and go), since widening would lay a list out as one row. It always holds one: the picked item while the list still offers it, else the first, so a fresh pick reads as its first option pressed rather than as nothing. With nothing wired it offers nothing and hands on a blank. Picks are Pills or a Dropdown.
+- A pick offers the non-blank items of the list wired into its Options input and outputs one selected value.
+- When a two-column table is wired into Options, the first column supplies display labels and the second column supplies the emitted values (for example, showing Top 10, Top 20, and All while outputting 10, 20, and 1000); a one-column table acts as a list.
+- The Options input is Frame-typed and kept at its original rank (`noWidenInputs`, updated as picks come and go) so lists do not widen into a single row.
+- A pick always holds a selection when options exist: it retains the picked item while the list still offers it and falls back to the first item otherwise, so a fresh pick defaults to its first option. With nothing wired, it offers nothing and outputs blank. Picks render as Pills or a Dropdown.
 
 ### Titles
 
-A control's title is the one set in the popup, else its column, else Search for a search across every text column, else Choice N. A pick's input and output carry its title, so the card and its cables read Show, not Options 3.
+A control's title uses the label set in the popup; if blank, it falls back to its column name, to Search for an all-text-columns search, or to Choice N for a pick. Each pick's input and output sockets adopt its title so cables display meaningful labels (such as Show instead of Options 3).
 
 ## Setting it up
 
-The configuration is a list a person builds and no cable sets, so it lives in a popup ([[config-popups]]): the card's accent **Edit Controls** button opens `ControlsPopup`, built from the `RulesPopup` kit. It has two sections, **Filters** and **Choices** (a pick is a choice in the app's words), each a numbered list of sentences with a remove × and an **Add Filter** or **Add Choice** button:
+Because control setup is an authored list that no cable configures, it lives in a popup ([[config-popups]]). Clicking the Controls card's accent **Edit Controls** button opens `ControlsPopup` (built from `RulesPopup`), split into **Filters** and **Choices** (picks are called choices in the UI), each displaying numbered sentence rows with a remove × and an **Add Filter** or **Add Choice** button:
 
-- a filter: *[Pills / Dropdown / Search / Range] of [column] picking [one at a time / several at once] titled [text]* (a search reads *in [column]*, its blank column every text column, and has no picking clause; a range has none either);
-- a choice: *[Pills / Dropdown] titled [text]*; the footer notes that a choice's options come from its input on the card.
+- **Filter row:** *[Pills / Dropdown / Search / Range] of [column] picking [one at a time / several at once] titled [text]* (Search shows *in [column]* with blank targeting all text columns and omits the picking clause; Range also omits the picking clause).
+- **Choice row:** *[Pills / Dropdown] titled [text]*, with a footer note explaining that each choice's options arrive through its input socket on the card.
 
-A new filter takes the first column of Data no filter uses yet. Adding or removing a pick adds or removes its input and output, its cables pruned first ([[input-cable-pruning]]); a retitled pick relabels both. Every change saves and recalculates at once, undoable as a card edit is.
-
-The list is saved as `controlList` (`ControlSpec[]`: `id`, `kind`, `style`, `column`, `label`, `multi`, `picked`, `query`, `from`, `to`), copied whole into a save by `extractInit` and read by the body as a field. A control's `id` never changes and is never reused while the card lives, so a pick's sockets and cables keep their keys.
+- **Socket synchronization:** A new filter defaults to the first column of Data not yet used by another filter. Adding or removing a pick adds or removes its input and output sockets with departing cables pruned first ([[input-cable-pruning]]), and renaming a pick relabels both sockets. Every change saves and recalculates immediately as a standard undoable edit.
+- **Persistence:** Controls persist in `controlList` (`ControlSpec[]`: `id`, `kind`, `style`, `column`, `label`, `multi`, `picked`, `query`, `from`, `to`), copied whole into saves by `extractInit` and read by the Rust body as a field. A control's `id` never changes and is never reused within the node's lifetime so pick sockets and cables keep stable keys.
 
 ## The card
 
-From top to bottom ([[config-popups#What stays on the card]]): Data and each pick's Options; Edit Controls; the panel itself, live, which is the card's summary of what is set; then Filtered and each pick's output. The panel is the same `ControlsView` a Dashboard draws ([[B3]] sameNodeEverywhere): pills on Slicer's pill style, each control under a small uppercase title, the controls wrapping across the width they have.
-
-While any filter narrows the data (a pick, a search's text, a range's end), the panel ends with **Clear Filters**, which empties every filter at once and leaves each choice as it is, since a choice sets something rather than narrowing (`filtering`, `ControlsView.tsx`; `clear` on the action, `applyControlAction`).
+- **Layout:** From top to bottom ([[config-popups#What stays on the card]]), the Controls card shows Data and each pick's Options input, the Edit Controls button, the live `ControlsView` panel (serving as the card's summary), and finally Filtered and each pick's output. The panel is the exact same `ControlsView` component rendered on Dashboards ([[B3]] sameNodeEverywhere), using Slicer-styled pills under small uppercase titles that wrap across the available width.
+- **Clear Filters:** Whenever any filter is narrowing the data (a selection, search text, or range bound), the panel ends with **Clear Filters**, which clears every filter at once while leaving all choices intact (`filtering`, `ControlsView.tsx`; `clear` action in `applyControlAction`).
 
 ## A pick wherever it is drawn
 
-The panel is a figure, so it goes wherever a chart does: a Display, the chart popup, a Report, a Dashboard box. Each of those surfaces finds the card behind the figure (`controlsTarget`: the node itself or up to 8 single-inlet hops upstream, as the Record pager and the Choice Ladder are found) and hands the figure a `controlAction`. A pick there writes the card's `controlList` and recalculates from the card (`applyControlAction`), exactly as a pick on the card does, one undo step either way ([[C100]] chartIsAValue: the author, 2026-12-01). A Dashboard has no outputs, so nothing hangs off the board; what changes is everything the card feeds. A surface that cannot find the card (a figure copied into a document) draws the panel without acting on a pick.
+Because the control panel is a figure object, it renders anywhere a chart can appear: a Display, the chart popup, a Report, or a Dashboard box.
+
+- **Routing interactions:** Each surface resolves the originating Controls node via `controlsTarget` (checking the node itself or up to 8 single-inlet hops upstream, matching the Record pager and Choice Ladder) and provides a `controlAction` callback.
+- **State updates:** Interacting with a remote figure updates the Controls node's `controlList` and recalculates from that node (`applyControlAction`) as one undo step, matching a click on the card itself ([[C100]] chartIsAValue). Because a Dashboard has no outputs, nothing attaches to the board; changing a control updates everything downstream of the Controls node.
+- **Detached copies:** A surface that cannot locate the originating Controls node (such as a figure copied into a document) renders the panel without responding to clicks.
 
 ## Tests
 
-`backendVerbCards.test.ts` § Controls: every filter together over a whole and a lazy frame, options from the whole of Data, search across the text columns, a range with either end open over a whole and a lazy frame and over dates, a missing column's `#REF!`, a pick's default and its sockets following the list, and the save round trip.
+`backendVerbCards.test.ts` § Controls: verifies combined filters on whole and lazy Frames, unfiltered option lists from Data, search across text columns, open-ended numeric and date ranges on whole and lazy Frames, `#REF!` on missing columns, pick defaults and dynamic sockets, and save round-tripping.

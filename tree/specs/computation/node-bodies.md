@@ -6,21 +6,23 @@ tags: [spec, computation]
 
 # Spec: Nodes on the core
 
-Serves [[C130]] rustCore and [[D99]] rustIsSpec. A node's body, the work its class's `data()` does, moves into the Rust core (`crates/solenoid-core/src/nodes/`) class by class, the way [[rust-core]] moves formulas: its answers frozen first, then the Rust held to them, then the TypeScript body deleted.
+Serves [[C130]] rustCore and [[D99]] rustIsSpec. This spec defines how node computation bodies (`data()`) migrate into the Rust core (`crates/solenoid-core/src/nodes/`) class by class, how values cross the TypeScript-to-Rust boundary, and how frozen fixtures guard the port.
+
+Each class follows the same migration sequence used for formulas in [[rust-core]]: freeze existing TypeScript outputs into fixtures, verify the Rust body against those fixtures, and delete the TypeScript body.
 
 ## What moves and what stays
 
-- **Moves:** the body, everything `data()` computes from its inputs and saved fields, and the shared readers it leans on (`readInput`, the broadcasters, the non-finite guard, unit arithmetic).
-- **Stays TypeScript:** the class itself (sockets, saved fields, socket swaps, `formatCarry`, the component), and a node whose body needs the browser (a file, the network, the vault) or the canvas.
-- **A shell around a body** (a class whose `data()` does more than `return nodeOnCore(this, inputs)`, so the engine calls it in JavaScript) is only for what the core can't do: the browser (SVG Picker's scrub, a file, the network) and the frame backend (the lazy and backend verbs, Record's and Table Size's collect, SUMIFS and Get Column over a ref). Defaults, clamps, units, identity memos, draws and the clock are the body's or the engine's (`KEEPS_ANSWER`, the draws it holds per recalc generation, the pass's clock, [[graph-core]] § Direct calls). What only the app can do after a body ran (raising an alert, moving a socket) is the class's `coreWatched()`, not a shell. A body that must remember what it last read across calls shows it in a field its class also names in `static coreFields`, so the next call reads it back (Value Input's last relative date, `lastRelativeText` and `lastRelativeSerial`).
-- **A card that moves its own sockets** works out in its body what they should be and shows it in the field its class names in `static coreWatch`; its `coreWatched()` moves them in TypeScript, the departing ones' cables pruned first ([[input-cable-pruning]]): Expression's and Series' result retype, FILTER's Column (`columnMove`), INDEX's axes (`axesMove`), Template's placeholder inputs (`varsMove`). The field is blank while the sockets stand, so the hook runs only when they must move.
-- **Around the body, not in it:** arrival coercion and the error guard, the graph core's input boundary (`boundary_core.rs` for a direct card, `boundary.rs` for a JavaScript one, [[compute-pass]] § The per-node wrappers).
+- **What moves to Rust:** A node's computation body (everything `data()` computes from inputs and saved fields) and its shared evaluation helpers (`readInput`, broadcasters, non-finite guards, and unit arithmetic) move into Rust.
+- **What stays in TypeScript:** The node class itself (sockets, saved fields, socket swaps, `formatCarry`, and React card components) and nodes requiring browser APIs (files, network, vault) or canvas APIs stay in TypeScript.
+- **TypeScript shells:** A class whose `data()` does more than `return nodeOnCore(this, inputs)` (causing the engine to call it through JavaScript) is allowed only for capabilities the core cannot perform: browser APIs (SVG Picker's scrub, files, network) and the frame backend (lazy and backend verbs, Record and Table Size collection, and SUMIFS or Get Column over a ref). Defaults, clamps, units, identity memos, random draws, and clocks belong to the Rust body or engine (`KEEPS_ANSWER`, per-recalc-generation draws, and the pass clock; [[graph-core]] § Direct calls). Post-run app effects such as raising alerts or moving sockets belong in `coreWatched()` rather than a shell. A body that must remember state across calls emits it in a display field that its class also lists in `static coreFields` so the next call receives it back (for example, Value Input's `lastRelativeText` and `lastRelativeSerial`).
+- **Nodes that update their own sockets:** A node that dynamically changes its sockets computes the desired socket layout in its Rust body and emits it in a field listed in `static coreWatch`. Its `coreWatched()` hook performs the socket mutations in TypeScript, pruning departing cables first ([[input-cable-pruning]]): Expression and Series result retyping, FILTER's Column (`columnMove`), INDEX's axes (`axesMove`), and Template's placeholder inputs (`varsMove`). The field stays blank while sockets remain unchanged so the hook executes only when a socket change is needed.
+- **Boundary wrappers:** Arrival coercion and the error guard run around the node body rather than inside it, enforced by the graph core's input boundary (`boundary_core.rs` for direct nodes, `boundary.rs` for JavaScript-shelled nodes; [[compute-pass]] § The per-node wrappers).
 
 ## The call
 
 Code: `nodeOnCore.ts`, `engine_node`.
 
-A ported class's `data()` is `return nodeOnCore(this, inputs)`. In an editor the engine doesn't call it: such a card is direct, and its body runs in Rust on the values already there, the call below kept in the core ([[graph-core]] § Direct calls). `nodeOnCore` is what a shell around a body, a test driving `data()` and the recorder call. It sends:
+A ported node class implements `data()` as `return nodeOnCore(this, inputs)`. Inside an editor, the graph engine skips JavaScript altogether for direct nodes and executes their Rust bodies directly on values already resident in the core ([[graph-core]] § Direct calls). `nodeOnCore` serves TypeScript shells, unit tests calling `data()`, and the fixture recorder. It passes:
 
 | Field | What |
 |---|---|
@@ -30,7 +32,7 @@ A ported class's `data()` is `return nodeOnCore(this, inputs)`. In an editor the
 | `inputs` | each wired input's values on the card wire (`nodeWire.ts`), in order |
 | `clock` | `engineClock()`: NOW's serial for a body that reads today, and the same moment as an instant (`ms`) for World Clock (`clock_instant`) |
 
-The reply is the outputs, or the error the body throws (thrown again for the error guard), beside `display`: the fields the body sets on the card for its component (`cachedResult` and the like), which `nodeOnCore` assigns. `cardOutputsOnCore` makes the same call and keeps only the outputs, so a card's shape hook can run its body over sample inputs without touching what the card shows.
+The core returns the computed outputs (or a body error, rethrown for the error guard) alongside `display`: fields the Rust body sets on the node for its UI component (`cachedResult` and similar properties), which `nodeOnCore` assigns back onto the instance. `cardOutputsOnCore` makes the same call while keeping only outputs so a node's shape hook can probe sample inputs without mutating displayed card state.
 
 ```mermaid
 flowchart TD
@@ -42,33 +44,30 @@ flowchart TD
     body -->|"the same answer, no JavaScript between"| gc2["the graph core hands it on"]
 ```
 
+**The card wire** (`nodeWire.ts`; `nodes/values.rs`) extends the formula value wire (`coreValue`, including units) with card-only object types so node bodies operate on card values (`Cv`) where formulas operate on formula values (`V`, which exclude Frames; [[C15]] matricesInFormulas). Besides a `V`, a card value is one of:
 
-**The card wire** (`nodeWire.ts`; `nodes/values.rs`) is the core's value wire (`coreValue`, units included) plus what only cards hand each other, so a body holds a card value (`Cv`) where the formula language holds a value (`V`, which has no table, [[C15]] matricesInFormulas). Besides a `V`, a card value is one of:
+- A Frame (`Cv::Frame`), transferred cell by cell with each column's unit, format, and typed text.
+- A Cube (`Cv::Cube`), whose cells are `Cv` values so Frames can nest inside it.
+- A list holding card values including Frames (`Cv::Cells`).
+- Plain structured card objects (charts, documents, images, SVGs, or diagrams) serialized as JSON with non-finite numbers, -0, and `undefined` tagged (`Cv::Json`).
 
-- a frame, cell by cell with each column's unit, format and typed text (`Cv::Frame`);
-- a cube, whose cells are card values so a table nests in one (`Cv::Cube`);
-- a list holding a table (`Cv::Cells`);
-- plain data a card makes whole (a chart, a document, an image, an SVG or a diagram), as JSON whose non-finite numbers, -0 and `undefined` are tagged (`Cv::Json`).
+Reading and returning values across the card wire:
 
-What crosses the card wire, and how a body reads it:
+- **Socket readers:** A body reads value sockets with `Call::wired` and `read_input` (returning `#VALUE!` "… takes a value or a list, not a table" if given a Frame), and reads Frame or wildcard sockets with `wired_card` and `read_card`.
+- **Frame refs:** A lazy Frame ref (`{__frameRef, __plan}`) crosses unchanged because Rust bodies only append plan steps while async Frame uploads remain in TypeScript before the call.
+- **Table units:** A table's hidden unit field (`matrixUnitOf`) travels alongside its cells as `{__munit, m}`. A body reads it via `Call::matrix_unit` and attaches output units via `set_matrix_unit`, which `nodeOnCore` restores with `withMatrixUnit`.
+- **Incoming LAMBDAs:** A LAMBDA crosses as text via `coreValue`'s `{__lambda: {params, expr, captured, capturedValues, readValues, descriptions?}}`, pairing unit-bearing captures (`capturedValues`, used by computed columns and Frame Input) with unit-blind body values (`readValues`). A LAMBDA card also includes `empty` for unwired, untyped captures (which default to 0 while allowing name-binding consumers such as calculated fields to tell an unassigned capture apart from an authored value). Bare function names cross as `{__lambda: {eta}}`, while formula-created closures without source text cannot cross.
+- **Outgoing LAMBDAs:** A body returns a textual λ as `{lambda: {…}}` (`values::serialize_lambda`), which `nodeWire.ts` rebuilds as a callable (`wiredLambda`: `fn` compiles on first call and reads column-named captures from the active row context, [[C22]] rowFormulaRefs). A λ without source text returns `{lambda: true}` and reads back as nothing.
+- **Bare values and output references:** Reply values (outputs, list items, and Frame or Cube cells) cross bare whenever possible (finite numbers other than -0, text, and logicals). A display field mirroring one of the node's outputs crosses as that output's key so it returns the same JavaScript object identity.
+- **Passthrough identity:** An output returning an unchanged input crosses back as `{input: [key, i]}` so the node forwards the exact input object, preserving identity for the backend's ref-keyed flush and collect cache.
 
-- A body reads a value socket with `Call::wired` and `read_input`, where a table is `#VALUE!` ("… takes a value or a list, not a table"), and a table or any socket with `wired_card` and `read_card`.
-- A frame ref (a lazy verb's backend handle and plan of ops, `{__frameRef, __plan}`) crosses the same way, since a body only extends the plan and the backend runs it later. Uploading a frame to the backend for a handle is async I/O and stays in the card's TS before the call.
-- A table's unit, a hidden field on the JS array (`matrixUnitOf`), crosses beside its cells (`{__munit, m}`). A body reads it with `Call::matrix_unit` and sets an output's with `set_matrix_unit`, which `nodeOnCore` puts back with `withMatrixUnit`.
-- A LAMBDA crosses as its text: `coreValue`'s `{__lambda: {params, expr, captured, capturedValues, readValues, descriptions?}}`, its captures with their units (`capturedValues`, what a computed column and Frame Input read) beside the values its body reads (`readValues`, unit-blind). A LAMBDA card's also carries `empty`, the captures it left neither wired nor typed, where there are any: each reads 0, and a reader that binds a capture by name (a calculated field's column) tells a name that found nothing from a value of its own. A bare function name crosses as `{__lambda: {eta}}`, and a closure a formula made, which has no text, can't cross.
-- A body answers a λ with text as `{lambda: {…}}` in the same shape (`values::serialize_lambda`), which `nodeWire.ts` rebuilds callable (`wiredLambda`: `fn` compiles the text on first call and reads a capture naming a column from the row, [[C22]] rowFormulaRefs); a λ with no text answers `{lambda: true}` and reads back as nothing.
-- A reply's values (an output, a list's items, a frame's and a cube's cells) cross bare where they can (a finite number other than -0, text, a logical), and a field the body shows that is one of its outputs crosses as that output's key, so it comes back the same object, as the TS body left it.
-- An output that is one of the call's inputs as it came crosses as where it came from (`{input: [key, i]}`), so the card hands on that very object: the backend memoizes a plan's flush and collect by its ref.
+Value size determines the wire encoding:
 
-How big a value is decides how it crosses:
-
-- **A big value crosses as buffers** (`nodes/columnar.rs`, `wireBinary` and `readBinary` in `nodeWire.ts`): a frame or a list of at least `BINARY_MIN_CELLS` (64) cells, every one a number, text, a logical, a blank or an error (with its origin and input slot, [[error-values#Producers and provenance]]), crosses in the columnar hand-off (`binary.rs`) instead of as JSON. Each column's schema entry, its typed text as a `raw` entry after it, and the frame's row total and sampling factor ride in one schema; a run of one repeated error crosses as a tag alone and reads back as one value.
-- A big answer in the reply is set aside while the reply is written and named `{staged: id}`, which `readNodeReply` takes (`card_unstage`); each call clears what the last left. Between a direct card and a JavaScript one the host's `toCore` hands the buffers over and `fromCoreBin` takes them back. Either way a big value answers exactly as the same cells over JSON would.
-- **It crosses once** (`heldValues.ts`, `columnar::keep`): whichever way a big value crossed, the core keeps its copy under an id tied to the JavaScript object, and that object crossing again sends the id alone, `{__held: id}` into `engine_node` (a first crossing is kept with `card_keep`) and the bare id from `toCore`. This rests on a card's value never changing in place once made, so an object's identity is its content ([[compute-pass]] § The per-node wrappers says the same of a frame).
-- A list that later takes a table's unit goes whole again, since the core's copy has no unit.
-- A collected object's id is forgotten before the next call into the core (`forgetCollected`, through a `FinalizationRegistry`); a fresh instance after a trap starts with none, and an id the core doesn't have answers `#ERROR!` rather than a wrong value.
-- A smaller or nested value crosses as JSON.
-- A value that can't cross (text with a lone surrogate) answers `#VALUE!` on the card. A trap answers `#ERROR!` and the module comes back as [[rust-core#Where it runs]] says.
+- **Columnar buffers (`nodes/columnar.rs`, `wireBinary` and `readBinary` in `nodeWire.ts`):** Any Frame or list containing at least `BINARY_MIN_CELLS` (64) flat cells (numbers, text, logicals, blanks, or errors carrying origin and input slot provenance, [[error-values#Producers and provenance]]) crosses via columnar buffers (`binary.rs`) instead of JSON. Each column's schema entry, trailing `raw` typed-text entry, row total, and sampling factor travel in one schema, and runs of a single repeated error serialize as one tag deserializing back to one value.
+- **Staged replies:** A large output in a reply is set aside as `{staged: id}` and fetched by `readNodeReply` (`card_unstage`), with each call clearing any previous staging. Between direct Rust nodes and JavaScript-shelled nodes, host `toCore` passes buffers in and `fromCoreBin` reads them back, matching JSON serialization identically.
+- **Cross-once caching (`heldValues.ts`, `columnar::keep`):** Once a large value crosses the boundary, the core retains it under an id linked to the JavaScript object so subsequent crossings send only `{__held: id}` into `engine_node` (registered on first crossing with `card_keep`) or the bare id from `toCore`. This depends on node outputs never mutating in place, so object identity implies identical content ([[compute-pass]] § The per-node wrappers).
+- **Invalidation and cleanup:** A list that later receives a table unit crosses in full again because the core's held copy has no unit. Garbage-collected objects release their ids before the next core call via `forgetCollected` (`FinalizationRegistry`); a fresh WASM instance after a trap starts empty and returns `#ERROR!` for any missing id rather than a wrong value.
+- **Small values, invalid strings, and traps:** Smaller or nested values cross as JSON. Values that cannot cross (such as text containing a lone surrogate) return `#VALUE!` on the node, and a WASM trap returns `#ERROR!` before the module recovers as specified in [[rust-core#Where it runs]].
 
 ```mermaid
 flowchart LR
@@ -86,7 +85,7 @@ flowchart LR
     V --> s4["Cx: a complex number<br>Unit: a value with a unit<br>Lambda: a LAMBDA"]
 ```
 
-A table nests only inside a Cube (its cells, or a `Cv::Cells` list in one). A body reads each input one of two ways:
+Frames nest only inside a Cube (as its cells or inside a `Cv::Cells` list). Each body reads its inputs through one of two paths:
 
 ```mermaid
 flowchart LR
@@ -97,7 +96,7 @@ flowchart LR
     isv -->|"no, a table"| e["#VALUE!<br>takes a value or a list, not a table"]
 ```
 
-A value crosses the wire one of two ways ("flat": a number, text, a logical, a blank, or an error):
+Values cross the card wire either in columnar buffers or in JSON ("flat" means numbers, text, logicals, blanks, or errors):
 
 ```mermaid
 flowchart TD
@@ -111,13 +110,12 @@ flowchart TD
     st & un & host --> kept["kept under an id for the JS object:<br>it crosses again as the id alone"]
 ```
 
-
-The core is required: the app's chrome renders while it loads, the surfaces that build a graph wait for it (`useCoreReady`, [[graph-core]] § The module), and every test file loads it (`tests/setup/graphEngine.ts`).
+The Rust core is required at runtime: the app's chrome renders while it loads, graph-building surfaces wait on `useCoreReady` ([[graph-core]] § The module), and every test file loads it via `tests/setup/graphEngine.ts`.
 
 Tests:
 
-- `heldValues.test.ts`: a big value crosses into a card once and then as its id, comes back from a card kept and goes on to the next as its id, goes whole again once it takes a table's unit, answers an error where the core lost it, and crosses from a JavaScript card to a direct one once across passes.
-- `cardWireBinary.test.ts`: the buffers read back what they carry, frame and list; small values and nested cells go as JSON; an error's origin and input slot cross, and a run of one error reads back as one value; a card answers as over JSON, into a card and back and between a direct card and a JavaScript one.
+- `heldValues.test.ts`: verifies that a large value crosses into a node once and subsequently by id, returns held and forwards by id to the next node, re-transmits in full after receiving a table unit, returns an error if the core lost its id, and crosses once across passes from a JavaScript node to a direct node.
+- `cardWireBinary.test.ts`: verifies columnar buffer round-tripping for Frames and lists, JSON fallback for small and nested values, error origin and input-slot preservation with single-value deduplication for repeated errors, and exact parity with JSON across direct and JavaScript-shelled nodes.
 
 ## Freezing
 
@@ -133,21 +131,20 @@ flowchart LR
     wasm --> del
 ```
 
-
-- `FREEZE_NODES=1 npx vitest run` records every body call the suite makes (`tests/setup/nodeRecorder.ts` wraps each class's `data()`, or its `body()` where `data()` is an async shell around one, as a lazy verb's is: the shell uploads a frame to the backend for a ref, the body plans over refs): the call as above (its inputs as the body saw them, after arrival coercion), the outputs or the thrown error, the fields the body changed and what they held before, so a replay can tell a field set to what it already held from one left alone. Each worker appends to `.dev/node-calls/<pid>.jsonl`. `tests/graph/nodeFuzz.test.ts`, which runs only while recording, adds 150 calls per catalog card on random values of its socket types, with units on a unit-aware card's numbers. `FREEZE_NODES=ArithmeticNode,…` records only those classes.
-- `node scripts/freeze-nodes.mjs [Class …]` folds the calls into `fixtures/core/nodes/<Class>.json.gz`: deduplicated, at most 2,500 a class, a call holding a value that can't cross counted in `.dev/node-freeze-report.json` and not kept. A call whose answer differed between two identical calls (a random draw, the clock) is kept marked `unstable` and not checked. A call whose body threw a JS exception freezes as its text (`thrownJs`) and is checked as the error the error guard shows for it (`from_thrown`: `#SHAPE!` for a `ShapeError`, else `#ERROR!` "This node failed to compute: …"), which is what the card answered. The recorder writes a call once per test in each worker, tagged with that test (`at`), and stops a class at 2,500 distinct calls, writing a `capped` marker for each test past that.
-- A test whose only subject is a direct card's answer goes once its calls are frozen: `scripts/answer-tests.mjs` finds them and deletes them with `--apply`. It keeps a test that reaches anything else, itself or through a helper (a formula, a verb or other imported function, sockets, the engine, stores, saving), and one any of whose recorded calls isn't a frozen, stable case answering as it saw (too big, an input that can't cross, a draw, not recorded). `merge` adds a test's calls before the test goes; a random card's merged draws that don't replay are reverted, which keeps the tests that made them.
-- `FREEZE_CORE=nodes npx vitest run tests/graph/coreNodes.test.ts` answers every frozen case again through the core and rewrites the outputs that moved, and the shown fields that moved with them, as the recorder writes them: a deliberate change in behavior, whose cases' tests may be gone. It also drops a shown field the core no longer shows and records one the core now shows that no case froze, since otherwise only the native replay, which compares every shown field, would see either. The native replay checks what it wrote.
-- A class is frozen while its TypeScript body exists; once it is deleted, its fixture changes only on purpose, in the commit that changes the behavior.
+- **Recording:** Running `FREEZE_NODES=1 npx vitest run` records every node body call in the suite (`tests/setup/nodeRecorder.ts` wraps each class's `data()`, or its `body()` when `data()` is an async shell around a ref-planning body). Each entry captures inputs after arrival coercion, outputs or thrown error, modified display fields, and prior display values so replay distinguishes an unchanged field from one explicitly overwritten with the same value. Workers append to `.dev/node-calls/<pid>.jsonl`. During recording, `tests/graph/nodeFuzz.test.ts` adds 150 random calls per catalog node matching its socket types (with units on unit-aware cards), and `FREEZE_NODES=ArithmeticNode,…` narrows recording to specific classes.
+- **Folding fixtures:** Running `node scripts/freeze-nodes.mjs [Class …]` deduplicates recorded calls into `fixtures/core/nodes/<Class>.json.gz` (capped at 2,500 calls per class), logging unserializable values in `.dev/node-freeze-report.json` without keeping them. Calls producing differing results for identical inputs (random draws or clocks) are tagged `unstable` and skipped during replay. Thrown JS exceptions freeze as `thrownJs` and replay against the error guard's error (`from_thrown`: `#SHAPE!` for `ShapeError`, otherwise `#ERROR!` "This node failed to compute: …"). The recorder writes each call once per test per worker (tagged `at`) and writes a `capped` marker for tests exceeding the 2,500-call cap.
+- **Pruning redundant answer tests:** Once a direct node's calls are frozen, `scripts/answer-tests.mjs` identifies tests whose sole subject is that node's output and removes them with `--apply`. It retains any test touching anything else directly or through helpers (formulas, verbs, other imported functions, sockets, engine, stores, or persistence) as well as any test with unrecorded, capped, unstable, or unserializable calls. Running `merge` merges a test's calls before deleting the test, reverting non-replayable random-card draws to keep the tests that produced them.
+- **Refreezing on intentional behavior changes:** Running `FREEZE_CORE=nodes npx vitest run tests/graph/coreNodes.test.ts` replays every frozen case through the core and updates changed outputs and display fields in place, dropping removed display fields and recording newly exposed ones so native replay (which checks every display field) stays aligned.
+- **Lifecycle:** A class is frozen while its TypeScript body still exists; once the TypeScript body is deleted, its fixture changes only intentionally in the commit that modifies behavior.
 
 ## Checks
 
 Tests:
 
-- `nodes.rs` (solenoid-core) replays every frozen case of every class with a body on the core, natively, and skips a class with none (`NODES=ArithmeticNode,…` narrows it). A field the body sets must equal the frozen one, or what the card held before where the frozen call left it alone. A JS exception frozen as its text is checked as the error the error guard shows for it.
-- `coreNodes.test.ts` replays every 25th case of each class (all of a small class's, and all while refreezing) through the wasm module and the TS's reading of the reply, which shows the wasm build agrees with the native one.
-- A case whose answer comes from host data is held by both: the zone cards' cases, frozen through Node's `Intl`, are replayed natively on jiff's bundled tzdb, so `timeZoneCards.test.ts`, whose calls are those cases, keeps to zones and instants on which the two tzdb releases agree: a zone whose future rules releases keep revising is probed only through 2024, and one a release rewrote (`EST5EDT` before 1967 in 2026e, Morocco and western Canada from 2026) stays out of them.
-- The whole vitest suite runs the ported cards on the core.
+- `nodes.rs` (solenoid-core): replays every frozen case natively for every ported class (skipping unported classes; filterable via `NODES=ArithmeticNode,…`), checking outputs, display fields (including untouched prior values), and `thrownJs` error-guard conversions.
+- `coreNodes.test.ts`: replays every 25th case per class (all cases for small classes, and all cases during refreezing) through WASM and TypeScript reply decoding to verify native/WASM parity.
+- `timeZoneCards.test.ts`: keeps time-zone cases aligned between Node's `Intl` (used during freezing) and jiff's bundled tzdb (used in native replay) by probing future-volatile zones only through 2024 and excluding zones rewritten across tzdb releases (`EST5EDT` before 1967 in 2026e, Morocco, and western Canada from 2026).
+- The full vitest suite exercises all ported nodes on the Rust core.
 
 ## What has moved
 
@@ -158,22 +155,22 @@ Tests:
 | Complex | COMPLEX, Unpack, the unary and binary ops, Power, Poly Roots, Quadratic Roots | `nodes/complex.rs` |
 | Packs | Parallel Combine, E-Series, AWG, Solar Position, Sunrise/Sunset, Moon Phase, ISA Atmosphere, Antoine, Colebrook, Pipe Roughness, HR Zones, EM Spectrum, Convert, Tornado | `nodes/packs.rs` |
 | Text | Text Transform, Replace, Roman/Arabic, Pad, REPT, FIXED, Truncate, CHAR/CODE, DOLLAR, Wrap, TEXTJOIN, Reverse, LEN, Split, Spell Number, CONCAT, EXACT, Similarity, Slice, URL Encode, SUBSTITUTE, Find, Hash | `nodes/text.rs` |
-| Date | Date and Time Construct, Date Part, Week Info, Date Diff, Date Add, Workdays, Epoch, Date Trunc, Time Zone Convert, World Clock (at the pass's clock; zones come from jiff's bundled tzdb in every build, `zone.rs`) | `nodes/date.rs` |
+| Date | Date and Time Construct, Date Part, Week Info, Date Diff, Date Add, Workdays, Epoch, Date Trunc, Time Zone Convert, World Clock (using the pass clock; zones come from jiff's bundled tzdb in every build, `zone.rs`) | `nodes/date.rs` |
 | Stats | Rank & Percentile, Correlation, Standardize, Fisher, Forecast, MODE, Frequency, Confidence, Hypothesis Test, Interpolate, LINEST, Binomial Range, PROB, TRIMMEAN | `nodes/stats.rs` |
 | Finance | Bitwise, Depreciation, NPV, IRR, MIRR, FVSCHEDULE, ISPMT, DOLLAR, Discount Security, Coupon, Accrued Interest, Payment Breakdown, Duration, Bond Pricing, Returns | `nodes/finance.rs` |
-| Lists | 37 list cards, Aggregate, XMATCH and Series among them | `nodes/list.rs` |
-| Tables | MDETERM and kin, Table Mult, Table Unit, Diag, Outer, Solve, Eigen, MAP over a table, BYROW/BYCOL, REDUCE, MAKEARRAY | `nodes/matrix.rs` |
+| Lists | 37 list nodes, including Aggregate, XMATCH, and Series | `nodes/list.rs` |
+| Tables | MDETERM and related functions, Table Mult, Table Unit, Diag, Outer, Solve, Eigen, MAP over a table, BYROW/BYCOL, REDUCE, MAKEARRAY | `nodes/matrix.rs` |
 | Figures | Sparkline, Chart, Mermaid, Gauge, Candlestick, Merge Plots, Histogram, KPI, Proportion, Sankey, Heatmap, Surface, Waterfall, Boxplot, Calendar Heatmap, Vector Field, Chart Builder | `nodes/visual.rs` |
 | Frames and cubes | Amortization, Forecast (ETS), Fit Distribution, Decompose, K-Means, Logistic, Allocator, Payoff Planner, Choice Ladder, Decision Matrix, Add Column, Get Row, XLOOKUP, Nest, Unnest, Build Cube, Cube Columns, Nest Join, Cube Rollup | `nodes/frames.rs` |
-| Leftovers | the table cards that keep a unit (Table Input, Transpose, Stack, Reshape, Select, Take/Drop, EXPAND, Set Cell), IFERROR, the IS tests, Fuzzy Match, Find Peaks, Triangle Solver | their families' modules |
+| Leftovers | Table nodes that preserve a unit (Table Input, Transpose, Stack, Reshape, Select, Take/Drop, EXPAND, Set Cell), IFERROR, the IS tests, Fuzzy Match, Find Peaks, Triangle Solver | their families' modules |
 | Formula cards | Expression, Equation, Time Value of Money; the RAND family joined the core for them (`fns_random.rs`: `Math.random` in wasm, a seeded generator natively) | `nodes/formula.rs` |
-| Misc | Combinatorics, TEXTAFTER/TEXTBEFORE, INDEX, DATEVALUE/TIMEVALUE, Regex (every JS flag), Cast, Reconcile, Build Frame, Frame from Lists | their families' modules |
-| Widgets and draws | Value Input (a relative date read at the pass's clock by `relative_date.rs`, under Settings ▸ Relative dates, which its class hands the body in `static coreFields`; the same phrase landing on a new day shows `alertKey` and `alertMessage`, which its `coreWatched()` raises), Slider, Color Picker, Color Blend, Angle Dial, XY Pad, Curve, Grid Painter, Point Plotter, Date Range, Constant, Input Switch, SVG Picker; RAND, Shuffle, UUID, Promo, Distributions, which draw through the call (`Call::rolls`, `drawn_text`) | `nodes/widgets.rs` and their families' modules |
+| Misc | Combinatorics, TEXTAFTER/TEXTBEFORE, INDEX, DATEVALUE/TIMEVALUE, Regex (all JS flags), Cast, Reconcile, Build Frame, Frame from Lists | their families' modules |
+| Widgets and draws | Value Input (relative dates parsed at the pass clock by `relative_date.rs` under Settings ▸ Relative dates, passed via `static coreFields`; when the same phrase lands on a new day, it emits `alertKey` and `alertMessage` for `coreWatched()`), Slider, Color Picker, Color Blend, Angle Dial, XY Pad, Curve, Grid Painter, Point Plotter, Date Range, Constant, Input Switch, SVG Picker; RAND, Shuffle, UUID, Promo, and Distributions drawing through the call (`Call::rolls`, `drawn_text`) | `nodes/widgets.rs` and their families' modules |
 | Pack and frame stragglers | Resistor Color Code, Element, Molar Mass, Physics Constant, NA, TODAY/NOW, Headers, Split Frame, Group Cost Settle, Describe, Correlation Matrix, PCA, Decision Sensitivity | their families' modules |
-| Hand edits | Edit Frame (its `settled` edits drop through `coreWatched()`, [[edit-frame]]) | `nodes/edit_frame.rs` |
+| Hand edits | Edit Frame (drops `settled` edits through `coreWatched()`, [[edit-frame]]) | `nodes/edit_frame.rs` |
 | Plans | Schedule, Gantt, Earned Value on the scheduling crate (`crates/solenoid-schedule`); ODE Integrate; SCAN | `nodes/sched.rs` |
-| Documents | Display, Alert and Expect (each shows what fires, `alertKey` and `alertMessage`, which their `coreWatched()` raises), Format Controller, Template, Frame Input, Record; their number text, card plans and record layouts on `card_helpers.rs` | `nodes/docs.rs` |
-| Lambda and draws | LAMBDA (its shell keeps the last λ while its text and captures stand, since consumers memo on identity), RANDARRAY, QR Code (the symbol is the `qrcodegen` crate's at exactly the medium level, one segment per text; the payload and the SVG are Solenoid's; `tests/qr.rs` reads each symbol back to its text, at the level asked, with the `rqrr` decoder) | `nodes/lambda.rs`, `list.rs`, `nodes/qr.rs` |
-| Lazy frame verbs | Distinct, Head, Frame Sort, Frame Filter, Columns, GROUPBY (totals and the cube flattening too), Unpivot, Rename, Split Column, Add Index, Fill Blanks, Replace Values, Merge Columns, Drop Blank Rows, Window, Get Column, SUMIFS: each body extends a frame ref's plan, or starts one on a frame it takes in; Get Column and SUMIFS read a ref's columns ([[frame-verbs#Lazy frames]]) | `nodes/verbs.rs`, `nodes/refs.rs`, `frame_ref.rs` |
-| Computed columns | Computed Column (over a value, or over a ref: the formula runs on the ref's flushed frame and the answer is a new ref, `columns.rs` `on_ref`), Cube Input (its source text read into records, a record's keys in JavaScript's order, `nodes/cube_source.rs`, then its formula columns); Frame Input's unit plan lives here too | `nodes/columns.rs` |
-| Backend frame verbs | Join, Append, Bind Columns, Table Size, Slicer, PIVOTBY: Join, Append and Bind Columns run their verb on their inputs' flushed frames and answer a ref with nothing planned; Table Size reads a ref's schema; Slicer and PIVOTBY read a ref's schema and the columns they need; PIVOTBY's layout rides on the frame it answers, and a saved field whose column is gone is skipped, never dropped | `nodes/backend_verbs.rs` |
+| Documents | Display, Alert, and Expect (emitting `alertKey` and `alertMessage` for `coreWatched()`), Format Controller, Template, Frame Input, Record; shared number formatting, card plans, and record layouts in `card_helpers.rs` | `nodes/docs.rs` |
+| Lambda and draws | LAMBDA (its TypeScript shell caches the last λ while text and captures are unchanged because consumers memoize on identity), RANDARRAY, QR Code (symbol encoded by `qrcodegen` at medium level with one segment per text; payload and SVG built by Solenoid; verified by `tests/qr.rs` decoding back with `rqrr`) | `nodes/lambda.rs`, `list.rs`, `nodes/qr.rs` |
+| Lazy frame verbs | Distinct, Head, Frame Sort, Frame Filter, Columns, GROUPBY (including totals and cube flattening), Unpivot, Rename, Split Column, Add Index, Fill Blanks, Replace Values, Merge Columns, Drop Blank Rows, Window, Get Column, SUMIFS: each body extends a Frame ref's plan or starts one on a Frame input; Get Column and SUMIFS read a ref's columns ([[frame-verbs#Lazy frames]]) | `nodes/verbs.rs`, `nodes/refs.rs`, `frame_ref.rs` |
+| Computed columns | Computed Column (over a Frame value or a ref: evaluates on the ref's flushed Frame and outputs a new ref via `columns.rs` `on_ref`), Cube Input (parses source text into records preserving JavaScript key order in `nodes/cube_source.rs`, then runs formula columns); Frame Input's unit plan also lives here | `nodes/columns.rs` |
+| Backend frame verbs | Join, Append, Bind Columns, Table Size, Slicer, PIVOTBY: Join, Append, and Bind Columns run on flushed input Frames and output an un-planned ref; Table Size reads a ref's schema; Slicer and PIVOTBY read a ref's schema and needed columns; PIVOTBY attaches its layout to its output Frame, skipping missing saved field columns without deleting them | `nodes/backend_verbs.rs` |

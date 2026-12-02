@@ -6,13 +6,11 @@ tags: [spec, canvas]
 
 # Spec: Pointer gestures
 
-Serves [[B20]] mobileFriendly (where each gesture listens and what counts as a finger) (what a finger, a mouse and a pen each do) and [[B3]] sameNodeEverywhere (both canvases wire the gestures once). It covers what the system does and blocks, and the decision each behavior serves.
-
-This spec is the mechanics of canvas pointer input: which listener handles each gesture, in which event phase, and how a finger is told apart from a mouse or pen. [[touch-gestures]] is its companion: the inventory of what every gesture does on each device.
+Serves [[B20]] mobileFriendly and [[B3]] sameNodeEverywhere. This spec defines the mechanics of canvas pointer input: which listener handles each gesture, which DOM event phase it binds in, how fingers are distinguished from mice and pens, and how both canvases share one gesture wiring. [[touch-gestures]] is the companion inventory of what every gesture does on each device.
 
 ## The ordering rule
 
-Pinch listens in the capture phase and cannot be vetoed. Pan and node drag listen in the bubble phase and can be ([[touch-gestures#Standing rules]]). Both halves matter; don't move either. The guarantee leans on React Flow binding its handlers in bubble: if React Flow ever moves them to capture, the ordering breaks and this section must be redone.
+Pinch listens in the capture phase and cannot be vetoed, while pan and node drag listen in the bubble phase and can be vetoed ([[touch-gestures#Standing rules]]). Both phase assignments are load-bearing and depend on React Flow binding its handlers in the bubble phase; if React Flow ever moves them to capture, this ordering contract must be redesigned.
 
 ```mermaid
 flowchart TD
@@ -23,52 +21,55 @@ flowchart TD
     ctl -->|"lets it bubble"| bub["bubble phase: React Flow's<br>node drag and pane pan"]
 ```
 
-React Flow's node drag (d3-drag) and pane pan bind in bubble on the node and pane elements. The pinch listens in capture on the canvas wrapper, so it sees every two-finger move first and consumes it. No component's `stopPropagation` can hide a finger from the pinch. A control that wants the pointer for itself (a slider, a dial, a text field) can still stop the event and so block the pan and the drag. Only the zoom is unstoppable, and no call site has to remember anything to keep it that way.
+React Flow's node drag (`d3-drag`) and pane pan bind in the bubble phase on node and pane elements. Because pinch listens in capture on the canvas wrapper, it receives every two-finger move first and consumes it, so no child component calling `stopPropagation` can block zoom. Inner controls (sliders, dials, text fields) can still stop pointer events to prevent panning or card dragging without special handling to keep pinch working.
 
 ## Pinch
 
-Code: `installFlowPinch` in `flow/flowPinch.ts`.
+- **Code:** `installFlowPinch` in `flow/flowPinch.ts`.
 
-The pinch is installed on the canvas wrapper in capture, listening to touch events. It uses touch events rather than pointer events because only touch events reliably list every finger (d3 listens the same way).
+Pinch binds in the capture phase on the canvas wrapper using touch events rather than pointer events, because only touch events reliably enumerate every active finger (matching how d3 listens).
 
-1. A `touchstart` with exactly two touches arms the gesture and records the finger distance, the midpoint between the fingers, and the current viewport. If the two touches sit on the same point (distance 0, such as a palm or a stylus beside a finger) it does not arm, since there is no scale to track and arming would divide by zero and write a NaN camera.
-2. Each `touchmove` with two touches, while armed, is consumed (`preventDefault` plus `stopImmediatePropagation`), so React Flow's bubble handlers never see it. It drives the viewport directly:
-   - the new zoom is the start zoom times the ratio of current to start distance, bounded by `boundZoom` but not snapped to the zoom steps, so the scale tracks the fingers smoothly (and a non-finite ratio bounds to `MIN_ZOOM` or `MAX_ZOOM`, never a NaN camera);
-   - the world point under the starting midpoint stays pinned under the fingers, and the view pans with the midpoint.
+1. A `touchstart` with exactly two touches arms the gesture and records the initial finger distance, midpoint, and viewport. If the two touches share the exact same coordinates (distance 0, such as a palm or a stylus beside a finger), pinch does not arm because dividing by zero would produce a `NaN` camera.
+2. While armed, each two-touch `touchmove` calls `preventDefault` and `stopImmediatePropagation` so React Flow's bubble handlers never receive it, and updates the viewport directly:
+   - The new zoom equals the start zoom times the ratio of current to start distance, bounded by `boundZoom` without snapping to zoom steps so scaling tracks the fingers smoothly (any non-finite ratio clamps to `MIN_ZOOM` or `MAX_ZOOM` rather than producing `NaN`).
+   - The world point under the starting midpoint stays pinned under the fingers as the viewport pans with the midpoint.
 3. A third finger disarms the gesture.
 4. When fewer than two touches remain (`touchend` or `touchcancel`), the gesture ends.
 
-**A pinch never selects.** Finger one may land on a card before the gesture can be recognized as a pinch. So when a pinch ends, a capture-phase click guard swallows every click for the next 400ms. The click is prevented, not undone afterwards, because a visible correction reads as a glitch.
+- **Preventing accidental selection:** Because the first finger may land on a card before the second touch identifies a pinch, ending a pinch installs a 400 ms capture-phase click guard that swallows clicks. Preventing the click up front avoids a visible select-and-deselect flicker.
 
 ## Zoom steps
 
-Zooming in steps (a wheel notch, the zoom pill, a key) lands on a 10% step. A fit (Fit all, the load fit, framing a card) frames at the exact zoom that fits, off the grid: a fit snapped down to a step lost up to a third of the screen at 30% and half at 20%. A pinch zooms smoothly and never snaps while the fingers move, and the next stepped zoom after a pinch or a fit rounds back onto a step ([[touch-gestures#Standing rules]]). Snapping mid-pinch would jump the canvas under the fingers, so the pinch follows them. Fixed steps everywhere else keep the zoom readout tidy and the steps repeatable. `MIN_ZOOM` and `MAX_ZOOM` are themselves on the step grid. **Reopen if:** the step size should change with the zoom level.
+- Discrete zoom actions (wheel notches, the zoom pill, keyboard shortcuts) snap to 10% increments so the zoom readout stays clean and steps stay repeatable.
+- Fit actions (Fit all, load fit, framing a card) use the exact zoom needed to fit without snapping to the grid, because rounding a fit down to a step would waste up to a third of the screen at 30% and half at 20%.
+- Pinch zooms smoothly without snapping while the fingers move, and the next discrete zoom action after a pinch or fit rounds back onto the step grid ([[touch-gestures#Standing rules]]).
+- Both `MIN_ZOOM` and `MAX_ZOOM` lie on the step grid. **Reopen if:** The step size should scale with the zoom level.
 
-Tests: `viewPresets.test.ts`: `clampZoom` snaps to the nearest step within range, `boundZoom` bounds without snapping (and a non-finite input never gives NaN), and both bounds sit on the grid.
+Tests: `viewPresets.test.ts` checks that `clampZoom` snaps to the nearest step within range, `boundZoom` bounds without snapping (and never returns `NaN` for non-finite input), and both bounds lie on the grid.
 
 ## Wheel zoom
 
-Code: `installWheelZoom` in `flow/flowWheel.ts`; the curve in `viewPresets.ts`.
+- **Code:** `installWheelZoom` in `flow/flowWheel.ts`; curve helpers in `viewPresets.ts`.
 
-Wheel zoom listens on the canvas wrapper in capture, like the pinch. It is the only wheel path; React Flow's `zoomOnScroll` is off.
+Wheel zoom listens in the capture phase on the canvas wrapper as the sole wheel zoom path; React Flow's `zoomOnScroll` is disabled.
 
-- It acts only on wheels over the canvas (`.react-flow`). The minimap zooms itself, and panels and inspectors sit outside the pane, so none of them zoom the canvas.
-- Each wheel event scales an unsnapped "virtual" zoom by `wheelZoomDelta`, then snaps it with `clampZoom`. Carrying the unsnapped value means a trackpad glide of tiny deltas still reaches the next step instead of rounding back to the current one ([[#Zoom steps]]). The virtual zoom resets whenever another path (the zoom pill, a fit, a pinch) has moved the zoom.
-- The world point under the cursor stays pinned.
+- Only wheel events over `.react-flow` zoom the canvas; the minimap zooms itself, and panels and inspectors lie outside the pane.
+- Each wheel event scales an unsnapped virtual zoom by `wheelZoomDelta` and snaps the applied value with `clampZoom`, allowing smooth trackpad glides of tiny deltas to accumulate to the next step instead of rounding back to the current step ([[#Zoom steps]]). Any other zoom path (the zoom pill, a fit, a pinch) resets the virtual zoom.
+- The world point under the cursor stays pinned during zoom.
 
-**The curve** (shared by every surface).
+**The curve** (shared by every surface):
 
-- `wheelZoomDelta` normalizes the wheel to pixels (a line is 16 px, a page 400 px), multiplies by `−ZOOM_SCALE` (0.0028), and caps the result at ±`ZOOM_STEP_CAP` (0.24); the new scale is `k × (1 + delta)`. The slope is much gentler per pixel than d3's default, so a trackpad scroll glides instead of lurching, and the cap is higher, so a mouse notch still moves.
-- The scale stays between `MIN_ZOOM` (0.1), past which the dot grid is long gone and cards are specks, and `MAX_ZOOM`, where a card fills the viewport.
-- `boundZoom` clamps without snapping (for the pinch and the fits).
-- `clampZoom` clamps and snaps to the nearest `ZOOM_SNAP` step (0.1), so every discrete zoom, whether a wheel notch, the zoom pill or a key, lands on a 10% step, and the first discrete step after a pinch or a fit rounds back onto one.
-- Fits bound without snapping and set the whole camera at once (`View.setCamera`), since `View.zoom` snaps.
+- `wheelZoomDelta` normalizes wheel deltas to pixels (16 px per line, 400 px per page), multiplies by `−ZOOM_SCALE` (0.0028), and caps the result at ±`ZOOM_STEP_CAP` (0.24), yielding new scale `k × (1 + delta)`. The gentler per-pixel slope lets trackpad scrolling glide smoothly while the higher cap keeps mouse notches responsive.
+- Scale stays between `MIN_ZOOM` (0.1, below which the dot grid disappears and cards shrink to specks) and `MAX_ZOOM` (where a card fills the viewport).
+- `boundZoom` clamps without snapping for pinch and fits.
+- `clampZoom` clamps and snaps to the nearest `ZOOM_SNAP` step (0.1), landing every discrete zoom (wheel notch, zoom pill, or shortcut) on a 10% step and returning to the grid after a pinch or fit.
+- Fits bound without snapping and apply the full camera at once via `View.setCamera`, because `View.zoom` snaps.
 
 ## One finger on a card
 
-Code: `installTouchCardPan` in `flow/flowTouchPan.ts`.
+- **Code:** `installTouchCardPan` in `flow/flowTouchPan.ts`.
 
-The card pan listens on the canvas wrapper in capture ([[touch-gestures#Standing rules]]). On touch, a one-finger drag that starts on an unselected card or group pans the canvas; a busy graph otherwise leaves no blank space to pan from. A selected node drags, so on touch a user taps to select and then drags. Mouse and pen keep select-and-drag in one motion. The rule keys on the event's pointer type, not on the device class.
+Card pan listens in the capture phase on the canvas wrapper ([[touch-gestures#Standing rules]]). On touch input, a one-finger drag starting on an unselected card or group pans the canvas so dense graphs still leave panning surfaces available, while a selected node drags (giving touch users a tap-to-select, then drag workflow). Mouse and pen keep single-motion select-and-drag. This rule keys on the event's `pointerType` rather than the device class.
 
 ```mermaid
 flowchart TD
@@ -82,123 +83,117 @@ flowchart TD
     on -->|"no: empty canvas"| pane["the pane pans<br>(the lasso in touch-select mode)"]
 ```
 
-**The claim test.** A press belongs to the card pan when all of these hold:
+**Claim test:** A press belongs to card pan when both conditions hold:
 
-- the target is inside a `.react-flow__node` that lacks `.selected` (RF stamps that class synchronously, which makes it the one source that is already true at `pointerdown`);
-- the target is not inside a discrete control: `button, select, .react-flow__handle, [data-socket-key], .sol-rf-grip` (the last is the resize grip, which stays live).
+- The target lies inside a `.react-flow__node` that lacks `.selected` (React Flow stamps `.selected` synchronously, making it reliable at `pointerdown`).
+- The target is not inside a discrete control matching `button, select, .react-flow__handle, [data-socket-key], .sol-rf-grip` (keeping resize grips active).
+- Text fields do not veto card pan: a tap focuses the field, while a drag starting over the field pans the canvas.
 
-Text fields do not veto the pan. A tap still focuses them; a drag that starts on one pans.
+**Claimed press lifecycle:**
 
-**What happens to a claimed press:**
-
-1. On `touchstart` with one touch, the event is stopped. d3-drag binds `touchstart.drag` in bubble on the node, so stopping only `pointerdown` would not reach it. Left unstopped, the node drag still runs. In pan mode it looks still, because the pan follows the finger exactly and the drag's delta in flow coordinates cancels to zero, but it shows the moment panning is off (select mode).
-2. On `pointerdown` from a touch, with no other finger down, the event is stopped so RF's node drag never starts. The pan records the start point and viewport.
-3. Each `pointermove` of that pointer pans the viewport by the finger's offset from its start, at the start zoom.
+1. A single-touch `touchstart` stops propagation so `d3-drag`'s bubble-phase `touchstart.drag` on the node never fires. Stopping `pointerdown` alone would let node drag keep running—hidden in pan mode because viewport pan cancels the flow-coordinate delta, but visible as soon as panning turns off in select mode.
+2. A touch `pointerdown` with no other finger down stops propagation so React Flow's node drag never starts, and records the starting point and viewport.
+3. Each `pointermove` for that pointer pans the viewport by the finger's offset from the start point at the start zoom.
 4. `pointerup` or `pointercancel` ends the pan.
 
-Nothing calls `preventDefault`, so the tap's click still arrives and tap-to-select keeps working. If a second finger lands mid-drag (`touchCount()` reaches 2), the pan lets go and `installFlowPinch` takes over.
+None of these handlers call `preventDefault`, so a short tap still dispatches `click` and selects the card. If a second finger lands mid-drag (`touchCount()` reaches 2), card pan releases and `installFlowPinch` takes over.
 
 ## Touch-select mode
 
-`touchSelectStore` is a toggle on touch devices for building a selection by tapping. While it is on:
+`touchSelectStore` toggles a touch-friendly multi-select mode, replacing Shift (lasso) and Ctrl (accumulate selection) on phones without modifier keys. While touch-select mode is active:
 
-- RF's `multiSelectionActive` store flag is held true (on coarse-pointer devices only), so each tap adds a card to the selection or removes it, as if Ctrl were held;
-- `panOnDrag` is off, since the prop is `!(IS_COARSE && touchSelect)`;
-- a one-finger drag on empty canvas draws a lasso, with no Shift needed (below);
-- the card pan does nothing on unselected cards: a claimed press is stopped with no pan and no drag, but its click still arrives and toggles the card.
-
-The flag stands in for both Shift (the lasso) and Ctrl (accumulate), which a phone has no keys for.
+- React Flow's `multiSelectionActive` store flag stays `true` on coarse-pointer devices so every tap adds a card to or removes it from the selection like Ctrl+click.
+- `panOnDrag` turns off because the prop evaluates `!(IS_COARSE && touchSelect)`.
+- A one-finger drag on empty canvas draws a lasso without requiring Shift ([[#The lasso]]).
+- Card pan stops claimed presses on unselected cards without panning or dragging, letting the subsequent `click` toggle the card's selection.
 
 ## What counts as a finger: the census
 
-Code: `pointerGesture.ts`.
+- **Code:** `pointerGesture.ts`.
 
-`pointerGesture.ts` keeps a census of contacts that are down. It is a module singleton that installs itself on import, listening on `window` in capture (`pointerdown` adds, `pointerup` and `pointercancel` remove). That is the only position that is both global and impossible to swallow.
+`pointerGesture.ts` maintains a global census of active contacts as a module singleton. It attaches window-capture listeners (`pointerdown` adds, `pointerup` and `pointercancel` remove) on import—the only position that is global, impossible for child elements to swallow, and active on the very first frame before any surface mounts.
 
-- A contact counts as a finger when its `pointerType` is neither `mouse` nor `pen`, since a stylus resting on the glass must never become the second contact of a zoom. An unknown or missing `pointerType` counts as touch, since only digitizers omit it.
-- `touchCount()` is the number of fingers down, and `isPinching()` is true at two or more: one finger is a pan, not a zoom, and lifting a finger releases the pinch.
-- Everything that yields to a pinch reads from here. Never count raw pointers: a resting stylus or a pressed mouse is not half a pinch.
-- A `pointerup` the browser never delivers must not strand a finger, or the next one-finger gesture reads as a pinch. Two backstops: a primary touch (`isPrimary`, the first finger of a new touch sequence) drops every other finger still listed, leaving mice and pens alone; and a window `blur` empties the census (`resetPointerCensus`). The blur listener is in the bubble phase, because in capture `window` would also hear every element's blur.
-- It installs on import rather than on mount, because a gesture can start on the very first frame, before any surface has mounted.
+- Any contact whose `pointerType` is neither `mouse` nor `pen` counts as a finger, ensuring a resting stylus never becomes the second contact of a zoom. An unknown or missing `pointerType` counts as touch because only digitizers omit it.
+- `touchCount()` returns the active finger count, and `isPinching()` returns `true` at two or more fingers (one finger pans, and lifting a finger releases the pinch). Every gesture that yields to pinch reads these helpers rather than counting raw pointers directly.
+- Two backstops prevent missed `pointerup` events from stranding stale contacts: a new primary touch (`isPrimary`) drops all other listed fingers while leaving held mice and pens alone, and a bubble-phase window `blur` listener empties the census (`resetPointerCensus`; capture phase would catch individual element blurs).
 
-Tests: `pointerGesture.test.ts`: a pinch needs two fingers, a lifted finger releases it and the next re-arms it, a mouse or pen never counts, an unknown pointer type counts as touch, a canceled contact drops out, a primary touch drops stranded fingers but leaves a held mouse or pen, and a window blur empties the census.
+Tests: `pointerGesture.test.ts` checks two-finger pinch detection, lifting and re-arming, mouse and pen exclusion, unknown pointer types counting as touch, canceled contacts dropping out, primary touches clearing stranded fingers while leaving mice and pens intact, and window blur emptying the census.
 
 ## The lasso
 
-Code: `installLassoSelection` in `canvasLasso.ts`.
+- **Code:** `installLassoSelection` in `canvasLasso.ts`.
 
-The lasso is a `pointerdown` listener in capture on the canvas wrapper, so RF's pane never sees a lasso press.
+The lasso binds a capture-phase `pointerdown` listener on the canvas wrapper so React Flow's pane never intercepts a lasso press.
 
-**Starting.** A primary-button press starts a lasso with Shift held, or without Shift while touch-select mode is on. Anything else falls through to the pane's pan. A press inside any card starts no lasso, so a socket's cable drag survives; the test is live containment in each card's element (`view.nodeElement(id).contains`), because a CSS class list silently misses some roots. A second contact, or a press while a lasso is already active, cancels the lasso without applying it and lets the pointer through unstopped, so the pinch takes over ([[touch-gestures#Standing rules]]). That check comes before the card test, so a second finger landing on a card still releases the lasso. On desktop the press is stopped, or the pane would pan under the lasso; in touch-select mode it is not, because the pinch must see the first finger.
+- **Starting:**
+  - A primary-button press starts a lasso when Shift is held, or without Shift while touch-select mode is active; any other press falls through to pane panning.
+  - A second contact, or a press while a lasso is already active, cancels the lasso unapplied and lets the event pass unstopped so pinch takes over ([[touch-gestures#Standing rules]]). This check runs before card containment so a second finger landing on a card still yields to pinch.
+  - A press inside any card never starts a lasso, keeping socket cable drags intact. Containment checks live DOM elements (`view.nodeElement(id).contains`) rather than CSS class checks, which can silently miss some roots.
+  - On desktop, the press stops propagation so the pane does not pan under the lasso; in touch-select mode it does not stop propagation so pinch can still observe the first finger.
+- **Drawing:**
+  - Card rectangles are read once at lasso start (avoiding per-frame O(N) reflows while the lasso owns the pointer), excluding cards hidden in collapsed groups or receded by isolate so the lasso reaches only visible cards ([[C52]] visibleSelection).
+  - Each `pointermove` at least 3 px from the previous point appends a vertex. Winding direction picks the AutoCAD-style selection rule: clockwise (positive signed area in screen coordinates) is a crossing lasso, and counterclockwise is a window lasso.
+    - A **window lasso** selects a card when all four of its corners lie inside the polygon.
+    - A **crossing lasso** selects a card when any corner lies inside, when the polygon lies wholly inside the card, or when any lasso edge crosses the card's box.
+  - The outline updates on every move while selection matching coalesces to once per animation frame. Unchanged match sets skip re-selection so selected cards do not re-render unnecessarily.
+  - Any of five interruptions ends a lasso unapplied, clearing its outline and releasing `lassoActiveStore` (which pauses HTML-in-Canvas layer rebuilds): a mid-drag pinch, a `pointercancel`, window blur, Escape, or surface unmount.
+- **Releasing:**
+  - Release flushes the last pending frame and matches cables once (sampling every cable path per frame would be too expensive). Each `.solenoid-cable-hit` path is sampled roughly every 12 screen px (capped at 64 samples so very long cables stay cheap), ribbons are judged and selected as whole units, and ghost cables are skipped. Crossing lassos match cables with any sample inside; window lassos match cables with every sample inside.
+  - Because the stopped `pointerdown` still emits a `click` on release that would clear React Flow's selection on the pane, the lasso swallows that one trailing click.
 
-**Drawing.** The card rectangles are read once at the start: the lasso owns the pointer, so they are stable, and reading them per frame would force an O(N) reflow. Cards hidden in a collapsed group or receded by isolate are left out, since the lasso reaches only visible cards ([[C52]] visibleSelection). A point is added on each `pointermove` at least 3 px from the last. The winding picks the mode, AutoCAD style: clockwise (a positive signed area in screen coordinates) is a crossing lasso, and counterclockwise is a window lasso.
-
-- A window lasso takes a card when all four of its corners are inside.
-- A crossing lasso takes a card when any corner is inside, when the lasso lies wholly inside the card, or when the lasso's edges cross the card's box.
-
-The outline updates on every move, but matching is coalesced to one pass per frame, since `pointermove` fires at the mouse's poll rate. An unchanged match skips the reselect, because unselecting and reselecting re-renders every selected card. A lasso ends unapplied on any of these, so a lasso the browser never finishes leaves no outline and no `lassoActiveStore` (which holds the HTML-in-canvas layer's rebuilds) stuck:
-
-- a pinch that starts mid-drag;
-- a `pointercancel`;
-- the window losing focus;
-- Escape;
-- the surface unmounting.
-
-**Releasing.** The last pending frame is flushed and cables are matched too, only now, since sampling every cable's path is too heavy per frame. Each `.solenoid-cable-hit` path is sampled about every 12 screen px, capped at 64 samples so a very long cable stays cheap, and a ribbon is judged as one unit and selected whole; ghost cables are skipped. A crossing lasso takes a cable with any sample inside, a window lasso one with every sample inside. The stopped `pointerdown` still yields a `click` on release, which RF's pane would use to clear the selection, so the lasso swallows that one click and no more.
-
-Tests: `canvasLasso.test.ts`: a canceled pointer, a lost window, Escape and an unmount each end a lasso unapplied.
+Tests: `canvasLasso.test.ts` checks that `pointercancel`, window blur, Escape, and surface unmount each cancel a lasso unapplied.
 
 ## Pens and palms
 
-There is no palm rejection ([[touch-gestures#Standing rules]]). A pen is handled only as what it is, a precise pointer: it never counts toward a pinch, and it keeps select-and-drag in one motion like a mouse.
+Solenoid implements no palm rejection ([[touch-gestures#Standing rules]]). A pen behaves purely as a precise pointer: it never counts toward a pinch, and it keeps single-motion select-and-drag like a mouse.
 
 ## Tablets
 
-`isMobile()` is false on a tablet (iPadOS sends a desktop user agent by default; see `coarse.ts`), so a tablet runs the desktop chrome. Because the gesture model keys on pointer type, touch on a tablet behaves exactly as on a phone: tap then drag on unselected cards, and two fingers zoom over any pixel.
+`isMobile()` returns `false` on tablets (for example, iPadOS sends a desktop user agent by default; see `coarse.ts`), so tablets use desktop chrome. Because the gesture model keys on `pointerType`, touch input on a tablet still behaves identically to a phone: one finger pans over unselected cards (tap then drag to move), and two fingers pinch-zoom anywhere on the canvas.
 
 ## Both canvases wire the gestures once
 
-The main canvas (`FlowCanvas`) and the composite drill-in (`FlowCompositeOverlay`) render the same `FlowSurface` ([[B3]] sameNodeEverywhere). `FlowSurface` installs `installFlowPinch`, `installTouchCardPan` and `installWheelZoom` on its wrapper, along with the lasso, the menus and the keyboard. A static surface (`hooks.staticView`, the landing scenes) installs none of them. Anything installed in a host instead of the surface is a behavior the other canvas silently lacks.
+Both the main canvas (`FlowCanvas`) and the composite drill-in (`FlowCompositeOverlay`) render the same `FlowSurface` ([[B3]] sameNodeEverywhere). `FlowSurface` installs `installFlowPinch`, `installTouchCardPan`, `installWheelZoom`, the lasso, context menus, and keyboard handling on its wrapper. Static surfaces (`hooks.staticView`, used by landing scenes) install none of them. Wiring any gesture inside a single host instead of `FlowSurface` would leave the other canvas silently missing that behavior.
 
 ## Locking
 
-Locking is CSS plus React Flow props, and both surfaces apply both halves.
+Canvas locking combines CSS and React Flow props, applied consistently across both surfaces:
 
-- The wrapper gets `.solenoid-canvas--locked`, which sets `pointer-events: none !important` on node and group chrome and on cable hit paths (`canvas.css`). Presses and wheels fall through to the pane, so pan and zoom stay live, but nothing can be wired, selected or edited. The keyboard ignores `pointer-events`, so while locked the surface also drops focus inside a card or group: the field that held it when the lock came on blurs (committing its draft, as any blur does), and a Tab that lands in one blurs again.
-- The surface passes `nodesDraggable`, `nodesConnectable` and `elementsSelectable` as `!locked`.
-- The Add menu does not open on a locked surface, from the A key, the menu bar, the pane's right-click or a dropped cable, since a pick would add a card. For the same reason `[` and `]` rotate nothing and Ctrl+Shift+G makes no composite while locked, beside the keys the contract's gate list names.
+- The wrapper receives `.solenoid-canvas--locked`, which applies `pointer-events: none !important` to node chrome, group chrome, and cable hit paths (`canvas.css`). Presses and wheels pass through to the pane so pan and zoom stay active while wiring, selection, and editing are blocked. Because keyboard focus ignores `pointer-events`, locking also blurs any focused field inside a card or group (committing its draft like any blur) and immediately re-blurs any subsequent Tab focus landing inside one.
+- The surface sets `nodesDraggable`, `nodesConnectable`, and `elementsSelectable` to `!locked`.
+- The Add menu cannot open while locked—via the `A` key, the menu bar, pane right-click, or a dropped cable—and `[` / `]` rotation and `Ctrl+Shift+G` are blocked alongside the other edit keys listed in the surface contract's lock gate.
 
-Keep the class on both surfaces. Without it, a locked drill-in would leave its fields and sockets editable. The keyboard half of locking is in [[react-flow-surface-contract#The canvas keyboard]]: the keys that move, add or remove stand down, and the view keys stay live. The right-click menus are view-only too ([[react-flow-surface-contract#Context menus]]).
+Both surfaces must keep `.solenoid-canvas--locked` so a locked drill-in cannot leave fields or sockets editable. Keyboard lock rules are specified in [[react-flow-surface-contract#The canvas keyboard]], and view-only context menus in [[react-flow-surface-contract#Context menus]].
 
-A single group's position lock is separate and finer-grained. `toFlowNodes` emits `draggable: false` for a group with `lockedPosition` (a per-node value overrides the board-wide `nodesDraggable`), and `syncTopology` compares `draggable` so toggling the lock re-projects the node. Resize is a custom grip, not an RF drag, so it stays live on a locked group.
+Per-group position locking is finer-grained: `toFlowNodes` emits `draggable: false` for a group with `lockedPosition` (a per-node setting overrides board-wide `nodesDraggable`), and `syncTopology` compares `draggable` so toggling the lock re-projects the node. Resize grips remain active on locked groups because they use a custom grip rather than React Flow node dragging.
 
 ## Opt-out classes
 
-Code: `.nowheel` in `flow/flowWheel.ts` (`scrollsInDirection`), `.ownwheel` there too, `.nokeys` in `canvasKeyboard.ts`.
+- **Code:** `.nowheel` (`scrollsInDirection`) and `.ownwheel` in `flow/flowWheel.ts`; `.nokeys` in `canvasKeyboard.ts`.
 
-A figure that owns its own scrolling or keyboard puts these classes on its root, so the canvas gestures stand down for a press or focus inside it.
+Figures that own scrolling, zooming, or keyboard navigation place these classes on their root so canvas gestures yield inside them:
 
-- **`.nowheel`.** `installWheelZoom` lets the wheel scroll the element instead of zooming, but only if some element between the target and the `.nowheel` root can actually scroll in the wheel's direction (`scrollsInDirection`). A `.nowheel` body with nothing to scroll still zooms.
-- **`.ownwheel`.** A figure that zooms itself on the wheel (the US Map). `installWheelZoom` stands down for a wheel over it while its card is selected, and zooms the canvas over an unselected one, so a figure that is merely passed over never traps the canvas zoom; the figure's own listener makes the same check. Outside the canvas (a popup, a Display, a Report) the figure always takes the wheel.
-- **`.nodrag`.** React Flow's own class: a press there doesn't drag the node. A control dragged inside a card (a pad, a handle, a painted grid) carries it on the element that takes the drag. React Flow's drag listens natively on the card's wrapper, which a press reaches before React's root listener, so a React `stopPropagation()` runs too late and the press would drag the card along with the control. `sourceInvariants.test.ts` fails a component that captures the pointer without `.nodrag`, apart from a named list of surfaces outside cards.
-- **`.nokeys`.** The keyboard version of `.nowheel` (`canvasKeyboard.ts`). The canvas key handler returns early for any key whose target has a `.nokeys` ancestor, so a focused grid cell's arrow keys don't nudge nodes and its letters don't open the Add menu or run Tidy. F9 still recomputes; it is the one key that stays live here, as it does under a modal, while presenting and while drilled in.
+- **`.nowheel`:** `installWheelZoom` allows the wheel to scroll the element instead of zooming only when some ancestor between the target and the `.nowheel` root can actually scroll in the wheel's direction (`scrollsInDirection`). A `.nowheel` container with nothing to scroll still zooms the canvas.
+- **`.ownwheel`:** Self-zooming figures such as the US Map carry this class on their root. `installWheelZoom` yields to `.ownwheel` while the card is selected and zooms the canvas when unselected, preventing a figure passed under the cursor from trapping canvas zoom; the figure's own listener performs the same check. Outside the canvas (popups, Displays, Reports), the figure always handles the wheel.
+- **`.nodrag`:** React Flow's built-in class that stops a press from starting a node drag. Any control dragged inside a card (pads, handles, painted grids) must carry `.nodrag` on the interactive element because React Flow's native drag listener on the card wrapper fires before React's root listener, making React `stopPropagation()` too late. `sourceInvariants.test.ts` fails any component that captures the pointer without `.nodrag` (apart from a named allowlist of non-card surfaces).
+- **`.nokeys`:** The keyboard counterpart to `.nowheel` (`canvasKeyboard.ts`). The canvas keyboard handler returns early for any key whose target has a `.nokeys` ancestor so grid arrow keys and letters do not nudge nodes, open the Add menu, or run Tidy. `F9` still recomputes, matching its behavior under modals, while presenting, and while drilled in.
 
-The Gantt figure's tree grid (`role=treegrid`) carries all three. A chart drawn as a single `<svg>` needs none.
+The Gantt figure's tree grid (`role=treegrid`) uses `.nowheel`, `.nodrag`, and `.nokeys`, while single-`<svg>` charts need none of them.
 
-Tests: `surfaceReviewPins.test.ts`: a `.nowheel` body that cannot scroll lets the wheel zoom through, and a scrolling one keeps it.
+Tests: `surfaceReviewPins.test.ts` checks that a non-scrollable `.nowheel` body lets wheel zoom pass through while a scrollable one retains it.
 
 ## Stopping a press inside a card
 
-Code: `stopDragStart` in `coarse.ts`.
+- **Code:** `stopDragStart` in `coarse.ts`.
 
-`stopDragStart` answers one question for one-finger input: does a drag that starts on this element move the canvas, or belong to the element? It stops `pointerdown` on desktop, so a click can't begin a node drag, and lets it bubble on mobile (`IS_MOBILE`), so a pan can start over the element. Read-only node chrome and single-line fields use it.
+`stopDragStart` decides whether a single-finger drag starting on an inner element belongs to that element or pans the canvas: on desktop it stops `pointerdown` propagation so a click cannot start a node drag, while on mobile (`IS_MOBILE`) it lets `pointerdown` bubble so touch panning can start over the element. Read-only node chrome and single-line inputs use `stopDragStart`.
 
-Some controls keep an unconditional `stopPropagation` instead:
+Three categories of controls keep an unconditional `stopPropagation` instead:
 
-- controls that are themselves dragged own the pointer: sliders, dials, the Conduit, group bodies, resize handles;
-- `<textarea>` and contenteditable own their scrolling and text selection;
-- native popup controls (`<select>` and `LazySelect`, and `<input>` of type color, date or file) keep the stop because it also prevents a drag and keeps a press on a small control from starting a pan.
+- Dragged controls that own the pointer (sliders, dials, the Conduit, group bodies, resize handles).
+- `<textarea>` and contenteditable elements that own scrolling and text selection.
+- Native popup controls (`<select>`, `LazySelect`, and `<input>` of type `color`, `date`, or `file`), preventing both accidental card drags and unintended pans from small controls.
 
-Every editable field is also shielded from node drag by the surface itself. `FlowSurface` stops `mousedown` and `touchstart` in capture on its wrapper when the target is an `input`, `textarea`, `select` or contenteditable, because d3-drag listens on the node wrapper and its filter only knows the `.nodrag` class, so a press-drag that selects text would otherwise drag the card. Focus and native text selection are default actions and still happen. Pointer events are not stopped, so the touch card pan still pans from a text field.
+In addition, `FlowSurface` shields every editable field from node dragging by stopping `mousedown` and `touchstart` in the capture phase on its wrapper whenever the target is an `input`, `textarea`, `select`, or contenteditable element (`d3-drag` listens on the node wrapper and only filters `.nodrag`, so dragging to select text would otherwise drag the card). Focus and native text selection remain unaffected as browser default actions, and pointer events still bubble so touch card pan works from a text field.
 
-None of these affect the pinch, because the census and the pinch listen in capture.
+None of these stops interfere with pinch because both the contact census and the pinch listener run in the capture phase.

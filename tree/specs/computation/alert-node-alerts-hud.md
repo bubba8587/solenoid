@@ -7,53 +7,54 @@ tags: [spec, computation]
 
 # Spec: Alert node + Alerts HUD
 
-Serves [[C23]] calcModes. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C23]] calcModes. This spec defines the Alert node's trigger modes, status output, firing rules, and the right-side Alerts HUD column.
 
-The **Alert** card watches a value and raises a notification when a condition is met. Each firing lands in two places: a toast, and the Alerts section of the HUD, the column of floating panels on the right edge of the screen. The Alert node lives in `nodes/display.ts` (`AlertNode`, which raises what its body says fires) and `components/AlertNode.tsx`, and its status, what fires and the message in its body (`alert` in `crates/solenoid-core/src/nodes/docs.rs`, [[node-bodies]]); the log is `alertStore.ts`; the column is `components/HudStack.tsx`.
+The **Alert** node watches an input value and raises a notification whenever a configured condition is met. Each firing appears in two places: a toast notification and the Alerts section of the HUD (the column of floating panels on the right edge of the screen).
+
+- **Files:** `AlertNode` lives in `nodes/display.ts` (raising alerts reported by its Rust body), its card lives in `components/AlertNode.tsx`, its Rust body `alert` lives in `crates/solenoid-core/src/nodes/docs.rs` ([[node-bodies]]) and computes status, firing keys, and messages, the alert log lives in `alertStore.ts`, and the HUD column lives in `components/HudStack.tsx`.
 
 ## Modes
 
-The trigger dropdown picks both the condition and which input sockets are live. It is an argument, not an op, and persists as **`condition`** ([[C26]] opArgDistinct). `ALERT_MODE_KEYS` maps each mode to its live sockets:
+The Alert node's trigger dropdown selects both the condition and which input sockets are active. It is an argument persisted as **`condition`** rather than an op ([[C26]] opArgDistinct). `ALERT_MODE_KEYS` maps each mode to its live sockets:
 
 | Mode (`condition`) | Dropdown label | Live sockets | Triggered when |
 |---|---|---|---|
 | `range` (default) | Out of range | `value`, `low`, `high` | `value` is below `low` or above `high` |
 | `equals` | Equals | `value`, `target` | `value` exactly equals `target`; the `target` socket is labeled "Match" |
-| `boolean` | Is true | `value` | `value` is a real `true` or exactly `1`; any other nonzero number is not true, because logicals are first-class and bridge to numbers only as 1 and 0 |
+| `boolean` | Is true | `value` | `value` is a real `true` or exactly `1`; any other nonzero number is not true because logicals are first-class and bridge to numbers only as 1 and 0 |
 | `text` | Text contains | `text`, `match` | `text` contains `match`; an empty `match` never triggers |
 
-The card carries the full set of sockets at all times, and the component shows only the active mode's keys. On a mode change the component first drops the cables on sockets the new mode hides, through `dropInputCables` ([[input-cable-pruning#The ordering rule]]), and then sets the mode.
-
-An unwired socket falls back to the card's typed literal (defaults: `value` 50, `low` 0, `high` 100, `target` 0, `text` and `match` empty). A wired socket always wins, even when its cable carries a blank ([[D86]] blankRoles).
+- **Socket visibility and pruning:** The Alert node carries the full set of sockets at all times, while the card displays only the active mode's keys. When the mode changes, the component calls `dropInputCables` ([[input-cable-pruning#The ordering rule]]) to remove cables on sockets hidden by the new mode before updating the mode.
+- **Literals and wired blanks:** An unwired socket falls back to the node's typed inline literal (defaults: `value` 50, `low` 0, `high` 100, `target` 0, `text` and `match` empty). A wired socket always takes precedence over its literal, even when its cable carries a blank object ([[D86]] blankRoles).
 
 Tests:
 
-- `alertNode.test.ts`: `condition` survives a save; `boolean` mode means a real true or 1, not any nonzero number; `equals` fires on a match; `text` fires when the text contains the match.
-- `wiredNull.test.ts`: in `range` mode a wired blank High makes the status null rather than reading the card's 100, while an unwired High uses the card's bound.
+- `alertNode.test.ts`: `condition` survives a save; `boolean` mode requires a real `true` or `1` rather than any nonzero number; `equals` fires on a match; `text` fires when the text contains the match.
+- `wiredNull.test.ts`: in `range` mode, a wired blank High makes the status null instead of falling back to the inline literal 100, whereas an unwired High uses the literal bound.
 
 ## The status output
 
-The `result` socket (labeled "Status") emits a number:
+The Alert node's `result` socket (labeled "Status") outputs a numeric code or null:
 
-- `0` when calm;
-- in `range` mode, `1` below Low and `2` above High;
-- in every other mode, `1` when triggered;
-- null when a needed input is missing, which means the status is unknown.
+- It outputs `0` when the condition is calm.
+- In `range` mode, it outputs `1` when `value` is below Low and `2` when `value` is above High.
+- In every other mode, it outputs `1` when triggered.
+- It outputs null when a required input is missing, indicating that the status is unknown.
 
-A list input yields a list of statuses, one per element. A per-cell error or blank rides through as a non-alerting cell.
+A list input object produces a list of statuses, one per element, with per-cell errors or blanks passing through as non-alerting cells.
 
-Tests: `alertNode.test.ts`: a blank or error cell in a list is not alerting, and the list's message counts only the cells that are.
+- **Card readout:** The Alert card's value box shows a neutral dot and label rather than a pass or fail mark, because an Alert monitors and notifies without judging. Calm states display "in range", "no match", "false", or "no match" depending on mode; triggered states display "below" or "above", "equal", "true", or "match". A list displays "all clear" or "some out". Triggered states use the theme's amber accent color, and calm states use `--text-dim`.
 
-The card's value box shows a neutral dot and word, never a pass or fail mark, because an Alert watches and notifies rather than judging. Calm reads "in range", "no match", "false" or "no match" by mode; met reads "below" or "above", "equal", "true" or "match". A list reads "all clear" or "some out". The met color is the theme's amber accent; calm is `--text-dim`.
+Tests: `alertNode.test.ts`: a blank or error cell in a list is treated as non-alerting, and the list's message counts only the alerting cells.
 
 ## When it fires
 
-An Alert fires on a change of status, not on a boolean flip. An effect that reaches outside the graph, such as an alert, fires only when its status changes, never again while it stays the same, and stays silent while a document loads ([[compute-pass#Rebuild scopes]]). The body decides what fires; the TypeScript only raises it:
+The Alert node fires on status transitions rather than repeated boolean checks. Outward effects such as alerts fire only when the status changes, stay silent while the status remains unchanged, and stay silent while a document loads ([[compute-pass#Rebuild scopes]]). The Rust body decides what fires, and TypeScript raises it:
 
-1. A null status is unknown. The body shows nothing new, so nothing fires and the remembered status stands.
-2. Otherwise the body shows the status key (`alertKey`: the mode and the status, the number or the list joined with commas) and, when the status is alerting (any nonzero cell), the message it fires (`alertMessage`, else null).
-3. The class names `alertKey` in `static coreWatch`, so the engine calls `coreWatched()` when a run changed it ([[graph-core]] § Direct calls). The mode is part of the key, so a mode change compares fresh: the old mode's status means nothing in the new one.
-4. `coreWatched()` first drops the card's earlier alerts from the log, since the status they describe no longer holds, then raises `alertMessage` unless it is null or the graph is rebuilding (`isGraphRebuilding()`), so loading a document or a seed does not replay old alerts. Both go through `restateAlert` in `alertStore.ts`. The recompute that follows a rebuild still runs inside the rebuild scope, and still remembers its key.
+1. A null status means the state is unknown. The body emits nothing new, so nothing fires and the previously recorded status remains in effect.
+2. Otherwise, the body emits the status key (`alertKey`, combining the mode and the status number or comma-joined list) and, if any cell is alerting (nonzero), the notification text (`alertMessage`; otherwise null).
+3. `AlertNode` lists `alertKey` in `static coreWatch`, so the engine invokes `coreWatched()` whenever a run changes it ([[graph-core]] § Direct calls). Including the mode in `alertKey` ensures a mode switch compares fresh against the new mode.
+4. `coreWatched()` first removes the node's earlier alerts from the log because their status no longer holds, then raises `alertMessage` unless it is null or the graph is rebuilding (`isGraphRebuilding()`), preventing document or seed loads from replaying old alerts. Both steps run through `restateAlert` in `alertStore.ts`. A recompute following a rebuild still runs inside the rebuild scope while still recording its `alertKey`.
 
 ```mermaid
 flowchart TD
@@ -68,50 +69,50 @@ flowchart TD
     rb -->|no| f["fireAlert: a HUD event<br>and a toast"]
 ```
 
-So in `range` mode, calm to LOW, calm to HIGH and LOW to HIGH (either way) all fire; LOW to LOW and HIGH to HIGH do not; returning to calm is silent and takes the card's alert out of the HUD. The HUD holds at most one alert per card, for the status it shows now; a toast already shown runs its course. The Composite's By-Row cap alert follows the same rule: it goes once By-Row no longer runs over the cap (the rows fit, the source empties, its port goes, or another run mode runs). A new card holds no key, so a card born alerting, or switched into a condition that is already met, fires once. Expect fires the same way, its key the set of failed checks (`nodes/quality.ts`, `expect` in `docs.rs`). That key is the kinds of check that failed, not which cells failed or how many: a different cell failing the same check does not fire again, a new kind of check joining the failures fires, and a recovery to no failures fires nothing and lets the next failure fire.
+- **Range transitions:** In `range` mode, transitions from calm to LOW, calm to HIGH, and LOW to HIGH (in either direction) all fire. Staying at LOW or HIGH stays silent, and returning to calm stays silent while clearing the card's alert from the HUD.
+- **HUD vs. toast lifetime:** The HUD keeps at most one alert per card (reflecting its current status), while any toast already displayed finishes on its own.
+- **New nodes and mode switches:** A newly created Alert node holds no prior key, so a node created in an alerting state or switched into a condition that is already met fires once.
+- **Composite By-Row cap:** The Composite node's By-Row cap alert follows the same rule: it clears from the HUD once By-Row no longer exceeds the cap (when the rows fit, the source empties, its port disconnects, or another run mode runs).
+- **Expect node:** The Expect node (`nodes/quality.ts`, `expect` in `docs.rs`) uses the same mechanism with the set of failed check kinds as its key, ignoring which cells failed or how many. A different cell failing the same check stays silent, a new check kind joining the failures fires, and recovery to zero failures stays silent and re-arms the next failure.
 
 Tests:
 
-- `alertNode.test.ts`: the engine's direct call fires on a change of status and not while the graph rebuilds; a card born out of range fires on its first run; calm to alert fires once, a held status stays silent and a return to calm re-arms and clears the card's alert; after LOW to HIGH only the HIGH alert is left; every change between Low and High fires; a mode switch into a condition already met fires once.
-- `quality.test.ts`: Expect fires only when the set of failing checks changes, from the engine's direct call too.
-- `connectionStore.test.ts`: a live connection's refresh changes the value reaching an Alert and its change of status fires.
-- `sourceInvariants.test.ts`: every node file that fires an alert names the `isGraphRebuilding` gate.
+- `alertNode.test.ts`: the engine's direct call fires on a status change and stays silent while the graph rebuilds; a node created out of range fires on its first run; calm to alert fires once, a held status stays silent, and returning to calm re-arms and clears the card's alert; transitioning from LOW to HIGH leaves only the HIGH alert; every change between Low and High fires; switching modes into an already-met condition fires once.
+- `quality.test.ts`: Expect fires only when the set of failing check kinds changes, including through the engine's direct call.
+- `connectionStore.test.ts`: refreshing a live connection changes the value reaching an Alert node and its status change fires.
+- `sourceInvariants.test.ts`: every node file that fires an alert checks the `isGraphRebuilding` gate.
 
 ## Firing
 
-`fireAlert(...)` in `alertStore.ts` is the single entry point. It does two things:
+`fireAlert(...)` in `alertStore.ts` is the single entry point for raising alerts:
 
-- it logs an event (`id`, `nodeId`, `label`, `kind`, `message`, `time`) to `alertStore`, newest first, capped at 50 events. The log is transient and never saved.
-- it raises a toast through `pushNotice` (`noticeStore`), with the tone mapped from the kind: `info` to info, `warning` to warn, `critical` to error. The Alert card always fires `warning`.
+- **Alert log:** Calling `fireAlert(...)` records a transient, unsaved event (`id`, `nodeId`, `label`, `kind`, `message`, `time`) in `alertStore`, ordered newest first and capped at 50 events.
+- **Toast:** Calling `fireAlert(...)` pushes a toast through `pushNotice` (`noticeStore`), mapping `info` to info, `warning` to warn, and `critical` to error. The Alert node always fires with kind `warning`.
+- **Messages:** The Rust body formats a neutral observation prefixed with the card's label (or "Alert" when the label is blank), printing numbers as unformatted numbers ([[C118]] formatTravelsWithValue):
+  - Range (single value): "Tank: 150 above 100" or "Tank: 3 below 10".
+  - Range (list): "Tank: 2 below 10, 1 above 100".
+  - Equals: "Tank: equals 7".
+  - Boolean: "Tank: is true".
+  - Text: `Log: contains "error"`.
+- **Lifecycle and dismissal:** `alertStore` registers `forget` and `forgetAll` with the node-store registry ([[stores#The rules]]) so deleting an Alert node removes its events and a full-graph rebuild clears the log. Each HUD event provides a dismiss button (`alertStore.dismiss`), and right-clicking anywhere on the Alerts section opens a menu with Clear All (`alertStore.clear`).
 
-The message, which the body writes, is a neutral observation prefixed with the card's label (or "Alert" when the label is blank):
-
-- range, one value: "Tank: 150 above 100" or "Tank: 3 below 10"; a list: "Tank: 2 below 10, 1 above 100";
-- equals: "Tank: equals 7";
-- boolean: "Tank: is true";
-- text: `Log: contains "error"`.
-
-Tests: `alertNode.test.ts`: the range message ("Temp: 150 above 100"), a list's message, and the text mode's message carrying the label.
-
-Numbers print as every unformatted number does ([[C118]] formatTravelsWithValue).
-
-`alertStore` registers `forget` and `forgetAll` with the node-store registry ([[stores#The rules]]): deleting an Alert card removes its events, and a whole-graph rebuild clears the log. Each event in the HUD has its own dismiss button (`alertStore.dismiss`), and a right-click anywhere on the Alerts section opens a menu whose Clear All empties the log (`alertStore.clear`).
+Tests: `alertNode.test.ts`: verifies the range message ("Temp: 150 above 100"), list message, and text mode message carrying the card's label.
 
 ## The HUD column
 
-`HudStack` is one portal into `document.body` that owns the fixed position of the right-side column. It stacks four sections, top to bottom:
+`HudStack` renders a single portal into `document.body` that owns the fixed right-side column and stacks four sections top to bottom:
 
-1. `PinLayer`, the pinned values;
-2. `AlertLayer`, the fired alerts;
-3. `ProblemsPanel`;
-4. `CommentsPanel`.
+1. `PinLayer` (pinned values)
+2. `AlertLayer` (fired alerts)
+3. `ProblemsPanel`
+4. `CommentsPanel`
 
-Each section renders nothing when empty, so the column is invisible until used, and each section's button lands below whatever sits above it however many entries there are. Positioning lives in `hudStack.css`:
+Each section renders nothing when empty, so the column remains invisible until used and each section's trigger button aligns directly below whatever appears above it regardless of item count.
 
-- `top: calc(var(--chrome-top, 66px) + 58px)`, below the nav pill (124px with the default chrome), and `right: 12px`;
-- a column with a 10px gap, right-aligned, at most 260px wide, with `pointer-events: none` so clicks in the gaps reach the canvas (chips and buttons turn pointer events back on);
-- on mobile, `top: calc(136px + env(safe-area-inset-top))` so it stays below the Fit/Lock pill, and a width of at most `min(260px, 100vw - 24px)`;
-- a docked Report shifts `right` by the dock width (`ReportOverlay.css`); a docked Inspector does the same on desktop (`InspectorPanel.css`) and hides the column on mobile;
-- presenter mode hides the column (`PresentationOverlay.css`).
-
-The column is not a generic panel API. Each section is its own component with its own state, its own trigger button and its own `registerChrome` call. A new panel is a new component added as a sibling inside `HudStack`, not a plug-in to a shared base.
+- **Layout (`hudStack.css`):**
+  - The column is positioned at `top: calc(var(--chrome-top, 66px) + 58px)` (124px below the top with default chrome, below the nav pill) and `right: 12px`.
+  - It uses a 10px vertical gap, right alignment, a maximum width of 260px, and `pointer-events: none` so clicks in the gaps pass through to the canvas while chips and buttons re-enable pointer events.
+  - On mobile, it uses `top: calc(136px + env(safe-area-inset-top))` to stay below the Fit/Lock pill, with a maximum width of `min(260px, 100vw - 24px)`.
+  - A docked Report shifts `right` by the dock width (`ReportOverlay.css`), and a docked Inspector shifts `right` on desktop (`InspectorPanel.css`) while hiding the column on mobile.
+  - Presenter mode hides the column (`PresentationOverlay.css`).
+- **Component structure:** `HudStack` is not a generic panel API. Each section is an independent component managing its own state, trigger button, and `registerChrome` call, so adding a panel means adding a sibling component directly inside `HudStack`.

@@ -7,11 +7,13 @@ tags: [spec, computation]
 
 # Spec: Function records
 
-Serves [[A5]] excelParity. Every function Solenoid computes has one record: a Cube that lists the function's cases, each with Excel's answer beside Solenoid's, the kind of truth that settles it, a verdict, and the citation that explains any difference. The records are where a function's answers are checked, and the Function Reference shows a function's record in the Cube popup. This spec says what a record holds, how its cases are chosen, how answers are written and compared, how Excel's answers get in, and when a record is ready.
+Serves [[A5]] excelParity. This spec defines the per-function parity records stored as Cubes, covering record structure, case selection, value notation, comparison rules, Excel workbook round-tripping, and readiness criteria.
 
-**MUST:** every function's answers are checked against one record for that function, which lists its cases with Excel's answer beside Solenoid's and says why any two differ. Excel's answer in a record is only ever what Excel computed when it opened the case; an answer copied from a document, remembered, or taken from another program is not Excel's. Every function is asked the same edge cases, drawn from what each of its arguments can receive, and a case without an answer shows as a gap. A difference from Excel is accepted only as the same under a written rule, a deliberate difference citing the leaf that decided it, or a known bug with its backlog line, and a function Excel doesn't have still gets a record, its cases answered by Solenoid's own rules or another reference.
+Every function Solenoid computes has one record listing its test cases alongside Excel's result, Solenoid's result, the kind of truth that settles each case, a verdict, and any citation explaining a difference. The Function Reference displays each function's record in the Cube popup.
 
-The records (`fixtures/functions/`, one file per function), the importer that alone writes Excel's answers and the workbook round trip are built (`scripts/function-records/`, read in the app by `functionRecords.ts`); the readiness check is not, and only the Text family is organized (`backlog.md` § Engine and tooling).
+**MUST:** Every function's results are verified against a single record for that function, listing its cases with Excel's result beside Solenoid's and explaining every difference. Excel's result in a record is exclusively what Excel computed when opening and saving the case; values copied from documentation, remembered, or produced by another program are never recorded as Excel's. Every function is tested with the same argument-driven edge grid, and any missing result appears as a gap. A difference from Excel is accepted only as equivalent under a written rule, as an intentional divergence citing the decision leaf, or as a known bug citing its backlog line. Functions absent from Excel still receive a record settled by Solenoid's own rules or an external reference.
+
+- **Files and scope:** Records live under `fixtures/functions/` (one file per function), the workbook generator, harvester, and importer live in `scripts/function-records/`, and the app loads records via `functionRecords.ts`. The records format, importer, and workbook round trip are built; the readiness check and organizing families beyond Text are tracked in `backlog.md` § Engine and tooling.
 
 ```mermaid
 flowchart LR
@@ -27,50 +29,41 @@ flowchart LR
 
 ## What a record holds
 
-A record is one file per function, `fixtures/functions/<NAME>.json`, where `<NAME>` is the function's name as a formula spells it (`STDEV.S.json`). Every name the core answers has a record: every name in the core's call table (`data/call_traits.json`) without a refusal, and every pack function. A function's family is the top-level Add menu group of the node its Function Reference row names, so TEXT and VALUE belong to Output and LEFT to Text; a function no node covers belongs to the family "Formula only". A family is the unit the work moves in: one workbook, one review. The file is Cube Input text: a JSON array of records, so a Cube Input or the Cube popup reads it with no other code ([[frame-verbs#Frames and Cubes]]). Its columns are untyped and every answer is text, so a column never claims a type its cells don't share.
-
-Each top-level row of a record is one group of cases, with these keys:
-
-- `group`: the group's name as the Function Reference shows it, such as "ignore_empty: empty slot" or "Examples".
-- `axis`: what the group varies, one of `examples` (cases harvested from tests or workbooks), `argument` (one argument across the edge grid), `mode` (one value of a setting argument, such as XMATCH's `match_mode` of -1) or `pair` (two arguments varied together, authored by hand where one argument's meaning depends on another).
-- `cite`: a list of citations that cover the whole group, each a leaf as `[[ID]] name` or a spec anchor as `[[spec#Section]]`.
-- `cases`: the group's cases, a nested Frame with one row per case.
-
-Harvested cases sit in the `examples` group "Examples", except a sweep: more than 200 cases one sheet of a source workbook holds for one function (IronCalc's ROMAN over every number from 1 to 3999) form the group "Sweep", so the examples stay readable.
-
-Each case row has these keys:
-
-- `formula`: the formula as Solenoid writes it, without a leading `=`. It is the case's input of record, since an empty slot (`TEXTJOIN(",",,"a")`) exists only in formula text.
-- `env`: the names the formula reads, each `name=value` with the value written in Solenoid's answer form below, such as `b=blank:` or `xs=list:num:[1, 2, 3]`. Blank when the formula reads no name.
-- `excel`: Excel's answer, written as Excel's constant notation below. Blank until the importer writes it.
-- `ours`: Solenoid's answer, written in Solenoid's answer form below. Blank until the run writes it.
-- `expect`: the answer a `rule` or `reference` case demands, written in Solenoid's answer form: the answer the cited leaf states, or the reference's answer. Blank for every other case, since an `excel` case's expectation is Excel's column.
-- `truth`: which kind of truth settles the case (below). Blank on a case still waiting for Excel's answer.
-- `verdict`: how the two answers relate (below). Blank until both answers are in.
-- `cite`: the leaf or spec anchor that explains a difference, or the backlog line of a known bug. Blank when the verdict is `same`.
-
-A case's formula is written in the syntax Excel and Solenoid share, since the same text becomes the workbook's live formula. Solenoid's formulas have no array literals, no error literals and no escaped quote ([[formula-language#Lexical grammar]]), so a list, a matrix and a text holding a `"` reach a formula through a name in `env`, and an error through a function that answers one (`NA()`, `1/0`). A name in `env` is never one of Solenoid's constants (`e`, `pi`, `tau`, `phi`). In the workbook, an `env` name is a defined name referring to cells that hold its value: a scalar one cell, a list a row of cells (a List is one row, [[D85]] columnsStayColumns), a matrix a block, a blank a cell left empty. The value sits in cells, never in a constant the name holds, because Excel reads a value in a cell differently from one typed into a formula (`SUM(A1)` with A1 holding the text "5" is 0, `SUM("5")` is 5), and a Solenoid value arriving from a card is the cell's case, as IronCalc's cases are.
-
-Two cases are one case when their formulas differ only in spaces between tokens, which the shared syntax gives no meaning, and their bindings match; the record keeps the spelling it saw first.
-
-The Function Reference's Excel Coverage tab opens a function's record from its row's parity mark, in the Cube popup and read-only (`functionRecords.ts`); a function without a record keeps a plain mark.
-
-What a record does not store: the function's own facts that already have a declaration (its argument roles and empty-slot readings in the core's `data/call_traits.json`, its date class in `date_values.rs`, its unit class in [[unit-flow]], the family lists that name it, such as the aggregates that refuse text). The Function Reference renders those beside the record by reading the declarations, each under the leaf its declaration cites, so no fact is written twice ([[engineering#One declaration per fact]]).
+- **File naming and family grouping:** Each function has one file at `fixtures/functions/<NAME>.json`, where `<NAME>` matches the formula spelling (such as `STDEV.S.json`). Every non-refused name in the core call table (`data/call_traits.json`) and every pack function gets a record. A function's family matches the top-level Add menu group of its Function Reference node (so TEXT and VALUE belong to Output and LEFT belongs to Text); functions without a node belong to "Formula only". Work proceeds per family: one workbook and one review per family.
+- **Cube format:** Each record file is Cube Input JSON (an array of objects) so Cube Input and the Cube popup load it directly without custom parsing ([[frame-verbs#Frames and Cubes]]). Columns remain untyped and all recorded results are stored as text so no column asserts a single type across heterogeneous cells.
+- **Group rows:** Each top-level row represents a group of cases with four keys:
+  - `group`: Display name shown in the Function Reference (for example, "ignore_empty: empty slot" or "Examples").
+  - `axis`: What the group varies — `examples` (cases harvested from tests or workbooks), `argument` (one argument swept across the edge grid), `mode` (one setting-argument value such as XMATCH's `match_mode` of -1), or `pair` (two interacting arguments authored by hand).
+  - `cite`: List of citations covering the whole group, each a decision leaf (`[[ID]] name`) or spec anchor (`[[spec#Section]]`).
+  - `cases`: Nested Frame containing one row per case.
+  - Harvested cases belong to the `examples` group "Examples", except sweeps exceeding 200 cases from a single source worksheet for one function (such as IronCalc's ROMAN across 1 to 3999), which go into a "Sweep" group to keep "Examples" scannable.
+- **Case rows:** Each nested case row has eight keys:
+  - `formula`: Formula in Solenoid syntax without a leading `=`. This is the canonical input because empty argument slots (`TEXTJOIN(",",,"a")`) exist only in formula text.
+  - `env`: Named input bindings formatted as `name=value` in Solenoid notation (such as `b=blank:` or `xs=list:num:[1, 2, 3]`), or blank when the formula reads no names.
+  - `excel`: Excel's result in Excel constant notation (below), left blank until written by the importer.
+  - `ours`: Solenoid's result in Solenoid notation (below), left blank until written by the Solenoid runner.
+  - `expect`: Expected result in Solenoid notation for `rule` or `reference` cases (stating the cited leaf's or reference's result), left blank for `excel` cases whose expectation is the `excel` column.
+  - `truth`: Kind of truth settling the case (below), left blank while awaiting Excel's result.
+  - `verdict`: Comparison verdict (below), left blank until both results are populated.
+  - `cite`: Decision leaf, spec anchor, or backlog bug line explaining any non-`same` verdict (or named equivalence rule), left blank for plain `same` verdicts.
+- **Shared formula syntax and `env` cells:** Case formulas use the syntax shared by Excel and Solenoid so the exact same text runs in Excel workbooks. Because Solenoid formulas have no array literals, error literals, or escaped quotes ([[formula-language#Lexical grammar]]), lists, matrices, and strings containing `"` pass through `env` names, and errors are produced by expressions (`NA()`, `1/0`). Names in `env` never collide with Solenoid constants (`e`, `pi`, `tau`, `phi`). In generated workbooks, each `env` binding is a defined name pointing to cells holding its value: one cell for a scalar, a single row of cells for a list ([[D85]] columnsStayColumns), a block for a matrix, and an empty cell for a blank. Binding to worksheet cells rather than defined-name constants is required because Excel evaluates cell references differently from inline literals (`SUM(A1)` with cell A1 containing `"5"` returns 0, whereas `SUM("5")` returns 5), and cabled Solenoid values correspond to cell references.
+- **Deduplication:** Two cases whose formulas differ only in whitespace between tokens and whose `env` bindings match are merged into one case, keeping the first spelling encountered.
+- **UI integration and non-duplication:** Clicking a function's parity mark in the Function Reference's Excel Coverage tab opens its record read-only in the Cube popup (`functionRecords.ts`), while functions without a record show a plain mark. Records never duplicate facts already declared elsewhere (argument roles and empty-slot behavior in `data/call_traits.json`, date classes in `date_values.rs`, unit classes in [[unit-flow]], and family lists such as text-refusing aggregates); the Function Reference renders those declarations beside the record directly ([[engineering#One declaration per fact]]).
 
 ## The kinds of truth
 
-Every case is settled by exactly one kind of truth, written in `truth`:
+Each case is settled by exactly one value in `truth`:
 
-- `excel`: Excel's answer, as the importer read it from a workbook Excel saved. Only the importer writes this kind, and it writes `excel` for no other source.
-- `rule`: a Solenoid decision settles the case, because Solenoid answers otherwise than Excel on purpose or Excel has no answer to give (a function Excel doesn't have, a value with a unit). The case's `cite` names the leaf.
-- `reference`: another reference settles the case where Excel has no such function, such as SciPy's answer for a statistic Excel lacks. The case's `cite` names the reference and the call.
-- `past`: only Solenoid's own past answer is known. A case harvested from a frozen fixture starts here, and it never counts as evidence that the answer is right.
+- `excel`: Excel's result imported from an Excel-saved workbook. Only the importer writes `excel`, and never from any other source.
+- `rule`: A Solenoid decision settling the case when Solenoid intentionally diverges from Excel or when Excel cannot express the case (such as a Solenoid-only function or a value with a unit); `cite` names the decision leaf.
+- `reference`: An external reference settling a function Excel lacks (such as SciPy for a statistical function); `cite` names the reference and call.
+- `past`: Only Solenoid's previous result is known (used initially for cases harvested from frozen fixtures), never counting as proof of correctness.
 
-An answer from a Microsoft documentation page, a value remembered from an Excel session or another program's copy of Excel is not Excel's answer. A case that held such a value moves into its record with the formula and inputs only, and Excel's answer comes from the round trip.
+Values from Microsoft documentation, memory, or third-party spreadsheet clones never count as Excel results; cases originating from them enter the record with formula and inputs only so Excel's result comes from the workbook round trip.
 
 ## Writing Excel's answers
 
-Excel's column holds Excel's answer in Excel's own constant notation, the way the answer would be typed as a constant in an Excel formula, with no kind tags, because Excel has only its own four kinds (number, text, logical, error) and no date kind:
+The `excel` column stores Excel's result in Excel constant notation without type tags, reflecting Excel's four native value types (number, text, logical, error) and lack of a separate date type:
 
 | Excel's answer | Written as |
 |---|---|
@@ -80,11 +73,11 @@ Excel's column holds Excel's answer in Excel's own constant notation, the way th
 | an error | its code, `#N/A` |
 | a spilled array | an array constant, columns split by `,` and rows by `;`: `{1,"a";TRUE,#N/A}` |
 
-A date in Excel is a number, so Excel's answer for a date is its serial in Excel's column. A formula in Excel never answers a blank: one that returns nothing shows 0, so Excel's column has no blank form. A complex number in Excel is text, so `IMSUM` answers `"3+4i"`.
+In Excel, dates are numbers (recorded as serials), formulas never return blanks (an empty return displays as 0, so no blank notation exists), and complex numbers are text (so `IMSUM` produces `"3+4i"`).
 
 ## Writing Solenoid's answers
 
-Solenoid's column holds what a user of the app gets, as `kind:value`, in the kinds of Solenoid's value model ([[socket-lattice]]):
+The `ours` column stores what the app produces as `kind:value` using Solenoid's value model ([[socket-lattice]]):
 
 | Solenoid's answer | Written as |
 |---|---|
@@ -100,47 +93,45 @@ Solenoid's column holds what a user of the app gets, as `kind:value`, in the kin
 | a value with a unit | `unit:`, the value in base SI, its dimension's symbol, and the unit it shows in when it has one: `unit:5000 m as km`; a pure ratio is `unit:5 ratio` |
 | a LAMBDA | `lambda:` and its formula, `lambda:LAMBDA(x, x+1)` |
 
-Rules that keep the form exact:
+Precision and canonicalization rules:
 
-- **A list has one family.** Its items are untagged because the family says what they are. A blank or an error may stand among the items of any family, as `blank` and as `#N/A "message"`, and those are the only other item forms. A date list holds only dates beside blanks and errors, since a date beside another kind is refused ([[C137]] datesNeverSerials).
-- **A mixed list is a finding, never an answer.** If an answer holds items of more than one family, it is written `list:MIXED:[num:2, text:"a"]`, the one place items carry their own tags, and a case with that answer has the verdict `unexplained` until it is fixed or ruled on.
-- **A date is written as its day, never its serial.** Solenoid's calendar has no 29 February 1900 ([[C44]] dateSerials), so a Solenoid serial and an Excel serial name different days before 1 March 1900, and writing the day keeps that difference visible.
-- **An error is written as the app shows it.** A Formula.js-style error inside the core is written as the Solenoid error the app turns it into, and an error's origin and file reference (graph bookkeeping, [[error-values#Producers and provenance]]) are left out.
-- **The left-out marker is a finding.** The core's left-out value (`Undef`) should never be an answer; if one is, it is written `undef:` and the case is `unexplained`.
-- **Text is quoted the same way everywhere**, so a comma, a bracket or a quote inside text can't break a list.
+- **Homogeneous lists:** Each list declares a single family tag so its items stay untagged. Only `blank` and error entries (`#N/A "message"`) may appear alongside any family's items. Date lists hold only dates, blanks, and errors because mixing dates with other types is refused ([[C137]] datesNeverSerials).
+- **Mixed lists as findings:** If an output unexpectedly mixes item families, it serializes as `list:MIXED:[num:2, text:"a"]` (with per-item tags) and receives the `unexplained` verdict until fixed or ruled on.
+- **Dates by calendar day:** Dates serialize by calendar date rather than serial number because Solenoid omits 29 February 1900 ([[C44]] dateSerials), keeping pre-March-1900 serial differences visible.
+- **App-level errors:** Core Formula.js-style errors serialize as the Solenoid errors displayed by the app, omitting graph provenance metadata (origin and file reference, [[error-values#Producers and provenance]]).
+- **Omitted-argument marker:** The core's omitted-argument sentinel (`Undef`) should never escape as a result; if it does, it serializes as `undef:` with verdict `unexplained`.
+- **Uniform text quoting:** Every text value uses the same quoting rule so embedded commas, brackets, or quotes never break list parsing.
 
 ## Comparing the two answers
 
-The comparison reads Solenoid's kind first, then applies that kind's rule. A pair that passes is `same`; a pair that passes only through a rule named here is `same` with that rule in `cite`. Every other pair is a difference.
+Comparison dispatches on Solenoid's value kind. A pair that matches directly gets verdict `same`; a pair matching under a documented equivalence rule gets `same` with that rule in `cite`; all other pairs count as differences.
 
-- **Numbers** are the same when they agree to 15 significant digits, the precision Excel shows and the one Solenoid's comparisons use ([[formula-language#Scalar operators]]). A case that needs a looser tolerance (an iterative solver's answer) is a difference unless its `cite` names the rule that allows it.
-- **A date** is the same as Excel's number when the day, turned into a serial through Excel's calendar, equals it, to the millisecond for a time of day. A day before 1 January 1900 has no Excel serial, so Excel's error there is a difference settled by [[date-values#Days before 1900]]. A function whose date class says it answers a date (`class_of`, [[date-values#Functions]]) answering `num:` is a difference, whatever the number.
-- **Text and logicals** are the same only when exactly equal.
-- **Errors** are the same when the codes are equal, or when Solenoid's code is one Excel's splits into: #DOMAIN!, #CONV! and #OVERFLOW! for Excel's #NUM!, #SYNTAX! for Excel's #VALUE!, as the table in [[error-values]] gives them. That table is the one declaration of each code's Excel twin, and the comparison reads it. Messages are never compared, since Excel has none.
-- **A blank** is never the same as Excel's 0. It is a difference, accepted only with a `cite`.
-- **A list** is the same as an Excel array of one row or one column holding the same items in order; a matrix is the same as an array of the same rows. Excel's column keeps which orientation Excel spilled.
-- **A complex number** is the same as Excel's text when the text, read by the complex grammar, agrees to 15 significant digits in both parts.
-- **A value with a unit** and **a LAMBDA** have no Excel twin, so their cases are `rule` and compare against the cited rule's stated answer.
+- **Numbers:** Numbers match when they agree to 15 significant digits, matching Excel display precision and Solenoid comparisons ([[formula-language#Scalar operators]]). Any looser tolerance (such as for iterative solvers) counts as a difference unless `cite` names the governing rule.
+- **Dates:** A Solenoid date matches an Excel number when converting the calendar day into Excel's calendar serial equals Excel's number (to the millisecond for times of day). Dates before 1 January 1900 have no Excel serial, so Excel's error is settled by [[date-values#Days before 1900]]. A function whose date class declares a date return (`class_of`, [[date-values#Functions]]) returning `num:` is always a difference regardless of numeric equality.
+- **Text and logicals:** Text and logical values match only on exact equality.
+- **Errors:** Errors match when codes are identical or when Solenoid's code refines Excel's code according to the single mapping table in [[error-values]] (#DOMAIN!, #CONV!, and #OVERFLOW! for Excel's #NUM!; #SYNTAX! for Excel's #VALUE!). Error messages are ignored because Excel provides none.
+- **Blanks:** A Solenoid blank never matches Excel's 0 automatically; accepting that difference requires a `cite`.
+- **Lists and matrices:** A list matches a single-row or single-column Excel array with matching items in order, and a matrix matches a 2D Excel array with matching rows, while the `excel` column preserves Excel's spill orientation.
+- **Complex numbers:** A complex number matches Excel text when parsing that text under complex grammar agrees to 15 significant digits in both real and imaginary parts.
+- **Units and LAMBDAs:** Values with units and LAMBDAs have no Excel equivalent, so their cases use `rule` truth and compare against `expect`.
 
 ## Verdicts
 
-Each case's `verdict` is one of:
+Each case receives one of five values in `verdict`:
 
-- `same`: the comparison passed, directly or through a named rule.
-- `deliberate`: Solenoid differs on purpose, and `cite` names the leaf that decided it.
-- `bug`: Solenoid is wrong, and `cite` names the backlog line.
-- `gap`: one of the two answers is missing where it could exist.
-- `unexplained`: the answers differ and nothing explains it yet.
+- `same`: Comparison passed directly or via a cited equivalence rule.
+- `deliberate`: Solenoid intentionally differs from Excel, with `cite` naming the decision leaf.
+- `bug`: Solenoid is incorrect, with `cite` naming the backlog item.
+- `gap`: One side's result is missing even though that side can evaluate the case.
+- `unexplained`: Results differ without an accepted explanation.
 
 ## The edge grid
 
-Every function is asked the same questions, generated, never chosen case by case. A record's `argument` groups come from a baseline call and a fixed list of probes:
+Every function is probed uniformly by generated cases rather than ad-hoc selection. Each function's `argument` groups derive from a baseline call and a fixed probe table:
 
-- **The baseline** is one call the function answers normally, with every argument it takes written out (`TEXTAFTER("a-b-c", "-", 1, 0, 0, "none")`). Baselines are written by hand in the family's harvest plan, because telling a normal call from an erroring one means knowing its answer, and nothing is run before the records are organized. The build refuses a baseline whose argument count isn't the function's (`FUNCTION_ARITY`, `excelFunctions.ts`).
-- **One argument at a time.** Each group takes the baseline and replaces one argument with every probe, so each case differs from a normal call in exactly one place. A function that takes any number of arguments is probed at each fixed position, then at the first repeated position and at one further. A group is named for its position and the argument's name in the function's signature (`FORMULA_SIGNATURES`), as in "2. ignore_empty".
-- **Every probe at every position**, whatever the argument is for, because asking a number argument for text is one of the edges the records exist to cover.
-
-The probes, each written as both Excel and Solenoid can read it:
+- **Baseline call:** Each function has a single baseline call that succeeds with all arguments written out (such as `TEXTAFTER("a-b-c", "-", 1, 0, 0, "none")`). Baselines are authored by hand in the family's harvest plan because distinguishing normal calls from error calls requires human judgment before execution. The build rejects any baseline whose arity conflicts with `FUNCTION_ARITY` (`excelFunctions.ts`).
+- **One argument at a time:** Each `argument` group replaces one parameter of the baseline with every probe so each case differs in one position. Variadic functions probe every fixed position, the first variadic position, and one additional variadic position. Groups are named by 1-based position and parameter name from `FORMULA_SIGNATURES` (for example, "2. ignore_empty").
+- **Every probe at every position:** Every probe applies regardless of expected parameter type so cross-type edges (such as passing text to a numeric parameter) are always covered.
 
 | Kind | Probes |
 |---|---|
@@ -155,47 +146,50 @@ The probes, each written as both Excel and Solenoid can read it:
 | complex | `COMPLEX(1,2)` |
 | a value with a unit | a name bound to one, `p_unit=unit:5000 m as km`. Excel can't express it, so only a Solenoid rule can settle the case; where no rule states what the function does with a unit, the case stays a `gap` naming that missing rule |
 
-`mode` groups take each value a setting argument declares, and `pair` groups are written by hand where the grid can't reach a question. A grid case nobody has answered on a side that could answer it is a `gap`.
+In addition, `mode` groups cover every declared value of setting arguments, and `pair` groups are hand-authored where single-argument sweeps cannot reach interacting parameters. Any grid case missing an answer from a side capable of producing one is marked `gap`.
 
 ## Getting Excel's answers
 
-Excel's answers come only from a workbook the author opens in Excel:
+Excel's results come exclusively from workbooks opened, recalculated, and saved in Excel:
 
-- **Generating.** The cases of one function family are written into one workbook (`scripts/function-records/workbook.ts`), one sheet per function and one row per case. A row holds the case's key (its formula and `env`, so the importer finds the case whatever the record's order), its answer cell and its shape cell. Excel recalculates every formula when the workbook opens.
-- **Bound values.** Every distinct `env` binding in the workbook gets its own defined name, `_v1`, `_v2` and on, referring to cells on a Values sheet that hold it, since one name (IronCalc's `c_A2`) means different values in different cases and a defined name is the workbook's. Only the workbook's copy of the formula is renamed; the record keeps its names.
-- **What Excel can't be given.** A case whose `env` holds a value Excel has no form for (a value with a unit, an empty list, −0, NaN, ±∞, a day before 31 December 1899, which Excel holds as serial 0) stays out of the workbook, and its Excel column stays blank.
-- **How Excel stores a formula.** A function introduced after Excel 2007 is stored with Excel's prefix (`_xlfn.TEXTJOIN`, `_xlfn._xlws.FILTER`) and LET's and LAMBDA's names with `_xlpm.`; without them Excel answers `#NAME?`. The prefixes are read off IronCalc's Excel-saved workbooks, which show how Excel writes each name, and a function the generator can't place stops the build. Every case is a dynamic-array formula, marked as Excel marks one (the cell's `cm` attribute and the workbook's dynamic-array metadata), because Excel opens an unmarked formula as a legacy one and intersects a list argument down to one item.
-- **Spills.** The answer cell holds `LET(r, <formula>, IF(ISERROR(ROWS(r)), r, IF(ROWS(r)*COLUMNS(r)=1, r, ARRAYTOTEXT(r, 1))))`, so an array answer is written out in Excel's own constant notation in one cell and never spills into the next case. The shape cell holds the answer's rows and columns (`2x2`, `1x1` for a scalar), so text that happens to read `{1,2}` is never taken for an array. An array answer's numbers are as ARRAYTOTEXT writes them, which the calibration sheet measures.
-- **The calibration sheet.** Every workbook opens with known cases whose Excel answers follow from Excel's documented rules: a number, a text, a logical, an error, a date, a 1×3 and a 2×2 array, a bound cell holding the text "5" that SUM reads as 0 (so bound values sit in cells, not constants), and LEFT over a bound row answering a 1×2 array (so the formulas are dynamic arrays, not intersected). The importer reads them first and refuses the workbook if one reads otherwise, since then the workbook, not a function, is what's wrong.
-- **The importer** is the only code that writes an `excel` answer. It refuses a workbook whose saved-by record (`docProps/app.xml`'s `Application`) doesn't name Excel, which a workbook the generator wrote and nobody re-saved in Excel never does, reads each answer cell's stored value and its whole spill, writes Excel's column, and sets `truth` to `excel` on every case whose `truth` is blank. A `rule` or `reference` case keeps its truth: Excel's answer is written beside it for the reader, and its `expect` still settles it. A saved workbook is kept beside the records (`fixtures/functions/excel/<family>.xlsx`) so the import can be repeated.
-- **Volatile functions** (TODAY, NOW, RAND, RANDARRAY, RANDBETWEEN) answer differently on every recalculation, so their cases record a property (the kind, the range) under `rule`, never Excel's value, and never go into a workbook.
-
-Cases harvested from IronCalc's workbooks and from the existing tests bring their formulas and inputs only, plus `expect`, `truth` and `cite` where the source states a Solenoid rule. Excel's answers for them come from the same round trip, so every Excel answer in every record came from one saved workbook through one importer. IronCalc's workbooks are kept at `fixtures/functions/sources/ironcalc/` with their licenses and the commit they came from, so the harvest can be repeated. An IronCalc case is a formula cell whose first call is the record's function. Its cell references, on its own sheet or another, become `env` names holding the referenced cells' saved values (c_B2, a range r_B2_B5, another sheet's c_Sheet2_B2); a referenced cell whose number format is a date format holds a date, every other number a number, an empty cell a blank. A range of one row is a list and any other range a matrix, a column a one-column matrix, so a shape survives the trip; an array constant (`{",",";"}`) becomes an `env` name the same way, `k1`, `k2` in the order the formula holds them. A shared formula's copies are rebuilt from the formula they share, its relative references moved as Excel moves them, and Excel's storage prefixes (`_xlfn.`, `_xlws.`, `_xlpm.`) are dropped. A case that still falls outside the shared syntax (a range or array constant holding more than one kind, which a Solenoid list can't, a whole-column reference, a defined name) is not harvested, and the harvest ledger says why.
+- **Workbook generation:** `scripts/function-records/workbook.ts` writes one workbook per family with one sheet per function and one row per case. Each row contains the case key (formula plus `env`, matching independently of record order), an answer cell, and a shape cell. Excel recalculates all formulas on open.
+- **Defined names for `env` bindings:** Each distinct `env` binding across the workbook receives a unique defined name (`_v1`, `_v2`, and so on) referencing cells on a Values sheet, because a single record name (such as IronCalc's `c_A2`) can hold different values in different cases while defined names are workbook-scoped. Renaming occurs only in the workbook formula; the record preserves original names.
+- **Unsupported Excel inputs:** Cases whose `env` contains values Excel cannot represent (values with units, empty lists, −0, NaN, ±∞, or dates before 31 December 1899, which Excel stores as serial 0) are omitted from the workbook, leaving their `excel` column blank.
+- **Excel formula metadata:** Post-Excel-2007 functions require Excel's storage prefixes (`_xlfn.TEXTJOIN`, `_xlfn._xlws.FILTER`) and LET/LAMBDA parameters require `_xlpm.` to avoid `#NAME?`. Prefixes are extracted from IronCalc's Excel-saved workbooks, and an unmapped function halts generation. Every formula cell is marked as a dynamic-array formula (via its `cm` attribute and dynamic-array metadata) so Excel does not silently apply legacy implicit intersection to list arguments.
+- **Spill containment:** Each answer cell wraps the formula in `LET(r, <formula>, IF(ISERROR(ROWS(r)), r, IF(ROWS(r)*COLUMNS(r)=1, r, ARRAYTOTEXT(r, 1))))` so arrays serialize inside one cell without spilling onto subsequent rows. The companion shape cell records dimensions (`2x2`, or `1x1` for scalars) so literal text like `{1,2}` is never confused with an array. Numeric formatting inside ARRAYTOTEXT is calibrated by the calibration sheet.
+- **Calibration sheet:** Every workbook starts with fixed calibration cases verified by the importer before reading function sheets: a number, text, logical, error, date, 1×3 and 2×2 arrays, SUM over a bound cell containing `"5"` returning 0 (confirming cell-backed bindings), and LEFT over a bound row returning a 1×2 array (confirming dynamic-array evaluation). Any mismatch rejects the entire workbook.
+- **Importer rules:** Only the importer writes `excel` values. It rejects any workbook whose `docProps/app.xml` `Application` metadata does not identify Microsoft Excel (blocking un-opened generated files), reads each answer cell and its shape, populates `excel`, and sets `truth` to `excel` whenever `truth` was blank. Cases with `rule` or `reference` truth keep their truth and `expect` while displaying Excel's value beside them for reference. Saved workbooks are archived at `fixtures/functions/excel/<family>.xlsx` for repeatable imports.
+- **Volatile functions:** Volatile functions (TODAY, NOW, RAND, RANDARRAY, RANDBETWEEN) change on every recalculation, so their records test properties (such as type and bounds) under `rule` truth and never enter Excel workbooks.
+- **Harvesting existing tests and IronCalc workbooks:**
+  - Harvested cases import formulas and inputs only (plus `expect`, `truth`, and `cite` where the source encodes a Solenoid rule), obtaining Excel's results through the same workbook round trip.
+  - IronCalc workbooks are archived at `fixtures/functions/sources/ironcalc/` with their licenses and commit metadata for repeatable harvesting.
+  - Each IronCalc formula cell whose outermost call is the target function becomes a case. Referenced cells and ranges become `env` bindings (c_B2, range r_B2_B5, cross-sheet c_Sheet2_B2) using saved cell values: date-formatted numbers become dates, other numbers stay numbers, and empty cells become blanks. Single-row ranges become lists, all other ranges (including single columns) become matrices, and array constants (`{",",";"}`) become `env` bindings named `k1`, `k2` in order.
+  - Shared formulas reconstruct each copy by shifting relative references as Excel does, and Excel storage prefixes (`_xlfn.`, `_xlws.`, `_xlpm.`) are stripped. Cases outside shared syntax (mixed-type ranges or array constants, whole-column references, defined names) are skipped and recorded in the harvest ledger.
 
 ## The harvest ledger
 
-The harvest writes `fixtures/functions/harvest.json`, the proof that nothing was left behind. For every source it read (a test file, a spec, a workbook) it lists the cases it moved, by function, and every mention of a function it did not move, with the reason: a check with no single answer (a property, a card answering as its formula), a case outside the shared syntax, a statement that is not an answer. A mention neither moved nor given a reason fails the harvest. The ledger names its sources so the migration can be reviewed; the records themselves don't.
+Harvesting produces `fixtures/functions/harvest.json` to verify complete migration. For every input source (test file, spec, or workbook), the ledger records every case moved (by function) and every un-moved mention along with its reason (a property check with no single value, a card-vs.-formula parity check, unsupported syntax, or non-answer prose). Any mention neither moved nor explained fails the harvest. Source attribution lives in the ledger rather than inside individual function records.
 
 ## Readiness
 
-The records are filled in this order, and no step starts before the one above it is finished for every function:
+Populating records follows four strict sequential stages, where no stage begins until the preceding stage finishes for all functions:
 
-1. **Organize.** Every case from every existing source has moved into its function's record with its formula, inputs, `truth` and any `cite`; every function has its edge grid; every contradiction between the old sources has become a case. Excel's and Solenoid's columns are blank.
-2. **Excel's answers.** Every family's workbook has made its round trip, and Excel's column is filled.
-3. **Solenoid's answers.** One run writes Solenoid's column for every case of every record.
-4. **Verdicts.** Every case gets its verdict.
+1. **Organize:** Move all cases from existing sources into function records with formulas, inputs, `truth`, and `cite`; generate every function's edge grid; turn every contradiction between old sources into a case. Leave `excel` and `ours` blank.
+2. **Excel's answers:** Round-trip every family workbook through Excel and import the `excel` column.
+3. **Solenoid's answers:** Run Solenoid once across all records to populate the `ours` column.
+4. **Verdicts:** Compute every case's verdict.
 
-A record is ready when it has no `unexplained` and no `gap`. The check that gates a change compares a run's answers against the records' `ours` column and fails on any case whose verdict would change, so a change in an answer is made in the record in the same commit, with its verdict and citation.
+A record is ready once it contains zero `unexplained` and zero `gap` verdicts. CI checks compare live Solenoid results against each record's `ours` column and fail whenever a verdict would change, ensuring intentional behavior changes update the record, verdict, and citation in the same commit.
 
 ## What stays outside the records
 
-- **The frozen fixtures** (`fixtures/core/`) stay as they are, as the check that tells whether any answer changed ([[rust-core]]). Their cases enter a record only as `past`.
-- **Checks with no single answer** stay as tests: a property (an inverse round trip, a total conserved), a card answering as its formula ([[C17]] shareImpl), a time limit ([[engineering#Performance]]), a fuzz run that must not panic.
-- **Plumbing** (parsing, the socket lattice, CSV, the boundary) has no function to belong to.
-- A leaf that a test must cite (`rules.test.ts`) keeps a test that cites it, which reads the cases of the records that leaf settles.
+- **Frozen fixtures (`fixtures/core/`):** Frozen fixtures remain unchanged as regression baselines that detect any behavioral shift ([[rust-core]]); cases harvested from them enter records only with `past` truth.
+- **Non-single-answer tests:** Checks without a single answer stay as unit or property tests, including algebraic properties (inverse round trips, conservation laws), card-matches-formula tests ([[C17]] shareImpl), performance bounds ([[engineering#Performance]]), and panic-free fuzz tests.
+- **Core plumbing:** Parsing, the socket lattice, CSV handling, and boundary marshaling do not belong to individual functions.
+- **Rule citations (`rules.test.ts`):** Decision leaves requiring test citations keep tests that read the function record cases settled by those leaves.
 
 ## Where the old content goes
 
-- The hand-written Excel cases (`excel_doc_sweep.rs`, `excel_examples.rs`, `excelChecked.test.ts`, the Excel-checked parts of the finance, rounding, date and distribution tests) move into the records as cases, and their files keep only what is not a case.
-- The per-function statements in [[formula-language#Function notes]] and [[excel-divergences]] become cases with a `cite`, and the specs keep the family rules and the mechanisms.
-- Where two old sources disagree about a function's answer, the disagreement becomes a case, settled by Excel's answer or by a ruling, and the losing statement is deleted.
+- Hand-written Excel parity cases (`excel_doc_sweep.rs`, `excel_examples.rs`, `excelChecked.test.ts`, and Excel-checked portions of finance, rounding, date, and distribution tests) migrate into function records, leaving only non-case tests in those files.
+- Per-function notes in [[formula-language#Function notes]] and [[excel-divergences]] migrate into cited record cases, while those specs retain family-wide rules and mechanisms.
+- Whenever two legacy sources disagree on a function's result, the conflict becomes a record case settled by Excel or a Solenoid ruling, and the losing assertion is deleted.
