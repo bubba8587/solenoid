@@ -18,6 +18,9 @@ specific item.
   writes desktop files, `#POINT!` for readings and dates, dates shown as dates in pivots and Describe, Align settles,
   isolate off, and more); [[C100]] chartIsAValue marked unenforced (a Display of a Surface can't rotate it). What
   waits on the author is `backlog.md` § Needs the author's call, "Where the code or a spec has moved past a leaf".
+- **The rest of the queue**: digests before 11-22 swept to the archive (their leftovers into the backlog); deferrals
+  drop what has since been built (Assignment, Staffing, the Solver's blends, the parity checker as the function
+  records); the v2.0 index says where bundles 23, 24 and 26 stand.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
