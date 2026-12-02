@@ -286,6 +286,16 @@
 .solenoid-node--square-collapse.solenoid-node--collapsed .solenoid-node__collapsed-only {
   pointer-events: none;
 }
+/* A glance card collapsed to a line of text (a KPI's $78,500) takes the text's width, the square's 68px its least, and keeps
+   clear of the input pill on its left edge; a mini figure (a gauge's arc, a sparkline) keeps the square. */
+.solenoid-node--square-collapse.solenoid-node--collapsed:has(.solenoid-node__mini-value) {
+  width: max-content;
+  min-width: 68px;
+  max-width: 220px;
+}
+.solenoid-node--square-collapse.solenoid-node--collapsed:has(.solenoid-node__mini-value) .solenoid-node__body {
+  padding-left: 14px;
+}
 /* A glance card's minified value (KPI, Slider, World Clock): one short line in the value face, a place above it. */
 .solenoid-node__mini-value {
   display: flex;
@@ -299,6 +309,16 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A collapsed KPI: a step larger than a plain value, its value and arrow on one line. */
+.solenoid-node__mini-value--kpi {
+  flex-direction: row;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.solenoid-node__mini-arrow {
+  font-size: 11px;
 }
 .solenoid-node__mini-label {
   max-width: 100%;

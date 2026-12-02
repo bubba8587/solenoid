@@ -27,16 +27,25 @@ export function kpiAnnotation(format: FormatAnnotation | undefined, valueUnit: s
 }
 
 /** `format` is the format on the KPI's Value input (a Format Controller there or upstream): the value and its change wear it. */
-export function KpiCard({ payload, fscale, format }: { payload: KpiPayload; fscale?: number; format?: FormatAnnotation }) {
-  const { value, prev, unit, goodUp, valueUnit } = payload;
-  const ann = kpiAnnotation(format, valueUnit);
-  const num = (n: number) => (ann ? formatNumberWithAnnotation(n, ann) : formatScalar(n));
+/** A KPI's change against its prior: the change, its direction, its arrow and the color the direction reads in (good
+ *  green, bad red, flat dim). The open card's delta line and the collapsed card's one line share it. */
+export function kpiTrend(payload: KpiPayload): { delta: number | null; dir: number; arrow: string; color: string } {
+  const { value, prev, goodUp } = payload;
   const has = value !== null && Number.isFinite(value);
   const delta = has && prev !== null && Number.isFinite(prev) ? value! - prev : null;
-  const pct = delta !== null && prev !== null && prev !== 0 ? (delta / Math.abs(prev)) * 100 : null;
   const dir = delta === null ? 0 : Math.sign(delta);
   const good = (dir > 0 && goodUp) || (dir < 0 && !goodUp);
   const color = dir === 0 ? "var(--text-dim)" : `color-mix(in srgb, ${good ? "var(--sol-ok)" : "var(--sol-error)"} 70%, var(--text))`;
+  return { delta, dir, arrow: dir > 0 ? "▲" : dir < 0 ? "▼" : "▬", color };
+}
+
+export function KpiCard({ payload, fscale, format }: { payload: KpiPayload; fscale?: number; format?: FormatAnnotation }) {
+  const { value, prev, unit, valueUnit } = payload;
+  const ann = kpiAnnotation(format, valueUnit);
+  const num = (n: number) => (ann ? formatNumberWithAnnotation(n, ann) : formatScalar(n));
+  const has = value !== null && Number.isFinite(value);
+  const { delta, arrow, color } = kpiTrend(payload);
+  const pct = delta !== null && prev !== null && prev !== 0 ? (delta / Math.abs(prev)) * 100 : null;
   return (
     <div className="sol-kpi" style={fscaleStyle(fscale)}>
       <div className="sol-kpi__value" style={{ "--chars": (has ? num(value!) : "—").length + (unit?.length ?? 0) } as React.CSSProperties}>
@@ -45,7 +54,7 @@ export function KpiCard({ payload, fscale, format }: { payload: KpiPayload; fsca
       </div>
       {delta !== null && (
         <div className="sol-kpi__delta" style={{ color }}>
-          <span className="sol-kpi__arrow">{dir > 0 ? "▲" : dir < 0 ? "▼" : "▬"}</span>
+          <span className="sol-kpi__arrow">{arrow}</span>
           {num(Math.abs(delta))}
           {pct !== null ? ` (${formatScalar(Math.round(Math.abs(pct) * 10) / 10)}%)` : ""}
         </div>
