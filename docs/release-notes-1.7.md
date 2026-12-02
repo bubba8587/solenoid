@@ -19,6 +19,8 @@ Highlights
     empties them at once.
   - A choice passes one of its wired options on to another card's setting, such as a Top N or a sort.
   - On a Dashboard, a Report or a page, a pick works as it does on the card.
+  - A filter's values read in their column's own format and unit, as a table's cells and a chart's labels do: a month
+    column formatted `MMM YYYY` offers `Mar 2026`, and a dollar column's range reads `$1,435,954`.
 - HTML Page: your own page from an HTML file and a CSS file in the data folder, shown full screen.
   - Each `{{ name }}` becomes an input: a number or text prints in place, and a chart, table or diagram draws as a box,
     as on a Dashboard. Knap's `{% for %}` and `{% if %}` work too.

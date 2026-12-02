@@ -24,6 +24,11 @@ specific item.
 - **Every backlog line checked against the code** (four read-only passes): two landed and went (the SUMIFS card's
   blank tests, a weighted Shuffle/Sample), one duplicate merged (PRICE's `basis`), a dozen reworded where a file,
   count or behavior had moved. Each author-call item's quoted answer was re-run and still holds.
+- **Controls write a filter's values in their column's format and unit** (author's ask): the row carries the column's
+  `format` and `unit` and the panel writes options, range bounds and ends through `fmtCell`, as a table does
+  ([[controls]] § Filters). A pick's options still read plainly: a wired list carries no column format.
+- **`node-coverage.md` checked against the code**: the cards since 1.6.2 added; 37 drifted lines fixed (menu paths,
+  op counts, edge answers). A checker's claim about HYPOTENUSE was wrong and is put back: verify a removal first.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
