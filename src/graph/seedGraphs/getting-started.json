@@ -676,7 +676,7 @@
       "id": "gs-cm1",
       "nodeId": "gs-chart",
       "author": "You",
-      "text": "Every entry in File → New from example is a live canvas like this one. Ctrl+K searches every command.",
+      "text": "Every example in the Documents menu is a live canvas like this one. Press Enter to search every command.",
       "resolved": false
     }
   ]

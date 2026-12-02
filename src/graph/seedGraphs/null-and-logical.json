@@ -11,7 +11,7 @@
       "y": 2573,
       "init": {
         "label": "Null & Logical: the value model",
-        "body": "This canvas tours the value model: a first-class **null**, a real **logical** type, and **per-cell errors** that stay in a list. Null means missing; it renders as `null` and aggregators skip it. Logicals are TRUE/FALSE on purple sockets and coerce to 1/0 in math. Each cluster shows one decision.\n\n**Expect** is the guard in one node: a frame with a range check answers which readings fall outside 0 to 50 and which are null, instead of letting them flow.",
+        "body": "This canvas tours the value model: a first-class **null**, a dedicated **logical** type, and **per-cell errors** that stay inside lists. Null represents missing data; it renders as `null` and aggregators skip it. Logicals are TRUE/FALSE on blue sockets and coerce to 1/0 in math. Each cluster demonstrates one rule.\n\n**Expect** validates a frame in place: a range check flags readings outside 0 to 50 or missing values without halting downstream nodes.",
         "color": "blue",
         "width": 760,
         "height": 190
@@ -24,7 +24,7 @@
       "y": 2353,
       "init": {
         "label": "A · Aggregators skip null",
-        "body": "The `vals` column has a **blank cell** in row 2, which imports as **null**. SUM = 8; AVERAGE = 8/3, dividing by the 3 PRESENT values, not 4. The list shows `1, null, 3, 4`.",
+        "body": "The `vals` column has a **blank cell** in row 2, imported as **null**. SUM = 8 and AVERAGE = 8/3, dividing by the 3 present values. The list holds `1, null, 3, 4`.",
         "color": "green",
         "width": 230,
         "height": 230
@@ -99,7 +99,7 @@
       "y": 1236,
       "init": {
         "label": "B · Comparison → real TRUE/FALSE",
-        "body": "`5 > 3` emits a real **logical** (purple socket), shown as **TRUE**, not 1. Into ×10 it coerces to 1/0 → **10**; the multiply-by-a-condition trick still works. **AND** also emits a logical; its `b=1` coerces the other way, number → TRUE.",
+        "body": "`5 > 3` outputs a **logical** (blue socket), displayed as **TRUE**. Into ×10 it coerces to 1 → **10**, preserving the spreadsheet multiply-by-condition idiom. **AND** also outputs a logical, coercing `b=1` from number to TRUE.",
         "color": "purple",
         "width": 230,
         "height": 300
@@ -357,7 +357,7 @@
       "y": 2353,
       "init": {
         "label": "F · Kleene logic + Filter on missing data",
-        "body": "This cluster reuses the null-bearing `vals` from A. **`> 2`** per element → `FALSE, null, TRUE, TRUE`: a comparison with a missing value is **unknown**, not FALSE (Kleene logic). **Filter `> 1`** keeps only TRUE rows, like SQL WHERE, so it drops the unknown row → `3, 4`.",
+        "body": "This cluster reuses the null-bearing `vals` from A. **`> 2`** evaluates element-wise to `FALSE, null, TRUE, TRUE` under three-valued Kleene logic (comparing a missing value yields **unknown**). **Filter `> 1`** keeps only TRUE rows, like SQL WHERE, dropping the unknown row → `3, 4`.",
         "color": "teal",
         "width": 230,
         "height": 250
@@ -423,7 +423,7 @@
       "y": 1236,
       "init": {
         "label": "G · Coalesce / Fill: opt into treating a gap",
-        "body": "The `vals` column is `1, null, 3, null, 5`. Each **Fill** mode turns the gaps into something; that is the explicit opt-in. A per-cell error passes straight through: Fill handles *missing* values, not errors.",
+        "body": "The `vals` column is `1, null, 3, null, 5`. Each **Fill** mode explicitly replaces missing gaps. Per-cell errors pass through untouched because Fill targets missing values only.",
         "color": "green",
         "width": 520,
         "height": 150
@@ -569,7 +569,7 @@
       "y": 425,
       "init": {
         "label": "H · IS-checks are per-cell on a 2-D table",
-        "body": "The table is `[[1, null], [null, 4]]`. **ISNUMBER** and **ISNULL** test **each cell**, not the rows; open the chip for the grid. ISNUMBER says a `null` cell is *not* a number while ISNULL flags it.",
+        "body": "The table is `[[1, null], [null, 4]]`. **ISNUMBER** and **ISNULL** evaluate **per cell** across the grid; open the chip to inspect the result. ISNUMBER returns FALSE for `null` while ISNULL flags it TRUE.",
         "color": "purple",
         "width": 520,
         "height": 150
@@ -630,7 +630,7 @@
       "y": 2353,
       "init": {
         "label": "Error codes",
-        "body": "Each row triggers one error code on purpose, wires it through a **Display** (red badge, passes it on) into an **ISERROR** check that explains the code and the fix. Nothing here is broken; each badge carries the short version.",
+        "body": "Each row intentionally triggers one error code and passes it through a **Display** (red badge) into an **ISERROR** check explaining the code and recovery path.",
         "color": "blue",
         "width": 900,
         "height": 210

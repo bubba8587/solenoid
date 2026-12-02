@@ -1277,8 +1277,8 @@
       "x": -828,
       "y": -1362,
       "init": {
-        "label": "9 · New in 1.2",
-        "body": "# Bridge, calendar, fill-down\nThe **Waterfall** walks the month from income down to what's left, and its Total bar is computed, never typed. The **Calendar** tints each January day by its spend, streaks and splurges at a glance. Below, a report-shaped table names each **Category** only once; **Fill Down** carries the name through the blanks so **GROUPBY** can sum it properly.",
+        "label": "9 · Bridge, calendar & cleanup",
+        "body": "# Bridge, calendar, fill-down\nThe **Waterfall** steps through monthly income and expenses and computes the Total bar automatically. The **Calendar** shades each January day by daily spend so streaks and spikes stand out. Below, a report-style table lists each **Category** once; **Fill Down** populates the blank rows so **GROUPBY** totals them accurately.",
         "color": "gold",
         "width": 400,
         "height": 200,
@@ -1626,7 +1626,7 @@
       "y": 789,
       "init": {
         "label": "10 · The advisor's letter",
-        "body": "# Prose that recomputes\nThe **Report** is a Knap template: a bare `{{ name }}` pulls the live value in, and dollars arrive through the dashboard's **Format Controllers** (so they read $1,234, not 1234.5678), charts embed as figures. Each verdict is an inline `if` in the letter itself, comparing the raw numbers. Drag a slider and the letter changes its mind.",
+        "body": "# Live report\nThis **Report** uses a Knap template: bare `{{ name }}` tags embed formatted values from the dashboard's **Format Controllers** (such as $1,234) alongside live charts. Conditional `if` blocks compare the underlying numbers so the summary updates immediately when any slider moves.",
         "color": "sky",
         "width": 420,
         "height": 220,
@@ -1890,7 +1890,7 @@
       "x": -1243,
       "y": -1067,
       "init": {
-        "label": "New in 1.2",
+        "label": "Bridge, calendar & cleanup",
         "members": [
           "fi-bridge",
           "wf-bridge",

@@ -343,15 +343,15 @@ c("expr-gabs","result","cd-bud","in_0");
 c("expr-qbud","result","cd-bud","in_1");
 fc("fc-bud", "disp-bud", "currency_usd", GRP_BUD);
 
-// ─── V · New in 1.2 (Waterfall / Calendar / Fill Down) ──────────────────────────
-// Small self-contained Frame Inputs (no CSV dependency) so each new node shows
+// ─── V · Bridge, Calendar & Cleanup (Waterfall / Calendar / Fill Down) ──────────
+// Small self-contained Frame Inputs (no CSV dependency) so each node shows
 // its shape with hand-checkable numbers.
 function frameText(cols) {
   return JSON.stringify(cols.map((c) => ({ name: c.name, type: c.type, cells: c.cells.map(String) })));
 }
 note("note-v12", 40, 1960,
-  "9 · New in 1.2",
-  "# Bridge, calendar, fill-down\nThe **Waterfall** walks the month from income down to what's left, and its Total bar is computed, never typed. The **Calendar** tints each January day by its spend, streaks and splurges at a glance. Below, a report-shaped table names each **Category** only once; **Fill Down** carries the name through the blanks so **GROUPBY** can sum it properly.",
+  "9 · Bridge, calendar & cleanup",
+  "# Bridge, calendar, fill-down\nThe **Waterfall** steps through monthly income and expenses and computes the Total bar automatically. The **Calendar** shades each January day by daily spend so streaks and spikes stand out. Below, a report-style table lists each **Category** once; **Fill Down** populates the blank rows so **GROUPBY** totals them accurately.",
   "gold", 400, 200);
 n("fi-bridge", "FrameInputNode", 60, 2240, {
   label: "Monthly budget bridge",
@@ -440,7 +440,7 @@ fc("fc-d-bbud", "d-bud-bud", "currency_usd", GRP_DASH);
 // are in the TUNED frame, fresh space right of the Dashboard (its box ends x≈4307).
 note("note-advisor", 4460, -940,
   "10 · The advisor's letter",
-  "# Prose that recomputes\nThe **Report** is a Knap template: a bare `{{ name }}` pulls the live value in, and dollars arrive through the dashboard's **Format Controllers** (so they read $1,234, not 1234.5678), charts embed as figures. Each verdict is an inline `if` in the letter itself, comparing the raw numbers. Drag a slider and the letter changes its mind.",
+  "# Live report\nThis **Report** uses a Knap template: bare `{{ name }}` tags embed formatted values from the dashboard's **Format Controllers** (such as $1,234) alongside live charts. Conditional `if` blocks compare the underlying numbers so the summary updates immediately when any slider moves.",
   "sky", 420, 220);
 const REPORT_BODY = [
   "# The advisor's letter",
@@ -549,7 +549,7 @@ group("grp-assump", "Assumptions",             GRP_ASSUMP, "vermilion");
 group("grp-proj",   "Retirement projection",   GRP_PROJ,   "green", true);
 group("grp-mort",   "Mortgage stress-test",    GRP_MORT,   "vermilion", true);
 group("grp-bud",    "Budget vs actual",        GRP_BUD,    "amber", true);
-group("grp-v12",    "New in 1.2",              GRP_V12,    "gold");
+group("grp-v12",    "Bridge, calendar & cleanup", GRP_V12, "gold");
 group("grp-dash",   "Dashboard",               GRP_DASH,   "gray");
 group("grp-advisor","Advisor report",          GRP_ADVISOR,"sky");
 

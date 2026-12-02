@@ -236,7 +236,7 @@
       "x": -2930,
       "y": -1385,
       "init": {
-        "label": "Build by hand",
+        "label": "Manual build",
         "body": "**Build Cube** packs values into ONE column: a scalar, a list, a Frame… **Cube Columns** lines several columns up side by side. Here each row holds a count and the source table itself.",
         "color": "violet",
         "width": 360,
@@ -378,7 +378,7 @@
       "x": -2954,
       "y": -1443,
       "init": {
-        "label": "Build by hand",
+        "label": "Manual build",
         "members": [
           "noteBuild",
           "counts",

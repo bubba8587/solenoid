@@ -435,7 +435,7 @@
       "x": 1346,
       "y": 274,
       "init": {
-        "label": "C · Matrix reads as a frame",
+        "label": "C · Matrix widens to a frame",
         "members": [
           "nC",
           "tC",

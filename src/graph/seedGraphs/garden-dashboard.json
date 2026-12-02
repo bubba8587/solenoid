@@ -150,7 +150,7 @@
       "y": 34,
       "init": {
         "label": "Rain math",
-        "body": "Split the forecast at today: the days behind and the days ahead, then total the rain in each. Your own rule over the data, not a fixed number off a website.",
+        "body": "Split the forecast at today into past and upcoming days, then total the rain in each to compute custom watering thresholds directly from forecast data.",
         "color": "amber",
         "width": 345,
         "height": 150,
