@@ -256,7 +256,7 @@ export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   "list-sequence": [{ excel: "SEQUENCE", syntax: "=SEQUENCE(rows, cols, start, step)", parity: true, note: "Zero rows or columns give an empty list, where Excel gives #CALC!." }],
   "list-sort": [
     { excel: "SORT", syntax: "=SORT(array, sort_index, order)", parity: true, note: "Sorts a list or sorts a 2D table by a row or column index, matching Excel's SORT." },
-    { excel: "SORTBY", syntax: "=SORTBY(array, by_array, [sort_order])", parity: true, note: "Add one or more sort keys on the Sort node, each with its own ascending or descending order." },
+    { excel: "SORTBY", syntax: "=SORTBY(array, by_array, [sort_order])", parity: false, note: "Add one or more sort keys on the Sort node, each with its own ascending or descending order." },
   ],
   "list-unique": [{ excel: "UNIQUE", syntax: "=UNIQUE(array)", parity: true, note: "Deduplicates lists and 2D tables by row or by column, with an Only singles option matching Excel's exactly_once." }],
   "pivot": [{ excel: "PIVOTBY", syntax: "=PIVOTBY(row_fields, col_fields, values, function)", parity: false, note: "SUM, AVERAGE or COUNT per value, with optional totals and subtotals. Min and max over text give the first and last alphabetically, where Excel ignores text." }],

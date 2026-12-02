@@ -6,6 +6,19 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-02: repo-wide audit, copy rewrite, spec/doc/DTE cleanup, and headless/desktop fixes)
+- **Copy rewrite across public, plugin, help, catalog, packs, UI chrome, and seeds**:
+  - Rewrote `README.md`, `PRODUCT.md`, all 5 marketing pages (`src/graph/landing/`), `siteMeta.ts`, `LandingScenes.tsx`, and regenerated `prerender/*.html` + `prerender/fingerprint.txt`.
+  - Rewrote `obsidian-plugin/` copy (`manifest.json`, `WhatsNewPage.tsx`, `main.tsx`, `pluginNotes.ts`, `agentGuide.ts`) and all 5 in-app help pages (`src/graph/help/*.md`).
+  - Rewrote all 12 node packs, `nodeCatalog.ts`, `nodeExcel.ts`, `OP_META`/`socketDocs` across node modules, `Settings.tsx`/`settingsStore.ts`, UI chrome (`CloseIcon`, Title Case button labels, em-dash removal), and seed prose (including regenerating `personal-finance.json` from `scripts/gen-personal-finance-seed.cjs`). Hardened `uiCopy.test.ts` British-spelling lint with `hypothesis`.
+- **Docs, specs, and Ring C/D DTE leaves reconciled**:
+  - Updated `DESIGN.md` (`sock-logical`, `{rounded.card}`, `nodeXWide` 340px + `US Map`/`Element`/`Edit Frame`), `CLAUDE.md`, `docs/socket-reference.md`, `docs/out-of-scope.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/dte.md`, `docs/mental-model.md`, `docs/pack-architecture.md`, `docs/node-coverage.md`, and rewrote `docs/release-notes-1.7.md`.
+  - Swept `tree/specs/` against `../tree/specs/floors/spec-prose.md` (unwrapped 15 hard-wrapped specs, removed second-person phrasing, fixed American spellings, aligned `Add Condition`/`Add Limit` labels, fixed its tag to `floors`).
+  - Cleaned up 11 unratified Ring C/D leaves (`C10`, `C23`, `C102`, `C133`, `C134`, `C137`, `D96`, `D109`, `D110`, `D114`, `D115`); human-held, Ring A/B, and `inbox/` findings deferred to the author.
+- **Desktop capabilities and headless runner fixed**:
+  - `src-tauri/capabilities/default.json`: added missing FS scopes for Excel `.xlsx`/`.xlsm`, HTML Page (`.html`/`.htm`/`.css`/images/fonts), plan files (`.xml`/`.gan`/`.xer`), Write File Text (`.txt`/`.xml`/`.svg`), and Obsidian `.base`; pruned redundant `images` mkdir/exists entries.
+  - `scripts/run-graph.ts`: aligned headless loader with `persistence.ts:rebuildGraph` (`forgetAllNodes`, `docMetaStore`, `restoreLiterals`, `nodeNameStore.claim`, `remapNodeRefs`, `frameFormats`, post-connection composite hydration, `FormatControllerNode.dockSelf`, `reconcileFcTypes`) and updated stale JS-oracle header comment.
+
 ### SESSION DIGEST (2026-12-02: an `@name` that finds no column; the plans and specs reconciled; cloud session)
 - **An unwired, untyped `@name` or `[name]` in a computed column is `#REF!` naming the column** (author-approved
   2026-12-01), never a quiet 0, so a column a filter or pivot drops can't total as zero. A bare variable still reads 0;
@@ -49,8 +62,6 @@ specific item.
   carried): a Dashboard box treats a number with a unit as a number, so it scales and counts up as one figure.
 - **A collapsed KPI** is one line in its change's color with its arrow, a step larger, as wide as its text; Slider and
   World Clock's collapsed lines take their text's width too.
-- **Open:** `run-graph`'s headless loader should be checked against the app's load path for saved card state (it ignored
-  IF's text kinds before the constructor fix); nothing else is known to differ.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's

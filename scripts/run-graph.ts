@@ -1,7 +1,7 @@
 // Runs a saved graph (JSON or the text form) headlessly through a real editor and engine and prints
 // every node's outputs as JSON, keyed by label (else its document name, else type; a #n suffix on repeats). The strict
-// validator gates the run (--force skips it). Never calls initFrameBackend, so every frame verb runs
-// on the JS oracle with no Tauri dependency.
+// validator gates the run (--force skips it). Runs formulas, functions, table verbs, and card bodies on the
+// WebAssembly Rust core with no Tauri dependency.
 //   npm run run-graph -- <graph.json|graph.txt> [--set name=value]… [--out name]…
 //   npm run run-graph -- --formula 'PMT(rate / 12, 60, 10000)' --set rate=0.05
 // The JSON may be the short form shot-graph takes (`scripts/shot-graph-expand.mjs`: cables as "a.out -> b.in" strings,
@@ -23,6 +23,7 @@ import { GraphEditor } from "../src/graph/graphEditor";
 import { loadWasmEngineSync, wasmUrl } from "../src/graph/engineWasm";
 import * as Nodes from "../src/graph/nodeClasses";
 import { CompositeNode } from "../src/graph/nodes/composite";
+import { FormatControllerNode } from "../src/graph/nodes/formatController";
 import { ctorRegistry } from "../src/graph/nodeCtorRegistry";
 import type { Schemes } from "../src/graph/schemes";
 import { isFrameRef, readFrame } from "../src/graph/frameBackend";
@@ -38,6 +39,13 @@ import { setFsProvider, type FsProvider } from "../src/graph/fileBridge";
 import { settingsStore } from "../src/graph/settingsStore";
 import { whenConnectionsSettled } from "../src/graph/connectionStore";
 import { withImpliedRows } from "../src/graph/textFormRows";
+import { forgetAllNodes } from "../src/graph/nodeStoreRegistry";
+import { docMetaStore } from "../src/graph/docMetaStore";
+import { nodeNameStore } from "../src/graph/nodeNameStore";
+import { frameFormatStore, type FrameColumnFormat } from "../src/graph/frameFormatStore";
+import { restoreLiterals } from "../src/graph/literalFields";
+import { remapNodeRefs, type NodeRefs } from "../src/graph/persistenceCore";
+import { reconcileFcTypes } from "../src/graph/fcReconcile";
 // @ts-expect-error a plain .mjs script, untyped
 import { expand } from "./shot-graph-expand.mjs";
 
@@ -51,7 +59,12 @@ type SavedNode = {
   stringLiterals?: Record<string, string>;
 };
 type SavedConnection = { source: string; sourceOutput: string; target: string; targetInput: string };
-type SavedGraph = { nodes: SavedNode[]; connections: SavedConnection[] };
+type SavedGraph = {
+  nodes: SavedNode[];
+  connections: SavedConnection[];
+  frameFormats?: FrameColumnFormat[];
+  meta?: { author?: string; tags?: string[]; foreign?: boolean; networkAllowed?: boolean; scriptsAllowed?: boolean };
+};
 
 type NodeCtor = new (init?: Record<string, unknown>) => GraphNode;
 
@@ -174,6 +187,8 @@ export function formulaGraph(expr: string, set: Record<string, string> = {}): Sa
 }
 
 export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Record<string, unknown>> {
+  forgetAllNodes();
+  docMetaStore.setDocMeta(g.meta ?? null);
   if (opts.vault) { setFsProvider(nodeFsProvider); settingsStore.set("obsidianVault", opts.vault); }
   if (opts.data) { setFsProvider(nodeFsProvider); settingsStore.set("csvFolder", nodePath.resolve(opts.data)); }
   if (opts.tasknotes) settingsStore.set("taskNotesUrl", opts.tasknotes);
@@ -183,19 +198,26 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   const engine = new DataflowEngine<Schemes>();
   editor.use(engine);
 
+  const reg = ctorRegistry();
   const byId = new Map<string, GraphNode>();
+  const idMap = new Map<string, string>();
+  const created: GraphNode[] = [];
   for (const sn of g.nodes) {
     const Ctor = (Nodes as unknown as Record<string, NodeCtor>)[sn.type];
     if (typeof Ctor !== "function") {
       throw new Error(`Unknown node type "${sn.type}" (id ${sn.id}) — this build has no matching class.`);
     }
     const node = new Ctor({ ...sn.init });
-    const anyNode = node as unknown as Record<string, unknown>;
-    if (sn.literals) anyNode.literals = { ...sn.literals };
-    if (sn.stringLiterals) anyNode.stringLiterals = { ...sn.stringLiterals };
-    if (node instanceof CompositeNode) await node.hydrate(ctorRegistry());
+    restoreLiterals(node, sn);
     byId.set(sn.id, node);
+    idMap.set(sn.id, node.id);
+    nodeNameStore.claim(node.id, sn.name, sn.type);
+    created.push(node);
     await editor.addNode(node as unknown as Schemes["Node"]);
+  }
+  const isLive = (id: string) => !!editor.getNode(id);
+  for (const node of created) {
+    remapNodeRefs(node as unknown as NodeRefs, idMap, isLive);
   }
   for (const c of g.connections) {
     const source = byId.get(c.source);
@@ -207,6 +229,21 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
       new GraphConnection(source, c.sourceOutput, target, c.targetInput) as Schemes["Connection"],
     );
   }
+  if (g.frameFormats?.length) {
+    frameFormatStore.merge(
+      g.frameFormats.flatMap((f) => {
+        const live = idMap.get(f.nodeId);
+        return live && isLive(live) ? [{ ...f, nodeId: live }] : [];
+      }),
+    );
+  }
+  for (const node of created) {
+    if (node instanceof CompositeNode) await node.hydrate(reg);
+  }
+  for (const node of created) {
+    if (node instanceof FormatControllerNode) node.dockSelf(editor);
+  }
+  reconcileFcTypes(editor, null);
 
   // A card by its document name or id, else by its label, which several cards may share.
   const named = (flag: string, want: string): SavedNode[] => {

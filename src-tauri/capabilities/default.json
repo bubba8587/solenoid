@@ -21,6 +21,15 @@
         { "path": "$HOME/**/*.md" },
         { "path": "$HOME/**/*.yaml" },
         { "path": "$HOME/**/*.yml" },
+        { "path": "$HOME/**/*.html" },
+        { "path": "$HOME/**/*.htm" },
+        { "path": "$HOME/**/*.css" },
+        { "path": "$HOME/**/*.svg" },
+        { "path": "$HOME/**/*.xml" },
+        { "path": "$HOME/**/*.gan" },
+        { "path": "$HOME/**/*.xer" },
+        { "path": "$HOME/**/*.txt" },
+        { "path": "$HOME/**/*.base" },
         { "path": "$HOME/**/.obsidian/*.json" },
         { "path": "$HOME/**/.obsidian/plugins/solenoid-properties/data.json" }
       ]
@@ -38,6 +47,18 @@
         { "path": "$HOME/**/*.csv.tmp" },
         { "path": "$HOME/**/*.md" },
         { "path": "$HOME/**/*.md.tmp" },
+        { "path": "$HOME/**/*.html" },
+        { "path": "$HOME/**/*.html.tmp" },
+        { "path": "$HOME/**/*.css" },
+        { "path": "$HOME/**/*.css.tmp" },
+        { "path": "$HOME/**/*.svg" },
+        { "path": "$HOME/**/*.svg.tmp" },
+        { "path": "$HOME/**/*.xml" },
+        { "path": "$HOME/**/*.xml.tmp" },
+        { "path": "$HOME/**/*.txt" },
+        { "path": "$HOME/**/*.txt.tmp" },
+        { "path": "$HOME/**/*.base" },
+        { "path": "$HOME/**/*.base.tmp" },
         { "path": "$HOME/**/.obsidian/*.json" },
         { "path": "$HOME/**/.obsidian/*.json.tmp" }
       ]
@@ -51,6 +72,18 @@
         { "path": "$HOME/**/*.csv.tmp" },
         { "path": "$HOME/**/*.md" },
         { "path": "$HOME/**/*.md.tmp" },
+        { "path": "$HOME/**/*.html" },
+        { "path": "$HOME/**/*.html.tmp" },
+        { "path": "$HOME/**/*.css" },
+        { "path": "$HOME/**/*.css.tmp" },
+        { "path": "$HOME/**/*.svg" },
+        { "path": "$HOME/**/*.svg.tmp" },
+        { "path": "$HOME/**/*.xml" },
+        { "path": "$HOME/**/*.xml.tmp" },
+        { "path": "$HOME/**/*.txt" },
+        { "path": "$HOME/**/*.txt.tmp" },
+        { "path": "$HOME/**/*.base" },
+        { "path": "$HOME/**/*.base.tmp" },
         { "path": "$HOME/**/.obsidian/*.json" },
         { "path": "$HOME/**/.obsidian/*.json.tmp" }
       ]
@@ -61,7 +94,22 @@
     },
     {
       "identifier": "fs:allow-read-file",
-      "allow": [{ "path": "$HOME/**/images/*" }]
+      "allow": [
+        { "path": "$HOME/**/images/*" },
+        { "path": "$HOME/**/*.xlsx" },
+        { "path": "$HOME/**/*.xlsm" },
+        { "path": "$HOME/**/*.png" },
+        { "path": "$HOME/**/*.jpg" },
+        { "path": "$HOME/**/*.jpeg" },
+        { "path": "$HOME/**/*.gif" },
+        { "path": "$HOME/**/*.webp" },
+        { "path": "$HOME/**/*.avif" },
+        { "path": "$HOME/**/*.svg" },
+        { "path": "$HOME/**/*.woff2" },
+        { "path": "$HOME/**/*.woff" },
+        { "path": "$HOME/**/*.ttf" },
+        { "path": "$HOME/**/*.otf" }
+      ]
     },
     {
       "identifier": "fs:allow-write-file",
@@ -76,18 +124,11 @@
     },
     {
       "identifier": "fs:allow-mkdir",
-      "allow": [
-        { "path": "$HOME/**/images" },
-        { "path": "$HOME/**" }
-      ]
+      "allow": [{ "path": "$HOME/**" }]
     },
     {
       "identifier": "fs:allow-exists",
-      "allow": [
-        { "path": "$HOME/**/images" },
-        { "path": "$HOME/**/images/*" },
-        { "path": "$HOME/**" }
-      ]
+      "allow": [{ "path": "$HOME/**" }]
     },
     "core:window:allow-close",
     "core:window:allow-destroy",
