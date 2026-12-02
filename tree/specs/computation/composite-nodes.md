@@ -274,7 +274,7 @@ Config: `goalSeek: { inputPortId, outputPortId, target, maxIterations?, toleranc
 
 - Heavy when configured. In `goal-seek` mode without a config the card is a live single pass.
 - Starting point: the driver's wired value, else its marker's seed, else the port default, else 0; a non-numeric start becomes 0. An error start is not solved from: it is `goalSeekResult` and the driver's `solvedValue`, one pass runs with no override, and the target port carries it.
-- The objective for a trial x is one internal pass with the driver overridden to x, returning `coerceNumber(output) − target`. `coerceNumber` maps a number to itself, an uncertain number to its central value, a logical to 1 or 0, a non-blank string through `Number`, and everything else to NaN.
+- The objective for a trial x is one internal pass with the driver overridden to x, returning `coerceNumber(output) − target`. `coerceNumber` maps a number to itself, an uncertain number to its central value, a logical to 1 or 0, a non-blank string through `decimalFromText` (the core's decimal reader), and everything else to NaN.
 - `solveGoalSeek(f, x0, opts)`:
   - `FTOL` is `tolerance` when > 0, else 1e-7; `XTOL` is 1e-9; `MAX` is `round(maxIterations)` when ≥ 1, else 80. Bounds apply only when both are finite and lo < hi; every secant step is then clamped to [lo, hi].
   - Evaluate at a = clamp(x0). A non-finite residual fails at once; a residual within FTOL returns a.

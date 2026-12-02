@@ -16,11 +16,11 @@ This is the one reference for the value model's special kinds: what each means, 
 |---|---|---|
 | value | a real number, string, date, logical or complex | the normal case |
 | `null` | **missing**: no value was ever there | data, not a failure |
-| `SolError` | **failure**: a computation could not answer (a tagged code, one of 17, including `#OVERFLOW!` and the internal `#ERROR!` catch-all) | loud until caught |
+| `SolError` | **failure**: a computation could not answer (a tagged code, one of 18, including `#OVERFLOW!` and the internal `#ERROR!` catch-all) | loud until caught |
 | `NaN` | **an undefined number that leaked**: neither an error nor missing | residue; a computation may not produce it (`guard_finite`) |
 | `Infinity` | **a definable infinity**: declared on purpose (the Constant node) or derived from an infinite input | a first-class value |
 
-A **complex** value is the tagged object `{ __cx: true, re, im }` (tagSpecialScalars), never a bare `[re, im]` array. So `Array.isArray` never means "a complex number": an array is a 1-D list, or a matrix when its own elements are arrays (rank 2 is allowed by [[C15]] matricesInFormulas). `isCx` (`cxValue.ts`) is the one complex test.
+A **complex** value is the tagged object `{ __cx: true, re, im }` (`cxValue.ts`), never a bare `[re, im]` array. So `Array.isArray` never means "a complex number": an array is a 1-D list, or a matrix when its own elements are arrays (rank 2 is allowed by [[C15]] matricesInFormulas). `isCx` (`cxValue.ts`) is the one complex test.
 
 ### The value grammar
 
@@ -99,7 +99,7 @@ Which rule applies is decided by the kind of computation, not by the function's 
 | Context | An error | A `null` | Where |
 |---|---|---|---|
 | **Element-wise numeric** (operators, mapped functions) | propagates unchanged, per cell, the first in argument order | propagates (`null + 5` is `null`: the SQL model, not Excel's blank-as-0) | `map_cells` and `broadcast_call` (`eval.rs`) for formulas; `broadcast_err` (`nodes/kit.rs`) for cards |
-| **Element-wise logical** (Comparison, BooleanOp, IF, NOT) | propagates unchanged | goes into Kleene logic: `FALSE AND null` is FALSE, `TRUE AND null` is null, `TRUE OR null` is TRUE, `FALSE OR null` is null: a test with a blank in it answers unknown, never FALSE ([[C24]] arraySemantics) | `broadcast_el` and the Kleene tables (`nodes/logic.rs`) |
+| **Element-wise logical** (Comparison, BooleanOp, NOT; IF and its kin answer only their test's and chosen branch's errors, [[D122]] branchCardsSeeTheirTest) | propagates unchanged | goes into Kleene logic: `FALSE AND null` is FALSE, `TRUE AND null` is null, `TRUE OR null` is TRUE, `FALSE OR null` is null: a test with a blank in it answers unknown, never FALSE ([[C24]] arraySemantics) | `broadcast_el` and the Kleene tables (`nodes/logic.rs`) |
 | **Reduction or aggregate** (SUM, AVG, the formula AND and OR, the Aggregate node) | propagates, the first error wins | skipped (Excel's range behavior, SQL aggregates) | `for_aggregate`, `prep_range_args` |
 | **Paired, index-aligned** (SUMPRODUCT, CORREL, SUMIF…) | propagates | a null in any range drops that whole row pairwise; ragged ranges keep the shortest zip (pad-then-drop is the same as truncating) | `prep: paired` |
 | **Positional lookups** (XLOOKUP, XMATCH, INDEX) | propagates | nulls stay put, since dropping them would shift indices | `prep: positional` |

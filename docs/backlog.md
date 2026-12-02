@@ -18,6 +18,7 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
   palette the app saved. Open for the author: the site's light/dark toggle (`siteNav.tsx`) writes the app's own saved mode,
   so switching the site switches the app; the leaf says "the page's light / dark mode", so ask whether the site keeps its own.
 - [ ] **C25 firstClassUnits** (a temperature difference stays a difference): subtracting two °C or °F readings, and a spread over readings (STDEV, GROUPBY's), should give Δ°C or Δ°F. Today it gives K, and converting that to °C shows −263.15 °C. Needs Δ°C and Δ°F units that convert by scale and add back to a reading.
+- [ ] **C100 chartIsAValue** (a Display carries a chart's own controls): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
 
 ## Needs the author's call
 
@@ -129,7 +130,6 @@ waits for the author's word however much it reads like a plain bug (CLAUDE.md §
 - [ ] **A chart's axis ignores its column's display format**: Staffing's shares carry a percent format and read 84.0% in
   the table, but the optimize seed's staffing chart runs its axis 0 to 1. Chart-wide: an axis would take its column's
   format where every series on it shares one.
-- [ ] **Surface rotation in a Display** ([[C100]] chartIsAValue): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
 
 ### Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
 Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item lands as Chart Builder options and a spec line in `tree/specs/computation/chart-figures.md`.

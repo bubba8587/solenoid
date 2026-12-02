@@ -59,7 +59,7 @@ Tests: `expect_date_bounds.rs` (solenoid-core): Expect's range check over date a
 
 Code: `InlineCast`
 
-A formula or LAMBDA card's result takes the type it computed, and its InlineCast casts it ([[socket-lattice#The InlineCast]]; [[formula-language]] § Result socket). The output socket swaps at the node's own dimensionality (`ResultDim`) to the cast's family, or under ∅ to the computed one (`castResultSocket`). `resultSocket(dim, t)` is the one table, used both to build the port (`resultOut`) and to swap it in place:
+A formula or LAMBDA card's result takes the type it computed, and its InlineCast casts it ([[socket-lattice#The InlineCast]]; [[formula-language#The Expression node]], Result socket). The output socket swaps at the node's own dimensionality (`ResultDim`) to the cast's family, or under ∅ to the computed one (`castResultSocket`). `resultSocket(dim, t)` is the one table, used both to build the port (`resultOut`) and to swap it in place:
 
 | Dimensionality | Nodes | Number | Text | Date | Boolean | Untyped |
 |---|---|---|---|---|---|---|

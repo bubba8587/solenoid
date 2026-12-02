@@ -152,11 +152,11 @@ The unit-aware twin of `for_aggregate`, run first by a list reducer:
 2. A first pass finds the list's one real dimension and its display; a second real dimension is `#UNIT!` ("Can't aggregate mixed units"), and two different explicit currency codes are `#UNIT!` too.
 3. A second pass reads the magnitudes, with each dimensionless cell adopting the list's display unit. Because the dimension is found before any magnitude is read, a leading bare number can adopt a unit that appears later in the list. A bare number adopts as a delta (`adopt_magnitude`), or as a reading (`adopt_reading`) when the caller asks for readings.
 
-The reducer re-tags its result with `tagDim` from the returned `dim` and `display`. Over an affine display the Aggregate node answers as a formula does: SUM of two or more readings is `#POINT!` and its bare numbers are deltas (`[20 °C, 5]` sums to 25 °C); every other op reads a bare number as a reading (MIN of `[25 °C, 20]` is 20 °C); AVERAGE, MIN, MAX and MEDIAN are readings, and the spreads (STDEV, AVEDEV, PTP, IQR, MAD, SEM) are deltas in the base unit.
+The reducer re-tags its result with `tagDim` from the returned `dim` and `display`. Over an affine display the Aggregate node answers as a formula does: SUM of two or more readings is `#POINT!` and its bare numbers are deltas (`[20 °C, 5]` sums to 25 °C); every other op reads a bare number as a reading (MIN of `[25 °C, 20]` is 20 °C); AVERAGE, MIN, MAX and MEDIAN are readings, and the spreads (STDEV, AVEDEV, PTP, IQR, MAD, SEM) are deltas in the base unit today, where [[C25]] firstClassUnits asks for Δ°C or Δ°F (not built yet, `backlog.md` § Leaves the code breaks).
 
 Running and RUNNING follow the same rule element by element (`running` in the core's `unit_lists.rs`): the list's unit is checked once, each running result is re-tagged, a running PRODUCT's power grows with the count it has multiplied, and an error cell stays in its place as it does without units.
 
-The frame and cube verbs follow the same rule over a °C or °F column, in the core, which carries each column's unit beside its cells ([[frame-verbs]]): GROUPBY, PIVOTBY and Cube Rollup refuse a sum, product or share of readings as `#POINT!` in every cell of that column, keep the averages and picks as readings, and turn the spreads into kelvin deltas (VAR a squared one); over a linear unit a spread keeps it and VAR squares it in base SI, as a formula's VAR does (a km column's variance is m²); Window refuses a running, rolling or group sum, a share and a percent change, and makes `diff` a delta. The SUMIFS card reads its Values column in that column's unit (a km column sums to km) and refuses a SUMIFS of readings; a Cube input keeps a column's unit when its cells share one (`flatCubeToFrame`).
+The frame and cube verbs follow the same rule over a °C or °F column, in the core, which carries each column's unit beside its cells ([[frame-verbs]]): GROUPBY, PIVOTBY and Cube Rollup refuse a sum, product or share of readings as `#POINT!` in every cell of that column, keep the averages and picks as readings, and turn the spreads into kelvin deltas (VAR a squared one; Δ°C and Δ°F are owed, as above); over a linear unit a spread keeps it and VAR squares it in base SI, as a formula's VAR does (a km column's variance is m²); Window refuses a running, rolling or group sum, a share and a percent change, and makes `diff` a delta. The SUMIFS card reads its Values column in that column's unit (a km column sums to km) and refuses a SUMIFS of readings; a Cube input keeps a column's unit when its cells share one (`flatCubeToFrame`).
 
 Tests:
 
@@ -312,12 +312,12 @@ Tests: `unitDims.test.ts`: the leaves, operators and function classes, with the 
 The formula then runs once on the readings, and the weight decides the answer:
 
 - weight 1 is a reading: `a + 5` is 25 °C;
-- weight 0 is a difference in the base unit: `b - a` is 10 K;
+- weight 0 is a difference in the base unit: `b - a` is 10 K today (Δ°C is owed, as above);
 - anything else is `#POINT!` (`a * 2`, `b / a`, `SUM(a, b)`). The message names the cause: a weight a constant factor produced (`a * 2`, `a * 2 + b`) says a reading can't be scaled, and any other weight above 1 (`a + b`) says readings can't be added.
 
 Readings in different offset units (°C and °F) never meet: any formula over both is `#UNIT!`, "Convert to one temperature unit first".
 
-**Declared units.** A formula preset may declare the unit a variable is read in (`units` on the pack entry, `varUnits` on the Expression or Equation node, `read_in_declared_unit` in the core's `nodes/formula.rs`). That variable converts to the declared unit before anything above runs, a bare number is taken as already in it, and another dimension is `#UNIT!`; the variable is then dimensionless to `dim_eval_with_code`. Proposed in the inbox item `preset-declared-units`.
+**Declared units.** A formula preset may declare the unit a variable is read in (`units` on the pack entry, `varUnits` on the Expression or Equation node, `read_in_declared_unit` in the core's `nodes/formula.rs`). That variable converts to the declared unit before anything above runs, a bare number is taken as already in it, and another dimension is `#UNIT!`; the variable is then dimensionless to `dim_eval_with_code`.
 
 The Equation node derives the unknown's unit from the relation the same way: knowns wired in with units run the numeric engine on base-SI magnitudes, the solved variable is tagged with the dimension the isolated expression implies, and a graph with no units stays as it is.
 

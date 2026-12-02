@@ -163,7 +163,7 @@ Tests:
 ## Reading inputs
 
 - **`data()` reads inputs the value-semantics way** ([[value-semantics#Reading an input]]):
-  - a null is skipped, not treated as zero ([[C24]] arraySemantics);
+  - a null is never treated as zero: a total skips it and cell-by-cell work passes it on ([[C24]] arraySemantics);
   - an error beats a missing value in the same cell ([[C24]] arraySemantics);
   - a producer turns a non-finite result into a classified error rather than emitting it bare ([[C24]] arraySemantics);
   - an input ignores units only where that input is declared unit-blind ([[C25]] firstClassUnits).

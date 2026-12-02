@@ -11,7 +11,7 @@ Serves [[A5]] excelParity. Every function Solenoid computes has one record: a Cu
 
 **MUST:** every function's answers are checked against one record for that function, which lists its cases with Excel's answer beside Solenoid's and says why any two differ. Excel's answer in a record is only ever what Excel computed when it opened the case; an answer copied from a document, remembered, or taken from another program is not Excel's. Every function is asked the same edge cases, drawn from what each of its arguments can receive, and a case without an answer shows as a gap. A difference from Excel is accepted only as the same under a written rule, a deliberate difference citing the leaf that decided it, or a known bug with its backlog line, and a function Excel doesn't have still gets a record, its cases answered by Solenoid's own rules or another reference.
 
-The records, the importer that alone writes Excel's answers, and the readiness check are not built yet.
+The records (`fixtures/functions/`, one file per function), the importer that alone writes Excel's answers and the workbook round trip are built (`scripts/function-records/`, read in the app by `functionRecords.ts`); the readiness check is not, and only the Text family is organized (`backlog.md` § Engine and tooling).
 
 ```mermaid
 flowchart LR

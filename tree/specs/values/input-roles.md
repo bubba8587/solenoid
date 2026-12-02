@@ -172,7 +172,7 @@ The roles replace an older per-kind table in which most non-data inputs propagat
 | a position | picks, or a required setting where a list must stay aligned | dropped (picks) or `#SYNTAX!` | INDEX's position; CHOOSE's index; Get Row |
 | a check's parameter: Expect's bound or pattern | setting | skips that check and passes the data through | Expect |
 | a presentation annotation: options, decimals, a color | setting | the neutral default, never the card's styling | chart Options |
-| a filter condition's column or comparison value | setting | the condition is left out, so it keeps every row, overturning [[C24]]'s blank-filter consequence. A value that can't be read for the column's type matches no rows | List Filter, Frame Filter, SUMIFS |
+| a filter condition's column or comparison value | setting | the condition is left out, so it keeps every row, as [[D86]] blankRoles reads a blank setting. A value that can't be read for the column's type matches no rows | List Filter, Frame Filter, SUMIFS |
 | a column reference: which column to sort, group or look up by | setting or required `[decided 2026-09-26]` | propagates: a blank Frame out | Frame Sort, Get Column |
 | an as-of Join's tolerance | setting `[decided 2026-09-26]` | propagates | Join |
 | a control's bound: Slider min, max, step | setting `[decided 2026-09-26]`; its default is the bound the widget needs | falls back to the card's own value | Slider |
