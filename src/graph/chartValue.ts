@@ -287,6 +287,9 @@ export interface ControlRow {
   column?: string;
   /** A filter's column type, for how its options read (a date as a date). */
   type?: string;
+  /** A filter's column format and unit, so its options and range ends read as the column's cells do. */
+  format?: FormatAnnotation;
+  unit?: { display?: string };
   options?: (number | string | boolean)[];
   /** A pick's options as it shows them, when a table's first column names them. */
   labels?: string[];

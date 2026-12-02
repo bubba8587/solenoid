@@ -556,6 +556,16 @@ fn controls(c: &mut Call) -> Answer {
         };
         let values = col.as_ref().map(|k| k.values.clone()).unwrap_or_default();
         row["type"] = Json::String(col.as_ref().map_or("string", |k| k.ty.as_str()).to_string());
+        // The column's own format and unit ride along, so the panel writes its values as a table cell or a chart's
+        // labels do ([[C118]] formatTravelsWithValue).
+        if let Some(k) = &col {
+            if let Some(f) = &k.format {
+                row["format"] = f.clone();
+            }
+            if let Some(u) = &k.unit {
+                row["unit"] = u.clone();
+            }
+        }
         if spec.style == "range" {
             // A range keeps the rows whose number or date lies between its ends, each end kept and either open; the
             // column's own span rides along for the fields to show while blank.

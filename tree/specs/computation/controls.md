@@ -49,6 +49,11 @@ A filter names a column of Data and a style.
   blank fields (`bounds`). A date end reads as the app reads a typed date (`15-Jan-2027`, `2027-01-15`), a number as
   typed with commas or a `$` allowed; text either can't read is refused and the field shows its last value. Each end
   commits on Enter or blur. A blank cell, or text in the column, never lies in a range.
+- A filter's values read as its column writes them: the column's own format and unit ride on the control
+  (`format`, `unit` on its row, [[C118]] formatTravelsWithValue) and the panel writes each option, a range's muted bounds
+  and its ends through the table's cell formatter (`fmtCell`), so a month column formatted `MMM YYYY` offers `Mar 2026`
+  and a dollar column's range reads `$1,435,954`. A typed range end reads back through a currency sign, commas, the
+  column's unit and a percent; text in a scaled format (`$1.4M`) is refused and the field keeps its last value.
 - A filter's column that Data lacks makes Filtered `#REF!`, naming the control and the column as Data spells it when it
   differs only in case: a misspelled column never reads as "keep everything".
 

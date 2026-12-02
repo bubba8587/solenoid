@@ -207,6 +207,21 @@ describe("Controls", () => {
     expect(cols(r.data)?.Site).toEqual(["b", "c"]);
   });
 
+  it("hands each filter its column's format and unit, so its options read as the column's cells do", async () => {
+    const priced: FrameValue = { __frame: true, columns: [
+      { name: "Cost", type: "number", values: [1234.5, 99], unit: { dim: { length: 1 }, display: "km" }, format: { format: "number", decimals: 1 } as never },
+      { name: "Rep", type: "string", values: ["Ada", "Bo"] },
+    ] };
+    const r = await run(priced, [
+      { id: 0, kind: "filter", style: "pills", column: "Cost" },
+      { id: 1, kind: "filter", style: "range", column: "Cost" },
+      { id: 2, kind: "filter", style: "pills", column: "Rep" },
+    ]);
+    expect(r.rows[0]).toMatchObject({ format: { format: "number", decimals: 1 }, unit: { display: "km" } });
+    expect(r.rows[1]).toMatchObject({ format: { format: "number", decimals: 1 }, unit: { display: "km" } });
+    expect(r.rows[2].format).toBeUndefined();
+  });
+
   it("refuses a filter on a column the data lacks, naming the control", async () => {
     const r = await run(sales, [{ id: 0, kind: "filter", style: "pills", column: "rep", picked: ["Ada"] }]);
     expect(r.data).toMatchObject({ __solError: true, code: "#REF!" });
