@@ -1,27 +1,23 @@
 <!-- [[A1]] visualGraphCalculator, [[components#The design system]] (DESIGN.md § Voice) -->
-Two rules govern every cable, and neither one shows on the canvas.
+Two rules govern every connection:
 
-**Families stay separate.** A value reaches only sockets of its own family, or a gray family-agnostic one. Crossing families takes a **Cast**, element-wise on a list. There is exactly one built-in bridge: **Boolean ⟷ number**, both directions, at every shape. TRUE or FALSE arrives as 1 or 0, and a number arrives as TRUE (non-zero), FALSE (zero) or unknown (NaN).
+- **Families stay separate.** A value connects only to sockets of its own family or to a gray family-agnostic wildcard socket. Converting between families requires a **Cast** node (applied element-wise on lists). The sole built-in bridge is **Boolean ⟷ Number**, in both directions at every shape: `TRUE`/`FALSE` converts to `1`/`0`, and numbers convert to `TRUE` (non-zero), `FALSE` (zero), or blank (`NaN`).
+- **Shape flows upward** along the ladder below. The one narrowing exception is the split-square **combo** socket: because a combo may hold a single value, it can feed a scalar socket of the same family, whereas a plain List socket cannot.
 
-**Rank flows upward**, per the ladder below. Its one exception is the split square: a **combo** may feed its own family's scalar, because a combo may in fact be holding a single value. A plain list may not.
+### Value families
 
-The five families:
+- **Numeric**: numbers; the default family for arithmetic and statistics.
+- **Text**: UTF-8 strings.
+- **Date**: first-class calendar dates and times, distinct from plain numbers.
+- **Complex**: real and imaginary components (`a + bi`).
+- **Boolean**: `TRUE` or `FALSE`, evaluated with Kleene strong three-valued logic for blanks. Inside Formula nodes, Booleans also work as `1` and `0`.
 
-- **Numeric**: numbers; the default for arithmetic and statistics.
-- **Text**.
-- **Date**: calendar dates, stored as serial numbers.
-- **Complex**: a real part and an imaginary part.
-- **Boolean**: TRUE or FALSE. Uses Kleene strong three-valued logic for handling unknowns. Booleans function as numeric 1s and 0s inside Formula surfaces.
+### Containers and special types
 
-Additional socket types:
-
-- **Frame**: a proper data table of named columns. Frame Columns have a singular configurable data type. The Formula surfaces intentionally don't support Frames. Most analogous to Excel Tables.
-- **Cube**: an advanced 3-D Frame, where every cell can contain a Frame or another Cube. Nested arrays within arrays.
-- **Wildcards**: the Any-typed sockets can accept and output any of the data type families. 
-- **LAMBDA**: Define reusable Formulas with the LAMBDA node. LAMBDAs can be used with the standard Excel helper verbs (MAP, BYROW...), but also as the basis for Frame Input's Computed Columns & they render as KATEX if embedded in a Document. 
-
-**Chart**: Solenoid Charts can be passed via sockets and wired into Documents, where they'll render in-line.
-
-**Document**: not data. Each connects only to its own kind, or to a hollow ring.
-
-**Combo sockets:** The split-square sockets can accept Scalar or List-dimensioned values and will downgrade 1-item Lists to a Scalar in their outputs.
+- **Frame**: a data table of named, typed columns (similar to an Excel Table). Each column has a single type. Formula nodes do not accept Frames directly; use Frame nodes or a Computed Column instead.
+- **Cube**: a nested table whose cells can hold scalars, lists, Frames, or other Cubes.
+- **Wildcards**: gray Any-family sockets that accept and pass through any value family while keeping their shape rung.
+- **Combo sockets**: split-square sockets that accept either a scalar or a list, and unwrap a single-item list to a scalar on output.
+- **LAMBDA**: a reusable formula built with the LAMBDA node for `MAP`, `BYROW`, `BYCOL`, `REDUCE`, `SCAN`, `MAKEARRAY`, and computed columns. Renders with KaTeX inside Reports and Notes.
+- **Chart**: a live figure that can be passed into Reports, Dashboards, HTML Pages, and Merge Plots.
+- **Document**: a rendered Report or Note, passed to export nodes such as Write to Obsidian.

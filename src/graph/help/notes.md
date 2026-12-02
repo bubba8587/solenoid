@@ -1,37 +1,33 @@
 <!-- [[A1]] visualGraphCalculator, [[components#The design system]] (DESIGN.md § Voice) -->
 # Notes
 
-What doesn't fit in a tooltip: design choices, current limits, and how it works underneath.
+Design choices, current limits, and how Solenoid evaluates graphs.
 
-## Small things you might not find
+## Useful details
 
-- **Edits commit on Enter or click-away, never on each keystroke**, the way a spreadsheet cell does. The graph doesn't recompute while you're mid-type, and Escape reverts the field.
-- A dropped node **snaps to the dot grid** when snap is on, from the grid button in the top bar.
-- The **lasso's direction decides what it catches**: clockwise grabs anything it touches, counter-clockwise only what's fully inside.
-- **One Format Controller at the end of a row of Displays formats every box in front of it**, since its format reaches back through anything that just passes the value along.
-- **A Cube cell holds a whole table of its own**, which you can drill into in place.
-- Dates default to **DD-MMM-YYYY**. ISO and other styles are one pick away on a Format Controller.
+- **Edits commit on Enter or blur**, matching spreadsheet cells. The graph does not recompute mid-edit, and Escape reverts the field.
+- **Grid snap** aligns dropped nodes to the dot grid when enabled in the top bar.
+- **Format propagation** carries a Format Controller's display format backward and forward through pass-through nodes such as Display, so one Format Controller can format an entire readout chain.
+- **Cube cells can hold full tables**, which open for inspection in place.
+- **Dates default to `DD-MMM-YYYY`**. ISO and other styles are available on any Format Controller attached to a date socket.
 
-## Where the edges are
+## Current limits
 
-What Solenoid doesn't do yet:
+- **Lambdas do not recurse.**
+- **Local images persist on desktop**, saved beside the document; in the browser, attached local files last for the current session only. Pasted image URLs persist in both.
+- **The desktop app is still evolving.** Desktop adds local file access, Excel/Parquet reading, Obsidian vault integration, and unrestricted web fetches without browser CORS limits.
 
-- **Formulas don't support Frames or Cubes.** Use the Frame nodes, such as JOIN. For row-by-row math, use a computed column: an **Fx** column in Frame Input, or the Computed Column node.
-- **Lambdas don't recurse.**
-- **An attached image persists on the desktop app**, saved as a file beside the document, but in the browser it lasts only for the session. A pasted web-image URL persists either way.
-- The **desktop app is a work in progress**. It's where native files and the native table engine live.
+## Performance
 
-## What to expect of performance
+- Both the browser and desktop apps run the same Rust/WebAssembly calculation engine for arithmetic, formulas, and table operations. Very large datasets remain subject to available memory.
+- Cables always render as full curves, even during drags.
 
-- In the browser everything computes in JavaScript, so very large data hits the browser's limits. The **desktop app runs table operations on a native engine**, so that's the place for memory-heavy joins, groups and pivots.
-- Cables always draw as full curves. The app never straightens or hides them mid-drag to save frames.
+## Design principles
 
-## How it's meant to feel
+- **Familiar to spreadsheet users.** Function names, error codes, and table operations follow Excel and Power Query conventions, with inline documentation in tooltips, the Socket Legend, and this reference.
+- **Type errors surface early.** Typed sockets reject incompatible families and shapes immediately instead of letting a bad input silently corrupt downstream totals.
+- **Controls stay discoverable.** Core operations live in visible panels and menus rather than hidden shortcuts.
 
-- **No learning curve coming from a spreadsheet.** Anything that needs explaining is explained in place, in a tooltip, the legend or this reference, so you shouldn't have to search the web.
-- **A wiring mistake should rarely become a wrong number.** Typed sockets refuse a bad connection and the shape rules refuse a bad dimension, so a mistake shows up as a refused cable or a red box, not a quietly wrong total three nodes later.
-- **Nothing important is hidden** behind a menu you'd have to know to open.
+## How it works
 
-## Under the hood
-
-A calculation is a real dependency graph. Change one input and only what depends on it recomputes, and a shared step is evaluated once per pass. The same app runs in the browser with no install, and as a desktop app that adds local files and a native engine for heavy table work.
+Every document is a dependency graph. When an input changes, only downstream nodes recompute, and shared intermediate results evaluate once per pass. The same application runs in the browser with zero install and on desktop with direct local file and Obsidian vault access.
