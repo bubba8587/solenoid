@@ -68,7 +68,7 @@ Wheel zoom listens on the canvas wrapper in capture, like the pinch. It is the o
 
 Code: `installTouchCardPan` in `flow/flowTouchPan.ts`.
 
-The card pan listens on the canvas wrapper in capture ([[touch-gestures#Standing rules]]). On touch, a one-finger drag that starts on an unselected card or group pans the canvas; a busy graph otherwise leaves no blank space to pan from. A selected node drags, so on touch you tap to select and then drag. Mouse and pen keep select-and-drag in one motion. The rule keys on the event's pointer type, not on the device class.
+The card pan listens on the canvas wrapper in capture ([[touch-gestures#Standing rules]]). On touch, a one-finger drag that starts on an unselected card or group pans the canvas; a busy graph otherwise leaves no blank space to pan from. A selected node drags, so on touch a user taps to select and then drags. Mouse and pen keep select-and-drag in one motion. The rule keys on the event's pointer type, not on the device class.
 
 ```mermaid
 flowchart TD
@@ -121,7 +121,7 @@ Code: `pointerGesture.ts`.
 - A `pointerup` the browser never delivers must not strand a finger, or the next one-finger gesture reads as a pinch. Two backstops: a primary touch (`isPrimary`, the first finger of a new touch sequence) drops every other finger still listed, leaving mice and pens alone; and a window `blur` empties the census (`resetPointerCensus`). The blur listener is in the bubble phase, because in capture `window` would also hear every element's blur.
 - It installs on import rather than on mount, because a gesture can start on the very first frame, before any surface has mounted.
 
-Tests: `pointerGesture.test.ts`: a pinch needs two fingers, a lifted finger releases it and the next re-arms it, a mouse or pen never counts, an unknown pointer type counts as touch, a cancelled contact drops out, a primary touch drops stranded fingers but leaves a held mouse or pen, and a window blur empties the census.
+Tests: `pointerGesture.test.ts`: a pinch needs two fingers, a lifted finger releases it and the next re-arms it, a mouse or pen never counts, an unknown pointer type counts as touch, a canceled contact drops out, a primary touch drops stranded fingers but leaves a held mouse or pen, and a window blur empties the census.
 
 ## The lasso
 
@@ -131,7 +131,7 @@ The lasso is a `pointerdown` listener in capture on the canvas wrapper, so RF's 
 
 **Starting.** A primary-button press starts a lasso with Shift held, or without Shift while touch-select mode is on. Anything else falls through to the pane's pan. A press inside any card starts no lasso, so a socket's cable drag survives; the test is live containment in each card's element (`view.nodeElement(id).contains`), because a CSS class list silently misses some roots. A second contact, or a press while a lasso is already active, cancels the lasso without applying it and lets the pointer through unstopped, so the pinch takes over ([[touch-gestures#Standing rules]]). That check comes before the card test, so a second finger landing on a card still releases the lasso. On desktop the press is stopped, or the pane would pan under the lasso; in touch-select mode it is not, because the pinch must see the first finger.
 
-**Drawing.** The card rectangles are read once at the start: the lasso owns the pointer, so they are stable, and reading them per frame would force an O(N) reflow. Cards hidden in a collapsed group or receded by isolate are left out, since the lasso reaches only what you can see ([[C52]] visibleSelection). A point is added on each `pointermove` at least 3 px from the last. The winding picks the mode, AutoCAD style: clockwise (a positive signed area in screen coordinates) is a crossing lasso, and counterclockwise is a window lasso.
+**Drawing.** The card rectangles are read once at the start: the lasso owns the pointer, so they are stable, and reading them per frame would force an O(N) reflow. Cards hidden in a collapsed group or receded by isolate are left out, since the lasso reaches only visible cards ([[C52]] visibleSelection). A point is added on each `pointermove` at least 3 px from the last. The winding picks the mode, AutoCAD style: clockwise (a positive signed area in screen coordinates) is a crossing lasso, and counterclockwise is a window lasso.
 
 - A window lasso takes a card when all four of its corners are inside.
 - A crossing lasso takes a card when any corner is inside, when the lasso lies wholly inside the card, or when the lasso's edges cross the card's box.
@@ -146,7 +146,7 @@ The outline updates on every move, but matching is coalesced to one pass per fra
 
 **Releasing.** The last pending frame is flushed and cables are matched too, only now, since sampling every cable's path is too heavy per frame. Each `.solenoid-cable-hit` path is sampled about every 12 screen px, capped at 64 samples so a very long cable stays cheap, and a ribbon is judged as one unit and selected whole; ghost cables are skipped. A crossing lasso takes a cable with any sample inside, a window lasso one with every sample inside. The stopped `pointerdown` still yields a `click` on release, which RF's pane would use to clear the selection, so the lasso swallows that one click and no more.
 
-Tests: `canvasLasso.test.ts`: a cancelled pointer, a lost window, Escape and an unmount each end a lasso unapplied.
+Tests: `canvasLasso.test.ts`: a canceled pointer, a lost window, Escape and an unmount each end a lasso unapplied.
 
 ## Pens and palms
 

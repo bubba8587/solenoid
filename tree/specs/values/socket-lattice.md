@@ -64,35 +64,15 @@ flowchart LR
 
 Serves [[C139]] mathlibLaws as well as [[C10]] socketLattice. `accepts` mixes three kinds of edge, and only the first composes:
 
-- **Widening** (the solid arrows, and the logical and number bridge): an order on the concrete types. It is
-  reflexive (every type connects to itself) and transitive (if A reaches B and B reaches C, A reaches C), so a chain of
-  cables through passthroughs never reaches a type a direct cable couldn't. It is a preorder rather than a partial
-  order, because some distinct types reach each other both ways: a list and its family's combo, logical and number at
-  each rank, and `logicaltable` and `table`. "Lattice" is the name, not a claim that every two types have a join.
-- **Narrowing** (the dotted arrow: a combo, `numlist` included, into its family's scalar): a checked step. It connects
-  because a combo may hold one value, and the input boundary collapses that singleton or refuses the rest
-  (req. 4). Checked steps don't compose: `list` reaches `numlist` and `numlist` reaches `number`, but `list` does
-  not reach `number`.
-- **Wildcards**: a wildcard stands for an unknown type, so it connects to more than any one concrete type would, and
-  chains through one don't compose either (`anydata` reaches `any` through `number`, not directly).
+- **Widening** (the solid arrows, and the logical and number bridge): an order on the concrete types. It is reflexive (every type connects to itself) and transitive (if A reaches B and B reaches C, A reaches C), so a chain of cables through passthroughs never reaches a type a direct cable couldn't. It is a preorder rather than a partial order, because some distinct types reach each other both ways: a list and its family's combo, logical and number at each rank, and `logicaltable` and `table`. "Lattice" is the name, not a claim that every two types have a join.
+- **Narrowing** (the dotted arrow: a combo, `numlist` included, into its family's scalar): a checked step. It connects because a combo may hold one value, and the input boundary collapses that singleton or refuses the rest (req. 4). Checked steps don't compose: `list` reaches `numlist` and `numlist` reaches `number`, but `list` does not reach `number`.
+- **Wildcards**: a wildcard stands for an unknown type, so it connects to more than any one concrete type would, and chains through one don't compose either (`anydata` reaches `any` through `number`, not directly).
 
-Over the 25 concrete types, with the seven narrowing edges removed, what connects is reflexive and transitive (a
-preorder in mathlib's sense, the class Preorder in `Mathlib/Order/Defs/PartialOrder.lean`); with them, 11 chains fail to
-compose, each a narrowing step after a widening one. Held by `widening_is_a_preorder_and_narrowing_does_not_compose`
-(`crates/solenoid-graph/tests/lattice.rs`), which also pins the seven narrowing edges by name.
+Over the 25 concrete types, with the seven narrowing edges removed, what connects is reflexive and transitive (a preorder in mathlib's sense, the class Preorder in `Mathlib/Order/Defs/PartialOrder.lean`); with them, 11 chains fail to compose, each a narrowing step after a widening one. Held by `widening_is_a_preorder_and_narrowing_does_not_compose` (`crates/solenoid-graph/tests/lattice.rs`), which also pins the seven narrowing edges by name.
 
-**Coercions agree along paths, with one exception.** Where a value can reach a type by two routes (a list into a
-matrix and then a Frame, or straight into a Frame), arrival coercion gives the same value either way: both read a list
-as one row (req. 5). A conversion pair that disagreed would make a cable's answer depend on which passthroughs it ran
-through. The exception is a route **through the bridge**: 5 through a logical socket is TRUE, and comes back as 1. The
-bridge is lossy, so logical and number reach each other both ways without being the same type, and no route through
-it can agree with one around it. That is the bridge working as designed. Every family's matrix rung shapes what
-arrives as number's `table` does, so a scalar wired into a `strtable` input is a 1×1 matrix, as it would be through a
-list socket first ([[#Enforcement]]).
+**Coercions agree along paths, with one exception.** Where a value can reach a type by two routes (a list into a matrix and then a Frame, or straight into a Frame), arrival coercion gives the same value either way: both read a list as one row (req. 5). A conversion pair that disagreed would make a cable's answer depend on which passthroughs it ran through. The exception is a route **through the bridge**: 5 through a logical socket is TRUE, and comes back as 1. The bridge is lossy, so logical and number reach each other both ways without being the same type, and no route through it can agree with one around it. That is the bridge working as designed. Every family's matrix rung shapes what arrives as number's `table` does, so a scalar wired into a `strtable` input is a 1×1 matrix, as it would be through a list socket first ([[#Enforcement]]).
 
-A Frame on the way to a Cube also keeps its column types, which a value converted straight to a Cube has none of; only
-the metadata differs. Held by `coercions_agree_along_widening_paths` (`crates/solenoid-graph/tests/boundary_core.rs`),
-with the bridge and the metadata case left out by name.
+A Frame on the way to a Cube also keeps its column types, which a value converted straight to a Cube has none of; only the metadata differs. Held by `coercions_agree_along_widening_paths` (`crates/solenoid-graph/tests/boundary_core.rs`), with the bridge and the metadata case left out by name.
 
 ## Constraints
 
@@ -237,7 +217,7 @@ Tests:
 
 ### The InlineCast
 
-A card's result has the type of what it computed, and no setting declares it (req. 9, run-time types). Where a card offers a type pick on its result, the pick is an InlineCast: a Cast labelled as one, sitting on the result, running Cast's own conversion. Its first option is ∅, no cast, and that is the default. Toggles that say how an input is read (Value Input's type, Get Column's Read as) are not InlineCasts and stay separate.
+A card's result has the type of what it computed, and no setting declares it (req. 9, run-time types). Where a card offers a type pick on its result, the pick is an InlineCast: a Cast labeled as one, sitting on the result, running Cast's own conversion. Its first option is ∅, no cast, and that is the default. Toggles that say how an input is read (Value Input's type, Get Column's Read as) are not InlineCasts and stay separate.
 
 - The Formula card and the LAMBDA helpers (MAP, BYROW / BYCOL, REDUCE, SCAN, MAKEARRAY) carry an InlineCast in place of a result-type toggle.
 - An InlineCast converts exactly as the Cast card does, cell by cell, with its errors: a date cast to Number gives the serials, as Cast does.

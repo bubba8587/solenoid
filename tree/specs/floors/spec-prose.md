@@ -1,6 +1,6 @@
 ---
 aliases: ["Spec prose"]
-tags: [spec, floor]
+tags: [spec, floors]
 ---
 
 # Spec: Spec prose

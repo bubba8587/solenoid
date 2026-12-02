@@ -223,8 +223,7 @@ Tests: `landscapePhoneScale.test.ts`: a Galaxy S25+ at 0.756, a short screen's h
 - **Report docked** (desktop): `html.sol-report-docked` (`reportStore.ts`). This is a real push. It defines `--report-dock-w: 440px`, with `--report-dock-top` and `--report-dock-bottom` derived from `--chrome-top` and `--chrome-bottom`, and then (`ReportOverlay.css`):
   - shrinks the main canvas (`.sol-rf-appcanvas`) by `--report-dock-w`, which carries the minimap and the Add menu, since they live inside it;
   - shifts `.solenoid-nav`, `.solenoid-hud-stack` and `.solenoid-legend` (fixed to the app, not inside the canvas wrapper) right by their gutter plus `--report-dock-w`;
-  - re-centers `.solenoid-cmdpalette` on the canvas, at a width of `clamp(340px, 42% of the canvas, 480px)`.
-  The header, the status bar and the left navigator are full-width or left-anchored and untouched.
+  - re-centers `.solenoid-cmdpalette` on the canvas, at a width of `clamp(340px, 42% of the canvas, 480px)`. The header, the status bar and the left navigator are full-width or left-anchored and untouched.
 - **Inspector docked** (desktop and tablet): `html.sol-inspector-docked` (`inspectorStore.ts`), the same push scaled to `--inspector-w: 340px` (`InspectorPanel.css`). The canvas wrapper shrinks; the nav pill, HUD stack and socket legend shift; the command palette re-centers on the canvas. It is the report dock's full set, kept in step. The two right docks are mutually exclusive: the one opened last takes the slot and the other closes, because side by side they would take too much of the screen. So their squeeze rules never stack.
 - **What the Inspector shows**: static reference for the selected node as it is set up, its Function Reference entry (with Open in Reference for the card's full page) and a plain-English list of its inputs and outputs and the type each takes, with any per-socket `socketDocs` sentence. It never shows live values or live connections; live values show on the node and its popups, and live connections on the canvas and the Cable inspector.
 - **Presenting**: `html.solenoid-presenting` (`PresentationOverlay.tsx`) hides nearly all chrome: the header, nav pill, status bar, navigator and its open-pill, legend, minimap, mobile bar and HUD (`PresentationOverlay.css`). The canvas is the slide.
@@ -271,14 +270,14 @@ Rule of thumb: floating canvas pills take 5 to 7, corner panels 100 to 110, moda
 
 **Notice toasts** (`.solenoid-notices`, `NoticeToasts`) stack transiently above the chrome. A notice may carry one optional action button (`NoticeAction`) beside its message and the dismiss ×; the network-permission prompt uses it for Allow (`connectionStore`). Keep it to a single verb button; anything richer belongs in a panel, not a toast.
 
-## Before you add or move any chrome
+## Before adding or moving any chrome
 
 1. **Which envelope does it clear?** Top-anchored: `var(--chrome-top, 66px)` (mobile is still the literal `safe-area + 82px`). Bottom-anchored: `var(--chrome-bottom, 19px)` on desktop, and `var(--chrome-bottom, calc(57px + env(safe-area-inset-bottom)))` plus a 27 or 39px FAB lift on mobile. Reuse the sibling overlay's expression; don't invent one.
 2. **Does it need a mobile override?** `mobile.css` is gated on `html.is-mobile` and imported last, so it wins the cascade. The top envelope grows from 66 to 82 plus the inset, and there is a bottom action bar that desktop lacks. Almost every floating element needs a mobile `top` or `bottom`.
 3. **Does it collide with a neighbor when something reflows?** A left-anchored element joins the `body.solenoid-nav-open` shove. A right-anchored one joins the `sol-report-docked` and `sol-inspector-docked` shifts. One that should vanish while presenting or drilled in joins those hide lists.
 4. **Safe-area insets.** Any element touching a screen edge on mobile needs `env(safe-area-inset-*)` in its offset (the notch at the top, the home indicator at the bottom), unless it derives from `--chrome-bottom`, which already carries the bottom inset.
 5. **Pick a z-index band** from the ladder; don't wedge an arbitrary value between two siblings.
-6. **Grep the magic number** you are about to change (for example `rg '82px'` or `rg 'report-dock-top'`): the same height is written in several files, and they must move together.
+6. **Grep the magic number** being changed (for example `rg '82px'` or `rg 'report-dock-top'`): the same height is written in several files, and they must move together.
 
 ## Node header label metrics
 

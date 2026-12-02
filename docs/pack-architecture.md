@@ -4,7 +4,7 @@
 > extensions (`fcExtensions.ts`), dormant-pack persistence, the **Geometry** pack as the worked
 > example, and the **Composite** subgraph container (`nodes/composite.ts`). The settled calls
 > live in the decision tree: [[B15]] leanCore and its children [[composite-nodes#Packs]], [[C77]] compositeIsSubgraph,
-> [[composite-nodes#Packs]] and [[C79]] packActivationIsPresentation
+> and [[C79]] packActivationIsPresentation
 > (`python3 tools/dte.py tree --under B15`). This doc is the guide for authoring packs; the open
 > pack work (more packs, distribution/deps, variant-switch reconcile, port aliasing) lives in
 > `backlog.md`.

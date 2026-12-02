@@ -20,13 +20,13 @@ The FC popup shows and hides its controls from the same model, so what renders a
 
 A Format Controller shows only the controls that fit the kind of value it formats:
 
-- **Hidden, not greyed.** A control that doesn't fit is hidden, never shown greyed out, and never applied behind the user's back: a control that can't apply tells the user nothing. The one greyed-out control is the unit dropdown under a lock state (below), because there the value does have a unit and the control shows where it comes from ([[C25]] firstClassUnits).
+- **Hidden, not grayed.** A control that doesn't fit is hidden, never shown grayed out, and never applied behind the user's back: a control that can't apply tells the user nothing. The one grayed-out control is the unit dropdown under a lock state (below), because there the value does have a unit and the control shows where it comes from ([[C25]] firstClassUnits).
 - **One precision rule.** Decimal places follow one rule in every number style ([[#The precision rule]]), never one per style, so what the popup offers and what the value looks like can't drift apart each time a style is added.
 - **Units.** Any number style can carry a unit; a date, text or logical value never does.
 - **Frames.** A Frame gets no controls here, since each of its columns carries its own unit and format ([[C25]] firstClassUnits).
 - **Picks survive.** A saved style pick survives a change in the kind of value arriving and has no effect until a fitting value returns ([[#The FC card]]).
 
-This would reopen if a control needed to be shown greyed out for a reason other than a unit lock, or one kind of value needed two rules for decimal places.
+This would reopen if a control needed to be shown grayed out for a reason other than a unit lock, or one kind of value needed two rules for decimal places.
 
 ## The pipeline
 

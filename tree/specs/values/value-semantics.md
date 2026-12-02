@@ -55,7 +55,7 @@ Tests:
 
 Three distinctions carry the most weight:
 
-- **Null versus error.** A blank cell is data you don't have; an error is an answer that failed. Aggregators skip null but propagate errors, Filter drops rows whose predicate is null, Fill and Coalesce recover null, and IFERROR and IFNA recover errors. Detection and recovery form a 2 × 2: ISNULL, ISERROR and ISNA detect; Fill, Coalesce, IFERROR and IFNA recover.
+- **Null versus error.** A blank cell is missing data; an error is an answer that failed. Aggregators skip null but propagate errors, Filter drops rows whose predicate is null, Fill and Coalesce recover null, and IFERROR and IFNA recover errors. Detection and recovery form a 2 × 2: ISNULL, ISERROR and ISNA detect; Fill, Coalesce, IFERROR and IFNA recover.
 - **NaN versus `#N/A`.** Unrelated, despite the letters. `#N/A` is a real tagged error ("no result exists"), minted by an XLOOKUP miss, the NA node, and IFS or SWITCH with no match; IFNA catches it. NaN is IEEE float residue with no special status. IFNA does not catch it, and it never renders as "N/A": it renders as `NaN` with a muted chip.
 - **Infinity versus overflow.** `10^400` is a real, very large number the app can't represent, which is `#OVERFLOW!`, not infinity. Infinity is only ever deliberate.
 
@@ -121,12 +121,7 @@ mindmap
 
 The one sanctioned divergence ([[C24]] arraySemantics): the formula `AND(x)` is a reduction, so it skips nulls as Excel does, while the BooleanOp node is element-wise and uses Kleene logic. Same word, two contexts, both correct. Any other disagreement between a node and a formula is a bug.
 
-**Why the Kleene tables are these tables.** Read `null` as "TRUE or FALSE, not known which". A Kleene answer is a
-truth value only when every way of filling in the unknowns gives that value, and `null` otherwise: `FALSE AND null`
-is FALSE because both fillings are FALSE, `TRUE AND null` is null because they differ. So a Kleene answer is never
-contradicted when the blank is later filled in, and it is the most an answer can say without guessing (in order
-theory, the most-defined monotone extension of the two-valued tables, with unknown below TRUE and FALSE). Any change
-to a table must keep that property.
+**Why the Kleene tables are these tables.** Read `null` as "TRUE or FALSE, not known which". A Kleene answer is a truth value only when every way of filling in the unknowns gives that value, and `null` otherwise: `FALSE AND null` is FALSE because both fillings are FALSE, `TRUE AND null` is null because they differ. So a Kleene answer is never contradicted when the blank is later filled in, and it is the most an answer can say without guessing (in order theory, the most-defined monotone extension of the two-valued tables, with unknown below TRUE and FALSE). Any change to a table must keep that property.
 
 The Kleene family reads a wired logical as the real boolean the input boundary hands it as well as the 0 or 1 a number cable carries: `AND(FALSE, TRUE)` is FALSE and `NOT(FALSE)` is TRUE either way, and a wired blank still reads as unknown.
 
@@ -217,30 +212,22 @@ Tests: `value_paths.rs` (solenoid-core): scans the core's source and fails a loc
 
 ## Points and differences
 
-Two kinds are positions rather than amounts: a **date** ([[D115]] datesArePoints) and a **temperature reading** on an
-offset scale, °C or °F ([[C25]] firstClassUnits). Each is a **point kind**, paired with a **difference kind**: days for
-a date, a kelvin (or Δ°C, Δ°F) delta for a reading. The rules that hold for both:
+Two kinds are positions rather than amounts: a **date** ([[D115]] datesArePoints) and a **temperature reading** on an offset scale, °C or °F ([[C25]] firstClassUnits). Each is a **point kind**, paired with a **difference kind**: days for a date, a kelvin (or Δ°C, Δ°F) delta for a reading. The rules that hold for both:
 
 - point − point is a difference;
 - point + difference and point − difference are points;
 - difference ± difference, and a difference scaled by a number, are differences;
 - nothing else: a point is never added to a point, scaled, negated or raised to a power.
 
-A difference is an ordinary amount, so everything the value model does with numbers it does with differences. A point
-is not: its zero is arbitrary (30-Dec-1899, the freezing point of water), and an answer that changed when the zero moved
-would mean nothing.
+A difference is an ordinary amount, so everything the value model does with numbers it does with differences. A point is not: its zero is arbitrary (30-Dec-1899, the freezing point of water), and an answer that changed when the zero moved would mean nothing.
 
-**Point weight.** An expression over points is classified by its **point weight**, the sum of its coefficients on the
-points: a point weighs 1, a difference or a plain number 0, `a + b` weighs 2, `(a + b) / 2` and `a + (b - a) / 2` weigh
-1, `b - a` weighs 0. The weight decides the kind:
+**Point weight.** An expression over points is classified by its **point weight**, the sum of its coefficients on the points: a point weighs 1, a difference or a plain number 0, `a + b` weighs 2, `(a + b) / 2` and `a + (b - a) / 2` weigh 1, `b - a` weighs 0. The weight decides the kind:
 
 - weight 1 is a point (an **affine combination**: the midpoint, a weighted average);
 - weight 0 is a difference;
 - any other weight has no meaning and is refused, with `#POINT!` for dates and readings alike ([[E20]] pointError).
 
-An expression whose weight is 1 or 0 gives the same answer whichever zero the scale uses, which is why exactly those two
-are allowed. The functions follow from it: an average, a min, a max or a median of points is a point; a spread is a
-difference; a sum of two or more points is refused.
+An expression whose weight is 1 or 0 gives the same answer whichever zero the scale uses, which is why exactly those two are allowed. The functions follow from it: an average, a min, a max or a median of points is a point; a spread is a difference; a sum of two or more points is refused.
 
 ```mermaid
 flowchart LR
@@ -250,18 +237,9 @@ flowchart LR
     w -->|"anything else"| r["refused:<br>#POINT! for both"]
 ```
 
-**Where it is built.** Readings classify a whole formula by weight (`affine_weight`, [[unit-flow#Expression]]), so
-`(a + b) / 2` over two readings is a reading. Dates check each operator alone (`date_op`, [[date-values#Arithmetic]]),
-and a formula the operators refuse is then weighed ([[E19]] datesWeighAsPoints, `by_point_weight`): whole first, then
-each refused piece on its own, so `(d1 + d2) / 2` is a date and `YEAR((d1 + d2) / 2)` its year. The two kinds now answer alike.
+**Where it is built.** Readings classify a whole formula by weight (`affine_weight`, [[unit-flow#Expression]]), so `(a + b) / 2` over two readings is a reading. Dates check each operator alone (`date_op`, [[date-values#Arithmetic]]), and a formula the operators refuse is then weighed ([[E19]] datesWeighAsPoints, `by_point_weight`): whole first, then each refused piece on its own, so `(d1 + d2) / 2` is a date and `YEAR((d1 + d2) / 2)` its year. The two kinds now answer alike.
 
-The mathematical names, for a reader who wants the full theory ([[C139]] mathlibLaws, [[engineering#Laws come from mathlib, by name]]): a
-point kind with its difference kind is a *torsor* (the class AddTorsor, `Mathlib/Algebra/Torsor/Defs.lean`; an affine
-space when the differences can be scaled), point weight 1 is an *affine combination* (`Finset.affineCombination`) and
-weight 0 a *weighted difference* (`Finset.weightedVSub`), both in `Mathlib/LinearAlgebra/AffineSpace/Combination.lean`.
-The two laws behind "exactly those two": weights summing to 1 give a point that doesn't depend on where zero is
-(`Finset.weightedVSubOfPoint_vadd_eq_of_sum_eq_one`), and weights summing to 0 give a difference that doesn't either
-(`Finset.weightedVSubOfPoint_eq_of_sum_eq_zero`), same file. None of these words belong in the app.
+The mathematical names, for a reader who wants the full theory ([[C139]] mathlibLaws, [[engineering#Laws come from mathlib, by name]]): a point kind with its difference kind is a *torsor* (the class AddTorsor, `Mathlib/Algebra/Torsor/Defs.lean`; an affine space when the differences can be scaled), point weight 1 is an *affine combination* (`Finset.affineCombination`) and weight 0 a *weighted difference* (`Finset.weightedVSub`), both in `Mathlib/LinearAlgebra/AffineSpace/Combination.lean`. The two laws behind "exactly those two": weights summing to 1 give a point that doesn't depend on where zero is (`Finset.weightedVSubOfPoint_vadd_eq_of_sum_eq_one`), and weights summing to 0 give a difference that doesn't either (`Finset.weightedVSubOfPoint_eq_of_sum_eq_zero`), same file. None of these words belong in the app.
 
 ## Boundaries and bridges
 

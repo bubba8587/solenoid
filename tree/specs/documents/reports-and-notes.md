@@ -396,7 +396,7 @@ A key is quoted by the same rules as text, so a key YAML would read as anything 
 
 **The Tasks target ticks checklist items.** Set to Tasks, the Write to Obsidian node reads only its `rows`, and each row sets one checklist item's mark in one note. A row needs three columns: `path` (the note), `line` (the item's line in the note's file, a whole number from 1) and `done` (TRUE or FALSE). These are the columns an Unnest node gives from the Vault Folder node's `note-tasks`, so the usual chain is Vault Folder with Tasks ticked, Unnest, whatever decides `done`, then the write. A row missing any of the three is left out of the plan. Auto never picks this target: it is chosen by name.
 
-- **Only the character between the brackets changes** ([[vault-bridge#What every VaultBridgeFx holds to]]; `planTaskMark` and `setTaskMarks`, `noteBody.ts`). `done` TRUE makes the mark `x`, leaving an `x` or `X` already there as it is. `done` FALSE clears an `x` or `X` to a space, and leaves any other mark (`/` in progress, `-` cancelled) alone, so a custom status is never wiped. Every other character of the note, its line endings included, is written back as it was.
+- **Only the character between the brackets changes** ([[vault-bridge#What every VaultBridgeFx holds to]]; `planTaskMark` and `setTaskMarks`, `noteBody.ts`). `done` TRUE makes the mark `x`, leaving an `x` or `X` already there as it is. `done` FALSE clears an `x` or `X` to a space, and leaves any other mark (`/` in progress, `-` canceled) alone, so a custom status is never wiped. Every other character of the note, its line endings included, is written back as it was.
 - **A row is refused when its line is not the item it named.** A line that is no checklist item, is inside a code fence or is past the end of the note is refused with "line N is not a checklist item". When the rows carry a `task` column, the item's text on that line must still read as that text, or the row is refused with "the item at line N has changed": a note edited since it was read is never ticked on the wrong line.
 - **The plan** has a row per task row: `path`, `key` (`line N`), `before` and `after` (the mark with its brackets, filled by Preview) and `action` (`update`, `unchanged`, `refused` with its reason, or `unreadable` for a note that cannot be read).
 - **Run** writes each note once, with every mark its rows update, and reports the items changed, the notes written, and the rows refused or failed. It stamps nothing and adds no completion date. The guards are the Note target's: only Run writes, the node loads disarmed, and the demo vault refuses.
@@ -427,23 +427,9 @@ A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that show
 
 ### The layout
 
-The board is a tree of groups (`dashboardLayout.ts`). A group lays its items side by side (a row) or stacked (a
-column), and is **snapped** or **loose**. Snapped side by side, its items share their top and bottom edges, so they are
-one height, always, and keep their own widths; snapped stacked, they share their left and right edges, so they are one
-width, always, and keep their own heights. Loose, each item sizes on its own, and one nobody sized fills its place, so a
-loose group looks like a snapped one until a person sizes an item (author 2026-12-01: boxes that touch on a side are
-snapped together on that side, and a box can be unsnapped in place and then sized on its own). Groups nest: a box
-snapped to one neighbor and loose beside another is a loose row holding a snapped row and the other box. The board
-itself is a loose column. It replaced rows of columns of stacks, which could not say which neighbors were snapped, and
-before that a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than
-the layout people know from documents and notebooks), so there is no layout field on the card and no layout text
-anywhere.
+The board is a tree of groups (`dashboardLayout.ts`). A group lays its items side by side (a row) or stacked (a column), and is **snapped** or **loose**. Snapped side by side, its items share their top and bottom edges, so they are one height, always, and keep their own widths; snapped stacked, they share their left and right edges, so they are one width, always, and keep their own heights. Loose, each item sizes on its own, and one nobody sized fills its place, so a loose group looks like a snapped one until a person sizes an item (author 2026-12-01: boxes that touch on a side are snapped together on that side, and a box can be unsnapped in place and then sized on its own). Groups nest: a box snapped to one neighbor and loose beside another is a loose row holding a snapped row and the other box. The board itself is a loose column. It replaced rows of columns of stacks, which could not say which neighbors were snapped, and before that a text grammar of equal grid cells (author 2026-12-01: the text and the grid editor were both clumsier than the layout people know from documents and notebooks), so there is no layout field on the card and no layout text anywhere.
 
-It is saved as `board`: the board's group `{dir: "col", items}`, an item a box `{box}` (the input it draws) or a group
-`{dir, snap, items}` (`dir` `row` or `col`, `snap` true when snapped). An item may carry `w` and `h`, read by the group
-it sits in: in a row, `w` is its width as a weight against its neighbors, and `h` its own height in px, held only in a
-loose row (a snapped row's items take the row's); in a column, `h` is its height in px, and `w` its own share of the
-column's width, held only in a loose column (a snapped column's items take the column's).
+It is saved as `board`: the board's group `{dir: "col", items}`, an item a box `{box}` (the input it draws) or a group `{dir, snap, items}` (`dir` `row` or `col`, `snap` true when snapped). An item may carry `w` and `h`, read by the group it sits in: in a row, `w` is its width as a weight against its neighbors, and `h` its own height in px, held only in a loose row (a snapped row's items take the row's); in a column, `h` is its height in px, and `w` its own share of the column's width, held only in a loose column (a snapped column's items take the column's).
 
 ```mermaid
 flowchart LR
@@ -455,15 +441,9 @@ flowchart LR
     commit --> board
 ```
 
-Every change, from the card or the board, is one call to `commitDashboardLayout` and one undo step. The operations
-(`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setHeight`, `setWeights`, `setShare`) return a new layout and never
-change the one they were given. Each ends in `tidy`: an empty group goes; a group of one is its item, which takes the
-group's place and sizes; a group inside one of the same direction and kind joins it, a row's weights scaled to keep
-every width; a size its group doesn't read goes. A save that isn't a layout reads as an empty board, and an item that
-isn't one, a width that isn't positive or a height under the floor (80 px) is dropped (`readBoard`).
+Every change, from the card or the board, is one call to `commitDashboardLayout` and one undo step. The operations (`appendBox`, `removeBox`, `renameBox`, `moveBox`, `setHeight`, `setWeights`, `setShare`) return a new layout and never change the one they were given. Each ends in `tidy`: an empty group goes; a group of one is its item, which takes the group's place and sizes; a group inside one of the same direction and kind joins it, a row's weights scaled to keep every width; a size its group doesn't read goes. A save that isn't a layout reads as an empty board, and an item that isn't one, a width that isn't positive or a height under the floor (80 px) is dropped (`readBoard`).
 
-Tests: `dashboardLayout.test.ts`: reading order, a bad save, tidying, each kind of drop, loosening, whose bottom edge a
-box's is, sizes.
+Tests: `dashboardLayout.test.ts`: reading order, a bad save, tidying, each kind of drop, loosening, whose bottom edge a box's is, sizes.
 
 ### Inputs
 
@@ -477,11 +457,7 @@ Every box is one `trueany` input named exactly as the box is, spaces included, i
 
 `DashboardOverlay.tsx`, with its open state in `dashboardStore.ts`. It covers the canvas between `--chrome-top` and `--chrome-bottom` (on mobile, everything under the accent bar, measured into `--dash-top` since the bar holds the notch inset; the bar keeps its logo and hides its document switcher, which would open under the board), and the canvas under it stops painting while it is open (`useCoversCanvas`, `html.sol-canvas-covered`, [[html-in-canvas#The GPU texture budget]]), a drill-in's included. In dark mode its ground sits 65% of the way from the canvas color to the box surface, so boxes do not stand out as hard as cards on the canvas. The header carries the board's title (and the expanded box's name after it), Refresh All Connections (`refreshAllConnections`, the top bar's command), Edit Layout, and Close. Esc closes, after first closing an open menu, rename, expanded box or edit.
 
-**Heights come from content unless a person sized an item.** Every item sits in a cell that carries its size. An
-unsized item takes its content's height, stretches across a row's height, and, last in a column, fills down to the
-column's bottom, so a group has no holes; a group is as tall as its contents. A sized item keeps its height (at the top
-of a loose row), never under what its contents need. A box held to a set height (sized itself, or stretched to fill a
-sized group) may shrink to the 80 px floor; any other box is at least its kind's least height. A box's kind (`boxKind`) sets its least height: a **tile** (a number, a short text, an error, a KPI card or a gauge) 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) 420 px, scrolling; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the groups and cells dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
+**Heights come from content unless a person sized an item.** Every item sits in a cell that carries its size. An unsized item takes its content's height, stretches across a row's height, and, last in a column, fills down to the column's bottom, so a group has no holes; a group is as tall as its contents. A sized item keeps its height (at the top of a loose row), never under what its contents need. A box held to a set height (sized itself, or stretched to fill a sized group) may shrink to the 80 px floor; any other box is at least its kind's least height. A box's kind (`boxKind`) sets its least height: a **tile** (a number, a short text, an error, a KPI card or a gauge) 150 px, its figure scaled to the box; a **figure** (a chart, a diagram, a picture) 320 px, which it fills; a **stack** of records (a Record in Gallery, Board or List, Cards) 420 px, scrolling; a **bar** (a Controls panel) takes its content's height, since a filter strip is the point; and a **flow** box (a table, a document, long text, a Frame shown as cards) takes its content's height between a tile's 150 px and 480 px, past which it scrolls, so a short one is never smaller than the tiles beside it. A bar or flow box has no size containment unless a person sized it. At 640 px wide or less the groups and cells dissolve (`display: contents`) and the boxes stack in reading order, sized to their content, except that two compact neighbors (a number, a blank, short text of 24 characters or less, or a widget figure: a KPI card or a gauge) share a row, sized to their content, each value scaled by its length to fill the box's width; a lone compact box keeps its row; the gaps and the box padding tighten; a box holding a chart other than a KPI card is at least 300 px high. A document, table or cards box grows with its content up to 480 px (or 65% of the screen), so one that still scrolls inside has room for a thumb, and a diagram stops at 360 px high. The arranging handles are hidden. A box scrolled to its end hands the rest of the scroll to the board: a new wheel turn or swipe does so by itself, and a swipe already under way does through `installTouchScrollChain` (`touchScrollChain.ts`), since the browser keeps a swipe on the scroller it began in.
 
 ### A box
 
@@ -538,41 +514,18 @@ A ⋯ menu on each label, shown on hover (always on a touch screen), rendered ou
 
 The board is arranged where it is read, live: every box keeps drawing its value while it moves (`DashboardEditing.tsx`).
 
-- **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up once
-  the pointer has moved 6 px, so a click moves nothing; a chip with its name follows the pointer and the box dims. Where
-  it lands (`dropAt`), an accent bar marking the place:
-  - **Beside a box** (that box's outer fifths): snapped beside it. In a snapped row it joins the row, taking half the
-    box's width; otherwise the two become a snapped row in the box's place, taking its size, so the moved box takes the
-    other's height.
+- **Moving a box.** A grip at the left of each label (shown on hover, always on a touch screen) picks the box up once the pointer has moved 6 px, so a click moves nothing; a chip with its name follows the pointer and the box dims. Where it lands (`dropAt`), an accent bar marking the place:
+  - **Beside a box** (that box's outer fifths): snapped beside it. In a snapped row it joins the row, taking half the box's width; otherwise the two become a snapped row in the box's place, taking its size, so the moved box takes the other's height.
   - **Above or below a box** (its upper or lower half): snapped into a column with it, the same way: one width.
-  - **On the board** (an item of the board's top or bottom edge, 14 px into it, or the gap beyond, so a new place
-    needn't be aimed at the thin gap): loose there, full width.
-  - **Over its own place**, carried 24 px or more from where it was picked up, a snapped box is **loosened** where it
-    is, an outline marking it: it leaves its group, the boxes before and after it staying snapped to each other (at the
-    height they shared), and lets go of the size it shared, so it fills its place until sized. Carried on to a
-    neighbor's side, it snaps to that neighbor instead.
+  - **On the board** (an item of the board's top or bottom edge, 14 px into it, or the gap beyond, so a new place needn't be aimed at the thin gap): loose there, full width.
+  - **Over its own place**, carried 24 px or more from where it was picked up, a snapped box is **loosened** where it is, an outline marking it: it leaves its group, the boxes before and after it staying snapped to each other (at the height they shared), and lets go of the size it shared, so it fills its place until sized. Carried on to a neighbor's side, it snaps to that neighbor instead.
 
-  Letting go commits; Escape or a cancelled pointer drops the move.
-- **Widths.** The gap after each item of a row but the last is a handle: dragging it shares the width of that item and
-  the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px. An item of a loose
-  column (the board's included) has a handle on its right edge setting its own share of the column's width, snapping to
-  twelfths; a double-click lets it fill again.
-- **Heights.** A box's bottom edge is a handle. It sets the height of whatever that edge belongs to (`heightOwner`): a
-  box snapped beside others ends on its row's bottom, and a column's last box, unsized, on its column's bottom when a row
-  stretches the column or the column is sized, so the drag sizes that row or column and every box ending on that line
-  moves with it, all their edges lit; otherwise it sizes the box. Never under 80 px; a double-click clears it.
-- **The lock.** A lock in the board's header (saved as `boardLocked`) hides every handle, for a board that is read
-  rather than arranged. Arranging is off while one box is shown alone, and on a phone, where the boxes stack.
+  Letting go commits; Escape or a canceled pointer drops the move.
+- **Widths.** The gap after each item of a row but the last is a handle: dragging it shares the width of that item and the next, never under 120 px each, the boundary snapping to a twelfth of the row within 10 px. An item of a loose column (the board's included) has a handle on its right edge setting its own share of the column's width, snapping to twelfths; a double-click lets it fill again.
+- **Heights.** A box's bottom edge is a handle. It sets the height of whatever that edge belongs to (`heightOwner`): a box snapped beside others ends on its row's bottom, and a column's last box, unsized, on its column's bottom when a row stretches the column or the column is sized, so the drag sizes that row or column and every box ending on that line moves with it, all their edges lit; otherwise it sizes the box. Never under 80 px; a double-click clears it.
+- **The lock.** A lock in the board's header (saved as `boardLocked`) hides every handle, for a board that is read rather than arranged. Arranging is off while one box is shown alone, and on a phone, where the boxes stack.
 
-Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it
-changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag
-scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll, and only the
-way the pointer has gone since the drag began, so a handle that starts near an edge (the lowest box's bottom) doesn't
-set it scrolling. A height drag holds the board's scroll height while it lasts (a hidden spacer), so a box shrinking at
-the end of a board scrolled to its end doesn't shorten it, pull the scroll back and slide under a still pointer; held
-past the bottom, it makes room as it goes and the box grows with the scroll. While one is
-under way the page holds its cursor and no handle lights on hover: only the edges a height drag moves stay lit, and a
-box being carried shows no handles, since it can't be resized mid-move.
+Each change shows as a draft while the pointer is down and lands as one commit and one undo step when it lets go, if it changed the layout: a box dropped back where it was, or a click on a grip or an edge, leaves no undo step. Every drag scrolls the board smoothly near its top or bottom edge, faster the nearer, the drag following the scroll, and only the way the pointer has gone since the drag began, so a handle that starts near an edge (the lowest box's bottom) doesn't set it scrolling. A height drag holds the board's scroll height while it lasts (a hidden spacer), so a box shrinking at the end of a board scrolled to its end doesn't shorten it, pull the scroll back and slide under a still pointer; held past the bottom, it makes room as it goes and the box grows with the scroll. While one is under way the page holds its cursor and no handle lights on hover: only the edges a height drag moves stay lit, and a box being carried shows no handles, since it can't be resized mid-move.
 
 ### Undo
 
@@ -584,16 +537,9 @@ Each change on the board is one undo step. Layout changes are recorded when the 
 
 ## HTML pages
 
-An **HTML Page** (`HtmlPageNode`, `nodes/htmlPage.ts`) is a page a person designs in HTML and CSS, filled from the graph
-and shown full screen as a Dashboard is. It is a sink, as a Dashboard is: no outputs, its card ending on a Page chip
-that opens it. What it shares with the Report: Knap ([[C68]] knapIsTheDocumentSyntax) and its variable inputs; with the
-Dashboard: its board's chrome and its boxes.
+An **HTML Page** (`HtmlPageNode`, `nodes/htmlPage.ts`) is a page a person designs in HTML and CSS, filled from the graph and shown full screen as a Dashboard is. It is a sink, as a Dashboard is: no outputs, its card ending on a Page chip that opens it. What it shares with the Report: Knap ([[C68]] knapIsTheDocumentSyntax) and its variable inputs; with the Dashboard: its board's chrome and its boxes.
 
-**What it is for** (the author, 2026-11-18): the page is only the last layer. The usual way an agent makes a report is a
-pipeline from source data to an HTML wrapper, in a script nobody audits; here the agent builds that pipeline in the
-graph, where every step (an import, a filter, a join, a chart) is a card a person can see and change directly, and the
-page only lays out what the graph already answered. So a page keeps no logic a card could hold: it formats, loops and
-places, and the numbers, filters and figures stay on the canvas.
+**What it is for** (the author, 2026-11-18): the page is only the last layer. The usual way an agent makes a report is a pipeline from source data to an HTML wrapper, in a script nobody audits; here the agent builds that pipeline in the graph, where every step (an import, a filter, a join, a chart) is a card a person can see and change directly, and the page only lays out what the graph already answered. So a page keeps no logic a card could hold: it formats, loops and places, and the numbers, filters and figures stay on the canvas.
 
 ```mermaid
 flowchart LR
@@ -606,119 +552,29 @@ flowchart LR
     css --> view
 ```
 
-**Files.** It persists `label`, `fileName` (the page's `.html`), `styleFile` (its `.css`, optional), `sideVars` and
-`collapsed`. Both files are named relative to the data folder (Settings ▸ Data), as Local File's are, and read through
-the same file bridge: the desktop app's folder, the headless runner's, or on the web the demo vault, whose `.html` and
-`.css` files the build bundles (`demoVaultData.ts`). The card picks each with the data folder's file picker, which lists
-only that kind. The files are read once per name, folder and Refresh (the window coming back into focus while the page is open, or Refresh All
-Connections), not every compute. A file that can't be read is `#REF!` naming it; the inputs stay. On the desktop a card with no
-page offers **New page**: it writes a starter `.html` and `.css` (`STARTER_HTML`, `STARTER_CSS`) under the data folder's
-`pages/` at the first free name (`starterName`: `page`, `page-2`…), never over a file that's there, and picks both. The
-starter shows each kind of tag (a value, a filtered value, a figure, a loop), so the card has an input of each at once.
+**Files.** It persists `label`, `fileName` (the page's `.html`), `styleFile` (its `.css`, optional), `sideVars` and `collapsed`. Both files are named relative to the data folder (Settings ▸ Data), as Local File's are, and read through the same file bridge: the desktop app's folder, the headless runner's, or on the web the demo vault, whose `.html` and `.css` files the build bundles (`demoVaultData.ts`). The card picks each with the data folder's file picker, which lists only that kind. The files are read once per name, folder and Refresh (the window coming back into focus while the page is open, or Refresh All Connections), not every compute. A file that can't be read is `#REF!` naming it; the inputs stay. On the desktop a card with no page offers **New page**: it writes a starter `.html` and `.css` (`STARTER_HTML`, `STARTER_CSS`) under the data folder's `pages/` at the first free name (`starterName`: `page`, `page-2`…), never over a file that's there, and picks both. The starter shows each kind of tag (a value, a filtered value, a figure, a loop), so the card has an input of each at once.
 
-**The page.** A whole document gives its `<body>` and every `<style>` block in it; a fragment is its own body. Scripts,
-event handlers and anything else the note sanitizer refuses never reach the screen ([[#What is sanitized, and where]]),
-so a page can't run code: it is a document, not an app.
+**The page.** A whole document gives its `<body>` and every `<style>` block in it; a fragment is its own body. Scripts, event handlers and anything else the note sanitizer refuses never reach the screen ([[#What is sanitized, and where]]), so a page can't run code: it is a document, not an app.
 
-**Inputs.** Every root variable of the body's Knap is one `trueany` input named as the page spells it, in first-use
-order; departing inputs lose their cables first ([[input-cable-pruning#The ordering rule]]), and `sideVars` keeps the
-names so a saved cable finds its socket before the files are read. `HtmlPageNode` is in the graph core's `SEES_ERRORS`,
-so an error reaches its slot as a value.
+**Inputs.** Every root variable of the body's Knap is one `trueany` input named as the page spells it, in first-use order; departing inputs lose their cables first ([[input-cable-pruning#The ordering rule]]), and `sideVars` keeps the names so a saved cable finds its socket before the files are read. `HtmlPageNode` is in the graph core's `SEES_ERRORS`, so an error reaches its slot as a value.
 
-**The render.** A bare `{{ name }}` on a wired input becomes a slot (`embedBareVariables`, then `slotsFor`: a
-`<span data-sol-ref="name">`), drawn on screen by the shared renderer (`InlineRefValue`) in the input's format, so a
-Format Controller formats it here as in a Report. One inside a tag's attributes (`style="width: {{ pct }}%"`), where no
-value can draw, prints as text instead (`attributeSlotsAsText`), escaped. Every other tag prints through Knap, with what it prints escaped as
-HTML after its own filters (`renderKnapHtml` appends an escape filter to each tag's chain), so `{{ title | upper }}` of
-`Q<3` reads `Q<3`, never markup, and `{% for r in sales %}{{ r.Region }}{% endfor %}` loops over a Frame's rows. A tag
-naming an input left unwired stays as written, so the page shows what it still needs. A Knap error is `#SYNTAX!` with its
-lines.
+**The render.** A bare `{{ name }}` on a wired input becomes a slot (`embedBareVariables`, then `slotsFor`: a `<span data-sol-ref="name">`), drawn on screen by the shared renderer (`InlineRefValue`) in the input's format, so a Format Controller formats it here as in a Report. One inside a tag's attributes (`style="width: {{ pct }}%"`), where no value can draw, prints as text instead (`attributeSlotsAsText`), escaped. Every other tag prints through Knap, with what it prints escaped as HTML after its own filters (`renderKnapHtml` appends an escape filter to each tag's chain), so `{{ title | upper }}` of `Q<3` reads `Q<3`, never markup, and `{% for r in sales %}{{ r.Region }}{% endfor %}` loops over a Frame's rows. A tag naming an input left unwired stays as written, so the page shows what it still needs. A Knap error is `#SYNTAX!` with its lines.
 
-**The stylesheet.** The style blocks and the CSS file are one stylesheet, scoped to the page (`scopeCss`): every rule's
-selectors under `.sol-htmlpage__doc`, `html`, `body` and `:root` naming the page itself, rules in `@media`, `@supports`,
-`@container` and `@layer` scoped the same, `@keyframes` and `@font-face` left as they are. So a page styles nothing else
-on screen, and the app's look reaches the page only where the page leaves it unset. Nothing in it fetches: `@import`
-goes, and so does every `url()` that isn't an inline image or font (it reads `none`). A selector list splits only on its own commas (`:is(h1, h2)`, `[title="a,b"]` stay whole); a statement
-(`@charset`, `@layer a, b;`) ends at its semicolon, so the rule after it is still scoped; and every at-rule that holds
-rules, known or not (`@media`, `@scope`, `@starting-style`…), has them scoped, only the ones that hold declarations
-(`@font-face`, `@keyframes`, `@page`, `@property`…) passing through as written. The page's scroller is its own stacking
-context, so a page's z-index never covers the way back. A `<form>` is dropped by the sanitizer (its fields stay), since
-submitting one would move the app's own page; that holds for Notes and Reports too.
+**The stylesheet.** The style blocks and the CSS file are one stylesheet, scoped to the page (`scopeCss`): every rule's selectors under `.sol-htmlpage__doc`, `html`, `body` and `:root` naming the page itself, rules in `@media`, `@supports`, `@container` and `@layer` scoped the same, `@keyframes` and `@font-face` left as they are. So a page styles nothing else on screen, and the app's look reaches the page only where the page leaves it unset. Nothing in it fetches: `@import` goes, and so does every `url()` that isn't an inline image or font (it reads `none`). A selector list splits only on its own commas (`:is(h1, h2)`, `[title="a,b"]` stay whole); a statement (`@charset`, `@layer a, b;`) ends at its semicolon, so the rule after it is still scoped; and every at-rule that holds rules, known or not (`@media`, `@scope`, `@starting-style`…), has them scoped, only the ones that hold declarations (`@font-face`, `@keyframes`, `@page`, `@property`…) passing through as written. The page's scroller is its own stacking context, so a page's z-index never covers the way back. A `<form>` is dropped by the sanitizer (its fields stay), since submitting one would move the app's own page; that holds for Notes and Reports too.
 
-**Pictures and fonts from the data folder.** A page names its own files as a web page would: `<img src="images/logo.svg">`,
-`style="background: url(images/grain.png)"`, `@font-face { src: url(fonts/Fraunces.woff2) }`. A path is relative to the
-file it's written in (`localAssetPath`; a leading `/` starts at the data folder), and the card reads each file and puts it
-inline as a `data:` URI (`assetRefs`, `withAssets`), so the page still fetches nothing and the sanitizer stays as it is.
-The stylesheet's files resolve when it is read; the page's after its Knap render, so a path that comes from the data
-(`<img src="{{ p.Photo }}">` over a Photo column of `photos/ada.png`) draws too. Only pictures (png, jpg, gif, webp,
-avif, svg) and fonts (woff2, woff, ttf, otf) are read (`ASSET_TYPES`), only inside the data folder (a `..` that climbs out
-names nothing), at most 8 MB each (`MAX_ASSET_BYTES`). In the page's HTML only a tag names a file: a `src` or `url()`
-shown as text (`<code>&lt;img src="a.png"&gt;</code>`) stays as written. Each file is read once a Refresh, with the page. A file the card
-can't read stays as written and is named on the card ("pages/img/gone.png isn't in the data folder"); the page still
-draws. The demo vault's pictures and fonts ship in the web build beside its workbooks (`DEMO_VAULT_BINARY`), so the
-examples show on the web.
+**Pictures and fonts from the data folder.** A page names its own files as a web page would: `<img src="images/logo.svg">`, `style="background: url(images/grain.png)"`, `@font-face { src: url(fonts/Fraunces.woff2) }`. A path is relative to the file it's written in (`localAssetPath`; a leading `/` starts at the data folder), and the card reads each file and puts it inline as a `data:` URI (`assetRefs`, `withAssets`), so the page still fetches nothing and the sanitizer stays as it is. The stylesheet's files resolve when it is read; the page's after its Knap render, so a path that comes from the data (`<img src="{{ p.Photo }}">` over a Photo column of `photos/ada.png`) draws too. Only pictures (png, jpg, gif, webp, avif, svg) and fonts (woff2, woff, ttf, otf) are read (`ASSET_TYPES`), only inside the data folder (a `..` that climbs out names nothing), at most 8 MB each (`MAX_ASSET_BYTES`). In the page's HTML only a tag names a file: a `src` or `url()` shown as text (`<code>&lt;img src="a.png"&gt;</code>`) stays as written. Each file is read once a Refresh, with the page. A file the card can't read stays as written and is named on the card ("pages/img/gone.png isn't in the data folder"); the page still draws. The demo vault's pictures and fonts ship in the web build beside its workbooks (`DEMO_VAULT_BINARY`), so the examples show on the web.
 
-**On screen** (`HtmlPageOverlay.tsx`, open state in `htmlPageStore.ts`): the page has the whole window, none of the
-app's chrome (menu, toolbar, status bar, a header) over it, the canvas under it not painting (`useCoversCanvas`). The one
-control is a way back: a button in the top-left corner with the Solenoid mark (`sol-htmlpage__back`), neutral in the
-app's light or dark whatever the page's colors, clear of a phone's notch. It hides while the page scrolls down and
-returns on a scroll up, at the top, on a pointer near it or on keyboard focus; it and Esc close the page. **Back**
-(the browser's, or Android's gesture, `androidBack.ts`) steps one page at a time: a page a link opened returns to the page
-that linked it, the first page to the canvas, never out of the app. The store (`htmlPageStore.ts`) keeps the trail and
-pushes a history entry for each page opened, so a browser's Back pops it; a close unwinds the entries it pushed. A page
-never pans sideways as a whole (the scroller's `overflow-x` is hidden); a wide thing that should scroll, a code sample
-or a big table, scrolls in its own box. The files are
-read again when the app's window comes back into focus, so an edit made in another editor shows on return. The page's
-doc pads its top clear of the button. The keyboard reads the page while it's open: its scroller takes focus on open, so arrows,
-space and Page Down scroll it and the canvas's shortcuts can't act on the cards behind; a close gives focus back to
-where it was. The page is sanitized (`sanitizeNoteHtml`, with the document's network gate) and set imperatively, as a
-Report's preview is, with each slot's value portalled in. A number, text, a date, a list or an error draws inline in
-the page's text. A **figure** (a chart, a Frame, a Cube, a diagram, a picture, an SVG or a document) draws as a Dashboard
-box (`dashboard-box`): its name as the label, its value `rich` and `fill`. A chart, diagram or picture's box is 320 px
-high and fills it; a table, cube, document or Controls panel keeps its own height up to 480 px and scrolls. A table, cube or matrix
-shows without its size chip (`[6×2 Frame]`): on a page it is content, not a value to open; a Dashboard and a Report keep it. A page sizes or hides a box
-by its slot (`[data-sol-ref="sales"] .dashboard-box { height: 200px }`), its rule scoped like the rest. A value in the
-page's text takes the page's font and ink, an error keeping its red.
+**On screen** (`HtmlPageOverlay.tsx`, open state in `htmlPageStore.ts`): the page has the whole window, none of the app's chrome (menu, toolbar, status bar, a header) over it, the canvas under it not painting (`useCoversCanvas`). The one control is a way back: a button in the top-left corner with the Solenoid mark (`sol-htmlpage__back`), neutral in the app's light or dark whatever the page's colors, clear of a phone's notch. It hides while the page scrolls down and returns on a scroll up, at the top, on a pointer near it or on keyboard focus; it and Esc close the page. **Back** (the browser's, or Android's gesture, `androidBack.ts`) steps one page at a time: a page a link opened returns to the page that linked it, the first page to the canvas, never out of the app. The store (`htmlPageStore.ts`) keeps the trail and pushes a history entry for each page opened, so a browser's Back pops it; a close unwinds the entries it pushed. A page never pans sideways as a whole (the scroller's `overflow-x` is hidden); a wide thing that should scroll, a code sample or a big table, scrolls in its own box. The files are read again when the app's window comes back into focus, so an edit made in another editor shows on return. The page's doc pads its top clear of the button. The keyboard reads the page while it's open: its scroller takes focus on open, so arrows, space and Page Down scroll it and the canvas's shortcuts can't act on the cards behind; a close gives focus back to where it was. The page is sanitized (`sanitizeNoteHtml`, with the document's network gate) and set imperatively, as a Report's preview is, with each slot's value portalled in. A number, text, a date, a list or an error draws inline in the page's text. A **figure** (a chart, a Frame, a Cube, a diagram, a picture, an SVG or a document) draws as a Dashboard box (`dashboard-box`): its name as the label, its value `rich` and `fill`. A chart, diagram or picture's box is 320 px high and fills it; a table, cube, document or Controls panel keeps its own height up to 480 px and scrolls. A table, cube or matrix shows without its size chip (`[6×2 Frame]`): on a page it is content, not a value to open; a Dashboard and a Report keep it. A page sizes or hides a box by its slot (`[data-sol-ref="sales"] .dashboard-box { height: 200px }`), its rule scoped like the rest. A value in the page's text takes the page's font and ink, an error keeping its red.
 
-**The page's palette and type.** The app's colors and faces are CSS variables, so a page that sets them (`:root {
---surface: #fff; --text: #1f2430; --border: #e7e1d6; --font-sans: Georgia, serif }`, scoped to the page like every rule)
-dresses its boxes, tables and charts in its own palette and type; a page that doesn't gets the app's, light or dark. A
-figure reads its styling from where it draws, not from the app's root: each slot is the figure's scope (`FigureScope`,
-`chartCore.ts`), so an SVG chart's axis, grid and series colors (`--text-dim`, `--border-strong`, `--chart-1` to
-`--chart-12` over the palette's series colors; a one-series chart takes `--chart-1`), the US Map's land, borders and ink (`--surface-raised`, `--border-strong`,
-`--text-dim`), a Waterfall's or Candlestick's rise, fall and total (`--chart-up`, `--chart-down`, `--chart-neutral`, unset
-in the app, so the palette's green, vermilion and blue), a Gauge's track (`--gauge-track`) and a canvas chart's face (read from its own canvas) follow the page, or one
-box's own rule (`[data-sol-ref="trend"] { --chart-1: #c2410c }`). `--chart-font-scale` multiplies a chart's text over its
-Format Controller's scale. A page's `@media (prefers-color-scheme: …)` follows the app's light or dark, not the system's
-(its rules scoped under `:where(html[data-theme="…"])`, no extra specificity), so a page can carry both themes. A page's raised surface (a chart's tooltip, a map's land) follows its own ground and ink when it sets those two but not
-`--surface-raised` (`HtmlPageOverlay.css`, at no specificity), so a light page in the dark app never pairs its dark ink
-with the app's dark tooltip. Outside a page nothing sets a scope, so every other surface reads the app's as before.
+**The page's palette and type.** The app's colors and faces are CSS variables, so a page that sets them (`:root { --surface: #fff; --text: #1f2430; --border: #e7e1d6; --font-sans: Georgia, serif }`, scoped to the page like every rule) dresses its boxes, tables and charts in its own palette and type; a page that doesn't gets the app's, light or dark. A figure reads its styling from where it draws, not from the app's root: each slot is the figure's scope (`FigureScope`, `chartCore.ts`), so an SVG chart's axis, grid and series colors (`--text-dim`, `--border-strong`, `--chart-1` to `--chart-12` over the palette's series colors; a one-series chart takes `--chart-1`), the US Map's land, borders and ink (`--surface-raised`, `--border-strong`, `--text-dim`), a Waterfall's or Candlestick's rise, fall and total (`--chart-up`, `--chart-down`, `--chart-neutral`, unset in the app, so the palette's green, vermilion and blue), a Gauge's track (`--gauge-track`) and a canvas chart's face (read from its own canvas) follow the page, or one box's own rule (`[data-sol-ref="trend"] { --chart-1: #c2410c }`). `--chart-font-scale` multiplies a chart's text over its Format Controller's scale. A page's `@media (prefers-color-scheme: …)` follows the app's light or dark, not the system's (its rules scoped under `:where(html[data-theme="…"])`, no extra specificity), so a page can carry both themes. A page's raised surface (a chart's tooltip, a map's land) follows its own ground and ink when it sets those two but not `--surface-raised` (`HtmlPageOverlay.css`, at no specificity), so a light page in the dark app never pairs its dark ink with the app's dark tooltip. Outside a page nothing sets a scope, so every other surface reads the app's as before.
 
-**Names a page styles.** A figure's box is `.sol-box`, its name bar `.sol-box__label`, its value `.sol-box__value` and a
-figure's own title `.sol-box__title`, so a page that heads a figure itself hides the label and title
-(`.sol-box__label, .sol-box__title { display: none }`). These names stay; the app's own classes beside them may change.
+**Names a page styles.** A figure's box is `.sol-box`, its name bar `.sol-box__label`, its value `.sol-box__value` and a figure's own title `.sol-box__title`, so a page that heads a figure itself hides the label and title (`.sol-box__label, .sol-box__title { display: none }`). These names stay; the app's own classes beside them may change.
 
-**Print.** While a page is open, Print (Ctrl+P or ⌘P, which the page answers itself since the desktop webview has no
-shortcut, or the browser's menu) prints the page alone (`sol-printing-page` on the root for the dialog, an `@media
-print` block in `HtmlPageOverlay.css`): the app and the back button hidden, the page across as many sheets as it needs
-with its backgrounds kept (`print-color-adjust: exact`), and a box never split between sheets. A page's own `@media
-print` rules apply too. Saving as PDF is the print dialog's.
+**Print.** While a page is open, Print (Ctrl+P or ⌘P, which the page answers itself since the desktop webview has no shortcut, or the browser's menu) prints the page alone (`sol-printing-page` on the root for the dialog, an `@media print` block in `HtmlPageOverlay.css`): the app and the back button hidden, the page across as many sheets as it needs with its backgrounds kept (`print-color-adjust: exact`), and a box never split between sheets. A page's own `@media print` rules apply too. Saving as PDF is the print dialog's.
 
-**Links.** A link goes where `pageLink` says, and the app's own address never changes. A link to an id in the page
-(`<a href="#chairs">`) scrolls the page to it, smoothly. A link to another `.html` in the data folder, relative to the
-page's file (`team.html`, `../q3.html#east`), opens the HTML Page in the same graph that shows that file, at the id it names;
-when none does, a notice says so. An `http(s):` or `mailto:` link opens outside the app (`openExternal`). Anything else
-(another scheme, a path out of the data folder, a file that isn't a page) does nothing. So a graph's pages make a
-site: the showcase's Contents page links the rest, each under a cover, a picture of the page's top
-(`pages/images/thumbs/`). The covers are screenshots: after a page changes, `node scripts/page-covers.mjs [seed]
-[page…]` opens each page with its group's cards in the running app and writes them again. A section a link names carries the `id` (`<section id="{{ c | lower }}">`, Knap fills it). On a phone a page's own `@media` rules answer the screen's width.
+**Links.** A link goes where `pageLink` says, and the app's own address never changes. A link to an id in the page (`<a href="#chairs">`) scrolls the page to it, smoothly. A link to another `.html` in the data folder, relative to the page's file (`team.html`, `../q3.html#east`), opens the HTML Page in the same graph that shows that file, at the id it names; when none does, a notice says so. An `http(s):` or `mailto:` link opens outside the app (`openExternal`). Anything else (another scheme, a path out of the data folder, a file that isn't a page) does nothing. So a graph's pages make a site: the showcase's Contents page links the rest, each under a cover, a picture of the page's top (`pages/images/thumbs/`). The covers are screenshots: after a page changes, `node scripts/page-covers.mjs [seed] [page…]` opens each page with its group's cards in the running app and writes them again. A section a link names carries the `id` (`<section id="{{ c | lower }}">`, Knap fills it). On a phone a page's own `@media` rules answer the screen's width.
 
-Tests: `tests/graph/nodes/htmlPage.test.ts`: the CSS scoped (page selectors, lists, `@media`, `@keyframes` left alone) and
-kept from fetching; a document split into its body and styles; a bare tag's slot; the card's inputs in first-use order;
-a render over its inputs (a slot per bare tag, a filtered tag escaped, a loop over a Frame's rows); an unwired tag left as
-written; a missing file named; the save round-trip with its sockets; a local file's path (relative, from the root, none
-that climbs out or has a scheme or another kind), found in a src and a url() and put inline, a path from the data drawn,
-a missing picture named on the card; a quoted inline font kept while a quoted web url() goes. The demo pages render in the HTML Showcase example.
+Tests: `tests/graph/nodes/htmlPage.test.ts`: the CSS scoped (page selectors, lists, `@media`, `@keyframes` left alone) and kept from fetching; a document split into its body and styles; a bare tag's slot; the card's inputs in first-use order; a render over its inputs (a slot per bare tag, a filtered tag escaped, a loop over a Frame's rows); an unwired tag left as written; a missing file named; the save round-trip with its sockets; a local file's path (relative, from the root, none that climbs out or has a scheme or another kind), found in a src and a url() and put inline, a path from the data drawn, a missing picture named on the card; a quoted inline font kept while a quoted web url() goes. The demo pages render in the HTML Showcase example.
 
 ## What is sanitized, and where
 

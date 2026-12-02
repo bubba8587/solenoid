@@ -77,7 +77,7 @@ Code: `graphEditor.ts`, `graphModel.ts`, `model.rs`.
   - `new GraphConnection(...)` fails when the source output or target input is missing, as rete's did; the editor itself doesn't check.
 - **Signals come from the core's scope.** `addPipe(pipe)` adds a pipe to the editor's netcore-rs scope, after every pipe already there; the engine sits where `use(engine)` was called.
   - **What a pipe hears.** The core calls each pipe with `{ type, data }`, `data` being the node's or cable's JavaScript object, for `nodecreate`, `nodecreated`, `noderemove`, `noderemoved`, `connectioncreate`, `connectioncreated`, `connectionremove`, `connectionremoved`, `clear`, `clearcancelled` and `cleared`, in rete's order. `clear` removes every cable, then every node, one signal each.
-  - **What a pipe returns.** Each pipe gets a fresh `{ type, data }`: what a pipe returns is never passed on, only whether it returned something. Returning anything goes on. Returning nothing (`undefined` or `null`) stops the chain, which on a present-tense signal cancels the change: the edit answers `false`, and a cancelled `clear` signals `clearcancelled`.
+  - **What a pipe returns.** Each pipe gets a fresh `{ type, data }`: what a pipe returns is never passed on, only whether it returned something. Returning anything goes on. Returning nothing (`undefined` or `null`) stops the chain, which on a present-tense signal cancels the change: the edit answers `false`, and a canceled `clear` signals `clearcancelled`.
   - **A pipe that throws** stops the chain, and the edit rejects with what it threw.
   - **Pipes are synchronous.**
   - **The handle's own pipe is the first**, so `getNode(id)` answers in a `nodecreated` pipe and not in a `nodecreate` one, as rete's did.
@@ -103,7 +103,7 @@ flowchart LR
 
 Tests:
 
-- `graphEditor.test.ts`: the signal order (`clear` removing cables before nodes), `getNode` in a `nodecreated` pipe and not a `nodecreate` one, a cancelling pipe and a cancelled `clear`, a throwing pipe, a removed pipe, rete's error messages, each node's ports in the core in key order through every port change, and a fresh copy of each list.
+- `graphEditor.test.ts`: the signal order (`clear` removing cables before nodes), `getNode` in a `nodecreated` pipe and not a `nodecreate` one, a canceling pipe and a canceled `clear`, a throwing pipe, a removed pipe, rete's error messages, each node's ports in the core in key order through every port change, and a fresh copy of each list.
 - `graphEditorDispose.test.ts`: a dropped editor's graph is freed only with `dispose` (held to the garbage collector), the fields go back to their nodes and a core is built again when used, and a composite leaving its editor frees its own.
 - `model.rs` (solenoid-graph): the same signals, cancels, throws, removed pipes, error messages and port order, natively.
 
@@ -131,7 +131,7 @@ Code: `dataflowEngine.ts`, `wasm.rs`.
 - **The cache** is not exposed.
   - `seed(id, outputs)` gives a node a result without running it (loop seeding, a composite's simulation state).
   - `forget(id)` clears one node's entry, and `reset()` clears all.
-  - A removed node's entry goes with it, cancelled if still running (rete kept it until the next full reset).
+  - A removed node's entry goes with it, canceled if still running (rete kept it until the next full reset).
   - The first core on a thread spawns netcore's `background()` on the page's event loop, so a run nobody awaits any more (a sibling of a pass that stopped early) finishes as a promise would, not at the next call in.
 - **Where netcore-rs differs from rete-engine** is netcore-rs's `tree/specs/port.md`. The one difference a node could see: a cable whose source returned no value under its output key adds nothing to the input's list, where rete-engine added `undefined`.
 
@@ -151,7 +151,7 @@ The engine answers the walks over its editor's graph and runs the pass; `graphCo
 | `loopMembers()` | Self-cabled nodes in cable order, then each strongly connected component of two or more, as an iterative Tarjan walk closes it. A cable to a node not in the editor is ignored, and a cable into a Delayed Pass card's `In` is no edge ([[compute-pass#Delayed Pass]]). |
 | `downstreamClosure(id)` | `id` and every node its cables reach, breadth first, each once. |
 | `invalidate(id, keepCaches)` | With a node: clears its cone's caches and returns the cone. Without one: `reset()` unless `keepCaches`, and `null`. |
-| `fetchAll(onNode?, stopOnCancel)` | Fetches every node in the editor's order, skipping one removed mid-pass; a cancelled fetch records `null`, or with `stopOnCancel` ends the pass with `null`; any other rejection rejects the pass. |
+| `fetchAll(onNode?, stopOnCancel)` | Fetches every node in the editor's order, skipping one removed mid-pass; a canceled fetch records `null`, or with `stopOnCancel` ends the pass with `null`; any other rejection rejects the pass. |
 | `seedLoops(message?)` | The loop members, each seeded with `#CIRC!` on every output and its card's cached fields ([[compute-pass]] § The model pass). |
 | `computeAll(id?)` | The model pass: `invalidate(id, false)`, `seedLoops()`, `fetchAll()`. |
 | `pass(changed?, renderOnly?, topology)` | The app's pass body ([[compute-pass]] § The pass body), described step by step below. |
@@ -164,9 +164,9 @@ The engine answers the walks over its editor's graph and runs the pass; `graphCo
 3. The editor's cached loop set is read (a value edit's targeted pass reuses it), and the loops are seeded.
 4. `fetchAll`, with stop on cancel.
 5. Each node's outputs are landed in the core (`landed(id, key)` reads one) and compared with what it landed before.
-6. The answer is the nodes to re-render, in the editor's order (`render_set`), or `null` when a reset cancelled the pass.
+6. The answer is the nodes to re-render, in the editor's order (`render_set`), or `null` when a reset canceled the pass.
 
-Tests: `pass.rs` (solenoid-graph): the loop finder (self-loops then each cycle, a cycle through a Delayed Pass card being no loop, nothing on a DAG, a 50,000-node ring), the breadth-first closure through cycles, `invalidate` clearing only what a change reaches, `fetchAll`'s order and its cancelled nodes, and a seeded loop returning its seed.
+Tests: `pass.rs` (solenoid-graph): the loop finder (self-loops then each cycle, a cycle through a Delayed Pass card being no loop, nothing on a DAG, a 50,000-node ring), the breadth-first closure through cycles, `invalidate` clearing only what a change reaches, `fetchAll`'s order and its canceled nodes, and a seeded loop returning its seed.
 
 ## The input boundary
 
@@ -357,7 +357,7 @@ The rest of `src/graph/`'s non-component TypeScript, by group (lines as of 2026-
 | Cable geometry | stays: `cablePaths`, `cableShape`, `ribbonCable`, `drawnCables`, `drawnCablePath`. Drawing math with no core twin | about 1,400 |
 | Values and annotations | moved: the unit catalog, the dimension labels and the FC's tagging rule (`fc_unit_to_unit`, `format_dim`, `tag_fc_unit`; `dimension.ts` and `unitBridge.ts` read them, frozen in `fixtures/core/unit-catalog.json.gz`, `dim-labels.json.gz`, `fc-tag.json.gz`). Moved too: the date style patterns, through the core's formatter. Stays: the value shape and its cheap checks (`dimEqual`, `displayMagnitudeOf`), which run while drawing, and `frame`'s builders for the frames the app makes itself, whose text readings are already the core's ([[C58]] tableInputRawText); `formatModel`, `numberSpec` | about 1,800 |
 | Catalog and search | stays: `catalogSearch`, `fuzzy`, `nodeOps`, `catalogUtils`. They read the node classes and the catalog | about 900 |
-| Colors and drawing math | stays: `palette`, `colormaps` (its colour stops are drawn here; the core keeps only the names, to check a card's pick), the geometry in `htmlCanvasRenderer` | about 2,000 |
+| Colors and drawing math | stays: `palette`, `colormaps` (its color stops are drawn here; the core keeps only the names, to check a card's pick), the geometry in `htmlCanvasRenderer` | about 2,000 |
 | Vault and files | stays: `vaultCube`, `frontmatterPatch`, `obsidianWrite`, `noteMarkdown`, `taskNotesApi`'s readers, and Write to Obsidian's and Write Tasks' preview columns. File access and YAML, with no core twin | about 2,800 |
 | Node classes | stays: `nodes/*.ts`, sockets, saved fields, op lists and the `frameShape` and `passthrough()` declarations. The core already reads what they declare as facts (`settleFacts`, `annotationFacts`, `fcFacts`) and runs their bodies; moving the declarations would buy nothing. Reopen only if moving them would buy something | about 19,500 |
 

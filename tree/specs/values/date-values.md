@@ -119,7 +119,7 @@ Tests: `dates_before_1900.rs` (solenoid-core). Its sweeps lean on the calendar r
 
 ## Text and display
 
-- Turning a `Date` into text (`&`, CONCAT, TEXTJOIN, a template fill, a note write) formats it by the format travelling with it ([[C118]] formatTravelsWithValue), else `DD-MMM-YYYY` ([[C44]] dateSerials).
+- Turning a `Date` into text (`&`, CONCAT, TEXTJOIN, a template fill, a note write) formats it by the format traveling with it ([[C118]] formatTravelsWithValue), else `DD-MMM-YYYY` ([[C44]] dateSerials).
 - Every display (card value box, popup, chip, Slicer chip, peek, readout, export) formats a `SolDate` as a date by the value, never by the socket.
 - A date read as a name or a match is a date: Pivot heads the columns of a date field with dates (`09-Dec-2025`, never `46000`), and Replace Values finds and writes a date typed as a date.
 

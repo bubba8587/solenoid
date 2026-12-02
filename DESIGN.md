@@ -17,6 +17,7 @@ colors:
   sock-string: "#c8e040"
   sock-date: "#de7cb0"
   sock-complex: "#56b4e9"
+  sock-logical: "#3173e0"
   sock-table: "#e17c00"
   sock-frame: "#7b64ed"
   sock-lambda: "#00b862"
@@ -66,7 +67,7 @@ components:
   node-card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    rounded: "{colors.card}"
+    rounded: "{rounded.card}"
     width: "180px"
   value-input:
     backgroundColor: "{colors.surface-sunken}"
@@ -90,7 +91,7 @@ components:
 
 **Creative North Star: "The Instrument Panel"**
 
-Solenoid is built around legibility before anything else. The typeface is the Braille Institute's Atkinson Hyperlegible family. The type runs small and dense because a working graph wants information per pixel, not whitespace theatre.The accent color is user-swappable at runtime.
+Solenoid is built around legibility before anything else. The typeface is the Braille Institute's Atkinson Hyperlegible family. The type runs small and dense because a working graph wants information per pixel, not whitespace theater. The accent color is user-swappable at runtime.
 
 This system explicitly rejects three looks. It is not a generic SaaS or AI-startup dashboard: no purple gradients, no hero-metric cards, no glassmorphism, no rounded-everything template. It is not a childish or playful no-code toy: no bubbly cartoon blocks, no oversized friendly shapes. And it is not skeuomorphic or cluttered: no faux-3D bevels, no shadow overload, no chrome competing with the graph.
 
@@ -137,7 +138,7 @@ The socket colors are the system's real palette: each data type owns a hue so a 
 - **Complex Sky** (`#56b4e9`): complex/scalar-or-list. Matrix sibling `#24a3ca`.
 - **Logical Blue** (`#3173e0`): booleans (TRUE/FALSE), with list/matrix siblings `#2a62be` and `#006db5`. Purple until 2026-11-03.
 - **Frame Violet** (`#7b64ed`): named-column frames and cubes.
-- **Lambda Green** (`#00b862`): lambda values and charts.
+- **Lambda Green** (`#00b862`): lambda values, charts, and documents.
 - **Any Gray** (`#8a8f98`): untyped sockets (`trueany` is the same gray as a hollow,
   border-only ring).
 
@@ -278,7 +279,7 @@ Not every card gets one. A small card (INDEX, a two-input verb) stays uncaptione
 
 ### Cards / Containers (the Node Card, signature component)
 - **Corner Style:** 8px radius.
-- **Width:** Four fixed tiers so every node reads as a uniform unit: 180px default; 210px medium for the date cards and a Value Input keying a date, whose day-name and relative formats need the room (`nodeMedium` in `nodes/kind.ts`); 240px wide for nodes carrying 2D table/frame data or an inline plot, and for Chart Builder, whose option rows need the room (`nodeWide`); 300px extra wide for the cards that draw a chart or a deck of records in the card (Chart, Merge Plots, Conditional Regions, Histogram, Sankey, Proportion, Waterfall, Candlestick, Box Plot, Heatmap, Calendar Heatmap, Vector Field, Record, Cards, and the geometry pack's figure cards (Triangle Solver, Unit Circle, Circle Solver, Regular Polygon, Two Points, Polygon from Points, Solid): `nodeXWide`), whose figure fills the card. The widest tier that applies wins; a manual resize overrides any of them. Heights stay content-driven.
+- **Width:** Four fixed tiers so every node reads as a uniform unit: 180px default; 210px medium for the date cards and a Value Input keying a date, whose day-name and relative formats need the room (`nodeMedium` in `nodes/kind.ts`); 240px wide for nodes carrying 2D table/frame data or an inline plot, and for Chart Builder, whose option rows need the room (`nodeWide`); 340px extra wide for the cards that draw a chart, a deck of records, or an edit list in the card (Chart, Merge Plots, Conditional Regions, Histogram, Sankey, Proportion, Waterfall, Candlestick, Box Plot, Heatmap, Calendar Heatmap, Vector Field, US Map, Record, Cards, Element, Edit Frame, and the geometry pack's figure cards (Triangle Solver, Unit Circle, Circle Solver, Regular Polygon, Two Points, Polygon from Points, Solid): `nodeXWide`), whose figure or list fills the card. The widest tier that applies wins; a manual resize overrides any of them. Heights stay content-driven.
 - **Background:** `--surface` body with a per-node accent-tinted header band. Each node type owns an accent; the header carries a tint of it (`--header-tint`, 22% dark / 52% light), so type is legible at a glance without coloring the whole card. The accent comes from the node's kind (`NODE_KIND_SLOTS` in `nodes/shared.ts`), its family of work rather than its socket type, and a kind names a palette slot, never a raw hex, so retuning a slot moves every card that uses it.
 - **Shadow Strategy:** None at rest; the selection glow is the only shadow a card ever casts.
 - **Border:** 1px neutral, stepping to `--border-strong` on hover. In light theme the border becomes a darker shade of the node's own accent rather than gray. **The frame paints as ONE SVG overlay** (`CardFrame` in `NodeCard.tsx`: body border + header accent cap + divider) so the strokes can't subpixel-crack under zoom. Never reintroduce painted CSS borders on the card or header (transparent borders there are layout-only); a new card-like surface reuses `CardFrame`.

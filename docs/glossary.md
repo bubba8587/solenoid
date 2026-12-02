@@ -222,7 +222,7 @@ cables (the author, 2026-10-25).
 - **Placeholder node**: what an unknown/renamed node type loads as: inert, keeps wiring +
   data, re-serializes as the original type (lossless). (`nodes/placeholder.ts`)
 - **Pack**: an optional node-family add-on (the lean-core split); most ship off,
-  Geometry and Timesavers ship on (`defaultActive`).
+  Geometry, Timesavers, and Sets & Comparisons ship on (`defaultActive`).
   (`packs.ts`, `pack-architecture.md`)
 - **Note frontmatter**: a `---`-fenced YAML block at the top of a Note that turns keys
   into typed output sockets (a Note as a typed-record source). (`noteFrontmatter.ts`)
@@ -281,6 +281,7 @@ cables (the author, 2026-10-25).
 
 Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; this is term → handle.
 
+- **Header**: the top-edge flex wrapper stacking the File / menu bar and Top bar, publishing `--chrome-top`. `Header.tsx` · `.solenoid-header`.
 - **File / menu bar**: top strip (File/Edit/… + doc name). `MenuBar.tsx` · `.solenoid-menubar`.
   - **Documents menu**: the caret beside the doc name: recents, New Blank, the examples. `DocumentTitle.tsx` · `.solenoid-doctitle__menu`.
 - **Top bar**: toolbar row under it. `TopBar.tsx` / `AppToolbar.tsx` · `.solenoid-topbar`.
@@ -342,7 +343,7 @@ Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; thi
   wordmark, `.solenoid-menubar__wordmark`.)
 - **FC**: the **Format Controller** node. `FormatControllerNode.tsx` · `formatController.ts`;
   model `formatModel.ts`, flow `unitFlow.ts`.
-- **Reference**: the tabbed overlay (Ctrl+/). `FunctionReference.tsx` · `.fr-panel`. Its first tab is the card browser (`CardReference.tsx`: the Add menu's tree and search beside a card's page); Excel Coverage lists Excel's functions by Excel's sections, each pointing at its card (`ExcelCoverage.tsx`).
+- **Reference** (also called **Function Reference** in code): the tabbed overlay (Ctrl+/). `FunctionReference.tsx` · `.fr-panel`. Its first tab is the card browser (`CardReference.tsx`: the Add menu's tree and search beside a card's page); Excel Coverage lists Excel's functions by Excel's sections, each pointing at its card (`ExcelCoverage.tsx`).
 - **Inspector**: the right-dock node detail panel ((i) in the top bar). `InspectorPanel.tsx` ·
   `inspectorStore.ts` · `html.sol-inspector-docked`.
 - **Kind button**: the small type button beside a card's wildcard field (`#`, `Aa`, the calendar, the checkbox); a

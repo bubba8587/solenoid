@@ -137,8 +137,8 @@ sets `authorized_by` to the author.
 - **A** also holds Excel parity (A5) and the deliberate divergences from Excel (A6), placed
   there by the owner on 2026-09-17.
 - **B — high-level strategy** that helps deliver A: pre-alpha break-freely (B7), the Obsidian bet (B1),
-  web-vs-desktop (B2), the same node everywhere, marketing included (B3), the React Flow view (B10), one card per concept
-  (B11), lossless saves (B12), the AI layer (B13), the design system (B14), a lean core plus packs
+  web-vs-desktop (B2), the same node everywhere, marketing included (B3), one card per concept
+  (B11), lossless saves (B12), the AI layer (B13), a lean core plus packs
   (B15), one function set on two surfaces under A5 (B16), the typed value model under A6 (B17), working well on phones and tablets (B20).
 - **C — the product calls under each strategy** and the roots of each family (socketLattice,
   arraySemantics, firstClassUnits, calcModes, shareImpl);
@@ -146,7 +146,7 @@ sets `authorized_by` to the author.
   ring. `python3 tools/dte.py tree --under B17` shows one family.
   A rule that constrains a whole class of files (no component computes; a node's class name is
   its saved type) is NOT cited from every member: it lives in the class's floor spec
-  (`tree/specs/floors/components.md`, `tree/specs/floors/node-classes.md`, `tree/specs/floors/stores.md`) whose header carries a
+  (`tree/specs/floors/components.md`, `tree/specs/floors/engineering.md`, `tree/specs/floors/node-classes.md`, `tree/specs/floors/spec-prose.md`, `tree/specs/floors/stores.md`) whose header carries a
   `covers:` glob, and blast runs leaf → spec → the files built to it. A file's own header cites
   only what is specific to it; a file with nothing specific has no header at all.
 
@@ -195,9 +195,9 @@ Solenoid reads it as a decision for the spec unless it is one of those calls. Wh
 `python3 tools/dte.py coverage` is the adoption gauge, and 100% is the target. It is reachable
 only because an artifact that cites nothing BECAUSE no decision governs it is listed in
 `.dtecoverage` under the reason it needs none: a `why:` line opens a group, the globs under it
-(`.dteignore` syntax) belong to it. Seven groups today: toolchain and CI configuration; licences
-and the pitch (reader on-ramps); queues, proposals, history and the index; fixtures and sample
-data; dev tooling; stylesheets (a stylesheet implements DESIGN.md); seed documents (JSON cannot
+(`.dteignore` syntax) belong to it. Thirteen groups today, covering toolchain and CI configuration, licenses
+and reader on-ramps, queues and history, fixtures and sample
+data, dev tooling, stylesheets (a stylesheet implements DESIGN.md), and seed documents (JSON cannot
 cite). An excluded file is still
 scanned, so one that cites anyway counts as cited; a glob matching nothing is reported as stale;
 A spec's header may end with `covers: <globs>` (the `.dteignore` syntax): every file it matches is

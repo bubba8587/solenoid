@@ -84,26 +84,14 @@ Tests:
 
 ## Examples
 
-A seed opened from the seed menus, an example link (`?seed=`), a card's Reference page or first run is an **example**
-(the author 2026-11-06): a document tagged `seed: { id, fingerprint }`, live and autosaved like any other, so a reload
-brings it back, but left out of the file tree and the Navigator's search (`list`, `searchable`). The file tree's own
-New from template makes a document at once (`asDocument`), since that is an explicit create in a folder.
+A seed opened from the seed menus, an example link (`?seed=`), a card's Reference page or first run is an **example** (the author 2026-11-06): a document tagged `seed: { id, fingerprint }`, live and autosaved like any other, so a reload brings it back, but left out of the file tree and the Navigator's search (`list`, `searchable`). The file tree's own New from template makes a document at once (`asDocument`), since that is an explicit create in a folder.
 
-- **Changed** means the graph's fingerprint differs from the one taken when the load settled (`graphFingerprint`: the
-  graph without its save time and each card's auto-fitted `width` and `height`, which a card measures after it renders;
-  a size the user drags is `size`, and counts). The time alone can't tell: several seeds' cards re-measure on load.
-- **Leaving** it, every verb that puts another document on screen (open, new, new from template, import) first asks
-  `leaveExample`: an example as it opened is dropped once the switch is made; a changed one raises the dialog, Discard
-  changes, with Keep (it becomes a document), Discard (dropped) and Cancel (the verb stays put). Duplicate and Save As
-  keep the copy and drop the example; a file save keeps it.
-- **Save** (Ctrl+S) on an example asks "Save to your documents?", and a yes keeps it, its name ready to edit in the
-  file tree ([[save-format#Where documents are stored]]). There is no Keep button (author 2026-11-06): Save is how.
-- **Restore** keeps an example left behind only if it was changed, then as a document, and drops it otherwise; the
-  current one stays an example.
+- **Changed** means the graph's fingerprint differs from the one taken when the load settled (`graphFingerprint`: the graph without its save time and each card's auto-fitted `width` and `height`, which a card measures after it renders; a size the user drags is `size`, and counts). The time alone can't tell: several seeds' cards re-measure on load.
+- **Leaving** it, every verb that puts another document on screen (open, new, new from template, import) first asks `leaveExample`: an example as it opened is dropped once the switch is made; a changed one raises the dialog, Discard changes, with Keep (it becomes a document), Discard (dropped) and Cancel (the verb stays put). Duplicate and Save As keep the copy and drop the example; a file save keeps it.
+- **Save** (Ctrl+S) on an example asks "Save to your documents?", and a yes keeps it, its name ready to edit in the file tree ([[save-format#Where documents are stored]]). There is no Keep button (author 2026-11-06): Save is how.
+- **Restore** keeps an example left behind only if it was changed, then as a document, and drops it otherwise; the current one stays an example.
 
-Tests: `documentExamples.test.ts`: outside the tree, left as opened without asking, Keep, Discard, Cancel, a file save
-keeping it, the tree's New from template, Save asking on an example and keeping it named in place (Cancel leaving it)
-and asking nothing on a document, and what the fingerprint sees.
+Tests: `documentExamples.test.ts`: outside the tree, left as opened without asking, Keep, Discard, Cancel, a file save keeping it, the tree's New from template, Save asking on an example and keeping it named in place (Cancel leaving it) and asking nothing on a document, and what the fingerprint sees.
 
 ## Open drafts
 
@@ -119,7 +107,7 @@ Tests: `autosaveReuse.test.ts`: a capture taken after the last edit is written, 
 
 ## Change detection is object identity
 
-`persist()` decides a document changed by comparing object references (`_lastPersisted.get(id) === doc` skips the write). **MUST:** every `documentStoreCore` transform returns a new `SolDoc` for each document it changes (`{ ...d, … }`), and never mutates a document in place. An in-place mutation still updates the screen, but `persist()` sees the same reference and never writes it, so the edit vanishes on the next reload ([[save-format#A save loses nothing quietly]]). Mutating a document you just created, before its first persist, is fine; `importAsDocument` does this. A future transform that needs to touch a document copies it first.
+`persist()` decides a document changed by comparing object references (`_lastPersisted.get(id) === doc` skips the write). **MUST:** every `documentStoreCore` transform returns a new `SolDoc` for each document it changes (`{ ...d, … }`), and never mutates a document in place. An in-place mutation still updates the screen, but `persist()` sees the same reference and never writes it, so the edit vanishes on the next reload ([[save-format#A save loses nothing quietly]]). Mutating a newly created document before its first persist is fine; `importAsDocument` does this. A future transform that needs to touch a document copies it first.
 
 A capture whose graph equals the stored one leaves the library as it was (`updateCurrentGraph`), so the document keeps its `updatedAt` and is not rewritten. Equal means equal as JSON would write it: key order, keys holding `undefined` and the file's `savedAt` stamp don't count.
 

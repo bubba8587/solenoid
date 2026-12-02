@@ -162,7 +162,7 @@ Narrowing is blocked, with one exception: **a combo socket may feed the scalar
 socket of its own family**, because a combo may in fact be holding a scalar. A
 strict list may not.
 
-At runtime the same exception is honoured by collapsing: a one-element list
+At runtime the same exception is honored by collapsing: a one-element list
 arriving at a combo or scalar socket becomes the value it contains. A longer list
 arriving at a scalar socket is an accepted risk — the numeric scalar coercer raises
 `#SHAPE!`.
@@ -191,7 +191,7 @@ family.
 Colors by family: number amber, text yellow-green, date pink, complex sky blue,
 logical blue, frame and cube violet, and GREEN shared three ways — function,
 chart and document all draw the same green slot, told apart only by glyph (λ,
-plain circle, two text lines); all six wildcards gray. Within a family, the
+three bars, two text lines); all six wildcards gray. Within a family, the
 strict list is a darker shade of the scalar and the matrix is hue-shifted −12°
 in OKLCh, a little darker — the hue shift is what separates a 2-D socket from
 its scalar. A combo's split square
@@ -210,7 +210,7 @@ shows the variant's human label.
 These apply first, at every socket:
 
 1. **A frame ref passes through untouched.** It is an opaque handle. For a node
-   that is not one of the lazy relational verbs, the boundary first materialises
+   that is not one of the lazy relational verbs, the boundary first materializes
    the ref into a real frame, then applies the reshaping below.
 2. **A SolError passes through untouched**, at every variant. Errors propagate.
 3. **A unit cell** reaches only a node that runs the unit algebra, or a
@@ -703,7 +703,7 @@ connects to and from the number family at every rank, in both directions.
 
 **Holds:** one TRUE, FALSE or null. Logic is three-valued (Kleene): null means
 unknown.
-**Dot:** purple filled circle.
+**Dot:** blue filled circle.
 **Ports:** 1 input, 3 outputs.
 
 **Accepts from:** `number`, `numlist`, `logical`, `logicalcombo`, `anycombo`,
@@ -729,7 +729,7 @@ other number is TRUE. A one-element list collapses to the boolean it contains.
 #### `logicallist` — "List (boolean)"
 
 **Holds:** a list of booleans. Strict.
-**Dot:** dark purple filled square.
+**Dot:** dark blue filled square.
 **Ports:** 1 input, 1 output. **Typeable in place.**
 
 **Accepts from:** `number`, `list`, `numlist`, `logical`, `logicallist`,
@@ -758,7 +758,7 @@ anything else is null.
 
 **Holds:** one boolean **or** a list of booleans. The logical family's combo, and
 the output type of every comparison and test node.
-**Dot:** two-tone split square, purple over dark purple.
+**Dot:** two-tone split square, blue over dark blue.
 **Ports:** 3 inputs, 9 outputs.
 
 **Accepts from:** `number`, `list`, `numlist`, `logical`, `logicallist`,
@@ -783,7 +783,7 @@ the boolean it contains.
 #### `logicaltable` — "Matrix (boolean)"
 
 **Holds:** a 2-D matrix of booleans.
-**Dot:** saturated purple 2×2-grid square.
+**Dot:** saturated blue 2×2-grid square.
 **Ports:** none in the shipped catalog; reachable by adoption.
 
 **Accepts from:** `number`, `list`, `numlist`, `logical`, `logicallist`,
@@ -994,7 +994,7 @@ frame. Null passes through.
 For the eleven lazy relational verbs — and for Get Column, which reads one column
 through the engine's own column primitive — a frame ref arrives as the ref itself,
 so the chain fuses into one engine round trip. For every other node the ref is
-materialised into a real frame first.
+materialized into a real frame first.
 
 #### `cube` — "Cube (nested table)"
 
@@ -1039,7 +1039,7 @@ REDUCE, SCAN and BYROW/BYCOL consume it.
 #### `chart` — "Chart / visual"
 
 **Holds:** a rendered chart or visual output.
-**Dot:** blue square with three bars.
+**Dot:** green square with three bars.
 **Ports:** 19 outputs, no inputs. Charts are sinks that emit; the value is read by
 the chart popup and the canvas figure renderer rather than wired onward.
 
@@ -1055,7 +1055,7 @@ never emits a SolError out a `chart` socket.
 #### `document` — "Document"
 
 **Holds:** a whole Note's or Report's renderable content.
-**Dot:** blue square with two left-aligned text lines.
+**Dot:** green square with two left-aligned text lines.
 **Ports:** 2 inputs, 3 outputs. Note, Report and Import from Obsidian produce one;
 Write to Obsidian consumes one, and Report's Template takes a Note as its text.
 
@@ -1322,7 +1322,7 @@ below.
 
 ### What the compiler then demands
 
-`tsc` names exactly two more files, both exhaustive `Record<SocketDataType, …>`
+`tsrs` names exactly two more files, both exhaustive `Record<SocketDataType, …>`
 maps: `ConnectionDialog.tsx`'s short type-label map, and `formatModel.test.ts`'s
 FC-family truth table. Neither can be forgotten.
 

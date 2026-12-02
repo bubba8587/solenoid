@@ -104,8 +104,8 @@ make the clean change, update seeds and tests, prune what's outdated.
   is made: the author overrides conventional wisdom, or answers a genuinely contested, high-stakes question you put to
   them. Extend an existing leaf when the work changes what it says (`docs/dte.md` § What is a leaf and what is a spec). A hook has an agent check each new leaf against that section (`.claude/settings.json`).
 - **Specs** (`tree/specs/`, indexed by `docs/subsystem-invariants.md`): read a subsystem's spec in full before touching
-  it. Three floor specs govern whole classes of files: `tree/specs/floors/components.md`, `tree/specs/floors/node-classes.md`,
-  `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:
+  it. Five floor specs govern whole classes of files: `tree/specs/floors/components.md`, `tree/specs/floors/engineering.md`,
+  `tree/specs/floors/node-classes.md`, `tree/specs/floors/spec-prose.md`, and `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:
   `tree/specs/values/value-semantics.md` § Reading an input; before changing an answer that differs from Excel:
   `tree/specs/computation/excel-divergences.md`.
 - **Queue:** `docs/backlog.md` (open items only), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),

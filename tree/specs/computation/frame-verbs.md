@@ -211,8 +211,7 @@ CSV text is read in one place, the core's `csv.rs` ([[C130]] rustCore), on the `
   - the smallest total change in field count from row to row wins;
   - the larger average breaks a tie;
   - a delimiter averaging under two fields never wins;
-  - nothing qualifying means `,`.
-  No maintained sniffer crate fits: `csv-sniffer` is unmaintained, and `qsv-sniffer` is built for qsv, wants a seekable reader and pulls in regex and a date parser.
+  - nothing qualifying means `,`. No maintained sniffer crate fits: `csv-sniffer` is unmaintained, and `qsv-sniffer` is built for qsv, wants a seekable reader and pulls in regex and a date parser.
 - **Blank lines.** `keepBlankLines` (a literal source, where a typed blank row is data) reads each empty line as a row of one empty field, which the crate would skip; a final newline ends the last row and adds none. Without it, a row whose fields are all whitespace is no row.
 - **A typed frame** (`csvToFrame`).
   - Rows with the delimiter guessed and blank lines skipped.
@@ -893,14 +892,12 @@ Tests:
 - **`cell`:** a whole cell matches when
   - a number (or date serial) equals `decimal_from_text(find)`, so `5.0` and `5` both match 5 and a non-numeric find matches no number;
   - a logical's `TRUE`/`FALSE` equals `find` in upper case, so `1` and `0` never match a logical;
-  - a string equals `find` (exactly under `matchCase`, else ignoring case).
-  Blank and error cells never match.
+  - a string equals `find` (exactly under `matchCase`, else ignoring case). Blank and error cells never match.
 - **The replacement** is read into the column's type ([[C58]] tableInputRawText):
   - blank text becomes `null`;
   - a number column takes a finite number, a date column a date (`date_text_serial`), a logical `true`/`1` or `false`/`0` (any case);
   - text the column's type can't read is written as `NaN` in each matched cell, as a Frame Input cell reads it, never skipped and never a blank: replacing 5 with `apple` in a number column leaves a NaN where the 5 was, so a total over the column answers `#DOMAIN!` instead of quietly keeping the 5. An upstream type pick that makes the column text lets the same card write `apple` itself;
-  - a string column takes the text verbatim.
-  The card never errors over a replacement: the answer is the frame, each matched cell holding what was written. The text itself isn't kept beside the NaN, since a rewritten column carries no `raw` (above).
+  - a string column takes the text verbatim. The card never errors over a replacement: the answer is the frame, each matched cell holding what was written. The text itself isn't kept beside the NaN, since a rewritten column carries no `raw` (above).
 - **The card:** Find and Replace take a wired value of any type, read as text by `filter_value` (`nodes/verbs.rs`), as Filter reads its values; typed, they are text kept exactly as typed.
 
 Tests:
@@ -1139,8 +1136,7 @@ The Decision Matrix node scores and ranks a Frame of options, through `decisionM
    - `none` keeps the raw value;
    - `max` divides by the column's largest absolute value (all zero stays zero), landing in [0, 1], or [−1, 1] with negatives;
    - `range` maps the column's lowest value to 0 and its highest to 1, `(v − min) / (max − min)` (a column of one value is all 0), so ratings bunched between 6 and 10 spread across the whole scale and the cheapest price takes no penalty;
-   - `rank` scores each value by the fraction of the other rows it strictly beats, `count(o < v) / (n − 1)`, so ties share and a lone row is 1.
-   So normalized columns of any mode stay comparable.
+   - `rank` scores each value by the fraction of the other rows it strictly beats, `count(o < v) / (n − 1)`, so ties share and a lone row is 1. So normalized columns of any mode stay comparable.
 4. **Score.** A weight that is not a finite number is 1. `Score = round4(Σ effective × weight / Σ |weight|)`, or 0 when the weights sum to 0. `round4` rounds to 4 decimals on compute, not display, and turns −0 into 0, so two options that print the same score share a rank.
 5. **Deal-breakers** (`decision_screen`). A criterion with an `At least` or `At most` rules out every option whose finite value (a logical as 1 or 0) falls below or above it; a cell with no number fails nothing. Screening comes first: steps 2 to 4 then run on the options left, so a ruled-out option neither takes part in a median nor sets a column's scale. A weight of 0 makes a criterion a screen only.
 6. **Rank** is the competition rank on the rounded score, highest first: equal scores share a rank and the next distinct score skips past them.
@@ -1280,13 +1276,7 @@ Each setting's label is a noun phrase that names what it sets, the choices carry
 
 ### The rules popups
 
-Greedy Queue and Local Search edit their settings in a rules popup, the kit and the card-face contract being
-[[config-popups]]. Greedy Queue's popup asks: **Next item** (Order: Smallest first | Largest first | Cheapest first; Order
-column, dimmed under Cheapest first), **Cost of an item** (Cost column; under Transitions: Direction, Unlisted pairs, Name column, Value column, dimmed
-without a Transitions table wired), **Groups** (Group column; Turn order), **Steps** (Opening step; Step
-start, dimmed without Groups wired) and **Budget per step** (Oversize items, dimmed without a Budget). Local
-Search's: **Cost of an item** (as Greedy Queue's), **Groups** (Group column; Item moves; Group end) and **Search**
-(Search effort: Quick | Thorough). Store: `queueRulesStore.ts`; popup: `QueueRulesPopup.tsx`.
+Greedy Queue and Local Search edit their settings in a rules popup, the kit and the card-face contract being [[config-popups]]. Greedy Queue's popup asks: **Next item** (Order: Smallest first | Largest first | Cheapest first; Order column, dimmed under Cheapest first), **Cost of an item** (Cost column; under Transitions: Direction, Unlisted pairs, Name column, Value column, dimmed without a Transitions table wired), **Groups** (Group column; Turn order), **Steps** (Opening step; Step start, dimmed without Groups wired) and **Budget per step** (Oversize items, dimmed without a Budget). Local Search's: **Cost of an item** (as Greedy Queue's), **Groups** (Group column; Item moves; Group end) and **Search** (Search effort: Quick | Thorough). Store: `queueRulesStore.ts`; popup: `QueueRulesPopup.tsx`.
 
 ### Local Search
 
@@ -1311,14 +1301,13 @@ Tests: `localSearch.test.ts` (a route uncrossed, the round trip, jobs moved betw
 `solver` (`nodes/solver.rs`) is Excel's Solver (Simplex LP) as a card: the amounts of each option that maximize or minimize a goal within limits. Its engine is `crate::lp`: a dense two-phase simplex (Dantzig's rule, Bland's after 50 degenerate pivots so it can't cycle) with each row's dual value, and depth-first branch and bound on the most fractional whole-number option, the branch nearer the relaxation's value first, pruned by the relaxation's bound, at most 20,000 sub-problems.
 
 - **Options** is a frame, a row per decision. **Goal** (a column picker; Behavior: the amounts if no formula) is the column whose total, each option's number times its amount, is made as large (**Maximize**, `goal: max`) or as small (**Minimize**) as possible. Columns read by name: **Min** (blank 0, Excel's non-negative default), **Max** (blank, no limit), **Whole** (TRUE, 1 or yes: a whole amount).
-- **Limits** are the card's own, saved as `limitList` (`{ measure?, of, by?, where?, is?, sign, limit, limitColumn? }`, `sign` one of `le`, `ge`, `eq`) and edited in the **Limits popup** ([[config-popups]]; `SolverLimitsPopup.tsx`, opened by the card's **Edit Limits** button (`CardOpenButton`) in its Limits section; author 2026-11-18: limits are the problem's statement, so they get their own editor, as PIVOTBY's fields do, not a table whose headers had to be typed exactly). Each limit is a sentence: [measure] [an Options column, or **Amount**: the amounts themselves] **must be** [**at most** / **at least** / **exactly**] [a number, or with For each or Each **its** [column]], with two optional conditions, each a line opened from the limit's **+ Add condition** menu ("Only where a column is a value", "Once for each value of a column"): **only where** [a column] **is** [a value] and **for each** [a column] (read as SUMIFS reads a criterion: numbers by value, text ignoring case). The measures (author 2026-11-18: "only the SUM aggregate… keep thinking"), each kept an exact LP or whole-number program:
+- **Limits** are the card's own, saved as `limitList` (`{ measure?, of, by?, where?, is?, sign, limit, limitColumn? }`, `sign` one of `le`, `ge`, `eq`) and edited in the **Limits popup** ([[config-popups]]; `SolverLimitsPopup.tsx`, opened by the card's **Edit Limits** button (`CardOpenButton`) in its Limits section; limits are the problem's statement, so they get their own editor, as PIVOTBY's fields do, rather than a table whose headers must be keyed exactly). Each limit is a sentence: [measure] [an Options column, or **Amount**: the amounts themselves] **must be** [**at most** / **at least** / **exactly**] [a number, or with For each or Each **its** [column]], with two optional conditions, each a line opened from the limit's **Add Condition** menu ("Only where a column is a value", "Once for each value of a column"): **only where** [a column] **is** [a value] and **for each** [a column] (read as SUMIFS reads a criterion: numbers by value, text ignoring case). The measures, each kept an exact LP or whole-number program:
   - **Total** (`total`, the default): Σ column × amount.
   - **Average** (`average`): the column's average weighted by the amounts, Σ c·x ÷ Σ x, held as Σ (c − bound)·x against 0, so it stays linear (a blend's fat, a fleet's mileage). Needs a column.
   - **Share of** (`share`): the counted options' part of a total. With Only where, the counted options' share of their group (of all options without For each); without it, each group's share of the whole. Needs one or the other. Its number is a fraction, typed and shown as a percent ("30%").
   - **Number used** (`used`): how many counted options get any amount. Each counted option gets a whole-number switch: its amount is at most its reach (its Max, else the most the plain limits allow with every Min If Used option's Min at 0, an LP each; none is `#SOLVE!` "Nothing limits … give it a Max") times the switch, and at least a sliver, 1e-6 (1 for a Whole option), times it. A switch counts as whole only when its distance from 0 or 1 times its reach is under 1e-7 (`lp::solve_scaled`), so a switch at 1e-7 can't pass for off while a reach of ten million lets 1 through. An option a switch counts, and an option an average or share counts, may not have a Min below 0 (`#VALUE!` naming it), and a share's column may not be negative: each is held as a sum against 0, whose sense holds only while what it divides by can't go below 0. Leaving Each for a measure without For each drops a number read from a column, so no hidden column holds the limit.
   - **Each option's** (`each`): column × amount for every counted option on its own, a row each, labeled "Amount of Chair" by the option's first text cell.
-  - **For each** (`by`) repeats the limit per value of a column, in first-seen order, a blank its own group ("Total Amount for From A"): supply and demand of a transport plan from a long From/To table. A limit's number may be **its** column (`limitColumn`), read across the group's (or the option's) rows; blanks are skipped, and two values that differ are `#VALUE!` "Limit N: Supply differs within From A, so it can't be one limit".
-  The number commits on Enter or blur, commas allowed; blank saves none, which is `#VALUE!` "Limit N has no number". Every edit saves and recalculates at once. **Add limit** starts a Total of the first column no limit measures yet, at most. A measure that can't stand alone opens what it needs: picking Average with Amount picks the first number column, and picking Share with neither condition opens Only where.
+  - **For each** (`by`) repeats the limit per value of a column, in first-seen order, a blank its own group ("Total Amount for From A"): supply and demand of a transport plan from a long From/To table. A limit's number may be **its** column (`limitColumn`), read across the group's (or the option's) rows; blanks are skipped, and two values that differ are `#VALUE!` "Limit N: Supply differs within From A, so it can't be one limit". The number commits on Enter or blur, commas allowed; blank saves none, which is `#VALUE!` "Limit N has no number". Every edit saves and recalculates at once. **Add limit** starts a Total of the first column no limit measures yet, at most. A measure that can't stand alone opens what it needs: picking Average with Amount picks the first number column, and picking Share with neither condition opens Only where.
 - **Balancing column** (`balance`, a column picker; Behavior: none) evens the goal out over a column's groups instead of adding it up: minimizing makes the largest group's goal total as small as it can be, maximizing the smallest as large (machine loads, crew hours). A free variable t, split as t⁺ − t⁻, with a row per group; Best is t. It reads the goal column alone, so with a goal formula wired it is ignored, and the card moves its row under a plain caption, "Not used by a goal formula", as Chart Builder does for the options its chart ignores (author 2026-11-18: a row that hides when a cable lands isn't the house style). Shadow prices are blank with it.
 - **Min If Used**, an Options column: an option either gets 0 or at least that much (a minimum order), by the same switch as Number used; its Min is then 0.
 

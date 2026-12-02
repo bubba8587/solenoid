@@ -303,7 +303,7 @@ Tests: `cellErrorScan.test.ts`: the bound (every index when the container fits t
 
 ## Literal sources: coercion happens at the value boundary
 
-An input node never rewrites what you type. Storage and computed value are separate.
+An input node never rewrites keyed input. Storage and computed value are separate.
 
 - **Frame Input** stores a raw `FrameSource` in `frameText`: per column `{name, type, cells: string[]}`, plus the column-source fields `unit?` and `expr?`, exactly as typed. At compute time, the Frame Input node derives the typed `FrameValue` (`frame_input`, `nodes/docs.rs`) (booleans, date serials) with `parse_frame_source` and `derive_column`, which reads each cell through `frame_cell_of`, the core's `coerceFrameCell`. In TypeScript `parseFrameSource` and `frameSourceToText` load and store for the editors, and `frameFromInputText = deriveFrame ∘ parseFrameSource` gives the card its shape. Old typed-`values` JSON and legacy CSV still parse, with cells kept raw.
 - **Computed columns.** A column may be computed from an inline `expr`, which calls a wired λ by its socket name ([[literal-input-editors]]). `frame_input` derives computed columns in dependency order, refuses cycles (`#REF!` "Circular computed columns") and carries the source unit onto the derived column; `FrameInputNode.data()` caches the result by identity of its text and wired λs. The row rules (a bare name is the whole column, `@` is this row, bracket references; [[C22]] rowFormulaRefs) live in `eval::column`, so this surface and the Computed Column node can't disagree. The popup edits definitions through the live-commit seam (`tablePopupStore` `SourceCommitRefresh` / `onCommitSource`): a blur or pick recomputes through the real engine and refreshes the open popup.

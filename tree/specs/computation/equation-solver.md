@@ -103,15 +103,9 @@ Tests: `nodes/formula.rs` inline tests (solenoid-core): isolation solves each va
 
 ## Every tolerance is relative
 
-Serves [[C139]] mathlibLaws. Multiplying both sides of a relation by the same nonzero k changes none of its solutions (mathlib `mul_right_inj'`: for
-k ≠ 0, k·a = k·b exactly when a = b; `Mathlib/Algebra/GroupWithZero/Defs.lean`), so no layer may answer differently for
-`C = k·x³` at k = 1 and at k = 10⁻¹⁵. Each test above measures against the size of the terms in front of it, never
-against a fixed 1: with a floor of 1, every residual of a tiny equation fell under 10⁻⁹ and a cubic passed as a line
-(`C = k·x·x·x` at k = 10⁻¹⁵ answered 8 for 2, 2026-11-06). The Check output's `equals_within` keeps its absolute
-floor near zero on purpose (above); it compares two finished values, not the solver's own steps.
+Serves [[C139]] mathlibLaws. Multiplying both sides of a relation by the same nonzero k changes none of its solutions (mathlib `mul_right_inj'`: for k ≠ 0, k·a = k·b exactly when a = b; `Mathlib/Algebra/GroupWithZero/Defs.lean`), so no layer may answer differently for `C = k·x³` at k = 1 and at k = 10⁻¹⁵. Each test above measures against the size of the terms in front of it, never against a fixed 1: with a floor of 1, every residual of a tiny equation fell under 10⁻⁹ and a cubic passed as a line (`C = k·x·x·x` at k = 10⁻¹⁵ answered 8 for 2, 2026-11-06). The Check output's `equals_within` keeps its absolute floor near zero on purpose (above); it compares two finished values, not the solver's own steps.
 
-Tests: `properties.rs` (solenoid-core) `an_equation_scaled_by_k_keeps_its_solutions`: a cubic with the unknown three
-times, a quadratic and x·eˣ = 5, each at k from 10³ to 10⁻²⁰.
+Tests: `properties.rs` (solenoid-core) `an_equation_scaled_by_k_keeps_its_solutions`: a cubic with the unknown three times, a quadratic and x·eˣ = 5, each at k from 10³ to 10⁻²⁰.
 
 ## Units
 

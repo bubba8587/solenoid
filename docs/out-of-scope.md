@@ -4,7 +4,7 @@
 > (2026-07-02). Treat every entry as a *proposal*, not policy: do not cite it to
 > reject work until the author has been through it. The four tests and the
 > Alteryx-pattern distinction are the parts most likely to survive review intact.
-> Nothing here carries ARR (only an owner-ratified leaf is ARR, `docs/dte.md` § Solenoid practice); every
+> Nothing here is owner-ratified (only an owner-ratified decision leaf carries that standing; see `docs/dte.md`); every
 > "stay out" below is the agent's inference until the author marks it. **Where the author
 > HAS spoken, the section says so and the author's word is the line** — §4 (Script,
 > 2026-08-28) and, as of 2026-09-01, test 3 / §3 / §11 (accounts, cloud saves, multiplayer
@@ -132,9 +132,8 @@ canvas-of-widgets, no users table, no permissions.
 **Stay out because:** they're databases-with-views for tracking *things* (tasks,
 assets, CRM rows) — a different job (storage + workflow) wearing a spreadsheet
 costume. Fails tests 1, 2 (their automations), and 3.
-**The line:** Solenoid computes; it does not track. No kanban, no calendar views, no
-forms-that-append-rows as a lifestyle.
-Edit Frame (2026-11-10, on the author's word) stays on this side of the line: it keeps hand edits to
+**The line:** Solenoid computes; it does not track. Read-only projections over a computed table (Record Board, Calendar Heatmap, Form layout on Frame Input) stay on this side of the line because they do not turn Solenoid into a task tracker or append-only workflow database.
+Edit Frame (2026-11-10, on the author's word) also stays on this side of the line: it keeps hand edits to
 a table the graph computed, each one listed, and never holds rows of its own.
 
 ### 9. ML training platforms — R/SPSS, scikit-learn, DataRobot
@@ -184,9 +183,9 @@ Already flagged at scope #13, restated as a standing rule: the report projection
 comments-in-prose, no pagination beyond print CSS. If it needs a toolbar with fonts,
 it's out.
 
-### 14. Decision science beyond weighted choices — decision trees with chance, schedulers, solvers
+### 14. Decision science beyond weighted choices — chance trees, multi-period planners, nested ladders
 The decision nodes choose among known options: weighted scores,
-deal-breakers, limits, picks and chains whose later steps are known. Out: choices under chance (probability-weighted
+deal-breakers, limits, picks and chains whose later steps are known (with CPM scheduling and Simplex LP Solver as dedicated nodes). Out: choices under chance (probability-weighted
 trees, expected value of information), planning across time periods (which quarter each project lands in, which
 semester each course), and nested ladders (several picks inside each pick of another ladder). Each needs a model
 the person can't check by eye; filter to one parent and run a ladder there instead.
