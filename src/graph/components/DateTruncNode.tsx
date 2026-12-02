@@ -10,8 +10,8 @@ const UNITS = (Object.keys(DATE_TRUNC_UNIT_META) as DateTruncUnit[]).map((u) => 
   value: u, label: DATE_TRUNC_UNIT_META[u].label, title: DATE_TRUNC_UNIT_META[u].description,
 }));
 const DIRECTION = [
-  { value: "floor" as const, label: "floor", title: "The start of the period the date falls in (lubridate floor_date)" },
-  { value: "ceiling" as const, label: "ceiling", title: "The start of the next period; a date already on the boundary stays put (ceiling_date)" },
+  { value: "floor" as const, label: "floor", title: "Start of the current period (lubridate floor_date)" },
+  { value: "ceiling" as const, label: "ceiling", title: "Start of the next period; dates already on a boundary are unchanged (ceiling_date)" },
 ];
 
 export function DateTruncComponent({ data, emit }: NodeProps<DateTruncNodeType>) {

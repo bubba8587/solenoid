@@ -48,8 +48,8 @@ export const TEXT_TRANSFORM_OP_META = {
   clean:  { label: "CLEAN",  description: "Removes non-printable control characters (ASCII 0–31). Excel: `CLEAN`." },
   unaccent: { label: "UNACCENT", description: "Strips accents and diacritics: `Crème Brûlée` → `Creme Brulee`. `unidecode`, R `stri_trans_general` `Latin-ASCII`." },
   slugify:  { label: "SLUGIFY",  description: "URL / filename slug: accents stripped, lowercase, every non-alphanumeric run a hyphen. `python-slugify`, R `make_clean_names`." },
-  linkname: { label: "LINKNAME", description: "The name of the note a link names: `[[Projects/Website launch|Launch]]` → `Website launch`. Reads Obsidian wikilinks, embeds and markdown links; other text stays as it is." },
-  linkpath: { label: "LINKPATH", description: "The path of the note a link names, without its heading or alias: `[[Projects/Website launch#Plan|Launch]]` → `Projects/Website launch`. Other text stays as it is." },
+  linkname: { label: "LINKNAME", description: "Extracts the note name from an Obsidian wikilink, embed, or markdown link: `[[Projects/Website launch|Launch]]` → `Website launch`. Non-links pass through unchanged." },
+  linkpath: { label: "LINKPATH", description: "Extracts the note path without its heading or alias: `[[Projects/Website launch#Plan|Launch]]` → `Projects/Website launch`. Non-links pass through unchanged." },
 } satisfies Record<TextTransformOp, { label: string; description: string }>;
 
 export class TextTransformNode extends GraphNode {
@@ -75,9 +75,9 @@ export class TextTransformNode extends GraphNode {
 // ─── Pad Text / Truncate Text (no Excel equivalent; Python ljust/rjust/center, R str_pad / str_trunc) ───
 
 export const PAD_SIDE_META = {
-  left:   { label: "Left",   description: "Padding goes on the left, right-justifying the text. Python `rjust`, R `str_pad` `side = left`." },
-  right:  { label: "Right",  description: "Padding goes on the right, left-justifying the text. Python `ljust`, R `str_pad` `side = right`." },
-  center: { label: "Center", description: "Padding splits both sides, the odd character on the right. Python `center`, R `str_pad` `side = both`." },
+  left:   { label: "Left",   description: "Pads on the left (right-aligns text). Python `rjust`, R `str_pad` `side = left`." },
+  right:  { label: "Right",  description: "Pads on the right (left-aligns text). Python `ljust`, R `str_pad` `side = right`." },
+  center: { label: "Center", description: "Splits padding across both sides, placing any odd extra character on the right. Python `center`, R `str_pad` `side = both`." },
 } satisfies Record<PadSide, { label: string; description: string }>;
 
 export class PadTextNode extends GraphNode {

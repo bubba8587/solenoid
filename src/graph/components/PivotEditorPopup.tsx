@@ -407,7 +407,7 @@ export function PivotEditorPopup() {
       </div>
 
       <div className="pivot-editor__footer">
-        <label className="pivot-editor__export" title="Totals show in the Pivot view only. On, the card also outputs them as Row Totals and Column Totals.">
+        <label className="pivot-editor__export" title="Include Row Totals and Column Totals on the card's outputs, not just in the Pivot view.">
           <input type="checkbox" checked={node.exportTotals} onChange={(e) => void setExportTotals(e.target.checked)} />
           Export totals
         </label>

@@ -487,7 +487,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
           />
         ) : null}
         {type === "number" && (
-          <label className="table-popup__fmtbar" title="Draw each value beside its text: a bar from zero, every row on one scale, or a tint by where it sits in the column">
+          <label className="table-popup__fmtbar" title="Show a visual mark beside each number: a proportional bar from zero, or a color scale across the column">
             Mark
             <select className="table-popup__fmtselect" value={annFor(c).mark ?? ""} onChange={(e) => persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined })}>
               <option value="">None</option>
@@ -1067,7 +1067,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
             if (state.pinNodeId) void processGraph(state.pinNodeId);
           }}
         />
-        <select className="table-popup__fmtselect" title="Mark: a bar from zero, or a tint by where each value sits" value={annFor(colsOf[0]).mark ?? ""}
+        <select className="table-popup__fmtselect" title="Visual mark: a bar from zero or a column color scale" value={annFor(colsOf[0]).mark ?? ""}
           onChange={(e) => { for (const c of colsOf) persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined }, false); }}>
           <option value="">No mark</option>
           <option value="bar">Bar</option>

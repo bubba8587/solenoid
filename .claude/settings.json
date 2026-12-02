@@ -1,11 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npx tsc *)",
+      "Bash(npx tsrs *)",
       "Bash(npx vitest *)",
       "Bash(npm test)",
       "Bash(npm run build)",
-      "Bash(npx tsx scripts/parity.ts)",
       "Bash(python3 tools/dte.py *)",
       "WebFetch(domain:raw.githubusercontent.com)"
     ]

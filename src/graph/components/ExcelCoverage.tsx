@@ -47,7 +47,7 @@ function ParityMark({ same, name }: { same: boolean; name?: string }) {
     );
   }
   return (
-    <span className={cls} role="img" aria-label={same ? "Same as Excel" : "Differs from Excel: the card's page says how"}>
+    <span className={cls} role="img" aria-label={same ? "Same as Excel" : "Differs from Excel; see the card page for details"}>
       {icon}
     </span>
   );
@@ -145,7 +145,7 @@ export function ExcelCoverage() {
       </nav>
       <div className="fr-xl__page">
         <div className="fr-xl__head">
-          <p className="fr-xl__sum">Coming from Excel? Find a function where Excel files it, and open the card that does it here.</p>
+          <p className="fr-xl__sum">Coming from Excel? Browse functions by Excel category and open the corresponding Solenoid card.</p>
           <div className="fr-xl__legend">
             {counts.map((c) => (
               <span key={c.key}>{c.key === "yes" || c.key === "no" ? <ParityMark same={c.key === "yes"} /> : null}{c.n} {c.label}</span>

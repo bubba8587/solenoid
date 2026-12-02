@@ -39,65 +39,65 @@ const FOLDER_STORIES: Record<string, {
   lede: string; shape?: () => ReactNode; icon?: TypeIconKind | SolenoidSocket | "frame-mark"; settings?: boolean; start?: string;
 }> = {
   Input: {
-    lede: "Solenoid has a variety of nodes for data entry, control widgets, and connections & queries.",
+    lede: "Nodes for manual values, interactive controls, local files, web sources, and Obsidian vaults.",
     start: "value-input",
   },
   Output: {
-    lede: "Solenoid has nodes for showing results: displays, charts & gauges, and record & card views for reading rows.",
+    lede: "Displays, charts, gauges, and record or card views for presenting results.",
     start: "display",
   },
   Numbers: {
     icon: "number",
-    lede: "Solenoid has nodes for arithmetic, rounding, trigonometry and the rest of Excel's math, plus formula nodes that hold a whole expression. Numbers can carry units, and the math keeps them right.",
+    lede: "Arithmetic, rounding, trigonometry, Excel math functions, and full formula expressions. Numbers carry units automatically through calculations.",
     shape: () => box(tagDim(2410, { length: 1 }, "km")),
     start: "expression",
   },
   Lists: {
     icon: numListSocket,
-    lede: "Solenoid has nodes for building, aggregating, shaping & searching Lists: ordered runs of values of one type. A blank item stays blank, so totals skip it.",
+    lede: "Build, aggregate, filter, sort, and search typed lists. Blank items remain blank and are skipped by totals.",
     shape: () => box([3, 6, 4, 8, 7]),
     start: "list-input",
   },
   Tables: {
     icon: tableSocket,
-    lede: "Solenoid has nodes for reshaping tables and for matrix math. A table is rows of plain values with no column names, the same shape a formula's array takes.",
+    lede: "Matrix math and reshaping for headerless 2-D tables, matching the array shape used inside formulas.",
     shape: () => <div className="fr-fold__box"><TableDisplay table={[[1, 2, 3], [4, 5, 6], [7, 8, 9]]} elem="number" /></div>,
     start: "table-input",
   },
   Frames: {
     icon: "frame-mark",
-    lede: "Solenoid has nodes for building, filtering, joining & reshaping Frames: tables whose columns each have a name and a type. A Cube is a Frame whose cells can hold anything, even another Frame, so nested data stays nested.",
+    lede: "Build, filter, join, pivot, and reshape Frames (tables with named, typed columns). A Cube is a Frame whose cells can hold lists, tables, or nested Frames.",
     shape: () => <FrameShapes />,
     start: "frame-input",
   },
   Text: {
     icon: "string",
-    lede: "Solenoid has nodes for building, slicing, searching & cleaning text. Each one works on a single piece of text or on a whole List at once.",
+    lede: "Build, slice, search, match, and clean text. Operations work on single strings or across entire Lists.",
     shape: () => box("Ada Lovelace"),
     start: "text-concat",
   },
   "Date & Time": {
     icon: "date",
-    lede: "Solenoid has nodes for building, parsing & shifting dates, pulling out their parts, and counting the days between them. Dates stay dates wherever they go.",
+    lede: "Build, parse, shift, and extract parts from dates, or count days between them. Dates preserve their date type across calculations.",
     shape: () => box(solDate(46331)),
     start: "date-today",
   },
   Logic: {
     icon: "logical",
-    lede: "Solenoid has nodes for conditions, tests and TRUE/FALSE logic, with a third answer, unknown, for when a value can't be told.",
+    lede: "Branching, comparisons, type checks, and three-valued TRUE/FALSE logic with unknown for missing values.",
     shape: () => box(true),
     start: "if",
   },
   Finance: {
-    lede: "Solenoid has nodes for loans, investments, depreciation & bonds: Excel's finance functions, plus schedules that take a single node.",
+    lede: "Loans, investments, depreciation, bonds, and amortization schedules built on Excel's financial functions.",
     start: "tvm",
   },
   "Docs & Files": {
-    lede: "Solenoid has nodes for notes, reports & dashboards that show live values and charts, and for reading & writing files.",
+    lede: "Live notes, Knap reports, dashboards, and file export nodes.",
     start: "note",
   },
   Packs: {
-    lede: "Packs add nodes and formulas for one subject, like geometry, circuits or health. Turn them on in Settings.",
+    lede: "Optional domain packs for geometry, circuits, health, statistics, and more. Enable them in Settings.",
     settings: true,
   },
 };

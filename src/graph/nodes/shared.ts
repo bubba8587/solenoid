@@ -84,11 +84,11 @@ export type ResultDim = "scalar" | "combo" | "matrix";
 export type CastTo = "none" | "number" | "text" | "date" | "logical";
 
 export const CAST_TO_META: Record<CastTo, { label: string; title: string }> = {
-  none:    { label: "∅",       title: "No cast: the result keeps the type it computed" },
-  number:  { label: "Number",  title: "Cast the result to numbers, as the Cast card does. A date becomes its serial" },
-  text:    { label: "Text",    title: "Cast the result to text, as the Cast card does. A date reads as a date" },
-  date:    { label: "Date",    title: "Cast the result to dates, as the Cast card does. A number is read as a serial" },
-  logical: { label: "Boolean", title: "Cast the result to TRUE/FALSE, as the Cast card does" },
+  none:    { label: "∅",       title: "No cast; keep the computed type" },
+  number:  { label: "Number",  title: "Convert to numbers, matching the Cast card (dates become serial numbers)" },
+  text:    { label: "Text",    title: "Convert to text, matching the Cast card (dates format as dates)" },
+  date:    { label: "Date",    title: "Convert to dates, matching the Cast card (numbers are interpreted as serials)" },
+  logical: { label: "Boolean", title: "Convert to TRUE/FALSE, matching the Cast card" },
 };
 
 const RESULT_SOCKETS: Record<ResultDim, Record<Exclude<ResultType, "auto">, GraphSocket>> = {
