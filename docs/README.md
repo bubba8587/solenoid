@@ -59,6 +59,7 @@ is parked there.
 - **`release-notes-1.6.md`** — the GitHub release notes for 1.6, in 1.5's shape.
 - **`release-notes-1.6.1.md`** — the GitHub release notes for 1.6.1, in 1.6's shape.
 - **`release-notes-1.6.2.md`** — the GitHub release notes for 1.6.2 (shipped 2026-11-13).
+- **`release-notes-1.7.md`** — the GitHub release notes for 1.7, a DRAFT (2026-12-02) for the author to edit before the release.
 - **`android.md`** — the Android app: what is prepared, the first build on the author's
   machine, and what to check then.
 - **`out-of-scope.md`** — the standing NO list.
