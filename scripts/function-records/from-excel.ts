@@ -9,6 +9,8 @@ import { checkExcel, parseExcel, printExcel, quote } from "./forms.ts";
 import { familyFunctions } from "./families.ts";
 import { CALIBRATION } from "./workbook.ts";
 import { keyOf, readRecord, recordText, RECORDS } from "./records.ts";
+import { computeVerdict } from "./compare.ts";
+import { writeRecordIndex } from "./run-solenoid.ts";
 
 /** Excel's answer in its constant notation, from the answer cell and the shape cell beside it. */
 export function excelAnswer(answer: Cell | undefined, shape: Cell | undefined): string {
@@ -76,15 +78,21 @@ function importWorkbook(root: string, family: string, path: string): { written: 
       if (!c) throw new Error(`${path}: ${fn} row ${r}: a case the record no longer has (${key})`);
       const ans = excelAnswer(s.cells.get(`B${r}`), s.cells.get(`C${r}`));
       checkExcel(ans);
-      if (c.excel === ans) { unchanged++; continue; }
+      if (c.excel === ans) {
+        c.verdict = computeVerdict(c);
+        unchanged++;
+        continue;
+      }
       if (c.excel) throw new Error(`${path}: ${fn} row ${r}: Excel answered ${ans}, where an earlier round answered ${c.excel}`);
       c.excel = ans;
       if (!c.truth) c.truth = "excel";
+      c.verdict = computeVerdict(c);
       written++;
     }
     updates.push([fn, record]);
   }
   for (const [fn, record] of updates) writeFileSync(join(root, RECORDS, `${fn}.json`), recordText(record));
+  writeRecordIndex(root);
   return { written, unchanged };
 }
 

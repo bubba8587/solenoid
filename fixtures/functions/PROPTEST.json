@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"PROPTEST(45, 100, 30, 100)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"PROPTEST(45, 100, 30, 100)","env":[],"excel":"","ours":"num:0.02845973691631065","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

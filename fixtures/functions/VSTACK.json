@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"VSTACK(1, NA(), 3)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"VSTACK(1, NA(), 3)","env":[],"excel":"","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

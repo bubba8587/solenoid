@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TRUNCATETEXT(\"abcdefgh\", 5, \"..\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"TRUNCATETEXT(\"abcdefgh\", 5, \"..\")","env":[],"excel":"","ours":"text:\"abc..\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

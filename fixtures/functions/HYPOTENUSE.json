@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"HYPOTENUSE(\"3\", 4)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"HYPOTENUSE(\"3\", 4)","env":[],"excel":"","ours":"err:#VALUE! \"HYPOTENUSE needs a number\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

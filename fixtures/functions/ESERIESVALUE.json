@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ESERIESVALUE(4700)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ESERIESVALUE(5000, \"E12\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ESERIESVALUE(-5)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"ESERIESVALUE(4700)","env":[],"excel":"","ours":"num:4700","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ESERIESVALUE(5000, \"E12\")","env":[],"excel":"","ours":"num:4700","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ESERIESVALUE(-5)","env":[],"excel":"","ours":"err:#DOMAIN! \"A component value must be a positive number\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

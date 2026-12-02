@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"DIAGONAL(SEQUENCE(2000))","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"DIAGONAL(SEQUENCE(2000))","env":[],"excel":"","ours":"err:#OVERFLOW! \"DIAGONAL would build 2000×2000 cells, past the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

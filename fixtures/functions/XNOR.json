@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"XNOR(\"TRUE\", TRUE)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"XNOR(\"TRUE\", TRUE)","env":[],"excel":"","ours":"err:#TYPE! \"XNOR: \"\"TRUE\"\" is text. Use TRUE, FALSE or a number\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

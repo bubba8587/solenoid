@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"WRAPROWS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"WRAPROWS(SEQUENCE(4), 0.5)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"WRAPROWS(SEQUENCE(4), 1.9)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"WRAPROWS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"err:#OVERFLOW! \"WRAPROWS count 1000000000000 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"WRAPROWS(SEQUENCE(4), 0.5)","env":[],"excel":"","ours":"err:#DOMAIN! \"WRAPROWS needs a wrap count of 1 or more\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"WRAPROWS(SEQUENCE(4), 1.9)","env":[],"excel":"","ours":"table:num:[[1], [2], [3], [4]]","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

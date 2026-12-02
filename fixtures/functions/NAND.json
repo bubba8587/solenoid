@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"NAND(TRUE, \"a\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"NAND(TRUE, \"a\")","env":[],"excel":"","ours":"err:#TYPE! \"NAND: \"\"a\"\" is text. Use TRUE, FALSE or a number\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

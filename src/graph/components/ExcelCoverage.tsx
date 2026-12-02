@@ -10,7 +10,7 @@ import { appThemeStore } from "../appTheme";
 import type { NodeCatalogEntry } from "../AddNodeMenu";
 import { accentVars, cardAccent } from "./CardReference";
 import { EqualIcon, TriangleAlertIcon } from "./Icons";
-import { hasFunctionRecord, openFunctionRecord } from "../functionRecords";
+import { hasFunctionRecord, openFunctionRecord, functionRecordTooltip } from "../functionRecords";
 
 /** A heavy square-cut arrow, as the Frame mark is drawn: butt ends, mitred point. */
 function ChunkyArrow() {
@@ -38,9 +38,10 @@ function ParityMark({ same, name }: { same: boolean; name?: string }) {
   const icon = same ? <EqualIcon size={14} strokeWidth={2.2} /> : <TriangleAlertIcon size={13} />;
   const cls = `fr-xl__parity fr-xl__parity--${same ? "same" : "differs"}`;
   if (name && hasFunctionRecord(name)) {
+    const tip = functionRecordTooltip(name);
     return (
-      <button type="button" className={`${cls} fr-xl__parity--cases`} title="Cases checked against Excel"
-        aria-label={`Open ${name}'s cases checked against Excel`}
+      <button type="button" className={`${cls} fr-xl__parity--cases`} title={tip}
+        aria-label={`Open ${name} parity cases (${tip})`}
         onClick={(ev) => { ev.stopPropagation(); void openFunctionRecord(name); }}>
         {icon}
       </button>

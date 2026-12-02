@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"PEARSON(r_A2_A6,r_B2_B6)","env":["r_A2_A6=table:num:[[1], [2], [3], [4], [5]]","r_B2_B6=table:num:[[2], [-2], [3], [3], [1]]"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"PEARSON(r_A2_A6,r_B2_B6)","env":["r_A2_A6=table:num:[[1], [2], [3], [4], [5]]","r_B2_B6=table:num:[[2], [-2], [3], [3], [1]]"],"excel":"","ours":"num:0.228747855498907","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

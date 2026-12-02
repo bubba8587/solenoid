@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"NTILE(SEQUENCE(5), 1e12)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"NTILE(SEQUENCE(5), 1e12)","env":[],"excel":"","ours":"err:#DOMAIN! \"NTILE takes at most 1000000 buckets\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

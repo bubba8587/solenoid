@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"OUTER(SEQUENCE(2000), SEQUENCE(2000))","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"OUTER(SEQUENCE(2000), SEQUENCE(2000))","env":[],"excel":"","ours":"err:#OVERFLOW! \"OUTER would build 2000×2000 cells, past the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

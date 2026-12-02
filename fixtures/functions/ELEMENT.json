@@ -1,9 +1,9 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ELEMENT(\"Fe\", \"number\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ELEMENT(\"Fe\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ELEMENT(26, \"symbol\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ELEMENT(\"Fe\", \"name\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"ELEMENT(\"Xx\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"ELEMENT(\"Fe\", \"number\")","env":[],"excel":"","ours":"num:26","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ELEMENT(\"Fe\")","env":[],"excel":"","ours":"num:55.845","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ELEMENT(26, \"symbol\")","env":[],"excel":"","ours":"text:\"Fe\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ELEMENT(\"Fe\", \"name\")","env":[],"excel":"","ours":"text:\"Iron\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ELEMENT(\"Xx\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown element \"\"Xx\"\"\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

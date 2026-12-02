@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"SLUGIFY(\"Hello World\", \"_\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"SLUGIFY(\"Hello World\", \"_\")","env":[],"excel":"","ours":"text:\"hello_world\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

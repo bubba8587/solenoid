@@ -1,9 +1,9 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MINVERSE(c_H12)","env":["c_H12=num:1"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"MINVERSE(c_H13)","env":["c_H13=num:-1"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"MINVERSE(c_H14)","env":["c_H14=num:0"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"MINVERSE(r_I20_J20)","env":["r_I20_J20=list:num:[1, 2]"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"MINVERSE(c_H12)","env":["c_H12=num:1"],"excel":"","ours":"table:num:[[1]]","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"MINVERSE(c_H13)","env":["c_H13=num:-1"],"excel":"","ours":"table:num:[[-1]]","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"MINVERSE(c_H14)","env":["c_H14=num:0"],"excel":"","ours":"err:#DIV/0! \"Matrix is singular. It has no inverse\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"MINVERSE(r_I20_J20)","env":["r_I20_J20=list:num:[1, 2]"],"excel":"","ours":"err:#SHAPE! \"Matrix must be square\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

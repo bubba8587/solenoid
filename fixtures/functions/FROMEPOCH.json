@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"FROMEPOCH(0)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"FROMEPOCH(0)","env":[],"excel":"","ours":"date:1970-01-01","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

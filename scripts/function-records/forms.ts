@@ -31,7 +31,7 @@ export type Excel =
 const ERROR_CODE = /^#[A-Z0-9/]+[!?A]$/;
 
 export function quote(s: string): string {
-  return `"${s.replaceAll('"', '""')}"`;
+  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export function numText(n: number): string {
@@ -141,7 +141,7 @@ class Reader {
   }
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = /^-?\d{4,}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}:\d{2}\.\d{3}$/;
 
 /** `<re><sign><|im|>i`: the sign is the last + or − that neither starts the text nor follows an exponent's `e`. */

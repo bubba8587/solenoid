@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"FIBONACCI(8)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"FIBONACCI(8)","env":[],"excel":"","ours":"list:num:[1, 1, 2, 3, 5, 8, 13, 21]","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

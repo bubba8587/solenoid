@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"LEVENSHTEIN(\"kitten\", \"sitting\")","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+  {"formula":"LEVENSHTEIN(\"kitten\", \"sitting\")","env":[],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]
