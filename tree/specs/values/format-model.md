@@ -6,31 +6,31 @@ tags: [spec, values]
 
 # Spec: Format model
 
-Serves [[C118]] formatTravelsWithValue, with the unit rules of [[C25]] firstClassUnits. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C118]] formatTravelsWithValue and the unit rules in [[C25]] firstClassUnits. This spec defines the display formatting model shared by Format Controllers, Frame and Cube columns, and all display surfaces.
 
-A **Format Controller** (FC) is the small card that docks on a socket and decides how the value there is displayed: its style, precision, negatives, scale, text attributes and unit. This file is the model it follows:
+A **Format Controller** (FC) is a compact card that docks onto a socket and controls how the value there is displayed—its style, precision, negative formatting, scale, text attributes, and unit:
 
-- `formatModel.ts` says which controls exist for which value;
-- `formatAnnotationStore.ts` stores what each FC has set and renders a number under a format through the core's formatter (`card_helpers.rs`);
-- `nodes/formatController.ts` is the FC card itself.
+- `formatModel.ts` defines which controls apply to each value family and style.
+- `formatAnnotationStore.ts` stores each Format Controller's settings and formats numbers through the core formatter (`card_helpers.rs`).
+- `nodes/formatController.ts` implements the Format Controller node.
 
-The FC popup shows and hides its controls from the same model, so what renders and what the popup offers can't disagree. How a format travels along the cables is [[unit-flow]].
+The Format Controller popup shows and hides controls using this same model so rendered output and popup options always stay aligned. Format propagation along cables is defined in [[unit-flow]].
 
 ## The controls follow the value
 
-A Format Controller shows only the controls that fit the kind of value it formats:
+A Format Controller exposes only the controls that apply to the kind of value it formats:
 
-- **Hidden, not grayed.** A control that doesn't fit is hidden, never shown grayed out, and never applied behind the user's back: a control that can't apply tells the user nothing. The one grayed-out control is the unit dropdown under a lock state (below), because there the value does have a unit and the control shows where it comes from ([[C25]] firstClassUnits).
-- **One precision rule.** Decimal places follow one rule in every number style ([[#The precision rule]]), never one per style, so what the popup offers and what the value looks like can't drift apart each time a style is added.
-- **Units.** Any number style can carry a unit; a date, text or logical value never does.
-- **Frames.** A Frame gets no controls here, since each of its columns carries its own unit and format ([[C25]] firstClassUnits).
-- **Picks survive.** A saved style pick survives a change in the kind of value arriving and has no effect until a fitting value returns ([[#The FC card]]).
+- **Relevant controls only:** Controls outside the current value family are hidden rather than disabled and are never applied silently. The sole visible disabled control is the unit dropdown under a lock state (described below), which stays visible so users can see where the value's unit originates ([[C25]] firstClassUnits).
+- **Single precision rule:** Every number style shares one decimal-precision rule ([[#The precision rule]]) rather than per-style rules, ensuring the popup and renderer never drift apart when new styles are added.
+- **Units:** Any number or complex style can carry a unit, whereas dates, text, and logical values never carry units.
+- **Frames:** Format Controllers expose no controls for Frames because each Frame column manages its own unit and format ([[C25]] firstClassUnits).
+- **Preserved selections:** A saved style selection survives changes in the incoming value type and remains inert until a compatible value returns ([[#The FC card]]).
 
-This would reopen if a control needed to be shown grayed out for a reason other than a unit lock, or one kind of value needed two rules for decimal places.
+This model would reopen if another control needed a visible disabled state besides unit locks, or if one value kind required two separate precision rules.
 
 ## The pipeline
 
-A displayed value goes through these stages, in order, each driven by one part of the `FormatAnnotation`:
+A displayed value passes through four ordered stages, each driven by part of its `FormatAnnotation`:
 
 ```mermaid
 flowchart LR
@@ -41,17 +41,19 @@ flowchart LR
     neg --> tx["4 text attributes"]
 ```
 
-1. **Type gate.** The FC's adopted socket type maps to a **format family** (`familyOf`), and the family decides which controls exist at all (the truth table below). A control outside the family is hidden in the popup and inert when the format resolves: never disabled but visible, and never silently applied. The one sanctioned disabled-but-visible control is inside a family: the unit dropdown under a lock state (below). Locked is a fact worth showing; absent is not.
-2. **Style.** The number renders in the chosen style, with precision set by one shared rule (below) and no precision logic private to a style. Dates render through their pattern instead; text and logical values skip this stage.
-3. **Unit affix.** The unit label wraps the formatted string: a prefix for currencies, a suffix otherwise. Only the number and complex families take a unit; a date, text or logical value never does. The unit is independent of style, so every number style accepts one.
-   - **3b. Negative wrap.** A parenthesized negative style wraps outside the unit.
-4. **Text attributes.** Case, bold, italic and size apply to text only, as display transforms; the value itself is never changed.
+1. **Type gate:** The Format Controller's adopted socket type maps to a **format family** (`familyOf`), which determines which controls exist (see the truth table below). Controls outside that family are hidden in the popup and ignored during resolution—never shown disabled and never applied silently. The one sanctioned disabled-but-visible control is inside a family: the unit dropdown under a lock state (below), because a locked unit is active information worth displaying.
+2. **Style:** Numbers render in the chosen style using the shared precision rule (below) with no private per-style precision logic. Dates render using their date pattern instead, while text and logical values skip this stage.
+3. **Unit affix:** The unit label wraps the formatted string—as a prefix for currencies and as a suffix for all other units. Only the number and complex families accept a unit; dates, text, and logical values never do. Units are orthogonal to styles, so every number style accepts a unit.
+   - **3b. Negative wrap:** A parenthesized negative style wraps outside the unit.
+4. **Text attributes:** Case, bold, italic, and size apply exclusively to text as display transforms without altering the underlying value.
 
-Three cases short-circuit before stage 2 and outrank any annotation: a `SolError` shows the red badge, `null` shows the placeholder, and a non-finite number shows `String(n)`.
+Three special values short-circuit before stage 2 and take precedence over any annotation: a `SolError` renders as the red error badge, `null` renders as its placeholder, and a non-finite number renders as `String(n)`.
 
 ### The unit is value-level; the format is display-level
 
-For the unit, the FC changes the value: it tags the value's `UnitCell` (`tag_fc_unit`, the rule `applyFcUnit` reaches) ([[C25]] firstClassUnits). As a user-facing tool, though, the FC can set a unit only on a value that has none; re-displaying a value that already has a dimension is Convert's job. Because the unit rides the value, it carries through passthroughs and selectors and drops at a transform on its own. The branches of `applyFcUnit` and the three lock states are in [[unit-flow]]:
+Units modify the underlying value, whereas all other Format Controller settings remain pure display annotations:
+
+- **Value-level units:** A Format Controller tags the value's `UnitCell` (`tag_fc_unit`, invoked through `applyFcUnit`) ([[C25]] firstClassUnits). A Format Controller can assign a unit only to a unitless value; converting or re-displaying a value that already has a dimension is the Convert node's role. Because units travel inside the value, they persist across passthroughs and selectors and drop automatically at unit-clearing transforms. The branches of `applyFcUnit` and the three lock states are detailed in [[unit-flow]]:
 
 | Lock state | Marker | Meaning |
 |---|---|---|
@@ -59,13 +61,12 @@ For the unit, the FC changes the value: it tags the value's `UnitCell` (`tag_fc_
 | `forwarding` | `→ →` | the incoming value already has a unit, which the dropdown mirrors |
 | `lockedByConvert` | `← ←` | a Convert this FC feeds dictates the unit |
 
-`unitLocked = lockedByConvert || forwarding`. Under a lock the popup shows the unit dropdown present but disabled (`disabled={node.unitLocked}`): the value has a unit, so the control shows it, but it isn't this FC's to change.
-
-Everything else in the pipeline (style, precision, negatives, K / M / B) stays a display annotation. It flows downstream through the transforms a node declares meaning-preserving (add and subtract, a mean, a rounding; not multiply, count or a rate), minus the unit, until a nearer FC overrides it ([[C118]] formatTravelsWithValue). So the unit computes and clashes honestly, while the number format is pure presentation, inherited and overridable.
+- **Locked unit dropdown:** `unitLocked = lockedByConvert || forwarding`. When locked, the popup displays the unit dropdown in a disabled state (`disabled={node.unitLocked}`) so the value's existing unit remains visible without allowing edits on this Format Controller.
+- **Display-level formatting:** Style, precision, negative formatting, and scaling (`K` / `M` / `B`) stay purely presentational. They propagate downstream through meaning-preserving transforms (such as addition, subtraction, mean, and rounding—excluding multiplication, counts, and rates), stripped of the unit, until a nearer Format Controller overrides them ([[C118]] formatTravelsWithValue). Units therefore participate in dimensional arithmetic and clash detection while number formatting stays inherited and overridable.
 
 ## Format families
 
-`familyOf(socketDataType)`:
+`familyOf(socketDataType)` maps every socket type to a format family:
 
 | Family | Socket types |
 |---|---|
@@ -77,31 +78,28 @@ Everything else in the pipeline (style, precision, negatives, K / M / B) stays a
 | `lambda` | `lambda`: a display-only view-as for a flowing `LambdaValue` |
 | `chart` | `chart`: a display-only text scale for a flowing chart figure |
 | `number`, provisionally | the wildcard rungs (below) |
-| `none` | everything else: `frame`, `cube`, `document`, resolved types that carry no element family and so get no controls |
+| `none` | everything else: `frame`, `cube`, `document`, resolved types that carry no element family and therefore expose no controls |
 
-**The wildcard rungs.** An FC attached to an unresolved passthrough shows number controls until a concrete type flows in and `fcReconcile` re-adapts it. `trueany` is the FC's own default and reset type, and it is what the FC resolves to against any family-less rung: adoption never lands an FC on a family-less rung (the settle resolves families through `isWildcardRung`), so every wildcard leaves the FC provisional. The `familyOf` map itself is narrower: it answers `number` only for `any`, `trueany` and `anytable` (pinned in `formatModel.test.ts`) and `none` for `anylist`, `anycombo` and `anydata`. The FC never asks it about those, because adoption has already refused them.
-
-**Lists and matrices** format per cell with the one annotation, and `null` and `SolError` cells short-circuit per cell ([[C24]] arraySemantics).
-
-**Frames** are `none` in this model. A Frame's per-column unit and format are a separate representation, not a scalar annotation stretched over a table:
-
-- The unit is a `ColumnUnit` on `FrameColumn.unit` (`unitValue.ts`), authored by a header spec or the table popup's per-column format and unit row. On a table the popup edits (a Frame Input) the unit lives in its own cells; on any other card (a Local File, a verb) a unit picked in the row is saved with the column's format (`frameFormats`) and stamped as the column's own unit on a number column that came in with none, the way a Format Controller authors one onto a unit-less value (`picked_unit` in `frame_verbs.rs`, `stampFrameFormats` in `nodeBoundary.ts`). An arriving unit is never replaced: its row shows it locked ([[C25]] firstClassUnits). A computed column keeps its source column's unit the same way (the core's `nodes/columns.rs`), but only when the derived cells infer as `number`; a computed column whose cells come out non-numeric drops the unit silently.
-- The format rides `FrameColumn.format` downstream exactly like the unit ([[C118]] formatTravelsWithValue). The input boundary's output step (`nodeBoundary.ts` `stamp`, [[compute-pass]] § Arrival coercion) stamps every emitted Frame with that node's own `frameFormatStore` picks, and the nearer node's pick overrides what arrived. A lazy node emits a plan rather than a Frame, so there the stamp is one more step of the plan, a `formats` op (frame-verbs.md § formats). `frameFormatStore` is the one saved home, keyed by the node that picked; `format` is worked out on every compute and never saved.
-- A column a verb builds carries a source column's format only where that verb already carries its unit (nest, the Allocator's Allocation); every other derived column starts blank.
-- In the popup, a column with no entry of its own reads `—` (inherit), with the arriving format as a muted hint beside it. Every concrete style, `auto` included, is a real local override that deletes back to `—` (`columnFormatRow`, `frameFormatStore.ts`).
-- A **Cube** column carries the same optional `format` (`CubeColumn.format`), which the cube renderers read like the Frame path (`formatFrameCell`'s `format` argument, threaded through `cubeCell.tsx` from `CubeDisplay` and `CubePopup`). A producing verb may author one: the Schedule verb stamps the app's datetime pattern (`DD-MMM-YYYY HH:mm`) on its Start, Finish, Early and Late date columns in Minutes mode, so a `13:00` start shows its clock time; Days mode leaves them blank. Like the nest and Allocator carry, this is a verb authoring a fresh format.
+- **Wildcard rungs:** A Format Controller attached to an unresolved passthrough provisionally shows number controls until a concrete type arrives and `fcReconcile` adapts it. `trueany` is the Format Controller's default and reset type, and adoption resolves against any family-less rung via `isWildcardRung`, so a Format Controller never settles onto a family-less rung. The `familyOf` map itself is narrower: it returns `number` only for `any`, `trueany`, and `anytable` (pinned in `formatModel.test.ts`) and returns `none` for `anylist`, `anycombo`, and `anydata`, which Format Controllers never pass to it because adoption rejects them first.
+- **Lists and matrices:** Lists and matrices format each cell with the single annotation, while `null` and `SolError` cells short-circuit per cell ([[C24]] arraySemantics).
+- **Frames and Cubes:** Frames map to `none` in this model because per-column units and formats use a dedicated column representation rather than a scalar annotation stretched across a Frame:
+  - **Column units:** Each Frame column stores its unit as a `ColumnUnit` on `FrameColumn.unit` (`unitValue.ts`), authored through a header spec or the table popup's per-column format and unit row. On an editable Frame Input, the unit lives directly in its source definition. On any other node (such as Local File or a Frame verb), a unit chosen in the popup is saved alongside the column's format (`frameFormats`) and stamped onto an incoming unitless number column just as a Format Controller authors a unit onto a unitless value (`picked_unit` in `frame_verbs.rs`, `stampFrameFormats` in `nodeBoundary.ts`). An incoming unit is never overwritten, and its popup row shows it locked ([[C25]] firstClassUnits). A computed column inherits its source column's unit in the same way (the core's `nodes/columns.rs`) only when its derived cells infer as `number`; if the derived cells infer as non-numeric, the unit drops silently.
+  - **Column formats:** Column formats propagate downstream on `FrameColumn.format` just like units ([[C118]] formatTravelsWithValue). The input boundary's output step (`nodeBoundary.ts` `stamp`, [[compute-pass]] § Arrival coercion) stamps each emitted Frame with that node's `frameFormatStore` selections so a nearer node's pick overrides upstream formats. Lazy nodes emit a plan instead of a materialized Frame, adding a `formats` operation to the plan (frame-verbs.md § formats). `frameFormatStore` is the single persisted store, keyed by the node that chose the format; `format` itself is derived on every compute pass and never saved.
+  - **Verb-derived columns:** A column built by a verb inherits a source column's format only when that verb also carries its unit (such as nest and Allocator's Allocation); all other derived columns start unformatted.
+  - **Popup inheritance:** In the popup, a column with no local override displays `—` (inherit) alongside the incoming format as a muted hint. Every concrete style, including `auto`, acts as a local override that can be cleared back to `—` (`columnFormatRow`, `frameFormatStore.ts`).
+  - **Cube columns:** Each Cube column carries an optional `format` (`CubeColumn.format`) read by Cube renderers using the same Frame path (`formatFrameCell`'s `format` argument, passed through `cubeCell.tsx` from `CubeDisplay` and `CubePopup`). Producing verbs can author column formats directly: the Schedule verb stamps the datetime pattern (`DD-MMM-YYYY HH:mm`) on its Start, Finish, Early, and Late date columns in Minutes mode so clock times like `13:00` appear, while Days mode leaves them unformatted.
 
 ## Inheriting the format (`—`)
 
-Every family's primary style dropdown has the same `—` pick (`inheritFormat`): the number, complex and date format dropdown, the text case dropdown and the logical show-as dropdown. With it, the FC carries the display format arriving at `in` through unchanged (style, precision and the advanced tier, or case, or show-as) and authors only its unit. So a second FC docked only to set a unit doesn't reset the style to `auto` ([[C118]] formatTravelsWithValue).
+Every family's primary style dropdown includes a `—` option (`inheritFormat`): the number, complex, and date format dropdowns, the text case dropdown, and the logical show-as dropdown. When `—` is selected, the Format Controller passes the display format arriving at `in` through unchanged (style, precision, and advanced tier; or text case; or logical show-as) and authors only its unit, so docking a second Format Controller to add a unit does not reset the style to `auto` ([[C118]] formatTravelsWithValue).
 
-- While inheriting, the FC's own dependent rows collapse to the column row's muted hint: `← Decimal · 3 places` for a number, `← UPPER` or `← Yes / No` for text or logical (`describeInheritedStyle`, per family, in the column row's words). The hint text comes from one function, `describeAnnotation(ann, type)` in `frameFormatStore.ts`, which both the frame column-format row and the FC's inherit hint call (`FormatControllerNode.describeInheritedStyle` delegates to it), so the two never drift. It reads the logical show-as label for a logical column, `Chip` or the text-case label for a string column, and for a number the style label plus `· <n> place(s)` or `· <n> sig fig(s)` when precision applies (default 2), or `Custom · <pattern>` for a Custom number or date style.
-- `FormatControllerNode.resolveAnnotation(inherited)` does the merge: the FC's own `unit` and `customUnit`, every display axis from upstream. The core's annotation walk (`resolve`, `annotate.rs`) makes the same merge for a node whose facts say it resolves, so the carried-downstream and box-behind paths agree.
-- The node's `format` field stays a concrete `FormatStyleId`; `inheritFormat` is a separate flag, and `""` is the dropdown's inherit value. The inherited annotation (`inheritedAnnotation`) is recomputed on every `refreshAnnotation` and never saved.
+- **Inherited style hint:** While inheriting, the Format Controller collapses its dependent rows into a muted hint matching the Frame column row (such as `← Decimal · 3 places` for numbers, `← UPPER` for text, or `← Yes / No` for logicals, produced per family by `describeInheritedStyle`). Both the Frame column-format row and `FormatControllerNode.describeInheritedStyle` delegate to a single helper, `describeAnnotation(ann, type)` in `frameFormatStore.ts`, so their wording never diverges. That helper outputs the logical show-as label for logical columns, `Chip` or the text-case label for string columns, the style label plus `· <n> place(s)` or `· <n> sig fig(s)` when precision applies (default 2) for numbers, and `Custom · <pattern>` for Custom number or date styles.
+- **Merging annotations:** `FormatControllerNode.resolveAnnotation(inherited)` merges the Format Controller's own `unit` and `customUnit` with all display axes from upstream. The core's annotation walk (`resolve`, `annotate.rs`) performs the identical merge so carried-downstream annotations and the box-behind display stay consistent.
+- **Storage:** The node's `format` field always retains a concrete `FormatStyleId`. Inheritance is stored as a separate `inheritFormat` flag (represented by `""` in the dropdown), and `inheritedAnnotation` is recomputed on every `refreshAnnotation` without being saved.
 
 ## The control truth table
 
-Which controls exist per family, both as popup rows and as resolution axes (`controlsFor(family, style)`):
+`controlsFor(family, style)` determines which controls appear in the popup and participate in resolution for each family:
 
 | Control | number | date | text | logical | complex |
 |---|---|---|---|---|---|
@@ -122,39 +120,43 @@ Which controls exist per family, both as popup rows and as resolution axes (`con
 | · render as markdown | — | — | ✔ (inline markdown, sanitized) | — | — |
 | · monospace | — | — | ✔ (text is sans by default) | — | — |
 
-The text case dropdown's **Chip** value colors each distinct string by category, with the shared chart palette and one `CategoryChip`, keyed by first appearance in source row order. A chip wears its color the way a card's header band does: opaque, the hue at `--header-tint` toward `--surface`, its text at `--mix-ink` toward `--text`, and no border, which stays the mark of a chip that is a button. It shares the text style dropdown, so it excludes a case pick. The on-canvas grid, read-only popups and an editable popup cell all render the pill; an editable cell shows the pill while unfocused and swaps to the raw text on focus, and Source mode keeps raw text throughout.
+Text **Chip** formatting and number **Mark** formatting add visual encodings to Frame columns without modifying data:
 
-A number column's **Mark** (a select under its style and unit, `mark` on the annotation: None, Bar or Tint) draws each value beside its text, Chip's twin for numbers. **Tint** is Excel's color scale: each cell tinted up to 45% of the palette's first slot by where its value sits in the column's own range (`tintScale`, `tintOf`), or, when the column holds values either side of zero, out from zero, the farthest full strength and a value below zero in the second slot; a column with no spread tints nothing. **Bar** draws each value as a bar behind its text: every row of the column on one scale (`barScale`, `dataBar.ts`: the column's smallest and largest values widened to take in zero), each bar running from the zero line to its value, either side (`barSpan`), so the zero line sits at one place on every row and a credit stacks left of it. A positive bar takes the palette's first slot and a negative one its second, at 38% toward transparent (DESIGN.md § Quiet Accent); the text keeps the column's number format. A blank or non-number cell keeps its text alone, and a column with no spread draws no bars. The card's grid and a Dashboard's table (`FrameDisplay`), the popup's read-only grid (`TablePopup`) and the Pivot view (`PivotTableView`'s `cellMark`, in the popup and as a box's figure) draw it; an editable popup cell shows its plain text. In the Pivot view a value field's mark is picked beside its Number format in the ribbon, reads its own leaf column (the Pivot's Frame, which holds no totals), and marks only leaf cells: a subtotal or grand total stays plain, never stretching the scale. The column's summary ends `· Bar` or `· Tint`. A mark is a display pick like Chip, saved with the column's format, and never changes a value.
+- **Chip (text columns):** Selecting **Chip** in the text style dropdown renders each distinct string as a colored `CategoryChip` pill using the shared chart palette, assigning colors by first appearance in source row order. Each chip uses an opaque fill blended at `--header-tint` toward `--surface`, text blended at `--mix-ink` toward `--text`, and no border (reserving borders for interactive button chips). Because Chip shares the text style dropdown, it is mutually exclusive with letter-case selections. The on-canvas grid, read-only popups, and editable popup cells all display the pill; editable cells show the pill when unfocused and switch to raw text on focus, while Source mode always shows raw text.
+- **Mark (number columns):** A number column's **Mark** dropdown (stored as `mark` on the annotation: None, Bar, or Tint) draws a visual indicator behind each cell's formatted text without altering the underlying value. Its column summary appends `· Bar` or `· Tint`, and the setting saves with the column's format.
+  - **Tint:** Tint implements a color scale (`tintScale`, `tintOf`) that shades each cell up to 45% of the palette's first color based on its position within the column's range. When a column spans both sides of zero, Tint scales outward from zero with the farthest magnitude at full strength and negative values shaded in the palette's second color. Columns with zero spread apply no tint.
+  - **Bar:** Bar draws a horizontal bar behind each cell's text on a single column-wide scale (`barScale`, `dataBar.ts`) covering the column's minimum and maximum widened to include zero. Each bar extends from the shared zero line to its value (`barSpan`), placing negative values to the left of zero and positive values to the right. Positive bars use the palette's first slot and negative bars use the second slot, blended at 38% toward transparent (DESIGN.md § Quiet Accent), while cell text keeps the column's number format. Blank and non-numeric cells render text only, and columns with zero spread draw no bars.
+  - **Surfaces and Pivot:** Marks render in the card grid and Dashboard Frame displays (`FrameDisplay`), read-only popup grids (`TablePopup`), and Pivot views (`PivotTableView`'s `cellMark`, both in the popup and in figure boxes), while editable popup cells display plain text. In the Pivot view, a value field's mark is selected beside its Number format in the ribbon, scales against its own leaf column (the Pivot's underlying Frame without totals), and marks leaf cells only so subtotals and grand totals stay plain and never distort the scale.
 
-The two object families each carry exactly one control:
+The two object families each expose exactly one display-only control:
 
 | Family | Control | Values |
 |---|---|---|
 | `lambda` | view-as dropdown (`lambdaView`) | `signature` (default, λ(params)) · `katex` (the f(params) = … equation) · `syntax` (the highlighted formula) · `mono` (monospace source) |
 | `chart` | text scale dropdown (`chartFontScale`) | ×0.8 · ×1 (default) · ×1.25 · ×1.5 · ×2; multiplies every text size in the figure (axis ticks, title, labels, KPI digits), composing with the value's own `fontsize` option (matplotlib points, 10 = built-in) |
 
-Both are display-only and ride the annotation like `logicalStyle`. The lambda's source node keeps its compact signature box regardless: view-as applies downstream (Display boxes, Report embeds), not on the authoring card, and a Report embed's default stays KaTeX. The flowing `LambdaValue` already carries `expr`, `params` and `descriptions`, so every view derives from the value and nothing extra travels the cable.
+Both object controls travel on the annotation like `logicalStyle`. A lambda's source node always keeps its compact signature box, while `lambdaView` applies to downstream surfaces (Display boxes and Report embeds, where the default remains KaTeX). Because every flowing `LambdaValue` already carries `expr`, `params`, and `descriptions`, each view derives directly from the value without sending extra fields along cables.
 
 Tests:
 
-- `fcTextStylePick.test.ts`: picking Chip clears a letter case, and a letter case clears Chip and the `—` pick.
-- `dataBar.test.ts`: one scale per column taking in zero, a bar from the zero line either side, a tint across the column's range or out from zero, and the mark in the column's summary.
-- `fcLambdaChart.test.ts`: the view-as and text-scale picks reach a downstream Display through the Display's own resolution chain, with real node classes.
+- `fcTextStylePick.test.ts` verifies that selecting Chip clears any letter case, and selecting a letter case clears Chip and the `—` inherit selection.
+- `dataBar.test.ts` verifies column-wide scales including zero, bidirectional bars from the zero line, range and diverging tints, and mark labels in column summaries.
+- `fcLambdaChart.test.ts` verifies that `lambdaView` and `chartFontScale` selections reach a downstream Display node through its resolution chain using real node classes.
 
 ## Styles
 
-`FormatStyle` is the built-in set; `FormatStyleId` also accepts a pack format's id.
+`FormatStyle` defines the built-in styles, and `FormatStyleId` extends it with pack-registered format ids:
 
 | Style | Renders | Notes |
 |---|---|---|
-| `auto` | canonical trim | `formatScalar` (`format.ts`), the one display of every unformatted number ([[C118]] formatTravelsWithValue): an integer prints as is; anything else to the "Decimal places" setting (a slider from 0 to 10; default 4) with trailing zeros dropped; `sci_from` (`card_helpers.rs`) forces scientific at the "Scientific from" setting and above (10³, 10⁶, 10⁹ or 10¹², or never; default 10⁹) and below the smallest shown decimal, so a small value never reads as 0 |
+| `auto` | canonical trim | `formatScalar` (`format.ts`), the single display formatter for unformatted numbers ([[C118]] formatTravelsWithValue): integers print as is; non-integers round to the "Decimal places" setting (0–10 slider; default 4) with trailing zeros stripped; `sci_from` (`card_helpers.rs`) switches to scientific notation at or above the "Scientific from" setting (10³, 10⁶, 10⁹, 10¹², or never; default 10⁹) and below the smallest displayed decimal so small nonzero numbers never display as 0 |
 | `decimal` | `d` places or `d` significant figures, grouped | |
 | `integer` | `1,235` | rounded, grouped |
 | `percent` | ×100, then `d` places or significant figures, then `%` | |
-| `fraction` | `1/3`, `2 1/4` | the best rational with denominator at most 99, by continued-fraction convergents; shown only when it matches within 1e-9, else `auto` |
-| `fraction_adv` | `π/2`, `3π/2`, `e/4` | a rational multiple (denominator at most 36) of π, e, √2, √3, √5, φ or π², within a relative 1e-6 (so `1.570796` reads as π/2); the smallest denominator wins; otherwise `fraction` |
-| `scientific` | `1.23e+4` | see the precision rule |
-| `custom` | a minimal Excel-style pattern | `0`, `#`, `.` and `,`: the digits after `.` set the fraction digits and a `,` turns on grouping; the default pattern is `0.00` |
+| `fraction` | `1/3`, `2 1/4` | best rational with denominator at most 99 via continued-fraction convergents; shown only when within 1e-9, otherwise falls back to `auto` |
+| `fraction_adv` | `π/2`, `3π/2`, `e/4` | rational multiple (denominator at most 36) of π, e, √2, √3, √5, φ, or π² within relative tolerance 1e-6 (so `1.570796` displays as π/2); smallest denominator wins; otherwise falls back to `fraction` |
+| `scientific` | `1.23e+4` | uses the shared precision rule |
+| `custom` | minimal Excel-style pattern | `0`, `#`, `.`, and `,`: digits after `.` set fraction digits and `,` enables grouping; default pattern is `0.00` |
 | `date_dmy` | `03-Jun-2026` | `DD-MMM-YYYY`, the app default ([[C44]] dateSerials) |
 | `date_iso` | `2026-06-03` | `YYYY-MM-DD` |
 | `date_us` | `6/3/2026` | `M/D/YYYY` |
@@ -166,23 +168,24 @@ Tests:
 | `datetime` | `2026-06-03 14:30` | `YYYY-MM-DD HH:mm` |
 | `date_custom` | the FC's `customPattern` | `DD-MMM-YYYY` when blank |
 
-**One display for every unformatted number** ([[C118]] formatTravelsWithValue). Every surface that shows a number without a format the user picked shows it through `formatScalar`, the same function as the `auto` style: value boxes, Frame and Table cards, the Table and Cube popups, complex numbers, unit suffixes, Alert messages and formula steps. The decimals are a setting rather than a constant because how many suit depends on the person and the data; dropping trailing zeros keeps 1.5 from reading as 1.5000. `settingsStore`'s `numberDecimals` and `sciAbove` are pushed to the core's formatter on load and on each change (`format.ts`), and `formatAnnotationStore` and `frameFormatStore` notify when either changes, so what is on screen redraws ([[stores]]); a popup already open keeps its text until it is opened again. Three kinds of output keep their own rule: a number turned into text as data (Cast to text, a complex in a text formula) is not a display; the Constant and Physics Constant cards exist to show a constant's precision; and chart axis ticks are laid out by the figure. A surface that needs a different default from the rest takes a Format Controller, never a constant of its own.
+Unformatted numbers, style grouping, currency grouping, and pack styles follow these rules:
 
-The number dropdown groups the styles as General (`auto`), Number (`decimal`, `integer`, `fraction`, `fraction_adv`, `scientific`), Percent and Custom. Currency is a unit, not a style ([[C25]] firstClassUnits). Money with no style of its own groups its thousands, as Excel's typed `$` does: an `auto` value whose unit is a currency (`is_pure_currency`) reads `$839,795.75`, never `$839795.75`, unless its grouping is off; plain digits only, so an exponent reads as it is (`group_plain_digits`, `card_helpers.rs`). A date style renders the value as a date serial, with no unit; the core's `date_annotation_pattern` (`card_helpers.rs`) gives the pattern, and the Frame and Cube cell renderers format through it (`formatFrameCell`) so a column's `format` changes its date cells.
-
-A style id that is not built in is looked up among the **pack formats**, whose `apply` owns the whole rendering; an unknown id falls back to `auto`. Pack units and formats register for every known pack, active or not ([[C79]] packActivationIsPresentation); `fcExtensions.ts` filters the dropdowns to active packs. `registerPackFormats` takes an id, a label, an optional dropdown group (default "Pack") and `apply`.
+- **One display for every unformatted number** ([[C118]] formatTravelsWithValue): Every display surface showing a number without an explicit format calls `formatScalar` (the `auto` style), including value boxes, Frame and Table cards, Table and Cube popups, complex components, unit suffixes, Alert messages, and formula steps. Decimal precision is configurable rather than hardcoded because suitable precision depends on the data, and stripping trailing zeros prevents values like 1.5 from displaying as 1.5000. `settingsStore`'s `numberDecimals` and `sciAbove` sync to the core formatter on load and on every change (`format.ts`), and `formatAnnotationStore` and `frameFormatStore` trigger redraws when either changes ([[stores]]), while already-open popups refresh when reopened. Three outputs keep separate rules: numbers converted to text as data (Cast to text, complex values in text formulas), the Constant and Physics Constant nodes (which exist to show full constant precision), and chart axis ticks (laid out by the figure). Any surface needing a different default must use a Format Controller rather than a private formatting constant.
+- **Dropdown grouping and currency grouping:** The number dropdown groups styles into General (`auto`), Number (`decimal`, `integer`, `fraction`, `fraction_adv`, `scientific`), Percent, and Custom. Currency is modeled as a unit rather than a style ([[C25]] firstClassUnits). Under `auto`, a pure currency value (`is_pure_currency`) groups thousands by default (rendering `$839,795.75` rather than `$839795.75`) unless grouping is disabled; grouping applies only to plain digits so scientific exponents stay untouched (`group_plain_digits`, `card_helpers.rs`).
+- **Date styles:** A date style formats a value as a date serial with no unit. The core's `date_annotation_pattern` (`card_helpers.rs`) supplies the pattern, and Frame and Cube cell renderers format through `formatFrameCell` so column formats govern date cells.
+- **Pack formats:** Any non-built-in style id is resolved against registered **pack formats**, whose `apply` callback owns rendering; unknown ids fall back to `auto`. Pack units and formats register for all known packs regardless of activation state ([[C79]] packActivationIsPresentation), and `fcExtensions.ts` filters dropdown menus to active packs. `registerPackFormats` accepts an id, a label, an optional dropdown group (default `"Pack"`), and `apply`.
 
 ### Rendering order
 
-`formatNumberWithAnnotation(n, ann)` is the one entry for a number. It, `formatScalar` and `applyFormatStyle` are the TypeScript names of the core's one formatter (`card_helpers.rs`, called straight through the module's `fmt_annotated` / `fmt_scalar`, which hold the two display settings the app pushes on load and on each change):
+`formatNumberWithAnnotation(n, ann)` is the single formatting entry point for numbers. Together with `formatScalar` and `applyFormatStyle`, it wraps the core's unified formatter (`card_helpers.rs`, invoked via `fmt_annotated` and `fmt_scalar`, which hold the two display settings synced from the app):
 
-1. A non-finite number is `String(n)`; a date style renders as a date and stops.
-2. Scale divides the magnitude (only where `scaleApplies`), and a parenthesized negative style (only where `negativeApplies`) takes the absolute value.
-3. The style formats the magnitude, with grouping on unless `groupingApplies` and `grouping` is `false`; the scale suffix (`K`, `M`, `B`) follows inside the number (`1.2M`).
-4. The unit wraps that: a prefix unit before (`$1.2M`) and inside a minus (`-$1.2M`, as Excel's currency writes it; the author, 2026-12-01), any other after, and a custom unit's text after.
-5. A parenthesized negative wraps outside the unit, Excel accounting style (`($1.2M)`).
+1. A non-finite number returns `String(n)`, and a date style formats the value as a date and returns immediately.
+2. When `scaleApplies` is true, the scale divides the magnitude; when `negativeApplies` is true for a parenthesized negative style, the formatter takes the absolute value.
+3. The chosen style formats the magnitude with thousands grouping enabled unless `groupingApplies` is true and `grouping` is `false`, appending any scale suffix (`K`, `M`, `B`) inside the number (`1.2M`).
+4. The unit wraps the formatted number: a prefix unit appears before the digits (`$1.2M`) and inside any leading minus (`-$1.2M`, matching Excel currency notation), while all other units and custom unit text append as a suffix.
+5. A parenthesized negative style wraps outside the unit in Excel accounting style (`($1.2M)`).
 
-For example, −1,234,567 in a parenthesized-negative style with the M scale and a `$` unit:
+For example, −1,234,567 formatted with parenthesized negatives, the M scale, and a `$` unit produces `($1.2M)`:
 
 ```mermaid
 flowchart LR
@@ -192,33 +195,37 @@ flowchart LR
     c -->|"5: the negative wrap"| d["($1.2M)"]
 ```
 
-The red negative styles keep the minus or parentheses in the string: red is a color the render layer adds (`annotationRendersNegativeRed`) where a surface is annotation-aware, such as the value box. Plain-text surfaces (the clipboard, the text form) carry just the string. Percent takes a unit like any other style, in the fixed order prefix unit, number with its `%`, suffix unit; `$12.3%` is expressible if the user chooses it, and the model doesn't special-case it.
+Red negative styles still retain the minus sign or parentheses in the formatted string; red color is applied by annotation-aware render layers (`annotationRendersNegativeRed`, such as value boxes), while plain-text surfaces (clipboard and text outputs) receive only the string. Percent accepts units in the same fixed order—prefix unit, percentage value with `%`, suffix unit—so combinations like `$12.3%` are allowed without special-casing.
 
 Tests:
 
-- `coreCardHelpers.test.ts`: the app's entry points answer every frozen case of the core's formatter (`card_helpers.rs` (solenoid-core) holds the core to them); a date style past JavaScript's date range names no day.
-- `formatAnnotationStore.test.ts` ("formatNumberWithAnnotation"): the styles, the advanced tier spot-checked, and a fraction that falls back to the General display when no low-denominator fraction fits.
+- `coreCardHelpers.test.ts` verifies that the TypeScript entry points match every frozen case of the core formatter (`card_helpers.rs` in solenoid-core) and that date styles past JavaScript's date range emit no day name.
+- `formatAnnotationStore.test.ts` ("formatNumberWithAnnotation") verifies all built-in styles, spot-checks the advanced tier, and checks fraction fallback to General when no low-denominator match fits.
 
 ### Logical and text
 
-- **Show-as** (`logicalStyle`, `applyLogicalStyle`): `TRUE/FALSE` (default, the Excel form) · `1/0` · `Yes/No` · `✓/✗`, applied wherever a boolean renders through an annotation.
-- **Case** (`applyTextCase`): as-is, UPPER, lower or Proper. `textScale` multiplies the font size (1 is normal).
+- **Show-as (`logicalStyle`, `applyLogicalStyle`):** Boolean values rendered through an annotation support `TRUE/FALSE` (the Excel default), `1/0`, `Yes/No`, and `✓/✗`.
+- **Case and scale (`applyTextCase`, `textScale`):** Text values support as-is, UPPER, lower, and Proper casing, and `textScale` multiplies the display font size (with `1` as normal).
 
 ### Complex
 
-`formatCxWithAnnotation` is the render half, and `controlsFor` with `COMPLEX_FORMAT_STYLES` gates the popup. Three rules follow from a complex number having two components and one sign structure:
+`formatCxWithAnnotation` handles complex rendering, and `controlsFor` paired with `COMPLEX_FORMAT_STYLES` controls popup visibility. Because a complex number has two components and a shared sign structure, three rules apply:
 
-- **Precision applies to both components**: `3.14 + 2.72i` at 2 places, never one formatted and the other trimmed. Under `auto` each component reads as any unformatted number does ([[C118]] formatTravelsWithValue); the FC annotates rather than overrides.
-- **The style list is reduced.** Percent, fraction, integer, custom and the date styles mean nothing on a complex, so they aren't offered, and an annotation that still carries one (it can survive a socket retype) falls back to `auto`.
-- **The unit wraps the whole value**: `(3 + 2i) V`, never `3 V + 2i V`, and `3 + 2i V` would read as the unit on the imaginary term alone. A prefix unit still leads, as on the number path.
+- **Shared precision:** Precision applies equally to both real and imaginary components (`3.14 + 2.72i` at 2 places) rather than trimming one component differently. Under `auto`, both components format like any unformatted number ([[C118]] formatTravelsWithValue) so the Format Controller annotates without overriding.
+- **Reduced style list:** Percent, fraction, integer, custom, and date styles do not apply to complex numbers and are omitted from the popup; any saved annotation still holding one (for example, after a socket retype) falls back to `auto`.
+- **Whole-value unit wrapping:** Units wrap the entire parenthesized complex value (`(3 + 2i) V`) rather than attaching to individual terms (`3 V + 2i V` or ambiguous `3 + 2i V`). Prefix units lead the value just as on the number path.
 
-The advanced tier is not consulted: a complex has no single sign to parenthesize and no magnitude to scale. A `Cx` reaches the value box raw and the display layer formats it, which is what lets the annotation act. `assembleCx` (`cxValue.ts`) owns the written form, and its `bothParts` flag splits two forms. The **display form** always shows both components (`0 + 4i`, `23 + 0i`), through `formatCxDisplay` and `formatCxWithAnnotation`, in the value box, chips, readouts and the clipboard, so a unit always wraps a two-term value. The **Excel and coercion form** (`format_cx`, the `&` operator, cast to text, the `IM*` functions) drops a zero component (`23`, `4i`) for Excel parity and round-trips with `parseCx`.
+Additional complex formatting details:
 
-Tests: `formatAnnotationStore.test.ts` ("formatCxWithAnnotation"): both components at the precision, a zero or whole component still shown, a style a complex isn't offered falling back to `auto`, and the unit wrapping the parenthesized two-term value.
+- The advanced tier is ignored for complex values because a complex number has neither a single sign to parenthesize nor a single magnitude to scale.
+- A `Cx` object reaches the value box unformatted so the display layer can apply the active annotation.
+- `assembleCx` (`cxValue.ts`) produces two string forms controlled by its `bothParts` flag. The **display form** (used by `formatCxDisplay` and `formatCxWithAnnotation` in value boxes, chips, readouts, and the clipboard) always prints both parts (`0 + 4i`, `23 + 0i`) so units consistently wrap a two-term value. The **Excel and coercion form** (used by `format_cx`, `&`, Cast to text, and `IM*` functions) omits zero components (`23`, `4i`) for Excel parity and round-trips through `parseCx`.
+
+Tests: `formatAnnotationStore.test.ts` ("formatCxWithAnnotation") verifies matching precision on both components, preservation of zero or whole components, fallback to `auto` for unsupported styles, and unit wrapping around the parenthesized two-term value.
 
 ## The precision rule
 
-One rule and one implementation, the private `format_precise` in the core's `card_helpers.rs`, used by every style that takes precision. The exception is `scientific`, which works out its own mantissa digits inline with the same meaning. The inputs are `decimalDigits` (`d`) and `decimalMode` (`places` or `sigfigs`):
+Every style that accepts precision delegates to one shared implementation—the private `format_precise` helper in the core's `card_helpers.rs`—except `scientific`, which computes its mantissa digits inline with identical semantics. Precision is governed by `decimalDigits` (`d`) and `decimalMode` (`places` or `sigfigs`):
 
 | Style | `places` | `sigfigs` | Precision row shown? |
 |---|---|---|---|
@@ -231,59 +238,56 @@ One rule and one implementation, the private `format_precise` in the core's `car
 | `custom` | the pattern owns precision | — | no |
 | pack formats | the pack's `apply` owns everything | — | no |
 
-The resolver clamps `places` to 0–20 and `sigfigs` to 1–21, but the FC popup caps the digits box at 20 in both modes, so 21 significant figures can't be reached from the control. Switching to `sigfigs` raises a 0 to 1. The default is `d = 2` places, so `scientific` shows `1.23e+4`.
+The resolver clamps `places` to `0–20` and `sigfigs` to `1–21`, while the Format Controller popup caps the digits input at `20` in both modes (making 21 significant figures unreachable from the UI). Switching from `places` to `sigfigs` raises `0` to `1`. The default is `d = 2` places, so `scientific` renders `1.23e+4`.
 
 ## Units on the FC
 
-`UNIT_ANNOTATIONS` is the FC's unit list, each with an id, a display label (`" km"`, `"°"`, `"$"`), a group and, for currencies, `prefix`. The groups are angle (°, rad, grad), length (m, km, cm, mm, in `"`, ft `'`, mi), mass (kg, g, mg, lb, oz), temperature (°C, °F, K), time (s, ms, min, hr, day), area (m², km², ha, ft², ac), volume (m³, L, mL, gal), speed (m/s, km/h, mph), data (B, KB, MB, GB, TB), currency ($, €, £, ¥) and custom, plus `none`. A pack can add units (`registerPackUnits`, into an existing group or a new one with its own `groupLabel`).
+- **Unit registry:** `UNIT_ANNOTATIONS` lists all Format Controller units, each with an id, display label (such as `" km"`, `"°"`, `"$"`), group, and optional `prefix` flag for currencies. Built-in groups are angle (°, rad, grad), length (m, km, cm, mm, in `"`, ft `'`, mi), mass (kg, g, mg, lb, oz), temperature (°C, °F, K), time (s, ms, min, hr, day), area (m², km², ha, ft², ac), volume (m³, L, mL, gal), speed (m/s, km/h, mph), data (B, KB, MB, GB, TB), currency ($, €, £, ¥), and custom, plus `none`. Packs can register additional units via `registerPackUnits` into an existing group or a new group with its own `groupLabel`.
+- **Lookup and compatibility:** `unitById` falls back to `none` for unknown ids, and `isFcUnit` checks whether an id belongs to the Format Controller registry when mapping Convert units onto Format Controller units. `unitsCompatible(a, b)` returns true when either side is `none` or custom, or when both belong to the same group. `formatMismatchStore` tracks Format Controllers cabled to a socket carrying an incompatible unit group, updated by the canvas connection pipe.
 
-- `unitById` falls back to `none` for an unknown id; `isFcUnit` says whether an id is an FC unit, which is how Convert's units map onto FC units.
-- `unitsCompatible(a, b)` is true when either side is `none` or custom, or both share a group. `formatMismatchStore` holds the FCs in a "unit mismatch" state (cabled to a socket annotated with an incompatible unit group); the canvas connection pipe writes it.
-
-Tests: `formatAnnotationStore.test.ts`: `unitsCompatible`, `unitById` and `formatMismatchStore`.
+Tests: `formatAnnotationStore.test.ts` verifies `unitsCompatible`, `unitById`, and `formatMismatchStore`.
 
 ## The annotation store
 
-`formatAnnotationStore` holds each FC's annotation, keyed `nodeId::socketKey`, with a per-node index because every value box calls `getForNode` on every render. A node carries at most one FC, so `getForNode` answers the annotation on any of its sockets. `clearNodes` resets node state but leaves the pack unit and format registrations, which are extensions, not node state. The store registers its forgetters with the node-store registry ([[stores#The rules]]).
+`formatAnnotationStore` stores each Format Controller's annotation keyed by `nodeId::socketKey` and maintains a per-node index because every value box queries `getForNode` on render. Since a node has at most one Format Controller per socket lookup, `getForNode` returns the annotation attached to any of its sockets. `clearNodes` clears node-specific state while keeping pack unit and format registrations intact because those are global extensions. The store registers its cleanup callbacks with the node-store registry ([[stores#The rules]]).
 
-Tests: `formatAnnotationStore.test.ts` ("formatAnnotationStore"): the keys, and a node id that is a prefix of another's never matching it.
+Tests: `formatAnnotationStore.test.ts` ("formatAnnotationStore") verifies key resolution and ensures that a node id sharing a prefix with another node id never collides with it.
 
 ## The FC card
 
 Code: `nodes/formatController.ts`
 
-- **Type.** The FC reconcile (`fc.rs`, `reconcileFcs`) gives each FC the concrete type it is attached to: for a docked FC, the host's output type resolved upstream through wildcard passthroughs (cycle-guarded) or the host input's own type; for a free FC, the first concrete type on the cable into `in` or the socket its `out` feeds; otherwise `trueany`. `settle` mirrors the type onto both of the FC's own sockets, which it owns ([[socket-lattice#Each port owns its socket instance]]), and answers `false` when nothing changed.
-- **The pick survives a retype.** Changing the type never touches `format`. `effectiveFormat()` is the style that applies: on a wildcard the pick stands; a date socket under a non-date style shows `date_dmy` (otherwise a raw serial); a non-date socket under a date style shows `auto`. A saved pick outside the family is inert, not reset ([[C118]] formatTravelsWithValue). A value typed only at run time, such as a Script output, passes through a wildcard and then its construction-time family before its real type arrives, and re-defaulting on each hop destroyed a saved date style.
-- **Where the annotation lands.** `refreshAnnotation` writes the annotation onto the box feeding the FC's `in`, and only there. It exists only while `in` is connected, so breaking the cable reverts the upstream display; docking is positional only, and the wiring decides everything. The FC tracks the sockets it wrote and deletes any it no longer annotates. `annotatedSocket()` is the first of them, for the mismatch check.
-- **Convert ahead.** The reconcile also walks forward from the FC, up to 32 hops through pure passthroughs, to a Convert, and `settle` records its from-unit as `dictatedFromUnit`; this is the one graph fact `data()` can't see.
-- **`data()`** runs the core's `format_controller` (`nodes/docs.rs`), which reads the first `UnitCell` in the value (a scalar, or a 1-D list's cells), else a matrix's table unit. The inherited unit is that cell's `display`, or the FC id matching its base unit. A dictated unit fills the dropdown only when it is `none`, so an authored unit stands and a real clash surfaces as the Convert's error ([[C25]] firstClassUnits). Then `lockedByConvert` is a dictated unit equal to the FC's, `forwarding` is a unit-bearing value without that, and while forwarding the FC's unit mirrors the inherited one unconditionally, since a stale pick under a locked dropdown would read as a re-author in `applyFcUnit`. The output is the value tagged with that unit (`tag_fc_unit`). The FC is `unitAware`, because it re-displays and clash-checks the incoming tags.
-- **Docking.** `dockSelf` runs once after `editor.addNode`, since it reads the editor (the saved host must be in it), and only registers the dock; the caller runs the reconcile after it, once for a whole load. `undock` deletes the FC's annotations and its dock. `releaseDock` forgets the dock's identity but keeps the annotation, and must clear `hostNodeId`, or a load-time `dockSelf` would resurrect the dock from the saved stale id. `width` and `height` start as estimates (116 × 64) that the card's resize observer corrects after first paint.
-- **The card**, `FormatControllerNode.tsx`. The FC card has no header and paints its own single-stroke accent ring instead of the shared card frame (`frameless`); a unit mismatch shows as a `!` corner badge. When docked, the FC socket that meets the host's sits exactly on it, so only the host's dot shows. Every style row keeps the fixed back and forward arrows (the format applies behind and travels forward), and the `—` pick adds the muted upstream-style hint below the dropdown. The advanced tier sits with the format cluster, above the unit row, because formats re-format freely downstream while units lock, and the two must not interleave; the expander row closes the format cluster. An empty or invalid digits box falls back to 1, and switching to sig figs bumps 0 to 1. Any pick that changes the card's height (the style's row count, chip or inherit, the advanced tier, a view that resizes the host box) re-centers a docked FC on its host after layout.
+- **Type resolution:** Format Controller reconciliation (`fc.rs`, `reconcileFcs`) assigns each Format Controller the concrete type of its attachment point: for a docked Format Controller, the host's output type resolved upstream through wildcard passthroughs (with cycle guards) or the host input's own type; for a free Format Controller, the first concrete type on the cable into `in` or the socket fed by `out`; otherwise `trueany`. `settle` mirrors that type onto both of the Format Controller's own sockets (which it owns per [[socket-lattice#Each port owns its socket instance]]) and returns `false` when nothing changed.
+- **Surviving retypes:** Changing socket types never resets `format`. `effectiveFormat()` computes the active style: wildcards honor the saved pick, a date socket with a non-date pick displays `date_dmy` (avoiding raw serials), and a non-date socket with a date pick displays `auto`. Saved picks outside the current family remain inert rather than being wiped ([[C118]] formatTravelsWithValue), preventing values typed only at runtime (such as Script outputs transitioning through wildcards on load) from losing a saved date style.
+- **Annotation target:** `refreshAnnotation` writes the annotation exclusively to the box feeding `in` and only while `in` is connected, so disconnecting the cable reverts the upstream display. Docking is purely positional; wiring determines behavior. The Format Controller tracks every socket it has annotated, deletes stale entries when wiring changes, and exposes the first annotated socket through `annotatedSocket()` for mismatch checks.
+- **Lookahead for Convert:** Reconciliation walks up to 32 hops forward from the Format Controller through pure passthroughs to detect a downstream Convert node, and `settle` stores that Convert's from-unit in `dictatedFromUnit` (the one graph topology fact unavailable to `data()`).
+- **Computation (`data()`):** `data()` calls the core's `format_controller` (`nodes/docs.rs`), which inspects the first `UnitCell` in the input value (scalar or 1-D list cell) or falls back to a matrix's table unit. The inherited unit is that cell's `display` unit, or the Format Controller unit id matching its base unit. A dictated unit populates the dropdown only when the Format Controller's unit is `none`, allowing an authored unit to stand so genuine unit clashes surface as Convert errors ([[C25]] firstClassUnits). `lockedByConvert` is true when a dictated unit matches the Format Controller's unit, and `forwarding` is true when a unit-bearing value arrives without a Convert lock. While forwarding, the Format Controller unconditionally mirrors the inherited unit so a stale selection under a locked dropdown is never treated as a re-authored unit in `applyFcUnit`. The node outputs the value tagged via `tag_fc_unit` and marks itself `unitAware` because it re-displays and clash-checks incoming tags.
+- **Docking lifecycle:** `dockSelf` runs once after `editor.addNode` (once the saved host exists in the editor) and only records the dock; callers run reconciliation once after loading the full graph. `undock` removes both the annotations and the dock. `releaseDock` clears docking identity while preserving the annotation and must clear `hostNodeId` so a subsequent load does not resurrect the dock from a stale id. `width` and `height` initialize to `116 × 64` estimates corrected by the card's resize observer after first paint.
+- **Card UI (`FormatControllerNode.tsx`):** The Format Controller card has no header and renders its own single-stroke accent ring (`frameless`), showing a `!` corner badge on unit mismatches. When docked, the connecting socket aligns directly over the host socket so only the host dot appears. Every style row keeps fixed back and forward arrows indicating backward application and forward propagation, and selecting `—` displays the muted upstream-style hint below the dropdown. The advanced tier appears inside the format cluster above the unit row—closed by the expander row—so freely re-formattable display controls never interleave with lockable units. Empty or invalid digits inputs fall back to `1`, and switching to sig figs bumps `0` to `1`. Any selection that changes card height (style row count, chip or inherit mode, advanced tier toggle, or a view change resizing the host) re-centers a docked Format Controller on its host after layout.
 
 Tests:
 
-- `fcDockReload.test.ts` ("a docked FC keeps its saved date style through load-time type hops"): a pick resolved through `trueany` stands, and a date pick on a number socket is inert, its `effectiveFormat()` `auto`, until the family returns.
-- `fcSeedFormat.test.ts`: the personal-finance seed's load order replayed (every node, then each cable in file order with the FC reconcile after each, then docking): each money FC's pick and the annotation it writes both end in dollars.
-- `coreFcReconcile.test.ts`: the reconcile's frozen answers over every seed graph three ways and 300 seeded graphs of FCs, Displays and Converts: each FC's type, the from-unit a Convert ahead dictates, and each Convert's arrows.
+- `fcDockReload.test.ts` ("a docked FC keeps its saved date style through load-time type hops") verifies that a saved pick survives resolution through `trueany` and that a date pick on a number socket stays inert with `effectiveFormat()` returning `auto` until a date socket returns.
+- `fcSeedFormat.test.ts` replays the personal-finance seed's load sequence (all nodes, each cable in file order with FC reconciliation after each, then docking) and verifies that every money Format Controller's selection and written annotation resolve to dollars.
+- `coreFcReconcile.test.ts` checks frozen reconciliation outputs across every seed graph three ways and across 300 seeded graphs of Format Controllers, Displays, and Converts, validating each Format Controller's type, dictated Convert from-unit, and Convert arrows.
 
 ## Where the model is enforced
 
-- `formatModel.ts`: `familyOf`, `controlsFor(family, style)` and `precisionApplies(style)` are the single source for both the popup and resolution. The advanced-tier predicates (`groupingApplies`, `scaleApplies`, `negativeApplies`) are only spot-checked, so their per-style rows above are not enforced as a table.
-- `applyFormatStyle`: each style case hands precision to the shared resolver, with `scientific`'s inline digit clamp the one exception.
-- `FormatControllerNode.tsx` renders rows strictly from `controlsFor`, the custom pattern field (`customPattern`) included, with no inline `isDate`, text-type or `format === "decimal"` gates. The unit dropdown's `disabled` under a lock is the one sanctioned modifier outside `controlsFor`: presence is still the family's call, and only editability is the lock's.
-- Every render surface asks one question, `resolveDisplayAnnotation(nodeId, socketKey?)` (`valueDisplayFormat.ts`: the direct FC, else the carried `outAnnotation`, else the trailing FC's `downstreamAnnotation`, on the owning editor). The surfaces are `ValueDisplay` (any card, scalars and list cells), `InlineOutputRows` (per socket), `DisplayNode` and `TableDisplay` (matrix cells), `inlineRefDisplay` (Note and Report refs), `CableInspector`, `PinLayer` and the collapsed-group readouts. Booleans go through `applyLogicalStyle`, text through `applyTextCase` and numbers through `formatNumberWithAnnotation`. A `UnitCell` under an annotation whose `unit` is `none` keeps the cell's own display unit (`annotationForValue`): the annotation supplies the style and the value owns the unit. Frames, Cubes and the table popup grid stay per column.
-- `resolveDisplayAnnotation`'s optional `socketKey` names which output of a multi-box card to ask about; without it, each output is asked in declaration order. A value renders as a date only when its node's output socket declares a date type (`nodeOutputElemFamily`), never from the shape of its cells.
-- Without an FC, `dateFormatDisplay` turns a date output's serials into text. A serial with a time fraction, like `46000.5` or the one `NOW()` returns, becomes the date and time: `09-Dec-2025 12:00`. Any other serial becomes just the date. `dateFormatDisplay` works on a list one cell at a time. An error cell keeps its `#CODE!`, and a blank cell stays blank. A non-finite serial shows `NaN`, the same as in a Frame's date column ([[C58]] tableInputRawText). Text and logical cells pass through unchanged. With an FC docked, `dateFormatDisplay` does nothing, because the FC formats dates itself.
-- In a list shown as text, a missing cell prints `null` and an error cell its code. An inline output row shows at most three cells and then `…`, and a missing value shows `—`.
-- Without an FC, a `UnitCell` renders as "magnitude unit" in its authored display unit; with one, as the magnitude in the FC's unit when the two are commensurable.
+- **Single source of truth (`formatModel.ts`):** `familyOf`, `controlsFor(family, style)`, and `precisionApplies(style)` serve as the sole source for both popup controls and format resolution. The advanced-tier predicates (`groupingApplies`, `scaleApplies`, `negativeApplies`) are spot-checked rather than exhaustively enforced as a table.
+- **Shared precision delegation:** `applyFormatStyle` delegates precision to the shared resolver for every style except `scientific`'s inline digit clamp.
+- **Strict popup gating (`FormatControllerNode.tsx`):** The Format Controller card renders every row—including the `customPattern` field—strictly from `controlsFor`, without inline `isDate`, text-type, or `format === "decimal"` checks. The unit dropdown's `disabled` flag under a unit lock is the only modifier outside `controlsFor`, leaving presence controlled by the family and editability controlled by the lock.
+- **Unified display lookup (`resolveDisplayAnnotation`):** Every display surface resolves its format through `resolveDisplayAnnotation(nodeId, socketKey?)` (`valueDisplayFormat.ts`), checking the direct Format Controller first, then the carried `outAnnotation`, then any trailing Format Controller's `downstreamAnnotation` on the owning editor. This covers `ValueDisplay` (cards, scalars, and list cells), `InlineOutputRows` (per socket), `DisplayNode` and `TableDisplay` (matrix cells), `inlineRefDisplay` (Note and Report refs), `CableInspector`, `PinLayer`, and collapsed-group readouts. Booleans format via `applyLogicalStyle`, text via `applyTextCase`, and numbers via `formatNumberWithAnnotation`. A `UnitCell` under an annotation whose `unit` is `none` retains the cell's own display unit (`annotationForValue`) so the annotation controls style while the value owns its unit. Frames, Cubes, and the table popup grid format per column.
+- **Multi-output resolution and date typing:** `resolveDisplayAnnotation`'s optional `socketKey` targets a specific output on multi-box nodes; when omitted, outputs are checked in declaration order. Values render as dates only when the producing output socket declares a date type (`nodeOutputElemFamily`), never by inspecting cell shapes.
+- **Unannotated date display (`dateFormatDisplay`):** When no Format Controller is attached, `dateFormatDisplay` converts date serials to text. Serials with a fractional time component (such as `46000.5` or `NOW()`) render with date and time (`09-Dec-2025 12:00`), whereas whole serials render as dates only. `dateFormatDisplay` processes lists cell by cell: error cells keep `#CODE!`, blank cells stay blank, non-finite serials display `NaN` (matching Frame date columns; [[C58]] tableInputRawText), and text or logical cells pass through unchanged. When a Format Controller is docked, `dateFormatDisplay` does nothing because the Format Controller owns date formatting.
+- **List previews and unannotated units:** In text list displays, missing cells print `null` and error cells print their code. Inline output rows display at most three cells followed by `…`, and missing values display `—`. Without a Format Controller, a `UnitCell` displays as `"magnitude unit"` in its authored display unit; with a Format Controller, it displays in the Format Controller's unit whenever the two units are commensurable.
 
 Tests:
 
-- `formatModel.test.ts`: the truth table, with every member of the `SocketDataType` union listed (a `Record` over the union, so the compiler flags a new socket type) so none falls into the "none" family without a decision; `familyOf` and `precisionApplies` swept exhaustively.
-- `valueDisplayAnnotation.test.ts`: `resolveDisplayAnnotation`'s three steps (the walk itself is [[unit-flow#The format annotation]]), a card with no socket named asking each output in turn, and `annotationForValue` (a dimensioned cell in its display unit at the annotation's precision, a carried format's `none` unit leaving the value's unit, an authored unit kept).
+- `formatModel.test.ts` enforces the control truth table across an exhaustive `Record` over `SocketDataType` (so adding a socket type triggers a compile error until classified) and sweeps `familyOf` and `precisionApplies` exhaustively.
+- `valueDisplayAnnotation.test.ts` verifies the three-step `resolveDisplayAnnotation` lookup (walk specified in [[unit-flow#The format annotation]]), unnamed multi-output fallback order, and `annotationForValue` behavior for dimensioned cells, carried `none`-unit formats, and authored units.
 
 ## Out of scope
 
-- **The FC's visual design.** The FC card renders this matrix; the matrix doesn't dictate pixels.
-- **Number styles for logical or text values**, such as formatting the `1/0` a TRUE coerces to. The type gate is strict; Cast first to get number formatting.
-- **Locale switching.** Everything formats in one fixed locale, `APP_LOCALE` (`locale.ts`, `en-US`), never the browser's; the core's formatter reads as `toLocaleString("en-US")` does.
+- **Visual design of the Format Controller card:** This spec defines the control matrix and formatting rules rather than pixel layout.
+- **Number styles on logical or text values:** Logical and text values cannot use number styles directly (such as formatting `TRUE` coerced to `1/0`); the type gate is strict and requires an explicit Cast node first.
+- **Locale switching:** All formatting uses a single fixed locale, `APP_LOCALE` (`locale.ts`, `en-US`), rather than the browser locale, matching `toLocaleString("en-US")`.

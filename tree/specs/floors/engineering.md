@@ -7,73 +7,73 @@ tags: [spec, floors]
 
 # Spec: Engineering rules
 
-Serves [[C17]] shareImpl, [[B2]] webTryDesktopFull, [[B19]] spreadsheetHabits and [[C139]] mathlibLaws.
+Serves [[C17]] shareImpl, [[B2]] webTryDesktopFull, [[B19]] spreadsheetHabits, and [[C139]] mathlibLaws.
 
-The cross-cutting code-hygiene rules. Unlike the other floors this spec has no `covers:` glob: each rule binds every file in the repo, source and tests alike, whenever the file does the thing the rule names. A file that relies on one cites the parent leaf it serves, or nothing.
+This spec defines cross-cutting code-hygiene rules. Unlike the other floor specs, it carries no `covers:` glob because every rule applies to all source and test files across the repository whenever they perform the relevant work. A file that relies on a rule cites the parent leaf it serves, or omits a citation.
 
 ## Declarations
 
 ### One declaration per fact
 
-**MUST:** every user-visible fact (a label, a name, which operation a node performs, how many inputs it takes) is written down in exactly one place, and every other place that shows it reads it from there. Copying a value into a second place is a defect even while the two copies agree.
+**MUST:** Every user-visible fact (a label, a name, which operation a node performs, or how many inputs it takes) is declared in exactly one place, and every other consumer reads it from that declaration. Copying a fact into a second location is a defect even while both copies agree.
 
-No session remembers that a fact was copied, so nothing keeps two copies equal: they are already wrong, and nobody has looked yet. The IS.TEST node once showed ISBOOLEAN while the Add menu search offered ISLOGICAL, so a name read off the node couldn't be found in the menu: its list of operations had been written out twice, one `OPS` array in the component and one in `nodeOps.ts`.
+Duplicate declarations inevitably drift out of sync. For example, the IS.TEST node once displayed ISBOOLEAN while Add-menu search offered ISLOGICAL—making a label visible on the card unsearchable in the menu—because its operation list was duplicated between an `OPS` array in the component and `nodeOps.ts`.
 
 ### An override lives on the declaration it overrides
 
-**MUST:** when a derived value can't be computed for every case, the exception is a field on the same declaration (the `fx` field on an `OP_META` table), never a separate lookup map keyed by the same identity.
+**MUST:** When a derived value cannot be computed uniformly for every case, the exception is declared as a field on the same entry (such as the `fx` field on an `OP_META` table) rather than in a separate lookup map keyed by the same identity.
 
-A separate map is a second place that must be kept in step, sitting away from the thing it modifies ([[engineering#One declaration per fact]]). [[C51]] formulaNaming derives a formula name by despacing the op label, which works only while the label despaces to the function's name. The bare labels of the Sets and Fill ops ("Union", "Constant") despace to UNION and CONSTANT rather than SETUNION and FILLVALUE, so `fx` sits on `SET_OP_META`, `SET_RELATION_META` and `FILL_OP_META`.
+A parallel lookup map creates a second source of truth separated from the entry it modifies ([[engineering#One declaration per fact]]). Under [[C51]] formulaNaming, a formula name is derived by removing spaces from the operation label. Because the bare labels for Sets and Fill operations ("Union", "Constant") despace to UNION and CONSTANT rather than SETUNION and FILLVALUE, `fx` overrides live directly on `SET_OP_META`, `SET_RELATION_META`, and `FILL_OP_META`.
 
 ### Lists of names are generated
 
-**MUST:** when code keeps a list of names that share some trait (which functions take a whole range, which ops a card offers), the list is generated from wherever that trait is declared. If it truly can't be generated, a test checks what each listed name does, not just that the name is on the list.
+**MUST:** Whenever code maintains a list of names sharing a trait (such as functions taking a whole range or operations offered by a card), that list must be generated from the declaration of the trait. When generation is genuinely impossible, a test must verify the behavior of every listed name rather than merely checking membership in the list.
 
-A typed-in list breaks without a sound: leave a name off and nothing errors, the name just behaves differently. Ten functions (`T.TEST`, `F.TEST`, `Z.TEST`, `CHISQ.TEST`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `MODE.SNGL`, `PROB`, `SERIESSUM`) were once missing from the range functions, so each ran once per cell and gave a believable wrong answer. A test that compares the list against a second typed-in list proves nothing, since both can be wrong together; a test that `T.TEST` returns one number, not four, is a real check.
+Hand-typed lists break silently when a name is omitted. Ten functions (`T.TEST`, `F.TEST`, `Z.TEST`, `CHISQ.TEST`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `MODE.SNGL`, `PROB`, `SERIESSUM`) were once missing from the range-function list, causing each to run once per cell and return plausible wrong results. Comparing one hand-typed list against another proves nothing because both can omit the same entry; testing that `T.TEST` returns one number rather than four verifies real behavior.
 
-*Exception:* the routing of the functions taken from Formula.js (`kind` and `scalar` in the core's `data/call_traits.json`) was typed by hand, because Formula.js published no signatures to generate it from. `rangeRouting.test.ts` checks what each of those functions returns. **Removed by:** generating the call table from the bodies' own signatures.
+*Exception:* Routing metadata for functions ported from Formula.js (`kind` and `scalar` in the core's `data/call_traits.json`) was authored by hand because Formula.js published no machine-readable signatures. `rangeRouting.test.ts` checks what each of those functions returns. **Removed by:** generating the call table directly from the function bodies' signatures.
 
-*Exception:* `ShortcutsOverlay.tsx` keeps its own copy of the key bindings, because it only displays them. **Removed by:** the overlay reading the bindings table.
+*Exception:* `ShortcutsOverlay.tsx` keeps its own display copy of key bindings. **Removed by:** reading the overlay directly from the bindings table.
 
-Tests: `rangeRouting.test.ts`: what each hand-routed function does.
+Tests: `rangeRouting.test.ts` verifies the behavior of each hand-routed function.
 
 ## Checks
 
 ### A gating metric has one implementation
 
-**MUST:** a number that gates CI is computed in one module and answers one question. The human-readable report and the ratchet test call the same function, and neither recomputes it. A metric that would answer two questions is split into two fields: "is this Excel name callable" is never derived from "is this node reachable somehow".
+**MUST:** Every metric that gates CI is computed in one module and measures exactly one property. Both the human-readable report and the ratchet test must call that same function without recomputing it. Any metric combining two questions must be split into separate fields—for example, "is this Excel name callable" is never derived from "is this node reachable somehow".
 
-A report that measures differently from its test is how a ratchet stops ratcheting without anyone noticing. The report once matched a card by its host's label and listed nine registered `FILL*` functions as a gap, and a gap computed as `!inFormula` let `SCAN` drop out of a gap it was still in. A metric that folds two questions together also lets an improvement on one hide a regression on the other. The parity measurement is the worked case ([[formula-language#Parity measurement]]).
+Divergent measurement logic breaks ratchets silently. Previously, the parity report matched cards by host label and flagged nine registered `FILL*` functions as gaps, while defining a gap as `!inFormula` let `SCAN` drop out of a gap it still belonged to. Folding two questions into one number also allows an improvement on one to hide a regression on the other ([[formula-language#Parity measurement]]).
 
-The node-to-formula coverage figure divides by the in-scope cards, never the whole catalog. Sliders, notes, sinks and chrome were never candidates for a formula name, so a whole-catalog denominator understates coverage and answers a different question. The excluded population is reported on its own line.
+Node-to-formula coverage divides by in-scope cards rather than the entire catalog. Sliders, notes, sinks, and chrome are never candidates for formula names, so dividing by the full catalog understates coverage and measures a different question; the excluded population is reported on its own line.
 
 ### Completeness checks use every
 
-**MUST:** a claim of the form "this node supports X" over a set of names is checked with `every`. `some` is allowed only where partial support is the deliberate, documented contract.
+**MUST:** A test asserting that a node supports a set of names checks that set with `every`. Using `some` is permitted only where partial support is the explicit, documented contract.
 
-`some` reports a node as covered while most of its names still fail. It once hid ten names (the seven B-suffixed text functions, `ERF.PRECISE`, `ERFC.PRECISE` and `VALUETOTEXT`), each declared against a real node while the formula surface answered `#NAME?`.
+Using `some` reports a node as covered even while most of its names fail. It previously hid ten broken names (the seven B-suffixed text functions, `ERF.PRECISE`, `ERFC.PRECISE`, and `VALUETOTEXT`), each declared on a real node while returning `#NAME?` in the formula surface.
 
 ### Laws come from mathlib, by name
 
 Serves [[C139]] mathlibLaws.
 
-Where an answer keeps a mathematical law (a determinant scales by cⁿ, a total doesn't see the order of its values, an equation's solutions survive a common factor), the spec states the law in one line and cites the mathlib declaration that proves it, and the test that holds it cites the same declaration. Mathlib (`leanprover-community/mathlib4`) is the machine-checked library of the Lean prover, so the citation says where the truth comes from instead of leaving a reader to trust the spec's arithmetic.
+When a computation obeys a mathematical law (such as a determinant scaling by cⁿ, a sum being independent of input order, or an equation's solutions surviving a common factor), the spec states the law in one line and cites the mathlib declaration that proves it, and the corresponding test cites the same declaration. Mathlib (`leanprover-community/mathlib4`) is Lean's machine-checked library, grounding each law in a verified proof rather than informal prose.
 
-- **The form.** The fully qualified name and its file, at mathlib commit `9c8f67d` (2026-11-06): `Matrix.det_smul` (`Mathlib/LinearAlgebra/Matrix/Determinant/Basic.lean`). A name always carries its namespace (`Matrix.`, `List.`, `Finset.`), so docsPointers, which holds every backticked code name in a spec to the code, reads it as someone else's; a bare class name (Preorder, AddTorsor) is written as a word.
-- **The test.** A law a spec states this way is held by a sampled test (`crates/solenoid-core/tests/properties.rs`, the graph crate's `tests/`), which cites the same name in its doc comment. A law over real numbers holds for doubles only to a tolerance; the test says which, and a law that floats break outright (PRODUCT's order) is stated as the exception, not dropped.
-- **Below mathlib.** A law about Lean's own integers lives in Lean core, which mathlib builds on (`Int.fmod_add_fdiv_mul`, `src/Init/Data/Int/DivMod/Lemmas.lean` in `leanprover/lean4`); it is cited the same way, at the toolchain mathlib's commit pins (v4.36.0-rc2).
-- **What it doesn't do.** Mathlib is never a dependency, and its vocabulary stays out of the app's strings (DESIGN.md §7). Its junk-value conventions (x/0 = 0) are mathlib's choice for proofs, not Solenoid's for answers: a citation borrows a law, never a convention.
-- **Re-checking.** A cited name that mathlib renames or moves is found by grepping a fresh clone for the name; the commit above is the one every citation was checked against.
+- **Citation format:** Cite the fully qualified declaration name and file path at mathlib commit `9c8f67d` (2026-11-06), such as `Matrix.det_smul` (`Mathlib/LinearAlgebra/Matrix/Determinant/Basic.lean`). Always include the namespace (`Matrix.`, `List.`, `Finset.`) so docsPointers recognizes it as an external symbol rather than a local code identifier; write bare class names (Preorder, AddTorsor) as plain words.
+- **Property tests:** Every cited law is enforced by a sampled property test (`crates/solenoid-core/tests/properties.rs` or the graph crate's `tests/`) citing the same name in its doc comment. Laws over real numbers hold for floating-point doubles only within a stated tolerance, and laws broken by floating-point arithmetic (such as PRODUCT's evaluation order) are documented as exceptions rather than omitted.
+- **Lean core laws:** Laws about Lean's built-in integers live in Lean core (`Int.fmod_add_fdiv_mul`, `src/Init/Data/Int/DivMod/Lemmas.lean` in `leanprover/lean4`) and are cited the same way at the toolchain version pinned by that mathlib commit (v4.36.0-rc2).
+- **Scope boundary:** Mathlib is never a dependency, and its vocabulary stays out of user-facing strings (DESIGN.md §7). Citations borrow mathematical laws rather than proof-convenience junk values such as x/0 = 0.
+- **Re-checking:** If mathlib renames or moves a cited name, locate it by grepping a fresh clone; the commit above is the baseline against which all citations were verified.
 
 ## Module boundaries
 
 ### The formula path is graph-free
 
-**MUST:** a module the formula path imports never pulls in the graph model (`graphModel.ts`, `graphEditor.ts`), the socket lattice or the Frame model, and this holds for every module in the [[C17]] shareImpl seam, including the next one written. A new shared module states the constraint in its header the way `nodes/dateSerial.ts` does. `formulaPathIsGraphFree.test.ts` pins it.
+**MUST:** No module imported by the formula path may pull in the graph model (`graphModel.ts`, `graphEditor.ts`), the socket lattice, or the Frame model. This constraint applies to every module in the [[C17]] shareImpl seam, including newly added ones. Each shared module declares this constraint in its header following `nodes/dateSerial.ts`, and `formulaPathIsGraphFree.test.ts` enforces it.
 
-**MUST (what to extract):** share only what both surfaces can hold. A formula holds neither Frames nor Cubes ([[formula-language#The dispatch ladder]]), so a node kernel that also handles them doesn't move whole. The Frame and Cube half stays node-side and calls the shared core, and a helper that would drag in the graph model arrives as an argument instead of an import. The pattern is the core's `index_into`, shared by INDEX and the INDEX card, which adds its Frame and Cube branch and the unit tagging around it (`nodes/list.rs`).
+**MUST (what to extract):** Share only logic valid on both surfaces. Because formulas carry neither Frames nor Cubes ([[formula-language#The dispatch ladder]]), a node kernel handling them must not move wholesale into a shared module. The Frame and Cube branches remain on the node side and call the shared core, while any helper that would drag in the graph model is passed as an argument rather than imported. The reference pattern is the core's `index_into`, shared by INDEX and the INDEX card, with the card adding its Frame and Cube branch and unit tagging around it (`nodes/list.rs`).
 
-The headless formula path (`run-graph` and the evaluator) shouldn't have to load the editor. While the rule was only a convention it broke three times: `excelFunctions` reached the graph model through `nodes/date.ts` and `nodes/convert.ts` until the serial helpers and the unit table were extracted, and the INDEX kernel was first created by lifting the INDEX node's `data()` whole, which imported `frame.ts`. That is why the rule binds the moment a module is created, and says what not to extract.
+The headless formula path (`run-graph` and the evaluator) must not load the editor. While this rule remained only a convention, it broke three times: `excelFunctions` reached the graph model through `nodes/date.ts` and `nodes/convert.ts` until serial helpers and the unit table were extracted, and the INDEX kernel initially copied the INDEX node's `data()` wholesale, pulling in `frame.ts`.
 
 ```mermaid
 flowchart LR
@@ -88,69 +88,74 @@ flowchart LR
     shared -.->|"never imports"| gm
 ```
 
-Two modules look like pure value code but reach the graph model, and are the usual traps: `frame.ts` (through `sockets.ts`) and `unitColumn.ts` (through `formatAnnotationStore.ts` → `formatModel.ts` → `sockets.ts`).
+Two common traps look like pure value code yet transitively import the graph model: `frame.ts` (through `sockets.ts`) and `unitColumn.ts` (through `formatAnnotationStore.ts` → `formatModel.ts` → `sockets.ts`).
 
-Tests: `formulaPathIsGraphFree.test.ts`: walks the relative imports from the formula path's roots (`excelFormula.ts`, `excelFunctions.ts` and every pack's `*Formulas.ts`) and fails on any module that imports the graph model, the editor, the engine or `sockets.ts`. A type-only import doesn't count, since only a value import loads a module at run time.
+Tests: `formulaPathIsGraphFree.test.ts` walks relative imports from the formula-path roots (`excelFormula.ts`, `excelFunctions.ts`, and every pack's `*Formulas.ts`) and fails if any value import reaches the graph model, editor, engine, or `sockets.ts`. Type-only imports are exempt because they do not load modules at runtime.
 
 ### Heavy libraries load lazily
 
-recharts is one lazy chunk. Every renderer that uses recharts lives in `components/chartRender.tsx`, and nothing the app imports statically may import it. `chartView.tsx`, which every card imports, stays free of recharts and loads the chunk behind `lazy` and `Suspense`. The other heavy figure and layout libraries follow the same rule: `pele` (MermaidView) and `elkjs` (Tidy) are reached only by dynamic import, never a static `from`. 
+recharts is isolated in one lazy chunk. Every renderer using recharts lives in `components/chartRender.tsx`, and no statically imported module may import it. `chartView.tsx`, which every card imports, stays free of recharts and loads the chunk behind `lazy` and `Suspense`. Other heavy visualization and layout libraries follow the same rule: `pele` (MermaidView) and `elkjs` (Tidy) are loaded exclusively via dynamic import, never via a static `from` import.
 
-recharts is the largest optional dependency, and most documents never draw a chart. On the web ([[B2]] webTryDesktopFull) the first load is the product's first impression, and one static import anywhere in the card tree drags the whole library into the main bundle. Reopen if charts become a core surface that most documents use, or the canvas figure views replace recharts.
+recharts is the largest optional dependency, and most documents never draw a chart. On the web ([[B2]] webTryDesktopFull), initial load performance is the product's first impression, and a single static import anywhere in the card tree pulls the entire library into the main bundle. Revisit this rule only if charts become ubiquitous across documents or canvas figure views replace recharts.
 
-Tests: `sourceInvariants.test.ts`: exactly one file under `src/` imports from `recharts`, `components/chartRender.tsx`, and nothing imports `pele` or `elkjs` statically.
+Tests: `sourceInvariants.test.ts` checks that `components/chartRender.tsx` is the only file under `src/` importing from `recharts` and that no file imports `pele` or `elkjs` statically.
 
 ## Untrusted content
 
-**MUST:** content entering or leaving the app is made safe at the one place it crosses, so every new way in or out gets the guard. A shared document (a `.json` file) can carry anything, so nothing it brings in is trusted. The seams and their guards are listed in [[reports-and-notes#What is sanitized, and where]]: rendered markdown, the webpage export, SVG, links, file links and the vault write, plus CSV formula-injection escaping on every export ([[table-popup]]). The network gate, which every fetch path asks before reaching out for a foreign document, is [[live-connections#The network gate]].
+**MUST:** Every untrusted payload entering or leaving the app is sanitized at the single boundary it crosses so new entry and exit points inherit the guard automatically. Shared `.json` documents can contain arbitrary content and are never trusted. The sanitization boundaries are listed in [[reports-and-notes#What is sanitized, and where]] (rendered Markdown, webpage export, SVG, links, file links, and vault writes), alongside CSV formula-injection escaping on every export ([[table-popup]]). Every outbound fetch checks the network gate before requesting external documents ([[live-connections#The network gate]]).
 
 ## Comments
 
-A comment is a copy of knowledge that has a better home, and copies drift. A reason that governs code belongs in the leaf the code cites, where `trace` and `blast` find it; in a comment it is found only by someone who opens that file. When a comment is reviewed, the default outcome is deletion. DTE's own B38 commentsMigrate makes the same split: the why goes to the leaf, the how to the spec, and only what the code does stays in the code.
+Comments duplicate knowledge that belongs in a more durable home and drift out of date. Design rationales belong in cited decision leaves where `trace` and `blast` can locate them rather than hidden inside individual source files. During review, the default action for an existing comment is deletion, following DTE's B38 commentsMigrate split: decision leaves capture why, specs capture how, and code expresses what it does.
 
-- **Where knowledge lives, strongest home first.** (1) The code itself, its names and types: rename before commenting. (2) A machine check: a "do not do X" that a test can enforce becomes a test, because a comment guard is a plea and a test is a wall. (3) The leaf or the spec, found through the routing table in `docs/README.md`. (4) The commit message, which holds all revision history. (5) A comment, only for a line-level constraint that is invisible at every level above and likely to be broken by someone editing that exact line. Both conditions must hold.
-- **What gets cut.** Revision history ("the old code…", "previously…") moves to the commit message; a present-tense constraint tangled up with it survives on its own. A dated ruling in a comment is a misfiled decision: make it a leaf, then delete the comment. Investigations, measurements and negative results have one home (`docs/dev-notes.md` or the spec). A routed file carries no prose beyond its `[[ID]]` line, and content that exists only in a comment is promoted before it is cut. A module header states scope and hard constraints only, cites the spec rather than quoting it, and runs at most two lines. A doc comment carries what the signature cannot (ordering, what null means, units, side effects); a JSDoc that restates the name goes. Never translate code into English. TODOs go to `docs/backlog.md`, and commented-out code is deleted.
-- **The blast-radius test.** A constraint earns a comment only when a mistake could happen at a single edit site, no doc lies on the path to that mistake, and no stronger home is available. Prose that governs a module's architecture goes the other way and is promoted to a leaf or spec.
-- **Compression.** A surviving comment is one sentence stating the constraint (enumerated contracts and truth tables excepted). Section banners appear only in files of about 400 lines or more. No Excel-equivalent or duplicate annotations that the catalog or a spec already carries. Test files (`*.test.ts`, `*.test.tsx`) are exempt for now.
-- **Reopen if** regressions keep happening that a comment would have prevented. Fix the routing first.
+- **Hierarchy of homes (strongest first):**
+  1. The code itself: improve names and types before adding comments.
+  2. Automated checks: convert any enforceable "do not do X" warning into a test so CI blocks regressions mechanically rather than relying on a reader noticing a comment.
+  3. Decision leaves and specs: place rules and rationale in documentation routed through `docs/README.md`.
+  4. Commit messages: record all revision history in git commits.
+  5. Inline comments: add a comment only for a line-level constraint that is invisible at all higher levels and likely to be broken by someone editing that exact line; both conditions must hold.
+- **What to cut or relocate:** Move revision history ("the old code…", "previously…") to commit messages while retaining any present-tense constraint embedded in it. Promote dated rulings in comments into decision leaves and delete the comments. Place investigations, measurements, and negative results in `docs/dev-notes.md` or the relevant spec. Keep routed files free of prose beyond their `[[ID]]` line, promoting any comment-only knowledge before cutting it. Limit module headers to at most two lines stating scope and hard constraints, citing the spec rather than quoting it. Restrict doc comments to details the signature cannot convey (ordering, null semantics, units, side effects) and delete JSDoc comments that merely restate the symbol name. Never narrate code into English, move TODOs to `docs/backlog.md`, and delete commented-out code.
+- **Blast-radius test:** A constraint earns a comment only when an edit mistake could happen at a single line, no spec or leaf lies on the path to that mistake, and no stronger mechanism is available. Module-level architectural prose belongs in a leaf or spec instead.
+- **Compression:** Keep surviving comments to a single sentence stating the constraint (enumerated contracts and truth tables excepted). Use section banners only in files of roughly 400 lines or more. Omit Excel-equivalent notes or duplicate annotations already carried by the catalog or a spec. Test files (`*.test.ts`, `*.test.tsx`) are currently exempt.
+- **When to reopen:** Revisit this policy if regressions repeatedly occur that inline comments would have prevented, after fixing documentation routing first.
 
 ## Performance
 
-Work on a Frame or list costs time in proportion to its size, never its size squared, and drawing it costs no more than what fits on screen. Speed never buys a different answer. Each rule below names the shape that broke it, since every one of these passed its tests on 20 rows.
+Operations on a Frame or list must run in linear time rather than quadratic time, and rendering cost must stay proportional to what fits on screen. Optimizations must never change computed results. Each rule below addresses a concrete scaling failure that passed 20-row tests.
 
 ### Nothing whole-table runs once per row
 
-**MUST:** inside a loop over rows or cells, no call walks the whole table or list again: no `filter`, `find`, `indexOf`, `includes`, `slice` or aggregate over the collection being looped, and no `JSON.stringify` of a row to make a key. Work that doesn't depend on the row is done once before the loop.
+**MUST:** Inside a loop over rows or cells, never scan the entire Frame, table, or list again: avoid `filter`, `find`, `indexOf`, `includes`, `slice`, or whole-collection aggregates inside the loop, and never call `JSON.stringify` on a row to construct a key. Perform row-independent work once before the loop.
 
-- *Hoist what is the same on every row.* A filter's needle is folded and parsed once (`compile_filter`), a formula call's name, blank slots and routing are resolved once per call site (`Site`, `eval.rs`), and a plain computed column builds its environment once.
-- *A whole-column call answers once per column.* `SUM(price)` inside a per-row formula re-summed 100k values on every row (about 20 minutes at 100k rows) until the range memo (`Memo`, `eval.rs`) answered repeat calls with identical arguments from the last result.
-- *Count with a sort, not a scan.* Rank normalization counted smaller values with a `filter` per row (33 s at 20k rows); it now sorts once and binary-searches.
-- *A shared total is computed once per span.* A percent-of pivot re-summed its denominator for every body cell (154 s at 100k rows); `denominators` (`frame_verbs.rs`) keeps one sum per row span and column span.
-- *Key rows on the raw cell.* A one-column group, distinct or partition keys on the cell itself (`CellKey`, which groups as SameValueZero does, exactly as `encode_cell`). Several columns may still join a JSON key.
+- **Hoist loop invariants:** Filter needles are folded and parsed once (`compile_filter`), formula call names, blank slots, and routing resolve once per call site (`Site`, `eval.rs`), and plain computed columns construct their environment once.
+- **Memoize whole-column calls:** Evaluating `SUM(price)` inside a per-row formula previously re-summed 100k values on every row (roughly 20 minutes at 100k rows) until the range memo (`Memo`, `eval.rs`) returned cached results for repeat calls with identical arguments.
+- **Sort and binary-search instead of scanning:** Rank normalization previously counted smaller values with a per-row `filter` (33 s at 20k rows) and now sorts once and binary-searches.
+- **Compute shared totals once per span:** Percent-of pivots previously re-summed their denominators for every body cell (154 s at 100k rows); `denominators` (`frame_verbs.rs`) now maintains one sum per row span and column span.
+- **Key rows on raw cells:** Single-column grouping, distinct, and partitioning key directly on the cell value (`CellKey`, matching SameValueZero semantics like `encode_cell`). Multi-column keys may still use a joined JSON key.
 
-Tests: `rangeCallMemo.test.ts`: a range function over a whole column answers per row, re-reads the column on the next run, and stays linear in the rows; `errorValue.test.ts`: many distinct errors tag in linear time.
+Tests: `rangeCallMemo.test.ts` verifies that whole-column range functions evaluate per row, refresh on the next pass, and stay linear in row count; `errorValue.test.ts` verifies that many distinct errors tag in linear time.
 
 ### Sorting compares precomputed keys
 
-**MUST:** a comparator only compares. Each row's sort key is derived once into an array before `sort`, and blanks and errors are split out first rather than tested inside the comparator. One shared `Intl.Collator` stands in for `localeCompare` with options. `sorted_index_order`, the window ORDER BY and the popup's `sortedOrder` follow it; a pivot's value sort scores each row once.
+**MUST:** A sort comparator must only compare values. Derive each row's sort key into an array once before calling `sort`, and separate blanks and errors beforehand rather than testing them inside the comparator. Reuse one shared `Intl.Collator` instead of calling `localeCompare` with options on every comparison. `sorted_index_order`, window ORDER BY, and the Table popup's `sortedOrder` follow this rule, and pivot value sorting scores each row once.
 
 ### A cache names everything its answer depends on
 
-**MUST:** a cache keys on the identity of values that never change in place, or on a generation that every input bumps (the range memo compares its arguments by identity, `same` in `eval.rs`; `displaySettingsKey()` keys number formatting). If every input of the cached answer can't be named, there is no cache.
+**MUST:** Every cache keys either on the identity of immutable values or on a generation counter incremented by every dependency (the range memo compares arguments by identity via `same` in `eval.rs`, and `displaySettingsKey()` keys number formatting). If every input to a cached result cannot be named, do not cache it.
 
-Values on cables are never changed in place once a node returns them, which is what makes identity a key: `WeakMap`s keyed by a list, a column's `values` or a call site hold the date and unit display copies, the chip color index (`categoryColorIndexOf`) and the range-call memo. Two caches were left out on this rule: the table popup's filter depends on more display state than can be listed, and sharing one capture between undo and autosave would need an edit counter every mutation bumps, without which a store-only edit between the two timers could be dropped from the save.
+Values traveling on cables are never mutated in place once a node returns them, making identity a valid cache key. `WeakMap` caches keyed by a list, a column's `values`, or a call site hold date and unit display copies, the chip color index (`categoryColorIndexOf`), and the range-call memo. Two caches were intentionally omitted under this rule: the Table popup's filter depends on more display state than can be reliably listed, and sharing one capture between undo and autosave would require an edit counter incremented by every mutation so store-only edits between the two timers could not be dropped from the save.
 
-The one exception runs the other way: a typed input reaches its node as a fresh copy (`family_cells`), because a node may reorder or splice what it is given. **Removed by:** an audit that no node changes an input in place.
+One exception applies in the opposite direction: typed inputs arrive at nodes as fresh copies (`family_cells`) because a node may reorder or splice its input array. **Removed by:** auditing all nodes to confirm none mutates an input in place.
 
 ### Drawing stops at the screen
 
-**MUST:** a view converts and draws only what it shows. The engine's preview takes its rows before converting them (`preview_of`); a card scans only the columns it draws; a chart series denser than its pixels draws only the points that change the picture, and a figure of thousands of points stretches its last drawing while it is resized and redraws once the resize settles ([[chart-figures#The recharts figures]]). A data structure that serves undo or a save shares what didn't change rather than copying it (the undo history's per-node strings, [[react-flow-surface-contract#Undo history]]).
+**MUST:** Views convert and draw only what fits on screen. The engine's preview slices its rows before converting them (`preview_of`); cards scan only the columns they draw; chart series denser than screen pixels emit only points that change the rendered picture; and figures with thousands of points stretch their last bitmap during a resize drag and redraw once resizing settles ([[chart-figures#The recharts figures]]). Undo and save structures share unchanged data instead of copying it (such as undo history's per-node strings, [[react-flow-surface-contract#Undo history]]).
 
 ### No spread of a collection into a call
 
-**MUST:** `Math.min(...xs)`, `Math.max(...xs)`, `push(...xs)` and any other spread of a list into an argument list is used only on a list with a known small bound. The engine throws a `RangeError` past roughly 125,000 arguments, so a user's table reaches it; use `iterMin`/`iterMax` (`nodes/mathUtils.ts`) or a loop. Deleting a selection of every row in the table popup once threw this way.
+**MUST:** Never spread an unbounded list into a call (`Math.min(...xs)`, `Math.max(...xs)`, `push(...xs)`). JavaScript throws a `RangeError` above roughly 125,000 arguments, which user Frames and lists easily reach (deleting a selection of every row in the Table popup once threw this error). Use `iterMin`/`iterMax` (`nodes/mathUtils.ts`) or an explicit loop instead.
 
 ### A speed-up proves the answer didn't move
 
-**MUST:** a change made for speed shows the old and new outputs agree, through the shared fixture corpus ([[frame-verbs]]) or a test that compares the fast path against the plain one, and its commit states a before-and-after measurement at a size that shows the difference. A performance test that pins a time bound sets it loose enough for a slow CI machine and tight enough that the quadratic version fails (`rangeCallMemo.test.ts`: 20k rows under 2 s).
+**MUST:** Any optimization must prove that old and new outputs match via the shared fixture corpus ([[frame-verbs]]) or a test comparing the fast path against the baseline path, and its commit message must include a before-and-after measurement at a size that demonstrates the difference. Performance tests must set thresholds loose enough for slow CI machines yet tight enough that the quadratic version fails (for example, `rangeCallMemo.test.ts` requires 20k rows to finish under 2 s).
 

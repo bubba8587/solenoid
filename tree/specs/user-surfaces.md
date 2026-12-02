@@ -6,11 +6,11 @@ tags: [spec, hub]
 
 # Spec: User surfaces
 
-Serves [[A1]] visualGraphCalculator, [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue and [[B20]] mobileFriendly. It maps the four places a person works in Solenoid: the main canvas, a composite's inner canvas, the full-window boards (the Report overlay and the Dashboard board), and the object popups. It says what each is for, how a person moves between them, what stays the same on all of them, and which spec owns each piece. It holds no mechanics of its own; every section points to the spec that does.
+Serves [[A1]] visualGraphCalculator, [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue, and [[B20]] mobileFriendly. This spec maps the four surfaces where work happens in Solenoid: the main canvas, composite inner canvases, full-window boards (the Report overlay and the Dashboard board), and object popups. It defines each surface's role, how navigation moves between them, what remains consistent across all of them, and which spec owns each subsystem's detailed mechanics.
 
 ## The map
 
-The main canvas is home. Everything else opens from it, sits over it, and returns to it.
+The main canvas is the home surface; every other surface opens from it, overlays it, and returns to it.
 
 ```mermaid
 flowchart TD
@@ -30,17 +30,21 @@ flowchart TD
     popups -->|"Pin to HUD"| hud
 ```
 
-| Surface | What a person does there | Opens from | Closes or leaves by | Owning specs |
+| Surface | What happens there | Opens from | Closes or leaves by | Owning specs |
 |---|---|---|---|---|
-| Main canvas | builds and runs the graph: places nodes, wires cables, reads results on the cards | opening a document | switching documents | [[react-flow-surface-contract]], [[layout-chrome]] |
-| Composite inner canvas | builds the subgraph inside a composite node, on the same canvas | Edit contents on a Composite node's card or its context menu | the breadcrumb, or Escape for one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
-| Report overlay | writes a Report's Knap template and reads the rendered document, or reads a Note | the Document chip on a Report or Note node | Escape, the close button, a press on the backdrop | [[reports-and-notes#The overlay]] |
-| Dashboard board | reads a Dashboard node's inputs as a grid of boxes, and lays the grid out | Open Dashboard on a Dashboard node's card | Escape (after any open menu, rename, expanded box or edit), Close, or Caused by on an error box, which flies to its origin | [[reports-and-notes#Dashboards]] |
-| Object popups | reads an object at full size, and edits a literal source's object | a chip, or a Display node's expand button | Escape, the close button, a press on the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
+| Main canvas | Users build and run the graph by placing nodes, wiring cables, and reading results on cards. | Opening a document | Switching documents | [[react-flow-surface-contract]], [[layout-chrome]] |
+| Composite inner canvas | Users build the subgraph inside a Composite node using the same canvas surface. | Edit contents on a Composite node's card or its context menu | Clicking a breadcrumb level, or pressing Escape to step up one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
+| Report overlay | Users write a Report node's Knap template and read its rendered document, or read a Note node. | The Document chip on a Report or Note node | Pressing Escape, clicking the close button, or clicking the backdrop | [[reports-and-notes#The overlay]] |
+| Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[reports-and-notes#Dashboards]] |
+| Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or a Display node's expand button | Pressing Escape, clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
 
 ## What covers what
 
-The surfaces stack in a fixed order. A board or an inner canvas covers only the region the main canvas fills, so the Header, the Navigator and the bars stay put around it; a popup sits above every full-window surface, so one opened from inside a Report or a drill-in lands on top of it. While a full-window surface is open, the canvas under it stops painting ([[html-in-canvas]] § The GPU texture budget).
+- The surfaces stack in a fixed z-order, with exact layer values defined in [[layout-chrome#The z-index ladder]] and [[table-popup#The popup shell]].
+- A full-window board or composite inner canvas covers only the main canvas region, so the Header, the Navigator, and the surrounding bars remain visible around it.
+- Object popups layer above every full-window surface, so a popup opened from inside a Report or a composite drill-in appears on top.
+- Docking a Report shrinks the canvas region instead of covering it ([[layout-chrome#Push or overlay: how the pieces interact]]).
+- While a full-window surface covers the canvas, the hidden canvas pauses painting ([[html-in-canvas]] § The GPU texture budget).
 
 ```mermaid
 block-beta
@@ -53,11 +57,9 @@ block-beta
     f["main canvas"]:3
 ```
 
-The numbers behind this order are [[layout-chrome#The z-index ladder]] and [[table-popup#The popup shell]] (Layering). Docking a Report shrinks the canvas region instead of covering it ([[layout-chrome#Push or overlay: how the pieces interact]]).
-
 ## One object, every surface
 
-An object (a number, a list, a Frame, a Cube, a chart, a document) looks the same wherever it shows, because every surface draws it through the same renderers: the chips, the chart figure and the value renderer the Report and Dashboard share ([[B3]] sameNodeEverywhere, [[C100]] chartIsAValue).
+An object (a number, list, Frame, Cube, chart, or document) looks identical wherever it appears because every surface draws it with the same shared renderers: chips, chart figures, and the value renderer shared by Reports and Dashboards ([[B3]] sameNodeEverywhere, [[C100]] chartIsAValue).
 
 ```mermaid
 flowchart LR
@@ -71,35 +73,35 @@ flowchart LR
     obj --> pin["a HUD pin"]
 ```
 
-- A number takes its format from a Format Controller on every surface; no surface adds its own ([[format-model]], [[C118]] formatTravelsWithValue). The leaf's exceptions stand: a Constant card and a chart's axis ticks keep their own rule, and a source card such as Value Input sets its value's format itself.
-- A chart carries its own controls wherever it is drawn: a Record pages on a Display, a Dashboard box and the chart popup alike, and a Choice Ladder takes its actions on a Display and a Dashboard box ([[chart-figures#Surfaces and sizing]]).
-- An error shows its code and message on every surface. Where it knows its origin, a Report's card and a Dashboard box offer a way to fly to the node that made it ([[error-values]], [[reports-and-notes#A box]]).
+- A number takes its display format from a Format Controller on every surface, and no surface adds a competing format of its own ([[format-model]], [[C118]] formatTravelsWithValue). The documented exceptions still apply: a Constant card and chart axis ticks keep their own formatting rules, and a source card such as Value Input sets its own value format.
+- A chart retains its interactive controls on every surface: a Record pages on a Display node, in a Dashboard box, and in the chart popup alike, and a Choice Ladder accepts actions on both a Display node and a Dashboard box ([[chart-figures#Surfaces and sizing]]).
+- An error displays its code and message on every surface. When an error's origin is known, both a Report's card and a Dashboard box offer a link that flies to the producing node ([[error-values]], [[reports-and-notes#A box]]).
 
 ## The main canvas
 
-The main canvas is the document's graph: cards (nodes) on a dot grid, cables between their sockets, groups around cards, Conduits that bundle cables, standoffs that hold spacing, and drawn arrows for annotation. Results show on the cards themselves, so most work never leaves this surface. The canvas is drawn by React Flow over the graph model in the Rust core; [[react-flow-surface-contract]] says which side owns what.
+The main canvas hosts the document's graph: node cards on a dot grid, cables between sockets, groups around cards, Conduits that bundle cables, standoffs that hold spacing, and drawn arrows for annotation. Because results appear directly on the cards, most work stays on this surface. React Flow renders the canvas over the graph model in the Rust core, with ownership split as specified in [[react-flow-surface-contract]].
 
-Around the canvas sits the app chrome, mapped in [[layout-chrome]]: the Header (the menu bar and the top bar), the Navigator on the left, the Zoom pill at the top right, the HUD column under it, the minimap at the bottom right, and on a phone the bottom bar. A tablet runs the desktop chrome with touch actions; a phone turned sideways runs the tablet layout scaled down.
+App chrome frames the canvas as mapped in [[layout-chrome]]: the Header (the menu bar and top bar), the Navigator on the left, the Zoom pill at the top right, the HUD column below the Zoom pill, the minimap at the bottom right, and the bottom bar on phones. A tablet runs the desktop chrome with touch gestures, and a phone in landscape mode runs a scaled-down tablet layout.
 
 | Topic | Spec |
 |---|---|
-| What React Flow owns, sockets, cables, selection, keys, copy and paste, undo | [[react-flow-surface-contract]] |
-| Mouse, pen and touch gestures, and which wins | [[pointer-gestures]], [[touch-gestures]] |
+| React Flow ownership, sockets, cables, selection, shortcuts, copy and paste, and undo | [[react-flow-surface-contract]] |
+| Mouse, pen, and touch gestures and gesture precedence | [[pointer-gestures]], [[touch-gestures]] |
 | Placing a node | [[add-menu]] |
-| Running a command by name, and the AI assistant | [[command-palette]] |
-| The Navigator: documents and the open level's outline | [[outline-panel]], [[workspace-tree]] |
-| Groups opening and closing | [[group-expand-push]], [[group-collapse]] |
-| Tidy, Cleanup and standoffs | [[auto-arrange-tidy]], [[standoffs]] |
-| How cables draw, Conduits and drawn arrows | [[cable-rendering-knobs]], [[conduit-lane-faces]], [[drawn-cables]] |
+| Running commands by name and using the AI assistant | [[command-palette]] |
+| The Navigator: documents and the active level's outline | [[outline-panel]], [[workspace-tree]] |
+| Expanding and collapsing groups | [[group-expand-push]], [[group-collapse]] |
+| Tidy, Cleanup, and standoffs | [[auto-arrange-tidy]], [[standoffs]] |
+| Cable rendering, Conduits, and drawn arrows | [[cable-rendering-knobs]], [[conduit-lane-faces]], [[drawn-cables]] |
 | Cards whose content resizes | [[resizable-content-nodes]] |
-| Drawing big graphs as pictures while they move | [[html-in-canvas]] |
-| Pins, alerts, problems and comments in the HUD column | [[alert-node-alerts-hud#The HUD column]] |
-| The accent, palettes and light or dark | [[palette-and-theme]] |
-| Presenting: the canvas as the slide, with the chrome hidden | [[layout-chrome#Push or overlay: how the pieces interact]] |
+| Drawing large graphs as cached images during movement | [[html-in-canvas]] |
+| Pins, alerts, problems, and comments in the HUD column | [[alert-node-alerts-hud#The HUD column]] |
+| Accent colors, palettes, and light or dark mode | [[palette-and-theme]] |
+| Presentation mode: the canvas as slides with chrome hidden | [[layout-chrome#Push or overlay: how the pieces interact]] |
 
 ## Composite inner canvases
 
-A composite node holds a subgraph. Edit contents opens it as a full canvas over the main one, and a composite inside opens one level deeper; the breadcrumb at the top left names every level and steps back to any of them, and Escape goes up one. The inner canvas is the same surface as the main canvas: the same gestures, menus, keys and cards, so the inside of a composite is one more place a node appears ([[B3]] sameNodeEverywhere). It differs only where the place has to: what an edit lands in, which undo history answers, and what Escape and Delete do ([[react-flow-surface-contract#One surface for both canvases]]).
+A Composite node contains an internal subgraph. Choosing Edit contents opens that subgraph as a full canvas over the main canvas, and opening a nested Composite node pushes another level onto the stack. The breadcrumb at the top left lists every open level and jumps back to any ancestor, while Escape steps up one level. The inner canvas uses the same surface, gestures, menus, shortcuts, and node cards as the main canvas ([[B3]] sameNodeEverywhere), differing only in where edits land, which undo history responds, and how Escape and Delete behave ([[react-flow-surface-contract#One surface for both canvases]]).
 
 ```mermaid
 flowchart LR
@@ -110,18 +112,18 @@ flowchart LR
     l1 -->|"Escape"| m
 ```
 
-- The strip under the breadcrumb holds the buttons that add input and output ports, and the run-mode panel under it mirrors the outer card's run controls (Single run, Scenarios, Goal Seek, Monte Carlo and the rest) ([[composite-drill-in-mount-lifecycle#Drill-in chrome]], [[composite-nodes#Run modes]]). On a phone the port buttons move to the bottom bar.
-- The Navigator stays open and lists the open level's cards, and backs out the same way the breadcrumb does ([[outline-panel#Composites]]).
-- Chrome acts on the level being shown: Tidy, Cleanup, selection and the touch delete button all point at the open level while it is open ([[composite-drill-in-mount-lifecycle#Opening a level]]).
-- An edit inside reaches the outside when the level is left, as a recompute from the composite on the main canvas ([[composite-drill-in-mount-lifecycle#Leaving a level]], [[composite-nodes#Edits inside and how they reach the outside]]).
+- The strip below the breadcrumb holds buttons for adding input and output ports, and the run-mode panel below it mirrors the outer Composite card's run controls (Single run, Scenarios, Goal Seek, Monte Carlo, and other modes) ([[composite-drill-in-mount-lifecycle#Drill-in chrome]], [[composite-nodes#Run modes]]). On phones, the port buttons move to the bottom bar.
+- The Navigator remains open, lists the active level's cards, and steps back up levels the same way the breadcrumb does ([[outline-panel#Composites]]).
+- Workspace chrome targets whichever level is currently active: Tidy, Cleanup, selection, and the touch delete button all operate on the open inner canvas ([[composite-drill-in-mount-lifecycle#Opening a level]]).
+- Edits made inside a composite propagate outward when the level closes by triggering a recompute from the outer Composite node on the main canvas ([[composite-drill-in-mount-lifecycle#Leaving a level]], [[composite-nodes#Edits inside and how they reach the outside]]).
 
 ## Reports and Dashboards
 
-Two full-window surfaces turn the graph's results into something to read. Both cover the canvas region under the Header, and both draw the values wired into them through the one shared value renderer ([[reports-and-notes#On-screen rendering of the span]]).
+Two full-window surfaces present graph results for reading and layout. Both cover the canvas region beneath the Header and render wired values through the same shared value renderer ([[reports-and-notes#On-screen rendering of the span]]).
 
-**The Report overlay** opens from the Document chip on a Report or Note node. On a Report it is the editing surface: a source pane for the Knap template and a preview pane that renders it against the latest values, side by side on a wide screen and as Draft and Preview tabs on a narrow one. It can dock to the right of the canvas instead of covering it, so the graph stays in view while the document is written. On a Note it is a read-only view of the note. With Records wired, the preview pages through one rendering per record. The overlay is [[reports-and-notes#The overlay]]; what a template can say is [[reports-and-notes#What an author types]].
-
-**The Dashboard board** opens from Open Dashboard on a Dashboard node's card. It lays the node's inputs out as a grid of boxes, from a layout written in the Record figure's grammar, and draws each value to fill its box: a number scaled up as the box's figure, a chart fitted to the box, a Frame or document scrolling inside it. A box expands to fill the board, Edit Layout rearranges the grid, and on a narrow screen the boxes stack in reading order. The board is [[reports-and-notes#Dashboards]].
+- **Report overlay:** The Report overlay opens from the Document chip on a Report or Note node. On a Report node, it provides a source pane for the Knap template alongside a live preview pane rendered against the latest values (side by side on wide screens, or as Draft and Preview tabs on narrow screens), and it can dock to the right of the canvas so the graph remains visible while editing. On a Note node, the overlay opens as a read-only view; when a Records object is wired into a Report node, the preview pages through one rendered document per record ([[reports-and-notes#The overlay]], [[reports-and-notes#What an author types]]).
+- **Dashboard board:** The Dashboard board opens from Open Dashboard on a Dashboard node's card. It arranges the node's wired inputs into a grid of boxes defined with the Record figure's layout grammar, scaling numbers as hero figures, fitting charts to their boxes, and scrolling Frames or documents inside their boxes. Any box can expand to fill the board, Edit Layout rearranges the grid, and narrow screens stack boxes in reading order ([[reports-and-notes#Dashboards]]).
+- **Exporting documents:** Rendered documents can also leave Solenoid: Write to Obsidian saves a document into a vault note, and webpage export saves it as a standalone page ([[reports-and-notes#Write to Obsidian]], [[reports-and-notes#Webpage export]]).
 
 ```mermaid
 flowchart LR
@@ -129,11 +131,9 @@ flowchart LR
     vals --> dash["Dashboard node"] --> grid["the board:<br>a grid of boxes"]
 ```
 
-The same document can leave the app: Write to Obsidian puts it in a vault note, and the webpage export saves it as a page ([[reports-and-notes#Write to Obsidian]], [[reports-and-notes#Webpage export]]).
-
 ## Object popups
 
-An object popup shows one object at full size. It opens from the object's chip, or from a Display node's expand button, never from the node that made the object; the opener picks the popup by the object's kind ([[table-popup#The store and the openers]]).
+An object popup displays a single object at full size. It opens from the object's chip or from a Display node's expand button rather than from the producing node directly, and the opener chooses the popup based on the object's kind ([[table-popup#The store and the openers]]).
 
 ```mermaid
 flowchart LR
@@ -144,21 +144,20 @@ flowchart LR
     kind -->|"a number or text"| none["no popup:<br>the card shows it whole"]
 ```
 
-- **The Table popup** views and edits a list, a matrix or a Frame: as a grid, as CSV text, as cards, as a one-record form, as a pivot table for a Pivot's output, or as a dashboard of columns for a Describe's ([[table-popup]], [[table-popup#The Pivot view]]). On a literal source, such as a Frame Input node, it is the editor, and Save writes back to the node ([[literal-input-editors]], [[table-popup#Modes and what Save writes back]]).
-- **The Cube popup** opens a Cube a level at a time and edits a Cube Input's ([[table-popup#The Cube popup]]).
-- **The chart popup** draws a chart object at the window's size, pages a Record from the keyboard, and copies a Gantt as SVG ([[chart-figures#Surfaces and sizing]]).
-- **Every popup shares one shell**: a header that reads like the source node's (its accent and its group framing), an overflow menu with Go to Source and Pin to HUD, a resize grip, and the same ways to close ([[table-popup#The popup shell]]).
-- The node editors that open in a window, the Formula, Script and pivot-field editors, sit on the same shell; they are part of their nodes, built to [[components]].
-
-Hovering an output socket shows a value peek, a small read-only Display of the socket's object that stays the size of a tooltip; it is a preview, not a popup ([[table-popup#The example hint and the value peek]]).
+- **Table popup:** The Table popup views and edits lists, tables (matrices), and Frames as a grid, CSV text, cards, a one-record form, a pivot table for a Pivot node's output, or a column dashboard for a Describe node's output ([[table-popup]], [[table-popup#The Pivot view]]). For literal source nodes such as Frame Input, the Table popup acts as the editor, and Save writes changes back to the node ([[literal-input-editors]], [[table-popup#Modes and what Save writes back]]).
+- **Cube popup:** The Cube popup drills into a Cube one level at a time and edits a Cube Input node's value ([[table-popup#The Cube popup]]).
+- **Chart popup:** The chart popup renders a chart object at full window size, supports keyboard paging for Record figures, and copies Gantt figures as SVG ([[chart-figures#Surfaces and sizing]]).
+- **Shared popup shell:** Every object popup shares one shell with a header matching the source node's accent and group framing, an overflow menu containing Go to Source and Pin to HUD, a resize grip, and uniform close controls ([[table-popup#The popup shell]]).
+- **Node editor windows:** Windowed node editors—the Formula, Script, and pivot-field editors—reuse the same popup shell and follow the component rules in [[components]].
+- **Value peek:** Hovering an output socket opens a value peek, a tooltip-sized read-only Display of the socket's object; it acts as a hover preview rather than a full popup ([[table-popup#The example hint and the value peek]]).
 
 ## What stays the same everywhere
 
-- **The same node.** A card looks and works the same on the main canvas, in a composite and on the website's scenes, and the Obsidian plugin shows Solenoid's values with the app's own chips ([[B3]] sameNodeEverywhere, [[obsidian-plugin]]).
-- **The same object.** Every surface draws an object through the shared renderers above, with the format its Format Controller set.
-- **Escape backs out one step.** It closes the topmost popup, menu or board, and on an inner canvas goes up one level.
-- **Touch works everywhere.** Every surface is built for a finger and the on-screen keyboard as well as a mouse ([[B20]] mobileFriendly, [[touch-gestures]], [[layout-chrome#Mobile]]).
-- **A typed edit commits on Enter or click-away**, on a card or in a popup's cell, never on each keystroke; the Report's source pane, where Enter starts a new line, commits on click-away, on closing and on switching to Preview ([[B19]] spreadsheetHabits).
+- **Same node everywhere:** Every node card looks and behaves identically on the main canvas, inside a composite, and in website scenes, and the Obsidian plugin renders Solenoid values with the app's own chips ([[B3]] sameNodeEverywhere, [[obsidian-plugin]]).
+- **Same object rendering:** Every surface draws an object through the shared renderers and preserves the display format set by its Format Controller.
+- **Consistent Escape behavior:** Pressing Escape always backs out one step, closing the topmost popup, menu, or board, or stepping up one level from a composite inner canvas.
+- **Full touch support:** Every surface supports touch gestures and the on-screen keyboard alongside mouse and keyboard input ([[B20]] mobileFriendly, [[touch-gestures]], [[layout-chrome#Mobile]]).
+- **Explicit text commit:** Typed edits commit on Enter or click-away on both cards and popup cells rather than on every keystroke. In a Report's source pane, where Enter inserts a newline, edits commit on click-away, closing the overlay, or switching to Preview ([[B19]] spreadsheetHabits).
 
 ## Spec map
 

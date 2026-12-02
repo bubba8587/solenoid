@@ -6,30 +6,30 @@ tags: [spec, values]
 
 # Spec: Value semantics
 
-Serves [[C24]] arraySemantics (the value model), [[D86]] blankRoles, [[C45]] excelComparisons (comparisons versus identity, list versus relational) and [[B16]] oneFormulaSurface. It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[C24]] arraySemantics (the value model), [[D86]] blankRoles, [[C45]] excelComparisons (comparisons versus identity, list versus relational), and [[B16]] oneFormulaSurface.
 
-This is the one reference for the value model's special kinds: what each means, what produces it, how it propagates in each kind of computation, and how it renders. The mechanics (the error guard, the per-cell contract, the bounded scan) are [[error-values]]; this file is the meaning. Every rule here is built. A rule that is decided but not yet built gets a `[decided <date>]` tag here and an item in the backlog.
+This spec defines the meaning, origin, propagation rules, and display behavior of every special kind in Solenoid's value model. Error-handling mechanics (the error guard, per-cell contract, and bounded scan) live in [[error-values]].
 
 ## The kinds
 
-| Kind | Meaning | It is |
+| Kind | Meaning | Behavior |
 |---|---|---|
-| value | a real number, string, date, logical or complex | the normal case |
-| `null` | **missing**: no value was ever there | data, not a failure |
-| `SolError` | **failure**: a computation could not answer (a tagged code, one of 18, including `#OVERFLOW!` and the internal `#ERROR!` catch-all) | loud until caught |
-| `NaN` | **an undefined number that leaked**: neither an error nor missing | residue; a computation may not produce it (`guard_finite`) |
-| `Infinity` | **a definable infinity**: declared on purpose (the Constant node) or derived from an infinite input | a first-class value |
+| value | a real number, string, date, logical, or complex | the normal case |
+| `null` | **missing**: no value is present | valid data, not a failure |
+| `SolError` | **failure**: a computation could not produce a result (a tagged code, one of 18, including `#OVERFLOW!` and the internal `#ERROR!` catch-all) | propagates loudly until caught |
+| `NaN` | **a leaked undefined number**: neither an error nor missing | numeric residue that computations must not produce (`guard_finite`) |
+| `Infinity` | **a definable infinity**: declared explicitly (the Constant node) or derived from an infinite input | a first-class value |
 
-A **complex** value is the tagged object `{ __cx: true, re, im }` (`cxValue.ts`), never a bare `[re, im]` array. So `Array.isArray` never means "a complex number": an array is a 1-D list, or a matrix when its own elements are arrays (rank 2 is allowed by [[C15]] matricesInFormulas). `isCx` (`cxValue.ts`) is the one complex test.
+A **complex** value is represented as the tagged object `{ __cx: true, re, im }` (`cxValue.ts`) rather than a bare `[re, im]` array. Because no scalar uses an array representation, `Array.isArray` always indicates a 1-D list—or a matrix when its elements are arrays (rank 2 is supported per [[C15]] matricesInFormulas)—and `isCx` (`cxValue.ts`) is the single test for complex numbers.
 
 ### The value grammar
 
-**MUST:** a runtime value is one of four shapes:
+**MUST:** Every runtime value has one of four shapes:
 
-- a primitive scalar;
-- a tagged scalar, a value that is one thing but needs more than one JS primitive to carry it, always a tagged object: `SolError` (`{__solError…}`), `UnitCell`, complex (`{__cx, re, im}`);
-- a 1-D `Array` of cells;
-- a 2-D `Array` of row `Array`s.
+- A primitive scalar holds a single JavaScript primitive value.
+- A tagged scalar represents a single value requiring multiple JavaScript fields via a tagged object: `SolError` (`{__solError…}`), `UnitCell`, or complex (`{__cx, re, im}`).
+- A 1-D `Array` holds a list of cells.
+- A 2-D `Array` of row `Array`s holds a matrix.
 
 ```mermaid
 flowchart TD
@@ -44,29 +44,29 @@ flowchart TD
     d -->|yes| sh["not a value:<br>#SHAPE!"]
 ```
 
-No scalar is a bare array, so `Array.isArray` at two depths is the complete rank test, and no code carries a private way of sniffing shape. Depth 3 or more is not a value: a surface that meets one answers `#SHAPE!`. Anything deeper than a matrix is a Cube, which is a container, not a value shape.
-
-A bare-array scalar collides with the list representation, and every consumer that checks shape then needs its own way to tell the two apart. Complex numbers as an `[re, im]` tuple once forced four such workarounds: complex.ts's own broadcaster, special cases in `coerceInputs`, array canonicalization in `set_key`, and `ArrayChip.is2D`, where a complex list reaching a generic chip rendered as a two-column table. With one grammar, [[C15]] matricesInFormulas admits matrices without a branded value type, and a new nesting scheme would reopen the ambiguity.
+- Because no scalar is a bare array, checking `Array.isArray` at two depths completely determines value rank without per-consumer shape heuristics.
+- Values nested to depth 3 or more are invalid and produce `#SHAPE!` at any surface that encounters them; deeper nesting belongs in a Cube container rather than a raw array value.
+- Representing complex numbers as `[re, im]` tuples previously forced four workarounds across the codebase (a custom broadcaster in complex.ts, special cases in `coerceInputs`, array canonicalization in `set_key`, and `ArrayChip.is2D`, where complex lists rendered as two-column tables). Maintaining a single grammar allows [[C15]] matricesInFormulas to support matrices without branded wrapper types.
 
 Tests:
 
-- `broadcastRules.test.ts`: a value deeper than a matrix is `#SHAPE!` in a formula.
-- `complexInvariants.test.ts`: the tagged complex value through the IM functions, checked by the algebra (inverses round-trip, Euler's identity, sin² + cos² = 1), so it needs no oracle.
+- `broadcastRules.test.ts` verifies that a value nested deeper than a matrix returns `#SHAPE!` in a formula.
+- `complexInvariants.test.ts` verifies tagged complex values across the IM functions using algebraic identities (inverses, Euler's identity, sin² + cos² = 1) without requiring an external oracle.
 
-Three distinctions carry the most weight:
+Three core distinctions govern how special kinds interact:
 
-- **Null versus error.** A blank cell is missing data; an error is an answer that failed. Aggregators skip null but propagate errors, Filter drops rows whose predicate is null, Fill and Coalesce recover null, and IFERROR and IFNA recover errors. Detection and recovery form a 2 × 2: ISNULL, ISERROR and ISNA detect; Fill, Coalesce, IFERROR and IFNA recover.
-- **NaN versus `#N/A`.** Unrelated, despite the letters. `#N/A` is a real tagged error ("no result exists"), minted by an XLOOKUP miss, the NA node, and IFS or SWITCH with no match; IFNA catches it. NaN is IEEE float residue with no special status. IFNA does not catch it, and it never renders as "N/A": it renders as `NaN` with a muted chip.
-- **Infinity versus overflow.** `10^400` is a real, very large number the app can't represent, which is `#OVERFLOW!`, not infinity. Infinity is only ever deliberate.
+- **Null versus error:** A blank cell represents missing data, whereas an error represents a failed computation. Aggregators skip `null` and propagate errors, Filter drops rows with a `null` predicate, Fill and Coalesce recover `null`, and IFERROR and IFNA recover errors. Detection and recovery form a 2 × 2 matrix: ISNULL, ISERROR, and ISNA detect, while Fill, Coalesce, IFERROR, and IFNA recover.
+- **NaN versus `#N/A`:** Despite similar spellings, these are unrelated. `#N/A` is a tagged error ("no result exists") produced by XLOOKUP misses, the NA node, and unmatched IFS or SWITCH expressions, and caught by IFNA. `NaN` is IEEE floating-point residue with no error status: IFNA ignores it, and it renders as `NaN` on a muted chip rather than "N/A".
+- **Infinity versus overflow:** `10^400` represents a finite number too large for IEEE floats and produces `#OVERFLOW!` rather than `Infinity`. `Infinity` arises only from explicit infinite inputs.
 
 ## Where each kind comes from
 
-- **Errors are minted at the failure, with the specific code.** `#DIV/0!` at the divide; `#DOMAIN!` at a sqrt, log or pow domain failure; `#N/A` at not-found or no-match; `#SHAPE!` at coercion, and per row in a computed column (a list-shaped cell result, or an `@`-read of a mis-sized list, which is the deliberate loud failure for a bare column name in scalar position, [[C22]] rowFormulaRefs); `#CIRC!` at engine cache seeding; `#OVERFLOW!` at representation overflow. A raw NaN is never a failure signal.
-- **Fill's unwired pad is `null`** (first-class missing), not the `#N/A` Excel's EXPAND uses for an omitted `pad_with`. Wire the NA node into Fill to get Excel's form (`fill`, the core's `nodes/list.rs`).
-- **The non-finite guard** (the core's `guard_finite`, `value_kinds.rs`) applies to every numeric op:
-  - a `NaN` result is `#DOMAIN!` (indeterminate: `(-8)^(1/3)`, `∞−∞`, `∞/∞`, `0×∞`, or a NaN input entering the op);
-  - a `±Infinity` result from all-finite inputs is `#OVERFLOW!`;
-  - a `±Infinity` result with an infinite input passes through, since it is definable.
+- **Errors (`SolError`):** Nodes mint specific error codes at the point of failure: `#DIV/0!` on division by zero, `#DOMAIN!` on domain failures in sqrt, log, or pow, `#N/A` on lookup or branch misses, `#SHAPE!` on coercion failures and per-row computed-column shape errors (such as a list-shaped cell result or an `@`-read of a mis-sized list, intentionally failing loudly when a bare column name appears in scalar position per [[C22]] rowFormulaRefs), `#CIRC!` on engine loop seeding, and `#OVERFLOW!` on representation overflow. A raw NaN is never used as a failure signal.
+- **Fill's default pad:** An unwired pad input on the Fill node defaults to `null` (first-class missing) rather than the `#N/A` that Excel's EXPAND uses for an omitted `pad_with`; wiring the NA node into Fill reproduces Excel's behavior (`fill` in the core's `nodes/list.rs`).
+- **The non-finite guard (`guard_finite`, `value_kinds.rs`):** Every numeric operation runs through `guard_finite`:
+  - Any `NaN` result becomes `#DOMAIN!` (covering indeterminate forms such as `(-8)^(1/3)`, `∞−∞`, `∞/∞`, `0×∞`, and operations given a NaN input).
+  - Any `±Infinity` result from all-finite inputs becomes `#OVERFLOW!`.
+  - Any `±Infinity` result when at least one input was already infinite passes through unchanged because the infinity is definable.
 
   ```mermaid
   flowchart LR
@@ -78,7 +78,7 @@ Three distinctions carry the most weight:
       inf -->|no| ok["the number"]
   ```
 
-  So a computation cannot produce NaN. The remaining NaN sources are data entry (dirty imported data, or unreadable text in any typed cell, list item or list field, all read through `coerceFrameCell`, [[C58]] tableInputRawText) and one class of bug: a `UnitCell` that escapes the unit-blind boundary reaches `coerceNumber` as NaN, which `strip_unit_cells` exists to prevent.
+  Because `guard_finite` blocks computations from emitting `NaN`, the only remaining `NaN` sources are data entry (dirty imported data or unparseable text in typed cells, list items, or list fields parsed via `coerceFrameCell`, [[C58]] tableInputRawText) and one bug class: a `UnitCell` escaping the unit-blind boundary into `coerceNumber` (which `strip_unit_cells` guards against).
 
 ```mermaid
 flowchart LR
@@ -90,22 +90,22 @@ flowchart LR
     op["a computation's own result"] -.->|"never NaN: a NaN result<br>is #DOMAIN!"| dom
 ```
 
-- **`null`** comes from data (blank cells, CSV holes), from padding a ragged list, from an empty aggregation (`AVG([])`), and from Kleene logic that really cannot answer.
+- **Missing values (`null`):** `null` enters from missing data (blank cells and CSV holes), padding in ragged lists, empty aggregations (such as `AVG([])`), and Kleene logic operations whose truth value cannot be determined.
 
 ## Propagation, by context
 
-Which rule applies is decided by the kind of computation, not by the function's name.
+Propagation depends on the computational context rather than the function name:
 
 | Context | An error | A `null` | Where |
 |---|---|---|---|
-| **Element-wise numeric** (operators, mapped functions) | propagates unchanged, per cell, the first in argument order | propagates (`null + 5` is `null`: the SQL model, not Excel's blank-as-0) | `map_cells` and `broadcast_call` (`eval.rs`) for formulas; `broadcast_err` (`nodes/kit.rs`) for cards |
-| **Element-wise logical** (Comparison, BooleanOp, NOT; IF and its kin answer only their test's and chosen branch's errors, [[D122]] branchCardsSeeTheirTest) | propagates unchanged | goes into Kleene logic: `FALSE AND null` is FALSE, `TRUE AND null` is null, `TRUE OR null` is TRUE, `FALSE OR null` is null: a test with a blank in it answers unknown, never FALSE ([[C24]] arraySemantics) | `broadcast_el` and the Kleene tables (`nodes/logic.rs`) |
-| **Reduction or aggregate** (SUM, AVG, the formula AND and OR, the Aggregate node) | propagates, the first error wins | skipped (Excel's range behavior, SQL aggregates) | `for_aggregate`, `prep_range_args` |
-| **Paired, index-aligned** (SUMPRODUCT, CORREL, SUMIF…) | propagates | a null in any range drops that whole row pairwise; ragged ranges keep the shortest zip (pad-then-drop is the same as truncating) | `prep: paired` |
-| **Positional lookups** (XLOOKUP, XMATCH, INDEX) | propagates | nulls stay put, since dropping them would shift indices | `prep: positional` |
-| **The COUNT family** | classified, not propagated (COUNT skips, COUNTA counts) | COUNTBLANK counts them | `prep: raw` |
-| **A ragged element-wise zip** | — | pads to the longest with null; a padded position is missing | every broadcaster |
-| **Computed column, per row** | a row-bound error cell (a λ parameter or an `@`-read) fails that row only; an error inside a whole-column binding flows into the formula, where the aggregate's own rule applies | flows in (ISBLANK sees it); a result of `undefined` reads as blank | the core's `tag_computed_cell` (`excel_formula.rs`) ([[C22]] rowFormulaRefs, [[C54]] noPerCellFormulas) |
+| **Element-wise numeric** (operators, mapped functions) | propagates unchanged per cell, first in argument order | propagates (`null + 5` is `null`: the SQL model, not Excel's blank-as-0) | `map_cells` and `broadcast_call` (`eval.rs`) for formulas; `broadcast_err` (`nodes/kit.rs`) for cards |
+| **Element-wise logical** (Comparison, BooleanOp, NOT; IF and its kin propagate errors only from their test and chosen branch, [[D122]] branchCardsSeeTheirTest) | propagates unchanged | follows Kleene logic: `FALSE AND null` is FALSE, `TRUE AND null` is null, `TRUE OR null` is TRUE, `FALSE OR null` is null; a test involving a blank evaluates to unknown rather than FALSE ([[C24]] arraySemantics) | `broadcast_el` and the Kleene tables (`nodes/logic.rs`) |
+| **Reduction or aggregate** (SUM, AVG, formula AND and OR, the Aggregate node) | propagates; first error wins | skipped (matching Excel range behavior and SQL aggregates) | `for_aggregate`, `prep_range_args` |
+| **Paired, index-aligned** (SUMPRODUCT, CORREL, SUMIF…) | propagates | a `null` in any range drops that entire row pairwise; ragged ranges truncate to the shortest length (equivalent to pad-then-drop) | `prep: paired` |
+| **Positional lookups** (XLOOKUP, XMATCH, INDEX) | propagates | nulls remain in place so indices never shift | `prep: positional` |
+| **The COUNT family** | classified rather than propagated (COUNT skips errors, COUNTA counts them) | COUNTBLANK counts nulls | `prep: raw` |
+| **A ragged element-wise zip** | — | pads shorter inputs to the longest length with `null` | every broadcaster |
+| **Computed column, per row** | a row-bound error cell (a λ parameter or `@`-read) fails only that row; an error inside a whole-column binding flows into the formula under the aggregate's own rule | flows into the formula (ISBLANK sees it); an `undefined` result is treated as blank | the core's `tag_computed_cell` (`excel_formula.rs`) ([[C22]] rowFormulaRefs, [[C54]] noPerCellFormulas) |
 
 ```mermaid
 mindmap
@@ -119,40 +119,36 @@ mindmap
     ["a computed column row:<br>flows in, ISBLANK sees it"]
 ```
 
-The one sanctioned divergence ([[C24]] arraySemantics): the formula `AND(x)` is a reduction, so it skips nulls as Excel does, while the BooleanOp node is element-wise and uses Kleene logic. Same word, two contexts, both correct. Any other disagreement between a node and a formula is a bug.
-
-**Why the Kleene tables are these tables.** Read `null` as "TRUE or FALSE, not known which". A Kleene answer is a truth value only when every way of filling in the unknowns gives that value, and `null` otherwise: `FALSE AND null` is FALSE because both fillings are FALSE, `TRUE AND null` is null because they differ. So a Kleene answer is never contradicted when the blank is later filled in, and it is the most an answer can say without guessing (in order theory, the most-defined monotone extension of the two-valued tables, with unknown below TRUE and FALSE). Any change to a table must keep that property.
-
-The Kleene family reads a wired logical as the real boolean the input boundary hands it as well as the 0 or 1 a number cable carries: `AND(FALSE, TRUE)` is FALSE and `NOT(FALSE)` is TRUE either way, and a wired blank still reads as unknown.
+- **Sanctioned divergence ([[C24]] arraySemantics):** The formula `AND(x)` is a reduction and skips `null` as Excel does, whereas the BooleanOp node is element-wise and uses Kleene logic. Both behaviors are intentional for their respective contexts; any other disagreement between a node and a formula is a bug.
+- **Kleene logic rationale:** Treating `null` as "either TRUE or FALSE, unknown which", a Kleene operation returns a concrete truth value only when every possible assignment to the unknown inputs yields that same value, and returns `null` otherwise (so `FALSE AND null` is FALSE, while `TRUE AND null` is `null`). Filling in a missing input later can never contradict an earlier Kleene result, and in order theory this is the most-defined monotone extension of two-valued logic (with unknown ordered below TRUE and FALSE). Any modification to the Kleene tables must preserve this property.
+- **Boolean and numeric inputs to Kleene logic:** The Kleene operators accept both native booleans delivered by the input boundary and `0`/`1` values arriving over number cables (`AND(FALSE, TRUE)` evaluates to FALSE and `NOT(FALSE)` evaluates to TRUE in either case), while a wired blank always evaluates as unknown.
 
 Tests:
 
-- `valueKinds.test.ts`: the Aggregate's list prep skips `null` and propagates the first error.
-- `broadcastContract.test.ts`: element-wise calls, unary minus and percent carry an error or a `null` per cell.
-- `wiredNull.test.ts` ("Kleene logic through the real coercion wrapper"): AND and NOT through the input boundary, wired as numbers and as booleans, and a wired blank as unknown.
+- `valueKinds.test.ts` verifies that Aggregate list preparation skips `null` and propagates the first error.
+- `broadcastContract.test.ts` verifies that element-wise calls, unary minus, and percent propagate errors and `null` per cell.
+- `wiredNull.test.ts` ("Kleene logic through the real coercion wrapper") verifies AND and NOT across the input boundary for both number and boolean cables, with wired blanks treated as unknown.
 
-**Scalar operators.** The operator table (`apply_op`: errors first, then `null` propagating, the logical bridge, case-blind `=`, code-unit ordering with `#TYPE!` across types) and blank arguments (a blank slot is `null` unless `ARG_ROLES` declares its role, [[input-roles]], so `IF(x,,y)` answers `null`, not 0) are in [[formula-language]].
+**Scalar operators:** The operator table (`apply_op`: errors first, then `null` propagation, the logical bridge, case-insensitive `=`, and code-unit ordering with `#TYPE!` across mismatched types) and blank arguments (defaulting to `null` unless `ARG_ROLES` specifies another role per [[input-roles]], so `IF(x,,y)` returns `null` rather than 0) are specified in [[formula-language]].
 
 ## Reading an input
 
-The table above says how a missing value behaves once it is inside a computation. This section says how it gets there, a wired blank versus the typed literal, which is a separate decision every node makes. **Read this section before writing a new node.**
+While the propagation table above governs how missing values behave inside computations, every node must also distinguish a wired blank from a typed card literal when reading inputs. Every new node must follow the rules in this section.
 
-A value can also enter a computation through a reference resolved against a computed column's row, rather than through a socket ([[C22]] rowFormulaRefs). Its resolution order and what a miss answers are in [[computed-columns]]. A new surface must supply the core's `sideValue` hook and answer a miss explicitly, as Frame Input does with `#REF!`; the core supplies no default of its own.
+Values can also enter a computation through references resolved against a computed column's row rather than through a socket ([[C22]] rowFormulaRefs). Resolution order and miss handling live in [[computed-columns]]; any new computed-column surface must supply the core's `sideValue` hook and return an explicit miss value (as Frame Input does with `#REF!`), because the core supplies no default.
 
 ### The one rule
 
-Most inputs are both a socket and a field on the card. Read them with `readInput` (`nodes/shared.ts`), or in a node's Rust body, `Call::read_input` (`nodes/mod.rs`):
+Most node inputs combine a socket with an inline literal field on the card. Nodes must read them with `readInput` (`nodes/shared.ts`) in TypeScript or `Call::read_input` (`nodes/mod.rs`) in Rust:
 
 ```ts
 const n = readInput(inputs.count, this.literals.count ?? 1);
 ```
 
-- When the slot is **unwired** (it arrives as `undefined`), the typed literal is the value: the field on the card is the input.
-- When the slot is **wired**, the cable's value wins, **even when it is `null`** (a wired blank arrives as `[null]`): the typed value never stands in for a wired blank. What the blank then means is the input's role ([[input-roles]]).
-
-An input with a real omitted reading passes no default: `readInput` then hands back `undefined` for the unwired slot and `null` for a blank cable, so the two stay apart.
-
-Both halves matter: a fix that propagated a blank whether or not the slot was wired would break every node's typed default as badly as the swallow breaks the wired blank. So each case is tested in a pair, the wired blank beside the unwired literal.
+- When the slot is **unwired** (arriving as `undefined`), `readInput` returns the card's typed literal.
+- When the slot is **wired**, the cabled value always wins—**even when it is `null`** (arriving as `[null]`)—so the card's typed literal never replaces a wired blank. How the node handles that blank depends on the input's role ([[input-roles]]).
+- When an input distinguishes an omitted value from a wired blank, the caller omits the default argument so `readInput` returns `undefined` for an unwired slot and `null` for a blank cable.
+- Both halves of the rule are equally important: propagating a blank on an unwired slot breaks card defaults just as swallowing a wired blank breaks propagation, so tests always pair wired blanks alongside unwired literals.
 
 ```mermaid
 flowchart TD
@@ -168,66 +164,65 @@ flowchart TD
     role -->|"required,<br>no default"| syn["#SYNTAX!"]
 ```
 
-**Never write `inputs.x?.[0] ?? this.literals.x`.** `??` can't tell "no cable" from "a cable carrying blank", so it silently puts the card's value in place of the graph's answer: a number the user never asked for, with an origin they can't see. This is the most common way a Solenoid node has produced a confidently wrong answer. The project follows its own value model here, not Excel's defaulting of an omitted argument.
-
-**A wildcard slot's literal is keyed text and a kind.** A slot typed `any`, `anycombo`, `anydata` or `trueany` is element-agnostic, so its keyed text (`stringLiterals`) is read as the kind its button shows (`literalKinds`, Number when unset), never as a kind guessed from the text ([[inline-literal-maps#Wildcard slots]]). Only a keyed card in the core's field table gets that field ([[inline-literal-maps#One field per input]]): the value selectors IF, IFS, SWITCH and CHOOSE, whose wildcard rows are value branches, and the builders whose wildcard slots take a keyed value (Build Cube, Cube Columns, Script, XMATCH, Set Cell). A wildcard sink or relay (Display, Cast, Report) leaves it off and stays wire-only. A wired cable wins; unwired, the core reads the slot through its field (`Call::unwired`).
+- **Avoid `inputs.x?.[0] ?? this.literals.x`:** The `??` operator cannot distinguish an unwired slot from a cable carrying `null`, silently substituting the card's local literal for the graph's blank result and producing an untraceable wrong number. Solenoid follows its own blank-propagation model here rather than Excel's omitted-argument defaults.
+- **Wildcard slot literals:** Slots typed `any`, `anycombo`, `anydata`, or `trueany` are element-agnostic, so their typed text (`stringLiterals`) is parsed strictly according to their selected kind button (`literalKinds`, defaulting to Number) rather than guessed from the text ([[inline-literal-maps#Wildcard slots]]). Only cards registered in the core's field table expose this literal field ([[inline-literal-maps#One field per input]]): value selectors (IF, IFS, SWITCH, CHOOSE) and value-taking builders (Build Cube, Cube Columns, Script, XMATCH, Set Cell). Wildcard sinks and relays (Display, Cast, Report) remain wire-only. Wired cables always win; when unwired, the core reads the slot via `Call::unwired`.
 
 Tests:
 
-- `readInputSweep.test.ts`: a floor at zero. Any read of a wired input with `?? literal` or `|| literal` under `src/graph/nodes/` or in the new-node templates fails it, whatever whitespace or line break sits between the operator and the literal; comments don't count, and a trailing comment can't hide a live read on its line.
-- `broadcastContract.test.ts`: `readInput` itself, unwired, wired with 0 and wired with `null`.
-- `wiredNull.test.ts`: a worked example of each role, in pairs ([[input-roles]]).
+- `readInputSweep.test.ts` enforces a zero floor across `src/graph/nodes/` and new-node templates, failing on any `?? literal` or `|| literal` read of a wired input regardless of whitespace or line breaks (ignoring comments while ensuring trailing comments cannot hide live reads).
+- `broadcastContract.test.ts` verifies `readInput` for unwired slots, wired `0`, and wired `null`.
+- `wiredNull.test.ts` verifies each input role in wired-blank versus unwired-literal pairs ([[input-roles]]).
 
 ### What the node does with a blank
 
-Reading the input correctly is half of it; the other half is what the node then does, and that depends on the input's role: data stays blank, a setting left blank is its default, a blank pick is dropped, and a required one with no default is `#SYNTAX!` ([[D86]] blankRoles). The roles, the one declaration every function and card subscribes to (`ARG_ROLES`, `readRole`), what each input kind does today, where the check goes and the checklist for a new node are [[input-roles]].
+Once a wired blank has been read correctly, the input's role determines the node's response: data inputs remain blank, setting inputs use their default, pick inputs are dropped, and required inputs with no default return `#SYNTAX!` ([[D86]] blankRoles). The complete role definitions, shared declaration (`ARG_ROLES`, `readRole`), per-kind behavior, check placement, and new-node checklist live in [[input-roles]].
 
 ## Comparing, keying and storing a value
 
-A card body never builds its own reading of a value for a comparison, a key or a cell: each job has one path, and a new kind (a date was the last, [[D114]] dateIsAKind) is taught there once. A local converter with a catch-all is how a kind drifts: a date that fell to its display text compared as text, and one that fell to a shared key matched every other date. `crates/solenoid-core/tests/value_paths.rs` fails on a new local converter.
+Node bodies must never build private value-conversion logic for comparisons, keys, or Frame cells. Each operation has one canonical path so adding a new value kind (most recently dates, [[D114]] dateIsAKind) requires updating only that path. Local converters with catch-all arms cause silent drift—such as dates falling back to display text and comparing lexicographically, or collapsing onto a shared key. `crates/solenoid-core/tests/value_paths.rs` enforces these boundaries automatically.
 
-| Job | The one path |
+| Job | Canonical path |
 |---|---|
-| What kinds a value holds (one kind, a mix, dates beside another kind) | `value_kinds::Census`, read through `date_values::census` (a long list's census is kept) |
-| A loose value as a table cell | `FrameCell::of_scalar`: a date is its day, as a Date column packs it; a list, a LAMBDA or a complex number is no cell |
-| A wired value as a filter's test value | `frame_verbs::filter_cell` (`of_scalar`, an error as its code) |
-| A value as text for a plan that takes text (a lookup, a find, a list test) | `frame_verbs::plan_text`: a date is its exact day number, which a Date column reads back as that day |
-| Equality (`===`): a match, a SWITCH case, a membership | `excel_functions::strict_equals`: a date equals the same date and never its serial |
-| A key for a set, a tally, an index or a lookup | `fns_matrix::set_key`, `fns_lists` `key_of`, `ExactKey`, `shapers` `KeyPart`: each has a Date key of its own, so a date never keys as its serial |
-| A date input's day | `kit::day` (only a date), `kit::cell_day` (a date or a Date column's packed number); in TypeScript `dayOf` (`dateValue.ts`) |
-| Combining inputs into one answer | `Call::mixes_dates` over the inputs' values, or `date_values::refuse_mixed` over the answer |
+| Inspecting which kinds a value contains (single kind, mixed, or dates beside other kinds) | `value_kinds::Census`, accessed via `date_values::census` (cached for long lists) |
+| Converting a loose value to a Frame cell | `FrameCell::of_scalar`: stores dates as their day number matching Date columns; rejects lists, LAMBDAs, and complex numbers |
+| Converting a wired value to a filter test value | `frame_verbs::filter_cell` (uses `of_scalar` and represents errors by code) |
+| Serializing a value to text for text-based plans (lookups, finds, list tests) | `frame_verbs::plan_text`: emits dates as exact day numbers that Date columns parse back losslessly |
+| Strict equality (`===`) for matches, SWITCH cases, and membership | `excel_functions::strict_equals`: a date matches only the same date, never its raw serial |
+| Building keys for sets, tallies, indices, and lookups | `fns_matrix::set_key`, `fns_lists` `key_of`, `ExactKey`, and `shapers` `KeyPart`: each includes a dedicated Date key variant so dates never collide with serials |
+| Extracting a date input's day number | `kit::day` (dates only), `kit::cell_day` (a date or a Date column's packed number), and `dayOf` (`dateValue.ts`) in TypeScript |
+| Guarding combined inputs against mixed dates | `Call::mixes_dates` across inputs or `date_values::refuse_mixed` on the result |
 
-Showing a value is not one of these jobs: display text (`value_text`, `formatDateSerial`) is for display and for a text function's argument, never for a value something then compares.
+Display formatting (`value_text`, `formatDateSerial`) is reserved strictly for UI presentation and text-function arguments, never for values that will subsequently be compared.
 
-A value-to-cell `match` of its own, beside `FrameCell::of_scalar`, is allowed in four places, each because its cells differ:
+Only four sites may define a dedicated value-to-cell `match` alongside `FrameCell::of_scalar`, each because its cell rules genuinely differ:
 
-- the computed-cell tagging (`frame.rs`), where a NaN, a format and a list each have their own error;
-- the binary list transport (`nodes/columnar.rs`), where a date keeps its tag on the JSON path;
-- a frame function's argument (`frame_fns.rs`), where a date is refused until its column is typed;
-- Cast to Logical's reading (`nodes/text.rs`).
+- Computed-cell tagging in `frame.rs` assigns distinct errors for NaN, formats, and list results.
+- Binary list transport in `nodes/columnar.rs` preserves date tags along the JSON path.
+- Frame function argument handling in `frame_fns.rs` rejects dates until their target column is typed.
+- Cast to Logical in `nodes/text.rs` implements logical parsing directly.
 
-One place, `nodes/list.rs`, makes a value's display text into a cell something then compares. No place keeps a local copy of `strict_equals`.
+Only one site (`nodes/list.rs`) converts display text into a cell used for subsequent comparisons, and no site may maintain a local copy of `strict_equals`.
 
-Tests: `value_paths.rs` (solenoid-core): scans the core's source and fails a local `===` copy, a value-to-cell `match` or a display-text cell outside the places above.
+Tests: `value_paths.rs` (solenoid-core) scans the core's source and fails if any local `===` copy, extra value-to-cell `match`, or display-text comparison cell appears outside the listed exceptions.
 
 ## Points and differences
 
-Two kinds are positions rather than amounts: a **date** ([[D115]] datesArePoints) and a **temperature reading** on an offset scale, °C or °F ([[C25]] firstClassUnits). Each is a **point kind**, paired with a **difference kind**: days for a date, a kelvin (or Δ°C, Δ°F) delta for a reading. The rules that hold for both:
+Two value kinds represent positions rather than amounts: **dates** ([[D115]] datesArePoints) and **temperature readings** on offset scales (`°C` and `°F`, [[C25]] firstClassUnits). Each **point kind** pairs with a **difference kind**—days for dates, and kelvin (or Δ°C, Δ°F) deltas for temperature readings. Both obey the same affine arithmetic rules:
 
-- point − point is a difference;
-- point + difference and point − difference are points;
-- difference ± difference, and a difference scaled by a number, are differences;
-- nothing else: a point is never added to a point, scaled, negated or raised to a power.
+- Subtracting a point from a point produces a difference.
+- Adding or subtracting a difference to or from a point produces a point.
+- Adding or subtracting two differences, or scaling a difference by a plain number, produces a difference.
+- All other operations on points—adding two points, scaling a point, negating a point, or raising a point to a power—are disallowed.
 
-A difference is an ordinary amount, so everything the value model does with numbers it does with differences. A point is not: its zero is arbitrary (30-Dec-1899, the freezing point of water), and an answer that changed when the zero moved would mean nothing.
+Differences behave like ordinary numeric amounts across the entire value model, whereas points have an arbitrary zero (30-Dec-1899 for dates, the freezing point of water for Celsius) so any expression whose result would shift when zero moves is meaningless.
 
-**Point weight.** An expression over points is classified by its **point weight**, the sum of its coefficients on the points: a point weighs 1, a difference or a plain number 0, `a + b` weighs 2, `(a + b) / 2` and `a + (b - a) / 2` weigh 1, `b - a` weighs 0. The weight decides the kind:
+**Point weight** classifies expressions over points by summing the coefficients on point terms: a point has weight 1, a difference or plain number has weight 0, `a + b` has weight 2, `(a + b) / 2` and `a + (b - a) / 2` have weight 1, and `b - a` has weight 0:
 
-- weight 1 is a point (an **affine combination**: the midpoint, a weighted average);
-- weight 0 is a difference;
-- any other weight has no meaning and is refused, with `#POINT!` for dates and readings alike ([[E20]] pointError).
+- An expression with weight 1 produces a point (an **affine combination**, such as a midpoint or weighted average).
+- An expression with weight 0 produces a difference.
+- Any expression with another weight is meaningless and fails with `#POINT!` for both dates and temperature readings ([[E20]] pointError).
 
-An expression whose weight is 1 or 0 gives the same answer whichever zero the scale uses, which is why exactly those two are allowed. The functions follow from it: an average, a min, a max or a median of points is a point; a spread is a difference; a sum of two or more points is refused.
+Because expressions of weight 1 and weight 0 are invariant under shifting the scale's origin, functions follow the same rule: averages, minimums, maximums, and medians of points return points, spreads return differences, and sums of two or more points fail.
 
 ```mermaid
 flowchart LR
@@ -237,33 +232,32 @@ flowchart LR
     w -->|"anything else"| r["refused:<br>#POINT! for both"]
 ```
 
-**Where it is built.** Readings classify a whole formula by weight (`affine_weight`, [[unit-flow#Expression]]), so `(a + b) / 2` over two readings is a reading. Dates check each operator alone (`date_op`, [[date-values#Arithmetic]]), and a formula the operators refuse is then weighed ([[E19]] datesWeighAsPoints, `by_point_weight`): whole first, then each refused piece on its own, so `(d1 + d2) / 2` is a date and `YEAR((d1 + d2) / 2)` its year. The two kinds now answer alike.
-
-The mathematical names, for a reader who wants the full theory ([[C139]] mathlibLaws, [[engineering#Laws come from mathlib, by name]]): a point kind with its difference kind is a *torsor* (the class AddTorsor, `Mathlib/Algebra/Torsor/Defs.lean`; an affine space when the differences can be scaled), point weight 1 is an *affine combination* (`Finset.affineCombination`) and weight 0 a *weighted difference* (`Finset.weightedVSub`), both in `Mathlib/LinearAlgebra/AffineSpace/Combination.lean`. The two laws behind "exactly those two": weights summing to 1 give a point that doesn't depend on where zero is (`Finset.weightedVSubOfPoint_vadd_eq_of_sum_eq_one`), and weights summing to 0 give a difference that doesn't either (`Finset.weightedVSubOfPoint_eq_of_sum_eq_zero`), same file. None of these words belong in the app.
+- **Implementation:** Temperature readings classify entire formulas statically by weight (`affine_weight`, [[unit-flow#Expression]]), allowing `(a + b) / 2` over readings to return a reading. Dates check individual operators first (`date_op`, [[date-values#Arithmetic]]) and retry rejected formulas via point weights ([[E19]] datesWeighAsPoints, `by_point_weight`)—first across the whole formula, then across each rejected subexpression—so `(d1 + d2) / 2` produces a date and `YEAR((d1 + d2) / 2)` returns its year. Both point kinds therefore behave identically.
+- **Mathematical correspondence ([[C139]] mathlibLaws, [[engineering#Laws come from mathlib, by name]]):** A point kind paired with its difference kind forms a *torsor* (the class AddTorsor in `Mathlib/Algebra/Torsor/Defs.lean`, or an affine space when differences are scalable). Weight-1 expressions are *affine combinations* (`Finset.affineCombination`) and weight-0 expressions are *weighted differences* (`Finset.weightedVSub`), both in `Mathlib/LinearAlgebra/AffineSpace/Combination.lean`, backed by origin-invariance theorems `Finset.weightedVSubOfPoint_vadd_eq_of_sum_eq_one` and `Finset.weightedVSubOfPoint_eq_of_sum_eq_zero`. These formal terms stay out of user-facing UI copy.
 
 ## Boundaries and bridges
 
-- **The logical and number bridge** (arrival coercion, `boundary.rs`). A logical is the number 0 or 1 ([[C133]] logicalIsZeroOrOne): FALSE is 0 and TRUE is 1 in arithmetic, comparison and every aggregate, and its TRUE/FALSE, 1/0, Yes/No or check-mark style changes only the drawing. Arriving where a logical is asked for, 0 maps to FALSE, any other number to TRUE, and **NaN maps to null** (an unknown truth value, as in R and pandas), consistent with `coerceLogical`.
-- **Text read as a number** (`decimalFromText`, `valueKinds.ts`): every place that reads a number out of text calls this one reader, from `coerceNumber` and `coerceLogical` to the frame inference, the filter and lookup verbs, the criteria family, VALUE and NUMBERVALUE, and the table popup. It accepts trimmed plain decimal or scientific text, or thousands grouped by commas (`1,234.5`). A `0x`, `0b` or `0o` radix prefix, `Infinity` and anything else is NaN, so `0x1F` is text, as in Excel. It is a call into the core's `decimal_from_text` (`crates/solenoid-core/src/value_kinds.rs`), the one implementation. Only the US form is read ([[C58]] tableInputRawText): a European `3,5` or `1.234,5` is not a number here, never reread as a different one. VALUE and Cast to Number read a comma anywhere before the decimal point as grouping ([[excel-divergences]]).
-- **Text on a number port** (arrival coercion, `boundary.rs` `family_cell`): only a wildcard cable can land text or a complex on a number-family input. It is `#TYPE!`, per cell on a list or matrix port and for the whole node on a scalar port, never a parsed number ([[B17]] typedValueModel).
-- **The unit-blind boundary, and wired null versus unwired**, are arrival coercion and `readInput`: [[compute-pass]], "Arrival coercion", with the unit rules in [[unit-flow]].
-- **The IPC and frame boundary.** Non-finite numbers and per-cell errors cross the wire as tagged sentinels, and aggregates apply the scalar non-finite guard: [[frame-verbs#The frame store]].
-- **List ops versus relational verbs** ([[C45]] excelComparisons). List UNIQUE never dedupes error cells, since each is an independent problem, while frame Distinct dedupes by error code (errors as values, SQL identity). List and Frame Sort both put nulls and errors last, in both directions, stably.
+- **Logical and number bridge (arrival coercion, `boundary.rs`):** A logical value corresponds to `0` or `1` ([[C133]] logicalIsZeroOrOne): FALSE acts as `0` and TRUE acts as `1` in arithmetic, comparisons, and aggregates, while its display format (TRUE/FALSE, 1/0, Yes/No, or check marks) affects presentation only. When a number arrives at a logical socket, `0` converts to FALSE, any other non-NaN number converts to TRUE, and **`NaN` converts to `null`** (unknown truth value, matching R and pandas and consistent with `coerceLogical`).
+- **Text parsed as a number (`decimalFromText`, `valueKinds.ts`):** Every subsystem that parses numbers from text—`coerceNumber`, `coerceLogical`, Frame type inference, filter and lookup verbs, criteria functions, VALUE, NUMBERVALUE, and the table popup—delegates to `decimalFromText`, which calls the Rust core's `decimal_from_text` (`crates/solenoid-core/src/value_kinds.rs`). It accepts trimmed plain decimal or scientific notation as well as comma-grouped thousands (`1,234.5`). Radix prefixes (`0x`, `0b`, `0o`), `Infinity`, and all other strings return `NaN` (so `0x1F` remains text, matching Excel). Only US formatting is accepted ([[C58]] tableInputRawText), so European formats like `3,5` or `1.234,5` are not parsed as numbers; VALUE and Cast to Number treat commas anywhere before the decimal point as grouping separators ([[excel-divergences]]).
+- **Text on a number port (arrival coercion, `boundary.rs` `family_cell`):** Only a wildcard cable can deliver text or a complex value to a number-family input. Arrival coercion rejects it with `#TYPE!` (per cell on list or matrix ports, or across the whole node on scalar ports) rather than parsing text into a number ([[B17]] typedValueModel).
+- **Unit-blind boundary and wired null handling:** Arrival coercion and `readInput` rules are defined in [[compute-pass]] ("Arrival coercion") and [[unit-flow]].
+- **IPC and Frame boundary:** Non-finite numbers and per-cell errors cross the IPC boundary as tagged sentinels, and Frame aggregates apply the scalar non-finite guard ([[frame-verbs#The frame store]]).
+- **List ops versus relational verbs ([[C45]] excelComparisons):** List UNIQUE never deduplicates error cells because each error represents an independent failure, whereas Frame Distinct deduplicates errors by error code (SQL value identity). Both List Sort and Frame Sort place `null` and error cells last in both sort directions while preserving stability.
 
 Tests:
 
-- `valueKinds.test.ts`: the logical and number bridge, and `coerceLogical` (a boolean, TRUE and FALSE text read case-blind and trimmed, a number or numeric text by the bridge, any other text as NaN, which a computation reads as `#TYPE!` naming the value).
-- `coerceInputs.test.ts` and the boundary's frozen answers (`coreBoundary.test.ts`): text on a number port.
+- `valueKinds.test.ts` verifies the logical ↔ number bridge and `coerceLogical` (booleans, case-insensitive trimmed TRUE/FALSE text, numbers and numeric text via the bridge, and other text returning NaN, which computations turn into `#TYPE!` naming the offending value).
+- `coerceInputs.test.ts` and `coreBoundary.test.ts` verify frozen boundary results for text arriving on a number port.
 
 ## Display
 
-- **`null`**: a scalar renders as the muted em dash; a cell in a list or Frame renders the word `null`, muted.
-- **`SolError`**: the red badge with its code. All 18 codes are in `errorValue.ts`, and `#OVERFLOW!` is toured in the error showcase seed.
-- **`NaN`**: the literal `NaN`, shown quietly with a muted background tint (not error red, not chip-like) and a fixed structural tooltip. Never "N/A".
-- **`Infinity`**: the `∞` glyph (`-∞` when negative), in `formatScalar` and list previews (`format.ts`).
+- **`null`:** A scalar `null` displays as a muted em dash, while a `null` cell inside a list or Frame displays as muted `null`.
+- **`SolError`:** An error displays as a red badge showing its error code; all 18 codes are defined in `errorValue.ts`, and `#OVERFLOW!` is included in the error showcase seed.
+- **`NaN`:** A leaked `NaN` displays as the literal `NaN` with a muted background tint (distinct from error red and category chips) and a fixed structural tooltip, never as "N/A".
+- **`Infinity`:** Positive and negative infinity display as `∞` and `-∞` in `formatScalar` and list previews (`format.ts`).
 
-Tests: `format.test.ts` ("formatScalar"): NaN shows as `NaN`, ±Infinity as `∞` and `-∞`.
+Tests: `format.test.ts` ("formatScalar") verifies that `NaN` displays as `NaN` and `±Infinity` displays as `∞` and `-∞`.
 
 ## Open divergence
 
-A mode selector on a wired blank: `text.ts` and `date.ts` fall back to the literal, where the table above says propagate. Which one is right is still open.
+When a mode selector receives a wired blank, `text.ts` and `date.ts` fall back to the typed literal, whereas the propagation table above specifies propagating the blank. Which behavior should apply remains open.

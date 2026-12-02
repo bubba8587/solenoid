@@ -6,34 +6,34 @@ tags: [spec, values]
 
 # Spec: Type propagation on in-place socket retype
 
-Serves [[B11]] maximalMerge through [[#Control-driven socket swaps]]. The static shape walk serves [[C10]] socketLattice (passthroughs forward the shape) and [[engineering#One declaration per fact]] (`frameShape()` and `columnPickers()` are each a node's one declaration). It covers what the system does and blocks, and the decision each behavior serves.
+Serves [[B11]] maximalMerge through [[#Control-driven socket swaps]]. The static shape walk serves [[C10]] socketLattice (passthroughs forward the shape) and [[engineering#One declaration per fact]] (`frameShape()` and `columnPickers()` are each a node's single declaration). This spec defines how in-place socket retypes, follower inputs, passthrough declarations, static Frame shapes, and derived-type settlement propagate through the graph.
 
 ## The trap
 
-A Format Controller has no fixed type. It adopts the concrete type flowing into it, and picks a date format for a date type. The core's FC reconcile (`fc.rs`, from the facts `fcFacts.ts` gathers) walks upstream through passthrough wildcard sockets (all six family-less rungs, `is_wildcard_rung`, since a rank with no family answers nothing) and reads each socket's type now. That re-adaptation runs from the canvas's `connectioncreated` / `connectionremoved` pipe.
+A Format Controller has no fixed type. It adopts the concrete type flowing into it and selects a date format when it receives a date type. The core's Format Controller reconciliation (`fc.rs`, using facts gathered by `fcFacts.ts`) walks upstream through passthrough wildcard sockets (all six family-less rungs matched by `is_wildcard_rung`, since a rank without a family carries no family information) and inspects each socket's current type. That re-adaptation normally runs on the canvas's `connectioncreated` and `connectionremoved` events.
 
 Several nodes change an output socket's type in place from a UI control:
 
-- **Cast**'s op;
-- the **InlineCast** on the Formula card and the LAMBDA helpers (`InlineCast`);
-- **Get Column**'s read-as: Auto, the default, reads the column as its own type and its list adopts that family through `passthrough`, else from the values it carried; reading a date column as Number is `#TYPE!`, since only Cast makes a date a number ([[C137]] datesNeverSerials);
-- a **Note**'s frontmatter.
+- **Cast:** Changing the Cast node's operation changes its output socket type in place.
+- **InlineCast:** Changing the `InlineCast` on an Expression node or a LAMBDA helper changes its result socket type in place.
+- **Get Column:** Changing the Get Column node's read-as mode changes its output list type. Under the default Auto mode, Get Column preserves the column's own type and its output list adopts that family through `passthrough` (or falls back to the carried values). Reading a date column as Number returns `#TYPE!`, because only the Cast node converts a date to a number ([[C137]] datesNeverSerials).
+- **Note:** Editing a Note node's frontmatter changes the types of its frontmatter output sockets in place.
 
-An in-place retype fires no connection event, so without help the downstream FCs keep formatting by the old type. A date serial retyped to a number would still render as a date.
+An in-place retype fires no connection event, so without explicit reconciliation downstream Format Controllers continue formatting with the old type. For example, a date serial retyped to a number would still render as a date.
 
 ## Control-driven socket swaps
 
-Picking a different operation, mode or option on a node can change that node's own inputs and outputs on the spot: change the type an input or output takes, or add and remove input rows, instead of each variant needing a node of its own ([[B11]] maximalMerge). A family's variants live on one node, so a picker that changes what the node computes has to be able to change its sockets; otherwise every variant would need a node of its own. Cables plugged into an input that goes away are unplugged, and whatever reads a changed output is updated to match (the rule below, on in-place retypes). This would reopen only if a node family were split back into separate nodes.
+Picking a different operation, mode, or option on a node can change that node's own inputs and outputs immediately by changing socket types or adding and removing input rows. Because all variants of a node family share one node ([[B11]] maximalMerge), a control that changes what the node computes must be able to swap its sockets; otherwise each variant would require a separate node. Cables plugged into removed inputs are unplugged, and downstream consumers of a changed output are updated to match (see [[#The rule: an in-place retype re-drives FC adaptation]]). This design would reopen only if a node family were split back into separate nodes.
 
-This is an established pattern; grep `setOp`, `setMode` and `keysDroppedBySwitch` before claiming a node can't retype on a mode. A swap can change an input socket, an output socket or both, and can add or remove whole input rows. It is separate from wildcard adoption (`trueAnyAdopt`), which the wiring drives and no field touches.
+This pattern is standard across the codebase; check `setOp`, `setMode`, and `keysDroppedBySwitch` before assuming a node cannot retype on a mode change. A swap can change an input socket, an output socket, or both, and it can add or remove whole input rows. Control-driven swaps are separate from wildcard adoption (`trueAnyAdopt`), which is driven purely by wiring rather than by node fields.
 
 **The recipe:**
 
-1. The class exposes `setOp` / `setMode`, which changes `this.inputs` / `this.outputs` (`addInput` / `removeInput`, or `out.socket = spec.socket`), and `keysDroppedBySwitch(next)`, naming the input keys the swap removes.
-2. On the toggle, the component first calls `dropInputCables(id, departing)` ([[input-cable-pruning#The ordering rule]]). Otherwise a removed socket leaves an invisible live cable.
-3. Then it calls `setOp` / `setMode`,
-4. then `rerenderNode`,
-5. and after an output swap only, `retypeOutputCables`, because the swap fired no connection event. An input retyped in place (the socket stays, its type changes) is pruned by `retypeInputCables` instead of step 2, which keeps a cable the new type still accepts.
+1. The node class exposes `setOp` or `setMode` to mutate `this.inputs` and `this.outputs` (via `addInput`, `removeInput`, or `out.socket = spec.socket`), and exposes `keysDroppedBySwitch(next)` to name the input keys removed by the swap.
+2. When the user changes the control, the component first calls `dropInputCables(id, departing)` ([[input-cable-pruning#The ordering rule]]) so a removed socket never leaves an invisible live cable behind.
+3. Next, the component calls `setOp` or `setMode` to swap the sockets.
+4. Next, the component calls `rerenderNode` to update the card on the canvas.
+5. Finally, when an output socket changed, the component calls `retypeOutputCables` because the swap fired no connection event. When an input socket is retyped in place (the socket stays while its type changes), `retypeInputCables` replaces step 2 and keeps any cable that the new type still accepts.
 
 ```mermaid
 flowchart LR
@@ -45,21 +45,27 @@ flowchart LR
     out -->|no| done["done"]
 ```
 
-**Examples:** `WorkdaysNode` (Days ↔ End-date input, date ↔ number output), `SettleNode` (people-frame ↔ ledger-cube input on its `mode`), `RecordNode` (Row and Group-by sockets per op), `ReturnsNode`, the finance nodes and `date.ts` (output family), `CableSwitchNode` (One ↔ Many output), `GetColumnNode`, `SplitFrameNode` and `AddColumnNode` (`setReadAs`, `setColType`, `setAddAs`, driven from `frameEdit.ts`), and `Expression`, `composite` and `formatController` (`setType`).
+**Examples:** Nodes using this pattern include `WorkdaysNode` (Days ↔ End-date input and date ↔ number output), `SettleNode` (people-frame ↔ ledger-cube input controlled by `mode`), `RecordNode` (Row and Group-by sockets per operation), `ReturnsNode`, the finance nodes and `date.ts` (output family), `CableSwitchNode` (One ↔ Many output), `GetColumnNode`, `SplitFrameNode`, and `AddColumnNode` (`setReadAs`, `setColType`, and `setAddAs`, driven from `frameEdit.ts`), and `Expression`, `composite`, and `formatController` (`setType`).
 
 ## An input that follows another
 
-An input can take the kind of another input's settled type rather than its own cable's: Expect's Min and Max are `date` when the value it checks is a date (the In socket adopted a date rung) and `number` otherwise, so a date is bounded by dates ([[date-values#Cards]]). The wiring drives it, as it drives adoption, and no field does.
+An input socket can follow the kind of another input's settled type instead of adopting from its own cable. On the Expect node, Min and Max become `date` sockets when the checked value is a date (the In socket adopted a date rung) and `number` sockets otherwise, so dates are bounded by dates ([[date-values#Cards]]). This behavior is driven purely by wiring, like wildcard adoption, rather than by a control field.
 
-**MUST:** a follower is a `MutableSocket` its class retypes in `settleFollowers()`, which answers the keys it retyped. `settleWildcardTypes` calls it on every node after applying the core's Type Settle, so it reads settled types, and names the card so its next call carries the new socket type ([[graph-core#Direct calls]]); `reconcileFcTypes` then drops each cable into a retyped follower that its new type no longer takes, as `retypeInputCables` does. The settle in the core never sees a follower: it is an input with no adoption. A follower's literal for each kind is kept apart (Expect's number bounds in `literals`, its date bounds as keyed text in `stringLiterals`, the core's date field for Expect), so the card keeps both as its value moves between kinds.
+**MUST:** Follower inputs follow these settlement and storage rules:
 
-Tests: `expect_date_bounds.rs` (solenoid-core): Expect's range check over date and number bounds, with the socket types the settle gives Min and Max ([[date-values#Cards]]).
+- A follower input is a `MutableSocket` that its node class retypes in `settleFollowers()`, returning the list of keys it retyped.
+- `settleWildcardTypes` calls `settleFollowers()` on every node after applying the core's Type Settle so each node reads settled types, and marks the card so its next core call carries the updated socket type ([[graph-core#Direct calls]]).
+- `reconcileFcTypes` then drops every cable wired into a retyped follower that the new socket type no longer accepts, matching `retypeInputCables`.
+- The core's Type Settle never sees a follower directly because a follower is an input without adoption.
+- Each kind's literal for a follower is stored separately so switching kinds preserves both values (Expect stores number bounds in `literals` and date bounds as keyed text in `stringLiterals`, which feeds the core's date field for Expect).
+
+Tests: `expect_date_bounds.rs` (solenoid-core) verifies Expect's range check over date and number bounds using the socket types that settlement assigns to Min and Max ([[date-values#Cards]]).
 
 ## The InlineCast
 
 Code: `InlineCast`
 
-A formula or LAMBDA card's result takes the type it computed, and its InlineCast casts it ([[socket-lattice#The InlineCast]]; [[formula-language#The Expression node]], Result socket). The output socket swaps at the node's own dimensionality (`ResultDim`) to the cast's family, or under ∅ to the computed one (`castResultSocket`). `resultSocket(dim, t)` is the one table, used both to build the port (`resultOut`) and to swap it in place:
+An Expression or LAMBDA node's result takes the type it computed, and its `InlineCast` casts that result ([[socket-lattice#The InlineCast]]; [[formula-language#The Expression node]], Result socket). The output socket swaps at the node's own dimensionality (`ResultDim`) to the cast's family, or falls back to the computed family under ∅ (`castResultSocket`). `resultSocket(dim, t)` is the single lookup table used both to construct the port (`resultOut`) and to swap it in place:
 
 | Dimensionality | Nodes | Number | Text | Date | Boolean | Untyped |
 |---|---|---|---|---|---|---|
@@ -67,136 +73,152 @@ A formula or LAMBDA card's result takes the type it computed, and its InlineCast
 | `combo` | Expression, BYCOL | `numlist` | `strcombo` | `datecombo` | `logicalcombo` | `anycombo` |
 | `matrix` | MAP, BYROW, SCAN, MAKEARRAY | `table` | `strtable` | `datetable` | `logicaltable` | `anytable` |
 
-The untyped combo rung is `anycombo`, not `any`: an uncast result is a list whenever a list variable broadcasts, and `any` would let it reach strict scalar inputs.
+The untyped combo rung is `anycombo` rather than `any`, because an uncast result becomes a list whenever a list variable broadcasts, and `any` would let a list reach strict scalar inputs.
 
 ## The rule: an in-place retype re-drives FC adaptation
 
-**MUST:** when a node changes the type of one of its own inputs or outputs in place, everything wired to it is updated to match, never left working by the old type. No wiring event fires in this case, so the node itself must see to it. A pick on a node may change its own sockets ([[#Control-driven socket swaps]]), and nothing downstream sees that change on its own: left alone, a downstream Format Controller keeps formatting by the old type and shows a wrong-looking value. The retypers include Cast's op, a LAMBDA table's result type, Get Column's read-as, a Note's frontmatter, List and Table Input element types, Add and Split Column, Cable Switch and Import from Obsidian; the completeness test (`sourceInvariants.test.ts`) owns the full list.
+**MUST:** Whenever a node changes the type of one of its own inputs or outputs in place, everything wired to it must update to match instead of continuing to use the old type. Because no wiring event fires on an in-place retype ([[#Control-driven socket swaps]]), the node itself is responsible for triggering reconciliation; otherwise a downstream Format Controller keeps formatting by the old type and displays an incorrect value. The in-place retypers include Cast's operation, a LAMBDA table's result type, Get Column's read-as mode, a Note's frontmatter, List and Table Input element types, Add and Split Column, Cable Switch, and Import from Obsidian; the completeness test in `sourceInvariants.test.ts` maintains the authoritative list.
 
-So any code that changes a socket's `dataType` in place must re-drive FC adaptation, through `fcReconcile.ts`:
+Any code that changes a socket's `dataType` in place must trigger Format Controller adaptation through `fcReconcile.ts`:
 
-- **`reconcileFcTypes(editor, view)`** is the shared sweep. The canvas connection pipe calls it, and so does any manual retype. It doesn't recompute or bump the connection version; the caller owns `processGraph`. In order:
-  1. `settleWildcardTypes` first, so the FCs resolve against settled types.
-  2. Re-render every Conduit when lane types changed, and every node whose adoption changed, then rebuild the cables once rather than once per connection.
-  3. `reconcileFcs`: one core call answers every FC's type (in graph order, each FC's new type seen by the ones after it) and the from-unit a Convert ahead dictates to it, and every Convert's unit arrows; each takes its answer, then every FC writes its annotation (`refreshAnnotation`). Only a card the reconcile changed re-renders: an FC retyped or whose inherited style moved, a Convert whose arrows moved. It runs after every cable change, and redrawing every FC and Convert each time was most of what a bulk rewire cost.
-  4. If any FC retyped, re-render the cables again on the next animation frame, since a retyped socket's cables stay detached until their paths recompute.
-- **`retypeOutputCables(editor, area, nodeId, outKey)`** runs after an output socket is swapped. It reads the new type off the already-swapped socket, keeps each outgoing cable the new type can still feed (an `any` input always survives, and so does same-family widening), drops only the ones that no longer fit, then calls `reconcileFcTypes`. An adoptive input is judged by its `base`, not the type it adopted from this very cable: a rank-2 result retyped onto a Display that adopted the rank-1 type keeps the cable and re-adopts ([[socket-lattice#The wildcard ladder keeps rank]]). Cast, `InlineCast` and Get Column use it. The Note's `commitFields` does the same for each retyped key.
+- **`reconcileFcTypes(editor, view)`** is the shared reconciliation sweep called by both the canvas connection pipe and manual retypes. It does not recompute the graph or bump the connection version; the caller owns `processGraph`. It runs four steps in order:
+  1. `settleWildcardTypes` runs first so Format Controllers resolve against settled types.
+  2. Every Conduit whose lane types changed and every node whose adoption changed re-renders, and then cables rebuild once instead of once per connection.
+  3. `reconcileFcs` makes one core call to determine every Format Controller's type (in graph order, so each Format Controller's new type is visible to downstream Format Controllers), the from-unit dictated by an upstream Convert, and every Convert's unit arrows. Each node applies its result, and every Format Controller writes its annotation via `refreshAnnotation`. Only cards changed by reconciliation re-render (a Format Controller that retyped or whose inherited style moved, or a Convert whose arrows moved), avoiding the bulk-rewire cost of redrawing every Format Controller and Convert after each cable change.
+  4. If any Format Controller retyped, cables re-render again on the next animation frame because cables attached to a retyped socket stay detached until their paths recompute.
+- **`retypeOutputCables(editor, area, nodeId, outKey)`** runs after an output socket is swapped. It reads the new type from the already-swapped socket, keeps every outgoing cable that the new type can still feed (an `any` input and same-family widening both survive), drops only cables that no longer fit, and then calls `reconcileFcTypes`. An adoptive input is judged by its `base` rather than by the type it adopted from the cable being checked, so a rank-2 result retyped onto a Display that adopted a rank-1 type keeps the cable and re-adopts ([[socket-lattice#The wildcard ladder keeps rank]]). Cast, `InlineCast`, and Get Column call this helper, and Note's `commitFields` performs the same sweep for each retyped key.
 
-The reconcile's upstream walk goes through wildcard passthroughs (a Display fed by a date reads as a date) but stops at a node with its own concrete output type. So a retype ends at the first node that types the value itself, like a math node that always outputs a number. That's correct, not a gap.
+The reconciliation's upstream walk traverses wildcard passthroughs (so a Display fed by a date resolves to a date) and stops at the first node with its own concrete output type, such as a math node that always outputs a number. Stopping there is intentional because that node determines its own output type.
 
-An FC resolves the family it offers controls for the same way from every family-less rung: wired out into `anydata`, `anylist` or `anytable` it stays provisional exactly as it does into `trueany`, never resolving to the rung and offering no controls. A Frame, a LAMBDA or a chart carries no element family but is a resolved type with its own FC treatment (none, view-as, text scale), never provisional.
+A Format Controller resolves the family for its controls identically across all family-less rungs: wired out into `anydata`, `anylist`, or `anytable`, it stays provisional just as it does into `trueany`, offering no family controls. A Frame, a LAMBDA, or a chart carries no element family, yet each is a resolved type with its own Format Controller treatment (none, view-as, or text scale) rather than a provisional one.
 
 Tests:
 
-- `fcReconcile.test.ts`: `retypeOutputCables` keeps a cable into an `any` input and drops an incompatible typed one, and keeps a cable whose adoptive target adopted the previous type; `retypeInputCables` keeps a cable the new input type still accepts; the FC's family resolution over every family-less rung.
-- `noteFcPropagation.test.ts`: a Note retyped from date to number re-adapts both a direct FC and one behind a passthrough.
-- `sourceInvariants.test.ts`: the completeness list of the retypers.
+- `fcReconcile.test.ts` covers `retypeOutputCables` keeping cables into an `any` input or an adoptive target that adopted the previous type while dropping incompatible typed cables, `retypeInputCables` keeping cables the new input type still accepts, and Format Controller family resolution across every family-less rung.
+- `noteFcPropagation.test.ts` verifies that retyping a Note from date to number re-adapts both a direct Format Controller and one behind a passthrough.
+- `sourceInvariants.test.ts` enforces the completeness list of all in-place retypers.
 
 ## Passthrough is one declaration
 
 Code: `nodes/passthrough.ts`
 
-A node that forwards a value to an output (a selector, a pure passthrough, an element-agnostic reshape) declares it once through `passthrough(): PassthroughSpec[]`: `{ output, inputs (the value branches), combine: single | agree | active, selected?() (the data-aware branch), pure? }`. `inputs` lists only the value branches, never a selector's condition or Expect's min, max and pattern.
+A node that forwards a value to an output (a selector, a pure passthrough, or an element-agnostic reshape) declares that relationship once through `passthrough(): PassthroughSpec[]`, returning entries of `{ output, inputs (the value branches), combine: single | agree | active, selected?() (the data-aware branch), pure? }`. The `inputs` list includes only value branches and never control inputs such as a selector's condition or Expect's min, max, and pattern.
 
-The agreement vote (`agree_types`, `lattice.rs`) reads each branch as no vote when unwired or as its socket type. A wired branch whose type is `trueany` (statically unknowable) vetoes, so the result is `trueany`, because a typed agreement would format that value wrongly. No wired branch, or branches that differ, also give `trueany`. The display reads the settled socket, so it cannot diverge from it.
+The agreement vote (`agree_types` in `lattice.rs`) treats each unwired branch as abstaining and each wired branch as voting for its socket type. A wired branch typed `trueany` (statically unknowable) vetoes the vote and forces the result to `trueany`, preventing a typed agreement from formatting an unknown value wrongly. Having no wired branches or having branches with different types also yields `trueany`. The Display node reads the settled socket directly so it cannot diverge from the vote.
 
 **Who reads it:**
 
-- trueany type adoption: the core's Type Settle (`settle.rs`), with the agreement vote;
-- unit flow: the core's annotation walk (`annotate.rs`, from `annotationFacts.ts`) reads `selected()` first, else combines over the inputs, and `pure` drives the downstream FC-segment walk;
-- the frame-shape resolver: `frameShapeResolver` `passthroughForOutput`, which column pickers and INDEX's frame projection depend on;
-- the FC's `refreshAnnotation` check for a Convert ahead: `isPurePassthroughNode`;
-- the input boundary's keep-tags branch, which lets a passthrough's value keep its unit tags.
+- **trueany type adoption:** The core's Type Settle (`settle.rs`) reads `passthrough()` and applies the agreement vote.
+- **Unit flow:** The core's annotation walk (`annotate.rs`, fed by `annotationFacts.ts`) reads `selected()` first and otherwise combines across the declared inputs, while `pure` governs the downstream Format Controller segment walk.
+- **Frame-shape resolution:** `frameShapeResolver` calls `passthroughForOutput` to support column pickers and INDEX's Frame projection.
+- **Upstream Convert checks:** A Format Controller's `refreshAnnotation` calls `isPurePassthroughNode` to detect a Convert ahead in the chain.
+- **Input boundary unit preservation:** The input boundary's keep-tags branch checks `passthrough()` so forwarded values preserve their unit tags.
 
-The FC's own type-adapt walk doesn't read it: the reconcile walks upstream on socket types through `is_wildcard_rung`. One declaration exists because separate markers for type and for units drifted: Expect, CableSwitch and IFERROR once passed type but not units.
+The Format Controller's own type-adaptation walk does not read `passthrough()`; instead, reconciliation walks upstream on socket types through `is_wildcard_rung`. Using a single passthrough declaration exists because separate markers for type and unit propagation previously drifted, causing Expect, CableSwitch, and IFERROR to forward types without forwarding units.
 
 **Who declares it:**
 
-- Display and Expect: pure, `single`. Expect forwards only `in`, never its check parameters.
-- IF, IFERROR, CHOOSE, SWITCH and IFS: `agree` over the value branches. IF's `selected()` is its data-aware branch, and a blank condition selects none, which is indeterminate.
-- CableSwitch in One mode: `active`. In Many mode it answers a Cube and is no passthrough.
-- Fill: Coalesce is `agree` over the List and its Else rows, IFERROR's missing-value twin; the impute modes fill from the List's own values, so they are `single` on it. Neither is pure, since cells change.
-- The element-preserving same-rank ops (Reverse, Slice, Take, Drop, Shuffle, NthElement, Pad, TRANSPOSE (in its Table mode), CHOOSEROWS / COLS, table TAKE / DROP, EXPAND): `single`, with adoptive inputs and outputs so the output forwards the input's type.
-- The append ladder: `agree` over its extensible rows, re-read every pass so a new row is a value branch right away (Concat Lists in 1-D; VSTACK and HSTACK in 2-D).
-- The rank-crossing reshapes (WRAPROWS, WRAPCOLS, TOCOL, TOROW): `single`. `projectTypeToBase` lands the element family on the output's own rank.
-- **INDEX**, an extraction that forwards a value out of its container rather than the container: `single` plus a `project(t, ctx)` that drops the rank and keeps the element family. The combo rung means exactly "one cell or a whole axis, decided at runtime", so an extracted date reaches both a scalar and a list date input, and an extraction never crosses families. `ctx` (`ProjectContext`) is what the projection may consult beyond the socket type: the static frame `Shape` arriving on an input (from `frameShapeResolver`, supplied by the adoption pass) and whether an input is wired. A Frame's socket carries no family, but each named column does, so a blank or 0 Column gives the whole row, still a `frame`; Column = c gives that column's family at the combo rung; and `trueany` appears only where the type really is unknown (a wired Column, an upstream shape that can't be resolved, a `dynamic` shape, an out-of-range index, a Cube cell).
-- A generative output (XLOOKUP's value-dependent result, MAP's formula-typed result, sources, a Boolean op or Comparison that makes a new logical) declares nothing and stays static.
+- **Display and Expect:** Both nodes declare a pure `single` passthrough. Expect forwards only `in` and never its check parameters.
+- **IF, IFERROR, CHOOSE, SWITCH, and IFS:** These selectors declare `agree` across their value branches. IF also provides `selected()` as its data-aware branch, where a blank condition selects no branch and leaves the pick indeterminate.
+- **CableSwitch:** In One mode, CableSwitch declares `active`. In Many mode, it outputs a Cube and declares no passthrough.
+- **Fill:** Coalesce declares `agree` across the List and Else rows (matching IFERROR for missing values), while the impute modes declare `single` on the List because they fill from the List's own values. Neither mode is pure because cells change.
+- **Element-preserving same-rank operations:** Reverse, Slice, Take, Drop, Shuffle, NthElement, Pad, TRANSPOSE (in Table mode), CHOOSEROWS, CHOOSECOLS, table TAKE, table DROP, and EXPAND declare `single` with adoptive inputs and outputs so the output forwards the input's type.
+- **The append ladder:** Concat Lists (1-D), VSTACK, and HSTACK (2-D) declare `agree` over their extensible rows, re-evaluated on every pass so newly added rows participate immediately as value branches.
+- **Rank-crossing reshapes:** WRAPROWS, WRAPCOLS, TOCOL, and TOROW declare `single`, and `projectTypeToBase` projects the element family onto the output's declared rank.
+- **INDEX:** INDEX extracts a value from a container rather than forwarding the container itself, so it declares `single` plus a `project(t, ctx)` callback that lowers the rank while keeping the element family. The combo rung represents "one cell or a whole axis, decided at runtime", allowing an extracted date to feed both scalar and list date inputs without ever crossing families. `ctx` (`ProjectContext`) exposes the static Frame `Shape` arriving on an input (from `frameShapeResolver`, supplied by the adoption pass) and whether an input is wired. Because a Frame socket carries no element family of its own, a blank or `0` Column returns the whole row as a `frame`, a literal `Column = c` returns that column's family at the combo rung, and `trueany` appears only when the type is genuinely unknown (a wired Column, an unresolvable upstream shape, a `dynamic` shape, an out-of-range index, or a Cube cell).
+- **Generative outputs:** Nodes whose outputs are computed rather than forwarded (XLOOKUP's value-dependent result, MAP's formula-typed result, source nodes, and Boolean or Comparison operations that create a new logical) declare no passthrough and stay static.
 
-Tests: `passthroughSystem.test.ts` ("passthrough declarations"): each declarer's spec as listed, the append ladder's rows re-read each pass, the generative nodes declaring none, and INDEX's projection over a homogeneous container, an untyped wildcard, a Frame by column and a Cube by axis.
+Tests: `passthroughSystem.test.ts` ("passthrough declarations") checks each declarer's spec, re-reading of append-ladder rows on each pass, generative nodes declaring none, and INDEX's projection over a homogeneous container, an untyped wildcard, a Frame by column, and a Cube by axis.
 
-**Passthrough alone is the wrong tool when the forwarded value crosses a unit granularity** ([[C25]] firstClassUnits). Keeping tags would carry per-item `UnitCell`s into a matrix, which the model forbids. So the rank-crossing nodes (WRAPROWS, WRAPCOLS, and the stackers, whose `anytable` rows accept a list) are `unitAware = true` and their bodies reduce each input themselves to bare magnitudes under the one shared unit, the table's unit beside its cells. At the input boundary `unitAware` wins over the passthrough keep-tags branch ([[compute-pass]] § Arrival coercion), so the two work together.
+**Unit granularity boundary:** Passthrough alone is insufficient when a forwarded value crosses a unit granularity ([[C25]] firstClassUnits), because keeping per-item `UnitCell` tags inside a matrix is forbidden by the unit model. Therefore, rank-crossing nodes (WRAPROWS, WRAPCOLS, and the stackers whose `anytable` rows accept a list) set `unitAware = true`, and their bodies reduce each input to bare magnitudes under one shared unit stored beside the matrix's cells. At the input boundary, `unitAware` takes precedence over the passthrough keep-tags branch ([[compute-pass]] § Arrival coercion), allowing both mechanisms to work together.
 
 ### A trueany output declares its passthrough
 
-**MUST:** a class with a `trueany` output either declares `passthrough()`, or makes it a value-typed output that the value types once it has run (`valueTypedOut`: Unnest, whose answer is a Frame or a Cube by what the nested column holds and passes no input through), or is listed with the reason its type resolves another way: the FC is the resolver, Conduit lanes resolve through `conduitTrace`, composite boundary ports sync in their own pass, and NA is an error by design. No output that carries a value may be a socket that can never take a type. A forwarder that skips the declaration leaves its output `trueany` forever, so downstream FCs can't key a family and a date serial silently shows as its raw number. Every passthrough output is retypeable, so the value it carried types it once the calculation has run ([[socket-lattice]] req. 9; [[C136]] typesKnownAfterCalc), and a passthrough whose branches vote (`agree`) also declares `selected`, the input the format walk and unit flow follow. *Exception:* the combiners (Concat Lists, Sets, Interleave, Stack) put every input into the output, so there is no taken branch and they declare no `selected`; inputs that would mix dates with another kind answer `#TYPE!` instead (`date_values::refuse_mixed`, [[C137]] datesNeverSerials), as do IF over a list of conditions, IFERROR over a list, and XLookup or INDEX picking columns of different kinds with a date among them. **Removed by:** a combiner that keeps one input's values whole.
+**MUST:** Every node class with a `trueany` output must declare how that output resolves its type:
+
+- The class must either declare `passthrough()`, make the output value-typed once calculation has run (`valueTypedOut`, used by Unnest because its output is a Frame or a Cube depending on the nested column without forwarding an input), or be explicitly sanctioned with the reason its type resolves another way.
+- The sanctioned exceptions are the Format Controller (which is the resolver itself), Conduit lanes (which resolve through `conduitTrace`), composite boundary ports (which sync in their own pass), and NA (which always outputs an error by design).
+- No value-carrying output may remain permanently untyped: a forwarder that omits `passthrough()` leaves its output `trueany` forever, preventing downstream Format Controllers from selecting a family and causing date serials to display as raw numbers.
+- Every passthrough output is retypeable so the value it carried types the socket once calculation finishes ([[socket-lattice]] req. 9; [[C136]] typesKnownAfterCalc).
+- Any passthrough whose branches vote (`agree`) must also declare `selected`, identifying the input followed by the format walk and unit flow.
+- *Exception:* Combiners (Concat Lists, Sets, Interleave, and Stack) merge every input into the output, so there is no single taken branch and they declare no `selected`. Inputs that mix dates with another kind return `#TYPE!` (`date_values::refuse_mixed`, [[C137]] datesNeverSerials), as do IF over a list of conditions, IFERROR over a list, and XLookup or INDEX selecting columns of different kinds with a date among them. This exception would be removed only for a combiner that preserves one input's values whole.
 
 Tests:
 
-- `passthroughSystem.test.ts` ("every passthrough output can take the type of its value"): every passthrough output's socket is retypeable, and branches that vote declare `selected`.
-- `catalogRegistry.test.ts`: every class with a `trueany` output declares `passthrough()` or is sanctioned with its reason.
+- `passthroughSystem.test.ts` ("every passthrough output can take the type of its value") verifies that every passthrough output socket is retypeable and that voting branches declare `selected`.
+- `catalogRegistry.test.ts` verifies that every node class with a `trueany` output declares `passthrough()` or appears in the sanctioned exception list with a reason.
 
 ### Relays are transparent
 
-**MUST:** a value relay (a Conduit lane, a passthrough chain, an IF with one wired branch) is transparent to static resolution. A cable leaving it resolves its type, unit annotation and frame shape from the originating source's socket, through chains and reverting on disconnect, never from the relay's own untyped lane. A Conduit run is identified by its origin, so every segment of one run resolves to the same run, and provenance readings (the Cable inspector's "From") and run-wide actions can't differ by which segment was clicked.
+**MUST:** Every value relay (a Conduit lane, a passthrough chain, or an IF with one wired branch) is transparent to static resolution:
 
-When a relay answered from its own untyped lane, downstream column pickers went empty and formula column references silently failed to resolve through a passthrough, with no error anywhere.
+- A cable leaving a relay resolves its type, unit annotation, and Frame shape from the originating source's socket across chains and reverts on disconnect, rather than from the relay's own untyped lane.
+- A Conduit run is identified by its origin, so every segment of a run resolves to the same run and provenance readings (such as the Cable inspector's "From") and run-wide actions behave identically regardless of which segment is clicked.
+
+When a relay previously reported its own untyped lane instead of its origin, downstream column pickers became empty and formula column references silently failed to resolve through passthroughs without raising an error.
 
 Tests:
 
-- `frameShapePassthrough.test.ts`: a Frame's static shape survives a Display, a Conduit lane and an IF with one branch wired.
-- `trueAnyAdopt.test.ts`: a type adopted down a chain of passthroughs reverts on disconnect.
-- `conduitTrace.test.ts`: a Conduit run resolves to its origin from any segment.
+- `frameShapePassthrough.test.ts` verifies that a Frame's static shape survives a Display, a Conduit lane, and an IF with one branch wired.
+- `trueAnyAdopt.test.ts` verifies that a type adopted through a chain of passthroughs reverts on disconnect.
+- `conduitTrace.test.ts` verifies that a Conduit run resolves to its origin from any segment.
 
 ## Frame shape is declared per producer
 
 Code: `nodes/frameShapeHook.ts`
 
-A node that emits a Frame states its output columns once, through `frameShape(outKey, ctx)`. It computes them from the wired input shapes (`ctx.inputShape`) and its own literals on unwired sockets (`ctx.wired`), or returns `null` where only the data can settle the column set: a fetched document, a type inferred from cells, a matrix's width. A misconfigured verb throws the same `#REF!` or `#VALUE!` its run would, and the resolver swallows that to `null`. A rule that can't mirror its verb exactly declares nothing instead of a wrong name. A literal speaks only for an unwired socket: once a cable feeds a config input, the run reads the cable and the card's text says nothing about the columns, so the shape is unknown.
+Every node that emits a Frame declares its output columns once through `frameShape(outKey, ctx)`:
+
+- The hook computes output columns from wired input shapes (`ctx.inputShape`) and the node's own literals on unwired sockets (`ctx.wired`), or returns `null` when only runtime data can determine the column set (such as a fetched document, types inferred from cells, or a matrix's width).
+- A misconfigured verb throws the same `#REF!` or `#VALUE!` error that runtime evaluation produces, and the resolver converts that exception to `null`.
+- A node whose columns cannot be determined accurately returns `null` rather than emitting an approximate or wrong column name.
+- A literal applies only when its socket is unwired; once a cable feeds a configuration input, runtime execution reads the cable and the card's literal no longer determines the columns, so the static shape becomes unknown.
 
 ### Static shape rules
 
 Code: `frameShape.ts`
 
-A `Shape` is `{ columns: { name, type }[], dynamic? }`. `dynamic` means the output's column count depends on the data: `columns` lists what is known ahead of running, and more may appear at compute time. **A verb's shape is the verb itself** ([[graph-core#Phase D: the graph's derived state]]): `shapeOf(op, input)`, `shapeOfJoin`, `shapeOfAppend`, `shapeOfAddIndex` and `shapeOfSplitColumn` run the core's verb on an empty frame of the input's shape, so a shape is exactly what the verb answers and a verb that refuses the input (a missing column is `#REF!`, mixed value columns in an unpivot `#TYPE!`) throws, which the walk reads as unknown. Nest, Unnest and Frame Lookup are not frame shapes and have no rule. Two answers depend on rows an empty frame doesn't have, so the wrapper adds them:
+A `Shape` is `{ columns: { name, type }[], dynamic? }`. Setting `dynamic` means the output's column count depends on runtime data: `columns` lists what is statically known, and additional columns may appear at compute time.
 
-- a pivot is `dynamic` (its cross-tab columns come from the data), and its totals write a "Total" label into its leading row keys, which then run as text (`totalLabelledKeys`);
-- a split is `dynamic`, its part count being the most any row has.
+- **Verb-derived shapes:** A verb's static shape comes directly from the verb itself ([[graph-core#Phase D: the graph's derived state]]). `shapeOf(op, input)`, `shapeOfJoin`, `shapeOfAppend`, `shapeOfAddIndex`, and `shapeOfSplitColumn` run the core's verb on an empty Frame matching the input shape so the resulting shape always matches runtime output. If the verb rejects the input (such as `#REF!` for a missing column or `#TYPE!` for mixed value columns in an unpivot), it throws and the resolver treats the shape as unknown. Nest, Unnest, and Frame Lookup do not produce static Frame shapes and have no rule. Two verbs depend on row data absent from an empty Frame, so the wrapper adds those facts:
+  - A pivot is marked `dynamic` because its cross-tab columns come from row data, and its totals write a `"Total"` label into its leading row keys, converting those keys to text (`totalLabelledKeys`).
+  - A split is marked `dynamic` because its part count equals the largest number of parts produced by any row.
+- **Card-derived shapes:** A node whose output columns do not come from a Frame verb queries the core directly: either a Frame function run on one sample row per input (`sampleShapeOnCore`), the card's own body run dry over sample inputs (`cardShapeOnCore` and `cardOutputsOnCore`, which read outputs only without altering card display), or a data provider's reader over an empty reply (Weather, Holidays, and Currency history in `providers.rs`). Column names therefore live once in Rust. The only nodes that still list columns manually are Write to Obsidian and Write Tasks, whose previews run in TypeScript ([[graph-core]] § Phase E, vault and files). Card shapes are frozen in `fixtures/core/card-shapes.json.gz`.
+- **Shape helpers:** `shapeOfFrameValue(f)` reads the shape of a literal Frame. `emptyFrameOf(shape)` constructs a zero-row Frame so producers whose columns never depend on row values can compute their shape by running their own verb instead of duplicating column logic. `columnNamesOf(shape)` extracts column names for pickers, returning an empty list for an unknown shape and the statically known columns (with free text still allowed) for a `dynamic` shape.
 
-**A card's own shape is its body too.** A card whose output columns come from no verb asks the core for them: a frame function over one sample row of each input (`sampleShapeOnCore`), or the card's own body run dry over sample inputs (`cardShapeOnCore`, `cardOutputsOnCore`: the outputs only, nothing the card shows changes), or a data provider's reader over an empty reply (Weather, Holidays, Currency history, `providers.rs`). A column's name then lives once, in the Rust. The cards that still list columns by hand are Write to Obsidian and Write Tasks, whose previews are TypeScript ([[graph-core]] § Phase E, vault and files). Frozen in `fixtures/core/card-shapes.json.gz`.
+`frameShapeResolver.ts` implements the graph walk, using `null` for an unknown shape and calling the core's verb rules synchronously. It recognizes no specific node class other than Conduit. `makeFrameShapeResolver(editor).outShape(nodeId, outKey)` indexes connections by target once, memoizes per output, and returns `null` on cycles. For each output, it applies the first matching rule in order:
 
-`shapeOfFrameValue(f)` reads a literal frame's shape. `emptyFrameOf(shape)` builds a zero-row frame, so a producer whose columns never depend on row data can declare its shape by running its own verb instead of keeping a second copy of the rule that could drift. `columnNamesOf(shape)` lists a shape's column names for the column picker: empty for an unknown shape, and the known columns for a `dynamic` one, with free text still open.
+1. **Conduit lane:** Lane `out_i` forwards `in_i` verbatim. Conduit is handled explicitly here because it declares no `passthrough()`; the core's Type Settle owns lane typing (`settle.rs`), and `conduitTrace.ts` owns run membership.
+2. **Combined `passthrough()` and `frameShape()`:** A node with both declarations runs `frameShape()`, because it adds or reshapes columns while still forwarding the input's rank (such as Computed Column or Add Column over a Cube), so its own columns override the forwarded shape.
+3. **Pure forwarder (`passthrough()` only):** The node forwards its input shape so a Frame routed through Display, IF, or Expect retains its static shape for downstream verbs. `single` reads its sole input; `active` reads the input at the clamped `activeIndex()` (defaulting to the first when none is selected); `agree` requires every wired branch to share identical column names and types in order, and returns unknown otherwise or when no branch is wired.
+4. **Producer (`frameShape()` only) or unknown:** The resolver invokes `frameShape()` with `inputShape(key)` and `wired(key)`, or returns unknown when a node has neither declaration.
 
-`frameShapeResolver.ts` is only the walk, and `null` means unknown; the rules it reaches run the core's verbs synchronously. It knows no node classes beyond the Conduit. `makeFrameShapeResolver(editor).outShape(nodeId, outKey)` indexes the connections by target once, memoizes per output and answers `null` on a cycle. Per output, in order:
+Any exception thrown by a shape rule becomes `null`, matching how an invalid configuration displays an error value at runtime instead of crashing.
 
-1. **A Conduit lane** `out_i` forwards `in_i` verbatim. It is named here because the Conduit declares no `passthrough()`; the core's Type Settle owns lane typing (`settle.rs`), and `conduitTrace.ts` the run a cable belongs to.
-2. **A node with both a `passthrough()` and a `frameShape()`** runs its hook: it adds or reshapes columns while still forwarding the input's rank (Computed Column or Add Column over a Cube), so its own columns win over the forwarded shape.
-3. **A pure forwarder** (`passthrough()` only) flows the input shape, so a Frame routed through a Display, IF or Expect keeps its static shape for every verb downstream. `single` reads its one input; `active` reads the input at the clamped `activeIndex()` (the first when none); `agree` needs every wired branch to have the same column names and types in order, and is unknown otherwise or when nothing is wired.
-4. **Otherwise** the `frameShape()` hook, given `inputShape(key)` and `wired(key)`, or unknown for a node with neither declaration.
+**Column pickers:** A node whose string literal names a column of an incoming Frame declares that binding once through `columnPickers()` (`nodes/columnPickerHook.ts`), pairing the literal's key with its Frame input. `InlineInputs` renders the shared `ColumnPickerField` for declared keys, offering the Frame's static column names (`frameShapeResolver` → `columnNamesOf`) with a free-text fallback and committing the same string literal so the socket and literal model remain unchanged. A String List input renders `ColumnListField` instead, suggesting columns not yet listed after what has already been entered. Declarations live beside `frameShape()`. Every text or list field that names a column of the node's own incoming Frame declares a picker (Sort, Filter, SUMIFS, Group By, Window, XLOOKUP, Keep Columns, Unpivot, Rename's From, and similar nodes), whereas a field that names a new column (Rename's To, New column, Nested name) or holds a value does not. A card that draws such a row manually outside `InlineInputs` and `PairedExtensibleInputs` must render `ColumnPickerField` explicitly or the declaration has no effect. Pickers over a Cube input (Unnest, Cube Rollup, Earned Value) offer no suggestions until static Cube shapes exist.
 
-Anything a rule throws becomes `null`, just as a bad config shows an error value at runtime rather than crashing.
-
-**Column pickers** use the same idea. A node whose string literal names a column of an incoming Frame declares it once through `columnPickers()` (`nodes/columnPickerHook.ts`): the literal's key and the Frame input it belongs to. The shared `ColumnPickerField`, rendered by `InlineInputs` for those keys, offers that Frame's static column names (`frameShapeResolver` → `columnNamesOf`) with a free-text fallback, and commits the same string literal, so the socket and literal model doesn't change. A String List input takes `ColumnListField` instead: the plain list field, suggesting the columns not yet named after what is already typed. Declare it next to `frameShape()`. Every text or list field that names a column of the card's own incoming table declares one (Sort, Filter, SUMIFS, Group By, Window, XLOOKUP, Keep Columns, Unpivot, Rename's From and the rest); a field that names a new column (Rename's To, a New column, Nested name) or holds a value does not. A card that draws such a row itself, outside `InlineInputs` and `PairedExtensibleInputs`, renders `ColumnPickerField` for it, or the declaration does nothing. A picker over a Cube input (Unnest, Cube Rollup, Earned Value) lists nothing until a static cube shape exists.
-
-Without a declared shape a new Frame node ships silently unknown: every downstream column picker, INDEX projection and Conduit trace goes `trueany`, and nothing errors.
+If a new Frame-producing node omits a shape declaration, it silently produces an unknown shape: every downstream column picker, INDEX projection, and Conduit trace falls back to `trueany` without raising an error.
 
 Tests:
 
-- `frameShapeCoverage.test.ts`: every catalog Frame output has a rule, forwards one, or is a named data-dependent producer.
-- `frameShapeRules.test.ts`: one case per declared rule, the static columns exactly what the node's own run produces, and each config-driven rule going unknown once its config socket is wired.
-- `frameShapePassthrough.test.ts`: Frame producers (a Note's Frame frontmatter key, Decision Matrix) carry their column types into the static shape.
-- `coreCardShapes.test.ts`: a card's own static shape holds to its frozen answers, every card in each mode over each input shape.
-- `frameShape.test.ts`: `shapeOf` per verb, a missing column refused as the verb refuses it, and the row-only verbs never reshaping.
+- `frameShapeCoverage.test.ts` verifies that every catalog Frame output declares a shape rule, forwards one, or is listed as a data-dependent producer.
+- `frameShapeRules.test.ts` runs one case per declared rule, checking that static columns exactly match runtime output and that config-driven rules become unknown once their config socket is wired.
+- `frameShapePassthrough.test.ts` verifies that Frame producers (such as a Note's Frame frontmatter key and Decision Matrix) carry their column types into the static shape.
+- `coreCardShapes.test.ts` verifies that each card's static shape matches its frozen fixture across every mode and input shape.
+- `frameShape.test.ts` checks `shapeOf` per verb, confirming that missing columns throw just as runtime evaluation does and that row-only verbs never alter columns.
 
 ## Three derived-type systems, one settle point
 
-1. **Conduit lanes** (`settle.rs`). A Conduit's lane sockets are all wildcards (`trueany` until settled), so typing a leaving value by its JS value would be lossy (a date is a number, a Frame an object). The settle traces each lane back through any chain of Conduits to its real source (`typed_source`, `conduit.rs`), so the type passes through unchanged; a depth cap of 16 keeps a Conduit loop (a `#CIRC!` graph) from trapping the walk. Each round retypes every lane until none changes, at most 32, and an unwired lane reverts to `trueany`.
-2. **FC adoption** (above).
-3. **trueany adoption** (`settle.rs`, over the facts `settleFacts.ts` gathers). Every `AdoptiveSocket`, the marker subclass that `trueAnyIn` / `trueAnyOut` create per port, adopts the wired cable's type and goes back to its declared `base` when disconnected. The default base is `trueany`. A narrower base, `anytable` or `anylist` (`adoptiveTableIn` / `adoptiveListIn`, used by Build Frame and Frame from Lists to learn a matrix's or list's element family, `date` included), keeps the port restricted to that rung while it still adopts the concrete wired type.
-   - Inputs always adopt. Outputs adopt only where that's honest: Display, Expect and Input Switch in One mode pass through; IF, IFERROR, CHOOSE, SWITCH and IFS adopt when every wired branch agrees; INDEX projects its container's family onto its own rank, reading a Frame's per-column family off the static shape.
-   - XLOOKUP's result is an adoptive output with a passthrough from its table: the wiring types it where the Return column is typed on the card and the table's shape is known, and otherwise the value types it once the lookup has run ([[C136]] typesKnownAfterCalc).
-   - Unnest's result is value-typed (`valueTypedOut`): untyped before it has run, then a Frame or a Cube as the value is. `staticTrueAnyOut`, the shared socket that never changes, is left to NA alone, whose output is an error with no type.
-   - The cube-family pair lets a row verb hand back the rank it received. `cubeAdoptIn` (base `cube`, which accepts a Frame or a Cube) with a `single` passthrough into `tableAdoptOut` gives a Frame out for a Frame in and a Cube out for a Cube in. The output's base is `frame`, not `cube`, so an unadopted output (a fresh node, or a static `validateText` check before adoption runs) reads as a Frame and still feeds a frame-only consumer (GROUPBY, Pivot, Join) as well as a cube one; a wired Cube adopts it to `cube`.
-   - `anyTableIn` and `anyListIn` adopt only for display: acceptance is unchanged, and coercion treats the adopted type exactly like the base rung ([[compute-pass]]). `anyComboIn` accepts what `anyListIn` does but lets a scalar reach `data()` as a scalar, for a producer whose rank follows its input. `adoptiveDataOut` (base `anydata`) adopts the input's rank and element family together, so a same-rank op (TAKE, DROP) hands back a list for a list and a matrix for a matrix.
+Three derived-type systems work together to keep socket types consistent across the graph:
+
+1. **Conduit lanes (`settle.rs`):** A Conduit's lane sockets are all wildcards (`trueany` until settled), so inferring a leaving type from its JavaScript value would lose type information (a date is a number, and a Frame is an object). Settlement traces each lane back through any chain of Conduits to its true source (`typed_source` in `conduit.rs`) so the type passes through unchanged, using a depth cap of 16 to prevent Conduit loops (a `#CIRC!` graph) from stalling the walk. Each round retypes lanes until none change (up to 32 rounds), and any unwired lane reverts to `trueany`.
+2. **Format Controller adoption:** Each Format Controller adopts the settled concrete type flowing into its input, as described in [[#The rule: an in-place retype re-drives FC adaptation]].
+3. **trueany adoption (`settle.rs`, using facts from `settleFacts.ts`):** Every `AdoptiveSocket` (the marker subclass instantiated per port by `trueAnyIn` and `trueAnyOut`) adopts the wired cable's type and reverts to its declared `base` on disconnect. The default `base` is `trueany`. A narrower `base` such as `anytable` or `anylist` (`adoptiveTableIn` and `adoptiveListIn`, used by Build Frame and Frame from Lists to learn a matrix's or list's element family, including `date`) restricts the port to that rung while still adopting the concrete wired type.
+   - Adoptive inputs always adopt. Adoptive outputs adopt only when the forwarded type is sound: Display, Expect, and Input Switch in One mode pass through directly; IF, IFERROR, CHOOSE, SWITCH, and IFS adopt when all wired branches agree; and INDEX projects its container's family onto its own rank, reading a Frame's per-column family from the static shape.
+   - XLOOKUP's result is an adoptive output with a passthrough from its input table or Frame: wiring types the socket whenever the Return column is keyed on the card and the static shape is known, and otherwise the runtime value types it after calculation ([[C136]] typesKnownAfterCalc).
+   - Unnest's result is value-typed (`valueTypedOut`): it starts untyped and becomes a Frame or a Cube according to its computed value. `staticTrueAnyOut`, the shared socket that never changes, is reserved solely for NA because its output is an untyped error.
+   - The cube-family pair lets row verbs return the same rank they received. Pairing `cubeAdoptIn` (whose `base` is `cube`, accepting either a Frame or a Cube) with a `single` passthrough into `tableAdoptOut` produces a Frame for a Frame input and a Cube for a Cube input. The output's `base` is `frame` rather than `cube`, so an unadopted output (on a fresh node or during a static `validateText` check before adoption runs) behaves as a Frame and can still connect to frame-only consumers (GROUPBY, Pivot, Join) as well as Cube consumers; wiring a Cube adopts the output to `cube`.
+   - `anyTableIn` and `anyListIn` adopt for display only: socket acceptance stays unchanged, and arrival coercion treats the adopted type identically to the base rung ([[compute-pass]]). `anyComboIn` accepts the same inputs as `anyListIn` while allowing a scalar to reach `data()` as a scalar for producers whose rank follows their input. `adoptiveDataOut` (with `base` `anydata`) adopts both the input's rank and element family together, so same-rank operations such as TAKE and DROP return a list for a list and a matrix for a matrix.
 
 ```mermaid
 flowchart TD
@@ -206,20 +228,20 @@ flowchart TD
     fc --> cab["cables redrawn"]
 ```
 
-**`settleWildcardTypes(editor)`** alternates the Conduit and trueany passes until both settle, and it is the one entry point. `reconcileFcTypes` and the load path (`persistence.ts`) both go through it, so the connection pipe, Note retypes, paste and load all settle the same way.
+**Single settle entry point:** `settleWildcardTypes(editor)` alternates the Conduit and `trueany` passes until both reach a fixed point, serving as the sole entry point for settlement. Both `reconcileFcTypes` and the load path in `persistence.ts` call it so the connection pipe, Note retypes, paste, and document load all settle identically.
 
-**Order matters.** A one-shot consumer that caches a resolved type, like the FC dock loop on load, runs after the settle. `persistence.ts`'s rebuild tail is hydrate → settle → dock: docking only records each dock, and `reconcileFcTypes` settles the wildcard types before it types the FCs. Before the settle, a projected wildcard (INDEX pulling one cell out of a Frame) still reads as its upstream's raw `frame`, which a docked FC would adopt and keep.
+**Execution order:** Any one-shot consumer that caches a resolved type, such as the Format Controller dock loop on load, must run after settlement. The rebuild tail in `persistence.ts` runs hydrate → settle → dock: docking only records each dock relationship, and `reconcileFcTypes` settles wildcard types before typing Format Controllers. Running before settlement would leave a projected wildcard (such as INDEX extracting a single cell from a Frame) showing its upstream's raw `frame` type, which a docked Format Controller would adopt and keep.
 
-A socket type can also come from static config (INDEX's Column literal, and the frame shape every verb's literal config feeds). So the literal commit paths (`InlineInputs` set / setStr, `useNodeField`, the Frame Input source editor) call `reconcileTypesAfterEdit` (fcReconcile), which runs the settle and pays for the full FC reconcile only when a type actually changed (the reconcile settles again, a no-op fixpoint, and owns the renders).
+**Config literal edits:** Socket types can also depend on static configuration literals (such as INDEX's Column literal and the Frame shapes built from verb literals). Therefore, the literal commit paths (`InlineInputs` set and setStr, `useNodeField`, and the Frame Input source editor) call `reconcileTypesAfterEdit` in `fcReconcile.ts`, which runs settlement and triggers a full Format Controller reconciliation only when a socket type actually changes (reconciliation settles again as a no-op fixed point and handles rendering).
 
 **Invariants:**
 
-- Adoption never drops cables. It is derived state; only an explicit user retype goes through `retypeOutputCables`. A cable adoption leaves ill-typed is not flagged on the canvas: it keeps delivering, and the consumer's coercion is the only check (text on a number port is `#TYPE!`, the input boundary's `family_cell`; the other families pass the value through).
-- Adopted types are never saved. They're worked out from the wiring on load.
-- An adopting port owns its socket instance, since a shared one would leak adoption between cards ([[socket-lattice#Each port owns its socket instance]]).
-- A drilled-into composite settles its inner editor itself (`composite.ts` `settleInternalTypes`: the same joint settle plus boundary adoption). The main canvas pipe never touches the inner editor.
+- Adoption never drops cables because it is purely derived state; only explicit user retypes invoke `retypeOutputCables`. A cable left ill-typed by adoption is not flagged on the canvas: it continues delivering values, and the consumer's arrival coercion enforces the check (text arriving at a number port becomes `#TYPE!` via `family_cell`, while other families pass values through).
+- Adopted types are never saved to disk; they are recomputed from wiring on load.
+- Every adopting port owns its own socket instance because sharing a socket instance would leak adopted types across cards ([[socket-lattice#Each port owns its socket instance]]).
+- A drilled-into composite settles its inner editor independently (`settleInternalTypes` in `composite.ts`, running the same joint settlement plus boundary adoption); the main canvas pipe never touches the inner editor.
 
 Tests:
 
-- `trueAnyAdopt.test.ts`: adoption and reverting, the cube-family pair, and the rank-bearing bases.
-- `fcDockReload.test.ts` ("docked FC survives a reload of the computed-column → INDEX chain"): docking types nothing, and on reload the docked FC adopts the cell's family, never the raw upstream Frame.
+- `trueAnyAdopt.test.ts` covers adoption and reverting, the cube-family pair, and the rank-bearing bases.
+- `fcDockReload.test.ts` ("docked FC survives a reload of the computed-column → INDEX chain") verifies that docking does not type sockets and that on reload a docked Format Controller adopts the extracted cell's family rather than the raw upstream Frame.
