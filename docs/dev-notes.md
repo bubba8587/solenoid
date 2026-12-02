@@ -21,6 +21,9 @@ specific item.
 - **The rest of the queue**: digests before 11-22 swept to the archive (their leftovers into the backlog); deferrals
   drop what has since been built (Assignment, Staffing, the Solver's blends, the parity checker as the function
   records); the v2.0 index says where bundles 23, 24 and 26 stand.
+- **Every backlog line checked against the code** (four read-only passes): two landed and went (the SUMIFS card's
+  blank tests, a weighted Shuffle/Sample), one duplicate merged (PRICE's `basis`), a dozen reworded where a file,
+  count or behavior had moved. Each author-call item's quoted answer was re-run and still holds.
 
 ### SESSION DIGEST (2026-12-01: series in rows or columns; cloud session)
 - **`plotby`** (Excel's `PlotBy`, the Chart Builder's Series in row on the series and categorical targets): a Frame's
