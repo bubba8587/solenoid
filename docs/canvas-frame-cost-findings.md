@@ -100,7 +100,7 @@ on already lit from `litTargetStore`, not from React Flow's classes.
   `connectingfrom`, which nothing uses.
 
 **Upkeep.** `@xyflow/system` is pinned to the exact version `@xyflow/react` pins; bump them together and compare the new
-`HandleComponent` with the socket handle (`docs/backlog.md` § Dependency updates, the spec's Sockets section).
+`HandleComponent` with the socket handle (`docs/backlog.md` § Dependencies, the spec's Sockets section).
 
 ## 4. Every cable recomputes its endpoints each frame (candidate)
 

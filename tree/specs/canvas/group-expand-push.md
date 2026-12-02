@@ -24,7 +24,7 @@ The push runs over plain boxes, with no editor or DOM, so the core (`computeExpa
 - **What moves together.** A group moves with its members and with every FC docked to one of them; a loose node moves with any FC docked to it.
 - **One set of boxes.** All passes read and write the same in-memory boxes, and the totals are applied once at the end, because `view.moveNode` is async and the DOM would show stale positions between passes.
 
-The push runs only while the `groupPush` setting ("Auto-arrange groups on expand") is on. Turning it off also skips the No-Overlap Pass on expand, which the no-overlap rule ([[#LayoutFx]]) doesn't allow; the pass should run with the setting off too (`docs/backlog.md` § Canvas chrome).
+The push runs only while the `groupPush` setting ("Auto-arrange groups on expand") is on. Turning it off also skips the No-Overlap Pass on expand, which the no-overlap rule ([[#LayoutFx]]) doesn't allow; the pass should run with the setting off too (`docs/backlog.md` § Canvas and chrome).
 
 Tests: `pushWorldDockedFc.test.ts`: a neighbor under a host's docked FC, on either side, is separated from it, and so is a neighbor under a member's FC that hangs past an open group's edge.
 

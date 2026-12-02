@@ -1,6 +1,6 @@
 # P7 walk: card vs formula on each kind of nothing
 
-The author's walk for 1.6 item P7 (`1.6-plan.md`), one case at a time: each is ruled before the next opens. What
+The author's walk for item P7 (once the 1.6 plan's, `archive/1.6-plan.md`; now `backlog.md` § Needs the author's call), one case at a time: each is ruled before the next opens. What
 stands is built and lives in [[D96]] emptySlotShowsItsValue, [[inline-literal-maps#What an empty field is]],
 [[input-roles#Placeholders]] and [[formula-language#Blank and omitted arguments]]; this file keeps the rulings in the
 author's terms, what's open, and what waits on the author. When P7 closes it archives.

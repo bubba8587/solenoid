@@ -22,6 +22,7 @@ load-bearing core; the full originals are likewise in git history.
 - [`cube-node-scope.md`](cube-node-scope.md) — *archived 2026-08-07, shipped.* The Cube model + node set rationale; live summary in `../node-coverage.md`, deferred slices in `../deferrals.md`.
 - [`reference-packs.md`](reference-packs.md) — the reference-pack licensing decision + candidate pack menu.
 - [`1.4-plan.md`](1.4-plan.md) — the 1.4 workbench release plan (shipped 2026-09-16); the rubric and the HOLD/deferred item specs that `../deferrals.md` still cites.
+- [`1.6-plan.md`](1.6-plan.md) — the 1.6 engine release plan (the author's cut 2026-11-04; 1.6.0 shipped 2026-11-09, 1.6.2 on 2026-11-13); its leftovers moved to `../backlog.md` and `../1.7-plan.md`.
 - [`scope-features.md`](scope-features.md) — the 63-item verdict index (so every `scope-features #NN` citation resolves) + the full #23 (persistent compute cache) & #35 (MCP port) sketches + the Alteryx teardown.
 - [`timesavers-pack-proposal.md`](timesavers-pack-proposal.md) — the [F]/[C]/[M] build-shape taxonomy, the don't-duplicate ledger, and the still-unbuilt remainder.
 - [`v1.1-plan.md`](v1.1-plan.md) — the B1 pack-distribution + dependency-system remainder (backlog cites "B1 remainder").

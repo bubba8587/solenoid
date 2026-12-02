@@ -1,19 +1,100 @@
 # Solenoid — Backlog
 
-**OPEN items only, kept terse.** When an item lands, DELETE its line — git history and
-the dev-notes digests are the record. **1.5.0 shipped 2026-10-08; the 1.6 cut is
-`1.6-plan.md`** (what is left before the release; everything else waits until after 1.6). The
-structural arcs are `2.0-plan.md` + `v2.0/`; parked-with-no-plan items: `deferrals.md`;
-ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tree (`dte.md`).
+**Open items only, kept terse.** When an item lands, delete its line: git history and the dev-notes digests are the
+record. 1.6.2 shipped 2026-11-13; the next cut is proposed in [`1.7-plan.md`](1.7-plan.md). The structural arcs are
+[`2.0-plan.md`](2.0-plan.md) and `v2.0/`; parked items with no plan, [`deferrals.md`](deferrals.md); ruled-out ideas,
+[`out-of-scope.md`](out-of-scope.md); settled calls, the decision tree ([`dte.md`](dte.md)).
 
-## Dashboard (author 2026-11-13)
+Sections run from what binds first (a leaf the code breaks, an open author call, a real risk) to the product areas,
+then the platforms, then what only the author can do.
+
+## Leaves the code breaks
+
+Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*Unenforced:*` bullet pointing here ([dte.md](dte.md) § Solenoid practice). Highest stakes first; delete a line when the code keeps the rule, and delete the leaf's bullet with it.
+
+- [ ] **C3 brandGoldChrome** (the marketing pages wear gold and the Default palette): `.sol-landing` overrides only the four
+  accent variables, so a visitor's own palette (a cream workbench, say) reaches the site's chrome, its socket colors and
+  the scenes' node colors. Pin the Default palette on the marketing pages, chrome and scenes alike, without touching the
+  palette the app saved. Open for the author: the site's light/dark toggle (`siteNav.tsx`) writes the app's own saved mode,
+  so switching the site switches the app; the leaf says "the page's light / dark mode", so ask whether the site keeps its own.
+- [ ] **C25 firstClassUnits** (a temperature difference stays a difference): subtracting two °C or °F readings, and a spread over readings (STDEV, GROUPBY's), should give Δ°C or Δ°F. Today it gives K, and converting that to °C shows −263.15 °C. Needs Δ°C and Δ°F units that convert by scale and add back to a reading.
+
+## Needs the author's call
+
+Each was tried or reasoned through and either moves an answer a saved graph already gives or is a product call, so it
+waits for the author's word however much it reads like a plain bug (CLAUDE.md § Reflexes).
+
+### Formulas and values
+- [ ] **The author's lean for the walk below (2026-11-04):** the formula surface reads a blank one way, functions and operators alike (today a blank answers blank, [[C24]] arraySemantics; Excel's 0 or "" is the inbox item operators-read-blank-as-zero); a card differs only in its defaults and placeholders ([[formula-language#Scalar operators]]).
+- [ ] **The kinds of "nothing" under C134**, walked in `p7-walk.md`: the empty field and empty slot are built; empty text `""` is ruled (the same as typing nothing), with its card side next; a blank on a cable, a formula variable left empty (`x`) and NaN are still to walk. NaN is common, not rare: "a" typed in a number column is NaN with its raw text kept ([[C58]] tableInputRawText); probe that path, not just a bare NaN. Today a bare NaN is `#DOMAIN!` in SUM/AVERAGE/MAX and `2 + x`, but COUNT counts it and AND reads it FALSE.
+- [ ] **Card vs formula on a cabled blank, `""` and NaN** (must align, C17): Boolean Op reads a cabled blank Kleene-style (`AND(TRUE, blank)` blank on the card, TRUE in the formula; NOR the other way) and NaN as blank; `""` on a typed port that doesn't pass text to its body is still the port's `#TYPE!` (the cards that answer text as their formula, Aggregate, Rank & Percentile and Boolean Op, read it as a blank since 2026-11-06); COUNT with an error in the list answers the error on the card, skips it in the formula; Rank & Percentile called directly skips logicals.
+- [ ] **Get Column read as Text reads the auto-typed number, not the source text** (the author's call): a CSV column of ZIP codes (`02134`) imports as a number and its `raw` keeps `"02134"`, but read as Text gives `"2134"`, and so does Add Column as Text over it. Reading `raw` when the frame still carries it would give `02134` back. Today's way through is a Frame Input with the column set to Text (it keeps the cell text), or a Computed Column `TEXT(@zip, "00000")` when the width is known.
+- [ ] A refused date call answers one `#TYPE!` where a broadcast once answered one per item; decide whether the refusal should broadcast.
+- [ ] **SUMX2MY2, SUMX2PY2, SUMXMY2** still skip a pair holding text, which [[D109]] aggregatesRefuseText leaves undecided for them (WAVG, WVAR and WSTDEV skip it on purpose). The author's call: `#VALUE!` as SUMPRODUCT, or skip as the weighted family.
+- [ ] **`INDEX(m, 0, c)` gives a list where Excel gives a column** ([[A5]] excelParity, [[D85]] columnsStayColumns; the author's call, held 2026-11-09): with `m = [[3,1,2],[9,8,7]]`, `m / INDEX(m, 0, 1)` pairs the column's cells with the table's columns where Excel divides each row by its first value. Tried and put back the same day; what it showed: in a formula a column answer agrees with `CHOOSECOLS(m, 2)` and `TAKE(m,,1)`, which already answer one-column tables, and XLOOKUP, XMATCH, SUMPRODUCT, FILTER and SUM read it unchanged. On the card it splits things: a Table's column would be a column while a Frame's column from the same card, and Get Column's, stay lists, and a card column added to a List in an Expression becomes a grid (3 by 3) where today it pairs item by item. So the question is whether the card follows the formula here or keeps answering lists.
+- [ ] **Card-to-formula checks skip every `parity: false` row; they shouldn't** (author 2026-11-05: we own the whole formula surface, so `parity` is an Excel note only). `cardFormulaTwins.test.ts` and `emptyFieldKinds.test.ts` gate on `eq.parity`. Waiting on the author's pick of how to take it. Done on the way (2026-11-05 parity audit): the harness sets Distributions' INV forms and reads a card's own input order; the REPLACE, REPT, Date Add (EDATE), Roman, Bessel and Coupon cards answer as their formulas, and COUPDAYS shares the coupon kernel. Still to compare: the harness can't read IM Unpack, LINEST, LOGEST (several outputs), Forecast's GROWTH socket order, FILTER, SORTBY, MAP, GROUPBY, FORECAST.ETS.CONFINT, RANDBETWEEN, Cast's TEXT. Still real: DOLLARDE/FR, BINOM.DIST.RANGE, CHISQ.TEST and ISPMT blank where the formula errors; ACCRINT and PRICEDISC codes; CEILING and FLOOR lenient on a mismatched sign or zero significance. The empty fields follow the author's rule (2026-11-06, [[input-roles#Placeholders]]): a card's Fallback is what the formula's empty slot reads, and a Fallback where Excel's empty value means something is set wrong (it becomes that value). The parity functions are done but XIRR and XNPV's dates (`EMPTY_PENDING`, `emptyFieldKinds.test.ts`: the card reads empty dates as a periodic schedule, a behavior with no formula slot yet); the `parity: false` ones (ACCRINT's rate and par, DATE's year, PRICE and YIELD, the rest the gate hides) are the ongoing walk once the gate goes.
+- [ ] **Text-reading calls the no-text-guessing sweep left for the author** ([[C10]] socketLattice): NAND, NOR and XNOR answer #TYPE! for text where AND, OR, XOR and NOT answer #VALUE! ([[D110]] logicRefusesText): one error for the family? And `COALESCE(list, "n/a")` drops a text (or logical) fallback, as `../tree/specs/computation/formula-language.md` § COALESCE says ("any other fallback is ignored"); a silent drop reads as a bug, so confirm it's wanted.
+- [ ] **`ISNUMBER(SEARCH("a", "b"))` is `#VALUE!` in a formula, Excel's is FALSE (found 2026-11-17)**: an error operand is the cell's answer before the function runs (formula-language.md § Broadcast, rule 1), so ISNUMBER, ISTEXT, ISBLANK, ISLOGICAL and ISNONTEXT pass an error through, where Excel's answer FALSE (ISNONTEXT TRUE); ISERROR, ISERR and ISNA already test it. It breaks Excel's commonest "contains" idiom (`ISNUMBER(SEARCH(...))`) and isn't in excel-divergences.md; the Is Test card is in SEES_ERRORS and may already differ from its formula twin. Moving it changes answers saved graphs give, so it waits; `NOT(ISERROR(SEARCH(...)))` works today.
+- [ ] **COUPDAYS, COUPDAYSNC and COUPDAYBS differ from LibreOffice and Excel's rules in 27 of 225 cases** (`coup_period_days`, `coup_dates`, `finance_ops.rs`; found 2026-11-21): basis 2 (actual/360) answers the period's actual days where Excel's COUPDAYS is 360 over the frequency (366 for 360 annual, 182 for 180 semiannual); and a maturity on 29 February puts the previous coupon after settlement, so `COUPDAYBS(DATE(2019,2,28), DATE(2024,2,29), 2, 0)` is -2 where Excel's end-of-month rule gives 0. Fixing either moves answers DURATION, MDURATION and the COUP* functions give today. A basis 4 quarterly case (`DATE(2021,5,30)`, `DATE(2023,11,30)`) disagrees with LibreOffice too, but LibreOffice's -2 there looks wrong itself, so that one needs Excel.
+- [ ] **Dates through the function classes** (`date_values.rs` `class_of`): PADLEFT/PADRIGHT and CONTAINS are classed Text, so a date list pads as text and CONTAINS matches a date against its display text; SETEQUAL/SETSUBSET/SETSUPERSET/SETDISJOINT have no class and refuse dates; Builds/Reads take a date where they read a number (`EDATE(d, DATE(1900,1,1))` adds 2 months, XNPV's values); XLOOKUP's numeric not-found re-stamps as a date (30-Dec-1899); DIFF and RUNNING have no class; Group Lists keys by `value_text` (times in one minute meet). Left for the formula test set.
+- [ ] **A date matches its serial in Counts/Returns** (XMATCH, ISIN, COUNTIF, XLOOKUP unwrap every argument): `tree/specs/values/value-semantics.md` says a date never keys as its serial, the Counts bullet says dates read as their days. Pick one.
+- [ ] **`&` drops a time's seconds** (`date_text` is `DD-MMM-YYYY HH:mm`), so `"<="&@t` misses the row's own timestamp; ISNUMBER(date) is FALSE while TYPE(date) is 1.
+- [ ] **The SUMIFS card's `<>` refuses a blank** (it runs `compile_filter`, Frame Filter's test) where SUMIFS in a formula and Excel pass it; `tree/specs/computation/formula-language.md` § Criteria still says the card reaches `criterion_matches`.
+- [ ] **A computed column keeps a date only through some forms** (computed-columns: "anything else stays a number"): `@d + 1.5` and an IF chaining a date column read as dates; `MAX(@a,@b)`, `IF(c,@a,0)`, IFERROR, CHOOSE, IFS, `LET(x,@a,x+1)` and `DATE()+@a` read as numbers. Proposal: MIN/MAX/IFERROR/CHOOSE/IFS over all-date value arguments, LET passing a date, and DATE() read as dates.
+- [ ] **GROUPBY lists its groups in first-seen order** (the verb, the card and the formula, `tree/specs/computation/frame-verbs.md` § groupBy),
+  where Excel's GROUPBY sorts by its row fields ascending unless told otherwise; it isn't listed in
+  `tree/specs/computation/excel-divergences.md`. Found building a sales board: Region, Month groups came out South/June first, and a line per
+  region zigzagged until a Sort by Month went after it. Either sort by default as Excel does, or list the divergence.
+- [ ] **A currency value with no format reads `$839795.75`**: the General style with the unit's sign, no thousands
+  commas (a KPI, a table cell). Excel turns a typed `$` into a currency format (`$#,##0.00`). Proposed: a value whose
+  unit is a currency, with no format of its own, groups its thousands. It moves how saved values display.
+
+### Tables, notes and cubes
+- [ ] **A pivot's blank column item heads its column `null`** (a pivot whose column field has blanks: `js_string` of a null key in `col_header`, `frame_verbs.rs`); Excel heads it `(blank)`, as the Pivot view's labels already read. Renaming moves the output's column names, which a saved graph reads, so it waits (2026-11-11).
+- [ ] **A flat Cube has no way to become a Frame** (found 2026-11-10 building the Tasks and tables from notes example; the author's call, it touches [[C10]] socketLattice): a note's list of records (`q3` in the sample vault's Q3 review) unnests to a Cube whose columns are all plain, and Append, Join's partner side and the other Frame-only inputs refuse it, in the editor at the cable and in the engine with "the input isn't a frame". The only cards that take it down to a Frame today are the ones that also aggregate (GROUPBY, PIVOTBY, Cube Rollup). C10 says a smaller shape takes a node that picks what to keep, and no node does that here. Options: Unnest answers a Frame whenever what it leaves is flat (its output is already `trueany`, and a nested Frame already flattens to one); or Columns set to Keep answers a Frame when every kept column is flat.
+- [ ] **A note's own `date` property never reaches Vault Folder's Cube** (found 2026-11-09 writing `tree/specs/integrations/vault-read.md`; the author's call, since it moves an answer): a frontmatter key named like a file column (`date`, `name`, `path`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`) is skipped with no notice, and the file column keeps its own value. So a note with `date: 2026-03-04` shows a blank `date` unless its file name spells one, and `created: 2024-01-01` is lost to the file system's time. `date` and `created` are common Obsidian properties. Options: the property wins over the file column when present; or the property fills the file column only where it is blank; or the property lands in a second column (`date (property)`). Also `created` and `modified` read as UTC where TaskNotes' dates read as the local wall clock ([[C44]] dateSerials).
+
+### Cards, seeds and simulations
+- [ ] **Monte Carlo mode for a composite whose randomness is inside it** (`runMonteCarlo`, `composite.ts`): the mode draws
+  only inputs marked uncertain and, with none, runs one pass, so the service-territory simulation (RAND() inside) uses
+  Data Table over a Run index instead. A proposal: with no uncertain input, run its samples anyway when the inside draws
+  (a volatile card), each draw seeding RAND from the mode's seed so a run repeats. It changes what that mode answers.
+- [ ] **Staffing's In Time column could read On Time**, to match its On-time share socket. A column rename moves what a
+  saved graph's downstream cards read.
+- [ ] **The dispatch simulation starts each operator at their first job of the year** (`scripts/service-territory/sim-graph.mjs`);
+  the seed now has home bases (the Operators table), and starting each operator, or each day, from home is a Start table
+  away. It moves every plan's drive hours.
+- [ ] **Measuring "incidents resolved" in the service-territory seed**: at one job a day every plan leaves about 3
+  incidents open at year end, within noise, so the assignment moves drive time only. A measure that separates plans
+  (each plan's mean wait, already a Greedy Queue column; fewer operators; more incidents) is a modelling choice, and so
+  is Plan C's capacity of 292 a year.
+- [ ] **Wrap as Composite over cards a path leaves and comes back to makes a loop**: in the Fluids example, wrapping `ValueInput_3`, `Expression_4`, `Expression_5`, `Expression_1` and `Expression_2` leaves `Expression_3` outside between them, so the new card both feeds it and is fed by it and everything downstream reads `#CIRC!` (found by `graphEditReach.test.ts`). `tree/specs/computation/composite-nodes.md` § Make a composite from a selection says nothing of it. Refuse with a notice naming the card between, take the cards between in, or leave it.
+- [ ] **A/B Test takes a fraction as a count without a word** (a rate wired into Conversions computes; the math is valid, so left as it is 2026-11-12).
+
+### Canvas, tooling and process
+- [ ] **Two locked groups that overlap stay overlapped, silently** ([[group-expand-push#LayoutFx]] leaves them alone), and a layout action can make it (a locked group expanding onto another, Tidy inside one widening it onto a locked neighbour). Keep it silent; have `separateAll` return the leftover fixed pairs and raise an alert naming both; or clamp a locked group's growth into another locked box (an exception under D63).
+- [ ] **A note edited in Obsidian shows no staleness until Refresh** (the vault watcher was dropped): an mtime check on window focus, a "file changed" badge from the existing `stat`, or keep manual refresh and say so on the card.
+- [ ] **Nothing lists what a chart renderer reads**, so an option a renderer reads but the builder doesn't offer goes unnoticed (Merge Plots over XY reading `opts.alpha` was the one found, fixed 2026-10-05). A per-op `RENDERER_READS` table beside the targets, with `reads ⊆ keys` tested. Tried 2026-11-21 by reading every renderer against `CHART_BUILDER_TARGETS`, with no code changed. Column, Bar, Line, Area, Pie, Radar, Radial, Funnel, Scatter, XY Line and Bubble, in one series and in several, read only the options they offer. Three gaps: **Merge Plots over category plots** offers aspect, yscale, xmin, xmax and maxgap, which only its XY form (`XYView`) reads, so on a category overlay (`OverlayView`) they are silently ignored, and the builder could offer them only when a plot is XY. **US Map** reads alpha, cmap, color, markersize and title but is no builder target. And a TS-only table would be incomplete, because the core reads options too: XY Line's `marker` (`marker_for` in `visual.rs`), and Merge Plots copies each XY source's markersize, linewidth, alpha and marker onto its series (`merge_xy`). The table needs a core half, or each op's reads have to be declared once and checked on both sides. Not yet read: the heatmap, calendar heatmap, contour, surface and quiver views. The author's call on the two gaps is in `tree/decisions/inbox/chart-builder-offers-what-draws.md`.
+- [ ] **About 17 of 28 seeds have no value pinned** (`seedsCompute.test.ts` fails only on an unexpected error cell; 11 per-seed suites pin about 180 values): a golden snapshot per seed, regenerated on purpose, or pins on the showcase seeds only.
+- [ ] **`linux_webview.rs` turns off `AsyncOverflowScrolling` by name**: a renamed identifier in a WebKitGTK update fails silently. Log when no identifier matched, and set `bundle.linux.deb.depends: ["libwebkit2gtk-4.1-0 (>= 2.42)"]`.
+- [ ] **No written recovery for a failed release build**: a flaky run is "Re-run failed jobs" on the tag's run; a code fix is delete the tag, fix on develop, merge, re-tag. Write it beside the release paragraph in CLAUDE.md.
+- [ ] **On a phone (needs the rig's mobile emulation):** the table popup footer's touch targets, and the keyboard covering the Save row.
+
+## Risks: security and robustness
+
+- [ ] **Desktop fs scoped to picked folders** (security review 2026-10-24; the rest of F1 landed 2026-11-06): the fs scope still reaches every non-hidden `$HOME/**/*.json|csv|md|yaml`; grant the data, Documents and vault folders and dialog-picked files at runtime instead (persisted across launches), with each write path (a document's `images/`) inside a grant. `opener:allow-open-path` stays unscoped; `openLocalPath` asks before a program or a shared document's link.
+- [ ] **Workbooks, what the reader still trusts** (`tree/specs/computation/live-connections.md` § Excel workbooks, Limits): nothing caps what a workbook's zip inflates to (its shared strings), and calamine panics on a workbook whose sheet relationships point outside `xl/`, which resets the engine. Web Source answers blank with the card's status in error for a workbook it can't read, where Local File answers the error itself; every Web Source failure does, so it is one call for the card.
+- [ ] **A JS card's answer that throws while the core reads it hangs the fetch** (found 2026-11-04, after 1.6): a list with a throwing index getter, or one deep enough to overflow the JS stack, unwinds through wasm frames (`js_sys::Array::get` doesn't catch), so the fetch never settles and the error is unhandled; the RefCell flags it held stay set. No card makes one today (Script results are coerced; Note and Report bodies are app code). The fix reads a card's answer through calls that catch, or converts a JS card's answer in JavaScript before it crosses.
+- [ ] **A Composite loads a hand-written Frame Filter with no condition row, quietly (found 2026-11-17)**: a saved `FilterFrameNode` inside a composite's `internal` without `valueKeys` gets no `value0` socket, so its literal never loads and it keeps nothing, with no error; the top level derives the missing rows (`deriveMissingNodeSockets`) and works. The composite's hydrate should derive them too.
+- [ ] **`validate-graph` warns about a cycle inside a Simulation-mode Composite**, where the cycle is the point (found 2026-11-17).
+
+## Dashboard
 
 - [ ] **Arranging, what is left** (author 2026-12-01: "fine for now"). Snapped boxes show nothing at rest; a mark on a
   shared edge would say which neighbors move together. The board-edge band (14 px into each item of the board) wins over
   a stack drop aimed at a box's bottom edge in that item. A slow height drag on snapped boxes flashed its handle; the
   fix (no hover lighting mid-drag, smooth per-frame edge scrolling) is unconfirmed with a real mouse.
 - [ ] **A chart box's settings gear opens a Chart Builder with no sockets.** Author's design: with a real Chart Builder wired into the chart's Options, the gear edits that builder and locks every slot wired into it; with nothing wired, the gear writes the options straight into the chart's Options field; Dashboards take exceptions to graph rules for this. Found so far: the builder's rows (`ChartBuilderNode.tsx`, `BuilderRows`, `InlineInputs`) edit the node's own literals and already show a wired slot as `↩ Source`, so rendering a real builder's rows in a panel locks for free; outside a canvas a socket is a plain dot (`useFlowSocket` is null), hideable by CSS. A standalone builder needs a commit seam, since every row ends in `processGraph(node.id)` on a node no graph holds: a context `InlineInputs`, `TogglePicks` and `SelectPickRow` read, defaulting to today's call. Its options text comes from the core (`chart_builder`, `nodes/visual.rs`: `k=v` joined by `;`, `xlim=lo,hi` for the axis bounds, no escaping, so a `;` in a title would split it), and the parse back into fields must keep pairs the builder has no field for. Open: what the gear does when Options is wired from something that is not a Chart Builder (read-only, most likely).
-
 - [ ] **Found rebuilding a Development Costs board** (2026-12-01, `scripts/shot-graphs/development-costs.json`: Controls,
   KPIs, By month, By phase, a stacked bar and a Top N table, from 480 stand-in transactions). What it took that it
   shouldn't have:
@@ -35,217 +116,125 @@ ruled-out ideas: `out-of-scope.md`; settled rationale and rules: the decision tr
   - A page formats every number it shows on the canvas (`TEXT(x, "$#,##0;-$#,##0")`), a card per figure, since a page
     keeps no logic (Knap is not ours to change). A slot's box and label take the page's palette and hide by the
     documented names, `.sol-box__label`, `--surface`.
-  - A Chip column now draws as a chip on a Record card as in a table (the calendar's Deal type). What is left of the
-    original's marks: a glyph (an open or filled dot by status) and bold by value, as column marks beside Chip, Bar and
-    Tint.
   - A Heatmap of a PIVOTBY takes the row key as data when it is a number (a Year), so the year has to be made text first.
   - **A grouped date field can't be reformatted** (author 2026-12-01: the only hardcoded date format is the ISO default;
     elsewhere there must be an affordance to reformat). The Pivot's Months grouping writes `MMM YYYY` into its headings
     (`date_group_of`, `backend_verbs.rs`) and no pick reaches them, so a one-year heatmap reads `Jan 2027` where `Jan`
     would do. Not a priority. Grouping the same month across years is a computed column's job, not a grouping's.
 
-## Leaves the code breaks
+## Charts
 
-Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*Unenforced:*` bullet pointing here ([dte.md](dte.md) § Solenoid practice). Highest stakes first; delete a line when the code keeps the rule, and delete the leaf's bullet with it.
+- [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
+- [ ] **A multi-series radar honors y min and max**: with Scale per axis, a y max of 100 is silently ignored when there are several series (one series honors it). Setting either switches Scale to shared, so the range takes effect.
+- [ ] **A chart's axis ignores its column's display format**: Staffing's shares carry a percent format and read 84.0% in
+  the table, but the optimize seed's staffing chart runs its axis 0 to 1. Chart-wide: an axis would take its column's
+  format where every series on it shares one.
+- [ ] **Surface rotation in a Display** ([[C100]] chartIsAValue): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
 
-- [ ] **C3 brandGoldChrome** (the marketing pages wear gold and the Default palette): `.sol-landing` overrides only the four
-  accent variables, so a visitor's own palette (a cream workbench, say) reaches the site's chrome, its socket colors and
-  the scenes' node colors. Pin the Default palette on the marketing pages, chrome and scenes alike, without touching the
-  palette the app saved. Open for the author: the site's light/dark toggle (`siteNav.tsx`) writes the app's own saved mode,
-  so switching the site switches the app; the leaf says "the page's light / dark mode", so ask whether the site keeps its own.
-- [ ] **C25 firstClassUnits** (a temperature difference stays a difference): subtracting two °C or °F readings, and a spread over readings (STDEV, GROUPBY's), should give Δ°C or Δ°F. Today it gives K, and converting that to °C shows −263.15 °C. Needs Δ°C and Δ°F units that convert by scale and add back to a reading.
+### Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
+Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item lands as Chart Builder options and a spec line in `tree/specs/computation/chart-figures.md`.
+- [ ] **Stacking:** streamgraph (`silhouette`, `wiggle`); `BarStack`. (Stacked and 100% stacked Column, Bar and Area landed: the `stacked` option.)
+- [ ] **Dual y axes on XY figures:** `secondary_y` (Column, Line, Area and their Merge Plots) landed; Scatter, XY Line, Bubble and an XY Merge Plots still draw one value axis (matplotlib's `twinx`).
+- [ ] **Curve types** on Line, Area and XY lines: `monotone`, `natural`, `basis`, `step`, `stepBefore`, `stepAfter`.
+- [ ] **Line and Area:** `connectNulls`; `baseValue` (fill to a value, not zero); range areas from a `[lo, hi]` pair (confidence bands); `layout="vertical"` for Line and Area.
+- [ ] **Bars:** floating and range bars from a `[lo, hi]` pair; rounded corners (`radius`); a `background` track; `minPointSize`, `maxBarSize`, `barGap`, `barCategoryGap`.
+- [ ] **Pie:** donut (`innerRadius`), half and partial pies (`startAngle`/`endAngle`), `paddingAngle`, `cornerRadius`, nested rings (several `Pie`s), `activeShape` hover pop-out.
+- [ ] **Axes:** reversed axes; `sqrt`, `pow` and `symlog` scales beside linear and log; rotated tick labels (`angle`); ticks inside the plot (`mirror`); `unit` suffixes; a log x axis.
+- [ ] **Value labels:** `LabelList` on Line, Area, pie slices and a stack's slices (Column and Bar label their bars through `annot` since 2026-12-01; Funnel, XY `annotate` and `pielabels` draw their own); the `Label` component for positioned axis and reference text.
+- [ ] **Legend:** position (top, right, left) and vertical layout; swatch `iconType`.
+- [ ] **ErrorBar** whiskers on bars, lines and scatter points, from error columns.
+- [ ] **ZAxis** for Bubble size instead of the hand-sized markers.
+- [ ] **SunburstChart** for hierarchies; nested Treemap (`children`); Sankey node and link styling; RadialBar `background` and `label`.
+- [ ] **ReferenceLine `segment`:** sloped lines between two points (trendlines) in References; needs a call on how a row asks for it, since `x`, `x2`, `y`, `y2` already draw a box.
+- [ ] **`syncId`:** shared tooltip and cursor across charts on one canvas or Report.
+- [ ] **`Customized` / chart hooks** (`useXAxisScale`, `usePlotArea` and the rest) for our own marks inside a chart; first use: draw dense XY markers and dots as one canvas or path layer, since the settle redraw of a 30k-dot scatter still takes about 3 s (one SVG element per point).
+- [ ] **`Text`** (wrapping SVG text) for long titles and labels.
+- Skipped on purpose, reopen if the reason goes: `ResponsiveContainer` (we size every figure), `RechartsThemeProvider` and its themes (the palette themes charts), animation (`AnimationControllerProvider` and the rest; charts draw static), the shape primitives (`Cross`, `Curve`, `Dot`, `Polygon`, `Rectangle`, `Sector`, `Trapezoid`, `Surface`, `Layer`, `ZIndexLayer`) except as building blocks for the items above.
 
-## Dependency updates (walking them one at a time)
+## Tables, pivots and the Frame popup
 
-Current state (2026-10-10): everything is on latest except what's held below.
-`@xyflow/system` stays an exact pin matching the version `@xyflow/react` pins (the socket handle calls its `XYHandle`, the corner grip its `XYResizer`); bump them together, and diff RF's `HandleComponent` and resize control against the app's copies first. `magic-string` stays on 0.30 (the plugin build's pin; 1.x is a new major).
-Vitest 5 transforms with Oxc, so the `esbuild: { keepNames: true }` in `vite.config.ts` serves only
-the production minify, and its "esbuild options ignored" warning is expected.
-Crates wait a week (author 2026-11-12): `.cargo/config.toml` keeps Cargo from taking a crate version until it has been public for 7 days, when a lockfile is resolved (`cargo update`, a new dependency); the file names the override for a fix that can't wait. npm 10.9 has no such setting; a bump by hand takes the same hold with `npm install --before=<a week ago> <pkg>@<version>`, which resolves every package, transitive ones included, as of that date.
+### Pivot (`tree/specs/computation/frame-verbs.md` § pivot)
+- [ ] **Conditional formatting, what is left** (author 2026-11-11: one layer every Frame and List view hooks into): the color scale and data bars landed 2026-12-01 as a number column's Mark (Tint, Bar), saved with the column's format and drawn by one component (`NumberMarkCell`) in the card grid, a Dashboard table, the popup's grid and the Pivot view, totals out of the range ([[format-model#The control truth table]]). Left: the Cards view and a List's popup, rules driven by a graph value (a logical column tinting its rows), and icon sets.
+- [ ] **A Timeline card**: a date column in, a period strip to drag across (Day, Month, Quarter, Year), out the filtered frame and a logical mask for PIVOTBY's Filter input, so one Timeline drives several pivots, as Excel's connects to several. Slicer picks distinct values only.
+- [ ] **Date filters on a pivot field, what is left**: Before, After and Between on a date field, and relative ones (This Month, Year to Date), which recalculate as days pass and so stay opt-in by [[C44]] dateSerials: the author's call. The year › month › day checklist landed 2026-11-11 (`PivotFilterList.tsx`).
+- [ ] **A workbook's PivotTables as sources** (author 2026-11-12, backlogged): Local File and Web Source list a workbook's
+  PivotTables beside its Tables, and a pick outputs the pivot's saved source rows (its pivot cache:
+  `Xlsx::pivot_tables` and `pivot_table_data` in calamine). The rows are as fresh as the pivot's last Refresh in Excel,
+  not the last save; a workbook saved without its source data ("Save source data with file" off) has no cache, and
+  says so. Excel's rendered summary cells are not read (compact layout, blank repeated labels, subtotal rows).
+- [ ] **"Recreate this pivot"** (author 2026-11-12, backlogged; after the one above): with a pivot picked, a button
+  drops a Pivot card wired to it and set as Excel's: the definition's `rowFields`, `colFields`, `dataFields` (each
+  with its subtotal function), page fields and hidden items mapped to `PivotSpec`. calamine doesn't parse the
+  definition (`xl/pivotTables/pivotTableN.xml`); read it with quick-xml. What has no match (calculated items, Show
+  Values As, some date groupings) is listed on the card, never dropped silently. The button's look is the author's call.
+- [ ] **Custom subtotal functions**: a field's subtotals with a function other than its cells' (Excel's Field Settings ▸ Custom subtotals). Totals today re-aggregate the source with the value's own function.
 
-## Dates as a kind ([[D114]] dateIsAKind; `tree/specs/values/date-values.md`)
-- **Probe a first-time-empty answer for its type** (parked; reopen if wildcards staying untyped until a result arrives feels bad): when an output that has never carried a value answers empty, run the card once on one sample value per wired input's family and type the socket from that, in place of the source's declared type ([[socket-lattice#Requirements]]).
-- A refused date call answers one `#TYPE!` where a broadcast once answered one per item; decide whether the refusal should broadcast.
-- REDUCE/SCAN over dates need a date start (the default 0 is a mix); consider a blank start that takes the first item.
-- [ ] **Get Column read as Text reads the auto-typed number, not the source text** (same find; the author's call): a CSV column of ZIP codes (`02134`) imports as a number and its `raw` keeps `"02134"`, but read as Text gives `"2134"`, and so does Add Column as Text over it. Reading `raw` when the frame still carries it would give `02134` back. Today's way through is a Frame Input with the column set to Text (it keeps the cell text), or a Computed Column `TEXT(@zip, "00000")` when the width is known.
+### The popup
+- [ ] **A blank Frame's CSV view starts empty, and its header line looks like one** (author 2026-10-29): today it opens with an empty header line, so pasting `name,age` and rows makes `name,age` the first data row under blank names. Start empty, so a paste's first line becomes the column names, with a test of pasting into a blank Frame. In the CSV editor, set the first line apart as the header (a slightly darker band or similar, per DESIGN.md), so it's clear which line names the columns. Frames only: a table (matrix) has no header row.
+- [ ] **Cards view previews nested cells** (asked 2026-10-05): a cell holding a list, table or Cube shows its first few names, a tiny table or a count ("12 orders") beside the chip. The layout is a design call, and Cards' row layout rules need writing first.
+- [ ] **The editing footer's Insert and Delete menus are pills**, matching the toggles beside them; Cancel and Save keep their dialog-button style.
+- [ ] **The formula highlighter paints a called λ socket (`λ1(`) as an unknown function** (`identClass`,
+  formulaSyntax.ts). No surface shows it today (the popup's formula field is a plain input); fix it the day a
+  highlighted editor edits a Frame Input column formula.
+- [ ] **Pivot view follow-ups** ([[table-popup#The Pivot view]], built 2026-10-20): fold column items as rows fold; sort an
+  axis from its header (Configure Fields holds the sort today); Excel's "Merge and center cells with labels";
+  drill-through from a value cell (Details lists a leaf's rows; a cell's rows also split by its column item), and
+  Details on a subtotal or the grand total.
+- [ ] **Cube Input λ inputs** for Fx columns, as Frame Input has (`lambdaKeys`); today a name that is no column is `#REF!`.
 
-## Value handling (author 2026-11-02, walked piece by piece; [[C134]] functionsFollowAlgebra, [[C17]] shareImpl)
+## Formulas and functions
 
-- [ ] **The author's lean for the walk below (2026-11-04):** the formula surface reads a blank one way, functions and operators alike (today a blank answers blank, [[C24]] arraySemantics; Excel's 0 or "" is the inbox item operators-read-blank-as-zero); a card differs only in its defaults and placeholders ([[formula-language#Scalar operators]]).
-- [ ] **The kinds of "nothing" under C134**, walked in `p7-walk.md`: the empty field and empty slot are built; empty text `""` is ruled (the same as typing nothing), with its card side next; a blank on a cable, a formula variable left empty (`x`) and NaN are still to walk. NaN is common, not rare: "a" typed in a number column is NaN with its raw text kept ([[C58]] tableInputRawText); probe that path, not just a bare NaN. Today a bare NaN is `#DOMAIN!` in SUM/AVERAGE/MAX and `2 + x`, but COUNT counts it and AND reads it FALSE.
-- [ ] **Card vs formula on a cabled blank, `""` and NaN** (must align, C17): Boolean Op reads a cabled blank Kleene-style (`AND(TRUE, blank)` blank on the card, TRUE in the formula; NOR the other way) and NaN as blank; `""` on a typed port that doesn't pass text to its body is still the port's `#TYPE!` (the cards that answer text as their formula, Aggregate, Rank & Percentile and Boolean Op, read it as a blank since 2026-11-06); COUNT with an error in the list answers the error on the card, skips it in the formula; Rank & Percentile called directly skips logicals.
+- [ ] **A hint for a formula shaped like a date** (found 2026-11-04): `IF(TRUE, 01-Feb-1992)` is `01 − Feb − 1992`, `Feb` a variable socket read as 0, so -1991. Never guessed as a date ([[C10]] socketLattice), and no date literal syntax (no spreadsheet has one; the author 2026-11-05): when a formula has a number-month-number shape, the card says "for a date, write DATE(1992, 2, 1)".
 - [ ] **PRICE, YIELD, ODDFPRICE, ODDFYIELD, ODDLPRICE, ODDLYIELD don't implement Excel's `basis`**: passing one is `#SYNTAX!` (too many arguments) since 2026-11-05, where it was silently ignored.
 - [ ] **Array literals** (`{1, 2, 3}`, Excel's) don't parse in a formula, so a list argument's empty slot can't fall back to a typed list (`p7-walk.md` § Open).
 - [ ] **Text leftovers after [[D109]] aggregatesRefuseText / [[D110]] logicRefusesText:** a Frame's `min`/`max` over a text column answer first/last text where the formula is `#TYPE!` (keep the feature?); Pivot `percentof` skips text; Frame `count` counts text (COUNTA's meaning); Group Lists skips error cells; Mode, Trim Mean, Rank, Percent Rank and Correl may skip text in formulas but error on cards (unchecked; PTP, IQR, MAD, SEM, CV and RMS joined D109 on 2026-11-06); MODE.SNGL undecided (equality, not arithmetic).
-- [ ] **SUMX2MY2, SUMX2PY2, SUMXMY2** still skip a pair holding text, which [[D109]] aggregatesRefuseText leaves undecided for them (WAVG, WVAR and WSTDEV skip it on purpose). The author's call: `#VALUE!` as SUMPRODUCT, or skip as the weighted family.
-- [ ] **A hint for a formula shaped like a date** (found 2026-11-04): `IF(TRUE, 01-Feb-1992)` is `01 − Feb − 1992`, `Feb` a variable socket read as 0, so -1991. Never guessed as a date ([[C10]] socketLattice), and no date literal syntax (no spreadsheet has one; the author 2026-11-05): when a formula has a number-month-number shape, the card says "for a date, write DATE(1992, 2, 1)".
-
-## Formula library
-- [ ] **`INDEX(m, 0, c)` gives a list where Excel gives a column** ([[A5]] excelParity, [[D85]] columnsStayColumns; the author's call, held 2026-11-09): with `m = [[3,1,2],[9,8,7]]`, `m / INDEX(m, 0, 1)` pairs the column's cells with the table's columns where Excel divides each row by its first value. Tried and put back the same day; what it showed: in a formula a column answer agrees with `CHOOSECOLS(m, 2)` and `TAKE(m,,1)`, which already answer one-column tables, and XLOOKUP, XMATCH, SUMPRODUCT, FILTER and SUM read it unchanged. On the card it splits things: a Table's column would be a column while a Frame's column from the same card, and Get Column's, stay lists, and a card column added to a List in an Expression becomes a grid (3 by 3) where today it pairs item by item. So the question is whether the card follows the formula here or keeps answering lists.
+- [ ] **Functions short of Excel's signature** (the parity check, `excelArityParity.test.ts`, lists each with its reason): the
+  day-count `basis` on PRICE, YIELD and the four odd-coupon functions; GROUPBY's five trailing options;
+  LINEST and LOGEST's const and stats (their answer's shape first: Excel's is a row, or a 5 × 2 grid with stats); MAP past three arrays. TEXTAFTER, TEXTBEFORE and
+  TEXTSPLIT read one delimiter, not Excel's array of them (formula-language § the text kernels). The reference (`fixtures/excelArity.ts`) covers the registered Excel names that declare an arity. Tried 2026-11-21 and stopped before code: LibreOffice 24.2 headless matches Excel's documented answers for PRICE, YIELD, ODDLPRICE and ODDLYIELD, so it can stand in as the reference there, but it answers `#VALUE!` for ODDFPRICE and ODDFYIELD and `#NAME?` for TEXTSPLIT, TEXTBEFORE and TEXTAFTER, which leaves those with no reference beyond Excel's one documented example. PRICE and YIELD's basis waits on the coupon-day line under the 2026-11-06 audit, since it reads the same days.
+- [ ] **A list read as a column** (the author, 2026-09-26): if TAKE/DROP ever need to count a list's items as rows,
+  that is a toggle on the card plus a formula argument, never an exception in [[D85]] columnsStayColumns.
 - [ ] **Cards that lack their formula's options** ([[D73]] nodeCoversFormula): WORKDAY and NETWORKDAYS take a weekend pattern like "0000011", CONCAT rows take a list, TEXTJOIN gets more than one text row. FILTER's include mask and if_empty, and XLOOKUP over plain lists are already on another card (Frame Filter, Frame from Lists); point to it from the card's description.
 - [ ] **Merges under [[B11]] maximalMerge**: REDUCE with SCAN; Append with Bind Columns; FIXED with DOLLAR (DOLLAR adds the currency sign); Web Source, Import HTML and Import XML as one fetcher with a format choice. Group Lists stays, as the quick one-dimensional version of the Frame GROUPBY card. Formula names and answers stay; old saves break (pre-alpha).
 - [ ] **More 2-D from numpy / scipy / MATLAB** (rounds one and two landed 2026-11-05: Smooth, Convolve, Integrate, DIFF with ∇², Find Peaks and RANDARRAY Grid modes, INTERPOLATE's Points, the Connected Regions card; hole filling is INTERPOLATE's Grid mode): GRIDDATA's `linear` method (a Delaunay triangulation, a library is fine), FFT2 (waits on complex values). A smooth 2-D density (`kde2d`) is already Histogram 2-D into Smooth's Gaussian.
 - [ ] **EWMA as a Smooth op** ([[B11]] maximalMerge): both smooth a series, so they belong on one card, but EWMA is core and Smooth sits in the Signals & Grids pack (off by default); the merge needs the author to pick the home.
-- [ ] **Card-to-formula checks skip every `parity: false` row; they shouldn't** (author 2026-11-05: we own the whole formula surface, so `parity` is an Excel note only). `cardFormulaTwins.test.ts` and `emptyFieldKinds.test.ts` gate on `eq.parity`. Waiting on the author's pick of how to take it. Done on the way (2026-11-05 parity audit): the harness sets Distributions' INV forms and reads a card's own input order; the REPLACE, REPT, Date Add (EDATE), Roman, Bessel and Coupon cards answer as their formulas, and COUPDAYS shares the coupon kernel. Still to compare: the harness can't read IM Unpack, LINEST, LOGEST (several outputs), Forecast's GROWTH socket order, FILTER, SORTBY, MAP, GROUPBY, FORECAST.ETS.CONFINT, RANDBETWEEN, Cast's TEXT. Still real: DOLLARDE/FR, BINOM.DIST.RANGE, CHISQ.TEST and ISPMT blank where the formula errors; ACCRINT and PRICEDISC codes; CEILING and FLOOR lenient on a mismatched sign or zero significance. The empty fields follow the author's rule (2026-11-06, [[input-roles#Placeholders]]): a card's Fallback is what the formula's empty slot reads, and a Fallback where Excel's empty value means something is set wrong (it becomes that value). The parity functions are done but XIRR and XNPV's dates (`EMPTY_PENDING`, `emptyFieldKinds.test.ts`: the card reads empty dates as a periodic schedule, a behavior with no formula slot yet); the `parity: false` ones (ACCRINT's rate and par, DATE's year, PRICE and YIELD, the rest the gate hides) are the ongoing walk once the gate goes.
 - [ ] **A check for [[D73]] nodeCoversFormula**: a card marked `parity: false` skips every card-to-formula test, so nothing notices a card missing one of its formula's arguments (RANDARRAY's columns went unnoticed until 2026-11-05). `rolesFrom` maps only settings, so it can't tell; each card would declare the socket or field that covers each argument, and a test would fail a gap that isn't written into its Excel note.
 - [ ] **Finish the settings sweep** ([[D86]] blankRoles): the inputs `docs/settings-audit.md` § Not swept yet lists (column choices on table cards, an as-of Join's tolerance, the Slider's bounds) get their roles the way the swept ones did.
 - [ ] **Equation answers any type, and solver cards show only the solved output**: an unwired variable's output retypes to fit its answer, so `x^2 + 1 = 0` gives a complex answer instead of `#SOLVE!` (complex, text, date or logical). The Equation card then shows an output box only for the unwired variable (asked for 2026-10-07).
 - [ ] **A weighted pick on Shuffle / Take** (numpy's `np.random.choice(p=)`, the last open item of the 2026-08-23 Python and R survey): a weights input so a draw or sample favours some items; Distribution's `Sample` form already draws from a distribution.
 
-
-## Rust core ([[D99]] rustIsSpec)
-- [ ] **Layer the core**: five groups (formulas, values, tables, planners, cards), each relying only on those below; today it's a flat list and a couple of low-level pieces reach up into card code. Publishing the function library on its own needs it.
-- [ ] **Build the shipping module with `npm run build:wasm:opt`** before develop merges into main (the author's step): develop commits it unoptimized (`wasm-opt` is opt-in), about 6% bigger raw.
-- [ ] **Desktop fs scoped to picked folders** (security review 2026-10-24; the rest of F1 landed 2026-11-06): the fs scope still reaches every non-hidden `$HOME/**/*.json|csv|md|yaml`; grant the data, Documents and vault folders and dialog-picked files at runtime instead (persisted across launches), with each write path (a document's `images/`) inside a grant. `opener:allow-open-path` stays unscoped; `openLocalPath` asks before a program or a shared document's link.
-- [ ] **A JS card's answer that throws while the core reads it hangs the fetch** (found 2026-11-04, after 1.6): a list with a throwing index getter, or one deep enough to overflow the JS stack, unwinds through wasm frames (`js_sys::Array::get` doesn't catch), so the fetch never settles and the error is unhandled; the RefCell flags it held stay set. No card makes one today (Script results are coerced; Note and Report bodies are app code). The fix reads a card's answer through calls that catch, or converts a JS card's answer in JavaScript before it crosses.
-- [ ] **Cargo 1.100 reports `wasm-bindgen-futures` as unused** in the graph crate's Obsidian plugin build (`--features plugin`; the warning shows in `scripts/check-rust.sh`, which passes). Whether that build drops it is the author's call; the rest of the Rust 1.100 report (`git show origin/bleeding-edge:tree/specs/bleeding-edge/rust-1-100.md`) is ported.
-- [ ] **A LAMBDA called once per row allocates 7 to 18 times per row** (counted 2026-11-12 on `bleeding-edge`, `crates/solenoid-core/tests/alloc_probe.rs` there; an element-wise formula allocates 2 to 3): `Eval::lambda_body` builds a map for the parameters on every call and each call builds its argument list. Reusing them needs no new Rust and moves no answer; time it on `tests/graph/passBench.test.ts`.
-- [ ] **Quadratic work the C120 sweep left** ([[engineering#Performance]], 2026-10-24; the small ones landed):
-  - INTERPOLATE's grid fill (`fill_grid`, `fns_lists.rs`) scans every known point per candidate corner; needs a spatial index.
-- [ ] **Text-reading calls the no-text-guessing sweep left for the author** ([[C10]] socketLattice): NAND, NOR and XNOR answer #TYPE! for text where AND, OR, XOR and NOT answer #VALUE! ([[D110]] logicRefusesText): one error for the family? And `COALESCE(list, "n/a")` drops a text (or logical) fallback, as `../tree/specs/computation/formula-language.md` § COALESCE says ("any other fallback is ignored"); a silent drop reads as a bug, so confirm it's wanted.
-
-## JavaScript the core still imitates ([[B27]] computeAnswersToExcel, [[B7]] preAlphaBreakFreely)
-
+### JavaScript the core still imitates ([[B27]] computeAnswersToExcel)
 Audit 2026-11-01. Each fixture an item touches is rewritten in that commit ([[D99]] rustIsSpec). Checked in the live engine: the LOG and DATEVALUE examples below; the rest are read from the code, Excel's answers from its documentation.
-
 - [ ] A case setting on the cards and functions that order text (sorts, `<`/`>`), case-insensitive as Excel's when on; [[C59]] byteStringOrder stays the default and text against a number stays `#TYPE!` (author 2026-11-01).
 - [ ] What's left is wording: comments that still describe a body by the JavaScript it once copied (`V8's Math.hypot`, `JS undefined`, `JS a > b`) and `truthy`'s name for the logical reading of a number. No answer changes; the coercions, number readers, regex, TEXT, zones and card truthiness went 2026-11-01 and 02.
 
-## VaultBridge
-- [ ] **A flat Cube has no way to become a Frame** (found 2026-11-10 building the Tasks and tables from notes example; the author's call, it touches [[C10]] socketLattice): a note's list of records (`q3` in the sample vault's Q3 review) unnests to a Cube whose columns are all plain, and Append, Join's partner side and the other Frame-only inputs refuse it, in the editor at the cable and in the engine with "the input isn't a frame". The only cards that take it down to a Frame today are the ones that also aggregate (GROUPBY, PIVOTBY, Cube Rollup). C10 says a smaller shape takes a node that picks what to keep, and no node does that here. Options: Unnest answers a Frame whenever what it leaves is flat (its output is already `trueany`, and a nested Frame already flattens to one); or Columns set to Keep answers a Frame when every kept column is flat.
-- [ ] **The body as data, what's left** (built 2026-11-10 as Vault Folder's Tasks, Tables, Fields and Backlinks boxes; `tree/specs/integrations/vault-read.md` § The body as data): the boxes are off by default so no saved graph's Cube changed, and whether Tasks should be on for a new card is the author's call; Import Obsidian Note gives one note's tasks and tables as outputs whenever the note has them (its inline fields are not read yet); Write to Obsidian's Tasks target ticks an item back by its `path`, `line` and `done` (built 2026-11-10), on Run only, and Edit Frame is where a person ticks them by hand first (built 2026-11-10, `tree/specs/computation/edit-frame.md`); writing a completion date beside the mark is not built (the author's call: should a tick write the Tasks plugin's `✅ YYYY-MM-DD`?), nor an example graph chaining Vault Folder, Edit Frame and the Tasks write; a task's own extra inline fields (`[effort:: 3]`) stay in its text.
-- [ ] **A note's own `date` property never reaches Vault Folder's Cube** (found 2026-11-09 writing `tree/specs/integrations/vault-read.md`; the author's call, since it moves an answer): a frontmatter key named like a file column (`date`, `name`, `path`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`) is skipped with no notice, and the file column keeps its own value. So a note with `date: 2026-03-04` shows a blank `date` unless its file name spells one, and `created: 2024-01-01` is lost to the file system's time. `date` and `created` are common Obsidian properties. Options: the property wins over the file column when present; or the property fills the file column only where it is blank; or the property lands in a second column (`date (property)`). Also `created` and `modified` read as UTC where TaskNotes' dates read as the local wall clock ([[C44]] dateSerials).
+### Dates ([[D114]] dateIsAKind; `tree/specs/values/date-values.md`)
+- [ ] **Probe a first-time-empty answer for its type** (parked; reopen if wildcards staying untyped until a result arrives feels bad): when an output that has never carried a value answers empty, run the card once on one sample value per wired input's family and type the socket from that, in place of the source's declared type ([[socket-lattice#Requirements]]).
+- [ ] REDUCE/SCAN over dates need a date start (the default 0 is a mix); consider a blank start that takes the first item.
 
-## Tooling
-- [ ] **A Composite loads a hand-written Frame Filter with no condition row, quietly (found 2026-11-17)**: a saved `FilterFrameNode` inside a composite's `internal` without `valueKeys` gets no `value0` socket, so its literal never loads and it keeps nothing, with no error; the top level derives the missing rows (`deriveMissingNodeSockets`) and works. The composite's hydrate should derive them too.
-- [ ] **`validate-graph` warns about a cycle inside a Simulation-mode Composite**, where the cycle is the point (found 2026-11-17).
-- [ ] **Upstream the interim patches** (`crates/vendor/interim/PATCHES.md`, 11 of them): file each as a pull request on conradludgate/interim, the three bug fixes (1, 8, 10) first; drop each from the list as it lands, and once all have and a release carries them, depend on the release and delete the vendored copy.
-- [ ] **Relative dates, left over from the move to interim:** "next friday" reads as the Friday of next week (interim's UK dialect, as chrono did); the US reading would make it the coming one, the author's call (`Dialect::Uk` in `relative_date.rs`). Still unread: "end of month", "next quarter", "tuesday next week", "in 3 business days".
-- [ ] Regex recursion (`(?R)`, `(?1)`, `(?&name)`) and branch-reset groups (`(?|…)`): Excel runs both (author's Excel 2026-11-01), fancy-regex has neither, so they are `#VALUE!` naming the feature (`excel_regex.rs` `pcre2_lower`). Needs a PCRE2 engine in the wasm or a rewrite (a branch reset renumbers each alternative's groups onto one set, which `Found` would map back).
-- [ ] **chrono-node in Rust, as its own repository** (author 2026-11-01, the author sets it up): seed it from `relative_date.rs` and `fixtures/core/relative-dates.json.gz` as they stood before `relative_date.rs` moved to interim (git history), the fixture as its conformance suite. Solenoid moves to it only if it reads better than the patched interim.
-- [ ] **Type Check's ISNULL duplicates its ISBLANK** since ISBLANK tests per cell (2026-11-02); the author kept ISNULL for now. Dropping it breaks saves that use `isnull` ([[B7]] preAlphaBreakFreely) and renames the error table's "detect missing" (`tree/specs/values/error-values.md`).
-- [ ] **Renumber the tree once it is ratified** (author 2026-10-30): `python3 tools/renumber_tree.py` closes each ring's id gaps (most ids change) and rewrites the `[[ID]]` citations; run it as a commit of its own, then hand-check the bare id mentions it lists outside `docs/archive/`.
-- [ ] **Function records for every family** ([[function-records]], `tree/specs/computation/function-records.md`): Text is organized (records, ledger, grid, workbook); the ten other families are drafts (`harvest.json` lists each one's undecided mentions, held-back cases and functions without a baseline). Every family's workbook is in `fixtures/functions/excel/` for the author's round trip. Solenoid's answers are run once, after every family is organized.
-- [ ] **A function's setting values have no declaration**, so the records' `mode` groups (ROMAN's forms 0 to 4, a regex case flag) can't be generated; the grid's probes cover part of it. A card's settings have one since 2026-11-09 (`src/graph/settingChoices.json`, read off the classes' types), which the records could read for a function its card covers.
-- [ ] **What a function does with a unit is unstated** for most functions (unit-flow.md's "any other function" row): each record's unit probes stay gaps until a rule says.
-- [ ] **The function-wide notes beside a record** (argument roles, date class, unit class, the family lists naming it) aren't rendered yet; the Cube popup shows the record alone.
-- [ ] **Name the behind-the-scenes processes** in `docs/glossary.md`, as LayoutFx and VaultBridge are: the Pass (one recalculation), the Dimension Pass, the Type Settle, the Rebuild, the Error Guard, and candidates such as the Reader and the Formatter. "Plan" alone has five meanings today.
-- [ ] **Scroll hands on at the edge, app-wide** (author 2026-10-28; the Dashboard is done: a box scrolls the board once at its end): canvas card scrollers (`flowWheel.ts`: a `.nowheel` area swallows the wheel while it *can* scroll in that direction, even at its end, so the canvas never gets it; test the edge, not the overflow), `overscroll-behavior: contain` on `.table-cards-wrap` (TableCards.css) and any popup body, `ladderView.tsx`'s wheel `stopPropagation`; a swipe already under way hands on only through `installTouchScrollChain` (`touchScrollChain.ts`, browser scroll latching), so install it on the other outer scrollers (popups, the Report, panels).
-- [ ] **Headless runner as a pipeline step** (author 2026-10-28, pitch: "build the model visually, run it from a script, feed any dashboard"; `out-of-scope.md` §1/§5/§11 keep it a step, not a dashboard backend or server). `npm run build:cli` makes dist-cli/ (Node only): one `solenoid` command with `guide`, `cards`, `validate` and `run`, so an agent or a script builds and runs a graph with no checkout; a vault folder filtered and grouped answers in half a second. Left: publish it to npm (author's account and package name; a package.json for dist-cli/ with `bin`), a check of Script and the file and network connections under plain Node, and one example (a seed + a scheduled GitHub Action publishing JSON a dashboard reads). No serve or watch mode.
+## Units and formatting
 
-## Android app (`android.md`)
-- [ ] **First build, by a local agent on the author's machine** (prepared 2026-11-04): `android.md` § Plan for the local agent, phases 1 to 7. A Play Store release would need the Storage Access Framework in place of All files access.
+- [ ] **A column's format options fall short of a value's** (author 2026-11-16): some format options a Format Cell offers are missing from a Frame column's format, units among them, and a column has no field to type a custom unit (the FC's free-text unit, `custom:<name>` in `../tree/specs/values/unit-flow.md`). Audit the FC's options against the column format (`../tree/specs/values/format-model.md`), give a column every one that applies to a column, and add the custom-unit field. The plugin's column unit tags wait on this (§ Obsidian + TaskNotes).
+- [ ] **Socket labels lose their parentheses** (`../tree/specs/canvas/add-menu.md` states the rule): "T (K)", "(UTC)", "Marker size (px)" become "T" and so on, the unit moving to the Inspector's socket description; math notation stays. The lambda-argument hints ("Values (value)") are a written exception to the label rule, so moving them also deletes that exception.
+- [ ] **Units in column headers are invisible** (author 2026-10-29): a number column named `Price (USD)` becomes `Price` tagged USD (`parseColumnUnitFromHeader`, `unitColumn.ts`; `../tree/specs/computation/frame-verbs.md` § Units and formats), but nothing in the UI says so. Find every path that reads a header this way (`buildFrame`, Build Frame, `addColumn`, CSV and pasted headers?), then decide whether it stays and, if so, how the user learns it: a hint in the column-name field, the Reference docs, or a notice when a header turns into a unit.
+- [ ] **Cards that strip units** ([[C25]] firstClassUnits): 33 of about 317 card classes are `unitAware` (the money finance cards joined under [[C25]] firstClassUnits); the rest read the numbers their inputs show and answer plain numbers, the boundary's fallback. Each family is owed carrying, as its formula functions do; do them family by family, a unit test per card. CEILING.MATH, QUOTIENT and EVEN in formulas likewise still sit in unit-flow's "any other function" row.
+- [ ] **A percent value typed on a card reads as a fraction**: Staffing's On-time share shows 0.8 where the rules popups
+  type and show percents (80%). A socket whose value is a share could say so and show it as one.
+- [ ] **Preset units, the rest** (`../tree/specs/values/unit-flow.md` § formula presets): coulomb, farad, mAh and bpm inputs still wait for units the app knows, and the presets' result units are the next step.
 
-## Script card
-- [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
-
-## Seeds (after the 2026-10-08 scalar input fold)
-- [ ] **Earth's radius is a number in two presets** (`es-haversine`, `es-horizon`): Physics Constant has no Earth
-  radius op, so these two keep their digits where every other preset cables a constant in
-  (`pack-architecture.md` § Physical constants). Add the op (with Earth's mass and standard gravity's neighbors) or
-  decide geodesy constants are a separate card.
-- [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
-
-## Performance (found 2026-10-06, not done)
-- [ ] **`raw` source text** rides beside every imported number/date column (`inferColumn`), doubling its memory; only the value popup reads it.
-- [ ] **Table popup rows aren't virtualized** (DONE on the `tan` branch, TanStack Virtual in `VirtualRows.tsx`; it merges into develop once TanStack upstream is more stable): a 366×41 frame is ~15k inputs, so the first resize step (the card turning sized: ~0.3 s style, ~0.8 s layout) and crossing a `table-popup` container breakpoint (560, 640: ~0.4 s style) restyle every cell; steady resize is ~80 ms a step in headless Chromium. Rendering only the visible rows fixes all three, and the filter item below with them.
-- [ ] **Popup zoom control (author 2026-11-02), pulled for now**: a − 100% + control in the Table, Cube and Chart popups' header that applies CSS `zoom` to everything under it, one shared setting (`popupZoom`, 70% to 200%). It landed as `36819d3f` and was reverted while the resize lag below is open, since the author noticed the lag after it; reverting that commit's revert restores it whole.
-- [ ] **Popup resize feels laggy again in real Chrome (author 2026-11-02)**, noticed after the zoom control landed; headless Chromium shows no difference between `99bdfcb9` (the resize fix) and `36819d3f` (zoom) and can't measure it (its steps are ~60 ms software paint). Leads, each tried once in headless and inside the noise there: the `.table-popup` size container costs a second style pass per step (~6 ms per step without it, ~12 with); replacing it with width flags set on the card helped only when nothing read the card's width per step (no ResizeObserver, no `clientWidth` in a layout effect; the grip's `size.w` works); `useHeaderHeightVar` rewrites `--header-h` every step (guard it to changes); the auto-growing column-name textareas against plain inputs; reverting the zoom control's body wrapper. Needs a measurement in the author's Chrome (Performance panel, a 366×41 frame) before any of these lands.
-- [ ] **Table popup filter** (the render half lands with `tan`'s virtualization) formats every row per keystroke (`TablePopup.tsx` `matchedOrder`), and up to 1000 rows × every column render unvirtualized; a memo needs every display dep (format controls, Source toggle, column types, computed values) or it filters stale text.
-
-## Canvas frame cost (found 2026-10-08b, not done)
-- [ ] **A zoom step re-records every card on screen** (zoom snaps to 0.1, so each notch that crosses a step is one full repaint): personal-finance at 0.2, about 20 ms paint and 40 ms main per step in dev, 7 ms main at zoom 1. Priced by knockout, no card style dominates (shadow, filter, radius, text, opacity, clips, cables each within noise); the dot grid is about half the step's raster in headless CPU raster only; hidden group members cost about 1 ms of layout; keeping the pan layer through the zoom saved nothing. What's left scales with elements per card (about 3,000 on screen). The minimap re-lays out a rect per card whenever its viewBox follows the camera.
-- [ ] **Layerize runs every pan frame** (~1.5 ms on personal-finance at zoom 0.1, more in dev): Chrome takes no direct-transform fast path for a style-driven transform; RF writes the viewport transform as inline style.
-- [ ] **Cable beads on a canvas overlay (low priority, author 2026-11-03).** Every bead frame makes Blink rebuild and layerize the whole page's paint (personal-finance idle, beads on: ~826 ms/s main, ~1.6 s/s raster; `scripts/cable-flow-probe.mjs`). Plan: one canvas above the graph draws the beads, with card rects and socket glyphs cut out so beads still pass under them; prototype and measure before building. Needs a spec entry first (a new canvas layer), and care for isolate dimming, collapsed-group ribbons, the selected cable's lift, HTML-in-Canvas mode and the phone's GPU texture budget. A 30fps shared clock (~25% main, ~half raster, beads step ~1px) was offered as a stopgap and declined.
-- [ ] **Unmeasured on the author's XPS 15 (UHD 630) and in WebKitGTK**: the pan layer is Chromium-only, so the Linux desktop build pans as before.
-
-## Release planning (author-run)
-
-- [ ] **Walk `2.0-plan.md`.**
-- [ ] **Ratify `out-of-scope.md`** (DRAFT since July, no ARR anywhere in it) — the deferral
-  review's standing ask. Test 3 / §3 / §11 already read the author's 2026-09-01 order
-  (collaboration IN); the rest is still the agent's inference awaiting the author's word.
-- [ ] **The ARR pass over the tree** (author-present) — early in a release, before the track
-  work adds rules: walk `python3 tools/dte.py tree` and ratify node by
-  node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
-
-## From the 2026-12-01 dashboard rebuild (each needs the author's call)
-- [ ] **GROUPBY lists its groups in first-seen order** (the verb, the card and the formula, `tree/specs/computation/frame-verbs.md` § groupBy),
-  where Excel's GROUPBY sorts by its row fields ascending unless told otherwise; it isn't listed in
-  `tree/specs/computation/excel-divergences.md`. Found building a sales board: Region, Month groups came out South/June first, and a line per
-  region zigzagged until a Sort by Month went after it. Either sort by default as Excel does, or list the divergence.
-- [ ] **A currency value with no format reads `$839795.75`**: the General style with the unit's sign, no thousands
-  commas (a KPI, a table cell). Excel turns a typed `$` into a currency format (`$#,##0.00`). Proposed: a value whose
-  unit is a currency, with no format of its own, groups its thousands. It moves how saved values display.
-
-## From the 2026-11-18 optimization session (each needs the author's call)
-
-- [ ] **Monte Carlo mode for a composite whose randomness is inside it** (`runMonteCarlo`, `composite.ts`): the mode draws
-  only inputs marked uncertain and, with none, runs one pass, so the service-territory simulation (RAND() inside) uses
-  Data Table over a Run index instead. A proposal: with no uncertain input, run its samples anyway when the inside draws
-  (a volatile card), each draw seeding RAND from the mode's seed so a run repeats. It changes what that mode answers.
-- [ ] **Staffing's In Time column could read On Time**, to match its On-time share socket. A column rename moves what a
-  saved graph's downstream cards read.
-- [ ] **The dispatch simulation starts each operator at their first job of the year** (`scripts/service-territory/sim-graph.mjs`);
-  the seed now has home bases (the Operators table), and starting each operator, or each day, from home is a Start table
-  away. It moves every plan's drive hours.
-- [ ] **Measuring "incidents resolved" in the service-territory seed**: at one job a day every plan leaves about 3
-  incidents open at year end, within noise, so the assignment moves drive time only. A measure that separates plans
-  (each plan's mean wait, already a Greedy Queue column; fewer operators; more incidents) is a modelling choice, and so
-  is Plan C's capacity of 292 a year.
-
-## From the 2026-11-12 hardening run (each needs the author's call)
-- [ ] **`ISNUMBER(SEARCH("a", "b"))` is `#VALUE!` in a formula, Excel's is FALSE (found 2026-11-17)**: an error operand is the cell's answer before the function runs (formula-language.md § Broadcast, rule 1), so ISNUMBER, ISTEXT, ISBLANK, ISLOGICAL and ISNONTEXT pass an error through, where Excel's answer FALSE (ISNONTEXT TRUE); ISERROR, ISERR and ISNA already test it. It breaks Excel's commonest "contains" idiom (`ISNUMBER(SEARCH(...))`) and isn't in excel-divergences.md; the Is Test card is in SEES_ERRORS and may already differ from its formula twin. Moving it changes answers saved graphs give, so it waits; `NOT(ISERROR(SEARCH(...)))` works today.
-- [ ] **Wrap as Composite over cards a path leaves and comes back to makes a loop**: in the Fluids example, wrapping `ValueInput_3`, `Expression_4`, `Expression_5`, `Expression_1` and `Expression_2` leaves `Expression_3` outside between them, so the new card both feeds it and is fed by it and everything downstream reads `#CIRC!` (found by `graphEditReach.test.ts`). `tree/specs/computation/composite-nodes.md` § Make a composite from a selection says nothing of it. Refuse with a notice naming the card between, take the cards between in, or leave it.
-- [ ] **A/B Test takes a fraction as a count without a word** (a rate wired into Conversions computes; the math is valid, so left as it is 2026-11-12).
-
-## From the 2026-11-06 audit (each needs the author's call)
-- [ ] **COUPDAYS, COUPDAYSNC and COUPDAYBS differ from LibreOffice and Excel's rules in 27 of 225 cases** (`coup_period_days`, `coup_dates`, `finance_ops.rs`; found 2026-11-21): basis 2 (actual/360) answers the period's actual days where Excel's COUPDAYS is 360 over the frequency (366 for 360 annual, 182 for 180 semiannual); and a maturity on 29 February puts the previous coupon after settlement, so `COUPDAYBS(DATE(2019,2,28), DATE(2024,2,29), 2, 0)` is -2 where Excel's end-of-month rule gives 0. Fixing either moves answers DURATION, MDURATION and the COUP* functions give today. A basis 4 quarterly case (`DATE(2021,5,30)`, `DATE(2023,11,30)`) disagrees with LibreOffice too, but LibreOffice's -2 there looks wrong itself, so that one needs Excel.
-- [ ] **Dates through the function classes** (`date_values.rs` `class_of`): PADLEFT/PADRIGHT and CONTAINS are classed Text, so a date list pads as text and CONTAINS matches a date against its display text; SETEQUAL/SETSUBSET/SETSUPERSET/SETDISJOINT have no class and refuse dates; Builds/Reads take a date where they read a number (`EDATE(d, DATE(1900,1,1))` adds 2 months, XNPV's values); XLOOKUP's numeric not-found re-stamps as a date (30-Dec-1899); DIFF and RUNNING have no class; Group Lists keys by `value_text` (times in one minute meet). Left for the formula test set.
-- [ ] **A date matches its serial in Counts/Returns** (XMATCH, ISIN, COUNTIF, XLOOKUP unwrap every argument): `tree/specs/values/value-semantics.md` says a date never keys as its serial, the Counts bullet says dates read as their days. Pick one.
-- [ ] **`&` drops a time's seconds** (`date_text` is `DD-MMM-YYYY HH:mm`), so `"<="&@t` misses the row's own timestamp; ISNUMBER(date) is FALSE while TYPE(date) is 1.
-- [ ] **The SUMIFS card's `<>` refuses a blank** (it runs `compile_filter`, Frame Filter's test) where SUMIFS in a formula and Excel pass it; `tree/specs/computation/formula-language.md` § Criteria still says the card reaches `criterion_matches`.
-
-## From the 2026-09-27 bug review (each needs the author's call)
-- [ ] **Two locked groups that overlap stay overlapped, silently** ([[group-expand-push#LayoutFx]] leaves them alone), and a layout action can make it (a locked group expanding onto another, Tidy inside one widening it onto a locked neighbour). Keep it silent; have `separateAll` return the leftover fixed pairs and raise an alert naming both; or clamp a locked group's growth into another locked box (an exception under D63).
-- [ ] **Nothing lists what a chart renderer reads**, so an option a renderer reads but the builder doesn't offer goes unnoticed (Merge Plots over XY reading `opts.alpha` was the one found, fixed 2026-10-05). A per-op `RENDERER_READS` table beside the targets, with `reads ⊆ keys` tested. Tried 2026-11-21 by reading every renderer against `CHART_BUILDER_TARGETS`, with no code changed. Column, Bar, Line, Area, Pie, Radar, Radial, Funnel, Scatter, XY Line and Bubble, in one series and in several, read only the options they offer. Three gaps: **Merge Plots over category plots** offers aspect, yscale, xmin, xmax and maxgap, which only its XY form (`XYView`) reads, so on a category overlay (`OverlayView`) they are silently ignored, and the builder could offer them only when a plot is XY. **US Map** reads alpha, cmap, color, markersize and title but is no builder target. And a TS-only table would be incomplete, because the core reads options too: XY Line's `marker` (`marker_for` in `visual.rs`), and Merge Plots copies each XY source's markersize, linewidth, alpha and marker onto its series (`merge_xy`). The table needs a core half, or each op's reads have to be declared once and checked on both sides. Not yet read: the heatmap, calendar heatmap, contour, surface and quiver views. The author's call on the two gaps is in `tree/decisions/inbox/chart-builder-offers-what-draws.md`.
-- [ ] **A computed column keeps a date only through some forms** (computed-columns: "anything else stays a number"): `@d + 1.5` and an IF chaining a date column read as dates; `MAX(@a,@b)`, `IF(c,@a,0)`, IFERROR, CHOOSE, IFS, `LET(x,@a,x+1)` and `DATE()+@a` read as numbers. Proposal: MIN/MAX/IFERROR/CHOOSE/IFS over all-date value arguments, LET passing a date, and DATE() read as dates.
-- [ ] **About 17 of 28 seeds have no value pinned** (`seedsCompute.test.ts` fails only on an unexpected error cell; 11 per-seed suites pin about 180 values): a golden snapshot per seed, regenerated on purpose, or pins on the showcase seeds only.
-- [ ] **`linux_webview.rs` turns off `AsyncOverflowScrolling` by name**: a renamed identifier in a WebKitGTK update fails silently. Log when no identifier matched, and set `bundle.linux.deb.depends: ["libwebkit2gtk-4.1-0 (>= 2.42)"]`.
-- [ ] **No written recovery for a failed release build**: a flaky run is "Re-run failed jobs" on the tag's run; a code fix is delete the tag, fix on develop, merge, re-tag. Write it beside the release paragraph in CLAUDE.md.
-- [ ] **A note edited in Obsidian shows no staleness until Refresh** (the vault watcher was dropped): an mtime check on window focus, a "file changed" badge from the existing `stat`, or keep manual refresh and say so on the card.
-- [ ] **On a phone (needs the rig's mobile emulation):** the table popup footer's touch targets, and the keyboard covering the Save row.
-
-## Cubes and lists (author 2026-09-26)
-
-- [ ] **A list read as a column** (the author, 2026-09-26): if TAKE/DROP ever need to count a list's items as rows,
-  that is a toggle on the card plus a formula argument, never an exception in [[D85]] columnsStayColumns.
-- [ ] **Cube Input λ inputs** for Fx columns, as Frame Input has (`lambdaKeys`); today a name that is no column is `#REF!`.
-- [ ] **Functions short of Excel's signature** (the parity check, `excelArityParity.test.ts`, lists each with its reason): the
-  day-count `basis` on PRICE, YIELD and the four odd-coupon functions; GROUPBY's five trailing options;
-  LINEST and LOGEST's const and stats (their answer's shape first: Excel's is a row, or a 5 × 2 grid with stats); MAP past three arrays. TEXTAFTER, TEXTBEFORE and
-  TEXTSPLIT read one delimiter, not Excel's array of them (formula-language § the text kernels). The reference (`fixtures/excelArity.ts`) covers the registered Excel names that declare an arity. Tried 2026-11-21 and stopped before code: LibreOffice 24.2 headless matches Excel's documented answers for PRICE, YIELD, ODDLPRICE and ODDLYIELD, so it can stand in as the reference there, but it answers `#VALUE!` for ODDFPRICE and ODDFYIELD and `#NAME?` for TEXTSPLIT, TEXTBEFORE and TEXTAFTER, which leaves those with no reference beyond Excel's one documented example. PRICE and YIELD's basis waits on the coupon-day line under the 2026-11-06 audit, since it reads the same days.
-
-## Sources
-
-- [ ] **A whole folder as one table, what's left** ([[B11]] maximalMerge, built 2026-11-09 as a pattern in Local File's name): untested in a desktop build (the folder walk runs on Tauri's `readDir` there); the desktop file dialog can't pick a pattern, only the `All matching` field types one;  a folder of Excel or JSON files isn't read.
-- [ ] **Workbooks, what the reader still trusts** (`tree/specs/computation/live-connections.md` § Excel workbooks, Limits): nothing caps what a workbook's zip inflates to (its shared strings), and calamine panics on a workbook whose sheet relationships point outside `xl/`, which resets the engine. Web Source answers blank with the card's status in error for a workbook it can't read, where Local File answers the error itself; every Web Source failure does, so it is one call for the card.
-- [ ] **Many things through one transform** (author 2026-11-09: a gap in Power Query and a milder one in LAMBDAs; each file of a folder trimmed before the files are stacked; it must read on the canvas as many in, many out; no widening of every socket to take Cubes). Found the same day: a Composite in By-Row mode already runs its inside once per item of a list of Frames and answers the list of results (probed: two files in, a Head that skips a row inside, two trimmed files out). It runs live or on Solve by its toggle since 2026-11-09 (the author: "By Row works… needs a toggle for live/on refresh and that gets us 95% of the way there for now"). The folder case runs end to end: Local File's `files` output gives a row per file, a live By-Row Composite transforms each and answers a Cube with a table per row, typed as one, and Unnest stacks it (`localFolder.test.ts`). The card says how many passes it ran. Still open, the author's call on the look: a ribbon into the card or the card drawn as a stack would say many in, many out at a glance, but a stack needs a shadow or a second outline, which `DESIGN.md` § Elevation (flat at rest) rules out as it stands; and a pager inside the drill-in for which item is shown; and inside, the row has to be unnested by hand before the first transform. The author's calls: a Composite mode or a region on the canvas, live or held, and whether the bundle is a Cube with a column of tables or a kind of its own.
-- [ ] **CSV import, the full pass** (author 2026-11-06: production use leans on CSV, so value handling inside is finished first and import is then patched to match it). Since 2026-11-06 a number or date column keeps its stray cells as NaN with their text (`infer_text_column`, [[frame-verbs#Type inference]]), a stopgap: NaN is `#DOMAIN!` in SUM, so one `N/A` still breaks a column's total until the NaN walk (§ Value handling) decides how a NaN reads.
-- [ ] **Widget nodes Tier 2 (`archive/16-widget-nodes.md`):** Air Quality/Pollen preset of Weather, Ticking Now timer.
-
-## Obsidian + TaskNotes (author 2026-09-07: THE adoption bet — correct, great, useful)
-- [ ] **Solenoid Properties plugin: the app's type icons** (author 2026-11-03): its property type pickers use more of the family icons the app draws (`TypeIcon.tsx`: `#`, `Aa`, the calendar, the checkbox, the double-struck C, the Frame outline), as its Frame type already does.
-- [ ] **A daily-note source card**: outputs today's daily-note path from the user's Obsidian daily-notes settings, to wire into a vault-writing card. It replaces the removed `{{daily}}` shortcut, asked back as something wirable; its exact shape is open.
-- [ ] **A Note card shows a list property as a chip** ([[obsidian-plugin#Knap notes]]): a bare `{{ items }}` holding a list or table prints raw text such as `[1,2,3]` on the card, where Obsidian with the plugin draws the chip.
-- [ ] **Import Obsidian Note: every property as one Cube** (author 2026-11-09, for 1.7): an option that answers the note's properties as a single Cube, a column per property, in place of a socket each, to simplify the card.
-- [ ] **Solenoid Properties: a unit on a Frame column** (author 2026-11-16, blocked on § Formatting & units, a column's format options): the editor's column type pick also takes a unit, built-in or custom, saved with the column types in `data.json` (`columnTypes`), and Vault Folder and Import Obsidian Note read it as the column's unit, so a `cost` column arrives in USD without a Convert ([[C25]] firstClassUnits). The plugin only stores and shows the tag; nothing computes there.
-- [ ] **Plugin chips easy to tap on a phone**: a chip is 15 px tall in Obsidian's 41 px phone row. Keep the small look and give it a taller tap area (the `md` size overpowers a property row, `../tree/specs/integrations/obsidian-plugin.md`).
+## Obsidian and TaskNotes (author 2026-09-07: the adoption bet; correct, great, useful)
 
 The bundle `v2.0/24-obsidian-vault.md` is promoted to the flagship track; its § Defaults are the
 build rules and § Sequencing the order (A′ → A → B → D → C → F → I → J → E). Every item ships
 verified in the desktop app against the demo vault. Landed ledger: the bundle's § What stands today.
 
+- [ ] **Solenoid Properties plugin: the app's type icons** (author 2026-11-03): its property type pickers use more of the family icons the app draws (`TypeIcon.tsx`: `#`, `Aa`, the calendar, the checkbox, the double-struck C, the Frame outline), as its Frame type already does.
+- [ ] **A daily-note source card**: outputs today's daily-note path from the user's Obsidian daily-notes settings, to wire into a vault-writing card. It replaces the removed `{{daily}}` shortcut, asked back as something wirable; its exact shape is open.
+- [ ] **A Note card shows a list property as a chip** ([[obsidian-plugin#Knap notes]]): a bare `{{ items }}` holding a list or table prints raw text such as `[1,2,3]` on the card, where Obsidian with the plugin draws the chip.
+- [ ] **Import Obsidian Note: every property as one Cube** (author 2026-11-09, for 1.7): an option that answers the note's properties as a single Cube, a column per property, in place of a socket each, to simplify the card.
+- [ ] **Solenoid Properties: a unit on a Frame column** (author 2026-11-16, blocked on § Units and formatting, a column's format options): the editor's column type pick also takes a unit, built-in or custom, saved with the column types in `data.json` (`columnTypes`), and Vault Folder and Import Obsidian Note read it as the column's unit, so a `cost` column arrives in USD without a Convert ([[C25]] firstClassUnits). The plugin only stores and shows the tag; nothing computes there.
+- [ ] **Plugin chips easy to tap on a phone**: a chip is 15 px tall in Obsidian's 41 px phone row. Keep the small look and give it a taller tap area (the `md` size overpowers a property row, `../tree/specs/integrations/obsidian-plugin.md`).
+- [ ] **The body as data, what's left** (built 2026-11-10 as Vault Folder's Tasks, Tables, Fields and Backlinks boxes; `tree/specs/integrations/vault-read.md` § The body as data): the boxes are off by default so no saved graph's Cube changed, and whether Tasks should be on for a new card is the author's call; Import Obsidian Note gives one note's tasks and tables as outputs whenever the note has them (its inline fields are not read yet); Write to Obsidian's Tasks target ticks an item back by its `path`, `line` and `done` (built 2026-11-10), on Run only, and Edit Frame is where a person ticks them by hand first (built 2026-11-10, `tree/specs/computation/edit-frame.md`); writing a completion date beside the mark is not built (the author's call: should a tick write the Tasks plugin's `✅ YYYY-MM-DD`?), nor an example graph chaining Vault Folder, Edit Frame and the Tasks write; a task's own extra inline fields (`[effort:: 3]`) stay in its text.
 - [ ] **`whatsnew` video (plugin 0.1.5, approved 2026-09-28) to `assets/video/`** on the author's word: re-render with
   `DEMO_FPS=60`, recording `wn-cards` in its own run after the rest (`demo-video` skill).
 - [ ] **Knap notes on show:** a `knap: true` note in the demo vault and on the `/obsidian` page, once the plugin
@@ -266,103 +255,121 @@ verified in the desktop app against the demo vault. Landed ledger: the bundle's 
   filters in comparisons, the `sort` parameter; the API asks as issues. Retire the noted
   workarounds as each lands.
 
-## Gantt + Schedule (BUILT 2026-09-12 — `v2.0/25-gantt.md` § 9 is the ledger; follow-ups)
+## Gantt, Schedule and the cards hidden until their review (author 2026-11-04)
+
+Choice Ladder, Gantt (card and Chart Builder target), Schedule and Earned Value are out of the menus ([[add-menu]]):
+`hidden: true` in `nodeCatalog.ts` and `nodes/chartOptions.ts`, the `choice-ladder` and `product-launch-gantt` seeds
+hidden. Saved documents still load them, and `whats-new` and `kitchen-remodel-tasknotes` still show Gantt and
+Schedule. Each comes back once its review is done.
+
+- [ ] **Author review of Gantt and Schedule** (cards, the Chart Builder target and
+  `../tree/specs/computation/schedule-and-gantt.md`), alongside the Gantt + Schedule follow-ups above; then unhide
+  them and the `product-launch-gantt` seed.
 - [ ] **A Duration in days or weeks counts working days and weeks**: `2 day` converts through hours to 48 h today, which an 8-hour calendar spreads over 6 working days. After, `2 day` is 2 working days and `1 week` is 5.
 - [ ] **A bad Schedule row errors only that row**, as `../tree/specs/computation/schedule-and-gantt.md` says: today one bad Duration or unreadable date makes every output `#VALUE!`.
-
 - [ ] **Project-exported goldens** (author): export MSPDI from a Project trial / 2024 for the two
   seeds' plans and drop them in `crates/solenoid-schedule/tests/corpus/` as `project-*.mspdi.xml`; the parity test
   picks them up; name any disagreement in `divergences.json`. Until then the corpus is authored.
+- [ ] **Author review of Earned Value** (card and spec); then unhide it.
+- [ ] **Author review of the Choice Ladder** (author 2026-10-29): it was built with little author attention and needs a pass through its node, figure and spec (the ladder figure bullets in `../tree/specs/computation/chart-figures.md`, and `../tree/specs/computation/frame-verbs.md` § Choice Ladder) to sort out what stays. The spec prose there hasn't had the readability pass ([[spec-prose]]). Open idea from the inbox: an option that earns back a rough cost (political capital) could enable options that need it, so order in time matters; wait until a real plan needs it.
 
-## Decision Matrix (author 2026-09-28)
+## Sources
+
+- [ ] **A whole folder as one table, what's left** ([[B11]] maximalMerge, built 2026-11-09 as a pattern in Local File's name): untested in a desktop build (the folder walk runs on Tauri's `readDir` there); the desktop file dialog can't pick a pattern, only the `All matching` field types one;  a folder of Excel or JSON files isn't read.
+- [ ] **Many things through one transform** (author 2026-11-09: a gap in Power Query and a milder one in LAMBDAs; each file of a folder trimmed before the files are stacked; it must read on the canvas as many in, many out; no widening of every socket to take Cubes). Found the same day: a Composite in By-Row mode already runs its inside once per item of a list of Frames and answers the list of results (probed: two files in, a Head that skips a row inside, two trimmed files out). It runs live or on Solve by its toggle since 2026-11-09 (the author: "By Row works… needs a toggle for live/on refresh and that gets us 95% of the way there for now"). The folder case runs end to end: Local File's `files` output gives a row per file, a live By-Row Composite transforms each and answers a Cube with a table per row, typed as one, and Unnest stacks it (`localFolder.test.ts`). The card says how many passes it ran. Still open, the author's call on the look: a ribbon into the card or the card drawn as a stack would say many in, many out at a glance, but a stack needs a shadow or a second outline, which `DESIGN.md` § Elevation (flat at rest) rules out as it stands; and a pager inside the drill-in for which item is shown; and inside, the row has to be unnested by hand before the first transform. The author's calls: a Composite mode or a region on the canvas, live or held, and whether the bundle is a Cube with a column of tables or a kind of its own.
+- [ ] **CSV import, the full pass** (author 2026-11-06: production use leans on CSV, so value handling inside is finished first and import is then patched to match it). Since 2026-11-06 a number or date column keeps its stray cells as NaN with their text (`infer_text_column`, [[frame-verbs#Type inference]]), a stopgap: NaN is `#DOMAIN!` in SUM, so one `N/A` still breaks a column's total until the NaN walk (§ Value handling) decides how a NaN reads.
+- [ ] **Widget nodes Tier 2 (`archive/16-widget-nodes.md`):** Air Quality/Pollen preset of Weather, Ticking Now timer.
+- [ ] **Try a desktop Web Source on an `.xlsx` address** (the `binary` `net_fetch`, `src-tauri/src/net.rs`): it
+  compiles and passes the shell's lints and tests in CI (Rust supply chain, 2026-11-12), but no one has run it.
+
+## Cards, packs and seeds
 
 - [ ] **The plugin's breakdown bars in the app** (author 2026-09-29, queued as its own task): the Decision Matrix
   Bases View's Rankings view draws each option as a bar split into each criterion's signed contribution, with
   penalties hatched left of zero and a legend (`src/rankings-view.ts` and `styles.css` there). Bring that visual
   to the Decision Matrix node's card or popup, under [[B17]] typedValueModel and DESIGN.md; ask which dev
   environment verifies it before starting.
+- [ ] **Save names inside a composite, scoped to it** (`../tree/specs/computation/composite-nodes.md` § Names belong to their composite): today a named inner card gets a fresh default name on reload or a drill-in undo. Save `name` in the snapshot, scope it to the composite (it may repeat a main-canvas name), and resolve a formula's names inside its own composite first.
+- [ ] **Probability pack, next cards** (`../tree/specs/computation/probability-pack.md`): a Sample Size card (visitors needed per version to detect a given lift, the two overlapping curves shaded for the error rates) to plan what A/B Test then reads, and a Regression Playground (a fit over Point Plotter data with each point's pull on the line). Each draws its distribution like the three already there.
+- [ ] **Custom pack format and loading**: write down the file format of a custom pack and load the folder Settings already shows, so a pack saved there shows its cards in the Add menu. Waits on file access.
+- [ ] **Optimize run mode for composites**, like Excel's Solver over arbitrary cards: the inputs that make a result as large or small as possible within constraints. Since 2026-11-18 the Solver card covers most of it on one card (author: "most of that on a single card vs composite"): a goal formula of each option's amount or of the plan's totals, solved by separable pieces or a trust-region search ([[frame-verbs#Solver]]). What's left for a composite mode: a goal computed by a chain of cards no one formula can say, and limits that are themselves computed. `search` in `nodes/solver.rs` is the engine it would reuse.
+- [ ] **Earth's radius is a number in two presets** (`es-haversine`, `es-horizon`): Physics Constant has no Earth
+  radius op, so these two keep their digits where every other preset cables a constant in
+  (`pack-architecture.md` § Physical constants). Add the op (with Earth's mass and standard gravity's neighbors) or
+  decide geodesy constants are a separate card.
+- [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
+- [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
 
-## Hidden until they get their own pass (author 2026-11-04)
-Choice Ladder, Gantt (card and Chart Builder target), Schedule and Earned Value are out of the menus ([[add-menu]]):
-`hidden: true` in `nodeCatalog.ts` and `nodes/chartOptions.ts`, the `choice-ladder` and `product-launch-gantt` seeds
-hidden. Saved documents still load them, and `whats-new` and `kitchen-remodel-tasknotes` still show Gantt and
-Schedule. Each comes back once its review is done.
-- [ ] **Author review of Gantt and Schedule** (cards, the Chart Builder target and
-  `../tree/specs/computation/schedule-and-gantt.md`), alongside the Gantt + Schedule follow-ups above; then unhide
-  them and the `product-launch-gantt` seed.
-- [ ] **Author review of Earned Value** (card and spec); then unhide it.
-- The Choice Ladder's review is its own section below; unhide the card and the `choice-ladder` seed after it.
+## Canvas and chrome (author 2026-09-07: "not top priority")
 
-## Choice Ladder (built 2026-10-16)
-- [ ] **Author review of the Choice Ladder** (author 2026-10-29): it was built with little author attention and needs a pass through its node, figure and spec (the ladder figure bullets in `../tree/specs/computation/chart-figures.md`, and `../tree/specs/computation/frame-verbs.md` § Choice Ladder) to sort out what stays. The spec prose there hasn't had the readability pass ([[spec-prose]]). Open idea from the inbox: an option that earns back a rough cost (political capital) could enable options that need it, so order in time matters; wait until a real plan needs it.
-
-## Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
-- [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
-- [ ] **A multi-series radar honors y min and max**: with Scale per axis, a y max of 100 is silently ignored when there are several series (one series honors it). Setting either switches Scale to shared, so the range takes effect.
-Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item lands as Chart Builder options and a spec line in `tree/specs/computation/chart-figures.md`.
-- [ ] **Stacking:** streamgraph (`silhouette`, `wiggle`); `BarStack`. (Stacked and 100% stacked Column, Bar and Area landed: the `stacked` option.)
-- [ ] **Dual y axes on XY figures:** `secondary_y` (Column, Line, Area and their Merge Plots) landed; Scatter, XY Line, Bubble and an XY Merge Plots still draw one value axis (matplotlib's `twinx`).
-- [ ] **Curve types** on Line, Area and XY lines: `monotone`, `natural`, `basis`, `step`, `stepBefore`, `stepAfter`.
-- [ ] **Line and Area:** `connectNulls`; `baseValue` (fill to a value, not zero); range areas from a `[lo, hi]` pair (confidence bands); `layout="vertical"` for Line and Area.
-- [ ] **Bars:** floating and range bars from a `[lo, hi]` pair; rounded corners (`radius`); a `background` track; `minPointSize`, `maxBarSize`, `barGap`, `barCategoryGap`.
-- [ ] **Pie:** donut (`innerRadius`), half and partial pies (`startAngle`/`endAngle`), `paddingAngle`, `cornerRadius`, nested rings (several `Pie`s), `activeShape` hover pop-out.
-- [ ] **Axes:** reversed axes; `sqrt`, `pow` and `symlog` scales beside linear and log; rotated tick labels (`angle`); ticks inside the plot (`mirror`); `unit` suffixes; a log x axis.
-- [ ] **Value labels:** `LabelList` on Column, Bar, Line, Area and pie slices (today only Funnel, XY `annotate` and `pielabels`); the `Label` component for positioned axis and reference text.
-- [ ] **Legend:** position (top, right, left) and vertical layout; swatch `iconType`.
-- [ ] **ErrorBar** whiskers on bars, lines and scatter points, from error columns.
-- [ ] **ZAxis** for Bubble size instead of the hand-sized markers.
-- [ ] **SunburstChart** for hierarchies; nested Treemap (`children`); Sankey node and link styling; RadialBar `background` and `label`.
-- [ ] **ReferenceLine `segment`:** sloped lines between two points (trendlines) in References; needs a call on how a row asks for it, since `x`, `x2`, `y`, `y2` already draw a box.
-- [ ] **`syncId`:** shared tooltip and cursor across charts on one canvas or Report.
-- [ ] **`Customized` / chart hooks** (`useXAxisScale`, `usePlotArea` and the rest) for our own marks inside a chart; first use: draw dense XY markers and dots as one canvas or path layer, since the settle redraw of a 30k-dot scatter still takes about 3 s (one SVG element per point).
-- [ ] **`Text`** (wrapping SVG text) for long titles and labels.
-- Skipped on purpose, reopen if the reason goes: `ResponsiveContainer` (we size every figure), `RechartsThemeProvider` and its themes (the palette themes charts), animation (`AnimationControllerProvider` and the rest; charts draw static), the shape primitives (`Cross`, `Curve`, `Dot`, `Polygon`, `Rectangle`, `Sector`, `Trapezoid`, `Surface`, `Layer`, `ZIndexLayer`) except as building blocks for the items above.
-
-## Pivot (`tree/specs/computation/frame-verbs.md` § pivot; calculated fields landed 2026-11-10, date grouping and the view's menu 2026-11-11)
-- [ ] **Needs the author's call: a blank column item heads its column `null`** (a pivot whose column field has blanks: `js_string` of a null key in `col_header`, `frame_verbs.rs`); Excel heads it `(blank)`, as the Pivot view's labels already read. Renaming moves the output's column names, which a saved graph reads, so it waits (2026-11-11).
-- [ ] **Conditional formatting, what is left** (author 2026-11-11: one layer every Frame and List view hooks into): the color scale and data bars landed 2026-12-01 as a number column's Mark (Tint, Bar), saved with the column's format and drawn by one component (`NumberMarkCell`) in the card grid, a Dashboard table, the popup's grid and the Pivot view, totals out of the range ([[format-model#The control truth table]]). Left: the Cards view and a List's popup, rules driven by a graph value (a logical column tinting its rows), and icon sets.
-- [ ] **A Timeline card**: a date column in, a period strip to drag across (Day, Month, Quarter, Year), out the filtered frame and a logical mask for PIVOTBY's Filter input, so one Timeline drives several pivots, as Excel's connects to several. Slicer picks distinct values only.
-- [ ] **Date filters on a pivot field, what is left**: Before, After and Between on a date field, and relative ones (This Month, Year to Date), which recalculate as days pass and so stay opt-in by [[C44]] dateSerials: the author's call. The year › month › day checklist landed 2026-11-11 (`PivotFilterList.tsx`).
-- [ ] **A workbook's PivotTables as sources** (author 2026-11-12, backlogged): Local File and Web Source list a workbook's
-  PivotTables beside its Tables, and a pick outputs the pivot's saved source rows (its pivot cache:
-  `Xlsx::pivot_tables` and `pivot_table_data` in calamine). The rows are as fresh as the pivot's last Refresh in Excel,
-  not the last save; a workbook saved without its source data ("Save source data with file" off) has no cache, and
-  says so. Excel's rendered summary cells are not read (compact layout, blank repeated labels, subtotal rows).
-- [ ] **"Recreate this pivot"** (author 2026-11-12, backlogged; after the one above): with a pivot picked, a button
-  drops a Pivot card wired to it and set as Excel's: the definition's `rowFields`, `colFields`, `dataFields` (each
-  with its subtotal function), page fields and hidden items mapped to `PivotSpec`. calamine doesn't parse the
-  definition (`xl/pivotTables/pivotTableN.xml`); read it with quick-xml. What has no match (calculated items, Show
-  Values As, some date groupings) is listed on the card, never dropped silently. The button's look is the author's call.
-- [ ] **Custom subtotal functions**: a field's subtotals with a function other than its cells' (Excel's Field Settings ▸ Custom subtotals). Totals today re-aggregate the source with the value's own function.
-
-## Desktop (low priority, author 2026-11-10)
-- [ ] **"Open with" Solenoid for a graph's `.json` on Windows**: Solenoid listed in Explorer's Open with menu for `.json`, opening that file. Today graphs save as `.json` (`JSON_FILTER`, `fileBridge.ts`), the bundle registers no file associations (`tauri.conf.json`) and nothing reads a path the app is launched with. Needs: a `bundle.fileAssociations` entry for `.json` that adds Solenoid to Open with without taking the default handler (every `.json` on the machine is not a graph); reading the path from the launch arguments and opening it as Open… does, refusing a `.json` that isn't a graph with a message; and the single-instance plugin so a second open goes to the running window. It goes through the same import as Open… (`documentStore.ts`): a file a library document already keeps (saved from the app, in its file tree) reopens that document as the user's own, and only a file the app has never kept comes in foreign, its connection cards waiting for the network gate ([[engineering#Untrusted content]]). macOS and Linux take the same association later.
-
-## Workspace tree (`v2.0/26-navigator-tree.md`, [[C132]] workspaceTree)
-- [ ] Desktop: the tree reads the Documents folder ([[D103]] folderOnDisk), rename and move on disk, the watcher with bundle 21 Stage 0, Reveal in file manager and Copy path in the row menu. Graph files stay `.json` (the author, 2026-11-06).
-- [ ] Pages and page folders as rows once bundle 20's model lands; drop outline rows on a page row; This page search scope; drop the `?navpreview=1` mock (`workspacePreview.ts`).
-- [ ] Row status beyond unsaved: changed on disk, a Problems count (needs problems kept per document).
-- [ ] Drag on touch (long-press to lift); today touch moves through Move to….
-
-## Canvas chrome (queued by the author 2026-09-07, "not top priority")
-- [ ] **Custom logomarks on desktop** (author 2026-11-01): let a desktop user replace each of the app's logomarks (the wordmark, the mark in the menu bar and top bar, the app-menu trigger, the help dialogs' and the site nav's marks; `TopBar.tsx`, `MenuBar.tsx`, `HelpDialogs.tsx`, `siteNav.tsx`) with their own SVG of exactly the same size, refused when its box differs. Desktop only (it reads a local file); kept per install, with a way back to the default.
 - [ ] **Rename List Sort and List Filter to Sort and Filter**, beside Frame Sort and Frame Filter: both take tables now, so "List" no longer describes them. Update the seeds and the catalog.
+- [ ] **Fix titles that come out of code names**: "IFError" → "If Error"; Mat Det (MDETERM, MINVERSE, TRACE, NORM, MATRIXRANK) and MRound (MROUND, CEILING, FLOOR) get family names; automatic naming learns acronyms and hyphens ("URL Encode", "E-Series"). A bad family name is fixed by renaming the class (`../tree/specs/canvas/add-menu.md`).
 - [ ] **Collapsed-card rules, the stragglers**: the solver cards (TVM, Compound Growth, Effective Rate, Ohm's Law, dBm/W, Wavelength/Frequency, Ideal Gas, Moles/Mass, pH) collapse to a row per variable instead of one pill, since each variable is both input and output; Expect, Grid Painter, Curve, Point Plotter, RANDARRAY, Color and Resistor keep settings visible when collapsed. A collapsed Slider and World Clock show their value and an input pill but no output socket (seen 2026-11-12, the same on 1.6.1), and `scripts/collapse-sweep.mjs` reports "output invisible" for a different handful of cards on each run (Constant, Date, KPI, Gauge), so its flags want a second run before they are believed.
 - [ ] **Expanding a group never leaves an overlap** ([[group-expand-push#LayoutFx]]): with "Auto-arrange groups on expand" off, the setting also turns off the overlap cleanup, so an expanded group can sit on its neighbors. Off should skip the big push but still move a covered card just clear.
-- [ ] **Fix titles that come out of code names**: "IFError" → "If Error"; Mat Det (MDETERM, MINVERSE, TRACE, NORM, MATRIXRANK) and MRound (MROUND, CEILING, FLOOR) get family names; automatic naming learns acronyms and hyphens ("URL Encode", "E-Series"). A bad family name is fixed by renaming the class (`../tree/specs/canvas/add-menu.md`).
-- [ ] **The app's own tooltip** in place of the 469 system ones: on the Linux desktop app they're huge and instant, since WebKitGTK hands them to the system. Not urgent.
+- [ ] **Hand-tidied groups then a canvas Tidy, twice, moved personal finance ~530 px** (2026-09-30). A canvas Tidy run twice from the seed is a fixed point now (`tidy-drift-probe.mjs personal-finance`, 2026-10-26); the path that tidies each group by hand first is still unchecked.
 - [ ] **A collapsed card's input pill lists every cable on hover**, not just the first (after the Obsidian work; needs a design). The same note floats a Conduit that bundles into a Cube.
+- [ ] **The app's own tooltip** in place of the 469 system ones: on the Linux desktop app they're huge and instant, since WebKitGTK hands them to the system. Not urgent.
 - [ ] **Softer canvas dots on the Linux desktop app**: WebKitGTK draws the tiny background circles with harsher edges than Chrome. Give that engine its own dot color or size, the way its zoom fixes are already set.
-- [ ] **Surface rotation in a Display** ([[C100]] chartIsAValue): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
+- [ ] **Custom logomarks on desktop** (author 2026-11-01): let a desktop user replace each of the app's logomarks (the wordmark, the mark in the menu bar and top bar, the app-menu trigger, the help dialogs' and the site nav's marks; `TopBar.tsx`, `MenuBar.tsx`, `HelpDialogs.tsx`, `siteNav.tsx`) with their own SVG of exactly the same size, refused when its box differs. Desktop only (it reads a local file); kept per install, with a way back to the default.
 - [ ] **Sideways phone: verify on the S25+ (2026-10-04, untestable headless):** the scale watchdog against the right-side
   cut-off, the fullscreen chrome zoom and its 18px corner inset ([[layout-chrome#Phones in landscape]]). Open asks: refit the
   camera on rotate; a service worker if Android Chrome still won't offer Install; the six-rung mark for the desktop icon.
   Also on the phone: a pinch whose leftover finger lifts on a card no longer selects it (fixed by reading, untested headless).
 
-- [ ] **Hand-tidied groups then a canvas Tidy, twice, moved personal finance ~530 px** (2026-09-30). A canvas Tidy run twice from the seed is a fixed point now (`tidy-drift-probe.mjs personal-finance`, 2026-10-26); the path that tidies each group by hand first is still unchecked.
+### Workspace tree (`v2.0/26-navigator-tree.md`, [[C132]] workspaceTree)
+- [ ] Desktop: the tree reads the Documents folder ([[D103]] folderOnDisk), rename and move on disk, the watcher with bundle 21 Stage 0, Reveal in file manager and Copy path in the row menu. Graph files stay `.json` (the author, 2026-11-06).
+- [ ] Pages and page folders as rows once bundle 20's model lands; drop outline rows on a page row; This page search scope; drop the `?navpreview=1` mock (`workspacePreview.ts`).
+- [ ] Row status beyond unsaved: changed on disk, a Problems count (needs problems kept per document).
+- [ ] Drag on touch (long-press to lift); today touch moves through Move to….
 
-## Self-hosting (`self-hosting.md`, proposed 2026-11-12; the author returns to it later)
+## Performance
 
+### The table popup
+- [ ] **Table popup rows aren't virtualized** (DONE on the `tan` branch, TanStack Virtual in `VirtualRows.tsx`; it merges into develop once TanStack upstream is more stable): a 366×41 frame is ~15k inputs, so the first resize step (the card turning sized: ~0.3 s style, ~0.8 s layout) and crossing a `table-popup` container breakpoint (560, 640: ~0.4 s style) restyle every cell; steady resize is ~80 ms a step in headless Chromium. Rendering only the visible rows fixes all three, and the filter item below with them.
+- [ ] **Popup resize feels laggy again in real Chrome (author 2026-11-02)**, noticed after the zoom control landed; headless Chromium shows no difference between `99bdfcb9` (the resize fix) and `36819d3f` (zoom) and can't measure it (its steps are ~60 ms software paint). Leads, each tried once in headless and inside the noise there: the `.table-popup` size container costs a second style pass per step (~6 ms per step without it, ~12 with); replacing it with width flags set on the card helped only when nothing read the card's width per step (no ResizeObserver, no `clientWidth` in a layout effect; the grip's `size.w` works); `useHeaderHeightVar` rewrites `--header-h` every step (guard it to changes); the auto-growing column-name textareas against plain inputs; reverting the zoom control's body wrapper. Needs a measurement in the author's Chrome (Performance panel, a 366×41 frame) before any of these lands.
+- [ ] **Popup zoom control (author 2026-11-02), pulled for now**: a − 100% + control in the Table, Cube and Chart popups' header that applies CSS `zoom` to everything under it, one shared setting (`popupZoom`, 70% to 200%). It landed as `36819d3f` and was reverted while the resize lag below is open, since the author noticed the lag after it; reverting that commit's revert restores it whole.
+- [ ] **Table popup filter** (the render half lands with `tan`'s virtualization) formats every row per keystroke (`TablePopup.tsx` `matchedOrder`), and up to 1000 rows × every column render unvirtualized; a memo needs every display dep (format controls, Source toggle, column types, computed values) or it filters stale text.
+
+### Canvas frame cost (found 2026-10-08)
+- [ ] **A zoom step re-records every card on screen** (zoom snaps to 0.1, so each notch that crosses a step is one full repaint): personal-finance at 0.2, about 20 ms paint and 40 ms main per step in dev, 7 ms main at zoom 1. Priced by knockout, no card style dominates (shadow, filter, radius, text, opacity, clips, cables each within noise); the dot grid is about half the step's raster in headless CPU raster only; hidden group members cost about 1 ms of layout; keeping the pan layer through the zoom saved nothing. What's left scales with elements per card (about 3,000 on screen). The minimap re-lays out a rect per card whenever its viewBox follows the camera.
+- [ ] **Layerize runs every pan frame** (~1.5 ms on personal-finance at zoom 0.1, more in dev): Chrome takes no direct-transform fast path for a style-driven transform; RF writes the viewport transform as inline style.
+- [ ] **Cable beads on a canvas overlay (low priority, author 2026-11-03).** Every bead frame makes Blink rebuild and layerize the whole page's paint (personal-finance idle, beads on: ~826 ms/s main, ~1.6 s/s raster; `scripts/cable-flow-probe.mjs`). Plan: one canvas above the graph draws the beads, with card rects and socket glyphs cut out so beads still pass under them; prototype and measure before building. Needs a spec entry first (a new canvas layer), and care for isolate dimming, collapsed-group ribbons, the selected cable's lift, HTML-in-Canvas mode and the phone's GPU texture budget. A 30fps shared clock (~25% main, ~half raster, beads step ~1px) was offered as a stopgap and declined.
+- [ ] **Unmeasured on the author's XPS 15 (UHD 630) and in WebKitGTK**: the pan layer is Chromium-only, so the Linux desktop build pans as before.
+
+### Engine
+- [ ] **`raw` source text** rides beside every imported number/date column (`inferColumn`), doubling its memory; only the value popup reads it.
+- [ ] **A LAMBDA called once per row allocates 7 to 18 times per row** (counted 2026-11-12 on `bleeding-edge`, `crates/solenoid-core/tests/alloc_probe.rs` there; an element-wise formula allocates 2 to 3): `Eval::lambda_body` builds a map for the parameters on every call and each call builds its argument list. Reusing them needs no new Rust and moves no answer; time it on `tests/graph/passBench.test.ts`.
+- [ ] **Quadratic work the C120 sweep left** ([[engineering#Performance]], 2026-10-24; the small ones landed):
+  - INTERPOLATE's grid fill (`fill_grid`, `fns_lists.rs`) scans every known point per candidate corner; needs a spatial index.
+
+## Engine and tooling
+
+- [ ] **Layer the core**: five groups (formulas, values, tables, planners, cards), each relying only on those below; today it's a flat list and a couple of low-level pieces reach up into card code. Publishing the function library on its own needs it.
+- [ ] **Cargo 1.100 reports `wasm-bindgen-futures` as unused** in the graph crate's Obsidian plugin build (`--features plugin`; the warning shows in `scripts/check-rust.sh`, which passes). Whether that build drops it is the author's call; the rest of the Rust 1.100 report (`git show origin/bleeding-edge:tree/specs/bleeding-edge/rust-1-100.md`) is ported.
+- [ ] **Upstream the interim patches** (`crates/vendor/interim/PATCHES.md`, 11 of them): file each as a pull request on conradludgate/interim, the three bug fixes (1, 8, 10) first; drop each from the list as it lands, and once all have and a release carries them, depend on the release and delete the vendored copy.
+- [ ] **Relative dates, left over from the move to interim:** "next friday" reads as the Friday of next week (interim's UK dialect, as chrono did); the US reading would make it the coming one, the author's call (`Dialect::Uk` in `relative_date.rs`). Still unread: "end of month", "next quarter", "tuesday next week", "in 3 business days".
+- [ ] Regex recursion (`(?R)`, `(?1)`, `(?&name)`) and branch-reset groups (`(?|…)`): Excel runs both (author's Excel 2026-11-01), fancy-regex has neither, so they are `#VALUE!` naming the feature (`excel_regex.rs` `pcre2_lower`). Needs a PCRE2 engine in the wasm or a rewrite (a branch reset renumbers each alternative's groups onto one set, which `Found` would map back).
+- [ ] **chrono-node in Rust, as its own repository** (author 2026-11-01, the author sets it up): seed it from `relative_date.rs` and `fixtures/core/relative-dates.json.gz` as they stood before `relative_date.rs` moved to interim (git history), the fixture as its conformance suite. Solenoid moves to it only if it reads better than the patched interim.
+- [ ] **Type Check's ISNULL duplicates its ISBLANK** since ISBLANK tests per cell (2026-11-02); the author kept ISNULL for now. Dropping it breaks saves that use `isnull` ([[B7]] preAlphaBreakFreely) and renames the error table's "detect missing" (`tree/specs/values/error-values.md`).
+- [ ] **Function records for every family** ([[function-records]], `tree/specs/computation/function-records.md`): Text is organized (records, ledger, grid, workbook); the ten other families are drafts (`harvest.json` lists each one's undecided mentions, held-back cases and functions without a baseline). Every family's workbook is in `fixtures/functions/excel/` for the author's round trip. Solenoid's answers are run once, after every family is organized.
+- [ ] **A function's setting values have no declaration**, so the records' `mode` groups (ROMAN's forms 0 to 4, a regex case flag) can't be generated; the grid's probes cover part of it. A card's settings have one since 2026-11-09 (`src/graph/settingChoices.json`, read off the classes' types), which the records could read for a function its card covers.
+- [ ] **What a function does with a unit is unstated** for most functions (unit-flow.md's "any other function" row): each record's unit probes stay gaps until a rule says.
+- [ ] **The function-wide notes beside a record** (argument roles, date class, unit class, the family lists naming it) aren't rendered yet; the Cube popup shows the record alone.
+- [ ] **Name the behind-the-scenes processes** in `docs/glossary.md`, as LayoutFx and VaultBridge are: the Pass (one recalculation), the Dimension Pass, the Type Settle, the Rebuild, the Error Guard, and candidates such as the Reader and the Formatter. "Plan" alone has five meanings today.
+- [ ] **Scroll hands on at the edge, app-wide** (author 2026-10-28; the Dashboard is done: a box scrolls the board once at its end): canvas card scrollers (`flowWheel.ts`: a `.nowheel` area swallows the wheel while it *can* scroll in that direction, even at its end, so the canvas never gets it; test the edge, not the overflow), `overscroll-behavior: contain` on `.table-cards-wrap` (TableCards.css) and any popup body, `ladderView.tsx`'s wheel `stopPropagation`; a swipe already under way hands on only through `installTouchScrollChain` (`touchScrollChain.ts`, browser scroll latching), so install it on the other outer scrollers (popups, the Report, panels).
+- [ ] **Headless runner as a pipeline step** (author 2026-10-28, pitch: "build the model visually, run it from a script, feed any dashboard"; `out-of-scope.md` §1/§5/§11 keep it a step, not a dashboard backend or server). `npm run build:cli` makes dist-cli/ (Node only): one `solenoid` command with `guide`, `cards`, `validate` and `run`, so an agent or a script builds and runs a graph with no checkout; a vault folder filtered and grouped answers in half a second. Left: publish it to npm (author's account and package name; a package.json for dist-cli/ with `bin`), a check of Script and the file and network connections under plain Node, and one example (a seed + a scheduled GitHub Action publishing JSON a dashboard reads). No serve or watch mode.
+
+## Platforms
+
+### Desktop (low priority, author 2026-11-10)
+- [ ] **"Open with" Solenoid for a graph's `.json` on Windows**: Solenoid listed in Explorer's Open with menu for `.json`, opening that file. Today graphs save as `.json` (`JSON_FILTER`, `fileBridge.ts`), the bundle registers no file associations (`tauri.conf.json`) and nothing reads a path the app is launched with. Needs: a `bundle.fileAssociations` entry for `.json` that adds Solenoid to Open with without taking the default handler (every `.json` on the machine is not a graph); reading the path from the launch arguments and opening it as Open… does, refusing a `.json` that isn't a graph with a message; and the single-instance plugin so a second open goes to the running window. It goes through the same import as Open… (`documentStore.ts`): a file a library document already keeps (saved from the app, in its file tree) reopens that document as the user's own, and only a file the app has never kept comes in foreign, its connection cards waiting for the network gate ([[engineering#Untrusted content]]). macOS and Linux take the same association later.
+- [ ] **Save As opens in the launch directory**, not the Documents folder (seen verifying the Linux build, 2026-11-06).
+- [ ] **The Windows build is untested** since the 1.6 desktop changes.
+
+### Android (`android.md`)
+- [ ] **First build, by a local agent on the author's machine** (prepared 2026-11-04): `android.md` § Plan for the local agent, phases 1 to 7. A Play Store release would need the Storage Access Framework in place of All files access.
+
+### Self-hosting (`self-hosting.md`, proposed 2026-11-12; the author returns to it later)
 - [ ] **The product call:** a company hosting the web build is a supported deployment, recorded as a leaf before the
   rest ships (`self-hosting.md` § Open questions).
 - [ ] **Sign in with Microsoft** (MSAL, token in memory only) and SharePoint/OneDrive share links in Web Source through
@@ -370,13 +377,41 @@ Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item la
   365 developer tenant to test.
 - [ ] **Open a graph from a link** (`?doc=<url>`), designed with the cloud library (`v2.0/21-collaboration.md`).
 - [ ] **`solenoid.config.json`, found reading it 2026-11-12:** it is fetched by a relative address (`loadDeploymentConfig`), so a page under a path (`/examples/…`) misses it and prompts; the load isn't awaited (`main.tsx`), so a first pass can prompt before it lands; and trust is by host while the browser follows redirects, so an open redirect on a trusted host reaches any host unprompted (a design question for the leaf above).
-- [ ] **Try a desktop Web Source on an `.xlsx` address** (the `binary` `net_fetch`, `src-tauri/src/net.rs`): it
-  compiles and passes the shell's lints and tests in CI (Rust supply chain, 2026-11-12), but no one has run it.
 
-## Landing pages
+## Dependencies (walking them one at a time)
 
-The site is five pages (`/about` is the landing page; `/` is the app) sharing `landing/siteNav.tsx` chrome (see architecture.md). Open items:
+Current state (2026-10-10): everything is on latest except what's held below.
+`@xyflow/system` stays an exact pin matching the version `@xyflow/react` pins (the socket handle calls its `XYHandle`, the corner grip its `XYResizer`); bump them together, and diff RF's `HandleComponent` and resize control against the app's copies first. `magic-string` stays on 0.30 (the plugin build's pin; 1.x is a new major).
+Vitest 5 transforms with Oxc, so the `esbuild: { keepNames: true }` in `vite.config.ts` serves only
+the production minify, and its "esbuild options ignored" warning is expected.
+Crates wait a week (author 2026-11-12): `.cargo/config.toml` keeps Cargo from taking a crate version until it has been public for 7 days, when a lockfile is resolved (`cargo update`, a new dependency); the file names the override for a fix that can't wait. npm 10.9 has no such setting; a bump by hand takes the same hold with `npm install --before=<a week ago> <pkg>@<version>`, which resolves every package, transitive ones included, as of that date.
 
+## Author-run
+
+### Releasing
+- [ ] **Build the shipping module with `npm run build:wasm:opt`** before develop merges into main (the author's step): develop commits it unoptimized (`wasm-opt` is opt-in), about 6% bigger raw.
+- [ ] **Walk `2.0-plan.md`.**
+- [ ] **Ratify `out-of-scope.md`** (DRAFT since July, no ARR anywhere in it) — the deferral
+  review's standing ask. Test 3 / §3 / §11 already read the author's 2026-09-01 order
+  (collaboration IN); the rest is still the agent's inference awaiting the author's word.
+- [ ] **The ARR pass over the tree** (author-present) — early in a release, before the track
+  work adds rules: walk `python3 tools/dte.py tree` and ratify node by
+  node (`docs/dte.md` § Solenoid practice; `archive/1.4-plan.md` D3).
+
+### The decision tree (`docs/dte.md`)
+The tree is the author's to ratify: 80 leaves, each a product call that follows from its parent; mechanics live in
+specs.
+- [ ] **Author ratifies the tree, one leaf at a time**: A1, A5, A6, B1, B2, B3, B7, B20, C17, C80, C88, C114, D62
+  and E10 are ratified. Next: the rest of ring B, then C. Ratifying adds the ID to `OWNER_RATIFIED` in `rules.test.ts`.
+- [ ] **12 inbox items** await placement (`python3 tools/dte.py tree` lists them, each with its proposed ring).
+- [ ] **Author places `tree/decisions/inbox/scope-boundary.md`** (proposed ring A); then `out-of-scope.md`'s 13
+  categories become B leaves and that doc goes.
+- [ ] **C80 blankArgIsExcelBlank still hangs off A5** (author-ratified): its natural parent is [[B16]]
+  oneFormulaSurface. The one skipped-ring finding left.
+- [ ] **Renumber the tree once it is ratified** (author 2026-10-30): `python3 tools/renumber_tree.py` closes each ring's id gaps (most ids change) and rewrites the `[[ID]]` citations; run it as a commit of its own, then hand-check the bare id mentions it lists outside `docs/archive/`.
+- [ ] **B7's author-held `*Where:*` line remains.** The author deletes it or rules it stays.
+
+### Site (the five pages share `landing/siteNav.tsx`; see architecture.md)
 - [ ] **solenoid-ngc.com follow-ups (author):** Google Search Console has the domain and its sitemap (2026-10-08).
   Left: Bing Webmaster Tools (skipped for now; Import from GSC needs no DNS). Optional: `solenoidngc.com` as a redirect.
 - [ ] **Bluesky handle `@solenoid-ngc.com` (author, later):** Bluesky Settings → Account → Handle → I have my own domain →
@@ -409,8 +444,7 @@ The site is five pages (`/about` is the landing page; `/` is the app) sharing `l
   demo API fake). Still hand-built DOM/SVG: the Presenter scene (landing) and the Obsidian page's
   bridge + Plan vignettes — none maps to a single locked pass.
 
-## Demo video (`assets/video/`, the `demo-video` skill)
-
+### Demo video (`assets/video/`, the `demo-video` skill)
 - [ ] **Re-film the `types` and `units` scenes**: `scripts/demo-video/scenes.mjs` now builds Value Inputs, and the units scene's input FCs merged into the inputs' own units.
 - [ ] **Re-film after 2026-09-29's UI changes:** type icons on every type toggle and column header, the narrower
   Cast card with its Separators, the 4-decimal number display, palette-following Add menu tints and neutral accents,
@@ -418,54 +452,3 @@ The site is five pages (`/about` is the landing page; `/` is the app) sharing `l
 - [ ] **Author review before publishing:** listen to the synthesized soundtracks (the agent checked them by numbers
   only) and pick where each cut goes: the app tour (landing page, README, release notes), the one-minute Obsidian
   cut (the plugin's README and community listing, the `/obsidian` page).
-
-## DTE — decision provenance (`docs/dte.md`)
-
-The tree is the author's to ratify: 124 leaves, each a product call that follows from its parent; mechanics
-live in specs.
-- [ ] **Author ratifies the tree, one leaf at a time** — A1, B1, B2, B3, B7, C80, D62 and E10 are ratified.
-  New today and unseen by the author: B18 safeToShare, B19 spreadsheetHabits. Next: the rest of ring B, then C.
-  Ratifying adds the ID to `OWNER_RATIFIED` in `rules.test.ts`.
-- [ ] **The outbox still lists A1, B1, B2, B3, B7 as ratified with no History line**: the author cleared those
-  leaves' History by hand and will handle History themselves; leave them.
-- [ ] **11 inbox items** await the author (each says what ratifying it changes, with a lean); the 2026-10-26 backlog sweep moved every decision-gated item there.
-- [ ] **Author places `tree/decisions/inbox/scope-boundary.md`** (proposed ring A); then `out-of-scope.md`'s 13
-  categories become B leaves and that doc goes.
-- [ ] **C80 blankArgIsExcelBlank still hangs off A5** (author-ratified): its natural parent is [[B16]]
-  oneFormulaSurface. The one skipped-ring finding left.
-- [ ] **Two author-held `*Where:*` lines remain** (B7, C80). The author deletes them or rules they stay.
-- [ ] **Optional:** `python3 tools/dte.py hook` (pre-commit validate) — not installed; `validate` is not in CI.
-
-## Formatting & units
-- [ ] **Socket labels lose their parentheses** (`../tree/specs/canvas/add-menu.md` states the rule): "T (K)", "(UTC)", "Marker size (px)" become "T" and so on, the unit moving to the Inspector's socket description; math notation stays. The lambda-argument hints ("Values (value)") are a written exception to the label rule, so moving them also deletes that exception.
-- [ ] **A column's format options fall short of a value's** (author 2026-11-16): some format options a Format Cell offers are missing from a Frame column's format, units among them, and a column has no field to type a custom unit (the FC's free-text unit, `custom:<name>` in `../tree/specs/values/unit-flow.md`). Audit the FC's options against the column format (`../tree/specs/values/format-model.md`), give a column every one that applies to a column, and add the custom-unit field. The plugin's column unit tags wait on this (§ Obsidian + TaskNotes).
-- [ ] **Units in column headers are invisible** (author 2026-10-29): a number column named `Price (USD)` becomes `Price` tagged USD (`parseColumnUnitFromHeader`, `unitColumn.ts`; `../tree/specs/computation/frame-verbs.md` § Units and formats), but nothing in the UI says so. Find every path that reads a header this way (`buildFrame`, Build Frame, `addColumn`, CSV and pasted headers?), then decide whether it stays and, if so, how the user learns it: a hint in the column-name field, the Reference docs, or a notice when a header turns into a unit.
-
-- [ ] **Cards that strip units** ([[C25]] firstClassUnits): 33 of about 317 card classes are `unitAware` (the money finance cards joined under [[C25]] firstClassUnits); the rest read the numbers their inputs show and answer plain numbers, the boundary's fallback. Each family is owed carrying, as its formula functions do; do them family by family, a unit test per card. CEILING.MATH, QUOTIENT and EVEN in formulas likewise still sit in unit-flow's "any other function" row.
-
-
-- [ ] **A chart's axis ignores its column's display format**: Staffing's shares carry a percent format and read 84.0% in
-  the table, but the optimize seed's staffing chart runs its axis 0 to 1. Chart-wide: an axis would take its column's
-  format where every series on it shares one.
-- [ ] **A percent value typed on a card reads as a fraction**: Staffing's On-time share shows 0.8 where the rules popups
-  type and show percents (80%). A socket whose value is a share could say so and show it as one.
-
-## Frame popup (follow-ups from the 2026-09-19 header session)
-- [ ] **A blank Frame's CSV view starts empty, and its header line looks like one** (author 2026-10-29): today it opens with an empty header line, so pasting `name,age` and rows makes `name,age` the first data row under blank names. Start empty, so a paste's first line becomes the column names, with a test of pasting into a blank Frame. In the CSV editor, set the first line apart as the header (a slightly darker band or similar, per DESIGN.md), so it's clear which line names the columns. Frames only: a table (matrix) has no header row.
-- [ ] **Cards view previews nested cells** (asked 2026-10-05): a cell holding a list, table or Cube shows its first few names, a tiny table or a count ("12 orders") beside the chip. The layout is a design call, and Cards' row layout rules need writing first.
-- [ ] **The editing footer's Insert and Delete menus are pills**, matching the toggles beside them; Cancel and Save keep their dialog-button style.
-
-- [ ] **The formula highlighter paints a called λ socket (`λ1(`) as an unknown function** (`identClass`,
-  formulaSyntax.ts). No surface shows it today (the popup's formula field is a plain input); fix it the day a
-  highlighted editor edits a Frame Input column formula.
-- [ ] **Pivot view follow-ups** ([[table-popup#The Pivot view]], built 2026-10-20): fold column items as rows fold; sort an
-  axis from its header (Configure Fields holds the sort today); Excel's "Merge and center cells with labels";
-  drill-through from a value cell (Details lists a leaf's rows; a cell's rows also split by its column item), and
-  Details on a subtotal or the grand total.
-
-## Packs
-- [ ] **Save names inside a composite, scoped to it** (`../tree/specs/computation/composite-nodes.md` § Names belong to their composite): today a named inner card gets a fresh default name on reload or a drill-in undo. Save `name` in the snapshot, scope it to the composite (it may repeat a main-canvas name), and resolve a formula's names inside its own composite first.
-- [ ] **Probability pack, next cards** (`../tree/specs/computation/probability-pack.md`): a Sample Size card (visitors needed per version to detect a given lift, the two overlapping curves shaded for the error rates) to plan what A/B Test then reads, and a Regression Playground (a fit over Point Plotter data with each point's pull on the line). Each draws its distribution like the three already there.
-- [ ] **Custom pack format and loading**: write down the file format of a custom pack and load the folder Settings already shows, so a pack saved there shows its cards in the Add menu. Waits on file access.
-- [ ] **Optimize run mode for composites**, like Excel's Solver over arbitrary cards: the inputs that make a result as large or small as possible within constraints. Since 2026-11-18 the Solver card covers most of it on one card (author: "most of that on a single card vs composite"): a goal formula of each option's amount or of the plan's totals, solved by separable pieces or a trust-region search ([[frame-verbs#Solver]]). What's left for a composite mode: a goal computed by a chain of cards no one formula can say, and limits that are themselves computed. `search` in `nodes/solver.rs` is the engine it would reuse.
-- [ ] **Preset units, the rest** (`../tree/specs/values/unit-flow.md` § formula presets): coulomb, farad, mAh and bpm inputs still wait for units the app knows, and the presets' result units are the next step.

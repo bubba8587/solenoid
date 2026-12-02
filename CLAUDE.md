@@ -108,7 +108,7 @@ make the clean change, update seeds and tests, prune what's outdated.
   `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:
   `tree/specs/values/value-semantics.md` § Reading an input; before changing an answer that differs from Excel:
   `tree/specs/computation/excel-divergences.md`.
-- **Queue:** `docs/backlog.md` (open items only), the release plans (`docs/1.6-plan.md`, `docs/2.0-plan.md`),
+- **Queue:** `docs/backlog.md` (open items only), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),
   `docs/deferrals.md`, `docs/dev-notes.md` (open problems, session digests). Finished docs live in `docs/archive/`.
 - **Comments are the last resort** (`tree/specs/floors/engineering.md` § Comments): read it before writing comment prose.
 - Adding a node: the `add-node` skill; `nodeCatalog.ts` is the source of truth. The demo video: the `demo-video` skill.

@@ -75,18 +75,17 @@ is parked there.
 ## Work queue (forward-looking — verify against code; these rot)
 
 - **`backlog.md`** — OPEN items only; **the single source of truth for tasks.**
-  Landed items get DELETED (git + digests are the record). 1.5 shipped 2026-10-08; the
-  1.6 cut (what is left, the rest after 1.6) is `1.6-plan.md`, the 2.0 cut in `2.0-plan.md`, and items land here as the
-  author promotes them. The
-  release tail lives here.
+  Landed items get DELETED (git + digests are the record). 1.6.2 shipped 2026-11-13; the 1.7
+  cut is proposed in `1.7-plan.md` and the 2.0 arcs are in `2.0-plan.md`. The author's open calls,
+  the risks and the release tail live here.
 - **`canvas-frame-cost-findings.md`** — the 2026-10 canvas frame-cost report: what a pan/zoom
   frame costs, the source-verified Chromium mechanisms, what shipped (desktop pan layer, socket
   handle), what was reverted or rejected, and the open candidates (cables, minimap).
 - **`deferrals.md`** — the parked set WITHOUT a plan (reopen-only, trigger-gated,
   parked bugs and features), with the notes needed to reopen each. Planned items live
   in `2.0-plan.md`, never here too.
-- **`1.6-plan.md`** — the 1.6 release plan (the author's cut 2026-11-04): what is left before
-  the release, and what waits until after 1.6.
+- **`1.7-plan.md`** — the 1.7 release plan (PROPOSAL 2026-12-02, awaiting the author's cut): what
+  `develop` already holds since v1.6.2, what is proposed before the release, and the release chores.
 - **`p7-walk.md`** — the author's P7 walk (card vs formula on each kind of nothing), one case at a
   time: the rulings, the open questions and the evidence ledger; archives when P7 lands.
 - **`2.0-plan.md`** — the 2.0 release plan (PROPOSAL 2026-09-01): the arcs that change
