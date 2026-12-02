@@ -315,7 +315,7 @@ first two over a year of incidents.
 - **GROUPBY**: groups a Frame's rows by key columns and aggregates.
 - **SUMIFS** ([[C49]] filterOneJob): a conditional aggregate over one Frame.
   - An op selector (SUMIFS / COUNTIFS / AVERAGEIFS / MINIFS / MAXIFS), a Values-column field (hidden for COUNTIFS), and extensible criteria rows (column, test and value, AND like Excel's *IFS).
-  - Empty-match parity: AVERAGEIFS gives #DIV/0!, MINIFS / MAXIFS give 0. A missing column is #REF!.
+  - Nothing matching: SUMIFS and COUNTIFS give 0, AVERAGEIFS blank ([[D125]] aggregatesOfNothing; Excel gives #DIV/0!), MINIFS / MAXIFS 0, as Excel. A missing column is #REF!.
   - Parallel lists route through Frame from Lists (the aligned-columns rule).
 - **PIVOTBY** is full Excel `=PIVOTBY`. The engine is `pivot_frame` in the core's `frame_verbs.rs`. Background: the PIVOTBY full-Excel-parity entry in `archive/dev-notes-history.md`.
   - Multiple row, column and value fields (composite `"East | A"` headers).
