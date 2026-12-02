@@ -292,6 +292,23 @@ The governing principle: keep types separate (a Cast crosses element families, a
   - The podium is a Columns node (keep [Option, Score]) → Chart (labeled bars), beside a radar off the Join.
   - A Report memo pulls `=winner` (INDEX 1,1), the podium figure, and the contributions table.
 
+### Optimize
+
+Each has its own section in `../tree/specs/computation/frame-verbs.md` (§ Greedy Queue through § Staffing (Erlang C)),
+its body in the core's `nodes/queue.rs`, `nodes/improve.rs` and `nodes/solver.rs`; the service-territory seed runs the
+first two over a year of incidents.
+- **Greedy Queue** builds a plan one pick at a time, the construction half of a run-optimization model; **Local
+  Search** improves it by moving one item or swapping two, keeping each change that lowers the total.
+- **Solver** is Excel's Solver (Simplex LP) as a card: the amounts of each option that maximize or minimize a goal within
+  limits, a dense two-phase simplex in the core (`crate::lp`).
+- **Assignment** pairs each row of a cost grid with at most one column (Hungarian), least or greatest total; an empty
+  cell is a pairing that can't happen.
+- **Shortest Path** is Dijkstra's over a table of links (From, To and a Cost column).
+- **Pareto Front** keeps the options no other option beats on every measure, from lower-is-better and higher-is-better
+  column lists.
+- **Staffing (Erlang C)** is the M/M/c queue: from arrivals per hour and minutes per job, each staff level's chance of
+  waiting, average wait and share started on time.
+
 ### Aggregation
 
 - **Group Lists**: a 1-D parallel-list group and aggregate (one Key, Value frame output).
@@ -305,6 +322,10 @@ The governing principle: keep types separate (a Cast crosses element families, a
   - A per-value function from the expanded set (SUM / AVERAGE / COUNT / MIN / MAX / PRODUCT / MEDIAN / MODE / STDEV.S-P / VAR.S-P / PERCENTOF).
   - Grand totals and subtotals (row and column depth, top or bottom) that re-aggregate the source.
   - Value and field sort, a filter mask, and % running totals (`relativeTo`).
+
+- **Categorize** sorts a list's distinct values into categories on the card's own sorter and answers an Item ·
+  Category lookup to Join back onto rows; a sort is kept by value, so it holds as the list changes
+  (`../tree/specs/computation/categorize.md`).
 
 ## 2-D tables
 
@@ -326,6 +347,9 @@ Node kind `table`, with the gold accent the table socket shares (`NODE_KIND_SLOT
 - **Angle Dial**: degrees 0–359, snapping to its step (default 15).
 - **Date Range**: a start and end date, default today to a week out; picked out of order, the two swap.
 - **XYPad**: drag a 2-D handle to get X and Y in [0, 1].
+- **Controls**: a panel of filters (pills, dropdowns, a search box, From/To ranges) over a table's columns and of
+  choices passed on to other cards' settings, set up in Edit Controls; on a Dashboard, a Report or an HTML Page a pick
+  is a pick on the card ([[C100]] chartIsAValue; `../tree/specs/computation/controls.md`).
 - **Slicer**: a Frame in, and a button per distinct, sorted, non-blank value of the picked column (blank means the first column). Pressed buttons keep exactly the matching rows; an empty selection passes every row. On a lazy upstream it reads only the schema and the picked column and pushes the filter into the verb chain, so the whole Frame never collects.
 - **ColorPicker**: RGB / HSV sliders with gradient-painted tracks, or a Hex text field as a third mode.
   - An output-format dropdown picks hex or rgb, CSS-valid only (no `hsv()` / `hsl()`). The output socket sits on the swatch row below the dropdown.
@@ -355,6 +379,9 @@ Node kind `table`, with the gold accent the table socket shares (`NODE_KIND_SLOT
   - **Mermaid** (`MermaidNode`, a wide card) is the one figure that isn't recharts. Mermaid source text in (typed on the card or wired to `source`), a `MermaidValue` out the `chart` socket (a sibling brand to `ChartValue`, in `mermaidValue.ts`). `MermaidView.tsx` draws it with Pele (`pele/lazy`), imported only when a diagram is on screen.
   - **Record**: Frame rows as labeled boxes on a text-defined grid, with four views on one op selector: **Detail** (one row at a time, the pager stepping through the picked rows), **Gallery**, **Board** (lanes keyed by a `Group by` column) and **List**. Every view takes **Rows**, a number or a list (`1, 3, 5`, negatives from the end), blank for every row. The card draws its figure under a foldable Layout section, and the figure also appears wherever the chart output goes. Seed: `record-cards`.
   - **Cards** (`CardsNode`): the Table popup's derived cards as a masonry gallery, its own card so it can grow layouts and options of its own; a written Layout places each card's fields, and a Color column (`c=` in Options) tints each card. It shares Record's body on the core and Record's card. Seed: `cards-from-files`.
+  - **US Map**: a pin per row on a map of the states, placed by latitude and longitude columns, colored, sized and
+    named by columns, Lower 48 or All 50 (`../tree/specs/computation/chart-figures.md` § US Map). Geocode gives a place
+    name its coordinates.
   - The rest of the figure catalog: Boxplot, Candlestick, Surface (with Contour as its Flat view: one node, two leaves), Waterfall, Waffle, Calendar (heatmap), Vector Field, and the Proportion category (the Proportion node with Treemap and Waffle layouts on an `op` selector, plus Sankey).
 - **The standing rule:** rich visuals are node outputs flowing the `chart` socket, never Report markdown features; Reports stay plain text plus embeds. A LAMBDA wired into a Report renders as KaTeX through the same inline-reference path (`inlineRefDisplay.tsx`).
 - **Chart UI and options.** Twelve figures take an `options` string (`key=value;…`, matplotlib's names, [[C96]] chartOptionsAreMatplotlib), typed inline or built by the **Chart Builder** node. The keys, which figure reads which, the Chart card's pickers and the render paths are in the chart-figures spec.
@@ -548,6 +575,9 @@ The mechanics of Notes, Reports, Knap, mail merge, vault writes and export are `
   - A syntax error is `#SYNTAX!` on the document with `line:column`. The card and overlay preview show the same lines.
   - A body with nothing left for the engine after the rewrite (prose and embeds) stays synchronous.
   - Knap 0.4 rejects the `{{-` trim dashes its README lists.
+- **HTML Page**: your own HTML and CSS file from the data folder, shown full screen. Each `{{ name }}` becomes an input:
+  a number or text prints in place and a figure draws as a Dashboard box; Knap loops work; scripts don't run
+  (`../tree/specs/documents/reports-and-notes.md` § HTML pages).
 - **Report**: a markdown document edited in the overlay; the canvas card is only an anchor, and unlike a Note it has no frontmatter outputs. Two fixed inputs:
   - **Template** takes a wired Note (a vault template through Import Obsidian Note, or a canvas Note) as the text instead of the body.
     - Its root variables mint the sockets, persisted as `sideVars` so restored cables find them before the first compute. `data()` reconciles them through `dropInputCables` when the template changes.
