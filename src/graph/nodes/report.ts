@@ -24,6 +24,8 @@ export class ReportNode extends GraphNode {
     records: "The mail-merge rows, a frame or cube: one page per row, with record and index in scope, named by the page name.",
   };
   rawInputs: ReadonlySet<string> = new Set(["records"]);
+  /** Shows its values as they are: a wired amount keeps its unit, so `$697,500` never prints as `697500` ([[C25]] firstClassUnits). */
+  unitAware = true;
 
   body: string;        
   width: number;

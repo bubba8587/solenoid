@@ -26,6 +26,8 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 
 export class HtmlPageNode extends GraphNode {
   static socketDocs: Record<string, string> = {};
+  /** Shows its values as they are: a wired amount keeps its unit, so `$697,500` never prints as `697500` ([[C25]] firstClassUnits). */
+  unitAware = true;
 
   label: string;
   /** The page's HTML file, in the data folder (Settings ▸ Data). */

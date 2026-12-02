@@ -549,7 +549,7 @@ export function ValueDisplay({
     return dateFormatDisplay(unwrapUnitCells(cxResolved, ann), isDate, !!ann);
   };
   // A big list a standard box reads is its first rows (`listPreview.ts`): a list drawn inline takes the whole.
-  const listInline = shouldRenderListInline(full, !!ann);
+  const listInline = shouldRenderListInline(full);
   const value = shown(listInline ? fullList(rawValue) : rawValue);
 
   // An empty string has no line box and collapses the card below its min height, so an empty array shows the placeholder.

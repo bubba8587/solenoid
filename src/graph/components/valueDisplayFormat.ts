@@ -97,7 +97,8 @@ export function formatListCell(
 }
 
 function annotationCarriesNoUnit(ann: FormatAnnotation): boolean {
-  return ann.unit === "none" || (ann.unit === "custom" && !ann.customUnit);
+  // A format carried through a transform may name no unit at all: the value's own unit shows then too.
+  return !ann.unit || ann.unit === "none" || (ann.unit === "custom" && !ann.customUnit);
 }
 
 /** A card's own style pick (Convert's format dropdowns) for a value that carries a unit; a plain number keeps the card's `render`. */
@@ -212,6 +213,6 @@ export function dateFormatDisplay(value: DisplayValue, dateLike: boolean, hasAnn
   return value;
 }
 
-export function shouldRenderListInline(full: boolean | undefined, hasAnnotation: boolean): boolean {
-  return full === true || (full === undefined && hasAnnotation);
+export function shouldRenderListInline(full: boolean | undefined): boolean {
+  return full === true;
 }

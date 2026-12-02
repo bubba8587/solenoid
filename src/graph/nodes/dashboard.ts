@@ -11,6 +11,8 @@ export interface BoxStyle { label?: false; frame?: false; align?: "left" }
 
 export class DashboardNode extends GraphNode {
   static socketDocs: Record<string, string> = {};
+  /** Shows its values as they are: a wired amount keeps its unit, so `$697,500` never prints as `697500` ([[C25]] firstClassUnits). */
+  unitAware = true;
 
   /** Persisted, and read in the constructor, so a saved cable finds its socket before the first compute. */
   board: BoardLayout;

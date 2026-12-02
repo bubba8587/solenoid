@@ -90,19 +90,10 @@ describe("dateFormatDisplay", () => {
 
 describe("shouldRenderListInline (chip vs joined text)", () => {
   // The Display node passes full = !collapsed; normal nodes never pass full.
-  it("expanded Display shows the list inline (joined)", () => {
-    expect(shouldRenderListInline(true, false)).toBe(true);
-    expect(shouldRenderListInline(true, true)).toBe(true);
-  });
-
-  it("COLLAPSED Display always chips — even with an FC docked (the bug this fixes)", () => {
-    expect(shouldRenderListInline(false, false)).toBe(false);
-    expect(shouldRenderListInline(false, true)).toBe(false); // FC must not defeat collapse
-  });
-
-  it("a normal node chips a plain list but shows an annotated one inline", () => {
-    expect(shouldRenderListInline(undefined, false)).toBe(false); // no FC → chip
-    expect(shouldRenderListInline(undefined, true)).toBe(true);   // FC → inline (formatting visible)
+  it("only an expanded Display shows a list as its joined text; every other box chips it, formatted or not", () => {
+    expect(shouldRenderListInline(true)).toBe(true);
+    expect(shouldRenderListInline(false)).toBe(false);
+    expect(shouldRenderListInline(undefined)).toBe(false);
   });
 });
 

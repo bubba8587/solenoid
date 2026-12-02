@@ -130,9 +130,10 @@ export class IfNode extends GraphNode {
   width = 180;
   height = 200;
 
-  constructor(init?: { label?: string }) {
+  constructor(init?: { label?: string; literalKinds?: Record<string, KeyedKind> }) {
     super("If");
     this.label = init?.label ?? "IF";
+    if (init?.literalKinds) this.literalKinds = { ...init.literalKinds };
     this.addInput("cond", logicalComboIn("Condition"));
     this.addInput("then", trueAnyIn("Value if true"));
     this.addInput("else", trueAnyIn("Value if false"));
