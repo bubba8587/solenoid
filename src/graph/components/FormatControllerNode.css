@@ -46,7 +46,8 @@
 
 .solenoid-fc__select {
   flex: 1 1 0;
-  min-width: 64px;
+  /* A LazySelect's measured floor (`--lazy-min`) wins over the card's own, or the select grows when hover fills in its options. */
+  min-width: max(64px, var(--lazy-min, 0px));
   max-width: 92px;
   font-size: 11px;
   padding: 3px 18px 3px 5px;
@@ -54,7 +55,7 @@
 
 .solenoid-fc__select--wide {
   flex: 1 1 auto;
-  min-width: 90px;
+  min-width: max(90px, var(--lazy-min, 0px));
   max-width: none;
 }
 
