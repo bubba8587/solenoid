@@ -8,19 +8,31 @@ const BOX = (inner: string) =>
 const CUBE_SEAMS = "M120,120l87.206,-50.349m-87.206,50.349l-87.205,-50.346m87.205,50.346l-0.001,100.695";
 const CUBE_RING = "M214.148,65.644l-0.001,108.71l-94.148,54.356l-94.147,-54.354l0.001,-108.71l94.148,-54.356l94.147,54.354Z";
 
+const TYPE24 = (inner: string) =>
+  `<g transform="translate(6 6) scale(3.67)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+
 export const CUSTOM_ICONS: Record<string, string> = {
   "solenoid-frame": BOX(`<path d="M4.15 8.9V3.9H8.95M4.15 6.2H8.15" stroke-width="1.3"/>`),
   "solenoid-cube":
     `<g transform="translate(50 50) scale(0.36) translate(-120 -120)" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="${CUBE_SEAMS}"/><path d="${CUBE_RING}"/></g>`,
+  "solenoid-number":
+    `<g transform="translate(6 6) scale(3.67)" fill="currentColor" stroke="none">` +
+    `<path d="M6.36 20.25 6.88 16.63H3.77L4.16 13.81H7.28L7.81 10.19H4.69L5.09 7.37H8.2L8.73 3.75H11.56L11.04 7.37H14.27L14.79 3.75H17.64L17.11 7.37H20.23L19.84 10.19H16.71L16.2 13.81H19.31L18.91 16.63H15.78L15.27 20.25H12.43L12.94 16.63H9.72L9.21 20.25ZM10.13 13.81H13.36L13.86 10.19H10.63Z"/></g>`,
+  "solenoid-string":
+    `<g transform="translate(4 16) scale(2.83)" fill="currentColor" stroke="none">` +
+    `<path d="M2.88 19.61 8.73 4.11H12.07L17.91 19.61H14.65L13.6 16.58H7.19L6.14 19.61ZM8.02 14.08H12.75L10.38 7.25ZM22.68 19.89Q21.59 19.89 20.68 19.49Q19.77 19.08 19.23 18.34Q18.69 17.6 18.69 16.55Q18.69 15.18 19.65 14.35Q20.61 13.51 22.37 13.06Q24.13 12.6 26.51 12.4V12.1Q26.51 11.02 25.93 10.44Q25.35 9.86 24.2 9.86Q23.33 9.86 22.73 10.26Q22.13 10.66 21.95 11.41L19.45 10.57Q19.97 9.34 21.24 8.59Q22.51 7.84 24.28 7.84Q26.73 7.84 27.97 8.95Q29.22 10.07 29.22 12.58V15.18Q29.22 16.01 29.27 16.84Q29.32 17.66 29.42 18.37Q29.51 19.08 29.62 19.61H27L26.56 18.14Q25.98 19.02 25 19.46Q24.03 19.89 22.68 19.89ZM23.61 17.85Q24.42 17.85 25.08 17.58Q25.74 17.31 26.13 16.66Q26.51 16.01 26.51 14.88V14.26Q24.22 14.44 22.95 14.91Q21.68 15.38 21.68 16.39Q21.68 17.05 22.21 17.45Q22.74 17.85 23.61 17.85Z"/></g>`,
+  "solenoid-date": TYPE24(`<rect width="16" height="14.5" x="4" y="5.5" rx="2"/><path d="M4 10.5h16M9 4v3M15 4v3"/>`),
+  "solenoid-logical": TYPE24(`<rect width="16" height="16" x="4" y="4" rx="2"/><path d="m8.5 12 2.5 2.5 4.5-5"/>`),
+  "solenoid-complex": TYPE24(`<path d="M18.95 6.5A8 8 0 1 0 18.95 17.5"/><path d="M9.25 5.9v12.2"/>`),
 };
 
 const FAMILY_ICON: Record<Family, string> = {
-  number: "lucide-binary",
-  string: "lucide-text",
-  date: "lucide-calendar",
-  logical: "lucide-check-square",
-  complex: "lucide-radical",
+  number: "solenoid-number",
+  string: "solenoid-string",
+  date: "solenoid-date",
+  logical: "solenoid-logical",
+  complex: "solenoid-complex",
 };
 
 export function kindIcon(kind: PropertyKind): string {

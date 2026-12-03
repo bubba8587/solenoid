@@ -157,9 +157,13 @@ const PRESERVE_FNS: &[&str] = &[
     "ROUNDDOWN",
     "MROUND",
     "CEILING",
+    "CEILING.MATH",
     "FLOOR",
+    "FLOOR.MATH",
     "INT",
     "TRUNC",
+    "EVEN",
+    "ODD",
     "MOD",
     "GEOMEAN",
     "HARMEAN",
@@ -304,6 +308,13 @@ fn call_dim(name: &str, args: &[DimResult]) -> DimResult {
             }
         }
         return DimResult::Dim(acc);
+    }
+    if f == "QUOTIENT" {
+        return match (arg_or_dimless(args, 0), arg_or_dimless(args, 1)) {
+            (DimResult::Err(e), _) | (_, DimResult::Err(e)) => DimResult::Err(e),
+            (DimResult::Null, _) | (_, DimResult::Null) => DimResult::Null,
+            (DimResult::Dim(a), DimResult::Dim(b)) => DimResult::Dim(dim_div(&a, &b)),
+        };
     }
     if f == "SQRT" {
         return match arg_or_dimless(args, 0) {
@@ -713,7 +724,21 @@ fn aff(w: f64, list: bool) -> Aff {
 }
 
 const AFF_SELECT: &[&str] = &["MIN", "MAX", "MEDIAN", "AVERAGE", "AVG"];
-const AFF_FIRST: &[&str] = &["ABS", "ROUND", "ROUNDUP", "ROUNDDOWN", "MROUND", "CEILING", "FLOOR", "INT", "TRUNC"];
+const AFF_FIRST: &[&str] = &[
+    "ABS",
+    "ROUND",
+    "ROUNDUP",
+    "ROUNDDOWN",
+    "MROUND",
+    "CEILING",
+    "CEILING.MATH",
+    "FLOOR",
+    "FLOOR.MATH",
+    "INT",
+    "TRUNC",
+    "EVEN",
+    "ODD",
+];
 /// The spreads and the squared spreads: their arguments must agree, and they answer a difference.
 const AFF_SPREADS: &[&str] = &["STDEV", "STDEV.S", "STDEV.P", "AVEDEV", "VAR", "VAR.S", "VAR.P", "DEVSQ"];
 const PICK_SCALAR_FNS: &[&str] = &[

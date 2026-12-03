@@ -148,8 +148,14 @@ export function tickUnit(unit: string | undefined): string | undefined {
   return u.unit !== "none" && u.unit !== "custom" && unitById(u.unit).prefix ? unit : undefined;
 }
 
-/** `unit` is the display id the values share (the chart's `unit`), written on every tick. */
-export function valueTickFormat(values: Iterable<unknown>, ticks?: readonly number[], unit?: string): (n: number) => string {
+/** `unit` is the display id the values share (the chart's `unit`), written on every tick. `axisFormat` applies
+ *  sensible shared column formats (currently `"percent"`). */
+export function valueTickFormat(
+  values: Iterable<unknown>,
+  ticks?: readonly number[],
+  unit?: string,
+  axisFormat?: "percent",
+): (n: number) => string {
   let step = Infinity;
   if (ticks && ticks.length > 1) for (let i = 1; i < ticks.length; i++) step = Math.min(step, Math.abs(ticks[i] - ticks[i - 1]) || Infinity);
   else {
@@ -159,6 +165,9 @@ export function valueTickFormat(values: Iterable<unknown>, ticks?: readonly numb
     if (t.length > 1) step = t[1] - t[0];
   }
   const s = Number.isFinite(step) ? step : undefined;
+  if (!unit && axisFormat === "percent") {
+    return (n: number) => `${compactTick(n * 100, s !== undefined ? s * 100 : undefined)}%`;
+  }
   return (n: number) => tickWithUnit(compactTick(n, s), unit);
 }
 

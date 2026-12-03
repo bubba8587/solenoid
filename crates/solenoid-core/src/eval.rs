@@ -670,6 +670,16 @@ pub struct Eval<'a> {
     /// The address of the formula's root, whose `+` or `-` snaps a cancellation to zero as Excel's last operation does
     /// (`snapped_sum`); 0 where nothing snaps (a formula wholly in parentheses). `call_lambda` points it at a body.
     root: Cell<usize>,
+    /// Reusable parameter environments for repeated `call_lambda` invocations ([[engineering#Performance]]).
+    lam_envs: RefCell<Vec<CachedLamEnv>>,
+}
+
+struct CachedLamEnv {
+    base_env: Rc<Env>,
+    body: Rc<Ast>,
+    params_ptr: usize,
+    captured: bool,
+    env: Rc<Env>,
 }
 
 /// A column's MIN or MAX: the function, the column, its answer where a number stands in for it.
@@ -938,11 +948,55 @@ impl Eval<'_> {
         self.lambda_body(lam, body, args)
     }
 
-    fn lambda_body(&self, lam: &LambdaV, body: &Ast, args: &[V]) -> V {
-        if let Some(captured) = &lam.captured {
+    fn lambda_body(&self, lam: &LambdaV, body: &Rc<Ast>, args: &[V]) -> V {
+        let params_ptr = lam.params.as_ptr() as usize;
+        let is_captured = lam.captured.is_some();
+        let cached = {
+            let mut pool = self.lam_envs.borrow_mut();
+            pool.iter()
+                .position(|c| {
+                    Rc::ptr_eq(&c.base_env, &lam.env)
+                        && Rc::ptr_eq(&c.body, body)
+                        && c.params_ptr == params_ptr
+                        && c.captured == is_captured
+                })
+                .map(|idx| pool.swap_remove(idx))
+        };
+        let mut env_rc = if let Some(mut c) = cached {
+            if let Some(inner) = Rc::get_mut(&mut c.env) {
+                for (i, p) in lam.params.iter().enumerate() {
+                    let v = args.get(i).cloned().unwrap_or(V::Undef);
+                    if let Some(slot) = inner.get_mut(p) {
+                        *slot = v;
+                    } else {
+                        inner.insert(p.clone(), v);
+                    }
+                }
+                if let Some(captured) = &lam.captured {
+                    for cap in captured {
+                        let column = match (self.row, self.slices) {
+                            (Some(r), _) => r.column(cap).map(|col| r.whole_of(col)),
+                            (None, Some(slice)) => Some(slice(cap)).filter(|v| !matches!(v, V::Err(_))),
+                            (None, None) => None,
+                        };
+                        let v = match column {
+                            Some(whole) => whole,
+                            None => lam.env.get(cap).cloned().unwrap_or(V::Undef),
+                        };
+                        if let Some(slot) = inner.get_mut(cap) {
+                            *slot = v;
+                        } else {
+                            inner.insert(cap.clone(), v);
+                        }
+                    }
+                }
+            }
+            c.env
+        } else if let Some(captured) = &lam.captured {
             // `compilePositional` over the parameters, then the captures; a column outranks a capture ([[C22]] rowFormulaRefs),
             // in a computed column and in a calculated field's slice alike.
             let mut inner: Env = FxHashMap::default();
+            inner.reserve(lam.params.len() + captured.len());
             for (i, p) in lam.params.iter().enumerate() {
                 inner.insert(p.clone(), args.get(i).cloned().unwrap_or(V::Undef));
             }
@@ -958,13 +1012,43 @@ impl Eval<'_> {
                 };
                 inner.insert(c.clone(), v);
             }
-            return self.run(body, &Rc::new(inner));
+            Rc::new(inner)
+        } else {
+            let mut inner: Env = (*lam.env).clone();
+            for (i, p) in lam.params.iter().enumerate() {
+                inner.insert(p.clone(), args.get(i).cloned().unwrap_or(V::Undef));
+            }
+            Rc::new(inner)
+        };
+        let res = if is_captured { self.run(body, &env_rc) } else { self.eval(body, &env_rc) };
+        if Rc::strong_count(&env_rc) == 1 {
+            // Drop values held in parameter slots so big lists aren't pinned after the call, while keeping the map's keys & capacity.
+            if let Some(inner) = Rc::get_mut(&mut env_rc) {
+                for p in &lam.params {
+                    if let Some(slot) = inner.get_mut(p) {
+                        *slot = V::Undef;
+                    }
+                }
+                if let Some(captured) = &lam.captured {
+                    for c in captured {
+                        if let Some(slot) = inner.get_mut(c) {
+                            *slot = V::Undef;
+                        }
+                    }
+                }
+            }
+            let mut pool = self.lam_envs.borrow_mut();
+            if pool.len() < 8 {
+                pool.push(CachedLamEnv {
+                    base_env: lam.env.clone(),
+                    body: body.clone(),
+                    params_ptr,
+                    captured: is_captured,
+                    env: env_rc,
+                });
+            }
         }
-        let mut inner: Env = (*lam.env).clone();
-        for (i, p) in lam.params.iter().enumerate() {
-            inner.insert(p.clone(), args.get(i).cloned().unwrap_or(V::Undef));
-        }
-        self.eval(body, &Rc::new(inner))
+        res
     }
 
     fn call(&self, raw: &str, args: &[Ast], env: &Rc<Env>) -> V {
@@ -2386,22 +2470,23 @@ fn column_hoisting<C>(
             }
         }
         ColumnSpec::Lambda(lam) => {
+            let mut argv: Vec<V> = Vec::with_capacity(binds.len());
             for i in 0..inp.rows {
                 ctx.cursor.set(i);
                 row_at(i);
-                let argv: Vec<V> = binds
-                    .iter()
-                    .map(|b| match b {
+                argv.clear();
+                let mut err: Option<V> = None;
+                for b in &binds {
+                    let v = match b {
                         Bind::Col(c) => c.cell(i),
                         Bind::Side(v) => v.clone(),
-                    })
-                    .collect();
-                // A parameter's error cell answers the row before the body runs.
-                let err = binds
-                    .iter()
-                    .zip(&argv)
-                    .find(|(b, v)| matches!(b, Bind::Col(_)) && v.is_sol_error())
-                    .map(|(_, v)| v.clone());
+                    };
+                    // A parameter's error cell answers the row before the body runs.
+                    if err.is_none() && matches!(b, Bind::Col(_)) && v.is_sol_error() {
+                        err = Some(v.clone());
+                    }
+                    argv.push(v);
+                }
                 let v = match err {
                     Some(e) => e,
                     None => ev.call_lambda(lam, &argv),

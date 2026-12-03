@@ -22,7 +22,7 @@ function typeAccent(kind: PropertyKind, resolveToken: (token: string) => string 
   return resolveToken(token);
 }
 
-export function PropertyChip({ kind, label, initial, onChange, columnTypes, onColumnTypes, columnNameOptions, nestedTables, onNestedTables, resolveToken = tokenHex }: {
+export function PropertyChip({ kind, label, initial, onChange, columnTypes, onColumnTypes, columnUnits, onColumnUnits, columnNameOptions, nestedTables, onNestedTables, resolveToken = tokenHex }: {
   kind: PropertyKind;
   label: string;
   initial: unknown;
@@ -30,6 +30,9 @@ export function PropertyChip({ kind, label, initial, onChange, columnTypes, onCo
   columnTypes?: ColumnTypes;
   /** `replace` sets the property's whole map, so a cube column switched back to none loses its pick. */
   onColumnTypes?: (types: ColumnTypes, replace?: boolean) => void;
+  /** Per-column unit picks for Frame properties ([[C25]] firstClassUnits). */
+  columnUnits?: Record<string, string>;
+  onColumnUnits?: (units: Record<string, string>) => void;
   /** The frame editor's header suggestions ([[obsidian-plugin]]). */
   columnNameOptions?: () => ColumnNameOption[];
   /** A cube's nested tables' types, this note's own; without the callback they are shown but not kept. */
@@ -40,6 +43,7 @@ export function PropertyChip({ kind, label, initial, onChange, columnTypes, onCo
   const [yaml, setYaml] = useState<unknown>(initial);
   const latest = useRef<unknown>(initial);
   const [picked, setPicked] = useState<ColumnTypes>(columnTypes ?? {});
+  const [pickedUnits, setPickedUnits] = useState<Record<string, string>>(columnUnits ?? {});
   // The cube popup keeps the binding it opened with, so its reads go through a ref.
   const pickedRef = useRef<ColumnTypes>(picked);
   pickedRef.current = picked;
@@ -96,7 +100,9 @@ export function PropertyChip({ kind, label, initial, onChange, columnTypes, onCo
   }
 
   if (kind.shape === "frame") {
-    const source = frameSourceFromYaml(items, picked);
+    const source = frameSourceFromYaml(items, picked).map((col) =>
+      col.type === "number" && pickedUnits[col.name] ? { ...col, unit: pickedUnits[col.name] } : col,
+    );
     const editorSource = source.length ? source : [{ name: "", type: "string" as const, cells: [""] }];
     return (
       <FrameChip
@@ -107,11 +113,17 @@ export function PropertyChip({ kind, label, initial, onChange, columnTypes, onCo
         source={editorSource}
         onSaveSource={(columns) => {
           const types = columnTypesOf(columns);
+          const units: Record<string, string> = {};
+          for (const col of columns) {
+            if (col.type === "number" && col.unit && col.unit !== "none") units[col.name] = col.unit;
+          }
           setPicked((prev) => ({ ...prev, ...types }));
+          setPickedUnits(units);
           onColumnTypes?.(types);
+          onColumnUnits?.(units);
           commit(frameSourceToYaml(columns, yaml));
         }}
-        popupOverrides={{ unitTaggable: false, noFormulaColumns: true, columnNameOptions }}
+        popupOverrides={{ unitTaggable: true, noFormulaColumns: true, columnNameOptions }}
       />
     );
   }

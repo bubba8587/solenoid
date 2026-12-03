@@ -1,12 +1,13 @@
 // [[C67]]
 import {
-  coerceFrameCell, cubeFromColumns, recordsToCube,
+  coerceFrameCell, cubeFromColumns, isFrameValue, recordsToCube,
   type CubeValue, type CubeCell, type FrameColType,
 } from "./frame";
 import { parseNoteFrontmatter, type FrontmatterScalar, type FrontmatterRow } from "./noteFrontmatter";
 import { noteDateText } from "./nodes/dateSerial";
 import { type TypeHint, type TypeMap, type ScalarKind } from "./vaultTypes";
-import type { PluginColumnTypes, PluginNestedTables, ColumnPicks } from "./pluginColumnTypes";
+import type { PluginColumnTypes, PluginColumnUnits, PluginNestedTables, ColumnPicks } from "./pluginColumnTypes";
+import { stampPluginFrameUnits } from "./unitColumn";
 import type { NestedTables } from "./cubeTypes";
 import { fencedLines } from "./managedBlock";
 import { readTasks, tasksCube, readTables, tablesFrame, readInlineFields } from "./noteBody";
@@ -23,6 +24,7 @@ export interface VaultTypeSources {
   mdbaseFor: (path: string) => TypeMap;
   obsidian: TypeMap;
   columns?: PluginColumnTypes;
+  columnUnits?: PluginColumnUnits;
   /** Per note, the types of tables nested in its cube properties. */
   nested?: PluginNestedTables;
 }
@@ -269,7 +271,7 @@ export function notesToCube(notes: readonly VaultNote[], sources: VaultTypeSourc
 
   for (const key of fmKeys) {
     const hint = resolveHint(key, parsed, sources);
-    columns.push(buildColumn(key, hint, parsed, sources.columns?.[key], sources.nested));
+    columns.push(buildColumn(key, hint, parsed, sources.columns?.[key], sources.nested, sources.columnUnits?.[key]));
   }
 
   return cubeFromColumns(columns);
@@ -289,9 +291,20 @@ function resolveHint(key: string, parsed: ParsedNote[], sources: VaultTypeSource
   return sources.obsidian[key] ?? null;
 }
 
-function buildColumn(key: string, hint: TypeHint | null, parsed: ParsedNote[], picks?: ColumnPicks, nested?: PluginNestedTables): { name: string; cells: CubeCell[]; type?: FrameColType } {
+function buildColumn(
+  key: string,
+  hint: TypeHint | null,
+  parsed: ParsedNote[],
+  picks?: ColumnPicks,
+  nested?: PluginNestedTables,
+  unitPicks?: Readonly<Record<string, string>>,
+): { name: string; cells: CubeCell[]; type?: FrameColType } {
   const shape: TypeHint = hint ?? guessShape(key, parsed);
-  const cells: CubeCell[] = parsed.map((p) => { const f = p.fields.get(key); return cellFor(f?.value, shape, picks, f?.guessed, nested?.[p.path]?.[key]); });
+  const cells: CubeCell[] = parsed.map((p) => {
+    const f = p.fields.get(key);
+    const cell = cellFor(f?.value, shape, picks, f?.guessed, nested?.[p.path]?.[key]);
+    return unitPicks && isFrameValue(cell) ? stampPluginFrameUnits(cell, unitPicks) : cell;
+  });
   const kind = shape.kind === "list" || shape.kind === "matrix" ? shape.elem : shape.kind;
   const type: FrameColType | undefined =
     kind === "frame" ? undefined

@@ -32,10 +32,10 @@ export function setDeploymentConfig(next: DeploymentConfig): void {
   config = next;
 }
 
-/** Reads `solenoid.config.json` from beside the page; a missing or malformed file leaves the config empty. */
+/** Reads `/solenoid.config.json` from the deployment root; a missing or malformed file leaves the config empty. */
 export async function loadDeploymentConfig(fetcher: typeof fetch = fetch): Promise<void> {
   try {
-    const res = await fetcher("solenoid.config.json", { cache: "no-cache" });
+    const res = await fetcher("/solenoid.config.json", { cache: "no-cache" });
     if (!res.ok) return;
     setDeploymentConfig(parseDeploymentConfig(await res.json()));
   } catch {

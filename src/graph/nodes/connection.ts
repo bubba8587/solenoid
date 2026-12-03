@@ -10,7 +10,7 @@ import { fxLatestUrl, parseFxRate, fxRangeUrl, parseFxSeries, fxSeriesFrame, typ
 import { notesToCube, type VaultNote, type VaultTypeSources } from "../vaultCube";
 import { parseMdbaseCollection, mdbaseTypeFor, type MdbaseCollection } from "../mdbaseTypes";
 import { parseObsidianTypes } from "../obsidianTypes";
-import { parsePluginColumnTypes, parsePluginNestedTables, type PluginColumnTypes, type PluginNestedTables } from "../pluginColumnTypes";
+import { parsePluginColumnTypes, parsePluginColumnUnits, parsePluginNestedTables, type PluginColumnTypes, type PluginColumnUnits, type PluginNestedTables } from "../pluginColumnTypes";
 import { PLUGIN_DATA_PATH } from "../pluginDataPath";
 import { parseDailyNotesConfig } from "../dailyNotesConfig";
 import { type TypeMap } from "../vaultTypes";
@@ -1118,8 +1118,8 @@ export class VaultFolderNode extends GraphNode {
 
       const collections = await this.discoverMdbase(readRoot, files);
       const obsidian = await this.readObsidianTypes(vault);
-      const { columns, nested } = await this.readColumnPicks(vault);
-      const sources: VaultTypeSources = { mdbaseFor: (p) => mdbaseHintFor(collections, folder, p), obsidian, columns, nested };
+      const { columns, columnUnits, nested } = await this.readColumnPicks(vault);
+      const sources: VaultTypeSources = { mdbaseFor: (p) => mdbaseHintFor(collections, folder, p), obsidian, columns, columnUnits, nested };
       const nameFormat = this.nameFormat.trim() || (await this.defaultNameFormat(vault, folder));
       const cube = notesToCube(notes, sources, {
         nameFormat, includeBody: this.includeBody, includeTasks: this.includeTasks, includeTables: this.includeTables, includeFields: this.includeFields,
@@ -1180,12 +1180,12 @@ export class VaultFolderNode extends GraphNode {
     return out;
   }
 
-  private async readColumnPicks(vault: string): Promise<{ columns: PluginColumnTypes; nested: PluginNestedTables }> {
+  private async readColumnPicks(vault: string): Promise<{ columns: PluginColumnTypes; columnUnits: PluginColumnUnits; nested: PluginNestedTables }> {
     try {
       const text = await readVaultFile(vault, PLUGIN_DATA_PATH);
-      return { columns: parsePluginColumnTypes(text), nested: parsePluginNestedTables(text) };
+      return { columns: parsePluginColumnTypes(text), columnUnits: parsePluginColumnUnits(text), nested: parsePluginNestedTables(text) };
     } catch {
-      return { columns: {}, nested: {} };
+      return { columns: {}, columnUnits: {}, nested: {} };
     }
   }
 

@@ -1237,6 +1237,7 @@ fn chart(c: &mut Call) -> Answer {
     let mut v = V::Null;
     let mut refused_names: Option<V> = None;
     let mut value_unit: Option<String> = None;
+    let mut value_axis_format: Option<&'static str> = None;
     // A date has no height: plotted by position it would draw its serial ([[C137]] datesNeverSerials), refused until a chart draws a date axis for values ([[chart-figure-catalog#Chart]] chartDatesHeld).
     let lone_dates = match &raw {
         Cv::V(v @ (V::List(_) | V::Date(_))) => crate::date_values::holds_date(v),
@@ -1302,6 +1303,7 @@ fn chart(c: &mut Call) -> Answer {
     } else if matches!(&raw, Cv::Frame(f) if !f.columns.is_empty()) {
         let Cv::Frame(f) = &raw else { unreachable!() };
         value_unit = shared_unit(&f.columns);
+        value_axis_format = if value_unit.is_none() { shared_axis_format(&f.columns) } else { None };
         match opts.get("facet").and_then(Json::as_str).map(str::to_string) {
             Some(by) if FACET_OPS.contains(&op.as_str()) => match facet_panels(&op, &f.columns, &by, &opts) {
                 Ok((facet, first)) => {
@@ -1329,6 +1331,7 @@ fn chart(c: &mut Call) -> Answer {
         c.show("cachedError", e.clone());
         c.show("cachedRefs", refs_shown);
         c.show("cachedUnit", V::Null);
+        c.show("cachedAxisFormat", V::Null);
         c.show("chartOptions", whole(Json::Object(opts)));
         return Ok(vec![("chart".into(), Cv::from(e))]);
     }
@@ -1351,6 +1354,10 @@ fn chart(c: &mut Call) -> Answer {
     if let Some(u) = value_unit {
         chart.insert("unit".into(), Json::String(u));
     }
+    c.show("cachedAxisFormat", value_axis_format.map_or(V::Null, V::str));
+    if let Some(af) = value_axis_format {
+        chart.insert("axisFormat".into(), Json::String(af.to_string()));
+    }
     c.show("cachedLabels", labels_v.unwrap_or(V::Null));
     c.show("cachedSeries", series.map_or(Cv::NULL, whole));
     c.show("cachedPayload", payload_j.map_or(Cv::NULL, whole));
@@ -1372,6 +1379,19 @@ fn shared_unit(cols: &[Column]) -> Option<String> {
         }
     }
     shared
+}
+
+/// The sensible axis display format every number column of a chart's table shares (currently percent only).
+fn shared_axis_format(cols: &[Column]) -> Option<&'static str> {
+    let mut saw = false;
+    for col in cols.iter().filter(|c| c.ty == FrameColType::Number) {
+        let style = col.format.as_ref().and_then(|f| f.get("style")).and_then(Json::as_str);
+        if style != Some("percent") {
+            return None;
+        }
+        saw = true;
+    }
+    saw.then_some("percent")
 }
 
 // ─── Mermaid ────────────────────────────────────────────────────────────────────

@@ -17,9 +17,14 @@ describe("solenoid.config.json", () => {
     expect(parseDeploymentConfig({ trustedSources: "portal.company.com" })).toEqual({ trustedSources: [] });
   });
 
-  it("loads from beside the page, and a missing or non-JSON file leaves it empty", async () => {
-    const answer = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+  it("loads from the deployment root, and a missing or non-JSON file leaves it empty", async () => {
+    const seen: string[] = [];
+    const answer = (body: unknown, ok = true) => (async (url: string) => {
+      seen.push(url);
+      return { ok, json: async () => body };
+    }) as unknown as typeof fetch;
     await loadDeploymentConfig(answer({ trustedSources: ["portal.company.com"] }));
+    expect(seen).toEqual(["/solenoid.config.json"]);
     expect(deploymentConfig().trustedSources).toEqual(["portal.company.com"]);
     setDeploymentConfig({ trustedSources: [] });
     await loadDeploymentConfig(answer({}, false));

@@ -5,6 +5,7 @@ import { Reveal, useRevealAnim } from "./LandingScenes";
 import "./LandingPage.css";
 import "./SitePages.css";
 import { SITE_PAGES } from "./siteMeta";
+import pkg from "../../../package.json";
 
 
 export default function DownloadPage() {
@@ -48,7 +49,8 @@ export default function DownloadPage() {
                   vaults.
                 </p>
                 <div className="sol-landing__actions">
-                  <DownloadLink primary />
+                  <DownloadLink primary label={`Windows (v${pkg.version})`} />
+                  <DownloadLink label={`Linux (v${pkg.version})`} />
                 </div>
               </Reveal>
             </div>

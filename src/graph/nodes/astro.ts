@@ -22,7 +22,7 @@ export class SolarPositionNode extends GraphNode {
     super("SolarPosition");
     this.label = init?.label ?? "Sun Position";
     // Element-wise: a list of times answers a position each (the sun's path through a day).
-    this.addInput("when", dateComboIn("Date & time (UTC)"));
+    this.addInput("when", dateComboIn("Date & time"));
     this.addInput("lat", numIn("Latitude °"));
     this.addInput("lon", numIn("Longitude °"));
     this.addOutput("elevation", numListOut("Elevation"));
@@ -51,8 +51,8 @@ export class SunriseSunsetNode extends GraphNode {
     this.addInput("when", dateIn("Date"));
     this.addInput("lat", numIn("Latitude °"));
     this.addInput("lon", numIn("Longitude °"));
-    this.addOutput("sunrise", dateOut("Sunrise (UTC)"));
-    this.addOutput("sunset", dateOut("Sunset (UTC)"));
+    this.addOutput("sunrise", dateOut("Sunrise"));
+    this.addOutput("sunset", dateOut("Sunset"));
     this.addOutput("daylength", numOut("Day length"));
   }
 

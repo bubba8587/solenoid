@@ -9,10 +9,10 @@ import { collapseStore } from "../../src/graph/collapseStore";
 import { socketFlipStore } from "../../src/graph/socketFlipStore";
 import type { SavedNode } from "../../src/graph/persistence";
 
-// Every field the main save keeps per node, bar the ones a composite holds elsewhere or not yet.
+// Every field the main save keeps per node is carried by the composite snapshot too.
 type Keys<T> = { [K in keyof T]-?: K }[keyof T];
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const fieldsMatch: Same<Exclude<Keys<SavedNode>, "name">, Keys<CompositeSavedNode>> = true;
+const fieldsMatch: Same<Keys<SavedNode>, Keys<CompositeSavedNode>> = true;
 
 async function reload(init: Record<string, unknown>): Promise<CompositeNode> {
   const c = new CompositeNode(structuredClone(init) as ConstructorParameters<typeof CompositeNode>[0]);

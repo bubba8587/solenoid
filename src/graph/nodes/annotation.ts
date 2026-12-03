@@ -22,7 +22,8 @@ import { getOwningEditor, getOwningView } from "../activeGraph";
 import { dropStrandedFrontmatterCables } from "../noteFrontmatterSync";
 import { isFrameValue, recordsToCube, coerceFrameCell, guessNoteColumnType, type FrameValue, type FrameColumn, type CubeValue } from "../frame";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
-import type { ColumnPicks, PluginColumnTypes } from "../pluginColumnTypes";
+import type { ColumnPicks, PluginColumnTypes, PluginColumnUnits } from "../pluginColumnTypes";
+import { stampPluginFrameUnits } from "../unitColumn";
 import type { NestedTables } from "../cubeTypes";
 import type { ImageValue } from "../imageValue";
 import { requestNetwork } from "../connectionStore";
@@ -144,6 +145,7 @@ export class NoteNode extends GraphNode {
   collapsed: boolean;
   fieldTypes: Record<string, FrontmatterFieldType>;
   columnPicks: PluginColumnTypes = {};
+  columnUnitPicks: PluginColumnUnits = {};
   /** This note's nested-table picks, per property ([[frame-model#The Cube value]]). */
   nestedPicks: Readonly<Record<string, NestedTables>> = {};
 
@@ -204,7 +206,9 @@ export class NoteNode extends GraphNode {
         else this.fieldTypes[f.key] = pin;
       }
       const type = pin ?? guessed;
-      wanted.set(f.key, { value: coerceValue(rendered ? rendered.value : f.value, type, f.dateColumns, this.columnPicks[f.key], guessed, this.nestedPicks[f.key]), type });
+      const rawVal = coerceValue(rendered ? rendered.value : f.value, type, f.dateColumns, this.columnPicks[f.key], guessed, this.nestedPicks[f.key]);
+      const units = this.columnUnitPicks[f.key];
+      wanted.set(f.key, { value: units && isFrameValue(rawVal) ? stampPluginFrameUnits(rawVal, units) : rawVal, type });
     }
     for (const k of [...this._knapRendered.keys()]) if (!this._knapRaw.has(k)) this._knapRendered.delete(k);
     for (const k of Object.keys(this.fieldTypes)) if (!wanted.has(k)) delete this.fieldTypes[k];

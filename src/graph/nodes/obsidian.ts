@@ -577,13 +577,14 @@ export class ImportObsidianNode extends NoteNode {
 
   async loadColumnPicks(vault: string): Promise<void> {
     const { readVaultFile } = await import("../fileBridge");
-    const { parsePluginColumnTypes, parsePluginNestedTables } = await import("../pluginColumnTypes");
+    const { parsePluginColumnTypes, parsePluginColumnUnits, parsePluginNestedTables } = await import("../pluginColumnTypes");
     const { PLUGIN_DATA_PATH } = await import("../pluginDataPath");
     try {
       const text = await readVaultFile(vault, PLUGIN_DATA_PATH);
       this.columnPicks = parsePluginColumnTypes(text);
+      this.columnUnitPicks = parsePluginColumnUnits(text);
       this.nestedPicks = parsePluginNestedTables(text)[this.fileName] ?? {};
-    } catch { this.columnPicks = {}; this.nestedPicks = {}; }
+    } catch { this.columnPicks = {}; this.columnUnitPicks = {}; this.nestedPicks = {}; }
   }
 
   private _wiredPath = "";
@@ -672,9 +673,9 @@ export class ImportObsidianNode extends NoteNode {
   /** An unchanged note still re-reads its column picks, which the plugin edits without touching the note. */
   private async applyFile(vault: string, rel: string, content: string): Promise<void> {
     if (content === this.body && rel === this.fileName) {
-      const before = JSON.stringify([this.columnPicks, this.nestedPicks]);
+      const before = JSON.stringify([this.columnPicks, this.columnUnitPicks, this.nestedPicks]);
       await this.loadColumnPicks(vault);
-      if (JSON.stringify([this.columnPicks, this.nestedPicks]) === before) return;
+      if (JSON.stringify([this.columnPicks, this.columnUnitPicks, this.nestedPicks]) === before) return;
     } else {
       this.body = content;
       this.adoptFile(rel);

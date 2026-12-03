@@ -34,11 +34,39 @@ export function columnUnitFromSpec(spec: string): ColumnUnit | null {
   return { dim: u.dim, display: token };
 }
 
-export function columnUnitLabel(cu: ColumnUnit): string {
-  if (cu.display) {
-    const u = fcUnitToUnit(cu.display);
-    if (u) return cu.display;
+export function columnUnitFromAnnotation(unit: string | undefined, customUnit?: string): ColumnUnit | null {
+  if (!unit || unit === "none") return null;
+  if (unit === "custom") {
+    const raw = (customUnit ?? "").trim();
+    if (!raw) return null;
+    return { dim: { [`custom:${raw.toLowerCase()}`]: 1 }, display: raw };
   }
+  return columnUnitFromSpec(unit);
+}
+
+/** Stamps unit tags saved by the Solenoid Properties plugin onto unitless number columns of a Frame. */
+export function stampPluginFrameUnits<T extends { columns: readonly { name: string; type: string; unit?: ColumnUnit }[] }>(
+  frame: T,
+  units: Readonly<Record<string, string>> | undefined,
+): T {
+  if (!units || Object.keys(units).length === 0) return frame;
+  let changed = false;
+  const columns = frame.columns.map((c) => {
+    if (c.type !== "number" || c.unit) return c;
+    const raw = units[c.name];
+    if (!raw) return c;
+    const cu = raw.startsWith("custom:")
+      ? columnUnitFromAnnotation("custom", raw.slice(7))
+      : columnUnitFromAnnotation(raw);
+    if (!cu) return c;
+    changed = true;
+    return { ...c, unit: cu };
+  });
+  return changed ? { ...frame, columns } : frame;
+}
+
+export function columnUnitLabel(cu: ColumnUnit): string {
+  if (cu.display) return cu.display;
   return formatDim(cu.dim);
 }
 

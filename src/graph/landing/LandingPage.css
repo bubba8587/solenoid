@@ -679,6 +679,75 @@
   }
 }
 
+.sol-landing__hero-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.sol-landing__hero-points strong {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.sol-landing__sockets-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  gap: 24px;
+  align-items: start;
+}
+
+.sol-landing__demo-mobile {
+  display: none;
+}
+
+.sol-landing__demo-still {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  text-decoration: none;
+  background: var(--surface);
+}
+
+.sol-landing__demo-still .sol-thumb {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.sol-landing__demo-still-cta {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .sol-landing__cta--download {
+    display: none;
+  }
+
+  .sol-landing__demo-desktop {
+    display: none;
+  }
+
+  .sol-landing__demo-mobile {
+    display: block;
+  }
+
+  .sol-landing__sockets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sol-landing--anim .sol-reveal {
     opacity: 1;

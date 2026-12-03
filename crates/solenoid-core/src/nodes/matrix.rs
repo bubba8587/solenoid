@@ -448,7 +448,7 @@ fn resolve_typed(c: &Call, fallback: &str, vars: &[&str]) -> Result<Body, SolErr
         return Err(sol_error(
             ErrorCode::Name,
             format!(
-                "Unknown name {} — this formula sees only ({}). To use an outside value, put the formula in a LAMBDA node (extra names become inputs) and wire it into the Lambda socket",
+                "Unknown name {}: this formula sees only ({}). To use an outside value, put the formula in a LAMBDA node (extra names become inputs) and wire it into the Lambda socket",
                 unknown.join(", "),
                 vars.join(", ")
             ),

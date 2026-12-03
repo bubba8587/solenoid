@@ -244,6 +244,43 @@ describe("validateGraph — semantics", () => {
     expect(issue?.node).toBe("C");
   });
 
+  it("does not warn about cycles inside a simulation-mode composite, while still warning in single mode", () => {
+    const make = (runMode: string): SavedGraph => ({
+      v: 2,
+      nodes: [
+        {
+          id: "C", type: "CompositeNode", name: "C", x: 0, y: 0,
+          init: {
+            runMode,
+            internal: {
+              nodes: [
+                { id: "a", type: "ArithmeticNode", name: "A", init: {} },
+                { id: "b", type: "ArithmeticNode", name: "B", init: {} },
+              ],
+              connections: [
+                { source: "a", sourceOutput: "result", target: "b", targetInput: "a" },
+                { source: "b", sourceOutput: "result", target: "a", targetInput: "a" },
+              ],
+            },
+          },
+        },
+      ],
+      connections: [],
+    });
+    expect(validateGraph(make("simulation")).some((i) => i.message.includes("#CIRC!"))).toBe(false);
+    expect(validateGraph(make("single")).some((i) => i.message.includes("#CIRC!"))).toBe(true);
+  });
+
+  it("infers missing valueKeys for addable-row cards inside a composite's internal graph", () => {
+    const { issues, graph } = validateText([
+      `C: CompositeNode internal={"nodes":[{"id":"f","type":"FilterFrameNode","init":{"condConfig":{"0":{"op":"eq"}}},"stringLiterals":{"column0":"k","value0":"ok"}}],"connections":[]}`,
+      `---`, `{}`,
+    ].join("\n"));
+    expect(issues).toEqual([]);
+    const inner = (graph!.nodes[0].init as { internal: { nodes: SavedGraph["nodes"] } }).internal.nodes[0];
+    expect((inner.init as { valueKeys?: string[] }).valueKeys).toEqual(["frame", "column0", "value0"]);
+  });
+
   it("flags sidecar references to unknown nodes", () => {
     const { issues } = validateText(
       `A: ValueInputNode value="1"\n---\n{ "positions": { "Ax": { "x": 0, "y": 0 } }, "pins": [{ "nodeId": "Bx", "outputKey": "value" }] }`,

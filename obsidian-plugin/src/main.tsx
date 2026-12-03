@@ -57,6 +57,7 @@ interface PluginData {
   palette?: string;
   accent?: string;
   columnTypes?: Record<string, ColumnTypes>;
+  columnUnits?: Record<string, Record<string, string>>;
   /** Note path, then property: the column types of the tables nested in that note's cube. */
   nestedTables?: PluginNestedTables;
   look?: boolean;
@@ -65,6 +66,20 @@ interface PluginData {
   /** Off only when the user turns it off ([[obsidian-plugin#What's new]]). */
   showWhatsNew?: boolean;
   seenWhatsNew?: SeenWhatsNew;
+}
+
+function readColumnUnits(raw: unknown): Record<string, Record<string, string>> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, Record<string, string>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+    const cols: Record<string, string> = {};
+    for (const [col, u] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof u === "string" && u.trim() && u.trim() !== "none") cols[col] = u.trim();
+    }
+    if (Object.keys(cols).length) out[k] = cols;
+  }
+  return out;
 }
 
 const WHATS_NEW_VIEW = "solenoid-whats-new";
@@ -101,6 +116,7 @@ export default class SolenoidPropertiesPlugin extends Plugin {
       palette: stored.palette,
       accent: isAccentSlot(stored.accent) ? stored.accent : DEFAULT_ACCENT,
       columnTypes: readColumnTypes(stored.columnTypes),
+      columnUnits: readColumnUnits(stored.columnUnits),
       nestedTables: readPluginNestedTables(stored.nestedTables),
       look: stored.look === true,
       suggestColumns: stored.suggestColumns !== false,
@@ -277,6 +293,14 @@ export default class SolenoidPropertiesPlugin extends Plugin {
     this.app.workspace.trigger(COLUMN_TYPES_EVENT, key);
   }
 
+  private async setColumnUnits(key: string, units: Record<string, string>): Promise<void> {
+    const next = { ...this.data.columnUnits };
+    if (Object.keys(units).length) next[key] = units;
+    else delete next[key];
+    this.data.columnUnits = next;
+    await this.saveData(this.data);
+  }
+
   mount(el: HTMLElement, className: string, node: ReactNode): ShadowRoot {
     this.sweep();
     const { host, root: shadow } = createShadowHost("span", className, el.ownerDocument);
@@ -349,6 +373,8 @@ export default class SolenoidPropertiesPlugin extends Plugin {
         onChange={onChange}
         columnTypes={this.data.columnTypes?.[key]}
         onColumnTypes={(types, replace) => void this.setColumnTypes(key, types, replace)}
+        columnUnits={this.data.columnUnits?.[key]}
+        onColumnUnits={(units) => void this.setColumnUnits(key, units)}
         columnNameOptions={() => this.columnNames()}
         nestedTables={sourcePath ? this.data.nestedTables?.[sourcePath]?.[key] : undefined}
         onNestedTables={sourcePath ? (nested) => void this.setNestedTables(sourcePath, key, nested) : undefined}

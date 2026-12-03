@@ -1507,7 +1507,7 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
             let (x, y) = (tri!(num_mat(arg(a, 0))), tri!(num_mat(arg(a, 1))));
             let (xr, xc, yr, yc) = (x.len(), mat_cols(&x), y.len(), mat_cols(&y));
             if (xr * xc * yr * yc) as f64 > MAX_GENERATED {
-                return Ok(err(ErrorCode::Overflow, "KRON's answer would pass the 1,000,000 element limit"));
+                return Ok(err(ErrorCode::Overflow, "KRON result exceeds the 1,000,000-element limit"));
             }
             num_mat_v(Vec::from_fn(xr * yr, |i| (0..xc * yc).map(|j| x[i / yr][j / yc] * y[i % yr][j % yc]).collect()))
         }

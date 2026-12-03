@@ -50,12 +50,26 @@ function impliedValueKeys(sn: SavedNode, wired: readonly string[]): string[] | n
 export function withImpliedRows(g: SavedGraph): SavedGraph {
   let changed = false;
   const nodes = g.nodes.map((sn) => {
-    if (sn.init && "valueKeys" in sn.init) return sn;
-    const wired = g.connections.filter((c) => c.target === sn.id).map((c) => c.targetInput);
-    const keys = impliedValueKeys(sn, wired);
-    if (!keys) return sn;
+    let next = sn;
+    const internal = sn.init?.internal as { nodes?: unknown; connections?: unknown } | undefined;
+    if (internal && Array.isArray(internal.nodes) && Array.isArray(internal.connections)) {
+      const innerSaved = {
+        v: g.v,
+        nodes: internal.nodes as SavedNode[],
+        connections: internal.connections as SavedGraph["connections"],
+      };
+      const updated = withImpliedRows(innerSaved);
+      if (updated !== innerSaved) {
+        changed = true;
+        next = { ...next, init: { ...next.init, internal: { ...internal, nodes: updated.nodes } } };
+      }
+    }
+    if (next.init && "valueKeys" in next.init) return next;
+    const wired = g.connections.filter((c) => c.target === next.id).map((c) => c.targetInput);
+    const keys = impliedValueKeys(next, wired);
+    if (!keys) return next;
     changed = true;
-    return { ...sn, init: { ...sn.init, valueKeys: keys } };
+    return { ...next, init: { ...next.init, valueKeys: keys } };
   });
   return changed ? { ...g, nodes } : g;
 }

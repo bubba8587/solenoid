@@ -1420,7 +1420,7 @@ pub(crate) fn kendall_tau(xs: &[f64], ys: &[f64]) -> V {
     }
     let den = ((conc + disc + tx) * (conc + disc + ty)).sqrt();
     if den == 0.0 {
-        return V::err(sol_error(ErrorCode::DivZero, "One of the lists has no variation"));
+        return V::err(sol_error(ErrorCode::DivZero, "One of the lists has zero variance"));
     }
     V::Num((conc - disc) / den)
 }
@@ -1755,10 +1755,7 @@ fn pad_text(t: &str, width: f64, side: &str, fill: &str) -> V {
         return V::str(t);
     }
     if w > 32767.0 {
-        return V::err(sol_error(
-            ErrorCode::Value,
-            "PADTEXT's result would pass 32,767 characters, Excel's text limit",
-        ));
+        return V::err(sol_error(ErrorCode::Value, "PADTEXT result exceeds Excel's 32,767-character limit"));
     }
     let need = w - chars.len() as f64;
     if need.is_nan() {
@@ -3748,10 +3745,7 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
             }
             let len = utf16(&t).len() as f64;
             if len * n > 32767.0 {
-                return Ok(V::err(sol_error(
-                    ErrorCode::Value,
-                    "REPT's result would pass 32,767 characters, Excel's text limit",
-                )));
+                return Ok(V::err(sol_error(ErrorCode::Value, "REPT result exceeds Excel's 32,767-character limit")));
             }
             // Only empty text repeats past the limit check without end, and it stays empty.
             if n.is_infinite() {
@@ -5314,7 +5308,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 return V::err(sol_error(ErrorCode::Domain, "T.TEST: tails must be 1 or 2"));
             }
             let (Ok(xa), Ok(xb)) = (lists(0), lists(1)) else {
-                return V::err(sol_error(ErrorCode::Value, "T.TEST reads two lists of numbers"));
+                return V::err(sol_error(ErrorCode::Value, "T.TEST needs two lists of numbers"));
             };
             match t_test_p(kind, &xa, &xb) {
                 Some(p2) => V::Num(if tails == 2.0 { p2 } else { p2 / 2.0 }),

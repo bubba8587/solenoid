@@ -288,7 +288,7 @@ pub fn convolve(a: &Grid, b: &Grid, shape: &V) -> V {
         return e.clone();
     }
     if a.cells.iter().chain(&b.cells).any(holds_text) {
-        return V::err(sol_error(ErrorCode::Value, "CONVOLVE reads a signal of numbers, not text"));
+        return V::err(sol_error(ErrorCode::Value, "CONVOLVE needs a numeric signal, not text"));
     }
     let extent = match extent(shape) {
         Ok(x) => x,
@@ -303,7 +303,7 @@ pub fn convolve(a: &Grid, b: &Grid, shape: &V) -> V {
     }
     let (fr, fc) = (a.rows + b.rows - 1, a.cols + b.cols - 1);
     if (fr * fc) as f64 > MAX_GENERATED {
-        return V::err(sol_error(ErrorCode::Overflow, "CONVOLVE's answer would pass the 1,000,000 element limit"));
+        return V::err(sol_error(ErrorCode::Overflow, "CONVOLVE result exceeds the 1,000,000-element limit"));
     }
     let num = |v: &V| finite(v).unwrap_or(0.0);
     let mut full = vec![0.0; fr * fc];
@@ -368,7 +368,7 @@ pub fn laplacian(g: &Grid) -> V {
         return e.clone();
     }
     if g.cells.iter().any(|v| matches!(v, V::Str(_))) {
-        return V::err(sol_error(ErrorCode::Value, "LAPLACIAN reads numbers, not text"));
+        return V::err(sol_error(ErrorCode::Value, "LAPLACIAN needs numbers, not text"));
     }
     let axes: &[(i64, i64)] = if g.rows > 1 { &[(0, 1), (1, 0)] } else { &[(0, 1)] };
     let out = (0..g.rows)
@@ -441,7 +441,7 @@ pub fn griddata(xs: &[V], ys: &[V], zs: &[V], new_xs: &[V], new_ys: &[V], method
             return e.clone();
         }
         if l.iter().any(holds_text) {
-            return V::err(sol_error(ErrorCode::Value, "GRIDDATA reads numbers, not text"));
+            return V::err(sol_error(ErrorCode::Value, "GRIDDATA needs numbers, not text"));
         }
     }
     let pts: Vec<(f64, f64, f64)> = (0..xs.len().min(ys.len()).min(zs.len()))
@@ -454,7 +454,7 @@ pub fn griddata(xs: &[V], ys: &[V], zs: &[V], new_xs: &[V], new_ys: &[V], method
         return domain("GRIDDATA: keep the points times the grid's cells under 100 million");
     }
     if (new_xs.len() * new_ys.len()) as f64 > MAX_GENERATED {
-        return V::err(sol_error(ErrorCode::Overflow, "GRIDDATA's grid would pass the 1,000,000 element limit"));
+        return V::err(sol_error(ErrorCode::Overflow, "GRIDDATA grid exceeds the 1,000,000-element limit"));
     }
     let at = |qx: f64, qy: f64| {
         if nearest {
@@ -500,7 +500,7 @@ pub fn connected_regions(g: &Grid, diagonal: bool) -> V {
         return e.clone();
     }
     if g.cells.iter().any(holds_text) {
-        return V::err(sol_error(ErrorCode::Value, "CONNECTEDREGIONS reads numbers, not text"));
+        return V::err(sol_error(ErrorCode::Value, "CONNECTEDREGIONS needs numbers, not text"));
     }
     let on = |k: usize| finite(&g.cells[k]).is_some_and(|x| x != 0.0);
     let mut label = vec![0usize; g.cells.len()];

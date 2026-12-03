@@ -31,9 +31,9 @@ export class MapTableNode extends GraphNode {
     this.label = init?.label ?? "MAP";
     this.castTo = init?.castTo ?? "none";
     this.stringLiterals = { formula: init?.expr ?? "value^2" };
-    this.addInput("table", anyTableIn("Values (value)"));
-    this.addInput("table2", anyTableIn("value2 (optional)"));
-    this.addInput("table3", anyTableIn("value3 (optional)"));
+    this.addInput("table", anyTableIn("Values"));
+    this.addInput("table2", anyTableIn("Second"));
+    this.addInput("table3", anyTableIn("Third"));
     this.addInput("lambda", lambdaIn("Lambda"));
     this.addOutput("result", resultOut("Mapped", "matrix", this.castTo === "none" ? "auto" : this.castTo));
   }

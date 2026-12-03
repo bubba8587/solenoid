@@ -20,4 +20,22 @@ describe("nodeNameStore.claim", () => {
     expect(nodeNameStore.claim("n1", "1bad", "ValueInputNode")).toBe("Alpha");
     expect(nodeNameStore.byName("Alpha")).toBe("n1");
   });
+
+  it("scopes inner card names to their composite and resolves local scope before the main canvas", () => {
+    nodeNameStore.claim("main1", "Tax", "ValueInputNode");
+    expect(nodeNameStore.claim("innerA", "Tax", "ValueInputNode", "compA")).toBe("Tax");
+    expect(nodeNameStore.claim("innerB", "Tax", "ValueInputNode", "compB")).toBe("Tax");
+    expect(nodeNameStore.byName("Tax")).toBe("main1");
+    expect(nodeNameStore.byName("Tax", "compA")).toBe("innerA");
+    expect(nodeNameStore.byName("Tax", "compB")).toBe("innerB");
+    // Unshadowed main-canvas name still resolves from a composite scope.
+    nodeNameStore.claim("main2", "Rate", "ValueInputNode");
+    expect(nodeNameStore.byName("Rate", "compA")).toBe("main2");
+    // Renaming checks uniqueness only inside the same scope.
+    nodeNameStore.claim("innerA2", "Sub", "ValueInputNode", "compA");
+    expect(nodeNameStore.rename("innerA2", "Tax").ok).toBe(false);
+    expect(nodeNameStore.rename("innerA2", "Rate").ok).toBe(true);
+    expect(nodeNameStore.byName("Rate", "compA")).toBe("innerA2");
+    expect(nodeNameStore.byName("Rate")).toBe("main2");
+  });
 });

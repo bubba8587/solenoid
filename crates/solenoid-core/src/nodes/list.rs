@@ -1013,7 +1013,7 @@ fn filter(c: &mut Call) -> Answer {
         {
             return Err(err(
                 ErrorCode::Type,
-                format!("{label} reads text — this is a {} list. Cast it to Text first", gate.as_str()),
+                format!("{label} needs text, but this is a {} list. Cast it to Text first", gate.as_str()),
             ));
         }
     }

@@ -1611,7 +1611,7 @@ fn gradient(l: &[V]) -> Result<Vec<V>, V> {
         return Ok(l.iter().map(|_| V::Null).collect());
     }
     if l.iter().any(|v| matches!(v, V::Str(_))) {
-        return Err(V::err(sol_error(ErrorCode::Value, "GRADIENT reads numbers, not text")));
+        return Err(V::err(sol_error(ErrorCode::Value, "GRADIENT needs numbers, not text")));
     }
     let num = |i: usize| finite(&l[i]);
     Ok(Vec::from_fn(n, |i| {
@@ -1632,7 +1632,7 @@ fn gradient(l: &[V]) -> Result<Vec<V>, V> {
 /// A signal is numbers by position, so text in one is #VALUE!, never a 0 that shifts what follows ([[C10]]
 /// socketLattice).
 fn text_signal(name: &str) -> V {
-    V::err(sol_error(ErrorCode::Value, format!("{name} reads a signal of numbers, not text")))
+    V::err(sol_error(ErrorCode::Value, format!("{name} needs a numeric signal, not text")))
 }
 
 fn spectrum(x: &[V], rate: f64) -> V {
@@ -1685,12 +1685,12 @@ fn norm(m: &V) -> Result<V, Thrown> {
             // A string iterates its characters, each one text.
             V::Str(s) if !s.is_empty() => return Ok(text()),
             V::Str(_) => {}
-            _ => return Err(Thrown::value("NORM reads numbers and lists of numbers")),
+            _ => return Err(Thrown::value("NORM needs numbers and lists of numbers")),
         }
     }
     let mut total = 0.0;
     for row in &rows {
-        let V::List(cells) = row else { return Err(Thrown::value("NORM reads numbers and lists of numbers")) };
+        let V::List(cells) = row else { return Err(Thrown::value("NORM needs numbers and lists of numbers")) };
         total += cells.iter().fold(0.0, |x, y| if let V::Num(y) = y { x + y * y } else { x });
     }
     Ok(V::Num(total.sqrt()))
@@ -2513,61 +2513,107 @@ fn grid_mode(z: &[V], xs: &V, ys: &V, forecast: &V) -> V {
 fn fill_grid(z: &[Vec<Option<f64>>], col_xs: &[f64], row_ys: &[f64], forecast: bool) -> Vec<Vec<Option<f64>>> {
     let (r_n, c_n) = (z.len(), col_xs.len());
     let mut out: Vec<Vec<Option<f64>>> = z.to_vec();
-    let coarse_cols: Vec<usize> = (0..c_n).filter(|&j| z.iter().any(|r| r[j].is_some())).collect();
-    let coarse_rows: Vec<usize> = (0..r_n).filter(|&i| z[i].iter().any(Option::is_some)).collect();
-    let sides = |lines: &[usize], coord: &dyn Fn(usize) -> f64, q: f64| -> Option<(Vec<usize>, Vec<usize>)> {
-        let mut lo: Vec<usize> = lines.iter().copied().filter(|&k| coord(k) <= q).collect();
-        lo.sort_by(|&a, &b| (coord(b) - coord(a)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
-        let mut hi: Vec<usize> = lines.iter().copied().filter(|&k| coord(k) >= q).collect();
-        hi.sort_by(|&a, &b| (coord(a) - coord(b)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
-        (!lo.is_empty() && !hi.is_empty()).then_some((lo, hi))
-    };
-    let mut known: Vec<(f64, f64, usize, usize, f64)> = Vec::new();
+    let mut coarse_cols_asc: Vec<usize> = (0..c_n).filter(|&j| z.iter().any(|r| r[j].is_some())).collect();
+    let mut coarse_cols_desc = coarse_cols_asc.clone();
+    coarse_cols_asc.sort_by(|&a, &b| col_xs[a].total_cmp(&col_xs[b]));
+    coarse_cols_desc.sort_by(|&a, &b| col_xs[b].total_cmp(&col_xs[a]));
+
+    let mut coarse_rows_asc: Vec<usize> = (0..r_n).filter(|&i| z[i].iter().any(Option::is_some)).collect();
+    let mut coarse_rows_desc = coarse_rows_asc.clone();
+    coarse_rows_asc.sort_by(|&a, &b| row_ys[a].total_cmp(&row_ys[b]));
+    coarse_rows_desc.sort_by(|&a, &b| row_ys[b].total_cmp(&row_ys[a]));
+
+    let mut ux: Vec<f64> = col_xs.to_vec();
+    ux.sort_by(f64::total_cmp);
+    ux.dedup();
+    let mut uy: Vec<f64> = row_ys.to_vec();
+    uy.sort_by(f64::total_cmp);
+    uy.dedup();
+    let col_rank: Vec<usize> = col_xs.iter().map(|x| ux.binary_search_by(|v| v.total_cmp(x)).unwrap()).collect();
+    let row_rank: Vec<usize> = row_ys.iter().map(|y| uy.binary_search_by(|v| v.total_cmp(y)).unwrap()).collect();
+
+    let stride = ux.len() + 1;
+    let mut pref = vec![0u32; (uy.len() + 1) * stride];
+    let mut row_known_xs: Vec<Vec<f64>> = vec![Vec::new(); r_n];
+    let mut col_known_ys: Vec<Vec<f64>> = vec![Vec::new(); c_n];
+    let mut known: Vec<(f64, f64, f64)> = Vec::new();
     for i in 0..r_n {
+        let ry = row_rank[i];
         for j in 0..c_n {
             if let Some(v) = z[i][j] {
-                known.push((col_xs[j], row_ys[i], i, j, v));
+                let rx = col_rank[j];
+                pref[(ry + 1) * stride + (rx + 1)] += 1;
+                row_known_xs[i].push(col_xs[j]);
+                col_known_ys[j].push(row_ys[i]);
+                if forecast {
+                    known.push((col_xs[j], row_ys[i], v));
+                }
             }
         }
     }
+    for v in &mut row_known_xs {
+        v.sort_by(f64::total_cmp);
+    }
+    for v in &mut col_known_ys {
+        v.sort_by(f64::total_cmp);
+    }
+    for ry in 1..=uy.len() {
+        for rx in 1..=ux.len() {
+            pref[ry * stride + rx] +=
+                pref[(ry - 1) * stride + rx] + pref[ry * stride + (rx - 1)] - pref[(ry - 1) * stride + (rx - 1)];
+        }
+    }
+
     const WIDEN: usize = 4;
     for i in 0..r_n {
+        let qy = row_ys[i];
+        let r_lo_start = coarse_rows_desc.partition_point(|&k| row_ys[k] > qy);
+        let r_hi_start = coarse_rows_asc.partition_point(|&k| row_ys[k] < qy);
+        if r_lo_start == coarse_rows_desc.len() || r_hi_start == coarse_rows_asc.len() {
+            continue;
+        }
+        let r_lo = &coarse_rows_desc[r_lo_start..(r_lo_start + WIDEN).min(coarse_rows_desc.len())];
+        let r_hi = &coarse_rows_asc[r_hi_start..(r_hi_start + WIDEN).min(coarse_rows_asc.len())];
         for j in 0..c_n {
             if z[i][j].is_some() {
                 continue;
             }
-            let (qx, qy) = (col_xs[j], row_ys[i]);
-            let (Some(rs), Some(cs)) =
-                (sides(&coarse_rows, &|k| row_ys[k], qy), sides(&coarse_cols, &|k| col_xs[k], qx))
-            else {
+            let qx = col_xs[j];
+            let c_lo_start = coarse_cols_desc.partition_point(|&k| col_xs[k] > qx);
+            let c_hi_start = coarse_cols_asc.partition_point(|&k| col_xs[k] < qx);
+            if c_lo_start == coarse_cols_desc.len() || c_hi_start == coarse_cols_asc.len() {
                 continue;
-            };
-            let cap = |v: &[usize]| v[..v.len().min(WIDEN)].to_vec();
-            let (r_lo, r_hi, c_lo, c_hi) = (cap(&rs.0), cap(&rs.1), cap(&cs.0), cap(&cs.1));
-            'search: for &rl in &r_lo {
-                for &rh in &r_hi {
-                    for &cl in &c_lo {
-                        for &ch in &c_hi {
+            }
+            let c_lo = &coarse_cols_desc[c_lo_start..(c_lo_start + WIDEN).min(coarse_cols_desc.len())];
+            let c_hi = &coarse_cols_asc[c_hi_start..(c_hi_start + WIDEN).min(coarse_cols_asc.len())];
+            'search: for &rl in r_lo {
+                for &rh in r_hi {
+                    let (rya, ryb) = (row_rank[rl].min(row_rank[rh]), row_rank[rl].max(row_rank[rh]));
+                    let degen_row = rl == rh;
+                    for &cl in c_lo {
+                        for &ch in c_hi {
                             let (Some(z00), Some(z01), Some(z10), Some(z11)) =
                                 (z[rl][cl], z[rl][ch], z[rh][cl], z[rh][ch])
                             else {
                                 continue;
                             };
                             let (x0, x1, y0, y1) = (col_xs[cl], col_xs[ch], row_ys[rl], row_ys[rh]);
-                            let (xa, xb, ya, yb) = (nan_min(x0, x1), nan_max(x0, x1), nan_min(y0, y1), nan_max(y0, y1));
-                            let (degen_row, degen_col) = (rl == rh, cl == ch);
-                            let contested = known.iter().any(|&(px, py, pi, pj, _)| {
-                                if (pi == rl || pi == rh) && (pj == cl || pj == ch) {
-                                    return false;
-                                }
-                                if degen_row && !degen_col {
-                                    pi == rl && px > xa && px < xb
-                                } else if degen_col && !degen_row {
-                                    pj == cl && py > ya && py < yb
-                                } else {
-                                    px >= xa && px <= xb && py >= ya && py <= yb
-                                }
-                            });
+                            let degen_col = cl == ch;
+                            let contested = if degen_row && !degen_col {
+                                let (xa, xb) = (nan_min(x0, x1), nan_max(x0, x1));
+                                let xs = &row_known_xs[rl];
+                                xs.partition_point(|&x| x <= xa) < xs.partition_point(|&x| x < xb)
+                            } else if degen_col && !degen_row {
+                                let (ya, yb) = (nan_min(y0, y1), nan_max(y0, y1));
+                                let ys = &col_known_ys[cl];
+                                ys.partition_point(|&y| y <= ya) < ys.partition_point(|&y| y < yb)
+                            } else {
+                                let (rxa, rxb) = (col_rank[cl].min(col_rank[ch]), col_rank[cl].max(col_rank[ch]));
+                                let box_count = pref[(ryb + 1) * stride + (rxb + 1)] + pref[rya * stride + rxa]
+                                    - pref[(ryb + 1) * stride + rxa]
+                                    - pref[rya * stride + (rxb + 1)];
+                                box_count > if degen_row && degen_col { 1 } else { 4 }
+                            };
                             if contested {
                                 continue;
                             }
@@ -2583,18 +2629,15 @@ fn fill_grid(z: &[Vec<Option<f64>>], col_xs: &[f64], row_ys: &[f64], forecast: b
             }
         }
     }
-    if forecast {
-        let pts: Vec<(f64, f64, f64)> = known.iter().map(|&(x, y, _, _, v)| (x, y, v)).collect();
-        if let Some(f) = fit_surface(&pts) {
-            for i in 0..r_n {
-                for j in 0..c_n {
-                    if out[i][j].is_some() {
-                        continue;
-                    }
-                    let v = f(col_xs[j], row_ys[i]);
-                    if v.is_finite() {
-                        out[i][j] = Some(v);
-                    }
+    if forecast && let Some(f) = fit_surface(&known) {
+        for i in 0..r_n {
+            for j in 0..c_n {
+                if out[i][j].is_some() {
+                    continue;
+                }
+                let v = f(col_xs[j], row_ys[i]);
+                if v.is_finite() {
+                    out[i][j] = Some(v);
                 }
             }
         }
@@ -2817,5 +2860,128 @@ mod surface_tests {
         let one = fit_surface(&[(3.0, 3.0, 42.0)]).unwrap();
         assert!(close(one(0.0, 0.0), 42.0, 1e-6) && close(one(99.0, -99.0), 42.0, 1e-6));
         assert!(fit_surface(&[]).is_none());
+    }
+
+    #[test]
+    fn fill_grid_matches_naive_and_scales() {
+        use super::{fill_grid, nan_max, nan_min};
+        fn naive(z: &[Vec<Option<f64>>], col_xs: &[f64], row_ys: &[f64]) -> Vec<Vec<Option<f64>>> {
+            let (r_n, c_n) = (z.len(), col_xs.len());
+            let mut out = z.to_vec();
+            let coarse_cols: Vec<usize> = (0..c_n).filter(|&j| z.iter().any(|r| r[j].is_some())).collect();
+            let coarse_rows: Vec<usize> = (0..r_n).filter(|&i| z[i].iter().any(Option::is_some)).collect();
+            let sides = |lines: &[usize], coord: &dyn Fn(usize) -> f64, q: f64| -> Option<(Vec<usize>, Vec<usize>)> {
+                let mut lo: Vec<usize> = lines.iter().copied().filter(|&k| coord(k) <= q).collect();
+                lo.sort_by(|&a, &b| (coord(b) - coord(a)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+                let mut hi: Vec<usize> = lines.iter().copied().filter(|&k| coord(k) >= q).collect();
+                hi.sort_by(|&a, &b| (coord(a) - coord(b)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+                (!lo.is_empty() && !hi.is_empty()).then_some((lo, hi))
+            };
+            let mut known = Vec::new();
+            for i in 0..r_n {
+                for j in 0..c_n {
+                    if let Some(v) = z[i][j] {
+                        known.push((col_xs[j], row_ys[i], i, j, v));
+                    }
+                }
+            }
+            for i in 0..r_n {
+                for j in 0..c_n {
+                    if z[i][j].is_some() {
+                        continue;
+                    }
+                    let (qx, qy) = (col_xs[j], row_ys[i]);
+                    let (Some(rs), Some(cs)) =
+                        (sides(&coarse_rows, &|k| row_ys[k], qy), sides(&coarse_cols, &|k| col_xs[k], qx))
+                    else {
+                        continue;
+                    };
+                    let (r_lo, r_hi, c_lo, c_hi) = (
+                        &rs.0[..rs.0.len().min(4)],
+                        &rs.1[..rs.1.len().min(4)],
+                        &cs.0[..cs.0.len().min(4)],
+                        &cs.1[..cs.1.len().min(4)],
+                    );
+                    'search: for &rl in r_lo {
+                        for &rh in r_hi {
+                            for &cl in c_lo {
+                                for &ch in c_hi {
+                                    let (Some(z00), Some(z01), Some(z10), Some(z11)) =
+                                        (z[rl][cl], z[rl][ch], z[rh][cl], z[rh][ch])
+                                    else {
+                                        continue;
+                                    };
+                                    let (x0, x1, y0, y1) = (col_xs[cl], col_xs[ch], row_ys[rl], row_ys[rh]);
+                                    let (xa, xb, ya, yb) =
+                                        (nan_min(x0, x1), nan_max(x0, x1), nan_min(y0, y1), nan_max(y0, y1));
+                                    let (degen_row, degen_col) = (rl == rh, cl == ch);
+                                    let contested = known.iter().any(|&(px, py, pi, pj, _)| {
+                                        if (pi == rl || pi == rh) && (pj == cl || pj == ch) {
+                                            return false;
+                                        }
+                                        if degen_row && !degen_col {
+                                            pi == rl && px > xa && px < xb
+                                        } else if degen_col && !degen_row {
+                                            pj == cl && py > ya && py < yb
+                                        } else {
+                                            px >= xa && px <= xb && py >= ya && py <= yb
+                                        }
+                                    });
+                                    if contested {
+                                        continue;
+                                    }
+                                    let tx = if x1 == x0 { 0.0 } else { (qx - x0) / (x1 - x0) };
+                                    let ty = if y1 == y0 { 0.0 } else { (qy - y0) / (y1 - y0) };
+                                    out[i][j] = Some(
+                                        z00 + tx * (z01 - z00)
+                                            + ty * ((z10 + tx * (z11 - z10)) - (z00 + tx * (z01 - z00))),
+                                    );
+                                    break 'search;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            out
+        }
+        // Unsorted axes, duplicate coords, sparse holes, degenerate row/col fills.
+        type GridCase<'a> = (&'a [f64], &'a [f64], Vec<Vec<Option<f64>>>);
+        let cases: &[GridCase<'_>] = &[
+            (
+                &[0.0, 2.0, 5.0, 10.0, 10.0],
+                &[10.0, 4.0, 0.0, 4.0],
+                vec![
+                    vec![Some(1.0), None, Some(3.0), None, Some(7.0)],
+                    vec![None, Some(2.0), None, Some(5.0), None],
+                    vec![Some(4.0), None, Some(6.0), Some(8.0), Some(9.0)],
+                    vec![None, Some(3.0), None, None, Some(11.0)],
+                ],
+            ),
+            (
+                &[0.0, 1.0, 2.0, 3.0, 4.0],
+                &[0.0, 1.0, 2.0, 3.0],
+                vec![
+                    vec![Some(1.0), None, None, Some(4.0), None],
+                    vec![None, Some(2.0), None, None, Some(5.0)],
+                    vec![Some(3.0), None, Some(6.0), None, None],
+                    vec![None, Some(7.0), None, Some(8.0), Some(9.0)],
+                ],
+            ),
+        ];
+        for (xs, ys, grid) in cases {
+            assert_eq!(fill_grid(grid, xs, ys, false), naive(grid, xs, ys));
+        }
+        // 100x100 grid with 50% holes (5k known points) stays fast.
+        let n = 100usize;
+        let xs: Vec<f64> = (0..n).map(|k| k as f64).collect();
+        let ys: Vec<f64> = (0..n).map(|k| k as f64).collect();
+        let big: Vec<Vec<Option<f64>>> = (0..n)
+            .map(|i| (0..n).map(|j| if (i + j) % 2 == 0 { Some((i * 3 + j * 5) as f64) } else { None }).collect())
+            .collect();
+        let start = std::time::Instant::now();
+        let filled = fill_grid(&big, &xs, &ys, false);
+        assert!(start.elapsed().as_secs_f64() < 1.0, "fill_grid took {:?}", start.elapsed());
+        assert_eq!(filled[1][2], Some(13.0));
     }
 }

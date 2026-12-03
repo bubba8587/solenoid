@@ -280,3 +280,36 @@ export function CustomPatternField({ value, date, onCommit, className }: {
     />
   );
 }
+
+/** A custom unit suffix (e.g. `widgets`, `bpm`), committed on Enter or blur ([[B19]] spreadsheetHabits). */
+export function CustomUnitField({ value, onCommit, className }: {
+  value: string;
+  onCommit: (unit: string) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  const canceled = useRef(false);
+  useEffect(() => { setDraft(value); }, [value]);
+  const commit = () => { const next = draft.trim(); if (next !== value) onCommit(next); else setDraft(value); };
+  usePendingDraft(draft !== value, commit);
+  return (
+    <input
+      type="text"
+      className={className}
+      value={draft}
+      spellCheck={false}
+      aria-label="Custom unit"
+      title="Custom unit label (for example widgets or bpm)"
+      placeholder="unit, e.g. widgets"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => { if (canceled.current) { canceled.current = false; setDraft(value); return; } commit(); }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (isEnter(e)) { e.preventDefault(); e.currentTarget.blur(); }
+        else if (e.key === "Escape") { canceled.current = true; e.currentTarget.blur(); }
+      }}
+      onPointerDown={stopDragStart}
+      onMouseDown={(e) => e.stopPropagation()}
+    />
+  );
+}

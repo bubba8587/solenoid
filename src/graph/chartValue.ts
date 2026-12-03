@@ -346,6 +346,8 @@ export interface ChartValue {
   refs?: ChartRef[];
   /** The unit every plotted number column shares, by its display id (usd, km): the value axis wears it. */
   unit?: string;
+  /** Sensible shared column display format for the value axis (currently `"percent"` only). */
+  axisFormat?: "percent";
 }
 
 export function isChartValue(v: unknown): v is ChartValue {

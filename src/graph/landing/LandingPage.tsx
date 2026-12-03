@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { LandingGraph } from "./LandingGraph";
 import { SocketLegendRows } from "../components/SocketLegend";
 import { TablePopup } from "../components/TablePopup";
-import { HOME_HREF, SiteHeader, SiteFooter, Feature, DownloadLink } from "./siteNav";
+import { HOME_HREF, SiteHeader, SiteFooter, Feature, DownloadLink, SiteThumb } from "./siteNav";
 import { SceneThread } from "./SceneThread";
 import {
   Reveal,
@@ -55,17 +55,30 @@ export default function LandingPage() {
               </Reveal>
             </div>
             <Reveal className="sol-landing__hero-legend" delay={260}>
-              <div className="sol-landing__hero-legend-heading">Socket types</div>
-              <SocketLegendRows />
+              <div className="sol-landing__hero-legend-heading">Built for real models</div>
+              <ul className="sol-landing__hero-points">
+                <li><strong>Excel function parity.</strong> Every familiar function by its own name and syntax.</li>
+                <li><strong>Units that travel.</strong> Physical and currency units flow through every step.</li>
+                <li><strong>Relational tables.</strong> Filter, Join, GROUPBY, and PIVOTBY on the canvas.</li>
+                <li><strong>Local-first.</strong> Plain files, Obsidian vaults, no accounts or lock-in.</li>
+              </ul>
             </Reveal>
           </section>
 
           <section className="sol-landing__demo">
             <Reveal>
-              <LandingGraph />
-              <p className="sol-landing__demo-note">
-                This graph is live. Edit the input table, or switch tabs above to try a join and a 3D surface.
-              </p>
+              <div className="sol-landing__demo-desktop">
+                <LandingGraph />
+                <p className="sol-landing__demo-note">
+                  This graph is live. Edit the input table, or switch tabs above to try a join and a 3D surface.
+                </p>
+              </div>
+              <div className="sol-landing__demo-mobile">
+                <a href="./" className="sol-landing__demo-still">
+                  <SiteThumb kind="examples" id="personal-finance" />
+                  <span className="sol-landing__demo-still-cta">Open the live canvas →</span>
+                </a>
+              </div>
             </Reveal>
           </section>
 
@@ -78,7 +91,13 @@ export default function LandingPage() {
               </p>
             </Reveal>
             <Reveal delay={100}>
-              <CableBoardScene />
+              <div className="sol-landing__sockets-grid">
+                <CableBoardScene />
+                <div className="sol-landing__hero-legend">
+                  <div className="sol-landing__hero-legend-heading">Socket types</div>
+                  <SocketLegendRows />
+                </div>
+              </div>
             </Reveal>
           </section>
 

@@ -402,6 +402,14 @@ fn picked_unit(ty: FrameColType, ann: &Json) -> Option<Rc<ColumnUnit>> {
         return None;
     }
     let id = ann.get("unit")?.as_str()?;
+    if id == "custom" {
+        let raw = ann.get("customUnit")?.as_str()?.trim();
+        if raw.is_empty() {
+            return None;
+        }
+        let dim = [(format!("custom:{}", raw.to_lowercase()), 1.0)].into_iter().collect();
+        return Some(Rc::new(ColumnUnit { dim, display: Some(raw.to_string()) }));
+    }
     let u = crate::unit_catalog::fc_unit_to_unit(id)?;
     Some(Rc::new(ColumnUnit { dim: u.dim, display: Some(id.to_string()) }))
 }
@@ -659,7 +667,7 @@ pub fn require_text_column(op: FilterOp, ty: FrameColType, column: &str) -> Res<
     Err(sol_error(
         ErrorCode::Type,
         format!(
-            "{label} reads text — \"{column}\" is a {} column. Convert it first: a Computed Column like TEXT(@{column}, \"@\"), or Cast to Text",
+            "{label} needs text, but \"{column}\" is a {} column. Convert it first with a Computed Column like TEXT(@{column}, \"@\") or Cast to Text",
             ty.as_str()
         ),
     ))

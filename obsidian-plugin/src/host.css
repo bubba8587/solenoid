@@ -4,6 +4,10 @@
   align-items: center;
   padding: 0 var(--size-4-1);
 }
+.is-mobile .solenoid-property-chip {
+  min-height: 36px;
+  padding: 10px var(--size-4-2);
+}
 
 .solenoid-scalar.is-invalid {
   color: var(--text-error);

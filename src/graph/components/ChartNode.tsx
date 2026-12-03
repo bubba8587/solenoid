@@ -55,7 +55,8 @@ export function ChartComponent({ data, emit }: NodeProps<ChartNodeType>) {
     options: opts, title,
     ...(data.cachedRefs ? { refs: data.cachedRefs } : {}),
     ...(data.cachedUnit ? { unit: data.cachedUnit } : {}),
-  }), [op, data.cachedResult, data.cachedSeries, data.cachedLabels, data.cachedPayload, data.cachedRefs, data.cachedUnit, opts, title]);
+    ...(data.cachedAxisFormat === "percent" ? { axisFormat: "percent" as const } : {}),
+  }), [op, data.cachedResult, data.cachedSeries, data.cachedLabels, data.cachedPayload, data.cachedRefs, data.cachedUnit, data.cachedAxisFormat, opts, title]);
 
   const chartRef = useRef<HTMLDivElement>(null);
   const [valuesTop, setValuesTop] = useState<number | undefined>(undefined);

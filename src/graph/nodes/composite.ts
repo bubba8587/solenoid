@@ -11,6 +11,7 @@ import { readTypeKeys } from "../settleFacts";
 import { getOwningEditor, getOwningView } from "../activeGraph";
 import { savedNodeBody, restoreNodeState, savedSideTables, restoreSideTables, type SavedNodeBody, type SideTables } from "../savedNodeBody";
 import { forgetNodeDeep } from "../nodeStoreRegistry";
+import { nodeNameStore } from "../nodeNameStore";
 import { isSolError, solError, type SolError } from "../errorValue";
 import { coerceNumber as toNumber } from "../valueKinds";
 import {
@@ -50,9 +51,10 @@ interface CompositeOutputPort {
   internalNodeId: string;
 }
 
-/** The main save's node minus `name`, which stays out until [[composite-inner-names]] is ruled. */
+/** An internal node snapshot, carrying its composite-scoped `name` ([[C77]] compositeIsSubgraph). */
 export interface CompositeSavedNode extends SavedNodeBody {
   id: string;
+  name?: string;
   x?: number;
   y?: number;
 }
@@ -367,6 +369,7 @@ export class CompositeNode extends GraphNode {
       }
       built.set(sn.id, node);
       this._savedIds.set(node.id, sn.id);
+      nodeNameStore.claim(node.id, sn.name, sn.type, this.id);
       restoreNodeState(node.id, sn);
       await this.internalEditor.addNode(node as SolenoidNode);
       if (typeof sn.x === "number" && typeof sn.y === "number") {
@@ -428,6 +431,8 @@ export class CompositeNode extends GraphNode {
       // `value` is the last injected input, not state, so it stays out of the save.
       if (n instanceof CompositeInputNode) delete body.init.value;
       const sn: CompositeSavedNode = { id: sid(n.id), ...body, init: mapNodeRefs(body.init, sid) };
+      const name = nodeNameStore.get(n.id);
+      if (name) sn.name = name;
       const pos = this.internalPositions[n.id];
       if (pos) { sn.x = pos.x; sn.y = pos.y; }
       return sn;

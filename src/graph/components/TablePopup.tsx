@@ -19,11 +19,12 @@ import { frameFormatStore, MATRIX_FORMAT_KEY, columnFormatRow, type ColumnFormat
 import { scheduleAutosave } from "../persistence";
 import { processGraph } from "../process";
 import { formatListCell } from "./valueDisplayFormat";
-import { FormatStyleSelect, DateStyleSelect, UnitSelect, LogicalStyleSelect, TextCaseSelect, CustomPatternField } from "./fcControls";
+import { FormatStyleSelect, DateStyleSelect, UnitSelect, LogicalStyleSelect, TextCaseSelect, CustomPatternField, CustomUnitField } from "./fcControls";
+import { precisionApplies, groupingApplies, negativeApplies, scaleApplies } from "../formatModel";
 import { CategoryChip } from "./CategoryChip";
 import { NumberMarkCell } from "./DataBar";
 import { barScale, tintScale, markScale, type BarScale } from "../dataBar";
-import type { NumberMark } from "../formatAnnotationStore";
+import type { NumberMark, DecimalMode, NegativeStyle, ScaleMode, TextAlign } from "../formatAnnotationStore";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
@@ -448,35 +449,123 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   const colFmtControls = showFmtControls && state.formatControls === "columns";
   const fmtButton = (c: number) => {
     const type = colTypeAt(c);
+    const ann = annFor(c);
+    const row = fmtRow(c);
+    const style = row.value || ann.format;
+    const hasLocalNumStyle = type === "number" && row.value !== "";
     return (
       <ColumnFormatButton picked={!!colLocal[c]}>
         {type === "date" ? (
-          <DateStyleSelect className="table-popup__fmtselect" inherit value={fmtRow(c).value} onChange={(f) => (f ? persistColFmt(c, { format: f }) : clearColFmt(c))} />
+          <DateStyleSelect className="table-popup__fmtselect" inherit value={row.value} onChange={(f) => (f ? persistColFmt(c, { format: f }) : clearColFmt(c))} />
         ) : type === "logical" ? (
-          <LogicalStyleSelect className="table-popup__fmtselect" inherit value={fmtRow(c).value} onChange={(s) => (s ? persistColFmt(c, { logicalStyle: s }) : clearColFmt(c))} />
+          <LogicalStyleSelect className="table-popup__fmtselect" inherit value={row.value} onChange={(s) => (s ? persistColFmt(c, { logicalStyle: s }) : clearColFmt(c))} />
         ) : type === "string" ? (
-          <TextCaseSelect className="table-popup__fmtselect" inherit value={fmtRow(c).value} onChange={(tc) => tc === "chip" ? persistColFmt(c, { chip: true, textCase: "none" }) : tc ? persistColFmt(c, { textCase: tc, chip: false }) : clearColFmt(c)} />
+          <TextCaseSelect className="table-popup__fmtselect" inherit value={row.value} onChange={(tc) => tc === "chip" ? persistColFmt(c, { chip: true, textCase: "none" }) : tc ? persistColFmt(c, { textCase: tc, chip: false }) : clearColFmt(c)} />
         ) : (
-          <FormatStyleSelect className="table-popup__fmtselect" inherit value={fmtRow(c).value} onChange={(f) => (f ? persistColFmt(c, { format: f }) : clearColFmt(c))} />
+          <FormatStyleSelect className="table-popup__fmtselect" inherit value={row.value} onChange={(f) => (f ? persistColFmt(c, { format: f }) : clearColFmt(c))} />
         )}
         {fmtPattern(c)}
         {fmtHint(c)}
+        {hasLocalNumStyle && precisionApplies(style) && (
+          <div className="table-popup__fmtrow">
+            <select
+              className="table-popup__fmtselect"
+              aria-label="Precision digits"
+              title="Digits"
+              value={ann.decimalDigits ?? 2}
+              onChange={(e) => persistColFmt(c, { decimalDigits: Number(e.target.value) })}
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select
+              className="table-popup__fmtselect"
+              aria-label="Precision mode"
+              title="Places or significant figures"
+              value={ann.decimalMode ?? "places"}
+              onChange={(e) => persistColFmt(c, { decimalMode: e.target.value as DecimalMode })}
+            >
+              <option value="places">Places</option>
+              <option value="sigfigs">Sig figs</option>
+            </select>
+          </div>
+        )}
+        {hasLocalNumStyle && groupingApplies(style) && (
+          <label className="table-popup__fmtbar" title="Separate thousands with a comma">
+            <input
+              type="checkbox"
+              checked={ann.grouping !== false}
+              onChange={(e) => persistColFmt(c, { grouping: e.target.checked })}
+            />
+            1,000 separator
+          </label>
+        )}
+        {hasLocalNumStyle && negativeApplies(style) && (
+          <label className="table-popup__fmtbar" title="Negative number style">
+            Negatives
+            <select
+              className="table-popup__fmtselect"
+              value={ann.negativeStyle ?? "minus"}
+              onChange={(e) => persistColFmt(c, { negativeStyle: e.target.value as NegativeStyle })}
+            >
+              <option value="minus">-1,234</option>
+              <option value="paren">(1,234)</option>
+              <option value="red">Red -1,234</option>
+              <option value="redparen">Red (1,234)</option>
+            </select>
+          </label>
+        )}
+        {hasLocalNumStyle && scaleApplies(style) && (
+          <label className="table-popup__fmtbar" title="Display scale">
+            Scale
+            <select
+              className="table-popup__fmtselect"
+              value={ann.scaleMode ?? "none"}
+              onChange={(e) => persistColFmt(c, { scaleMode: e.target.value as ScaleMode })}
+            >
+              <option value="none">None</option>
+              <option value="k">Thousands (K)</option>
+              <option value="m">Millions (M)</option>
+              <option value="b">Billions (B)</option>
+            </select>
+          </label>
+        )}
         {type !== "number" ? null : state.unitTaggable ? (
-          <UnitSelect
-            className="table-popup__fmtselect"
-            value={annFor(c).unit}
-            onChange={(u) => {
-              setColFmtAt(c, { unit: u });
-              if (colExprs[c] !== undefined) void commitLive({ units: { [c]: u } });
-            }}
-          />
+          <>
+            <UnitSelect
+              className="table-popup__fmtselect"
+              value={ann.unit}
+              onChange={(u) => {
+                setColFmtAt(c, { unit: u });
+                if (colExprs[c] !== undefined) void commitLive({ units: { [c]: u } });
+              }}
+            />
+            {ann.unit === "custom" && (
+              <CustomUnitField
+                className="table-popup__fmtpattern"
+                value={ann.customUnit ?? ""}
+                onCommit={(cu) => {
+                  setColFmtAt(c, { customUnit: cu });
+                  persistColFmt(c, { unit: "custom", customUnit: cu });
+                }}
+              />
+            )}
+          </>
         ) : pickableUnit(c) ? (
-          <UnitSelect
-            className="table-popup__fmtselect"
-            value={annFor(c).unit}
-            onChange={(u) => persistColFmt(c, { unit: u })}
-            title="Unit: a number column read in without one takes it here, as its own"
-          />
+          <>
+            <UnitSelect
+              className="table-popup__fmtselect"
+              value={ann.unit}
+              onChange={(u) => persistColFmt(c, { unit: u })}
+              title="Unit: a number column read in without one takes it here, as its own"
+            />
+            {ann.unit === "custom" && (
+              <CustomUnitField
+                className="table-popup__fmtpattern"
+                value={ann.customUnit ?? ""}
+                onCommit={(cu) => persistColFmt(c, { unit: "custom", customUnit: cu })}
+              />
+            )}
+          </>
         ) : state.columnUnits?.[c] ? (
           <UnitSelect
             className="table-popup__fmtselect"
@@ -489,12 +578,34 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         {type === "number" && (
           <label className="table-popup__fmtbar" title="Show a visual mark beside each number: a proportional bar from zero, or a color scale across the column">
             Mark
-            <select className="table-popup__fmtselect" value={annFor(c).mark ?? ""} onChange={(e) => persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined })}>
+            <select className="table-popup__fmtselect" value={ann.mark ?? ""} onChange={(e) => persistColFmt(c, { mark: (e.target.value || undefined) as NumberMark | undefined })}>
               <option value="">None</option>
               <option value="bar">Bar</option>
               <option value="tint">Tint</option>
             </select>
           </label>
+        )}
+        {type === "string" && !ann.chip && (
+          <>
+            <div className="table-popup__fmtrow">
+              <label className="table-popup__fmtbar" title="Bold"><input type="checkbox" checked={!!ann.bold} onChange={(e) => persistColFmt(c, { bold: e.target.checked })} />B</label>
+              <label className="table-popup__fmtbar" title="Italic"><input type="checkbox" checked={!!ann.italic} onChange={(e) => persistColFmt(c, { italic: e.target.checked })} />I</label>
+              <label className="table-popup__fmtbar" title="Monospace"><input type="checkbox" checked={!!ann.textMono} onChange={(e) => persistColFmt(c, { textMono: e.target.checked })} />Mono</label>
+            </div>
+            <label className="table-popup__fmtbar" title="Text alignment">
+              Align
+              <select
+                className="table-popup__fmtselect"
+                value={ann.textAlign ?? ""}
+                onChange={(e) => persistColFmt(c, { textAlign: (e.target.value || undefined) as TextAlign | undefined })}
+              >
+                <option value="">Default</option>
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </>
         )}
       </ColumnFormatButton>
     );

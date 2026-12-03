@@ -123,7 +123,11 @@ function freshOf(type: string, Ctor: new () => unknown): Record<string, unknown>
   return FRESH.get(type) ?? null;
 }
 
-export function validateGraph(g: SavedGraph, lineOf?: (name: string) => number | null): GraphIssue[] {
+export function validateGraph(
+  g: SavedGraph,
+  lineOf?: (name: string) => number | null,
+  opts?: { allowCycles?: boolean },
+): GraphIssue[] {
   const issues: GraphIssue[] = [];
   const registry = ctorRegistry();
   const at = (name: string | null): number | null => (name && lineOf ? lineOf(name) : null);
@@ -229,7 +233,8 @@ export function validateGraph(g: SavedGraph, lineOf?: (name: string) => number |
         nodes: (internal.nodes as CompositeSavedNode[]).map((n): SavedNode => ({ ...n, x: n.x ?? 0, y: n.y ?? 0, init: n.init ?? {} })),
         connections: internal.connections as SavedConnection[],
       };
-      for (const si of validateGraph(sub)) {
+      const allowCycles = sn.init?.runMode === "simulation";
+      for (const si of validateGraph(sub, undefined, { allowCycles })) {
         issues.push({ line: at(name), node: name, severity: si.severity, message: `inside the composite: ${si.message}` });
       }
     }
@@ -351,9 +356,11 @@ export function validateGraph(g: SavedGraph, lineOf?: (name: string) => number |
     }
   }
 
-  const cycleNames = findCycle(g);
-  if (cycleNames) {
-    issues.push({ line: null, node: null, severity: "warning", message: `dependency cycle: ${cycleNames.join(" → ")}. These nodes will compute as #CIRC!.` });
+  if (!opts?.allowCycles) {
+    const cycleNames = findCycle(g);
+    if (cycleNames) {
+      issues.push({ line: null, node: null, severity: "warning", message: `dependency cycle: ${cycleNames.join(" → ")}. These nodes will compute as #CIRC!.` });
+    }
   }
 
   return issues;

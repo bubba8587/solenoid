@@ -33,6 +33,25 @@ export function parsePluginNestedTables(text: string): PluginNestedTables {
   return readPluginNestedTables(readData(text).nestedTables);
 }
 
+/** Keyed by property name, then column name, storing a built-in unit id (e.g. `usd`) or `custom:<label>`. */
+export type PluginColumnUnits = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+/** Column unit picks saved by the Solenoid Properties plugin; malformed entries are dropped. */
+export function parsePluginColumnUnits(text: string): PluginColumnUnits {
+  const raw = readData(text).columnUnits;
+  if (!isRecord(raw)) return {};
+  const out: Record<string, Record<string, string>> = {};
+  for (const [key, cols] of Object.entries(raw)) {
+    if (!isRecord(cols)) continue;
+    const byCol: Record<string, string> = {};
+    for (const [col, u] of Object.entries(cols)) {
+      if (typeof u === "string" && u.trim() && u.trim() !== "none") byCol[col] = u.trim();
+    }
+    if (Object.keys(byCol).length) out[key] = byCol;
+  }
+  return out;
+}
+
 export function readPluginNestedTables(raw: unknown): PluginNestedTables {
   const out: Record<string, Record<string, NestedTables>> = {};
   if (!isRecord(raw)) return out;

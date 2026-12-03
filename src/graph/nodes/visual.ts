@@ -88,6 +88,7 @@ export class ChartNode extends GraphNode {
   cachedRefs: ChartRef[] | null = null;
   /** The unit every plotted number column shares (`ChartValue.unit`). */
   cachedUnit: string | null = null;
+  cachedAxisFormat: string | null = null;
   // Uncoerced, because coercion would widen a wired list into a single frame row.
   rawInputs: ReadonlySet<string> = new Set(["values"]);
   chartOptions: ChartOptions = {};
@@ -1009,9 +1010,9 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("ymin",      numIn("Y min"));
     this.addInput("ymax",      numIn("Y max"));
     this.addInput("linewidth", numIn("Line width"));
-    this.addInput("markersize", numIn("Marker size (px)"));
+    this.addInput("markersize", numIn("Marker size"));
     this.addInput("alpha",     numIn("Opacity"));
-    this.addInput("fontsize",  numIn("Font size (pt)"));
+    this.addInput("fontsize",  numIn("Font size"));
     this.addInput("vmin",      numIn("Color min"));
     this.addInput("vmax",      numIn("Color max"));
     this.addInput("center",    numIn("Color center"));
