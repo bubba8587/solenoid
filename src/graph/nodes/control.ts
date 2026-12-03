@@ -2,7 +2,7 @@
 import { GraphInput, GraphNode, GraphOutput } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
 import { numberSocket, stringSocket, dateSocket, logicalSocket, AdoptiveSocket, MutableSocket, type SocketDataType } from "../sockets";
-import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput, chartOut, valueTypedOut } from "./shared";
+import { frameIn, frameOut, dateOut, numOut, tableOut, numListIn, readInput, chartOut, valueTypedOut, logicalListOut } from "./shared";
 import type { ChartValue } from "../chartValue";
 import type { PassthroughSpec } from "./passthrough";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
@@ -445,6 +445,59 @@ export class SlicerNode extends GraphNode {
 
   data(inputs: Record<string, unknown[] | undefined>) {
     return nodeOnCore(this, inputs) as { result: FrameRef | FrameValue | SolError | null };
+  }
+}
+
+export type TimelineGranularity = "day" | "month" | "quarter" | "year";
+const TIMELINE_GRANULARITIES: readonly TimelineGranularity[] = ["day", "month", "quarter", "year"];
+
+/** Interactive date-period strip filtering a Frame and emitting a per-row logical mask for PIVOTBY's Filter input. */
+export class TimelineNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    result: "An empty selection passes every row through.",
+    mask: "One TRUE/FALSE per input row, ready for PIVOTBY's Filter input.",
+  };
+  label: string;
+  selectedColumn = "";
+  granularity: TimelineGranularity = "month";
+  startDate: number | null = null;
+  endDate: number | null = null;
+  cachedDateColumns: string[] = [];
+  cachedMinDate: number | null = null;
+  cachedMaxDate: number | null = null;
+  cachedResult: FrameValue | SolError | null = null;
+  width = 320;
+  height = 200;
+
+  constructor(init?: {
+    label?: string;
+    selectedColumn?: string;
+    granularity?: TimelineGranularity;
+    startDate?: number | null;
+    endDate?: number | null;
+  }) {
+    super("Timeline");
+    this.label = init?.label ?? "Timeline";
+    if (init?.selectedColumn != null) this.selectedColumn = init.selectedColumn;
+    if (init?.granularity && TIMELINE_GRANULARITIES.includes(init.granularity)) {
+      this.granularity = init.granularity;
+    }
+    if (typeof init?.startDate === "number" && Number.isFinite(init.startDate)) this.startDate = init.startDate;
+    if (typeof init?.endDate === "number" && Number.isFinite(init.endDate)) this.endDate = init.endDate;
+    this.addInput("frame", frameIn("Frame"));
+    this.addOutput("result", frameOut("Filtered"));
+    this.addOutput("mask", logicalListOut("Mask"));
+  }
+
+  frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
+    return outKey === "result" ? ctx.inputShape("frame") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined>) {
+    return nodeOnCore(this, inputs) as {
+      result: FrameRef | FrameValue | SolError | null;
+      mask: boolean[] | SolError | null;
+    };
   }
 }
 

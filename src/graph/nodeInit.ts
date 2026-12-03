@@ -46,6 +46,7 @@ export const INIT_FIELD_ORDER = [
   "reach", "ends", "orderDir", "stuck", "goal", "direction", "orderBy", "transitionsDirection", "transitionsMatch", "transitionsOf", "transitionsUnlisted",
   "styleFile",
   "boardLocked",
+  "granularity", "startDate", "endDate",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [

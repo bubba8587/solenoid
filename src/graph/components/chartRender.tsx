@@ -218,39 +218,49 @@ export function ChartView({
   const refEls = refMarks(refs, refAt, refCtx);
   const refElsSwap = refMarks(refs, refAt, { ...refCtx, swap: true });
 
+  const curve = opts?.curve ?? "linear";
+  const connectNulls = opts?.connect_nulls === true;
+  const reversed = opts?.reversed === true;
+  const tickAngle = opts?.tick_angle;
+  const xTickProps = tickAngle ? { ...AXIS, angle: tickAngle, textAnchor: (tickAngle < 0 ? "end" : "start") as "end" | "start" } : AXIS;
+  const xAxisH = xLabel ? 28 : tickAngle ? 36 : undefined;
+  const syncId = opts?.sync_id || undefined;
+  const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
+  const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
+
   let chart;
   if (op === "line") {
     chart = (
-      <LineChart width={width} height={chartH} data={series} margin={margin}>
+      <LineChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
         {axes && refEls}
         {TIP}
-        <Line dataKey="v" stroke={color} strokeOpacity={opts?.alpha ?? 1} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, opts?.alpha ?? 1, opts?.marker) : false} />
+        <Line type={curve} connectNulls={connectNulls} dataKey="v" stroke={color} strokeOpacity={opts?.alpha ?? 1} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, opts?.alpha ?? 1, opts?.marker) : false} />
       </LineChart>
     );
   } else if (op === "area") {
     chart = (
-      <AreaChart width={width} height={chartH} data={series} margin={margin}>
+      <AreaChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
         {axes && refEls}
         {TIP}
-        <Area dataKey="v" stroke={color} fill={color} fillOpacity={fillAlpha} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, 1, opts?.marker) : false} />
+        <Area type={curve} connectNulls={connectNulls} dataKey="v" stroke={color} fill={color} fillOpacity={fillAlpha} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, 1, opts?.marker) : false} />
       </AreaChart>
     );
   } else if (op === "bar") {
     const catW = categoryAxisWidth(series.map((d) => tickFmt(d.i)), width, fs, !!yLabel);
     chart = (
-      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={margin}>
+      <BarChart width={width} height={chartH} data={series} layout="vertical" margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, true) : undefined} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} reversed={reversed} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, true) : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {TIP}
-        <Bar dataKey="v" fill={color} fillOpacity={fillAlpha < 1 && opts?.alpha !== undefined ? fillAlpha : 1} isAnimationActive={false}>
+        <Bar dataKey="v" fill={color} fillOpacity={fillAlpha < 1 && opts?.alpha !== undefined ? fillAlpha : 1} radius={barRadius} isAnimationActive={false}>
           {annot && barValueLabels(true, fs, axis, annotText)}
         </Bar>
       </BarChart>
@@ -261,6 +271,10 @@ export function ChartView({
     const labeled = !!labels && pieMode !== "off";
     const pad = !labeled ? 6 : pieMode === "inside" ? Math.min(16, width * 0.07) : Math.min(30, width * 0.12);
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
+    const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
+    const startAngle = opts?.start_angle ?? 0;
+    const endAngle = opts?.end_angle ?? 360;
+    const padAngle = opts?.pad_angle ?? 0;
     const cap = width < 260 ? 10 : 16;
     const stub = 7;
     const font = 9 * fs;
@@ -272,7 +286,7 @@ export function ChartView({
       if (!name || pct < 0.03) return null;
       const cos = Math.cos(-mid * RADIAN), sin = Math.sin(-mid * RADIAN);
       if (pieMode === "inside" && pct >= 0.06) {
-        const rr = outerR * 0.62;
+        const rr = innerR > 0 ? (innerR + outerR) / 2 : outerR * 0.62;
         const x = cx + rr * cos, y = cy + rr * sin;
         const w = name.length * font * 0.6 + 6, h = font + 4;
         return (
@@ -295,7 +309,7 @@ export function ChartView({
     };
     chart = (
       <PieChart width={width} height={chartH}>
-        <Pie data={slices} dataKey="v" nameKey="i" cx="50%" cy="50%" outerRadius={r} stroke="var(--surface)" isAnimationActive={false}
+        <Pie data={slices} dataKey="v" nameKey="i" cx="50%" cy="50%" innerRadius={innerR} outerRadius={r} startAngle={startAngle} endAngle={endAngle} paddingAngle={padAngle} stroke="var(--surface)" isAnimationActive={false}
              label={labeled ? pieLabel : undefined} labelLine={false} onClick={(_e, k) => pickSlice(slices[k]?.i ?? -1)}>
           {slices.map((d) => <Cell key={d.i} fill={paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </Pie>
@@ -361,13 +375,13 @@ export function ChartView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={series} margin={margin}>
+      <BarChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
-        {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, false) : undefined} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} label={xLabel} height={xAxisH} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, false) : undefined} />}
         {axes && refEls}
         {TIP}
-        <Bar dataKey="v" fill={color} fillOpacity={opts?.alpha !== undefined ? fillAlpha : 1} isAnimationActive={false}>
+        <Bar dataKey="v" fill={color} fillOpacity={opts?.alpha !== undefined ? fillAlpha : 1} radius={colRadius} isAnimationActive={false}>
           {signColors && series.map((d, i) => (
             <Cell key={i} fill={d.v > 0 ? signColors.pos : d.v < 0 ? signColors.neg : grid} />
           ))}
@@ -638,36 +652,47 @@ export function MultiSeriesView({
   );
   const tip = <Tooltip isAnimationActive={false} cursor={{ fill: "rgba(128,128,128,0.12)" }} content={<MultiTooltip tickFmt={tickFmt} />} />;
 
+  const curve = opts?.curve ?? "linear";
+  const connectNulls = opts?.connect_nulls === true;
+  const reversed = opts?.reversed === true;
+  const tickAngle = opts?.tick_angle;
+  const xTickProps = tickAngle ? { ...AXIS, angle: tickAngle, textAnchor: (tickAngle < 0 ? "end" : "start") as "end" | "start" } : AXIS;
+  const xAxisH = xLabel ? 28 : tickAngle ? 36 : undefined;
+  const syncId = opts?.sync_id || undefined;
+  const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
+  const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
+  const legendPos = opts?.legend_pos ?? "bottom";
+
   let chart;
   if (op === "line" || op === "area") {
     const Container = op === "area" ? AreaChart : LineChart;
     chart = (
-      <Container width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset}>
+      <Container width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, false) : undefined} />}
-        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, false) : undefined} />}
+        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} reversed={reversed} />}
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
         {tip}
         {series.map((s, j) => op === "area"
-          ? <Area key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} stroke={paint(j)} strokeOpacity={dim(j)} fill={paint(j)} fillOpacity={fillAlpha * dim(j)} strokeWidth={lw} dot={showMarkers ? lineDot(paint(j), dotR, dim(j), opts?.marker) : false} isAnimationActive={false} />
-          : <Line key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stroke={paint(j)} strokeOpacity={markAlpha * dim(j)} strokeWidth={lw} dot={showMarkers ? lineDot(paint(j), dotR, markAlpha * dim(j), opts?.marker) : false} isAnimationActive={false} />)}
+          ? <Area key={j} type={curve} connectNulls={connectNulls} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} stroke={paint(j)} strokeOpacity={dim(j)} fill={paint(j)} fillOpacity={fillAlpha * dim(j)} strokeWidth={lw} dot={showMarkers ? lineDot(paint(j), dotR, dim(j), opts?.marker) : false} isAnimationActive={false} />
+          : <Line key={j} type={curve} connectNulls={connectNulls} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stroke={paint(j)} strokeOpacity={markAlpha * dim(j)} strokeWidth={lw} dot={showMarkers ? lineDot(paint(j), dotR, markAlpha * dim(j), opts?.marker) : false} isAnimationActive={false} />)}
       </Container>
     );
   } else if (op === "bar") {
     chart = (
-      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} layout="vertical" margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, true) : undefined} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} reversed={reversed} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, true) : undefined} />}
         {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
         {axes && refElsSwap}
         {tip}
-        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false}>{annot && barValueLabels(true, fs, axis, annotText)}</Bar>)}
+        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} radius={barRadius} isAnimationActive={false}>{annot && barValueLabels(true, fs, axis, annotText)}</Bar>)}
       </BarChart>
     );
   } else if (op === "radar") {
-    const radarNorm = (opts?.radarscale ?? "axis") === "axis";
+    const radarNorm = (opts?.radarscale ?? "axis") === "axis" && opts?.ymin === undefined && opts?.ymax === undefined;
     const rData = !radarNorm ? data : data.map((row) => {
       const hi = series.reduce((m, _, j) => { const x = row[`s${j}`]; return x == null ? m : Math.max(m, x); }, 0);
       const out = { ...row };
@@ -688,15 +713,15 @@ export function MultiSeriesView({
     );
   } else {
     chart = (
-      <BarChart width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset}>
+      <BarChart width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
-        {axes && <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xLabel ? 28 : undefined} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />}
-        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
+        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} reversed={reversed} />}
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
         {tip}
-        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} isAnimationActive={false}>{annot && barValueLabels(false, fs, axis, annotText)}</Bar>)}
+        {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} yAxisId={yAxisId(j)} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} radius={colRadius} isAnimationActive={false}>{annot && barValueLabels(false, fs, axis, annotText)}</Bar>)}
       </BarChart>
     );
   }
@@ -704,6 +729,7 @@ export function MultiSeriesView({
   return (
     <div style={{ width, height }} onPointerDown={chartControlPress} onMouseDown={chartControlPress}>
       {title && <ChartTitle text={title} fs={fs} />}
+      {legendPos === "top" && legend}
       {chart}
       {brushOn && (
         <RangeSlider
@@ -711,7 +737,7 @@ export function MultiSeriesView({
           lo={vLo} hi={vHi} onRange={setRange} tickFmt={tickFmt} stroke={grid} paint={paint}
         />
       )}
-      {legend}
+      {legendPos !== "top" && legend}
     </div>
   );
 }
@@ -1190,6 +1216,16 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     yTicks = niceTicks(eq.y[0], eq.y[1], Math.max(3, Math.round(ph / 40)));
   }
   // A log axis has no place for zero or less: such points drop out as gaps, and the domain snaps out to whole decades.
+  const logX = opts?.xscale === "log" && !xcats && !xDate;
+  if (logX) {
+    const pos = pts.map((p) => p.x).filter((v) => v > 0);
+    if (pos.length) {
+      const lo = opts?.xmin !== undefined && opts.xmin > 0 ? opts.xmin : 10 ** Math.floor(Math.log10(iterMin(pos)));
+      const hi = opts?.xmax ?? 10 ** Math.ceil(Math.log10(iterMax(pos)));
+      xDomain = [lo, hi];
+      xTicks = logTicks(lo, hi);
+    }
+  }
   const logY = opts?.yscale === "log";
   if (logY) {
     const pos = pts.map((p) => p.y).filter((v) => v > 0);
@@ -1214,7 +1250,7 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   series.forEach((s, j) => {
     let cur: XYRow[] = [];
     s.points.forEach((p, i) => {
-      if (p === null || (logY && !(p.y > 0))) { if (cur.length) runs.push({ j, rows: cur }); cur = []; return; }
+      if (p === null || (logY && !(p.y > 0)) || (logX && !(p.x > 0))) { if (cur.length) runs.push({ j, rows: cur }); cur = []; return; }
       if (cur.length && opts?.maxgap !== undefined && Math.abs(p.x - cur[cur.length - 1].x) > opts.maxgap) { runs.push({ j, rows: cur }); cur = []; }
       cur.push({ ...p, _j: j, _i: i, ...(p.text ? { label: sanitizeChartLabel(p.text, 12) } : {}) });
     });
@@ -1222,12 +1258,13 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   });
   // A run denser than its pixels draws the same from the points that land on distinct pixels ([[engineering#Performance]]).
   // Dots and markers under an alpha would lose their stacked density, and a bubble or a labeled point is never dropped.
+  const xOf = logX ? Math.log10 : (v: number) => v;
   const yOf = logY ? Math.log10 : (v: number) => v;
   const span = (d: [number | string, number | string], vals: () => number[], f: (v: number) => number): [number, number] =>
     typeof d[0] === "number" && typeof d[1] === "number" ? [f(d[0]), f(d[1])] : ext(vals().map(f));
-  const [tx0, tx1] = xcats ? [0, Math.max(1, xcats.length - 1)] : span(xDomain, () => pts.map((p) => p.x), (v) => v);
+  const [tx0, tx1] = xcats ? [0, Math.max(1, xcats.length - 1)] : span(xDomain, () => pts.map((p) => p.x).filter((v) => !logX || v > 0), xOf);
   const [ty0, ty1] = span(yDomain, () => pts.map((p) => p.y).filter((v) => !logY || v > 0), yOf);
-  const px = (x: number) => ((x - tx0) / (tx1 - tx0 || 1)) * pw;
+  const px = (x: number) => ((xOf(x) - tx0) / (tx1 - tx0 || 1)) * pw;
   const py = (y: number) => ((yOf(y) - ty0) / (ty1 - ty0 || 1)) * ph;
   const gridOk = [tx0, tx1, ty0, ty1, pw, ph].every(Number.isFinite) && pw > 0 && ph > 0;
   for (const run of gridOk ? runs : []) {
@@ -1249,11 +1286,11 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     <ScatterChart width={width} height={chartH} margin={margin}>
       {(opts?.grid ?? true) && <CartesianGrid stroke={grid} />}
       <XAxis type="number" dataKey="x" tick={AXIS} tickLine={false} tickFormatter={xFmt}
-        domain={xcats ? [0, Math.max(0, xcats.length - 1)] : xDomain} ticks={xTicks} allowDecimals={xcats ? false : undefined}
+        scale={logX ? "log" : undefined} domain={xcats ? [0, Math.max(0, xcats.length - 1)] : xDomain} ticks={xTicks} allowDecimals={xcats ? false : undefined}
         padding={xcats ? { left: 8, right: 8 } : undefined} allowDataOverflow={opts?.xmin !== undefined || opts?.xmax !== undefined}
         label={xLabel} height={xAxisH} />
       <YAxis type="number" dataKey="y" tick={AXIS} tickLine={false} tickFormatter={valueTickFormat(yVals, yTicks)} width={yAxisW}
-        scale={logY ? "log" : undefined} domain={yDomain} ticks={yTicks} allowDataOverflow={opts?.ymin !== undefined || opts?.ymax !== undefined} label={yLabel} />
+        scale={logY ? "log" : undefined} domain={yDomain} ticks={yTicks} reversed={opts?.reversed === true} allowDataOverflow={opts?.ymin !== undefined || opts?.ymax !== undefined} label={yLabel} />
       {under}
       {refEls}
       <Tooltip isAnimationActive={false} cursor={{ strokeDasharray: "3 3", stroke: "rgba(128,128,128,0.5)" }}

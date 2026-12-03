@@ -318,10 +318,48 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
             }
         };
         match key.as_str() {
-            "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon" => {
-                text(&mut o, &key)
-            }
-            "grid" | "annot" | "cbar" | "brush" => flag(&mut o, &key),
+            "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
+            | "sync_id" => text(&mut o, &key),
+            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" => flag(&mut o, &key),
+            "curve" => word(
+                &mut o,
+                "curve",
+                match lower_text(trim_space(val)).as_ref() {
+                    "linear" => Some("linear"),
+                    "monotone" => Some("monotone"),
+                    "natural" => Some("natural"),
+                    "basis" => Some("basis"),
+                    "step" => Some("step"),
+                    "stepbefore" | "step_before" => Some("stepBefore"),
+                    "stepafter" | "step_after" => Some("stepAfter"),
+                    _ => None,
+                },
+            ),
+            "legend_pos" => word(
+                &mut o,
+                "legend_pos",
+                match lower_text(trim_space(val)).as_ref() {
+                    "top" => Some("top"),
+                    "bottom" => Some("bottom"),
+                    "left" => Some("left"),
+                    "right" => Some("right"),
+                    _ => None,
+                },
+            ),
+            "xscale" => word(
+                &mut o,
+                "xscale",
+                match lower_text(trim_space(val)).as_ref() {
+                    "linear" => Some("linear"),
+                    "log" => Some("log"),
+                    _ => None,
+                },
+            ),
+            "bar_radius" => put_num(&mut o, "bar_radius", to_num(val).filter(|n| *n >= 0.0).map(|n| n.min(32.0))),
+            "inner_radius" => put_num(&mut o, "inner_radius", to_num(val).filter(|n| *n >= 0.0).map(|n| n.min(90.0))),
+            "start_angle" | "end_angle" => put_num(&mut o, &key, to_num(val).map(|n| n.clamp(-360.0, 360.0))),
+            "pad_angle" => put_num(&mut o, "pad_angle", to_num(val).filter(|n| *n >= 0.0).map(|n| n.min(30.0))),
+            "tick_angle" => put_num(&mut o, "tick_angle", to_num(val).map(|n| n.clamp(-90.0, 90.0))),
             "marker" => match to_marker_shape(val) {
                 Some(shape) => word(&mut o, "marker", Some(shape)),
                 None => flag(&mut o, &key),
@@ -1385,8 +1423,8 @@ fn shared_unit(cols: &[Column]) -> Option<String> {
 fn shared_axis_format(cols: &[Column]) -> Option<&'static str> {
     let mut saw = false;
     for col in cols.iter().filter(|c| c.ty == FrameColType::Number) {
-        let style = col.format.as_ref().and_then(|f| f.get("style")).and_then(Json::as_str);
-        if style != Some("percent") {
+        let fmt = col.format.as_ref().and_then(|f| f.get("format")).and_then(Json::as_str);
+        if fmt != Some("percent") {
             return None;
         }
         saw = true;
@@ -2662,7 +2700,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 51] = [
+const CB_STR_KEYS: [&str; 57] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2675,6 +2713,12 @@ const CB_STR_KEYS: [&str; 51] = [
     "stacked",
     "secondary_y",
     "brush",
+    "curve",
+    "connect_nulls",
+    "reversed",
+    "xscale",
+    "legend_pos",
+    "sync_id",
     "zoom",
     "layout",
     "tiers",
@@ -2715,8 +2759,23 @@ const CB_STR_KEYS: [&str; 51] = [
     "origin",
     "period",
 ];
-const CB_NUM_KEYS: [&str; 9] =
-    ["linewidth", "markersize", "alpha", "fontsize", "vmin", "vmax", "center", "maxgap", "wrap"];
+const CB_NUM_KEYS: [&str; 15] = [
+    "linewidth",
+    "markersize",
+    "alpha",
+    "fontsize",
+    "vmin",
+    "vmax",
+    "center",
+    "maxgap",
+    "wrap",
+    "bar_radius",
+    "inner_radius",
+    "start_angle",
+    "end_angle",
+    "pad_angle",
+    "tick_angle",
+];
 
 /// The chart options over the card's fields: each one given a value, as `key=value` joined by semicolons.
 fn chart_builder(c: &mut Call) -> Answer {

@@ -1018,6 +1018,18 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("center",    numIn("Color center"));
     this.addInput("maxgap",    numIn("Break lines over x gaps"));
     this.addInput("wrap",      numIn("Lanes per row"));
+    this.addInput("curve",     strIn("Curve"));
+    this.addInput("connect_nulls", strIn("Connect gaps"));
+    this.addInput("reversed",  strIn("Reverse axis"));
+    this.addInput("xscale",    strIn("X scale"));
+    this.addInput("legend_pos", strIn("Legend"));
+    this.addInput("sync_id",   strIn("Sync group"));
+    this.addInput("bar_radius", numIn("Bar corner radius"));
+    this.addInput("inner_radius", numIn("Donut hole"));
+    this.addInput("start_angle", numIn("Start angle"));
+    this.addInput("end_angle", numIn("End angle"));
+    this.addInput("pad_angle", numIn("Slice gap"));
+    this.addInput("tick_angle", numIn("Tick angle"));
     this.addOutput("result", strOut("Options"));
   }
 

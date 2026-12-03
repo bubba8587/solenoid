@@ -148,7 +148,21 @@ Option names follow matplotlib (`marker`, `markersize`, `fontsize`, `linestyle`,
 | `plotby` | `columns` (`column`, `cols`) or `rows` (`row`) | rows on Radar, columns elsewhere | Custom key (Excel's `PlotBy`, since matplotlib plots DataFrame columns only): selects whether Frame series run down columns or across rows (see Chart). Read only by the core. |
 | `facet` | non-empty text (column name) | none | Custom key (seaborn's `col`): names the column that splits a chart into small multiples (see Chart). Read by the core. |
 | `wrap` | whole number 1 to 12 | as near square as fits | Sets panel count per row for `facet` small multiples and lane count per row for a Record Board. |
-| `radarscale` | `axis` (`normalize`, `normalized`, `independent`) or `shared` (`raw`, `absolute`) | axis | Controls multi-series Radar radius scaling. `axis` normalizes each spoke to 0–1 by its maximum so large-scale columns (such as dollars alongside 0–10 scores) do not dwarf smaller ones, plotting negatives at the center; `shared` uses one unnormalized radius. |
+| `radarscale` | `axis` (`normalize`, `normalized`, `independent`) or `shared` (`raw`, `absolute`) | axis (auto-switches to `shared` when `ymin` or `ymax` is set) | Controls multi-series Radar radius scaling. `axis` normalizes each spoke to 0–1 by its maximum so large-scale columns (such as dollars alongside 0–10 scores) do not dwarf smaller ones, plotting negatives at the center; `shared` uses one unnormalized radius. Setting `ymin` or `ymax` switches multi-series Radar to `shared` so the bounds take effect. |
+| `curve` | `linear`, `monotone`, `natural`, `basis`, `step`, `stepBefore`, `stepAfter` | linear | Sets the interpolation curve for Line, Area, and XY Line series (Recharts `type`). |
+| `connect_nulls` | boolean | off | Bridges missing/blank values across gaps on Line, Area, and XY Line series (Recharts `connectNulls`). |
+| `bar_radius` | number ≥ 0 (px) | 0 | Rounds the outer corners of Column and Bar rectangles (Recharts `radius`). |
+| `inner_radius` | number 0–95 (% of outer radius) | 0 | Turns a Pie into a donut chart (Recharts `innerRadius`). |
+| `start_angle` | number (degrees) | 90 | Sets the starting angle of a Pie (Recharts `startAngle`); combine with `end_angle` for half or partial pies. |
+| `end_angle` | number (degrees) | -270 | Sets the ending angle of a Pie (Recharts `endAngle`). |
+| `pad_angle` | number ≥ 0 (degrees) | 0 | Adds angular spacing between Pie slices (Recharts `paddingAngle`). |
+| `reversed` | boolean | off | Reverses the category or x-axis direction on Column, Bar, Line, Area, Scatter, XY Line, and Bubble (Recharts `reversed`). |
+| `tick_angle` | number (−90 to 90 degrees) | 0 | Rotates category or x-axis tick labels (Recharts `angle`). |
+| `xscale` | `linear` or `log` | linear | Sets the x-axis scale of numeric XY figures (Scatter, XY Line, Bubble). |
+| `legend_pos` | `bottom`, `top`, `left`, `right` | bottom | Positions the multi-series legend (Recharts `Legend` `verticalAlign`/`align`/`layout`). |
+| `sync_id` | non-empty text | none | Links tooltip hover and cursor across charts sharing the same `sync_id` (Recharts `syncId`). |
+
+When every plotted numeric column on a chart shares a sensible display format (currently `percent`, when no unit overrides it), the chart inherits `axisFormat: "percent"` so axis ticks and bar value labels render as percentages without needing an explicit `fmt`.
 
 ### Keys read elsewhere
 
@@ -169,14 +183,14 @@ Any key a renderer does not consume is inert on that figure. Each Chart Builder 
 
 | Target (`op`) | Keys read |
 |---|---|
-| Column, Bar, Histogram (`column`, `bar`) | `title`, `xlabel`, `ylabel`, `color`, `grid`, `ymin`/`ymax`, `alpha`, `fontsize`; plus `plotby`, `stacked`, `facet`, and `wrap` on Column and Bar (omitted on single-series Histogram); plus `secondary_y` and `brush` on Column only (dropped on Histogram). On Bar, the value axis is horizontal. |
-| Line, Area | Same as Column without `stacked`, plus `plotby`, `facet`, `wrap`, `marker`, `linewidth`, `markersize`, `secondary_y`, and `brush`; Area also reads `stacked`. |
-| Scatter, Bubble | Same as Column, plus `marker`, `x`, `y`, `s`, `c`, `cmap`, `annotate`, `by`, `linestyle`, `aspect`, `yscale`, `xmin`/`xmax`, `linewidth`, and `markersize`. |
-| XY Line | Same as Scatter, plus `maxgap`. |
-| Pie | `title`, `fontsize`, `plotby`, `pielabels`, `facet`, `wrap`. |
-| Radar | `title`, `grid`, `plotby`, `facet`, `wrap`, `marker`, `radarscale`, `ymin`/`ymax`, `linewidth`, `markersize`, `alpha`, `fontsize`. |
+| Column, Bar, Histogram (`column`, `bar`) | `title`, `xlabel`, `ylabel`, `color`, `grid`, `ymin`/`ymax`, `alpha`, `fontsize`, `bar_radius`, `reversed`, `tick_angle`, `legend_pos`, `sync_id`; plus `plotby`, `stacked`, `facet`, and `wrap` on Column and Bar (omitted on single-series Histogram); plus `secondary_y` and `brush` on Column only (dropped on Histogram). On Bar, the value axis is horizontal. |
+| Line, Area | Same as Column without `bar_radius` or `stacked`, plus `plotby`, `facet`, `wrap`, `marker`, `linewidth`, `markersize`, `secondary_y`, `brush`, `curve`, and `connect_nulls`; Area also reads `stacked`. |
+| Scatter, Bubble | Same as Column without `bar_radius`, plus `marker`, `x`, `y`, `s`, `c`, `cmap`, `annotate`, `by`, `linestyle`, `aspect`, `xscale`, `yscale`, `xmin`/`xmax`, `linewidth`, and `markersize`. |
+| XY Line | Same as Scatter, plus `maxgap`, `curve`, and `connect_nulls`. |
+| Pie | `title`, `fontsize`, `plotby`, `pielabels`, `inner_radius`, `start_angle`, `end_angle`, `pad_angle`, `facet`, `wrap`. |
+| Radar | `title`, `grid`, `plotby`, `facet`, `wrap`, `marker`, `radarscale`, `ymin`/`ymax`, `linewidth`, `markersize`, `alpha`, `fontsize`, `legend_pos`. |
 | Radial, Funnel | `title`, `fontsize`, `plotby`, `facet`, `wrap`. |
-| Merge Plots (`overlay`) | `title`, `xlabel`, `ylabel`, `grid`, `aspect`, `xmin`/`xmax`, `ymin`/`ymax`, plus `yscale`, `maxgap`, `linewidth` (fallback for series without one), and `fontsize` on XY merges; each series retains its inherited `color`, `markersize`, `linewidth`, `alpha`, `marker`, and right-axis placement (`secondary_y` on Line/Area/Column merges; dropped on Bar and rejected on XY merges). |
+| Merge Plots (`overlay`) | `title`, `xlabel`, `ylabel`, `grid`, `aspect`, `xmin`/`xmax`, `ymin`/`ymax`, `xscale`, `yscale`, `maxgap`, `linewidth` (fallback for series without one), `fontsize`, `reversed`, `tick_angle`, `legend_pos`, `sync_id`; each series retains its inherited `color`, `markersize`, `linewidth`, `alpha`, `marker`, and right-axis placement (`secondary_y` on Line/Area/Column merges; dropped on Bar and rejected on XY merges). |
 | KPI, Gauge (`scale`), Proportion, Sankey, Waterfall, Candlestick, Boxplot | `title`, `fontsize`. |
 | Calendar Heatmap | `title`, `period`, `cmap`, `center`, `vmin`/`vmax`, `cbar`, `fontsize`. |
 | US Map | `title`, `fontsize`, `lat`, `lon`, `c`, `s`, `annotate`, `color`, `cmap`, `markersize`, `alpha`. |
@@ -189,7 +203,7 @@ Any key a renderer does not consume is inert on that figure. Each Chart Builder 
 
 Data-dependent exceptions that the Chart Builder cannot predict statically:
 
-- **Series count:** Multi-series Column, Bar, Line, Area, Scatter, XY Line, and Bubble charts take colors from the palette, making `color` inert. `radarscale` applies only to multi-series Radar, and under the default `radarscale=axis` (radius `[0, 1]`), `ymin`/`ymax` apply only to single-series or `shared` Radar.
+- **Series count:** Multi-series Column, Bar, Line, Area, Scatter, XY Line, and Bubble charts take colors from the palette, making `color` inert. `radarscale` applies only to multi-series Radar, and setting `ymin` or `ymax` automatically switches multi-series Radar to `shared` scaling so the bounds take effect.
 - **Data shape:** `markersize` is inert whenever points are sized by an `s` column (including Bubble charts with a third numeric column). `linewidth` is inert on Scatter and Bubble without `linestyle`. `aspect` and `xmin`/`xmax` are inert on a Merge Plots with no XY source, and `aspect` is inert on XY figures with a text x column.
 - **Mode:** Surface's Flat view corresponds to the Contour target, while its 3-D view corresponds to the Surface target.
 

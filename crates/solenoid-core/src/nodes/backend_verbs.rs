@@ -29,6 +29,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         "AppendNode" | "BindColumnsNode" => stack(c, kind == "AppendNode"),
         "TableInfoNode" => return Some(table_info(c)),
         "SlicerNode" => slicer(c),
+        "TimelineNode" => timeline(c),
         "ControlsNode" => controls(c),
         "PivotNode" => pivot(c),
         _ => return None,
@@ -389,6 +390,110 @@ fn slicer(c: &mut Call) -> Answer {
         })
         .collect();
     one("result", Cv::Frame(Rc::new(Frame { columns, total_rows: None, approx: None, source: None, layout: None })))
+}
+
+// ─── Timeline ───────────────────────────────────────────────────────────────────
+
+/// Filters a Frame to rows whose date column falls within `[startDate, endDate]`, outputting both the filtered Frame
+/// and a per-row logical mask for PIVOTBY's Filter input.
+fn timeline(c: &mut Call) -> Answer {
+    let raw = first(c, "frame");
+    let selected = c.field_str("selectedColumn", "").to_string();
+    let start = c.field("startDate").and_then(Json::as_f64).filter(|n| n.is_finite());
+    let end = c.field("endDate").and_then(Json::as_f64).filter(|n| n.is_finite());
+
+    let materialized = match &raw {
+        Cv::Ref(r) => refs::collect(r),
+        _ => raw.clone(),
+    };
+    let frame = match &materialized {
+        Cv::Frame(f) => Some(f.clone()),
+        Cv::V(v) if v.is_sol_error() => {
+            c.show("cachedDateColumns", list(Vec::new()));
+            c.show("cachedMinDate", V::Null);
+            c.show("cachedMaxDate", V::Null);
+            return Ok(vec![("result".into(), Cv::from(v.clone())), ("mask".into(), Cv::from(v.clone()))]);
+        }
+        _ => None,
+    };
+
+    let Some(f) = frame else {
+        c.show("cachedDateColumns", list(Vec::new()));
+        c.show("cachedMinDate", V::Null);
+        c.show("cachedMaxDate", V::Null);
+        return Ok(vec![("result".into(), Cv::NULL), ("mask".into(), Cv::NULL)]);
+    };
+
+    let date_cols: Vec<String> =
+        f.columns.iter().filter(|k| k.ty == FrameColType::Date).map(|k| k.name.clone()).collect();
+    c.show("cachedDateColumns", texts(&date_cols));
+    let name = if date_cols.contains(&selected) { selected } else { date_cols.first().cloned().unwrap_or_default() };
+    let col = f.columns.iter().find(|k| k.name == name);
+    let nrows = f.columns.first().map_or(0, |k| k.values.len());
+
+    let serial_of = |v: &V| match v {
+        V::Date(d) if d.is_finite() => Some(*d),
+        V::Num(n) if n.is_finite() => Some(*n),
+        _ => None,
+    };
+
+    let (mut min_d, mut max_d) = (f64::INFINITY, f64::NEG_INFINITY);
+    if let Some(k) = col {
+        for v in &k.values {
+            if let Some(d) = serial_of(v) {
+                if d < min_d {
+                    min_d = d;
+                }
+                if d > max_d {
+                    max_d = d;
+                }
+            }
+        }
+    }
+    c.show("cachedMinDate", if min_d.is_finite() { V::Num(min_d) } else { V::Null });
+    c.show("cachedMaxDate", if max_d.is_finite() { V::Num(max_d) } else { V::Null });
+
+    let (mask_bools, out): (Vec<bool>, Cv) = match col {
+        Some(k) if start.is_some() || end.is_some() => {
+            let mask_bools: Vec<bool> = (0..nrows)
+                .map(|i| {
+                    k.values
+                        .get(i)
+                        .and_then(serial_of)
+                        .is_some_and(|d| start.is_none_or(|s| d >= s) && end.is_none_or(|e| d <= e))
+                })
+                .collect();
+            let keep: Vec<usize> = mask_bools.iter().enumerate().filter_map(|(i, &ok)| ok.then_some(i)).collect();
+            let columns = f
+                .columns
+                .iter()
+                .map(|c| Column {
+                    values: keep
+                        .iter()
+                        .map(|&i| match c.values.get(i) {
+                            Some(V::Undef) | None => V::Null,
+                            Some(v) => v.clone(),
+                        })
+                        .collect(),
+                    raw: c.raw.as_ref().and_then(Json::as_array).map(|r| {
+                        Json::Array(
+                            keep.iter()
+                                .map(|&i| r.get(i).cloned().unwrap_or_else(|| Json::String(String::new())))
+                                .collect(),
+                        )
+                    }),
+                    ..c.clone()
+                })
+                .collect();
+            (
+                mask_bools,
+                Cv::Frame(Rc::new(Frame { columns, total_rows: None, approx: None, source: None, layout: None })),
+            )
+        }
+        _ => (vec![true; nrows], Cv::Frame(f)),
+    };
+    let mask = Cv::from(list(mask_bools.into_iter().map(V::Bool).collect()));
+    Ok(vec![("result".into(), out), ("mask".into(), mask)])
 }
 
 // ─── Controls ───────────────────────────────────────────────────────────────────

@@ -36,6 +36,29 @@ export interface ChartOptions {
   secondary_y?: true | string[];
   /** Our own key, recharts' `Brush`: a range slider under a long series that zooms and pans the plot. */
   brush?: boolean;
+  /** Recharts curve interpolation type for Line, Area, and XY Line. */
+  curve?: CurveType;
+  /** Bridge gaps across null values in Line and Area series. */
+  connect_nulls?: boolean;
+  /** Rounded corner radius (px) for Column and Bar shapes. */
+  bar_radius?: number;
+  /** Donut inner radius (%) for Pie charts (0–90). */
+  inner_radius?: number;
+  /** Start and end angles (degrees) for partial/half Pie charts. */
+  start_angle?: number;
+  end_angle?: number;
+  /** Gap angle (degrees) between Pie slices. */
+  pad_angle?: number;
+  /** Reverse the value axis direction. */
+  reversed?: boolean;
+  /** Rotation angle (degrees) for category tick labels. */
+  tick_angle?: number;
+  /** X-axis scale on XY plots (`linear` or `log`). */
+  xscale?: AxisScale;
+  /** Legend placement on multi-series charts. */
+  legend_pos?: LegendPos;
+  /** Shared Recharts `syncId` for linked hover cursors across charts. */
+  sync_id?: string;
   x?: string;
   y?: string[];
   s?: string;
@@ -59,6 +82,8 @@ type HeatOrigin = "upper" | "lower";
 /** recharts' `Symbols` shapes. */
 export type MarkerShape = "circle" | "square" | "diamond" | "triangle" | "cross" | "star" | "wye";
 export type LineStyle = "solid" | "dashed" | "dotted" | "dashdot" | "none";
+export type CurveType = "linear" | "monotone" | "natural" | "basis" | "step" | "stepBefore" | "stepAfter";
+export type LegendPos = "bottom" | "top" | "left" | "right";
 type AspectMode = "auto" | "equal";
 type AxisScale = "linear" | "log";
 type PieLabelMode = "off" | "outside" | "inside";
@@ -73,6 +98,7 @@ export type CalendarPeriod = "day" | "week" | "month" | "year";
 
 export type ChartBuilderKey =
   | "title" | "xlabel" | "ylabel" | "color" | "grid" | "marker" | "pielabels" | "radarscale" | "plotby" | "stacked" | "secondary_y" | "brush" | "zoom"
+  | "curve" | "connect_nulls" | "bar_radius" | "inner_radius" | "start_angle" | "end_angle" | "pad_angle" | "reversed" | "tick_angle" | "xscale" | "legend_pos" | "sync_id"
   | "layout" | "tiers" | "fit" | "critical" | "baseline" | "arrows" | "today" | "weekends" | "labels" | "histogram" | "minutes" | "window" | "columns"
   | "collapse" | "week" | "fiscal_start" | "status" | "group_by"
   | "cardsize" | "cardstyle" | "clamp" | "lanes" | "wrap" | "facet"
@@ -88,19 +114,19 @@ export type ChartTargetId =
   | "waterfall" | "candle" | "boxplot" | "calheat" | "heatmap" | "contour" | "surface" | "quiver" | "gantt" | "record";
 
 const XY_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "alpha", "fontsize"];
-const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked", "annot", "fmt", "facet", "wrap"];
-const COLUMN_KEYS: readonly ChartBuilderKey[] = [...BAR_KEYS, "secondary_y", "brush"];
+  ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "reversed", "alpha", "fontsize"];
+const BAR_KEYS: readonly ChartBuilderKey[] = [...XY_KEYS, "plotby", "stacked", "bar_radius", "annot", "fmt", "legend_pos", "sync_id", "facet", "wrap"];
+const COLUMN_KEYS: readonly ChartBuilderKey[] = [...BAR_KEYS, "tick_angle", "secondary_y", "brush"];
 const LINE_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "color", "grid", "plotby", "marker", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];
+  ["title", "xlabel", "ylabel", "color", "grid", "plotby", "curve", "connect_nulls", "marker", "ymin", "ymax", "reversed", "tick_angle", "linewidth", "markersize", "alpha", "fontsize", "legend_pos", "sync_id", "facet", "wrap"];
 const AREA_KEYS: readonly ChartBuilderKey[] = [...LINE_KEYS, "stacked", "secondary_y", "brush"];
 const SCATTER_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "yscale",
+  ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "xscale", "yscale", "reversed",
     "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];
-const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "maxgap"];
-const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels", "facet", "wrap"];
+const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "curve", "maxgap"];
+const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels", "inner_radius", "start_angle", "end_angle", "pad_angle", "facet", "wrap"];
 const RADAR_KEYS: readonly ChartBuilderKey[] =
-  ["title", "grid", "plotby", "facet", "wrap", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize"];
+  ["title", "grid", "plotby", "facet", "wrap", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "legend_pos"];
 const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "facet", "wrap"];
 const OVERLAY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize"];

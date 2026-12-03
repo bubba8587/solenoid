@@ -703,6 +703,7 @@ pub const DIRECT: &[&str] = &[
     "TextSplitNode",
     "TextTransformNode",
     "TimeConstructNode",
+    "TimelineNode",
     "TimeZoneConvertNode",
     "TodayNowNode",
     "TornadoNode",
@@ -774,6 +775,7 @@ pub const KEEPS_ANSWER: &[&str] = &[
     "SplitColumnNode",
     "SumIfsNode",
     "TableInfoNode",
+    "TimelineNode",
     "UnpivotNode",
     "WindowNode",
 ];

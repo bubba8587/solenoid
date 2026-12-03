@@ -69,7 +69,7 @@ const targetOpts = (current: string) => CHART_TARGET_LIST
   .filter((t) => !t.hidden || t.id === current)
   .map((t) => ({ value: t.id, label: t.label, group: t.group }));
 
-const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "secondary_y", "s", "c", "annotate", "by", "fmt", "window", "columns"];
+const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "secondary_y", "s", "c", "annotate", "by", "fmt", "sync_id", "window", "columns"];
 
 const CMAP_OPTS: readonly SelectOption[] = [
   { value: "", label: "—", group: "Palette" },
@@ -79,7 +79,9 @@ const CMAP_OPTS: readonly SelectOption[] = [
 ];
 // Every on/off setting is a checkbox; `on` is what the figure does with the setting left out, so a fresh card shows it.
 const TOGGLE_KEYS: readonly { key: ChartBuilderKey; label: string; on: boolean }[] = [
-  { key: "grid", label: "Grid", on: true }, { key: "brush", label: "Range slider", on: false }, { key: "clamp", label: "Clamp tiles", on: false },
+  { key: "grid", label: "Grid", on: true }, { key: "brush", label: "Range slider", on: false },
+  { key: "connect_nulls", label: "Connect gaps", on: false }, { key: "reversed", label: "Reverse axis", on: false },
+  { key: "clamp", label: "Clamp tiles", on: false },
   { key: "cbar", label: "Colorbar", on: true },
   { key: "critical", label: "Critical path", on: true }, { key: "baseline", label: "Baseline", on: true },
   { key: "arrows", label: "Arrows", on: true }, { key: "today", label: "Today line", on: true },
@@ -226,6 +228,34 @@ const SELECT_KEYS: readonly {
     key: "cardstyle", label: "Card style", clearValue: "boxed",
     options: [{ value: "boxed", label: "Boxed" }, { value: "plain", label: "Plain" }, { value: "line", label: "One line" }],
   },
+  {
+    key: "curve", label: "Curve", clearValue: "linear",
+    options: [
+      { value: "linear", label: "Straight" },
+      { value: "monotone", label: "Smooth (monotone)" },
+      { value: "natural", label: "Natural spline" },
+      { value: "basis", label: "Basis spline" },
+      { value: "step", label: "Step" },
+      { value: "stepBefore", label: "Step before" },
+      { value: "stepAfter", label: "Step after" },
+    ],
+  },
+  {
+    key: "xscale", label: "X scale", clearValue: "linear",
+    options: [
+      { value: "linear", label: "Linear" },
+      { value: "log", label: "Log" },
+    ],
+  },
+  {
+    key: "legend_pos", label: "Legend", clearValue: "bottom",
+    options: [
+      { value: "bottom", label: "Bottom" },
+      { value: "top", label: "Top" },
+      { value: "left", label: "Left" },
+      { value: "right", label: "Right" },
+    ],
+  },
 ];
 // A select's default is the figure's own: a Heatmap draws square cells, a 2-D histogram fills the plot with y growing upward.
 const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilderKey, string>>>> = {
@@ -233,15 +263,18 @@ const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilder
   radar: { plotby: "rows" },
   histogram2d: { origin: "lower" },
 };
-const NUM_KEYS: readonly ChartBuilderKey[] = ["xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize", "maxgap", "wrap"];
+const NUM_KEYS: readonly ChartBuilderKey[] = [
+  "xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize",
+  "maxgap", "wrap", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "tick_angle",
+];
 
 // A target offering more rows than this folds its secondary ones into sections; a shorter card stays uncaptioned.
 const SECTIONED_ABOVE = 10;
 // Keys in no section (the title, axis labels, font size, a few one-figure settings) stay at the top.
 const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] = [
   { label: "Columns", keys: ["x", "y", "s", "c", "annotate", "by"] },
-  { label: "Style", keys: ["stacked", "color", "linestyle", "linewidth", "marker", "markersize", "alpha", "maxgap"] },
-  { label: "Axes", keys: ["grid", "brush", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
+  { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "alpha", "maxgap", "legend_pos", "sync_id"] },
+  { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },
   { label: "Timeline", keys: ["zoom", "tiers", "fit", "window", "columns", "collapse", "group_by"] },
