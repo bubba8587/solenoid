@@ -62,9 +62,8 @@ code does. Biggest first.
 - [ ] **[[C59]] byteStringOrder**: interface lists (menus, the Navigator, the popup's column sort) keep a locale order,
   an exception written only in `tree/specs/computation/frame-verbs.md`; and Vault Folder orders its rows, which are data, by `localeCompare`.
 - [ ] **Notes and Reports**: a Note's bare `{{ name }}` prints a list or frame as data, not as the canvas shows it
-  ([[C68]] knapIsTheDocumentSyntax); Escape in a Note or Report body currently does nothing, and saving-and-blurring on
-  Escape (until bodies get their own undo) would be an exception to [[B19]] spreadsheetHabits (choice: save and blur on
-  Escape, discard draft, or keep doing nothing); a Note pin reads unreadable text as blank and "yes" as FALSE
+  ([[C68]] knapIsTheDocumentSyntax); Escape in a Note or Report body does nothing yet; whether it saves
+  and leaves, an exception to [[B19]] spreadsheetHabits, is the inbox item `escape-in-long-text`; a Note pin reads unreadable text as blank and "yes" as FALSE
   ([[C58]] tableInputRawText, [[B28]] wysiwygValues), as TaskNotes blanks an impossible date.
 - [ ] **Smaller ones**: [[D96]] emptySlotShowsItsValue has an unrecorded exception (a formula's variables read 0 when
   empty); an Alert's boolean mode fires only on exactly 1 where [[C133]] logicalIsZeroOrOne reads any nonzero number
