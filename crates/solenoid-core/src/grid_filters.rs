@@ -1,5 +1,5 @@
 // [[C17]] shareImpl, [[C24]] arraySemantics
-//! The smoothing, convolution and integration kernels over a list or a grid (`formula-language.md` § Shared kernels).
+//! The smoothing, convolution and integration kernels over a list or a grid (`shared-kernels.md` § Signal and forecasting kernels).
 
 use std::rc::Rc;
 

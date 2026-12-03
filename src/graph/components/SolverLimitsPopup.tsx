@@ -1,4 +1,4 @@
-// [[B19]] spreadsheetHabits: the Solver's Limits popup (tree/specs/computation/frame-verbs.md § Solver).
+// [[B19]] spreadsheetHabits: the Solver's Limits popup (tree/specs/computation/frame-analysis-verbs.md § Solver).
 // Each limit reads as a sentence: a measure of a column (its total, average, share, how many options are used, or each
 // option's) must be at most, at least or exactly a number or a column's value, optionally for each group of a column
 // and counting only the options where a column is a value.

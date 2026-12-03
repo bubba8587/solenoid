@@ -1,6 +1,6 @@
 //! [[frame-model#The Cube value]] cubeTypesAtDepth, [[C28]] literalsIffEditable.
 //! Cube Input's source text read into the cube its formula columns run over, as the Cube popup's `parseCubeSource`
-//! reads it (`tree/specs/computation/frame-verbs.md` § The Cube value).
+//! reads it (`tree/specs/computation/frame-model.md` § The Cube value).
 
 use super::list::{frame_cell_of, infer_column, list_item_of};
 use super::{list, Column, Cube, CubeColumn, Cv, Frame};

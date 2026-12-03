@@ -1,6 +1,6 @@
 // [[C130]] rustCore, [[C24]] arraySemantics, [[C23]] calcModes
 //! A lazy frame: a frame and a plan of verbs not yet run on it, run once when something reads it and kept with the ref
-//! (`tree/specs/computation/frame-verbs.md` § Lazy frames).
+//! (`tree/specs/computation/frame-model.md` § Lazy frames).
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};

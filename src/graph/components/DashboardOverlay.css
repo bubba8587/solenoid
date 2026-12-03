@@ -1,4 +1,4 @@
-/* Mechanics: tree/specs/documents/reports-and-notes.md § Dashboards. The header reuses the Report window's. */
+/* Mechanics: tree/specs/documents/dashboards-and-html-pages.md § Dashboards. The header reuses the Report window's. */
 .dashboard-overlay {
   position: fixed;
   top: var(--chrome-top, 66px);

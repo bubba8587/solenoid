@@ -2,7 +2,7 @@
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"TEXTBEFORE(t, \"-\", -2)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"a-b\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTBEFORE(t, \"c\", 1, 1)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"a-b-\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TEXTBEFORE(t, \"c\")","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[formula-language#Text kernels]]"},
+  {"formula":"TEXTBEFORE(t, \"c\")","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[shared-kernels#Text kernels]]"},
   {"formula":"TEXTBEFORE(t, \"-\", 4, 0, 1)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"a-b-C-d\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTBEFORE(\"user@example.com\", \"@\")","env":[],"excel":"","ours":"text:\"user\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTBEFORE(\"a-b_c\", ds)","env":["ds=list:text:[\"_\", \"-\"]"],"excel":"","ours":"list:text:[\"a-b\", \"a\"]","expect":"","truth":"","verdict":"gap","cite":"backlog: TEXTAFTER, TEXTBEFORE and TEXTSPLIT read one delimiter, not Excel's array of them"},

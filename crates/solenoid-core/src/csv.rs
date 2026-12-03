@@ -1,5 +1,5 @@
 // [[engineering#Untrusted content]], [[C130]] rustCore
-//! CSV text on the `csv` crate with Solenoid's layers on top (`tree/specs/computation/frame-verbs.md` § Reading CSV
+//! CSV text on the `csv` crate with Solenoid's layers on top (`tree/specs/computation/frame-model.md` § Reading CSV
 //! text), held to the frozen `fixtures/core/csv-*.json.gz` by `tests/csv.rs`.
 
 use crate::excel_criteria::DateOrder;

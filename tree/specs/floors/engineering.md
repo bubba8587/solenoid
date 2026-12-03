@@ -157,5 +157,5 @@ One exception applies in the opposite direction: typed inputs arrive at nodes as
 
 ### A speed-up proves the answer didn't move
 
-**MUST:** Any optimization must prove that old and new outputs match via the shared fixture corpus ([[frame-verbs]]) or a test comparing the fast path against the baseline path, and its commit message must include a before-and-after measurement at a size that demonstrates the difference. Performance tests must set thresholds loose enough for slow CI machines yet tight enough that the quadratic version fails (for example, `rangeCallMemo.test.ts` requires 20k rows to finish under 2 s).
+**MUST:** Any optimization must prove that old and new outputs match via the shared fixture corpus ([[frame-model#The corpus]]) or a test comparing the fast path against the baseline path, and its commit message must include a before-and-after measurement at a size that demonstrates the difference. Performance tests must set thresholds loose enough for slow CI machines yet tight enough that the quadratic version fails (for example, `rangeCallMemo.test.ts` requires 20k rows to finish under 2 s).
 

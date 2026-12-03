@@ -11,7 +11,7 @@ export interface RecordPlacement {
   title?: boolean;
 }
 
-/** Grammar: tree/specs/computation/chart-figures.md § The Record figure. */
+/** Grammar: tree/specs/computation/chart-figure-catalog.md § The Record figure. */
 export function parseRecordLayout(text: string): RecordPlacement[] {
   return wasmInvokeSync<RecordPlacement[]>("engine_record_layout", { text });
 }

@@ -1,4 +1,4 @@
-// [[obsidian-plugin]], [[obsidian-plugin#The API for other plugins]], [[frame-verbs#The Cube value]]
+// [[obsidian-plugin]], [[obsidian-plugin#The API for other plugins]], [[frame-model#The Cube value]]
 import { ItemView, Plugin, PluginSettingTab, Setting, TFile, addIcon, normalizePath, type App, type SettingDefinitionItem, type WorkspaceLeaf } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import "@fontsource-variable/atkinson-hyperlegible-next/index.css";

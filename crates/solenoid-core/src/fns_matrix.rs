@@ -278,7 +278,7 @@ fn mat_mul(a: &NumMat, b: &NumMat) -> Option<NumMat> {
 
 /// The determinant by LU with partial pivoting. A determinant is defined for every square matrix, so no cutoff decides
 /// "singular": a column with no nonzero pivot left makes it exactly 0, and a tiny one is a tiny determinant, so
-/// `det(cA) = cⁿ det(A)` holds at every scale (mathlib `Matrix.det_smul`; `tree/specs/computation/formula-language.md` § Matrix kernels).
+/// `det(cA) = cⁿ det(A)` holds at every scale (mathlib `Matrix.det_smul`; `tree/specs/computation/shared-kernels.md` § Matrix kernels).
 fn mat_det(m: &NumMat) -> Option<f64> {
     let n = m.len();
     if n != mat_cols(m) {

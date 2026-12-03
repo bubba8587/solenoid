@@ -247,7 +247,7 @@ The finance nodes and finance formulas share these kernels, whose entry points a
 
 **Depreciation:** `vdb` (VDB) computes depreciation between two periods by taking the larger of declining balance (`book·factor/life`) and straight-line over remaining life each period without dropping below salvage, charging fractional periods pro rata, and returning null for out-of-range arguments. When `no_switch` is true, every period uses declining balance.
 
-**Cash-flow preparation ([[#Range functions]]):**
+**Cash-flow preparation ([[formula-language#Range functions]]):**
 
 - `cash_prep` returns the first error cell if present and replaces null cash flows with 0 in place (never dropping them, which would shift later periods).
 - `dated_prep` returns the first error in values or dates ([[C24]] arraySemantics), replaces null cash flows with 0, and marks the whole schedule unknown (`blank`) if any date is null.

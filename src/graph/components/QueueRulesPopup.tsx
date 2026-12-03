@@ -1,4 +1,4 @@
-// [[B19]] spreadsheetHabits: Greedy Queue's and Local Search's rules popup (tree/specs/computation/frame-verbs.md § The
+// [[B19]] spreadsheetHabits: Greedy Queue's and Local Search's rules popup (tree/specs/computation/frame-analysis-verbs.md § The
 // rules popups). The card keeps what is wired (tables, formulas, numbers) and its outputs; every setting is asked here, a
 // section per question, and the card lists the answers as a numbered list of plain rules.
 import { useSyncExternalStore } from "react";
@@ -29,7 +29,7 @@ export function queueRuleSteps(node: QueueCard, wired: Set<string>): { name: str
   if (node instanceof GreedyQueueNode) {
     const col = columnOf(node, "orderColumn", wired);
     const first = node.orderBy === "cost"
-      ? cost.length ? "cheapest first" : ""
+      ? cost.length ? "lowest cost first" : ""
       : col ? `${node.orderDir === "desc" ? "largest" : "smallest"} ${col} first` : "";
     // The Order formula breaks a first key's ties, or orders alone without one.
     const order = first
@@ -37,7 +37,7 @@ export function queueRuleSteps(node: QueueCard, wired: Set<string>): { name: str
       : wired.has("order") ? "by formula" : node.orderBy === "cost" ? "as listed (no cost to compare)" : "as listed";
     steps.push({ name: "Next", value: order });
     steps.push({ name: "Cost", value: cost.length ? cost.join(" + ") : "none" });
-    steps.push({ name: "Groups", value: group ? `by ${group}, ${node.turns === "best" ? "best match" : "in turn"}` : "one" });
+    steps.push({ name: "Groups", value: group ? `by ${group}, ${node.turns === "best" ? "best match overall" : "round-robin"}` : "one" });
     const opens = columnOf(node, "step", wired);
     const fresh = node.stepStart === "start" && wired.has("start") ? ", each from its start" : "";
     steps.push({ name: "Steps", value: opens ? `by ${opens}${fresh}` : `all at once${fresh}` });
@@ -48,7 +48,7 @@ export function queueRuleSteps(node: QueueCard, wired: Set<string>): { name: str
     steps.push({ name: "Cost", value: cost.length ? cost.join(" + ") : "none" });
     steps.push({ name: "Groups", value: group ? `${group} (${node.reach === "within" ? "reorder only" : "can move"})` : "single group" });
     // Round trip needs a Groups table with starting points; otherwise each sequence ends at its last item.
-    steps.push({ name: "Route", value: node.ends === "return" && wired.has("start") ? "round trip" : "one-way" });
+    steps.push({ name: "Route", value: node.ends === "return" && wired.has("start") ? "round trip" : "ends at last item" });
     steps.push({ name: "Search", value: node.stuck === "look" ? "thorough" : "quick" });
   }
   return steps;
@@ -87,10 +87,10 @@ export function QueueRulesPopup() {
       <RulesRow label="Direction" idle={!hasTransitions} help={needsTransitions ?? "Two-way treats each row as symmetric. One-way applies only from From to To (e.g., one-way streets or changeovers)."}>
         <RulesSeg label="Direction" value={node.transitionsDirection} options={TRANSITION_DIRECTION_OPTIONS} onChange={(v) => set(() => { node.transitionsDirection = v; })} />
       </RulesRow>
-      <RulesRow label="Missing pairs" idle={!hasTransitions} help={needsTransitions ?? (node.transitionsUnlisted === "none"
-        ? "Raises an error when a pair is missing from the Transitions table."
+      <RulesRow label="Unlisted pairs" idle={!hasTransitions} help={needsTransitions ?? (node.transitionsUnlisted === "none"
+        ? "Answers an error naming the first pair missing from the Transitions table."
         : "Routes through intermediate items using the lowest-cost chain of listed pairs.")}>
-        <RulesSeg label="Missing pairs" value={node.transitionsUnlisted} options={TRANSITION_UNLISTED_OPTIONS} onChange={(v) => set(() => { node.transitionsUnlisted = v; })} />
+        <RulesSeg label="Unlisted pairs" value={node.transitionsUnlisted} options={TRANSITION_UNLISTED_OPTIONS} onChange={(v) => set(() => { node.transitionsUnlisted = v; })} />
       </RulesRow>
       <RulesRow label="Item name column" idle={!hasTransitions} help={needsTransitions ?? "Column in your items table that matches the From and To names in Transitions."}>
         <RulesColumn label="Item name column" value={node.transitionsMatch} columns={items} blank="First text column" onChange={(v) => set(() => { node.transitionsMatch = v; })} />
@@ -139,18 +139,18 @@ export function QueueRulesPopup() {
           </RulesGroup>
         </RulesSection>
         <RulesSection title="Steps & capacity">
-          <RulesRow label="Available at step" help="Column giving the step number when each item becomes available.">
-            {column("step", "Available at step", "All at step 1")}
+          <RulesRow label="Opening step" help="Column giving the step number when each item becomes available.">
+            {column("step", "Opening step", "All at step 1")}
           </RulesRow>
-          <RulesRow label="Each step starts" idle={!wired.has("start")} help={wired.has("start")
+          <RulesRow label="Step start" idle={!wired.has("start")} help={wired.has("start")
             ? "Continue resumes from each group's previous pick. Reset returns each group to its starting point every step."
             : "Connect a Groups table with starting points to enable."}>
-            <RulesSeg label="Each step starts" value={node.stepStart} options={QUEUE_STEP_START_OPTIONS} onChange={(v) => set(() => { node.stepStart = v; })} />
+            <RulesSeg label="Step start" value={node.stepStart} options={QUEUE_STEP_START_OPTIONS} onChange={(v) => set(() => { node.stepStart = v; })} />
           </RulesRow>
-          <RulesRow label="When over budget" idle={!hasBudget} help={hasBudget
-            ? "Stop ends the current step when the next item won't fit. Skip checks later items that still fit."
+          <RulesRow label="Oversize items" idle={!hasBudget} help={hasBudget
+            ? "Stop step ends that group's step at the first item that won't fit. Skip to next passes it and tries later items that still fit."
             : wired.has("budget") ? "Connected Budget is blank (no limit)." : "Set or connect a Budget on the card to enable."}>
-            <RulesSeg label="When over budget" value={node.mode} options={QUEUE_FIT_OPTIONS} onChange={(v) => set(() => { node.mode = v; })} />
+            <RulesSeg label="Oversize items" value={node.mode} options={QUEUE_FIT_OPTIONS} onChange={(v) => set(() => { node.mode = v; })} />
           </RulesRow>
         </RulesSection>
       </RulesPopup>

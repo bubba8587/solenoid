@@ -1,5 +1,5 @@
 //! [[A1]] visualGraphCalculator. The Local Search card: the improvement half of a run-optimization model
-//! (`tree/specs/computation/frame-verbs.md` § Local Search). A plan is each group's items in sequence; the card walks
+//! (`tree/specs/computation/frame-analysis-verbs.md` § Local Search). A plan is each group's items in sequence; the card walks
 //! each sequence adding up a Cost per item (its last_ the item before), a Penalty read at the running total, and counts
 //! the items Allowed refuses, then makes the textbook moves (relocate an item, swap two, reverse a run: 2-opt) while one
 //! lowers the plan's answer. As with Greedy Queue the formulas are LAMBDA cards in the graph; the card only runs the

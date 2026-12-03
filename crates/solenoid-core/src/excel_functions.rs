@@ -672,7 +672,7 @@ pub(crate) fn sum(a: &[f64]) -> f64 {
 }
 
 /// The sum of squared deviations from `m`, summed exactly (`exact_sum`), so it doesn't depend on the order of `a`: the
-/// spreads it feeds are functions of the values as a multiset (mathlib `Multiset.sum`; `tree/specs/computation/formula-language.md` § Sums).
+/// spreads it feeds are functions of the values as a multiset (mathlib `Multiset.sum`; `tree/specs/computation/formula-language.md` § Scalar operators).
 pub(crate) fn ssd(a: &[f64], m: f64) -> f64 {
     terms_sum(a, |y| libm::pow(y - m, 2.0))
 }

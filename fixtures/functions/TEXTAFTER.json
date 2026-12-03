@@ -1,13 +1,13 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TEXTAFTER(\"abc\", \"\")","env":[],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[formula-language#Text kernels]]"},
+  {"formula":"TEXTAFTER(\"abc\", \"\")","env":[],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[shared-kernels#Text kernels]]"},
   {"formula":"TEXTAFTER(t, \"-\", 2)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"C-d\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTAFTER(t, \"-\", -1)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"d\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TEXTAFTER(t, \"-\", 4)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[formula-language#Text kernels]]"},
+  {"formula":"TEXTAFTER(t, \"-\", 4)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[shared-kernels#Text kernels]]"},
   {"formula":"TEXTAFTER(t, \"x\", 1, 0, 0, \"none\")","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"text:\"none\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTAFTER(t, \"-\", 0)","env":["t=text:\"a-b-C-d\""],"excel":"","ours":"err:#VALUE! \"TEXTAFTER: instance_num can't be 0\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTAFTER(\"user@example.com\", \"@\")","env":[],"excel":"","ours":"text:\"example.com\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TEXTAFTER(\"no delimiter here\", \"@\")","env":[],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[formula-language#Text kernels]]"},
+  {"formula":"TEXTAFTER(\"no delimiter here\", \"@\")","env":[],"excel":"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[shared-kernels#Text kernels]]"},
   {"formula":"TEXTAFTER(\"a-b-c\", \"-\", 1, 0, 1)","env":[],"excel":"","ours":"text:\"b-c\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"TEXTAFTER(\"a-b_c\", ds)","env":["ds=list:text:[\"_\", \"-\"]"],"excel":"","ours":"list:text:[\"c\", \"b_c\"]","expect":"","truth":"","verdict":"gap","cite":"backlog: TEXTAFTER, TEXTBEFORE and TEXTSPLIT read one delimiter, not Excel's array of them"},
   {"formula":"TEXTAFTER(c_A2,c_B2,c_C2,c_D2,c_E2,c_F2)","env":["c_A2=text:\"A day in the woods\"","c_B2=text:\"the\"","c_C2=num:1","c_D2=num:1","c_E2=num:0","c_F2=text:\"@\""],"excel":"","ours":"text:\" woods\"","expect":"","truth":"","verdict":"gap","cite":""},

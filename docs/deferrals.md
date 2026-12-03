@@ -136,7 +136,7 @@ the decision tree (`dte.md`).
 - **Known leads parked by the author (2026-10-05):**
   - *Desktop window close:* Linux verified 2026-11-06 (develop `2d1eeaa83`): the app's own close button closes the window
     and a draft typed but not committed survives the relaunch. Windows (overlay title bar, Alt+F4) still unverified.
-  - *Sketch sample aliasing:* the stride sample `floor(i × total / n)` (frame-verbs.md § Sketch mode, the core's
+  - *Sketch sample aliasing:* the stride sample `floor(i × total / n)` (frame-model.md § Sketch mode, the core's
     `sample_frame`) aliases on periodic data; a fixed-seed well-mixed sample would fix it. *Sketch Run*
     (`withExactPass`) leaves the canvas on exact values until the next edit, and the table popup's Copy/Export CSV
     export the sampled table it shows.

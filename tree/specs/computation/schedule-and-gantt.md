@@ -232,7 +232,7 @@ Inside the scheduling engine, every predecessor is a structured record keyed by 
 
 ## The Gantt figure
 
-The Gantt node takes a scheduled plan and emits a `chart` object of kind `gantt`. Its sockets (`schedule`, `baseline`, `holidays`, `status`, `options`), column resolution, and title behavior are documented in [[chart-figures]] § Gantt, and its Weekend setting defaults to `1` (Saturday and Sunday). Because the Gantt node performs no date calculations and matches computed columns by name, inserting Filter or Sort between Schedule and Gantt continues to render properly.
+The Gantt node takes a scheduled plan and emits a `chart` object of kind `gantt`. Its sockets (`schedule`, `baseline`, `holidays`, `status`, `options`), column resolution, and title behavior are documented in [[chart-figure-catalog#Gantt]], and its Weekend setting defaults to `1` (Saturday and Sunday). Because the Gantt node performs no date calculations and matches computed columns by name, inserting Filter or Sort between Schedule and Gantt continues to render properly.
 
 ### The payload is data
 

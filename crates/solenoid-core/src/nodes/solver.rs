@@ -1,4 +1,4 @@
-//! [[A1]] visualGraphCalculator. The Solver card: a linear or whole-number program (`tree/specs/computation/frame-verbs.md`
+//! [[A1]] visualGraphCalculator. The Solver card: a linear or whole-number program (`tree/specs/computation/frame-analysis-verbs.md`
 //! § Solver). Options holds a row per decision and the column to maximize or minimize; the card's saved limits (its
 //! `limitList`, edited in the Limits popup) each measure the options (a total, a weighted average, a share, how many
 //! are used, or each option on its own), optionally only where a column is a value, once or for each group of a
@@ -70,7 +70,7 @@ fn same(a: Option<&V>, b: Option<&V>) -> bool {
     }
 }
 
-/// What a limit measures over its options ([[A1]] visualGraphCalculator; `frame-verbs.md` § Solver).
+/// What a limit measures over its options ([[A1]] visualGraphCalculator; `frame-analysis-verbs.md` § Solver).
 #[derive(Clone, Copy, PartialEq)]
 enum Measured {
     /// Σ column × amount.

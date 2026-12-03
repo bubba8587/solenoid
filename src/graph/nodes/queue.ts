@@ -1,4 +1,4 @@
-// [[A1]] visualGraphCalculator: the Greedy Queue and Local Search cards (tree/specs/computation/frame-verbs.md § Greedy
+// [[A1]] visualGraphCalculator: the Greedy Queue and Local Search cards (tree/specs/computation/frame-analysis-verbs.md § Greedy
 // Queue, § Local Search).
 import { GraphNode } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
@@ -56,8 +56,8 @@ export const TRANSITION_DIRECTION_OPTIONS: { value: TransitionDirection; label: 
 /** A pair the Transitions table doesn't list: the cheapest chain of listed pairs (a road network), or not allowed. */
 export type TransitionUnlisted = "through" | "none";
 export const TRANSITION_UNLISTED_OPTIONS: { value: TransitionUnlisted; label: string }[] = [
-  { value: "through", label: "Shortest path" },
-  { value: "none", label: "Disallow" },
+  { value: "through", label: "Route through others" },
+  { value: "none", label: "Not allowed" },
 ];
 
 type TransitionsInit = { transitionsDirection?: TransitionDirection; transitionsMatch?: string; transitionsOf?: string; transitionsUnlisted?: TransitionUnlisted };
@@ -81,13 +81,13 @@ export class GreedyQueueNode extends GraphNode {
     start: "Optional table with one row per group (e.g., vehicles, crews, or machines). Formulas read its columns as group_<column>.",
     group: "Column assigning items to groups. Blank cells can be picked by any group.",
     step: "Column giving the step when each item becomes available. Leave blank if all items are available from step 1.",
-    budget: "Maximum cost per group per step. A step's first pick is always allowed even if it exceeds the budget.",
+    budget: "Maximum cost per group per step. Each group's first pick of a step is always allowed, even if it exceeds the budget.",
     orderColumn: "Column used to rank items. Leave blank to use the input row order.",
     order: "LAMBDA returning a sort key (lowest first). Sets the order when no Order column is chosen, or breaks ties.",
     cost: "LAMBDA returning an extra cost per pick (e.g., travel time from the previous pick), added to the Cost column and Transitions.",
     transitions: "Table with From, To, and a numeric cost column for switching from one item to the next (e.g., driving distance or setup time).",
     allowed: "LAMBDA returning TRUE when the current group is allowed to take this item now.",
-    picks: "Selected items in pick order, with Picked step, Wait, Cost, and Used Before columns.",
+    picks: "Selected items in pick order, with Picked (the step), Wait, Cost, and Used Before columns.",
     left: "Items that were not picked before the queue stopped.",
     total: "Total cost across all picked items.",
   };
@@ -193,7 +193,7 @@ export const SEARCH_REACH_OPTIONS: { value: SearchReach; label: string }[] = [
 /** Whether a group's walk ends at its last item, or comes back to its Start row (a round trip). */
 export type SearchEnds = "open" | "return";
 export const SEARCH_ENDS_OPTIONS: { value: SearchEnds; label: string }[] = [
-  { value: "open", label: "One-way" },
+  { value: "open", label: "Ends at last item" },
   { value: "return", label: "Round trip" },
 ];
 

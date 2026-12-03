@@ -1,6 +1,6 @@
 // [[C130]] rustCore, [[C44]] dateSerials
 //! The date arithmetic: DATEDIF, DAYS360, YEARFRAC, DATETRUNC, the epoch conversions and the working-day counts
-//! (`tree/specs/computation/formula-language.md` § Date kernels).
+//! (`tree/specs/computation/shared-kernels.md` § Date kernels).
 
 use crate::date_serial::{date_utc, days_from_civil, parts_of_ms, serial_to_ms, MS_PER_DAY};
 use crate::error_value::{sol_error, ErrorCode, SolError};

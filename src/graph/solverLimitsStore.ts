@@ -8,5 +8,5 @@ interface SolverLimitsState {
   accent?: string;
 }
 
-/** The Solver's Limits popup, open on one card (frame-verbs.md § Solver). */
+/** The Solver's Limits popup, open on one card (frame-analysis-verbs.md § Solver). */
 export const solverLimits = createValueStore<SolverLimitsState>();

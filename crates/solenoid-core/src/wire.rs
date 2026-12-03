@@ -1,6 +1,6 @@
 // [[C130]] rustCore
 //! The JSON cell wire `frameBackend.ts` speaks to an engine (`encodeWireCell` / `decodeWireCell`), non-finite numbers
-//! and errors tagged (`tree/specs/computation/frame-verbs.md` § The frame store).
+//! and errors tagged (`tree/specs/computation/frame-model.md` § The frame store).
 
 use std::rc::Rc;
 

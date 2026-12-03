@@ -1,4 +1,4 @@
-// [[obsidian-plugin]], [[C58]] tableInputRawText, [[frame-verbs#The Cube value]]
+// [[obsidian-plugin]], [[C58]] tableInputRawText, [[frame-model#The Cube value]]
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ArrayChip, arrayAccentFor } from "../../src/graph/components/ArrayChip";
 import { themeVersion, tokenHex } from "./shadow";

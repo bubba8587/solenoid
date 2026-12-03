@@ -12,7 +12,7 @@ Notes, Reports, DocumentValue, the Knap template layer, Obsidian writes, webpage
 
 ## Dashboards
 
-A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that displays its wired objects as boxes on a full-canvas layout. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors`, `boxViews`, and `boxStyles` (the board and box maps via `extractInit`) and has no outputs. Dashboards share card rows (`ReportRefRow`), window header controls, and value rendering ([[#On-screen rendering of the span]]) with Reports.
+A **Dashboard** (`DashboardNode`, `nodes/dashboard.ts`) is a pure sink that displays its wired objects as boxes on a full-canvas layout. It persists `label`, `board`, `collapsed`, `boardLocked`, `boxColors`, `boxViews`, and `boxStyles` (the board and box maps via `extractInit`) and has no outputs. Dashboards share card rows (`ReportRefRow`), window header controls, and value rendering ([[reports-and-notes#On-screen rendering of the span]]) with Reports.
 
 ### The layout
 
@@ -172,7 +172,7 @@ flowchart LR
   - Both file paths are relative to the data folder (Settings ▸ Data), matching Local File, and are read through the same file bridge: the desktop app's folder, the headless runner, or on the web the bundled demo vault (`demoVaultData.ts`). The card uses the data folder's file picker filtered to each file type.
   - The node reads its files once per file name, folder, or Refresh (when the window regains focus while the page is open, or on Refresh All Connections) rather than on every compute. An unreadable file emits `#REF!` naming the file while keeping existing inputs intact.
   - On desktop, an HTML Page card with no page selected offers **New page**, which writes starter `.html` and `.css` files (`STARTER_HTML`, `STARTER_CSS`) under `pages/` in the data folder at the first unused name (`starterName`: `page`, `page-2`, and so on) without overwriting existing files and selects both. The starter template includes a value, a filtered value, a figure, and a loop so the card exposes one input of each kind immediately.
-- **Document structure:** A full HTML document contributes its `<body>` and all `<style>` blocks, while an HTML fragment serves as its own body. Scripts, event handlers, and any other elements rejected by the note sanitizer never reach the screen ([[#What is sanitized, and where]]), preventing embedded pages from executing code.
+- **Document structure:** A full HTML document contributes its `<body>` and all `<style>` blocks, while an HTML fragment serves as its own body. Scripts, event handlers, and any other elements rejected by the note sanitizer never reach the screen ([[reports-and-notes#What is sanitized, and where]]), preventing embedded pages from executing code.
 - **Inputs:** Every root variable in the body's Knap template creates one `trueany` input with that exact spelling in first-use order. Departing inputs drop their cables before socket removal ([[input-cable-pruning#The ordering rule]]), and `sideVars` preserves the names so saved cables reconnect before the files are loaded. `HtmlPageNode` belongs to the graph core's `SEES_ERRORS`, allowing error objects to flow into slots as values.
 - **Rendering:**
   - A bare `{{ name }}` tag referencing a wired input becomes a slot (`embedBareVariables`, then `slotsFor`: `<span data-sol-ref="name">`) rendered by `InlineRefValue` with the input's resolved Format Controller annotation.

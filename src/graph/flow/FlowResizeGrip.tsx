@@ -7,7 +7,7 @@ import type { FlowResizeGripProps } from "../flowSurface";
 const round = (p: ResizeParams) => ({ width: Math.round(p.width), height: Math.round(p.height) });
 const MAX = Number.MAX_VALUE;
 
-/** RF's `NodeResizeControl` markup, driven by `XYResizer` here so a grip never subscribes to the RF store (react-flow-surface-contract § Card sizes). */
+/** RF's `NodeResizeControl` markup, driven by `XYResizer` here so a grip never subscribes to the RF store (react-flow-surface-contract § Card sizes and resize grips). */
 export function FlowResizeGrip({
   className, style, minWidth = 10, minHeight = 10, onResizeStart, onResize, onResizeEnd, onDoubleClick, children,
 }: FlowResizeGripProps) {

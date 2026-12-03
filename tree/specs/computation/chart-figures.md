@@ -342,7 +342,7 @@ Every figure node except Chart uses the error guard's short-circuit ([[compute-p
 
 | Node | Error |
 |---|---|
-| Chart | `#REF!` when an XY op's options name a column missing from the data; `#TYPE!` when a named y or size column is non-numeric, or when values are dates (§ Chart). The card shows the error chip. |
+| Chart | `#REF!` when an XY op's options name a column missing from the data; `#TYPE!` when a named y or size column is non-numeric, or when values are dates ([[chart-figure-catalog#Chart]]). The card shows the error chip. |
 | Merge Plots | `#TYPE!` when an input plot has no x/y plane or cannot share the numeric plane of an XY merge. |
 | Histogram | `#DOMAIN!` when `bins` is not 1 or more. |
 | Sankey | `#SHAPE!` when every flow closes a loop. |

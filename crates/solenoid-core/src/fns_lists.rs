@@ -1,6 +1,6 @@
 // [[C130]] rustCore, [[D99]] rustIsSpec
 //! The list, set, series and signal bodies, the returns, and SPARKLINE's picture
-//! (`tree/specs/computation/formula-language.md` § Lists).
+//! (`tree/specs/computation/formula-functions.md` § Lists).
 
 use std::collections::HashSet;
 use std::rc::Rc;

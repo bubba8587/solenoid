@@ -46,7 +46,7 @@ Tests: `canvasCommandsSwap.test.ts` checks that the delete slot and docked-FC re
 | `rfId` | Identifies the React Flow instance; must be distinct per mounted flow. |
 | `className` | Adds extra wrapper CSS classes (used by the drill-in host). |
 | `history` | Provides the undo and redo history targeted by this surface. |
-| `deleteSelected` | Runs the shared `deleteSelection` verb under the host's `DeleteScope` (see [[#Deleting a selection]]). |
+| `deleteSelected` | Runs the shared `deleteSelection` verb under the host's `DeleteScope` (see [[canvas-interactions#Deleting a selection]]). |
 | `afterMove` | Runs after a user drag settles so the host records position, size, and group membership. |
 | `afterProgrammaticMove` | Runs after a programmatic move (nudge, group push, standoffs) to record history only. |
 | `afterNodeAdded` | Runs after a node is created from the Add menu and positioned. |

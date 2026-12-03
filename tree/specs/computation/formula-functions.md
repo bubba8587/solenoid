@@ -17,7 +17,7 @@ This section documents per-function behavior not already determined by argument 
 - **CHOOSE(index, v1, …)** follows the Choose node's rules: a blank index returns `#SYNTAX!` (a required setting per [[input-roles]]), fractional indices truncate (`CHOOSE(2.7, …)` picks the second item), indices outside 1…n return `#VALUE!`, and the selected value passes through unchanged (including blank). Because CHOOSE is `inspectsNull`, blanks in unselected branches do not blank the result.
 - **NAND, NOR, and XNOR** are variadic three-valued functions matching the Boolean Op node: each operand converts to a logical (nonzero numbers are true; text returns `#TYPE!`), unknowns (null) propagate via Kleene logic, and results are logicals. XNOR is true when an even number of inputs are true, and any unknown produces unknown.
 - **ISCLOSE(a, b, [tolerance])** tests `|a − b| ≤ tolerance` (default 10⁻⁹) and returns blank if an operand is blank. **ISBOOLEAN** returns true only for a logical value.
-- **CLAMP(x, lo, hi)** returns `#VALUE!` for non-numeric inputs. **BETWEEN(values, low, high)** (inclusive) and **IS, ISNOT, ABOVE, BELOW, ATLEAST, ATMOST(values, x)** are the Sets pack's comparison functions sharing the operator kernel (see *Scalar operators*).
+- **CLAMP(x, lo, hi)** returns `#VALUE!` for non-numeric inputs. **BETWEEN(values, low, high)** (inclusive) and **IS, ISNOT, ABOVE, BELOW, ATLEAST, ATMOST(values, x)** are the Sets pack's comparison functions sharing the operator kernel (see [[formula-language#Scalar operators]]).
 
 Tests:
 
@@ -45,7 +45,7 @@ Tests:
 ## Text
 
 - **Numeric formatting:** Text functions format numbers through `number_to_text` at 15 significant digits so `(0.1+0.2) & "kg"` evaluates to `0.3kg`.
-- **TEXTJOIN, CONCAT, and CONCATENATE:** In TEXTJOIN(delimiter, ignore_empty, …), only `FALSE` or 0 preserves empty strings; an empty `ignore_empty` slot evaluates as `TRUE` (matching Excel), whereas a blank value evaluates as `FALSE` (*Blank and omitted arguments*). CONCAT and TEXTJOIN take whole ranges, whereas CONCATENATE is element-wise.
+- **TEXTJOIN, CONCAT, and CONCATENATE:** In TEXTJOIN(delimiter, ignore_empty, …), only `FALSE` or 0 preserves empty strings; an empty `ignore_empty` slot evaluates as `TRUE` (matching Excel), whereas a blank value evaluates as `FALSE` ([[formula-language#Blank and omitted arguments]]). CONCAT and TEXTJOIN take whole ranges, whereas CONCATENATE is element-wise.
 - **VALUETOTEXT** implements only Excel's concise form (format 0), matching Cast to Text with no format.
 - **REGEXTEST, REGEXEXTRACT, and REGEXREPLACE** accept Excel's documented optional arguments. `case_sensitivity` is 0 (case-sensitive, default, matching the Regex node's Match case button) or 1 (case-insensitive), returning `#VALUE!` otherwise. REGEXREPLACE's `occurrence` is 0 (default, all matches), n (nth match), or -n (nth from end), truncating fractions and returning `#VALUE!` on non-finite values (shared with the node via `regex_occurrence`). REGEXEXTRACT's `return_mode` is 0 (first match, default), 1 (all matches as a list), or 2 (first match's capture groups as a list).
 - **SIMILARITY, LEVENSHTEIN, and FUZZYMATCH:** SIMILARITY(a, b, [method]) accepts `ratio` (default), `damerau`, `jaro_winkler` (alias `jaro`), or `levenshtein` case-insensitively with `-` and spaces mapped to `_`, returning `#DOMAIN!` otherwise. LEVENSHTEIN(a, b) returns raw edit distance. FUZZYMATCH(text, candidates, [threshold], [method]) returns the highest-scoring text candidate (default threshold 0.6) or `#N/A` if none meets the threshold.
@@ -63,7 +63,7 @@ Tests:
 
 ## Dates and times
 
-- **Shared UTC serial model:** All date functions call the date nodes' shared kernels on a single UTC serial model ([[C44]] dateSerials; see *Date kernels*), and every date function supports days before 1900 as dates ([[date-values#Days before 1900]]).
+- **Shared UTC serial model:** All date functions call the date nodes' shared kernels on a single UTC serial model ([[C44]] dateSerials; see [[shared-kernels#Date kernels]]), and every date function supports days before 1900 as dates ([[date-values#Days before 1900]]).
 - **DATE(year, month, day):** The year is literal, and a blank day evaluates as 0 (the last day of the preceding month).
 - **DAYS, DAYS360, YEARFRAC, WEEKDAY, WEEKNUM:** DAYS(end, start) is signed; DAYS360(start, end, [method]) uses European 30/360 when `method` is `TRUE`; YEARFRAC defaults its basis to 0; WEEKDAY and WEEKNUM default their return type to 1.
 - **DATEDIF(start, end, unit)** rejects a start date after the end date for every unit with `#DOMAIN!` (matching Excel, whereas the Date Diff node's Days op preserves sign), and rejects unknown units with `#DOMAIN!`.
@@ -93,10 +93,10 @@ Tests:
   - TREND and GROWTH honor Excel's `const`: `FALSE` fits through the origin (b = 0 for TREND, b = 1 for GROWTH via least squares on ln y). LINEST and LOGEST omit `const` and `stats` until their output shapes match Excel.
   - Errors in prediction targets return immediately, blank targets drop, and text in Ys, Xs, or new Xs returns `#VALUE!` ("Known Ys need numbers", [[C10]] socketLattice).
   - Blank `known_ys` returns blank; LINEST and LOGEST with zero-variance Xs (two or more points) return `#DIV/0!` ("Known Xs have zero variance", matching the node); GROWTH and LOGEST with any y ≤ 0 return `#DOMAIN!` ("Exponential fit needs every y above 0", matching the Fit node's exponential op per [[C24]] arraySemantics); unfittable TREND or GROWTH returns `[]`.
-- **INTERPOLATE** covers both modes of the Interpolate node under one name ([[#Derived names are unique]]), selected by the first argument's rank.
+- **INTERPOLATE** covers both modes of the Interpolate node under one name ([[formula-language#Derived names are unique]]), selected by the first argument's rank.
   - List mode (`INTERPOLATE(known_ys, known_xs, new_xs)`) requires all three arguments (`#VALUE!` otherwise), prepares pairs with `pair_present`, and evaluates linear interpolation via `interpolate` (`fns_lists.rs`). Text in `known_ys`, `known_xs`, or `new_xs` returns `#VALUE!` naming the argument ("INTERPOLATE: known_ys need numbers", [[C10]] socketLattice); query errors return immediately, blank queries stay blank in place, and scalar queries return scalars.
   - Grid mode (`INTERPOLATE(table, [xs], [ys], [forecast])`) takes a matrix first and runs [[bordered-grid-fill]], where a blank positional argument acts as an omitted 1, 2, 3 axis (like an unwired socket) and `forecast` defaults to `TRUE`.
-- **FORECAST.ETS family:** FORECAST.ETS, FORECAST.ETS.CONFINT, and FORECAST.ETS.SEASONALITY call the Forecast (ETS) node's kernel (see *Signal and forecasting kernels*).
+- **FORECAST.ETS family:** FORECAST.ETS, FORECAST.ETS.CONFINT, and FORECAST.ETS.SEASONALITY call the Forecast (ETS) node's kernel (see [[shared-kernels#Signal and forecasting kernels]]).
 
 Tests:
 
@@ -126,11 +126,11 @@ Tests:
 
 - **XLOOKUP and XMATCH:** XLOOKUP(lookup, keys, values, [if_not_found], [match_mode], [search_mode]) and XMATCH(lookup, keys, [match_mode], [search_mode]) call `xmatch_index`, the XMATCH node's kernel, on Solenoid's 1-D list model.
   - `match_mode` accepts 0 (exact, default when omitted), 1 (next larger), or −1 (next smaller); wildcard mode (2) returns `#VALUE!` ("isn't supported"), and any other value returns `#VALUE!`. Approximate matches compare numeric lookups against numeric keys and text lookups against text keys case-insensitively in character-code order ([[C59]] byteStringOrder, matching Excel's sorted-text lookups); any other lookup type returns `#VALUE!`.
-  - `search_mode` accepts 1 (first, default) or −1 (last); binary search (±2) returns `#VALUE!` because every search scans the full list. A blank mode argument evaluates as 0 (*Blank and omitted arguments*), which `search_mode` rejects as Excel does.
+  - `search_mode` accepts 1 (first, default) or −1 (last); binary search (±2) returns `#VALUE!` because every search scans the full list. A blank mode argument evaluates as 0 ([[formula-language#Blank and omitted arguments]]), which `search_mode` rejects as Excel does.
   - Both functions declare `matrixArgs` so matrices reach them whole and orientation-free 1-D vectors (1 × N or N × 1) flatten into lists, while true 2-D grids in lookup or return arrays return `#VALUE!`.
-  - Array lookup values spill element-by-element (matching Excel): lists and 1 × N or N × 1 matrices spill into matching results, whereas a true 2-D grid lookup value returns `#SHAPE!`. This spill behavior is specific to the lookup family rather than general argument lifting ([[#Argument routing]]).
+  - Array lookup values spill element-by-element (matching Excel): lists and 1 × N or N × 1 matrices spill into matching results, whereas a true 2-D grid lookup value returns `#SHAPE!`. This spill behavior is specific to the lookup family rather than general argument lifting ([[formula-language#Argument routing]]).
   - XLOOKUP requires equal lookup and return array lengths (`#VALUE!` otherwise) and returns `if_not_found` when supplied or `#N/A` on no match. XMATCH returns a 1-based position.
-- **INDEX(array, [row], [col])** calls the INDEX node's shared accessor `index_into` so formulas match the node (see *Index access*).
+- **INDEX(array, [row], [col])** calls the INDEX node's shared accessor `index_into` so formulas match the node (see [[shared-kernels#Index access]]).
 
 Tests:
 
@@ -141,7 +141,7 @@ Tests:
 
 ## Lists
 
-- **Scalar widening and shared kernels:** List functions call the list nodes' kernels (*List kernels*). A bare scalar argument widens to a one-element list just as cabling a Number into a list socket does (`REVERSE(5)` returns `[5]`), while a blank argument becomes an empty list.
+- **Scalar widening and shared kernels:** List functions call the list nodes' kernels ([[shared-kernels#List kernels]]). A bare scalar argument widens to a one-element list just as cabling a Number into a list socket does (`REVERSE(5)` returns `[5]`), while a blank argument becomes an empty list.
 - **Declared formula overrides:** Formula names for Sets and Fill ops (`SETUNION`, `FILLVALUE`, and siblings) are declared explicitly on `SET_OP_META`, `SET_RELATION_META`, and `FILL_OP_META` because despacing their op labels would collide with other names ([[engineering#An override lives on the declaration it overrides]]).
 - **Generation caps:** LINSPACE, REPEAT, GEOMETRIC, RANGE, PADLEFT, and PADRIGHT enforce caps at the formula boundary just as their nodes do: non-finite counts return `#VALUE!`, and counts above `MAX_GENERATED` return `#OVERFLOW!` ([[C17]] shareImpl, one function, one limit). Because RANGE(start, [stop], [step]) takes no count argument, it caps on implied length (`range_count`) and rejects endless walks with `#VALUE!`. FIBONACCI caps itself at 78 terms.
 - **RUNNING(op, list, [window])** exposes the Running node under one name with the aggregator passed as a text argument ([[C26]] opArgDistinct): SUM, AVERAGE (or AVG), MIN, MAX, MEDIAN, PRODUCT, or STDEV (case-insensitive; any other string returns `#VALUE!` listing valid ops). A blank op or list returns blank; an omitted, blank, or 0 window is cumulative, a positive integer is a sliding window, and any other window returns `#DOMAIN!`. Under [[B11]] maximalMerge, cumulative and rolling calculations share the single Running node with no mode switch because Window alone controls the mode (0 runs from the start; N covers the last N items); reopen only if startup handling diverges in ways a single rule cannot express.
@@ -168,7 +168,7 @@ Tests:
 - **COLUMNS and ROWS** share the Table Info node's shape rules: a list counts as 1 row with length columns, a scalar counts as 1 × 1, and a blank is unknown.
 - **Stacks and selection:** HSTACK, VSTACK, and XSTACK(axis, …) (requiring `"v"` or `"h"`, else `#VALUE!`) share the Stack node's kernels: blank inputs drop, empty inputs return blank, and ragged edges pad with `#N/A` ([[C48]] appendLadder). CHOOSECOLS and CHOOSEROWS flatten their trailing arguments into the index list.
 - **EXPAND(array, rows, [cols], [pad_with])** grows an array while keeping any axis whose target count is blank ([[input-roles]]); an omitted `pad_with` pads with blank rather than Excel's `#N/A`.
-- **Linear algebra:** MMULT requires complete numeric matrices with matching inner dimensions (`#SHAPE!` otherwise). MDETERM and MINVERSE require square matrices (`#SHAPE!` otherwise); MDETERM of a singular matrix is 0 (matching Excel), while MINVERSE of a singular matrix is `#DIV/0!`, detected at any scale ([[#Matrix kernels]]). MUNIT(n) builds an n × n identity matrix.
+- **Linear algebra:** MMULT requires complete numeric matrices with matching inner dimensions (`#SHAPE!` otherwise). MDETERM and MINVERSE require square matrices (`#SHAPE!` otherwise); MDETERM of a singular matrix is 0 (matching Excel), while MINVERSE of a singular matrix is `#DIV/0!`, detected at any scale ([[shared-kernels#Matrix kernels]]). MUNIT(n) builds an n × n identity matrix.
 - **DIAGONAL and OUTER:** DIAGONAL(list) matches `numpy.diag`, placing a list on the diagonal of a square matrix with 0 elsewhere (only the node offers a blank off-diagonal); although the implementation can extract a matrix diagonal, DIAGONAL does not declare `matrixArgs`, so matrix arguments return `#SHAPE!` before reaching it. OUTER(a, b) returns the outer product matrix.
 - **TRACE, MATRIXRANK, NORM, SOLVE, EIGENVALUES, and EIGENVECTORS** call the Matrix Determinant, Solve, and Eigen nodes' kernels. SOLVE(A, b) requires square A with matching row count in b (`#SHAPE!`) and returns `#DIV/0!` for scale-invariant singular A; eigen functions require square symmetric matrices.
 - **SPECTRUM and HISTOGRAM2D:** SPECTRUM(list, [rate]) returns the FFT node's one-sided spectrum as `[frequency, magnitude, phase]` rows. HISTOGRAM2D(xs, ys, kx, ky) returns only the ky × kx count matrix (`counts[y bin][x bin]`, matching the Histogram node's 2-D grid without separate coordinate outputs), returning blank if no finite pairs exist; it pairs samples by index, skips non-finite pairs, clamps each axis to 1–100 equal-width bins, and collapses constant axes to one bin.

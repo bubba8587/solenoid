@@ -1,5 +1,5 @@
 //! [[A1]] visualGraphCalculator. The Greedy Queue card: the sequential loop of a run-optimization model, kept generic
-//! (`tree/specs/computation/frame-verbs.md` § Greedy Queue). Step by step, items open and wait; each step the groups
+//! (`tree/specs/computation/frame-analysis-verbs.md` § Greedy Queue). Step by step, items open and wait; each step the groups
 //! take turns picking the waiting item their Order by formula puts first, while the step's budget allows each pick's
 //! Cost. An item with a group is its group's alone; one with none is anyone's. What the order or the cost means (a
 //! severity, a distance, a deadline, a weight) is the graph's: two LAMBDA cards it can read and change. The card only
@@ -228,7 +228,7 @@ fn take(
     crew.last = Last::Item(it.row);
 }
 
-/// A table of transitions (`frame-verbs.md` § Greedy Queue, Transitions): what it costs to take an item right after
+/// A table of transitions (`frame-analysis-verbs.md` § Greedy Queue, Transitions): what it costs to take an item right after
 /// another, by name. From, To and a number column, in any unit (minutes of driving, km, a changeover's minutes, dollars
 /// of setup), each row counting either way round or only From to To. A pair the table doesn't list either goes through
 /// others, the cheapest chain of listed pairs (a road network serves as well as a table of every pair), or isn't

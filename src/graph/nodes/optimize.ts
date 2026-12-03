@@ -1,5 +1,5 @@
 // [[A1]] visualGraphCalculator: the optimization cards beside Greedy Queue and Local Search
-// (tree/specs/computation/frame-verbs.md § Solver).
+// (tree/specs/computation/frame-analysis-verbs.md § Solver).
 import { GraphNode } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
 import { frameIn, frameOut, strIn, strListIn, numIn, numOut, lambdaIn } from "./shared";
@@ -173,11 +173,11 @@ export const PATH_DIRECTION_OPTIONS: { value: PathDirection; label: string }[] =
 
 export class ShortestPathNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    links: "Table with one row per edge, containing From, To, and a numeric weight column.",
-    cost: "Numeric column in Links used as the edge weight. Defaults to the first number column.",
-    from: "Starting node name.",
-    to: "Destination node name. Leave blank to compute shortest distances to every reachable node.",
-    path: "Step-by-step route from From to To (or distance table to every node when To is blank).",
+    links: "One row per link, with From and To columns and an optional cost column.",
+    cost: "Numeric column in Links used as each link's cost. Empty counts every link as 1.",
+    from: "The place to start from.",
+    to: "The place to reach. Empty: the distance to every place From reaches.",
+    path: "Step-by-step route from From to To (or a distance to every place when To is empty).",
     total: "Total cost of the shortest path.",
   };
   static frameHints: Record<string, FrameHint> = {

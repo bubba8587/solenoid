@@ -1657,7 +1657,7 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
   font-style: italic;
   cursor: default;
 }
-/* The Record card's figure: a stack of boxes that scrolls in its box rather than squashing (chart-figures.md § Sizing). */
+/* The Record card's figure: a stack of boxes that scrolls in its box rather than squashing (chart-figure-catalog.md § The Record figure, Sizing). */
 .solenoid-record__figure {
   position: relative;
   max-height: 260px;

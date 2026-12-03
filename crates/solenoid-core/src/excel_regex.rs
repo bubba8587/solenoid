@@ -1,6 +1,6 @@
 // [[B27]] computeAnswersToExcel, [[C130]] rustCore
 //! Regular expressions as Excel's REGEX functions read them (PCRE2's syntax) on fancy-regex, for formulas, the Regex
-//! card, Data Validation and TEMPLATE (`tree/specs/computation/formula-language.md` § Text kernels).
+//! card, Data Validation and TEMPLATE (`tree/specs/computation/shared-kernels.md` § Text kernels).
 
 use std::cell::RefCell;
 use std::collections::HashMap;

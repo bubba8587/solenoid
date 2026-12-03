@@ -1,6 +1,6 @@
 // [[C130]] rustCore
 //! Linear and integer programs: a dense two-phase simplex with each row's dual value, and branch and bound for whole
-//! numbers. The Solver card's engine (`nodes/solver.rs`, `tree/specs/computation/frame-verbs.md` § Solver); sized for
+//! numbers. The Solver card's engine (`nodes/solver.rs`, `tree/specs/computation/frame-analysis-verbs.md` § Solver); sized for
 //! the hundreds of variables a table holds, not for industrial models.
 
 /// A constraint's direction: the row's sum at most, at least, or exactly its limit.
