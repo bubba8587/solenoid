@@ -8,7 +8,7 @@ tags: [spec, values]
 
 Serves [[C24]] arraySemantics (the value model), [[D86]] blankRoles, [[C45]] excelComparisons (comparisons versus identity, list versus relational), and [[B16]] oneFormulaSurface.
 
-This spec defines the meaning, origin, propagation rules, and display behavior of every special kind in Solenoid's value model. Error-handling mechanics (the error guard, per-cell contract, and bounded scan) live in [[error-values]].
+This spec defines the meaning, origin, propagation rules, and display behavior of every special kind in Solenoid's value model. Error-handling mechanics (the error guard, per-cell contract, and bounded scan) live in [[error-values]]. Every rule here is built; a rule that is decided but not yet built gets a `[decided <date>]` tag here and an item in the backlog.
 
 ## The kinds
 
