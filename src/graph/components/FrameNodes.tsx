@@ -1458,15 +1458,15 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
         <InlineInputs node={data} emit={emit} keys={balanceIdle ? ["objective", "goalFormula"] : ["objective", "goalFormula", "balance"]} labelFor={solverGoalLabel} cableOnlyKeys={SOLVER_LAMBDA} fullWiredKeys={SOLVER_WHOLE} />
       </CardSection>
       {balanceIdle && (
-        <CardSection label="Not used by a goal formula">
+        <CardSection label="Unused with Goal formula">
           <InlineInputs node={data} emit={emit} keys={["balance"]} labelFor={solverGoalLabel} fullWiredKeys={SOLVER_WHOLE} />
         </CardSection>
       )}
-      <CardSection label="Limits">
-        <CardOpenButton label="Edit Limits" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Limits`, accent: readChipPopupStyle(el).accent })} />
+      <CardSection label="Constraints">
+        <CardOpenButton label="Edit Limits" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Constraints`, accent: readChipPopupStyle(el).accent })} />
         <div className="solenoid-pipeline">
           {data.limitList.length === 0
-            ? <div className="solenoid-node__text-empty">no limits</div>
+            ? <div className="solenoid-node__text-empty">no constraints</div>
             : (
               <div className="solenoid-pipeline__list nowheel">
                 {data.limitList.map((l, i) => (

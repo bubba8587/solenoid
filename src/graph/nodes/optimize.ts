@@ -55,9 +55,13 @@ export const SOLVER_SIGN_OPTIONS: { value: SolverSign; label: string }[] = [
 
 export class SolverNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    options: "One row per decision. Optional Min, Max and Whole columns bound each amount.",
-    goalFormula: "A LAMBDA run for each option at its amount, reading its columns by name and amount, such as a price that drops past 100 units. The goal adds up its answers. It can also read the whole plan's total_amount and total_ of any column, which turns on the nonlinear search.",
-    balance: "Evens the goal out across this column's groups: minimizing makes the largest group's total as small as it can be, maximizing the smallest as large.",
+    options: "One row per decision variable. Optional Min, Max, and Whole columns bound each option's chosen Amount.",
+    objective: "Numeric column to maximize or minimize (summed as Column * Amount across all rows).",
+    goalFormula: "Optional LAMBDA evaluated per option at its chosen amount (reads option columns by name plus amount). Can also read total_amount or total_<column> for nonlinear objectives.",
+    balance: "Balances the goal across groups in this column: Minimize lowers the highest group total; Maximize raises the lowest.",
+    plan: "Input Options table with the solved Amount column added.",
+    best: "Optimal objective value found.",
+    limits: "Constraint report showing Used, Slack, and Shadow Price for each limit.",
   };
   static frameHints: Record<string, FrameHint> = {
     options: { columns: [
@@ -114,13 +118,15 @@ export class SolverNode extends GraphNode {
 /** Whether Assignment makes the total of the chosen cells least (costs, distances) or greatest (scores, profit). */
 export type AssignGoal = "min" | "max";
 export const ASSIGN_GOAL_OPTIONS: { value: AssignGoal; label: string }[] = [
-  { value: "min", label: "Least total" },
-  { value: "max", label: "Greatest total" },
+  { value: "min", label: "Minimize total" },
+  { value: "max", label: "Maximize total" },
 ];
 
 export class AssignmentNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    costs: "A row per person and a column per job. An empty cell means that person can't take that job.",
+    costs: "Matrix with one row per person/resource and one numeric column per job. Blank cells disallow that pairing.",
+    pairs: "Optimal one-to-one matches with the chosen Assigned column and Cost.",
+    total: "Sum of costs (or scores) across all matched pairs.",
   };
   static frameHints: Record<string, FrameHint> = {
     costs: { columns: [
@@ -161,14 +167,18 @@ export class AssignmentNode extends GraphNode {
 /** Whether each link can be taken both ways (roads) or only From to To (one-way streets, task order). */
 export type PathDirection = "both" | "one";
 export const PATH_DIRECTION_OPTIONS: { value: PathDirection; label: string }[] = [
-  { value: "both", label: "Both ways" },
-  { value: "one", label: "From → To only" },
+  { value: "both", label: "Two-way" },
+  { value: "one", label: "One-way (From → To)" },
 ];
 
 export class ShortestPathNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    links: "A row per link, with From and To columns.",
-    to: "Empty: the distance to every place.",
+    links: "Table with one row per edge, containing From, To, and a numeric weight column.",
+    cost: "Numeric column in Links used as the edge weight. Defaults to the first number column.",
+    from: "Starting node name.",
+    to: "Destination node name. Leave blank to compute shortest distances to every reachable node.",
+    path: "Step-by-step route from From to To (or distance table to every node when To is blank).",
+    total: "Total cost of the shortest path.",
   };
   static frameHints: Record<string, FrameHint> = {
     links: { columns: [
@@ -213,8 +223,11 @@ export class ShortestPathNode extends GraphNode {
 
 export class ParetoNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    front: "The options no other option beats on every measure.",
-    all: "Every option, marked whether it's on the front, with how many other options beat it.",
+    options: "Table of candidate options to compare across multiple numeric criteria.",
+    lower: "Comma-separated columns where smaller values are better (e.g., Cost, Latency).",
+    higher: "Comma-separated columns where larger values are better (e.g., Quality, Score).",
+    front: "Non-dominated options that no other row beats on every criterion.",
+    all: "All options annotated with On Front (TRUE/FALSE) and Beaten By (count of dominating options).",
   };
   static frameHints: Record<string, FrameHint> = {
     options: { columns: [
@@ -257,11 +270,12 @@ export class StaffingNode extends GraphNode {
   /** Times and rates arrive with their units, read in minutes and an hour's worth ([[C25]] firstClassUnits). */
   unitAware = true;
   static socketDocs: Record<string, string> = {
-    arrivals: "Jobs arriving per hour; a rate with a unit converts, such as 2 /min.",
-    minutes: "The average job's time in minutes; a time with a unit converts, such as 45 s.",
-    target: "In minutes; a time with a unit converts. Empty: at once.",
-    share: "Such as 0.8, for 80%.",
-    options: "A row per staff level, starting from the fewest people who can keep up.",
+    arrivals: "Average jobs arriving per hour (rates with units convert automatically, e.g., 2 /min).",
+    minutes: "Average handle time per job in minutes (times with units convert automatically, e.g., 45 s).",
+    target: "Target maximum wait time in minutes. Leave blank to measure immediate service (zero wait).",
+    share: "Target service level as a decimal fraction (e.g., 0.8 for 80% started within the target wait).",
+    options: "Table of staff counts starting from the minimum needed for stability, with utilization, wait probability, mean wait, and on-time share.",
+    needed: "Minimum staff count that meets the Target wait and On-time share.",
   };
 
   label: string;

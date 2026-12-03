@@ -17,15 +17,15 @@ const PICK_COLUMNS = ["Picked", "Wait", "Cost", "Used Before"];
 /** Where a group's state starts each step: its last pick, or its Start row again. */
 export type QueueStepStart = "continue" | "start";
 export const QUEUE_STEP_START_OPTIONS: { value: QueueStepStart; label: string }[] = [
-  { value: "continue", label: "Where it left off" },
-  { value: "start", label: "Back at its start" },
+  { value: "continue", label: "Continue from last pick" },
+  { value: "start", label: "Reset to group start" },
 ];
 
 /** When the next item in order doesn't fit the budget: the group's step ends, or it tries the next in order. */
 export type QueueFit = "stop" | "skip";
 export const QUEUE_FIT_OPTIONS: { value: QueueFit; label: string }[] = [
-  { value: "stop", label: "Stop" },
-  { value: "skip", label: "Skip it" },
+  { value: "stop", label: "Stop step" },
+  { value: "skip", label: "Skip to next" },
 ];
 
 /** Which way the Order by column runs: its smallest value first, or its largest. */
@@ -37,27 +37,27 @@ export type QueueOrderBy = "column" | "cost";
 export const QUEUE_ORDER_OPTIONS: { value: QueueOrderDir | "cost"; label: string }[] = [
   { value: "asc", label: "Smallest first" },
   { value: "desc", label: "Largest first" },
-  { value: "cost", label: "Cheapest first" },
+  { value: "cost", label: "Lowest cost first" },
 ];
 
 /** Turn order: the groups in turn, one pick each a round; or the best group and item pair anywhere. */
 export type QueueTurns = "rotate" | "best";
 export const QUEUE_TURNS_OPTIONS: { value: QueueTurns; label: string }[] = [
-  { value: "rotate", label: "Each group in turn" },
-  { value: "best", label: "Best match, any group" },
+  { value: "rotate", label: "Round-robin" },
+  { value: "best", label: "Best match overall" },
 ];
 
 /** How a Transitions table's rows count: either way round, or only From to To (a one-way street, a changeover). */
 export type TransitionDirection = "both" | "one";
 export const TRANSITION_DIRECTION_OPTIONS: { value: TransitionDirection; label: string }[] = [
-  { value: "both", label: "Both ways" },
-  { value: "one", label: "From → To only" },
+  { value: "both", label: "Two-way" },
+  { value: "one", label: "One-way (From → To)" },
 ];
 /** A pair the Transitions table doesn't list: the cheapest chain of listed pairs (a road network), or not allowed. */
 export type TransitionUnlisted = "through" | "none";
 export const TRANSITION_UNLISTED_OPTIONS: { value: TransitionUnlisted; label: string }[] = [
-  { value: "through", label: "Go through others" },
-  { value: "none", label: "Not allowed" },
+  { value: "through", label: "Shortest path" },
+  { value: "none", label: "Disallow" },
 ];
 
 type TransitionsInit = { transitionsDirection?: TransitionDirection; transitionsMatch?: string; transitionsOf?: string; transitionsUnlisted?: TransitionUnlisted };
@@ -77,17 +77,19 @@ export class GreedyQueueNode extends GraphNode {
     steps: setting(LEFT_OUT, "until done"),
   };
   static socketDocs: Record<string, string> = {
-    items: "One row per item. Formulas read its columns by name, and the group's previous item as last_ columns.",
-    start: "One row per group. Formulas read its columns as group_ columns.",
-    group: "An empty cell lets any group take the item.",
-    step: "The step when each item becomes available. Left empty, every item is available from the start.",
-    budget: "Each item's cost counts against this. The first item of a step always goes, even if it's over.",
-    orderColumn: "With no column and no Order formula, items go in the order they're listed.",
-    order: "A LAMBDA, lowest first. It sets the order when no column does, and breaks ties when one does.",
-    cost: "A LAMBDA added to each item's Cost, such as the drive from the last item.",
-    transitions: "What it costs to take an item right after another: From, To and a number, by the items' names (a drive between stops, a changeover between products). Each item's transition from the one before is added to its cost.",
-    allowed: "A LAMBDA that gives TRUE when this group may take this item now.",
-    picks: "Every pick in order, with its step, wait and cost.",
+    items: "One row per candidate item. Formulas can read any item column by name, and the group's previous pick as last_<column>.",
+    start: "Optional table with one row per group (e.g., vehicles, crews, or machines). Formulas read its columns as group_<column>.",
+    group: "Column assigning items to groups. Blank cells can be picked by any group.",
+    step: "Column giving the step when each item becomes available. Leave blank if all items are available from step 1.",
+    budget: "Maximum cost per group per step. A step's first pick is always allowed even if it exceeds the budget.",
+    orderColumn: "Column used to rank items. Leave blank to use the input row order.",
+    order: "LAMBDA returning a sort key (lowest first). Sets the order when no Order column is chosen, or breaks ties.",
+    cost: "LAMBDA returning an extra cost per pick (e.g., travel time from the previous pick), added to the Cost column and Transitions.",
+    transitions: "Table with From, To, and a numeric cost column for switching from one item to the next (e.g., driving distance or setup time).",
+    allowed: "LAMBDA returning TRUE when the current group is allowed to take this item now.",
+    picks: "Selected items in pick order, with Picked step, Wait, Cost, and Used Before columns.",
+    left: "Items that were not picked before the queue stopped.",
+    total: "Total cost across all picked items.",
   };
   static frameHints: Record<string, FrameHint> = {
     items: { columns: [
@@ -184,15 +186,15 @@ const PLAN_COLUMNS: { name: string; type: "number" | "logical" }[] = [
 /** Which moves a search makes: only reorder each group's own items, or also move items between groups. */
 export type SearchReach = "across" | "within";
 export const SEARCH_REACH_OPTIONS: { value: SearchReach; label: string }[] = [
-  { value: "across", label: "Move between groups" },
-  { value: "within", label: "Stay in their group" },
+  { value: "across", label: "Move across groups" },
+  { value: "within", label: "Keep in same group" },
 ];
 
 /** Whether a group's walk ends at its last item, or comes back to its Start row (a round trip). */
 export type SearchEnds = "open" | "return";
 export const SEARCH_ENDS_OPTIONS: { value: SearchEnds; label: string }[] = [
-  { value: "open", label: "At its last item" },
-  { value: "return", label: "Back at its start" },
+  { value: "open", label: "One-way" },
+  { value: "return", label: "Round trip" },
 ];
 
 /** Search effort: how hard the search looks: stop at the first plan no single change improves, or look past it (guided local search),
@@ -200,7 +202,7 @@ export const SEARCH_ENDS_OPTIONS: { value: SearchEnds; label: string }[] = [
 export type SearchStuck = "stop" | "look";
 export const SEARCH_STUCK_OPTIONS: { value: SearchStuck; label: string; title?: string }[] = [
   { value: "stop", label: "Quick" },
-  { value: "look", label: "Thorough", title: "Keeps searching past dead ends. Takes up to 10× longer and is never worse than Quick." },
+  { value: "look", label: "Thorough", title: "Escapes local optima with guided local search. Up to 10× slower, never worse than Quick." },
 ];
 
 export class LocalSearchNode extends GraphNode {
@@ -208,14 +210,17 @@ export class LocalSearchNode extends GraphNode {
     passes: setting(LEFT_OUT, "until done"),
   };
   static socketDocs: Record<string, string> = {
-    items: "Each group's items in order, such as Greedy Queue's picks.",
-    start: "One row per group. Formulas read its columns as group_ columns, and only groups listed here can take items.",
-    group: "Empty: one group, reordered only.",
-    cost: "A LAMBDA added to each item's Cost. It can read before, the cost so far, and position.",
-    transitions: "What it costs to take an item right after another: From, To and a number, by the items' names (a drive between stops, a changeover between products). Each item's transition from the one before is added to its cost.",
-    penalty: "A LAMBDA added to the total, such as a charge for lateness. It can read at, the cost through this item.",
-    allowed: "A LAMBDA that gives TRUE when this item may go here. A plan with fewer refusals always wins.",
-    history: "One row per change made.",
+    items: "Initial sequence of items to improve (for example, the Picks table from Greedy Queue).",
+    start: "Optional table with one row per group (e.g., depots, vehicles, or crews). Formulas read its columns as group_<column>, and only listed groups can receive items.",
+    group: "Column splitting items into separate sequences. Leave blank to optimize all items as a single sequence.",
+    cost: "LAMBDA returning an extra cost per item (added to the Cost column and Transitions). Can read before (cumulative cost so far) and position.",
+    transitions: "Table with From, To, and a numeric cost column for moving from one item to the next (e.g., driving distance or setup time).",
+    penalty: "LAMBDA returning a soft penalty added to the total (e.g., late-arrival fees). Can read at (cumulative cost through this item).",
+    allowed: "LAMBDA returning TRUE if an item is valid at its current position. Plans with fewer violations always win.",
+    passes: "Maximum number of improvement rounds. Leave blank to run until no move lowers the total.",
+    plan: "Improved sequence with Position, Cost, So Far, Penalty, and Allowed columns (plus Back Home for round trips).",
+    total: "Total cost plus penalties of the best plan found.",
+    history: "Log of every improving move accepted during the search.",
   };
   static frameHints: Record<string, FrameHint> = {
     items: { columns: [

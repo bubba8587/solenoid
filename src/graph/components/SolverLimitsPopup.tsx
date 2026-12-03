@@ -85,9 +85,9 @@ export function SolverLimitsPopup() {
   const close = () => solverLimits.close();
 
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={close}>
-      <RulesSection title="The plan must keep" action={{ label: "Add Limit", onClick: add }}>
-        {list.length === 0 && <div className="sol-rules__empty">No limits: every option may take any amount within its Min and Max.</div>}
+    <RulesPopup title={state.title} accent={state.accent} onClose={close} note="Objective and Min/Max bounds are set on the Options table and card.">
+      <RulesSection title="Constraints" action={{ label: "Add Limit", onClick: add }}>
+        {list.length === 0 && <div className="sol-rules__empty">No constraints yet. Each option can take any amount between its Min and Max.</div>}
         {list.map((l, i) => {
           const m = measureOf(l);
           const grouped = l.by !== undefined && m !== "each";
@@ -95,8 +95,8 @@ export function SolverLimitsPopup() {
           const perGroup = grouped || m === "each";
           // The conditions not yet on this limit, each opening its line.
           const conditions = [
-            ...(l.where === undefined ? [{ label: "Only where a column is a value", onPick: () => patch(i, { where: "", is: "" }) }] : []),
-            ...(!grouped && m !== "each" ? [{ label: "Once for each value of a column", onPick: () => patch(i, { by: "" }) }] : []),
+            ...(l.where === undefined ? [{ label: "Filter to matching rows", onPick: () => patch(i, { where: "", is: "" }) }] : []),
+            ...(!grouped && m !== "each" ? [{ label: "Repeat for each group", onPick: () => patch(i, { by: "" }) }] : []),
           ];
           return (
             <RulesItem key={i} index={i + 1} onRemove={() => remove(i)} removeLabel="Remove limit" add={{ label: "Add Condition", options: conditions }}
@@ -110,7 +110,7 @@ export function SolverLimitsPopup() {
                 <RulesChoice label="Rule" value={l.sign} options={SOLVER_SIGN_OPTIONS} onChange={(v: SolverSign) => patch(i, { sign: v })} />
                 {!l.limitColumn && <RulesNumber label="Limit" value={l.limit} percent={m === "share"} onChange={(n) => patch(i, { limit: n })} />}
                 {perGroup && (
-                  <RulesColumn label="Limit from a column" value={l.limitColumn ?? ""} columns={columns} blank={l.limitColumn ? "a number" : "or its…"} prefix="its " onChange={(v) => patch(i, { limitColumn: v || undefined })} />
+                  <RulesColumn label="Limit from a column" value={l.limitColumn ?? ""} columns={columns} blank={l.limitColumn ? "fixed number" : "from column…"} prefix="its " onChange={(v) => patch(i, { limitColumn: v || undefined })} />
                 )}
               </>}
               clauses={[
