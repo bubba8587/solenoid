@@ -24,7 +24,7 @@ export const RULES = [
 
   // ── figures: charts, the Gantt and the scheduler, records ──
   ["figures", /^packages\/gantt-layout\//],
-  ["figures", /(^|\/)(chart\w*|usMap\w*|heatmap|sparklineFormula|gantt\w*|scheduleCpm|recordViews|recordNav|recordCardsFromPopup|displayPeekCoverage|displayPopupCoverage|fcLambdaChart|reportExport|reportRefViews|svgLayer|rasterAtlas|vectorOrient|valueDisplayAnnotation|chipStyle|categoryColor|dataBar|palette|paletteDiagrams)\.test\./],
+  ["figures", /(^|\/)(chart\w*|timelineAndCharts|usMap\w*|heatmap|sparklineFormula|gantt\w*|scheduleCpm|recordViews|recordNav|recordCardsFromPopup|displayPeekCoverage|displayPopupCoverage|fcLambdaChart|reportExport|reportRefViews|svgLayer|rasterAtlas|vectorOrient|valueDisplayAnnotation|chipStyle|categoryColor|dataBar|palette|paletteDiagrams)\.test\./],
 
   // ── integrations: Obsidian, files, the network, scripts, AI ──
   ["integrations", /^tests\/obsidian-plugin\//],

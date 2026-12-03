@@ -1,3 +1,4 @@
+// [[C96]] chartOptionsAreMatplotlib, [[C100]] chartIsAValue, [[chart-figures]], [[frame-verbs]]
 import { describe, it, expect } from "vitest";
 import { TimelineNode } from "../../src/graph/nodes/control";
 import { ChartBuilderNode, ChartNode } from "../../src/graph/nodes/visual";

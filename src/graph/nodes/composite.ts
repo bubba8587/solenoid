@@ -369,7 +369,7 @@ export class CompositeNode extends GraphNode {
       }
       built.set(sn.id, node);
       this._savedIds.set(node.id, sn.id);
-      nodeNameStore.claim(node.id, sn.name, sn.type, this.id);
+      if (sn.name) nodeNameStore.claim(node.id, sn.name, sn.type, this.id);
       restoreNodeState(node.id, sn);
       await this.internalEditor.addNode(node as SolenoidNode);
       if (typeof sn.x === "number" && typeof sn.y === "number") {

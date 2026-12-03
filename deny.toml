@@ -17,6 +17,8 @@ ignore = [
   # parquet bloom filters left plaintext when writing encrypted files: solenoid-parquet only reads, without the
   # encryption feature. Drop once its lock takes parquet >= 60.2 (younger than the week's publish age on 2026-12-01).
   "RUSTSEC-2026-0595",
+  # calamine .xls/.xlsb/.ods DoS: solenoid-core only opens .xlsx/.xlsm workbooks via calamine::Xlsx.
+  "RUSTSEC-2026-0628",
 ]
 
 [licenses]
