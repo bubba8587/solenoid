@@ -73,7 +73,7 @@ const HEALTH_ENERGY: FormulaPackEntry[] = [
 const HEALTH_CARDIO: FormulaPackEntry[] = [
   { type: "hf-maxhr-classic", label: "Max Heart Rate (220 − age)", expr: "220-age",
     varDescriptions: { age: "Age (years)" },
-    description: "Traditional max-HR estimate: quick, though it tends to overestimate for older ages. See also the Tanaka preset." },
+    description: "Traditional max-HR estimate: quick, though it tends to underestimate for older ages. See also the Tanaka preset." },
   { type: "hf-maxhr-tanaka", label: "Max Heart Rate (Tanaka)", expr: "208-0.7*age",
     varDescriptions: { age: "Age (years)" },
     description: "Tanaka 2001 max-HR regression estimate, 208 − 0.7·age." },
@@ -108,7 +108,7 @@ export const HEALTH_PACK: Pack = {
   seed: "pack-health",
   group: "Everyday",
   name: "Health & Fitness",
-  description: "BMI, BSA, BMR and TDEE, body fat, heart-rate zones, VO₂max, ideal weight, and creatinine clearance using metric inputs. Informational estimates only.",
+  description: "BMI, BSA, BMR and TDEE, body fat, heart-rate zones, VO₂max, ideal weight, and creatinine clearance using metric inputs. Estimates, not medical advice.",
   builtin: true,
   defaultActive: false,
   nodes: [

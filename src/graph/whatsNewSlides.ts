@@ -107,3 +107,5 @@ export const SLIDES: (Slide & { version: Release })[] = shown.flatMap((r) => r.s
 /** The newest release with slides: the dialog shows itself once per change of it. */
 export const WHATS_NEW_VERSION: Release = shown[0].version;
 export const WHATS_NEW_TITLE = `What's new in ${versionsLabel(shown.map((r) => r.version))}`;
+/** For a page that also names another product's version (the Obsidian plugin's). */
+export const WHATS_NEW_TITLE_NAMED = `What's new in Solenoid ${versionsLabel(shown.map((r) => r.version))}`;

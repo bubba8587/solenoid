@@ -148,7 +148,7 @@ export default function ObsidianPage() {
           </section>
 
           <Feature
-            title="Solenoid Look theme"
+            title="Solenoid look theme"
             flip
             scene={<img className="obs-shot" src="/obsidian-look.png" alt="An Obsidian vault in Solenoid's dark palette with the gold accent, showing a note's Solenoid properties" loading="lazy" />}
           >
@@ -368,8 +368,8 @@ export default function ObsidianPage() {
                   <span className="obs-step-n">4</span>
                   <div>
                     <strong>Connect TaskNotes (optional).</strong> Enable the HTTP API in the
-                    TaskNotes plugin settings, then enter the URL (<code>localhost:8080</code> by
-                    default) and paste your bearer token on the TaskNotes card.
+                    TaskNotes plugin settings, then set its address in Settings ▸ Obsidian
+                    (<code>localhost:8080</code> by default) and paste your bearer token on the TaskNotes card.
                   </div>
                 </li>
               </ol>

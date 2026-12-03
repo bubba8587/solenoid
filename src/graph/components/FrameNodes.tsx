@@ -1462,8 +1462,8 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
           <InlineInputs node={data} emit={emit} keys={["balance"]} labelFor={solverGoalLabel} fullWiredKeys={SOLVER_WHOLE} />
         </CardSection>
       )}
-      <CardSection label="Constraints">
-        <CardOpenButton label="Edit Limits" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Constraints`, accent: readChipPopupStyle(el).accent })} />
+      <CardSection label="Limits">
+        <CardOpenButton label="Edit Limits" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Limits`, accent: readChipPopupStyle(el).accent })} />
         <div className="solenoid-pipeline">
           {data.limitList.length === 0
             ? <div className="solenoid-node__text-empty">no constraints</div>

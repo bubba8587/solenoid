@@ -1,5 +1,5 @@
 // [[obsidian-plugin]], [[obsidian-plugin#What's new]]
-import { SLIDES, WHATS_NEW_TITLE } from "../../src/graph/whatsNewSlides";
+import { SLIDES, WHATS_NEW_TITLE_NAMED } from "../../src/graph/whatsNewSlides";
 import type { PluginNotes } from "./pluginNotes";
 import wordmark from "../../src/logo/solenoidwordmark.svg";
 import "./WhatsNewPage.css";
@@ -46,7 +46,7 @@ export function WhatsNewPage({ version, notes }: { version: string; notes: Plugi
         <Links />
       </section>
       <section>
-        <div className="solenoid-whatsnew__eyebrow">{WHATS_NEW_TITLE}</div>
+        <div className="solenoid-whatsnew__eyebrow">{WHATS_NEW_TITLE_NAMED}</div>
         <div className="solenoid-whatsnew__slides">
           {SLIDES.map((s) => (
             <div key={s.title} className="solenoid-whatsnew__slide">

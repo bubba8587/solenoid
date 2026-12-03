@@ -4,7 +4,7 @@
 The ladder above defines shape compatibility. Its boundary rules are:
 
 - A **combo** (split-square) socket can feed a scalar input of its own family, because it may hold a single value. A plain List cannot; extract an element with **INDEX** instead.
-- A **Frame** output connects only to Frame, Cube, or hollow-ring inputs. To extract untyped columns or a numeric matrix, use **Get Column** or **Split Frame**.
+- A **Frame** output connects only to Frame, Cube, or hollow-ring inputs. A matrix input would drop its column names and types, so **Get Column** and **Split Frame** take the pieces out on purpose.
 - A **Cube** output connects only to Cube or hollow-ring inputs so nesting is never dropped silently. Use **Unnest** to flatten a Cube into a Frame. Going the other way, any data value can become a Cube cell.
 - **LAMBDA**, **Chart**, and **Document** sockets are non-data types. Each connects only to its own kind or to a hollow ring.
 - Gray **wildcard** sockets still enforce shape: a gray List socket refuses a Frame. The **hollow ring** accepts any value, including LAMBDAs, Charts, and Documents.
@@ -33,7 +33,7 @@ Changing a socket's type in place (such as changing a **Cast** target, a **Get C
 
 ## Why a connection is refused
 
-A cable will not connect if the canvas is **locked**, if it would create a **cycle**, if the **connection already exists**, if the **types are incompatible**, or if two Format Controllers specify **conflicting units**. Dragging refuses silently; the connection dialog displays the exact mismatch (for example, `Incompatible types: Date → Number`).
+A cable will not connect if the canvas is **locked**, if it would connect a node **to itself**, if the **connection already exists**, if the **types are incompatible**, or if two Format Controllers specify **conflicting units**. Dragging refuses silently; the connection dialog displays the exact mismatch (for example, `Incompatible types: Date → Number`).
 
 To resolve a type mismatch:
 
@@ -47,7 +47,7 @@ With **Quick-wire** enabled in Settings, dropping a cable on empty canvas opens 
 
 **Display.** Socket type determines how values render and which accent color a chip uses. For example, a Date socket always formats its values as calendar dates according to the active date style.
 
-**Format Controller.** A Format Controller shows controls matching its socket's family. Frame, Cube, LAMBDA, Chart, Document, and gray wildcard sockets do not attach Format Controllers.
+**Format Controller.** A Format Controller shows controls matching its socket's family. Frame, Cube, LAMBDA, Chart, Document, and gray List or combo sockets offer no format controls.
 
 ## Units
 

@@ -448,7 +448,7 @@ class SolenoidSettingTab extends PluginSettingTab {
         },
       },
       {
-        name: "Solenoid Look",
+        name: "Solenoid look",
         render: (setting) => {
           setting.addToggle((toggle) => toggle.setValue(this.plugin.look).onChange(async (on) => {
             await this.plugin.setLook(on);

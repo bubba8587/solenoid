@@ -168,7 +168,7 @@ export const ELECTRICITY_PACK: Pack = {
         type: "elec-eseries",
         label: "E-Series Value",
         fx: ["ESERIESVALUE"],
-        description: "Snaps a value to the nearest IEC 60063 standard component value (such as E12, E24, or E96) and returns the percent error.",
+        description: "Snaps a value to the nearest IEC 60063 standard component value (E12 for 10% resistors, E24 for 5%, E96 for 1%) and returns the percent error.",
         keywords: "resistor standard preferred value iec 60063",
         create: () => new ESeriesNode(),
       },
