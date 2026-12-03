@@ -18,7 +18,7 @@ import {
   type RawRecordGroup,
 } from "../../src/graph/functionRecords";
 import { cubePopup } from "../../src/graph/cubePopupStore";
-import { isFrameValue } from "../../src/graph/frame";
+import { isCubeValue } from "../../src/graph/frame";
 
 const blankCase = (overrides: Partial<Case> = {}): Case => ({
   formula: "ABS(-1)",
@@ -153,7 +153,7 @@ describe("functionRecords UI adapter", () => {
     expect(functionRecordTooltip("SLICE")).toBe("No parity cases recorded yet");
   });
 
-  it("flattens env and cite arrays into readable string columns on flat cases Frames", () => {
+  it("keeps non-empty env and cite as compressed Cube list cells and turns empty arrays into blanks", () => {
     const sample: RawRecordGroup[] = [
       {
         group: "Examples",
@@ -170,32 +170,49 @@ describe("functionRecords UI adapter", () => {
             expect: "",
             cite: "",
           },
+          {
+            formula: "SUM(1, 2)",
+            env: [],
+            ours: "num:3",
+            excel: "",
+            verdict: "gap",
+            truth: "",
+            expect: "",
+            cite: "",
+          },
         ],
       },
+      {
+        group: "Empty cite",
+        axis: "argument",
+        cite: [],
+        cases: [],
+      },
     ];
-    const { cube, frames } = buildRecordCube(sample);
+    const { cube, caseCubes } = buildRecordCube(sample);
     expect(cube.columns.map((c) => c.name)).toEqual(["group", "axis", "count", "cases", "cite"]);
-    expect(cube.columns[2].cells[0]).toBe(1);
-    expect(cube.columns[4].cells[0]).toBe("[[A5]] excelParity, [[function-records]]");
-    expect(isFrameValue(cube.columns[3].cells[0])).toBe(true);
+    expect(cube.columns[2].cells[0]).toBe(2);
+    expect(cube.columns[4].cells[0]).toEqual(["[[A5]] excelParity", "[[function-records]]"]);
+    expect(cube.columns[4].cells[1]).toBeNull();
+    expect(isCubeValue(cube.columns[3].cells[0])).toBe(true);
 
-    const f = frames[0];
-    expect(f.columns.map((c) => c.name)).toEqual(["formula", "env", "ours", "excel", "verdict", "truth", "expect", "cite"]);
-    expect(f.columns.every((c) => c.type === "string")).toBe(true);
-    expect(f.columns[0].values[0]).toBe("SUM(a, b)");
-    expect(f.columns[1].values[0]).toBe("a=num:1; b=num:2");
-    expect(f.columns[2].values[0]).toBe("num:3");
-    expect(f.columns[4].values[0]).toBe("gap");
+    const c = caseCubes[0];
+    expect(c.columns.map((col) => col.name)).toEqual(["formula", "env", "ours", "excel", "verdict", "truth", "expect", "cite"]);
+    expect(c.columns[0].cells[0]).toBe("SUM(a, b)");
+    expect(c.columns[1].cells[0]).toEqual(["a=num:1", "b=num:2"]);
+    expect(c.columns[1].cells[1]).toBeNull();
+    expect(c.columns[2].cells[0]).toBe("num:3");
+    expect(c.columns[4].cells[0]).toBe("gap");
   });
 
-  it("auto-drills single-group records straight to the cases Frame while preserving breadcrumb navigation", async () => {
+  it("auto-drills single-group records straight to the cases Cube while preserving breadcrumb navigation", async () => {
     await openFunctionRecord("ABS");
     const snap = cubePopup.get();
     expect(snap).not.toBeNull();
     expect(snap!.stack.length).toBe(2);
     expect(snap!.stack[0].kind).toBe("cube");
     expect(snap!.stack[0].label).toBe("ABS");
-    expect(snap!.stack[1].kind).toBe("frame");
+    expect(snap!.stack[1].kind).toBe("cube");
     expect(snap!.stack[1].label).toBe("Examples");
   });
 

@@ -1,8 +1,7 @@
 // [[A5]] excelParity, [[function-records]]
 // A function's parity record opened read-only in the Cube popup. Individual records load lazily on click;
 // `index.json` carries counts so empty placeholder files do not render broken clickable buttons.
-import { cubeFromColumns, frameCellFromRecords, type CubeValue, type FrameValue } from "./frame";
-import type { ColumnTypes } from "./cubeTypes";
+import { cubeFromColumns, type CubeCell, type CubeValue } from "./frame";
 import { cubePopup } from "./cubePopupStore";
 import recordIndex from "../../fixtures/functions/index.json";
 
@@ -48,19 +47,11 @@ for (const [path, load] of Object.entries(FILES)) {
   RECORDS.set(name, load);
 }
 
-const CASE_COL_TYPES: ColumnTypes = {
-  formula: "string",
-  env: "string",
-  ours: "string",
-  excel: "string",
-  verdict: "string",
-  truth: "string",
-  expect: "string",
-  cite: "string",
+/** Preserve non-empty lists as compressed Cube list cells (`[N× List]` chips) and turn empty lists into blank cells. */
+const listOrNull = (v: string[] | string | undefined): CubeCell => {
+  if (Array.isArray(v)) return v.length ? v : null;
+  return v ? [v] : null;
 };
-
-const joinList = (v: string[] | string | undefined, sep: string): string =>
-  Array.isArray(v) ? v.join(sep) : (v ?? "");
 
 /** True only when the function has a populated parity record (non-empty cases). */
 export const hasFunctionRecord = (name: string): boolean => {
@@ -95,30 +86,29 @@ export function functionRecordTooltip(name: string): string {
   return parts.length ? `${s.cases} ${noun}: ${parts.join(", ")}` : `${s.cases} ${noun}`;
 }
 
-/** Build the display Cube for a function record: flattens `env` and `cite` lists to readable strings and keeps
- *  every `cases` table as a flat, typed-string Frame so inputs and results read inline without drilling into `env`. */
-export function buildRecordCube(groups: readonly RawRecordGroup[]): { cube: CubeValue; frames: FrameValue[] } {
-  const frames: FrameValue[] = groups.map((g) => {
-    const rows = g.cases.map((c) => ({
-      formula: c.formula ?? "",
-      env: joinList(c.env, "; "),
-      ours: c.ours ?? "",
-      excel: c.excel ?? "",
-      verdict: c.verdict ?? "",
-      truth: c.truth ?? "",
-      expect: c.expect ?? "",
-      cite: c.cite ?? "",
-    }));
-    return frameCellFromRecords(rows, CASE_COL_TYPES);
-  });
+/** Build the display Cube for a function record: keeps non-empty `env` and group `cite` arrays as compressed Cube
+ *  list cells (`[N× List]` chips) while rendering empty arrays as blank `—` and ordering columns for scanning. */
+export function buildRecordCube(groups: readonly RawRecordGroup[]): { cube: CubeValue; caseCubes: CubeValue[] } {
+  const caseCubes: CubeValue[] = groups.map((g) =>
+    cubeFromColumns([
+      { name: "formula", type: "string", cells: g.cases.map((c) => c.formula ?? "") },
+      { name: "env", cells: g.cases.map((c) => listOrNull(c.env)) },
+      { name: "ours", type: "string", cells: g.cases.map((c) => c.ours ?? "") },
+      { name: "excel", type: "string", cells: g.cases.map((c) => c.excel ?? "") },
+      { name: "verdict", type: "string", cells: g.cases.map((c) => c.verdict ?? "") },
+      { name: "truth", type: "string", cells: g.cases.map((c) => c.truth ?? "") },
+      { name: "expect", type: "string", cells: g.cases.map((c) => c.expect ?? "") },
+      { name: "cite", type: "string", cells: g.cases.map((c) => c.cite ?? "") },
+    ]),
+  );
   const cube = cubeFromColumns([
     { name: "group", type: "string", cells: groups.map((g) => g.group) },
     { name: "axis", type: "string", cells: groups.map((g) => g.axis) },
     { name: "count", type: "number", cells: groups.map((g) => g.cases.length) },
-    { name: "cases", cells: frames },
-    { name: "cite", type: "string", cells: groups.map((g) => joinList(g.cite, ", ")) },
+    { name: "cases", cells: caseCubes },
+    { name: "cite", cells: groups.map((g) => listOrNull(g.cite)) },
   ]);
-  return { cube, frames };
+  return { cube, caseCubes };
 }
 
 export async function openFunctionRecord(name: string): Promise<void> {
@@ -127,10 +117,10 @@ export async function openFunctionRecord(name: string): Promise<void> {
   if (!load) return;
   const groups = JSON.parse(await load()) as RawRecordGroup[];
   if (!groups.length) return;
-  const { cube, frames } = buildRecordCube(groups);
+  const { cube, caseCubes } = buildRecordCube(groups);
   cubePopup.open({ kind: "cube", label: key, cube });
-  // Single-group records (such as "Examples") open straight onto the cases Frame with the group Cube one breadcrumb up.
-  if (groups.length === 1 && frames[0]) {
-    cubePopup.drill({ kind: "frame", label: groups[0].group, frame: frames[0] }, { r: 0, c: 3 });
+  // Single-group records (such as "Examples") open straight onto the cases Cube with the group Cube one breadcrumb up.
+  if (groups.length === 1 && caseCubes[0]) {
+    cubePopup.drill({ kind: "cube", label: groups[0].group, cube: caseCubes[0] }, { r: 0, c: 3 });
   }
 }
