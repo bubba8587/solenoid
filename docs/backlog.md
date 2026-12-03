@@ -108,19 +108,16 @@ code does. Biggest first.
 - [ ] **Write Properties auto-links plain text matching a note name** (`src/graph/frontmatterPatch.ts`): writing `"Kitchen remodel"` turns into `[[Kitchen remodel]]` whenever a note of that name happens to exist, so the same write behaves differently depending on vault state. Choice: write plain text verbatim and only emit links when the cell already carries brackets, or keep auto-linking.
 
 ### Cards, seeds and simulations
+- [ ] **`validate-graph` passes a Frame Filter test the engine doesn't know** (found 2026-12-03 rebuilding the
+  service-territory seed): `condConfig={"0":{"op":"le"}}` validates OK, then every card downstream answers `#ERROR!`
+  "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's
+  list; it should refuse it with the nearest name, as it does an unknown setting value.
 - [ ] **Monte Carlo mode for a composite whose randomness is inside it** (`runMonteCarlo`, `composite.ts`): the mode draws
-  only inputs marked uncertain and, with none, runs one pass, so the service-territory simulation (RAND() inside) uses
-  Data Table over a Run index instead. A proposal: with no uncertain input, run its samples anyway when the inside draws
+  only inputs marked uncertain and, with none, runs one pass, so a simulation with RAND() inside has to use Data Table
+  over a Run index instead. A proposal: with no uncertain input, run its samples anyway when the inside draws
   (a volatile card), each draw seeding RAND from the mode's seed so a run repeats. It changes what that mode answers.
 - [ ] **Staffing's In Time column could read On Time**, to match its On-time share socket. A column rename moves what a
   saved graph's downstream cards read.
-- [ ] **The dispatch simulation starts each operator at their first job of the year** (`scripts/service-territory/sim-graph.mjs`);
-  the seed now has home bases (the Operators table), and starting each operator, or each day, from home is a Start table
-  away. It moves every plan's drive hours.
-- [ ] **Measuring "incidents resolved" in the service-territory seed**: at one job a day every plan leaves about 3
-  incidents open at year end, within noise, so the assignment moves drive time only. A measure that separates plans
-  (each plan's mean wait, already a Greedy Queue column; fewer operators; more incidents) is a modelling choice, and so
-  is Plan C's capacity of 292 a year.
 - [ ] **Wrap as Composite over cards a path leaves and comes back to makes a loop**: in the Fluids example, wrapping `ValueInput_3`, `Expression_4`, `Expression_5`, `Expression_1` and `Expression_2` leaves `Expression_3` outside between them, so the new card both feeds it and is fed by it and everything downstream reads `#CIRC!` (found by `graphEditReach.test.ts`). `tree/specs/computation/composite-nodes.md` § Make a composite from a selection says nothing of it. Refuse with a notice naming the card between, take the cards between in, or leave it.
 - [ ] **A/B Test takes a fraction as a count without a word** (a rate wired into Conversions computes; the math is valid, so left as it is 2026-11-12).
 - [ ] **Schedule tasks depending on an inactive task** (`tree/specs/computation/schedule-and-gantt.md`): toggling a task's Active off makes dependent tasks fail the whole Schedule with `"which is not a task"`. Choice: drop links to inactive tasks and annotate affected rows (for what-if toggling), drop silently, or keep the error.
@@ -336,8 +333,6 @@ Schedule. Each comes back once its review is done.
   (`pack-architecture.md` § Physical constants). Add the op (with Earth's mass and standard gravity's neighbors) or
   decide geodesy constants are a separate card.
 - [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
-- [ ] **Common random numbers in the service-territory runs**: a seeded draw per run, so two assignments are compared
-  on the same incidents rather than on fresh ones.
 - [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
 
 ## Canvas and chrome (author 2026-09-07: "not top priority")

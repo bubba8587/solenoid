@@ -297,8 +297,8 @@ Hidden until its review (`backlog.md` § Gantt, Schedule and the cards hidden un
 ### Optimize
 
 Each has its own section in `../tree/specs/computation/frame-verbs.md` (§ Greedy Queue through § Staffing (Erlang C)),
-its body in the core's `nodes/queue.rs`, `nodes/improve.rs` and `nodes/solver.rs`; the service-territory seed runs the
-first two over a year of incidents.
+its body in the core's `nodes/queue.rs`, `nodes/improve.rs` and `nodes/solver.rs`; the service-territory seed runs
+Solver to give each site an operator within capacity, and the greedy-queue seed runs the first two.
 - **Greedy Queue** builds a plan one pick at a time, the construction half of a run-optimization model; **Local
   Search** improves it by moving one item or swapping two, keeping each change that lowers the total.
 - **Solver** is Excel's Solver (Simplex LP) as a card: the amounts of each option that maximize or minimize a goal within
