@@ -147,9 +147,9 @@ function colLabel(i: number): string {
 function typeDefaultAnn(st: TablePopupState, j: number): FormatAnnotation {
   const cu = st.columnUnits?.[st.formatControls === "matrix" ? 0 : j];
   const isCustom = !!cu && Object.keys(cu.dim).some((k) => k.startsWith("custom:"));
-  const unit = isCustom ? "custom" : (cu?.display ?? "none");
   const format = st.formatControls !== "matrix" && st.columnTypes?.[j] === "date" ? "date_dmy" : "auto";
-  return isCustom ? { format, unit, customUnit: cu.display ?? "" } : { format, unit };
+  if (isCustom) return { format, unit: "custom", customUnit: cu.display ?? "" };
+  return { format, ...cellUnitAnnotation(cu?.display) };
 }
 
 /** `footer: false` drops the summary footer, which the core computes (the Obsidian plugin runs without it). */
@@ -579,7 +579,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         ) : state.columnUnits?.[c] ? (
           <UnitSelect
             className="table-popup__fmtselect"
-            value={state.columnUnits[c].display ?? "none"}
+            value={cellUnitAnnotation(state.columnUnits[c].display).unit}
             onChange={() => {}}
             disabled
             title={`Unit: ${columnUnitLabel(state.columnUnits[c])} (inherited from the source)`}
