@@ -55,7 +55,7 @@ pictures), and the report projection (scope #13) is a readable face of one docum
 never a multi-source enterprise dashboard. Live monitoring (scope #3) watches *your
 graph's values*, it does not become a BI portal.
 **The author's word (2026-10-28):** a Dashboard node is in: one graph's values, charts and tables on a
-full-screen board of rows, columns and stacks ([reports-and-notes](../tree/specs/documents/reports-and-notes.md) § Dashboards).
+full-screen board of rows, columns and stacks ([dashboards-and-html-pages](../tree/specs/documents/dashboards-and-html-pages.md) § Dashboards).
 Multi-source dashboards, drill-through and viewer seats stay out.
 **Tell-tale creep:** "can we add drill-through / viewer seats / a dashboard over another document?"
 
@@ -132,8 +132,9 @@ canvas-of-widgets, no users table, no permissions.
 **Stay out because:** they're databases-with-views for tracking *things* (tasks,
 assets, CRM rows) — a different job (storage + workflow) wearing a spreadsheet
 costume. Fails tests 1, 2 (their automations), and 3.
-**The line:** Solenoid computes; it does not track. Read-only projections over a computed table (Record Board, Calendar Heatmap, Form layout on Frame Input) stay on this side of the line because they do not turn Solenoid into a task tracker or append-only workflow database.
-Edit Frame (2026-11-10, on the author's word) also stays on this side of the line: it keeps hand edits to
+**The line:** Solenoid computes; it does not track. No kanban, no calendar views, no
+forms-that-append-rows as a lifestyle.
+Edit Frame (2026-11-10, on the author's word) stays on this side of the line: it keeps hand edits to
 a table the graph computed, each one listed, and never holds rows of its own.
 
 ### 9. ML training platforms — R/SPSS, scikit-learn, DataRobot

@@ -79,7 +79,7 @@ Computed columns (Frame Input's Fx column and the Computed Column node) have the
 | `append` | Append | `#TYPE!` |
 | `bindColumns` | Bind Columns | nothing |
 
-Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[#The corpus]]) verifying its outputs; the **Tests** bullet under each section lists only additional tests outside the corpus.
+Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[frame-model#The corpus]]) verifying its outputs; the **Tests** bullet under each section lists only additional tests outside the corpus.
 
 ### select
 
