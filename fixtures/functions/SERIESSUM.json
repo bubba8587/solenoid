@@ -2,7 +2,7 @@
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"SERIESSUM(2, 1, 1, 5)","env":[],"excel":"","ours":"num:10","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SERIESSUM(2, 1, 1, SEQUENCE(3))","env":[],"excel":"","ours":"num:34","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SERIESSUM(2, 1, 1, \"a\")","env":[],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"SERIESSUM(2, 1, 1, \"a\")","env":[],"excel":"","ours":"err:#VALUE! \"SERIESSUM needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SERIESSUM(2,0,1,k1)","env":["k1=list:num:[1, 2, 3]"],"excel":"","ours":"num:17","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SERIESSUM(0,0,2,k1)","env":["k1=list:num:[1, 2, 3]"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SERIESSUM(0.5,1,2,k1)","env":["k1=list:num:[2, 2, 2]"],"excel":"","ours":"num:1.3125","expect":"","truth":"","verdict":"gap","cite":""},

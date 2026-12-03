@@ -473,10 +473,11 @@ fn call_body(name: &str, argv: &[crate::excel_functions::V], scan: bool) -> Resu
     if !scan {
         return call_function(name, argv);
     }
-    crate::date_values::call(&upper, argv.to_vec(), |argv| match crate::eval::argument_error(&upper, &argv) {
+    let v = crate::date_values::call(&upper, argv.to_vec(), |argv| match crate::eval::argument_error(&upper, &argv) {
         Some(e) => Ok(e),
         None => call_function(name, &argv),
-    })
+    })?;
+    Ok(crate::eval::named_call(&upper, argv, v))
 }
 
 /// What a unit wrapper answers where it can't carry the formula, as the card answers it.

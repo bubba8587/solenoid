@@ -672,6 +672,9 @@ pub struct Eval<'a> {
     root: Cell<usize>,
     /// Reusable parameter environments for repeated `call_lambda` invocations ([[engineering#Performance]]).
     lam_envs: RefCell<Vec<CachedLamEnv>>,
+    /// The function that last answered a Formula.js error itself (not passed one on), and whether it was handed text:
+    /// what `run` names in the error's message.
+    fx_origin: RefCell<Option<(String, bool)>>,
 }
 
 struct CachedLamEnv {
@@ -680,6 +683,42 @@ struct CachedLamEnv {
     params_ptr: usize,
     captured: bool,
     env: Rc<Env>,
+}
+
+fn holds_fx(v: &V) -> bool {
+    match v {
+        V::Fx(_) => true,
+        V::List(items) => items.iter().any(holds_fx),
+        _ => false,
+    }
+}
+
+fn holds_error(v: &V) -> bool {
+    match v {
+        V::Fx(_) | V::Err(_) => true,
+        V::List(items) => items.iter().any(holds_error),
+        _ => false,
+    }
+}
+
+fn holds_text_arg(v: &V) -> bool {
+    match v {
+        V::Str(s) => !s.is_empty(),
+        V::List(items) => items.iter().any(holds_text_arg),
+        _ => false,
+    }
+}
+
+/// `v`, a call of `name` over `argv`, with a Formula.js error it answered itself named for `name`, as `run` names one.
+pub fn named_call(name: &str, argv: &[V], v: V) -> V {
+    if !holds_fx(&v) {
+        return v;
+    }
+    if argv.iter().any(holds_error) {
+        return crate::excel_functions::solenoid_errors(v);
+    }
+    let text = argv.iter().any(holds_text_arg);
+    crate::excel_functions::solenoid_errors_with(v, &|code| crate::excel_functions::fx_error_from(code, name, text))
 }
 
 /// A column's MIN or MAX: the function, the column, its answer where a number stands in for it.
@@ -770,13 +809,27 @@ impl Eval<'_> {
     }
 
     pub fn run(&self, ast: &Ast, env: &Rc<Env>) -> V {
-        match self.eval(ast, env) {
+        // A nested run (a LAMBDA's body) names its own errors and leaves the enclosing run's origin as it found it.
+        let outer = self.fx_origin.take();
+        let v = self.eval(ast, env);
+        let answer = self.named(v);
+        *self.fx_origin.borrow_mut() = outer;
+        answer
+    }
+
+    fn named(&self, v: V) -> V {
+        match v {
             V::Lambda(_) => V::err(sol_error(
                 ErrorCode::Value,
                 "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
             )),
-            V::Fx(code) => V::err(fx_error_to_sol(code)),
-            list @ V::List(_) => crate::excel_functions::solenoid_errors(list),
+            fx @ (V::Fx(_) | V::List(_)) => {
+                let origin = self.fx_origin.borrow();
+                crate::excel_functions::solenoid_errors_with(fx, &|code| match origin.as_ref() {
+                    Some((name, text)) => crate::excel_functions::fx_error_from(code, name, *text),
+                    None => fx_error_to_sol(code),
+                })
+            }
             other => other,
         }
     }
@@ -1135,8 +1188,21 @@ impl Eval<'_> {
                 }
             }
         }
+        // What names an error the call answers: read only once one comes back, so a call over a long list per row
+        // doesn't walk it each time ([[engineering#Performance]] linearWork).
+        let lists: Vec<V> = if argv.iter().any(|a| matches!(a, V::List(_))) {
+            argv.iter().filter(|a| matches!(a, V::List(_))).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        let passed_scalar = argv.iter().any(|a| matches!(a, V::Fx(_) | V::Err(_)));
+        let text_scalar = argv.iter().any(|a| matches!(a, V::Str(s) if !s.is_empty()));
         let Ok(v) =
             crate::date_values::call(name, argv, |argv| Ok::<_, !>(self.call_with(name, t, args, argv, settled)));
+        if holds_fx(&v) && !passed_scalar && !lists.iter().any(holds_error) {
+            let text = text_scalar || lists.iter().any(holds_text_arg);
+            *self.fx_origin.borrow_mut() = Some((name.to_string(), text));
+        }
         v
     }
 

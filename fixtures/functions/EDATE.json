@@ -63,7 +63,7 @@
   {"formula":"EDATE(c_A37,c_B37)","env":["c_A37=num:32111","c_B37=num:5"],"excel":"","ours":"err:#TYPE! \"EDATE takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"EDATE(c_A38,c_B38)","env":["c_A38=date:1987-11-30","c_B38=num:5"],"excel":"","ours":"date:1988-04-30","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"EDATE(c_A39,c_B39)","env":["c_A39=text:\"\"\"1987-30-11\"\"\"","c_B39=num:5"],"excel":"","ours":"err:#TYPE! \"EDATE needs a date\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"EDATE(c_A40,c_B40)","env":["c_A40=date:1987-11-30","c_B40=text:\"abc\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"EDATE(c_A40,c_B40)","env":["c_A40=date:1987-11-30","c_B40=text:\"abc\""],"excel":"","ours":"err:#VALUE! \"EDATE needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"EDATE(c_A41,c_B41)","env":["c_A41=bool:TRUE","c_B41=num:1"],"excel":"","ours":"err:#VALUE! \"EDATE needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"EDATE(c_A42,c_B42)","env":["c_A42=date:1987-11-30","c_B42=bool:TRUE"],"excel":"","ours":"err:#VALUE! \"EDATE needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"EDATE(c_A43,c_B43)","env":["c_A43=date:1987-11-30","c_B43=num:0.99999999"],"excel":"","ours":"date:1987-11-30","expect":"","truth":"","verdict":"gap","cite":""},

@@ -114,7 +114,7 @@
   {"formula":"BESSELK(c_A17,c_B17)","env":["c_A17=num:1e-10","c_B17=num:5"],"excel":"","ours":"num:3.8400000000000003e+52","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"BESSELK(c_A18,c_B18)","env":["c_A18=num:100000","c_B18=num:5"],"excel":"","ours":"num:0","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"BESSELK(c_A19,c_B19)","env":["c_A19=bool:TRUE","c_B19=num:1"],"excel":"","ours":"num:0.6019072316669057","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"BESSELK(c_A20,c_B20)","env":["c_A20=text:\"1\"","c_B20=num:2"],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"BESSELK(c_A20,c_B20)","env":["c_A20=text:\"1\"","c_B20=num:2"],"excel":"","ours":"err:#VALUE! \"BESSELK needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"BESSELK(c_A21,c_B21)","env":["c_A21=err:#DIV/0!","c_B21=num:2"],"excel":"","ours":"err:#DIV/0!","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"BESSELK(c_A22,c_B22)","env":["c_A22=num:2","c_B22=num:30"],"excel":"","ours":"num:4.2711258180315126e+30","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"BESSELK(c_A23,c_B23)","env":["c_A23=num:0.5","c_B23=num:-30"],"excel":"","ours":"err:#DOMAIN! \"BESSELK takes an order of 0 or more\"","expect":"","truth":"","verdict":"gap","cite":""},

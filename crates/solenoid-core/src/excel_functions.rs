@@ -338,10 +338,15 @@ fn opt_num(v: &V, dflt: f64) -> f64 {
 /// The value with every Formula.js error read as Solenoid's, through lists: a card's answer and a formula's result
 /// carry a cell's error as an error, never as a bare JavaScript one (`ACOTH` over a list).
 pub fn solenoid_errors(v: V) -> V {
+    solenoid_errors_with(v, &|m| fx_error_to_sol(m))
+}
+
+/// `solenoid_errors`, each Formula.js error read by `read`.
+pub fn solenoid_errors_with(v: V, read: &dyn Fn(FxError) -> SolError) -> V {
     match v {
-        V::Fx(m) => V::err(fx_error_to_sol(m)),
+        V::Fx(m) => V::err(read(m)),
         V::List(items) if items.iter().any(|x| matches!(x, V::Fx(_) | V::List(_))) => {
-            V::List(Rc::new(items.iter().cloned().map(solenoid_errors).collect()))
+            V::List(Rc::new(items.iter().cloned().map(|x| solenoid_errors_with(x, read)).collect()))
         }
         other => other,
     }
@@ -575,6 +580,65 @@ pub(crate) fn excel_datevalue(t: &str, order: crate::excel_criteria::DateOrder) 
 
 pub(crate) fn value_err(f: &str) -> V {
     V::err(sol_error(ErrorCode::Value, format!("{f} needs a number")))
+}
+
+/// A function some of whose arguments are text by design (a numeral, a complex number, a string to cut), so text it
+/// was handed isn't what went wrong: its `#VALUE!` doesn't say "not text".
+fn reads_text(name: &str) -> bool {
+    const TEXT: &[&str] = &[
+        "ARABIC",
+        "DECIMAL",
+        "VALUE",
+        "NUMBERVALUE",
+        "DATEVALUE",
+        "TIMEVALUE",
+        "REPLACE",
+        "MID",
+        "LEFT",
+        "RIGHT",
+        "SUBSTITUTE",
+        "FIND",
+        "SEARCH",
+        "REPT",
+        "TEXT",
+        "TEXTBEFORE",
+        "TEXTAFTER",
+        "TEXTSPLIT",
+        "LEN",
+        "CODE",
+        "UNICODE",
+        "TRIM",
+        "CLEAN",
+        "UPPER",
+        "LOWER",
+        "PROPER",
+        "EXACT",
+        "CONCAT",
+        "CONCATENATE",
+        "TEXTJOIN",
+        "FIXED",
+        "DOLLAR",
+        "COMPLEX",
+        "CONVERT",
+    ];
+    ["IM", "HEX2", "OCT2", "BIN2", "REGEX"].iter().any(|p| name.starts_with(p))
+        || TEXT.contains(&name.trim_end_matches('B'))
+        || TEXT.contains(&name)
+}
+
+/// A Formula.js error that `name` answered itself, with a message saying why as far as the code tells it.
+pub fn fx_error_from(code: FxError, name: &str, given_text: bool) -> SolError {
+    let base = fx_error_to_sol(code);
+    let msg = match code {
+        FxError::Value if given_text && !reads_text(name) => format!("{name} needs a number, not text"),
+        FxError::Value => format!("{name} can't use one of its arguments"),
+        FxError::Num => format!("{name} has no answer for these arguments: one is out of its range"),
+        FxError::DivZero => format!("{name} divided by zero"),
+        FxError::NotAvailable if name == "NA" => return base,
+        FxError::NotAvailable => format!("{name} has no value here: an argument is missing or nothing matched"),
+        FxError::Ref | FxError::Name | FxError::Null | FxError::Error => return base,
+    };
+    sol_error(base.code, msg)
 }
 
 /// Formula.js's codes read as Solenoid's.

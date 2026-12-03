@@ -32,9 +32,9 @@
   {"formula":"GAMMA(c_A19)","env":["c_A19=num:172"],"excel":"","ours":"err:#OVERFLOW! \"The result is too large to represent. The true value exceeds the numeric range.\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAMMA(c_A20)","env":["c_A20=bool:TRUE"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAMMA(c_A21)","env":["c_A21=bool:FALSE"],"excel":"","ours":"err:#DOMAIN! \"GAMMA is undefined at 0 and the negative whole numbers\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAMMA(c_A22)","env":["c_A22=text:\"2.5\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAMMA(c_A23)","env":["c_A23=text:\"\"\"2.5\"\"\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAMMA(c_A24)","env":["c_A24=text:\"hello\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAMMA(c_A22)","env":["c_A22=text:\"2.5\""],"excel":"","ours":"err:#VALUE! \"GAMMA needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAMMA(c_A23)","env":["c_A23=text:\"\"\"2.5\"\"\""],"excel":"","ours":"err:#VALUE! \"GAMMA needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAMMA(c_A24)","env":["c_A24=text:\"hello\""],"excel":"","ours":"err:#VALUE! \"GAMMA needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAMMA(c_A25)","env":["c_A25=err:#DIV/0!"],"excel":"","ours":"err:#DIV/0!","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAMMA(c_A26)","env":["c_A26=err:#N/A"],"excel":"","ours":"err:#N/A","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAMMA(c_A27)","env":["c_A27=date:2026-01-18"],"excel":"","ours":"err:#POINT! \"GAMMA takes no date. Cast to Number for its serial\"","expect":"","truth":"","verdict":"gap","cite":""}

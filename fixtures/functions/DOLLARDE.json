@@ -15,9 +15,9 @@
   {"formula":"DOLLARDE(c_A13,c_B13)","env":["c_A13=num:1","c_B13=num:2"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"DOLLARDE(c_A14,c_B14)","env":["c_A14=num:2","c_B14=num:1"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"DOLLARDE(c_A15,c_B15)","env":["c_A15=text:\"hola\"","c_B15=num:2"],"excel":"","ours":"err:#VALUE! \"DOLLARDE needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"DOLLARDE(c_A16,c_B16)","env":["c_A16=num:10","c_B16=num:-2"],"excel":"","ours":"err:#DOMAIN! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"DOLLARDE(c_A17,c_B17)","env":["c_A17=num:10","c_B17=num:0"],"excel":"","ours":"err:#DIV/0! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"DOLLARDE(c_A18,c_B18)","env":["c_A18=num:10","c_B18=num:0.5"],"excel":"","ours":"err:#DIV/0! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"DOLLARDE(c_A16,c_B16)","env":["c_A16=num:10","c_B16=num:-2"],"excel":"","ours":"err:#DOMAIN! \"DOLLARDE has no answer for these arguments: one is out of its range\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"DOLLARDE(c_A17,c_B17)","env":["c_A17=num:10","c_B17=num:0"],"excel":"","ours":"err:#DIV/0! \"DOLLARDE divided by zero\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"DOLLARDE(c_A18,c_B18)","env":["c_A18=num:10","c_B18=num:0.5"],"excel":"","ours":"err:#DIV/0! \"DOLLARDE divided by zero\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"DOLLARDE(c_A19,c_B19)","env":["c_A19=num:10","c_B19=num:1"],"excel":"","ours":"num:10","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

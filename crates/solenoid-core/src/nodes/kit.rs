@@ -36,7 +36,7 @@ pub fn core_call(name: &str, args: &[V]) -> V {
                 Err(t) => return V::err(t.0),
             },
         };
-        crate::excel_functions::solenoid_errors(v)
+        crate::eval::named_call(&name.to_ascii_uppercase(), args, v)
     };
     let Ok(v) = crate::date_values::call(&name.to_ascii_uppercase(), args.to_vec(), |a| Ok::<_, !>(body(&a)));
     v

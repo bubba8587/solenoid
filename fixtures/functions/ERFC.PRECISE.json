@@ -14,7 +14,7 @@
   {"formula":"ERFC.PRECISE(c_A13)","env":["c_A13=num:2"],"excel":"","ours":"num:0.004677734981047266","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ERFC.PRECISE(c_A14)","env":["c_A14=num:-100000"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ERFC.PRECISE(c_A15)","env":["c_A15=bool:TRUE"],"excel":"","ours":"num:0.15729920705028513","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERFC.PRECISE(c_A16)","env":["c_A16=text:\"1\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ERFC.PRECISE(c_A16)","env":["c_A16=text:\"1\""],"excel":"","ours":"err:#VALUE! \"ERFC.PRECISE needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ERFC.PRECISE(c_A17)","env":["c_A17=err:#N/A"],"excel":"","ours":"err:#N/A","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ERFC.PRECISE(c_A18)","env":["c_A18=blank:"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ERFC.PRECISE(c_A19)","env":["c_A19=blank:"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},

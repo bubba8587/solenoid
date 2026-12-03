@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"ABS(0.1+0.2-0.3)","env":[],"excel":"","ours":"num:5.551115123125783e-17","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ABS(\"5\")","env":[],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ABS(\"5\")","env":[],"excel":"","ours":"err:#VALUE! \"ABS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(PPMT(c_A5,c_B5,c_C5,c_D5,c_E5,c_F5)--0.001975232536 )<c_L2","env":["c_A5=num:0.7","c_B5=num:10","c_C5=num:36","c_D5=num:8000","c_E5=num:0","c_F5=num:1","c_L2=num:0.000001"],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(PPMT(c_A5,c_B5,c_C5,c_D5)--0.0033578953107)<c_L2","env":["c_A5=num:0.7","c_B5=num:10","c_C5=num:36","c_D5=num:8000","c_L2=num:0.000001"],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(PPMT(c_A7,c_B7,c_C7,c_D7,c_E7,c_F7)+0.00102502002392 )<c_L2","env":["c_A7=num:0.8","c_B7=num:10","c_C7=num:36","c_D7=num:18000","c_E7=num:0","c_F7=num:1","c_L2=num:0.000001"],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""},
@@ -24,7 +24,7 @@
   {"formula":"ABS(c_A8)","env":["c_A8=num:-9"],"excel":"","ours":"num:9","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(c_A9)","env":["c_A9=err:#DIV/0!"],"excel":"","ours":"err:#DIV/0!","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(c_A10)","env":["c_A10=err:#N/A"],"excel":"","ours":"err:#N/A","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ABS(c_A11)","env":["c_A11=text:\"Hello\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ABS(c_A11)","env":["c_A11=text:\"Hello\""],"excel":"","ours":"err:#VALUE! \"ABS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"ABS(c_A12)","env":["c_A12=num:-1e-8"],"excel":"","ours":"num:1e-8","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

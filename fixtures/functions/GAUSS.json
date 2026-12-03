@@ -30,11 +30,11 @@
   {"formula":"GAUSS(c_A28)","env":["c_A28=err:#REF!"],"excel":"","ours":"err:#REF!","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAUSS(c_A29)","env":["c_A29=bool:TRUE"],"excel":"","ours":"num:0.3413447460685429","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAUSS(c_A30)","env":["c_A30=bool:FALSE"],"excel":"","ours":"num:0","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAUSS(c_A31)","env":["c_A31=text:\"1\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAUSS(c_A32)","env":["c_A32=text:\"\"\"1\"\"\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAUSS(c_A33)","env":["c_A33=text:\"1.96\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAUSS(c_A34)","env":["c_A34=text:\" 1 \""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"GAUSS(c_A35)","env":["c_A35=text:\"hello\""],"excel":"","ours":"err:#VALUE! \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAUSS(c_A31)","env":["c_A31=text:\"1\""],"excel":"","ours":"err:#VALUE! \"GAUSS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAUSS(c_A32)","env":["c_A32=text:\"\"\"1\"\"\""],"excel":"","ours":"err:#VALUE! \"GAUSS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAUSS(c_A33)","env":["c_A33=text:\"1.96\""],"excel":"","ours":"err:#VALUE! \"GAUSS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAUSS(c_A34)","env":["c_A34=text:\" 1 \""],"excel":"","ours":"err:#VALUE! \"GAUSS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"GAUSS(c_A35)","env":["c_A35=text:\"hello\""],"excel":"","ours":"err:#VALUE! \"GAUSS needs a number, not text\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"GAUSS(c_A36)","env":["c_A36=date:2026-01-18"],"excel":"","ours":"err:#POINT! \"GAUSS takes no date. Cast to Number for its serial\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]
