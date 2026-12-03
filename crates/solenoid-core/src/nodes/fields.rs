@@ -131,6 +131,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("CastNode", "format", Empty::Fallback(Fill::Text(""))),
     // No group separator when the decimal one is a comma, else a comma.
     ("CastNode", "group_sep", Empty::Behavior("auto")),
+    ("CategorizeNode", "categories", Empty::Behavior("3 categories")),
     ("CharCodeNode", "code", Empty::Example("65")),
     ("CharCodeNode", "text", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "alpha", Empty::Behavior("auto")),
@@ -153,7 +154,6 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("ChartBuilderNode", "pad_angle", Empty::Behavior("auto")),
     ("ChartBuilderNode", "s", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "secondary_y", Empty::Fallback(Fill::Text(""))),
-    ("CategorizeNode", "categories", Empty::Behavior("3 categories")),
     ("ChartBuilderNode", "start_angle", Empty::Behavior("auto")),
     ("ChartBuilderNode", "sync_id", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "tick_angle", Empty::Behavior("auto")),

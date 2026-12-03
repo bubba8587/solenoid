@@ -1372,7 +1372,7 @@ pub(crate) fn column_unit_from_spec(spec: &str) -> Option<Json> {
         if raw.is_empty() {
             return None;
         }
-        return Some(json!({ "dim": { format!("custom:{}", raw.to_ascii_lowercase()): 1.0 }, "display": raw }));
+        return Some(json!({ "dim": { format!("custom:{}", crate::jsnum::lower_text(raw)): 1.0 }, "display": raw }));
     }
     for (sym, id) in CURRENCY_SYMBOL {
         if s.contains(sym) {

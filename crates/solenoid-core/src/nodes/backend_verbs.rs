@@ -460,7 +460,7 @@ fn timeline(c: &mut Call) -> Answer {
                     k.values
                         .get(i)
                         .and_then(serial_of)
-                        .is_some_and(|d| start.is_none_or(|s| d >= s) && end.is_none_or(|e| d <= e))
+                        .is_some_and(|d| start.is_none_or(|s| d >= s) && end.is_none_or(|e| d < e.floor() + 1.0))
                 })
                 .collect();
             let keep: Vec<usize> = mask_bools.iter().enumerate().filter_map(|(i, &ok)| ok.then_some(i)).collect();

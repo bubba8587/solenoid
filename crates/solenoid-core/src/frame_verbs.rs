@@ -403,11 +403,11 @@ fn picked_unit(ty: FrameColType, ann: &Json) -> Option<Rc<ColumnUnit>> {
     }
     let id = ann.get("unit")?.as_str()?;
     if id == "custom" {
-        let raw = ann.get("customUnit")?.as_str()?.trim();
+        let raw = trim_space(ann.get("customUnit")?.as_str()?);
         if raw.is_empty() {
             return None;
         }
-        let dim = [(format!("custom:{}", raw.to_lowercase()), 1.0)].into_iter().collect();
+        let dim = [(format!("custom:{}", lower_text(raw)), 1.0)].into_iter().collect();
         return Some(Rc::new(ColumnUnit { dim, display: Some(raw.to_string()) }));
     }
     let u = crate::unit_catalog::fc_unit_to_unit(id)?;

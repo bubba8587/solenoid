@@ -961,6 +961,8 @@ impl Eval<'_> {
                         && c.captured == is_captured
                 })
                 .map(|idx| pool.swap_remove(idx))
+                // Only a map nothing else holds can be refilled in place; any other is dropped and built afresh.
+                .filter(|c| Rc::strong_count(&c.env) == 1 && Rc::weak_count(&c.env) == 0)
         };
         let mut env_rc = if let Some(mut c) = cached {
             if let Some(inner) = Rc::get_mut(&mut c.env) {
