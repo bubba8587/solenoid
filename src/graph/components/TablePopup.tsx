@@ -24,7 +24,7 @@ import { precisionApplies, groupingApplies, negativeApplies, scaleApplies } from
 import { CategoryChip } from "./CategoryChip";
 import { NumberMarkCell } from "./DataBar";
 import { barScale, tintScale, markScale, type BarScale } from "../dataBar";
-import type { NumberMark, DecimalMode, NegativeStyle, ScaleMode, TextAlign } from "../formatAnnotationStore";
+import type { NumberMark, DecimalMode, NegativeStyle, ScaleMode, TextAlign, FormatStyleId } from "../formatAnnotationStore";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
@@ -42,7 +42,7 @@ import { cardMatches, suggestRecordLayout, PROFILE_ROWS } from "../cardLayout";
 import { CellSuggest, type CellSuggestHandle } from "./CellSuggest";
 import { parseRecordLayout, recordImageSrc, cellImageSrc } from "../recordLayout";
 import { CellImage } from "./cubeCell";
-import { controlledCellText } from "./controlledCell";
+import { controlledCellText, cellFormatStyle } from "./controlledCell";
 import "./chartCards.css"; // .sol-record__img, for the Form's image cells
 import { type FooterStat, type ColSummary, FOOTER_STAT_LABEL, STATS_BY_TYPE, footerStatFor, footerStatValue, formatFooterStat, statReadsAsCell, summarizeColumns } from "./tableFooterStats";
 import { saveCsvFileDialog } from "../fileBridge";
@@ -145,8 +145,11 @@ function colLabel(i: number): string {
 }
 
 function typeDefaultAnn(st: TablePopupState, j: number): FormatAnnotation {
-  const unit = st.columnUnits?.[st.formatControls === "matrix" ? 0 : j]?.display ?? "none";
-  return { format: st.formatControls !== "matrix" && st.columnTypes?.[j] === "date" ? "date_dmy" : "auto", unit };
+  const cu = st.columnUnits?.[st.formatControls === "matrix" ? 0 : j];
+  const isCustom = !!cu && Object.keys(cu.dim).some((k) => k.startsWith("custom:"));
+  const unit = isCustom ? "custom" : (cu?.display ?? "none");
+  const format = st.formatControls !== "matrix" && st.columnTypes?.[j] === "date" ? "date_dmy" : "auto";
+  return isCustom ? { format, unit, customUnit: cu.display ?? "" } : { format, unit };
 }
 
 /** `footer: false` drops the summary footer, which the core computes (the Obsidian plugin runs without it). */
@@ -247,7 +250,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const seedFormat = (saved: FormatAnnotation | undefined, dflt: FormatAnnotation): FormatAnnotation => {
       if (!saved) return dflt;
       const fmt = isDateStyle(saved.format) === isDateStyle(dflt.format) ? saved.format : dflt.format;
-      return { ...saved, format: fmt, unit: dflt.unit };
+      const unit = !state.unitTaggable && saved.unit && saved.unit !== "none" ? saved.unit : dflt.unit;
+      const customUnit = unit === "custom" ? (saved.customUnit ?? dflt.customUnit ?? "") : undefined;
+      return { ...saved, format: fmt, unit, ...(customUnit !== undefined ? { customUnit } : {}) };
     };
     if (state.formatControls === "matrix") {
       const local = localAt(MATRIX_FORMAT_KEY);
@@ -451,8 +456,8 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const type = colTypeAt(c);
     const ann = annFor(c);
     const row = fmtRow(c);
-    const style = row.value || ann.format;
-    const hasLocalNumStyle = type === "number" && row.value !== "";
+    const style = (row.value || ann.format) as FormatStyleId;
+    const isNum = type === "number";
     return (
       <ColumnFormatButton picked={!!colLocal[c]}>
         {type === "date" ? (
@@ -466,7 +471,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         )}
         {fmtPattern(c)}
         {fmtHint(c)}
-        {hasLocalNumStyle && precisionApplies(style) && (
+        {isNum && precisionApplies(style) && (
           <div className="table-popup__fmtrow">
             <select
               className="table-popup__fmtselect"
@@ -489,7 +494,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
             </select>
           </div>
         )}
-        {hasLocalNumStyle && groupingApplies(style) && (
+        {isNum && groupingApplies(style) && (
           <label className="table-popup__fmtbar" title="Separate thousands with a comma">
             <input
               type="checkbox"
@@ -499,7 +504,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
             1,000 separator
           </label>
         )}
-        {hasLocalNumStyle && negativeApplies(style) && (
+        {isNum && negativeApplies(style) && (
           <label className="table-popup__fmtbar" title="Negative number style">
             Negatives
             <select
@@ -514,7 +519,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
             </select>
           </label>
         )}
-        {hasLocalNumStyle && scaleApplies(style) && (
+        {isNum && scaleApplies(style) && (
           <label className="table-popup__fmtbar" title="Display scale">
             Scale
             <select
@@ -536,7 +541,10 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
               value={ann.unit}
               onChange={(u) => {
                 setColFmtAt(c, { unit: u });
-                if (colExprs[c] !== undefined) void commitLive({ units: { [c]: u } });
+                if (colExprs[c] !== undefined) {
+                  const spec = u === "custom" ? (ann.customUnit?.trim() ? `custom:${ann.customUnit.trim()}` : "none") : u;
+                  void commitLive({ units: { [c]: spec } });
+                }
               }}
             />
             {ann.unit === "custom" && (
@@ -544,8 +552,10 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
                 className="table-popup__fmtpattern"
                 value={ann.customUnit ?? ""}
                 onCommit={(cu) => {
-                  setColFmtAt(c, { customUnit: cu });
-                  persistColFmt(c, { unit: "custom", customUnit: cu });
+                  setColFmtAt(c, { unit: "custom", customUnit: cu });
+                  if (colExprs[c] !== undefined) {
+                    void commitLive({ units: { [c]: cu.trim() ? `custom:${cu.trim()}` : "none" } });
+                  }
                 }}
               />
             )}
@@ -937,9 +947,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const exprs = overrides?.exprs ?? colExprs;
     const types = overrides?.types ?? columnTypes;
     return Array.from({ length: cols }, (_, c) => {
-      const u = state?.unitTaggable && (types[c] ?? "number") === "number"
-        ? (overrides?.units?.[c] ?? annFor(c).unit)
-        : undefined;
+      const ann = annFor(c);
+      const rawU = overrides?.units?.[c] ?? (ann.unit === "custom" ? (ann.customUnit?.trim() ? `custom:${ann.customUnit.trim()}` : "none") : ann.unit);
+      const u = state?.unitTaggable && (types[c] ?? "number") === "number" ? rawU : undefined;
       const expr = exprs[c]?.trim() || undefined;
       return {
         name: (headerNames[c] ?? "").trim(),
@@ -1071,9 +1081,13 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   // A selected read-only number shows its exact value, which the display may round or put in scientific form.
   const readOnlyCell = (shown: string, className: string, vi: number, c: number, exact: string | null = null) => {
     const content = exact !== null && (roFocus?.vi === vi && roFocus.c === c || activeAt(visibleOrder[vi], c)) ? exact : shown;
+    const roStyle = formatRenderActive && !vertical
+      ? cellFormatStyle(annFor(c), colTypeAt(c), editable ? rawAt(visibleOrder[vi], c) : state.data[visibleOrder[vi]]?.[c], state?.dateOrder ?? "")
+      : undefined;
     return (
     <div
       className={`${className} table-popup__input--ro`}
+      style={roStyle}
       data-vi={vi}
       data-c={c}
       tabIndex={-1}
@@ -1491,7 +1505,11 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
                       )}
                       <input
                         className={`${isTextType(type) ? "table-popup__input table-popup__input--text" : "table-popup__input"}${isErrCell ? " sol-error-chip" : ""}`}
-                        style={chipShown ? { color: "transparent" } : undefined}
+                        style={chipShown
+                          ? { color: "transparent" }
+                          : formatRenderActive && !editingHere && !vertical
+                            ? cellFormatStyle(annFor(c), type, grid[r]?.[c], state?.dateOrder ?? "")
+                            : undefined}
                         value={editingHere ? editDraft.current : row[c] ?? ""}
                         readOnly={!editable || (formattedPreview && !fmtEdit)}
                         inputMode={isTextType(type) ? "text" : "decimal"}

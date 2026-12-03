@@ -1364,9 +1364,16 @@ fn dim_json(dim: &crate::unit_dims::Dim) -> Json {
 
 const CURRENCY_SYMBOL: [(&str, &str); 4] = [("$", "usd"), ("€", "eur"), ("£", "gbp"), ("¥", "jpy")];
 
-/// A currency symbol, or a display unit's id once the format's digits are stripped.
+/// A currency symbol, a `custom:<label>` tag, or a display unit's id once the format's digits are stripped.
 pub(crate) fn column_unit_from_spec(spec: &str) -> Option<Json> {
     let s = trim_space(spec);
+    if let Some(rest) = s.strip_prefix("custom:") {
+        let raw = trim_space(rest);
+        if raw.is_empty() {
+            return None;
+        }
+        return Some(json!({ "dim": { format!("custom:{}", raw.to_ascii_lowercase()): 1.0 }, "display": raw }));
+    }
     for (sym, id) in CURRENCY_SYMBOL {
         if s.contains(sym) {
             let u = crate::unit_catalog::fc_unit_to_unit(id)?;

@@ -21,6 +21,7 @@ import { formatNumberWithAnnotation, applyLogicalStyle, applyTextCase, isDateSty
 import { formatScalar } from "./format";
 import { settingsStore } from "../settingsStore";
 import { cellUnitAnnotation } from "../unitColumn";
+import { cellFormatStyle } from "./controlledCell";
 import type { TablePopupState } from "../tablePopupStore";
 
 function isNanCell(v: FrameCell): boolean {
@@ -143,13 +144,15 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
               {frame.columns.slice(0, maxC).map((c, j) => {
                 const cell = c.values[i] ?? null;
                 const nan = isNanCell(cell);
+                const cAnn = annFor(c);
+                const cellStyle = cellFormatStyle(cAnn, c.type, cell);
                 return (
-                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: full ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: full ? 13 : 12, fontFamily: "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: full ? "nowrap" : undefined, ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: full ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: full ? 13 : 12, fontFamily: c.type === "string" ? "var(--font-sans)" : "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: full ? "nowrap" : undefined, ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }), ...cellStyle }}>
                   {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
                     ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
                     : barCols.has(j)
-                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, annFor(c), cellUnitOf(c))}</NumberMarkCell>
-                      : fmtCell(cell, c.type, annFor(c), cellUnitOf(c))}
+                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, cAnn, cellUnitOf(c))}</NumberMarkCell>
+                      : fmtCell(cell, c.type, cAnn, cellUnitOf(c))}
                 </td>
                 );
               })}
