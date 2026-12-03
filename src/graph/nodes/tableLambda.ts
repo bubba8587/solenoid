@@ -14,6 +14,12 @@ type Mat = Cell[][];
 // ─── MAP ────────────────────────────────────────────────────────────────────────
 
 export class MapTableNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    table: "Each cell is `value` in the formula.",
+    table2: "Optional. Each cell is `value2` in the formula, matched to Values by position.",
+    table3: "Optional. Each cell is `value3` in the formula, matched to Values by position.",
+  };
+
   /** Receives UnitCell tags intact and runs the dimension algebra itself. */
   unitAware = true;
   label: string;

@@ -973,6 +973,8 @@ const CB_NUM_FIELDS = ["xmin", "xmax", "ymin", "ymax", "linewidth", "markersize"
 export class ChartBuilderNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     result: "Feeds any figure's Options input. Only the fields given a value are included.",
+    markersize: "In pixels.",
+    fontsize: "In points.",
   };
   /** The picks, kept in `stringLiterals` with no socket. */
   static savedFields: ReadonlySet<string> = CB_PICK_FIELDS;

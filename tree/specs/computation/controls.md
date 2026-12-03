@@ -72,6 +72,16 @@ Because the control panel is a figure object, it renders anywhere a chart can ap
 - **State updates:** Interacting with a remote figure updates the Controls node's `controlList` and recalculates from that node (`applyControlAction`) as one undo step, matching a click on the card itself ([[C100]] chartIsAValue). Because a Dashboard has no outputs, nothing attaches to the board; changing a control updates everything downstream of the Controls node.
 - **Detached copies:** A surface that cannot locate the originating Controls node (such as a figure copied into a document) renders the panel without responding to clicks.
 
+## The Timeline card
+
+The **Timeline** card (`TimelineNode` in `nodes/control.ts`, Rust body `timeline` in `backend_verbs.rs`, card `components/TimelineNode.tsx`) is a one-column date filter: a strip of Day, Month, Quarter or Year tiles over a date column of its Frame input, dragged across to pick a span, as Excel's timeline slicer does ([[B19]] spreadsheetHabits).
+
+- **Outputs:** **Filtered** (`result`) keeps the rows whose date falls in the span, `raw` remapped to the surviving rows; **Mask** (`mask`) is one logical per input row, ready for PIVOTBY's Filter input, so one Timeline drives several pivots. With no span picked, Filtered is the input unchanged and every mask entry is TRUE. A blank or non-date cell is outside any span.
+- **The span:** `startDate` and `endDate` are date serials saved on the card. `startDate` is inclusive; `endDate` names the last day kept, whole, so a datetime anywhere in that day stays (the Rust body compares against the next day's start). Either bound may be missing, leaving that side open.
+- **The column:** `selectedColumn` picks among the input's Date columns, falling back to the first one. With no Date column the card says "No date column" and passes its input through; `granularity` (`day`, `month`, `quarter`, `year`) only changes the tiles drawn.
+- **Lazy input:** `TimelineNode` is in `LAZY_FRAME_NODES`; the body collects a lazy ref before filtering.
+- **Tests:** `timelineAndCharts.test.ts`.
+
 ## Tests
 
 `backendVerbCards.test.ts` § Controls: verifies combined filters on whole and lazy Frames, unfiltered option lists from Data, search across text columns, open-ended numeric and date ranges on whole and lazy Frames, `#REF!` on missing columns, pick defaults and dynamic sockets, and save round-tripping.

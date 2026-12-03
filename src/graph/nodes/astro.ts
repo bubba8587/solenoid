@@ -9,6 +9,10 @@ type Answer = Quantity | (number | UnitCell | SolError | null)[];
 import type { SolError } from "../errorValue";
 
 export class SolarPositionNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    when: "Read as UTC.",
+  };
+
   label: string;
   literals: Record<string, number> = { lat: 0, lon: 0 };
   cachedElevation: Answer = null;
@@ -36,6 +40,11 @@ export class SolarPositionNode extends GraphNode {
 }
 
 export class SunriseSunsetNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    sunrise: "In UTC.",
+    sunset: "In UTC.",
+  };
+
   label: string;
   literals: Record<string, number> = { lat: 0, lon: 0 };
   cachedSunrise: number | SolError | null = null;
