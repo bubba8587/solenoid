@@ -81,7 +81,7 @@ describe("Greedy Queue", () => {
     expect(queueRuleSteps(node, new Set(["order"]))[0].value).toBe("largest Severity first, then by formula");
     node.orderBy = "cost";
     expect(queueRuleSteps(node, new Set(["order"]))[0].value).toBe("by formula");
-    expect(queueRuleSteps(node, new Set(["order", "cost"]))[0].value).toBe("cheapest first, then by formula");
+    expect(queueRuleSteps(node, new Set(["order", "cost"]))[0].value).toBe("lowest cost first, then by formula");
   });
 
   it("reports no budget in force when none is set or a wired one is blank, so the card's rules don't claim one", () => {
