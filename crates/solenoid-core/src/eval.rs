@@ -706,15 +706,22 @@ fn holds_text_arg(v: &V) -> bool {
     }
 }
 
-/// `v`, a call of `name` over `argv`, with a Formula.js error it answered itself named for `name`, as `run` names one.
+/// `v`, a call of `name` over `argv`, with a Formula.js error it answered itself named for `name`, as `call` names one.
 pub fn named_call(name: &str, argv: &[V], v: V) -> V {
+    name_fx(name, v, || argv.iter().any(holds_error), || argv.iter().any(holds_text_arg))
+}
+
+/// `v` with its Formula.js errors named: passed through as solenoid errors when an argument already `errored`, else
+/// named for `name` as the call's own, reading `text` for whether it was handed text. Both are asked only once `v`
+/// holds such an error, so the arguments are walked on the error path alone.
+fn name_fx(name: &str, v: V, errored: impl FnOnce() -> bool, text: impl FnOnce() -> bool) -> V {
     if !holds_fx(&v) {
         return v;
     }
-    if argv.iter().any(holds_error) {
+    if errored() {
         return crate::excel_functions::solenoid_errors(v);
     }
-    let text = argv.iter().any(holds_text_arg);
+    let text = text();
     crate::excel_functions::solenoid_errors_with(v, &|code| crate::excel_functions::fx_error_from(code, name, text))
 }
 
@@ -1172,27 +1179,19 @@ impl Eval<'_> {
             }
         }
         // What names an error the call answers: read only once one comes back, so a call over a long list per row
-        // doesn't walk it each time ([[engineering#Performance]] linearWork).
-        let lists: Vec<V> = if argv.iter().any(|a| matches!(a, V::List(_))) {
-            argv.iter().filter(|a| matches!(a, V::List(_))).cloned().collect()
-        } else {
-            Vec::new()
-        };
+        // doesn't walk it each time ([[engineering#Performance]] linearWork). Keeping the lists costs a refcount each;
+        // with none, the Vec never allocates.
+        let lists: Vec<V> = argv.iter().filter(|a| matches!(a, V::List(_))).cloned().collect();
         let passed_scalar = argv.iter().any(|a| matches!(a, V::Fx(_) | V::Err(_)));
         let text_scalar = argv.iter().any(|a| matches!(a, V::Str(s) if !s.is_empty()));
         let Ok(v) =
             crate::date_values::call(name, argv, |argv| Ok::<_, !>(self.call_with(name, t, args, argv, settled)));
-        if holds_fx(&v) {
-            return if passed_scalar || lists.iter().any(holds_error) {
-                crate::excel_functions::solenoid_errors(v)
-            } else {
-                let text = text_scalar || lists.iter().any(holds_text_arg);
-                crate::excel_functions::solenoid_errors_with(v, &|code| {
-                    crate::excel_functions::fx_error_from(code, name, text)
-                })
-            };
-        }
-        v
+        name_fx(
+            name,
+            v,
+            || passed_scalar || lists.iter().any(holds_error),
+            || text_scalar || lists.iter().any(holds_text_arg),
+        )
     }
 
     /// A criterion argument: `"<op>"&value` reads as the operator and the value as it is typed, a date staying a date,
