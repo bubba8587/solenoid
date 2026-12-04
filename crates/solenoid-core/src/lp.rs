@@ -46,15 +46,103 @@ pub fn solve(p: &Program) -> Outcome {
     solve_scaled(p, None)
 }
 
+fn slice_bits_eq(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
+}
+
+fn same_program(a: &Program, b: &Program) -> bool {
+    a.whole == b.whole
+        && slice_bits_eq(&a.c, &b.c)
+        && slice_bits_eq(&a.lo, &b.lo)
+        && slice_bits_eq(&a.hi, &b.hi)
+        && a.rows.len() == b.rows.len()
+        && a.rows
+            .iter()
+            .zip(&b.rows)
+            .all(|((ra, rs, rb), (la, ls, lb))| rs == ls && rb.to_bits() == lb.to_bits() && slice_bits_eq(ra, la))
+}
+
+fn program_hash(p: &Program, scale: Option<&[f64]>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = rustc_hash::FxHasher::default();
+    p.c.len().hash(&mut h);
+    for &x in &p.c {
+        x.to_bits().hash(&mut h);
+    }
+    for &x in &p.lo {
+        x.to_bits().hash(&mut h);
+    }
+    for &x in &p.hi {
+        x.to_bits().hash(&mut h);
+    }
+    p.whole.hash(&mut h);
+    p.rows.len().hash(&mut h);
+    for (a, s, b) in &p.rows {
+        (*s as u8).hash(&mut h);
+        b.to_bits().hash(&mut h);
+        a.len().hash(&mut h);
+        for (j, &x) in a.iter().enumerate() {
+            if x != 0.0 {
+                j.hash(&mut h);
+                x.to_bits().hash(&mut h);
+            }
+        }
+    }
+    if let Some(s) = scale {
+        s.len().hash(&mut h);
+        for &x in s {
+            x.to_bits().hash(&mut h);
+        }
+    }
+    h.finish()
+}
+
 /// `solve`, where a whole variable j counts as whole only when its distance from a whole number times `scale[j]` is
 /// negligible too: a switch that bounds an amount (amount ≤ reach × switch) passes its reach, so a switch at 1e-7
 /// holding 1 of a reach of 10 million isn't taken for off.
 pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
-    let first = simplex(p);
+    type Entry = (u64, Program, Option<Vec<f64>>, Outcome);
+    thread_local! {
+        static CACHE: std::cell::RefCell<Vec<Entry>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let key = program_hash(p, scale);
+    let hit = CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        let pos = c.iter().position(|(h, cp, cs, _)| {
+            *h == key
+                && same_program(cp, p)
+                && match (cs.as_deref(), scale) {
+                    (Some(a), Some(b)) => slice_bits_eq(a, b),
+                    (None, None) => true,
+                    _ => false,
+                }
+        })?;
+        let entry = c.remove(pos);
+        let out = entry.3.clone();
+        c.push(entry);
+        Some(out)
+    });
+    if let Some(out) = hit {
+        return out;
+    }
+    let out = solve_scaled_uncached(p, scale);
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= 8 {
+            c.remove(0);
+        }
+        c.push((key, p.clone(), scale.map(ToOwned::to_owned), out.clone()));
+    });
+    out
+}
+
+fn solve_scaled_uncached(p: &Program, scale: Option<&[f64]>) -> Outcome {
+    let first = simplex(p, &p.lo, &p.hi);
     if !p.whole.iter().any(|&w| w) {
         return first;
     }
-    let Outcome::Best { .. } = first else { return first };
+    let Outcome::Best { x, total, .. } = first else { return first };
+    let mut root = Some((x, total));
     let mut best: Option<(Vec<f64>, f64)> = None;
     let mut stack: Vec<(Vec<f64>, Vec<f64>)> = vec![(p.lo.clone(), p.hi.clone())];
     let mut nodes = 0;
@@ -65,8 +153,13 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
             stopped = true;
             break;
         }
-        let sub = Program { lo: lo.clone(), hi: hi.clone(), ..p.clone() };
-        let Outcome::Best { x, total, .. } = simplex(&sub) else { continue };
+        let (x, total) = match root.take() {
+            Some(r) => r,
+            None => match simplex(p, &lo, &hi) {
+                Outcome::Best { x, total, .. } => (x, total),
+                _ => continue,
+            },
+        };
         if best.as_ref().is_some_and(|b| total <= b.1 + EPS * b.1.abs().max(1.0)) {
             continue;
         }
@@ -89,11 +182,11 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
                 lo_up[j] = up;
                 // The branch nearer the relaxation's value goes last on the stack, so it is searched first.
                 if x[j] - down < 0.5 {
-                    stack.push((lo_up, hi.clone()));
+                    stack.push((lo_up, hi));
                     stack.push((lo, hi_down));
                 } else {
                     stack.push((lo, hi_down));
-                    stack.push((lo_up, hi.clone()));
+                    stack.push((lo_up, hi));
                 }
             }
         }
@@ -107,21 +200,23 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
 /// The relaxation: variables shifted to start at their `lo`, each finite `hi` a row of its own, every row's limit made
 /// non-negative; slacks for ≤, surplus and artificials for ≥, artificials for =. Phase one drives the artificials out,
 /// phase two maximizes. Dantzig's rule, falling back to Bland's after a run of degenerate pivots so it can't cycle.
-fn simplex(p: &Program) -> Outcome {
+fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
+    enum Row<'a> {
+        Dense(&'a [f64]),
+        Upper(usize),
+    }
     let n = p.c.len();
-    if p.lo.iter().zip(&p.hi).any(|(l, h)| l > h) {
+    if lo.iter().zip(hi).any(|(l, h)| l > h) {
         return Outcome::Infeasible;
     }
-    let mut rows: Vec<(Vec<f64>, Sign, f64, Option<usize>)> = Vec::new();
+    let mut rows: Vec<(Row<'_>, Sign, f64, Option<usize>)> = Vec::with_capacity(p.rows.len() + n);
     for (i, (a, s, b)) in p.rows.iter().enumerate() {
-        let shift: f64 = a.iter().zip(&p.lo).map(|(x, l)| x * l).sum();
-        rows.push((a.clone(), *s, b - shift, Some(i)));
+        let shift: f64 = a.iter().zip(lo).map(|(x, l)| x * l).sum();
+        rows.push((Row::Dense(a), *s, b - shift, Some(i)));
     }
     for j in 0..n {
-        if p.hi[j].is_finite() {
-            let mut a = vec![0.0; n];
-            a[j] = 1.0;
-            rows.push((a, Sign::Le, p.hi[j] - p.lo[j], None));
+        if hi[j].is_finite() {
+            rows.push((Row::Upper(j), Sign::Le, hi[j] - lo[j], None));
         }
     }
     let m = rows.len();
@@ -129,7 +224,6 @@ fn simplex(p: &Program) -> Outcome {
     let mut flipped = vec![false; m];
     for (i, r) in rows.iter_mut().enumerate() {
         if r.2 < 0.0 {
-            r.0.iter_mut().for_each(|v| *v = -*v);
             r.2 = -r.2;
             r.1 = match r.1 {
                 Sign::Le => Sign::Ge,
@@ -166,7 +260,20 @@ fn simplex(p: &Program) -> Outcome {
     let mut t = vec![vec![0.0; width + 1]; m + 1];
     let mut basis = vec![0usize; m];
     for (i, r) in rows.iter().enumerate() {
-        t[i][..n].copy_from_slice(&r.0);
+        match r.0 {
+            Row::Dense(a) => {
+                if flipped[i] {
+                    for (dst, &v) in t[i][..n].iter_mut().zip(a) {
+                        *dst = -v;
+                    }
+                } else {
+                    t[i][..n].copy_from_slice(a);
+                }
+            }
+            Row::Upper(j) => {
+                t[i][j] = if flipped[i] { -1.0 } else { 1.0 };
+            }
+        }
         if let Some(s) = slack_of[i] {
             t[i][s] = if r.1 == Sign::Le { 1.0 } else { -1.0 };
         }
@@ -177,13 +284,16 @@ fn simplex(p: &Program) -> Outcome {
         basis[i] = art_of[i].or(slack_of[i]).expect("a basic column");
     }
     let is_art = |j: usize| j >= n + n_slack && j < width;
+    let mut nz = Vec::with_capacity(width + 1);
     // Phase one: maximize minus the artificials' sum; the objective row holds z_j - c_j.
     if art_of.iter().any(Option::is_some) {
         let mut obj = vec![0.0; width + 1];
         for (i, a) in art_of.iter().enumerate() {
             if a.is_some() {
-                for (o, v) in obj.iter_mut().zip(&t[i]) {
-                    *o -= v;
+                for (o, &v) in obj.iter_mut().zip(&t[i]) {
+                    if v != 0.0 {
+                        *o -= v;
+                    }
                 }
             }
         }
@@ -191,7 +301,7 @@ fn simplex(p: &Program) -> Outcome {
             obj[*a] = 0.0;
         }
         t[m] = obj;
-        if !run(&mut t, &mut basis, width, &|_| true) {
+        if !run(&mut t, &mut basis, width, &|_| true, &mut nz) {
             return Outcome::Unbounded;
         }
         if t[m][width] < -1e-7 * (1.0 + rows.iter().map(|r| r.2.abs()).fold(0.0, f64::max)) {
@@ -202,7 +312,7 @@ fn simplex(p: &Program) -> Outcome {
             if is_art(basis[i])
                 && let Some(j) = (0..n + n_slack).find(|&j| t[i][j].abs() > EPS)
             {
-                pivot(&mut t, &mut basis, i, j, width);
+                pivot(&mut t, &mut basis, i, j, width, &mut nz);
             }
         }
     }
@@ -213,16 +323,18 @@ fn simplex(p: &Program) -> Outcome {
     for i in 0..m {
         let cb = if basis[i] < n { p.c[basis[i]] } else { 0.0 };
         if cb != 0.0 {
-            for (o, v) in obj.iter_mut().zip(&t[i]) {
-                *o += cb * v;
+            for (o, &v) in obj.iter_mut().zip(&t[i]) {
+                if v != 0.0 {
+                    *o += cb * v;
+                }
             }
         }
     }
     t[m] = obj;
-    if !run(&mut t, &mut basis, width, &|j| !is_art(j)) {
+    if !run(&mut t, &mut basis, width, &|j| !is_art(j), &mut nz) {
         return Outcome::Unbounded;
     }
-    let mut x = p.lo.clone();
+    let mut x = lo.to_vec();
     for i in 0..m {
         if basis[i] < n {
             x[basis[i]] += t[i][width];
@@ -252,7 +364,13 @@ fn simplex(p: &Program) -> Outcome {
 }
 
 /// Pivots until no allowed column improves; false when a column improves without bound.
-fn run(t: &mut [Vec<f64>], basis: &mut [usize], width: usize, allowed: &dyn Fn(usize) -> bool) -> bool {
+fn run(
+    t: &mut [Vec<f64>],
+    basis: &mut [usize],
+    width: usize,
+    allowed: &dyn Fn(usize) -> bool,
+    nz: &mut Vec<(usize, f64)>,
+) -> bool {
     let m = basis.len();
     let mut degenerate = 0;
     for _ in 0..MAX_PIVOTS {
@@ -278,21 +396,27 @@ fn run(t: &mut [Vec<f64>], basis: &mut [usize], width: usize, allowed: &dyn Fn(u
         }
         let Some((i, ratio)) = leave else { return false };
         degenerate = if ratio.abs() < EPS { degenerate + 1 } else { 0 };
-        pivot(t, basis, i, j, width);
+        pivot(t, basis, i, j, width, nz);
     }
     true
 }
 
-fn pivot(t: &mut [Vec<f64>], basis: &mut [usize], i: usize, j: usize, width: usize) {
+fn pivot(t: &mut [Vec<f64>], basis: &mut [usize], i: usize, j: usize, width: usize, nz: &mut Vec<(usize, f64)>) {
     let d = t[i][j];
-    t[i].iter_mut().for_each(|v| *v /= d);
-    let row = t[i].clone();
+    nz.clear();
+    for (col, v) in t[i][..=width].iter_mut().enumerate() {
+        if *v != 0.0 {
+            *v /= d;
+            nz.push((col, *v));
+        }
+    }
     for (k, r) in t.iter_mut().enumerate() {
-        if k != i && r[j].abs() > 0.0 {
+        if k != i && r[j] != 0.0 {
             let f = r[j];
-            for (v, w) in r.iter_mut().zip(&row).take(width + 1) {
-                *v -= f * w;
+            for &(col, w) in &*nz {
+                r[col] -= f * w;
             }
+            r[j] = 0.0;
         }
     }
     basis[i] = j;

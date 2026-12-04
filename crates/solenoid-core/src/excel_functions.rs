@@ -630,9 +630,7 @@ fn reads_text(name: &str) -> bool {
 pub fn fx_error_from(code: FxError, name: &str, given_text: bool) -> SolError {
     let base = fx_error_to_sol(code);
     let msg = match code {
-        FxError::Value if given_text && matches!(name, "NOT" | "AND" | "OR" | "XOR") => {
-            format!("{name} needs TRUE, FALSE or a number, not text")
-        }
+        FxError::Value if given_text && name == "NOT" => format!("{name} needs TRUE, FALSE or a number, not text"),
         FxError::Value if given_text && !reads_text(name) => format!("{name} needs a number, not text"),
         FxError::Value => format!("{name} can't use one of its arguments"),
         FxError::Num => format!("{name} has no answer for these arguments: one is out of its range"),

@@ -690,14 +690,6 @@ fn holds_fx(v: &V) -> bool {
     }
 }
 
-fn holds_error(v: &V) -> bool {
-    match v {
-        V::Fx(_) | V::Err(_) => true,
-        V::List(items) => items.iter().any(holds_error),
-        _ => false,
-    }
-}
-
 fn holds_text_arg(v: &V) -> bool {
     match v {
         V::Str(s) => !s.is_empty(),
@@ -708,17 +700,17 @@ fn holds_text_arg(v: &V) -> bool {
 
 /// `v`, a call of `name` over `argv`, with a Formula.js error it answered itself named for `name`, as `call` names one.
 pub fn named_call(name: &str, argv: &[V], v: V) -> V {
-    name_fx(name, v, || argv.iter().any(holds_error), || argv.iter().any(holds_text_arg))
+    name_fx(name, v, || argv.iter().any(holds_fx), || argv.iter().any(holds_text_arg))
 }
 
-/// `v` with its Formula.js errors named: passed through as solenoid errors when an argument already `errored`, else
-/// named for `name` as the call's own, reading `text` for whether it was handed text. Both are asked only once `v`
-/// holds such an error, so the arguments are walked on the error path alone.
-fn name_fx(name: &str, v: V, errored: impl FnOnce() -> bool, text: impl FnOnce() -> bool) -> V {
+/// `v` with its Formula.js errors named: passed through as solenoid errors when an argument already carried a raw
+/// Formula.js error (`passed_fx`), else named for `name` as the call's own, reading `text` for whether it was handed
+/// text. Both are asked only once `v` holds such an error, so the arguments are walked on the error path alone.
+fn name_fx(name: &str, v: V, passed_fx: impl FnOnce() -> bool, text: impl FnOnce() -> bool) -> V {
     if !holds_fx(&v) {
         return v;
     }
-    if errored() {
+    if passed_fx() {
         return crate::excel_functions::solenoid_errors(v);
     }
     let text = text();
@@ -1182,16 +1174,11 @@ impl Eval<'_> {
         // doesn't walk it each time ([[engineering#Performance]] linearWork). Keeping the lists costs a refcount each;
         // with none, the Vec never allocates.
         let lists: Vec<V> = argv.iter().filter(|a| matches!(a, V::List(_))).cloned().collect();
-        let passed_scalar = argv.iter().any(|a| matches!(a, V::Fx(_) | V::Err(_)));
+        let passed_fx = argv.iter().any(|a| matches!(a, V::Fx(_)));
         let text_scalar = argv.iter().any(|a| matches!(a, V::Str(s) if !s.is_empty()));
         let Ok(v) =
             crate::date_values::call(name, argv, |argv| Ok::<_, !>(self.call_with(name, t, args, argv, settled)));
-        name_fx(
-            name,
-            v,
-            || passed_scalar || lists.iter().any(holds_error),
-            || text_scalar || lists.iter().any(holds_text_arg),
-        )
+        name_fx(name, v, || passed_fx || lists.iter().any(holds_fx), || text_scalar || lists.iter().any(holds_text_arg))
     }
 
     /// A criterion argument: `"<op>"&value` reads as the operator and the value as it is typed, a date staying a date,
@@ -1227,6 +1214,7 @@ impl Eval<'_> {
                     return r;
                 }
                 let r = self.route_call(name, t, argv.clone(), settled);
+                let r = name_fx(name, r, || argv.iter().any(holds_fx), || argv.iter().any(holds_text_arg));
                 if !is_arr(&r) || t.fast.memo_shaper {
                     self.memo.borrow_mut().insert(key, Memo { name: name.to_string(), args: argv, answer: r.clone() });
                 }
@@ -2718,5 +2706,30 @@ mod fx_error_attribution_tests {
         let mut env_err = Env::default();
         env_err.insert("err_in".into(), V::err(sol_error(ErrorCode::DivZero, "upstream div zero")));
         assert_eq!(err_msg(&eval_src("ABS(err_in)", env_err)), "upstream div zero");
+    }
+
+    #[test]
+    fn unrelated_errors_do_not_strip_function_names() {
+        assert_eq!(err_msg(&eval_src(r#"NOT("a")"#, Env::default())), "NOT needs TRUE, FALSE or a number, not text");
+        // Unselected branch error in SWITCH must not strip SWITCH's own #N/A name.
+        assert_eq!(
+            err_msg(&eval_src("SWITCH(1, 2, 1/0)", Env::default())),
+            "SWITCH has no value here: an argument is missing or nothing matched"
+        );
+        // Broadcast over a list with an upstream error in one row keeps both the upstream error and the other row's name.
+        let mut env = Env::default();
+        let upstream = V::err(sol_error(ErrorCode::DivZero, "upstream div zero"));
+        env.insert("xs".into(), V::List(Rc::new(vec![upstream.clone(), V::str("a")])));
+        let V::List(abs_out) = eval_src("ABS(xs)", env.clone()) else { panic!("expected list") };
+        assert_eq!(err_msg(&abs_out[0]), "upstream div zero");
+        assert_eq!(err_msg(&abs_out[1]), "ABS needs a number, not text");
+        let V::List(not_out) = eval_src("NOT(xs)", env) else { panic!("expected list") };
+        assert_eq!(err_msg(&not_out[0]), "upstream div zero");
+        assert_eq!(err_msg(&not_out[1]), "NOT needs TRUE, FALSE or a number, not text");
+        let mut env_syd = Env::default();
+        env_syd.insert("xs".into(), V::List(Rc::new(vec![upstream, V::Num(100.0)])));
+        let V::List(syd_out) = eval_src("SYD(xs, 10, 0, 1)", env_syd) else { panic!("expected list") };
+        assert_eq!(err_msg(&syd_out[0]), "upstream div zero");
+        assert_eq!(err_msg(&syd_out[1]), "SYD has no answer for these arguments: one is out of its range");
     }
 }
