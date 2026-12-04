@@ -2102,14 +2102,6 @@
    }
   },
   {
-   "id": "h_best",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Drive hours a year, optimized",
-    "op": "sum"
-   }
-  },
-  {
    "id": "h_today_col",
    "type": "GetColumnNode",
    "init": {
@@ -2127,6 +2119,22 @@
    },
    "stringLiterals": {
     "name": "Drive Hours"
+   }
+  },
+  {
+   "id": "uncovered",
+   "type": "ExpressionNode",
+   "init": {
+    "label": "Sites outside reach",
+    "expr": "COUNT(today) - COUNT(best)"
+   }
+  },
+  {
+   "id": "h_best",
+   "type": "ExpressionNode",
+   "init": {
+    "label": "Drive hours a year, optimized",
+    "expr": "IF(uncovered > 0, NA(), SUM(hours))"
    }
   },
   {
@@ -2366,7 +2374,10 @@
   "today.frame -> h_today_col.frame",
   "best.frame -> h_best_col.frame",
   "h_today_col.values -> h_today.list",
-  "h_best_col.values -> h_best.list",
+  "h_today_col.values -> uncovered.today",
+  "h_best_col.values -> uncovered.best",
+  "h_best_col.values -> h_best.hours",
+  "uncovered.result -> h_best.uncovered",
   "h_today.result -> saved.today",
   "h_best.result -> saved.optimized",
   "rate.value -> saved.rate",

@@ -268,16 +268,6 @@
       "y": 360
     },
     {
-      "id": "h_best",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Drive hours a year, optimized",
-        "op": "sum"
-      },
-      "x": 5060,
-      "y": 0
-    },
-    {
       "id": "h_today_col",
       "type": "GetColumnNode",
       "init": {
@@ -302,13 +292,33 @@
       "y": 0
     },
     {
+      "id": "uncovered",
+      "type": "ExpressionNode",
+      "init": {
+        "label": "Sites outside reach",
+        "expr": "COUNT(today) - COUNT(best)"
+      },
+      "x": 5060,
+      "y": 0
+    },
+    {
+      "id": "h_best",
+      "type": "ExpressionNode",
+      "init": {
+        "label": "Drive hours a year, optimized",
+        "expr": "IF(uncovered > 0, NA(), SUM(hours))"
+      },
+      "x": 5520,
+      "y": 0
+    },
+    {
       "id": "saved",
       "type": "ExpressionNode",
       "init": {
         "label": "Saved a year ($)",
         "expr": "ROUND((today - optimized) * rate, 0)"
       },
-      "x": 5520,
+      "x": 5980,
       "y": 0
     },
     {
@@ -323,7 +333,7 @@
       "stringLiterals": {
         "options": "title=Drive hours a year, optimized vs today"
       },
-      "x": 5520,
+      "x": 5980,
       "y": 360
     },
     {
@@ -375,7 +385,7 @@
         "values": "Drive Hours, Weighted Hours"
       },
       "x": 5520,
-      "y": 720
+      "y": 360
     },
     {
       "id": "load",
@@ -390,7 +400,7 @@
         "values": "Incidents per Yr"
       },
       "x": 5520,
-      "y": 1080
+      "y": 720
     },
     {
       "id": "over",
@@ -404,7 +414,7 @@
         "name": "Over Today"
       },
       "x": 5980,
-      "y": 0
+      "y": 720
     },
     {
       "id": "moved",
@@ -452,7 +462,7 @@
         "to": "New Operator"
       },
       "x": 5520,
-      "y": 1440
+      "y": 1080
     },
     {
       "id": "today_hours",
@@ -490,7 +500,7 @@
         "leftKey": "Site"
       },
       "x": 5980,
-      "y": 360
+      "y": 1080
     },
     {
       "id": "moved_saved",
@@ -667,10 +677,28 @@
       "targetInput": "list"
     },
     {
+      "source": "h_today_col",
+      "sourceOutput": "values",
+      "target": "uncovered",
+      "targetInput": "today"
+    },
+    {
+      "source": "h_best_col",
+      "sourceOutput": "values",
+      "target": "uncovered",
+      "targetInput": "best"
+    },
+    {
       "source": "h_best_col",
       "sourceOutput": "values",
       "target": "h_best",
-      "targetInput": "list"
+      "targetInput": "hours"
+    },
+    {
+      "source": "uncovered",
+      "sourceOutput": "result",
+      "target": "h_best",
+      "targetInput": "uncovered"
     },
     {
       "source": "h_today",
