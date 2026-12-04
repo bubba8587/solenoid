@@ -672,9 +672,6 @@ pub struct Eval<'a> {
     root: Cell<usize>,
     /// Reusable parameter environments for repeated `call_lambda` invocations ([[engineering#Performance]]).
     lam_envs: RefCell<Vec<CachedLamEnv>>,
-    /// The function that last answered a Formula.js error itself (not passed one on), and whether it was handed text:
-    /// what `run` names in the error's message.
-    fx_origin: RefCell<Option<(String, bool)>>,
 }
 
 struct CachedLamEnv {
@@ -809,27 +806,13 @@ impl Eval<'_> {
     }
 
     pub fn run(&self, ast: &Ast, env: &Rc<Env>) -> V {
-        // A nested run (a LAMBDA's body) names its own errors and leaves the enclosing run's origin as it found it.
-        let outer = self.fx_origin.take();
-        let v = self.eval(ast, env);
-        let answer = self.named(v);
-        *self.fx_origin.borrow_mut() = outer;
-        answer
-    }
-
-    fn named(&self, v: V) -> V {
-        match v {
+        match self.eval(ast, env) {
             V::Lambda(_) => V::err(sol_error(
                 ErrorCode::Value,
                 "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
             )),
-            fx @ (V::Fx(_) | V::List(_)) => {
-                let origin = self.fx_origin.borrow();
-                crate::excel_functions::solenoid_errors_with(fx, &|code| match origin.as_ref() {
-                    Some((name, text)) => crate::excel_functions::fx_error_from(code, name, *text),
-                    None => fx_error_to_sol(code),
-                })
-            }
+            V::Fx(code) => V::err(fx_error_to_sol(code)),
+            list @ V::List(_) => crate::excel_functions::solenoid_errors(list),
             other => other,
         }
     }
@@ -1199,9 +1182,15 @@ impl Eval<'_> {
         let text_scalar = argv.iter().any(|a| matches!(a, V::Str(s) if !s.is_empty()));
         let Ok(v) =
             crate::date_values::call(name, argv, |argv| Ok::<_, !>(self.call_with(name, t, args, argv, settled)));
-        if holds_fx(&v) && !passed_scalar && !lists.iter().any(holds_error) {
-            let text = text_scalar || lists.iter().any(holds_text_arg);
-            *self.fx_origin.borrow_mut() = Some((name.to_string(), text));
+        if holds_fx(&v) {
+            return if passed_scalar || lists.iter().any(holds_error) {
+                crate::excel_functions::solenoid_errors(v)
+            } else {
+                let text = text_scalar || lists.iter().any(holds_text_arg);
+                crate::excel_functions::solenoid_errors_with(v, &|code| {
+                    crate::excel_functions::fx_error_from(code, name, text)
+                })
+            };
         }
         v
     }
@@ -2671,5 +2660,64 @@ mod hoist_tests {
             hoisted += usize::from(row_free(&ast, &[], &Env::default(), &mut free) || !free.is_empty());
         }
         assert!(hoisted > 500, "{hoisted}");
+    }
+}
+
+#[cfg(test)]
+mod fx_error_attribution_tests {
+    use super::*;
+
+    fn eval_src(src: &str, env: Env) -> V {
+        let ast = crate::excel_formula::parse_formula(src).expect(src);
+        let ev = Eval::default();
+        ev.snap_at(&ast);
+        ev.run(&ast, &Rc::new(env))
+    }
+
+    fn err_msg(v: &V) -> String {
+        match v {
+            V::Err(e) => e.message.clone(),
+            other => panic!("expected error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn sibling_calls_keep_their_own_function_names() {
+        // Binary ops evaluate both sides before picking the left error; SYD answers V::Fx(Num).
+        assert_eq!(
+            err_msg(&eval_src(r#"ABS("a") + SYD(100, 10, 0, 1)"#, Env::default())),
+            "ABS needs a number, not text"
+        );
+        // LAMBDA and CHOOSE evaluate sibling error calls before returning the first.
+        assert_eq!(
+            err_msg(&eval_src(r#"LAMBDA(x, y, x)(ABS("a"), SYD(100, 10, 0, 1))"#, Env::default())),
+            "ABS needs a number, not text"
+        );
+        assert_eq!(
+            err_msg(&eval_src(r#"CHOOSE(1, ABS("a"), SYD(100, 10, 0, 1))"#, Env::default())),
+            "ABS needs a number, not text"
+        );
+        // A list built from two failing calls keeps each call's own message.
+        let mut ids = Env::default();
+        ids.insert("ids".into(), V::List(Rc::new(vec![V::Num(1.0), V::Num(2.0)])));
+        let V::List(items) = eval_src(r#"MAP(ids, LAMBDA(i, IF(i = 1, ABS("a"), SYD(100, 10, 0, 1))))"#, ids) else {
+            panic!("expected list");
+        };
+        assert_eq!(err_msg(&items[0]), "ABS needs a number, not text");
+        assert_eq!(err_msg(&items[1]), "SYD has no answer for these arguments: one is out of its range");
+    }
+
+    #[test]
+    fn range_and_handler_wrappers_preserve_origin_message() {
+        let mut env = Env::default();
+        env.insert("xs".into(), V::List(Rc::new(vec![V::str("a"), V::Num(1.0)])));
+        assert_eq!(err_msg(&eval_src("SUM(ABS(xs))", env)), "ABS needs a number, not text");
+        assert_eq!(
+            err_msg(&eval_src(r#"IFERROR(ABS("a"), SYD(100, 10, 0, 1))"#, Env::default())),
+            "SYD has no answer for these arguments: one is out of its range"
+        );
+        let mut env_err = Env::default();
+        env_err.insert("err_in".into(), V::err(sol_error(ErrorCode::DivZero, "upstream div zero")));
+        assert_eq!(err_msg(&eval_src("ABS(err_in)", env_err)), "upstream div zero");
     }
 }
