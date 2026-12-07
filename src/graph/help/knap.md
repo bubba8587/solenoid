@@ -1,39 +1,45 @@
 <!-- [[components#The design system]] (DESIGN.md § Voice), [[C68]] knapIsTheDocumentSyntax -->
 # Knap
 
-Knap is the template language for **Report** and **Note** bodies. Plain text is markdown, and tags fill in live values: `{{ name }}` outputs a value, `{% if %}` gates a section, and `{% for %}` repeats one. Because Knap matches Obsidian's template syntax, Reports round-trip to an Obsidian vault as standard markdown notes.
+Knap is the template syntax for **Report** and **Note** bodies. Plain text is markdown, and tags insert live values from connected sockets.
 
-## Tags and display values
+## Syntax
 
-A **Report** has two main inputs. **Template** holds the markdown source, and each root name in a `{{ name }}` tag creates an input socket of that name. A connected **Note** can supply the template instead: its tags become Report inputs, and its frontmatter supplies defaults for any inputs left disconnected.
+| Tag | Meaning |
+|---|---|
+| `{{ name }}` | Embed connected value in its display form |
+| `{{ expr \| filter }}` | Transform raw data with a filter (`number_format:2`, `date:"D MMM YYYY"`, `join:", "`) |
+| `{% if x %} … {% elseif y %} … {% else %} … {% endif %}` | Conditional section |
+| `{% for row in table %} … {% endfor %}` | Loop over a Frame's rows (`loop` tracks the index; `row.Col` reads a cell) |
+| `{% set n = expr %}` | Bind a local variable |
+| `{# comment #}` | Omitted from output (single- or multi-line) |
+| `{{ "{" }}{ x }}` | Print a literal `{{ x }}` (no raw block or backslash escape) |
 
-A bare `{{ name }}` embeds the connected value as it appears on the canvas: a formatted number, a table, a chart, a typeset formula, or a full Note. Using the name inside an expression or filter accesses the raw data instead: `{{ total }}` embeds the formatted number while `{{ total | round }}` and `{% if total > 0 %}` use the numeric value; `{{ table }}` embeds the table while `{% for row in table %}` iterates over its rows.
+All supported filters are listed in the Report editor's filter list.
 
-## Blocks and filters
+## Display values vs raw data
 
-- `{% if x %}` … `{% elseif y %}` … `{% else %}` … `{% endif %}` conditionally includes a section.
-- `{% for row in table %}` … `{% endfor %}` loops over a Frame's rows. Inside the loop, `loop` tracks the iteration index and `row` maps each column name to its cell value.
-- `{% set n = rows | length %}` binds a local variable for later in the template.
-- `{# … #}` writes a single- or multi-line comment that is omitted from output.
-- Filters format or transform values: `{{ paid | number_format:2 }}`, `{{ when | date:"D MMM YYYY" }}`, `{{ names | join:", " }}`. The Report overlay lists all supported filters.
+Each root name in a `{{ name }}` tag creates an input socket on the **Report**. Connecting a **Note** to **Template** uses its tags as Report inputs and its YAML frontmatter as defaults for any disconnected inputs.
 
-Unknown names render empty. Objects without a dedicated display form render as JSON.
+- **Bare `{{ name }}`** embeds the connected value as shown on the canvas: a formatted number, a table, a chart, a KaTeX-typeset LAMBDA, or a Note.
+- **Expressions, filters, and loops** read the raw data instead: `{{ total }}` embeds the formatted number while `{{ total | round }}` and `{% if total > 0 %}` use the numeric value; `{{ table }}` embeds the table while `{% for row in table %}` iterates over its rows.
+- Unknown names render empty. Objects without a dedicated display form render as JSON.
 
 ## Mail merge
 
-Connect a Frame or Cube to **Records** to turn a Report into a mail merge with one page per row. Each page has `record` (that row's column-to-value map) and `index` (1-based) in scope alongside the other inputs. **Page name** accepts template tags such as `{{ record.Name }}`, defaulting to the 1-based index when blank. Exporting a merge writes one note per page. Up to 500 pages are rendered; larger merges display a `"500 of N"` indicator.
+Connect a Frame or Cube to **Records** to generate one page per row:
 
-## Printing a literal tag
+- Each page has `record` (that row's column-to-value map) and `index` (1-based) in scope alongside the Report's other inputs.
+- **Page name** accepts Knap tags such as `{{ record.Name }}`, defaulting to the 1-based index when blank.
+- Exporting a merge writes one note per page.
+- Merges cap at **500 pages** (larger merges display a `"500 of N"` indicator).
 
-Knap has no raw block and no backslash escape. To output a literal `{{ x }}`, write `{{ "{" }}{ x }}`.
+## Gotchas
 
-## Known limits
-
-Limitations of the template engine:
-
-- Filters cannot appear directly inside a condition. Bind them first: `{% set n = rows | length %}{% if n > 0 %}`.
-- `slice` down to a single item returns text instead of a row. Keep two or more items, or use `first`, `last`, or `nth`.
-- Descending sorts require a tuple argument: `sort:("Paid", "desc")`. Passing `sort:"Paid,desc"` treats the comma string as a single property name and leaves row order unchanged.
-- Keyword filter arguments must be quoted: `list:"numbered"`, not `list:numbered`.
-- Whitespace trimming tags (`{{- x -}}`) are not supported.
-- The `date` filter parses text; Date sockets pass ISO text automatically, while plain numbers do not work with `date`.
+- **No filters inside conditions.** Bind first: `{% set n = rows | length %}{% if n > 0 %}`.
+- **Descending `sort` needs a tuple:** `sort:("Paid", "desc")`. Writing `sort:"Paid,desc"` treats the comma string as one property name and silently leaves order unchanged.
+- **`slice` down to 1 item returns text, not a row.** Keep two or more items, or use `first`, `last`, or `nth`.
+- **`reverse`, `unique`, and arrow-form `map` serialize to JSON text** when stored with `{% set %}` (so `x[0]` reads `"["`). Iterate them directly in `{% for %}` or use property shorthand (`map:Name`).
+- **Quote keyword filter arguments:** `list:"numbered"`, not `list:numbered`.
+- **No whitespace trimming (`{{- x -}}`) and no `{% raw %}` block.** Knap also evaluates tags inside markdown code spans and fences, so use `{{ "{" }}{ x }}` for literal tags.
+- **`date` expects text.** Date sockets pass ISO text automatically; plain numbers are not interpreted as serials or Unix timestamps.

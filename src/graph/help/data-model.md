@@ -1,77 +1,58 @@
 <!-- [[A1]] visualGraphCalculator, [[components#The design system]] (DESIGN.md § Voice) -->
-## Connection rules
+## Reshaping on arrival
 
-The ladder above defines shape compatibility. Its boundary rules are:
+Connecting into a wider socket reshapes the value at the receiving input without altering the upstream output:
 
-- A **combo** (split-square) socket can feed a scalar input of its own family, because it may hold a single value. A plain List cannot; extract an element with **INDEX** instead.
-- A **Frame** output connects only to Frame, Cube, or hollow-ring inputs. A matrix input would drop its column names and types, so **Get Column** and **Split Frame** take the pieces out on purpose.
-- A **Cube** output connects only to Cube or hollow-ring inputs so nesting is never dropped silently. Use **Unnest** to flatten a Cube into a Frame. Going the other way, any data value can become a Cube cell.
-- **LAMBDA**, **Chart**, and **Document** sockets are non-data types. Each connects only to its own kind or to a hollow ring.
-- Gray **wildcard** sockets still enforce shape: a gray List socket refuses a Frame. The **hollow ring** accepts any value, including LAMBDAs, Charts, and Documents.
+- **Scalar → List / Matrix / Frame / Cube:** becomes a 1-item list or a 1×1 container.
+- **List → Matrix / Frame:** becomes a **single row**. Insert **TRANSPOSE** first when you need a column.
+- **1-item List → Scalar / Combo:** unwraps to that single value. A multi-item list into a scalar input produces `#SHAPE!`.
+- **Matrix → Frame:** receives default column names (`Col1`, `Col2`, …).
+- **Blanks** stay `null` (missing, distinct from `0`). Aggregates skip nulls, **Filter** drops them (or keeps them with **is blank**), and **Fill** replaces them.
+- **Errors** (`#DIV/0!`, `#N/A`, `#UNIT!`, etc.) propagate unchanged through every socket so you can trace any red readout back to its origin.
 
-## Value conversion on arrival
-
-When a connection delivers a value to an input, the input reshapes it without modifying the upstream output:
-
-- A scalar feeding a List input becomes a one-item list; feeding a Matrix, Frame, or Cube input, it becomes a 1×1 container.
-- A **List feeding a 2-D input becomes a single row**. Use **TRANSPOSE** first when you need a column.
-- A one-item List feeding a scalar or combo input unwraps to that single value. A multi-item List feeding a numeric scalar input produces `#SHAPE!`.
-- A Matrix feeding a Frame input receives default column names (`Col1`, `Col2`, …).
-- **Boolean and Numeric values** convert automatically in either direction.
-- Blanks stay **null** (missing, distinct from zero). Aggregates skip nulls, Filter drops them (or selects them with **is blank**), and Fill replaces them.
-- Errors such as `#DIV/0!` and `#N/A` propagate unchanged through every socket so you can trace any error directly back to its source.
-
-When disconnected, Text, Date, and Boolean List inputs accept comma-separated entries directly. Any entry that fails to parse becomes null while preserving its position.
-
-List Input, Table Input, and Frame Input preserve your raw text as entered. Stray non-numeric entries or blank rows remain editable in the source text while the output coerces blanks to null and unparseable values to `NaN`.
+Disconnected Text, Date, and Boolean List inputs accept comma-separated entries directly; unparseable entries become `null` while keeping their positions. **List Input**, **Table Input**, and **Frame Input** keep your raw source text editable while coercing blanks to `null` and unparseable numbers to `NaN`.
 
 ## Type adoption
 
-Some inputs **adopt** the type of the connected source and revert when disconnected. A hollow ring adopts the incoming type exactly. A gray List or Matrix input keeps its shape rung and adopts only the incoming family: connecting a number to a gray List input makes it a numeric List socket, so it still refuses a Frame. Adopted types are recomputed on load, paste, and drill-in rather than saved. Pass-through nodes such as Display, IF, Conduit lanes, and INDEX inherit their output type from their input.
+Wildcard inputs adopt the incoming type on connection and revert when disconnected:
 
-Changing a socket's type in place (such as changing a **Cast** target, a **Get Column** type, or a Note's frontmatter) disconnects any cable that is no longer compatible.
+- **True Any** (hollow ring) adopts the exact incoming type.
+- **Gray List / Matrix** keeps its shape rung and adopts only the family (wiring a number makes it a numeric List, so it still refuses a Frame).
+- Pass-through nodes (**Display**, **IF**, **Conduit**, **INDEX**) inherit their output type from their input.
 
-## Why a connection is refused
+Changing a socket's type in place (for example, a **Cast** target, **Get Column** type, or Note frontmatter) disconnects any cables that are no longer compatible.
 
-A cable will not connect if the canvas is **locked**, if it would connect a node **to itself**, if the **connection already exists**, if the **types are incompatible**, or if two Format Controllers specify **conflicting units**. Dragging refuses silently; the connection dialog displays the exact mismatch (for example, `Incompatible types: Date → Number`).
+## When a connection is refused
 
-To resolve a type mismatch:
+A connection is refused when the canvas is locked, it connects a node to itself, the cable already exists, the types are incompatible, or two Format Controllers declare conflicting units. Dragging refuses silently; **Insert ▸ Add connection…** names the exact mismatch.
 
-- **Different family** (such as Date into Number): insert a **Cast** node. Only Boolean and Number bridge automatically.
-- **Higher rank than the input** (such as a List into a scalar, or a Matrix into a List): narrow it with **INDEX**, **Get Column**, or **TOROW**.
-- **Container into a simpler shape** (such as a Cube into a Frame, or a Frame into a Matrix): use **Unnest**, **Split Frame**, or **Get Column**.
+| Mismatch | Fix |
+|---|---|
+| Different family (e.g. Date → Number) | **Cast** |
+| List → Scalar, or Matrix → List | **INDEX**, **Get Column**, or **TOROW** |
+| Frame → Matrix or List | **Split Frame** or **Get Column** |
+| Cube → Frame | **Unnest** |
 
-With **Quick-wire** enabled in Settings, dropping a cable on empty canvas opens the Add Node menu with incompatible nodes dimmed and connects the chosen node to its first compatible input.
+With **Quick-wire** enabled in Settings, dropping a cable on empty canvas opens the Add Node menu filtered to compatible targets and connects the chosen node's first compatible input.
 
-## Display and formatting by socket type
+## Units and formatting
 
-**Display.** Socket type determines how values render and which accent color a chip uses. For example, a Date socket always formats its values as calendar dates according to the active date style.
+Units belong to the **value**, not to a node or cable. Assign a unit where data enters using a **Format Controller**, a Frame column unit, or **Convert**. Units carry through pass-through nodes and combine by dimensional arithmetic: `m × m` → `m²`, `km ÷ h` → speed, `10 m ÷ 2 m` → dimensionless ratio (`5:1`).
 
-**Format Controller.** A Format Controller shows controls matching its socket's family. Frame, Cube, LAMBDA, Chart, Document, and gray List or combo sockets offer no format controls.
+Because the unit travels with the value, a downstream Format Controller shows an incoming unit as locked and cannot relabel it. Use **Convert** to rescale between compatible units (such as `°C` ↔ `°F` or `mi` ↔ `km`).
 
-## Units
+- Adding incompatible dimensions produces `#UNIT!` (`m + s`).
+- A plain unitless number adopts the other operand's unit (`$5 + 3` = `$8`, `SUM(5 km, 3)` = `8 km`).
+- **Currencies** share a dimension but never mix codes (`$5 + €5` = `#UNIT!`).
+- **Custom units** typed into a Format Controller (such as `widgets`) form their own dimension (`widgets ÷ s` → `widgets/s`, and `widgets` add only to `widgets`).
+- Reshaping a matrix preserves its unit; stacking keeps it only when all inputs agree. Matrix algebra (`MMULT`, `MINVERSE`) drops units.
 
-A unit belongs to the **value**, not to a node or a cable. Set a unit where a value originates using a **Format Controller**, a Frame column's unit picker, or **Convert**. Units carry forward through pass-through nodes (selectors, Displays, reshapes) and propagate through calculations using dimensional arithmetic: `m × m` produces `m²`, `km ÷ h` produces a speed, and `10 m ÷ 2 m` cancels to a dimensionless **ratio** (`5:1`).
-
-Because the unit travels with the value, a downstream Format Controller displays an incoming unit as **locked** and cannot relabel it. Use **Convert** to rescale a value into another unit.
-
-Adding incompatible dimensions produces `#UNIT!` (for example, meters plus seconds). A plain unitless number adapts to the other operand's display unit: `$5 + 3` equals `$8`, and `SUM(5 km, 3)` equals `8 km`.
-
-Unit granularity matches each container:
-
-| Container | Unit granularity | Reason |
+| Container | Unit granularity | Notes |
 |---|---|---|
 | Scalar | Single value | One value, one unit |
-| List | **Per item** | Items can carry different units, such as `[$120, 4 kg]` |
-| Matrix | **Whole grid** | Matrices are homogeneous |
-| Frame | **Per column** | Each column is homogeneous, and headers like `Speed (km/h)` lock the column unit |
-| Cube | Per cell | Cube cells can hold heterogeneous values |
+| List | Per item | Mixed units allowed (e.g. `[$120, 4 kg]`); aggregating mixed units produces `#UNIT!` |
+| Matrix | Whole grid | Homogeneous |
+| Frame | Per column | Headers like `Speed (km/h)` lock the column unit |
+| Cube | Per cell | Heterogeneous cells allowed |
 
-Aggregating mixed units (such as `SUM` over `[$120, 4 kg]`) produces `#UNIT!`. Reshaping a matrix preserves its unit; stacking preserves the unit only when all inputs agree. Matrix algebra (`MMULT`, `MINVERSE`) drops units.
-
-Two special cases apply:
-
-- **Currencies** share one dimension but never mix codes (`$5 + €5` produces `#UNIT!`, since Solenoid does not assume exchange rates).
-- **Custom units** typed into a Format Controller (such as `widgets`) form their own dimension: `widgets ÷ s` renders as `widgets/s`, and `widgets` add only to `widgets`.
-
-Number **formatting** (decimals, percent, thousands separators, `K/M/B`) changes only how a value is displayed, never the underlying value. Unlike units, display formatting can be overridden freely downstream.
+Number **formatting** (decimals, percent, thousands separators, `K/M/B`, date style) changes display only, never the stored value. Unlike units, formatting can be overridden freely downstream.

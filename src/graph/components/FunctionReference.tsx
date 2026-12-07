@@ -52,16 +52,18 @@ export function FunctionReference() {
         {tab === "reference" ? <CardReference />
           : tab === "excel" ? <ExcelCoverage />
           : tab === "sockets" ? (
-            <div className="fr-doc-scroll">
+            <div key={tab} className="fr-doc-scroll">
               <div className="fr-sockets">
-                <SocketLegendRows />
+                <div className="fr-sockets__legend">
+                  <SocketLegendRows />
+                </div>
                 <Markdown md={dataTypesMd} />
                 <DimensionalityFlow />
                 <Markdown md={dataModelMd} />
               </div>
             </div>
           ) : (
-            <div className="fr-doc-scroll">
+            <div key={tab} className="fr-doc-scroll">
               <Markdown md={tab === "help" ? helpMd : tab === "knap" ? knapMd : notesMd} />
             </div>
           )}

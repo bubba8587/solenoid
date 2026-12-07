@@ -75,20 +75,6 @@
 }
 
 .fr-close {
-  position: absolute;
-  right: 10px;
-  top: 0;
-  bottom: 0;
-  margin-block: auto;
-}
-
-.fr-doc-scroll {
-  flex: 1;
-  overflow: auto;
-  padding: 22px 26px 40px;
-}
-
-.fr-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -117,13 +103,20 @@
 
 .fr-sockets {
   padding: 6px 6px 16px;
-  max-width: 440px;
+  max-width: 760px;
   margin: 0 auto;
 }
-.fr-sockets .solenoid-legend__row { margin-bottom: 13px; }
-.fr-sockets .solenoid-legend__type { font-size: 16px; }
-.fr-sockets .solenoid-legend__dot svg { width: 18px; height: 18px; }
-.fr-sockets .solenoid-legend__dots { width: 66px; gap: 5px; }
+.fr-sockets__legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  column-gap: 32px;
+  row-gap: 10px;
+  margin-bottom: 18px;
+}
+.fr-sockets .solenoid-legend__row { margin-bottom: 0; }
+.fr-sockets .solenoid-legend__type { font-size: 14px; }
+.fr-sockets .solenoid-legend__dot svg { width: 17px; height: 17px; }
+.fr-sockets .solenoid-legend__dots { width: 64px; gap: 5px; }
 
 /* The help docs are authored in the repo with no unbroken runs, so a table cell wraps only between words. */
 .fr-doc-scroll .sol-md th,

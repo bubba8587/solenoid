@@ -141,30 +141,31 @@ html.minimap-hidden .solenoid-legend {
 html.is-mobile .solenoid-legend { display: none; }
 
 .solenoid-dimflow {
-  max-width: 440px;
+  max-width: 760px;
   margin-top: 22px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 .solenoid-dimflow__heading {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text);
-  margin-bottom: 13px;
+  color: var(--text-bright);
+  margin-bottom: 12px;
 }
 .solenoid-dimflow__ladder {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  gap: 7px;
-  margin-bottom: 16px;
+  gap: 6px;
+  margin-bottom: 14px;
 }
 .solenoid-dimflow__step {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex: 1 1 0;
-  min-width: 0;
-  padding: 8px 9px;
+  min-width: 104px;
+  padding: 7px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--surface-sunken);
@@ -189,11 +190,17 @@ html.is-mobile .solenoid-legend { display: none; }
   font-size: 15px;
   color: var(--text-muted);
 }
+.solenoid-dimflow__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .solenoid-dimflow__rule {
-  margin: 0 0 11px;
+  margin: 0;
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-dim);
+  text-wrap-style: pretty;
 }
 .solenoid-dimflow__badge {
   display: inline-block;
@@ -206,11 +213,3 @@ html.is-mobile .solenoid-legend { display: none; }
 }
 .solenoid-dimflow__badge--ok { color: var(--sol-ok); background: color-mix(in srgb, var(--sol-ok) 17%, transparent); }
 .solenoid-dimflow__badge--no { color: var(--sol-error); background: color-mix(in srgb, var(--sol-error) 17%, transparent); }
-.solenoid-dimflow__note {
-  margin: 2px 0 0;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--text-muted);
-  text-wrap-style: pretty;
-}
-.solenoid-dimflow em { font-style: normal; color: var(--text); }

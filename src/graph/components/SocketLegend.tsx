@@ -277,32 +277,28 @@ export function SocketLegend() {
 export function DimensionalityFlow() {
   return (
     <div className="solenoid-dimflow">
-      <div className="solenoid-dimflow__heading">Dimensionality: how shapes connect</div>
+      <div className="solenoid-dimflow__heading">Shape ladder</div>
       <div className="solenoid-dimflow__ladder">
         <DimStep dot={{ kind: "circle", color: SOCKET_COLORS.number }} dim="0-D" name="Scalar" sub="one value" />
         <span className="solenoid-dimflow__arrow" aria-hidden="true">→</span>
-        <DimStep dot={{ kind: "square", color: SOCKET_COLORS.list }} dim="1-D" name="List" sub="a row of values" />
+        <DimStep dot={{ kind: "square", color: SOCKET_COLORS.list }} dim="1-D" name="List" sub="1-D series" />
         <span className="solenoid-dimflow__arrow" aria-hidden="true">→</span>
-        <DimStep dot={{ kind: "grid", color: SOCKET_COLORS.table }} dim="2-D" name="Table / Frame" sub="rows × columns" />
+        <DimStep dot={{ kind: "grid", color: SOCKET_COLORS.table }} dim="2-D" name="Matrix" sub="rows × cols" />
+        <span className="solenoid-dimflow__arrow" aria-hidden="true">→</span>
+        <DimStep dot={{ kind: "frame", color: SOCKET_COLORS.frame }} dim="TABLE" name="Frame" sub="named cols" />
+        <span className="solenoid-dimflow__arrow" aria-hidden="true">→</span>
+        <DimStep dot={{ kind: "cube", color: SOCKET_COLORS.cube }} dim="NESTED" name="Cube" sub="nested cells" />
       </div>
-      <p className="solenoid-dimflow__rule">
-        <span className="solenoid-dimflow__badge solenoid-dimflow__badge--ok">Widening flows ▸</span>
-        A value drops into a <em>wider</em> socket and is reshaped for you: a scalar
-        becomes a 1×1, a list becomes a single row. So a scalar can feed a list or
-        table input, and a list can feed a table input.
-      </p>
-      <p className="solenoid-dimflow__rule">
-        <span className="solenoid-dimflow__badge solenoid-dimflow__badge--no">◂ Narrowing blocked</span>
-        The reverse is refused at the socket: a 2-D table/frame output won't connect
-        into a 1-D or 0-D input. It would always be a shape error. Reshape first, for example
-        with <em>Get Column</em> to pull one list out of a frame.
-      </p>
-      <p className="solenoid-dimflow__note">
-        Split-square sockets (every family's <em>combo</em>) accept either
-        a single value or a list. The gray <em>Any</em> sockets form the untyped ladder
-        (circle = any scalar, square = any list, grid = any table), and the
-        hollow ring accepts any value.
-      </p>
+      <div className="solenoid-dimflow__rules">
+        <p className="solenoid-dimflow__rule">
+          <span className="solenoid-dimflow__badge solenoid-dimflow__badge--ok">Widening flows ▸</span>
+          Lower shapes promote automatically into wider sockets.
+        </p>
+        <p className="solenoid-dimflow__rule">
+          <span className="solenoid-dimflow__badge solenoid-dimflow__badge--no">◂ Narrowing blocked</span>
+          Higher shapes require an explicit extraction node (INDEX, Get Column, Split Frame, Unnest).
+        </p>
+      </div>
     </div>
   );
 }
