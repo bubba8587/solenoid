@@ -29,9 +29,13 @@
 |---|---|
 | **Automatic** | Downstream nodes recompute on every edit (default). |
 | **Manual** | Pauses recalculation for large graphs. Press **F9** to run. |
-| **Sketch** | Table verbs run on a sample so large datasets stay responsive while building. Press **F9** for an exact full pass; exports and sink **Run** actions always compute exact results. |
+| **Sketch** | Table verbs run on a sample so large datasets stay responsive while building. Press **F9** for an exact full pass. A writing card's **Run** (Write to Obsidian, file sinks) always computes every row. |
 
 Volatile nodes (random generators, `TODAY`, `NOW`, `UUID`) hold their value until refreshed individually or via **F9**.
+
+## Saving
+
+Every document autosaves locally and restores on reopen. **Save** and **Open** read and write `.json` graph files (native files on desktop, download and upload in the browser), and an opened file or example becomes a new document tab. Files from an incompatible save-format version cannot be opened.
 
 ## Coming from Excel
 

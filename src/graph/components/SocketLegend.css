@@ -190,6 +190,11 @@ html.is-mobile .solenoid-legend { display: none; }
   font-size: 15px;
   color: var(--text-muted);
 }
+/* Five steps need ~620px in one row; narrower, the arrows go and the steps pair up rather than wrap mid-arrow. */
+@media (max-width: 680px) {
+  .solenoid-dimflow__arrow { display: none; }
+  .solenoid-dimflow__step { flex: 1 1 calc(50% - 6px); }
+}
 .solenoid-dimflow__rules {
   display: flex;
   flex-direction: column;
