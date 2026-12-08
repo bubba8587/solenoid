@@ -167,12 +167,20 @@ mod desktop {
         label: &str,
         title: &str,
         net: bool,
+        focus: bool,
     ) -> Result<(), String> {
         if !valid_label(label) {
             return Err(format!("Not a page window: {label}"));
         }
         if let Some(w) = app.get_webview_window(label) {
             let _ = w.set_title(title);
+            // A grant given or taken since it opened: the page loads again under the policy it now has.
+            if w.url().is_ok_and(|u| wants_net(u.query()) != net) {
+                w.navigate(entry(net)?).map_err(|e| e.to_string())?;
+            }
+            if !focus {
+                return Ok(());
+            }
             let _ = w.unminimize();
             return w.set_focus().map_err(|e| e.to_string());
         }
@@ -282,12 +290,13 @@ pub fn page_window_open(
     label: String,
     title: String,
     net: bool,
+    focus: bool,
 ) -> Result<(), String> {
     #[cfg(desktop)]
-    return desktop::open(&app, &label, &title, net);
+    return desktop::open(&app, &label, &title, net, focus);
     #[cfg(mobile)]
     {
-        let _ = (app, label, title, net);
+        let _ = (app, label, title, net, focus);
         Err("Page windows are a desktop feature".into())
     }
 }

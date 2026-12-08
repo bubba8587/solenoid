@@ -16,6 +16,7 @@ import { settingsStore } from "./settingsStore";
 import { docMetaStore } from "./docMetaStore";
 import { scriptGate, requestScript } from "./scriptGate";
 import { networkAllowed } from "./connectionStore";
+import { foreignCardStore } from "./foreignCardStore";
 import { sanitizeNoteHtml } from "./noteHtml";
 import { dirOf, pageLink, withoutScripts } from "./htmlPageText";
 import { resolveRefAnnotation } from "./components/inlineRefDisplay";
@@ -27,7 +28,7 @@ import { buildPagePayload, encodePayload } from "./pageWindowPayload";
 /** Page windows are the desktop's: a phone has one window. */
 export const pageWindowsAvailable = (): boolean => isDesktop() && !isAndroidApp();
 
-interface Shown { id: string; name: string | undefined; sent: string; anchor?: string }
+interface Shown { id: string; name: string | undefined; sent: string; anchor?: string; net: boolean }
 
 /** Each open window by its label: the page it shows (by name too, so an undo's reload finds it) and what it was last sent. */
 const _windows = new Map<string, Shown>();
@@ -76,6 +77,11 @@ async function pushAll(): Promise<void> {
   for (const [label, shown] of [..._windows]) {
     const node = pageNode(idOf(shown));
     if (!node) continue;
+    const net = networkAllowed(node.id);
+    if (net !== shown.net) {
+      shown.net = net;
+      await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net, focus: false }).catch(() => {});
+    }
     const text = await payloadFor(node, shown.anchor);
     if (text === shown.sent && shown.anchor === undefined) continue;
     shown.sent = text;
@@ -114,14 +120,15 @@ function followed(label: string, url: string): void {
   shown.name = nodeNameStore.get(target.id);
   shown.anchor = link.anchor;
   shown.sent = "";
-  void invoke("page_window_open", { label, title: (target as HtmlPageNode).label?.trim() || "HTML Page", net: networkAllowed(target.id) });
+  shown.net = networkAllowed(target.id);
+  void invoke("page_window_open", { label, title: (target as HtmlPageNode).label?.trim() || "HTML Page", net: shown.net, focus: false });
   schedule();
 }
 
 function wire(): void {
   if (_wired) return;
   _wired = true;
-  for (const store of [cableValueStore, appThemeStore, formatAnnotationStore, frameFormatStore, settingsStore, docMetaStore, scriptGate]) store.subscribe(schedule);
+  for (const store of [cableValueStore, appThemeStore, formatAnnotationStore, frameFormatStore, settingsStore, docMetaStore, foreignCardStore, scriptGate]) store.subscribe(schedule);
   void listen<{ label: string; url: string }>("page-window-nav", (e) => followed(e.payload.label, e.payload.url));
   void listen<{ label: string }>("page-window-closed", (e) => { _windows.delete(e.payload.label); });
 }
@@ -138,13 +145,14 @@ export async function openPageWindow(nodeId: string): Promise<void> {
   wire();
   const label = [..._windows].find(([, s]) => idOf(s) === nodeId)?.[0] ?? `page-${++_labels}`;
   try {
-    // The window's network is set as it opens; a grant made after takes a reopen.
-    await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net: networkAllowed(nodeId) });
+    await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net: networkAllowed(nodeId), focus: true });
   } catch (e) {
     pushNotice(`Couldn't open the page's window: ${String(e)}`, "warn");
     return;
   }
-  if (!_windows.has(label)) _windows.set(label, { id: nodeId, name: nodeNameStore.get(nodeId), sent: "" });
+  const shown = _windows.get(label);
+  if (shown) shown.net = networkAllowed(nodeId);
+  else _windows.set(label, { id: nodeId, name: nodeNameStore.get(nodeId), sent: "", net: networkAllowed(nodeId) });
   schedule();
 }
 
