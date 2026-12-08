@@ -105,7 +105,7 @@ export function HtmlPageComponent({ data, emit }: NodeProps<HtmlPageNodeType>) {
                   title="The page's own scripts run when it opens in a window of its own, kept apart from the app and your files">
                   <span className="solenoid-node__io-label">Scripts</span>
                   <input type="checkbox" checked={data.runScripts} onChange={(e) => { data.runScripts = e.target.checked; void processEdited(data.id); }} />
-                  <span>Run in its window</span>
+                  <span>Allow JS Execution</span>
                 </label>
               )}
               {!data.fileName && hasFs() && (
