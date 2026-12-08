@@ -170,7 +170,7 @@ export function HtmlPageOverlay() {
   const found = nodeId ? getOwningEditor(nodeId)?.getNode(nodeId) : undefined;
   const node = found instanceof HtmlPageNode ? found : undefined;
   useEscapeToClose(() => htmlPageStore.close(), !!node);
-  useCoversCanvas(!!node);
+  useCoversCanvas(!!node, () => htmlPageStore.close());
   usePrintsThePage(!!node);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   // The keyboard reads the page while it is open (arrows, space, Page Down scroll it), and goes back where it was after.

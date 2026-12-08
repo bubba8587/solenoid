@@ -232,7 +232,7 @@ export function DashboardOverlay() {
   useEscapeLayer(!!focus, () => setFocus(null));
   useEscapeToClose(() => dashboardStore.close(), !!node);
   // A covered canvas stops painting, a drill-in's included.
-  useCoversCanvas(!!node);
+  useCoversCanvas(!!node, () => dashboardStore.close());
   const hasGrid = !!node && node.board.items.length > 0;
   useEffect(() => (hasGrid && gridRef.current ? installTouchScrollChain(gridRef.current) : undefined), [hasGrid, node]);
   // On a phone the board opens under the app's accent bar, which stays: its height holds the notch inset, so it is measured.

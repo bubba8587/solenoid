@@ -1,6 +1,7 @@
 // [[A1]] visualGraphCalculator (module-singleton store, storeKit)
 import { createToggleStore } from "./storeKit";
 import { reportStore } from "./reportStore";
+import { canvasCover, revealCanvas } from "./canvasCover";
 
 const s = createToggleStore();
 
@@ -21,6 +22,7 @@ export const inspectorStore = {
     this.open();
   },
   open(): void {
+    revealCanvas();
     if (reportStore.isDocked()) reportStore.close();
     s.open();
     syncClass();
@@ -31,7 +33,7 @@ export const inspectorStore = {
     syncClass();
   },
   toggle(): void {
-    if (s.get()) this.close();
+    if (s.get() && !canvasCover.covered()) this.close();
     else this.open();
   },
 };

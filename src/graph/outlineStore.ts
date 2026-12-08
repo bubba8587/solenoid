@@ -1,4 +1,6 @@
 // [[A1]] visualGraphCalculator (module-singleton store, storeKit)
+import { revealCanvas } from "./canvasCover";
+
 let handler: (() => void) | null = null;
 
 export const outlineSearch = {
@@ -7,6 +9,7 @@ export const outlineSearch = {
     return () => { if (handler === fn) handler = null; };
   },
   open() {
+    revealCanvas();
     handler?.();
   },
 };
@@ -20,6 +23,7 @@ export const navigatorFiles = {
     return () => { if (filesHandler === fn) filesHandler = null; };
   },
   open() {
+    revealCanvas();
     filesHandler?.();
   },
 };

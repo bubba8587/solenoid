@@ -33,6 +33,7 @@ import { canvasLockStore } from "./canvasLock";
 import { computeOverlayStore } from "./computeOverlayStore";
 import { documentStore } from "./documentStore";
 import { isEnter } from "./enterKey";
+import { canvasCover } from "./canvasCover";
 
 interface CanvasKeyboardDeps {
   editorRef: MutableRefObject<GraphEditor<Schemes> | null>;
@@ -143,6 +144,9 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
     if (target?.closest?.(".nokeys") && e.key !== "F9") return;
 
     if (e.key === "F9") { e.preventDefault(); void requestRecalc(); return; }
+    // A board or page over the canvas keeps the document's keys (Reference, Settings, Save, Open, Reload, Undo) and
+    // drops the canvas's: a card can't be added, moved, copied, grouped or tidied where no one can see it.
+    const covered = canvasCover.covered();
 
     if (drawModeStore.armed() && !editable && !e.ctrlKey && !e.metaKey) {
       if (e.key === "Escape") { drawModeStore.disarm(); e.preventDefault(); return; }
@@ -151,7 +155,7 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
     }
 
     const locked = canvasLockStore.get();
-    if (!editable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!editable && !covered && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if ((e.key === "Delete" || e.key === "Backspace") && (drawnCableStore.selected() || standoffStore.selected())) {
         if (!locked) void deleteSelected();
         e.preventDefault(); return;
@@ -231,6 +235,7 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
       if (e.code === "KeyO") { void openFromDisk(); e.preventDefault(); return; }
       if (e.code === "KeyL" && e.shiftKey) { void documentStore.reloadCurrent(); e.preventDefault(); return; }
       if (editable) return;
+      if (covered && e.code !== "KeyZ" && e.code !== "KeyY") return;
       if (e.code === "BracketRight" || e.code === "BracketLeft") {
         const up = e.code === "BracketRight";
         if (!locked) stackSelection(up ? (e.shiftKey ? "front" : "forward") : (e.shiftKey ? "back" : "backward"));

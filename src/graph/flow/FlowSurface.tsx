@@ -115,6 +115,7 @@ import { drawnCableStore } from "../drawnCables";
 import { settingsStore } from "../settingsStore";
 import { IS_COARSE } from "../coarse";
 import { touchSelectStore } from "../touchSelectStore";
+import { canvasCover } from "../canvasCover";
 import "../canvas.css";
 import "./flow.css";
 
@@ -807,6 +808,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
   );
 
   const globalLocked = useSyncExternalStore(canvasLockStore.subscribe, canvasLockStore.get);
+  const covered = useSyncExternalStore(canvasCover.subscribe, canvasCover.covered);
   const locked = hooks.locked || globalLocked;
   const cabling = useSyncExternalStore(cableDragStore.subscribe, cableDragStore.get);
   useEffect(() => {
@@ -887,7 +889,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
         onMove={onMove}
         onMoveEnd={onMoveEnd}
         isValidConnection={isValidConnection}
-        deleteKeyCode={locked || hooks.noKeyboard ? null : DELETE_KEYS}
+        deleteKeyCode={locked || covered || hooks.noKeyboard ? null : DELETE_KEYS}
         selectionKeyCode={null}
         disableKeyboardA11y
         zIndexMode="manual"
