@@ -203,7 +203,7 @@ Tests: `landscapePhoneScale.test.ts` verifies the 0.756 result on a Galaxy S25+,
 
 - **Navigator open:** Opening the Navigator toggles `body.solenoid-nav-open` (`OutlinePanel.tsx`). On desktop (`html:not(.is-mobile)`), the Navigator overlays the canvas without resizing it or moving right-side chrome; it only shifts left-anchored floating toolbars (docked Conduit toolbar in `conduit.css` and Cable inspector in `cableInspector.css`) right by 24 px plus `--nav-w` (12 px inset + 12 px gap + panel width, defaulting to 248 px unless resized).
 - **Minimap position:** The `minimapPosition` setting (`"bottom"`, `"top"`, or `"hide"` in `settingsStore.ts`) sets `html.minimap-top` or `html.minimap-hidden`. Only the Socket legend responds, dropping from `bottom: chrome-bottom + 129px` down to `bottom: chrome-bottom + 11px` (`SocketLegend.css`); in top mode the Minimap aligns beneath the Zoom pill. On mobile the Minimap is always hidden, so the Socket legend already uses the lower offset.
-- **Dashboard open:** `.dashboard-overlay` (`DashboardOverlay.css`) covers the canvas between `--chrome-top` and `--chrome-bottom` at z-index 9000 (matching the Report window) so bars stay interactive; on mobile it is full-screen and pushes nothing.
+- **Dashboard open:** `.dashboard-overlay` (`DashboardOverlay.css`) covers the canvas between `--chrome-top` and `--chrome-bottom` at z-index 180 (the document-window band, with the Report window) so bars stay interactive. While it is open on desktop the header and status bar rise to 185, so what drops out of them (menus, the accent picker, the Tidy pop-over, status panels) opens over the board; a Report, Function Reference or HTML Page opened over the board keeps them covered. On mobile it is full-screen and pushes nothing.
 - **Report undocked:** On desktop, the modal backdrop begins at `--chrome-top` so the Header remains visible and interactive (`ReportOverlay.css`); on mobile it covers the full screen.
 - **Report docked (desktop):** Docking the Report sets `html.sol-report-docked` (`reportStore.ts`), defining `--report-dock-w: 440px` plus `--report-dock-top` and `--report-dock-bottom` from the chrome envelopes (`ReportOverlay.css`). This performs a full layout push:
   - `.sol-rf-appcanvas` shrinks by `--report-dock-w`, pulling the Minimap and Add menu inward automatically.
@@ -235,6 +235,7 @@ block-beta
     z0["9999"] d0["socket context menu"]:3
     z1["300"] d1["command palette scrim"]:3
     z2["200"] d2["Add menu (201 submenu) / Settings / Shortcuts / document-title menu"]:3
+    zd["180"] d_d["document windows: Dashboard, Report, Function Reference, HTML Page (190 a Dashboard box's menu and drag ghost; 185 the header and status bar over an open Dashboard)"]:3
     z3["150"] d3["persistent command palette"]:3
     z4["110"] d4["HUD stack / cable inspector"]:3
     z5["100"] d5["minimap / socket legend / mobile bottom bar"]:3
@@ -247,11 +248,11 @@ block-beta
     z12["2"] d12[".solenoid-menubar (local; 8 on mobile)"]:3
     z13["1"] d13[".solenoid-topbar (local, inside the header)"]:3
     classDef num font-weight:bold
-    class z0,z1,z2,z3,z4,z5,z6,z7,z8,z9,z10,z11,z12,z13 num
+    class z0,z1,z2,zd,z3,z4,z5,z6,z7,z8,z9,z10,z11,z12,z13 num
 ```
 
 - **Local stacking contexts:** The File / menu bar (`2`) and Top bar (`1`) are local to `.solenoid-header` (`6`). The canvas establishes an isolated stacking context via `isolation: isolate` (`canvas.css`), which is why the Minimap requires z-index `100` to render above node cards.
-- **Band convention:** Floating canvas pills occupy `5`–`7`, corner panels occupy `100`–`110`, modals and menus start at `200`, and transient context menus occupy the top. Any new overlay belongs in the band matching what it must paint over (for instance, `110`–`199` for elements above the HUD but below modals).
+- **Band convention:** Floating canvas pills occupy `5`–`7`, corner panels occupy `100`–`110`, document windows `180`, modals and menus start at `200` (so Settings, Shortcuts and a confirm opened over a document cover it), and transient context menus occupy the top. Any new overlay belongs in the band matching what it must paint over (for instance, `110`–`199` for elements above the HUD but below modals).
 - **Notice toasts:** `.solenoid-notices` (`NoticeToasts`) stack transiently above chrome. A notice may include at most one single-verb action button (`NoticeAction`) alongside its message and dismiss `×` (used for `Allow` in `connectionStore`'s network-permission prompt); richer interactions belong in a panel rather than a toast.
 
 ## Before adding or moving any chrome

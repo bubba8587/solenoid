@@ -3,7 +3,7 @@
 .sol-htmlpage {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: 180;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -12,7 +12,7 @@
    and in a Report, not here. */
 .sol-htmlpage .solenoid-table-display__chip { display: none; }
 /* A notice raised from a page (a link to a page the graph doesn't show) shows over it. */
-html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { z-index: 9100; bottom: calc(12px + env(safe-area-inset-bottom)); }
+html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { bottom: calc(12px + env(safe-area-inset-bottom)); }
 .sol-htmlpage__scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -59,7 +59,7 @@ html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { z-index: 9100; bo
   position: fixed;
   top: calc(12px + env(safe-area-inset-top));
   left: calc(12px + env(safe-area-inset-left));
-  z-index: 9001;
+  z-index: 1;
   width: 36px;
   height: 36px;
   display: grid;
