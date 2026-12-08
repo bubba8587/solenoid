@@ -284,8 +284,10 @@ mod desktop {
 #[cfg(desktop)]
 pub use desktop::{on_destroyed, serve, Pages};
 
+// Every page-window command is async: one that makes a window on the main thread deadlocks WebView2 on Windows (the
+// window stays blank and the whole app stops answering), and the others touch windows the same way.
 #[tauri::command]
-pub fn page_window_open(
+pub async fn page_window_open(
     app: tauri::AppHandle,
     label: String,
     title: String,
@@ -302,7 +304,7 @@ pub fn page_window_open(
 }
 
 #[tauri::command]
-pub fn page_window_push(app: tauri::AppHandle, label: String, payload: String) -> bool {
+pub async fn page_window_push(app: tauri::AppHandle, label: String, payload: String) -> bool {
     #[cfg(desktop)]
     return desktop::push(&app, &label, payload);
     #[cfg(mobile)]
@@ -313,7 +315,7 @@ pub fn page_window_push(app: tauri::AppHandle, label: String, payload: String) -
 }
 
 #[tauri::command]
-pub fn page_window_close(app: tauri::AppHandle, label: String) {
+pub async fn page_window_close(app: tauri::AppHandle, label: String) {
     #[cfg(desktop)]
     desktop::close(&app, &label);
     #[cfg(mobile)]
