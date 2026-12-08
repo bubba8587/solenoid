@@ -1,4 +1,4 @@
-// [[layout-chrome#The z-index ladder]]
+// [[A1]] visualGraphCalculator, [[layout-chrome#The z-index ladder]]
 import { describe, it, expect, afterEach } from "vitest";
 import { canvasCover, revealCanvas } from "../../src/graph/canvasCover";
 import { registerChrome, toggleChrome } from "../../src/graph/chromeToggle";
