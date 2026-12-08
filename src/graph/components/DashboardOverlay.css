@@ -272,6 +272,10 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 .dashboard-box--tinted .dashboard-box__value:has(> .solenoid-ref-figure > :is(.solenoid-table-display, .pivot-figure)) { margin-top: 0; border-top: none; }
 /* A Frame shown as cards: the popup's one 460 px column becomes a grid across the box, scrolling in the box and,
    at its end, handing the scroll on to the board (the popup's overscroll contain would keep it). */
+/* Describe's profile is a stack of tiles too: it fills the box and is the box's one scroller, its popup cap lifted. */
+.dashboard-box__value > .solenoid-ref-figure > .describe-profile { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.dashboard-box__value .describe-profile__scroll { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: auto; scrollbar-gutter: stable; }
+.dashboard-box__value:has(> .solenoid-ref-figure > .describe-profile) { overflow: hidden; }
 .dashboard-box__value > .table-cards-wrap { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; overscroll-behavior: auto; scrollbar-gutter: stable; }
 .dashboard-box .table-cards__bar { max-width: none; background: transparent; }
 .dashboard-box .table-cards {
@@ -411,7 +415,7 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   /* A document, table or cards (a Frame's, or a Cards or Record stack) grow with their content up to a tall cap, so one that still scrolls has room for a
      thumb, and a short one stays short. */
   .dashboard-box:has(.report-embed__body, .solenoid-table-display, .table-cards-wrap) .dashboard-box__value { flex: 0 0 auto; max-height: min(480px, 65vh); }
-  .dashboard-box:has(.solenoid-ref-chartbody--stack) .dashboard-box__value { max-height: min(480px, 65vh); }
+  .dashboard-box:has(.solenoid-ref-chartbody--stack, .describe-profile) .dashboard-box__value { max-height: min(480px, 65vh); }
   /* A diagram scales to the box's width, so a tall one would take the whole screen. */
   .dashboard-box__value > .solenoid-ref-figure > .solenoid-mermaid svg { max-height: 360px; }
 }

@@ -27,6 +27,7 @@ import { InlineRefValue, refPreview, useRefAnnotation } from "./inlineRefDisplay
 import { prefersReducedMotion } from "../coarse";
 import { FrameCards } from "./FrameCards";
 import { isFrameValue } from "../frame";
+import { describeTilesOf } from "../describeProfile";
 import { formatScalar } from "./format";
 import { commitDashboardLayout } from "./DashboardNode";
 import { SwatchGrid } from "./SwatchGrid";
@@ -46,7 +47,7 @@ import { boxFilterKind, boxFilterCount } from "./boxFilter";
 import { recordFilterTarget, setRecordQuery } from "./recordNav";
 
 /** How a box takes its height when no one has set it: a tile (a number, a KPI) and a figure (a chart, a diagram, a
- *  picture) a set default the figure fills, a stack of records a taller one it scrolls, a bar (a Controls panel) its
+ *  picture) a set default the figure fills, a stack of records (or Describe's profile tiles) a taller one it scrolls, a bar (a Controls panel) its
  *  content's, and anything else (a table, a document, text) its content's between a tile's height and a cap past which
  *  it scrolls. */
 export type BoxKind = "tile" | "figure" | "stack" | "flow" | "bar";
@@ -63,6 +64,7 @@ export function boxKind(value: unknown): BoxKind {
     return stacksRecords(value) ? "stack" : "figure";
   }
   if (isMermaidValue(value) || isSvgValue(value) || isImageValue(value)) return "figure";
+  if (isFrameValue(value) && describeTilesOf(value)) return "stack";
   return "flow";
 }
 
