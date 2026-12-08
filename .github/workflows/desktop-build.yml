@@ -176,7 +176,7 @@ jobs:
           fi
           prev=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq "[.[] | select(.draft or .prerelease | not)
             | select(.tag_name | contains(\"-\") | not) | select(.tag_name != \"$tag\")][0].tag_name // empty")
-          echo "Releasing $tag; notes since ${prev:-GitHub's choice}"
+          echo "Releasing $tag; notes since ${prev:-the start}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
 
