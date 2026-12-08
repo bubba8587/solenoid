@@ -19,6 +19,7 @@ import { InlineRefBody } from "./inlineRefDisplay";
 import { CloseIcon } from "./CloseIcon";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { useEscapeToClose } from "./useEscapeToClose";
+import { useCanvasCover } from "./useCoversCanvas";
 import { useKnapRender, type KnapBatch } from "./useKnapRender";
 import { highlightKnap } from "../knapHighlight";
 import { batchTruncation } from "../knapTemplate";
@@ -104,6 +105,7 @@ export function ReportOverlay() {
     reportStore.close();
   }
   useEscapeToClose(closeReport, !!opened);
+  useCanvasCover(!!opened && !docked, closeReport);
   usePendingDraft(!!node && body !== lastSyncRef.current, () => void commitBody());
   usePendingDraft(!!node && pageName !== node.pageName, () => void commitPageName());
 

@@ -172,3 +172,7 @@ button.solenoid-statusbar__calc--dirty {
   cursor: pointer;
 }
 .solenoid-nbmodal__ok:hover { filter: brightness(1.08); }
+
+/* Over a Dashboard, which stops above the status bar, its panels open over the board (as the header's do, Header.css).
+   A Report window's backdrop runs to the bottom, so it keeps the status bar under it. */
+html:not(.is-mobile):has(.dashboard-overlay):not(:has(.report-backdrop, .fr-backdrop, .sol-htmlpage)) .solenoid-statusbar { z-index: 178; }

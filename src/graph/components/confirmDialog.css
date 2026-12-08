@@ -1,7 +1,7 @@
 .solenoid-confirm__overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 9700; /* over every surface that can ask (a popup at 9500–9600, a presentation), below the socket menu */
   display: flex;
   align-items: center;
   justify-content: center;

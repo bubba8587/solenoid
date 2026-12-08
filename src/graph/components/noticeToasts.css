@@ -3,7 +3,7 @@
   /* Clear the status bar (the measured envelope), like the cable inspector. */
   bottom: calc(var(--chrome-bottom, 19px) + 12px + env(safe-area-inset-bottom));
   right: 16px;
-  z-index: 1100; /* above the confirm overlay's content, below nothing critical */
+  z-index: 9800; /* over the confirm overlay and every surface a notice can come from, below the socket menu */
   display: flex;
   flex-direction: column;
   gap: 8px;

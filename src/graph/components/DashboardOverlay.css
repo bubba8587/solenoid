@@ -10,10 +10,6 @@
   flex-direction: column;
   background: var(--canvas-bg);
 }
-/* The board sits between the bars without covering them, so on desktop the bars rise over it: what drops out of them
-   (a menu, the accent picker, the Tidy pop-over, a status bar panel) opens over the board, as it does over the canvas.
-   A full-window Report, Reference or HTML Page opened from the board still covers them. */
-html:not(.is-mobile):has(.dashboard-overlay):not(:has(.report-backdrop, .fr-backdrop, .sol-htmlpage)) :is(.solenoid-header, .solenoid-statusbar) { z-index: 178; }
 html.sol-canvas-covered .sol-rf-appcanvas { visibility: hidden; }
 /* The canvas color is a shade under every card so cards lift off it; on a board of boxes that step reads as too
    much contrast in dark mode, so the ground sits most of the way up to the boxes' surface. */

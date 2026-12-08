@@ -4,6 +4,7 @@ import { getActiveEditor as getEditor, getActiveView as getView, subscribeActive
 import { selectNode, unselectAllNodes } from "./canvasCommands";
 import { connectionVersionStore } from "./graphSignals";
 import { outlineSearch, navigatorFiles } from "./outlineStore";
+import { htmlPageStore } from "./htmlPageStore";
 import { keyUnderModal } from "./modalGuard";
 import { registerChrome } from "./chromeToggle";
 import { touchSelectStore } from "./touchSelectStore";
@@ -385,8 +386,9 @@ export function OutlinePanel() {
   }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // A modal keeps its own Ctrl+F; the search would open behind it and take its focus.
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyF" && !keyUnderModal(e)) { e.preventDefault(); requestSearch(); }
+      // A modal keeps its own Ctrl+F; the search would open behind it and take its focus. So does an HTML Page, whose
+      // reader is finding text on it. Over a Dashboard or Report window the search closes it first (`outlineSearch`).
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyF" && !keyUnderModal(e) && !htmlPageStore.openNodeId()) { e.preventDefault(); outlineSearch.open(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -7,3 +7,9 @@
   display: flex;
   flex-direction: column;
 }
+
+/* A Dashboard or a floating Report or Note window covers the canvas below the header, so on desktop the header rises
+   over it: what drops out of it (a menu, the accent picker, the Tidy pop-over) opens over the board or window, as it
+   does over the canvas. The Reference and an HTML Page cover the whole window, header included
+   ([[layout-chrome#The z-index ladder]]). */
+html:not(.is-mobile):has(.dashboard-overlay, .report-backdrop):not(:has(.fr-backdrop, .sol-htmlpage)) .solenoid-header { z-index: 183; }
