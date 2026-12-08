@@ -41,9 +41,8 @@ person and the next model. The author is one person building this with models; t
   pushes the tag too (author 2026-09-22); from a cloud session the tag push fails, so merge, bump, stop, and remind the
   author to create the release on GitHub.
 - **Previews** ("cut a preview"): Actions → Build (desktop) → Run workflow on `develop` with `preview` ticked tags the
-  head `v<NEXT_RELEASE>-preview.<n>` and publishes both builds as a pre-release that never becomes "latest". Works from
-  a cloud session (`gh api -X POST repos/{owner}/{repo}/actions/workflows/desktop-build.yml/dispatches -f ref=develop
-  -f inputs[preview]=true`); no version bump.
+  head `v<NEXT_RELEASE>-preview.<n>` and publishes both builds as a pre-release that never becomes "latest"; no version bump. A
+  cloud session can't start it (the dispatch answers 403, 2026-12-08): the author runs it from the Actions tab.
 
 ## Verifying UI changes
 **Ask which environment this session uses** before pushing UI work:
