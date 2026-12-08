@@ -6,7 +6,7 @@ import { appThemeStore } from "../appTheme";
 import { paletteStore, resolveColor } from "../palette";
 import { boxTintVars, namedColor } from "./boxTint";
 import type { KpiPayload, ScalePayload, RecordPayload, RecordSize } from "../chartValue";
-import { deckNumberText, recordFieldText, recordLaneText, titleIndexFor } from "../chartValue";
+import { recordNumberText, recordFieldText, recordLaneText, titleIndexFor } from "../chartValue";
 import { formatScalar } from "./format";
 import { formatNumberWithAnnotation, type FormatAnnotation } from "../formatAnnotationStore";
 import { cellUnitAnnotation } from "../unitColumn";
@@ -145,7 +145,7 @@ function RecordCards({ payload, colorBy }: { payload: RecordPayload; colorBy?: s
   const tintColumn = deck && colorBy ? deck.names.findIndex((n) => n.trim().toLowerCase() === colorBy.trim().toLowerCase()) : -1;
   const texts = useMemo(() => (deck?.rows ?? []).map((row) => row.map((v, c) => {
     if (v === null) return "";
-    return typeof v === "number" ? deckNumberText(v, deck!.formats[c]) : v;
+    return typeof v === "number" ? recordNumberText(v, deck!.formats[c]) : v;
   })), [deck]);
   const chipColors = useMemo(() => (deck
     ? cardChipColors(deck.plan, new Set(deck.chipCols), deck.rows.length, (r, c) => String(deck.rows[r]?.[c] ?? ""))
@@ -337,6 +337,8 @@ export function BulletBar({ payload, width, fscale }: { payload: ScalePayload; w
   const vFrac = has ? frac(value!) : 0;
   const tFrac = target !== null && Number.isFinite(target) ? frac(target) : null;
   const met = has && target !== null && value! >= target;
+  const ann = kpiAnnotation(undefined, payload.valueUnit);
+  const num = (n: number) => (ann ? formatNumberWithAnnotation(n, ann) : formatScalar(n));
   return (
     <div className="sol-bullet" style={{ ...(width ? { width } : undefined), ...fscaleStyle(fscale) }}>
       <div className="sol-bullet__row">
@@ -347,12 +349,12 @@ export function BulletBar({ payload, width, fscale }: { payload: ScalePayload; w
           />
           {tFrac !== null && <div className="sol-bullet__target" style={{ left: `${tFrac * 100}%` }} />}
         </div>
-        <div className="sol-bullet__num">{has ? formatScalar(value!) : "—"}</div>
+        <div className="sol-bullet__num">{has ? num(value!) : "—"}</div>
       </div>
       <div className="sol-bullet__scale">
-        <span>{formatScalar(min)}</span>
-        {target !== null && Number.isFinite(target) ? <span className="sol-bullet__tgt-label">target {formatScalar(target)}</span> : null}
-        <span>{formatScalar(max)}</span>
+        <span>{num(min)}</span>
+        {target !== null && Number.isFinite(target) ? <span className="sol-bullet__tgt-label">target {num(target)}</span> : null}
+        <span>{num(max)}</span>
       </div>
     </div>
   );

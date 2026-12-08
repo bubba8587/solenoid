@@ -72,6 +72,7 @@ export const CHART_OP_META = {
 } satisfies Record<ChartOp, { label: string; group: string }>;
 
 export class ChartNode extends GraphNode {
+  unitAware = true;
   static socketDocs: Record<string, string> = {
     values: "A list plots by position, so a date list has nothing to plot; a frame's first column is x, later number columns are series. Radar: columns are spokes, rows polygons. Bubble: x, y, size. Scatter, XY Line and Bubble can pick columns by name in the options.",
     options: "Accepts key=value pairs separated by semicolons, using matplotlib names such as title, ylim, and grid. Scatter, XY Line and Bubble also read x, y, s (size), c (color), annotate and by as column names. Unknown keys are ignored.",
@@ -384,6 +385,7 @@ const GAUGE_STYLE_META = {
 export const GAUGE_STYLE_OPTIONS = Object.entries(GAUGE_STYLE_META).map(([value, m]) => ({ value: value as GaugeStyle, label: m.label }));
 
 export class GaugeNode extends GraphNode {
+  unitAware = true;
   static socketDocs: Record<string, string> = {
     value: "Dial reads it as a fraction of one, so 0.75 shows as 75 percent on a dial fixed at 0 to 100 percent; Bar plots it on the 0 to Max track.",
     target: "Bar only: the target tick on the track.",
@@ -757,6 +759,7 @@ export class CandlestickNode extends GraphNode {
 // ─── Boxplot ──────────────────────────────────────────────────────────────────
 
 export class BoxplotNode extends GraphNode {
+  unitAware = true;
   static socketDocs: Record<string, string> = {
     values: "Each numeric column draws as its own box and other columns are skipped. A plain list draws a single box.",
   };

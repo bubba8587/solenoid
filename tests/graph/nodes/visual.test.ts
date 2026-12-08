@@ -887,6 +887,40 @@ describe("Sankey loops, Histogram bins, Date Range order (review pins)", () => {
 describe("KPI and Chart carry the value's unit", () => {
   const usd = (n: number) => fromUnit(n, fcUnitToUnit("usd")!, "usd");
   const km = (n: number) => fromUnit(n, fcUnitToUnit("km")!, "km");
+
+  it("a Gauge bar shows its value in the value's unit, a plain Target and Max read in it", () => {
+    const g = new GaugeNode({ mode: "bar" });
+    const ch = g.data({ value: [usd(856295.75)], target: [500000], max: [1000000] } as never).chart as ChartValue;
+    expect(ch.payload).toMatchObject({ value: 856295.75, target: 500000, max: 1000000, valueUnit: "usd" });
+  });
+
+  it("a Chart of a list of amounts in one unit wears it on its value axis", () => {
+    expect(new ChartNode().data({ values: [[usd(10), usd(20)]] } as never).chart).toMatchObject({ values: [10, 20], unit: "usd" });
+    expect(new ChartNode().data({ values: [[km(1), 2]] } as never).chart).not.toHaveProperty("unit");
+  });
+
+  it("a Gauge dial reads a unit value as its number, a fraction of one", () => {
+    const pct = fromUnit(0.75, fcUnitToUnit("km")!, "km");
+    expect((new GaugeNode().data({ value: [pct] } as never).chart as ChartValue).payload).toMatchObject({ style: "dial", value: 0.75 });
+  });
+
+  it("a Waterfall and a Boxplot carry their amounts' unit to the value axis", () => {
+    const usdCol = { dim: { currency: 1 }, display: "usd" };
+    const frame: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Step", type: "string", values: ["Start", "Fees"] },
+        { name: "Amount", type: "number", values: [1000, -200], unit: usdCol },
+      ],
+    };
+    expect((new WaterfallNode().data({ frame: [frame] } as never).chart as ChartValue).payload).toMatchObject({ unit: "usd" });
+    expect((new BoxplotNode().data({ values: [frame] }).chart as ChartValue).payload).toMatchObject({ unit: "usd" });
+    const list = (new BoxplotNode().data({ values: [[usd(10), usd(20), usd(30), usd(40)]] }).chart as ChartValue).payload as BoxplotPayload;
+    expect(list.unit).toBe("usd");
+    expect(list.boxes[0]).toMatchObject({ lo: 10, hi: 40 });
+    const kms = (new BoxplotNode().data({ values: [[km(1), km(2), km(3), km(4)]] }).chart as ChartValue).payload as BoxplotPayload;
+    expect(kms).toMatchObject({ unit: "km", boxes: [{ lo: 1, hi: 4 }] });
+  });
   const payload = (inputs: Record<string, unknown[]>) => {
     const n = new KpiNode();
     const out = n.data(inputs as never).chart as unknown;

@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { writeTextForm, readTextForm } from "../../src/graph/textForm";
 import type { SavedGraph } from "../../src/graph/persistence";
 import { CardsNode, RecordNode, parseRecordLayout } from "../../src/graph/nodes/visual";
-import { deckNumberText, recordFieldText, recordLaneText, titleIndexFor, type RecordPayload } from "../../src/graph/chartValue";
+import { recordNumberText, recordFieldText, recordLaneText, titleIndexFor, type RecordPayload } from "../../src/graph/chartValue";
 import type { FrameValue } from "../../src/graph/frame";
 import { settingsStore } from "../../src/graph/settingsStore";
 
@@ -153,7 +153,7 @@ describe("a Chip column on a record", () => {
   });
 });
 
-describe("Cards with unit columns", () => {
+describe("Cards and Record with unit columns", () => {
   it("keeps each column's own name and writes its numbers in its unit, as the Table popup does", async () => {
     const deals: FrameValue = {
       __frame: true,
@@ -168,10 +168,26 @@ describe("Cards with unit columns", () => {
     const p = (await new CardsNode().data({ frame: [deals] })).chart.payload as RecordPayload;
     const deck = p.deck!;
     expect(deck.names).toEqual(["Client", "Revenue", "Cost", "Distance", "Qty"]);
-    const text = (c: number, r = 0) => deckNumberText(deck.rows[r][c] as number, deck.formats[c]);
+    const text = (c: number, r = 0) => recordNumberText(deck.rows[r][c] as number, deck.formats[c]);
     expect(text(1)).toBe("$839,795.75");
     expect(text(2)).toBe("-$2,022.50");
     expect(text(3)).toBe("12.5 km");
     expect(text(4, 1)).toBe("1200");
+  });
+
+  it("Record views label a field with its column's name and write the number in its unit", async () => {
+    const deals: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Client", type: "string", values: ["Acme", "Birch"] },
+        { name: "Revenue", type: "number", values: [839795.75, 12000], unit: { dim: { currency: 1 }, display: "usd" } },
+      ],
+    };
+    for (const op of ["detail", "gallery", "list"] as const) {
+      const p = (await new RecordNode({ op }).data({ frame: [deals] })).chart.payload as RecordPayload;
+      const rev = p.cards[0].find((f) => f.label === "Revenue");
+      expect(rev, op).toBeDefined();
+      expect(recordFieldText(rev!), op).toBe("$839,795.75");
+    }
   });
 });

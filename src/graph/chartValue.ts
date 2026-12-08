@@ -22,6 +22,8 @@ export interface ScalePayload {
   target: number | null;
   min: number;
   max: number;
+  /** A Bar's value's unit by its display id; its Target and Max read in it. */
+  valueUnit?: string;
 }
 export interface ProportionPayload {
   kind: "proportion";
@@ -57,6 +59,8 @@ export interface WaterfallPayload {
   total: boolean;
   /** A span the scale takes in, so small multiples share one ([[chart-figure-catalog#Chart]] facet). */
   range?: [number, number];
+  /** The amounts' unit by its display id: the value axis wears it. */
+  unit?: string;
 }
 export interface CandlePayload {
   kind: "candle";
@@ -69,6 +73,8 @@ export interface CandlePayload {
 export interface BoxplotPayload {
   kind: "boxplot";
   boxes: Array<{ name: string; lo: number; q1: number; med: number; q3: number; hi: number; outliers: number[] }>;
+  /** The unit every box shares by its display id: the value axis wears it. */
+  unit?: string;
 }
 export interface CalHeatPayload {
   kind: "calheat";
@@ -115,13 +121,9 @@ export function titleIndexFor(fields: RecordField[]): number {
 }
 
 /** The Cards view's rows: every column's name, type and format, the plan, and each drawn row's cells (numbers raw, everything else as shown) and row number. */
-/** A Record number's text: its column's number format, else Auto; never its unit, which the label carries. */
+/** A Record or Cards number's text in its column's format, which the core has already given the column's unit
+ *  (`$839,795.75`, `12.5 km`), else Auto. */
 export function recordNumberText(v: number, fmt: FormatAnnotation | null | undefined): string {
-  return formatNumberWithAnnotation(v, fmt && !isDateStyle(fmt.format) ? { ...fmt, unit: "none" } : { format: "auto", unit: "none" });
-}
-
-/** A Cards deck's number in its column's format, which the core has already given the column's unit ([[C114]] cardsView). */
-export function deckNumberText(v: number, fmt: FormatAnnotation | null | undefined): string {
   return formatNumberWithAnnotation(v, fmt && !isDateStyle(fmt.format) ? fmt : { format: "auto", unit: "none" });
 }
 

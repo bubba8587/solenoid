@@ -530,8 +530,23 @@ fn shown_text(col: &Column, r: usize, format: Option<&Json>) -> Option<String> {
 fn finite(v: &V) -> Option<f64> {
     match v {
         V::Num(n) | V::Date(n) if n.is_finite() => Some(*n),
+        V::Unit(_) => shown_number(v).filter(|n| n.is_finite()),
         _ => None,
     }
+}
+
+/// The unit a list's amounts share, by its display id; none where any item is a plain number or two units differ.
+fn list_unit(items: &[V]) -> Option<String> {
+    let mut shared: Option<&str> = None;
+    for v in items.iter().filter(|v| !matches!(v, V::Null)) {
+        let V::Unit(u) = v else { return None };
+        let id = u.display.as_deref()?;
+        match shared {
+            Some(s) if s != id => return None,
+            _ => shared = Some(id),
+        }
+    }
+    shared.map(str::to_string)
 }
 
 /// Each cell as shown, a blank as "".
@@ -1356,6 +1371,7 @@ fn chart(c: &mut Call) -> Answer {
             }
         }
     } else if let Cv::V(V::List(items)) = &raw {
+        value_unit = list_unit(items);
         v = list(items.iter().map(|x| finite(x).map_or(V::Null, V::Num)).collect());
         refused_names = right_axis_names(&op, &mut opts, &[]);
     } else if let Cv::V(V::Num(_)) = raw {
@@ -1460,9 +1476,23 @@ fn gauge(c: &mut Call) -> Answer {
             V::Null => literal_or(c, "max", V::Num(100.0)),
             m => m,
         };
-        json!({ "kind": "scale", "style": "bar", "value": jv(&value), "target": jv(&target), "min": 0, "max": jv(&max) })
+        // A value with a unit shows in it, and a plain Target or Max reads in it, as the KPI reads a plain Prior.
+        let ((shown, target, unit), (_, max, _)) = match (kpi_units(&value, &target), kpi_units(&value, &max)) {
+            (Ok(t), Ok(m)) => (t, m),
+            (Err(e), _) | (_, Err(e)) => return Ok(vec![("chart".into(), Cv::from(e))]),
+        };
+        let mut p = json!({ "kind": "scale", "style": "bar", "value": jv(&shown), "target": jv(&target), "min": 0, "max": jv(&max) });
+        if let Some(u) = unit {
+            p["valueUnit"] = Json::String(u);
+        }
+        p
     } else {
-        json!({ "kind": "scale", "style": "dial", "value": jv(&value), "target": null, "min": 0, "max": 1 })
+        // A dial reads a fraction of one, so a value's unit has nothing to show on it.
+        let shown = match &value {
+            V::Unit(_) => shown_number(&value).map_or(V::Null, V::Num),
+            v => v.clone(),
+        };
+        json!({ "kind": "scale", "style": "dial", "value": jv(&shown), "target": null, "min": 0, "max": 1 })
     };
     let title = title(&opts, c, "Gauge");
     c.show("chartOptions", whole(Json::Object(opts.clone())));
@@ -2098,6 +2128,11 @@ fn kpi(c: &mut Call) -> Answer {
 
 /// The KPI's value and Prior as numbers in the value's display unit, with that unit's id. A value with no unit
 /// takes a Prior's, as 5 + 2 km is 7 km.
+/// A unit value's number as its own unit reads it (`0.75 km` is 0.75, not its 750 base metres).
+fn shown_number(v: &V) -> Option<f64> {
+    super::measure::Measure::of_value(v).map(|(base, m)| m.shown(base))
+}
+
 fn kpi_units(value: &V, prev: &V) -> Result<(V, V, Option<String>), V> {
     use super::measure::{meet, Measure};
     let read = |v: &V| match v {
@@ -2403,7 +2438,10 @@ fn waterfall(c: &mut Call) -> Answer {
     }
     let names = col_strings(cols.first());
     let values = col_numbers(cols.get(1));
-    let payload = json!({ "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true });
+    let mut payload = json!({ "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true });
+    if let Some(u) = cols.get(1).and_then(|v| shared_unit(std::slice::from_ref(v))) {
+        payload["unit"] = Json::String(u);
+    }
     figure(c, "waterfall", known(&values), payload, opts, "Waterfall")
 }
 
@@ -2430,10 +2468,12 @@ fn waterfall_facet(cols: &[Column], by: &str) -> Result<(Obj, Json), V> {
             hi = hi.max(cum);
         }
         first.get_or_insert_with(|| known(&values));
-        panels.push(json!({
-            "title": key,
-            "payload": { "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true },
-        }));
+        let mut payload =
+            json!({ "kind": "waterfall", "names": strs(&names), "values": opt_nums(&values), "total": true });
+        if let Some(u) = v.as_ref().and_then(|v| shared_unit(std::slice::from_ref(v))) {
+            payload["unit"] = Json::String(u);
+        }
+        panels.push(json!({ "title": key, "payload": payload }));
     }
     let mut facet = Obj::new();
     facet.insert("kind".into(), Json::String("facet".into()));
@@ -2478,6 +2518,7 @@ fn boxplot_stats(sample: &[Option<f64>]) -> Option<Obj> {
 
 fn boxplot(c: &mut Call) -> Answer {
     let mut boxes: Vec<Json> = Vec::new();
+    let mut unit: Option<String> = None;
     let mut add = |name: &str, sample: Vec<Option<f64>>| {
         if let Some(mut s) = boxplot_stats(&sample) {
             s.insert("name".into(), Json::String(name.into()));
@@ -2486,17 +2527,24 @@ fn boxplot(c: &mut Call) -> Answer {
     };
     match first(c, "values") {
         Cv::Frame(f) => {
+            unit = shared_unit(&f.columns);
             for col in f.columns.iter().filter(|c| c.ty == FrameColType::Number) {
                 add(&col.name, col.values.iter().map(finite).collect());
             }
         }
         Cv::V(V::List(items)) => {
-            add("", items.iter().map(|v| if let V::Num(n) = v { Some(*n) } else { None }).collect())
+            // A list of amounts in one unit plots in it; a mix of units has no shared axis, so it reads as numbers.
+            unit = list_unit(&items[..]);
+            add("", items.iter().map(|v| if matches!(v, V::Num(_) | V::Unit(_)) { finite(v) } else { None }).collect())
         }
         _ => {}
     }
     let opts = read_options(c)?;
-    figure(c, "boxplot", Json::Null, json!({ "kind": "boxplot", "boxes": boxes }), opts, "Boxplot")
+    let mut payload = json!({ "kind": "boxplot", "boxes": boxes });
+    if let Some(u) = unit {
+        payload["unit"] = Json::String(u);
+    }
+    figure(c, "boxplot", Json::Null, payload, opts, "Boxplot")
 }
 
 /// The first day of the period `day` falls in: itself, its ISO week's Monday, its month's 1st or its year's 1 January.

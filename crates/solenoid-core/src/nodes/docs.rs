@@ -1023,7 +1023,7 @@ fn record_row_matches(cols: &[Column], r: usize, words: &[&str], d: crate::card_
     let mut hay = String::new();
     for col in cols {
         match record_cell(col, r) {
-            V::Num(n) => hay.push_str(&record_number_text(n, col.format.as_ref(), d)),
+            V::Num(n) => hay.push_str(&record_number_text(n, col, d)),
             V::Str(s) => hay.push_str(&s),
             V::Null => {}
             other => hay.push_str(&value_text(&other)),
@@ -1050,11 +1050,11 @@ fn record_cell(col: &Column, r: usize) -> V {
     }
 }
 
-/// A number in its column's number format, never its unit; a date format reads as General.
-fn record_number_text(n: f64, format: Option<&Json>, d: crate::card_helpers::NumberDisplay) -> String {
+/// A number in its column's format and unit (`record_format`); a date format reads as General.
+fn record_number_text(n: f64, col: &Column, d: crate::card_helpers::NumberDisplay) -> String {
     use crate::card_helpers::{format_number_with_annotation, is_date_style, Annotation};
-    let ann = match format.map(Annotation::from_json) {
-        Some(a) if !is_date_style(&a.format) => Annotation { unit: "none".into(), ..a },
+    let ann = match record_format(col).as_ref().map(Annotation::from_json) {
+        Some(a) if !is_date_style(&a.format) => a,
         _ => Annotation::auto(),
     };
     format_number_with_annotation(n, &ann, d)
@@ -1066,13 +1066,6 @@ fn column_unit_label(unit: &Json) -> String {
     match display {
         Some(d) if crate::unit_catalog::fc_unit_to_unit(&d).is_some() => d,
         _ => crate::unit_lists::format_dim(&dim),
-    }
-}
-
-fn column_label(col: &Column) -> String {
-    match &col.unit {
-        Some(u) => format!("{} ({})", col.name, column_unit_label(u)),
-        None => col.name.clone(),
     }
 }
 
@@ -1089,8 +1082,9 @@ fn format_json(col: &Column) -> Json {
 }
 
 /// A number column's format wearing the column's unit, as the Table popup writes its cells: `$1,200`, `12 km`. A
-/// column with no unit shows none, whatever its format names; a date format is left as it came.
-fn deck_format(col: &Column) -> Option<Json> {
+/// column with no unit shows none, whatever its format names; a date format is left as it came. Every Record view and
+/// the Cards deck draw a number in it, under the column's own name.
+fn record_format(col: &Column) -> Option<Json> {
     use crate::card_helpers::{is_date_style, is_fc_unit};
     let mut f = match &col.format {
         Some(Json::Object(o)) => o.clone(),
@@ -1120,12 +1114,12 @@ fn deck_format(col: &Column) -> Option<Json> {
 }
 
 /// [[C114]] cardsView: the plan reads every row up to `PROFILE_ROWS`, so the cards match the Table
-/// popup's. A column keeps its own name, and its numbers wear its unit (`deck_format`).
+/// popup's. A column keeps its own name, and its numbers wear its unit (`record_format`).
 fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberDisplay) -> Json {
     use crate::card_helpers::{
         format_number_with_annotation, is_date_style, plan_cards, Annotation, CardColumn, PROFILE_ROWS,
     };
-    let formats: Vec<Option<Json>> = cols.iter().map(deck_format).collect();
+    let formats: Vec<Option<Json>> = cols.iter().map(record_format).collect();
     let total = cols.first().map_or_default(|c| c.values.len());
     let profiled = total.min(PROFILE_ROWS);
     let raw_text = |col: &Column, r: usize| match col.values.get(r) {
@@ -1215,7 +1209,7 @@ fn record_field(
     at: &At,
     chips: &HashMap<String, HashMap<String, usize>>,
 ) -> Json {
-    let label = col.map_or_else(|| name.to_string(), column_label);
+    let label = col.map_or_else(|| name.to_string(), |c| c.name.clone());
     let shown = match (col, row) {
         (Some(c), Some(r)) => record_cell(c, r),
         _ => V::Null,
@@ -1223,8 +1217,8 @@ fn record_field(
     let mut o = serde_json::Map::new();
     o.insert("label".into(), Json::String(label));
     o.insert("value".into(), cell_json(&shown));
-    if let (V::Num(_), Some(f)) = (&shown, col.and_then(|c| c.format.as_ref())) {
-        o.insert("format".into(), f.clone());
+    if let (V::Num(_), Some(f)) = (&shown, col.and_then(record_format)) {
+        o.insert("format".into(), f);
     }
     if let V::Str(s) = &shown
         && let Some(src) = crate::card_helpers::record_image_src(s)
@@ -1409,7 +1403,7 @@ fn record(c: &mut Call, op: &str) -> Answer {
                             let mut o = serde_json::Map::new();
                             o.insert("label".into(), Json::String(String::new()));
                             o.insert("value".into(), super::frames::json_num(*n));
-                            o.insert("format".into(), format_json(by));
+                            o.insert("format".into(), record_format(by).unwrap_or_else(|| format_json(by)));
                             (format!("#{}", number_to_string(*n)), o)
                         }
                         other => {

@@ -10,7 +10,7 @@ import { heatmapLayout, heatCellAt, heatRowY, calendarLayout, calDayAt, calCellX
 import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
 import type { ChartOptions } from "../nodes/chartOptions";
 import { serialToJsDate } from "../nodes/date";
-import { compactTick, canvasFont, niceTicks, useAppFaces } from "./chartCore";
+import { compactTick, canvasFont, niceTicks, tickWithUnit, useAppFaces } from "./chartCore";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
   ProportionPayload, QuiverPayload, ContourPayload,
@@ -51,7 +51,7 @@ function themeInk(canvas: HTMLCanvasElement) {
 
 const tickFont = (fs: number, within?: unknown) => canvasFont(500, 8.5 * fs, "sans", within);
 
-function drawYAxis(ctx: Ctx, ink: ReturnType<typeof themeInk>, lo: number, hi: number, sy: (v: number) => number, x0: number, x1: number, fs: number) {
+function drawYAxis(ctx: Ctx, ink: ReturnType<typeof themeInk>, lo: number, hi: number, sy: (v: number) => number, x0: number, x1: number, fs: number, unit?: string) {
   ctx.font = tickFont(fs, ctx.canvas);
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
@@ -65,7 +65,7 @@ function drawYAxis(ctx: Ctx, ink: ReturnType<typeof themeInk>, lo: number, hi: n
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
     ctx.globalAlpha = 0.9;
     ctx.fillStyle = ink.dim;
-    ctx.fillText(compactTick(v), x0 - 3, y);
+    ctx.fillText(tickWithUnit(compactTick(v), unit), x0 - 3, y);
   }
   ctx.globalAlpha = 1;
 }
@@ -107,7 +107,7 @@ function drawWaterfall(canvas: HTMLCanvasElement, p: WaterfallPayload, W: number
   [lo, hi] = span(lo, hi);
   const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
   const sy = (v: number) => padT + ((hi - v) / (hi - lo)) * (H - padT - padB);
-  drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs);
+  drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs, p.unit);
 
   const plotW = W - padL - padR;
   const bw = plotW / bars.length;
@@ -207,7 +207,7 @@ function drawBoxplot(canvas: HTMLCanvasElement, p: BoxplotPayload, W: number, H:
   [lo, hi] = span(lo, hi);
   const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
   const sy = (v: number) => padT + ((hi - v) / (hi - lo)) * (H - padT - padB);
-  drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs);
+  drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs, p.unit);
 
   const bw = (W - padL - padR) / boxes.length;
   const boxW = Math.max(6, Math.min(36, bw * 0.55));
