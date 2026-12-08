@@ -324,12 +324,18 @@ export function InlineRefValue({ nodeId, refKey, collapsible, rich, fill, highli
       </CollapsibleFigure>
     );
   }
-  const fig = figureFor(value, refKey, !!(collapsible || rich), ann, srcNodeId, fill, query);
-  if (fig) {
-    return collapsible
-      ? <CollapsibleFigure title={fig.title} action={viewable ? <RefViewButton node={node!} refKey={refKey} cards={false} /> : undefined}>{fig.body}</CollapsibleFigure>
-      : <span className="solenoid-ref-figure">{fig.caption}{fig.body}</span>;
+  if (collapsible) {
+    const fig = figureFor(value, refKey, true, ann, srcNodeId, fill, query);
+    if (fig) return <CollapsibleFigure title={fig.title} action={viewable ? <RefViewButton node={node!} refKey={refKey} cards={false} /> : undefined}>{fig.body}</CollapsibleFigure>;
   }
+  return <RefValueView value={value} refKey={refKey} ann={ann} rich={rich} fill={fill} highlight={highlight} query={query} sourceId={srcNodeId} />;
+}
+
+/** A value drawn as an inline reference draws it, from the value and its format alone: a figure, a formula, an error
+ *  chip, or its text. A page window draws with it, holding no graph. */
+export function RefValueView({ value, refKey, ann, rich, fill, highlight, query, sourceId }: { value: unknown; refKey: string; ann?: FormatAnnotation; rich?: boolean; fill?: boolean; highlight?: boolean; query?: string; sourceId?: string }) {
+  const fig = figureFor(value, refKey, !!rich, ann, sourceId, fill, query);
+  if (fig) return <span className="solenoid-ref-figure">{fig.caption}{fig.body}</span>;
   if (isLambdaValue(value)) return <LambdaFormula value={value} view={ann?.lambdaView} />;
   if (isSolError(value)) {
     return (

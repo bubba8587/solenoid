@@ -23,6 +23,37 @@ export function pageParts(html: string): { body: string; styles: string[] } {
   return { body: body.trim(), styles };
 }
 
+/** A script a page names, in document order: its own text, a file in the data folder, or one on the web. */
+export type PageScript = { module: boolean } & ({ text: string } | { file: string } | { web: string });
+
+const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+
+/** Every script in a page's source, head and body, in the order written; a script in a page window runs from its
+ *  source, before the page's tags are filled, so `{{ x }}` in one is left as written. A `src` that climbs out of the
+ *  data folder, or names neither a `.js` file nor the web, is left out. */
+export function pageScripts(html: string, baseDir: string): PageScript[] {
+  const out: PageScript[] = [];
+  for (const [, attrs, text] of html.matchAll(SCRIPT_RE)) {
+    const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase() ?? "";
+    if (type && type !== "module" && !/javascript|ecmascript/.test(type)) continue;
+    const module = type === "module";
+    const src = /\bsrc\s*=\s*(["'])([^"']*)\1/i.exec(attrs)?.[2]?.trim();
+    if (src === undefined) { if (text.trim()) out.push({ module, text }); continue; }
+    if (/^https:\/\//i.test(src)) { out.push({ module, web: src }); continue; }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) continue;
+    const clean = src.split(/[?#]/)[0];
+    if (!/\.m?js$/i.test(clean)) continue;
+    const file = inDataFolder(clean, baseDir);
+    if (file) out.push({ module, file });
+  }
+  return out;
+}
+
+/** The page with its scripts taken out, for a page window, which runs them from `pageScripts`. */
+export function withoutScripts(html: string): string {
+  return html.replace(SCRIPT_RE, "");
+}
+
 /** Text as HTML text: a value printed into the page reads as what it says, never as markup. */
 export function escapeHtmlText(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

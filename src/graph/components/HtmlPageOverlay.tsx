@@ -13,13 +13,8 @@ import { sanitizeNoteHtml } from "../noteHtml";
 import { PAGE_SCOPE, SLOT_ATTR, dirOf, pageLink } from "../htmlPageText";
 import { openExternal } from "../fileBridge";
 import { pushNotice } from "../noticeStore";
-import { isFrameValue, isCubeValue } from "../frame";
-import { isChartValue } from "../chartValue";
-import { isMermaidValue } from "../mermaidValue";
-import { isImageValue } from "../imageValue";
-import { isSvgValue } from "../svgValue";
-import { isDocumentValue } from "../documentValue";
-import { InlineRefValue } from "./inlineRefDisplay";
+import { useRefAnnotation } from "./inlineRefDisplay";
+import { PageSlotView, isPageFigure } from "./pageSlot";
 import { FigureScope } from "./seriesColors";
 import { errorTip } from "./ErrorChip";
 import { useEscapeToClose } from "./useEscapeToClose";
@@ -87,21 +82,11 @@ function BackButton({ scroller }: { scroller: HTMLElement | null }) {
   );
 }
 
-/** A value drawn as a box rather than in the page's text. */
-export function isPageFigure(v: unknown): boolean {
-  return isChartValue(v) || isFrameValue(v) || isCubeValue(v) || isMermaidValue(v) || isImageValue(v) || isSvgValue(v) || isDocumentValue(v);
-}
-
 function Slot({ node, name, highlight }: { node: HtmlPageNode; name: string; highlight: boolean }) {
   const value = useSyncExternalStore(cableValueStore.subscribe, () => node.refValue(name));
-  if (!isPageFigure(value)) return <InlineRefValue nodeId={node.id} refKey={name} highlight={highlight} />;
-  return (
-    // A table, cube, document or Controls panel keeps its own height, up to a scroll; a chart, diagram or picture fills the box.
-    <section className={`dashboard-box sol-box sol-htmlpage__box${isFrameValue(value) || isCubeValue(value) || isDocumentValue(value) || (isChartValue(value) && value.op === "controls") ? " sol-htmlpage__box--flow" : ""}`}>
-      <div className="dashboard-box__label sol-box__label"><span className="dashboard-box__name">{name}</span></div>
-      <div className="dashboard-box__value sol-box__value sol-md"><InlineRefValue nodeId={node.id} refKey={name} rich fill /></div>
-    </section>
-  );
+  const ann = useRefAnnotation(node.id, name);
+  const sourceId = getOwningEditor(node.id)?.getConnections().find((c) => c.target === node.id && c.targetInput === name)?.source;
+  return <PageSlotView value={value} name={name} ann={ann} highlight={highlight} sourceId={sourceId} />;
 }
 
 /** The place a link to another page names, until that page is drawn. */

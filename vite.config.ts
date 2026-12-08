@@ -271,6 +271,8 @@ export default defineConfig(async () => ({
   build: {
     minify: "esbuild" as const,
     rollupOptions: {
+      // The app, and the page a desktop page window loads (src-tauri/src/page_window.rs).
+      input: { main: path.resolve("index.html"), page: path.resolve("page.html") },
       // Emit a complete third-party license file alongside the bundle, listing
       // every dependency actually shipped (React, Rete, KaTeX, …) with its
       // license text — auto-generated so it never goes stale. Build-only.

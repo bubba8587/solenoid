@@ -1,7 +1,7 @@
 // [[C68]] knapIsTheDocumentSyntax, [[dashboards-and-html-pages#HTML pages]], [[engineering#Untrusted content]]
 import { describe, it, expect, afterEach } from "vitest";
 import { HtmlPageNode } from "../../../src/graph/nodes/htmlPage";
-import { pageParts, scopeCss, slotsFor, localAssetPath, assetRefs, withAssets, starterName, pageLink, STARTER_HTML, STARTER_CSS, PAGE_SCOPE, SLOT_ATTR } from "../../../src/graph/htmlPageText";
+import { pageParts, pageScripts, withoutScripts, scopeCss, slotsFor, localAssetPath, assetRefs, withAssets, starterName, pageLink, STARTER_HTML, STARTER_CSS, PAGE_SCOPE, SLOT_ATTR } from "../../../src/graph/htmlPageText";
 import { setFsProvider, type FsProvider } from "../../../src/graph/fileBridge";
 import { settingsStore } from "../../../src/graph/settingsStore";
 import { extractInit } from "../../../src/graph/nodeInit";
@@ -248,6 +248,45 @@ describe("an HTML Page's pictures and fonts", () => {
     expect(node.render!.css).toContain('url("data:font/woff2;base64,');
     expect(node.render!.css).toContain('url("data:image/png;base64,');
     expect(node.missingAssets).toEqual(["pages/img/gone.png isn't in the data folder"]);
+    setFsProvider(null);
+    settingsStore.set("csvFolder", "");
+  });
+});
+
+describe("an HTML Page's scripts, for its window", () => {
+  it("are every script in the source, head and body, in order: text, a data-folder file, or a web address", () => {
+    const html = `<html><head><script>var a = 1;</script><script src="js/filter.js"></script></head>
+      <body><p>{{ x }}</p><script type="module">import "./m.js";</script><script src="https://cdn.test/lib.js"></script>
+      <script src="../../out.js"></script><script src="file:///etc/x.js"></script><script src="pic.png"></script>
+      <script type="application/json">{"a":1}</script><script>   </script></body></html>`;
+    expect(pageScripts(html, "pages")).toEqual([
+      { module: false, text: "var a = 1;" },
+      { module: false, file: "pages/js/filter.js" },
+      { module: true, text: 'import "./m.js";' },
+      { module: false, web: "https://cdn.test/lib.js" },
+    ]);
+    expect(withoutScripts("<p>a</p><script>x()</script><p>b</p>")).toBe("<p>a</p><p>b</p>");
+  });
+
+  it("run only when the card says so, each file read from the data folder, a missing one named", async () => {
+    const TEXT: Record<string, string> = {
+      "pages/s.html": '<body><p>{{ n }}</p><script src="s.js"></script><script src="gone.js"></script><script>go()</script></body>',
+      "pages/s.js": "function go() {}",
+    };
+    setFsProvider({
+      readTextFile: async (p: string) => { const r = p.slice("/data/".length); if (!(r in TEXT)) throw new Error("no"); return TEXT[r]; },
+      join: async (...parts: string[]) => parts.join("/"),
+    } as unknown as FsProvider);
+    settingsStore.set("csvFolder", "/data");
+    const off = new HtmlPageNode({ fileName: "pages/s.html" });
+    await off.data({ n: [1] });
+    expect(off.render!.scripts).toEqual([]);
+    expect(off.missingAssets).toEqual([]);
+    const on = new HtmlPageNode({ fileName: "pages/s.html", runScripts: true });
+    await on.data({ n: [1] });
+    expect(on.render!.scripts).toEqual([{ module: false, text: "function go() {}" }, { module: false, text: "go()" }]);
+    expect(on.missingAssets).toEqual(["pages/gone.js isn't in the data folder"]);
+    expect(extractInit(on)).toMatchObject({ runScripts: true });
     setFsProvider(null);
     settingsStore.set("csvFolder", "");
   });

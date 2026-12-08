@@ -107,3 +107,6 @@ html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { bottom: calc(12px
   html.sol-printing-page .sol-htmlpage__doc { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html.sol-printing-page .sol-box { break-inside: avoid; }
 }
+/* In a window of its own the page has no button back to clear. */
+.sol-htmlpage--window .sol-htmlpage__doc { padding-top: calc(32px + env(safe-area-inset-top)); }
+.sol-htmlpage--window { position: static; height: 100vh; }

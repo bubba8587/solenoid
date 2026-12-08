@@ -10,14 +10,22 @@ import { hasFs, readFileBytes, readFileText } from "../fileBridge";
 import { getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { connectionStore } from "../connectionStore";
 import { solError, type SolError } from "../errorValue";
-import { ASSET_TYPES, assetDataUri, assetRefs, attributeSlots, attributeSlotsAsText, dirOf, pageParts, scopeCss, slotsFor, withAssets } from "../htmlPageText";
+import { ASSET_TYPES, assetDataUri, assetRefs, attributeSlots, attributeSlotsAsText, dirOf, pageParts, pageScripts, scopeCss, slotsFor, withAssets } from "../htmlPageText";
 
 /** The page as the last compute left it: its body with a slot per bare tag (unsanitized: the overlay sanitizes it as it
  *  draws), its CSS scoped, or what kept it from rendering. */
 export interface HtmlPageRender {
   body: string;
   css: string;
+  /** The scripts a page window runs, read from the data folder; none unless the card runs them. */
+  scripts: RunnableScript[];
 }
+
+/** A page's script as a page window runs it: its text, or an address on the web the window loads it from. */
+export type RunnableScript = { module: boolean } & ({ text: string } | { web: string });
+
+/** The most one script file may weigh. */
+export const MAX_SCRIPT_BYTES = 4 * 1024 * 1024;
 
 /** The most one picture or font may weigh: it travels inline in the page. */
 export const MAX_ASSET_BYTES = 8 * 1024 * 1024;
@@ -36,6 +44,8 @@ export class HtmlPageNode extends GraphNode {
   styleFile: string;
   /** The page's variables as of the last compute, persisted so a saved cable finds its socket before the files are read. */
   sideVars: string[];
+  /** The page's own scripts run when it opens in a window of its own (desktop only, `pageWindow.ts`). */
+  runScripts: boolean;
   collapsed: boolean;
   width = 220; height = 120;
 
@@ -48,15 +58,18 @@ export class HtmlPageNode extends GraphNode {
   private _values = new Map<string, unknown>();
   private _key: string | undefined;
   private _files: { html: string; css: string } | null = null;
+  /** Each script file the page names, or why it couldn't be read: read once a Refresh. */
+  private _scriptFiles = new Map<string, string | { missing: string }>();
   /** Each local file the page drew on, inline, or why it couldn't be: read once a Refresh. */
   private _assets = new Map<string, string | { missing: string }>();
 
-  constructor(init?: { label?: string; fileName?: string; styleFile?: string; sideVars?: string[]; collapsed?: boolean }) {
+  constructor(init?: { label?: string; fileName?: string; styleFile?: string; sideVars?: string[]; runScripts?: boolean; collapsed?: boolean }) {
     super("HtmlPage");
     this.label = init?.label ?? "HTML Page";
     this.fileName = typeof init?.fileName === "string" ? init.fileName : "";
     this.styleFile = typeof init?.styleFile === "string" ? init.styleFile : "";
     this.sideVars = Array.isArray(init?.sideVars) ? init.sideVars.filter((v): v is string => typeof v === "string") : [];
+    this.runScripts = init?.runScripts === true;
     this.collapsed = init?.collapsed ?? false;
     this._refKeys = [...this.sideVars];
     for (const k of this._refKeys) this.addInput(k, trueAnyIn(k));
@@ -100,6 +113,7 @@ export class HtmlPageNode extends GraphNode {
     try {
       const [html, css] = await Promise.all([readFileText(folder, page), style ? readFileText(folder, style) : Promise.resolve("")]);
       this._assets = new Map();
+      this._scriptFiles = new Map();
       this._files = { html, css: await this.inlined(folder, css, dirOf(style)) };
       this._key = key;
       return this._files;
@@ -126,6 +140,24 @@ export class HtmlPageNode extends GraphNode {
     const inline = new Map<string, string>();
     for (const p of refs) { const a = this._assets.get(p); if (typeof a === "string") inline.set(p, a); }
     return withAssets(text, dir, inline, html);
+  }
+
+  /** The page's scripts in order, each file's text read from the data folder; one that can't be is left out. */
+  private async scripts(folder: string, html: string, dir: string): Promise<RunnableScript[]> {
+    const named = pageScripts(html, dir);
+    await Promise.all(named.flatMap((s) => ("file" in s && !this._scriptFiles.has(s.file) ? [s.file] : [])).map(async (p) => {
+      try {
+        const text = await readFileText(folder, p);
+        this._scriptFiles.set(p, text.length > MAX_SCRIPT_BYTES ? { missing: `${p} is over ${MAX_SCRIPT_BYTES / 1024 / 1024} MB` } : text);
+      } catch {
+        this._scriptFiles.set(p, { missing: `${p} isn't in the data folder` });
+      }
+    }));
+    return named.flatMap((s): RunnableScript[] => {
+      if (!("file" in s)) return [s];
+      const text = this._scriptFiles.get(s.file);
+      return typeof text === "string" ? [{ module: s.module, text }] : [];
+    });
   }
 
   async data(inputs?: Record<string, unknown[]>): Promise<Record<string, never>> {
@@ -157,8 +189,10 @@ export class HtmlPageNode extends GraphNode {
     const pageDir = dirOf(this.fileName.trim());
     const body = await this.inlined(folder, output, pageDir, true);
     const styles = await this.inlined(folder, parts.styles.join("\n"), pageDir);
-    this.missingAssets = [...this._assets.values()].flatMap((a) => (typeof a === "string" ? [] : [a.missing]));
-    this.render = { body: slotsFor(body), css: scopeCss([styles, files.css].join("\n")) };
+    const scripts = this.runScripts ? await this.scripts(folder, files.html, pageDir) : [];
+    this.missingAssets = [...this._assets.values(), ...(this.runScripts ? this._scriptFiles.values() : [])]
+      .flatMap((a) => (typeof a === "string" ? [] : [a.missing]));
+    this.render = { body: slotsFor(body), css: scopeCss([styles, files.css].join("\n")), scripts };
     return {};
   }
 }

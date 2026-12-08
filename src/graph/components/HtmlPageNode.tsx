@@ -17,6 +17,8 @@ import { getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { hasFs, listLocalFiles, readFileHead, writeNewFileIn } from "../fileBridge";
 import { STARTER_CSS, STARTER_HTML, starterName } from "../htmlPageText";
 import { processEdited } from "../process";
+import { openPageWindow, pageWindowsAvailable } from "../pageWindow";
+import { stopDragStart } from "../coarse";
 import "./ReportNode.css";
 
 function FilePick({ folder, value, kind, onPick }: { folder: string; value: string; kind: "html" | "css"; onPick: (rel: string) => void }) {
@@ -89,6 +91,7 @@ export function HtmlPageComponent({ data, emit }: NodeProps<HtmlPageNodeType>) {
       ) : (
         <>
           {data.fileName.trim() && <CardOpenButton label="Open Page" onOpen={open} />}
+          {data.fileName.trim() && pageWindowsAvailable() && <CardOpenButton label="Open in Window" onOpen={() => void openPageWindow(data.id)} />}
           {!readable ? (
             <div className="sol-conn__note">Local files are read in the desktop app. Turn on the demo vault in Settings ▸ Data to try the sample pages.</div>
           ) : !folder ? (
@@ -97,6 +100,14 @@ export function HtmlPageComponent({ data, emit }: NodeProps<HtmlPageNodeType>) {
             <>
               <div className="solenoid-node__io-row"><span className="solenoid-node__io-label">Page</span><FilePick folder={folder} value={data.fileName} kind="html" onPick={(rel) => set("fileName", rel)} /></div>
               <div className="solenoid-node__io-row"><span className="solenoid-node__io-label">Style</span><FilePick folder={folder} value={data.styleFile} kind="css" onPick={(rel) => set("styleFile", rel)} /></div>
+              {pageWindowsAvailable() && (
+                <label className="solenoid-node__io-row" onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}
+                  title="The page's own scripts run when it opens in a window of its own, kept apart from the app and your files">
+                  <span className="solenoid-node__io-label">Scripts</span>
+                  <input type="checkbox" checked={data.runScripts} onChange={(e) => { data.runScripts = e.target.checked; void processEdited(data.id); }} />
+                  <span>Run in its window</span>
+                </label>
+              )}
               {!data.fileName && hasFs() && (
                 <button type="button" className="solenoid-node__recalc-btn" disabled={making} onClick={() => void newPage()}
                   title="Write a starter page and stylesheet into the data folder's pages folder, to edit in any text editor">

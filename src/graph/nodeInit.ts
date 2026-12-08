@@ -47,6 +47,7 @@ export const INIT_FIELD_ORDER = [
   "styleFile",
   "boardLocked",
   "granularity", "startDate", "endDate",
+  "runScripts",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [

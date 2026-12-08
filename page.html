@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- [[B18]] safeToShare, [[dashboards-and-html-pages#Page windows]]: the page a desktop page window loads. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HTML Page</title>
+    <!-- The app's pushes can land before the renderer loads: they wait here (src/page/main.tsx). -->
+    <script>window.__solenoidQueue = []; window.__solenoidPush = function (p) { window.__solenoidQueue.push(p); };</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/page/main.tsx"></script>
+  </body>
+</html>

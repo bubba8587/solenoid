@@ -7,6 +7,7 @@ mod ipc;
 #[cfg(target_os = "linux")]
 mod linux_webview;
 mod net;
+mod page_window;
 mod saf;
 
 /// Needs the `tauri` crate's `devtools` feature (always on in debug, explicit for release).
@@ -67,6 +68,27 @@ pub fn run() {
     // The window frame is a desktop thing; a phone shows the app edge to edge (docs/android.md).
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_decorum::init());
+    #[cfg(desktop)]
+    let builder = builder
+        .manage(page_window::Pages::default())
+        .register_asynchronous_uri_scheme_protocol(page_window::SCHEME, page_window::serve)
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                page_window::on_destroyed(window.app_handle(), window.label());
+            }
+        });
+    let commands: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> =
+        Box::new(tauri::generate_handler![
+            open_devtools,
+            set_window_border,
+            toggle_fullscreen,
+            ipc::read_parquet,
+            ipc::net_fetch,
+            saf::saf,
+            page_window::page_window_open,
+            page_window::page_window_push,
+            page_window::page_window_close,
+        ]);
     builder
         .setup(|app| {
             #[cfg(desktop)]
@@ -75,14 +97,17 @@ pub fn run() {
             let _ = app;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            open_devtools,
-            set_window_border,
-            toggle_fullscreen,
-            ipc::read_parquet,
-            ipc::net_fetch,
-            saf::saf,
-        ])
+        // The app's own commands answer the app's window alone: a page window, local origin or not, gets none
+        // (page_window.rs).
+        .invoke_handler(move |invoke: tauri::ipc::Invoke| {
+            if invoke.message.webview_ref().label() != "main" {
+                invoke
+                    .resolver
+                    .reject("Only the Solenoid window may call the app");
+                return true;
+            }
+            commands(invoke)
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
