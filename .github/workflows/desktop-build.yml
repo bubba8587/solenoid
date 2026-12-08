@@ -5,11 +5,18 @@ on:
     # One build per release. A merge to main builds both platforms, which also keeps the Rust and apt caches warm on
     # main, the only branch a tag's run can read caches from. A version tag (e.g. v0.1.1-alpha) is the release: it
     # publishes the files main's run built for the same commit, waiting for that run if it is still going, and builds
-    # them itself only when main has no build of that commit.
+    # them itself only when main has no build of that commit. A tag with a hyphen (v1.7-preview.2) is a pre-release.
     branches: [main]
     tags:
       - "v*"
+  # Run workflow on any branch builds its head; with `preview` ticked it also publishes it as the next preview,
+  # tagging the commit v<NEXT_RELEASE>-preview.<n> (src/graph/release.ts), the way to cut one from develop.
   workflow_dispatch:
+    inputs:
+      preview:
+        description: Publish the build as the next preview release (v1.7-preview.N), tagged on this commit
+        type: boolean
+        default: false
 
 # contents: the release job creates a Release. actions: a tag's run finds and downloads main's build.
 permissions:
@@ -141,15 +148,38 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # ── Runs only on a v* tag push, with both platforms' files from main's run or this one ──────
+  # ── Runs on a v* tag push or a preview dispatch, with both platforms' files from main's run or this one ──────
   release:
     needs: [find-build, windows, linux]
     # The builds either ran here and passed, or were skipped because main's run had them.
     if: >-
-      ${{ !cancelled() && github.ref_type == 'tag' && needs.find-build.result == 'success'
-      && !contains(needs.*.result, 'failure') }}
+      ${{ !cancelled() && !contains(needs.*.result, 'failure')
+      && ((github.ref_type == 'tag' && needs.find-build.result == 'success') || inputs.preview) }}
     runs-on: ubuntu-latest
     steps:
+      # The tag, and the stable release the notes count from: a preview's notes cover everything since the last
+      # stable release, not since the previous preview.
+      - name: Name the release
+        id: name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            next=$(gh api "repos/$GH_REPO/contents/src/graph/release.ts?ref=$GITHUB_SHA" --jq .content | base64 -d \
+              | sed -nE 's/.*NEXT_RELEASE: Release = "([^"]+)".*/\1/p')
+            [ -n "$next" ] || { echo "::error::No NEXT_RELEASE in src/graph/release.ts"; exit 1; }
+            n=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$next-preview" --jq length)
+            tag="v$next-preview.$((n + 1))"
+          fi
+          prev=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq "[.[] | select(.draft or .prerelease | not)
+            | select(.tag_name | contains(\"-\") | not) | select(.tag_name != \"$tag\")][0].tag_name // empty")
+          echo "Releasing $tag; notes since ${prev:-GitHub's choice}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+
       - name: Download main's build
         if: needs.find-build.outputs.run_id != ''
         uses: actions/download-artifact@v8
@@ -164,11 +194,12 @@ jobs:
         with:
           path: built
 
-      # Versioned, user-friendly asset names (tag v0.1.1-alpha →
-      # solenoid-0.1.1-alpha-windows-x64.exe).
+      # Versioned, user-friendly asset names (tag v1.7-preview.2 → solenoid-1.7-preview.2-windows-x64.exe).
       - name: Prepare release assets
+        env:
+          TAG: ${{ steps.name.outputs.tag }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${TAG#v}"
           cp "$(find built -name 'solenoid.exe' | head -1)" "solenoid-$v-windows-x64.exe"
           cp "$(find built -name '*.deb' | head -1)" "solenoid-$v-linux-amd64.deb"
           ls -l solenoid-*
@@ -176,13 +207,18 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ steps.name.outputs.tag }}
+          # Creates the tag on a preview dispatch; a pushed tag already points here.
+          target_commitish: ${{ github.sha }}
           files: |
             solenoid-*-windows-x64.exe
             solenoid-*-linux-amd64.deb
           fail_on_unmatched_files: true
-          # Tags containing a hyphen (v0.1.1-alpha, v0.2.0-beta.1) are marked
-          # pre-release; a clean tag (v0.2.0) publishes as a full release.
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          # A tag with a hyphen (v1.7-preview.2) is a pre-release and never "latest", so the site's download link
+          # (src/graph/landing/siteNav.tsx, /releases/latest) stays on the stable build; a clean tag is both.
+          prerelease: ${{ contains(steps.name.outputs.tag, '-') }}
+          make_latest: ${{ contains(steps.name.outputs.tag, '-') && 'false' || 'true' }}
+          previous_tag: ${{ steps.name.outputs.prev }}
           # The body starts as the auto-generated changelog (commits since the last
           # tag). The author replaces it with the release notes written from
           # docs/release-notes-features.md; a release carries notes, not install steps.

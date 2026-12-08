@@ -40,6 +40,10 @@ person and the next model. The author is one person building this with models; t
   A card added or reworked on `develop` says `added`/`updated: NEXT_RELEASE` (`src/graph/release.ts`), never a number. From the dev machine the agent
   pushes the tag too (author 2026-09-22); from a cloud session the tag push fails, so merge, bump, stop, and remind the
   author to create the release on GitHub.
+- **Previews** ("cut a preview"): Actions → Build (desktop) → Run workflow on `develop` with `preview` ticked tags the
+  head `v<NEXT_RELEASE>-preview.<n>` and publishes both builds as a pre-release that never becomes "latest". Works from
+  a cloud session (`gh api -X POST repos/{owner}/{repo}/actions/workflows/desktop-build.yml/dispatches -f ref=develop
+  -f inputs[preview]=true`); no version bump.
 
 ## Verifying UI changes
 **Ask which environment this session uses** before pushing UI work:
