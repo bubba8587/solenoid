@@ -2,8 +2,8 @@
 import { describe, it, expect } from "vitest";
 import { writeTextForm, readTextForm } from "../../src/graph/textForm";
 import type { SavedGraph } from "../../src/graph/persistence";
-import { RecordNode, parseRecordLayout } from "../../src/graph/nodes/visual";
-import { recordFieldText, recordLaneText, titleIndexFor, type RecordPayload } from "../../src/graph/chartValue";
+import { CardsNode, RecordNode, parseRecordLayout } from "../../src/graph/nodes/visual";
+import { deckNumberText, recordFieldText, recordLaneText, titleIndexFor, type RecordPayload } from "../../src/graph/chartValue";
 import type { FrameValue } from "../../src/graph/frame";
 import { settingsStore } from "../../src/graph/settingsStore";
 
@@ -150,5 +150,28 @@ describe("a Chip column on a record", () => {
     const deal = (i: number) => p.cards[i].find((f) => f.label === "Deal");
     expect([deal(0)?.chip, deal(1)?.chip, deal(2)?.chip]).toEqual([0, 1, 0]);
     expect(p.cards[0].find((f) => f.label === "Note")?.chip).toBeUndefined();
+  });
+});
+
+describe("Cards with unit columns", () => {
+  it("keeps each column's own name and writes its numbers in its unit, as the Table popup does", async () => {
+    const deals: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Client", type: "string", values: ["Acme", "Birch"] },
+        { name: "Revenue", type: "number", values: [839795.75, 12000], unit: { dim: { currency: 1 }, display: "usd" } },
+        { name: "Cost", type: "number", values: [-2022.5, 950], unit: { dim: { currency: 1 }, display: "usd" }, format: { format: "decimal", decimalDigits: 2, grouping: true, unit: "none" } },
+        { name: "Distance", type: "number", values: [12.5, 3], unit: { dim: { length: 1 }, display: "km" } },
+        { name: "Qty", type: "number", values: [40, 1200] },
+      ],
+    };
+    const p = (await new CardsNode().data({ frame: [deals] })).chart.payload as RecordPayload;
+    const deck = p.deck!;
+    expect(deck.names).toEqual(["Client", "Revenue", "Cost", "Distance", "Qty"]);
+    const text = (c: number, r = 0) => deckNumberText(deck.rows[r][c] as number, deck.formats[c]);
+    expect(text(1)).toBe("$839,795.75");
+    expect(text(2)).toBe("-$2,022.50");
+    expect(text(3)).toBe("12.5 km");
+    expect(text(4, 1)).toBe("1200");
   });
 });

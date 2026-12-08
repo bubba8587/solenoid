@@ -120,6 +120,11 @@ export function recordNumberText(v: number, fmt: FormatAnnotation | null | undef
   return formatNumberWithAnnotation(v, fmt && !isDateStyle(fmt.format) ? { ...fmt, unit: "none" } : { format: "auto", unit: "none" });
 }
 
+/** A Cards deck's number in its column's format, which the core has already given the column's unit ([[C114]] cardsView). */
+export function deckNumberText(v: number, fmt: FormatAnnotation | null | undefined): string {
+  return formatNumberWithAnnotation(v, fmt && !isDateStyle(fmt.format) ? fmt : { format: "auto", unit: "none" });
+}
+
 export function recordFieldText(f: RecordField): string {
   if (f.value === null) return f.hint ?? "—";
   return typeof f.value === "number" ? recordNumberText(f.value, f.format) : f.value;

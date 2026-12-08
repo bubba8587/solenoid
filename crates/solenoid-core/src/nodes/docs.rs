@@ -1088,10 +1088,44 @@ fn format_json(col: &Column) -> Json {
     col.format.clone().unwrap_or_else(|| serde_json::json!({ "__undef": 1 }))
 }
 
+/// A number column's format wearing the column's unit, as the Table popup writes its cells: `$1,200`, `12 km`. A
+/// column with no unit shows none, whatever its format names; a date format is left as it came.
+fn deck_format(col: &Column) -> Option<Json> {
+    use crate::card_helpers::{is_date_style, is_fc_unit};
+    let mut f = match &col.format {
+        Some(Json::Object(o)) => o.clone(),
+        Some(_) => return col.format.clone(),
+        None if col.unit.is_none() || col.ty != FrameColType::Number => return None,
+        None => serde_json::Map::from_iter([("format".to_string(), Json::from("auto"))]),
+    };
+    if f.get("format").and_then(Json::as_str).is_some_and(is_date_style) {
+        return col.format.clone();
+    }
+    let unit = match &col.unit {
+        Some(u) if col.ty == FrameColType::Number => column_unit_label(u),
+        _ => {
+            f.insert("unit".into(), Json::from("none"));
+            f.remove("customUnit");
+            return Some(Json::Object(f));
+        }
+    };
+    if is_fc_unit(&unit) {
+        f.insert("unit".into(), Json::from(unit));
+        f.remove("customUnit");
+    } else {
+        f.insert("unit".into(), Json::from("custom"));
+        f.insert("customUnit".into(), Json::from(format!(" {unit}")));
+    }
+    Some(Json::Object(f))
+}
+
 /// [[C114]] cardsView: the plan reads every row up to `PROFILE_ROWS`, so the cards match the Table
-/// popup's.
+/// popup's. A column keeps its own name, and its numbers wear its unit (`deck_format`).
 fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberDisplay) -> Json {
-    use crate::card_helpers::{is_date_style, plan_cards, CardColumn, PROFILE_ROWS};
+    use crate::card_helpers::{
+        format_number_with_annotation, is_date_style, plan_cards, Annotation, CardColumn, PROFILE_ROWS,
+    };
+    let formats: Vec<Option<Json>> = cols.iter().map(deck_format).collect();
     let total = cols.first().map_or_default(|c| c.values.len());
     let profiled = total.min(PROFILE_ROWS);
     let raw_text = |col: &Column, r: usize| match col.values.get(r) {
@@ -1100,17 +1134,12 @@ fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberD
         Some(V::Bool(b)) => (if *b { "TRUE" } else { "FALSE" }).into(),
         Some(v) => value_text(v),
     };
-    let shown_text = |col: &Column, r: usize| match record_cell(col, r) {
+    let shown_text = |i: usize, col: &Column, r: usize| match record_cell(col, r) {
         V::Null => String::new(),
-        V::Num(n) => {
-            let dated =
-                col.format.as_ref().and_then(|f| f.get("format")).and_then(Json::as_str).is_some_and(is_date_style);
-            if col.format.is_some() && !dated {
-                record_number_text(n, col.format.as_ref(), d)
-            } else {
-                number_to_string(n)
-            }
-        }
+        V::Num(n) => match formats[i].as_ref().map(Annotation::from_json) {
+            Some(a) if !is_date_style(&a.format) => format_number_with_annotation(n, &a, d),
+            _ => number_to_string(n),
+        },
         v => value_text(&v),
     };
     let chip_cols: Vec<usize> = cols
@@ -1122,7 +1151,7 @@ fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberD
         })
         .map(|(i, _)| i)
         .collect();
-    let names: Vec<String> = cols.iter().map(column_label).collect();
+    let names: Vec<String> = cols.iter().map(|c| c.name.clone()).collect();
     let inputs: Vec<CardColumn> = cols
         .iter()
         .enumerate()
@@ -1130,7 +1159,7 @@ fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberD
             name: names[i].clone(),
             ty: c.ty.as_str().to_string(),
             cells: Vec::from_fn(profiled, |r| raw_text(c, r)),
-            shown: Some(Vec::from_fn(profiled, |r| shown_text(c, r))),
+            shown: Some(Vec::from_fn(profiled, |r| shown_text(i, c, r))),
             chip: chip_cols.contains(&i),
             nested: false,
             lists: false,
@@ -1139,7 +1168,7 @@ fn record_deck(cols: &[Column], drawn: &[usize], d: crate::card_helpers::NumberD
     serde_json::json!({
         "names": names,
         "types": cols.iter().map(|c| c.ty.as_str()).collect::<Vec<_>>(),
-        "formats": cols.iter().map(|c| c.format.clone().unwrap_or(Json::Null)).collect::<Vec<_>>(),
+        "formats": formats.into_iter().map(|f| f.unwrap_or(Json::Null)).collect::<Vec<_>>(),
         "chipCols": chip_cols,
         "plan": plan_cards(&inputs),
         "rows": drawn.iter().map(|&r| Json::Array(cols.iter().map(|c| cell_json(&record_cell(c, r))).collect())).collect::<Vec<_>>(),

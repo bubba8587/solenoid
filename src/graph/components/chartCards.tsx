@@ -6,7 +6,7 @@ import { appThemeStore } from "../appTheme";
 import { paletteStore, resolveColor } from "../palette";
 import { boxTintVars, namedColor } from "./boxTint";
 import type { KpiPayload, ScalePayload, RecordPayload, RecordSize } from "../chartValue";
-import { recordFieldText, recordLaneText, recordNumberText, titleIndexFor } from "../chartValue";
+import { deckNumberText, recordFieldText, recordLaneText, titleIndexFor } from "../chartValue";
 import { formatScalar } from "./format";
 import { formatNumberWithAnnotation, type FormatAnnotation } from "../formatAnnotationStore";
 import { cellUnitAnnotation } from "../unitColumn";
@@ -145,7 +145,7 @@ function RecordCards({ payload, colorBy }: { payload: RecordPayload; colorBy?: s
   const tintColumn = deck && colorBy ? deck.names.findIndex((n) => n.trim().toLowerCase() === colorBy.trim().toLowerCase()) : -1;
   const texts = useMemo(() => (deck?.rows ?? []).map((row) => row.map((v, c) => {
     if (v === null) return "";
-    return typeof v === "number" ? recordNumberText(v, deck!.formats[c]) : v;
+    return typeof v === "number" ? deckNumberText(v, deck!.formats[c]) : v;
   })), [deck]);
   const chipColors = useMemo(() => (deck
     ? cardChipColors(deck.plan, new Set(deck.chipCols), deck.rows.length, (r, c) => String(deck.rows[r]?.[c] ?? ""))
