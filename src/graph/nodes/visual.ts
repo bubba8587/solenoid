@@ -295,6 +295,7 @@ export const HISTOGRAM_MODE_META = {
 } satisfies Record<HistogramMode, { label: string; description: string }>;
 
 export class HistogramNode extends GraphNode {
+  unitAware = true;
   static inputRoles = { bins: setting(10), ybins: setting(10) };
   label: string;
   mode: HistogramMode;

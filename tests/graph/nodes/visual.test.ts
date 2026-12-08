@@ -284,6 +284,15 @@ const histogramBins = (vals: unknown[], k: number) => new HistogramNode().data({
 const counts = (vals: unknown[], k: number) => (histogramBins(vals, k) as ChartValue).values;
 
 describe("Histogram bins", () => {
+  it("labels each bin with its range, in the values' unit when they share one", () => {
+    expect((histogramBins([0, 1000, 4000], 2) as ChartValue).labels).toEqual(["0–2K", "2K–4K"]);
+    const usd = (n: number) => fromUnit(n, fcUnitToUnit("usd")!, "usd");
+    const km = (n: number) => fromUnit(n, fcUnitToUnit("km")!, "km");
+    expect((histogramBins([usd(4500), usd(839795.75)], 2) as ChartValue).labels).toEqual(["$4.5K–$422K", "$422K–$840K"]);
+    expect((histogramBins([km(1), km(3)], 2) as ChartValue).labels).toEqual(["1–2 km", "2–3 km"]);
+    expect((histogramBins([5, 5], 3) as ChartValue).labels).toEqual(["5", "", ""]);
+  });
+
   it("counts values into equal-width bins over the data's own range", () => {
     // 0..9 into 5 bins → pairs, with the max landing in the closed last bin
     expect(counts([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)).toEqual([2, 2, 2, 2, 2]);

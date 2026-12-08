@@ -2006,6 +2006,42 @@ fn histogram_bins(vals: &[V], k: &V) -> Result<Vec<f64>, V> {
 /// `counts[yBin][xBin]` and each axis' lower edges.
 type Histogram2d = (Vec<Vec<f64>>, Vec<f64>, Vec<f64>);
 
+/// A bin edge as a value axis writes it: three significant figures, with K, M, B, T above a thousand (`compactTick`).
+fn compact_edge(n: f64) -> String {
+    let r = crate::unit_value::to_precision(n, 3);
+    let (scale, suffix) =
+        [(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")].into_iter().find(|(s, _)| r.abs() >= *s).unwrap_or((1.0, ""));
+    format!("{}{suffix}", number_to_string(crate::unit_value::to_precision(r / scale, 3)))
+}
+
+/// Each bin's range under its column (`4.5K–88K`), in the values' unit when they share one: a prefix unit on both ends
+/// (`$4.5K–$88K`), any other after the range (`1–2 km`). One value in every bin labels the first bin with it.
+fn histogram_labels(vals: &[V], bins: usize, unit: Option<&str>) -> Vec<String> {
+    let nums: Vec<f64> = vals.iter().filter_map(finite).collect();
+    if nums.is_empty() {
+        return Vec::new();
+    }
+    let (label, prefix) = unit.map_or(("", false), crate::card_helpers::unit_label);
+    let end = |n: f64| {
+        let t = compact_edge(n);
+        match t.strip_prefix('-') {
+            Some(rest) if prefix => format!("-{label}{rest}"),
+            _ if prefix => format!("{label}{t}"),
+            _ => t,
+        }
+    };
+    let tail = if prefix { "" } else { label };
+    let (min, max) = extent(&nums);
+    if min == max {
+        return Vec::from_fn(bins, |i| if i == 0 { format!("{}{tail}", end(min)) } else { String::new() });
+    }
+    let (edges, _) = equal_width_bins(min, max, bins);
+    Vec::from_fn(bins, |i| {
+        let hi = edges.get(i + 1).copied().unwrap_or(max);
+        format!("{}–{}{tail}", end(edges[i]), end(hi))
+    })
+}
+
 fn histogram2d(xs: &[V], ys: &[V], kx: &V, ky: &V) -> Result<Option<Histogram2d>, V> {
     let (kx, ky) = (bin_count(kx)?, bin_count(ky)?);
     let (px, py): (Vec<f64>, Vec<f64>) = xs.iter().zip(ys).filter_map(|(x, y)| Some((finite(x)?, finite(y)?))).unzip();
@@ -2086,9 +2122,14 @@ fn histogram(c: &mut Call) -> Answer {
         }
     };
     c.show("cachedResult", list(counts.iter().map(|n| V::Num(*n)).collect()));
-    let chart = whole(json!({
+    let labels = histogram_labels(&xs, counts.len(), list_unit(&xs).as_deref());
+    let mut chart = json!({
         "__chart": true, "op": "column", "values": counts.iter().map(|n| jn(*n)).collect::<Vec<_>>(), "options": opts, "title": title,
-    }));
+    });
+    if !labels.is_empty() {
+        chart["labels"] = json!(labels);
+    }
+    let chart = whole(chart);
     c.show("cachedChart", chart.clone());
     Ok(vec![("chart".into(), chart)])
 }
