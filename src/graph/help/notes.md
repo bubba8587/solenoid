@@ -54,3 +54,11 @@ Solenoid matches Excel's function names and answers except where consistency acr
 | Obsidian vault (read folder, write notes) | Direct vault access | Demo vault only |
 | Web requests | Unrestricted | Subject to browser CORS |
 | Attached local images | Saved beside the document | Current session only (image URLs persist in both) |
+
+## File over app
+
+Your work is files you own, in open formats. Any app or agent can read them offline, without a login or API key, and without asking Solenoid.
+
+- **Documents:** each is a plain `.json` file in your Documents folder (`Documents/Solenoid` by default), with attached images in an `images/` folder beside it. Its notes, formulas, and tables read as text in any editor.
+- **Data:** **Local File** reads CSV files where they sit; **Vault Folder** and **Import Obsidian Note** read Markdown notes and their frontmatter.
+- **Results:** **Write File** writes CSV or JSON; **Write to Obsidian** writes Markdown notes and frontmatter properties.

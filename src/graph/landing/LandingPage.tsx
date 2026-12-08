@@ -148,6 +148,23 @@ export default function LandingPage() {
             </p>
           </Feature>
 
+          <section className="sol-landing__section">
+            <Reveal>
+              <h2>File over app</h2>
+              <p className="sol-landing__lede">
+                Your work stays in files you own. On desktop, each document is a plain JSON file in
+                a folder you choose, with its notes, formulas, and tables written out as text. Your
+                data stays in CSV and Markdown, and results are written back as files. Any app or
+                agent can read them offline, with no login, no API key, and no permission from us.
+              </p>
+              <p className="sol-landing__lede">
+                <a href="https://interoperable.md/" target="_blank" rel="noreferrer">
+                  Interoperability requires no permission.
+                </a>
+              </p>
+            </Reveal>
+          </section>
+
           <section className="sol-landing__section sol-landing__parity">
             <Reveal>
               <h2>Excel parity</h2>
