@@ -460,6 +460,11 @@ specs.
     a line under each tile, or crop the thumbnail to the card that matters.
   - **Obsidian page copy:** "turbocharges" reads as stock marketing; "Knap + Reports" is named without saying what Knap is.
   - **No way to follow along but Bluesky:** an RSS feed of releases or an email signup. (A changelog page is parked above.)
+- [ ] **Sign interoperable.md (author, once a couple more tools have signed):** the author opens the pull request on
+  kepano/interoperable from their own fork and commits (its CI closes any pull request with a Claude `Co-Authored-By`).
+  Add `- [Solenoid](https://solenoid-ngc.com/)` to `signers.md` after SilverBullet, upload
+  `assets/solenoid-wordmark-mono.svg` as `site/assets/solenoid.svg`, tick "Downloadable software" in the template.
+  Checked against their build on 2026-12-08; recheck `README.md` there first, the steps changed that day.
 - [ ] **Finish the landing/Obsidian scene rebuild.** Feature scenes are real canvases (Obsidian
   hero `LiveGraph`, `VaultTableScene`, `LocalFileScene`, `NoteImportScene`, `TaskNotesScene` on the
   demo API fake). Still hand-built DOM/SVG: the Presenter scene (landing) and the Obsidian page's
