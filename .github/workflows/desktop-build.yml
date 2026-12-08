@@ -46,11 +46,11 @@ jobs:
     # A cold build is about 15 minutes, a cached one 5; anything past this is a hang, not a build.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -68,7 +68,7 @@ jobs:
       # Always: upload the raw build as an artifact, so any commit's binary
       # can be grabbed from the Actions tab (kept 30 days).
       - name: Upload portable exe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: solenoid-windows-portable-${{ github.sha }}
           path: src-tauri/target/release/solenoid.exe
@@ -82,11 +82,11 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -108,7 +108,7 @@ jobs:
           time getent hosts azure.archive.ubuntu.com || echo "azure.archive.ubuntu.com still does not resolve"
 
       - name: Install Tauri's Linux prerequisites
-        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.4
         with:
           packages: libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
           version: "1"
@@ -134,7 +134,7 @@ jobs:
         run: npm run tauri build -- --bundles deb
 
       - name: Upload the .deb
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: solenoid-linux-${{ github.sha }}
           path: src-tauri/target/release/bundle/deb/*.deb
@@ -152,7 +152,7 @@ jobs:
     steps:
       - name: Download main's build
         if: needs.find-build.outputs.run_id != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: built
           run-id: ${{ needs.find-build.outputs.run_id }}
@@ -160,7 +160,7 @@ jobs:
 
       - name: Download this run's build
         if: needs.find-build.outputs.run_id == ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: built
 
@@ -174,7 +174,7 @@ jobs:
           ls -l solenoid-*
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             solenoid-*-windows-x64.exe
