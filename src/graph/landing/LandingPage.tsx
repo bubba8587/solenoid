@@ -152,10 +152,23 @@ export default function LandingPage() {
             <Reveal>
               <h2>File over app</h2>
               <p className="sol-landing__lede">
-                Your work stays in files you own. On desktop, each document is a plain JSON file in
-                a folder you choose, with its notes, formulas, and tables written out as text. Your
-                data stays in CSV and Markdown, and results are written back as files. Any app or
-                agent can read them offline, with no login, no API key, and no permission from us.
+                Solenoid envisions a future of knowledge work where information flows freely from
+                notes, to tables, to charts, all through open file formats and open protocols.
+                Obsidian and its{" "}
+                <a href="https://stephango.com/file-over-app" target="_blank" rel="noreferrer">
+                  file-over-app
+                </a>{" "}
+                philosophy directly inspired Solenoid. I wanted to make something to help people
+                break free not just of Excel, but of the rigid spreadsheet grid entirely. Tables
+                are a way of organizing data, but row-column references don&apos;t tell you
+                anything about the world.
+              </p>
+              <p className="sol-landing__lede">
+                So your work stays in files you own. On desktop, each document is a plain JSON file
+                in a folder you choose, with its notes, formulas, and tables written out as text.
+                Your data stays in CSV and Markdown, and results are written back as files. Any app
+                or agent can read them offline, with no login, no API key, and no permission from
+                us.
               </p>
               <p className="sol-landing__lede">
                 <a href="https://interoperable.md/" target="_blank" rel="noreferrer">

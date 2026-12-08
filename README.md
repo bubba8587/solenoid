@@ -45,6 +45,7 @@ The Frame Input node supports custom form layouts for entering and browsing reco
 - The Note node is a free-floating Markdown card on the canvas. Add a YAML frontmatter block at the top to expose each key as a typed output socket.
 - The Report node renders a Markdown document using Knap, Obsidian's template language. Each `{{ name }}` tag creates an input socket and embeds the wired value (a number, list, table, or chart) inline. Wire a table into the Records input to generate one page per row.
 - On the desktop app, point Solenoid at an Obsidian vault folder to import and write notes directly, read a folder of notes as one table, and pull tasks from the TaskNotes plugin. The web version includes a demo vault so you can try these nodes without a local vault.
+- Solenoid supports [interoperability](https://interoperable.md/).
 
 ![A Report's Knap template beside its rendered page, with the ledger table and the bookings chart inline](docs/assets/report.png)
 
