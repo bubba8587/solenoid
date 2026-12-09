@@ -338,6 +338,10 @@ describe("Solver", () => {
     n.stringLiterals.variable = "Funded";
     const out = n.data({ options: [options] }) as Out;
     expect(rows(out.plan)).toEqual([{ Item: "a", Gain: 2, Funded: true }, { Item: "b", Gain: -1, Funded: false }]);
+    const counted = new SolverNode({ varType: "boolean", limitList: [{ measure: "used", of: "", sign: "le", limit: 1 }] });
+    counted.stringLiterals.objective = "Gain";
+    counted.stringLiterals.variable = "Funded";
+    expect(rows((counted.data({ options: [options] }) as Out).limits)[0].Constraint).toBe("COUNTIF(Funded, TRUE)");
     const unbounded = new SolverNode({ limitList: [{ measure: "used", of: "", sign: "le", limit: 1 }] });
     unbounded.stringLiterals.objective = "Gain";
     unbounded.stringLiterals.variable = "Units";

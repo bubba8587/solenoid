@@ -46,7 +46,7 @@ export function SolverLimitsPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!editing}>
       {editing ? (
-        <ConstraintForm draft={editing.draft} columns={columns} variable={variable} wholeVar={wholeVar} adding={editing.index < 0}
+        <ConstraintForm draft={editing.draft} columns={columns} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={editing.index < 0}
           onChange={(draft) => setEditing({ ...editing, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
@@ -55,7 +55,7 @@ export function SolverLimitsPopup() {
             {list.map((l, i) => (
               <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
                 sentence={<>
-                  <span className="sol-solver__formula">{constraintText(l, variable)}</span>
+                  <span className="sol-solver__formula">{constraintText(l, variable, node.varType === "boolean")}</span>
                   <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
                 </>} />
             ))}
@@ -66,11 +66,12 @@ export function SolverLimitsPopup() {
   );
 }
 
-function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChange, onSave, onCancel }: {
+function ConstraintForm({ draft: d, columns, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
   draft: ConstraintDraft;
   columns: string[];
   variable: string;
   wholeVar: boolean;
+  boolean: boolean;
   adding: boolean;
   onChange: (d: ConstraintDraft) => void;
   onSave: (l: SolverLimit) => void;
@@ -128,7 +129,7 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
             onChange={(e) => set({ number: e.target.value })} onPointerDown={stop} />
         )}
       </RulesRow>
-      <div className="sol-solver__preview">{limit ? constraintText(limit, variable) : missing}</div>
+      <div className="sol-solver__preview">{limit ? constraintText(limit, variable, boolean) : missing}</div>
       <div className="sol-solver__form-actions">
         <button type="button" className="sol-rules__action" onClick={onCancel}>Cancel</button>
         <button type="button" className="sol-rules__done" disabled={!limit} onClick={() => limit && onSave(limit)}>{adding ? "Add" : "Save"}</button>

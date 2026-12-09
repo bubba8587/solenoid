@@ -14,6 +14,10 @@ it("writes each saved constraint as one finished line, in Excel's notation and t
     [{ measure: "share", of: "", by: "Blend", where: "Bean", is: "Brazil", sign: "le", limit: 0.5 }, "% of total of SUM(Covers) per Blend, where Bean = Brazil must be <= 50%"],
     [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") where Area = [blank] must be <> 2'],
   ];
+  // A Boolean plan is counted where TRUE: Excel's SUM and COUNTIF(">0") skip TRUE and FALSE in a range.
+  expect(constraintText({ measure: "used", of: "", sign: "le", limit: 2 }, "Funded", true)).toBe("COUNTIF(Funded, TRUE) must be <= 2");
+  expect(constraintText({ of: "", sign: "le", limit: 2 }, "Funded", true)).toBe("COUNTIF(Funded, TRUE) must be <= 2");
+  expect(constraintText({ of: "Cost", sign: "le", limit: 9 }, "Funded", true)).toBe("SUMPRODUCT(Cost, Funded) must be <= 9");
   for (const [l, text] of lines) {
     expect(constraintText(l, "Covers")).toBe(text);
     // The form reads a saved constraint back unchanged.

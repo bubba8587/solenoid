@@ -629,7 +629,7 @@ fn solver(c: &mut Call) -> Answer {
     };
 
     // The limits, each spec built into one or more rows: per group with For each, per option with Each.
-    let built = match build_limits(&f, &specs, rows, &lo, &var, whole_all, &numbers, &option_name) {
+    let built = match build_limits(&f, &specs, rows, &lo, &var, boolean, whole_all, &numbers, &option_name) {
         Ok(b) => b,
         Err(e) => return fail(c, e),
     };
@@ -638,7 +638,7 @@ fn solver(c: &mut Call) -> Answer {
     }
     let sense = if minimize { -1.0 } else { 1.0 };
 
-    // Variables: the amounts; a used switch for each option a Number used limit counts or a 0-or-at-least limit holds; with
+    // Variables: the amounts; a used switch for each option a # rows chosen limit counts or a 0-or-at-least limit holds; with
     // Balance across, the balanced total as a positive part less a negative one.
     let mut switched: Vec<usize> = (0..rows).filter(|&r| if_used[r] > 0.0).collect();
     for b in &built {
@@ -1035,8 +1035,12 @@ fn groups_of(f: &Frame, j: usize, members: &[usize]) -> Vec<(String, Vec<usize>)
 
 /// A constraint's measure as Excel writes it over the Options table: `SUMPRODUCT(Wood, Amount)`, `COUNTIF(Amount,
 /// ">0")`; the same words the constraint list shows (`solverConstraints.ts`).
-fn left_side(measure: Measured, of: &str, var: &str) -> String {
+fn left_side(measure: Measured, of: &str, var: &str, boolean: bool) -> String {
+    // Excel's SUM and COUNTIF(">0") skip TRUE and FALSE in a range: a Boolean column is counted where TRUE.
     match (measure, of.is_empty()) {
+        (Measured::Total | Measured::Used, true) | (Measured::Used, false) if boolean => {
+            format!("COUNTIF({var}, TRUE)")
+        }
         (Measured::Total, true) => format!("SUM({var})"),
         (Measured::Total, false) => format!("SUMPRODUCT({of}, {var})"),
         (Measured::Average, _) => format!("WAVG({of}, {var})"),
@@ -1071,6 +1075,7 @@ fn build_limits(
     rows: usize,
     lo: &[f64],
     var: &str,
+    boolean: bool,
     whole_all: bool,
     numbers: &dyn Fn(usize) -> Result<Vec<f64>, V>,
     option_name: &dyn Fn(usize) -> String,
@@ -1100,7 +1105,7 @@ fn build_limits(
             (numbers(j)?, Measure::of_column(&f.columns[j]))
         };
         let of_name = if s.of.is_empty() { var.to_string() } else { s.of.clone() };
-        let left = left_side(s.measure, &s.of, var);
+        let left = left_side(s.measure, &s.of, var, boolean);
         if s.measure == Measured::Average && s.of.is_empty() {
             return Err(err(ErrorCode::Value, format!("{what}: an average needs a column")));
         }

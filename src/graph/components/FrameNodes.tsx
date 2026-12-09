@@ -1478,9 +1478,9 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
             : (
               <div className="solenoid-pipeline__list nowheel">
                 {data.limitList.map((l, i) => (
-                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l, data.variableName())}>
+                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l, data.variableName(), varType === "boolean")}>
                     <span className="solenoid-pipeline__num">{i + 1}</span>
-                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l, data.variableName())}</span>
+                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l, data.variableName(), varType === "boolean")}</span>
                     <button
                       type="button"
                       className="solenoid-edit-frame__remove"

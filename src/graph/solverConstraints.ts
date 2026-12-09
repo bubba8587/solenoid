@@ -9,9 +9,9 @@ export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
   { value: "each", label: "Each row" },
   { value: "average", label: "Weighted average" },
   { value: "share", label: "% of total" },
-  { value: "used", label: "Number used" },
+  { value: "used", label: "# rows chosen" },
 ];
-/** Whether a measure has an Of column: Number used counts options, so it has none. */
+/** Whether a measure has an Of column: # rows chosen counts rows, so it has none. */
 export const measureHasOf = (m: SolverMeasure): boolean => m !== "used";
 /** An average is of a column, weighted by the variable: its Of is required. */
 export const measureNeedsOf = (m: SolverMeasure): boolean => m === "average";
@@ -31,10 +31,13 @@ export const limitFromColumnAllowed = (m: SolverMeasure, by: string | null): boo
 
 const pct = (n: number) => `${Math.round(n * 1e6) / 1e4}%`;
 
-/** The measure as Excel writes it: `SUMPRODUCT(Wood, Units)`, `Units`, `COUNTIF(Units, ">0")`. */
-function constraintLeft(l: SolverLimit, v: string): string {
+/** The measure as Excel writes it: `SUMPRODUCT(Wood, Units)`, `Units`, `COUNTIF(Units, ">0")`; a Boolean `v` is
+ *  counted where TRUE, since Excel's SUM and COUNTIF(">0") skip TRUE and FALSE in a range. */
+function constraintLeft(l: SolverLimit, v: string, boolean: boolean): string {
   const c = l.of.trim();
-  switch (l.measure ?? "total") {
+  const m = l.measure ?? "total";
+  if (boolean && (m === "used" || (m === "total" && !c))) return `COUNTIF(${v}, TRUE)`;
+  switch (m) {
     case "total": return c ? `SUMPRODUCT(${c}, ${v})` : `SUM(${v})`;
     case "each": return c ? `${c} * ${v}` : v;
     case "average": return `WAVG(${c}, ${v})`;
@@ -51,10 +54,10 @@ function constraintRule(l: SolverLimit): string {
 
 /** One constraint as one line, in the variable `v`'s name: what is measured, per For each, where Where, then what it
  *  must be: `% of total of SUM(Kg) per Blend, where Bean = Brazil must be <= 50%`. */
-export function constraintText(l: SolverLimit, v: string): string {
+export function constraintText(l: SolverLimit, v: string, boolean = false): string {
   const per = l.by?.trim() && (l.measure ?? "total") !== "each" ? ` per ${l.by.trim()}` : "";
   const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}` : "";
-  return `${constraintLeft(l, v)}${per}${where} must be ${constraintRule(l)}`;
+  return `${constraintLeft(l, v, boolean)}${per}${where} must be ${constraintRule(l)}`;
 }
 
 /** The constraint form's fields. Text fields hold what is keyed; `null` For each or Where is left out; an empty Of
