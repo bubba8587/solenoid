@@ -1445,6 +1445,9 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   const removeLimit = (i: number) => {
     data.limitList = data.limitList.filter((_, j) => j !== i);
     bump((n) => n + 1);
+    // The Limits popup, open on this card, lists them too.
+    const open = solverLimits.get();
+    if (open?.node === data) solverLimits.open({ ...open });
     notifyGraphChanged();
     void processGraph(data.id);
   };

@@ -51,7 +51,6 @@ export function SolverLimitsPopup() {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   const shape = useOptionColumns(state?.node ?? ({ id: "", cachedResult: null } as unknown as SolverNode));
   const columns = shape.map((c) => c.name);
-  const numeric = shape.filter((c) => c.type === "number").map((c) => c.name);
   if (!state) return null;
   const node = state.node;
   const list = node.limitList;
@@ -69,12 +68,11 @@ export function SolverLimitsPopup() {
     const next = { ...l, ...p };
     return (next.sign === "int" || next.sign === "semi") && !onEachAmount(next) ? { ...next, sign: "le" as const } : next;
   }));
-  // A measure that can't stand as it is opens what it needs: an average a column to average, a share the line that
-  // says which options it counts.
+  // A measure that can't stand as it is opens what it needs: a share the line that says which options it counts. An
+  // average's column is left to choose.
   const pickMeasure = (i: number, m: SolverMeasure) => {
     const l = list[i];
     const p: Partial<SolverLimit> = { measure: m };
-    if (m === "average" && !l.of) p.of = numeric[0] ?? "";
     if (m === "share" && l.where === undefined && !l.by) { p.where = ""; p.is = ""; }
     // Only Each and For each read a limit's number from a column; leaving Each for a measure without For each drops it,
     // or the column would hold the limit with neither field showing it.
@@ -82,8 +80,8 @@ export function SolverLimitsPopup() {
     patch(i, p);
   };
   const remove = (i: number) => commit(list.filter((_, j) => j !== i));
-  // A new limit totals the first number column no limit measures yet (a text column can't be totaled), else the amounts.
-  const add = () => commit([...list, { of: numeric.find((c) => !list.some((l) => l.of === c)) ?? "", sign: "le", limit: null }]);
+  // A new limit totals the amounts: no column is guessed for it.
+  const add = () => commit([...list, { of: "", sign: "le", limit: null }]);
   const close = () => solverLimits.close();
 
   return (
@@ -135,7 +133,7 @@ export function SolverLimitsPopup() {
                     <RulesWord>only where</RulesWord>
                     <RulesColumn label="Where" value={l.where ?? ""} columns={columns} blank="choose a column" onChange={(v) => patch(i, { where: v })} />
                     <RulesWord>is</RulesWord>
-                    <RulesText label="Is" value={l.is ?? ""} placeholder="value" onChange={(v) => patch(i, { is: v })} />
+                    <RulesText label="Is" value={l.is ?? ""} placeholder="[blank]" onChange={(v) => patch(i, { is: v })} />
                   </>,
                 }] : []),
               ]} />

@@ -125,6 +125,8 @@ export function RulesChoice<T extends string>({ value, options, onChange, label 
 }
 
 /** A number, committed on Enter or blur, commas allowed; blank commits none. `percent`: a fraction typed and shown as a percent. */
+/** A number, or a percent typed and shown as one. Empty, it shows `placeholder`, else nothing: a required number
+ *  ([[D96]] emptySlotShowsItsValue). */
 export function RulesNumber({ value, onChange, percent = false, placeholder, label }: {
   value: number | null;
   onChange: (n: number | null) => void;
@@ -147,7 +149,7 @@ export function RulesNumber({ value, onChange, percent = false, placeholder, lab
   );
   return (
     <input className="sol-rules__input sol-rules__input--num" aria-label={label} value={field.draft} inputMode="decimal"
-      placeholder={placeholder ?? (percent ? "percent" : "number")}
+      placeholder={placeholder}
       onChange={(e) => field.setDraft(e.target.value)} onBlur={field.onBlur} onKeyDown={field.onKeyDown} onPointerDown={stop} />
   );
 }

@@ -290,6 +290,16 @@ describe("Solver", () => {
     expect(JSON.stringify(misplacedSemi.out.best)).toMatch(/0 or at least applies only to Each option's Amount/);
   });
 
+  it("refuses a condition whose column isn't chosen yet instead of counting every option", () => {
+    const options = frame([{ Item: "a", Gain: 1, Kind: "x" }, { Item: "b", Gain: 2, Kind: "y" }]);
+    const where = solve(options, [{ of: "", where: "", is: "", sign: "le", limit: 5 }], "Gain");
+    expect(JSON.stringify(where.out.best)).toMatch(/choose the column for Only where/);
+    const bounds = solve(options, [{ of: "", sign: "le", limit: 5 }, { measure: "each", of: "", where: "", is: "", sign: "le", limit: 1 }], "Gain");
+    expect(JSON.stringify(bounds.out.best)).toMatch(/choose the column for Only where/);
+    const each = solve(options, [{ of: "", by: "", sign: "le", limit: 5 }], "Gain");
+    expect(JSON.stringify(each.out.best)).toMatch(/choose the column for For each/);
+  });
+
   it("says when no plan fits, when the goal is unbounded, and when a limit is misread", () => {
     const options = frame([{ Item: "x", Gain: 1 }]);
     const err = (o: Out) => isSolError(o.best);

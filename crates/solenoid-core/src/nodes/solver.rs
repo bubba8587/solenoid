@@ -93,6 +93,9 @@ struct LimitSpec {
     of: String,
     by: String,
     filter: String,
+    /// For each and Only where were added and their column not yet chosen: the limit can't be read.
+    by_unchosen: bool,
+    filter_unchosen: bool,
     is: V,
     rule: Rule,
     bound: f64,
@@ -121,6 +124,8 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
             of: text(e, "of"),
             by: text(e, "by"),
             filter: text(e, "where"),
+            by_unchosen: e.get("by").is_some_and(|v| v.is_string()) && text(e, "by").is_empty(),
+            filter_unchosen: e.get("where").is_some_and(|v| v.is_string()) && text(e, "where").is_empty(),
             is: match e.get("is") {
                 Some(Json::String(s)) if !s.trim().is_empty() => V::str(s.trim()),
                 Some(Json::Number(n)) => V::Num(n.as_f64().unwrap_or(f64::NAN)),
@@ -900,6 +905,9 @@ fn build_limits(
         let what = format!("Limit {}", k + 1);
         // Integer and 0-or-at-least are each option's bounds alone (`option_bounds`), never a row.
         let Rule::Cmp(sign) = s.rule else { continue };
+        if s.by_unchosen && s.measure != Measured::Each {
+            return Err(err(ErrorCode::Value, format!("{what}: choose the column for For each")));
+        }
         let column = |name: &str| {
             position(f, name).ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{name}\"")))
         };
@@ -1025,6 +1033,9 @@ fn build_limits(
 
 /// The options a limit counts, those where its column is the value it names (else all), and the words that say so.
 fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<usize>, String), V> {
+    if s.filter_unchosen {
+        return Err(err(ErrorCode::Value, format!("{what}: choose the column for Only where")));
+    }
     if s.filter.is_empty() {
         return Ok(((0..rows).collect(), String::new()));
     }
