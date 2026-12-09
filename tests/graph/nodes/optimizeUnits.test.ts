@@ -20,13 +20,13 @@ const colOf = (f: unknown, name: string) => (f as { columns: Col[] }).columns.fi
 const unitDisplay = (c: Col) => (c.unit as { display?: string } | undefined)?.display;
 
 describe("units through the optimization cards", () => {
-  it("Solver: Best in the goal's unit, a typed limit read in its Column total's", () => {
+  it("Solver: Best in the goal's unit, a keyed limit read in its column's", () => {
     const options = frame(col("Blend", ["A", "B"]), col("Profit", [6, 9], "usd"), col("Beans", [1, 1], "kg"));
     const n = new SolverNode({ limitList: [{ of: "Beans", sign: "le", limit: 100 }] });
     n.stringLiterals.objective = "Profit";
     const out = call<{ best: unknown; limits: unknown; plan: unknown }>(n, { options });
     expect(display(out.best)).toBe("usd");
-    expect(unitDisplay(colOf(out.limits, "Used"))).toBe("kg");
+    expect(unitDisplay(colOf(out.limits, "Value"))).toBe("kg");
     expect(colOf(out.plan, "Amount").values).toEqual([0, 100]);
   });
 

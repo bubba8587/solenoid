@@ -10,26 +10,35 @@ import type { Shape } from "../frameShape";
 import type { FrameShapeContext } from "./frameShapeHook";
 import type { ColumnPickerSpec } from "./columnPickerHook";
 
-/** Whether the Solver makes the goal column's total as large or as small as the limits allow. */
+/** Whether the Solver makes the goal as large or as small as the constraints allow. */
 export type SolverGoal = "max" | "min";
 export const SOLVER_GOAL_OPTIONS: { value: SolverGoal; label: string }[] = [
   { value: "max", label: "Maximize" },
   { value: "min", label: "Minimize" },
 ];
 
+/** The variable's type: any number, an integer, or a Boolean (an integer from 0 to 1, written TRUE or FALSE). */
+export type SolverVarType = "number" | "integer" | "boolean";
+export const SOLVER_VAR_TYPE_OPTIONS: { value: SolverVarType; label: string }[] = [
+  { value: "number", label: "Number" },
+  { value: "integer", label: "Integer" },
+  { value: "boolean", label: "Boolean" },
+];
+/** The variable column's name when Variable name is empty (the engine's Fallback). */
+export const SOLVER_VARIABLE = "Amount";
+
 const added = (shape: Shape, cols: { name: string; type: "number" | "logical" }[]): Shape => {
   const taken = new Set(cols.map((c) => c.name.toLowerCase()));
   return { ...shape, columns: [...shape.columns.filter((c) => !taken.has(c.name.trim().toLowerCase())), ...cols] };
 };
 
-/** What a Solver limit measures over its options: the total of a column, its average weighted by the amounts, the
- *  counted options' share of it, how many options are used, or each option's on its own. */
+/** What a Solver constraint measures: the variable's total (or a column's, weighted by it), a column's average weighted
+ *  by it, the counted options' share, how many options use it, or each option's on its own. */
 export type SolverMeasure = "total" | "average" | "share" | "used" | "each";
 
-/** A Solver limit: a measure of an Options column (blank: of the amounts), optionally only where a column is a value
- *  and once for each value of `by`, at most, at least or exactly `limit` or the group's `limitColumn`. A share's
- *  limit is a fraction. Each option's own Amount can also be held to integer (`int`), binary (`bin`), or 0
- *  or at least `limit` (`semi`); limits on each option's Amount are its bounds. */
+/** A Solver constraint: a measure of an Options column (blank: of the variable), optionally where a column is a value
+ *  and once for each value of `by`, against `limit` or the group's `limitColumn`. A share's limit is a fraction.
+ *  Constraints on each option's own variable are its bounds. */
 export interface SolverLimit {
   measure?: SolverMeasure;
   of: string;
@@ -40,19 +49,20 @@ export interface SolverLimit {
   limit: number | null;
   limitColumn?: string;
 }
-/** At most, at least, exactly; and for each option's own Amount only: integer, binary (an integer 0 to 1), and 0 or
- *  at least a number (used or not). */
-export type SolverSign = "le" | "ge" | "eq" | "int" | "bin" | "semi";
+/** `<=`, `>=`, `=`; `<`, `>` and `<>` on a whole-number measure only; and on each option's own variable only, 0 or at
+ *  least a number (`semi`). */
+export type SolverSign = "le" | "ge" | "eq" | "lt" | "gt" | "ne" | "semi";
 
 export class SolverNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    options: "One row per decision variable.",
-    objective: "Numeric column to maximize or minimize (summed as Column * Amount across all rows).",
-    goalFormula: "Optional LAMBDA evaluated per option at its chosen amount (reads option columns by name plus amount). Can also read total_amount or total_<column> for nonlinear objectives.",
-    balance: "Balances the goal across groups in this column: Minimize lowers the highest group total; Maximize raises the lowest.",
-    plan: "Input Options table with the solved Amount column added.",
-    best: "Optimal objective value found.",
-    limits: "Constraint report showing Used, Slack, and Shadow Price for each limit.",
+    options: "One row per option.",
+    variable: "The column the Solver adds to Options, one value per option. Excel: By Changing Variable Cells.",
+    objective: "The goal is SUMPRODUCT of this column and the variable.",
+    goalFormula: "A LAMBDA of each option's columns and its variable, each by name, summed over the options. It can also read total_<variable> and total_<column> for a nonlinear goal.",
+    balance: "Balances the goal across this column's groups: Minimize lowers the highest group's goal; Maximize raises the lowest.",
+    plan: "Options with the variable column added.",
+    best: "The goal's best value.",
+    limits: "Each constraint's Value, Slack and Shadow Price.",
   };
   static frameHints: Record<string, FrameHint> = {
     options: { columns: [
@@ -64,40 +74,47 @@ export class SolverNode extends GraphNode {
 
   label: string;
   goal: SolverGoal = "max";
+  varType: SolverVarType = "number";
   limitList: SolverLimit[] = [];
-  stringLiterals: Record<string, string> = { objective: "" };
+  stringLiterals: Record<string, string> = { variable: "", objective: "" };
   cachedResult: FrameValue | SolError | null = null;
   cachedBest: number | SolError | null = null;
   cachedLimits: FrameValue | SolError | null = null;
   cachedStatus: string | null = null;
   width = 260; height = 260;
 
-  constructor(init?: { label?: string; goal?: SolverGoal; limitList?: SolverLimit[] }) {
+  constructor(init?: { label?: string; goal?: SolverGoal; varType?: SolverVarType; limitList?: SolverLimit[] }) {
     super("Solver");
     this.label = init?.label ?? "Solver";
     if (init?.goal === "min") this.goal = "min";
+    if (init?.varType === "integer" || init?.varType === "boolean") this.varType = init.varType;
     if (Array.isArray(init?.limitList)) this.limitList = init.limitList.map((l) => ({ ...l }));
     this.addInput("options", frameIn("Options"));
-    this.addInput("objective", strIn("Goal"));
+    this.addInput("variable", strIn("Variable name"));
+    this.addInput("objective", strIn("Goal column"));
     this.addInput("goalFormula", lambdaIn("Goal formula"));
     this.addInput("balance", strIn("Balancing column"));
     this.addOutput("plan", frameOut("Plan"));
     this.addOutput("best", numOut("Best"));
-    this.addOutput("limits", frameOut("Limits"));
+    this.addOutput("limits", frameOut("Constraints"));
   }
 
   columnPickers(): ColumnPickerSpec[] { return [{ key: "objective", frameInput: "options" }, { key: "balance", frameInput: "options" }]; }
 
-  /** The plan is Options with Amount after; the limits table is the saved limits with Used, Slack and Shadow Price. */
+  /** The variable's column as the Plan names it: Variable name, else the Fallback. */
+  variableName(): string { return this.stringLiterals.variable?.trim() || SOLVER_VARIABLE; }
+
+  /** The plan is Options with the variable after; the constraints table is a row per constraint with its Value, Slack
+   *  and Shadow Price. */
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
     if (outKey === "plan") {
       const s = ctx.inputShape("options");
-      return s && added(s, [{ name: "Amount", type: "number" }]);
+      return s && added(s, [{ name: this.variableName(), type: this.varType === "boolean" ? "logical" : "number" }]);
     }
     if (!this.limitList.length) return null;
     return { columns: [
-      { name: "Limit", type: "string" }, { name: "Must Be", type: "string" }, { name: "Bound", type: "number" },
-      { name: "Used", type: "number" }, { name: "Slack", type: "number" }, { name: "Shadow Price", type: "number" },
+      { name: "Constraint", type: "string" }, { name: "Value", type: "number" }, { name: "Relation", type: "string" },
+      { name: "Limit", type: "number" }, { name: "Slack", type: "number" }, { name: "Shadow Price", type: "number" },
     ] };
   }
 

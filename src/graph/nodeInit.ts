@@ -43,7 +43,7 @@ export const INIT_FIELD_ORDER = [
   "scope",
   "stepStart",
   "turns",
-  "reach", "ends", "orderDir", "stuck", "goal", "direction", "orderBy", "transitionsDirection", "transitionsMatch", "transitionsOf", "transitionsUnlisted",
+  "reach", "ends", "orderDir", "stuck", "goal", "varType", "direction", "orderBy", "transitionsDirection", "transitionsMatch", "transitionsOf", "transitionsUnlisted",
   "styleFile",
   "boardLocked",
   "granularity", "startDate", "endDate",

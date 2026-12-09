@@ -1,16 +1,16 @@
 // [[B19]] spreadsheetHabits: the Solver's constraints popup (tree/specs/computation/frame-analysis-verbs.md § Solver),
-// laid out as Excel's Solver: the constraints as finished lines with Change and Delete, and Add or Change opening a
-// form like Excel's Add Constraint dialog, whose OK waits until the constraint is complete.
+// laid out as Excel's Solver: the constraints as finished lines with Edit and remove, and Add Constraint or Edit opening
+// a form like Excel's Add Constraint dialog, whose Add or Save waits until the constraint is complete.
 import { useState, useSyncExternalStore } from "react";
 import { solverLimits } from "../solverLimitsStore";
 import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
-import type { SolverLimit, SolverNode, SolverSign } from "../nodes/optimize";
+import type { SolverLimit, SolverMeasure, SolverNode, SolverSign } from "../nodes/optimize";
 import { useFeedShape } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
-  MEASURE_OPTIONS, constraintFromColumnAllowed, constraintText, draftMissing, draftOf, limitOf, newDraft,
-  measureNeedsColumn, relationOptions, relationTakesValue, type Measure, type ConstraintDraft,
+  MEASURE_OPTIONS, constraintText, draftMissing, draftOf, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
+  newDraft, relationOptions, type ConstraintDraft,
 } from "../solverConstraints";
 
 import "./SolverLimitsPopup.css";
@@ -26,6 +26,8 @@ export function SolverLimitsPopup() {
   if (!state) return null;
   const node: SolverNode = state.node;
   const list = node.limitList;
+  const variable = node.variableName();
+  const wholeVar = node.varType !== "number";
 
   function commit(next: SolverLimit[]) {
     node.limitList = next;
@@ -44,7 +46,7 @@ export function SolverLimitsPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!editing}>
       {editing ? (
-        <ConstraintForm draft={editing.draft} columns={columns} adding={editing.index < 0}
+        <ConstraintForm draft={editing.draft} columns={columns} variable={variable} wholeVar={wholeVar} adding={editing.index < 0}
           onChange={(draft) => setEditing({ ...editing, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
@@ -53,7 +55,7 @@ export function SolverLimitsPopup() {
             {list.map((l, i) => (
               <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
                 sentence={<>
-                  <span className="sol-solver__formula">{constraintText(l)}</span>
+                  <span className="sol-solver__formula">{constraintText(l, variable)}</span>
                   <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
                 </>} />
             ))}
@@ -64,9 +66,11 @@ export function SolverLimitsPopup() {
   );
 }
 
-function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel }: {
+function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChange, onSave, onCancel }: {
   draft: ConstraintDraft;
   columns: string[];
+  variable: string;
+  wholeVar: boolean;
   adding: boolean;
   onChange: (d: ConstraintDraft) => void;
   onSave: (l: SolverLimit) => void;
@@ -74,42 +78,43 @@ function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel 
 }) {
   const set = (p: Partial<ConstraintDraft>) => {
     const next = { ...d, ...p };
+    if (!measureHasOf(next.measure)) next.of = "";
     // A relation the new measure doesn't take goes back to <=.
-    if (!relationOptions(next.measure).some((o) => o.value === next.relation)) next.relation = "le";
-    // Each row has no For each: the constraint is already per row.
-    if (next.measure === "each" || next.measure === "eachcol") next.by = null;
+    if (!relationOptions(next.measure, next.of, wholeVar).some((o) => o.value === next.relation)) next.relation = "le";
+    // Each option has no For each: the constraint is already per option.
+    if (next.measure === "each") next.by = null;
     onChange(next);
   };
   const limit = limitOf(d);
   const missing = draftMissing(d);
-  const columnValue = constraintFromColumnAllowed(d.measure, d.by);
-  const perRow = d.measure === "each" || d.measure === "eachcol";
+  const columnValue = limitFromColumnAllowed(d.measure, d.by);
   return (
     <RulesSection title={adding ? "New constraint" : "Edit constraint"}>
       <RulesRow label="Measure">
-        <RulesChoice label="Measure" value={d.measure} options={MEASURE_OPTIONS} onChange={(v: Measure) => set({ measure: v })} />
-        {measureNeedsColumn(d.measure) && (
-          <RulesColumn label="Column" value={d.column} columns={columns} blank="choose a column" onChange={(v) => set({ column: v })} />
-        )}
+        <RulesChoice label="Measure" value={d.measure} options={MEASURE_OPTIONS} onChange={(v: SolverMeasure) => set({ measure: v })} />
       </RulesRow>
-      <RulesRow label="Relation">
-        <RulesChoice label="Relation" value={d.relation} options={relationOptions(d.measure)} onChange={(v: SolverSign) => set({ relation: v })} />
-      </RulesRow>
-      {relationTakesValue(d.relation) && (
-        <RulesRow label="Limit">
-          {columnValue && (
-            <RulesSeg label="Limit from" value={d.valueFrom} onChange={(v) => set({ valueFrom: v })}
-              options={[{ value: "number", label: "Number" }, { value: "column", label: "Column" }]} />
-          )}
-          {columnValue && d.valueFrom === "column" ? (
-            <RulesColumn label="Limit column" value={d.valueColumn} columns={columns} blank="choose a column" onChange={(v) => set({ valueColumn: v })} />
-          ) : (
-            <input className="sol-rules__input sol-rules__input--num" aria-label="Limit" value={d.number} inputMode="decimal"
-              onChange={(e) => set({ number: e.target.value })} onPointerDown={stop} />
-          )}
+      {measureHasOf(d.measure) && (
+        <RulesRow label="Of">
+          <RulesColumn label="Of" value={d.of} columns={columns} blank={measureNeedsOf(d.measure) ? "choose a column" : `[${variable}]`}
+            onChange={(v) => set({ of: v })} />
         </RulesRow>
       )}
-      {!perRow && (
+      <RulesRow label="Relation">
+        <RulesChoice label="Relation" value={d.relation} options={relationOptions(d.measure, d.of, wholeVar)} onChange={(v: SolverSign) => set({ relation: v })} />
+      </RulesRow>
+      <RulesRow label="Limit">
+        {columnValue && (
+          <RulesSeg label="Limit from" value={d.valueFrom} onChange={(v) => set({ valueFrom: v })}
+            options={[{ value: "number", label: "Number" }, { value: "column", label: "Column" }]} />
+        )}
+        {columnValue && d.valueFrom === "column" ? (
+          <RulesColumn label="Limit column" value={d.valueColumn} columns={columns} blank="choose a column" onChange={(v) => set({ valueColumn: v })} />
+        ) : (
+          <input className="sol-rules__input sol-rules__input--num" aria-label="Limit" value={d.number} inputMode="decimal"
+            onChange={(e) => set({ number: e.target.value })} onPointerDown={stop} />
+        )}
+      </RulesRow>
+      {d.measure !== "each" && (
         <RulesRow label="For each">
           <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
         </RulesRow>
@@ -123,7 +128,7 @@ function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel 
           </>
         )}
       </RulesRow>
-      <div className="sol-solver__preview">{limit ? constraintText(limit) : missing}</div>
+      <div className="sol-solver__preview">{limit ? constraintText(limit, variable) : missing}</div>
       <div className="sol-solver__form-actions">
         <button type="button" className="sol-rules__action" onClick={onCancel}>Cancel</button>
         <button type="button" className="sol-rules__done" disabled={!limit} onClick={() => limit && onSave(limit)}>{adding ? "Add" : "Save"}</button>

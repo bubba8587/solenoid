@@ -30,7 +30,7 @@ table("blends", "Blends (per kg)", {
   "Roaster (h)": [0.02, 0.03, 0.02, 0.025],
   Max: [600, 400, 350, 200],
 });
-// Each limit reads as a sentence in the card's Limits popup: total Brazil must be at most 500 (kg, the column's unit).
+// The variable is kilos of each blend; each constraint reads as Excel writes it: SUMPRODUCT(Brazil, Kg) <= 500.
 add("mix", "SolverNode", { label: "Roast plan", limitList: [
   { of: "Brazil", sign: "le", limit: 500 },
   { of: "Colombia", sign: "le", limit: 350 },
@@ -38,11 +38,11 @@ add("mix", "SolverNode", { label: "Roast plan", limitList: [
   { of: "Roaster", sign: "le", limit: 30 },
   { of: "", where: "Blend", is: "Espresso", sign: "ge", limit: 150 },
   { measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" },
-] }, { stringLiterals: { objective: "Profit" } });
+] }, { stringLiterals: { variable: "Kg", objective: "Profit" } });
 wire("blends.frame -> mix.options");
-keep("mix_units", "Kg per blend", "Blend, Amount");
+keep("mix_units", "Kg per blend", "Blend, Kg");
 chart("mix_chart", "Kg per blend", "column", "xlabel=Blend; ylabel=Kg");
-keep("mix_room", "Sensitivity", "Limit, Bound, Used, Slack, Shadow Price");
+keep("mix_room", "Sensitivity", "Constraint, Value, Limit, Slack, Shadow Price");
 wire("mix.plan -> mix_units.frame", "mix_units.frame -> mix_chart.values", "mix.limits -> mix_room.frame");
 
 // ── 2. A project portfolio: which projects fit the budget and the team ──
@@ -53,15 +53,13 @@ table("projects", "Projects", {
   Cost: [80, 220, 70, 60, 25, 90, 180, 100],
   Staff: [3, 5, 1, 2, 2, 4, 4, 3],
 });
-add("portfolio", "SolverNode", { label: "Portfolio", limitList: [
+add("portfolio", "SolverNode", { label: "Portfolio", varType: "boolean", limitList: [
   { of: "Cost", sign: "le", limit: 400 },
   { of: "Staff", sign: "le", limit: 12 },
   { measure: "used", of: "", where: "Area", is: "IT", sign: "le", limit: 2 },
-  { measure: "each", of: "", sign: "le", limit: 1 },
-  { measure: "each", of: "", sign: "int", limit: null },
-] }, { stringLiterals: { objective: "Value" } });
+] }, { stringLiterals: { variable: "Funded", objective: "Value" } });
 wire("projects.frame -> portfolio.options");
-keep("portfolio_pick", "Projects chosen", "Project, Area, Value, Amount");
+keep("portfolio_pick", "Projects chosen", "Project, Area, Value, Funded");
 wire("portfolio.plan -> portfolio_pick.frame");
 
 // ── 2b. An ad budget: each channel reaches fewer new people per dollar the more it gets, so the best split is uneven ──
@@ -70,9 +68,9 @@ table("channels", "Channels", {
   Reach: [40000, 65000, 30000, 22000],
   Scale: [3000, 6000, 2500, 4000],
 });
-add("ad_reach", "LambdaNode", { label: "People reached", params: "Reach, Scale, amount", expr: "Reach * (1 - EXP(-amount / Scale))" });
-add("ads", "SolverNode", { label: "Ad budget split", limitList: [{ of: "", sign: "le", limit: 12000 }] });
-keep("ads_spend", "Spend per channel", "Channel, Amount");
+add("ad_reach", "LambdaNode", { label: "People reached", params: "Reach, Scale, Spend", expr: "Reach * (1 - EXP(-Spend / Scale))" });
+add("ads", "SolverNode", { label: "Ad budget split", limitList: [{ of: "", sign: "le", limit: 12000 }] }, { stringLiterals: { variable: "Spend" } });
+keep("ads_spend", "Spend per channel", "Channel, Spend");
 chart("ads_chart", "Spend per channel", "bar", "xlabel=Dollars");
 wire("channels.frame -> ads.options", "ad_reach.result -> ads.goalFormula", "ads.plan -> ads_spend.frame", "ads_spend.frame -> ads_chart.values");
 
@@ -88,8 +86,8 @@ table("lanes", "Lanes", {
 add("ship", "SolverNode", { label: "Shipping plan", goal: "min", limitList: [
   { of: "", by: "From", sign: "le", limit: null, limitColumn: "Supply" },
   { of: "", by: "To", sign: "ge", limit: null, limitColumn: "Demand" },
-] }, { stringLiterals: { objective: "Cost" } });
-add("ship_grid", "PivotNode", { label: "Units by lane", agg: "sum" }, { stringLiterals: { rowFields: "From", colFields: "To", values: "Amount" } });
+] }, { stringLiterals: { variable: "Units", objective: "Cost" } });
+add("ship_grid", "PivotNode", { label: "Units by lane", agg: "sum" }, { stringLiterals: { rowFields: "From", colFields: "To", values: "Units" } });
 wire("lanes.frame -> ship.options", "ship.plan -> ship_grid.frame");
 
 // ── 2d. A feed blend: the cheapest tonne that's at least 18% protein and at most 6% fat, corn at most half ──
@@ -104,9 +102,9 @@ add("feed", "SolverNode", { label: "Feed blend", goal: "min", limitList: [
   { measure: "average", of: "Protein", sign: "ge", limit: 0.18 },
   { measure: "average", of: "Fat", sign: "le", limit: 0.06 },
   { measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 },
-] }, { stringLiterals: { objective: "Cost" } });
-keep("feed_kg", "Kg in a tonne", "Ingredient, Amount");
-keep("feed_check", "Blend check", "Limit, Bound, Used");
+] }, { stringLiterals: { variable: "Kg", objective: "Cost" } });
+keep("feed_kg", "Kg in a tonne", "Ingredient, Kg");
+keep("feed_check", "Blend check", "Constraint, Value, Limit");
 wire("feeds.frame -> feed.options", "feed.plan -> feed_kg.frame", "feed.limits -> feed_check.frame");
 
 // ── 2e. A paint line: changing to a darker color is quick, to a lighter one a full clean. The changeovers are

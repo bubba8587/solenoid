@@ -127,6 +127,7 @@
     ]
    },
    "stringLiterals": {
+    "variable": "Kg",
     "objective": "Profit"
    }
   },
@@ -137,7 +138,7 @@
     "label": "Kg per blend"
    },
    "stringLiterals": {
-    "columns": "Blend, Amount"
+    "columns": "Blend, Kg"
    }
   },
   {
@@ -158,7 +159,7 @@
     "label": "Sensitivity"
    },
    "stringLiterals": {
-    "columns": "Limit, Bound, Used, Slack, Shadow Price"
+    "columns": "Constraint, Value, Limit, Slack, Shadow Price"
    }
   },
   {
@@ -245,6 +246,7 @@
    "type": "SolverNode",
    "init": {
     "label": "Portfolio",
+    "varType": "boolean",
     "limitList": [
      {
       "of": "Cost",
@@ -263,22 +265,11 @@
       "is": "IT",
       "sign": "le",
       "limit": 2
-     },
-     {
-      "measure": "each",
-      "of": "",
-      "sign": "le",
-      "limit": 1
-     },
-     {
-      "measure": "each",
-      "of": "",
-      "sign": "int",
-      "limit": null
      }
     ]
    },
    "stringLiterals": {
+    "variable": "Funded",
     "objective": "Value"
    }
   },
@@ -289,7 +280,7 @@
     "label": "Projects chosen"
    },
    "stringLiterals": {
-    "columns": "Project, Area, Value, Amount"
+    "columns": "Project, Area, Value, Funded"
    }
   },
   {
@@ -336,8 +327,8 @@
    "type": "LambdaNode",
    "init": {
     "label": "People reached",
-    "params": "Reach, Scale, amount",
-    "expr": "Reach * (1 - EXP(-amount / Scale))"
+    "params": "Reach, Scale, Spend",
+    "expr": "Reach * (1 - EXP(-Spend / Scale))"
    }
   },
   {
@@ -352,6 +343,9 @@
       "limit": 12000
      }
     ]
+   },
+   "stringLiterals": {
+    "variable": "Spend"
    }
   },
   {
@@ -361,7 +355,7 @@
     "label": "Spend per channel"
    },
    "stringLiterals": {
-    "columns": "Channel, Amount"
+    "columns": "Channel, Spend"
    }
   },
   {
@@ -469,6 +463,7 @@
     ]
    },
    "stringLiterals": {
+    "variable": "Units",
     "objective": "Cost"
    }
   },
@@ -482,7 +477,7 @@
    "stringLiterals": {
     "rowFields": "From",
     "colFields": "To",
-    "values": "Amount"
+    "values": "Units"
    }
   },
   {
@@ -574,6 +569,7 @@
     ]
    },
    "stringLiterals": {
+    "variable": "Kg",
     "objective": "Cost"
    }
   },
@@ -584,7 +580,7 @@
     "label": "Kg in a tonne"
    },
    "stringLiterals": {
-    "columns": "Ingredient, Amount"
+    "columns": "Ingredient, Kg"
    }
   },
   {
@@ -594,7 +590,7 @@
     "label": "Blend check"
    },
    "stringLiterals": {
-    "columns": "Limit, Bound, Used"
+    "columns": "Constraint, Value, Limit"
    }
   },
   {

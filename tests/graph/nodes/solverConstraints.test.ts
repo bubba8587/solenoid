@@ -3,20 +3,18 @@ import { it, expect } from "vitest";
 import { constraintText, draftOf, limitOf, newDraft, draftMissing, relationOptions } from "../../../src/graph/solverConstraints";
 import type { SolverLimit } from "../../../src/graph/nodes/optimize";
 
-it("writes each saved constraint as one finished line, in Excel's notation", () => {
+it("writes each saved constraint as one finished line, in Excel's notation and the variable's name", () => {
   const lines: [SolverLimit, string][] = [
-    [{ of: "", by: "Site", sign: "eq", limit: 1 }, "SUM(Amount) = 1, for each Site"],
-    [{ of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" }, "SUMPRODUCT(Incidents per Yr, Amount) <= Capacity, for each Operator"],
-    [{ measure: "each", of: "", sign: "int", limit: null }, "Amount = integer"],
-    [{ measure: "each", of: "", sign: "bin", limit: null }, "Amount = binary"],
-    [{ measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" }, "Amount <= Max"],
-    [{ measure: "each", of: "", sign: "semi", limit: 50 }, "Amount = 0 or >= 50"],
-    [{ measure: "average", of: "Fat", sign: "le", limit: 0.06 }, "SUMPRODUCT(Fat, Amount) / SUM(Amount) <= 0.06"],
-    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "Share of SUM(Amount) <= 50%, where Ingredient = Corn"],
-    [{ measure: "used", of: "", where: "Area", is: "", sign: "le", limit: 2 }, 'COUNTIF(Amount, ">0") <= 2, where Area is blank'],
+    [{ of: "", by: "Site", sign: "eq", limit: 1 }, "SUM(Covers) = 1, for each Site"],
+    [{ of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" }, "SUMPRODUCT(Incidents per Yr, Covers) <= Capacity, for each Operator"],
+    [{ measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" }, "Covers <= Max"],
+    [{ measure: "each", of: "", sign: "semi", limit: 50 }, "Covers = 0 or >= 50"],
+    [{ measure: "average", of: "Fat", sign: "le", limit: 0.06 }, "SUMPRODUCT(Fat, Covers) / SUM(Covers) <= 0.06"],
+    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "Share of SUM(Covers) <= 50%, where Ingredient = Corn"],
+    [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") <> 2, where Area = [blank]'],
   ];
   for (const [l, text] of lines) {
-    expect(constraintText(l)).toBe(text);
+    expect(constraintText(l, "Covers")).toBe(text);
     // The form reads a saved constraint back unchanged.
     expect(limitOf(draftOf(l))).toEqual(l);
   }
@@ -25,21 +23,24 @@ it("writes each saved constraint as one finished line, in Excel's notation", () 
 it("saves nothing until every field the constraint needs is filled", () => {
   const d = newDraft();
   expect(limitOf(d)).toBe(null);
-  expect(draftMissing(d)).toBe("Type the limit");
+  expect(draftMissing(d)).toBe("No limit");
   expect(limitOf({ ...d, number: "300" })).toEqual({ of: "", sign: "le", limit: 300 });
-  const product = { ...d, measure: "sumproduct" as const, number: "300" };
-  expect(limitOf(product)).toBe(null);
-  expect(draftMissing(product)).toBe("Choose the column");
-  expect(limitOf({ ...product, column: "Wood" })).toEqual({ of: "Wood", sign: "le", limit: 300 });
-  expect(limitOf({ ...product, column: "Wood", where: "" })).toBe(null);
+  expect(limitOf({ ...d, of: "Wood", number: "300" })).toEqual({ of: "Wood", sign: "le", limit: 300 });
+  const average = { ...d, measure: "average" as const, number: "0.06" };
+  expect(draftMissing(average)).toBe("No column");
+  expect(limitOf({ ...d, of: "Wood", number: "300", where: "" })).toBe(null);
   expect(limitOf({ ...d, number: "abc" })).toBe(null);
-  // A share is typed as a percent, and needs Where or For each.
+  // A share is keyed as a percent, and needs Where or For each.
   expect(limitOf({ ...d, measure: "share", number: "30" })).toBe(null);
   expect(limitOf({ ...d, measure: "share", number: "30%", where: "Blend", is: "House" })).toEqual({ measure: "share", of: "", where: "Blend", is: "House", sign: "le", limit: 0.3 });
 });
 
-it("offers integer and binary only on each option's Amount, as Excel's int and bin hold changing cells", () => {
-  expect(relationOptions("each").map((o) => o.label)).toEqual(["<=", "=", ">=", "int", "bin", "0 or >="]);
-  expect(relationOptions("sum").map((o) => o.label)).toEqual(["<=", "=", ">="]);
-  expect(limitOf({ ...newDraft(), measure: "each", relation: "int" })).toEqual({ measure: "each", of: "", sign: "int", limit: null });
+it("offers <, > and <> only where the measure is a whole number, and 0 or >= only on each option's own variable", () => {
+  const labels = (...a: Parameters<typeof relationOptions>) => relationOptions(...a).map((o) => o.label);
+  expect(labels("total", "", false)).toEqual(["<=", "=", ">="]);
+  expect(labels("total", "", true)).toEqual(["<=", "=", ">=", "<", ">", "<>"]);
+  expect(labels("used", "", false)).toEqual(["<=", "=", ">=", "<", ">", "<>"]);
+  expect(labels("average", "Fat", true)).toEqual(["<=", "=", ">="]);
+  expect(labels("each", "", false)).toEqual(["<=", "=", ">=", "0 or >="]);
+  expect(labels("each", "Wood", false)).toEqual(["<=", "=", ">="]);
 });

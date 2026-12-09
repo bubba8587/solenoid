@@ -1,10 +1,9 @@
 //! [[A1]] visualGraphCalculator. The Solver card: a linear or whole-number program (`tree/specs/computation/frame-analysis-verbs.md`
-//! § Solver). Options holds a row per decision and the column to maximize or minimize; the card's saved limits (its
-//! `limitList`, edited in the Limits popup) each measure the options (a total, a weighted average, a share, how many
-//! are used, or each option on its own), optionally only where a column is a value, once or for each group of a
-//! column, at most, at least or exactly a number. Each option's own Amount limits are its bounds: at most, at least,
-//! exactly, integer, or 0 or at least a number; no Options column is read by its name alone. The engine is
-//! `crate::lp`.
+//! § Solver). Options holds a row per option and the column to maximize or minimize; the Solver adds the variable
+//! column (its Variable name, a Number, Integer or Boolean per option). The card's constraints (its `limitList`) each
+//! measure the variable (a total, a weighted average, a share, how many options use it, or each option on its own),
+//! optionally where a column is a value, once or for each group of a column, against a limit. Constraints on each
+//! option's own variable are its bounds; no Options column is read by its name alone. The engine is `crate::lp`.
 
 use super::frames::{frame_in, frame_v, num_column, str_input, trimmed};
 use super::matrix::wired_lambda;
@@ -36,7 +35,8 @@ const MAX_LIMITS: usize = 2000;
 const MAX_CELLS: usize = 25_000_000;
 /// Assignment's grid, and Pareto's options, at most this many a side.
 const MAX_SIZE: usize = 1500;
-const PLAN_ADDED: [&str; 1] = ["Amount"];
+/// The variable column's name when Variable name is empty.
+const VARIABLE: &str = "Amount";
 
 fn num(v: Option<&V>) -> Option<f64> {
     match v {
@@ -78,15 +78,34 @@ enum Measured {
     Each,
 }
 
-/// What a limit holds its measure to: at most, at least or exactly its bound; or, for each option's Amount only,
-/// integer, or 0 or at least its bound.
+/// The relation a constraint holds its measure to its limit by. `<`, `>` and `≠` hold exactly only a whole-number
+/// measure (`<` 5 is `<=` 4); 0 or at least is each option's own variable alone.
 #[derive(Clone, Copy, PartialEq)]
 enum Rule {
     Cmp(Sign),
-    Whole,
-    /// An integer from 0 to 1.
-    Binary,
+    Less,
+    Greater,
+    NotEqual,
     ZeroOrAtLeast,
+    Unknown,
+}
+
+impl Rule {
+    fn text(self) -> &'static str {
+        match self {
+            Rule::Cmp(Sign::Le) => "<=",
+            Rule::Cmp(Sign::Ge) => ">=",
+            Rule::Cmp(Sign::Eq) => "=",
+            Rule::Less => "<",
+            Rule::Greater => ">",
+            Rule::NotEqual => "<>",
+            Rule::ZeroOrAtLeast => "0 or >=",
+            Rule::Unknown => "?",
+        }
+    }
+    fn strict(self) -> bool {
+        matches!(self, Rule::Less | Rule::Greater | Rule::NotEqual)
+    }
 }
 
 /// A saved limit: `{ measure, of, by, where, is, sign, limit, limitColumn }`.
@@ -105,7 +124,7 @@ struct LimitSpec {
 }
 
 impl LimitSpec {
-    /// Each option's own Amount: the limit is a bound on each option it counts, not a row of the program.
+    /// Each option's own variable: the constraint is a bound on each option it counts, not a row of the program.
     fn on_amount(&self) -> bool {
         self.measure == Measured::Each && self.of.is_empty()
     }
@@ -134,12 +153,14 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 _ => V::Null,
             },
             rule: match e.get("sign").and_then(Json::as_str) {
+                None | Some("le") => Rule::Cmp(Sign::Le),
                 Some("ge") => Rule::Cmp(Sign::Ge),
                 Some("eq") => Rule::Cmp(Sign::Eq),
-                Some("int") => Rule::Whole,
-                Some("bin") => Rule::Binary,
+                Some("lt") => Rule::Less,
+                Some("gt") => Rule::Greater,
+                Some("ne") => Rule::NotEqual,
                 Some("semi") => Rule::ZeroOrAtLeast,
-                _ => Rule::Cmp(Sign::Le),
+                Some(_) => Rule::Unknown,
             },
             bound: match e.get("limit") {
                 Some(Json::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
@@ -166,11 +187,14 @@ enum Report {
     Bound(usize),
 }
 
-/// One limit of the program, as the Limits output lists it.
+/// One constraint of the program, as the Constraints output lists it: `sign` and `bound` as the program holds it
+/// (`<` 5 held as `<=` 4), `rule` and `limit` as the constraint says it.
 struct Built {
     label: String,
     sign: Sign,
     bound: f64,
+    rule: Rule,
+    limit: f64,
     report: Report,
     unit: Measure,
     /// The row's dual is the goal's change for one more of `bound` (a Total or Each limit); not for a ratio or a count.
@@ -209,6 +233,7 @@ fn curved(
     n_opt: usize,
     value: &dyn Fn(usize, f64) -> Result<f64, V>,
     sense: f64,
+    unbounded: &dyn Fn(usize, &str) -> V,
 ) -> Result<Curved, V> {
     let n = program.c.len();
     // Each option's range: its bounds, or to the most the limits let it reach.
@@ -224,16 +249,8 @@ fn curved(
             Program { c, rows: program.rows.clone(), lo: lo.clone(), hi: program.hi.clone(), whole: vec![false; n] };
         hi[i] = match solve(&reach) {
             Outcome::Best { x, .. } => x[i],
-            Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every limit")),
-            Outcome::Unbounded => {
-                return Err(err(
-                    ErrorCode::Solve,
-                    format!(
-                        "Nothing limits option row {}: give it a limit, such as Each option's Amount at most a number, so the formula has a range",
-                        i + 1
-                    ),
-                ))
-            }
+            Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
+            Outcome::Unbounded => return Err(unbounded(i, "so the formula has a range")),
         };
     }
     for i in 0..n {
@@ -343,7 +360,7 @@ fn curved(
         if tableau.saturating_mul(width + 2 * tableau) > MAX_CELLS {
             return Err(err(
                 ErrorCode::Domain,
-                "Too large for the Solver with a goal formula: fewer options or limits",
+                "Too large for the Solver with a goal formula: fewer options or constraints",
             ));
         }
         match solve_scaled(&Program { c, rows, lo: vlo, hi: vhi, whole }, Some(&vscale)) {
@@ -358,8 +375,10 @@ fn curved(
                 }
                 last = Some(Curved { x: x[..n].to_vec(), duals: duals.map(|d| d[..limits].to_vec()), stopped, bumpy });
             }
-            Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every limit")),
-            Outcome::Unbounded => return Err(err(ErrorCode::Solve, "The goal grows without end: a limit is missing")),
+            Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
+            Outcome::Unbounded => {
+                return Err(err(ErrorCode::Solve, "The goal grows without end: a constraint is missing"))
+            }
         }
     }
     Ok(last.expect("one round"))
@@ -382,6 +401,7 @@ fn search(
     n_opt: usize,
     goal: &dyn Fn(&[f64]) -> Result<f64, V>,
     sense: f64,
+    unbounded: &dyn Fn(usize, &str) -> V,
 ) -> Result<(Vec<f64>, f64, usize, bool), V> {
     let n = program.c.len();
     // Each option's range, for the box's size: its bounds, or to the most the limits let it reach.
@@ -394,16 +414,8 @@ fn search(
             c[i] = 1.0;
             match solve(&Program { c, whole: vec![false; n], ..program.clone() }) {
                 Outcome::Best { x, .. } => x[i],
-                Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every limit")),
-                Outcome::Unbounded if i < n_opt => {
-                    return Err(err(
-                        ErrorCode::Solve,
-                        format!(
-                            "Nothing limits option row {}: give it a limit, such as Each option's Amount at most a number, so the search has a range",
-                            i + 1
-                        ),
-                    ))
-                }
+                Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
+                Outcome::Unbounded if i < n_opt => return Err(unbounded(i, "so the search has a range")),
                 Outcome::Unbounded => program.lo[i] + 1.0,
             }
         };
@@ -425,7 +437,7 @@ fn search(
         }
     }
     if starts.is_empty() {
-        return Err(err(ErrorCode::Solve, "No plan meets every limit"));
+        return Err(err(ErrorCode::Solve, "No plan meets every constraint"));
     }
     let ran = starts.len();
     let mut best: Option<(Vec<f64>, f64)> = None;
@@ -496,10 +508,19 @@ fn solver(c: &mut Call) -> Answer {
         Ok(g) => g,
         Err(e) => return fail(c, e),
     };
-    let balance = match trimmed(&str_input(c, "balance", ""), "The balance column") {
+    let balance = match trimmed(&str_input(c, "balance", ""), "The balancing column") {
         Ok(g) => g,
         Err(e) => return fail(c, e),
     };
+    let var = match trimmed(&str_input(c, "variable", ""), "The variable name") {
+        Ok(v) if v.is_empty() => VARIABLE.to_string(),
+        Ok(v) => v,
+        Err(e) => return fail(c, e),
+    };
+    // Integer and Boolean variables are whole numbers; a Boolean one from 0 to 1, written TRUE or FALSE.
+    let var_type = c.field_str("varType", "number");
+    let boolean = var_type == "boolean";
+    let whole_all = boolean || var_type == "integer";
     let minimize = c.field_str("goal", "max") == "min";
     let rows = f.columns.iter().map(|c| c.values.len()).max().unwrap_or(0);
     if rows > MAX_OPTIONS {
@@ -526,12 +547,12 @@ fn solver(c: &mut Call) -> Answer {
         Some(v) => value_text(v),
         None => format!("option row {}", r + 1),
     };
-    // The goal's formula, run per option over its columns by name and its `amount`.
-    // With the plan's totals, `total_amount` and `total_<column>` (Σ column × amount), it can price an option by the
-    // whole plan, which the nonlinear search handles.
+    // The goal's formula, run per option over its columns and its variable, each by name. With the plan's totals,
+    // `total_<variable>` and `total_<column>` (Σ column × variable), it can price an option by the whole plan, which
+    // the nonlinear search handles.
     let mut vars: Vec<String> = f.columns.iter().map(|c| c.name.clone()).collect();
-    vars.push("amount".into());
-    vars.push("total_amount".into());
+    vars.push(var.clone());
+    vars.push(format!("total_{var}"));
     vars.extend(f.columns.iter().map(|c| format!("total_{}", c.name)));
     let var_refs: Vec<&str> = vars.iter().map(String::as_str).collect();
     let formula = match wired_lambda(c, "goalFormula", &var_refs) {
@@ -545,7 +566,7 @@ fn solver(c: &mut Call) -> Answer {
     let mut obj = vec![if formula.is_some() { 0.0 } else { 1.0 }; rows];
     let mut goal_m = Measure::none();
     if !goal.is_empty() {
-        let g = match named(&goal, "The goal") {
+        let g = match named(&goal, "The goal column") {
             Ok(g) => g,
             Err(e) => return fail(c, e),
         };
@@ -555,18 +576,34 @@ fn solver(c: &mut Call) -> Answer {
             Err(e) => return fail(c, e),
         };
     }
-    let (lo, hi, whole, if_used) = match option_bounds(&f, &specs, rows, &option_name) {
-        Ok(b) => b,
+    let (lo, hi, whole, if_used) = match option_bounds(&f, &specs, rows, &var, whole_all, &option_name) {
+        Ok((mut lo, mut hi, mut whole, if_used)) => {
+            if whole_all {
+                whole.iter_mut().for_each(|w| *w = true);
+            }
+            if boolean {
+                lo.iter_mut().for_each(|l| *l = l.max(0.0));
+                hi.iter_mut().for_each(|h| *h = h.min(1.0));
+            }
+            (lo, hi, whole, if_used)
+        }
         Err(e) => return fail(c, e),
+    };
+    // Nothing bounds an option's variable: the message names what to add.
+    let unbounded = |r: usize, why: &str| {
+        err(
+            ErrorCode::Solve,
+            format!("Nothing bounds {var} for {}: add a constraint such as {var} <= 1, {why}", option_name(r)),
+        )
     };
 
     // The limits, each spec built into one or more rows: per group with For each, per option with Each.
-    let built = match build_limits(&f, &specs, rows, &lo, &numbers, &option_name) {
+    let built = match build_limits(&f, &specs, rows, &lo, &var, whole_all, &numbers, &option_name) {
         Ok(b) => b,
         Err(e) => return fail(c, e),
     };
     if built.len() > MAX_LIMITS {
-        return fail(c, err(ErrorCode::Domain, format!("The Solver takes at most {MAX_LIMITS} limits")));
+        return fail(c, err(ErrorCode::Domain, format!("The Solver takes at most {MAX_LIMITS} constraints")));
     }
     let sense = if minimize { -1.0 } else { 1.0 };
 
@@ -586,7 +623,7 @@ fn solver(c: &mut Call) -> Answer {
             c,
             err(
                 ErrorCode::Value,
-                format!("{} can go below 0, but Number used and 0-or-at-least count amounts from 0", option_name(r)),
+                format!("{var} for {} can go below 0, and COUNTIF and 0 or >= count it from 0", option_name(r)),
             ),
         );
     }
@@ -600,7 +637,7 @@ fn solver(c: &mut Call) -> Answer {
     let linear_rows: Vec<(Vec<f64>, Sign, f64)> = built
         .iter()
         .filter_map(|b| match &b.report {
-            Report::Linear(a) => Some((a.clone(), b.sign, b.bound)),
+            Report::Linear(a) if b.rule != Rule::NotEqual => Some((a.clone(), b.sign, b.bound)),
             _ => None,
         })
         .collect();
@@ -616,30 +653,73 @@ fn solver(c: &mut Call) -> Answer {
         let p = Program { c: cr, rows: linear_rows.clone(), lo: lo.clone(), hi: hi.clone(), whole: vec![false; rows] };
         match solve(&p) {
             Outcome::Best { x, .. } => reach.push(x[r]),
-            Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every limit")),
-            Outcome::Unbounded => {
-                return fail(
-                    c,
-                    err(
-                        ErrorCode::Solve,
-                        format!(
-                            "Nothing limits {}: give it a limit, such as Each option's Amount at most a number, so it can count as used or not",
-                            option_name(r)
-                        ),
-                    ),
-                )
-            }
+            Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every constraint")),
+            Outcome::Unbounded => return fail(c, unbounded(r, "so it can count as used or not")),
         }
     }
     let balance_groups = if balance.is_empty() {
         Vec::new()
     } else {
-        match named(&balance, "Balance across") {
+        match named(&balance, "The balancing column") {
             Ok(j) => groups_of(&f, j, &(0..rows).collect::<Vec<_>>()),
             Err(e) => return fail(c, e),
         }
     };
-    let width = rows + switched.len() + if balance_groups.is_empty() { 0 } else { 2 };
+    // `<>` on a whole-number measure: either at most one under its limit or at least one over, a switch choosing which,
+    // each side held loose by the measure's range. A limit that isn't a whole number never equals it: no row.
+    let not_equal: Vec<usize> =
+        (0..built.len()).filter(|&i| built[i].rule == Rule::NotEqual && built[i].bound.fract() == 0.0).collect();
+    let mut ne_range = Vec::with_capacity(not_equal.len());
+    for &i in &not_equal {
+        let (mut low, mut high) = (0.0, 0.0);
+        match &built[i].report {
+            Report::Linear(a) => {
+                for (r, &ar) in a.iter().enumerate() {
+                    if ar == 0.0 {
+                        continue;
+                    }
+                    let (p, q) = if ar > 0.0 { (lo[r], hi[r]) } else { (hi[r], lo[r]) };
+                    low += ar * p;
+                    high += ar * q;
+                }
+            }
+            Report::Count(m) => high = m.len() as f64,
+            _ => {}
+        }
+        // Past the variable's own bounds, the measure's range under the other constraints.
+        if let (Report::Linear(a), false) = (&built[i].report, low.is_finite() && high.is_finite()) {
+            let reach = |dir: f64| {
+                let p = Program {
+                    c: a.iter().map(|v| v * dir).collect(),
+                    rows: linear_rows.clone(),
+                    lo: lo.clone(),
+                    hi: hi.clone(),
+                    whole: vec![false; rows],
+                };
+                match solve(&p) {
+                    Outcome::Best { total, .. } => total * dir,
+                    _ => dir * f64::INFINITY,
+                }
+            };
+            low = reach(-1.0);
+            high = reach(1.0);
+        }
+        if !low.is_finite() || !high.is_finite() {
+            return fail(
+                c,
+                err(
+                    ErrorCode::Solve,
+                    format!(
+                        "{}: <> needs {var} bounded, such as {var} <= 1, so it can be held either side",
+                        built[i].label
+                    ),
+                ),
+            );
+        }
+        ne_range.push((low, high));
+    }
+    let ne_base = rows + switched.len();
+    let width = ne_base + not_equal.len() + if balance_groups.is_empty() { 0 } else { 2 };
     let pad = |a: &[f64]| {
         let mut r = a.to_vec();
         r.resize(width, 0.0);
@@ -650,7 +730,10 @@ fn solver(c: &mut Call) -> Answer {
     // Each built limit's row of the program, for its dual; a bound has none.
     let mut row_of: Vec<Option<usize>> = Vec::with_capacity(built.len());
     for b in &built {
-        row_of.push((!matches!(b.report, Report::Bound(_))).then_some(prog_rows.len()));
+        row_of.push((!matches!(b.report, Report::Bound(_)) && b.rule != Rule::NotEqual).then_some(prog_rows.len()));
+        if b.rule == Rule::NotEqual {
+            continue;
+        }
         match &b.report {
             Report::Bound(_) => {}
             Report::Linear(a) => prog_rows.push((pad(a), b.sign, b.bound)),
@@ -687,14 +770,35 @@ fn solver(c: &mut Call) -> Answer {
         a[z] = -least;
         prog_rows.push((a, Sign::Ge, 0.0));
     }
+    for (k, &i) in not_equal.iter().enumerate() {
+        let b = &built[i];
+        let z = ne_base + k;
+        let (low, high) = ne_range[k];
+        let mut a = vec![0.0; width];
+        match &b.report {
+            Report::Linear(coef) => a[..rows].copy_from_slice(coef),
+            Report::Count(m) => m.iter().for_each(|&r| a[switch_of(r)] = 1.0),
+            _ => {}
+        }
+        // Switch off: at most one under; on: at least one over.
+        let (under, over) = (b.bound - 1.0, b.bound + 1.0);
+        let mut up = a.clone();
+        up[z] = -(high - under).max(0.0);
+        prog_rows.push((up, Sign::Le, under));
+        let loose = (over - low).max(0.0);
+        let mut down = a;
+        down[z] = -loose;
+        prog_rows.push((down, Sign::Ge, over - loose));
+    }
     let mut cvec: Vec<f64> = obj.iter().map(|v| v * sense).collect();
     cvec.resize(width, 0.0);
     let mut plo = lo.clone();
     let mut phi = hi.clone();
     let mut pwhole = whole.clone();
-    plo.extend(switched.iter().map(|_| 0.0));
-    phi.extend(switched.iter().map(|_| 1.0));
-    pwhole.extend(switched.iter().map(|_| true));
+    let switches = switched.len() + not_equal.len();
+    plo.extend((0..switches).map(|_| 0.0));
+    phi.extend((0..switches).map(|_| 1.0));
+    pwhole.extend((0..switches).map(|_| true));
     if !balance_groups.is_empty() {
         // Minimizing, every group's total stays under t and t is made small; maximizing, over it and t made large.
         let (tp, tm) = (width - 2, width - 1);
@@ -719,7 +823,7 @@ fn solver(c: &mut Call) -> Answer {
     if tableau_rows.saturating_mul(width + 2 * tableau_rows) > MAX_CELLS {
         return fail(
             c,
-            err(ErrorCode::Domain, "Too large for the Solver: fewer options, fewer limits, or fewer upper bounds"),
+            err(ErrorCode::Domain, "Too large for the Solver: fewer options, fewer constraints, or fewer upper bounds"),
         );
     }
     // Each switch is whole only when what it lets through is negligible, its reach being its scale.
@@ -733,9 +837,9 @@ fn solver(c: &mut Call) -> Answer {
     let (x, total, duals, stopped) = match &formula {
         None => match solve_scaled(&program, Some(&scale)) {
             Outcome::Best { x, total, duals, stopped } => (x, total * sense, duals, stopped),
-            Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every limit")),
+            Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every constraint")),
             Outcome::Unbounded => {
-                return fail(c, err(ErrorCode::Solve, "The goal grows without end: a limit is missing"))
+                return fail(c, err(ErrorCode::Solve, "The goal grows without end: a constraint is missing"))
             }
         },
         Some(body) => {
@@ -769,7 +873,7 @@ fn solver(c: &mut Call) -> Answer {
                     }
                     Ok(g)
                 };
-                match search(&program, &scale, rows, &whole_goal, sense) {
+                match search(&program, &scale, rows, &whole_goal, sense, &unbounded) {
                     Ok((x, total, starts, stopped)) => {
                         searched = Some(starts);
                         (x, total, None, stopped)
@@ -779,7 +883,7 @@ fn solver(c: &mut Call) -> Answer {
             } else {
                 let zero = vec![0.0; ncols + 1];
                 let value = |i: usize, t: f64| at(i, t, &zero);
-                match curved(&program, &scale, rows, &value, sense) {
+                match curved(&program, &scale, rows, &value, sense, &unbounded) {
                     Ok(Curved { x, duals, stopped, bumpy }) => {
                         sampled = bumpy;
                         let mut total: f64 = obj.iter().zip(&x).map(|(o, v)| o * v).sum();
@@ -803,8 +907,19 @@ fn solver(c: &mut Call) -> Answer {
         columns: fr.columns.iter().filter(|c| !added.iter().any(|a| key(a) == key(&c.name))).cloned().collect(),
         ..Frame::default()
     };
-    let mut plan_cols = taken(&base(&f, &PLAN_ADDED), &(0..rows).collect::<Vec<_>>());
-    plan_cols.push(num_column("Amount", amounts.iter().map(|&v| V::Num(clean(v))).collect()));
+    let mut plan_cols = taken(&base(&f, &[var.as_str()]), &(0..rows).collect::<Vec<_>>());
+    plan_cols.push(if boolean {
+        Column {
+            name: var.clone(),
+            ty: FrameColType::Logical,
+            values: amounts.iter().map(|&v| V::Bool(v > 0.5)).collect(),
+            unit: None,
+            format: None,
+            raw: None,
+        }
+    } else {
+        num_column(&var, amounts.iter().map(|&v| V::Num(clean(v))).collect())
+    });
     let limits = if built.is_empty() {
         Cv::NULL
     } else {
@@ -820,7 +935,7 @@ fn solver(c: &mut Call) -> Answer {
                 Report::Bound(r) => Some(amounts[*r]),
             })
             .collect();
-        // One unit down a column only when every limit shares it; else each row's numbers in its own unit.
+        // One unit down a column only when every constraint shares it; else each row's numbers in its own unit.
         let shared = built
             .first()
             .map(|b| b.unit.clone())
@@ -830,26 +945,20 @@ fn solver(c: &mut Call) -> Answer {
             .iter()
             .zip(&used)
             .map(|(b, u)| {
-                u.map(|u| match b.sign {
-                    Sign::Le => b.bound - u,
-                    Sign::Ge => u - b.bound,
-                    Sign::Eq => 0.0,
+                u.map(|u| match b.rule {
+                    Rule::Cmp(Sign::Le) | Rule::Less => b.limit - u,
+                    Rule::Cmp(Sign::Ge) | Rule::Greater => u - b.limit,
+                    Rule::NotEqual => (u - b.limit).abs(),
+                    _ => 0.0,
                 })
             })
             .collect();
-        let rule = |s: Sign| match s {
-            Sign::Le => "at most",
-            Sign::Ge => "at least",
-            Sign::Eq => "exactly",
-        };
-        let mut cols = vec![
-            text_column("Limit", built.iter().map(|b| V::str(&b.label)).collect()),
-            text_column("Must Be", built.iter().map(|b| V::str(rule(b.sign))).collect()),
-        ];
-        cols.push(col_m.column("Bound", built.iter().map(|b| Some(col_m.base(clean(b.bound))))));
-        cols.push(col_m.column("Used", used.iter().map(|u| u.map(|u| col_m.base(clean(u))))));
+        let mut cols = vec![text_column("Constraint", built.iter().map(|b| V::str(&b.label)).collect())];
+        cols.push(col_m.column("Value", used.iter().map(|u| u.map(|u| col_m.base(clean(u))))));
+        cols.push(text_column("Relation", built.iter().map(|b| V::str(b.rule.text())).collect()));
+        cols.push(col_m.column("Limit", built.iter().map(|b| Some(col_m.base(clean(b.limit))))));
         cols.push(col_m.column("Slack", slack.iter().map(|u| u.map(|u| col_m.base(clean(u))))));
-        // A shadow price is the goal's unit per the limit's: dollars a kg.
+        // A shadow price is the goal's unit per the constraint's: dollars a kg.
         let price_m = shared.as_ref().map_or_else(Measure::none, |m| goal_m.per(m));
         let prices = built.iter().enumerate().map(|(i, b)| {
             duals.as_ref().filter(|_| b.priced && balance_groups.is_empty()).and_then(|d| row_of[i].map(|k| d[k])).map(
@@ -894,40 +1003,94 @@ fn groups_of(f: &Frame, j: usize, members: &[usize]) -> Vec<(String, Vec<usize>)
     out
 }
 
-/// Each saved limit as the rows it stands for, in order: one, one per group of For each, or one per option of Each.
+/// A constraint's measure as Excel writes it over the Options table: `SUMPRODUCT(Wood, Amount)`, `COUNTIF(Amount,
+/// ">0")`; the same words the constraint list shows (`solverConstraints.ts`).
+fn left_side(measure: Measured, of: &str, var: &str) -> String {
+    match (measure, of.is_empty()) {
+        (Measured::Total, true) => format!("SUM({var})"),
+        (Measured::Total, false) => format!("SUMPRODUCT({of}, {var})"),
+        (Measured::Average, _) => format!("SUMPRODUCT({of}, {var}) / SUM({var})"),
+        (Measured::Share, true) => format!("Share of SUM({var})"),
+        (Measured::Share, false) => format!("Share of SUMPRODUCT({of}, {var})"),
+        (Measured::Used, _) => format!("COUNTIF({var}, \">0\")"),
+        (Measured::Each, true) => var.to_string(),
+        (Measured::Each, false) => format!("{of} * {var}"),
+    }
+}
+
+/// How a constraint's relation is held: `<=`, `>=` and `=` as they are; `<` and `>` one whole step inside their limit,
+/// and `<>` as written (its rows are built with the program), all three only on a whole-number measure.
+fn held(rule: Rule, limit: f64, whole: Result<(), String>, what: &str) -> Result<(Sign, f64), V> {
+    if let (true, Err(why)) = (rule.strict(), whole) {
+        return Err(err(ErrorCode::Value, format!("{what}: {} needs whole numbers, {why}", rule.text())));
+    }
+    Ok(match rule {
+        Rule::Cmp(sign) => (sign, limit),
+        Rule::Less => (Sign::Le, limit.ceil() - 1.0),
+        Rule::Greater => (Sign::Ge, limit.floor() + 1.0),
+        _ => (Sign::Eq, limit),
+    })
+}
+
+/// Each saved constraint as the rows it stands for, in order: one, one per group of For each, or one per option of
+/// Each option.
+#[allow(clippy::too_many_arguments)]
 fn build_limits(
     f: &Frame,
     specs: &[LimitSpec],
     rows: usize,
     lo: &[f64],
+    var: &str,
+    whole_all: bool,
     numbers: &dyn Fn(usize) -> Result<Vec<f64>, V>,
     option_name: &dyn Fn(usize) -> String,
 ) -> Result<Vec<Built>, V> {
     let mut out = Vec::new();
     for (k, s) in specs.iter().enumerate() {
-        let what = format!("Limit {}", k + 1);
-        // Integer and 0-or-at-least are each option's bounds alone (`option_bounds`), never a row.
-        let Rule::Cmp(sign) = s.rule else { continue };
+        let what = format!("Constraint {}", k + 1);
+        match s.rule {
+            Rule::Unknown => {
+                return Err(err(ErrorCode::Value, format!("{what} has a relation the Solver doesn't know")))
+            }
+            // 0 or at least is each option's bound alone (`option_bounds`), never a row.
+            Rule::ZeroOrAtLeast => continue,
+            _ => {}
+        }
         if s.by_unchosen && s.measure != Measured::Each {
             return Err(err(ErrorCode::Value, format!("{what}: choose the column for For each")));
         }
         let column = |name: &str| {
             position(f, name).ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{name}\"")))
         };
-        // The column measured: blank, the amounts themselves.
-        let (coef, unit, of_name) = if s.of.is_empty() {
-            (vec![1.0; rows], Measure::none(), "Amount".to_string())
+        // The column measured: blank, the variable itself.
+        let (coef, unit) = if s.of.is_empty() {
+            (vec![1.0; rows], Measure::none())
         } else {
             let j = column(&s.of)?;
-            (numbers(j)?, Measure::of_column(&f.columns[j]), f.columns[j].name.clone())
+            (numbers(j)?, Measure::of_column(&f.columns[j]))
         };
+        let of_name = if s.of.is_empty() { var.to_string() } else { s.of.clone() };
+        let left = left_side(s.measure, &s.of, var);
         if s.measure == Measured::Average && s.of.is_empty() {
             return Err(err(ErrorCode::Value, format!("{what}: an average needs a column")));
         }
         let (counted, where_text) = counted_of(f, s, rows, &what)?;
         if s.measure == Measured::Share && s.filter.is_empty() && s.by.is_empty() {
-            return Err(err(ErrorCode::Value, format!("{what}: a share needs a condition, Only where or For each")));
+            return Err(err(ErrorCode::Value, format!("{what}: a share needs Where or For each")));
         }
+        // Whether the measure takes only whole numbers, for `<`, `>` and `<>`: a count does; a total or each option's
+        // measure does when the variable is Integer or Boolean and its column holds integers.
+        let whole = |members: &[usize]| -> Result<(), String> {
+            match s.measure {
+                Measured::Used => Ok(()),
+                Measured::Average | Measured::Share => Err("and an average or a share isn't one".into()),
+                _ if !whole_all => Err(format!("so {var} needs Variable type Integer or Boolean")),
+                _ => match members.iter().find(|&&r| coef[r].fract() != 0.0) {
+                    Some(&r) => Err(format!("and {of_name} is {} for {}", coef[r], option_name(r))),
+                    None => Ok(()),
+                },
+            }
+        };
         // An average or a share is held as a sum against 0, which keeps its sense only while what it divides by can't
         // go below 0: amounts from 0 up, and for a share a column that isn't negative.
         if matches!(s.measure, Measured::Average | Measured::Share) {
@@ -954,7 +1117,7 @@ fn build_limits(
             let j = column(&s.by)?;
             groups_of(f, j, &(0..rows).collect::<Vec<_>>())
                 .into_iter()
-                .map(|(g, m)| (format!(" for {} {}", f.columns[j].name, if g.is_empty() { "blank" } else { &g }), m))
+                .map(|(g, m)| (format!(" for {} {}", f.columns[j].name, if g.is_empty() { "[blank]" } else { &g }), m))
                 .collect()
         };
         let bound_col = if s.bound_col.is_empty() { None } else { Some(column(&s.bound_col)?) };
@@ -979,7 +1142,10 @@ fn build_limits(
                 let Some(bound) = bound_of(f, s, bound_col, &[r], &format!(" for {}", option_name(r)), &what)? else {
                     continue;
                 };
-                let report = if s.on_amount() {
+                let (sign, held_bound) = held(s.rule, bound, whole(&[r]), &what)?;
+                // `<>` is rows of the program even on the variable itself; the rest there are its bounds.
+                let bounds = s.on_amount() && s.rule != Rule::NotEqual;
+                let report = if bounds {
                     Report::Bound(r)
                 } else {
                     let mut a = vec![0.0; rows];
@@ -987,10 +1153,12 @@ fn build_limits(
                     Report::Linear(a)
                 };
                 out.push(Built {
-                    label: format!("{of_name} of {}", option_name(r)),
+                    label: format!("{left} for {}{where_text}", option_name(r)),
                     sign,
-                    bound,
-                    priced: !s.on_amount(),
+                    bound: held_bound,
+                    rule: s.rule,
+                    limit: bound,
+                    priced: !bounds && !s.rule.strict(),
                     report,
                     unit: rule_unit.clone(),
                 });
@@ -1002,10 +1170,9 @@ fn build_limits(
             // The options this row measures: counted and in the group.
             let both: Vec<usize> = (0..rows).filter(|&r| counted_set[r] && group_set[r]).collect();
             let mask = |set: &dyn Fn(usize) -> bool| (0..rows).map(|r| if set(r) { coef[r] } else { 0.0 }).collect();
-            let (prefix, report, priced) = match s.measure {
-                Measured::Total => ("Total", Report::Linear(mask(&|r| counted_set[r] && group_set[r])), true),
+            let (report, priced) = match s.measure {
+                Measured::Total => (Report::Linear(mask(&|r| counted_set[r] && group_set[r])), true),
                 Measured::Average => (
-                    "Average",
                     Report::Ratio(
                         mask(&|r| counted_set[r] && group_set[r]),
                         (0..rows).map(|r| if counted_set[r] && group_set[r] { 1.0 } else { 0.0 }).collect(),
@@ -1014,21 +1181,27 @@ fn build_limits(
                 ),
                 // The share counted of the whole: within its group when Only where narrows it, else of all.
                 Measured::Share => (
-                    "Share of",
                     Report::Ratio(
                         mask(&|r| counted_set[r] && group_set[r]),
                         mask(&|r| if s.filter.is_empty() { true } else { group_set[r] }),
                     ),
                     false,
                 ),
-                Measured::Used => ("Number used", Report::Count(both.clone()), false),
+                Measured::Used => (Report::Count(both.clone()), false),
                 Measured::Each => unreachable!(),
             };
-            let label = match s.measure {
-                Measured::Used => format!("{prefix}{where_text}{g}"),
-                _ => format!("{prefix} {of_name}{where_text}{g}"),
-            };
-            out.push(Built { bound: bound_for(members, g)?, label, sign, report, unit: rule_unit.clone(), priced });
+            let limit = bound_for(members, g)?;
+            let (sign, bound) = held(s.rule, limit, whole(&both), &what)?;
+            out.push(Built {
+                label: format!("{left}{g}{where_text}"),
+                sign,
+                bound,
+                rule: s.rule,
+                limit,
+                report,
+                unit: rule_unit.clone(),
+                priced: priced && !s.rule.strict(),
+            });
         }
     }
     Ok(out)
@@ -1037,7 +1210,7 @@ fn build_limits(
 /// The options a limit counts, those where its column is the value it names (else all), and the words that say so.
 fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<usize>, String), V> {
     if s.filter_unchosen {
-        return Err(err(ErrorCode::Value, format!("{what}: choose the column for Only where")));
+        return Err(err(ErrorCode::Value, format!("{what}: choose the column for Where")));
     }
     if s.filter.is_empty() {
         return Ok(((0..rows).collect(), String::new()));
@@ -1047,9 +1220,9 @@ fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<
     Ok((
         (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
         format!(
-            " where {} is {}",
+            ", where {} = {}",
             f.columns[j].name,
-            if blank(Some(&s.is)) { "blank".into() } else { value_text(&s.is) }
+            if blank(Some(&s.is)) { "[blank]".into() } else { value_text(&s.is) }
         ),
     ))
 }
@@ -1068,7 +1241,7 @@ fn bound_of(
         return if s.bound.is_finite() {
             Ok(Some(s.bound))
         } else {
-            Err(err(ErrorCode::Value, format!("{what} has no number")))
+            Err(err(ErrorCode::Value, format!("{what} has no limit")))
         };
     };
     let mut seen: Option<f64> = None;
@@ -1093,49 +1266,35 @@ fn bound_of(
     Ok(seen)
 }
 
-/// Each option's bounds from the limits on its own Amount: at most (its upper bound), at least (its floor, 0 when no
-/// limit gives one, so an option goes below 0 only when a limit says how far), exactly (both), integer, and 0
-/// or at least a number. An option a limit's column leaves blank isn't held by that limit.
+/// Each option's bounds from the constraints on its own variable: `<=` (its upper bound), `>=` (its floor, 0 when no
+/// constraint gives one, so a variable goes below 0 only where a constraint says how far), `=` (both), `<` and `>`
+/// (a whole step inside), and 0 or at least a number. An option a constraint's limit column leaves blank isn't held
+/// by it; `<>` is rows of the program (`build_limits`).
 #[allow(clippy::type_complexity)]
 fn option_bounds(
     f: &Frame,
     specs: &[LimitSpec],
     rows: usize,
+    var: &str,
+    whole_all: bool,
     option_name: &dyn Fn(usize) -> String,
 ) -> Result<(Vec<f64>, Vec<f64>, Vec<bool>, Vec<f64>), V> {
     let mut floor: Vec<Option<f64>> = vec![None; rows];
     let mut hi = vec![f64::INFINITY; rows];
-    let mut whole = vec![false; rows];
+    let whole = vec![false; rows];
     let mut if_used: Vec<f64> = vec![0.0; rows];
     for (k, s) in specs.iter().enumerate() {
-        let what = format!("Limit {}", k + 1);
+        let what = format!("Constraint {}", k + 1);
         if !s.on_amount() {
-            match s.rule {
-                Rule::Cmp(_) => continue,
-                Rule::Binary => {
-                    return Err(err(ErrorCode::Value, format!("{what}: binary applies only to Each option's Amount")))
-                }
-                Rule::Whole => {
-                    return Err(err(ErrorCode::Value, format!("{what}: integer applies only to Each option's Amount")))
-                }
-                Rule::ZeroOrAtLeast => {
-                    return Err(err(
-                        ErrorCode::Value,
-                        format!("{what}: 0 or at least applies only to Each option's Amount"),
-                    ))
-                }
-            }
-        }
-        let (counted, _) = counted_of(f, s, rows, &what)?;
-        if matches!(s.rule, Rule::Whole | Rule::Binary) {
-            for &r in &counted {
-                whole[r] = true;
-                if s.rule == Rule::Binary {
-                    hi[r] = hi[r].min(1.0);
-                }
+            if s.rule == Rule::ZeroOrAtLeast {
+                return Err(err(ErrorCode::Value, format!("{what}: 0 or >= applies only to each option's own {var}")));
             }
             continue;
         }
+        if matches!(s.rule, Rule::NotEqual | Rule::Unknown) {
+            continue;
+        }
+        let (counted, _) = counted_of(f, s, rows, &what)?;
         let bound_col = if s.bound_col.is_empty() {
             None
         } else {
@@ -1144,19 +1303,21 @@ fn option_bounds(
                     .ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{}\"", s.bound_col)))?,
             )
         };
+        let whole_ok = if whole_all { Ok(()) } else { Err(format!("so {var} needs Variable type Integer or Boolean")) };
         for &r in &counted {
             let Some(b) = bound_of(f, s, bound_col, &[r], &format!(" for {}", option_name(r)), &what)? else {
                 continue;
             };
-            match s.rule {
-                Rule::Cmp(Sign::Le) => hi[r] = hi[r].min(b),
-                Rule::Cmp(Sign::Ge) => floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b))),
-                Rule::Cmp(Sign::Eq) => {
-                    hi[r] = hi[r].min(b);
-                    floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b)));
-                }
-                Rule::ZeroOrAtLeast => if_used[r] = if_used[r].max(b),
-                Rule::Whole | Rule::Binary => unreachable!(),
+            if s.rule == Rule::ZeroOrAtLeast {
+                if_used[r] = if_used[r].max(b);
+                continue;
+            }
+            let (sign, b) = held(s.rule, b, whole_ok.clone(), &what)?;
+            if sign != Sign::Ge {
+                hi[r] = hi[r].min(b);
+            }
+            if sign != Sign::Le {
+                floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b)));
             }
         }
     }

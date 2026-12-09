@@ -1784,6 +1784,7 @@
    "init": {
     "label": "Fewest drive hours within capacity",
     "goal": "min",
+    "varType": "boolean",
     "limitList": [
      {
       "of": "",
@@ -1797,16 +1798,11 @@
       "sign": "le",
       "limit": null,
       "limitColumn": "Capacity"
-     },
-     {
-      "measure": "each",
-      "of": "",
-      "sign": "int",
-      "limit": null
      }
     ]
    },
    "stringLiterals": {
+    "variable": "Covers",
     "objective": "Drive Hours"
    }
   },
@@ -1817,7 +1813,7 @@
     "label": "Optimized allocation",
     "condConfig": {
      "0": {
-      "op": "gt"
+      "op": "eq"
      }
     },
     "valueKeys": [
@@ -1827,8 +1823,8 @@
     ]
    },
    "stringLiterals": {
-    "column0": "Amount",
-    "value0": "0.5"
+    "column0": "Covers",
+    "value0": "TRUE"
    }
   },
   {

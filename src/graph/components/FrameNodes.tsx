@@ -52,7 +52,7 @@ import type {
   BlankRowMode,
 } from "../nodeClasses";
 import { AGG_OP_META, CORR_METHOD_META, WINDOW_FN_META,
-  SOLVER_GOAL_OPTIONS, ASSIGN_GOAL_OPTIONS, PATH_DIRECTION_OPTIONS } from "../nodeClasses";
+  SOLVER_GOAL_OPTIONS, SOLVER_VAR_TYPE_OPTIONS, ASSIGN_GOAL_OPTIONS, PATH_DIRECTION_OPTIONS } from "../nodeClasses";
 import type { DescribeNode as DescribeNodeType, CorrMatrixNode as CorrMatrixNodeType, KMeansNode as KMeansNodeType, PcaNode as PcaNodeType, LogisticNode as LogisticNodeType, CorrMethod, WindowNode as WindowNodeType, WindowFn, GreedyQueueNode as GreedyQueueNodeType, LocalSearchNode as LocalSearchNodeType, SolverNode as SolverNodeType,
   AssignmentNode as AssignmentNodeType, ShortestPathNode as ShortestPathNodeType, ParetoNode as ParetoNodeType, StaffingNode as StaffingNodeType } from "../nodeClasses";
 import { VALUELESS_FILTER_OPS } from "../frameOps";
@@ -1437,6 +1437,7 @@ export function LocalSearchComponent({ data, emit }: NodeProps<LocalSearchNodeTy
 // The plan is the card's table; the best total and the limits, with their slack and shadow prices, ride below it.
 export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   const [goal, setGoal] = useNodeField(data, "goal");
+  const [varType, setVarType] = useNodeField(data, "varType");
   const connected = useConnectedInputs(data.id);
   // Balancing reads the goal column alone: with a goal formula wired it stays, under a caption saying it isn't used,
   // as Chart Builder's options its chart ignores do (DESIGN.md § Card sections).
@@ -1445,7 +1446,7 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   const removeLimit = (i: number) => {
     data.limitList = data.limitList.filter((_, j) => j !== i);
     bump((n) => n + 1);
-    // The Limits popup, open on this card, lists them too.
+    // The Constraints popup, open on this card, lists them too.
     const open = solverLimits.get();
     if (open?.node === data) solverLimits.open({ ...open });
     notifyGraphChanged();
@@ -1456,13 +1457,17 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={["options"]} fullWiredKeys={SOLVER_WHOLE} />
+      <CardSection label="Variable">
+        <SegToggle value={varType} options={SOLVER_VAR_TYPE_OPTIONS} onChange={setVarType} />
+        <InlineInputs node={data} emit={emit} keys={["variable"]} fullWiredKeys={SOLVER_WHOLE} />
+      </CardSection>
       <CardSection label="Goal">
         <SegToggle value={goal} options={SOLVER_GOAL_OPTIONS} onChange={setGoal} />
-        <InlineInputs node={data} emit={emit} keys={balanceIdle ? ["objective", "goalFormula"] : ["objective", "goalFormula", "balance"]} labelFor={solverGoalLabel} cableOnlyKeys={SOLVER_LAMBDA} fullWiredKeys={SOLVER_WHOLE} />
+        <InlineInputs node={data} emit={emit} keys={balanceIdle ? ["objective", "goalFormula"] : ["objective", "goalFormula", "balance"]} cableOnlyKeys={SOLVER_LAMBDA} fullWiredKeys={SOLVER_WHOLE} />
       </CardSection>
       {balanceIdle && (
-        <CardSection label="Unused with Goal formula">
-          <InlineInputs node={data} emit={emit} keys={["balance"]} labelFor={solverGoalLabel} fullWiredKeys={SOLVER_WHOLE} />
+        <CardSection label="Not used by a goal formula">
+          <InlineInputs node={data} emit={emit} keys={["balance"]} fullWiredKeys={SOLVER_WHOLE} />
         </CardSection>
       )}
       <CardSection label="Constraints">
@@ -1473,9 +1478,9 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
             : (
               <div className="solenoid-pipeline__list nowheel">
                 {data.limitList.map((l, i) => (
-                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l)}>
+                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l, data.variableName())}>
                     <span className="solenoid-pipeline__num">{i + 1}</span>
-                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l)}</span>
+                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l, data.variableName())}</span>
                     <button
                       type="button"
                       className="solenoid-edit-frame__remove"
@@ -1512,8 +1517,6 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
 }
 const SOLVER_WHOLE = new Set(["options", "objective", "goalFormula", "balance"]);
 const SOLVER_LAMBDA = new Set(["goalFormula"]);
-const solverGoalLabel = (k: string) =>
-  ({ objective: "Column total", goalFormula: "Formula total", balance: "Balancing column" } as Record<string, string>)[k] ?? k;
 
 export function AssignmentComponent({ data, emit }: NodeProps<AssignmentNodeType>) {
   const [goal, setGoal] = useNodeField(data, "goal");

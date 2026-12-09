@@ -183,13 +183,12 @@ const graph = {
     // ── the optimized allocation ──
     group("g_solve", "Optimize", ["near", "solve", "best"], false),
     filter("near", "Within reach", "Road Miles", "lte", ""),
-    // One whole operator a site: each pairing's Amount is 0 or 1, and each site's add up to 1.
-    { id: "solve", type: "SolverNode", init: { label: "Fewest drive hours within capacity", goal: "min", limitList: [
+    // Covers is Boolean, an operator covering a site or not; each site is covered once, each operator within capacity.
+    { id: "solve", type: "SolverNode", init: { label: "Fewest drive hours within capacity", goal: "min", varType: "boolean", limitList: [
       { of: "", by: "Site", sign: "eq", limit: 1 },
       { of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" },
-      { measure: "each", of: "", sign: "int", limit: null },
-    ] }, stringLiterals: { objective: "Drive Hours" } },
-    filter("best", "Optimized allocation", "Amount", "gt", 0.5),
+    ] }, stringLiterals: { variable: "Covers", objective: "Drive Hours" } },
+    filter("best", "Optimized allocation", "Covers", "eq", "TRUE"),
     // ── the headline: drive hours today vs optimized ──
     group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "uncovered", "h_best"], true),
     { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
