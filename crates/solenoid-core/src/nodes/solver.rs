@@ -1098,7 +1098,7 @@ fn build_limits(
                 return Err(err(
                     ErrorCode::Value,
                     format!(
-                        "{what}: {} can go below 0, and an average or a share needs amounts from 0",
+                        "{what}: {var} for {} can go below 0, and an average or a share needs it from 0",
                         option_name(r)
                     ),
                 ));
