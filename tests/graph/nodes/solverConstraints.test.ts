@@ -10,8 +10,8 @@ it("writes each saved constraint as one finished line, in Excel's notation and t
     [{ measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" }, "Covers <= Max"],
     [{ measure: "each", of: "", sign: "semi", limit: 50 }, "Covers = 0 or >= 50"],
     [{ measure: "average", of: "Fat", sign: "le", limit: 0.06 }, "SUMPRODUCT(Fat, Covers) / SUM(Covers) <= 0.06"],
-    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "Share of SUM(Covers) <= 50%, where Ingredient = Corn"],
-    [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") <> 2, where Area = [blank]'],
+    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "% of total of SUM(Covers) where Ingredient = Corn <= 50%"],
+    [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") where Area = [blank] <> 2'],
   ];
   for (const [l, text] of lines) {
     expect(constraintText(l, "Covers")).toBe(text);

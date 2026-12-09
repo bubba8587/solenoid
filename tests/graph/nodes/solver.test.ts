@@ -132,7 +132,7 @@ describe("Solver", () => {
     expect(rows(share.out.limits)[1]).toMatchObject({ Value: 0.4, Slack: 0 });
     const least = solve(beans, [{ of: "", sign: "eq", limit: 100 }, { measure: "share", of: "", where: "Bean", is: "Rich", sign: "ge", limit: 0.4 }], "Cost", "min");
     expect(rows(least.out.plan).map((r) => r.Amount)).toEqual([100, 0]);
-    expect(rows(least.out.limits)[1]).toMatchObject({ Constraint: "Share of SUM(Amount), where Bean = Rich", Value: 1 });
+    expect(rows(least.out.limits)[1]).toMatchObject({ Constraint: "% of total of SUM(Amount) where Bean = Rich", Value: 1 });
   });
 
   it("repeats a constraint for each group, its limit from a column: a transport plan by supply and demand", () => {
@@ -274,7 +274,7 @@ describe("Solver", () => {
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([4, 6, 1.5]);
     expect(rows(out.limits).map((r) => [r.Constraint, r.Relation, r.Limit, r.Value, r.Slack])).toEqual([
       ["Amount for a", "<=", 4, 4, 0], ["Amount for c", "<=", 2.5, 1.5, 1],
-      ["Amount for b, where Kind = y", "<=", 6, 6, 0], ["Amount for c, where Item = c", "=", 1.5, 1.5, 0],
+      ["Amount where Kind = y, for b", "<=", 6, 6, 0], ["Amount where Item = c, for c", "=", 1.5, 1.5, 0],
     ]);
     // Integer: c's 2.5 becomes 2.
     const whole = solve(options, limits.slice(0, 2), "Gain", "max", undefined, "integer");
@@ -326,7 +326,7 @@ describe("Solver", () => {
     expect(rows(count.plan).map((r) => r.Amount)).toEqual([3, 0, 0]);
     // Refused on a Number variable, an average, or a column that isn't whole.
     expect(JSON.stringify(solve(options, [{ of: "", sign: "lt", limit: 4 }], "Gain").out.best)).toMatch(/< needs whole numbers, so Amount needs to be Integer or Boolean/);
-    expect(JSON.stringify(int([{ of: "", sign: "le", limit: 4 }, { measure: "average", of: "Size", sign: "lt", limit: 2 }]).best)).toMatch(/an average or a share isn't one/);
+    expect(JSON.stringify(int([{ of: "", sign: "le", limit: 4 }, { measure: "average", of: "Size", sign: "lt", limit: 2 }]).best)).toMatch(/a weighted average or a % of total isn't one/);
     const half = frame([{ Item: "a", Gain: 1, Size: 0.5 }]);
     expect(JSON.stringify(solve(half, [{ of: "Size", sign: "gt", limit: 1 }, { of: "", sign: "le", limit: 9 }], "Gain", "max", undefined, "integer").out.best)).toMatch(/Size is 0.5 for a/);
   });

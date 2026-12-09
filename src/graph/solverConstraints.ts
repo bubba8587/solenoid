@@ -8,7 +8,7 @@ export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
   { value: "total", label: "Total" },
   { value: "each", label: "Each row" },
   { value: "average", label: "Weighted average" },
-  { value: "share", label: "Share" },
+  { value: "share", label: "% of total" },
   { value: "used", label: "Number used" },
 ];
 /** Whether a measure has an Of column: Number used counts options, so it has none. */
@@ -38,7 +38,7 @@ function constraintLeft(l: SolverLimit, v: string): string {
     case "total": return c ? `SUMPRODUCT(${c}, ${v})` : `SUM(${v})`;
     case "each": return c ? `${c} * ${v}` : v;
     case "average": return `SUMPRODUCT(${c}, ${v}) / SUM(${v})`;
-    case "share": return c ? `Share of SUMPRODUCT(${c}, ${v})` : `Share of SUM(${v})`;
+    case "share": return c ? `% of total of SUMPRODUCT(${c}, ${v})` : `% of total of SUM(${v})`;
     case "used": return `COUNTIF(${v}, ">0")`;
   }
 }
@@ -49,18 +49,13 @@ function constraintRule(l: SolverLimit): string {
   return l.sign === "semi" ? `= 0 or >= ${value}` : `${RELATIONS[l.sign] ?? "?"} ${value}`;
 }
 
-/** For each and Where: `for each Site`, `where Blend = Espresso`. */
-function constraintScope(l: SolverLimit): string {
-  const parts: string[] = [];
-  if (l.by?.trim() && (l.measure ?? "total") !== "each") parts.push(`for each ${l.by.trim()}`);
-  if (l.where?.trim()) parts.push(`where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}`);
-  return parts.join(", ");
-}
+/** Where, part of what is measured: ` where Blend = Espresso`. */
+const constraintWhere = (l: SolverLimit): string => (l.where?.trim() ? ` where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}` : "");
 
-/** One constraint as one line, in the variable `v`'s name. */
+/** One constraint as one line, in the variable `v`'s name: what is measured, its relation and limit, then For each. */
 export function constraintText(l: SolverLimit, v: string): string {
-  const scope = constraintScope(l);
-  return `${constraintLeft(l, v)} ${constraintRule(l)}${scope ? `, ${scope}` : ""}`;
+  const by = l.by?.trim() && (l.measure ?? "total") !== "each" ? `, for each ${l.by.trim()}` : "";
+  return `${constraintLeft(l, v)}${constraintWhere(l)} ${constraintRule(l)}${by}`;
 }
 
 /** The constraint form's fields. Text fields hold what is keyed; `null` For each or Where is left out; an empty Of
@@ -113,7 +108,7 @@ export function draftMissing(d: ConstraintDraft): string | null {
   if (d.valueFrom === "column" && limitFromColumnAllowed(d.measure, d.by)) {
     if (!d.valueColumn) return "No limit column";
   } else if (parsedNumber(d) === null) return "No limit";
-  if (d.measure === "share" && d.where === null && d.by === null) return "A share needs Where or For each";
+  if (d.measure === "share" && d.where === null && d.by === null) return "% of total needs Where or For each";
   return null;
 }
 

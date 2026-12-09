@@ -99,6 +99,15 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
             onChange={(v) => set({ of: v })} />
         </RulesRow>
       )}
+      <RulesRow label="Where">
+        <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
+        {d.where !== null && (
+          <>
+            <span className="sol-rules__word">=</span>
+            <input className="sol-rules__input" aria-label="Where value" value={d.is} placeholder="[blank]" onChange={(e) => set({ is: e.target.value })} onPointerDown={stop} />
+          </>
+        )}
+      </RulesRow>
       <RulesRow label="Relation">
         <RulesChoice label="Relation" value={d.relation} options={relationOptions(d.measure, d.of, wholeVar)} onChange={(v: SolverSign) => set({ relation: v })} />
       </RulesRow>
@@ -119,15 +128,6 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
           <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
         </RulesRow>
       )}
-      <RulesRow label="Where">
-        <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
-        {d.where !== null && (
-          <>
-            <span className="sol-rules__word">=</span>
-            <input className="sol-rules__input" aria-label="Where value" value={d.is} placeholder="[blank]" onChange={(e) => set({ is: e.target.value })} onPointerDown={stop} />
-          </>
-        )}
-      </RulesRow>
       <div className="sol-solver__preview">{limit ? constraintText(limit, variable) : missing}</div>
       <div className="sol-solver__form-actions">
         <button type="button" className="sol-rules__action" onClick={onCancel}>Cancel</button>

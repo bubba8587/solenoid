@@ -1040,8 +1040,8 @@ fn left_side(measure: Measured, of: &str, var: &str) -> String {
         (Measured::Total, true) => format!("SUM({var})"),
         (Measured::Total, false) => format!("SUMPRODUCT({of}, {var})"),
         (Measured::Average, _) => format!("SUMPRODUCT({of}, {var}) / SUM({var})"),
-        (Measured::Share, true) => format!("Share of SUM({var})"),
-        (Measured::Share, false) => format!("Share of SUMPRODUCT({of}, {var})"),
+        (Measured::Share, true) => format!("% of total of SUM({var})"),
+        (Measured::Share, false) => format!("% of total of SUMPRODUCT({of}, {var})"),
         (Measured::Used, _) => format!("COUNTIF({var}, \">0\")"),
         (Measured::Each, true) => var.to_string(),
         (Measured::Each, false) => format!("{of} * {var}"),
@@ -1106,14 +1106,14 @@ fn build_limits(
         }
         let (counted, where_text) = counted_of(f, s, rows, &what)?;
         if s.measure == Measured::Share && s.filter.is_empty() && s.by.is_empty() {
-            return Err(err(ErrorCode::Value, format!("{what}: a share needs Where or For each")));
+            return Err(err(ErrorCode::Value, format!("{what}: % of total needs Where or For each")));
         }
         // Whether the measure takes only whole numbers, for `<`, `>` and `<>`: a count does; a total or each option's
         // measure does when the variable is Integer or Boolean and its column holds integers.
         let whole = |members: &[usize]| -> Result<(), String> {
             match s.measure {
                 Measured::Used => Ok(()),
-                Measured::Average | Measured::Share => Err("and an average or a share isn't one".into()),
+                Measured::Average | Measured::Share => Err("and a weighted average or a % of total isn't one".into()),
                 _ if !whole_all => Err(format!("so {var} needs to be Integer or Boolean")),
                 _ => match members.iter().find(|&&r| coef[r].fract() != 0.0) {
                     Some(&r) => Err(format!("and {of_name} is {} for {}", coef[r], option_name(r))),
@@ -1128,7 +1128,7 @@ fn build_limits(
                 return Err(err(
                     ErrorCode::Value,
                     format!(
-                        "{what}: {var} for {} can go below 0, and an average or a share needs it from 0",
+                        "{what}: {var} for {} can go below 0, and a weighted average or a % of total needs it from 0",
                         option_name(r)
                     ),
                 ));
@@ -1136,7 +1136,11 @@ fn build_limits(
             if let Some(r) = (0..rows).find(|&r| s.measure == Measured::Share && coef[r] < 0.0) {
                 return Err(err(
                     ErrorCode::Value,
-                    format!("{what}: a share of {of_name} needs it 0 or more, and {} has {}", option_name(r), coef[r]),
+                    format!(
+                        "{what}: % of total of {of_name} needs it 0 or more, and {} has {}",
+                        option_name(r),
+                        coef[r]
+                    ),
                 ));
             }
         }
@@ -1183,7 +1187,11 @@ fn build_limits(
                     Report::Linear(a)
                 };
                 out.push(Built {
-                    label: format!("{left} for {}{where_text}", option_name(r)),
+                    label: format!(
+                        "{left}{where_text}{} for {}",
+                        if where_text.is_empty() { "" } else { "," },
+                        option_name(r)
+                    ),
                     sign,
                     bound: held_bound,
                     rule: s.rule,
@@ -1223,7 +1231,7 @@ fn build_limits(
             let limit = bound_for(members, g)?;
             let (sign, bound) = held(s.rule, limit, whole(&both), &what)?;
             out.push(Built {
-                label: format!("{left}{g}{where_text}"),
+                label: format!("{left}{where_text}{}{g}", if where_text.is_empty() || g.is_empty() { "" } else { "," }),
                 sign,
                 bound,
                 rule: s.rule,
@@ -1250,7 +1258,7 @@ fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<
     Ok((
         (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
         format!(
-            ", where {} = {}",
+            " where {} = {}",
             f.columns[j].name,
             if blank(Some(&s.is)) { "[blank]".into() } else { value_text(&s.is) }
         ),
