@@ -30,7 +30,7 @@ table("blends", "Blends (per kg)", {
   "Roaster (h)": [0.02, 0.03, 0.02, 0.025],
   Max: [600, 400, 350, 200],
 });
-// The variable is kilos of each blend; each constraint reads as Excel writes it: SUMPRODUCT(Brazil, Kg) <= 500.
+// The variable is how much of each blend to roast; each constraint reads as Excel writes it: SUMPRODUCT(Brazil, Amt Roasted) <= 500.
 add("mix", "SolverNode", { label: "Roast plan", limitList: [
   { of: "Brazil", sign: "le", limit: 500 },
   { of: "Colombia", sign: "le", limit: 350 },
@@ -38,9 +38,9 @@ add("mix", "SolverNode", { label: "Roast plan", limitList: [
   { of: "Roaster", sign: "le", limit: 30 },
   { of: "", where: "Blend", is: "Espresso", sign: "ge", limit: 150 },
   { measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" },
-] }, { stringLiterals: { variable: "Kg", objective: "Profit" } });
+] }, { stringLiterals: { variable: "Amt Roasted", objective: "Profit" } });
 wire("blends.frame -> mix.options");
-keep("mix_units", "Kg per blend", "Blend, Kg");
+keep("mix_units", "Kg per blend", "Blend, Amt Roasted");
 chart("mix_chart", "Kg per blend", "column", "xlabel=Blend; ylabel=Kg");
 keep("mix_room", "Sensitivity", "Constraint, Value, Limit, Slack, Shadow Price");
 wire("mix.plan -> mix_units.frame", "mix_units.frame -> mix_chart.values", "mix.limits -> mix_room.frame");

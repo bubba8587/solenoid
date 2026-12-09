@@ -127,7 +127,7 @@
     ]
    },
    "stringLiterals": {
-    "variable": "Kg",
+    "variable": "Amt Roasted",
     "objective": "Profit"
    }
   },
@@ -138,7 +138,7 @@
     "label": "Kg per blend"
    },
    "stringLiterals": {
-    "columns": "Blend, Kg"
+    "columns": "Blend, Amt Roasted"
    }
   },
   {
