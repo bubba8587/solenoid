@@ -74,7 +74,10 @@ const OUTLIERS = [
 ];
 const SITES = 250;
 // Sites covered today by their second-nearest operator, where the two are close calls: territory lines drawn by habit.
-const CROSSOVERS = 30;
+const CROSSOVERS = 70;
+// Sites each operator covers today from well outside its patch (its third to fifth nearest, within a day's drive):
+// contracts inherited and never redrawn. Every operator has some.
+const STRAYS_EACH = 4;
 
 {
   const want = SITES - OUTLIERS.length;
@@ -111,10 +114,16 @@ for (const [area, lat, lon, radius, n, arc = [0, 360]] of AREAS) {
     sites.push({ area, lat: sLat, lon: sLon, op: near[0].id, near });
   }
 }
-const contested = sites.filter((s) => s.near[1].d < s.near[0].d * 1.6 && s.near[1].d < 150);
+const contested = sites.filter((s) => s.near[1].d < s.near[0].d * 2.2 && s.near[1].d < 180);
 for (let k = 0; k < CROSSOVERS && contested.length > 0; k++) {
   const s = contested.splice(Math.floor(rand() * contested.length), 1)[0];
   s.op = s.near[1].id;
+}
+for (let round = 0; round < STRAYS_EACH; round++) {
+  for (const [id] of OPERATORS) {
+    const far = sites.filter((s) => s.op === s.near[0].id && s.near.slice(2, 5).some((n) => n.id === id && n.d < 230));
+    if (far.length > 0) far[Math.floor(rand() * far.length)].op = id;
+  }
 }
 for (const [area, lat, lon, op] of OUTLIERS) {
   const oLat = lat + (rand() - 0.5) * 0.1;
@@ -126,8 +135,10 @@ if (sites.some((x) => offLimits(x.lat, x.lon))) throw new Error("a site landed i
 // Incidents a year: lognormal, so most sites see a few and a handful see many, scaled to INCIDENTS in all.
 const weight = sites.map(() => Math.exp(0.6 * normal()));
 const totalWeight = weight.reduce((a, b) => a + b, 0);
-const rows = sites.map((s, i) => ({
-  Site: `S-${String(i + 1).padStart(3, "0")}`,
+// Listed by today's operator, as a roster would be; with operators first in the cross join below, both maps meet the
+// operators in the same order and so give each the same color.
+const rows = sites.map((s, i) => ({ s, i })).sort((a, b) => a.s.op.localeCompare(b.s.op) || a.i - b.i).map(({ s, i }, k) => ({
+  Site: `S-${String(k + 1).padStart(3, "0")}`,
   Area: s.area,
   Latitude: Math.round(s.lat * 10000) / 10000,
   Longitude: Math.round(s.lon * 10000) / 10000,
@@ -164,7 +175,7 @@ const graph = {
     value("reach", "Farthest a site is served from (road miles)", 300),
     // ── every site with every operator, what each pairing costs, and which pairings are today's ──
     group("g_cost", "Drive hours for every site and operator", ["pairs", "miles", "hours", "is_today", "today"], true),
-    { id: "pairs", type: "JoinNode", init: { label: "Every site with every operator", how: "cross" } },
+    { id: "pairs", type: "JoinNode", init: { label: "Every operator with every site", how: "cross" } },
     cc("miles", "Road miles from home base", "Road Miles", ROAD_MILES, { sideVars: ["road"] }),
     cc("hours", "Drive hours a year (round trips)", "Drive Hours", "ROUND(@[Incidents per Yr] * 2 * @[Road Miles] / mph, 1)", { sideVars: ["mph"] }),
     cc("is_today", "Is today's operator?", "Today", "@Operator = @[Current Operator]", { addAs: "logical" }),
@@ -205,8 +216,8 @@ const graph = {
     { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized" } },
   ],
   cables: [
-    "sites.frame -> pairs.left",
-    "operators.frame -> pairs.right",
+    "operators.frame -> pairs.left",
+    "sites.frame -> pairs.right",
     "pairs.frame -> miles.frame",
     "road.value -> miles.road",
     "miles.frame -> hours.frame",
