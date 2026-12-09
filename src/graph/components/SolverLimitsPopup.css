@@ -1,4 +1,16 @@
 /* [[B19]] spreadsheetHabits: the Solver's constraints as Excel lists them, each a finished line. */
+/* The list sits in a Recess, as Excel's constraint box does and the card's step list does (DESIGN.md § Surfaces). */
+.sol-solver__list {
+  padding: 0 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sol-solver__list > .sol-rules__item:first-child { border-top: none; }
+.sol-solver__list > .sol-rules__empty { padding: 12px 0; }
 .sol-solver__formula {
   flex: 1;
   min-width: 0;

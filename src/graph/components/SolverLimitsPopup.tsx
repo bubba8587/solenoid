@@ -48,14 +48,16 @@ export function SolverLimitsPopup() {
           onChange={(draft) => setEditing({ ...editing, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
-          {list.length === 0 && <div className="sol-rules__empty">No constraints</div>}
-          {list.map((l, i) => (
-            <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
-              sentence={<>
-                <span className="sol-solver__formula">{constraintText(l)}</span>
-                <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
-              </>} />
-          ))}
+          <div className="sol-solver__list">
+            {list.length === 0 && <div className="sol-rules__empty">No constraints</div>}
+            {list.map((l, i) => (
+              <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
+                sentence={<>
+                  <span className="sol-solver__formula">{constraintText(l)}</span>
+                  <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
+                </>} />
+            ))}
+          </div>
         </RulesSection>
       )}
     </RulesPopup>
