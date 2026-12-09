@@ -1457,10 +1457,6 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={["options"]} fullWiredKeys={SOLVER_WHOLE} />
-      <CardSection label="By changing…">
-        <SegToggle value={varType} options={SOLVER_VAR_TYPE_OPTIONS} onChange={setVarType} />
-        <InlineInputs node={data} emit={emit} keys={["variable"]} fullWiredKeys={SOLVER_WHOLE} />
-      </CardSection>
       <CardSection label="Goal">
         <SegToggle value={goal} options={SOLVER_GOAL_OPTIONS} onChange={setGoal} />
         <InlineInputs node={data} emit={emit} keys={balanceIdle ? ["objective", "goalFormula"] : ["objective", "goalFormula", "balance"]} cableOnlyKeys={SOLVER_LAMBDA} fullWiredKeys={SOLVER_WHOLE} />
@@ -1470,6 +1466,10 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
           <InlineInputs node={data} emit={emit} keys={["balance"]} fullWiredKeys={SOLVER_WHOLE} />
         </CardSection>
       )}
+      <CardSection label="By changing…">
+        <SegToggle value={varType} options={SOLVER_VAR_TYPE_OPTIONS} onChange={setVarType} />
+        <InlineInputs node={data} emit={emit} keys={["variable"]} fullWiredKeys={SOLVER_WHOLE} />
+      </CardSection>
       <CardSection label="Constraints">
         <CardOpenButton label="Edit Constraints" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Constraints`, accent: readChipPopupStyle(el).accent })} />
         <div className="solenoid-pipeline">

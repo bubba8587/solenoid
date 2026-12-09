@@ -90,10 +90,10 @@ export class SolverNode extends GraphNode {
     if (init?.varType === "integer" || init?.varType === "boolean") this.varType = init.varType;
     if (Array.isArray(init?.limitList)) this.limitList = init.limitList.map((l) => ({ ...l }));
     this.addInput("options", frameIn("Options"));
-    this.addInput("variable", strIn("Column"));
     this.addInput("objective", strIn("Goal column"));
     this.addInput("goalFormula", lambdaIn("Goal formula"));
     this.addInput("balance", strIn("Balancing column"));
+    this.addInput("variable", strIn("Column"));
     this.addOutput("plan", frameOut("Plan"));
     this.addOutput("best", numOut("Best"));
     this.addOutput("limits", frameOut("Constraints"));
@@ -104,12 +104,15 @@ export class SolverNode extends GraphNode {
   /** The variable's column as the Plan names it: By changing's Column, else the Fallback. */
   variableName(): string { return this.stringLiterals.variable?.trim() || SOLVER_VARIABLE; }
 
-  /** The plan is Options with the variable after; the constraints table is a row per constraint with its Value, Slack
+  /** The plan is Options with the changing column filled where it stands, else after; the constraints table is a row per constraint with its Value, Slack
    *  and Shadow Price. */
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
     if (outKey === "plan") {
       const s = ctx.inputShape("options");
-      return s && added(s, [{ name: this.variableName(), type: this.varType === "boolean" ? "logical" : "number" }]);
+      if (!s) return null;
+      const col = { name: this.variableName(), type: this.varType === "boolean" ? "logical" as const : "number" as const };
+      const at = s.columns.findIndex((c) => c.name.trim().toLowerCase() === col.name.toLowerCase());
+      return at < 0 ? added(s, [col]) : { ...s, columns: s.columns.map((c, i) => (i === at ? col : c)) };
     }
     if (!this.limitList.length) return null;
     return { columns: [

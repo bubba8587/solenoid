@@ -344,6 +344,19 @@ describe("Solver", () => {
     expect(JSON.stringify((unbounded.data({ options: [options] }) as Out).best)).toMatch(/Nothing bounds Units for a: add a constraint such as Units <= 1/);
   });
 
+  it("fills an Options column of its name where it stands, the name meaning the plan, not the column's values", () => {
+    // Wyndor with a stale Amount column in the middle: the answer is Wyndor's, the plan fills that column in place.
+    const options = frame([{ Product: "Doors", Profit: 3, Amount: 99, P1: 1, P2: 0, P3: 3 }, { Product: "Windows", Profit: 5, Amount: 99, P1: 0, P2: 2, P3: 2 }]);
+    const limits: SolverLimit[] = [{ of: "P1", sign: "le", limit: 4 }, { of: "P2", sign: "le", limit: 12 }, { of: "P3", sign: "le", limit: 18 }, { of: "Amount", sign: "le", limit: 100 }];
+    const { out } = solve(options, limits, "Profit");
+    expect(out.best).toBe(36);
+    expect((out.plan as { columns: { name: string }[] }).columns.map((c) => c.name)).toEqual(["Product", "Profit", "Amount", "P1", "P2", "P3"]);
+    expect(rows(out.plan).map((r) => r.Amount)).toEqual([2, 6]);
+    expect(rows(out.limits)[3].Value).toBe(8);
+    expect(JSON.stringify(solve(options, limits.slice(0, 3), "Amount").out.best)).toMatch(/The goal column can't be Amount, the column the Solver fills/);
+    expect(JSON.stringify(solve(options, [{ of: "", where: "Amount", is: "99", sign: "le", limit: 4 }], "Profit").out.best)).toMatch(/Constraint 1: Where can't read Amount/);
+  });
+
   it("saves its goal, variable type and constraints, each a copy", () => {
     const limitList: SolverLimit[] = [{ of: "Cost", sign: "le", limit: 10 }];
     const init = extractInit(new SolverNode({ goal: "min", varType: "integer", limitList }));

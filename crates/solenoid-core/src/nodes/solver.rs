@@ -16,6 +16,7 @@ use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
 use crate::lp::{solve, solve_scaled, Outcome, Program, Sign, MAX_NODES};
 use serde_json::Value as Json;
+use std::rc::Rc;
 
 pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
     match kind {
@@ -503,7 +504,7 @@ fn solver(c: &mut Call) -> Answer {
     };
     let fail = |c: &mut Call, e: V| out(c, Cv::V(e.clone()), e.clone(), Cv::V(e), V::Null);
     let Some(f) = frame_in(c, "options") else { return out(c, Cv::NULL, V::Null, Cv::NULL, V::Null) };
-    let specs = limit_specs(c);
+    let mut specs = limit_specs(c);
     let goal = match trimmed(&str_input(c, "objective", ""), "The goal column") {
         Ok(g) => g,
         Err(e) => return fail(c, e),
@@ -517,6 +518,34 @@ fn solver(c: &mut Call) -> Answer {
         Ok(v) => v,
         Err(e) => return fail(c, e),
     };
+    // An Options column of the changing column's name is the one the Solver fills: its values are set aside, the name
+    // means the plan everywhere (Of included), and the Plan fills it where it stands.
+    let filled = position(&f, &var);
+    let f = match filled {
+        Some(j) => {
+            let mut rest = (*f).clone();
+            rest.columns.remove(j);
+            Rc::new(rest)
+        }
+        None => f,
+    };
+    let is_var = |name: &str| !name.is_empty() && key(name) == key(&var);
+    for (what, name) in [("The goal column", &goal), ("The balancing column", &balance)] {
+        if is_var(name) {
+            return fail(c, err(ErrorCode::Value, format!("{what} can't be {var}, the column the Solver fills")));
+        }
+    }
+    for (k, s) in specs.iter_mut().enumerate() {
+        if is_var(&s.of) {
+            s.of.clear();
+        }
+        for (field, name) in [("For each", &s.by), ("Where", &s.filter), ("The limit", &s.bound_col)] {
+            if is_var(name) {
+                let msg = format!("Constraint {}: {field} can't read {var}, the column the Solver fills", k + 1);
+                return fail(c, err(ErrorCode::Value, msg));
+            }
+        }
+    }
     // Integer and Boolean variables are whole numbers; a Boolean one from 0 to 1, written TRUE or FALSE.
     let var_type = c.field_str("varType", "number");
     let boolean = var_type == "boolean";
@@ -903,23 +932,22 @@ fn solver(c: &mut Call) -> Answer {
 
     let clean = |v: f64| if v.abs() < 1e-9 { 0.0 } else { (v * 1e9).round() / 1e9 };
     let amounts = &x[..rows];
-    let base = |fr: &Frame, added: &[&str]| Frame {
-        columns: fr.columns.iter().filter(|c| !added.iter().any(|a| key(a) == key(&c.name))).cloned().collect(),
-        ..Frame::default()
-    };
-    let mut plan_cols = taken(&base(&f, &[var.as_str()]), &(0..rows).collect::<Vec<_>>());
-    plan_cols.push(if boolean {
-        Column {
-            name: var.clone(),
-            ty: FrameColType::Logical,
-            values: amounts.iter().map(|&v| V::Bool(v > 0.5)).collect(),
-            unit: None,
-            format: None,
-            raw: None,
-        }
-    } else {
-        num_column(&var, amounts.iter().map(|&v| V::Num(clean(v))).collect())
-    });
+    let mut plan_cols = taken(&f, &(0..rows).collect::<Vec<_>>());
+    plan_cols.insert(
+        filled.unwrap_or(plan_cols.len()),
+        if boolean {
+            Column {
+                name: var.clone(),
+                ty: FrameColType::Logical,
+                values: amounts.iter().map(|&v| V::Bool(v > 0.5)).collect(),
+                unit: None,
+                format: None,
+                raw: None,
+            }
+        } else {
+            num_column(&var, amounts.iter().map(|&v| V::Num(clean(v))).collect())
+        },
+    );
     let limits = if built.is_empty() {
         Cv::NULL
     } else {
