@@ -159,7 +159,7 @@
     "label": "Sensitivity"
    },
    "stringLiterals": {
-    "columns": "Constraint, Value, Limit, Slack, Shadow Price"
+    "columns": "Constraint, Value, Bound, Slack, Shadow Price"
    }
   },
   {
@@ -590,7 +590,7 @@
     "label": "Blend check"
    },
    "stringLiterals": {
-    "columns": "Constraint, Value, Limit"
+    "columns": "Constraint, Value, Bound"
    }
   },
   {

@@ -5,13 +5,14 @@ import type { SolverLimit } from "../../../src/graph/nodes/optimize";
 
 it("writes each saved constraint as one finished line, in Excel's notation and the variable's name", () => {
   const lines: [SolverLimit, string][] = [
-    [{ of: "", by: "Site", sign: "eq", limit: 1 }, "SUM(Covers) = 1, for each Site"],
-    [{ of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" }, "SUMPRODUCT(Incidents per Yr, Covers) <= Capacity, for each Operator"],
-    [{ measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" }, "Covers <= Max"],
-    [{ measure: "each", of: "", sign: "semi", limit: 50 }, "Covers = 0 or >= 50"],
-    [{ measure: "average", of: "Fat", sign: "le", limit: 0.06 }, "SUMPRODUCT(Fat, Covers) / SUM(Covers) <= 0.06"],
-    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "% of total of SUM(Covers) where Ingredient = Corn <= 50%"],
-    [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") where Area = [blank] <> 2'],
+    [{ of: "", by: "Site", sign: "eq", limit: 1 }, "SUM(Covers) per Site must be = 1"],
+    [{ of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" }, "SUMPRODUCT(Incidents per Yr, Covers) per Operator must be <= Capacity"],
+    [{ measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" }, "Covers must be <= Max"],
+    [{ measure: "each", of: "", sign: "semi", limit: 50 }, "Covers must be = 0 or >= 50"],
+    [{ measure: "average", of: "Fat", sign: "le", limit: 0.06 }, "WAVG(Fat, Covers) must be <= 0.06"],
+    [{ measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 }, "% of total of SUM(Covers) where Ingredient = Corn must be <= 50%"],
+    [{ measure: "share", of: "", by: "Blend", where: "Bean", is: "Brazil", sign: "le", limit: 0.5 }, "% of total of SUM(Covers) per Blend, where Bean = Brazil must be <= 50%"],
+    [{ measure: "used", of: "", where: "Area", is: "", sign: "ne", limit: 2 }, 'COUNTIF(Covers, ">0") where Area = [blank] must be <> 2'],
   ];
   for (const [l, text] of lines) {
     expect(constraintText(l, "Covers")).toBe(text);
@@ -23,7 +24,7 @@ it("writes each saved constraint as one finished line, in Excel's notation and t
 it("saves nothing until every field the constraint needs is filled", () => {
   const d = newDraft();
   expect(limitOf(d)).toBe(null);
-  expect(draftMissing(d)).toBe("No limit");
+  expect(draftMissing(d)).toBe("No bound");
   expect(limitOf({ ...d, number: "300" })).toEqual({ of: "", sign: "le", limit: 300 });
   expect(limitOf({ ...d, of: "Wood", number: "300" })).toEqual({ of: "Wood", sign: "le", limit: 300 });
   const average = { ...d, measure: "average" as const, number: "0.06" };

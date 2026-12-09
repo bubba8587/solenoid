@@ -125,7 +125,7 @@ describe("Solver", () => {
     const avg: SolverLimit[] = [{ of: "", sign: "eq", limit: 100 }, { measure: "average", of: "Fat", sign: "le", limit: 0.06 }];
     const blend = solve(beans, avg, "Cost", "min");
     expect(rows(blend.out.plan).map((r) => r.Amount)).toEqual([25, 75]);
-    expect(rows(blend.out.limits)[1]).toMatchObject({ Constraint: "SUMPRODUCT(Fat, Amount) / SUM(Amount)", Relation: "<=", Limit: 0.06, Value: 0.06, Slack: 0, "Shadow Price": null });
+    expect(rows(blend.out.limits)[1]).toMatchObject({ Constraint: "WAVG(Fat, Amount)", Relation: "<=", Bound: 0.06, Value: 0.06, Slack: 0, "Shadow Price": null });
     // Rich must be at least 40% of the kilos: 40 and 60.
     const share = solve(beans, [{ of: "", sign: "eq", limit: 100 }, { measure: "share", of: "", where: "Bean", is: "Rich", sign: "ge", limit: 0.4 }], "Cost", "max");
     expect(rows(share.out.plan).map((r) => r.Amount)).toEqual([40, 60]);
@@ -272,7 +272,7 @@ describe("Solver", () => {
     ];
     const { out } = solve(options, limits, "Gain");
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([4, 6, 1.5]);
-    expect(rows(out.limits).map((r) => [r.Constraint, r.Relation, r.Limit, r.Value, r.Slack])).toEqual([
+    expect(rows(out.limits).map((r) => [r.Constraint, r.Relation, r.Bound, r.Value, r.Slack])).toEqual([
       ["Amount for a", "<=", 4, 4, 0], ["Amount for c", "<=", 2.5, 1.5, 1],
       ["Amount where Kind = y, for b", "<=", 6, 6, 0], ["Amount where Item = c, for c", "=", 1.5, 1.5, 0],
     ]);
@@ -316,7 +316,7 @@ describe("Solver", () => {
     // < 4 is <= 3, > 1 on b is >= 2.
     const less = int([{ of: "", sign: "lt", limit: 4 }]);
     expect(less.best).toBe(9);
-    expect(rows(less.limits)[0]).toMatchObject({ Constraint: "SUM(Amount)", Relation: "<", Limit: 4, Value: 3, Slack: 1 });
+    expect(rows(less.limits)[0]).toMatchObject({ Constraint: "SUM(Amount)", Relation: "<", Bound: 4, Value: 3, Slack: 1 });
     expect(rows(int([{ of: "", sign: "le", limit: 4 }, { measure: "each", of: "", where: "Item", is: "b", sign: "gt", limit: 1 }]).plan).map((r) => r.Amount)).toEqual([2, 2, 0]);
     // <> 4 on a total of at most 4: 3.
     const ne = int([{ of: "", sign: "le", limit: 4 }, { of: "", sign: "ne", limit: 4 }]);

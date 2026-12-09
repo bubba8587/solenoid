@@ -117,7 +117,7 @@ export class SolverNode extends GraphNode {
     if (!this.limitList.length) return null;
     return { columns: [
       { name: "Constraint", type: "string" }, { name: "Value", type: "number" }, { name: "Relation", type: "string" },
-      { name: "Limit", type: "number" }, { name: "Slack", type: "number" }, { name: "Shadow Price", type: "number" },
+      { name: "Bound", type: "number" }, { name: "Slack", type: "number" }, { name: "Shadow Price", type: "number" },
     ] };
   }
 

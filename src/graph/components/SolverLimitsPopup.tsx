@@ -99,6 +99,11 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
             onChange={(v) => set({ of: v })} />
         </RulesRow>
       )}
+      {d.measure !== "each" && (
+        <RulesRow label="For each">
+          <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
+        </RulesRow>
+      )}
       <RulesRow label="Where">
         <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
         {d.where !== null && (
@@ -111,23 +116,18 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
       <RulesRow label="Relation">
         <RulesChoice label="Relation" value={d.relation} options={relationOptions(d.measure, d.of, wholeVar)} onChange={(v: SolverSign) => set({ relation: v })} />
       </RulesRow>
-      <RulesRow label="Limit">
+      <RulesRow label="Bound">
         {columnValue && (
-          <RulesSeg label="Limit from" value={d.valueFrom} onChange={(v) => set({ valueFrom: v })}
+          <RulesSeg label="Bound from" value={d.valueFrom} onChange={(v) => set({ valueFrom: v })}
             options={[{ value: "number", label: "Number" }, { value: "column", label: "Column" }]} />
         )}
         {columnValue && d.valueFrom === "column" ? (
-          <RulesColumn label="Limit column" value={d.valueColumn} columns={columns} blank="choose a column" onChange={(v) => set({ valueColumn: v })} />
+          <RulesColumn label="Bound column" value={d.valueColumn} columns={columns} blank="choose a column" onChange={(v) => set({ valueColumn: v })} />
         ) : (
-          <input className="sol-rules__input sol-rules__input--num" aria-label="Limit" value={d.number} inputMode="decimal"
+          <input className="sol-rules__input sol-rules__input--num" aria-label="Bound" value={d.number} inputMode="decimal"
             onChange={(e) => set({ number: e.target.value })} onPointerDown={stop} />
         )}
       </RulesRow>
-      {d.measure !== "each" && (
-        <RulesRow label="For each">
-          <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
-        </RulesRow>
-      )}
       <div className="sol-solver__preview">{limit ? constraintText(limit, variable) : missing}</div>
       <div className="sol-solver__form-actions">
         <button type="button" className="sol-rules__action" onClick={onCancel}>Cancel</button>

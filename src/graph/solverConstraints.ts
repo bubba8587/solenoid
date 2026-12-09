@@ -37,7 +37,7 @@ function constraintLeft(l: SolverLimit, v: string): string {
   switch (l.measure ?? "total") {
     case "total": return c ? `SUMPRODUCT(${c}, ${v})` : `SUM(${v})`;
     case "each": return c ? `${c} * ${v}` : v;
-    case "average": return `SUMPRODUCT(${c}, ${v}) / SUM(${v})`;
+    case "average": return `WAVG(${c}, ${v})`;
     case "share": return c ? `% of total of SUMPRODUCT(${c}, ${v})` : `% of total of SUM(${v})`;
     case "used": return `COUNTIF(${v}, ">0")`;
   }
@@ -49,13 +49,12 @@ function constraintRule(l: SolverLimit): string {
   return l.sign === "semi" ? `= 0 or >= ${value}` : `${RELATIONS[l.sign] ?? "?"} ${value}`;
 }
 
-/** Where, part of what is measured: ` where Blend = Espresso`. */
-const constraintWhere = (l: SolverLimit): string => (l.where?.trim() ? ` where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}` : "");
-
-/** One constraint as one line, in the variable `v`'s name: what is measured, its relation and limit, then For each. */
+/** One constraint as one line, in the variable `v`'s name: what is measured, per For each, where Where, then what it
+ *  must be: `% of total of SUM(Kg) per Blend, where Bean = Brazil must be <= 50%`. */
 export function constraintText(l: SolverLimit, v: string): string {
-  const by = l.by?.trim() && (l.measure ?? "total") !== "each" ? `, for each ${l.by.trim()}` : "";
-  return `${constraintLeft(l, v)}${constraintWhere(l)} ${constraintRule(l)}${by}`;
+  const per = l.by?.trim() && (l.measure ?? "total") !== "each" ? ` per ${l.by.trim()}` : "";
+  const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}` : "";
+  return `${constraintLeft(l, v)}${per}${where} must be ${constraintRule(l)}`;
 }
 
 /** The constraint form's fields. Text fields hold what is keyed; `null` For each or Where is left out; an empty Of
@@ -106,8 +105,8 @@ export function draftMissing(d: ConstraintDraft): string | null {
   if (d.by !== null && !d.by) return "No For each column";
   if (d.where !== null && !d.where) return "No Where column";
   if (d.valueFrom === "column" && limitFromColumnAllowed(d.measure, d.by)) {
-    if (!d.valueColumn) return "No limit column";
-  } else if (parsedNumber(d) === null) return "No limit";
+    if (!d.valueColumn) return "No bound column";
+  } else if (parsedNumber(d) === null) return "No bound";
   if (d.measure === "share" && d.where === null && d.by === null) return "% of total needs Where or For each";
   return null;
 }

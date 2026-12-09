@@ -42,7 +42,7 @@ add("mix", "SolverNode", { label: "Roast plan", limitList: [
 wire("blends.frame -> mix.options");
 keep("mix_units", "Kg per blend", "Blend, Amt Roasted");
 chart("mix_chart", "Kg per blend", "column", "xlabel=Blend; ylabel=Kg");
-keep("mix_room", "Sensitivity", "Constraint, Value, Limit, Slack, Shadow Price");
+keep("mix_room", "Sensitivity", "Constraint, Value, Bound, Slack, Shadow Price");
 wire("mix.plan -> mix_units.frame", "mix_units.frame -> mix_chart.values", "mix.limits -> mix_room.frame");
 
 // ── 2. A project portfolio: which projects fit the budget and the team ──
@@ -104,7 +104,7 @@ add("feed", "SolverNode", { label: "Feed blend", goal: "min", limitList: [
   { measure: "share", of: "", where: "Ingredient", is: "Corn", sign: "le", limit: 0.5 },
 ] }, { stringLiterals: { variable: "Kg", objective: "Cost" } });
 keep("feed_kg", "Kg in a tonne", "Ingredient, Kg");
-keep("feed_check", "Blend check", "Constraint, Value, Limit");
+keep("feed_check", "Blend check", "Constraint, Value, Bound");
 wire("feeds.frame -> feed.options", "feed.plan -> feed_kg.frame", "feed.limits -> feed_check.frame");
 
 // ── 2e. A paint line: changing to a darker color is quick, to a lighter one a full clean. The changeovers are

@@ -539,7 +539,7 @@ fn solver(c: &mut Call) -> Answer {
         if is_var(&s.of) {
             s.of.clear();
         }
-        for (field, name) in [("For each", &s.by), ("Where", &s.filter), ("The limit", &s.bound_col)] {
+        for (field, name) in [("For each", &s.by), ("Where", &s.filter), ("The bound", &s.bound_col)] {
             if is_var(name) {
                 let msg = format!("Constraint {}: {field} can't read {var}, the column the Solver fills", k + 1);
                 return fail(c, err(ErrorCode::Value, msg));
@@ -986,7 +986,7 @@ fn solver(c: &mut Call) -> Answer {
         let mut cols = vec![text_column("Constraint", built.iter().map(|b| V::str(&b.label)).collect())];
         cols.push(col_m.column("Value", used.iter().map(|u| u.map(|u| col_m.base(clean(u))))));
         cols.push(text_column("Relation", built.iter().map(|b| V::str(b.rule.text())).collect()));
-        cols.push(col_m.column("Limit", built.iter().map(|b| Some(col_m.base(clean(b.limit))))));
+        cols.push(col_m.column("Bound", built.iter().map(|b| Some(col_m.base(clean(b.limit))))));
         cols.push(col_m.column("Slack", slack.iter().map(|u| u.map(|u| col_m.base(clean(u))))));
         // A shadow price is the goal's unit per the constraint's: dollars a kg.
         let price_m = shared.as_ref().map_or_else(Measure::none, |m| goal_m.per(m));
@@ -1039,7 +1039,7 @@ fn left_side(measure: Measured, of: &str, var: &str) -> String {
     match (measure, of.is_empty()) {
         (Measured::Total, true) => format!("SUM({var})"),
         (Measured::Total, false) => format!("SUMPRODUCT({of}, {var})"),
-        (Measured::Average, _) => format!("SUMPRODUCT({of}, {var}) / SUM({var})"),
+        (Measured::Average, _) => format!("WAVG({of}, {var})"),
         (Measured::Share, true) => format!("% of total of SUM({var})"),
         (Measured::Share, false) => format!("% of total of SUMPRODUCT({of}, {var})"),
         (Measured::Used, _) => format!("COUNTIF({var}, \">0\")"),
@@ -1279,7 +1279,7 @@ fn bound_of(
         return if s.bound.is_finite() {
             Ok(Some(s.bound))
         } else {
-            Err(err(ErrorCode::Value, format!("{what} has no limit")))
+            Err(err(ErrorCode::Value, format!("{what} has no bound")))
         };
     };
     let mut seen: Option<f64> = None;
@@ -1295,7 +1295,7 @@ fn bound_of(
             Some(p) if (p - n).abs() > 1e-9 * (1.0 + p.abs()) => {
                 return Err(err(
                     ErrorCode::Value,
-                    format!("{what}: {} differs within{label}, so it can't be one limit", f.columns[j].name),
+                    format!("{what}: {} differs within{label}, so it can't be one bound", f.columns[j].name),
                 ))
             }
             _ => seen = Some(n),

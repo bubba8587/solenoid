@@ -11,8 +11,8 @@
         "label": "Blends (per kg)",
         "frameText": "[{\"name\":\"Blend\",\"type\":\"string\",\"cells\":[\"House\",\"Espresso\",\"Breakfast\",\"Ethiopia single origin\"]},{\"name\":\"Profit\",\"type\":\"number\",\"cells\":[\"6\",\"9\",\"7\",\"12\"],\"unit\":\"usd\"},{\"name\":\"Brazil\",\"type\":\"number\",\"cells\":[\"0.6\",\"0.5\",\"0.3\",\"0\"],\"unit\":\"kg\"},{\"name\":\"Colombia\",\"type\":\"number\",\"cells\":[\"0.4\",\"0.2\",\"0.5\",\"0\"],\"unit\":\"kg\"},{\"name\":\"Ethiopia\",\"type\":\"number\",\"cells\":[\"0\",\"0.3\",\"0.2\",\"1\"],\"unit\":\"kg\"},{\"name\":\"Roaster\",\"type\":\"number\",\"cells\":[\"0.02\",\"0.03\",\"0.02\",\"0.025\"],\"unit\":\"h\"},{\"name\":\"Max\",\"type\":\"number\",\"cells\":[\"600\",\"400\",\"350\",\"200\"]}]"
       },
-      "x": 2455,
-      "y": 9961
+      "x": 2457,
+      "y": 9973
     },
     {
       "id": "mix",
@@ -60,8 +60,8 @@
         "variable": "Amt Roasted",
         "objective": "Profit"
       },
-      "x": 2784,
-      "y": 9911
+      "x": 2786,
+      "y": 9923
     },
     {
       "id": "mix_units",
@@ -72,8 +72,8 @@
       "stringLiterals": {
         "columns": "Blend, Amt Roasted"
       },
-      "x": 3121,
-      "y": 10144
+      "x": 3123,
+      "y": 10156
     },
     {
       "id": "mix_chart",
@@ -85,8 +85,8 @@
       "stringLiterals": {
         "options": "xlabel=Blend; ylabel=Kg"
       },
-      "x": 3450,
-      "y": 10152
+      "x": 3452,
+      "y": 10164
     },
     {
       "id": "mix_room",
@@ -95,10 +95,10 @@
         "label": "Sensitivity"
       },
       "stringLiterals": {
-        "columns": "Constraint, Value, Limit, Slack, Shadow Price"
+        "columns": "Constraint, Value, Bound, Slack, Shadow Price"
       },
-      "x": 3121,
-      "y": 10436
+      "x": 3123,
+      "y": 10448
     },
     {
       "id": "projects",
@@ -108,7 +108,7 @@
         "frameText": "[{\"name\":\"Project\",\"type\":\"string\",\"cells\":[\"CRM upgrade\",\"New warehouse\",\"Solar roof\",\"Fleet telematics\",\"Training program\",\"Web store\",\"Robot cell\",\"Data warehouse\"]},{\"name\":\"Area\",\"type\":\"string\",\"cells\":[\"IT\",\"Ops\",\"Facilities\",\"Ops\",\"People\",\"IT\",\"Ops\",\"IT\"]},{\"name\":\"Value\",\"type\":\"number\",\"cells\":[\"120\",\"260\",\"90\",\"110\",\"60\",\"150\",\"210\",\"130\"]},{\"name\":\"Cost\",\"type\":\"number\",\"cells\":[\"80\",\"220\",\"70\",\"60\",\"25\",\"90\",\"180\",\"100\"]},{\"name\":\"Staff\",\"type\":\"number\",\"cells\":[\"3\",\"5\",\"1\",\"2\",\"2\",\"4\",\"4\",\"3\"]}]"
       },
       "x": 1735,
-      "y": 9094
+      "y": 9106
     },
     {
       "id": "portfolio",
@@ -142,7 +142,7 @@
         "objective": "Value"
       },
       "x": 2064,
-      "y": 9061
+      "y": 9073
     },
     {
       "id": "portfolio_pick",
@@ -154,7 +154,7 @@
         "columns": "Project, Area, Value, Funded"
       },
       "x": 2393,
-      "y": 9352
+      "y": 9364
     },
     {
       "id": "channels",
@@ -164,7 +164,7 @@
         "frameText": "[{\"name\":\"Channel\",\"type\":\"string\",\"cells\":[\"Search\",\"Social\",\"Radio\",\"Billboards\"]},{\"name\":\"Reach\",\"type\":\"number\",\"cells\":[\"40000\",\"65000\",\"30000\",\"22000\"]},{\"name\":\"Scale\",\"type\":\"number\",\"cells\":[\"3000\",\"6000\",\"2500\",\"4000\"]}]"
       },
       "x": 1052,
-      "y": 9911
+      "y": 9923
     },
     {
       "id": "ad_reach",
@@ -175,7 +175,7 @@
         "expr": "Reach * (1 - EXP(-Spend / Scale))"
       },
       "x": 1052,
-      "y": 10174
+      "y": 10186
     },
     {
       "id": "ads",
@@ -193,8 +193,8 @@
       "stringLiterals": {
         "variable": "Spend"
       },
-      "x": 1385,
-      "y": 9944
+      "x": 1387,
+      "y": 9980
     },
     {
       "id": "ads_spend",
@@ -205,8 +205,8 @@
       "stringLiterals": {
         "columns": "Channel, Spend"
       },
-      "x": 1714,
-      "y": 10218
+      "x": 1716,
+      "y": 10254
     },
     {
       "id": "ads_chart",
@@ -218,8 +218,8 @@
       "stringLiterals": {
         "options": "xlabel=Dollars"
       },
-      "x": 2043,
-      "y": 10226
+      "x": 2045,
+      "y": 10262
     },
     {
       "id": "lanes",
@@ -229,7 +229,7 @@
         "frameText": "[{\"name\":\"From\",\"type\":\"string\",\"cells\":[\"Memphis\",\"Memphis\",\"Memphis\",\"Atlanta\",\"Atlanta\",\"Atlanta\"]},{\"name\":\"To\",\"type\":\"string\",\"cells\":[\"Nashville\",\"Knoxville\",\"Chattanooga\",\"Nashville\",\"Knoxville\",\"Chattanooga\"]},{\"name\":\"Cost\",\"type\":\"number\",\"cells\":[\"4.1\",\"6.3\",\"5.2\",\"5.6\",\"4.4\",\"2.9\"],\"unit\":\"usd\"},{\"name\":\"Supply\",\"type\":\"number\",\"cells\":[\"500\",\"500\",\"500\",\"400\",\"400\",\"400\"]},{\"name\":\"Demand\",\"type\":\"number\",\"cells\":[\"300\",\"250\",\"280\",\"300\",\"250\",\"280\"]}]"
       },
       "x": 2705,
-      "y": 9088
+      "y": 9100
     },
     {
       "id": "ship",
@@ -259,7 +259,7 @@
         "objective": "Cost"
       },
       "x": 3034,
-      "y": 9061
+      "y": 9073
     },
     {
       "id": "ship_grid",
@@ -274,7 +274,7 @@
         "values": "Units"
       },
       "x": 3363,
-      "y": 9335
+      "y": 9347
     },
     {
       "id": "feeds",
@@ -284,7 +284,7 @@
         "frameText": "[{\"name\":\"Ingredient\",\"type\":\"string\",\"cells\":[\"Corn\",\"Soybean meal\",\"Wheat midds\",\"Fish meal\",\"Oats\"]},{\"name\":\"Cost\",\"type\":\"number\",\"cells\":[\"0.19\",\"0.44\",\"0.24\",\"1.1\",\"0.26\"],\"unit\":\"usd\"},{\"name\":\"Protein\",\"type\":\"number\",\"cells\":[\"0.09\",\"0.47\",\"0.15\",\"0.62\",\"0.12\"]},{\"name\":\"Fat\",\"type\":\"number\",\"cells\":[\"0.04\",\"0.015\",\"0.045\",\"0.09\",\"0.05\"]}]"
       },
       "x": 3675,
-      "y": 9101
+      "y": 9113
     },
     {
       "id": "feed",
@@ -325,7 +325,7 @@
         "objective": "Cost"
       },
       "x": 4004,
-      "y": 9061
+      "y": 9073
     },
     {
       "id": "feed_kg",
@@ -337,7 +337,7 @@
         "columns": "Ingredient, Kg"
       },
       "x": 4341,
-      "y": 9263
+      "y": 9275
     },
     {
       "id": "feed_check",
@@ -346,10 +346,10 @@
         "label": "Blend check"
       },
       "stringLiterals": {
-        "columns": "Constraint, Value, Limit"
+        "columns": "Constraint, Value, Bound"
       },
       "x": 4341,
-      "y": 9555
+      "y": 9567
     },
     {
       "id": "paint_jobs",
@@ -359,7 +359,7 @@
         "frameText": "[{\"name\":\"Job\",\"type\":\"string\",\"cells\":[\"Fence posts\",\"Mailboxes\",\"Gates\",\"Railings\",\"Planters\",\"Benches\"]},{\"name\":\"Color\",\"type\":\"string\",\"cells\":[\"Black\",\"White\",\"Red\",\"Yellow\",\"White\",\"Red\"]}]"
       },
       "x": 24,
-      "y": 9920
+      "y": 9932
     },
     {
       "id": "changeovers",
@@ -369,7 +369,7 @@
         "frameText": "[{\"name\":\"From\",\"type\":\"string\",\"cells\":[\"White\",\"White\",\"White\",\"Yellow\",\"Yellow\",\"Yellow\",\"Red\",\"Red\",\"Red\",\"Black\",\"Black\",\"Black\"]},{\"name\":\"To\",\"type\":\"string\",\"cells\":[\"Yellow\",\"Red\",\"Black\",\"White\",\"Red\",\"Black\",\"White\",\"Yellow\",\"Black\",\"White\",\"Yellow\",\"Red\"]},{\"name\":\"Minutes\",\"type\":\"number\",\"cells\":[\"10\",\"20\",\"30\",\"45\",\"10\",\"20\",\"90\",\"45\",\"10\",\"135\",\"90\",\"45\"],\"unit\":\"min\"}]"
       },
       "x": 24,
-      "y": 10537
+      "y": 10549
     },
     {
       "id": "paint_start",
@@ -379,7 +379,7 @@
         "frameText": "[{\"name\":\"Job\",\"type\":\"string\",\"cells\":[\"Clean line\"]},{\"name\":\"Color\",\"type\":\"string\",\"cells\":[\"White\"]}]"
       },
       "x": 24,
-      "y": 10259
+      "y": 10271
     },
     {
       "id": "paint_first",
@@ -393,7 +393,7 @@
       },
       "stringLiterals": {},
       "x": 395,
-      "y": 9911
+      "y": 9923
     },
     {
       "id": "paint",
@@ -407,7 +407,7 @@
       },
       "stringLiterals": {},
       "x": 740,
-      "y": 10258
+      "y": 10270
     },
     {
       "id": "hours",
@@ -417,7 +417,7 @@
         "frameText": "[{\"name\":\"Crew\",\"type\":\"string\",\"cells\":[\"North\",\"South\",\"East\",\"West\",\"Central\"]},{\"name\":\"Substation A\",\"type\":\"number\",\"cells\":[\"6\",\"8\",\"5\",\"9\",\"7\"],\"unit\":\"h\"},{\"name\":\"Line repair B\",\"type\":\"number\",\"cells\":[\"4\",null,\"6\",\"5\",\"6\"],\"unit\":\"h\"},{\"name\":\"Meter swap C\",\"type\":\"number\",\"cells\":[\"3\",\"4\",\"3\",\"5\",\"2\"],\"unit\":\"h\"},{\"name\":\"Transformer D\",\"type\":\"number\",\"cells\":[\"9\",\"7\",null,\"8\",\"10\"],\"unit\":\"h\"},{\"name\":\"Inspection E\",\"type\":\"number\",\"cells\":[\"2\",\"3\",\"4\",\"2\",\"3\"],\"unit\":\"h\"}]"
       },
       "x": 24,
-      "y": 9061
+      "y": 9073
     },
     {
       "id": "crews",
@@ -426,7 +426,7 @@
         "label": "Crew assignment"
       },
       "x": 353,
-      "y": 9096
+      "y": 9108
     },
     {
       "id": "roads",
@@ -436,7 +436,7 @@
         "frameText": "[{\"name\":\"From\",\"type\":\"string\",\"cells\":[\"Depot\",\"Depot\",\"Depot\",\"Halls\",\"Halls\",\"Powell\",\"Powell\",\"Bearden\",\"Bearden\",\"Downtown\",\"Downtown\",\"Sequoyah\",\"Farragut\",\"Maryville\"]},{\"name\":\"To\",\"type\":\"string\",\"cells\":[\"Halls\",\"Powell\",\"Downtown\",\"Powell\",\"Fountain City\",\"Bearden\",\"Fountain City\",\"Farragut\",\"Sequoyah\",\"Sequoyah\",\"Fountain City\",\"Maryville\",\"Maryville\",\"Downtown\"]},{\"name\":\"Minutes\",\"type\":\"number\",\"cells\":[\"12\",\"15\",\"9\",\"8\",\"7\",\"14\",\"10\",\"11\",\"6\",\"8\",\"9\",\"22\",\"18\",\"25\"],\"unit\":\"min\"}]"
       },
       "x": 1388,
-      "y": 11580
+      "y": 11592
     },
     {
       "id": "route",
@@ -450,7 +450,7 @@
         "to": "Maryville"
       },
       "x": 1763,
-      "y": 11509
+      "y": 11521
     },
     {
       "id": "reach",
@@ -464,7 +464,7 @@
         "to": ""
       },
       "x": 1763,
-      "y": 11913
+      "y": 11925
     },
     {
       "id": "reach_chart",
@@ -477,7 +477,7 @@
         "options": "xlabel=Minutes"
       },
       "x": 2448,
-      "y": 12060
+      "y": 12072
     },
     {
       "id": "reach_cols",
@@ -489,7 +489,7 @@
         "columns": "Place, Distance"
       },
       "x": 2119,
-      "y": 12052
+      "y": 12064
     },
     {
       "id": "visits",
@@ -499,7 +499,7 @@
         "frameText": "[{\"name\":\"Place\",\"type\":\"string\",\"cells\":[\"Halls\",\"Powell\",\"Bearden\",\"Downtown\",\"Fountain City\",\"Sequoyah\",\"Farragut\",\"Maryville\"]}]"
       },
       "x": 1388,
-      "y": 10905
+      "y": 10917
     },
     {
       "id": "home",
@@ -509,7 +509,7 @@
         "frameText": "[{\"name\":\"Place\",\"type\":\"string\",\"cells\":[\"Depot\"]}]"
       },
       "x": 1388,
-      "y": 11244
+      "y": 11256
     },
     {
       "id": "tour_first",
@@ -520,7 +520,7 @@
       },
       "stringLiterals": {},
       "x": 1763,
-      "y": 10896
+      "y": 10908
     },
     {
       "id": "tour",
@@ -532,7 +532,7 @@
       },
       "stringLiterals": {},
       "x": 2119,
-      "y": 11338
+      "y": 11350
     },
     {
       "id": "plans",
@@ -542,7 +542,7 @@
         "frameText": "[{\"name\":\"Plan\",\"type\":\"string\",\"cells\":[\"Baseline\",\"Plan B\",\"Pooled\",\"Ten crews\",\"Weekend shift\",\"Split Houston\"]},{\"name\":\"Drive hours\",\"type\":\"number\",\"cells\":[\"2344\",\"2234\",\"3500\",\"2290\",\"2410\",\"2180\"]},{\"name\":\"Mean wait\",\"type\":\"number\",\"cells\":[\"1.6\",\"1.6\",\"0.4\",\"1.9\",\"1.1\",\"1.7\"],\"unit\":\"day\"},{\"name\":\"Overtime hours\",\"type\":\"number\",\"cells\":[\"120\",\"110\",\"40\",\"160\",\"300\",\"130\"]}]"
       },
       "x": 665,
-      "y": 9061
+      "y": 9073
     },
     {
       "id": "front",
@@ -555,7 +555,7 @@
         "higher": ""
       },
       "x": 994,
-      "y": 9101
+      "y": 9113
     },
     {
       "id": "front_chart",
@@ -568,7 +568,7 @@
         "options": "x=Drive hours; y=Mean wait; annotate=Plan"
       },
       "x": 1323,
-      "y": 9173
+      "y": 9185
     },
     {
       "id": "calls",
@@ -578,7 +578,7 @@
         "value": "42"
       },
       "x": 24,
-      "y": 10896
+      "y": 10908
     },
     {
       "id": "call_min",
@@ -588,7 +588,7 @@
         "value": "6"
       },
       "x": 24,
-      "y": 11071
+      "y": 11083
     },
     {
       "id": "answer_min",
@@ -598,7 +598,7 @@
         "value": "1"
       },
       "x": 24,
-      "y": 11246
+      "y": 11258
     },
     {
       "id": "answer_share",
@@ -610,7 +610,7 @@
         "decimalDigits": 0
       },
       "x": 24,
-      "y": 11434
+      "y": 11446
     },
     {
       "id": "desk",
@@ -619,7 +619,7 @@
         "label": "Dispatch staffing"
       },
       "x": 318,
-      "y": 11093
+      "y": 11105
     },
     {
       "id": "desk_cols",
@@ -631,7 +631,7 @@
         "columns": "Staff, In Time"
       },
       "x": 647,
-      "y": 11210
+      "y": 11222
     },
     {
       "id": "desk_chart",
@@ -644,7 +644,7 @@
         "options": "xlabel=Dispatchers; ylabel=Answered in time; ymax=1"
       },
       "x": 976,
-      "y": 11218
+      "y": 11230
     },
     {
       "id": "grp_mix",
@@ -662,8 +662,8 @@
         "width": 1387,
         "height": 861
       },
-      "x": 2431,
-      "y": 9853
+      "x": 2433,
+      "y": 9865
     },
     {
       "id": "grp_portfolio",
@@ -680,7 +680,7 @@
         "height": 707
       },
       "x": 1711,
-      "y": 9003
+      "y": 9015
     },
     {
       "id": "grp_ads",
@@ -695,11 +695,11 @@
           "ads_chart"
         ],
         "color": "pink",
-        "width": 1383,
-        "height": 718
+        "width": 1385,
+        "height": 742
       },
       "x": 1028,
-      "y": 9853
+      "y": 9865
     },
     {
       "id": "grp_ship",
@@ -716,7 +716,7 @@
         "height": 718
       },
       "x": 2681,
-      "y": 9003
+      "y": 9015
     },
     {
       "id": "grp_feed",
@@ -734,7 +734,7 @@
         "height": 830
       },
       "x": 3651,
-      "y": 9003
+      "y": 9015
     },
     {
       "id": "grp_paint",
@@ -753,7 +753,7 @@
         "height": 965
       },
       "x": 0,
-      "y": 9853
+      "y": 9865
     },
     {
       "id": "grp_crews",
@@ -769,7 +769,7 @@
         "height": 407
       },
       "x": 0,
-      "y": 9003
+      "y": 9015
     },
     {
       "id": "grp_route",
@@ -792,7 +792,7 @@
         "height": 1560
       },
       "x": 1364,
-      "y": 10838
+      "y": 10850
     },
     {
       "id": "grp_front",
@@ -809,7 +809,7 @@
         "height": 508
       },
       "x": 641,
-      "y": 9003
+      "y": 9015
     },
     {
       "id": "grp_desk",
@@ -830,7 +830,7 @@
         "height": 915
       },
       "x": 0,
-      "y": 10838
+      "y": 10850
     }
   ],
   "connections": [
