@@ -6,6 +6,9 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-09: service-territory seed trimmed and grouped)
+- **What stands:** the seed reports drive hours only. Severity (the Sites column, the weight input, the weighted-hours column) and dollars (the rate input, `Saved a year ($)`) are gone; the Solver minimizes `Drive Hours`. Also gone: the per-plan summary pivot and the moved-sites join/hours-saved/"Why it moves"/sort chain; the moved table is now Site, Area, Incidents per Yr, Current Operator, New Operator. Four groups: costing (collapsed), Optimize (open), Total drive hours feeding the KPI (collapsed), and the Mark as Today / Mark as Optimized / Append stack (collapsed). The `Whole` column card is relabeled "Don't split a site between operators"; without it the LP splits 4 sites and drops 3651.1 to 3649.7. Today 3755.2 h, optimized 3651.1 h, 38 sites move. Refroze `settle` and `annotations`; geometry from `tune-seeds.mjs`.
+
 ### SESSION DIGEST (2026-12-08: figure units, Histogram bin labels, nothing opens unseen, HTML Page windows; cloud session)
 - **Units on figures:** Chart, Gauge, Boxplot and Histogram are `unitAware`; a unit value draws in its shown unit (`shown_number`, `list_unit` in `visual.rs`), never its SI base. Histogram bins carry `lo–hi` labels (`histogram_labels`, 3 significant figures, the unit once).
 - **Layering:** the z-index ladder and the "nothing opens unseen" rule are in `tree/specs/canvas/layout-chrome.md`; `canvasCover.ts` + `revealCanvas()` close a covering overlay before a canvas tool opens, and the canvas keyboard (Delete included) stands down under a cover.

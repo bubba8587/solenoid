@@ -1288,262 +1288,6 @@
      ]
     },
     {
-     "name": "Severity",
-     "type": "number",
-     "cells": [
-      1,
-      3,
-      4,
-      2,
-      4,
-      4,
-      1,
-      2,
-      2,
-      4,
-      2,
-      5,
-      5,
-      3,
-      1,
-      2,
-      2,
-      2,
-      2,
-      3,
-      2,
-      3,
-      1,
-      1,
-      3,
-      4,
-      3,
-      2,
-      4,
-      3,
-      4,
-      2,
-      2,
-      3,
-      2,
-      3,
-      2,
-      3,
-      3,
-      1,
-      3,
-      2,
-      3,
-      2,
-      2,
-      2,
-      4,
-      4,
-      4,
-      3,
-      4,
-      2,
-      1,
-      4,
-      4,
-      2,
-      5,
-      2,
-      2,
-      4,
-      1,
-      3,
-      2,
-      4,
-      3,
-      3,
-      1,
-      3,
-      3,
-      3,
-      1,
-      1,
-      5,
-      2,
-      2,
-      4,
-      4,
-      2,
-      5,
-      2,
-      2,
-      3,
-      3,
-      3,
-      3,
-      5,
-      5,
-      5,
-      1,
-      3,
-      5,
-      4,
-      3,
-      4,
-      4,
-      2,
-      2,
-      5,
-      2,
-      4,
-      2,
-      2,
-      1,
-      2,
-      3,
-      4,
-      3,
-      1,
-      4,
-      2,
-      2,
-      5,
-      2,
-      2,
-      5,
-      3,
-      3,
-      1,
-      2,
-      4,
-      3,
-      3,
-      2,
-      3,
-      4,
-      2,
-      3,
-      4,
-      3,
-      4,
-      1,
-      4,
-      3,
-      4,
-      2,
-      3,
-      2,
-      2,
-      2,
-      1,
-      5,
-      3,
-      2,
-      4,
-      5,
-      2,
-      4,
-      3,
-      4,
-      2,
-      2,
-      3,
-      2,
-      4,
-      3,
-      4,
-      3,
-      1,
-      2,
-      2,
-      3,
-      3,
-      2,
-      5,
-      2,
-      4,
-      5,
-      4,
-      3,
-      2,
-      3,
-      3,
-      1,
-      2,
-      3,
-      3,
-      4,
-      3,
-      5,
-      1,
-      4,
-      2,
-      3,
-      4,
-      3,
-      5,
-      5,
-      3,
-      3,
-      2,
-      4,
-      2,
-      2,
-      2,
-      4,
-      2,
-      3,
-      3,
-      3,
-      2,
-      2,
-      4,
-      2,
-      3,
-      3,
-      1,
-      4,
-      5,
-      3,
-      2,
-      3,
-      4,
-      4,
-      3,
-      5,
-      3,
-      3,
-      3,
-      2,
-      3,
-      5,
-      4,
-      2,
-      4,
-      2,
-      3,
-      2,
-      1,
-      3,
-      3,
-      4,
-      1,
-      1,
-      2,
-      5,
-      4,
-      4,
-      1,
-      2,
-      1,
-      3,
-      3,
-      2,
-      2,
-      4,
-      3,
-      3,
-      1,
-      2,
-      5
-     ]
-    },
-    {
      "name": "Current Operator",
      "type": "string",
      "cells": [
@@ -1907,27 +1651,27 @@
    }
   },
   {
-   "id": "rate",
-   "type": "ValueInputNode",
-   "init": {
-    "label": "Cost per drive hour ($)",
-    "value": "85"
-   }
-  },
-  {
-   "id": "sevw",
-   "type": "ValueInputNode",
-   "init": {
-    "label": "Severity weight (0 ignores it, 1 counts it fully)",
-    "value": "1"
-   }
-  },
-  {
    "id": "reach",
    "type": "ValueInputNode",
    "init": {
     "label": "Farthest a site is served from (road miles)",
     "value": "300"
+   }
+  },
+  {
+   "id": "g_cost",
+   "type": "GroupNode",
+   "init": {
+    "label": "Drive hours for every site and operator",
+    "members": [
+     "pairs",
+     "miles",
+     "hours",
+     "is_today",
+     "today"
+    ],
+    "color": "gray",
+    "collapsed": true
    }
   },
   {
@@ -1967,20 +1711,6 @@
    }
   },
   {
-   "id": "weighted",
-   "type": "ComputedColumnNode",
-   "init": {
-    "label": "Severity-weighted hours",
-    "expr": "@[Drive Hours] * @Severity ^ sevw",
-    "sideVars": [
-     "sevw"
-    ]
-   },
-   "stringLiterals": {
-    "name": "Weighted Hours"
-   }
-  },
-  {
    "id": "is_today",
    "type": "ComputedColumnNode",
    "init": {
@@ -2014,6 +1744,21 @@
    }
   },
   {
+   "id": "g_solve",
+   "type": "GroupNode",
+   "init": {
+    "label": "Optimize",
+    "members": [
+     "near",
+     "whole",
+     "solve",
+     "best"
+    ],
+    "color": "gray",
+    "collapsed": false
+   }
+  },
+  {
    "id": "near",
    "type": "FilterFrameNode",
    "init": {
@@ -2038,7 +1783,7 @@
    "id": "whole",
    "type": "ComputedColumnNode",
    "init": {
-    "label": "One whole operator a site",
+    "label": "Don't split a site between operators",
     "expr": "TRUE",
     "addAs": "logical"
    },
@@ -2050,7 +1795,7 @@
    "id": "solve",
    "type": "SolverNode",
    "init": {
-    "label": "Fewest severity-weighted hours within capacity",
+    "label": "Fewest drive hours within capacity",
     "goal": "min",
     "limitList": [
      {
@@ -2069,7 +1814,7 @@
     ]
    },
    "stringLiterals": {
-    "objective": "Weighted Hours"
+    "objective": "Drive Hours"
    }
   },
   {
@@ -2094,11 +1839,19 @@
    }
   },
   {
-   "id": "h_today",
-   "type": "AggregateNode",
+   "id": "g_hours",
+   "type": "GroupNode",
    "init": {
-    "label": "Drive hours a year, today",
-    "op": "sum"
+    "label": "Total drive hours",
+    "members": [
+     "h_today_col",
+     "h_best_col",
+     "h_today",
+     "uncovered",
+     "h_best"
+    ],
+    "color": "gray",
+    "collapsed": true
    }
   },
   {
@@ -2122,6 +1875,14 @@
    }
   },
   {
+   "id": "h_today",
+   "type": "AggregateNode",
+   "init": {
+    "label": "Drive hours a year, today",
+    "op": "sum"
+   }
+  },
+  {
    "id": "uncovered",
    "type": "ExpressionNode",
    "init": {
@@ -2138,14 +1899,6 @@
    }
   },
   {
-   "id": "saved",
-   "type": "ExpressionNode",
-   "init": {
-    "label": "Saved a year ($)",
-    "expr": "ROUND((today - optimized) * rate, 0)"
-   }
-  },
-  {
    "id": "kpi",
    "type": "KpiNode",
    "init": {
@@ -2156,6 +1909,20 @@
    },
    "stringLiterals": {
     "options": "title=Drive hours a year, optimized vs today"
+   }
+  },
+  {
+   "id": "g_stack",
+   "type": "GroupNode",
+   "init": {
+    "label": "Both allocations in one table",
+    "members": [
+     "plan_today",
+     "plan_best",
+     "both"
+    ],
+    "color": "gray",
+    "collapsed": true
    }
   },
   {
@@ -2187,18 +1954,6 @@
    "type": "AppendNode",
    "init": {
     "label": "Both allocations"
-   }
-  },
-  {
-   "id": "summary",
-   "type": "PivotNode",
-   "init": {
-    "label": "Today vs optimized",
-    "agg": "sum"
-   },
-   "stringLiterals": {
-    "rowFields": "Plan",
-    "values": "Drive Hours, Weighted Hours"
    }
   },
   {
@@ -2254,7 +2009,7 @@
     "label": "What moves"
    },
    "stringLiterals": {
-    "columns": "Site, Area, Incidents per Yr, Severity, Current Operator, Operator, Drive Hours"
+    "columns": "Site, Area, Incidents per Yr, Current Operator, Operator"
    }
   },
   {
@@ -2266,72 +2021,6 @@
    "stringLiterals": {
     "from": "Operator",
     "to": "New Operator"
-   }
-  },
-  {
-   "id": "today_hours",
-   "type": "PickColumnsNode",
-   "init": {
-    "label": "Today's hours by site"
-   },
-   "stringLiterals": {
-    "columns": "Site, Drive Hours"
-   }
-  },
-  {
-   "id": "today_hours_ren",
-   "type": "RenameNode",
-   "init": {
-    "label": "As Hours Today"
-   },
-   "stringLiterals": {
-    "from": "Drive Hours",
-    "to": "Hours Today"
-   }
-  },
-  {
-   "id": "moved_join",
-   "type": "JoinNode",
-   "init": {
-    "label": "With today's hours",
-    "how": "left"
-   },
-   "stringLiterals": {
-    "leftKey": "Site"
-   }
-  },
-  {
-   "id": "moved_saved",
-   "type": "ComputedColumnNode",
-   "init": {
-    "label": "Hours each move saves",
-    "expr": "ROUND(@[Hours Today] - @[Drive Hours], 1)"
-   },
-   "stringLiterals": {
-    "name": "Hours Saved"
-   }
-  },
-  {
-   "id": "moved_why",
-   "type": "ComputedColumnNode",
-   "init": {
-    "label": "Why it moves",
-    "expr": "IF(@[Hours Saved] > 0, \"A closer operator\", \"Takes load off a full operator\")",
-    "addAs": "text"
-   },
-   "stringLiterals": {
-    "name": "Why"
-   }
-  },
-  {
-   "id": "moved_sort",
-   "type": "SortFrameNode",
-   "init": {
-    "label": "Biggest savings first",
-    "dir": "desc"
-   },
-   "stringLiterals": {
-    "column": "Hours Saved"
    }
   },
   {
@@ -2362,9 +2051,7 @@
   "road.value -> miles.road",
   "miles.frame -> hours.frame",
   "mph.value -> hours.mph",
-  "hours.frame -> weighted.frame",
-  "sevw.value -> weighted.sevw",
-  "weighted.frame -> is_today.frame",
+  "hours.frame -> is_today.frame",
   "is_today.frame -> today.frame",
   "is_today.frame -> near.frame",
   "reach.value -> near.value0",
@@ -2378,28 +2065,17 @@
   "h_best_col.values -> uncovered.best",
   "h_best_col.values -> h_best.hours",
   "uncovered.result -> h_best.uncovered",
-  "h_today.result -> saved.today",
-  "h_best.result -> saved.optimized",
-  "rate.value -> saved.rate",
   "h_best.result -> kpi.value",
   "h_today.result -> kpi.prev",
   "today.frame -> plan_today.frame",
   "best.frame -> plan_best.frame",
   "plan_today.frame -> both.f0",
   "plan_best.frame -> both.f1",
-  "both.frame -> summary.frame",
   "both.frame -> load.frame",
   "load.frame -> over.frame",
   "best.frame -> moved.frame",
   "moved.frame -> moved_cols.frame",
   "moved_cols.frame -> new_op.frame",
-  "today.frame -> today_hours.frame",
-  "today_hours.frame -> today_hours_ren.frame",
-  "new_op.frame -> moved_join.left",
-  "today_hours_ren.frame -> moved_join.right",
-  "moved_join.frame -> moved_saved.frame",
-  "moved_saved.frame -> moved_why.frame",
-  "moved_why.frame -> moved_sort.frame",
   "sites.frame -> map_today.frame",
   "best.frame -> map_best.frame"
  ]

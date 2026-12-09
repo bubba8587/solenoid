@@ -1,7 +1,7 @@
 // Writes the service-territory seed: who should cover which site. In: a table of sites (where, how many incidents a
-// year, how severe, who covers it today) and a table of operators (home base, how many incidents a year they can take).
+// year, who covers it today) and a table of operators (home base, how many incidents a year they can take).
 // Out: today's cost of driving to every incident, the allocation the Solver finds cheapest within each operator's
-// capacity, what that saves in hours and dollars, each operator's load before and after, and the sites that change hands.
+// capacity, the drive hours that saves, each operator's load before and after, and the sites that change hands.
 //   node scripts/service-territory/gen-seed.mjs [--seed 2026]
 // then `npm run -s validate-graph -- scripts/service-territory/seed-graph.json --json`, with the menu fields added,
 // is src/graph/seedGraphs/service-territory.json (`node scripts/service-territory/gen-seed.mjs --write` does both).
@@ -124,7 +124,6 @@ for (const [area, lat, lon, op] of OUTLIERS) {
 if (sites.some((x) => offLimits(x.lat, x.lon))) throw new Error("a site landed in Mississippi, west Tennessee or the Gulf");
 
 // Incidents a year: lognormal, so most sites see a few and a handful see many, scaled to INCIDENTS in all.
-// Severity: the typical incident's, 1 (a nuisance) to 5 (a shutdown), most sites 2 or 3.
 const weight = sites.map(() => Math.exp(0.6 * normal()));
 const totalWeight = weight.reduce((a, b) => a + b, 0);
 const rows = sites.map((s, i) => ({
@@ -133,7 +132,6 @@ const rows = sites.map((s, i) => ({
   Latitude: Math.round(s.lat * 10000) / 10000,
   Longitude: Math.round(s.lon * 10000) / 10000,
   "Incidents per Yr": Math.max(1, Math.round((weight[i] * INCIDENTS) / totalWeight)),
-  Severity: [1, 2, 2, 2, 3, 3, 3, 4, 4, 5][Math.floor(rand() * 10)],
   "Current Operator": s.op,
 }));
 const col = (name, type) => ({ name, type, cells: rows.map((r) => r[name]) });
@@ -145,12 +143,14 @@ const sumOf = (id, label) => ({ id, type: "AggregateNode", init: { label, op: "s
 
 const ROAD_MILES = "ROUND(road * 3958.8 * 2 * ASIN(SQRT(SIN((@[Base Lat] - @Latitude) * PI() / 360)^2 + COS(@Latitude * PI() / 180) * COS(@[Base Lat] * PI() / 180) * SIN((@[Base Lon] - @Longitude) * PI() / 360)^2)), 1)";
 
+const group = (id, label, members, collapsed) => ({ id, type: "GroupNode", init: { label, members, color: "gray", collapsed } });
+
 const graph = {
   nodes: [
     // ── what we know ──
     { id: "sites", type: "FrameInputNode", init: { label: "Sites" }, frame: [
       col("Site", "string"), col("Area", "string"), col("Latitude", "number"), col("Longitude", "number"),
-      col("Incidents per Yr", "number"), col("Severity", "number"), col("Current Operator", "string"),
+      col("Incidents per Yr", "number"), col("Current Operator", "string"),
     ] },
     { id: "operators", type: "FrameInputNode", init: { label: "Operators" }, frame: [
       { name: "Operator", type: "string", cells: OPERATORS.map((o) => o[0]) },
@@ -161,52 +161,46 @@ const graph = {
     ] },
     value("road", "Road factor (road miles per straight mile)", 1.25),
     value("mph", "Average speed (mph)", 50),
-    value("rate", "Cost per drive hour ($)", 85),
-    value("sevw", "Severity weight (0 ignores it, 1 counts it fully)", 1),
     value("reach", "Farthest a site is served from (road miles)", 300),
-    // ── every site with every operator, and what each pairing would cost ──
+    // ── every site with every operator, what each pairing costs, and which pairings are today's ──
+    group("g_cost", "Drive hours for every site and operator", ["pairs", "miles", "hours", "is_today", "today"], true),
     { id: "pairs", type: "JoinNode", init: { label: "Every site with every operator", how: "cross" } },
     cc("miles", "Road miles from home base", "Road Miles", ROAD_MILES, { sideVars: ["road"] }),
     cc("hours", "Drive hours a year (round trips)", "Drive Hours", "ROUND(@[Incidents per Yr] * 2 * @[Road Miles] / mph, 1)", { sideVars: ["mph"] }),
-    cc("weighted", "Severity-weighted hours", "Weighted Hours", "@[Drive Hours] * @Severity ^ sevw", { sideVars: ["sevw"] }),
-    // ── today ──
     cc("is_today", "Is today's operator?", "Today", "@Operator = @[Current Operator]", { addAs: "logical" }),
     filter("today", "Today's allocation", "Today", "eq", "TRUE"),
     // ── the optimized allocation ──
+    group("g_solve", "Optimize", ["near", "whole", "solve", "best"], false),
     filter("near", "Within reach", "Road Miles", "lte", ""),
-    cc("whole", "One whole operator a site", "Whole", "TRUE", { addAs: "logical" }),
-    { id: "solve", type: "SolverNode", init: { label: "Fewest severity-weighted hours within capacity", goal: "min", limitList: [
+    // The Solver reads a column named Whole as "this option is all or nothing", so a site goes to one operator
+    // instead of being split between two.
+    cc("whole", "Don't split a site between operators", "Whole", "TRUE", { addAs: "logical" }),
+    { id: "solve", type: "SolverNode", init: { label: "Fewest drive hours within capacity", goal: "min", limitList: [
       { of: "", by: "Site", sign: "eq", limit: 1 },
       { of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" },
-    ] }, stringLiterals: { objective: "Weighted Hours" } },
+    ] }, stringLiterals: { objective: "Drive Hours" } },
     filter("best", "Optimized allocation", "Amount", "gt", 0.5),
-    // ── the comparison ──
-    sumOf("h_today", "Drive hours a year, today"),
+    // ── the headline: drive hours today vs optimized ──
+    group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "uncovered", "h_best"], true),
     { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
     { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
+    sumOf("h_today", "Drive hours a year, today"),
     { id: "uncovered", type: "ExpressionNode", init: { label: "Sites outside reach", expr: "COUNT(today) - COUNT(best)" } },
     { id: "h_best", type: "ExpressionNode", init: { label: "Drive hours a year, optimized", expr: "IF(uncovered > 0, NA(), SUM(hours))" } },
-    { id: "saved", type: "ExpressionNode", init: { label: "Saved a year ($)", expr: "ROUND((today - optimized) * rate, 0)" } },
     { id: "kpi", type: "KpiNode", init: { label: "Drive hours a year" }, literals: { goodUp: 0 }, stringLiterals: { options: "title=Drive hours a year, optimized vs today" } },
+    // ── each operator's load, today vs optimized ──
+    group("g_stack", "Both allocations in one table", ["plan_today", "plan_best", "both"], true),
     cc("plan_today", "Mark as Today", "Plan", '"Today"', { addAs: "text" }),
     cc("plan_best", "Mark as Optimized", "Plan", '"Optimized"', { addAs: "text" }),
     { id: "both", type: "AppendNode", init: { label: "Both allocations" } },
-    { id: "summary", type: "PivotNode", init: { label: "Today vs optimized", agg: "sum" },
-      stringLiterals: { rowFields: "Plan", values: "Drive Hours, Weighted Hours" } },
     { id: "load", type: "PivotNode", init: { label: "Each operator's load (incidents a year)", agg: "sum" },
       stringLiterals: { rowFields: "Operator, Capacity", colFields: "Plan", values: "Incidents per Yr" } },
     cc("over", "Over capacity today?", "Over Today", "@Today > @Capacity", { addAs: "logical" }),
     // ── the decision: which sites change hands ──
     filter("moved", "Sites that change operator", "Today", "eq", "FALSE"),
     { id: "moved_cols", type: "PickColumnsNode", init: { label: "What moves" },
-      stringLiterals: { columns: "Site, Area, Incidents per Yr, Severity, Current Operator, Operator, Drive Hours" } },
+      stringLiterals: { columns: "Site, Area, Incidents per Yr, Current Operator, Operator" } },
     { id: "new_op", type: "RenameNode", init: { label: "Name the new operator" }, stringLiterals: { from: "Operator", to: "New Operator" } },
-    { id: "today_hours", type: "PickColumnsNode", init: { label: "Today's hours by site" }, stringLiterals: { columns: "Site, Drive Hours" } },
-    { id: "today_hours_ren", type: "RenameNode", init: { label: "As Hours Today" }, stringLiterals: { from: "Drive Hours", to: "Hours Today" } },
-    { id: "moved_join", type: "JoinNode", init: { label: "With today's hours", how: "left" }, stringLiterals: { leftKey: "Site" } },
-    cc("moved_saved", "Hours each move saves", "Hours Saved", "ROUND(@[Hours Today] - @[Drive Hours], 1)"),
-    cc("moved_why", "Why it moves", "Why", 'IF(@[Hours Saved] > 0, "A closer operator", "Takes load off a full operator")', { addAs: "text" }),
-    { id: "moved_sort", type: "SortFrameNode", init: { label: "Biggest savings first", dir: "desc" }, stringLiterals: { column: "Hours Saved" } },
     // ── pictures ──
     { id: "map_today", type: "UsMapNode", init: { label: "Today" }, stringLiterals: { options: "c=Current Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today" } },
     { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized" } },
@@ -218,9 +212,7 @@ const graph = {
     "road.value -> miles.road",
     "miles.frame -> hours.frame",
     "mph.value -> hours.mph",
-    "hours.frame -> weighted.frame",
-    "sevw.value -> weighted.sevw",
-    "weighted.frame -> is_today.frame",
+    "hours.frame -> is_today.frame",
     "is_today.frame -> today.frame",
     "is_today.frame -> near.frame",
     "reach.value -> near.value0",
@@ -234,28 +226,17 @@ const graph = {
     "h_best_col.values -> uncovered.best",
     "h_best_col.values -> h_best.hours",
     "uncovered.result -> h_best.uncovered",
-    "h_today.result -> saved.today",
-    "h_best.result -> saved.optimized",
-    "rate.value -> saved.rate",
     "h_best.result -> kpi.value",
     "h_today.result -> kpi.prev",
     "today.frame -> plan_today.frame",
     "best.frame -> plan_best.frame",
     "plan_today.frame -> both.f0",
     "plan_best.frame -> both.f1",
-    "both.frame -> summary.frame",
     "both.frame -> load.frame",
     "load.frame -> over.frame",
     "best.frame -> moved.frame",
     "moved.frame -> moved_cols.frame",
     "moved_cols.frame -> new_op.frame",
-    "today.frame -> today_hours.frame",
-    "today_hours.frame -> today_hours_ren.frame",
-    "new_op.frame -> moved_join.left",
-    "today_hours_ren.frame -> moved_join.right",
-    "moved_join.frame -> moved_saved.frame",
-    "moved_saved.frame -> moved_why.frame",
-    "moved_why.frame -> moved_sort.frame",
     "sites.frame -> map_today.frame",
     "best.frame -> map_best.frame",
   ],
