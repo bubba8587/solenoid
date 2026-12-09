@@ -467,7 +467,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("SolarPositionNode", "lat", Empty::Fallback(Fill::Num(0.0))),
     ("SolarPositionNode", "lon", Empty::Fallback(Fill::Num(0.0))),
     ("SolverNode", "variable", Empty::Fallback(Fill::Text("Amount"))),
-    ("SolverNode", "objective", Empty::Behavior("Column total")),
+    ("SolverNode", "objective", Empty::Fallback(Fill::Text(""))),
     ("SolverNode", "balance", Empty::Behavior("none")),
     ("SortFrameNode", "column", Empty::Fallback(Fill::Text(""))),
     ("SparklineNode", "values", Empty::Fallback(Fill::Num(0.0))),

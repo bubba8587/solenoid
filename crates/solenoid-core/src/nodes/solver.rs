@@ -590,9 +590,11 @@ fn solver(c: &mut Call) -> Answer {
     };
     // Balance across reads the goal column alone; the card shows it as not used while a goal formula is wired.
     let balance = if formula.is_some() { String::new() } else { balance };
-    // The objective: the goal column's number per option, blank 0; with neither a goal column nor a formula, every
-    // option counts 1.
-    let mut obj = vec![if formula.is_some() { 0.0 } else { 1.0 }; rows];
+    // The objective: the goal column's number per option, blank 0, and the formula's; with neither there is no goal.
+    if goal.is_empty() && formula.is_none() {
+        return fail(c, err(ErrorCode::Value, "Choose a goal column or wire a goal formula"));
+    }
+    let mut obj = vec![0.0; rows];
     let mut goal_m = Measure::none();
     if !goal.is_empty() {
         let g = match named(&goal, "The goal column") {

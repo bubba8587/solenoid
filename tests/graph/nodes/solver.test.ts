@@ -355,6 +355,7 @@ describe("Solver", () => {
     expect(rows(out.limits)[3].Value).toBe(8);
     expect(JSON.stringify(solve(options, limits.slice(0, 3), "Amount").out.best)).toMatch(/The goal column can't be Amount, the column the Solver fills/);
     expect(JSON.stringify(solve(options, [{ of: "", where: "Amount", is: "99", sign: "le", limit: 4 }], "Profit").out.best)).toMatch(/Constraint 1: Where can't read Amount/);
+    expect(JSON.stringify(solve(options, limits.slice(0, 3), "").out.best)).toMatch(/Choose a goal column or wire a goal formula/);
   });
 
   it("saves its goal, variable type and constraints, each a copy", () => {
