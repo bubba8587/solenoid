@@ -81,7 +81,7 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, adding, onChang
     if (!measureHasOf(next.measure)) next.of = "";
     // A relation the new measure doesn't take goes back to <=.
     if (!relationOptions(next.measure, next.of, wholeVar).some((o) => o.value === next.relation)) next.relation = "le";
-    // Each option has no For each: the constraint is already per option.
+    // Each row has no For each: the constraint is already per row.
     if (next.measure === "each") next.by = null;
     onChange(next);
   };
