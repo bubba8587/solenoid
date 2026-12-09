@@ -1,5 +1,5 @@
 // [[B19]] spreadsheetHabits
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useDraftCommit } from "./inlineInput";
 import { connectionVersionStore } from "../graphSignals";
 import { compositePassStore } from "../compositeEditorStore";
@@ -9,6 +9,9 @@ import type { ShapeColumn } from "../frameShape";
 import { stopDragStart } from "../coarse";
 import { listLiteralItems } from "../listLiterals";
 import { csvField } from "../csvSafety";
+import { cableValueStore } from "../cableValueStore";
+import { isFrameValue } from "../frame";
+import { collectPreview } from "../frameBackend";
 
 /** Column pickers: tree/specs/values/type-propagation-on-in-place-socket-retype.md; writes the same string literal the plain field does, and renders only for an unwired socket. */
 export function ColumnPickerField({ nodeId, frameInput, value, onChange, placeholder }: {
@@ -49,19 +52,35 @@ export function ColumnPickerField({ nodeId, frameInput, value, onChange, placeho
   );
 }
 
-/** The static columns (name and type) of the Frame wired into `frameInput`; empty when unwired or unknown. */
+/** The columns (name and type) of the Frame wired into `frameInput`: its static shape, else the columns of the table
+ *  the last pass sent down the cable, so a card whose shape can't be told ahead still lists them; empty when unwired
+ *  or neither is known. */
 export function useFeedShape(nodeId: string, frameInput: string): ShapeColumn[] {
   // Resolve once per wiring change or graph pass (an upstream rename reaches the shape only through a pass), so typing never re-walks.
   const connVersion = useSyncExternalStore(connectionVersionStore.subscribe, connectionVersionStore.get);
   const passVersion = useSyncExternalStore(compositePassStore.subscribe, compositePassStore.version);
-  return useMemo(() => {
+  const landedVersion = useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
+  const { shape, landed } = useMemo(() => {
     const editor = getOwningEditor(nodeId);
-    if (!editor) return [];
-    const feed = editor.getConnections().find((c) => c.target === nodeId && c.targetInput === frameInput);
-    if (!feed) return [];
-    return makeFrameShapeResolver(editor).outShape(feed.source, feed.sourceOutput)?.columns ?? [];
-  }, [nodeId, frameInput, connVersion, passVersion]);
+    const feed = editor?.getConnections().find((c) => c.target === nodeId && c.targetInput === frameInput);
+    if (!editor || !feed) return { shape: NONE, landed: undefined };
+    const columns = makeFrameShapeResolver(editor).outShape(feed.source, feed.sourceOutput)?.columns ?? NONE;
+    return { shape: columns, landed: columns.length ? undefined : cableValueStore.get(feed.source, feed.sourceOutput as string) };
+  }, [nodeId, frameInput, connVersion, passVersion, landedVersion]);
+  const [seen, setSeen] = useState<{ from: unknown; columns: ShapeColumn[] }>({ from: undefined, columns: [] });
+  useEffect(() => {
+    if (landed === undefined) return;
+    let live = true;
+    // One row is enough to read a lazy table's columns.
+    void collectPreview(landed, 1).then((f) => {
+      if (live) setSeen({ from: landed, columns: isFrameValue(f) ? f.columns.map((c) => ({ name: c.name, type: c.type, unit: c.unit, format: c.format })) : [] });
+    }, () => { if (live) setSeen({ from: landed, columns: [] }); });
+    return () => { live = false; };
+  }, [landed]);
+  if (shape.length) return shape;
+  return seen.from === landed ? seen.columns : NONE;
 }
+const NONE: ShapeColumn[] = [];
 
 /** The static column names of the Frame wired into `frameInput`; empty when unwired or unknown. */
 export function useFeedColumns(nodeId: string, frameInput: string): string[] {

@@ -116,6 +116,13 @@
       "is": "Espresso",
       "sign": "ge",
       "limit": 150
+     },
+     {
+      "measure": "each",
+      "of": "",
+      "sign": "le",
+      "limit": null,
+      "limitColumn": "Max"
      }
     ]
    },
@@ -230,34 +237,6 @@
       3
      ],
      "type": "number"
-    },
-    {
-     "name": "Max",
-     "cells": [
-      1,
-      1,
-      1,
-      1,
-      1,
-      1,
-      1,
-      1
-     ],
-     "type": "number"
-    },
-    {
-     "name": "Whole",
-     "cells": [
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true
-     ],
-     "type": "logical"
     }
    ]
   },
@@ -284,6 +263,18 @@
       "is": "IT",
       "sign": "le",
       "limit": 2
+     },
+     {
+      "measure": "each",
+      "of": "",
+      "sign": "le",
+      "limit": 1
+     },
+     {
+      "measure": "each",
+      "of": "",
+      "sign": "int",
+      "limit": null
      }
     ]
    },

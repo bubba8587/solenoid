@@ -26,6 +26,12 @@ const solve = (options: unknown, limitList: SolverLimit[], goalColumn: string, g
   return { n, out: n.data(Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, [v]]))) as Out };
 };
 
+// Each option's own Amount, held by a column of Options or to integer: the limits that bound an option.
+const atMost = (column: string): SolverLimit => ({ measure: "each", of: "", sign: "le", limit: null, limitColumn: column });
+const atLeast = (column: string): SolverLimit => ({ measure: "each", of: "", sign: "ge", limit: null, limitColumn: column });
+const zeroOrAtLeast = (column: string): SolverLimit => ({ measure: "each", of: "", sign: "semi", limit: null, limitColumn: column });
+const whole: SolverLimit = { measure: "each", of: "", sign: "int", limit: null };
+
 describe("Solver", () => {
   it("finds a product mix and each limit's slack and shadow price", () => {
     // Hillier & Lieberman's Wyndor: 3 doors, 5 windows a batch; plant hours 4, 12, 18.
@@ -51,13 +57,16 @@ describe("Solver", () => {
     expect(out.best).toBe(160);
   });
 
-  it("keeps Whole options to whole numbers, Max bounding each: the best set of projects in a budget", () => {
+  it("keeps each amount integer, a column bounding each: the best set of projects in a budget", () => {
     const projects = frame([
       { Project: "A", Value: 10, Cost: 5, Max: 1, Whole: true }, { Project: "B", Value: 13, Cost: 7, Max: 1, Whole: true },
       { Project: "C", Value: 7, Cost: 4, Max: 1, Whole: true }, { Project: "D", Value: 8, Cost: 3, Max: 1, Whole: true },
     ]);
-    const { out } = solve(projects, [{ of: "Cost", sign: "le", limit: 10 }], "Value");
+    const { out } = solve(projects, [{ of: "Cost", sign: "le", limit: 10 }, atMost("Max"), whole], "Value");
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([0, 1, 0, 1]);
+    // A column is only a name: without the limits that read them, Max and Whole bound nothing.
+    const unread = solve(projects, [{ of: "Cost", sign: "le", limit: 10 }], "Value");
+    expect(rows(unread.out.plan).map((r) => r.Amount)).toEqual([0, 0, 0, 3.333333333]);
     expect(out.best).toBe(21);
     expect(rows(out.limits)[0]["Shadow Price"]).toBe(null);
   });
@@ -96,7 +105,7 @@ describe("Solver", () => {
   it("asks for a range when nothing limits an option a goal formula reads", () => {
     const { out } = solve(frame([{ Item: "x", Gain: 1 }]), [], "", "max", lambda("amount", "amount"));
     expect(isSolError(out.best)).toBe(true);
-    expect(JSON.stringify(out.best)).toMatch(/give it a Max/);
+    expect(JSON.stringify(out.best)).toMatch(/give it a limit/);
   });
 
   it("searches when the formula reads the plan's totals: a price that falls as total output rises", () => {
@@ -156,24 +165,25 @@ describe("Solver", () => {
     expect(isSolError(solve(suppliers, [need, own, { measure: "used", of: "", sign: "le", limit: 1 }], "Price", "min").out.best)).toBe(true);
     // R can, once its Max allows it.
     const capped = solve(frame([{ Name: "P", Price: 3, Max: 40 }, { Name: "Q", Price: 4, Max: 60 }, { Name: "R", Price: 5, Max: 120 }]),
-      [need, { measure: "used", of: "", sign: "le", limit: 1 }], "Price", "min");
+      [need, { measure: "used", of: "", sign: "le", limit: 1 }, atMost("Max")], "Price", "min");
     expect(rows(capped.out.plan).map((r) => r.Amount)).toEqual([0, 0, 100]);
     expect(rows(capped.out.limits)[1]).toMatchObject({ Limit: "Number used", Used: 1 });
     // Six jobs on two machines, hours 5 4 3 3 2 1: balanced, each machine runs 9.
     const jobs = frame(["5", "4", "3", "3b", "2", "1"].flatMap((j) => ["M1", "M2"].map((m) => ({ Job: j, Machine: m, Hours: Number.parseFloat(j), Max: 1, Whole: true }))));
-    const n = new SolverNode({ goal: "min", limitList: [{ of: "", by: "Job", sign: "eq", limit: 1 }] });
+    const n = new SolverNode({ goal: "min", limitList: [{ of: "", by: "Job", sign: "eq", limit: 1 }, atMost("Max"), whole] });
     n.stringLiterals.objective = "Hours";
     n.stringLiterals.balance = "Machine";
     const balanced = n.data({ options: [jobs] }) as Out;
     expect(balanced.best).toBe(9);
   });
 
-  it("keeps an option at 0 or at least its Min If Used", () => {
+  it("keeps an option at 0 or at least a number", () => {
     const lots = frame([{ Lot: "A", Cost: 2, "Min If Used": 50, Max: 200 }, { Lot: "B", Cost: 3, "Min If Used": 0, Max: 200 }]);
-    const { out } = solve(lots, [{ of: "", sign: "ge", limit: 30 }], "Cost", "min");
+    const held = [zeroOrAtLeast("Min If Used"), atMost("Max")];
+    const { out } = solve(lots, [{ of: "", sign: "ge", limit: 30 }, ...held], "Cost", "min");
     // 30 from A would break its minimum of 50; 50 from A costs 100, 30 from B 90.
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([0, 30]);
-    const more = solve(lots, [{ of: "", sign: "ge", limit: 48 }], "Cost", "min");
+    const more = solve(lots, [{ of: "", sign: "ge", limit: 48 }, ...held], "Cost", "min");
     expect(rows(more.out.plan).map((r) => r.Amount)).toEqual([50, 0]);
   });
 
@@ -189,13 +199,14 @@ describe("Solver", () => {
       { measure: "average", of: "Fat", where: "G", is: "1", sign: "le", limit: 5 },
       { measure: "average", of: "Fat", where: "G", is: "2", sign: "le", limit: 5 },
       { measure: "used", of: "", where: "Fat", is: "10", sign: "le", limit: 1 },
+      atMost("Max"),
     ];
     const { out } = solve(opts, limits, "Gain");
     expect(out.best).toBe(1);
     expect(rows(out.limits)[3]).toMatchObject({ Used: 1 });
-    // Min If Used: 1 of A can't slip under its minimum of 50 the same way.
+    // 0 or at least 50: 1 of A can't slip under its minimum the same way.
     const lots = frame([{ Name: "A", Gain: 1, Fat: 10, "Min If Used": 50, Max: null }, { Name: "B", Gain: 0, Fat: 0, "Min If Used": 0, Max: 1 }]);
-    const min = solve(lots, [{ of: "", sign: "le", limit: 1e7 }, { measure: "average", of: "Fat", sign: "le", limit: 5 }], "Gain");
+    const min = solve(lots, [{ of: "", sign: "le", limit: 1e7 }, { measure: "average", of: "Fat", sign: "le", limit: 5 }, zeroOrAtLeast("Min If Used"), atMost("Max")], "Gain");
     expect(rows(min.out.plan).map((r) => r.Amount)).toEqual([0, 0]);
   });
 
@@ -208,34 +219,36 @@ describe("Solver", () => {
       { Supplier: "Z", Price: 1.8, Setup: 500, Max: 600, "Min If Used": 400 },
     ]);
     const fee = lambda("Price, Setup, amount", "IF(amount > 0, Setup, 0) + Price * amount");
-    const { n, out } = solve(suppliers, [{ of: "", sign: "ge", limit: 1000 }], "", "min", fee);
+    const { n, out } = solve(suppliers, [{ of: "", sign: "ge", limit: 1000 }, atMost("Max"), zeroOrAtLeast("Min If Used")], "", "min", fee);
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([700, 300, 0]);
     expect(out.best).toBe(2420);
     expect(n.cachedStatus).not.toMatch(/stopped/);
   });
 
-  it("a Min If Used option's Min is 0 for every other option's reach too", () => {
+  it("an option held to 0 or at least a number has a floor of 0 for every other option's reach too", () => {
     const opts = frame([{ Name: "A", Gain: 1, Min: 10, "Min If Used": 10 }, { Name: "B", Gain: 2, "Min If Used": 1 }]);
-    const { out } = solve(opts, [{ of: "", sign: "le", limit: 20 }], "Gain");
+    const held = [atLeast("Min"), zeroOrAtLeast("Min If Used")];
+    const { out } = solve(opts, [{ of: "", sign: "le", limit: 20 }, ...held], "Gain");
     expect(rows(out.plan).map((r) => r.Amount)).toEqual([0, 20]);
     expect(out.best).toBe(40);
-    const alone = solve(frame([{ Name: "A", Gain: 1, Min: 10, "Min If Used": 10 }]), [{ of: "", sign: "le", limit: 5 }], "Gain");
+    const alone = solve(frame([{ Name: "A", Gain: 1, Min: 10, "Min If Used": 10 }]), [{ of: "", sign: "le", limit: 5 }, ...held], "Gain");
     expect(rows(alone.out.plan).map((r) => r.Amount)).toEqual([0]);
   });
 
   it("refuses a negative amount where a count, an average or a share needs amounts from 0", () => {
     const opts = frame([{ Name: "A", Gain: -1, Min: -10, Max: 10, Fat: 1 }]);
-    expect(solve(opts, [], "Gain").out.best).toBe(10);
-    const used = solve(opts, [{ measure: "used", of: "", sign: "le", limit: 2 }], "Gain");
-    expect(JSON.stringify(used.out.best)).toMatch(/Min below 0/);
-    const avg = solve(opts, [{ measure: "average", of: "Fat", sign: "le", limit: 2 }], "Gain");
-    expect(JSON.stringify(avg.out.best)).toMatch(/Min below 0/);
+    const range = [atLeast("Min"), atMost("Max")];
+    expect(solve(opts, range, "Gain").out.best).toBe(10);
+    const used = solve(opts, [{ measure: "used", of: "", sign: "le", limit: 2 }, ...range], "Gain");
+    expect(JSON.stringify(used.out.best)).toMatch(/can go below 0/);
+    const avg = solve(opts, [{ measure: "average", of: "Fat", sign: "le", limit: 2 }, ...range], "Gain");
+    expect(JSON.stringify(avg.out.best)).toMatch(/can go below 0/);
   });
 
   it("refuses a goal formula too large for the engine instead of stopping it", () => {
     // A thousand options each read at 17 points: tens of thousands of bounded pieces, past the tableau's limit.
     const many = frame(Array.from({ length: 1000 }, (_, i) => ({ Item: `I${i}`, P: 1 + (i % 7), Max: 10 })));
-    const { out } = solve(many, [{ of: "", sign: "le", limit: 500 }], "", "max", lambda("P, amount", "P * amount - 0.05 * amount ^ 2"));
+    const { out } = solve(many, [{ of: "", sign: "le", limit: 500 }, atMost("Max")], "", "max", lambda("P, amount", "P * amount - 0.05 * amount ^ 2"));
     expect(JSON.stringify(out.best)).toMatch(/Too large/);
   });
 
@@ -243,9 +256,38 @@ describe("Solver", () => {
     // SQRT exists only from 0: the search's slopes are read one-sided at a bound.
     const goods = frame([{ Good: "A", Max: 100 }, { Good: "B", Max: 100 }]);
     const f = lambda("amount, total_amount", "SQRT(amount) * (20 - 0.01 * total_amount)");
-    const { out } = solve(goods, [], "", "max", f);
+    const { out } = solve(goods, [atMost("Max")], "", "max", f);
     expect(isSolError(out.best)).toBe(false);
     expect(out.best as number).toBeGreaterThan(0);
+  });
+
+  it("bounds each option by limits on its own Amount: typed, from a column, only where a column is a value", () => {
+    const options = frame([
+      { Item: "a", Gain: 3, Cap: 4, Kind: "x" }, { Item: "b", Gain: 2, Cap: null, Kind: "y" }, { Item: "c", Gain: 1, Cap: 2.5, Kind: "x" },
+    ]);
+    // A blank Cap holds b to nothing; the typed limit on y holds it to 6; exactly 1.5 of c.
+    const limits: SolverLimit[] = [
+      atMost("Cap"),
+      { measure: "each", of: "", where: "Kind", is: "y", sign: "le", limit: 6 },
+      { measure: "each", of: "", where: "Item", is: "c", sign: "eq", limit: 1.5 },
+    ];
+    const { out } = solve(options, limits, "Gain");
+    expect(rows(out.plan).map((r) => r.Amount)).toEqual([4, 6, 1.5]);
+    expect(rows(out.limits).map((r) => [r.Limit, r["Must Be"], r.Bound, r.Used, r.Slack])).toEqual([
+      ["Amount of a", "at most", 4, 4, 0], ["Amount of c", "at most", 2.5, 1.5, 1],
+      ["Amount of b", "at most", 6, 6, 0], ["Amount of c", "exactly", 1.5, 1.5, 0],
+    ]);
+    // Integers only where Kind is x: c's 2.5 becomes 2.
+    const some = solve(options, [atMost("Cap"), { measure: "each", of: "", where: "Item", is: "b", sign: "le", limit: 0.5 }, { ...whole, where: "Kind", is: "x" }], "Gain");
+    expect(rows(some.out.plan).map((r) => r.Amount)).toEqual([4, 0.5, 2]);
+    // Below 0 only when a limit says how far.
+    const down = solve(frame([{ Item: "a", Gain: -1 }]), [{ measure: "each", of: "", sign: "ge", limit: -3 }], "Gain");
+    expect(rows(down.out.plan).map((r) => r.Amount)).toEqual([-3]);
+    // Integer or 0-or-at-least is each option's Amount's alone.
+    const misplaced = solve(options, [{ of: "Gain", sign: "int", limit: null }], "Gain");
+    expect(JSON.stringify(misplaced.out.best)).toMatch(/integer applies only to Each option's Amount/);
+    const misplacedSemi = solve(options, [{ measure: "each", of: "Gain", sign: "semi", limit: 2 }], "Gain");
+    expect(JSON.stringify(misplacedSemi.out.best)).toMatch(/0 or at least applies only to Each option's Amount/);
   });
 
   it("says when no plan fits, when the goal is unbounded, and when a limit is misread", () => {

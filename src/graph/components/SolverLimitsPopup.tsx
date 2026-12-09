@@ -6,8 +6,7 @@ import { useSyncExternalStore } from "react";
 import { solverLimits } from "../solverLimitsStore";
 import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
-import { SOLVER_MEASURE_OPTIONS, SOLVER_SIGN_OPTIONS, type SolverLimit, type SolverMeasure, type SolverNode, type SolverSign } from "../nodes/optimize";
-import { isFrameValue } from "../frame";
+import { SOLVER_AMOUNT_SIGN_OPTIONS, SOLVER_MEASURE_OPTIONS, SOLVER_SIGN_OPTIONS, onEachAmount, type SolverLimit, type SolverMeasure, type SolverNode, type SolverSign } from "../nodes/optimize";
 import { useFeedShape } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesItem, RulesWord, RulesBreak, RulesColumn, RulesChoice, RulesNumber, RulesText } from "./RulesPopup";
 
@@ -24,9 +23,10 @@ export function limitSubject(l: SolverLimit): string {
   return `${head}${by}${where}`;
 }
 
-/** Its rule: "at most 300", "at least 30%", "at most its Supply". */
+/** Its rule: "at most 300", "at least 30%", "at most its Supply", "integer", "0 or at least 50". */
 export function limitRule(l: SolverLimit): string {
-  const sign = SOLVER_SIGN_OPTIONS.find((o) => o.value === l.sign)?.label ?? "at most";
+  if (l.sign === "int") return "integer";
+  const sign = SOLVER_AMOUNT_SIGN_OPTIONS.find((o) => o.value === l.sign)?.label ?? "at most";
   if (l.limitColumn?.trim()) return `${sign} its ${l.limitColumn.trim()}`;
   if (l.limit == null) return `${sign} ?`;
   return `${sign} ${measureOf(l) === "share" ? pct(l.limit) : l.limit}`;
@@ -41,12 +41,9 @@ export function limitSummary(l: SolverLimit): string {
   return `${head}${by} ${limitRule(l)}${where}`;
 }
 
-/** The Options columns, name and type: the wired feed's, else the last plan's without its Amount. */
+/** The Options columns, name and type, from the wired feed. */
 function useOptionColumns(node: SolverNode): { name: string; type: string }[] {
-  const fed = useFeedShape(node.id, "options");
-  if (fed.length) return fed;
-  const plan = node.cachedResult;
-  return plan && isFrameValue(plan) ? plan.columns.filter((c) => c.name !== "Amount").map((c) => ({ name: c.name, type: c.type })) : [];
+  return useFeedShape(node.id, "options");
 }
 
 export function SolverLimitsPopup() {
@@ -66,7 +63,12 @@ export function SolverLimitsPopup() {
     // Draw again: the store's version is what this popup listens to.
     solverLimits.open({ ...state! });
   }
-  const patch = (i: number, p: Partial<SolverLimit>) => commit(list.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  // Integer and 0-or-at-least hold each option's Amount only; a limit that stops being one goes back to at most.
+  const patch = (i: number, p: Partial<SolverLimit>) => commit(list.map((l, j) => {
+    if (j !== i) return l;
+    const next = { ...l, ...p };
+    return (next.sign === "int" || next.sign === "semi") && !onEachAmount(next) ? { ...next, sign: "le" as const } : next;
+  }));
   // A measure that can't stand as it is opens what it needs: an average a column to average, a share the line that
   // says which options it counts.
   const pickMeasure = (i: number, m: SolverMeasure) => {
@@ -85,9 +87,9 @@ export function SolverLimitsPopup() {
   const close = () => solverLimits.close();
 
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={close} note="Objective and Min/Max bounds are set on the Options table and card.">
+    <RulesPopup title={state.title} accent={state.accent} onClose={close}>
       <RulesSection title="Constraints" action={{ label: "Add Limit", onClick: add }}>
-        {list.length === 0 && <div className="sol-rules__empty">No constraints yet. Each option can take any amount between its Min and Max.</div>}
+        {list.length === 0 && <div className="sol-rules__empty">No constraints yet. Each option can take any amount from 0 up.</div>}
         {list.map((l, i) => {
           const m = measureOf(l);
           const grouped = l.by !== undefined && m !== "each";
@@ -103,13 +105,15 @@ export function SolverLimitsPopup() {
               sentence={<>
                 <RulesChoice label="Measure" value={m} options={SOLVER_MEASURE_OPTIONS} onChange={(v) => pickMeasure(i, v)} />
                 {m !== "used" && (
-                  <RulesColumn label="Column" value={l.of} columns={columns} blank={m === "average" ? "choose a column" : "Amount"} onChange={(v) => patch(i, { of: v })} />
+                  <RulesColumn label="Column" value={l.of} columns={columns} blank={m === "average" ? "choose a column" : "Amount"}
+                    blankHint={m === "average" ? undefined : "The amount the Solver chooses for each option"}
+                    onChange={(v) => patch(i, { of: v })} />
                 )}
                 <RulesBreak />
                 <RulesWord>must be</RulesWord>
-                <RulesChoice label="Rule" value={l.sign} options={SOLVER_SIGN_OPTIONS} onChange={(v: SolverSign) => patch(i, { sign: v })} />
-                {!l.limitColumn && <RulesNumber label="Limit" value={l.limit} percent={m === "share"} onChange={(n) => patch(i, { limit: n })} />}
-                {perGroup && (
+                <RulesChoice label="Rule" value={l.sign} options={onEachAmount(l) ? SOLVER_AMOUNT_SIGN_OPTIONS : SOLVER_SIGN_OPTIONS} onChange={(v: SolverSign) => patch(i, { sign: v })} />
+                {l.sign !== "int" && !l.limitColumn && <RulesNumber label="Limit" value={l.limit} percent={m === "share"} onChange={(n) => patch(i, { limit: n })} />}
+                {perGroup && l.sign !== "int" && (
                   <RulesColumn label="Limit from a column" value={l.limitColumn ?? ""} columns={columns} blank={l.limitColumn ? "fixed number" : "from column…"} prefix="its " onChange={(v) => patch(i, { limitColumn: v || undefined })} />
                 )}
               </>}

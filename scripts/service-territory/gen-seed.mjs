@@ -170,14 +170,13 @@ const graph = {
     cc("is_today", "Is today's operator?", "Today", "@Operator = @[Current Operator]", { addAs: "logical" }),
     filter("today", "Today's allocation", "Today", "eq", "TRUE"),
     // ── the optimized allocation ──
-    group("g_solve", "Optimize", ["near", "whole", "solve", "best"], false),
+    group("g_solve", "Optimize", ["near", "solve", "best"], false),
     filter("near", "Within reach", "Road Miles", "lte", ""),
-    // The Solver reads a column named Whole as "this option is all or nothing", so a site goes to one operator
-    // instead of being split between two.
-    cc("whole", "Don't split a site between operators", "Whole", "TRUE", { addAs: "logical" }),
+    // One whole operator a site: each pairing's Amount is 0 or 1, and each site's add up to 1.
     { id: "solve", type: "SolverNode", init: { label: "Fewest drive hours within capacity", goal: "min", limitList: [
       { of: "", by: "Site", sign: "eq", limit: 1 },
       { of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" },
+      { measure: "each", of: "", sign: "int", limit: null },
     ] }, stringLiterals: { objective: "Drive Hours" } },
     filter("best", "Optimized allocation", "Amount", "gt", 0.5),
     // ── the headline: drive hours today vs optimized ──
@@ -216,8 +215,7 @@ const graph = {
     "is_today.frame -> today.frame",
     "is_today.frame -> near.frame",
     "reach.value -> near.value0",
-    "near.frame -> whole.frame",
-    "whole.frame -> solve.options",
+    "near.frame -> solve.options",
     "solve.plan -> best.frame",
     "today.frame -> h_today_col.frame",
     "best.frame -> h_best_col.frame",

@@ -108,12 +108,12 @@ code does. Biggest first.
 - [ ] **Write Properties auto-links plain text matching a note name** (`src/graph/frontmatterPatch.ts`): writing `"Kitchen remodel"` turns into `[[Kitchen remodel]]` whenever a note of that name happens to exist, so the same write behaves differently depending on vault state. Choice: write plain text verbatim and only emit links when the cell already carries brackets, or keep auto-linking.
 
 ### Cards, seeds and simulations
-- [ ] **The Solver's option columns are invisible on the card** (found 2026-12-09, the author asked how a column the
-  Solver's rules never mention could change its answer): Options columns named `Min`, `Max`, `Whole` and `Min If Used`
-  are read by name (`crates/solenoid-core/src/nodes/solver.rs`), documented only in the spec and the Options socket's
-  tooltip. In the service-territory seed, a computed `Whole = TRUE` column is what keeps a site from being split
-  0.75 / 0.25 between two operators; nothing on the Solver card says it was used. Options: the card lists the option
-  columns it found ("Whole: 840 options"); or Whole becomes a card setting ("Whole amounts only") beside the limits.
+- [ ] **Cards that still read columns by a reserved name** (found 2026-12-09; the author: reserving column names is "a
+  bad bad horrible antipattern", `tree/specs/floors/node-classes.md` § Reading inputs): the Allocator finds its weight
+  column by the names weight, weights or value and its range by min and max, falling back to the first number columns
+  (`decision.rs`, `allocate_frame`); Shortest Path's Links and Greedy Queue's transitions require columns named From and
+  To (`solver.rs` `shortest_path`, `queue.rs`). Each should name these columns in fields on the card, as the Solver now
+  does with its limits.
 - [ ] **`validate-graph` passes a Frame Filter test the engine doesn't know** (found 2026-12-03 rebuilding the
   service-territory seed): `condConfig={"0":{"op":"le"}}` validates OK, then every card downstream answers `#ERROR!`
   "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's

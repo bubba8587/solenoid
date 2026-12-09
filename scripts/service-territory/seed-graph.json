@@ -1750,7 +1750,6 @@
     "label": "Optimize",
     "members": [
      "near",
-     "whole",
      "solve",
      "best"
     ],
@@ -1780,18 +1779,6 @@
    }
   },
   {
-   "id": "whole",
-   "type": "ComputedColumnNode",
-   "init": {
-    "label": "Don't split a site between operators",
-    "expr": "TRUE",
-    "addAs": "logical"
-   },
-   "stringLiterals": {
-    "name": "Whole"
-   }
-  },
-  {
    "id": "solve",
    "type": "SolverNode",
    "init": {
@@ -1810,6 +1797,12 @@
       "sign": "le",
       "limit": null,
       "limitColumn": "Capacity"
+     },
+     {
+      "measure": "each",
+      "of": "",
+      "sign": "int",
+      "limit": null
      }
     ]
    },
@@ -2055,8 +2048,7 @@
   "is_today.frame -> today.frame",
   "is_today.frame -> near.frame",
   "reach.value -> near.value0",
-  "near.frame -> whole.frame",
-  "whole.frame -> solve.options",
+  "near.frame -> solve.options",
   "solve.plan -> best.frame",
   "today.frame -> h_today_col.frame",
   "best.frame -> h_best_col.frame",

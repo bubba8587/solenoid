@@ -37,6 +37,7 @@ add("mix", "SolverNode", { label: "Roast plan", limitList: [
   { of: "Ethiopia", sign: "le", limit: 250 },
   { of: "Roaster", sign: "le", limit: 30 },
   { of: "", where: "Blend", is: "Espresso", sign: "ge", limit: 150 },
+  { measure: "each", of: "", sign: "le", limit: null, limitColumn: "Max" },
 ] }, { stringLiterals: { objective: "Profit" } });
 wire("blends.frame -> mix.options");
 keep("mix_units", "Kg per blend", "Blend, Amount");
@@ -51,13 +52,13 @@ table("projects", "Projects", {
   Value: [120, 260, 90, 110, 60, 150, 210, 130],
   Cost: [80, 220, 70, 60, 25, 90, 180, 100],
   Staff: [3, 5, 1, 2, 2, 4, 4, 3],
-  Max: [1, 1, 1, 1, 1, 1, 1, 1],
-  Whole: [true, true, true, true, true, true, true, true],
 });
 add("portfolio", "SolverNode", { label: "Portfolio", limitList: [
   { of: "Cost", sign: "le", limit: 400 },
   { of: "Staff", sign: "le", limit: 12 },
   { measure: "used", of: "", where: "Area", is: "IT", sign: "le", limit: 2 },
+  { measure: "each", of: "", sign: "le", limit: 1 },
+  { measure: "each", of: "", sign: "int", limit: null },
 ] }, { stringLiterals: { objective: "Value" } });
 wire("projects.frame -> portfolio.options");
 keep("portfolio_pick", "Projects chosen", "Project, Area, Value, Amount");

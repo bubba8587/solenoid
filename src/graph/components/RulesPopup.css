@@ -136,6 +136,10 @@
   background-size: 9px 5px;
   cursor: pointer;
 }
+/* An empty choice shows what it reads as, muted as an empty field's placeholder is ([[D96]] emptySlotShowsItsValue). */
+.sol-rules__select--empty { color: var(--text-dim); }
+.sol-rules__select option { color: var(--text); }
+.sol-rules__select option.sol-rules__blank { color: var(--text-dim); }
 .sol-rules__input { padding: 0 8px; width: 96px; }
 .sol-rules__input--num { font-variant-numeric: tabular-nums; text-align: right; }
 .sol-rules__select:hover,

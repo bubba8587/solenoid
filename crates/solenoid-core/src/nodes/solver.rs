@@ -2,7 +2,9 @@
 //! § Solver). Options holds a row per decision and the column to maximize or minimize; the card's saved limits (its
 //! `limitList`, edited in the Limits popup) each measure the options (a total, a weighted average, a share, how many
 //! are used, or each option on its own), optionally only where a column is a value, once or for each group of a
-//! column, at most, at least or exactly a number. The engine is `crate::lp`.
+//! column, at most, at least or exactly a number. Each option's own Amount limits are its bounds: at most, at least,
+//! exactly, integer, or 0 or at least a number; no Options column is read by its name alone. The engine is
+//! `crate::lp`.
 
 use super::frames::{frame_in, frame_v, num_column, str_input, trimmed};
 use super::matrix::wired_lambda;
@@ -53,15 +55,6 @@ fn blank(v: Option<&V>) -> bool {
     }
 }
 
-fn truthy(v: Option<&V>) -> bool {
-    match v {
-        Some(V::Bool(b)) => *b,
-        Some(V::Num(n)) => *n != 0.0,
-        Some(V::Str(s)) => matches!(s.trim().to_ascii_lowercase().as_str(), "true" | "yes" | "y" | "1"),
-        _ => false,
-    }
-}
-
 /// Whether an Options cell is the Is value a limit names: numbers by value, text ignoring case.
 fn same(a: Option<&V>, b: Option<&V>) -> bool {
     match (num(a), num(b)) {
@@ -85,6 +78,15 @@ enum Measured {
     Each,
 }
 
+/// What a limit holds its measure to: at most, at least or exactly its bound; or, for each option's Amount only,
+/// integer, or 0 or at least its bound.
+#[derive(Clone, Copy, PartialEq)]
+enum Rule {
+    Cmp(Sign),
+    Whole,
+    ZeroOrAtLeast,
+}
+
 /// A saved limit: `{ measure, of, by, where, is, sign, limit, limitColumn }`.
 struct LimitSpec {
     measure: Measured,
@@ -92,9 +94,16 @@ struct LimitSpec {
     by: String,
     filter: String,
     is: V,
-    sign: Sign,
+    rule: Rule,
     bound: f64,
     bound_col: String,
+}
+
+impl LimitSpec {
+    /// Each option's own Amount: the limit is a bound on each option it counts, not a row of the program.
+    fn on_amount(&self) -> bool {
+        self.measure == Measured::Each && self.of.is_empty()
+    }
 }
 
 fn limit_specs(c: &Call) -> Vec<LimitSpec> {
@@ -117,10 +126,12 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 Some(Json::Number(n)) => V::Num(n.as_f64().unwrap_or(f64::NAN)),
                 _ => V::Null,
             },
-            sign: match e.get("sign").and_then(Json::as_str) {
-                Some("ge") => Sign::Ge,
-                Some("eq") => Sign::Eq,
-                _ => Sign::Le,
+            rule: match e.get("sign").and_then(Json::as_str) {
+                Some("ge") => Rule::Cmp(Sign::Ge),
+                Some("eq") => Rule::Cmp(Sign::Eq),
+                Some("int") => Rule::Whole,
+                Some("semi") => Rule::ZeroOrAtLeast,
+                _ => Rule::Cmp(Sign::Le),
             },
             bound: match e.get("limit") {
                 Some(Json::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
@@ -143,6 +154,8 @@ enum Report {
     Ratio(Vec<f64>, Vec<f64>),
     /// How many of these options get any amount.
     Count(Vec<usize>),
+    /// One option's amount, held by its bounds rather than a row of the program.
+    Bound(usize),
 }
 
 /// One limit of the program, as the Limits output lists it.
@@ -190,7 +203,7 @@ fn curved(
     sense: f64,
 ) -> Result<Curved, V> {
     let n = program.c.len();
-    // Each option's range: Min to Max, or to the most the limits let it reach.
+    // Each option's range: its bounds, or to the most the limits let it reach.
     let mut lo = program.lo.clone();
     let mut hi = program.hi.clone();
     for i in 0..n_opt {
@@ -208,7 +221,7 @@ fn curved(
                 return Err(err(
                     ErrorCode::Solve,
                     format!(
-                        "Nothing limits option row {}: give it a Max or a limit, so the formula has a range",
+                        "Nothing limits option row {}: give it a limit, such as Each option's Amount at most a number, so the formula has a range",
                         i + 1
                     ),
                 ))
@@ -363,7 +376,7 @@ fn search(
     sense: f64,
 ) -> Result<(Vec<f64>, f64, usize, bool), V> {
     let n = program.c.len();
-    // Each option's range, for the box's size: Min to Max, or to the most the limits let it reach.
+    // Each option's range, for the box's size: its bounds, or to the most the limits let it reach.
     let mut span = vec![1.0; n];
     for i in 0..n {
         let top = if program.hi[i].is_finite() {
@@ -378,7 +391,7 @@ fn search(
                     return Err(err(
                         ErrorCode::Solve,
                         format!(
-                            "Nothing limits option row {}: give it a Max or a limit, so the search has a range",
+                            "Nothing limits option row {}: give it a limit, such as Each option's Amount at most a number, so the search has a range",
                             i + 1
                         ),
                     ))
@@ -534,23 +547,9 @@ fn solver(c: &mut Call) -> Answer {
             Err(e) => return fail(c, e),
         };
     }
-    let bound = |name: &str, dflt: f64| -> Result<Vec<f64>, V> {
-        let Some(j) = col(name) else { return Ok(vec![dflt; rows]) };
-        (0..rows)
-            .map(|r| match cell(&f, j, r) {
-                v if blank(v) => Ok(dflt),
-                v => num(v)
-                    .ok_or_else(|| err(ErrorCode::Value, format!("{name} in option row {} isn't a number", r + 1))),
-            })
-            .collect()
-    };
-    let (lo, hi, if_used) = match (bound("Min", 0.0), bound("Max", f64::INFINITY), bound("Min If Used", 0.0)) {
-        (Ok(l), Ok(h), Ok(u)) => (l, h, u),
-        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return fail(c, e),
-    };
-    let whole: Vec<bool> = match col("Whole") {
-        Some(j) => (0..rows).map(|r| truthy(cell(&f, j, r))).collect(),
-        None => vec![false; rows],
+    let (lo, hi, whole, if_used) = match option_bounds(&f, &specs, rows, &option_name) {
+        Ok(b) => b,
+        Err(e) => return fail(c, e),
     };
 
     // The limits, each spec built into one or more rows: per group with For each, per option with Each.
@@ -563,7 +562,7 @@ fn solver(c: &mut Call) -> Answer {
     }
     let sense = if minimize { -1.0 } else { 1.0 };
 
-    // Variables: the amounts; a used switch for each option a Number used limit counts or Min If Used names; with
+    // Variables: the amounts; a used switch for each option a Number used limit counts or a 0-or-at-least limit holds; with
     // Balance across, the balanced total as a positive part less a negative one.
     let mut switched: Vec<usize> = (0..rows).filter(|&r| if_used[r] > 0.0).collect();
     for b in &built {
@@ -579,11 +578,11 @@ fn solver(c: &mut Call) -> Answer {
             c,
             err(
                 ErrorCode::Value,
-                format!("{} has a Min below 0, but Number used and Min If Used count amounts from 0", option_name(r)),
+                format!("{} can go below 0, but Number used and 0-or-at-least count amounts from 0", option_name(r)),
             ),
         );
     }
-    // A Min If Used option's Min is 0: it may go unused.
+    // An option held to 0 or at least a number may go unused: its floor is 0.
     let mut lo = lo;
     for &r in &switched {
         if if_used[r] > 0.0 {
@@ -597,7 +596,7 @@ fn solver(c: &mut Call) -> Answer {
             _ => None,
         })
         .collect();
-    // How far a switched option can go: its Max, else the most the plain limits let it reach.
+    // How far a switched option can go: its upper bound, else the most the plain limits let it reach.
     let mut reach = Vec::new();
     for &r in &switched {
         if hi[r].is_finite() {
@@ -615,7 +614,10 @@ fn solver(c: &mut Call) -> Answer {
                     c,
                     err(
                         ErrorCode::Solve,
-                        format!("Nothing limits {}: give it a Max, so it can count as used or not", option_name(r)),
+                        format!(
+                            "Nothing limits {}: give it a limit, such as Each option's Amount at most a number, so it can count as used or not",
+                            option_name(r)
+                        ),
                     ),
                 )
             }
@@ -637,8 +639,12 @@ fn solver(c: &mut Call) -> Answer {
     };
     let switch_of = |r: usize| rows + switched.binary_search(&r).expect("switched");
     let mut prog_rows: Vec<(Vec<f64>, Sign, f64)> = Vec::new();
+    // Each built limit's row of the program, for its dual; a bound has none.
+    let mut row_of: Vec<Option<usize>> = Vec::with_capacity(built.len());
     for b in &built {
+        row_of.push((!matches!(b.report, Report::Bound(_))).then_some(prog_rows.len()));
         match &b.report {
+            Report::Bound(_) => {}
             Report::Linear(a) => prog_rows.push((pad(a), b.sign, b.bound)),
             Report::Ratio(top, bottom) => {
                 let a: Vec<f64> = top.iter().zip(bottom).map(|(t, u)| t - b.bound * u).collect();
@@ -653,7 +659,7 @@ fn solver(c: &mut Call) -> Answer {
             }
         }
     }
-    // A switch on means the option is used: some amount, at least its Min If Used, at most its reach.
+    // A switch on means the option is used: some amount, at least its 0-or-at-least number, at most its reach.
     for (k, &r) in switched.iter().enumerate() {
         let z = rows + k;
         let mut a = vec![0.0; width];
@@ -705,7 +711,7 @@ fn solver(c: &mut Call) -> Answer {
     if tableau_rows.saturating_mul(width + 2 * tableau_rows) > MAX_CELLS {
         return fail(
             c,
-            err(ErrorCode::Domain, "Too large for the Solver: fewer options, fewer limits, or fewer Max bounds"),
+            err(ErrorCode::Domain, "Too large for the Solver: fewer options, fewer limits, or fewer upper bounds"),
         );
     }
     // Each switch is whole only when what it lets through is negligible, its reach being its scale.
@@ -803,6 +809,7 @@ fn solver(c: &mut Call) -> Answer {
                     (d.abs() > 1e-12).then(|| top.iter().zip(amounts).map(|(p, q)| p * q).sum::<f64>() / d)
                 }
                 Report::Count(m) => Some(m.iter().filter(|&&r| amounts[r] > 1e-9).count() as f64),
+                Report::Bound(r) => Some(amounts[*r]),
             })
             .collect();
         // One unit down a column only when every limit shares it; else each row's numbers in its own unit.
@@ -837,14 +844,16 @@ fn solver(c: &mut Call) -> Answer {
         // A shadow price is the goal's unit per the limit's: dollars a kg.
         let price_m = shared.as_ref().map_or_else(Measure::none, |m| goal_m.per(m));
         let prices = built.iter().enumerate().map(|(i, b)| {
-            duals.as_ref().filter(|_| b.priced && balance_groups.is_empty()).map(|d| {
-                let per_shown = clean(d[i] * sense);
-                if shared.is_some() {
-                    goal_m.base(per_shown) / col_m.base(1.0)
-                } else {
-                    per_shown
-                }
-            })
+            duals.as_ref().filter(|_| b.priced && balance_groups.is_empty()).and_then(|d| row_of[i].map(|k| d[k])).map(
+                |d| {
+                    let per_shown = clean(d * sense);
+                    if shared.is_some() {
+                        goal_m.base(per_shown) / col_m.base(1.0)
+                    } else {
+                        per_shown
+                    }
+                },
+            )
         });
         cols.push(price_m.column("Shadow Price", prices));
         frame_v(cols)
@@ -889,6 +898,8 @@ fn build_limits(
     let mut out = Vec::new();
     for (k, s) in specs.iter().enumerate() {
         let what = format!("Limit {}", k + 1);
+        // Integer and 0-or-at-least are each option's bounds alone (`option_bounds`), never a row.
+        let Rule::Cmp(sign) = s.rule else { continue };
         let column = |name: &str| {
             position(f, name).ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{name}\"")))
         };
@@ -902,20 +913,7 @@ fn build_limits(
         if s.measure == Measured::Average && s.of.is_empty() {
             return Err(err(ErrorCode::Value, format!("{what}: an average needs a column")));
         }
-        // The options counted: those where a column is a value, else all.
-        let (counted, where_text): (Vec<usize>, String) = if s.filter.is_empty() {
-            ((0..rows).collect(), String::new())
-        } else {
-            let j = column(&s.filter)?;
-            (
-                (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
-                format!(
-                    " where {} is {}",
-                    f.columns[j].name,
-                    if blank(Some(&s.is)) { "blank".into() } else { value_text(&s.is) }
-                ),
-            )
-        };
+        let (counted, where_text) = counted_of(f, s, rows, &what)?;
         if s.measure == Measured::Share && s.filter.is_empty() && s.by.is_empty() {
             return Err(err(ErrorCode::Value, format!("{what}: a share needs a condition, Only where or For each")));
         }
@@ -926,7 +924,7 @@ fn build_limits(
                 return Err(err(
                     ErrorCode::Value,
                     format!(
-                        "{what}: {} has a Min below 0, and an average or a share needs amounts from 0",
+                        "{what}: {} can go below 0, and an average or a share needs amounts from 0",
                         option_name(r)
                     ),
                 ));
@@ -949,35 +947,10 @@ fn build_limits(
                 .collect()
         };
         let bound_col = if s.bound_col.is_empty() { None } else { Some(column(&s.bound_col)?) };
-        // The number a group (or an option) is held to: typed, or its column's value, the same down the group.
         let bound_for = |members: &[usize], label: &str| -> Result<f64, V> {
-            let Some(j) = bound_col else {
-                return if s.bound.is_finite() {
-                    Ok(s.bound)
-                } else {
-                    Err(err(ErrorCode::Value, format!("{what} has no number")))
-                };
-            };
-            let mut seen: Option<f64> = None;
-            for &r in members {
-                let v = cell(f, j, r);
-                if blank(v) {
-                    continue;
-                }
-                let n = num(v).ok_or_else(|| {
-                    err(ErrorCode::Value, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1))
-                })?;
-                match seen {
-                    Some(p) if (p - n).abs() > 1e-9 * (1.0 + p.abs()) => {
-                        return Err(err(
-                            ErrorCode::Value,
-                            format!("{what}: {} differs within{label}, so it can't be one limit", f.columns[j].name),
-                        ))
-                    }
-                    _ => seen = Some(n),
-                }
-            }
-            seen.ok_or_else(|| err(ErrorCode::Value, format!("{what}: {} is blank{label}", f.columns[j].name)))
+            bound_of(f, s, bound_col, members, label, &what)?.ok_or_else(|| {
+                err(ErrorCode::Value, format!("{what}: {} is blank{label}", f.columns[bound_col.unwrap_or(0)].name))
+            })
         };
         let in_set = |m: &[usize]| {
             let mut v = vec![false; rows];
@@ -991,15 +964,24 @@ fn build_limits(
         };
         if s.measure == Measured::Each {
             for &r in &counted {
-                let mut a = vec![0.0; rows];
-                a[r] = coef[r];
+                // An option whose limit column is blank has no limit.
+                let Some(bound) = bound_of(f, s, bound_col, &[r], &format!(" for {}", option_name(r)), &what)? else {
+                    continue;
+                };
+                let report = if s.on_amount() {
+                    Report::Bound(r)
+                } else {
+                    let mut a = vec![0.0; rows];
+                    a[r] = coef[r];
+                    Report::Linear(a)
+                };
                 out.push(Built {
                     label: format!("{of_name} of {}", option_name(r)),
-                    sign: s.sign,
-                    bound: bound_for(&[r], &format!(" for {}", option_name(r)))?,
-                    report: Report::Linear(a),
+                    sign,
+                    bound,
+                    priced: !s.on_amount(),
+                    report,
                     unit: rule_unit.clone(),
-                    priced: true,
                 });
             }
             continue;
@@ -1035,17 +1017,128 @@ fn build_limits(
                 Measured::Used => format!("{prefix}{where_text}{g}"),
                 _ => format!("{prefix} {of_name}{where_text}{g}"),
             };
-            out.push(Built {
-                bound: bound_for(members, g)?,
-                label,
-                sign: s.sign,
-                report,
-                unit: rule_unit.clone(),
-                priced,
-            });
+            out.push(Built { bound: bound_for(members, g)?, label, sign, report, unit: rule_unit.clone(), priced });
         }
     }
     Ok(out)
+}
+
+/// The options a limit counts, those where its column is the value it names (else all), and the words that say so.
+fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<usize>, String), V> {
+    if s.filter.is_empty() {
+        return Ok(((0..rows).collect(), String::new()));
+    }
+    let j = position(f, &s.filter)
+        .ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{}\"", s.filter)))?;
+    Ok((
+        (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
+        format!(
+            " where {} is {}",
+            f.columns[j].name,
+            if blank(Some(&s.is)) { "blank".into() } else { value_text(&s.is) }
+        ),
+    ))
+}
+
+/// The number a group (or an option) is held to: typed, or its column's value, the same down the group; `None` when
+/// that column is blank for every member.
+fn bound_of(
+    f: &Frame,
+    s: &LimitSpec,
+    bound_col: Option<usize>,
+    members: &[usize],
+    label: &str,
+    what: &str,
+) -> Result<Option<f64>, V> {
+    let Some(j) = bound_col else {
+        return if s.bound.is_finite() {
+            Ok(Some(s.bound))
+        } else {
+            Err(err(ErrorCode::Value, format!("{what} has no number")))
+        };
+    };
+    let mut seen: Option<f64> = None;
+    for &r in members {
+        let v = cell(f, j, r);
+        if blank(v) {
+            continue;
+        }
+        let n = num(v).ok_or_else(|| {
+            err(ErrorCode::Value, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1))
+        })?;
+        match seen {
+            Some(p) if (p - n).abs() > 1e-9 * (1.0 + p.abs()) => {
+                return Err(err(
+                    ErrorCode::Value,
+                    format!("{what}: {} differs within{label}, so it can't be one limit", f.columns[j].name),
+                ))
+            }
+            _ => seen = Some(n),
+        }
+    }
+    Ok(seen)
+}
+
+/// Each option's bounds from the limits on its own Amount: at most (its upper bound), at least (its floor, 0 when no
+/// limit gives one, so an option goes below 0 only when a limit says how far), exactly (both), integer, and 0
+/// or at least a number. An option a limit's column leaves blank isn't held by that limit.
+#[allow(clippy::type_complexity)]
+fn option_bounds(
+    f: &Frame,
+    specs: &[LimitSpec],
+    rows: usize,
+    option_name: &dyn Fn(usize) -> String,
+) -> Result<(Vec<f64>, Vec<f64>, Vec<bool>, Vec<f64>), V> {
+    let mut floor: Vec<Option<f64>> = vec![None; rows];
+    let mut hi = vec![f64::INFINITY; rows];
+    let mut whole = vec![false; rows];
+    let mut if_used: Vec<f64> = vec![0.0; rows];
+    for (k, s) in specs.iter().enumerate() {
+        let what = format!("Limit {}", k + 1);
+        if !s.on_amount() {
+            match s.rule {
+                Rule::Cmp(_) => continue,
+                Rule::Whole => {
+                    return Err(err(ErrorCode::Value, format!("{what}: integer applies only to Each option's Amount")))
+                }
+                Rule::ZeroOrAtLeast => {
+                    return Err(err(
+                        ErrorCode::Value,
+                        format!("{what}: 0 or at least applies only to Each option's Amount"),
+                    ))
+                }
+            }
+        }
+        let (counted, _) = counted_of(f, s, rows, &what)?;
+        if s.rule == Rule::Whole {
+            counted.iter().for_each(|&r| whole[r] = true);
+            continue;
+        }
+        let bound_col = if s.bound_col.is_empty() {
+            None
+        } else {
+            Some(
+                position(f, &s.bound_col)
+                    .ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{}\"", s.bound_col)))?,
+            )
+        };
+        for &r in &counted {
+            let Some(b) = bound_of(f, s, bound_col, &[r], &format!(" for {}", option_name(r)), &what)? else {
+                continue;
+            };
+            match s.rule {
+                Rule::Cmp(Sign::Le) => hi[r] = hi[r].min(b),
+                Rule::Cmp(Sign::Ge) => floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b))),
+                Rule::Cmp(Sign::Eq) => {
+                    hi[r] = hi[r].min(b);
+                    floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b)));
+                }
+                Rule::ZeroOrAtLeast => if_used[r] = if_used[r].max(b),
+                Rule::Whole => unreachable!(),
+            }
+        }
+    }
+    Ok((floor.into_iter().map(|x| x.unwrap_or(0.0)).collect(), hi, whole, if_used))
 }
 
 /// The Assignment card: a cost grid, a row per person or crew and a column per job, a blank cell where the pair can't

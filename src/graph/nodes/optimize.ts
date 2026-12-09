@@ -35,7 +35,8 @@ export const SOLVER_MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] =
 
 /** A Solver limit: a measure of an Options column (blank: of the amounts), optionally only where a column is a value
  *  and once for each value of `by`, at most, at least or exactly `limit` or the group's `limitColumn`. A share's
- *  limit is a fraction. */
+ *  limit is a fraction. Each option's own Amount can also be held to integer (`int`), or to 0 or at least
+ *  `limit` (`semi`); limits on each option's Amount are its bounds. */
 export interface SolverLimit {
   measure?: SolverMeasure;
   of: string;
@@ -46,16 +47,24 @@ export interface SolverLimit {
   limit: number | null;
   limitColumn?: string;
 }
-export type SolverSign = "le" | "ge" | "eq";
+export type SolverSign = "le" | "ge" | "eq" | "int" | "semi";
 export const SOLVER_SIGN_OPTIONS: { value: SolverSign; label: string }[] = [
   { value: "le", label: "at most" },
   { value: "ge", label: "at least" },
   { value: "eq", label: "exactly" },
 ];
+/** The rules only each option's own Amount takes: integer, and 0 or at least a number (used or not). */
+export const SOLVER_AMOUNT_SIGN_OPTIONS: { value: SolverSign; label: string }[] = [
+  ...SOLVER_SIGN_OPTIONS,
+  { value: "int", label: "integer" },
+  { value: "semi", label: "0 or at least" },
+];
+/** Whether a limit is on each option's own Amount, the one place integer or 0-or-at-least applies. */
+export const onEachAmount = (l: SolverLimit): boolean => l.measure === "each" && !l.of.trim();
 
 export class SolverNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    options: "One row per decision variable. Optional Min, Max, and Whole columns bound each option's chosen Amount.",
+    options: "One row per decision variable.",
     objective: "Numeric column to maximize or minimize (summed as Column * Amount across all rows).",
     goalFormula: "Optional LAMBDA evaluated per option at its chosen amount (reads option columns by name plus amount). Can also read total_amount or total_<column> for nonlinear objectives.",
     balance: "Balances the goal across groups in this column: Minimize lowers the highest group total; Maximize raises the lowest.",

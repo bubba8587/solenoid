@@ -85,20 +85,28 @@ export function RulesSeg<T extends string>({ value, options, onChange, label }: 
   );
 }
 
-/** A column of the input, or the `blank` choice. A saved name the input lacks stays listed, so another never shows in its place. */
-export function RulesColumn({ value, columns, blank, prefix = "", onChange, label }: {
+/** A column of the input, or the `blank` choice. A saved name the input lacks stays listed, so another never shows in its place.
+ *  The blank choice is what the empty field reads as ([[D96]] emptySlotShowsItsValue): muted when chosen, set apart
+ *  from the columns, with `blankHint` saying what it is. */
+export function RulesColumn({ value, columns, blank, blankHint, prefix = "", onChange, label }: {
   value: string;
   columns: string[];
   blank: string;
+  blankHint?: string;
   prefix?: string;
   onChange: (v: string) => void;
   label: string;
 }) {
   const names = value && !columns.includes(value) ? [...columns, value] : columns;
   return (
-    <select className="sol-rules__select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} onPointerDown={stop}>
-      <option value="">{blank}</option>
-      {names.map((c) => <option key={c} value={c}>{prefix}{c}</option>)}
+    <select className={`sol-rules__select${value ? "" : " sol-rules__select--empty"}`} aria-label={label} value={value}
+      title={value ? undefined : blankHint} onChange={(e) => onChange(e.target.value)} onPointerDown={stop}>
+      <option value="" className="sol-rules__blank" title={blankHint}>{blank}</option>
+      {names.length > 0 && (
+        <optgroup label="Columns">
+          {names.map((c) => <option key={c} value={c}>{prefix}{c}</option>)}
+        </optgroup>
+      )}
     </select>
   );
 }
