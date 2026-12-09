@@ -87,7 +87,7 @@ import { pivotEditor } from "../pivotEditorStore";
 import { solverLimits } from "../solverLimitsStore";
 import { queueRules } from "../queueRulesStore";
 import { queueRuleSteps } from "./QueueRulesPopup";
-import { limitSummary, limitSubject, limitRule } from "./SolverLimitsPopup";
+import { constraintText } from "../solverConstraints";
 import { InlineInputs, InlineTextField, useConnectedInputs } from "./inlineInput";
 import { CollapsedInputPill } from "./CollapsedInputPill";
 import { ExtensibleInputs } from "./ExtensibleInputs";
@@ -1465,23 +1465,22 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
           <InlineInputs node={data} emit={emit} keys={["balance"]} labelFor={solverGoalLabel} fullWiredKeys={SOLVER_WHOLE} />
         </CardSection>
       )}
-      <CardSection label="Limits">
-        <CardOpenButton label="Edit Limits" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Limits`, accent: readChipPopupStyle(el).accent })} />
+      <CardSection label="Constraints">
+        <CardOpenButton label="Edit Constraints" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Constraints`, accent: readChipPopupStyle(el).accent })} />
         <div className="solenoid-pipeline">
           {data.limitList.length === 0
             ? <div className="solenoid-node__text-empty">no constraints</div>
             : (
               <div className="solenoid-pipeline__list nowheel">
                 {data.limitList.map((l, i) => (
-                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={limitSummary(l)}>
+                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l)}>
                     <span className="solenoid-pipeline__num">{i + 1}</span>
-                    <span className="solenoid-pipeline__name">{limitSubject(l)}</span>
-                    <span className="solenoid-edit-frame__value solver-limit-rule">{limitRule(l)}</span>
+                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l)}</span>
                     <button
                       type="button"
                       className="solenoid-edit-frame__remove"
-                      title="Remove this limit"
-                      aria-label="Remove this limit"
+                      title="Remove this constraint"
+                      aria-label="Remove this constraint"
                       onPointerDown={stopDragStart}
                       onMouseDown={stopDragStart}
                       onClick={(ev) => { ev.stopPropagation(); removeLimit(i); }}

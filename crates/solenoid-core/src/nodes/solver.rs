@@ -84,6 +84,8 @@ enum Measured {
 enum Rule {
     Cmp(Sign),
     Whole,
+    /// An integer from 0 to 1.
+    Binary,
     ZeroOrAtLeast,
 }
 
@@ -135,6 +137,7 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 Some("ge") => Rule::Cmp(Sign::Ge),
                 Some("eq") => Rule::Cmp(Sign::Eq),
                 Some("int") => Rule::Whole,
+                Some("bin") => Rule::Binary,
                 Some("semi") => Rule::ZeroOrAtLeast,
                 _ => Rule::Cmp(Sign::Le),
             },
@@ -1109,6 +1112,9 @@ fn option_bounds(
         if !s.on_amount() {
             match s.rule {
                 Rule::Cmp(_) => continue,
+                Rule::Binary => {
+                    return Err(err(ErrorCode::Value, format!("{what}: binary applies only to Each option's Amount")))
+                }
                 Rule::Whole => {
                     return Err(err(ErrorCode::Value, format!("{what}: integer applies only to Each option's Amount")))
                 }
@@ -1121,8 +1127,13 @@ fn option_bounds(
             }
         }
         let (counted, _) = counted_of(f, s, rows, &what)?;
-        if s.rule == Rule::Whole {
-            counted.iter().for_each(|&r| whole[r] = true);
+        if matches!(s.rule, Rule::Whole | Rule::Binary) {
+            for &r in &counted {
+                whole[r] = true;
+                if s.rule == Rule::Binary {
+                    hi[r] = hi[r].min(1.0);
+                }
+            }
             continue;
         }
         let bound_col = if s.bound_col.is_empty() {
@@ -1145,7 +1156,7 @@ fn option_bounds(
                     floor[r] = Some(floor[r].map_or(b, |x: f64| x.max(b)));
                 }
                 Rule::ZeroOrAtLeast => if_used[r] = if_used[r].max(b),
-                Rule::Whole => unreachable!(),
+                Rule::Whole | Rule::Binary => unreachable!(),
             }
         }
     }

@@ -1,0 +1,38 @@
+/* [[B19]] spreadsheetHabits: the Solver's constraints as Excel lists them, each a finished line with Change and Delete. */
+.sol-solver__constraint {
+  display: grid;
+  grid-template-columns: 18px 1fr auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+.sol-rules__head + .sol-solver__constraint { border-top: none; }
+.sol-solver__constraint .sol-rules__num { line-height: 24px; }
+.sol-solver__formula {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* The Add Constraint form: what the constraint reads as so far, or what it still needs, above Cancel and OK. */
+.sol-solver__preview {
+  margin-top: 10px;
+  padding: 8px 10px;
+  min-height: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.sol-solver__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.sol-solver__form-actions .sol-rules__done:disabled { opacity: 0.45; cursor: default; filter: none; }

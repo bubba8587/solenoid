@@ -11,21 +11,25 @@ import "./RulesPopup.css";
 
 const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 
-export function RulesPopup({ title, accent, onClose, note, children }: {
+export function RulesPopup({ title, accent, onClose, note, children, footer = true }: {
   title: string;
   accent?: string;
   onClose: () => void;
   /** A muted line in the footer, left of Done. */
   note?: ReactNode;
   children: ReactNode;
+  /** The footer with Done; off while a form in the body has its own confirming button. */
+  footer?: boolean;
 }) {
   return (
     <PopupShell title={title} onClose={onClose} cardClassName="sol-rules" resizable={{ min: { w: 380, h: 220 } }} cardStyle={popupCardVars({ accent })}>
       <div className="sol-rules__body">{children}</div>
-      <div className="sol-rules__footer">
-        {note && <span className="sol-rules__note">{note}</span>}
-        <button type="button" className="sol-rules__done" onClick={onClose}>Done</button>
-      </div>
+      {footer && (
+        <div className="sol-rules__footer">
+          {note && <span className="sol-rules__note">{note}</span>}
+          <button type="button" className="sol-rules__done" onClick={onClose}>Done</button>
+        </div>
+      )}
     </PopupShell>
   );
 }

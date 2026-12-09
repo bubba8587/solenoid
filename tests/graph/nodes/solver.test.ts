@@ -280,6 +280,10 @@ describe("Solver", () => {
     // Integers only where Kind is x: c's 2.5 becomes 2.
     const some = solve(options, [atMost("Cap"), { measure: "each", of: "", where: "Item", is: "b", sign: "le", limit: 0.5 }, { ...whole, where: "Kind", is: "x" }], "Gain");
     expect(rows(some.out.plan).map((r) => r.Amount)).toEqual([4, 0.5, 2]);
+    // Binary: an integer from 0 to 1.
+    const bin = solve(options, [{ measure: "each", of: "", sign: "bin", limit: null }], "Gain");
+    expect(rows(bin.out.plan).map((r) => r.Amount)).toEqual([1, 1, 1]);
+    expect(JSON.stringify(solve(options, [{ of: "Gain", sign: "bin", limit: null }], "Gain").out.best)).toMatch(/binary applies only to Each option's Amount/);
     // Below 0 only when a limit says how far.
     const down = solve(frame([{ Item: "a", Gain: -1 }]), [{ measure: "each", of: "", sign: "ge", limit: -3 }], "Gain");
     expect(rows(down.out.plan).map((r) => r.Amount)).toEqual([-3]);

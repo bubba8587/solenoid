@@ -977,7 +977,7 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 .solenoid-edit-frame__edit--off .solenoid-pipeline__name { text-decoration: line-through; color: var(--text-muted); }
 .solenoid-edit-frame__edit--off .solenoid-edit-frame__value { color: var(--sol-error); }
 /* A Solver limit's rule is what a reader checks, so its name gives way first. */
-.solenoid-edit-frame__value.solver-limit-rule { flex-shrink: 0; max-width: none; }
+.solenoid-pipeline__name.solver-constraint { font-family: var(--font-mono); }
 .solenoid-edit-frame__remove {
   flex: 0 0 auto;
   width: 16px;

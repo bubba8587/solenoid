@@ -26,7 +26,7 @@ Every card with a configuration popup remains readable without opening the popup
 
 1. **Wired inputs:** Input Frames or tables, formulas (LAMBDA sockets), and numbers wired from named value cards (such as Budget or capacity). Secondary inputs fold into collapsible sections (for example, Greedy Queue's Formulas, Numbers, and Columns), each opening automatically once any socket inside it is wired or set; collapsed sections still expose wired sockets on their caption row.
 2. **Wireable column-name sockets:** Any column-name socket that a cable can drive remains on the card inside a folded section (such as Greedy Queue's Columns), even when the column can also be chosen inside the popup. While a cable drives that socket, the popup displays the setting as "wired".
-3. **Open button:** An accent button (`CardOpenButton`) named for what it edits (for example, Configure fields…, Edit Limits, or Edit Rules).
+3. **Open button:** An accent button (`CardOpenButton`) named for what it edits (for example, Configure fields…, Edit Constraints, or Edit Rules).
 4. **Configuration summary:** A step list using the Pipeline card's `solenoid-pipeline__step` layout (matching Edit Frame's edit list) showing a number, label, and value per line:
    - Values are never truncated (the label truncates first), and hovering shows the full line.
    - Popup-managed lists (such as Solver limits) render item by item with an inline remove `×` on each row.
