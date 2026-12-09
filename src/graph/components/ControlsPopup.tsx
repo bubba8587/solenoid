@@ -76,7 +76,7 @@ export function ControlsPopup() {
             sentence={<>
               <RulesChoice label="Style" value={c.style} options={FILTER_STYLES} onChange={(v) => patch(c.id, { style: v })} />
               <RulesWord>{c.style === "search" ? "in" : "of"}</RulesWord>
-              <RulesColumn label="Column" value={c.column ?? ""} columns={columns} blank={c.style === "search" ? "every text column" : "choose a column"} onChange={(v) => patch(c.id, { column: v, picked: undefined, from: undefined, to: undefined })} />
+              <RulesColumn label="Column" value={c.column ?? ""} columns={columns} blank={c.style === "search" ? "[every text column]" : "choose a column"} onChange={(v) => patch(c.id, { column: v, picked: undefined, from: undefined, to: undefined })} />
               {c.style !== "search" && c.style !== "range" && <>
                 <RulesWord>picking</RulesWord>
                 <RulesChoice label="Picks" value={c.multi ? "many" : "one"} options={MULTI} onChange={(v) => patch(c.id, { multi: v === "many", picked: v === "many" ? c.picked : c.picked?.slice(0, 1) })} />

@@ -7,7 +7,7 @@ import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
 import type { SolverLimit, SolverNode, SolverSign } from "../nodes/optimize";
 import { useFeedShape } from "./ColumnPickerField";
-import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn } from "./RulesPopup";
+import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
   MEASURE_OPTIONS, constraintFromColumnAllowed, constraintText, draftMissing, draftOf, limitOf, newDraft,
   measureNeedsColumn, relationOptions, relationTakesValue, type Measure, type ConstraintDraft,
@@ -47,15 +47,14 @@ export function SolverLimitsPopup() {
         <ConstraintForm draft={editing.draft} columns={columns} adding={editing.index < 0}
           onChange={(draft) => setEditing({ ...editing, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
-        <RulesSection title="Subject to the Constraints" action={{ label: "Add", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
+        <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
           {list.length === 0 && <div className="sol-rules__empty">No constraints</div>}
           {list.map((l, i) => (
-            <div key={i} className="sol-solver__constraint">
-              <span className="sol-rules__num">{i + 1}</span>
-              <span className="sol-solver__formula">{constraintText(l)}</span>
-              <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Change</button>
-              <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => commit(list.filter((_, j) => j !== i))}>Delete</button>
-            </div>
+            <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
+              sentence={<>
+                <span className="sol-solver__formula">{constraintText(l)}</span>
+                <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
+              </>} />
           ))}
         </RulesSection>
       )}
@@ -84,7 +83,7 @@ function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel 
   const columnValue = constraintFromColumnAllowed(d.measure, d.by);
   const perRow = d.measure === "each" || d.measure === "eachcol";
   return (
-    <RulesSection title={adding ? "Add Constraint" : "Change Constraint"}>
+    <RulesSection title={adding ? "New constraint" : "Edit constraint"}>
       <RulesRow label="Measure">
         <RulesChoice label="Measure" value={d.measure} options={MEASURE_OPTIONS} onChange={(v: Measure) => set({ measure: v })} />
         {measureNeedsColumn(d.measure) && (
@@ -110,11 +109,11 @@ function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel 
       )}
       {!perRow && (
         <RulesRow label="For each">
-          <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="none" onChange={(v) => set({ by: v || null })} />
+          <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
         </RulesRow>
       )}
       <RulesRow label="Where">
-        <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="every option" onChange={(v) => set({ where: v || null })} />
+        <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
         {d.where !== null && (
           <>
             <span className="sol-rules__word">=</span>
@@ -125,7 +124,7 @@ function ConstraintForm({ draft: d, columns, adding, onChange, onSave, onCancel 
       <div className="sol-solver__preview">{limit ? constraintText(limit) : missing}</div>
       <div className="sol-solver__form-actions">
         <button type="button" className="sol-rules__action" onClick={onCancel}>Cancel</button>
-        <button type="button" className="sol-rules__done" disabled={!limit} onClick={() => limit && onSave(limit)}>{adding ? "Add" : "OK"}</button>
+        <button type="button" className="sol-rules__done" disabled={!limit} onClick={() => limit && onSave(limit)}>{adding ? "Add" : "Save"}</button>
       </div>
     </RulesSection>
   );
