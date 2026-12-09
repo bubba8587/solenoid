@@ -1036,11 +1036,9 @@ fn groups_of(f: &Frame, j: usize, members: &[usize]) -> Vec<(String, Vec<usize>)
 /// A constraint's measure as Excel writes it over the Options table: `SUMPRODUCT(Wood, Amount)`, `COUNTIF(Amount,
 /// ">0")`; the same words the constraint list shows (`solverConstraints.ts`).
 fn left_side(measure: Measured, of: &str, var: &str, boolean: bool) -> String {
-    // Excel's SUM and COUNTIF(">0") skip TRUE and FALSE in a range: a Boolean column is counted where TRUE.
+    // A Boolean plan sums as 1 and 0 ([[D108]] aggregatesCountLogicals), but COUNTIF's ">0" skips it: counted where TRUE.
     match (measure, of.is_empty()) {
-        (Measured::Total | Measured::Used, true) | (Measured::Used, false) if boolean => {
-            format!("COUNTIF({var}, TRUE)")
-        }
+        (Measured::Used, _) if boolean => format!("COUNTIF({var}, TRUE)"),
         (Measured::Total, true) => format!("SUM({var})"),
         (Measured::Total, false) => format!("SUMPRODUCT({of}, {var})"),
         (Measured::Average, _) => format!("WAVG({of}, {var})"),

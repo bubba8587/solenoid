@@ -31,12 +31,12 @@ export const limitFromColumnAllowed = (m: SolverMeasure, by: string | null): boo
 
 const pct = (n: number) => `${Math.round(n * 1e6) / 1e4}%`;
 
-/** The measure as Excel writes it: `SUMPRODUCT(Wood, Units)`, `Units`, `COUNTIF(Units, ">0")`; a Boolean `v` is
- *  counted where TRUE, since Excel's SUM and COUNTIF(">0") skip TRUE and FALSE in a range. */
+/** The measure as a formula writes it: `SUMPRODUCT(Wood, Units)`, `Units`, `COUNTIF(Units, ">0")`. A Boolean `v` sums as
+ *  1 and 0 ([[D108]] aggregatesCountLogicals), but COUNTIF's `">0"` skips it, so it is counted where TRUE. */
 function constraintLeft(l: SolverLimit, v: string, boolean: boolean): string {
   const c = l.of.trim();
   const m = l.measure ?? "total";
-  if (boolean && (m === "used" || (m === "total" && !c))) return `COUNTIF(${v}, TRUE)`;
+  if (boolean && m === "used") return `COUNTIF(${v}, TRUE)`;
   switch (m) {
     case "total": return c ? `SUMPRODUCT(${c}, ${v})` : `SUM(${v})`;
     case "each": return c ? `${c} * ${v}` : v;

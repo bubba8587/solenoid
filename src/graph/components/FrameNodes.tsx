@@ -1462,8 +1462,10 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
         <InlineInputs node={data} emit={emit} keys={balanceIdle ? ["objective", "goalFormula"] : ["objective", "goalFormula", "balance"]} cableOnlyKeys={SOLVER_LAMBDA} fullWiredKeys={SOLVER_WHOLE} />
       </CardSection>
       {balanceIdle && (
-        <CardSection label="Not used by a goal formula">
-          <InlineInputs node={data} emit={emit} keys={["balance"]} fullWiredKeys={SOLVER_WHOLE} />
+        <CardSection label="Unused by goal">
+          <div style={{ opacity: 0.45 }}>
+            <InlineInputs node={data} emit={emit} keys={["balance"]} fullWiredKeys={SOLVER_WHOLE} />
+          </div>
         </CardSection>
       )}
       <CardSection label="By changing…">
