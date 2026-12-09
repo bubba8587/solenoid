@@ -24,7 +24,7 @@ export const SOLVER_VAR_TYPE_OPTIONS: { value: SolverVarType; label: string }[] 
   { value: "integer", label: "Integer" },
   { value: "boolean", label: "Boolean" },
 ];
-/** The variable column's name when Variable name is empty (the engine's Fallback). */
+/** The variable column's name when By changing's Column is empty (the engine's Fallback). */
 export const SOLVER_VARIABLE = "Amount";
 
 const added = (shape: Shape, cols: { name: string; type: "number" | "logical" }[]): Shape => {
@@ -56,11 +56,11 @@ export type SolverSign = "le" | "ge" | "eq" | "lt" | "gt" | "ne" | "semi";
 export class SolverNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     options: "One row per option.",
-    variable: "The column the Solver adds to Options, one value per option. Excel: By Changing Variable Cells.",
-    objective: "The goal is SUMPRODUCT of this column and the variable.",
-    goalFormula: "A LAMBDA of each option's columns and its variable, each by name, summed over the options. It can also read total_<variable> and total_<column> for a nonlinear goal.",
+    variable: "The column the Solver fills, one value per option. Excel: By Changing Variable Cells.",
+    objective: "The goal is SUMPRODUCT of this column and the changing column.",
+    goalFormula: "A LAMBDA of each option's columns, the changing one included, each by name, summed over the options. It can also read total_<column> for a nonlinear goal.",
     balance: "Balances the goal across this column's groups: Minimize lowers the highest group's goal; Maximize raises the lowest.",
-    plan: "Options with the variable column added.",
+    plan: "Options with the changing column filled in.",
     best: "The goal's best value.",
     limits: "Each constraint's Value, Slack and Shadow Price.",
   };
@@ -90,7 +90,7 @@ export class SolverNode extends GraphNode {
     if (init?.varType === "integer" || init?.varType === "boolean") this.varType = init.varType;
     if (Array.isArray(init?.limitList)) this.limitList = init.limitList.map((l) => ({ ...l }));
     this.addInput("options", frameIn("Options"));
-    this.addInput("variable", strIn("Variable name"));
+    this.addInput("variable", strIn("Column"));
     this.addInput("objective", strIn("Goal column"));
     this.addInput("goalFormula", lambdaIn("Goal formula"));
     this.addInput("balance", strIn("Balancing column"));
@@ -101,7 +101,7 @@ export class SolverNode extends GraphNode {
 
   columnPickers(): ColumnPickerSpec[] { return [{ key: "objective", frameInput: "options" }, { key: "balance", frameInput: "options" }]; }
 
-  /** The variable's column as the Plan names it: Variable name, else the Fallback. */
+  /** The variable's column as the Plan names it: By changing's Column, else the Fallback. */
   variableName(): string { return this.stringLiterals.variable?.trim() || SOLVER_VARIABLE; }
 
   /** The plan is Options with the variable after; the constraints table is a row per constraint with its Value, Slack

@@ -325,7 +325,7 @@ describe("Solver", () => {
     const count = int([{ of: "", sign: "le", limit: 3 }, { measure: "used", of: "", sign: "ne", limit: 2 }]);
     expect(rows(count.plan).map((r) => r.Amount)).toEqual([3, 0, 0]);
     // Refused on a Number variable, an average, or a column that isn't whole.
-    expect(JSON.stringify(solve(options, [{ of: "", sign: "lt", limit: 4 }], "Gain").out.best)).toMatch(/< needs whole numbers, so Amount needs Variable type Integer or Boolean/);
+    expect(JSON.stringify(solve(options, [{ of: "", sign: "lt", limit: 4 }], "Gain").out.best)).toMatch(/< needs whole numbers, so Amount needs to be Integer or Boolean/);
     expect(JSON.stringify(int([{ of: "", sign: "le", limit: 4 }, { measure: "average", of: "Size", sign: "lt", limit: 2 }]).best)).toMatch(/an average or a share isn't one/);
     const half = frame([{ Item: "a", Gain: 1, Size: 0.5 }]);
     expect(JSON.stringify(solve(half, [{ of: "Size", sign: "gt", limit: 1 }, { of: "", sign: "le", limit: 9 }], "Gain", "max", undefined, "integer").out.best)).toMatch(/Size is 0.5 for a/);

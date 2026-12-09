@@ -512,7 +512,7 @@ fn solver(c: &mut Call) -> Answer {
         Ok(g) => g,
         Err(e) => return fail(c, e),
     };
-    let var = match trimmed(&str_input(c, "variable", ""), "The variable name") {
+    let var = match trimmed(&str_input(c, "variable", ""), "The By changing column") {
         Ok(v) if v.is_empty() => VARIABLE.to_string(),
         Ok(v) => v,
         Err(e) => return fail(c, e),
@@ -1084,7 +1084,7 @@ fn build_limits(
             match s.measure {
                 Measured::Used => Ok(()),
                 Measured::Average | Measured::Share => Err("and an average or a share isn't one".into()),
-                _ if !whole_all => Err(format!("so {var} needs Variable type Integer or Boolean")),
+                _ if !whole_all => Err(format!("so {var} needs to be Integer or Boolean")),
                 _ => match members.iter().find(|&&r| coef[r].fract() != 0.0) {
                     Some(&r) => Err(format!("and {of_name} is {} for {}", coef[r], option_name(r))),
                     None => Ok(()),
@@ -1303,7 +1303,7 @@ fn option_bounds(
                     .ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{}\"", s.bound_col)))?,
             )
         };
-        let whole_ok = if whole_all { Ok(()) } else { Err(format!("so {var} needs Variable type Integer or Boolean")) };
+        let whole_ok = if whole_all { Ok(()) } else { Err(format!("so {var} needs to be Integer or Boolean")) };
         for &r in &counted {
             let Some(b) = bound_of(f, s, bound_col, &[r], &format!(" for {}", option_name(r)), &what)? else {
                 continue;

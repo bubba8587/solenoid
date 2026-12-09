@@ -1457,7 +1457,7 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={["options"]} fullWiredKeys={SOLVER_WHOLE} />
-      <CardSection label="Variable">
+      <CardSection label="By changing…">
         <SegToggle value={varType} options={SOLVER_VAR_TYPE_OPTIONS} onChange={setVarType} />
         <InlineInputs node={data} emit={emit} keys={["variable"]} fullWiredKeys={SOLVER_WHOLE} />
       </CardSection>
@@ -1509,7 +1509,7 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
         <div className="solenoid-node__io-row"><span className="solenoid-node__io-wired">{data.cachedStatus}</span></div>
       )}
       <MeasuredSocketRow side="output" socketKey="limits" nodeId={data.id} emit={emit} payload={data.outputs.limits!.socket}>
-        <span className="solenoid-node__io-label">Limits</span>
+        <span className="solenoid-node__io-label">Constraints</span>
         {count !== null && <span className="solenoid-node__io-wired">{count}</span>}
       </MeasuredSocketRow>
     </NodeShell>
