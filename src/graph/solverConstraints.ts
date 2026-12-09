@@ -7,7 +7,7 @@ import type { SolverLimit, SolverMeasure, SolverSign } from "./nodes/optimize";
 export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
   { value: "total", label: "Total" },
   { value: "each", label: "Each row" },
-  { value: "average", label: "Average" },
+  { value: "average", label: "Weighted average" },
   { value: "share", label: "Share" },
   { value: "used", label: "Number used" },
 ];
