@@ -1,17 +1,17 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ERROR.TYPE(c_A2)","env":["c_A2=err:#DIV/0!"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A3)","env":["c_A3=err:#VALUE!"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A4)","env":["c_A4=err:#REF!"],"excel":"","ours":"num:4","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A5)","env":["c_A5=err:#NAME?"],"excel":"","ours":"num:5","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A6)","env":["c_A6=err:#NUM!"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A7)","env":["c_A7=err:#N/A"],"excel":"","ours":"num:7","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A8)","env":["c_A8=err:#VALUE!"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A9)","env":["c_A9=text:\"not an error\""],"excel":"","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A10)","env":["c_A10=num:1"],"excel":"","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A11)","env":["c_A11=blank:"],"excel":"","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A12)","env":["c_A12=bool:TRUE"],"excel":"","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A13)","env":["c_A13=err:#NULL!"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ERROR.TYPE(c_A14)","env":["c_A14=err:#VALUE!"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"ERROR.TYPE(c_A2)","env":["c_A2=err:#DIV/0!"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A3)","env":["c_A3=err:#VALUE!"],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A4)","env":["c_A4=err:#REF!"],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A5)","env":["c_A5=err:#NAME?"],"excel":"5","ours":"num:5","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A6)","env":["c_A6=err:#NUM!"],"excel":"6","ours":"num:3","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ERROR.TYPE(c_A7)","env":["c_A7=err:#N/A"],"excel":"7","ours":"num:7","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A8)","env":["c_A8=err:#VALUE!"],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A9)","env":["c_A9=text:\"not an error\""],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A10)","env":["c_A10=num:1"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A11)","env":["c_A11=blank:"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A12)","env":["c_A12=bool:TRUE"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ERROR.TYPE(c_A13)","env":["c_A13=err:#NULL!"],"excel":"1","ours":"num:3","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ERROR.TYPE(c_A14)","env":["c_A14=err:#VALUE!"],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

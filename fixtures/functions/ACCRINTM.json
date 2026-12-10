@@ -1,21 +1,21 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 3)","env":[],"excel":"","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 0)","env":[],"excel":"","ours":"num:16.666666666666668","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 1)","env":[],"excel":"","ours":"num:16.39344262295082","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 2)","env":[],"excel":"","ours":"num:16.666666666666668","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 3)","env":[],"excel":"","ours":"num:16.438356164383563","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 4)","env":[],"excel":"","ours":"num:16.666666666666668","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 0)","env":[],"excel":"","ours":"num:21.11111111111111","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2023,2,28), DATE(2023,6,15), 0.1, 1000, 0)","env":[],"excel":"","ours":"num:29.166666666666668","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,2,28), DATE(2024,3,1), 0.1, 1000, 1)","env":[],"excel":"","ours":"num:0.546448087431694","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2023,2,28), DATE(2023,3,1), 0.1, 1000, 1)","env":[],"excel":"","ours":"num:0.273972602739726","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 4)","env":[],"excel":"","ours":"num:21.11111111111111","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2024,2,28), DATE(2024,6,15), 0.1, 1000, 0)","env":[],"excel":"","ours":"num:29.72222222222222","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(DATE(2023,11,15), DATE(2024,3,15), 0.1, 1000, 1)","env":[],"excel":"","ours":"num:33.060109289617486","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(39614, 39539, 0.1, 1000, 3)","env":[],"excel":"","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(39539, 39614, 0, 1000, 3)","env":[],"excel":"","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(39539, 39614, 0.1, 0, 3)","env":[],"excel":"","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 5)","env":[],"excel":"","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 3)","env":[],"excel":"20.547945205479451","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 0)","env":[],"excel":"16.666666666666664","ours":"num:16.666666666666668","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 1)","env":[],"excel":"16.393442622950818","ours":"num:16.39344262295082","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 2)","env":[],"excel":"16.666666666666664","ours":"num:16.666666666666668","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 3)","env":[],"excel":"16.43835616438356","ours":"num:16.438356164383563","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 4)","env":[],"excel":"16.666666666666664","ours":"num:16.666666666666668","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 0)","env":[],"excel":"21.111111111111111","ours":"num:21.11111111111111","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2023,2,28), DATE(2023,6,15), 0.1, 1000, 0)","env":[],"excel":"29.166666666666668","ours":"num:29.166666666666668","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,2,28), DATE(2024,3,1), 0.1, 1000, 1)","env":[],"excel":"0.54644808743169404","ours":"num:0.546448087431694","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2023,2,28), DATE(2023,3,1), 0.1, 1000, 1)","env":[],"excel":"0.27397260273972601","ours":"num:0.273972602739726","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 4)","env":[],"excel":"20.833333333333336","ours":"num:21.11111111111111","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ACCRINTM(DATE(2024,2,28), DATE(2024,6,15), 0.1, 1000, 0)","env":[],"excel":"29.722222222222221","ours":"num:29.72222222222222","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(DATE(2023,11,15), DATE(2024,3,15), 0.1, 1000, 1)","env":[],"excel":"33.060109289617486","ours":"num:33.060109289617486","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ACCRINTM(39614, 39539, 0.1, 1000, 3)","env":[],"excel":"#NUM!","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ACCRINTM(39539, 39614, 0, 1000, 3)","env":[],"excel":"#NUM!","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ACCRINTM(39539, 39614, 0.1, 0, 3)","env":[],"excel":"#NUM!","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 5)","env":[],"excel":"#NUM!","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""}
 ]}
 ]

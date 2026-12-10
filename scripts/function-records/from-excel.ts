@@ -11,10 +11,16 @@ import { keyOf, readRecord, recordText, RECORDS, type Case } from "./records.ts"
 import { computeVerdict } from "./compare.ts";
 import { writeRecordIndex } from "./run-solenoid.ts";
 
+/** The shape cell's dimensions. An error answer leaves it empty: the formula's whole value is that one error, so
+ *  nothing spills beside it, and its shape is 1x1. */
+function shapeOf(answer: Cell | undefined, shape: Cell | undefined): string {
+  return shape?.v || (answer?.t === "e" ? "1x1" : "");
+}
+
 /** Excel's answer in its constant notation, from the answer cell and the shape cell beside it. */
 export function excelAnswer(answer: Cell | undefined, shape: Cell | undefined): string {
   if (!answer || answer.v === undefined) throw new Error("an answer cell Excel left empty");
-  const dims = shape?.v ?? "";
+  const dims = shapeOf(answer, shape);
   if (!/^\d+x\d+$/.test(dims)) throw new Error(`a shape cell reading ${JSON.stringify(dims)}`);
   switch (answer.t) {
     case "b": return answer.v === "1" ? "TRUE" : "FALSE";
@@ -86,7 +92,7 @@ function importWorkbook(root: string, path: string): { written: number; unchange
   const cal = sheet(book, "Calibration");
   CALIBRATION.forEach((c, i) => {
     const got = excelAnswer(cal.cells.get(`B${i + 2}`), cal.cells.get(`C${i + 2}`));
-    const shape = cal.cells.get(`C${i + 2}`)?.v;
+    const shape = shapeOf(cal.cells.get(`B${i + 2}`), cal.cells.get(`C${i + 2}`));
     if (got !== c.answer || shape !== c.shape) throw new Error(`${path}: calibration: ${c.key} reads ${got} (${shape}), expected ${c.answer} (${c.shape}); nothing imported`);
   });
   const cases = sheet(book, "Cases");

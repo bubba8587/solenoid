@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"BYROW(r_A1_C2,LAMBDA(x,MAX(x)))","env":["r_A1_C2=table:num:[[1, 2, 3], [4, 5, 6]]"],"excel":"","ours":"table:num:[[3], [6]]","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"BYROW(r_A1_C2,LAMBDA(x,MAX(x)))","env":["r_A1_C2=table:num:[[1, 2, 3], [4, 5, 6]]"],"excel":"{3;6}","ours":"table:num:[[3], [6]]","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

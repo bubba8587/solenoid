@@ -55,7 +55,9 @@ export function readBook(buf: Buffer): Book {
       const a = c[1];
       const inner = c[2] ?? "";
       const f = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(inner);
-      const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
+      // Excel writes text with edge spaces as <v xml:space="preserve"> and empty text as <v/>.
+      const vm = /<v(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/v>)/.exec(inner);
+      const v = vm ? (vm[1] ?? "") : undefined;
       const t2 = attr(a, "t");
       const isText = /<is>([\s\S]*?)<\/is>/.exec(inner);
       cells.set(attr(a, "r")!, {

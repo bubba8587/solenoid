@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"FALSE()","env":[],"excel":"","ours":"bool:FALSE","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"FALSE()","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

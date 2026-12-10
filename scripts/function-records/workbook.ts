@@ -189,12 +189,18 @@ export interface RecordCase { formula: string; env: string[] }
 
 /** The functions whose answer changes on every recalculation: their cases record a property, never Excel's value. */
 const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
-/** A case that sizes an array or a text with a number of five digits or more, such as `MUNIT(100000)`: it tests
- *  Solenoid's own limits, and Excel may never finish building it. */
+/** A case that sizes an array or a text past what Excel finishes in reasonable time: a size function with any number
+ *  of 10,000 or more, or two whose product reaches 250,000, such as `MUNIT(100000)`, `MAKEARRAY(1E9, …)` or
+ *  `MAKEARRAY(2000, 2000, …)` (one hung Excel on opening, 2026-12-10). It tests Solenoid's own limits. */
 const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
 /** The longest case sent: a cell holds at most 32,767 characters, and the case key names the case in one. */
 const LONGEST = 2000;
-const huge = (c: RecordCase) => SIZES.test(c.formula) && /(?<![\d.])\d{5,}/.test(`${c.formula} ${c.env.join(" ")}`);
+function huge(c: RecordCase): boolean {
+  if (!SIZES.test(c.formula)) return false;
+  const text = `${c.formula.replace(/"[^"]*"/g, '""')} ${c.env.map((e) => (/=num:/.test(e) ? e.slice(e.indexOf("num:") + 4) : "")).join(" ")}`;
+  const nums = [...text.matchAll(/(?<![A-Za-z_$\d.])\d+\.?\d*(?:[eE][+-]?\d+)?/g)].map((m) => Math.abs(Number(m[0]))).sort((a, b) => b - a);
+  return (nums[0] ?? 0) >= 10_000 || (nums[0] ?? 0) * (nums[1] ?? 0) >= 250_000;
+}
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Text as a cell's XML: control characters and a literal `_xHHHH_` written as Excel escapes them. */
