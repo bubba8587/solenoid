@@ -566,6 +566,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
 .fr-xl__parity { display: inline-flex; justify-self: center; align-self: center; }
 .fr-xl__parity--same { color: var(--sol-ok); }
 .fr-xl__parity--differs { color: var(--sol-warn); }
+.fr-xl__parity--deliberate { color: var(--text-dim); }
 /* A mark with a record behind it opens the cases: a round icon button, quiet until hovered. */
 .fr-xl__parity--cases {
   justify-content: center;

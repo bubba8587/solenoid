@@ -87,6 +87,8 @@ export const PencilIcon = (p: IconProps) => (
 export const CheckIcon = (p: IconProps) => <Svg {...p}><path d="M20 6 9 17l-5-5" /></Svg>;
 /** Lucide "equal" (ISC): Excel Coverage's same-as-Excel mark. */
 export const EqualIcon = (p: IconProps) => <Svg {...p}><path d="M5 9h14" /><path d="M5 15h14" /></Svg>;
+/** Lucide "equal-not" (ISC): Excel Coverage's differs-on-purpose mark. */
+export const EqualNotIcon = (p: IconProps) => <Svg {...p}><line x1="5" x2="19" y1="9" y2="9" /><line x1="5" x2="19" y1="15" y2="15" /><line x1="19" x2="5" y1="5" y2="19" /></Svg>;
 export const SearchIcon = (p: IconProps) => <Svg {...p}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></Svg>;
 export const InfoIcon = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></Svg>;
 export const PlusSquareIcon = (p: IconProps) => <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 12h8" /><path d="M12 8v8" /></Svg>;

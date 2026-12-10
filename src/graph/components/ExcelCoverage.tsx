@@ -9,7 +9,7 @@ import { IS_COARSE } from "../coarse";
 import { appThemeStore } from "../appTheme";
 import type { NodeCatalogEntry } from "../AddNodeMenu";
 import { accentVars, cardAccent } from "./CardReference";
-import { EqualIcon, TriangleAlertIcon } from "./Icons";
+import { EqualIcon, EqualNotIcon, TriangleAlertIcon } from "./Icons";
 import { hasFunctionRecord, openFunctionRecord, functionRecordTooltip, functionRecordSummary } from "../functionRecords";
 
 /** A heavy square-cut arrow, as the Frame mark is drawn: butt ends, mitred point. */
@@ -28,33 +28,39 @@ const MORE_FUNCTIONS = "Statistical";
 /** One Excel function: the cards that answer it, or the newer function that replaced it, or why it has no card. */
 interface XlEntry {
   name: string; cards: NodeCatalogEntry[]; use?: { text: string; card?: NodeCatalogEntry };
-  /** Whether every card answering it gives Excel's answer: Excel's own answers where its record has them, else the
-   *  card's declared parity; a difference is told on the card's page. */
-  same?: boolean;
-  /** How many of its recorded cases Excel answered differently with no reason on file. */
-  differ?: number;
+  /** How its cards' answers stand against Excel's: Excel's own answers where its record has them, else the cards'
+   *  declared parity (a declared difference is told on the card's page). */
+  parity?: Parity;
+  /** How many recorded cases are behind the mark: those differing on purpose, or those differing with no reason. */
+  count?: number;
 }
 
-/** A row's parity mark, closing the row: = where the card answers as Excel does, ⚠ where it differs, with how many
- *  recorded cases differ. Where the function has a record, the mark opens the cases behind it ([[function-records]]). */
-function ParityMark({ same, name, differ }: { same: boolean; name?: string; differ?: number }) {
-  const icon = same ? <EqualIcon size={14} strokeWidth={2.2} /> : <TriangleAlertIcon size={13} />;
-  const cls = `fr-xl__parity fr-xl__parity--${same ? "same" : "differs"}`;
+/** Same as Excel; different on purpose, each case citing the rule that decides it; or different with no reason yet. */
+type Parity = "same" | "deliberate" | "differs";
+
+const PARITY: Record<Parity, { icon: () => React.ReactNode; label: string; legend: string }> = {
+  same: { icon: () => <EqualIcon size={14} strokeWidth={2.2} />, label: "Same as Excel", legend: "same as Excel" },
+  deliberate: { icon: () => <EqualNotIcon size={14} strokeWidth={2.2} />, label: "Differs from Excel on purpose; see the card page for why", legend: "differ on purpose" },
+  differs: { icon: () => <TriangleAlertIcon size={13} />, label: "Differs from Excel with no reason yet", legend: "differ, not yet explained" },
+};
+
+/** A row's parity mark, closing the row: = where its cards answer as Excel does, ≠ where they differ on purpose, ⚠
+ *  where a difference has no reason yet, each with how many recorded cases it counts. Where the function has a record,
+ *  the mark opens the cases behind it ([[function-records]]). */
+function ParityMark({ parity, name, count }: { parity: Parity; name?: string; count?: number }) {
+  const { icon, label } = PARITY[parity];
+  const cls = `fr-xl__parity fr-xl__parity--${parity}`;
   if (name && hasFunctionRecord(name)) {
     const tip = functionRecordTooltip(name);
     return (
       <button type="button" className={`${cls} fr-xl__parity--cases`} title={tip}
         aria-label={`Open ${name} parity cases (${tip})`}
         onClick={(ev) => { ev.stopPropagation(); void openFunctionRecord(name); }}>
-        {icon}{differ ? <span className="fr-xl__differ">{differ}</span> : null}
+        {icon()}{count ? <span className="fr-xl__differ">{count}</span> : null}
       </button>
     );
   }
-  return (
-    <span className={cls} role="img" aria-label={same ? "Same as Excel" : "Differs from Excel; see the card page for details"}>
-      {icon}
-    </span>
-  );
+  return <span className={cls} role="img" aria-label={label}>{icon()}</span>;
 }
 
 /** For someone coming from Excel: its functions under its own sections, A to Z, each opening the card that does it. */
@@ -69,15 +75,16 @@ export function ExcelCoverage() {
       const e = byName.get(r.excel) ?? { name: r.excel, cards: [] };
       const card = r.catalogType ? leaf.get(r.catalogType) : undefined;
       if (card && !e.cards.includes(card)) e.cards.push(card);
-      if (card) e.same = (e.same ?? true) && r.parity;
+      if (card) e.parity = e.parity === "deliberate" || !r.parity ? "deliberate" : "same";
       byName.set(r.excel, e);
     }
     // Excel's own answers, where its record has some, overrule the declared parity.
     for (const e of byName.values()) {
       const s = e.cards.length ? functionRecordSummary(e.name) : null;
       if (!s?.excel) continue;
-      e.differ = s.unexplained + s.bug;
-      e.same = e.differ === 0;
+      const unexplained = s.unexplained + s.bug;
+      e.parity = unexplained ? "differs" : s.deliberate ? "deliberate" : "same";
+      e.count = unexplained || s.deliberate || undefined;
     }
     // A replaced function points at its replacement, by the card that answers it when the note names one.
     for (const r of rows) {
@@ -90,10 +97,10 @@ export function ExcelCoverage() {
       }
     }
     const done = [...byName.values()].filter((e) => e.cards.length);
-    const parity = done.filter((e) => e.same).length;
-    const counts = [
-      { key: "yes", n: parity, label: "same as Excel" },
-      { key: "no", n: done.length - parity, label: "differ from Excel" },
+    const counts: Array<{ key: string; n: number; label: string; parity?: Parity }> = [
+      ...(["same", "deliberate", "differs"] as const).map((p) => ({
+        key: p, parity: p, n: done.filter((e) => e.parity === p).length, label: PARITY[p].legend,
+      })),
       { key: "sup", n: rows.filter((r) => r.superseded).length, label: "superseded" },
       { key: "oos", n: rows.filter((r) => r.oos).length, label: "out of scope" },
     ];
@@ -159,7 +166,7 @@ export function ExcelCoverage() {
           <p className="fr-xl__sum">Coming from Excel? Browse functions by Excel category and open the corresponding Solenoid card.</p>
           <div className="fr-xl__legend">
             {counts.map((c) => (
-              <span key={c.key}>{c.key === "yes" || c.key === "no" ? <ParityMark same={c.key === "yes"} /> : null}{c.n} {c.label}</span>
+              <span key={c.key}>{c.parity ? <ParityMark parity={c.parity} /> : null}{c.n} {c.label}</span>
             ))}
           </div>
           <div className="fr-xl__cols-head" aria-hidden="true">
@@ -182,7 +189,7 @@ export function ExcelCoverage() {
                       : e.use ? <>use {e.use.card ? cardLink(e.use.card) : e.use.text}</>
                       : "—"}
                   </span>
-                  {e.cards.length ? <ParityMark same={!!e.same} name={e.name} differ={e.differ} /> : <span />}
+                  {e.cards.length ? <ParityMark parity={e.parity ?? "same"} name={e.name} count={e.count} /> : <span />}
                 </div>
               ))}
             </section>
