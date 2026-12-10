@@ -110,6 +110,39 @@ export function cellsOf(v: Ours): CellValue[][] | string {
 
 // ─── Formulas as Excel stores them ───────────────────────────────────────────────
 
+/** Each function's arguments Excel takes only as a reference, by index; "ifs" the first and every (range, criteria)
+ *  pair's range after it, "pairs" every pair's range, "rest" every argument after the first. Excel refuses a formula
+ *  that passes a value there (a constant, an array, a function's result), so it can't answer the case at all. */
+const REFERENCE_ONLY: Record<string, number[] | "ifs" | "pairs" | "rest"> = {
+  COUNTIF: [0], SUMIF: [0, 2], AVERAGEIF: [0, 2], COUNTBLANK: [0], OFFSET: [0], RANK: [1], "RANK.EQ": [1], "RANK.AVG": [1],
+  COUNTIFS: "pairs", SUMIFS: "ifs", AVERAGEIFS: "ifs", MAXIFS: "ifs", MINIFS: "ifs", AREAS: [0], CELL: [1], SUBTOTAL: "rest",
+  AGGREGATE: [2], FORMULATEXT: [0], ISFORMULA: [0],
+};
+/** What can stand where a reference must: a bound value's cells, a parameter, or a function that can answer one. */
+const REFERENCE = /^\(*\s*(Values!\$|_xlpm\.|(_xlfn\.)?(OFFSET|INDEX|INDIRECT|CHOOSE|IF|IFS|SWITCH|XLOOKUP|LET|_xlfn\.LET)\()/;
+
+/** The first function in an Excel formula given a value where it takes only a reference, or null. */
+export function valueForReference(f: string): string | null {
+  for (const m of f.matchAll(/(?<![A-Za-z0-9_.])(?:_xlfn\.)?([A-Z][A-Z0-9.]*)\(/g)) {
+    const spec = REFERENCE_ONLY[m[1]];
+    if (!spec) continue;
+    const args: string[] = [];
+    let depth = 0, start = m.index! + m[0].length;
+    for (let j = start - 1; j < f.length; j++) {
+      const c = f[j];
+      if (c === '"') { j = f.indexOf('"', j + 1); continue; }
+      if (c === "(" || c === "{") depth++;
+      else if (c === ")" || c === "}") { if (--depth === 0) { args.push(f.slice(start, j)); break; } }
+      else if (c === "," && depth === 1) { args.push(f.slice(start, j)); start = j + 1; }
+    }
+    const at = spec === "ifs" ? args.map((_, i) => i).filter((i) => i === 0 || i % 2 === 1)
+      : spec === "pairs" ? args.map((_, i) => i).filter((i) => i % 2 === 0)
+      : spec === "rest" ? args.map((_, i) => i).slice(1) : spec;
+    if (at.some((i) => i < args.length && args[i].trim() !== "" && !REFERENCE.test(args[i].trim()))) return m[1];
+  }
+  return null;
+}
+
 /** The largest number Excel reads in a formula: one past it, such as `1e400`, makes the whole formula unreadable. */
 const EXCEL_MAX = 9.99999999999999e307;
 
@@ -259,6 +292,8 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
       if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
       if (!why && keyOf(c.formula, c.env).length > LONGEST) why = `runs past ${LONGEST} characters, too long to send`;
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
+      const refused = why ? null : valueForReference(f);
+      if (refused) why = `gives ${refused} a value where Excel takes only a reference, a formula Excel refuses`;
       if (why) { left.push({ fn, formula: c.formula, why }); continue; }
       for (const [e, cells] of fresh) refs.set(e, place(cells));
       rows.push(row(rows.length + 1, [fn, keyOf(c.formula, c.env)], f));
