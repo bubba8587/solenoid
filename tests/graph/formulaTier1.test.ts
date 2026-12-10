@@ -55,6 +55,12 @@ describe("text functions: formula matches node", () => {
     expect(ev('TEXTSPLIT("a,,b", ds)', { ds: [",", ",,"] })).toEqual(["a", "b"]);
   });
 
+  it("FIXED and DOLLAR write 15 significant digits, then zeros, as TEXT and Excel do", () => {
+    expect(ev("FIXED(9429434.660009803, 9)")).toBe("9,429,434.660009800");
+    expect(ev("FIXED(1234.567, 20, TRUE)")).toBe("1234.56700000000000000000");
+    expect(ev("DOLLAR(-900719925563978400, 0)")).toBe("($900,719,925,563,978,000)");
+  });
+
   it("30/360 US moves both ends to the 30th when both are February's last day, as Excel's COUPDAYBS", () => {
     expect(ev("COUPDAYBS(DATE(2019,2,28), DATE(2024,2,29), 2, 0)")).toBe(0);
     expect(ev("COUPDAYS(DATE(2019,2,28), DATE(2024,2,29), 1, 2)")).toBe(360);

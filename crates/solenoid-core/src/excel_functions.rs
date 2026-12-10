@@ -1680,28 +1680,6 @@ fn excel_text(value: &V, fmt: &V) -> Result<V, Thrown> {
     r.map(|t| V::str(&t)).map_err(Thrown::value)
 }
 
-/// `parts[0].replace(/\B(?=(\d{3})+$)/g, ",")` on the text before the first point.
-fn group_thousands(s: &str) -> String {
-    let (int, rest) = match s.find('.') {
-        Some(i) => (&s[..i], &s[i..]),
-        None => (s, ""),
-    };
-    let b = int.as_bytes();
-    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
-    let mut out = String::with_capacity(s.len() + int.len() / 3);
-    for i in 0..b.len() {
-        // A comma goes before position i when it isn't a word boundary and only whole groups of three digits follow.
-        let tail = &b[i..];
-        let boundary = i > 0 && word(b[i - 1]) != word(b[i]);
-        if i > 0 && !boundary && tail.len() % 3 == 0 && tail.iter().all(u8::is_ascii_digit) {
-            out.push(',');
-        }
-        out.push(b[i] as char);
-    }
-    out.push_str(rest);
-    out
-}
-
 /// V8's `Math.hypot`: the largest magnitude scales a Kahan-compensated sum of squares.
 pub(crate) fn hypot_all(xs: &[f64]) -> f64 {
     let mut max: f64 = 0.0;
@@ -3921,17 +3899,18 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
             let r = round_digits(n, dd, "round");
             let x = r + 0.0;
             let no_commas = !matches!(arg(a, 2), V::Null | V::Undef) && truthy(arg(a, 2));
-            // Formula.js FIXED: a negative count rounds to tens and writes the number as it is.
-            let text = if dd < 0.0 {
+            // A negative count rounds to tens. The digits are the number's 15 significant ones, then zeros, as TEXT and
+            // Excel write them, never a float's binary expansion.
+            let rounded = if dd < 0.0 {
                 let factor = libm::pow(10.0, -dd);
-                number_to_string(round_half_up(x / factor) * factor)
+                round_half_up(x / factor) * factor + 0.0
             } else {
-                match crate::jsnum::fixed_text(x, dd) {
-                    Some(t) if x.abs() < 1e21 => t,
-                    _ => format!("{x:.0$}", dd as usize),
-                }
+                x
             };
-            V::str(&if no_commas { text.replace(',', "") } else { group_thousands(&text) })
+            let digits = crate::unit_value::to_precision(rounded.abs(), 15);
+            let body = usd_text(digits, dd.max(0.0) as usize).replacen('$', "", 1);
+            let text = if rounded < 0.0 { format!("-{body}") } else { body };
+            V::str(&if no_commas { text.replace(',', "") } else { text })
         }
         F::TODAY | F::NOW => match clock() {
             Some(c) => V::Num(if arm == F::TODAY { c.now.floor() } else { c.now }),
@@ -6304,7 +6283,8 @@ fn dollar(value: &V, decimals: &V) -> Result<V, Thrown> {
         return Err(Thrown::value("DOLLAR shows at most 127 decimal places"));
     }
     let r = round_digits(n, d, "round");
-    let text = usd_text(r.abs(), d.max(0.0) as usize);
+    // The number's 15 significant digits, then zeros, as TEXT and Excel write them.
+    let text = usd_text(crate::unit_value::to_precision(r.abs(), 15), d.max(0.0) as usize);
     // The sign is the number's, so a negative that rounds to zero still reads ($0.00), as in Excel.
     Ok(V::str(&if n < 0.0 { format!("({text})") } else { text }))
 }
