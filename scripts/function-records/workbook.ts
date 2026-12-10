@@ -110,6 +110,10 @@ export function cellsOf(v: Ours): CellValue[][] | string {
 
 // ─── Formulas as Excel stores them ───────────────────────────────────────────────
 
+/** A name Excel refuses for a LET or LAMBDA parameter because it reads as a cell (`A1`, `xy12`) or an R1C1
+ *  reference (`r`, `c`, `R2C3`); the Excel copy adds an underscore, which changes nothing the formula means. */
+const CELL_LIKE = /^([rc]|r\d*c\d*|r\d+|c\d+|[a-z]{1,3}\d{1,7})$/i;
+
 /** A case's formula as Excel stores it: bound names renamed, functions prefixed, LET and LAMBDA names `_xlpm.`. */
 export function excelFormula(formula: string, rename: ReadonlyMap<string, string>, storage: ReadonlyMap<string, string>): string {
   const params = new Set<string>();
@@ -135,7 +139,7 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
       out += pre + up;
     } else if (rename.has(tok)) out += rename.get(tok);
     else if (/^(TRUE|FALSE)$/i.test(tok)) out += tok.toUpperCase();
-    else if (params.has(tok)) out += `_xlpm.${tok}`;
+    else if (params.has(tok)) out += `_xlpm.${tok}${CELL_LIKE.test(tok) ? "_" : ""}`;
     else if (/^(e|pi|tau|phi)$/i.test(tok)) throw new Error(`uses Solenoid's constant ${tok}, which Excel doesn't have`);
     else throw new Error(`${formula}: the name ${tok} is neither bound nor a parameter`);
   }
@@ -151,6 +155,8 @@ const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
 /** A case that sizes an array or a text with a number of five digits or more, such as `MUNIT(100000)`: it tests
  *  Solenoid's own limits, and Excel may never finish building it. */
 const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
+/** The longest case sent: a cell holds at most 32,767 characters, and the case key names the case in one. */
+const LONGEST = 2000;
 const huge = (c: RecordCase) => SIZES.test(c.formula) && /(?<![\d.])\d{5,}/.test(`${c.formula} ${c.env.join(" ")}`);
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -170,8 +176,9 @@ function cellXml(ref: string, c: CellValue): string {
   }
 }
 
-/** A case's one formula: it runs the case once and spills its answer into B and its shape into C. */
-const ANSWER = (f: string) => `_xlfn.LET(_xlpm.r,${f},_xlfn.HSTACK(IF(ISERROR(ROWS(_xlpm.r)),_xlpm.r,IF(ROWS(_xlpm.r)*COLUMNS(_xlpm.r)=1,_xlpm.r,_xlfn.ARRAYTOTEXT(_xlpm.r,1))),IFERROR(ROWS(_xlpm.r)&"x"&COLUMNS(_xlpm.r),"1x1")))`;
+/** A case's one formula: it runs the case once and spills its answer into one cell and its shape into the next. Its
+ *  name is `res`: Excel refuses `r` and `c`, which read as R1C1 references. */
+const ANSWER = (f: string) => `_xlfn.LET(_xlpm.res,${f},_xlfn.HSTACK(IF(ISERROR(ROWS(_xlpm.res)),_xlpm.res,IF(ROWS(_xlpm.res)*COLUMNS(_xlpm.res)=1,_xlpm.res,_xlfn.ARRAYTOTEXT(_xlpm.res,1))),IFERROR(ROWS(_xlpm.res)&"x"&COLUMNS(_xlpm.res),"1x1")))`;
 
 /** The calibration sheet's cases: a formula as Excel stores it and what Excel's documented rules make it answer. */
 export const CALIBRATION: ReadonlyArray<{ key: string; f: string; shape: string; answer: string }> = [
@@ -246,6 +253,7 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
       const volatile = VOLATILE.exec(c.formula.replace(/"[^"]*"/g, '""'));
       if (!why && volatile) why = `calls ${volatile[1].toUpperCase()}, which answers differently on every recalculation`;
       if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
+      if (!why && keyOf(c.formula, c.env).length > LONGEST) why = `runs past ${LONGEST} characters, too long to send`;
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
       if (why) { left.push({ fn, formula: c.formula, why }); continue; }
       for (const [e, cells] of fresh) refs.set(e, place(cells));
