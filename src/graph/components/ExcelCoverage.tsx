@@ -10,7 +10,7 @@ import { appThemeStore } from "../appTheme";
 import type { NodeCatalogEntry } from "../AddNodeMenu";
 import { accentVars, cardAccent } from "./CardReference";
 import { EqualIcon, TriangleAlertIcon } from "./Icons";
-import { hasFunctionRecord, openFunctionRecord, functionRecordTooltip } from "../functionRecords";
+import { hasFunctionRecord, openFunctionRecord, functionRecordTooltip, functionRecordSummary } from "../functionRecords";
 
 /** A heavy square-cut arrow, as the Frame mark is drawn: butt ends, mitred point. */
 function ChunkyArrow() {
@@ -28,13 +28,16 @@ const MORE_FUNCTIONS = "Statistical";
 /** One Excel function: the cards that answer it, or the newer function that replaced it, or why it has no card. */
 interface XlEntry {
   name: string; cards: NodeCatalogEntry[]; use?: { text: string; card?: NodeCatalogEntry };
-  /** Whether every card answering it gives Excel's answer; a difference is told on the card's page. */
+  /** Whether every card answering it gives Excel's answer: Excel's own answers where its record has them, else the
+   *  card's declared parity; a difference is told on the card's page. */
   same?: boolean;
+  /** How many of its recorded cases Excel answered differently with no reason on file. */
+  differ?: number;
 }
 
-/** A row's parity mark, closing the row: = where the card answers as Excel does, ⚠ where it differs. Where the
- *  function has a record, the mark opens the cases behind it ([[function-records]]). */
-function ParityMark({ same, name }: { same: boolean; name?: string }) {
+/** A row's parity mark, closing the row: = where the card answers as Excel does, ⚠ where it differs, with how many
+ *  recorded cases differ. Where the function has a record, the mark opens the cases behind it ([[function-records]]). */
+function ParityMark({ same, name, differ }: { same: boolean; name?: string; differ?: number }) {
   const icon = same ? <EqualIcon size={14} strokeWidth={2.2} /> : <TriangleAlertIcon size={13} />;
   const cls = `fr-xl__parity fr-xl__parity--${same ? "same" : "differs"}`;
   if (name && hasFunctionRecord(name)) {
@@ -43,7 +46,7 @@ function ParityMark({ same, name }: { same: boolean; name?: string }) {
       <button type="button" className={`${cls} fr-xl__parity--cases`} title={tip}
         aria-label={`Open ${name} parity cases (${tip})`}
         onClick={(ev) => { ev.stopPropagation(); void openFunctionRecord(name); }}>
-        {icon}
+        {icon}{differ ? <span className="fr-xl__differ">{differ}</span> : null}
       </button>
     );
   }
@@ -69,6 +72,13 @@ export function ExcelCoverage() {
       if (card) e.same = (e.same ?? true) && r.parity;
       byName.set(r.excel, e);
     }
+    // Excel's own answers, where its record has some, overrule the declared parity.
+    for (const e of byName.values()) {
+      const s = e.cards.length ? functionRecordSummary(e.name) : null;
+      if (!s?.excel) continue;
+      e.differ = s.unexplained + s.bug;
+      e.same = e.differ === 0;
+    }
     // A replaced function points at its replacement, by the card that answers it when the note names one.
     for (const r of rows) {
       const e = byName.get(r.excel)!;
@@ -79,11 +89,11 @@ export function ExcelCoverage() {
         e.use = { text, card: named ? byName.get(named)?.cards[0] : undefined };
       }
     }
-    const done = rows.filter((r) => r.implemented);
-    const parity = done.filter((r) => r.parity).length;
+    const done = [...byName.values()].filter((e) => e.cards.length);
+    const parity = done.filter((e) => e.same).length;
     const counts = [
-      { key: "yes", n: parity, label: "full parity" },
-      { key: "no", n: done.length - parity, label: "partial / different" },
+      { key: "yes", n: parity, label: "same as Excel" },
+      { key: "no", n: done.length - parity, label: "differ from Excel" },
       { key: "sup", n: rows.filter((r) => r.superseded).length, label: "superseded" },
       { key: "oos", n: rows.filter((r) => r.oos).length, label: "out of scope" },
     ];
@@ -172,7 +182,7 @@ export function ExcelCoverage() {
                       : e.use ? <>use {e.use.card ? cardLink(e.use.card) : e.use.text}</>
                       : "—"}
                   </span>
-                  {e.cards.length ? <ParityMark same={!!e.same} name={e.name} /> : <span />}
+                  {e.cards.length ? <ParityMark same={!!e.same} name={e.name} differ={e.differ} /> : <span />}
                 </div>
               ))}
             </section>

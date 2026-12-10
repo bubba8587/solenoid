@@ -556,7 +556,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
 
 /* ─── Excel Coverage: the Reference's navigator holding Excel's sections, beside its functions pointing at cards ─── */
 /* The card column fits the longest card name (Time Value of Money); a row of several cards wraps. */
-.fr-xl { --xl-cols: 190px 170px 16px; --xl-width: 430px; }
+.fr-xl { --xl-cols: 190px 170px 60px; --xl-width: 474px; }
 .fr-xl__count { margin-left: auto; color: var(--text-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .fr-xl__page { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); }
 .fr-xl__head { padding: 14px 28px 8px; border-bottom: 1px solid var(--border); }
@@ -569,15 +569,18 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
 /* A mark with a record behind it opens the cases: a round icon button, quiet until hovered. */
 .fr-xl__parity--cases {
   justify-content: center;
-  width: 24px;
+  gap: 4px;
+  min-width: 24px;
   height: 24px;
-  padding: 0;
+  padding: 0 5px;
   border: 1px solid transparent;
-  border-radius: 50%;
+  border-radius: 12px;
   background: none;
   cursor: pointer;
 }
 .fr-xl__parity--cases:hover { background: var(--btn-hover); border-color: var(--border-strong); }
+/* How many recorded cases Excel answered differently, beside the mark. */
+.fr-xl__differ { font-size: 11px; font-variant-numeric: tabular-nums; }
 .fr-xl__parity--cases:focus-visible { outline: none; border-color: var(--accent); }
 /* The frozen header pane: what each side of a row is, Excel's name pointing at Solenoid's card. */
 .fr-xl__cols-head {
@@ -641,7 +644,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
   .fr-cards.fr-xl { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .fr-xl .fr-nav { border-right: 0; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
   .fr-xl .fr-xl__nav { display: none; }
-  .fr-xl { --xl-cols: 130px 1fr 14px; --xl-width: none; }
+  .fr-xl { --xl-cols: 130px 1fr auto; --xl-width: none; }
   .fr-xl__head { padding: 10px 16px 6px; }
   .fr-xl__scroll { padding: 0 16px 40px; }
   .fr-xl__cols-head { font-size: 15px; }
