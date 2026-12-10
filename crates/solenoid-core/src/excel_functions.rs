@@ -6998,15 +6998,7 @@ fn fx_finance(name: &str, a: &[V]) -> V {
             // depreciates at the rate, capped where the book value would pass the salvage. One step however many periods.
             // A rate past 1 is the whole value in the first period, as Excel's is.
             let rate = crate::jsnum::nan_min(factor / life, 1.0);
-            let before = if rate >= 1.0 {
-                if period <= 1.0 {
-                    0.0
-                } else {
-                    cost - salvage
-                }
-            } else {
-                -cost * libm::expm1((period - 1.0) * libm::log1p(-rate))
-            };
+            let before = cost * (1.0 - libm::pow(1.0 - rate, period - 1.0));
             V::Num(crate::jsnum::nan_max(0.0, crate::jsnum::nan_min((cost - before) * rate, cost - salvage - before)))
         }
         "SYD" => {

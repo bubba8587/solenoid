@@ -178,11 +178,16 @@ function cubeCellFromJs(v: unknown): CubeCell | SolError {
       return solError("#SHAPE!", "Returned {name: value} rows mixed with other values; a table is rows of {name: value} only");
     }
     if (v.some(Array.isArray)) {
+      let vote: Vote = null;
       const cells: CubeCell[] = [];
       for (const c of v) {
         const cell = cubeCellFromJs(c);
         if (isSolError(cell)) return cell;
+        if (!Array.isArray(c)) vote = combine(vote, looseCell(c).family);
         cells.push(cell);
+      }
+      if (vote === "mixed") {
+        return solError("#TYPE!", "Returned a list that mixes value types; a list is one type. For a mixed row, return {name: value} rows");
       }
       return cells;
     }

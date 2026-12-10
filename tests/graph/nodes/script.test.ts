@@ -335,6 +335,7 @@ describe("a date goes into a script as a Date ([[C137]] datesNeverSerials)", () 
     expect(cube.columns.find((c) => c.name === "dates")?.cells[0]).toEqual([solDate(46001)]);
     expect(code(coerceScriptResult([{ k: [1], v: 1 }, { k: [2], v: "a" }]))).toBe("#TYPE!");
     expect(code(coerceScriptResult([{ k: [1, "a"] }]))).toBe("#TYPE!");
+    expect(code(coerceScriptResult([{ k: [1, "a", [2]] }]))).toBe("#TYPE!");
   });
 });
 
