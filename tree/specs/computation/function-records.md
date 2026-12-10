@@ -96,7 +96,7 @@ The `ours` column stores what the app produces as `kind:value` using Solenoid's 
 Precision and canonicalization rules:
 
 - **Homogeneous lists:** Each list declares a single family tag so its items stay untagged. Only `blank` and error entries (`#N/A "message"`) may appear alongside any family's items. Date lists hold only dates, blanks, and errors because mixing dates with other types is refused ([[C137]] datesNeverSerials).
-- **Mixed lists as findings:** If an output unexpectedly mixes item families, it serializes as `list:MIXED:[num:2, text:"a"]` (with per-item tags) and receives the `unexplained` verdict until fixed or ruled on.
+- **Mixed lists as findings:** If an output unexpectedly mixes item families, it serializes as `list:MIXED:[num:2, text:"a"]` (with per-item tags) and receives the `unexplained` verdict until fixed or ruled on, or `bug` while its case cites the backlog line that takes the question up.
 - **Dates by calendar day:** Dates serialize by calendar date rather than serial number because Solenoid omits 29 February 1900 ([[C44]] dateSerials), keeping pre-March-1900 serial differences visible.
 - **App-level errors:** Core Formula.js-style errors serialize as the Solenoid errors displayed by the app, omitting graph provenance metadata (origin and file reference, [[error-values#Producers and provenance]]).
 - **Omitted-argument marker:** The core's omitted-argument sentinel (`Undef`) should never escape as a result; if it does, it serializes as `undef:` with verdict `unexplained`.
