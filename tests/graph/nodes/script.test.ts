@@ -163,9 +163,9 @@ describe("ScriptNode.data — the result is folded onto the value model", () => 
     expect(list.result).toEqual([solDate(46000), solDate(46007)]);
     expect(code((await run("() => Solenoid.date('soon')")).result)).toBe("#TYPE!");
   });
-  it("containers are single-typed, uniformly: a mixed list OR mixed rows are #AMBIGUOUS!", async () => {
-    expect(code((await run("() => [1, 'a']")).result)).toBe("#AMBIGUOUS!");
-    expect(code((await run("() => [['year', 1], [2, 3]]")).result)).toBe("#AMBIGUOUS!");
+  it("containers are single-typed, uniformly: a mixed list OR mixed rows are #TYPE!", async () => {
+    expect(code((await run("() => [1, 'a']")).result)).toBe("#TYPE!");
+    expect(code((await run("() => [['year', 1], [2, 3]]")).result)).toBe("#TYPE!");
     const ok = await run("() => [[1, 2], [3, 4]]");
     expect(ok.result).toEqual([[1, 2], [3, 4]]);
     // Homogeneous booleans are not "mixed" — they ride the wildcard whole.
@@ -184,8 +184,8 @@ describe("ScriptNode.data — the result is folded onto the value model", () => 
     expect(one.__frame).toBe(true);
     expect(one.columns[0].values).toEqual([9]);
   });
-  it("a frame column mixing types is #AMBIGUOUS!; rows mixed with plain values are #SHAPE!", async () => {
-    expect(code((await run("() => [{ a: 1 }, { a: 'x' }]")).result)).toBe("#AMBIGUOUS!");
+  it("a frame column mixing types is #TYPE!; rows mixed with plain values are #SHAPE!", async () => {
+    expect(code((await run("() => [{ a: 1 }, { a: 'x' }]")).result)).toBe("#TYPE!");
     expect(code((await run("() => [{ a: 1 }, 2]")).result)).toBe("#SHAPE!");
   });
   it("rows whose cells nest rows or lists become a CUBE", async () => {

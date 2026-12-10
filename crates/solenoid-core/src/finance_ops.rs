@@ -137,9 +137,14 @@ pub fn coup_period_days(prev: Date, next: Date, settle: Date, freq: f64, basis: 
         3 => 365.0 / freq,
         _ => 360.0 / freq,
     };
+    if basis == 4.0 {
+        // 30E/360 counts the days to the next coupon directly, as the reference does: never a period less days run, which
+        // a month-end coupon can push below zero.
+        return (e, days360_eu(settle, next), days360_eu(prev, settle));
+    }
     if use30(basis) {
         let dsbs = day_count(basis, prev, settle);
-        let whole = if basis == 0.0 { days360_us(prev, next, true) } else { e };
+        let whole = days360_us(prev, next, true);
         return (e, whole - dsbs, dsbs);
     }
     (e, actual_days(settle, next), actual_days(prev, settle))

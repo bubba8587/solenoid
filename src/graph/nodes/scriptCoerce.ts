@@ -154,7 +154,7 @@ function buildFrame(rows: Record<string, unknown>[], names: string[]): unknown {
       cells.push(c.value as FrameCell);
     }
     if (vote === "mixed") {
-      return solError("#AMBIGUOUS!", `Column "${name}" mixes value types; a frame column is one type`);
+      return solError("#TYPE!", `Column "${name}" mixes value types; a frame column is one type`);
     }
     const type: FrameColType = vote === null || vote === "complex" ? "string" : COL_TYPE[vote];
     columns.push({ name, type, values: cells });
@@ -235,7 +235,7 @@ export function coerceScriptResult(v: unknown): unknown {
       return r.value;
     });
     if (vote === "mixed") {
-      return solError("#AMBIGUOUS!", "Returned a list that mixes value types; a list is one type. For a mixed row, return {name: value} rows");
+      return solError("#TYPE!", "Returned a list that mixes value types; a list is one type. For a mixed row, return {name: value} rows");
     }
     return cells;
   }
@@ -253,7 +253,7 @@ export function coerceScriptResult(v: unknown): unknown {
     out.push(cells);
   }
   if (vote === "mixed") {
-    return solError("#AMBIGUOUS!", "Returned rows that mix value types; a table is single-typed. For typed columns, return {name: value} rows");
+    return solError("#TYPE!", "Returned rows that mix value types; a table is single-typed. For typed columns, return {name: value} rows");
   }
   return out;
 }

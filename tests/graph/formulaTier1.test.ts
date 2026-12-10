@@ -58,6 +58,9 @@ describe("text functions: formula matches node", () => {
   it("30/360 US moves both ends to the 30th when both are February's last day, as Excel's COUPDAYBS", () => {
     expect(ev("COUPDAYBS(DATE(2019,2,28), DATE(2024,2,29), 2, 0)")).toBe(0);
     expect(ev("COUPDAYS(DATE(2019,2,28), DATE(2024,2,29), 1, 2)")).toBe(360);
+    // 30E/360 counts settlement to the next coupon directly, never the period less the days run (−2 here).
+    expect(ev("COUPDAYBS(DATE(2021,5,30), DATE(2023,11,30), 4, 4)")).toBe(92);
+    expect(ev("COUPDAYSNC(DATE(2021,5,30), DATE(2023,11,30), 4, 4)")).toBe(0);
   });
 
   it("a function answering a list per value is #SHAPE! over a list, never lists inside a list", () => {
