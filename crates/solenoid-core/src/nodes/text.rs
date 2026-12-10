@@ -300,14 +300,9 @@ fn text_join(c: &mut Call) -> Answer {
         _ => Vec::new(),
     };
     let delimiter = setting(c, "delimiter", V::str(""));
-    let result = match strings.iter().find(|s| s.is_sol_error()) {
-        Some(e) => e.clone(),
-        None => {
-            let present: Vec<V> = strings.into_iter().filter(|s| !matches!(s, V::Null | V::Undef)).collect();
-            let ignore = V::Bool(c.field_str("ignoreEmpty", "ignore") == "ignore");
-            core_call("TEXTJOIN", &[delimiter, ignore, list(present)])
-        }
-    };
+    // The formula whole, blanks and errors included, so the card and TEXTJOIN never diverge.
+    let ignore = V::Bool(c.field_str("ignoreEmpty", "ignore") == "ignore");
+    let result = core_call("TEXTJOIN", &[delimiter, ignore, list(strings)]);
     c.show("cachedText", if result.is_sol_error() { V::Null } else { result.clone() });
     Ok(vec![("result".into(), Cv::from(result))])
 }

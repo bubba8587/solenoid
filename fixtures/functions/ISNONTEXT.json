@@ -2,7 +2,7 @@
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"ISNONTEXT(c_A2)","env":["c_A2=num:1"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A3)","env":["c_A3=text:\"Hello\""],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"ISNONTEXT(c_A4)","env":["c_A4=err:#N/A"],"excel":"TRUE","ours":"err:#N/A","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ISNONTEXT(c_A4)","env":["c_A4=err:#N/A"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A5)","env":["c_A5=text:\"12\""],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A6)","env":["c_A6=text:\"=1+2\""],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A7)","env":["c_A7=num:0"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -10,8 +10,8 @@
   {"formula":"ISNONTEXT(c_A9)","env":["c_A9=bool:FALSE"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A10)","env":["c_A10=text:\"true\""],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A11)","env":["c_A11=text:\"false\""],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"ISNONTEXT(c_A12)","env":["c_A12=err:#DIV/0!"],"excel":"TRUE","ours":"err:#DIV/0!","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"ISNONTEXT(c_A13)","env":["c_A13=err:#NAME?"],"excel":"TRUE","ours":"err:#NAME?","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ISNONTEXT(c_A12)","env":["c_A12=err:#DIV/0!"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"ISNONTEXT(c_A13)","env":["c_A13=err:#NAME?"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISNONTEXT(c_A14)","env":["c_A14=blank:"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

@@ -34,7 +34,7 @@
   {"formula":"HEX2DEC(c_E30)","env":["c_E30=text:\"1FFFFFFF\""],"excel":"536870911","ours":"num:536870911","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"HEX2DEC(c_E31)","env":["c_E31=text:\"20000000\""],"excel":"536870912","ours":"num:536870912","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"HEX2DEC(c_E32)","env":["c_E32=text:\"1FFFFFFF\""],"excel":"536870911","ours":"num:536870911","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"HEX2DEC(c_E33)","env":["c_E33=err:#NUM!"],"excel":"#NUM!","ours":"err:#ERROR!","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"HEX2DEC(c_E33)","env":["c_E33=err:#NUM!"],"excel":"#NUM!","ours":"err:#DOMAIN!","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"HEX2DEC(c_E34)","env":["c_E34=text:\"7FFFFFFFFF\""],"excel":"549755813887","ours":"num:549755813887","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"HEX2DEC(c_E35)","env":["c_E35=num:10"],"excel":"16","ours":"num:16","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"HEX2DEC(c_A2)","env":["c_A2=text:\"FE\""],"excel":"254","ours":"num:254","expect":"","truth":"excel","verdict":"same","cite":""},

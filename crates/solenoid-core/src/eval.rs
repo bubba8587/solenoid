@@ -606,13 +606,14 @@ const MEMO_SHAPERS: [&str; 6] = ["FILTER", "UNIQUE", "SORT", "SORTBY", "TAKE", "
 
 /// `BRANCH_SELECTORS`: the arguments that pick a branch. Only an error there is the call's answer; an error in a branch
 /// not taken isn't, as in Excel, so `IF(@qty = 0, 0, @total / @qty)` guards its division. IFS's conditions and SWITCH's
-/// cases are read by their bodies in order, which answer an error they reach before the match and nothing after it. COUNT and COUNTA take every error to their body,
-/// which skips it and counts it, as Excel does.
+/// cases are read by their bodies in order, which answer an error they reach before the match and nothing after it. COUNT, COUNTA
+/// and COUNTBLANK take every error to their body, which skips it, counts it, or doesn't count it as blank, as Excel does.
 fn branch_selector(name: &str) -> Option<fn(usize) -> bool> {
     match name {
         "IF" | "CHOOSE" | "SWITCH" => Some(|i| i == 0),
         "IFS" => Some(|i| i == 0),
-        "COUNT" | "COUNTA" => Some(|_| false),
+        // COUNTBLANK counts blanks, and an error is none, as Excel's COUNTBLANK(NA()) is 0.
+        "COUNT" | "COUNTA" | "COUNTBLANK" => Some(|_| false),
         _ => None,
     }
 }
@@ -1198,6 +1199,20 @@ impl Eval<'_> {
         if t.kind == Kind::Handler {
             return crate::excel_functions::error_handler(name, &argv);
         }
+        // A type test answers for an error as Excel's do: an error is no number, text, logical or blank, so
+        // ISNUMBER(SEARCH("z", "abc")) is FALSE, not #VALUE!, and only ISNONTEXT is TRUE. Cell by cell in a list.
+        if let Some(on_error) = type_test_on_error(name)
+            && argv.len() == 1
+            && holds_error(&argv[0])
+        {
+            return map_leaves(&argv[0], &mut |cell| {
+                if cell.is_err() {
+                    V::Bool(on_error)
+                } else {
+                    self.call_with(name, t, args, vec![cell.clone()], settled)
+                }
+            });
+        }
         let selects = t.fast.selects;
         if let Some(e) =
             argv.iter().enumerate().find_map(|(i, v)| selects.is_none_or(|s| s(i)).then(|| v.as_error()).flatten())
@@ -1430,6 +1445,11 @@ impl Eval<'_> {
     }
 
     fn broadcast_call(&self, name: &str, t: &Traits, argv: &[V], blank_slots: &[bool]) -> V {
+        // One index chooses one argument whole: CHOOSE(2, a, b) is all of b, however long a is, and IF(FALSE, list) is
+        // FALSE, never a list of them, as Excel's are. A list of indexes or conditions still chooses cell by cell.
+        if matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| !is_arr(i)) {
+            return self.dispatch(name, Some(t), argv);
+        }
         let whole_at = match name {
             "WORKDAY" | "NETWORKDAYS" => Some(2),
             "WORKDAY.INTL" | "NETWORKDAYS.INTL" => Some(3),
@@ -1795,6 +1815,31 @@ fn as_column(r: V) -> V {
     match &r {
         V::List(l) if !l.iter().any(is_arr) => list(l.iter().map(|x| list(vec![x.clone()])).collect()),
         _ => r,
+    }
+}
+
+/// What a type test answers for an error, for the type tests (only ISNONTEXT's is TRUE).
+fn type_test_on_error(name: &str) -> Option<bool> {
+    match name {
+        "ISBLANK" | "ISNUMBER" | "ISTEXT" | "ISLOGICAL" | "ISBOOLEAN" => Some(false),
+        "ISNONTEXT" => Some(true),
+        _ => None,
+    }
+}
+
+/// Whether a value is an error or holds one, at any depth.
+fn holds_error(v: &V) -> bool {
+    match v {
+        V::List(items) => items.iter().any(holds_error),
+        v => v.is_err(),
+    }
+}
+
+/// `f` over every cell of a value, keeping its shape.
+fn map_leaves(v: &V, f: &mut dyn FnMut(&V) -> V) -> V {
+    match v {
+        V::List(items) => V::List(std::rc::Rc::new(items.iter().map(|x| map_leaves(x, f)).collect())),
+        v => f(v),
     }
 }
 

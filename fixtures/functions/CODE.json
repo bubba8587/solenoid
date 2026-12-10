@@ -16,17 +16,17 @@
   {"formula":"CODE(\"TRUE\")","env":[],"excel":"84","ours":"num:84","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(TRUE)","env":[],"excel":"84","ours":"num:84","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(FALSE)","env":[],"excel":"70","ours":"num:70","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CODE(DATE(2024, 3, 5))","env":[],"excel":"52","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CODE(DATE(1900, 1, 1))","env":[],"excel":"49","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CODE(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"52","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CODE(p_blank)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CODE(DATE(2024, 3, 5))","env":[],"excel":"52","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CODE(DATE(1900, 1, 1))","env":[],"excel":"49","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CODE(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"52","ours":"err:#POINT! \"CODE takes no date. Cast to Number for its serial\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CODE(p_blank)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
   {"formula":"CODE(NA())","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(p_nums)","env":["p_nums=list:num:[1, 2, 3]"],"excel":"{49,50,51}","ours":"list:num:[49, 50, 51]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(p_texts)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{97,98}","ours":"list:num:[97, 98]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{84,70}","ours":"list:num:[84, 70]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CODE(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{49,50;51,52}","ours":"table:num:[[49, 50], [51, 52]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CODE(COMPLEX(1, 2))","env":[],"excel":"49","ours":"err:#TYPE! \"CODE doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CODE(COMPLEX(1, 2))","env":[],"excel":"49","ours":"err:#TYPE! \"CODE doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"CODE(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"CODE doesn't carry units.\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

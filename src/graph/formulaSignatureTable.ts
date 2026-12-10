@@ -198,13 +198,13 @@ export const FORMULA_SIGNATURES: Record<string, string> = {
   YIELDMAT: "settlement, maturity, issue, rate, pr, [basis]",
   DURATION: "settlement, maturity, coupon, yld, [frequency], [basis]",
   MDURATION: "settlement, maturity, coupon, yld, [frequency], [basis]",
-  PRICE: "settlement, maturity, rate, yld, [redemption], [frequency]",
-  YIELD: "settlement, maturity, rate, pr, [redemption], [frequency]",
+  PRICE: "settlement, maturity, rate, yld, [redemption], [frequency], [basis]",
+  YIELD: "settlement, maturity, rate, pr, [redemption], [frequency], [basis]",
   VDB: "cost, salvage, life, start_period, end_period, [factor], [no_switch]",
-  ODDFPRICE: "settlement, maturity, issue, first_coupon, rate, yld, [redemption], [frequency]",
-  ODDFYIELD: "settlement, maturity, issue, first_coupon, rate, pr, [redemption], [frequency]",
-  ODDLPRICE: "settlement, maturity, last_interest, rate, yld, [redemption], [frequency]",
-  ODDLYIELD: "settlement, maturity, last_interest, rate, pr, [redemption], [frequency]",
+  ODDFPRICE: "settlement, maturity, issue, first_coupon, rate, yld, [redemption], [frequency], [basis]",
+  ODDFYIELD: "settlement, maturity, issue, first_coupon, rate, pr, [redemption], [frequency], [basis]",
+  ODDLPRICE: "settlement, maturity, last_interest, rate, yld, [redemption], [frequency], [basis]",
+  ODDLYIELD: "settlement, maturity, last_interest, rate, pr, [redemption], [frequency], [basis]",
 
   // ── math / scalar (registered natives) ──
   SQRTPI: "x",
@@ -524,7 +524,7 @@ export const FORMULA_SIGNATURES: Record<string, string> = {
   "NETWORKDAYS.INTL": "start, end, [weekend], [holidays]",
   "WORKDAY.INTL": "start, days, [weekend], [holidays]",
   // finance
-  ACCRINT: "issue, first_interest, settlement, rate, par, frequency, [basis]",
+  ACCRINT: "issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]",
   COUPDAYS: "settlement, maturity, [frequency], [basis]",
   CUMIPMT: "rate, nper, pv, start_period, end_period, type",
   CUMPRINC: "rate, nper, pv, start_period, end_period, type",

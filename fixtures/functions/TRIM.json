@@ -3,7 +3,7 @@
   {"formula":"TRIM(\" First Quarter   Earnings \")","env":[],"excel":"\"First Quarter Earnings\"","ours":"text:\"First Quarter Earnings\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(CHAR(160) & \"a\")","env":[],"excel":"\" a\"","ours":"text:\" a\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(\"a\" & CHAR(9) & \" b\")","env":[],"excel":"\"a\t b\"","ours":"text:\"a\t b\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TRIM(r_A1_A5)","env":["r_A1_A5=table:text:[[\"Hola\"], [\"Adios\"], [\"Vamos\"], [\"  A log text. \"], [blank]]"],"excel":"{\"Hola\";\"Adios\";\"Vamos\";\"A log text.\";\"\"}","ours":"table:text:[[\"Hola\"], [\"Adios\"], [\"Vamos\"], [\"A log text.\"], [blank]]","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"TRIM(r_A1_A5)","env":["r_A1_A5=table:text:[[\"Hola\"], [\"Adios\"], [\"Vamos\"], [\"  A log text. \"], [blank]]"],"excel":"{\"Hola\";\"Adios\";\"Vamos\";\"A log text.\";\"\"}","ours":"table:text:[[\"Hola\"], [\"Adios\"], [\"Vamos\"], [\"A log text.\"], [blank]]","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
   {"formula":"TRIM(r_A6_A7)","env":["r_A6_A7=table:[[#DIV/0!], [#N/A]]"],"excel":"{#DIV/0!;#N/A}","ours":"table:[[#DIV/0!], [#N/A]]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(k1)","env":["k1=list:text:[\". Hola\", \"Adios. \"]"],"excel":"{\". Hola\",\"Adios.\"}","ours":"list:text:[\". Hola\", \"Adios.\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(c_A2)","env":["c_A2=text:\"A wonderful world\""],"excel":"\"A wonderful world\"","ours":"text:\"A wonderful world\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -13,8 +13,8 @@
   {"formula":"TRIM(c_A6)","env":["c_A6=text:\"123\""],"excel":"\"123\"","ours":"text:\"123\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(c_A7)","env":["c_A7=err:#DIV/0!"],"excel":"#DIV/0!","ours":"err:#DIV/0!","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(c_A8)","env":["c_A8=text:\"#DIV/0!\""],"excel":"\"#DIV/0!\"","ours":"text:\"#DIV/0!\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TRIM(c_A9)","env":["c_A9=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"TRIM(c_A10)","env":["c_A10=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""}
+  {"formula":"TRIM(c_A9)","env":["c_A9=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+  {"formula":"TRIM(c_A10)","env":["c_A10=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"}
 ]},
 {"group":"1. text","axis":"argument","cite":[], "cases": [
   {"formula":"TRIM(0)","env":[],"excel":"\"0\"","ours":"text:\"0\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -30,17 +30,17 @@
   {"formula":"TRIM(\"😀\")","env":[],"excel":"\"😀\"","ours":"text:\"😀\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(TRUE)","env":[],"excel":"\"TRUE\"","ours":"text:\"TRUE\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(FALSE)","env":[],"excel":"\"FALSE\"","ours":"text:\"FALSE\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TRIM(DATE(2024, 3, 5))","env":[],"excel":"\"45356\"","ours":"text:\"05-Mar-2024\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"TRIM(DATE(1900, 1, 1))","env":[],"excel":"\"1\"","ours":"text:\"01-Jan-1900\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"TRIM(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"\"45356.5\"","ours":"text:\"05-Mar-2024 12:00\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"TRIM(p_blank)","env":["p_blank=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"TRIM(DATE(2024, 3, 5))","env":[],"excel":"\"45356\"","ours":"text:\"05-Mar-2024\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"TRIM(DATE(1900, 1, 1))","env":[],"excel":"\"1\"","ours":"text:\"01-Jan-1900\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"TRIM(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"\"45356.5\"","ours":"text:\"05-Mar-2024 12:00\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"TRIM(p_blank)","env":["p_blank=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
   {"formula":"TRIM(NA())","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(p_nums)","env":["p_nums=list:num:[1, 2, 3]"],"excel":"{\"1\",\"2\",\"3\"}","ours":"list:text:[\"1\", \"2\", \"3\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(p_texts)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{\"a\",\"b\"}","ours":"list:text:[\"a\", \"b\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"TRUE\",\"FALSE\"}","ours":"list:text:[\"TRUE\", \"FALSE\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIM(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"1\",\"2\";\"3\",\"4\"}","ours":"table:text:[[\"1\", \"2\"], [\"3\", \"4\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TRIM(COMPLEX(1, 2))","env":[],"excel":"\"1+2i\"","ours":"err:#TYPE! \"TRIM doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"TRIM(COMPLEX(1, 2))","env":[],"excel":"\"1+2i\"","ours":"err:#TYPE! \"TRIM doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"TRIM(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"TRIM doesn't carry units.\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

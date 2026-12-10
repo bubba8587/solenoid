@@ -79,7 +79,7 @@ const LEFT_OUT_BY_PARAM: Record<string, string> = {
 };
 const LEFT_OUT_BY_FN: Record<string, Record<number, string>> = {
   TAKE: { 1: "all", 2: "all" }, DROP: { 1: "none", 2: "none" }, EXPAND: { 1: "same", 2: "same" },
-  RANK: { 2: "0" }, "RANK.EQ": { 2: "0" }, "RANK.AVG": { 2: "0" }, TRUNC: { 1: "0" }, DOLLAR: { 1: "2" },
+  RANK: { 2: "0" }, ACCRINT: { 1: "a period after issue", 7: "from issue" }, "RANK.EQ": { 2: "0" }, "RANK.AVG": { 2: "0" }, TRUNC: { 1: "0" }, DOLLAR: { 1: "2" },
   RANDARRAY: { 2: "0", 3: "1" }, "Z.TEST": { 2: "from sample" }, "CEILING.MATH": { 1: "1", 2: "0" }, "FLOOR.MATH": { 1: "1", 2: "0" }, GESTEP: { 1: "0" }, TEXTSPLIT: { 1: "none", 2: "none" }, INTERPOLATE: { 1: "1, 2, 3…", 2: "1, 2, 3…" }, LEFT: { 1: "1" }, RIGHT: { 1: "1" }, WEEKDAY: { 1: "1" }, WEEKNUM: { 1: "1" },
 };
 

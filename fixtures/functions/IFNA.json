@@ -7,7 +7,7 @@
   {"formula":"IFNA(c_A5,c_B5)","env":["c_A5=bool:TRUE","c_B5=num:1"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"IFNA(c_A6,c_B6)","env":["c_A6=bool:FALSE","c_B6=num:1"],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"IFNA(c_A7,c_B7)","env":["c_A7=text:\"Hello\"","c_B7=num:1"],"excel":"\"Hello\"","ours":"text:\"Hello\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"IFNA(c_A8,c_B8)","env":["c_A8=blank:","c_B8=text:\"empty\""],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"IFNA(c_A9,c_B9)","env":["c_A9=err:#N/A","c_B9=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""}
+  {"formula":"IFNA(c_A8,c_B8)","env":["c_A8=blank:","c_B8=text:\"empty\""],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
+  {"formula":"IFNA(c_A9,c_B9)","env":["c_A9=err:#N/A","c_B9=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"}
 ]}
 ]

@@ -3,7 +3,7 @@ import type { ExcelEquiv } from "./AddNodeMenu";
 
 export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   "accrued-interest": [
-    { excel: "ACCRINT", syntax: "=ACCRINT(issue,settle,rate,par,freq,basis)", parity: false, note: "Supports all four day-count bases. Excel's first_interest and calc_method arguments aren't supported." },
+    { excel: "ACCRINT", syntax: "=ACCRINT(issue,settle,rate,par,freq,basis)", parity: false, note: "All five day-count bases, Excel's period-by-period accrual. The card puts the first coupon a period after issue; the formula takes Excel's first_interest and calc_method." },
     { excel: "ACCRINTM", syntax: "=ACCRINTM(issue,settle,rate,par,basis)", parity: true, note: "Accrued interest at maturity; all four bases: 30/360, actual/actual, actual/360, actual/365." },
   ],
   "arith-mod": [{ excel: "MOD", syntax: "=MOD(a, b)", parity: true }],

@@ -835,6 +835,25 @@ fn dist_call(op: &str, form: &str, v: &V, ps: &[V]) -> Option<(&'static str, Vec
         args.extend(ps.iter().cloned());
         (name, args)
     };
+    // The t family's forms and the right-tail inverses are their formulas too, so the card truncates degrees of
+    // freedom and refuses fewer than one exactly as T.DIST, CHISQ.INV.RT and F.INV.RT do.
+    let twin = match (op, form) {
+        ("t", "cdf" | "pdf") => {
+            let (name, mut args) = with_v("T.DIST");
+            args.push(V::Bool(form == "cdf"));
+            return Some((name, args));
+        }
+        ("t", "rt") => Some("T.DIST.RT"),
+        ("t", "2t") => Some("T.DIST.2T"),
+        ("t", "inv") => Some("T.INV"),
+        ("t", "inv2t") => Some("T.INV.2T"),
+        ("chisq", "invrt") => Some("CHISQ.INV.RT"),
+        ("f", "invrt") => Some("F.INV.RT"),
+        _ => None,
+    };
+    if let Some(name) = twin {
+        return Some(with_v(name));
+    }
     match form {
         "cdf" | "pdf" | "pmf" => dist.map(|d| {
             let (name, mut args) = with_v(d);

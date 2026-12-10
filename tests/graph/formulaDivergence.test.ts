@@ -5,6 +5,8 @@ import { coreFunction } from "./coreFunction";
 import { isSolError } from "../../src/graph/errorValue";
 import { MathFXNode } from "../../src/graph/nodes/scalar";
 import { TextSliceNode, TextFindNode } from "../../src/graph/nodes/text";
+import { compileEvaluator } from "../../src/graph/excelFormula";
+import { solDate } from "../../src/graph/dateValue";
 
 const call = (name: string, ...args: unknown[]): unknown => {
   const fn = coreFunction(name);
@@ -74,10 +76,11 @@ describe("CLEAN reads a number or logical as text and drops codes 0 to 31 only (
   });
 });
 
-describe("DB and DDB past a million periods answer #DOMAIN! (FX steps once per period)", () => {
+describe("DB past a million periods answers #DOMAIN! (FX steps once per period); DDB's closed form answers any", () => {
   it("a huge period within the life answers at once; an ordinary one is Formula.js's", () => {
     const t = performance.now();
-    for (const name of ["DB", "DDB"]) expect((call(name, 1000, 100, 1e12, 5e11) as { code?: string }).code).toBe("#DOMAIN!");
+    expect((call("DB", 1000, 100, 1e12, 5e11) as { code?: string }).code).toBe("#DOMAIN!");
+    expect(typeof call("DDB", 1000, 100, 1e12, 5e11)).toBe("number");
     expect(performance.now() - t).toBeLessThan(AT_ONCE_MS);
     expect(num(call("DB", 1000, 100, 10, 3))).toBeCloseTo(129.869816, 6);
     expect(typeof call("DB", 1000, 100, 1e7, 2e7)).not.toBe("number");
@@ -158,7 +161,7 @@ describe("LEFT, RIGHT, FIND and SEARCH refuse a negative count or a start below 
   it("our answers, and the Text Slice and Text Find cards say the same", () => {
     expect(code(call("LEFT", "abc", -1))).toBe("#VALUE!");
     expect(code(call("RIGHT", "abc", -2))).toBe("#VALUE!");
-    expect(call("LEFT", "abc", -0.5)).toBe("");
+    expect(code(call("LEFT", "abc", -0.5))).toBe("#VALUE!"); // Excel checks the sign before it truncates
     expect(code(call("FIND", "a", "abc", 0))).toBe("#VALUE!");
     expect(code(call("SEARCH", "A", "abc", -1))).toBe("#VALUE!");
     expect(code(new TextSliceNode({ op: "left" }).data({ text: ["abc"], n: [-1] }).result)).toBe("#VALUE!");
@@ -314,5 +317,57 @@ describe("Pass-through stats family holds the Excel value", () => {
     expect(num(call("AVEDEV", [1, 2, 3]))).toBeCloseTo(2 / 3, 9); // mean |x−2|
     expect(num(call("DEVSQ", [1, 2, 3]))).toBeCloseTo(2, 9);      // Σ(x−2)²
     expect(num(call("SUMSQ", [1, 2, 3]))).toBeCloseTo(14, 9);     // 1+4+9
+  });
+});
+
+describe("Excel's refusals of inputs whose answer would mean nothing (function records, 2026-12-10)", () => {
+  const ev = (src: string, env: Record<string, unknown> = {}) => compileEvaluator(src)!(env);
+  const code = (v: unknown) => (v as { code?: string }).code;
+  it("a decimal comma is no thousands separator: VALUE(\"1,5\") is no number, never 15", () => {
+    expect(code(ev('VALUE("1,5")'))).toBe("#VALUE!");
+    expect(code(ev('VALUE("12,34")'))).toBe("#VALUE!");
+    expect(ev('VALUE("1,500")')).toBe(1500);
+  });
+  it("PROB's probabilities sum to 1; regression lists pair up; RRI runs over some time", () => {
+    expect(code(ev("PROB(x, p, 2)", { x: [1, 2, 3], p: [0.2, 0.1, 0.05] }))).toBe("#DOMAIN!");
+    expect(ev("PROB(x, p, 2)", { x: [1, 2, 3], p: [0.2, 0.3, 0.5] })).toBeCloseTo(0.3, 12);
+    expect(code(ev("TREND(y, x)", { y: [1, 2, 3, 4, 5], x: [1, 2, 3, 4] }))).toBe("#SHAPE!");
+    expect(code(ev("RRI(-1, 3, 4)"))).toBe("#DOMAIN!");
+  });
+  it("no year past 9999 or before 1, by a carry or a sign; no log of 0; no overflow passed off as blank", () => {
+    expect(code(ev("DATE(9999, 12, 32)"))).toBe("#DOMAIN!");
+    expect(code(ev('DATEVALUE("-2026-01-01")'))).toBe("#VALUE!");
+    expect(code(ev('IMLN("0")'))).toBe("#DOMAIN!");
+    expect(code(ev("MMULT(a, b)", { a: [[1e200, 1e200]], b: [[1e200], [1e200]] }))).toBe("#OVERFLOW!");
+  });
+  it("RATE never answers a rate that isn't a root: past Newton it searches and finds 0.025", () => {
+    expect(ev("RATE(3300, -200, 8000)")).toBeCloseTo(0.025, 12);
+  });
+  it("BASE refuses a negative before truncating; BIN2HEX checks places for a negative number too", () => {
+    expect(code(ev("BASE(-0.5, 2)"))).toBe("#DOMAIN!");
+    expect(code(ev("BIN2HEX(1100011011, 0)"))).toBe("#DOMAIN!");
+    expect(ev("BIN2HEX(1100011011)")).toBe("FFFFFFFF1B");
+    expect(code(ev("GCD(-0.00037, 0.0001)"))).toBe("#DOMAIN!");
+  });
+  it("matches Excel where a port went wrong: BESSELI at a negative x, DB's fractional month", () => {
+    expect(ev("BESSELI(-10, 0)")).toBeCloseTo(2815.7166648041534, 6); // I0 is even; Excel: 2815.7166648041534
+    expect(ev("BESSELI(-10, 1)")).toBeCloseTo(-2670.9883205592469, 6);
+    expect(ev("DB(100, 10, 4, 3, 9.2222)")).toBeCloseTo(16.529375400000003, 9); // Excel: the month is 9
+    expect(ev("DDB(100, 10.233, 4.2312, 3.2, 1.5)")).toBeCloseTo(13.532735530775124, 9); // Excel's closed form
+    expect(ev("ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 4)")).toBeCloseTo(20.833333333333336, 9); // 30E/360
+    expect(ev("CHISQ.DIST(8, 3.34, TRUE)")).toBeCloseTo(0.9539882943107687, 12); // 3 degrees of freedom, truncated
+    expect(ev("TRUNC(10.2, 0.5)")).toBe(10);
+    expect(ev("DAYS(a, b)", { a: solDate(45670), b: solDate(45667.6875) })).toBe(3); // calendar days, as Excel's
+  });
+  it("keeps every digit where a formula would cancel: CUMPRINC, the hyperbolics", () => {
+    expect(ev("CUMPRINC(0.7, 36, 8000, 2, 10, 1)")).toBeCloseTo(-0.0047565423422487076, 17); // Excel, and exact
+    expect(ev("COTH(1e-12)")).toBeCloseTo(1e12, 0);
+    expect(ev("ASINH(-1e-12)")).toBeCloseTo(-1e-12, 24);
+    expect(ev("COTH(1e13)")).toBe(1);
+  });
+  it("a type test answers for an error, as Excel's: ISNUMBER(SEARCH(...)) is FALSE where nothing matches", () => {
+    expect(ev('ISNUMBER(SEARCH("z", "abc"))')).toBe(false);
+    expect(ev("ISNONTEXT(NA())")).toBe(true);
+    expect(ev("ISBLANK(NA())")).toBe(false);
   });
 });

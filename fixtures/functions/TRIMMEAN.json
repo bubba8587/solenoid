@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"TRIMMEAN(5, 0)","env":[],"excel":"5","ours":"num:5","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TRIMMEAN(\"12345\", 0.2)","env":[],"excel":"12345","ours":"err:#VALUE! \"TRIMMEAN needs a number\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"TRIMMEAN(\"12345\", 0.2)","env":[],"excel":"12345","ours":"err:#VALUE! \"TRIMMEAN needs a number\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
   {"formula":"TRIMMEAN(r_A2_A10,c_B2)","env":["c_B2=num:0.2","r_A2_A10=table:num:[[12.4], [5], [7.3], [-4], [0], [2.3], [4.3], [7], [-2]]"],"excel":"3.5888888888888886","ours":"num:3.5888888888888886","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIMMEAN(r_A2_A10,c_B3)","env":["c_B3=blank:","r_A2_A10=table:num:[[12.4], [5], [7.3], [-4], [0], [2.3], [4.3], [7], [-2]]"],"excel":"3.5888888888888886","ours":"num:3.5888888888888886","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TRIMMEAN(r_A2_A10,c_I3)","env":["c_I3=blank:","r_A2_A10=table:num:[[12.4], [5], [7.3], [-4], [0], [2.3], [4.3], [7], [-2]]"],"excel":"3.5888888888888886","ours":"num:3.5888888888888886","expect":"","truth":"excel","verdict":"same","cite":""},

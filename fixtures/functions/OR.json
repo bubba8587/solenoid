@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"OR(FALSE, \"a\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"OR(FALSE, \"2\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"OR(FALSE, \"a\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
+  {"formula":"OR(FALSE, \"2\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
   {"formula":"OR(0, 0)","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(-1)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(0)","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -38,8 +38,8 @@
   {"formula":"OR(FALSE, 1)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(1, FALSE)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(\"\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"OR can't use one of its arguments\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"OR(\"TRUE\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"OR(\"FALSE\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"OR(\"TRUE\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
+  {"formula":"OR(\"FALSE\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
   {"formula":"OR(\"0\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(\"1\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"OR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"OR(\"\", \"\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"OR can't use one of its arguments\"","expect":"","truth":"excel","verdict":"same","cite":""},

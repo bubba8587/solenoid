@@ -85,4 +85,14 @@ describe("MROUND / CEILING / FLOOR to a multiple", () => {
     expect(ev("FLOOR(2.9, 1)")).toBe(2);
     expect(ev("CEILING(2.5, 0.5)")).toBe(2.5);
   });
+  it("matches Excel's answers at the edges: zero over a zero significance, a quotient a hair off a whole", () => {
+    expect(ev("FLOOR(0, 0)")).toBe(0); // Excel: 0; FLOOR(5, 0) stays #DIV/0!
+    expect(ev("FLOOR.MATH(7.1, 0.1)")).toBeCloseTo(7.1, 14); // Excel: 7.1, though 7.1 / 0.1 is 70.99999999999999
+    expect(ev("CEILING(7.1, 0.1)")).toBeCloseTo(7.1, 14);
+  });
+  it("LEFT and RIGHT truncate a fractional count and refuse any count below 0, as Excel does", () => {
+    expect(ev('RIGHT("A Wonderful World", 3.7)')).toBe("rld");
+    expect(ev('RIGHT("abc", 0.5)')).toBe("");
+    expect(ev('LEFT("abc", -0.5)')).toMatchObject({ code: "#VALUE!" });
+  });
 });

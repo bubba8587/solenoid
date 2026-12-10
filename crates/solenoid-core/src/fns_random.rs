@@ -37,11 +37,11 @@ fn err(code: ErrorCode, msg: impl Into<String>) -> V {
     V::err(sol_error(code, msg))
 }
 
-/// True, 1, or the text true or 1.
+/// TRUE, any number but 0, or the text true or 1.
 fn is_true(v: &V) -> bool {
     match v {
         V::Bool(b) => *b,
-        V::Num(n) => *n == 1.0,
+        V::Num(n) => *n != 0.0 && !n.is_nan(),
         V::Str(s) => {
             let t = trim_space(s);
             t.eq_ignore_ascii_case("true") || t == "1"

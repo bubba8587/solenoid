@@ -7,6 +7,7 @@ import {
   PaymentBreakdownNode,
 } from "../../../src/graph/nodes/finance";
 import { coreFunction } from "../coreFunction";
+import { compileEvaluator } from "../../../src/graph/excelFormula";
 import { parseDateToSerial } from "../../../src/graph/nodes/date";
 
 const d = (s: string) => parseDateToSerial(s);
@@ -40,6 +41,15 @@ describe("answers read off Excel", () => {
     expect(acc(0)).toBeCloseTo(30, 9);
     expect(acc(1)).toBeCloseTo(30, 9);
     expect(acc(2)).toBeCloseTo(30.66666667, 7);
+  });
+  it("ACCRINT accrues period by period on first_interest's schedule, as Excel's answers do", () => {
+    const f = (s: string) => compileEvaluator(s)!({}) as number;
+    // Excel's answers (fixtures/functions/ACCRINT.json): issue to settlement across a part period on actual/actual,
+    // calc_method FALSE before the first coupon (negative), and a settlement past the first coupon.
+    expect(f("ACCRINT(DATE(2017,1,1), DATE(2017,12,1), DATE(2017,4,1), 0.33, 3000, 4, 1)")).toBeCloseTo(241.12362637362637, 9);
+    expect(f("ACCRINT(DATE(2017,1,1), DATE(2017,12,1), DATE(2017,4,1), 0.33, 3000, 4, 1, FALSE)")).toBeCloseTo(-253.8763736263736, 9);
+    expect(f("ACCRINT(DATE(2021,6,1), DATE(2021,12,1), DATE(2022,3,1), 0.025, 5000, 2, 1)")).toBeCloseTo(93.23770491803279, 9);
+    expect(f("ACCRINT(DATE(2020,1,1), DATE(2020,7,1), DATE(2021,1,1), 0.025, 5000, 2, 2)")).toBeCloseTo(126.38888888888889, 9);
   });
   const vdb = (cost: number, salvage: number, life: number, start: number, end: number, factor: number) =>
     coreFunction("VDB")!(cost, salvage, life, start, end, factor) as number;
@@ -107,15 +117,15 @@ describe("DURATION / MDURATION relationship", () => {
     const s = d("2023-02-15"), m = d("2023-07-01"); // mid-period settlement, one coupon left
     const durB = (basis: number) => new DurationNode({ op: "duration" })
       .data(dated({ settle: [s], maturity: [m], coupon: [0.06], yld: [0.05], frequency: [2], basis: [basis] })).result as number;
-    const coupB = (op: "coupdaysnc" | "coupdays", basis: number) => new CouponNode({ op })
+    const coupB = (op: "coupdaybs" | "coupdays", basis: number) => new CouponNode({ op })
       .data(dated({ settle: [s], maturity: [m], frequency: [2], basis: [basis] })).result as number;
     for (const basis of [0, 1, 2, 3, 4]) {
-      it(`basis ${basis}: duration = COUPDAYSNC / COUPDAYS / freq`, () => {
-        expect(durB(basis)).toBeCloseTo(coupB("coupdaysnc", basis) / coupB("coupdays", basis) / 2, 12);
+      it(`basis ${basis}: duration = (COUPDAYS - COUPDAYBS) / COUPDAYS / freq`, () => {
+        expect(durB(basis)).toBeCloseTo((coupB("coupdays", basis) - coupB("coupdaybs", basis)) / coupB("coupdays", basis) / 2, 12);
       });
     }
-    it("30/360 (basis 0) and actual (basis 2) disagree, so the basis really reaches the math", () => {
-      expect(durB(0)).not.toBeCloseTo(durB(2), 6);
+    it("30/360 (basis 0) and actual/365 (basis 3) disagree, so the basis really reaches the math", () => {
+      expect(durB(0)).not.toBeCloseTo(durB(3), 6);
     });
   });
 });
@@ -162,15 +172,26 @@ describe("ONE Discount Security card: the op table drives the sockets", () => {
 });
 
 describe("ONE Accrued Interest card: frequency is the periodic form's socket", () => {
-  it("switching to At maturity drops frequency (and nothing else); switching back restores it in place", () => {
+  it("switching to At maturity drops the periodic inputs (and nothing else); switching back restores them in place", () => {
     const node = new AccruedInterestNode();
-    expect(Object.keys(node.inputs)).toEqual(["issue", "settle", "rate", "par", "frequency", "basis"]);
-    expect(node.keysDroppedBySwitch("maturity")).toEqual(["frequency"]);
+    const periodic = ["issue", "firstinterest", "settle", "rate", "par", "frequency", "basis", "calcmethod"];
+    expect(Object.keys(node.inputs)).toEqual(periodic);
+    expect(node.keysDroppedBySwitch("maturity")).toEqual(["firstinterest", "frequency", "calcmethod"]);
     node.setOp("maturity");
     expect(Object.keys(node.inputs)).toEqual(["issue", "settle", "rate", "par", "basis"]);
     expect(node.keysDroppedBySwitch("periodic")).toEqual([]);
     node.setOp("periodic");
-    expect(Object.keys(node.inputs)).toEqual(["issue", "settle", "rate", "par", "frequency", "basis"]);
+    expect(Object.keys(node.inputs)).toEqual(periodic);
+  });
+  it("Periodic is ACCRINT, first interest date and calc_method included ([[D73]] nodeCoversFormula)", () => {
+    const f = (s: string) => compileEvaluator(s)!({}) as number;
+    const card = (o: Record<string, unknown[]>) => new AccruedInterestNode().data(dated({
+      issue: [d("2017-01-01")], settle: [d("2017-04-01")], rate: [0.33], par: [3000], frequency: [4], basis: [1], ...o,
+    })).result as number;
+    expect(card({ firstinterest: [d("2017-12-01")] })).toBeCloseTo(f("ACCRINT(DATE(2017,1,1), DATE(2017,12,1), DATE(2017,4,1), 0.33, 3000, 4, 1)"), 12);
+    expect(card({ firstinterest: [d("2017-12-01")], calcmethod: [false] }))
+      .toBeCloseTo(f("ACCRINT(DATE(2017,1,1), DATE(2017,12,1), DATE(2017,4,1), 0.33, 3000, 4, 1, FALSE)"), 12);
+    expect(card({})).toBeCloseTo(f("ACCRINT(DATE(2017,1,1), , DATE(2017,4,1), 0.33, 3000, 4, 1)"), 12);
   });
   it("At maturity is ACCRINTM", () => {
     const issue = d("2023-07-15"), settle = d("2024-01-15");
@@ -201,12 +222,12 @@ describe("ONE Payment Breakdown card: Span drives the socket reshape", () => {
 describe("ONE Bond Pricing card: the odd-coupon dates are their own sockets", () => {
   it("PRICE shows yield not price; the odd-first ops add issue + first coupon; the odd-last ops swap in last interest", () => {
     const node = new BondPricingNode();
-    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "rate", "yld", "redemption", "frequency"]);
+    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "rate", "yld", "redemption", "frequency", "basis"]);
     node.setOp("oddfyield");
-    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "issue", "firstcoupon", "rate", "pr", "redemption", "frequency"]);
+    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "issue", "firstcoupon", "rate", "pr", "redemption", "frequency", "basis"]);
     expect(node.keysDroppedBySwitch("oddlyield").sort()).toEqual(["firstcoupon", "issue"]);
     node.setOp("oddlyield");
-    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "lastinterest", "rate", "pr", "redemption", "frequency"]);
+    expect(Object.keys(node.inputs)).toEqual(["settle", "maturity", "lastinterest", "rate", "pr", "redemption", "frequency", "basis"]);
   });
 });
 

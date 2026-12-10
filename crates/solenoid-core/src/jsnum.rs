@@ -241,3 +241,16 @@ pub fn to_exponential(x: f64, d: f64) -> Option<String> {
     let mantissa = if d > 0 { format!("{}.{}", &digits[..1], &digits[1..]) } else { digits };
     Some(format!("{}{mantissa}e{}{}", if neg { "-" } else { "" }, if e < 0 { "-" } else { "+" }, e.abs()))
 }
+
+/// `x^y` over the reals: a negative base to the reciprocal of an odd whole number is its real root
+/// (`(-8)^(1/3)` is -2, as Excel's `^` and POWER answer), where IEEE `pow` has none; otherwise `libm::pow`.
+pub fn real_pow(x: f64, y: f64) -> f64 {
+    if x < 0.0 && y.is_finite() && y.fract() != 0.0 {
+        let k = 1.0 / y;
+        let whole = k.round();
+        if (k - whole).abs() <= 1e-9 * whole.abs() && whole % 2.0 != 0.0 {
+            return -libm::pow(-x, y);
+        }
+    }
+    libm::pow(x, y)
+}

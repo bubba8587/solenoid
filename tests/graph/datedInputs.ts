@@ -5,7 +5,7 @@ const asDate = (v: unknown): unknown =>
   typeof v === "number" ? solDate(v) : Array.isArray(v) ? v.map(asDate) : v;
 
 /** The finance cards' date sockets. */
-export const FINANCE_DATES = ["settle", "maturity", "issue", "firstcoupon", "lastinterest", "dates"];
+export const FINANCE_DATES = ["settle", "maturity", "issue", "firstcoupon", "firstinterest", "lastinterest", "dates"];
 
 /** `inputs` with each serial on a `keys` socket sent as a date (lists item by item). */
 export function dated<T extends Record<string, unknown[]>>(inputs: T, keys: readonly string[] = FINANCE_DATES): T {

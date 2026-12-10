@@ -307,19 +307,37 @@ fn norm_s_inv_acklam(p: f64) -> f64 {
 }
 
 pub fn bisection_inv(cdf: impl Fn(f64) -> f64, p: f64, mut lo: f64, mut hi: f64) -> f64 {
-    let eps = 1e-10;
     if p <= 0.0 {
         return lo;
     }
     if p >= 1.0 {
         return hi;
     }
-    for _ in 0..200 {
+    // Halving to adjacent doubles, not to a fixed width: a fixed 1e-10 left the answer at eleven digits where Excel
+    // gives fifteen.
+    for _ in 0..400 {
         let mid = (lo + hi) / 2.0;
-        if hi - lo < eps {
+        if mid <= lo || mid >= hi {
             break;
         }
         if cdf(mid) < p {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo + hi) / 2.0
+}
+
+/// The x in [lo, hi] where a falling tail probability reaches `q`, halved to adjacent doubles like `bisection_inv`,
+/// so a two-tailed inverse never forms `1 - q/2` and drops q's digits.
+pub fn bisection_tail_inv(tail: impl Fn(f64) -> f64, q: f64, mut lo: f64, mut hi: f64) -> f64 {
+    for _ in 0..400 {
+        let mid = (lo + hi) / 2.0;
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        if tail(mid) > q {
             lo = mid;
         } else {
             hi = mid;
@@ -340,12 +358,22 @@ pub(crate) fn ln_combin(n: f64, k: f64) -> f64 {
 }
 
 pub fn t_cdf(x: f64, df: f64) -> f64 {
-    let z = df / (df + x * x);
-    let beta_cdf = regularized_beta(z, df / 2.0, 0.5);
     if x >= 0.0 {
-        1.0 - beta_cdf / 2.0
+        1.0 - t_tail(x, df)
     } else {
-        beta_cdf / 2.0
+        t_tail(-x, df)
+    }
+}
+
+/// P(T > x) for x ≥ 0, read off whichever incomplete beta keeps its digits: near 0 the one in x²/(df + x²), since
+/// df/(df + x²) sits by 1 there, and in the far tail without subtracting from 1, which underflowed to 0.
+pub fn t_tail(x: f64, df: f64) -> f64 {
+    let x2 = x * x;
+    let w = x2 / (df + x2);
+    if w < 0.5 {
+        0.5 * (1.0 - regularized_beta(w, 0.5, df / 2.0))
+    } else {
+        0.5 * regularized_beta(df / (df + x2), df / 2.0, 0.5)
     }
 }
 

@@ -6,7 +6,7 @@
   {"formula":"COUNTBLANK(c_B2)","env":["c_B2=num:1"],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUNTBLANK(c_C2)","env":["c_C2=blank:"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUNTBLANK(c_D2)","env":["c_D2=text:\"One\""],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"COUNTBLANK(c_E2)","env":["c_E2=err:#N/A"],"excel":"0","ours":"err:#N/A","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"COUNTBLANK(c_E2)","env":["c_E2=err:#N/A"],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUNTBLANK(c_F2)","env":["c_F2=blank:"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUNTBLANK(c_E6)","env":["c_E6=blank:"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUNTBLANK(r_Data_G2_G5)","env":["r_Data_G2_G5=table:[[blank], [blank], [blank], [blank]]"],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""}

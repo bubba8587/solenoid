@@ -9,7 +9,7 @@
   {"formula":"FIND(\"\",\"abc\",4)","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"\",\"abc\",5)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND starts past the end of the text\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"😀b\")","env":[],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"a\", r_A7_C7, NA())","env":["r_A7_C7=list:text:[\"abc\", \"def\", \"ghi\"]"],"excel":"{#N/A,#N/A,#N/A}","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"a\", r_A7_C7, NA())","env":["r_A7_C7=list:text:[\"abc\", \"def\", \"ghi\"]"],"excel":"{#N/A,#N/A,#N/A}","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"deliberate","cite":"An error argument answers that error once, where Excel repeats it over the other argument's list ([[formula-language#The dispatch ladder]], step 8)"},
   {"formula":"FIND(c_A2,c_B2, c_C2)","env":["c_A2=text:\"Ana\"","c_B2=text:\"Banana\"","c_C2=num:1"],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(c_A3,c_B3, c_C3)","env":["c_A3=text:\"ana\"","c_B3=text:\"Banana\"","c_C3=num:1"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(c_A4,c_B4, c_C4)","env":["c_A4=text:\"ana\"","c_B4=text:\"ana\"","c_C4=num:1"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -59,7 +59,7 @@
   {"formula":"FIND(DATE(2024, 3, 5), \"abc\", 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(DATE(1900, 1, 1), \"abc\", 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(DATE(2024, 3, 5) + TIME(12, 0, 0), \"abc\", 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(p_blank, \"abc\", 1)","env":["p_blank=blank:"],"excel":"1","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(p_blank, \"abc\", 1)","env":["p_blank=blank:"],"excel":"1","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
   {"formula":"FIND(, \"abc\", 1)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(NA(), \"abc\", 1)","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(1 / 0, \"abc\", 1)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -67,7 +67,7 @@
   {"formula":"FIND(p_texts, \"abc\", 1)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{1,2}","ours":"list:num:[1, 2]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(p_bools, \"abc\", 1)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{#VALUE!,#VALUE!}","ours":"list:[#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(p_table, \"abc\", 1)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{#VALUE!,#VALUE!;#VALUE!,#VALUE!}","ours":"table:[[#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"], [#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(COMPLEX(1, 2), \"abc\", 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(COMPLEX(1, 2), \"abc\", 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(p_unit, \"abc\", 1)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"FIND doesn't carry units.\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]},
 {"group":"2. within","axis":"argument","cite":[], "cases": [
@@ -87,7 +87,7 @@
   {"formula":"FIND(\"b\", DATE(2024, 3, 5), 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", DATE(1900, 1, 1), 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", DATE(2024, 3, 5) + TIME(12, 0, 0), 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"b\", p_blank, 1)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"b\", p_blank, 1)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
   {"formula":"FIND(\"b\", , 1)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND: the text isn't there\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", NA(), 1)","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", 1 / 0, 1)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -95,7 +95,7 @@
   {"formula":"FIND(\"b\", p_texts, 1)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{#VALUE!,1}","ours":"list:num:[#VALUE! \"FIND: the text isn't there\", 1]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", p_bools, 1)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{#VALUE!,#VALUE!}","ours":"list:[#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", p_table, 1)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{#VALUE!,#VALUE!;#VALUE!,#VALUE!}","ours":"table:[[#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"], [#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"b\", COMPLEX(1, 2), 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"b\", COMPLEX(1, 2), 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", p_unit, 1)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"FIND doesn't carry units.\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]},
 {"group":"3. start","axis":"argument","cite":[], "cases": [
@@ -113,17 +113,17 @@
   {"formula":"FIND(\"b\", \"abc\", TRUE)","env":[],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", FALSE)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND starts at 1 or later\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", DATE(2024, 3, 5))","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"b\", \"abc\", DATE(1900, 1, 1))","env":[],"excel":"2","ours":"err:#VALUE! \"FIND needs a number\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"b\", \"abc\", DATE(1900, 1, 1))","env":[],"excel":"2","ours":"err:#VALUE! \"FIND needs a number\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
   {"formula":"FIND(\"b\", \"abc\", DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"FIND needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"b\", \"abc\", p_blank)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"num:2","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"FIND(\"b\", \"abc\", )","env":[],"excel":"#VALUE!","ours":"num:2","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"b\", \"abc\", p_blank)","env":["p_blank=blank:"],"excel":"#VALUE!","ours":"num:2","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+  {"formula":"FIND(\"b\", \"abc\", )","env":[],"excel":"#VALUE!","ours":"num:2","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
   {"formula":"FIND(\"b\", \"abc\", NA())","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", 1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", p_nums)","env":["p_nums=list:num:[1, 2, 3]"],"excel":"{2,2,#VALUE!}","ours":"list:num:[2, 2, #VALUE! \"FIND: the text isn't there\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", p_texts)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{#VALUE!,#VALUE!}","ours":"list:[#VALUE! \"FIND needs a number\", #VALUE! \"FIND needs a number\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{2,#VALUE!}","ours":"list:num:[2, #VALUE! \"FIND starts at 1 or later\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{2,2;#VALUE!,#VALUE!}","ours":"table:num:[[2, 2], [#VALUE! \"FIND: the text isn't there\", #VALUE! \"FIND: the text isn't there\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"FIND(\"b\", \"abc\", COMPLEX(1, 2))","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"FIND(\"b\", \"abc\", COMPLEX(1, 2))","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"FIND doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"FIND(\"b\", \"abc\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"FIND doesn't carry units.\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

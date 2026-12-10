@@ -138,11 +138,11 @@ fn value(msg: &str) -> V {
     V::err(sol_error(ErrorCode::Value, msg))
 }
 
-/// True or 1; text is never TRUE ([[C10]] socketLattice).
+/// TRUE or any number but 0, as Excel reads a logical; text is never TRUE ([[C10]] socketLattice).
 fn is_true(v: &V) -> bool {
     match v {
         V::Bool(b) => *b,
-        V::Num(n) => *n == 1.0,
+        V::Num(n) => *n != 0.0 && !n.is_nan(),
         _ => false,
     }
 }
@@ -432,12 +432,13 @@ fn answer(name: &str, a: &[V]) -> V {
             let nf = n as f64;
             if is_true(arg(a, 2)) {
                 let m = ((s % nf) + nf) % nf;
+                // A shift that isn't a number moves nothing into place, as the unwrapped shift leaves blanks.
                 return list(Vec::from_fn(n, |i| {
                     let j = (i as f64 - m + nf) % nf;
                     if j.is_nan() {
-                        V::Undef
+                        V::Null
                     } else {
-                        l.get(j as usize).cloned().unwrap_or(V::Undef)
+                        l.get(j as usize).cloned().unwrap_or(V::Null)
                     }
                 }));
             }

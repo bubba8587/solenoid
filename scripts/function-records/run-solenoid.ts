@@ -14,6 +14,7 @@ import { isUnitCell, tagDim, type UnitCell } from "../../src/graph/unitValue";
 import { fcUnitToUnit, formatDim, DIMENSIONLESS } from "../../src/graph/dimension";
 import { checkOurs, parseOurs, printOurs, type Item, type Ours } from "./forms.ts";
 import { computeVerdict, summarizeRecord, type RecordSummary } from "./compare.ts";
+import { explain, isOwnCite } from "./explain.ts";
 import { familyFunctions, families } from "./families.ts";
 import { readRecord, recordText, RECORDS, type Case, type Group } from "./records.ts";
 
@@ -63,9 +64,13 @@ function itemToRuntime(it: Item): unknown {
     case "blank": return null;
     case "date": return solDate(solenoidSerial(it.day, it.time));
     case "cx": return cx(it.re, it.im);
-    case "err": return solError(it.code as SolErrorCode, it.msg ?? "");
+    case "err": return solError((EXCEL_ONLY_ERRORS[it.code] ?? it.code) as SolErrorCode, it.msg ?? "");
   }
 }
+
+/** Excel's error codes Solenoid has no twin for, read as the app's workbook reader reads them (`xlsx.rs`
+ *  `excel_error`): an input cell holding `#NUM!` reaches a formula as `#DOMAIN!`. */
+const EXCEL_ONLY_ERRORS: Record<string, string> = { "#NUM!": "#DOMAIN!", "#NULL!": "#VALUE!" };
 
 function oursToRuntime(v: Ours): unknown {
   switch (v.k) {
@@ -180,7 +185,12 @@ export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: num
       const printed = printOurs(runtimeToOurs(raw));
       checkOurs(printed);
       c.ours = printed;
+      if (isOwnCite(c.cite)) c.cite = "";
       c.verdict = computeVerdict(c);
+      if (c.verdict === "unexplained") {
+        const why = explain(fn, c, evaluateCase, (v) => printOurs(runtimeToOurs(v)));
+        if (why) { c.verdict = why.verdict; c.cite = why.cite; }
+      }
       evaluated++;
     }
   }

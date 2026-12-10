@@ -1,10 +1,10 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"ISERROR(ROMAN(1e12))","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"ISERROR(DEC2BIN(c_A25,c_B25))","env":["c_A25=bool:TRUE","c_B25=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"ISERROR(DEC2OCT(c_A25,c_B25))","env":["c_A25=bool:TRUE","c_B25=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"ISERROR(DEC2BIN(c_A26,c_B26))","env":["c_A26=bool:FALSE","c_B26=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"ISERROR(DEC2OCT(c_A26,c_B26))","env":["c_A26=bool:FALSE","c_B26=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"ISERROR(DEC2BIN(c_A25,c_B25))","env":["c_A25=bool:TRUE","c_B25=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+  {"formula":"ISERROR(DEC2OCT(c_A25,c_B25))","env":["c_A25=bool:TRUE","c_B25=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+  {"formula":"ISERROR(DEC2BIN(c_A26,c_B26))","env":["c_A26=bool:FALSE","c_B26=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+  {"formula":"ISERROR(DEC2OCT(c_A26,c_B26))","env":["c_A26=bool:FALSE","c_B26=blank:"],"excel":"TRUE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
   {"formula":"ISERROR(HEX2BIN(c_A8,c_B8))","env":["c_A8=bool:TRUE","c_B8=num:4"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISERROR(HEX2BIN(c_A8))","env":["c_A8=bool:TRUE"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ISERROR(HEX2DEC(c_A8))","env":["c_A8=bool:TRUE"],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},

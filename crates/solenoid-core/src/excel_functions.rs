@@ -517,6 +517,10 @@ pub(crate) fn excel_datevalue(t: &str, order: crate::excel_criteria::DateOrder) 
         M(u32),
     }
     let date_part = t.split_whitespace().take_while(|w| !w.contains(':')).collect::<Vec<_>>().join(" ");
+    // A sign isn't part of a date: "-2026-01-01" is no 1 January 2026.
+    if date_part.starts_with(['-', '+']) {
+        return None;
+    }
     // An explicit order reads numbers split by dashes or dots as it reads slashes; Auto leaves those to the shared reader.
     let slashed = date_part.contains('/') || (order != DateOrder::Auto && date_part.contains(['-', '.']));
     let mut toks = Vec::new();
@@ -950,6 +954,18 @@ fn flat_all(a: &[V]) -> Vec<V> {
 }
 
 /// `CEILING.MATH` / `FLOOR.MATH` once their arguments are parsed.
+/// How many significances fit in `n`, read at Excel's 15 digits where the binary quotient lands a hair off a whole
+/// number: `7.1 / 0.1` is 70.99999999999999, which floors to 70 where Excel's FLOOR.MATH(7.1, 0.1) is 7.1.
+fn multiples(n: f64, sig: f64) -> f64 {
+    let q = n / sig;
+    // Past 10^15 a quotient's 15 digits are all whole, so there is nothing to snap.
+    if q.is_finite() && q != 0.0 && q.abs() < 1e15 && (q - q.round()).abs() <= q.abs() * 1e-14 {
+        to_precision(q, 15)
+    } else {
+        q
+    }
+}
+
 fn ceiling_floor_math(ceiling: bool, n: V, sig: V, mode: V) -> V {
     let (n, sig, mode) = match (n, sig, mode) {
         (V::Num(n), V::Num(s), V::Num(m)) => (n, s, m),
@@ -959,7 +975,8 @@ fn ceiling_floor_math(ceiling: bool, n: V, sig: V, mode: V) -> V {
         return V::Num(0.0);
     }
     let sig = sig.abs();
-    let (up, down) = ((n / sig).ceil() * sig, (n / sig).floor() * sig);
+    let q = multiples(n, sig);
+    let (up, down) = (q.ceil() * sig, q.floor() * sig);
     V::Num(match (ceiling, mode == 0.0 || n > 0.0) {
         (true, true) | (false, false) => up,
         _ => down,
@@ -1492,7 +1509,8 @@ pub(crate) fn kendall_tau(xs: &[f64], ys: &[f64]) -> V {
 
 pub(crate) fn covariance(xs: &[f64], ys: &[f64], sample: bool) -> V {
     let n = xs.len().min(ys.len());
-    if n < 2 {
+    // One pair has a population covariance, 0, as Excel's COVARIANCE.P; the sample one needs two.
+    if n == 0 || (sample && n < 2) {
         return V::Null;
     }
     let (mx, my) = (mean_of(&xs[..n]), mean_of(&ys[..n]));
@@ -1618,7 +1636,8 @@ fn gcd_lcm(gcd: bool, values: &[f64]) -> V {
     let mut acc: f64 = if gcd { 0.0 } else { 1.0 };
     for &v in values {
         let n = v.trunc();
-        if n.is_nan() || n < 0.0 {
+        // The sign is checked before truncating, as Excel does: -0.00037 is negative, not 0.
+        if n.is_nan() || v < 0.0 {
             return V::err(sol_error(ErrorCode::Domain, format!("{name} needs values of 0 or more")));
         }
         if n >= two53 {
@@ -1765,17 +1784,20 @@ fn ordinal_text(n: f64) -> String {
 
 /// Over UTF-16 units: a caseless search finds its places in the lowercased text.
 fn text_after_before(after: bool, text: &str, delimiter: &str, instance: f64, caseless: bool, match_end: bool) -> V {
-    let n = instance.trunc();
+    // Excel takes the instance's INT: -1.2 is the second from the end.
+    let n = instance.floor();
     if n == 0.0 {
         return V::err(sol_error(
             ErrorCode::Value,
             format!("TEXT{}: instance_num can't be 0", if after { "AFTER" } else { "BEFORE" }),
         ));
     }
-    if delimiter.is_empty() {
-        return V::Null;
-    }
     let t16 = utf16(text);
+    // The empty delimiter is found at once: at the start counting forward, at the end counting back.
+    if delimiter.is_empty() {
+        let cut = if n > 0.0 { 0 } else { t16.len() };
+        return V::str(&from_utf16(if after { &t16[cut..] } else { &t16[..cut] }));
+    }
     let (hay, needle) = if caseless {
         (utf16(&crate::jsnum::lower_text(text)), utf16(&crate::jsnum::lower_text(delimiter)))
     } else {
@@ -2502,7 +2524,7 @@ fn fx_pmt(rate: &V, nper: &V, pv: &V, fv: &V, ty: &V) -> V {
     } else {
         let term = libm::pow(1.0 + rate, nper);
         let base = (fv * rate) / (term - 1.0) + (pv * rate) / (1.0 - 1.0 / term);
-        if ty == 1.0 {
+        if ty != 0.0 {
             base / (1.0 + rate)
         } else {
             base
@@ -2525,7 +2547,7 @@ fn fx_fv(rate: &V, nper: &V, payment: &V, value: &V, ty: &V) -> V {
         value + payment * nper
     } else {
         let term = libm::pow(1.0 + rate, nper);
-        if ty == 1.0 {
+        if ty != 0.0 {
             value * term + (payment * (1.0 + rate) * (term - 1.0)) / rate
         } else {
             value * term + (payment * (term - 1.0)) / rate
@@ -2545,15 +2567,20 @@ fn fx_ipmt(rate: &V, per: &V, nper: &V, pv: &V, fv: &V, ty: &V) -> V {
         parse_number(or_zero(ty)),
     ];
     let Some([rate, per, nper, pv, fv, ty]) = all_nums(&nums) else { return V::Fx(FxError::Value) };
+    // A period outside the loan (before the first, past the last) has no payment, as Excel refuses it.
+    // Excel takes a fractional period inside the loan's last (3.9 of 3) but none before the first or past the last.
+    if !(per >= 1.0 && per < nper + 1.0) {
+        return V::err(sol_error(ErrorCode::Domain, "The period must be from 1 to the number of periods"));
+    }
     let num = V::Num;
     let payment = fx_pmt(&num(rate), &num(nper), &num(pv), &num(fv), &num(ty));
     let interest = if per == 1.0 {
-        if ty == 1.0 {
+        if ty != 0.0 {
             0.0
         } else {
             -pv
         }
-    } else if ty == 1.0 {
+    } else if ty != 0.0 {
         js_arith(&fx_fv(&num(rate), &num(per - 2.0), &payment, &num(pv), &num(1.0))) - js_arith(&payment)
     } else {
         js_arith(&fx_fv(&num(rate), &num(per - 1.0), &payment, &num(pv), &num(0.0)))
@@ -2561,11 +2588,27 @@ fn fx_ipmt(rate: &V, per: &V, nper: &V, pv: &V, fv: &V, ty: &V) -> V {
     V::Num(interest * rate)
 }
 
-/// True or 1; text is never TRUE ([[C10]] socketLattice).
+/// SWITCH's match: text equal ignoring case, as `=` compares it; anything else strictly equal.
+fn switch_matches(a: &V, b: &V) -> bool {
+    match (a, b) {
+        (V::Str(x), V::Str(y)) => crate::jsnum::lower_text(x) == crate::jsnum::lower_text(y),
+        _ => strict_equals(a, b),
+    }
+}
+
+/// A degrees-of-freedom argument truncated to a whole number, as Excel's distributions read one; anything else as given.
+fn whole_df(v: &V) -> V {
+    match v {
+        V::Num(n) => V::Num(n.trunc()),
+        v => v.clone(),
+    }
+}
+
+/// TRUE or any number but 0, as Excel reads a logical; text is never TRUE ([[C10]] socketLattice).
 fn is_true(v: &V) -> bool {
     match v {
         V::Bool(b) => *b,
-        V::Num(n) => *n == 1.0,
+        V::Num(n) => *n != 0.0 && !n.is_nan(),
         _ => false,
     }
 }
@@ -2679,6 +2722,16 @@ fn parse_value_text(text: &str) -> f64 {
     };
     if frac.is_some_and(|f| f.contains(',') || f.contains('.')) {
         return f64::NAN;
+    }
+    // A comma only groups thousands: "1,500" is 1500, but "1,5" (a decimal comma) and "12,34" are no numbers, never
+    // 15 and 1234 read quietly.
+    if int_part.contains(',') {
+        let groups: Vec<&str> = int_part.trim_start_matches(['+', '-']).split(',').collect();
+        let digits = |g: &str| g.bytes().all(|b| b.is_ascii_digit());
+        let first_ok = (1..=3).contains(&groups[0].len()) && digits(groups[0]);
+        if !first_ok || groups[1..].iter().any(|g| g.len() != 3 || !digits(g)) {
+            return f64::NAN;
+        }
     }
     let mut digits = int_part.replace(',', "");
     if let Some(f) = frac {
@@ -3826,9 +3879,9 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
                 return Ok(value_err("FIXED"));
             }
             let dd = crate::jsnum::nan_min(d.trunc(), 100.0);
-            // ROUND's reading first, unless it rounds to 0, which keeps the value as given.
+            // ROUND's reading first; a value that rounds to 0 is written 0, never "-0.00", as Excel's FIXED writes it.
             let r = round_digits(n, dd, "round");
-            let x = if r == 0.0 { n } else { r } + 0.0;
+            let x = r + 0.0;
             let no_commas = !matches!(arg(a, 2), V::Null | V::Undef) && truthy(arg(a, 2));
             // Formula.js FIXED: a negative count rounds to tens and writes the number as it is.
             let text = if dd < 0.0 {
@@ -3962,9 +4015,22 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             match (n, d) {
                 (e @ V::Fx(_), _) | (_, e @ V::Fx(_)) => e,
                 (V::Num(n), V::Num(d)) => {
+                    // The digit count truncates, as Excel's does (0.5 is 0); past a double's 17 digits nothing is cut,
+                    // and far enough left everything is.
+                    let d = d.trunc();
+                    if d > 308.0 || !n.is_finite() {
+                        return V::Num(n);
+                    }
+                    if d < -308.0 {
+                        return V::Num(0.0);
+                    }
                     let sign = if n > 0.0 { 1.0 } else { -1.0 };
                     let p = libm::pow(10.0, d);
-                    V::Num((sign * (n.abs() * p).floor()) / p)
+                    let scaled = n.abs() * p;
+                    if !scaled.is_finite() {
+                        return V::Num(n);
+                    }
+                    V::Num((sign * scaled.floor()) / p)
                 }
                 _ => V::Fx(FxError::Value),
             }
@@ -4037,7 +4103,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if x == 0.0 && y < 0.0 {
                 V::err(sol_error(ErrorCode::DivZero, "Zero to a negative power divides by zero"))
             } else {
-                V::Num(libm::pow(x, y))
+                V::Num(crate::jsnum::real_pow(x, y))
             }
         }
         F::QUOTIENT => {
@@ -4178,7 +4244,8 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             V::str(&from_utf16(&t[start..end]))
         }
         F::LEFT | F::RIGHT => {
-            if !matches!(arg(a, 1), V::Null | V::Undef) && to_num(arg(a, 1)).trunc() < 0.0 {
+            // Excel refuses any count below 0, -0.5 included, before it truncates the count.
+            if !matches!(arg(a, 1), V::Null | V::Undef) && to_num(arg(a, 1)) < 0.0 {
                 return V::err(sol_error(ErrorCode::Value, format!("{name} takes 0 or more characters")));
             }
             let text = V::str(&to_str(arg(a, 0)));
@@ -4191,7 +4258,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 Err(e) => return e,
             };
             let n = match parse_number(if matches!(num_chars, V::Undef) { &V::Num(1.0) } else { num_chars }) {
-                V::Num(n) => n,
+                V::Num(n) => n.trunc(),
                 e => return if arm == F::LEFT { V::Fx(FxError::Value) } else { e },
             };
             let (start, end) = if arm == F::LEFT {
@@ -4274,7 +4341,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         | F::CSCH
         | F::DEGREES
         | F::RADIANS => {
-            use libm::{cos, exp, log, sin};
+            use libm::{cos, sin};
             let n = match parse_number(arg(a, 0)) {
                 V::Num(n) => n,
                 e => return e,
@@ -4285,33 +4352,28 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 F::COS => cos(n),
                 F::TAN => libm::tan(n),
                 F::ATAN => libm::atan(n),
-                F::SINH => (exp(n) - exp(-n)) / 2.0,
-                F::COSH => (exp(n) + exp(-n)) / 2.0,
-                F::TANH => {
-                    let e2 = exp(2.0 * n);
-                    (e2 - 1.0) / (e2 + 1.0)
-                }
-                F::ASINH => log(n + (n * n + 1.0).sqrt()),
+                // libm's hyperbolics keep their digits where a difference of exponentials cancels (COTH(1e-12) is
+                // 1e12, ASINH(-1e-12) is -1e-12) and stay finite where one overflows (COTH(1e13) is 1).
+                F::SINH => libm::sinh(n),
+                F::COSH => libm::cosh(n),
+                F::TANH => libm::tanh(n),
+                F::ASINH => libm::asinh(n),
                 F::COT if n == 0.0 => return div0,
                 F::COT => 1.0 / libm::tan(n),
                 F::COTH if n == 0.0 => return div0,
-                F::COTH => {
-                    let e2 = exp(2.0 * n);
-                    (e2 + 1.0) / (e2 - 1.0)
-                }
+                F::COTH => 1.0 / libm::tanh(n),
                 F::ACOTH => {
-                    let r = 0.5 * log((n + 1.0) / (n - 1.0));
-                    if r.is_nan() {
+                    if !(n.abs() > 1.0) {
                         return V::Fx(FxError::Num);
                     }
-                    r
+                    libm::atanh(1.0 / n)
                 }
                 F::SEC => 1.0 / cos(n),
-                F::SECH => 2.0 / (exp(n) + exp(-n)),
+                F::SECH => 1.0 / libm::cosh(n),
                 F::CSC if n == 0.0 => return div0,
                 F::CSC => 1.0 / sin(n),
                 F::CSCH if n == 0.0 => return div0,
-                F::CSCH => 2.0 / (exp(n) - exp(-n)),
+                F::CSCH => 1.0 / libm::sinh(n),
                 F::DEGREES => (n * 180.0) / std::f64::consts::PI,
                 _ => (n * std::f64::consts::PI) / 180.0,
             })
@@ -4449,7 +4511,9 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if e.is_nan() || s.is_nan() {
                 return value_err("DAYS");
             }
-            V::Num(match (serial_to_ms(s), serial_to_ms(e)) {
+            // Whole calendar days between the two dates, their times of day dropped, as Excel's DAYS and the
+            // NETWORKDAYS family count.
+            V::Num(match (serial_to_ms(s.floor()), serial_to_ms(e.floor())) {
                 (Some(sd), Some(ed)) => round_half_up((ed - sd) / MS_PER_DAY),
                 _ => f64::NAN,
             })
@@ -4483,14 +4547,16 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             let (n, sig) = (*n, *sig);
             match arm {
                 F::CEILING if sig == 0.0 => V::Num(0.0),
+                // Zero is a multiple of every significance, 0 included, as Excel's FLOOR(0, 0) is 0.
+                F::FLOOR if n == 0.0 && sig == 0.0 => V::Num(0.0),
                 F::FLOOR if sig == 0.0 || sig.is_nan() => {
                     V::err(sol_error(ErrorCode::DivZero, "FLOOR's significance can't be 0"))
                 }
                 F::CEILING | F::FLOOR if n > 0.0 && sig < 0.0 => {
                     V::err(sol_error(ErrorCode::Domain, "A positive number needs a positive significance"))
                 }
-                F::CEILING => V::Num((n / sig).ceil() * sig),
-                F::FLOOR => V::Num((n / sig).floor() * sig),
+                F::CEILING => V::Num(multiples(n, sig).ceil() * sig),
+                F::FLOOR => V::Num(multiples(n, sig).floor() * sig),
                 _ if n * sig == 0.0 => V::Num(0.0),
                 _ if n * sig < 0.0 => {
                     V::err(sol_error(ErrorCode::Domain, "MROUND needs the value and multiple to share a sign"))
@@ -4531,7 +4597,8 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 if let Some(e) = a[i * 2 + 1].as_error() {
                     return e;
                 }
-                if strict_equals(&a[0], &a[i * 2 + 1]) {
+                // Matched as `=` matches, text ignoring case, as Excel's SWITCH does.
+                if switch_matches(&a[0], &a[i * 2 + 1]) {
                     hit = Some(i);
                     break;
                 }
@@ -4567,7 +4634,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         }
         F::DATEDIF => {
             use crate::date_ops::{date_diff, date_diff_op_for_unit};
-            let (s, e) = (to_num(arg(a, 0)), to_num(arg(a, 1)));
+            let (s, e) = (to_num(arg(a, 0)).floor(), to_num(arg(a, 1)).floor());
             if s.is_nan() || e.is_nan() {
                 return value_err("DATEDIF");
             }
@@ -4631,10 +4698,16 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         F::WORKDAY | F::WORKDAY_INTL | F::NETWORKDAYS | F::NETWORKDAYS_INTL => {
             let intl = name.ends_with(".INTL");
             let (weekend, holidays) = if intl { (arg(a, 2), arg(a, 3)) } else { (&V::Undef, arg(a, 2)) };
-            let (s, n) = (to_num(arg(a, 0)), to_num(arg(a, 1)));
+            // Calendar days and whole day counts, as Excel's INT reads them: a time of day is dropped, and WORKDAY's
+            // -0.9999999 days is -1.
+            let (s, n) = (to_num(arg(a, 0)).floor(), to_num(arg(a, 1)).floor());
             let off = weekend_of(weekend);
             if s.is_nan() || n.is_nan() {
                 return value_err(name);
+            }
+            // Every day a weekend leaves no working day to count, 0 as Excel answers; WORKDAY has none to step to.
+            if off.is_none() && arm == F::NETWORKDAYS_INTL && matches!(weekend, V::Str(m) if &**m == "1111111") {
+                return V::Num(0.0);
             }
             let Some(off) = off else {
                 // An undefined numeric code is Excel's #NUM!; a malformed mask its #VALUE!.
@@ -4707,12 +4780,13 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         F::NORM_INV => dist("normal", Form::Inv, arg(a, 0), &[arg(a, 1).clone(), arg(a, 2).clone()]),
         F::NORM_S_DIST => dist("normal-s", cdf_or_pdf(arg(a, 1), false), arg(a, 0), &[]),
         F::NORM_S_INV => dist("normal-s", Form::Inv, arg(a, 0), &[]),
-        F::CHISQ_DIST => dist("chisq", cdf_or_pdf(arg(a, 2), false), arg(a, 0), &[arg(a, 1).clone()]),
-        F::CHISQ_INV => dist("chisq", Form::Inv, arg(a, 0), &[arg(a, 1).clone()]),
-        F::CHISQ_DIST_RT => dist("chisq", Form::RightTail, arg(a, 0), &[arg(a, 1).clone()]),
-        F::F_DIST => dist("f", cdf_or_pdf(arg(a, 3), false), arg(a, 0), &[arg(a, 1).clone(), arg(a, 2).clone()]),
-        F::F_INV => dist("f", Form::Inv, arg(a, 0), &[arg(a, 1).clone(), arg(a, 2).clone()]),
-        F::F_DIST_RT => dist("f", Form::RightTail, arg(a, 0), &[arg(a, 1).clone(), arg(a, 2).clone()]),
+        // Degrees of freedom truncate, as Excel's do: CHISQ.DIST(8, 3.34) has 3.
+        F::CHISQ_DIST => dist("chisq", cdf_or_pdf(arg(a, 2), false), arg(a, 0), &[whole_df(arg(a, 1))]),
+        F::CHISQ_INV => dist("chisq", Form::Inv, arg(a, 0), &[whole_df(arg(a, 1))]),
+        F::CHISQ_DIST_RT => dist("chisq", Form::RightTail, arg(a, 0), &[whole_df(arg(a, 1))]),
+        F::F_DIST => dist("f", cdf_or_pdf(arg(a, 3), false), arg(a, 0), &[whole_df(arg(a, 1)), whole_df(arg(a, 2))]),
+        F::F_INV => dist("f", Form::Inv, arg(a, 0), &[whole_df(arg(a, 1)), whole_df(arg(a, 2))]),
+        F::F_DIST_RT => dist("f", Form::RightTail, arg(a, 0), &[whole_df(arg(a, 1)), whole_df(arg(a, 2))]),
         F::GAMMA_DIST => {
             dist("gamma", cdf_or_pdf(arg(a, 3), false), arg(a, 0), &[arg(a, 1).clone(), arg(a, 2).clone()])
         }
@@ -4744,15 +4818,22 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         | F::CHISQ_INV_RT
         | F::F_INV_RT
         | F::GAMMA_INV => {
-            use crate::dists::{bisection_inv, chi_sq_cdf, f_cdf, gamma_cdf, t_cdf, t_pdf};
+            use crate::dists::{bisection_inv, bisection_tail_inv, chi_sq_cdf, f_cdf, gamma_cdf, t_cdf, t_pdf, t_tail};
             let want = if matches!(arm, F::F_INV_RT | F::GAMMA_INV) { 3 } else { 2 };
-            let ns: Vec<f64> = Vec::from_fn(want, |i| to_num(arg(a, i)));
+            let mut ns: Vec<f64> = Vec::from_fn(want, |i| to_num(arg(a, i)));
             if ns.iter().any(|x| x.is_nan()) {
                 return V::Null;
             }
-            let (x, d) = (ns[0], ns[1]);
+            // Excel truncates the T family's, CHISQ.INV.RT's and F.INV.RT's degrees of freedom and refuses fewer than
+            // one; GAMMA.INV's are a shape, kept whole.
+            let truncs = !matches!(arm, F::GAMMA_INV);
+            let (x, d) = (ns[0], if truncs { ns[1].trunc() } else { ns[1] });
+            if matches!(arm, F::F_INV_RT) {
+                ns[2] = ns[2].trunc();
+            }
             let r = match arm {
-                F::T_DIST | F::T_DIST_RT | F::T_DIST_2T if d <= 0.0 => return dist_domain(),
+                F::T_DIST | F::T_DIST_RT | F::T_DIST_2T if d < 1.0 => return dist_domain(),
+                _ if truncs && d < 1.0 => return dist_domain(),
                 F::T_DIST => {
                     if is_true(arg(a, 2)) {
                         t_cdf(x, d)
@@ -4760,11 +4841,22 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                         t_pdf(x, d)
                     }
                 }
-                F::T_DIST_RT => 1.0 - t_cdf(x, d),
-                F::T_DIST_2T => 2.0 * (1.0 - t_cdf(x.abs(), d)),
+                F::T_DIST_RT => {
+                    if x >= 0.0 {
+                        t_tail(x, d)
+                    } else {
+                        1.0 - t_tail(-x, d)
+                    }
+                }
+                F::T_DIST_2T => 2.0 * t_tail(x.abs(), d),
+                // The middle of the t distribution is exactly 0: T.INV(0.5) and T.INV.2T(1), as Excel's are.
+                F::T_INV if x == 0.5 => 0.0,
+                F::T_INV_2T if x == 1.0 => 0.0,
+                // GAMMA.INV(0) is the bottom of its support, 0.
+                F::GAMMA_INV if x == 0.0 && d > 0.0 && ns[2] > 0.0 => 0.0,
                 _ if d <= 0.0 || x <= 0.0 || x >= 1.0 => return dist_domain(),
                 F::T_INV => bisection_inv(|t| t_cdf(t, d), x, -1e6, 1e6),
-                F::T_INV_2T => bisection_inv(|t| t_cdf(t, d), 1.0 - x / 2.0, -1e6, 1e6),
+                F::T_INV_2T => bisection_tail_inv(|t| t_tail(t, d), x / 2.0, 0.0, 1e6),
                 F::CHISQ_INV_RT => bisection_inv(|v| chi_sq_cdf(v, d), 1.0 - x, 0.0, 1e6),
                 _ if ns[2] <= 0.0 => return dist_domain(),
                 F::F_INV_RT => bisection_inv(|v| f_cdf(v, d, ns[2]), 1.0 - x, 0.0, 1e6),
@@ -4932,6 +5024,8 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 parse_number(or_zero(arg(a, 4))),
             ];
             let Some([rate, per, pmt, fv, ty]) = all_nums(&nums) else { return V::Fx(FxError::Value) };
+            // The type is a logical, any number but 0 payment in advance, as PMT and FV read it ([[C133]] logicalIsZeroOrOne).
+            let ty = if ty != 0.0 { 1.0 } else { 0.0 };
             V::Num(if rate == 0.0 {
                 -pmt * per - fv
             } else {
@@ -4949,6 +5043,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 parse_number(&opt(arg(a, 4))),
             ];
             let Some([rate, pmt, pv, fv, ty]) = all_nums(&nums) else { return V::Fx(FxError::Value) };
+            let ty = if ty != 0.0 { 1.0 } else { 0.0 };
             V::Num(if rate == 0.0 {
                 -(pv + fv) / pmt
             } else {
@@ -4968,10 +5063,11 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             ];
             let Some([rate, nper, pv, fv, ty]) = all_nums(&nums) else { return V::Fx(FxError::Value) };
             let (rate, nper, pv, fv, ty) = (V::Num(rate), V::Num(nper), V::Num(pv), V::Num(fv), V::Num(ty));
-            V::Num(
-                js_arith(&fx_pmt(&rate, &nper, &pv, &fv, &ty))
-                    - js_arith(&fx_ipmt(&rate, arg(a, 1), &nper, &pv, &fv, &ty)),
-            )
+            let interest = fx_ipmt(&rate, arg(a, 1), &nper, &pv, &fv, &ty);
+            if interest.is_err() {
+                return interest;
+            }
+            V::Num(js_arith(&fx_pmt(&rate, &nper, &pv, &fv, &ty)) - js_arith(&interest))
         }
         F::CLAMP => {
             let n = to_num(arg(a, 0));
@@ -5061,9 +5157,14 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             V::str(&ordinal_text(n))
         }
         F::TEXTBEFORE | F::TEXTAFTER => {
+            // A blank text is missing data, so the answer is blank ([[D86]] blankRoles).
+            // No delimiter at all finds nothing; an empty one ("", or an empty slot) is found at once.
+            if matches!(arg(a, 0), V::Null | V::Undef) || matches!(arg(a, 1), V::Undef) {
+                return V::Null;
+            }
             let instance = arg(a, 2);
             let instance = if matches!(instance, V::Null | V::Undef) { 1.0 } else { to_num(instance) };
-            let flag = |v: &V| to_num(if matches!(v, V::Null | V::Undef) { &V::Num(0.0) } else { v }) == 1.0;
+            let flag = |v: &V| !matches!(v, V::Null | V::Undef) && is_true(v);
             let r = text_after_before(
                 arm == F::TEXTAFTER,
                 &to_str(arg(a, 0)),
@@ -5159,10 +5260,26 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             }
         }
         F::TEXTJOIN => {
-            let parts: Vec<String> = flat_all(a.get(2..).unwrap_or(&[])).iter().map(to_str).collect();
+            // The lists arrive whole (`prep: raw`), so a blank cell is an empty piece ignore_empty FALSE keeps.
+            let items = flat_all(a.get(2..).unwrap_or(&[]));
+            if let Some(e) = items.iter().find(|v| v.is_err()) {
+                return e.clone();
+            }
             let keep_all = matches!(arg(a, 1), V::Bool(false)) || matches!(arg(a, 1), V::Num(n) if *n == 0.0);
-            let kept: Vec<&str> = parts.iter().map(String::as_str).filter(|p| keep_all || !p.is_empty()).collect();
-            V::str(&kept.join(&to_str(arg(a, 0))))
+            let parts: Vec<String> = items.iter().map(to_str).filter(|p| keep_all || !p.is_empty()).collect();
+            // A list of delimiters is used in turn, as Excel's: TEXTJOIN({"-", "/"}, , a, b, c) is a-b/c.
+            let delimiters: Vec<String> = match arg(a, 0) {
+                V::List(_) => flat_all(std::slice::from_ref(arg(a, 0))).iter().map(to_str).collect(),
+                d => vec![to_str(d)],
+            };
+            let mut out = String::new();
+            for (i, p) in parts.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(delimiters.get((i - 1) % delimiters.len().max(1)).map_or("", String::as_str));
+                }
+                out.push_str(p);
+            }
+            V::str(&out)
         }
         F::FIND => {
             let start = arg(a, 2);
@@ -5326,8 +5443,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if n.is_nan() {
                 return value_err("CONVERT");
             }
-            let key = |v: &V| crate::convert_units::convert_unit_key(&to_str(v));
-            match key(arg(a, 1)).zip(key(arg(a, 2))).and_then(|(f, t)| crate::convert_units::convert_value(n, f, t)) {
+            match crate::excel_units::convert(n, &to_str(arg(a, 1)), &to_str(arg(a, 2))) {
                 Some(r) => V::Num(r),
                 None => V::err(sol_error(ErrorCode::NotAvailable, "CONVERT: unknown or incompatible units")),
             }
@@ -5408,7 +5524,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             }
         },
         F::REGEXTEST | F::REGEXEXTRACT | F::REGEXREPLACE => regex_call(name, a),
-        F::ENCODEURL => V::str(&crate::text_ops::encode_uri_component(&to_str(arg(a, 0)))),
+        F::ENCODEURL => V::str(&crate::text_ops::encode_url(&to_str(arg(a, 0)))),
         F::DECODEURL
         | F::ENCODEBASE64
         | F::DECODEBASE64
@@ -5842,6 +5958,12 @@ fn prob_between(range: &[V], probs: &[V], lo: f64, hi: f64) -> V {
     if pairs.is_empty() {
         return V::Null;
     }
+    // The probabilities describe the whole range: each from 0 to 1, summing to 1, or the answer means nothing.
+    let ps: Vec<f64> =
+        pairs.iter().filter(|(_, y)| matches!(y, V::Num(_) | V::Bool(_))).map(|(_, y)| num_blank_zero(y)).collect();
+    if ps.iter().any(|p| !(0.0..=1.0).contains(p)) || (ps.iter().sum::<f64>() - 1.0).abs() > 1e-9 {
+        return V::err(sol_error(ErrorCode::Domain, "PROB's probabilities must each be 0 to 1 and add up to 1"));
+    }
     let mut prob = 0.0;
     let mut text = false;
     for (x, y) in pairs {
@@ -6154,6 +6276,10 @@ fn date_from_parts(raw_y: f64, raw_m: f64, raw_d: f64) -> V {
     } else {
         days
     };
+    // A month or day that carries past either end is still outside the calendar ([[C44]] dateSerials).
+    if !(1..=9999).contains(&crate::date_serial::civil_from_days(days as i64).0) {
+        return V::err(sol_error(ErrorCode::Domain, "Year must be between 1 and 9999"));
+    }
     V::Num(days + 25569.0)
 }
 
@@ -6301,6 +6427,7 @@ const FINANCE: &[&str] = &[
     "COUPNCD",
     "COUPPCD",
     "COUPNUM",
+    "ACCRINT",
     "ACCRINTM",
     "INTRATE",
     "RECEIVED",
@@ -6392,6 +6519,10 @@ fn dated_prep(values: &V, dates: &V) -> Result<(Vec<f64>, Rc<Vec<V>>), V> {
     if dates.iter().any(|d| matches!(d, V::Null | V::Undef)) {
         return Err(V::Null);
     }
+    // Each cash flow is paid on its date: a value without one, or a date without one, is a mistake, as Excel says.
+    if !values.is_empty() && !dates.is_empty() && values.len() != dates.len() {
+        return Err(V::err(sol_error(ErrorCode::Domain, "Each cash flow needs exactly one date")));
+    }
     Ok((values, dates))
 }
 
@@ -6418,6 +6549,12 @@ fn finance_function(name: &str, a: &[V]) -> Result<V, Thrown> {
             };
             fin(f::coupon_value(op, n(0), n(1), o(2, 2.0), o(3, 0.0)))?
         }
+        "ACCRINT" => {
+            let from_issue = matches!(arg(a, 7), V::Null | V::Undef) || is_true(arg(a, 7));
+            // An empty first_interest is a period after issue, as the card's empty field.
+            let first = if matches!(arg(a, 1), V::Null | V::Undef) { None } else { Some(n(1)) };
+            fin(f::accrint(n(0), first, n(2), n(3), n(4), n(5), o(6, 0.0), from_issue))?
+        }
         "ACCRINTM" => fin(f::accrint_m(n(0), n(1), n(2), o(3, 1000.0), o(4, 0.0)))?,
         "INTRATE" | "RECEIVED" => {
             let op = if name == "INTRATE" { SecurityDiscOp::Intrate } else { SecurityDiscOp::Received };
@@ -6436,7 +6573,9 @@ fn finance_function(name: &str, a: &[V]) -> Result<V, Thrown> {
         "DURATION" | "MDURATION" => {
             fin(f::duration_value(name == "MDURATION", n(0), n(1), n(2), n(3), o(4, 2.0), o(5, 0.0)))?
         }
-        "PRICE" | "YIELD" => fin(f::bond_price_yield(name == "PRICE", n(0), n(1), n(2), n(3), o(4, 100.0), o(5, 2.0)))?,
+        "PRICE" | "YIELD" => {
+            fin(f::bond_price_yield(name == "PRICE", n(0), n(1), n(2), n(3), o(4, 100.0), o(5, 2.0), o(6, 0.0)))?
+        }
         "IRR" => {
             let nums = match f::cash_prep(&fin_cells(&without_text(arg(a, 0)))) {
                 Ok(nums) => nums,
@@ -6518,11 +6657,11 @@ fn finance_function(name: &str, a: &[V]) -> Result<V, Thrown> {
         "VDB" => fin(f::vdb(n(0), n(1), n(2), n(3), n(4), o(5, 2.0), is_true(arg(a, 6))))?,
         "ODDFPRICE" | "ODDFYIELD" => {
             let op = if name == "ODDFPRICE" { OddCouponOp::Oddfprice } else { OddCouponOp::Oddfyield };
-            fin(f::odd_coupon(op, n(0), n(1), n(2), n(3), n(4), n(5), o(6, 100.0), o(7, 2.0)))?
+            fin(f::odd_coupon(op, n(0), n(1), n(2), n(3), n(4), n(5), o(6, 100.0), o(7, 2.0), o(8, 0.0)))?
         }
         "ODDLPRICE" | "ODDLYIELD" => {
             let op = if name == "ODDLPRICE" { OddCouponOp::Oddlprice } else { OddCouponOp::Oddlyield };
-            fin(f::odd_coupon(op, n(0), n(1), f64::NAN, n(2), n(3), n(4), o(5, 100.0), o(6, 2.0)))?
+            fin(f::odd_coupon(op, n(0), n(1), f64::NAN, n(2), n(3), n(4), o(5, 100.0), o(6, 2.0), o(7, 0.0)))?
         }
         "MAXDRAWDOWN" => fin(f::returns_op(ReturnsOp::Maxdrawdown, &fin_cells(arg(a, 0)), 0.0, 1.0))?,
         "CAGR" => fin(f::returns_op(ReturnsOp::Cagr, &fin_cells(arg(a, 0)), 0.0, o(1, 1.0)))?,
@@ -6590,7 +6729,32 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                 };
                 rate -= y / dy;
             }
-            V::Num(rate)
+            // Newton wandered off: search for a sign change of the value discounted to today (finite however many
+            // periods), then bisect, and never answer a rate that isn't a root.
+            let discounted = |r: f64| {
+                if r.abs() < eps_max {
+                    return pv + pmt * (1.0 + r * ty) * nper + fv;
+                }
+                let back = libm::pow(1.0 + r, -nper);
+                pv + pmt * (1.0 / r + ty) * (1.0 - back) + fv * back
+            };
+            let grid: Vec<f64> = (0..=4000).map(|i| -0.999 + f64::from(i) * (10.999 / 4000.0)).collect();
+            let Some(w) = grid.windows(2).find(|w| {
+                let (a, b) = (discounted(w[0]), discounted(w[1]));
+                a.is_finite() && b.is_finite() && (a == 0.0 || a.signum() != b.signum())
+            }) else {
+                return V::err(sol_error(ErrorCode::Conv, "RATE found no rate that pays off these amounts"));
+            };
+            let (mut lo, mut hi) = (w[0], w[1]);
+            for _ in 0..200 {
+                let mid = 0.5 * (lo + hi);
+                if discounted(lo).signum() == discounted(mid).signum() {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            V::Num(0.5 * (lo + hi))
         }
         "DB" => {
             // [[engineering#Performance]] linearWork: a step per period, so a huge period within a huge life is refused before the loop.
@@ -6602,9 +6766,11 @@ fn fx_finance(name: &str, a: &[V]) -> V {
             if cost < 0.0 || salvage < 0.0 || life < 0.0 || period < 0.0 {
                 return V::Fx(FxError::Num);
             }
+            // The month truncates, as Excel's does: 9.2222 is 9 and 12.7 is 12.
+            let month = month.trunc();
             // Periods run 1 to the life, plus a partial last one when the first year is partial, as Excel's do.
             let last = if month < 12.0 { life + 1.0 } else { life };
-            if !(1.0..=12.0).contains(&month) || month.fract() != 0.0 || period < 1.0 || period > last {
+            if !(1.0..=12.0).contains(&month) || period < 1.0 || period > last {
                 return V::Fx(FxError::Num);
             }
             if salvage >= cost {
@@ -6631,37 +6797,29 @@ fn fx_finance(name: &str, a: &[V]) -> V {
             V::Num(dep)
         }
         "DDB" => {
-            // [[engineering#Performance]] linearWork: a step per period, so a huge period within a huge life is refused before the loop.
-            if to_num(arg(a, 3)) > 1e6 && to_num(arg(a, 3)) <= to_num(arg(a, 2)) {
-                return V::err(sol_error(ErrorCode::Domain, "DDB needs a period of at most 1,000,000"));
-            }
             let vals = [p(0), p(1), p(2), p(3), undef_or(4, 2.0)];
             let Some([cost, salvage, life, period, factor]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
-            if cost < 0.0 || salvage < 0.0 || life < 0.0 || period < 0.0 || factor <= 0.0 || period > life {
+            // A life and a period above 0, as Excel's DDB needs (the closed form below has no answer at period 0).
+            if cost < 0.0 || salvage < 0.0 || !(life > 0.0) || !(period > 0.0) || factor <= 0.0 || period > life {
                 return V::Fx(FxError::Num);
             }
             if salvage >= cost {
                 return V::Num(0.0);
             }
-            if period > 1e6 {
-                return V::err(sol_error(ErrorCode::Domain, "DDB needs a period of at most 1,000,000"));
-            }
-            let (mut total, mut current) = (0.0, 0.0);
-            let mut i = 1.0;
-            while i <= period {
-                current = crate::jsnum::nan_min((cost - total) * (factor / life), cost - salvage - total);
-                total += current;
-                i += 1.0;
-            }
-            V::Num(current)
+            // Excel's closed form, for a fractional period too: what the earlier periods leave, `cost (1 - rate)^(per - 1)`,
+            // depreciates at the rate, capped where the book value would pass the salvage. One step however many periods.
+            // A rate past 1 is the whole value in the first period, as Excel's is.
+            let rate = crate::jsnum::nan_min(factor / life, 1.0);
+            let before = cost * (1.0 - libm::pow(1.0 - rate, period - 1.0));
+            V::Num(crate::jsnum::nan_max(0.0, crate::jsnum::nan_min((cost - before) * rate, cost - salvage - before)))
         }
         "SYD" => {
             let vals = [p(0), p(1), p(2), p(3)];
             let Some([cost, salvage, life, per]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
-            if life == 0.0 || per < 1.0 || per > life {
+            // Excel takes the period as given, a fraction included (SYD(290, 2, 5, 0.1) is 113.28).
+            if life == 0.0 || per <= 0.0 || per > life {
                 return V::Fx(FxError::Num);
             }
-            let per = per.trunc();
             V::Num(((cost - salvage) * (life - per + 1.0) * 2.0) / (life * (life + 1.0)))
         }
         "EFFECT" | "NOMINAL" => {
@@ -6688,7 +6846,8 @@ fn fx_finance(name: &str, a: &[V]) -> V {
         "RRI" => {
             let vals = [p(0), p(1), p(2)];
             let Some([nper, pv, fv]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
-            if nper == 0.0 || pv == 0.0 {
+            // A growth rate over no time, or less than none, means nothing, as Excel refuses it.
+            if nper <= 0.0 || pv == 0.0 {
                 return V::Fx(FxError::Num);
             }
             V::Num(libm::pow(fv / pv, 1.0 / nper) - 1.0)
@@ -6709,9 +6868,9 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                 result += (dollar % 1.0) * libm::pow(10.0, -digits) * fraction;
                 return V::Num(result);
             }
+            // Every digit kept, as Excel's DOLLARDE (12.1234 in twelfths is 13.028333…); Formula.js rounded it.
             result += ((dollar % 1.0) * libm::pow(10.0, digits)) / fraction;
-            let power = libm::pow(10.0, (log(fraction) / std::f64::consts::LN_2).ceil() + 1.0);
-            V::Num(round_half_up(result * power) / power)
+            V::Num(result)
         }
         "ISPMT" => {
             let vals = [p(0), p(1), p(2), p(3)];

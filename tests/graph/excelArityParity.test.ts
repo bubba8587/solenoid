@@ -8,12 +8,6 @@ import { TextAfterBeforeNode } from "../../src/graph/nodes/text";
 // A registration that accepts fewer arguments than Excel's, each with the reason it stays short. The test fails on a new
 // gap and on an entry that no longer applies, so the list only shrinks.
 const KNOWN_SHORT: Record<string, string> = {
-  PRICE: "no day-count basis argument yet",
-  YIELD: "no day-count basis argument yet",
-  ODDFPRICE: "no day-count basis argument yet",
-  ODDFYIELD: "no day-count basis argument yet",
-  ODDLPRICE: "no day-count basis argument yet",
-  ODDLYIELD: "no day-count basis argument yet",
   GROUPBY: "field_headers, total_depth, sort_order, filter_array and field_relationship are not built",
   LINEST: "answers [slope, intercept, R²], not Excel's row; const and stats wait on that shape",
   LOGEST: "answers [m, b] as a list; const and stats wait on the same call as LINEST",
@@ -66,6 +60,18 @@ describe("TEXTSPLIT, TEXTAFTER and TEXTBEFORE take Excel's options", () => {
     expect(ev("TEXTBEFORE(t, \"-\", 4, 0, 1)", { t })).toBe("a-b-C-d");
     expect(ev("TEXTAFTER(t, \"x\", 1, 0, 0, \"none\")", { t })).toBe("none");
     expect(ev("TEXTAFTER(t, \"-\", 0)", { t })).toMatchObject({ code: "#VALUE!" });
+  });
+  it("matches Excel's answers: a fractional instance is its INT, the empty delimiter is found at once", () => {
+    const t = "123 the 456 the 891";
+    expect(ev("TEXTAFTER(t, \"the\", -1.2)", { t })).toBe(" 456 the 891"); // Excel: -1.2 is the second from the end
+    expect(ev("TEXTBEFORE(t, \"the\", -1.6)", { t })).toBe("123 ");
+    expect(ev("TEXTAFTER(\"a-b-c\", \"\")")).toBe("a-b-c");
+    expect(ev("TEXTBEFORE(\"a-b-c\", \"\")")).toBe("");
+  });
+  it("TEXTJOIN keeps a list's blank cell when ignore_empty is FALSE, and takes its delimiters in turn", () => {
+    expect(ev("TEXTJOIN(\",\", FALSE, xs)", { xs: ["Monday", null, "Wednesday", null] })).toBe("Monday,,Wednesday,");
+    expect(ev("TEXTJOIN(\",\", TRUE, xs)", { xs: ["Monday", null, "Wednesday", null] })).toBe("Monday,Wednesday");
+    expect(ev("TEXTJOIN(ds, TRUE, \"a\", \"b\", \"c\")", { ds: ["-", "/"] })).toBe("a-b/c");
   });
   it("the TEXTAFTER / TEXTBEFORE card covers every argument and agrees with the formula ([[D73]] nodeCoversFormula)", () => {
     const t = "a-b-C-d";

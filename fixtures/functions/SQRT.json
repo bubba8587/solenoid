@@ -3,7 +3,7 @@
   {"formula":"SQRT()","env":[],"excel":"","ours":"num:0","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SQRT(4, 5)","env":[],"excel":"","ours":"err:#SYNTAX! \"SQRT takes at most 1 argument\"","expect":"","truth":"","verdict":"gap","cite":""},
   {"formula":"SQRT(1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SQRT(\"4\")","env":[],"excel":"2","ours":"err:#VALUE! \"SQRT needs a number\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SQRT(\"4\")","env":[],"excel":"2","ours":"err:#VALUE! \"SQRT needs a number\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
   {"formula":"SQRT(0)","env":[],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(-1)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"SQRT of a negative number\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A2)","env":["c_A2=num:-1"],"excel":"#NUM!","ours":"err:#DOMAIN! \"SQRT of a negative number\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -11,7 +11,7 @@
   {"formula":"SQRT(c_A4)","env":["c_A4=num:25"],"excel":"5","ours":"num:5","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A5)","env":["c_A5=num:5"],"excel":"2.2360679774997898","ours":"num:2.23606797749979","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A6)","env":["c_A6=num:12.45"],"excel":"3.5284557528754701","ours":"num:3.52845575287547","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SQRT(c_A7)","env":["c_A7=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SQRT(c_A7)","env":["c_A7=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
   {"formula":"SQRT(c_A8)","env":["c_A8=num:0"],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A9)","env":["c_A9=text:\"Hola\""],"excel":"#VALUE!","ours":"err:#VALUE! \"SQRT needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A10)","env":["c_A10=err:#DIV/0!"],"excel":"#DIV/0!","ours":"err:#DIV/0!","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -19,6 +19,6 @@
   {"formula":"SQRT(c_A12)","env":["c_A12=num:99999999"],"excel":"9999.9999499999994","ours":"num:9999.99995","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A13)","env":["c_A13=bool:TRUE"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SQRT(c_A14)","env":["c_A14=bool:FALSE"],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SQRT(c_A15)","env":["c_A15=text:\"25\""],"excel":"5","ours":"err:#VALUE! \"SQRT needs a number\"","expect":"","truth":"excel","verdict":"unexplained","cite":""}
+  {"formula":"SQRT(c_A15)","env":["c_A15=text:\"25\""],"excel":"5","ours":"err:#VALUE! \"SQRT needs a number\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"}
 ]}
 ]

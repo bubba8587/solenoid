@@ -97,7 +97,8 @@ enum Rule {
 
 /// None for a reversed span.
 pub fn date_diff(op: DiffOp, s: f64, e: f64, basis: f64) -> Result<Option<f64>, SolError> {
-    let (mut s, mut e) = (s, e);
+    // Every unit counts calendar days, so a time of day is dropped, as Excel's DATEDIF, DAYS360 and YEARFRAC do.
+    let (mut s, mut e) = (s.floor(), e.floor());
     if op == DiffOp::YearFrac {
         if !((0.0..=4.0).contains(&basis)) {
             return Err(sol_error(ErrorCode::Domain, "Basis must be 0, 1, 2, 3, or 4"));

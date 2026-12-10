@@ -319,6 +319,10 @@ pub(crate) fn parse_date(s: &str) -> DateReading {
         let digits = std::str::from_utf8(&unsigned[..year_len]).unwrap_or("0");
         let y = digits.parse::<i64>().unwrap_or(0) * if sign < 0 { -1 } else { 1 };
         let (m, d) = (num(rest), if rest.len() == 6 { num(&rest[3..]) } else { 1 });
+        // Years run 1 to 9999 ([[C44]] dateSerials): "-2026-01-01" and "10000-01-01" are no dates.
+        if !(1..=9999).contains(&y) {
+            return DateReading::NotADate;
+        }
         let days = crate::date_serial::days_from_civil(y, m.clamp(1, 12), d.max(1));
         // A month past 12 or a day the month doesn't have rolls over: not a date.
         if !(1..=12).contains(&m) || crate::date_serial::civil_from_days(days) != (y, m, d) {

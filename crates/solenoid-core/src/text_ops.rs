@@ -27,6 +27,20 @@ pub fn encode_uri_component(text: &str) -> String {
     out
 }
 
+/// ENCODEURL: every byte but RFC 3986's unreserved letters, digits and `-_.~` percent-encoded, as Excel's is (`!*'()`
+/// too, which `encodeURIComponent` leaves).
+pub fn encode_url(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 /// `decodeURIComponent`; `None` where it throws a URIError.
 pub fn decode_uri_component(text: &str) -> Option<String> {
     let b = text.as_bytes();

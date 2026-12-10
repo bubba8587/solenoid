@@ -166,6 +166,16 @@ fn base_convert(name: &str, number: &V, places: &V) -> Result<V, Thrown> {
                 return Ok(NUM);
             }
             let negative = s.len() == 10 && s.starts_with('1');
+            // A negative number writes all ten digits, but Excel still refuses places outside 1 to 10.
+            if negative && name != "BIN2DEC" && !matches!(places, V::Undef) {
+                let p = num_blank_zero(places).floor();
+                if p.is_nan() {
+                    return Ok(VALUE);
+                }
+                if !(1.0..=10.0).contains(&p) {
+                    return Ok(NUM);
+                }
+            }
             match name {
                 "BIN2DEC" => V::Num(if negative { digits_value(&s[1..], 2) - 512.0 } else { digits_value(&s, 2) }),
                 "BIN2HEX" if negative => V::str(&radix_text(1_099_511_627_264.0 + digits_value(&s[1..], 2), 16)),
@@ -501,6 +511,10 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
                 return Ok(e);
             }
             let (Some(n), Some(r), Some(length)) = (num_of(&n), num_of(&r), num_of(&length)) else { return Ok(VALUE) };
+            // Excel refuses a number or length below 0 before it truncates: BASE(-0.5, 2) is #NUM!, not "0".
+            if n < 0.0 || length < 0.0 {
+                return Ok(NUM);
+            }
             let (n, r, length) = (n.trunc(), r.trunc(), length.trunc());
             if !(0.0..9_007_199_254_740_992.0).contains(&n)
                 || !(2.0..=36.0).contains(&r)
@@ -535,7 +549,8 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
                 let Some(d) = c.to_digit(r as u32) else { return Ok(NUM) };
                 v = v * r + f64::from(d);
             }
-            if v >= 9_007_199_254_740_992.0 {
+            // 2^53 itself is exact (DECIMAL("20000000000000", 16), as Excel answers it); past it digits are lost.
+            if v > 9_007_199_254_740_992.0 {
                 return Ok(NUM);
             }
             V::Num(v)

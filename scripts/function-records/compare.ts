@@ -9,16 +9,19 @@ const EXCEL_ERR_EQUIV: Record<string, string> = {
   "#CONV!": "#NUM!",
   "#OVERFLOW!": "#NUM!",
   "#SYNTAX!": "#VALUE!",
+  "#TYPE!": "#VALUE!",
 };
 
-const LEAF_CITE = /\[\[[A-E]\d+\]\]/;
+const LEAF_CITE = /\[\[(?:[A-E]\d+|[a-z][a-z-]*#[^\]]+)\]\]/;
 
-/** Two finite numbers agree to 15 significant digits (matching Excel display precision). */
+/** Two finite numbers agree to 15 significant digits (matching Excel display precision): they round alike, or they
+ *  differ by less than a unit in the 15th digit, so two answers either side of a rounding boundary still agree. */
 export function sameNum15(a: number, b: number): boolean {
   if (Object.is(a, b)) return true;
   if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
   if (a === 0 && b === 0) return true;
-  return Number(a.toPrecision(15)) === Number(b.toPrecision(15));
+  if (Number(a.toPrecision(15)) === Number(b.toPrecision(15))) return true;
+  return Math.abs(a - b) < 1e-15 * Math.max(Math.abs(a), Math.abs(b));
 }
 
 /** Parse an Excel complex-number text string like "3+4i", "5", "-i", "1.5-2.25j" into real and imaginary parts. */
@@ -53,7 +56,8 @@ function itemMatchesExcel(ours: Item, ex: Excel): boolean {
   if (ex.k === "array") return false;
   switch (ours.k) {
     case "num": return ex.k === "num" && sameNum15(ours.v, Number(ex.raw));
-    case "text": return ex.k === "text" && ours.v === ex.v;
+    // The workbook's text comes back with Windows line breaks: CHAR(10) reads as "\r\n".
+    case "text": return ex.k === "text" && ours.v === ex.v.replace(/\r\n/g, "\n");
     case "bool": return ex.k === "bool" && ours.v === ex.v;
     case "err": return ex.k === "err" && sameErrorCode(ours.code, ex.code);
     case "blank": return ex.k === "blank"; // A Solenoid blank never matches Excel's 0, only Excel's own blank.
@@ -78,7 +82,14 @@ export function compareOursToExcel(oursText: string, excelText: string): boolean
   let ours: Ours, ex: Excel;
   try { ours = parseOurs(oursText); ex = parseExcel(excelText); } catch { return false; }
   switch (ours.k) {
-    case "mixed":
+    case "mixed": {
+      // A table whose cells are of more than one kind prints as a list of its rows; compared row by row, cell by cell.
+      if (ex.k !== "array") return false;
+      const rows = ours.items.map((r) =>
+        r.k === "list" ? r.items : r.k === "table" ? r.rows.flat() : r.k === "mixed" ? (r.items as Item[]) : [r as Item]);
+      const exFlat = ex.rows.length === 1 && rows.every((r) => r.length === 1) ? ex.rows[0].map((x) => [x]) : ex.rows;
+      return exFlat.length === rows.length && rows.every((r, i) => r.length === exFlat[i].length && r.every((it, j) => itemMatchesExcel(it, exFlat[i][j])));
+    }
     case "undef":
     case "unit":
     case "lambda":
@@ -154,7 +165,7 @@ export type Verdict = "same" | "deliberate" | "bug" | "gap" | "unexplained" | ""
 /** Compute a case's verdict from its current fields per function-records.md § Verdicts. */
 export function computeVerdict(c: Case): Verdict {
   if (!c.ours) return c.excel || c.expect ? "gap" : "";
-  if (c.ours.startsWith("list:MIXED:") || c.ours === "undef:") return "unexplained";
+  if (c.ours === "undef:") return "unexplained";
   if (c.truth === "rule" || c.truth === "reference") {
     if (!c.expect) return "gap";
     if (compareOursToOurs(c.ours, c.expect)) return "same";

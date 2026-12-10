@@ -1,7 +1,7 @@
 // [[B11]]
 import { GraphInput, GraphNode, GraphSocket } from "../graphModel";
-import { numIn, numOut, listIn, listOut, dateIn, dateOut, dateListIn, frameOut, BASIS_DOC } from "./shared";
-import { setting } from "../inputRoles";
+import { numIn, numOut, listIn, listOut, dateIn, dateOut, dateListIn, frameOut, logicalIn, BASIS_DOC } from "./shared";
+import { LEFT_OUT, setting } from "../inputRoles";
 import type { FrameValue } from "../frame";
 import { sampleShapeOnCore, type Shape } from "../frameShape";
 import { type SolError } from "../errorValue";
@@ -527,23 +527,29 @@ export const ACCRUED_INTEREST_OP_OPTIONS: { value: AccruedInterestOp; label: str
   { value: "maturity", label: "At maturity" },
 ];
 
-const ACCRUED_INTEREST_KEYS = ["issue", "settle", "rate", "par", "frequency", "basis"] as const;
+const ACCRUED_INTEREST_KEYS = ["issue", "firstinterest", "settle", "rate", "par", "frequency", "basis", "calcmethod"] as const;
+const PERIODIC_ONLY = new Set(["firstinterest", "frequency", "calcmethod"]);
 function accruedInterestKeys(op: AccruedInterestOp): string[] {
-  return ACCRUED_INTEREST_KEYS.filter((k) => k !== "frequency" || op === "periodic");
+  return ACCRUED_INTEREST_KEYS.filter((k) => !PERIODIC_ONLY.has(k) || op === "periodic");
 }
+const ACCRUED_HEIGHT = { periodic: 350, maturity: 245 };
 
 export class AccruedInterestNode extends GraphNode {
   unitAware = true;
-  static inputRoles = { basis: setting(0), frequency: setting(2) };
+  static inputRoles = {
+    basis: setting(0), frequency: setting(2), firstinterest: setting(LEFT_OUT, "a period after issue"), calcmethod: setting(true),
+  };
   static socketDocs: Record<string, string> = {
     frequency: "1 = annual, 2 = semi-annual, 4 = quarterly.",
     basis: BASIS_DOC,
+    firstinterest: "The first coupon date, which sets the coupon schedule. Empty, the first coupon is a period after issue.",
+    calcmethod: "TRUE accrues from issue; FALSE from the first interest date, negative before it. Excel's calc_method.",
   };
   label: string;
   op: AccruedInterestOp;
   cachedResult: number | SolError | null = null;
-  literals: Record<string, number> = { rate: 0.06, par: 1000, frequency: 2, basis: 0 };
-  width = 180; height = 280;
+  literals: Record<string, number> = { rate: 0.06, par: 1000, frequency: 2, basis: 0, calcmethod: 1 };
+  width = 180; height = ACCRUED_HEIGHT.periodic;
 
   constructor(init?: { label?: string; op?: AccruedInterestOp }) {
     super("AccruedInterest");
@@ -551,12 +557,14 @@ export class AccruedInterestNode extends GraphNode {
     this.op = init?.op === "maturity" ? "maturity" : "periodic";
     for (const k of accruedInterestKeys(this.op)) this.addInput(k, this.makeInput(k));
     this.addOutput("result", numOut("Accrued interest"));
-    this.height = this.op === "periodic" ? 280 : 245;
+    this.height = ACCRUED_HEIGHT[this.op];
   }
 
   private makeInput(key: string) {
     switch (key) {
       case "issue":     return dateIn("Issue date");
+      case "firstinterest": return dateIn("First interest date");
+      case "calcmethod": return logicalIn("From issue");
       case "settle":    return dateIn("Settlement date");
       case "rate":      return numIn("Annual coupon rate");
       case "par":       return numIn("Par value");
@@ -574,7 +582,7 @@ export class AccruedInterestNode extends GraphNode {
     const after = accruedInterestKeys(next);
     reshapeInputs(this, after, (k) => this.makeInput(k));
     this.op = next;
-    this.height = next === "periodic" ? 280 : 245;
+    this.height = ACCRUED_HEIGHT[next];
   }
 
   data(inputs: Record<string, unknown[] | undefined>): { result: unknown } {
@@ -708,23 +716,25 @@ const BOND_PRICING_INPUTS: Record<string, () => GraphInput<GraphSocket>> = {
   pr:           () => numIn("Price"),
   redemption:   () => numIn("Redemption"),
   frequency:    () => numIn("Frequency"),
+  basis:        () => numIn("Basis"),
 };
 
 function bondPricingKeys(op: BondPricingOp): string[] {
-  return ["settle", "maturity", ...BOND_PRICING_META[op].keys];
+  return ["settle", "maturity", ...BOND_PRICING_META[op].keys, "basis"];
 }
 
 export class BondPricingNode extends GraphNode {
-  static inputRoles = { frequency: setting(2) };
+  static inputRoles = { frequency: setting(2), basis: setting(0) };
   static socketDocs: Record<string, string> = {
     issue: "Left unwired, the issue date falls back to the settlement date.",
     frequency: "1 = annual, 2 = semi-annual, 4 = quarterly.",
+    basis: BASIS_DOC,
     redemption: "Face value redeemed at maturity. Defaults to 100, the par value.",
   };
   label: string;
   op: BondPricingOp;
   cachedResult: number | SolError | null = null;
-  literals: Record<string, number> = { rate: 0.065, yld: 0.07, pr: 97.5, redemption: 100, frequency: 2 };
+  literals: Record<string, number> = { rate: 0.065, yld: 0.07, pr: 97.5, redemption: 100, frequency: 2, basis: 0 };
   width = 180; height = 280;
 
   constructor(init?: { label?: string; op?: BondPricingOp }) {

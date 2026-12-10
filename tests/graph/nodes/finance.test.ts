@@ -59,6 +59,25 @@ describe("Payment Breakdown (IPMT / PPMT / CUMIPMT / CUMPRINC)", () => {
 
 
 
+  it("IPMT / PPMT for a period outside 1 to nper are #DOMAIN!, card and formula alike (Excel: #NUM!)", async () => {
+    const { compileEvaluator } = await import("../../../src/graph/excelFormula");
+    for (const op of ["ipmt", "ppmt"] as const) {
+      for (const per of [-3, 0, 0.5, 37]) {
+        const node = new PaymentBreakdownNode({ op }).data({ rate: [0.1], per: [per], nper: [36], pv: [8000] }).result;
+        const formula = compileEvaluator(`${op.toUpperCase()}(0.1, ${per}, 36, 8000)`)!({});
+        expect((node as { code?: string }).code, `${op} ${per}`).toBe("#DOMAIN!");
+        expect(formula).toEqual(node);
+      }
+    }
+  });
+
+  it("XNPV and XIRR refuse cash flows and dates of different lengths, as Excel does", async () => {
+    const { compileEvaluator } = await import("../../../src/graph/excelFormula");
+    const env = { v: [-20, 5, 5, 5, 5], d: [44958, 44986, 45017, 45078, 45108, 45139].map(solDate) };
+    expect((compileEvaluator("XNPV(0.1, v, d)")!(env) as { code?: string }).code).toBe("#DOMAIN!");
+    expect((compileEvaluator("XIRR(v, d)")!(env) as { code?: string }).code).toBe("#DOMAIN!");
+  });
+
   it("CUMIPMT / CUMPRINC outside Excel's domain are #DOMAIN!, as the formula answers", async () => {
     const { compileEvaluator } = await import("../../../src/graph/excelFormula");
     const bad = [

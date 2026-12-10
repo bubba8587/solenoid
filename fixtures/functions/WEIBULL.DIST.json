@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"WEIBULL.DIST(105, 20, 100, TRUE)","env":[],"excel":"0.92958139006927698","ours":"num:0.9295813900692769","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"WEIBULL.DIST(105, 20, 100, FALSE)","env":[],"excel":"3.5588864024503564E-2","ours":"num:0.03558886402450434","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"WEIBULL.DIST(105, 20, 100, FALSE)","env":[],"excel":"3.5588864024503564E-2","ours":"num:0.03558886402450434","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"WEIBULL.DIST(c_A2,c_B2,c_C2,c_D2)","env":["c_A2=num:0.8","c_B2=num:1","c_C2=num:9","c_D2=bool:TRUE"],"excel":"8.5052771269968991E-2","ours":"num:0.08505277126996902","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"WEIBULL.DIST(c_A3,c_B3,c_C3,c_D3)","env":["c_A3=num:0.4","c_B3=num:1","c_C3=num:9","c_D3=bool:FALSE"],"excel":"0.10628097101144768","ours":"num:0.10628097101144769","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}

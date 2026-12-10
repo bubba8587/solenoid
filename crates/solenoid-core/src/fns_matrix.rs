@@ -1083,6 +1083,10 @@ fn regression_pair(ys: &V, xs: &V) -> Result<(Vec<V>, Vec<V>), V> {
     }
     no_text(&ys_list, "Known Ys")?;
     no_text(&xs_list, "Known Xs")?;
+    // Each y pairs with its x: lists of different lengths would quietly drop points, as Excel refuses them.
+    if xs_list.len() != ys_list.len() {
+        return Err(err(ErrorCode::Shape, "Known Ys and Known Xs must be the same length"));
+    }
     let (mut ox, mut oy) = (Vec::new(), Vec::new());
     for (a, b) in xs_list.iter().zip(&ys_list) {
         if matches!(a, V::Null) || matches!(b, V::Null) {
@@ -1113,11 +1117,11 @@ fn slope_through_origin(xs: &[V], ys: &[f64]) -> Option<f64> {
     (!xs.is_empty() && sxx > 0.0).then(|| sxy / sxx)
 }
 
-/// True or 1; text is never TRUE ([[C10]] socketLattice).
+/// TRUE or any number but 0, as Excel reads a logical; text is never TRUE ([[C10]] socketLattice).
 fn is_true(v: &V) -> bool {
     match v {
         V::Bool(b) => *b,
-        V::Num(n) => *n == 1.0,
+        V::Num(n) => *n != 0.0 && !n.is_nan(),
         _ => false,
     }
 }
@@ -1356,6 +1360,10 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
             let Some(ma) = tri!(num_matrix(arg(a, 0))) else { return Ok(V::Null) };
             let Some(mb) = tri!(num_matrix(arg(a, 1))) else { return Ok(V::Null) };
             match mat_mul(&ma, &mb) {
+                // A product past the largest number is #OVERFLOW!, never a blank cell.
+                Some(p) if p.iter().flatten().any(|x| !x.is_finite()) => {
+                    err(ErrorCode::Overflow, "MMULT's product is too large to represent")
+                }
                 Some(p) => num_mat_v(p),
                 None => err(ErrorCode::Shape, "A's column count must equal B's row count"),
             }
@@ -1565,7 +1573,10 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
                     pad_with.clone()
                 }
             };
-            mat_v(wrap_cells(&to_list(l), width, rows, &pad))
+            // A wrap longer than the list is the list's length: WRAPCOLS(FALSE, 2) is FALSE, as Excel's is, never padded.
+            let items = to_list(l);
+            let width = width.min(items.len().max(1));
+            mat_v(wrap_cells(&items, width, rows, &pad))
         }
         "TOCOL" => match tri!(flatten_args("TOCOL", arg(a, 0), arg(a, 1), arg(a, 2))) {
             Some(cells) => list(cells.into_iter().map(|x| list(vec![x])).collect()),

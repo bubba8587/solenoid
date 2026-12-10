@@ -1,6 +1,6 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"XOR(TRUE, \"a\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"XOR(TRUE, \"a\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
   {"formula":"XOR(TRUE, 3)","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(TRUE, TRUE)","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(-1)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -38,8 +38,8 @@
   {"formula":"XOR(FALSE, 1)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(1, FALSE)","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(\"\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"XOR can't use one of its arguments\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"XOR(\"TRUE\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"XOR(\"FALSE\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"XOR(\"TRUE\")","env":[],"excel":"TRUE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
+  {"formula":"XOR(\"FALSE\")","env":[],"excel":"FALSE","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
   {"formula":"XOR(\"0\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(\"1\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"XOR needs logicals or numbers, not text; Cast it to a logical first\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"XOR(\"\", \"\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"XOR can't use one of its arguments\"","expect":"","truth":"excel","verdict":"same","cite":""},

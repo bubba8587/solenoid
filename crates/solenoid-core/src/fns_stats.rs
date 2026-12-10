@@ -1,5 +1,5 @@
 // [[C130]] rustCore, [[D99]] rustIsSpec
-//! Formula.js's dotless and legacy statistics names, rounding aliases, ACCRINT, BESSEL and the extra hypothesis
+//! Formula.js's dotless and legacy statistics names, rounding aliases, BESSEL and the extra hypothesis
 //! tests; a legacy name is blocked (`LEGACY_ALIASES`) and answers `#NAME?` naming its modern replacement.
 
 #![allow(clippy::excessive_precision)]
@@ -8,7 +8,7 @@ use crate::date_serial::civil;
 use crate::dists::{chi_sq_cdf, f_cdf, std_norm_cdf};
 use crate::error_value::{sol_error, ErrorCode, FxError};
 use crate::excel_functions::{
-    average_ranks, holds_text, mean_of, num_blank_zero, nums_of, parse_number, ssd, sum, to_num, Thrown, V,
+    average_ranks, mean_of, num_blank_zero, nums_of, parse_number, ssd, sum, to_num, Thrown, V,
 };
 use crate::jsnum::{nan_max, nan_min, number_to_string, round_half_up};
 use libm::{cos, exp, log, sin};
@@ -197,7 +197,6 @@ pub const NAMES: &[&str] = &[
     "WILCOXON",
     "KSTEST",
     "CONFIDENCE.T",
-    "ACCRINT",
     "DISC",
     "PRICEDISC",
 ];
@@ -325,101 +324,7 @@ fn answer(name: &str, a: &[V]) -> V {
             }
             _ => V::Fx(FxError::Value),
         },
-        "ACCRINT" => accrint(a),
         _ => V::err(sol_error(ErrorCode::Name, format!("Unknown function {name}"))),
-    }
-}
-
-/// JS truthiness of a value.
-fn truthy_value(v: &V) -> bool {
-    match v {
-        V::Undef | V::Null => false,
-        V::Num(n) => truthy(*n),
-        V::Str(s) => !s.is_empty(),
-        V::Bool(b) => *b,
-        _ => true,
-    }
-}
-
-/// Formula.js ACCRINT: `par * rate * YEARFRAC(issue, settlement, basis)`, its dates read as serials as every other
-/// date argument is (Formula.js's `new Date(serial)` read them as milliseconds).
-fn accrint(a: &[V]) -> V {
-    if [5, 6].iter().any(|&i| holds_text(arg(a, i))) {
-        return V::Fx(FxError::Value);
-    }
-    let (Some(_), Some(basis)) = (valid_frequency(arg(a, 5)), valid_basis(arg(a, 6))) else {
-        return V::Fx(FxError::Num);
-    };
-    let mut dates = [0.0; 3];
-    for (i, d) in dates.iter_mut().enumerate() {
-        match parse_date(arg(a, i)) {
-            FxDate::Date(t) => *d = t,
-            FxDate::Err(e) => return V::Fx(e),
-        }
-    }
-    let [issue, _first, settlement] = dates;
-    let (rate, par) = (number(arg(a, 3)), number(arg(a, 4)));
-    if rate <= 0.0 || par <= 0.0 || settlement <= issue {
-        return V::Fx(FxError::Num);
-    }
-    let par = if truthy_value(arg(a, 4)) { par } else { 0.0 };
-    V::Num(par * rate * fx_yearfrac(issue, settlement, basis))
-}
-
-/// Whether `year` has a 29 February.
-fn fx_is_leap(year: f64) -> bool {
-    civil::get_month(civil::new_date(year, 1.0, 29.0, 0.0, 0.0, 0.0, 0.0)) == 1.0
-}
-
-fn fx_days_between(s: f64, e: f64) -> f64 {
-    ((e - s) / 1000.0 / 60.0 / 60.0 / 24.0).ceil()
-}
-
-/// Formula.js YEARFRAC on two valid Dates.
-fn fx_yearfrac(s: f64, e: f64, basis: f64) -> f64 {
-    let (Some(a), Some(b)) = (civil::fields(s), civil::fields(e)) else { return f64::NAN };
-    let (mut sd, sm, sy) = (a.date, a.month + 1.0, a.year);
-    let (mut ed, em, ey) = (b.date, b.month + 1.0, b.year);
-    let thirty = |sd: f64, ed: f64| (ed + em * 30.0 + ey * 360.0 - (sd + sm * 30.0 + sy * 360.0)) / 360.0;
-    match basis as u8 {
-        0 => {
-            if sd == 31.0 && ed == 31.0 {
-                sd = 30.0;
-                ed = 30.0;
-            } else if sd == 31.0 {
-                sd = 30.0;
-            } else if sd == 30.0 && ed == 31.0 {
-                ed = 30.0;
-            }
-            thirty(sd, ed)
-        }
-        1 => {
-            let feb29_between = |d1: f64, d2: f64| {
-                let y1 = civil::get_full_year(d1);
-                let mar1 = civil::new_date(y1, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0);
-                if fx_is_leap(y1) && d1 < mar1 && d2 >= mar1 {
-                    return true;
-                }
-                let y2 = civil::get_full_year(d2);
-                let mar2 = civil::new_date(y2, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0);
-                fx_is_leap(y2) && d2 >= mar2 && d1 < mar2
-            };
-            if sy == ey || (sy + 1.0 == ey && (sm > em || (sm == em && sd >= ed))) {
-                let leap = (sy == ey && fx_is_leap(sy)) || feb29_between(s, e) || (em == 1.0 && ed == 29.0);
-                return fx_days_between(s, e) / if leap { 366.0 } else { 365.0 };
-            }
-            let years = ey - sy + 1.0;
-            let days = (civil::new_date(ey + 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0)
-                - civil::new_date(sy, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0))
-                / 1000.0
-                / 60.0
-                / 60.0
-                / 24.0;
-            fx_days_between(s, e) / (days / years)
-        }
-        2 => fx_days_between(s, e) / 360.0,
-        3 => fx_days_between(s, e) / 365.0,
-        _ => thirty(sd, ed),
     }
 }
 
@@ -635,15 +540,17 @@ const I1_B: [f64; 9] = [
     -0.420059e-2,
 ];
 
+// The polynomials hold for |x| below 3.75; bessel.js tested x itself, so every negative x took the small-x series
+// (BESSELI(-10, 0) was 2544.7, where I0 is even and Excel's is 2815.7).
 fn besseli0(x: f64) -> f64 {
-    if x <= 3.75 {
+    if x.abs() <= 3.75 {
         return horner(&I0_A, x * x / (3.75 * 3.75));
     }
     exp(x.abs()) / x.abs().sqrt() * horner(&I0_B, 3.75 / x.abs())
 }
 
 fn besseli1(x: f64) -> f64 {
-    if x < 3.75 {
+    if x.abs() < 3.75 {
         return x * horner(&I1_A, x * x / (3.75 * 3.75));
     }
     (if x < 0.0 { -1.0 } else { 1.0 }) * exp(x.abs()) / x.abs().sqrt() * horner(&I1_B, 3.75 / x.abs())
@@ -898,23 +805,6 @@ pub(crate) fn parse_date(v: &V) -> FxDate {
         return FxDate::Date(serial_to_date(d));
     }
     FxDate::Err(FxError::Value)
-}
-
-/// The parsed number when it is one of `allowed`.
-fn one_of(v: &V, allowed: &[f64]) -> Option<f64> {
-    match parse_number(v) {
-        V::Num(n) if allowed.contains(&n) => Some(n),
-        _ => None,
-    }
-}
-
-fn valid_frequency(v: &V) -> Option<f64> {
-    one_of(v, &[1.0, 2.0, 4.0])
-}
-
-/// A day-count basis, 0 to 4. Text is never one: the callers answer it #VALUE! ([[C10]] socketLattice).
-fn valid_basis(v: &V) -> Option<f64> {
-    one_of(v, &[0.0, 1.0, 2.0, 3.0, 4.0])
 }
 
 /// A date argument that reads as no date.

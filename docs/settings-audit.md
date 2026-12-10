@@ -49,7 +49,7 @@ argument; a value is the typed blank it reads as.
 
 | Function | Blank reads as |
 |---|---|
-| ACCRINT | `frequency` → #SYNTAX!; `basis` → omitted |
+| ACCRINT | `first_interest` → omitted; `frequency` → #SYNTAX!; `basis` → omitted; `calc_method` → omitted |
 | ACCRINTM | `basis` → omitted |
 | BASE | `radix` → #SYNTAX!; `min_length` → omitted |
 | BESSELI | `n` → 0 |
@@ -142,10 +142,10 @@ argument; a value is the typed blank it reads as.
 | NTHELEMENT | `n` → #SYNTAX! |
 | OCT2BIN | `places` → omitted |
 | OCT2HEX | `places` → omitted |
-| ODDFPRICE | `frequency` → omitted |
-| ODDFYIELD | `frequency` → omitted |
-| ODDLPRICE | `frequency` → omitted |
-| ODDLYIELD | `frequency` → omitted |
+| ODDFPRICE | `frequency` → omitted; `basis` → omitted |
+| ODDFYIELD | `frequency` → omitted; `basis` → omitted |
+| ODDLPRICE | `frequency` → omitted; `basis` → omitted |
+| ODDLYIELD | `frequency` → omitted; `basis` → omitted |
 | PADLEFT | `length` → #SYNTAX! |
 | PADRIGHT | `length` → #SYNTAX! |
 | PADTEXT | `width` → #SYNTAX!; `side` → omitted; `fill` → omitted |
@@ -161,7 +161,7 @@ argument; a value is the typed blank it reads as.
 | POISSON.DIST | `cumulative` → false |
 | POLYFIT | `degree` → #SYNTAX! |
 | PPMT | `type` → omitted |
-| PRICE | `frequency` → omitted |
+| PRICE | `frequency` → omitted; `basis` → omitted |
 | PRICEDISC | `basis` → omitted |
 | PRICEMAT | `basis` → omitted |
 | PV | `type` → omitted |
@@ -234,7 +234,7 @@ argument; a value is the typed blank it reads as.
 | XLOOKUP | `match_mode` → 0; `search_mode` → 0 |
 | XMATCH | `match_mode` → 0; `search_mode` → 0 |
 | YEARFRAC | `basis` → omitted |
-| YIELD | `frequency` → omitted |
+| YIELD | `frequency` → omitted; `basis` → omitted |
 | YIELDDISC | `basis` → omitted |
 | YIELDMAT | `basis` → omitted |
 

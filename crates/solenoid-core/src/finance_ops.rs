@@ -131,26 +131,31 @@ fn use30(basis: f64) -> bool {
     basis == 0.0 || basis == 4.0
 }
 
+/// Days from `a` to `b` under a basis: 30/360 US on basis 0, 30E/360 (European) on basis 4, actual days otherwise.
 fn day_count(basis: f64, a: Date, b: Date) -> f64 {
-    if use30(basis) {
+    if basis == 4.0 {
+        days360_eu(a, b)
+    } else if use30(basis) {
         days30_360(a, b)
     } else {
         actual_days(a, b)
     }
 }
 
-/// `{ e, dsc, dsbs }`.
+/// `{ e, dsc, dsbs }`: the period's length is its actual days only on basis 1, as Excel's COUPDAYS; on 30/360 the
+/// days to the next coupon count the whole period both ends adjusted, less the days already run.
 pub fn coup_period_days(prev: Date, next: Date, settle: Date, freq: f64, basis: f64) -> (f64, f64, f64) {
+    let e = match basis as u8 {
+        1 => actual_days(prev, next),
+        3 => 365.0 / freq,
+        _ => 360.0 / freq,
+    };
     if use30(basis) {
-        let e = 360.0 / freq;
-        let dsbs = days30_360(prev, settle);
-        return (e, e - dsbs, dsbs);
+        let dsbs = day_count(basis, prev, settle);
+        let whole = if basis == 0.0 { days360_us(prev, next, true) } else { e };
+        return (e, whole - dsbs, dsbs);
     }
-    (
-        if basis == 3.0 { 365.0 / freq } else { actual_days(prev, next) },
-        actual_days(settle, next),
-        actual_days(prev, settle),
-    )
+    (e, actual_days(settle, next), actual_days(prev, settle))
 }
 
 fn valid_freq(f: f64) -> bool {
@@ -208,11 +213,33 @@ pub fn bond_coupon_count(next: Date, maturity: Date, freq: f64) -> f64 {
     n
 }
 
-pub fn bond_price(settle: Date, maturity: Date, coupon_rate: f64, yld: f64, redemption: f64, freq: f64) -> f64 {
+/// The days a basis counts from `a` to `b` for a bond's accrual: 30/360 (US) on 0, 30E/360 on 4, actual otherwise.
+fn bond_days(basis: f64, a: Date, b: Date) -> f64 {
+    match basis as u8 {
+        0 => days360_us(a, b, false),
+        4 => days360_eu(a, b),
+        _ => actual_days(a, b),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn bond_price(
+    settle: Date,
+    maturity: Date,
+    coupon_rate: f64,
+    yld: f64,
+    redemption: f64,
+    freq: f64,
+    basis: f64,
+) -> f64 {
     let (prev, next) = coup_dates(settle, maturity, freq);
-    let e = days30_360(prev, next);
-    let dsc = days30_360(settle, next);
-    let a = e - dsc;
+    let e = match basis as u8 {
+        1 => actual_days(prev, next),
+        3 => 365.0 / freq,
+        _ => 360.0 / freq,
+    };
+    let a = bond_days(basis, prev, settle);
+    let dsc = e - a;
     let n = bond_coupon_count(next, maturity, freq);
     let c = coupon_rate / freq * 100.0;
     let y = yld / freq;
@@ -228,86 +255,194 @@ pub fn bond_price(settle: Date, maturity: Date, coupon_rate: f64, yld: f64, rede
     dirty - c * a / e
 }
 
-pub fn bond_yield(settle: Date, maturity: Date, coupon_rate: f64, pr: f64, redemption: f64, freq: f64) -> f64 {
-    solve_yield(|y| bond_price(settle, maturity, coupon_rate, y, redemption, freq), pr, coupon_rate)
+#[allow(clippy::too_many_arguments)]
+pub fn bond_yield(
+    settle: Date,
+    maturity: Date,
+    coupon_rate: f64,
+    pr: f64,
+    redemption: f64,
+    freq: f64,
+    basis: f64,
+) -> f64 {
+    solve_yield(|y| bond_price(settle, maturity, coupon_rate, y, redemption, freq, basis), pr, coupon_rate)
 }
 
-/// The quasi-coupon periods back from the first coupon to issue, earliest first.
-fn oddf_periods(issue: Date, first_coupon: Date, step: f64) -> Vec<(Date, Date)> {
-    let mut periods = Vec::new();
-    let mut j = 0.0;
-    let mut d0 = first_coupon;
-    while d0 > issue {
-        let prev = coupon_date(first_coupon, -(j + 1.0) * step);
-        periods.push((prev, d0));
-        d0 = prev;
-        j += 1.0;
+// The odd-coupon prices walk Excel's coupon schedule a period at a time, each step from the last (so a 30th steps to
+// 28 February and stays on the 28th), and count days by basis. Ported from ExcelFinancialFunctions (Apache 2.0,
+// fsprojects/ExcelFinancialFunctions `oddbonds.fs`, `daycountbasis.fs`), every case checked against Excel's answers
+// in fixtures/functions/ODD*.json.
+
+/// `d` moved by `months`, on its month's last day when `month_end`.
+fn step_month(d: Date, months: f64, month_end: bool) -> Date {
+    to_month_end(coup_add_months(d, months), month_end)
+}
+
+/// The coupons around `settle` stepping back from `maturity`: (previous, next).
+fn walked_coupons(settle: Date, maturity: Date, freq: f64) -> (Date, Date) {
+    let (step, month_end) = (12.0 / freq, is_month_end(maturity));
+    let (mut front, mut trail) = (maturity, settle);
+    while front > settle {
+        trail = front;
+        front = step_month(front, -step, month_end);
     }
-    periods.reverse();
-    periods
+    (front, trail)
 }
 
-/// Err is the TypeError `periods.find(...)![1]` throws when no quasi-period ends after settlement.
+/// Excel's COUPNUM on the walked schedule: the months from the previous coupon to maturity, in periods.
+fn walked_coupon_count(settle: Date, maturity: Date, freq: f64) -> f64 {
+    let (prev, _) = walked_coupons(settle, maturity, freq);
+    let ((py, pm, _), (my, mm, _)) = (ymd(prev), ymd(maturity));
+    ((my - py) * 12.0 + (mm - pm)) * freq / 12.0
+}
+
+fn walked_period_days(settle: Date, maturity: Date, freq: f64, basis: f64) -> f64 {
+    match basis as u8 {
+        1 => {
+            let (prev, next) = walked_coupons(settle, maturity, freq);
+            actual_days(prev, next)
+        }
+        3 => 365.0 / freq,
+        _ => 360.0 / freq,
+    }
+}
+
+fn days_not_negative(basis: f64, a: Date, b: Date) -> f64 {
+    nan_max(0.0, bond_days(basis, a, b))
+}
+
+/// 30/360 on basis 0 counts an odd last period with both ends adjusted.
+fn period_days_not_negative(basis: f64, a: Date, b: Date) -> f64 {
+    if basis == 0.0 {
+        nan_max(0.0, days360_us(a, b, true))
+    } else {
+        days_not_negative(basis, a, b)
+    }
+}
+
+/// The whole quasi-coupon periods from `settle` to `first_coupon` (ODDFPRICE's Nq).
+fn quasi_coupons_to(first_coupon: Date, settle: Date, step: f64) -> f64 {
+    let (fy, fm, fd) = ymd(first_coupon);
+    let days_in = utc_date(utc(fy, fm + 1.0, 0.0));
+    let month_end = if !is_month_end(first_coupon) && fm != 1.0 && fd > 28.0 && fd < days_in {
+        is_month_end(settle)
+    } else {
+        is_month_end(first_coupon)
+    };
+    let start = to_month_end(settle, month_end);
+    let mut count = if settle < start { 1.0 } else { 0.0 };
+    let mut front = step_month(start, step, month_end);
+    while front < first_coupon {
+        front = step_month(front, step, month_end);
+        count += 1.0;
+    }
+    count
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn oddf_price(
     settle: Date,
     maturity: Date,
     issue: Date,
     first_coupon: Date,
-    coupon_rate: f64,
+    rate: f64,
     yld: f64,
     redemption: f64,
     freq: f64,
-) -> Result<f64, String> {
+    basis: f64,
+) -> f64 {
     let step = 12.0 / freq;
-    let e = 360.0 / freq;
-    let periods = oddf_periods(issue, first_coupon, step);
-    let mut sum_dc = 0.0;
-    let mut sum_a = 0.0;
-    for &(qs, qe) in &periods {
-        let start = if qs < issue { issue } else { qs };
-        sum_dc += days30_360(start, qe) / e;
-        let end = if settle < qe { settle } else { qe };
-        if end > start {
-            sum_a += days30_360(start, end) / e;
+    let e = walked_period_days(settle, first_coupon, freq, basis);
+    let coupon = 100.0 * rate / freq;
+    let x = yld / freq + 1.0;
+    let dfc = days_not_negative(basis, issue, first_coupon);
+    if dfc < e {
+        let n = walked_coupon_count(settle, maturity, freq);
+        let dsc = days_not_negative(basis, settle, first_coupon);
+        let a = days_not_negative(basis, issue, settle);
+        let y = dsc / e;
+        let mut price = redemption / libm::pow(x, n - 1.0 + y) + coupon * dfc / e / libm::pow(x, y);
+        let mut k = 2.0;
+        while k <= n {
+            price += coupon / libm::pow(x, k - 1.0 + y);
+            k += 1.0;
         }
+        return price - a / e * coupon;
     }
-    let Some(&(_, next_qc)) = periods.iter().find(|&&(_, qe)| qe > settle) else {
-        return Err("The settlement date falls after every coupon period".into());
+    let nc = walked_coupon_count(issue, first_coupon, freq);
+    let (mut late, mut dcnl, mut anl) = (first_coupon, 0.0, 0.0);
+    let mut index = nc.trunc();
+    while index >= 1.0 {
+        let early = coup_add_months(late, -step);
+        let nl = if basis == 1.0 { days_not_negative(basis, early, late) } else { e };
+        let dci = if index > 1.0 { nl } else { days_not_negative(basis, issue, late) };
+        let a = days_not_negative(basis, nan_max(issue, early), nan_min(settle, late));
+        late = early;
+        dcnl += dci / nl;
+        anl += a / nl;
+        index -= 1.0;
+    }
+    let dsc = if basis == 2.0 || basis == 3.0 {
+        days_not_negative(basis, settle, walked_coupons(settle, first_coupon, freq).1)
+    } else {
+        e - bond_days(basis, walked_coupons(settle, first_coupon, freq).0, settle)
     };
-    let dsc = days30_360(settle, next_qc);
-    let nq = periods.iter().filter(|&&(qs, _)| qs >= next_qc).count() as f64;
-    let n = bond_coupon_count(coup_add_months(first_coupon, step), maturity, freq);
-    let y = yld / freq;
-    let c = coupon_rate / freq * 100.0;
-    let mut price = redemption / libm::pow(1.0 + y, n + nq + dsc / e);
-    price += c * sum_dc / libm::pow(1.0 + y, nq + dsc / e);
+    let nq = quasi_coupons_to(first_coupon, settle, step);
+    let n = walked_coupon_count(first_coupon, maturity, freq);
+    let y = dsc / e;
+    let mut price = redemption / libm::pow(x, y + nq + n) + coupon * dcnl / libm::pow(x, nq + y);
     let mut k = 1.0;
     while k <= n {
-        price += c / libm::pow(1.0 + y, k + nq + dsc / e);
+        price += coupon / libm::pow(x, k + nq + y);
         k += 1.0;
     }
-    price -= c * sum_a;
-    Ok(price)
+    price - coupon * anl
 }
 
-pub fn oddl_price(
+/// ODDLPRICE with `price` (`v` the yield), ODDLYIELD without (`v` the price): the odd last period summed over its
+/// quasi-coupon periods.
+#[allow(clippy::too_many_arguments)]
+pub fn oddl_value(
+    price: bool,
     settle: Date,
     maturity: Date,
     last_interest: Date,
-    coupon_rate: f64,
-    yld: f64,
+    rate: f64,
+    v: f64,
     redemption: f64,
     freq: f64,
+    basis: f64,
 ) -> f64 {
-    let e = 360.0 / freq;
-    let odd_days = days30_360(last_interest, maturity);
-    let nc = odd_days / e;
-    let final_cf = redemption + coupon_rate / freq * 100.0 * nc;
-    let dsc = days30_360(settle, maturity);
-    let a = days30_360(last_interest, settle);
-    let price = final_cf / (1.0 + (dsc / e) * (yld / freq));
-    price - coupon_rate / freq * 100.0 * a / e
+    let step = 12.0 / freq;
+    let nc = walked_coupon_count(last_interest, maturity, freq);
+    let (mut early, mut dcnl, mut anl, mut dscnl) = (last_interest, 0.0, 0.0, 0.0);
+    let mut index = 1.0;
+    while index <= nc {
+        let late = coup_add_months(early, step);
+        let nl = period_days_not_negative(basis, early, late);
+        let dci = if index < nc.trunc() { nl } else { period_days_not_negative(basis, early, maturity) };
+        let a = if late < settle {
+            dci
+        } else if early < settle {
+            days_not_negative(basis, early, settle)
+        } else {
+            0.0
+        };
+        let dsc = days_not_negative(basis, nan_max(settle, early), nan_min(maturity, late));
+        early = late;
+        dcnl += dci / nl;
+        anl += a / nl;
+        dscnl += dsc / nl;
+        index += 1.0;
+    }
+    let x = 100.0 * rate / freq;
+    let whole = dcnl * x + redemption;
+    if price {
+        whole / (dscnl * v / freq + 1.0) - anl * x
+    } else {
+        let paid = anl * x + v;
+        (whole - paid) / paid * (freq / dscnl)
+    }
 }
 
 /// With `no_switch` the depreciation stays declining-balance to the end, as Excel's VDB no_switch; otherwise it
@@ -434,25 +569,121 @@ fn accrual_error(
     None
 }
 
-pub fn accrint(issue_serial: f64, settle_serial: f64, rate: f64, par: f64, frequency: f64, basis: f64) -> Fin {
-    if !issue_serial.is_finite() || !settle_serial.is_finite() {
+/// The last day of `d`'s month when `month_end`, else `d` itself.
+fn to_month_end(d: Date, month_end: bool) -> Date {
+    if !month_end {
+        return d;
+    }
+    let (y, m, _) = ymd(d);
+    utc(y, m + 1.0, 0.0)
+}
+
+fn last_of_feb(d: Date) -> bool {
+    utc_month(d) == 1.0 && is_month_end(d)
+}
+
+/// 30/360 days between two dates, the US (NASD) rule; `both` also moves an end date on the last of February, as
+/// Excel does for a whole coupon period.
+fn days360_us(a: Date, b: Date, both: bool) -> f64 {
+    let ((y1, m1, mut d1), (y2, m2, mut d2)) = (ymd(a), ymd(b));
+    if last_of_feb(b) && (last_of_feb(a) || both) {
+        d2 = 30.0;
+    }
+    if d2 == 31.0 && (d1 >= 30.0 || both) {
+        d2 = 30.0;
+    }
+    if d1 == 31.0 || last_of_feb(a) {
+        d1 = 30.0;
+    }
+    (y2 - y1) * 360.0 + (m2 - m1) * 30.0 + (d2 - d1)
+}
+
+/// 30E/360 days between two dates (basis 4).
+fn days360_eu(a: Date, b: Date) -> f64 {
+    let ((y1, m1, d1), (y2, m2, d2)) = (ymd(a), ymd(b));
+    (y2 - y1) * 360.0 + (m2 - m1) * 30.0 + (nan_min(d2, 30.0) - nan_min(d1, 30.0))
+}
+
+/// The days a basis counts from `a` to `b`: actual days on bases 1 to 3, 30/360 on 0 and 4.
+fn accrual_days(basis: f64, a: Date, b: Date) -> f64 {
+    match basis as u8 {
+        0 => days360_us(a, b, false),
+        4 => days360_eu(a, b),
+        _ => actual_days(a, b),
+    }
+}
+
+/// ACCRINT, Excel's algorithm: interest accrues coupon period by coupon period on the schedule `first_interest`
+/// anchors, each period's share its days over its length. From issue (`from_issue`, Excel's `calc_method` TRUE) a
+/// settlement past the first coupon counts every whole period since issue; otherwise it accrues from the first coupon,
+/// negative before it. The period walk and the day counts follow ExcelFinancialFunctions (Apache 2.0,
+/// fsprojects/ExcelFinancialFunctions `bonds.fs`), corrected where Excel's answers disagree: past the first coupon the
+/// last part period is over the first period's length. With no first coupon (the card), coupons fall a period apart
+/// from issue.
+#[allow(clippy::too_many_arguments)]
+pub fn accrint(
+    issue_serial: f64,
+    first_serial: Option<f64>,
+    settle_serial: f64,
+    rate: f64,
+    par: f64,
+    frequency: f64,
+    basis: f64,
+    from_issue: bool,
+) -> Fin {
+    if !issue_serial.is_finite() || first_serial.is_some_and(|f| !f.is_finite()) || !settle_serial.is_finite() {
         return Fin::Null;
     }
-    let freq = round_half_up(frequency);
-    let b = round_half_up(basis);
+    let freq = frequency.trunc();
+    let b = basis.trunc();
     if let Some(e) = accrual_error("accrint", issue_serial, settle_serial, rate, par, Some(freq), b) {
         return Fin::Err(e);
     }
     let (issue, settle) = (day_of_serial(issue_serial), day_of_serial(settle_serial));
-    let a = if b == 0.0 || b == 4.0 { days30_360(issue, settle) } else { actual_days(issue, settle) };
-    let e = if b == 1.0 {
-        actual_days(issue, coup_add_months(issue, 12.0 / freq))
-    } else if b == 3.0 {
-        365.0 / freq
-    } else {
-        360.0 / freq
+    let step = 12.0 / freq;
+    let first = first_serial.map_or_else(|| coupon_date(issue, step), day_of_serial);
+    let month_end = is_month_end(first);
+    let shift = |d: Date, months: f64| to_month_end(coup_add_months(d, months), month_end);
+    let first_start = shift(first, -step);
+    let period_days = match b as u8 {
+        1 => actual_days(first_start, first),
+        3 => 365.0 / freq,
+        _ => 360.0 / freq,
     };
-    Fin::Num(par * (rate / freq) * (a / e))
+    let mut pcd = first_start;
+    if settle > first && from_issue {
+        let mut k = 0.0;
+        while shift(first, (k + 1.0) * step) < settle {
+            k += 1.0;
+        }
+        pcd = shift(first, k * step);
+    }
+    let mut total = accrual_days(b, nan_max(issue, pcd), settle) / period_days;
+    // The whole and part periods from `pcd` back to issue.
+    let (mut front, mut walked) = (pcd, 0);
+    while front > issue && walked < 1_000_000 {
+        let next = front;
+        front = shift(front, -step);
+        walked += 1;
+        total += if issue <= front {
+            if from_issue {
+                1.0
+            } else {
+                0.0
+            }
+        } else {
+            let start = nan_max(issue, front);
+            let (days, len) = match b as u8 {
+                0 => (days360_us(start, next, issue <= front), days360_us(front, next, true)),
+                1 => (actual_days(start, next), actual_days(front, next)),
+                2 => (actual_days(start, next), days360_us(front, next, false)),
+                3 => (actual_days(start, next), 365.0 / freq),
+                _ => (days360_eu(start, next), days360_eu(front, next)),
+            };
+            days / len
+        };
+    }
+    Fin::Num(par * rate / freq * total)
 }
 
 pub fn accrint_m(issue_serial: f64, settle_serial: f64, rate: f64, par: f64, basis: f64) -> Fin {
@@ -545,8 +776,12 @@ pub fn security_disc(op: SecurityDiscOp, settle_serial: f64, maturity_serial: f6
     if a <= 0.0 || b <= 0.0 {
         return Fin::Err(domain(name, positive));
     }
-    let dsm = day_count(basis_code, day_of_serial(settle_serial), day_of_serial(maturity_serial));
-    let bd = basis_days(basis_code);
+    let settle = day_of_serial(settle_serial);
+    let dsm = day_count(basis_code, settle, day_of_serial(maturity_serial));
+    // Actual/actual's year is the actual one from settlement, as ACCRINTM's is from issue and Excel's INTRATE reads it
+    // (365 days from 15 February 2027), not an average 365.25.
+    let bd =
+        if basis_code == 1.0 { actual_days(settle, coup_add_months(settle, 12.0)) } else { basis_days(basis_code) };
     match op {
         SecurityDiscOp::Disc => Fin::Num(((b - a) / b) * (bd / dsm)),
         SecurityDiscOp::Intrate => Fin::Num(((b - a) / a) * (bd / dsm)),
@@ -663,8 +898,9 @@ pub fn duration_value(
     }
     let (settle, maturity) = (day_of_serial(settle_serial), day_of_serial(maturity_serial));
     let (prev, next) = coup_dates(settle, maturity, f);
-    let (pe, pdsc, _) = coup_period_days(prev, next, settle, f, b);
-    let dsc = pdsc / pe;
+    // Excel's DSC here is the period less the days run (COUPDAYS - COUPDAYBS), not COUPDAYSNC.
+    let (pe, _, dsbs) = coup_period_days(prev, next, settle, f, b);
+    let dsc = (pe - dsbs) / pe;
     let n = bond_coupon_count(next, maturity, f);
     let c = coupon / f * 100.0;
     let y = yld / f;
@@ -696,6 +932,7 @@ fn price_args_error(op: &str, is_price: bool, rate: f64, yld_or_price: f64, rede
 }
 
 /// PRICE with `price`, YIELD otherwise.
+#[allow(clippy::too_many_arguments)]
 pub fn bond_price_yield(
     price: bool,
     settle_serial: f64,
@@ -704,22 +941,23 @@ pub fn bond_price_yield(
     yld_or_price: f64,
     redemption: f64,
     freq: f64,
+    basis: f64,
 ) -> Fin {
-    let f = round_half_up(freq);
+    let (f, b) = (freq.trunc(), basis.trunc());
     if !settle_serial.is_finite() || !maturity_serial.is_finite() {
         return Fin::Null;
     }
     let name = if price { "price" } else { "yield" };
-    if let Some(e) = args_error(name, settle_serial, maturity_serial, Some(f), None)
+    if let Some(e) = args_error(name, settle_serial, maturity_serial, Some(f), Some(b))
         .or_else(|| price_args_error(name, price, rate, yld_or_price, redemption))
     {
         return Fin::Err(e);
     }
     let (settle, maturity) = (day_of_serial(settle_serial), day_of_serial(maturity_serial));
     let r = if price {
-        bond_price(settle, maturity, rate, yld_or_price, redemption, f)
+        bond_price(settle, maturity, rate, yld_or_price, redemption, f, b)
     } else {
-        bond_yield(settle, maturity, rate, yld_or_price, redemption, f)
+        bond_yield(settle, maturity, rate, yld_or_price, redemption, f, b)
     };
     if r.is_finite() {
         Fin::Num(r)
@@ -747,6 +985,7 @@ pub fn odd_coupon(
     yld_or_price: f64,
     redemption: f64,
     freq: f64,
+    basis: f64,
 ) -> Fin {
     let name = match op {
         OddCouponOp::Oddfprice => "oddfprice",
@@ -754,12 +993,15 @@ pub fn odd_coupon(
         OddCouponOp::Oddlprice => "oddlprice",
         OddCouponOp::Oddlyield => "oddlyield",
     };
-    let f = round_half_up(freq);
+    let (f, b) = (freq.trunc(), basis.trunc());
     if ![settle_serial, maturity_serial, fl_serial].iter().all(|x| x.is_finite()) {
         return Fin::Null;
     }
     if !valid_freq(f) {
         return Fin::Err(domain(name, "a frequency of 1, 2 or 4"));
+    }
+    if !(0.0..=4.0).contains(&b) {
+        return Fin::Err(domain(name, "a basis from 0 to 4"));
     }
     let settle = day_of_serial(settle_serial);
     let maturity = day_of_serial(maturity_serial);
@@ -786,28 +1028,18 @@ pub fn odd_coupon(
         return Fin::Err(e);
     }
     let issue = if is_first { day_of_serial(issue_at) } else { settle };
-    // A throw inside the solver ends the whole call: the first one is kept and every later price reads NaN.
-    let thrown: std::cell::RefCell<Option<String>> = std::cell::RefCell::new(None);
-    let price_at = |y: f64| -> f64 {
-        if thrown.borrow().is_some() {
-            return f64::NAN;
-        }
+    let price_at = |y: f64| {
         if is_first {
-            match oddf_price(settle, maturity, issue, fl, rate, y, redemption, f) {
-                Ok(p) => p,
-                Err(m) => {
-                    *thrown.borrow_mut() = Some(m);
-                    f64::NAN
-                }
-            }
+            oddf_price(settle, maturity, issue, fl, rate, y, redemption, f, b)
         } else {
-            oddl_price(settle, maturity, fl, rate, y, redemption, f)
+            oddl_value(true, settle, maturity, fl, rate, y, redemption, f, b)
         }
     };
-    let r = if is_price { price_at(yld_or_price) } else { solve_yield(price_at, yld_or_price, rate) };
-    if let Some(m) = thrown.into_inner() {
-        return Fin::Throw(m);
-    }
+    let r = match op {
+        OddCouponOp::Oddlyield => oddl_value(false, settle, maturity, fl, rate, yld_or_price, redemption, f, b),
+        _ if is_price => price_at(yld_or_price),
+        _ => solve_yield(price_at, yld_or_price, rate),
+    };
     if r.is_finite() {
         Fin::Num(r)
     } else {
@@ -958,11 +1190,9 @@ pub fn mirr(cashflows: &[f64], finrate: f64, reinrate: f64) -> Fin {
             fv_pos += cf * libm::pow(1.0 + reinrate, n - 1.0 - i);
         }
     }
-    if pv_neg == 0.0 || fv_pos == 0.0 {
-        return Fin::Err(sol_error(
-            ErrorCode::DivZero,
-            "MIRR needs both a negative (investment) and a positive (return) cash flow",
-        ));
+    // Nothing invested has no return rate; nothing returned is the whole investment lost, -1, as Excel's MIRR answers.
+    if pv_neg == 0.0 {
+        return Fin::Err(sol_error(ErrorCode::DivZero, "MIRR needs a negative (investment) cash flow"));
     }
     let r = libm::pow(-fv_pos / pv_neg, 1.0 / (n - 1.0)) - 1.0;
     if r.is_finite() {
@@ -1095,8 +1325,10 @@ pub fn returns_op(op: ReturnsOp, series: &[Cell], rf: f64, periods_per_year: f64
 
 /// CUMIPMT (`cumipmt`) and CUMPRINC: the interest or principal paid over periods start…end of a level-payment loan.
 pub fn cumulative_payment(cumipmt: bool, rate: f64, nper: f64, pv: f64, start_raw: f64, end_raw: f64, ty: f64) -> Fin {
-    let start = round_half_up(start_raw);
-    let end = round_half_up(end_raw);
+    // Excel starts at the first whole period on or after start and stops at the last on or before end: 5.1 to 5 is
+    // no period at all.
+    let start = start_raw.ceil();
+    let end = end_raw.trunc();
     if !(rate > 0.0 && nper > 0.0 && pv > 0.0 && start >= 1.0 && end >= start && end <= nper) {
         return Fin::Err(sol_error(
             ErrorCode::Domain,
@@ -1115,13 +1347,21 @@ pub fn cumulative_payment(cumipmt: bool, rate: f64, nper: f64, pv: f64, start_ra
     if !pmt.is_finite() {
         return Fin::Null;
     }
+    // Period p's principal is the payment discounted from the loan's end, pmt v^m with v = 1/(1 + rate) and m the
+    // periods left, n - p + 1, and its interest the rest, pmt (1 - v^m); written with log1p and expm1 neither cancels,
+    // early in the loan (nearly all interest) or late (nearly all principal), so CUMPRINC(0.7, 36, 8000, 2, 10, 1) keeps
+    // the digits Excel's does. Paid at each period's start (type 1), the first payment is all principal.
+    let ln_growth = libm::log1p(rate);
     let mut sum = 0.0;
     let mut per = start;
     while per <= end {
-        let r_per1 = libm::pow(1.0 + rate, per - 1.0);
-        let b = pv * r_per1 + pmt * (1.0 + rate * ty) * (r_per1 - 1.0) / rate;
-        let ipmt = -(if ty == 0.0 { b * rate } else { (b - pmt) * rate });
-        sum += if cumipmt { ipmt } else { pmt - ipmt };
+        let (principal, interest) = if ty != 0.0 && per == 1.0 {
+            (pmt, 0.0)
+        } else {
+            let m = nper - per + 1.0;
+            (pmt * libm::exp(-m * ln_growth), pmt * -libm::expm1(-m * ln_growth))
+        };
+        sum += if cumipmt { interest } else { principal };
         per += 1.0;
     }
     if sum.is_finite() {

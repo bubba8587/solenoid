@@ -479,7 +479,11 @@ fn accrued_interest(c: &mut Call, periodic: bool) -> V {
     }
     if periodic {
         let freq = read_role(c, "frequency", Role::Setting(V::Num(2.0)));
-        fin(f::accrint(serial(&is), serial(&ss), js_num(&rate), js_num(&par), js_num(&freq), js_num(&basis)))
+        // The formula itself, so the card and ACCRINT never diverge: an empty first interest date is a period after
+        // issue, and From issue is its calc_method.
+        let first = read_role(c, "firstinterest", Role::Setting(V::Undef));
+        let from_issue = read_role(c, "calcmethod", Role::Setting(V::Bool(true)));
+        core_call("ACCRINT", &[is, first, ss, rate, par, freq, basis, from_issue])
     } else {
         core_call("ACCRINTM", &[is, ss, rate, par, basis])
     }
@@ -488,37 +492,14 @@ fn accrued_interest(c: &mut Call, periodic: bool) -> V {
 fn payment_breakdown(c: &mut Call, op: &str) -> V {
     let ty = if c.field_str("paymentTiming", "end") == "beg" { 1.0 } else { 0.0 };
     if op == "ipmt" || op == "ppmt" {
+        // The formulas themselves, so the card and IPMT / PPMT never diverge.
         let vals = [c.read("rate"), c.read("per"), c.read("nper"), c.read("pv"), c.read("fv")];
         if vals.iter().any(|v| matches!(v, V::Null)) {
             return V::Null;
         }
-        let [rate, per, nper, pv, fv] = vals.map(|v| js_num(&v));
-        let pmt = if rate.abs() < 1e-12 {
-            if nper != 0.0 {
-                -(pv + fv) / nper
-            } else {
-                0.0
-            }
-        } else {
-            let r_n = libm::pow(1.0 + rate, nper);
-            -(pv * r_n + fv) * rate / ((1.0 + rate * ty) * (r_n - 1.0))
-        };
-        if !pmt.is_finite() {
-            return V::Null;
-        }
-        let ipmt = if rate.abs() < 1e-12 {
-            0.0
-        } else {
-            match core_call("IPMT", &[V::Num(rate), V::Num(per), V::Num(nper), V::Num(pv), V::Num(fv), V::Num(ty)]) {
-                V::Num(n) => n,
-                _ => f64::NAN,
-            }
-        };
-        if !ipmt.is_finite() {
-            return V::Null;
-        }
-        let r = if op == "ipmt" { ipmt } else { pmt - ipmt };
-        return if r.is_finite() { V::Num(r) } else { V::Null };
+        let mut args = vals.to_vec();
+        args.push(V::Num(ty));
+        return core_call(if op == "ipmt" { "IPMT" } else { "PPMT" }, &args);
     }
     let vals = [c.read("rate"), c.read("nper"), c.read("pv"), c.read("start"), c.read("end")];
     if vals.iter().any(|v| matches!(v, V::Null)) {
@@ -557,6 +538,7 @@ fn bond_pricing(c: &mut Call) -> Answer {
     let rate = c.read("rate");
     let redemption = c.read("redemption");
     let freq = read_role(c, "frequency", Role::Setting(V::Num(2.0)));
+    let basis = read_role(c, "basis", Role::Setting(V::Num(0.0)));
     if matches!(rate, V::Null) || matches!(redemption, V::Null) {
         return answer(c, V::Null);
     }
@@ -577,13 +559,13 @@ fn bond_pricing(c: &mut Call) -> Answer {
             return answer(c, V::Null);
         }
         let args = if odd_first {
-            vec![s, m, issue, fl, rate, yp, redemption, freq]
+            vec![s, m, issue, fl, rate, yp, redemption, freq, basis]
         } else {
-            vec![s, m, fl, rate, yp, redemption, freq]
+            vec![s, m, fl, rate, yp, redemption, freq, basis]
         };
         core_call(&op.to_uppercase(), &args)
     } else {
-        core_call(&op.to_uppercase(), &[s, m, rate, yp, redemption, freq])
+        core_call(&op.to_uppercase(), &[s, m, rate, yp, redemption, freq, basis])
     };
     answer(c, result)
 }

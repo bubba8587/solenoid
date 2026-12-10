@@ -120,13 +120,13 @@ export const CONVERT_UNIT_DEFS: Record<string, ConvertUnitDef> = {
   ms1:  mkUnit("m/s",    "m/s", "speed", 1),
   kmh:  mkUnit("km/h",   "km/h", "speed", 1 / 3.6),
   mph:  mkUnit("mph",    "mph", "speed", 0.44704),
-  knot: mkUnit("Knots",  "kn",  "speed", 0.514444),
+  knot: mkUnit("Knots",  "kn",  "speed", 1852 / 3600),
 
   // Energy (base: joule)
   J:    mkUnit("Joules",        "J",   "energy", 1),
   kJ:   mkUnit("Kilojoules",    "kJ",  "energy", 1000),
-  cal:  mkUnit("Calories",      "cal", "energy", 4.184),
-  kcal: mkUnit("Kilocalories",  "Cal", "energy", 4184),
+  cal:  mkUnit("Calories",      "cal", "energy", 4.1868),
+  kcal: mkUnit("Kilocalories",  "kcal", "energy", 4186.8),
   BTU:  mkUnit("BTU",           "BTU", "energy", 1055.05585262),
   Wh:   mkUnit("Watt-hours",    "Wh",  "energy", 3600),
   kWh:  mkUnit("Kilowatt-hr",   "kWh", "energy", 3600000),
@@ -136,6 +136,6 @@ export const CONVERT_UNIT_DEFS: Record<string, ConvertUnitDef> = {
   kPa:  mkUnit("Kilopascals",   "kPa",  "pressure", 1000),
   bar:  mkUnit("Bar",           "bar",  "pressure", 100000),
   atm:  mkUnit("Atmospheres",   "atm",  "pressure", 101325),
-  psi:  mkUnit("PSI",           "psi",  "pressure", 6894.757293168),
+  psi:  mkUnit("PSI",           "psi",  "pressure", (0.45359237 * 9.80665) / (0.0254 * 0.0254)),
   mmHg: mkUnit("mmHg",          "mmHg", "pressure", 133.322387415),
 };

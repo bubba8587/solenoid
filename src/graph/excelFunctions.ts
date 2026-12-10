@@ -124,11 +124,11 @@ export const FUNCTION_ARITY: Record<string, readonly [number, number]> = {
   MULTINOMIAL: [1, 255], MUNIT: [1, 1], NAND: [1, 255], "NEGBINOM.DIST": [4, 4], NETWORKDAYS: [2, 3],
   "NETWORKDAYS.INTL": [2, 4], NOR: [1, 255], NORM: [1, 1], "NORM.DIST": [4, 4], "NORM.INV": [3, 3],
   "NORM.S.DIST": [2, 2], "NORM.S.INV": [1, 1], NORMALIZE: [1, 1], NOW: [0, 0], NTHELEMENT: [2, 2], NTILE: [2, 2],
-  NUMBERVALUE: [1, 3], OCT2HEX: [1, 2], ODDFPRICE: [6, 8], ODDFYIELD: [6, 8], ODDLPRICE: [5, 7], ODDLYIELD: [5, 7],
+  NUMBERVALUE: [1, 3], OCT2HEX: [1, 2], ODDFPRICE: [6, 9], ODDFYIELD: [6, 9], ODDLPRICE: [5, 8], ODDLYIELD: [5, 8],
   ORDINAL: [1, 1], OUTER: [2, 2], PADLEFT: [2, 3], PADRIGHT: [2, 3], PADTEXT: [2, 4], PCTCHANGE: [1, 2],
   PEARSON: [2, 2], PERCENTILE: [2, 2], "PERCENTILE.EXC": [2, 2], "PERCENTILE.INC": [2, 2], PERCENTRANK: [2, 3],
   "PERCENTRANK.EXC": [2, 3], "PERCENTRANK.INC": [2, 3], PERMUT: [2, 2], PERMUTATIONS: [2, 2], PINV: [1, 1], "POISSON.DIST": [3, 3],
-  POLYFIT: [3, 3], POLYROOTS: [1, 1], POWER: [2, 2], PRICE: [4, 6], PRICEMAT: [5, 6], PROB: [3, 4],
+  POLYFIT: [3, 3], POLYROOTS: [1, 1], POWER: [2, 2], PRICE: [4, 7], PRICEMAT: [5, 6], PROB: [3, 4],
   PRODUCT: [1, 255], PROPER: [1, 1], PROPTEST: [4, 4], PTP: [1, 255], QUADRATICROOTS: [3, 3], QUARTILE: [2, 2],
   "QUARTILE.EXC": [2, 2], "QUARTILE.INC": [2, 2], QUOTIENT: [2, 2], RANDARRAY: [0, 5], RANDDIST: [2, 5],
   RANGE: [2, 3], RANK: [2, 3], "RANK.AVG": [2, 3], "RANK.EQ": [2, 3], RECEIVED: [4, 5], REDUCE: [3, 3],
@@ -152,7 +152,7 @@ export const FUNCTION_ARITY: Record<string, readonly [number, number]> = {
   VSTACK: [1, 255], WAVG: [2, 2], WEEKDAY: [1, 2], WEEKNUM: [1, 2], "WEIBULL.DIST": [4, 4], WHICH: [1, 1],
   WILCOXON: [2, 2], WORKDAY: [2, 3], "WORKDAY.INTL": [2, 4], WRAPCOLS: [2, 3], WRAPROWS: [2, 3], WRAPTEXT: [2, 2],
   WSTDEV: [2, 2], WVAR: [2, 2], XIRR: [2, 3], XLOOKUP: [3, 6], XMATCH: [2, 4], XNOR: [1, 255], XNPV: [3, 3],
-  XSTACK: [2, 256], YEAR: [1, 1], YEARFRAC: [2, 3], YIELD: [4, 6], YIELDDISC: [3, 5], YIELDMAT: [5, 6],
+  XSTACK: [2, 256], YEAR: [1, 1], YEARFRAC: [2, 3], YIELD: [4, 7], YIELDDISC: [3, 5], YIELDMAT: [5, 6],
   ZSCORE: [1, 1],
 };
 

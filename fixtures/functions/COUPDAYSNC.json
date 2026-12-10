@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"COUPDAYSNC(DATE(2011, 1, 25), DATE(2011, 11, 15), 2, 1)","env":[],"excel":"110","ours":"num:110","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"COUPDAYSNC(DATE(2026,3,15), DATE(2030,8,28), 2, 0)","env":[],"excel":"163","ours":"num:165","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"COUPDAYSNC(DATE(2026,3,15), DATE(2030,8,28), 2, 0)","env":[],"excel":"163","ours":"num:163","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUPDAYSNC(DATE(2024,1,15),DATE(2026,8,30),2,1)","env":[],"excel":"45","ours":"num:45","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUPDAYSNC(c_A2,c_B2,c_C2,c_D2)","env":["c_A2=date:2020-01-01","c_B2=date:2021-01-01","c_C2=num:1","c_D2=num:0"],"excel":"360","ours":"num:360","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COUPDAYSNC(c_A3,c_B3,c_C3,c_D3)","env":["c_A3=date:2020-01-01","c_B3=date:2021-01-01","c_C3=num:1","c_D3=num:1"],"excel":"366","ours":"num:366","expect":"","truth":"excel","verdict":"same","cite":""},

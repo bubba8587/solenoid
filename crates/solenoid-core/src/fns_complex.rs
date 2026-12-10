@@ -225,6 +225,10 @@ fn complex(name: &str, a: &[V]) -> V {
         "IMARGUMENT" => unary(|z| V::Num(cx_arg(z))),
         "IMCONJUGATE" => unary(|z| V::Cx(z.0, -z.1)),
         "IMEXP" => unary(|z| cx_v(cx_exp(z))),
+        // The logarithm of zero has no value, as LN(0) has none.
+        "IMLN" | "IMLOG10" | "IMLOG2" if matches!(to_cx(arg(a, 0), name), Ok((0.0, 0.0))) => {
+            V::err(sol_error(ErrorCode::Domain, format!("{name} of 0 has no value")))
+        }
         "IMLN" => unary(|z| cx_v(cx_ln(z))),
         "IMLOG10" => unary(|z| {
             let (l, d) = (cx_ln(z), log(10.0));

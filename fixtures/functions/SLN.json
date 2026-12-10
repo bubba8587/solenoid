@@ -18,8 +18,8 @@
   {"formula":"SLN(c_A15,c_B15,c_C15)","env":["c_A15=num:100","c_B15=bool:TRUE","c_C15=num:10"],"excel":"9.9","ours":"num:9.9","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SLN(c_A16,c_B16,c_C16)","env":["c_A16=bool:TRUE","c_B16=num:2","c_C16=num:3"],"excel":"-0.33333333333333331","ours":"num:-0.3333333333333333","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SLN(c_A17,c_B17,c_C17)","env":["c_A17=num:100","c_B17=bool:FALSE","c_C17=num:10"],"excel":"10","ours":"num:10","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SLN(c_A18,c_B18,c_C18)","env":["c_A18=num:100","c_B18=blank:","c_C18=num:2"],"excel":"50","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"SLN(c_A19,c_B19,c_C19)","env":["c_A19=num:100","c_B19=num:2","c_C19=blank:"],"excel":"#DIV/0!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SLN(c_A18,c_B18,c_C18)","env":["c_A18=num:100","c_B18=blank:","c_C18=num:2"],"excel":"50","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+  {"formula":"SLN(c_A19,c_B19,c_C19)","env":["c_A19=num:100","c_B19=num:2","c_C19=blank:"],"excel":"#DIV/0!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
   {"formula":"SLN(c_A20,c_B20,c_C20)","env":["c_A20=num:290","c_B20=num:2","c_C20=num:5"],"excel":"57.6","ours":"num:57.6","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SLN(c_A21,c_B21,c_C21)","env":["c_A21=num:290","c_B21=num:2","c_C21=num:5"],"excel":"57.6","ours":"num:57.6","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SLN(c_A22,c_B22,c_C22)","env":["c_A22=num:290","c_B22=num:2","c_C22=num:5"],"excel":"57.6","ours":"num:57.6","expect":"","truth":"excel","verdict":"same","cite":""}

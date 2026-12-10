@@ -100,7 +100,8 @@ describe("function-records comparison and verdict engine", () => {
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "[[C44]] dateSerials" }))).toBe("deliberate");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "backlog.md § Engine" }))).toBe("bug");
-    expect(computeVerdict(blankCase({ ours: 'list:MIXED:[num:1, text:"a"]', excel: '{1,"a"}' }))).toBe("unexplained");
+    expect(computeVerdict(blankCase({ ours: 'list:MIXED:[num:1, text:"a"]', excel: '{1,"a"}', truth: "excel" }))).toBe("same");
+    expect(computeVerdict(blankCase({ ours: 'list:MIXED:[num:1, text:"a"]', excel: '{1,"b"}', truth: "excel" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: "undef:" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: "text:\"a\"", truth: "rule", expect: "text:\"a\"", cite: "[[C50]]" }))).toBe("same");
     expect(computeVerdict(blankCase({ ours: "text:\"b\"", truth: "rule", expect: "text:\"a\"", cite: "[[C50]]" }))).toBe("unexplained");

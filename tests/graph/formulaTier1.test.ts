@@ -139,7 +139,8 @@ describe("finance functions: formula matches node", () => {
   it("COUPDAYBS on 30/360 counts a coupon on the last day of February as the 30th", () => {
     // previous coupon 28-Feb-2026, settlement 15-Mar-2026, maturity 28-Aug-2030
     expect(ev("COUPDAYBS(DATE(2026,3,15), DATE(2030,8,28), 2, 0)")).toBe(15);
-    expect(ev("COUPDAYSNC(DATE(2026,3,15), DATE(2030,8,28), 2, 0)")).toBe(165);
+    // Excel: 163, the whole period counted with both ends adjusted (178) less the 15 days run.
+    expect(ev("COUPDAYSNC(DATE(2026,3,15), DATE(2030,8,28), 2, 0)")).toBe(163);
   });
 
   it("PRICE / YIELD round-trip through each other", () => {
@@ -248,8 +249,9 @@ describe("one-function Excel parity, each checked against Excel", () => {
     expect(ev("YEARFRAC(DATE(2012,12,15),DATE(2013,3,1),1)")).toBeCloseTo(76 / 365, 12);
     expect(ev("YEARFRAC(DATE(2011,2,28),DATE(2012,2,29),1)")).toBeCloseTo(366 / 365.5, 12);
   });
-  it("VALUE takes a comma before the decimal point and none after it ([[C58]] tableInputRawText)", () => {
-    expect(ev('VALUE("1,5")')).toBe(15);
+  it("VALUE takes commas grouping thousands before the decimal point and none after it ([[C58]] tableInputRawText)", () => {
+    expect(err('VALUE("1,5")')).toBe("#VALUE!"); // Excel: #VALUE!, a decimal comma is no grouping
+    expect(ev('VALUE("1,500")')).toBe(1500);
     expect(ev('VALUE("-$1,234.50")')).toBe(-1234.5);
     expect(ev('VALUE("(5)")')).toBe(-5);
     expect(err('VALUE("1.234,5")')).toBe("#VALUE!");

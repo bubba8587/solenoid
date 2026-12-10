@@ -31,7 +31,7 @@
   {"formula":"CONCAT(r_A9_C9)","env":["r_A9_C9=list:[blank, blank, blank]"],"excel":"\"\"","ours":"text:\"\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(r_A10_C10)","env":["r_A10_C10=list:[blank, blank, blank]"],"excel":"\"\"","ours":"text:\"\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(r_A1_A3,\"!\")","env":["r_A1_A3=table:text:[[\"Hello\"], [\" \"], [\"World\"]]"],"excel":"\"Hello World!\"","ours":"text:\"Hello World!\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(ANCHORARRAY(c_L2))","env":["c_L2=text:\"Hola\""],"excel":"#REF!","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","expect":"","truth":"excel","verdict":"unexplained","cite":""}
+  {"formula":"CONCAT(ANCHORARRAY(c_L2))","env":["c_L2=text:\"Hola\""],"excel":"#REF!","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"}
 ]},
 {"group":"1. text1","axis":"argument","cite":[], "cases": [
   {"formula":"CONCAT(0, \"b\", \"c\")","env":[],"excel":"\"0bc\"","ours":"text:\"0bc\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -47,9 +47,9 @@
   {"formula":"CONCAT(\"😀\", \"b\", \"c\")","env":[],"excel":"\"😀bc\"","ours":"text:\"😀bc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(TRUE, \"b\", \"c\")","env":[],"excel":"\"TRUEbc\"","ours":"text:\"TRUEbc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(FALSE, \"b\", \"c\")","env":[],"excel":"\"FALSEbc\"","ours":"text:\"FALSEbc\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(DATE(2024, 3, 5), \"b\", \"c\")","env":[],"excel":"\"45356bc\"","ours":"text:\"05-Mar-2024bc\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(DATE(1900, 1, 1), \"b\", \"c\")","env":[],"excel":"\"1bc\"","ours":"text:\"01-Jan-1900bc\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(DATE(2024, 3, 5) + TIME(12, 0, 0), \"b\", \"c\")","env":[],"excel":"\"45356.5bc\"","ours":"text:\"05-Mar-2024 12:00bc\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(DATE(2024, 3, 5), \"b\", \"c\")","env":[],"excel":"\"45356bc\"","ours":"text:\"05-Mar-2024bc\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(DATE(1900, 1, 1), \"b\", \"c\")","env":[],"excel":"\"1bc\"","ours":"text:\"01-Jan-1900bc\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(DATE(2024, 3, 5) + TIME(12, 0, 0), \"b\", \"c\")","env":[],"excel":"\"45356.5bc\"","ours":"text:\"05-Mar-2024 12:00bc\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
   {"formula":"CONCAT(p_blank, \"b\", \"c\")","env":["p_blank=blank:"],"excel":"\"bc\"","ours":"text:\"bc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(, \"b\", \"c\")","env":[],"excel":"\"bc\"","ours":"text:\"bc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(NA(), \"b\", \"c\")","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -58,7 +58,7 @@
   {"formula":"CONCAT(p_texts, \"b\", \"c\")","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"\"abbc\"","ours":"text:\"abbc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(p_bools, \"b\", \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"TRUEFALSEbc\"","ours":"text:\"TRUEFALSEbc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(p_table, \"b\", \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"1234bc\"","ours":"text:\"1234bc\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(COMPLEX(1, 2), \"b\", \"c\")","env":[],"excel":"\"1+2ibc\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(COMPLEX(1, 2), \"b\", \"c\")","env":[],"excel":"\"1+2ibc\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"CONCAT(p_unit, \"b\", \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"5bc\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]},
 {"group":"2. text2","axis":"argument","cite":[], "cases": [
@@ -75,9 +75,9 @@
   {"formula":"CONCAT(\"a\", \"😀\", \"c\")","env":[],"excel":"\"a😀c\"","ours":"text:\"a😀c\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", TRUE, \"c\")","env":[],"excel":"\"aTRUEc\"","ours":"text:\"aTRUEc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", FALSE, \"c\")","env":[],"excel":"\"aFALSEc\"","ours":"text:\"aFALSEc\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(\"a\", DATE(2024, 3, 5), \"c\")","env":[],"excel":"\"a45356c\"","ours":"text:\"a05-Mar-2024c\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(\"a\", DATE(1900, 1, 1), \"c\")","env":[],"excel":"\"a1c\"","ours":"text:\"a01-Jan-1900c\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(\"a\", DATE(2024, 3, 5) + TIME(12, 0, 0), \"c\")","env":[],"excel":"\"a45356.5c\"","ours":"text:\"a05-Mar-2024 12:00c\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(\"a\", DATE(2024, 3, 5), \"c\")","env":[],"excel":"\"a45356c\"","ours":"text:\"a05-Mar-2024c\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(\"a\", DATE(1900, 1, 1), \"c\")","env":[],"excel":"\"a1c\"","ours":"text:\"a01-Jan-1900c\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(\"a\", DATE(2024, 3, 5) + TIME(12, 0, 0), \"c\")","env":[],"excel":"\"a45356.5c\"","ours":"text:\"a05-Mar-2024 12:00c\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
   {"formula":"CONCAT(\"a\", p_blank, \"c\")","env":["p_blank=blank:"],"excel":"\"ac\"","ours":"text:\"ac\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", , \"c\")","env":[],"excel":"\"ac\"","ours":"text:\"ac\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", NA(), \"c\")","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -86,7 +86,7 @@
   {"formula":"CONCAT(\"a\", p_texts, \"c\")","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"\"aabc\"","ours":"text:\"aabc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", p_bools, \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"aTRUEFALSEc\"","ours":"text:\"aTRUEFALSEc\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", p_table, \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"a1234c\"","ours":"text:\"a1234c\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(\"a\", COMPLEX(1, 2), \"c\")","env":[],"excel":"\"a1+2ic\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(\"a\", COMPLEX(1, 2), \"c\")","env":[],"excel":"\"a1+2ic\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"CONCAT(\"a\", p_unit, \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"a5c\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]},
 {"group":"3. text2, repeated","axis":"argument","cite":[], "cases": [
@@ -103,9 +103,9 @@
   {"formula":"CONCAT(\"a\", \"b\", \"😀\")","env":[],"excel":"\"ab😀\"","ours":"text:\"ab😀\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", TRUE)","env":[],"excel":"\"abTRUE\"","ours":"text:\"abTRUE\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", FALSE)","env":[],"excel":"\"abFALSE\"","ours":"text:\"abFALSE\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(\"a\", \"b\", DATE(2024, 3, 5))","env":[],"excel":"\"ab45356\"","ours":"text:\"ab05-Mar-2024\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(\"a\", \"b\", DATE(1900, 1, 1))","env":[],"excel":"\"ab1\"","ours":"text:\"ab01-Jan-1900\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"CONCAT(\"a\", \"b\", DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"\"ab45356.5\"","ours":"text:\"ab05-Mar-2024 12:00\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(\"a\", \"b\", DATE(2024, 3, 5))","env":[],"excel":"\"ab45356\"","ours":"text:\"ab05-Mar-2024\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(\"a\", \"b\", DATE(1900, 1, 1))","env":[],"excel":"\"ab1\"","ours":"text:\"ab01-Jan-1900\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"CONCAT(\"a\", \"b\", DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"\"ab45356.5\"","ours":"text:\"ab05-Mar-2024 12:00\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
   {"formula":"CONCAT(\"a\", \"b\", p_blank)","env":["p_blank=blank:"],"excel":"\"ab\"","ours":"text:\"ab\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", )","env":[],"excel":"\"ab\"","ours":"text:\"ab\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", NA())","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -114,7 +114,7 @@
   {"formula":"CONCAT(\"a\", \"b\", p_texts)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"\"abab\"","ours":"text:\"abab\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"abTRUEFALSE\"","ours":"text:\"abTRUEFALSE\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"CONCAT(\"a\", \"b\", p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"ab1234\"","ours":"text:\"ab1234\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CONCAT(\"a\", \"b\", COMPLEX(1, 2))","env":[],"excel":"\"ab1+2i\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"CONCAT(\"a\", \"b\", COMPLEX(1, 2))","env":[],"excel":"\"ab1+2i\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"CONCAT(\"a\", \"b\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"ab5\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]

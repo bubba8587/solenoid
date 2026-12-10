@@ -133,7 +133,7 @@ describe("text nodes broadcast over lists (scalar-or-list combo sockets)", () =>
     expect(new TextSplitNode().data({ text: ["a-b"], delimiter: ["-"] }).result).toEqual(["a", "b"]);
   });
 
-  it("TEXTJOIN answers like the formula: blanks drop, logicals read TRUE, an error wins ([[C17]] shareImpl)", () => {
+  it("TEXTJOIN answers like the formula: a blank is an empty piece, logicals read TRUE, an error wins ([[C17]] shareImpl)", () => {
     const fx = (ign: string, xs: unknown[]) => compileEvaluator(`TEXTJOIN(",", ${ign}, x)`)!({ x: xs });
     const cases: unknown[][] = [["a", null, "b"], ["a", "", "b"], ["a", 1, true], ["a", solError("#N/A", "gone"), "b"]];
     for (const ign of ["ignore", "include"] as const) {

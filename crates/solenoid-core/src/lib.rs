@@ -26,6 +26,7 @@ pub mod excel_format;
 pub mod excel_formula;
 pub mod excel_functions;
 pub mod excel_regex;
+pub mod excel_units;
 pub mod finance_ops;
 pub mod finance_units;
 pub mod fns_complex;

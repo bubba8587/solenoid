@@ -28,10 +28,10 @@
   {"formula":"LEN(TRIM(c_A7))","env":["c_A7=err:#DIV/0!"],"excel":"#DIV/0!","ours":"err:#DIV/0!","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(c_A8)","env":["c_A8=text:\"#DIV/0!\""],"excel":"7","ours":"num:7","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(TRIM(c_A8))","env":["c_A8=text:\"#DIV/0!\""],"excel":"7","ours":"num:7","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"LEN(c_A9)","env":["c_A9=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"LEN(TRIM(c_A9))","env":["c_A9=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"LEN(c_A10)","env":["c_A10=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"LEN(TRIM(c_A10))","env":["c_A10=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""}
+  {"formula":"LEN(c_A9)","env":["c_A9=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+  {"formula":"LEN(TRIM(c_A9))","env":["c_A9=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+  {"formula":"LEN(c_A10)","env":["c_A10=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+  {"formula":"LEN(TRIM(c_A10))","env":["c_A10=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"}
 ]},
 {"group":"1. text","axis":"argument","cite":[], "cases": [
   {"formula":"LEN(0)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -46,15 +46,15 @@
   {"formula":"LEN(\"TRUE\")","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(TRUE)","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(FALSE)","env":[],"excel":"5","ours":"num:5","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"LEN(DATE(1900, 1, 1))","env":[],"excel":"1","ours":"num:11","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"LEN(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"7","ours":"num:17","expect":"","truth":"excel","verdict":"unexplained","cite":""},
-  {"formula":"LEN(p_blank)","env":["p_blank=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"LEN(DATE(1900, 1, 1))","env":[],"excel":"1","ours":"num:11","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"LEN(DATE(2024, 3, 5) + TIME(12, 0, 0))","env":[],"excel":"7","ours":"num:17","expect":"","truth":"excel","verdict":"deliberate","cite":"[[E20]] pointError: a date is a point in time, not a serial number; read as its serial, Solenoid gives Excel's answer"},
+  {"formula":"LEN(p_blank)","env":["p_blank=blank:"],"excel":"0","ours":"blank:","expect":"","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
   {"formula":"LEN(1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(p_nums)","env":["p_nums=list:num:[1, 2, 3]"],"excel":"{1,1,1}","ours":"list:num:[1, 1, 1]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(p_texts)","env":["p_texts=list:text:[\"a\", \"b\"]"],"excel":"{1,1}","ours":"list:num:[1, 1]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{4,5}","ours":"list:num:[4, 5]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"LEN(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{1,1;1,1}","ours":"table:num:[[1, 1], [1, 1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"LEN(COMPLEX(1, 2))","env":[],"excel":"4","ours":"err:#TYPE! \"LEN doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"LEN(COMPLEX(1, 2))","env":[],"excel":"4","ours":"err:#TYPE! \"LEN doesn't compute on complex numbers. Use the IM* family\"","expect":"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
   {"formula":"LEN(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""}
 ]}
 ]
