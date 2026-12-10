@@ -309,7 +309,11 @@ fn text_join(c: &mut Call) -> Answer {
 
 fn text_split(c: &mut Call) -> Answer {
     let text = str_val(c, "text");
-    let delimiter = required(c, "delimiter");
+    // A list of delimiters goes whole to TEXTSPLIT, which skips its blanks as the formula does ([[C17]] shareImpl).
+    let delimiter = match role_value(c, "delimiter") {
+        l @ V::List(_) => l,
+        _ => required(c, "delimiter"),
+    };
     if delimiter.is_sol_error() {
         c.show("cachedResult", V::Null);
         return Ok(vec![("result".into(), Cv::from(delimiter))]);

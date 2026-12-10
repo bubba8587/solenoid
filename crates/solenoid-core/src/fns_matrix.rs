@@ -1211,10 +1211,6 @@ fn trend_like(growth: bool, ys: &V, xs: &V, new_xs: &V, konst: &V) -> V {
         return V::Null;
     }
     let name = if growth { "GROWTH" } else { "TREND" };
-    let fit_const = match regression_flag(name, "const", konst, true) {
-        Ok(b) => b,
-        Err(e) => return e,
-    };
     let (px, py) = match regression_pair(ys, xs) {
         Ok(p) => p,
         Err(e) => return e,
@@ -1231,6 +1227,10 @@ fn trend_like(growth: bool, ys: &V, xs: &V, new_xs: &V, konst: &V) -> V {
     };
     let targets = match regression_targets(&target) {
         Ok(t) => t,
+        Err(e) => return e,
+    };
+    let fit_const = match regression_flag(name, "const", konst, true) {
+        Ok(b) => b,
         Err(e) => return e,
     };
     if targets.is_empty() {

@@ -1,6 +1,5 @@
 // [[C24]] arraySemantics, [[error-values#Producers and provenance]], [[error-values#The guard]], [[error-values#Producers and provenance]], [[error-values#Detect and recover: one notion of error]]
 import { describe, it, expect } from "vitest";
-import { DEEP } from "./fuzzDepth";
 import { growthAt4x } from "./timing";
 import { nodeDisplayName } from "../../src/graph/catalogUtils";
 import { solError, isSolError, type SolError } from "../../src/graph/errorValue";
@@ -180,7 +179,7 @@ describe("SolError origin (provenance Tier 1)", () => {
       throughBoundary(n);
       return n.data({}) as { result: SolError[] };
     };
-    const n = DEEP ? 40_000 : 12_000;
+    const n = 40_000;
     let out!: { result: SolError[] };
     expect(growthAt4x((count) => { out = tagged(count); }, n)).toBeLessThan(8);
     expect(out.result[out.result.length - 1].origin?.nodeName).toBe("Ratio");

@@ -32,8 +32,11 @@ jobs:
       - name: Typecheck
         run: npx tsrs --noEmit
 
+      # Every seed, not the core twelve a local run walks (tests/graph/fuzzDepth.ts).
       - name: Unit tests
         run: npx vitest run
+        env:
+          ALL_SEEDS: "1"
 
       # The theme kit runs on Node alone. Its tests include its drift check: a change to Solenoid's
       # palette files (palette.ts, themeVars.ts, appTheme.ts, App.css…) needs `node tools/solenoid-theme/sync.mjs`.

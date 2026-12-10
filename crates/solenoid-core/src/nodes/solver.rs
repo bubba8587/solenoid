@@ -658,10 +658,12 @@ fn solver(c: &mut Call) -> Answer {
             ),
         );
     }
-    // An option held to 0 or at least a number may go unused: its floor is 0.
+    // An option held to 0 or at least a number may go unused, whatever its floor; used, it keeps the higher floor.
     let mut lo = lo;
+    let mut if_used = if_used;
     for &r in &switched {
         if if_used[r] > 0.0 {
+            if_used[r] = if_used[r].max(lo[r]);
             lo[r] = 0.0;
         }
     }
@@ -1900,5 +1902,25 @@ mod tests {
             panic!("expected numeric best: {outs:?}");
         };
         assert_eq!(*best, 499_999.0);
+    }
+
+    #[test]
+    fn zero_or_at_least_used_keeps_the_higher_floor() {
+        let r = solver_call(
+            &["A"],
+            &[-1.0],
+            "number",
+            json!([
+                { "measure": "each", "of": "", "sign": "ge", "limit": 10.0 },
+                { "measure": "each", "of": "", "sign": "semi", "limit": 5.0 },
+                { "measure": "each", "of": "", "sign": "le", "limit": 100.0 },
+                { "measure": "total", "of": "", "sign": "ge", "limit": 1.0 }
+            ]),
+        );
+        let outs = r.answer.unwrap().unwrap();
+        let (_, Cv::V(V::Num(best))) = outs.iter().find(|(k, _)| k == "best").unwrap() else {
+            panic!("expected numeric best: {outs:?}");
+        };
+        assert_eq!(*best, -10.0);
     }
 }

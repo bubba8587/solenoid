@@ -6878,9 +6878,18 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                 return V::Fx(FxError::Num);
             }
             let eps_max = 1e-10;
-            let scale = pv.abs().max(fv.abs()).max(pmt.abs() * nper).max(1.0);
             let mut rate = guess;
             let ty = if ty != 0.0 { 1.0 } else { 0.0 };
+            let discounted = |r: f64| {
+                if r.abs() < eps_max {
+                    return pv + pmt * (1.0 + r * ty) * nper + fv;
+                }
+                let back = libm::pow(1.0 + r, -nper);
+                pv + pmt * (1.0 / r + ty) * (1.0 - back) + fv * back
+            };
+            // Near -100% the future value of an annuity due goes to 0 whatever the rate, so a root counts only
+            // where the value discounted to today is 0 as well.
+            let scale = pv.abs().max(fv.abs()).max(pmt.abs() * nper).max(1.0);
             for _ in 0..100 {
                 if rate <= -1.0 || !rate.is_finite() {
                     break;
@@ -6891,7 +6900,7 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                     let f = libm::pow(1.0 + rate, nper);
                     pv * f + pmt * (1.0 / rate + ty) * (f - 1.0) + fv
                 };
-                if y.abs() < eps_max * scale {
+                if y.abs() < eps_max && discounted(rate).abs() < 1e-6 * scale {
                     return V::Num(rate);
                 }
                 let dy = if rate.abs() < eps_max {
@@ -6908,13 +6917,6 @@ fn fx_finance(name: &str, a: &[V]) -> V {
             }
             // Newton wandered off: search for a sign change of the value discounted to today (finite however many
             // periods), then bisect, and never answer a rate that isn't a root.
-            let discounted = |r: f64| {
-                if r.abs() < eps_max {
-                    return pv + pmt * (1.0 + r * ty) * nper + fv;
-                }
-                let back = libm::pow(1.0 + r, -nper);
-                pv + pmt * (1.0 / r + ty) * (1.0 - back) + fv * back
-            };
             let grid: Vec<f64> = (0..=4000).map(|i| -0.999 + f64::from(i) * (10.999 / 4000.0)).collect();
             let Some(w) = grid.windows(2).find(|w| {
                 let (a, b) = (discounted(w[0]), discounted(w[1]));

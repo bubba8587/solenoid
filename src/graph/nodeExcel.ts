@@ -36,7 +36,7 @@ export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   "bitwise-bitrshift": [{ excel: "BITRSHIFT", syntax: "=BITRSHIFT(a, n)", parity: true }],
   "bitwise-bitxor": [{ excel: "BITXOR", syntax: "=BITXOR(a, b)", parity: true }],
   "bond-pricing": [
-    { excel: "PRICE", syntax: "=PRICE(settle,maturity,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases; the formula omits optional defaults differently only when left blank." },
+    { excel: "PRICE", syntax: "=PRICE(settle,maturity,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases." },
     { excel: "YIELD", syntax: "=YIELD(settle,maturity,rate,pr,redemption,freq,[basis])", parity: false, note: "All five day-count bases; returns #CONV! when no finite yield matches the price." },
     { excel: "ODDFPRICE", syntax: "=ODDFPRICE(settle,maturity,issue,first_coupon,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },
     { excel: "ODDFYIELD", syntax: "=ODDFYIELD(settle,maturity,issue,first_coupon,rate,pr,redemption,freq,[basis])", parity: false, note: "All five day-count bases; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },

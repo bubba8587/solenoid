@@ -83,8 +83,7 @@ fn mutate(j: &mut Json, next: &mut dyn FnMut(usize) -> usize, hits: &mut usize) 
 #[test]
 fn hostile_text_never_panics_a_card() {
     // A panic's own message would flood the output; the cases that panicked are listed below instead.
-    let deep = std::env::var("FUZZ").is_ok_and(|v| v == "deep");
-    let (take_cases, rounds) = if deep { (300, 4) } else { (80, 2) };
+    let (take_cases, rounds) = (300, 4);
     let dir = std::path::PathBuf::from(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../fixtures/core/nodes");
     let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
     files.sort();

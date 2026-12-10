@@ -1,6 +1,5 @@
 // [[C45]] excelComparisons, [[C130]] rustCore, [[C24]] arraySemantics, [[frame-verbs#Rules shared by every verb]], [[frame-verbs#append]]
 import { describe, it, expect } from "vitest";
-import { DEEP } from "./fuzzDepth";
 import { selectColumns, dropColumns, renameColumns, sortByColumn, distinctRows, headRows, filterRows, groupByFrame, joinFrames, appendFrames, pivotFrame, unpivotFrame, nestFrame, windowFrame } from "./coreVerbs";
 import { frameRowCount, type FrameValue } from "../../src/graph/frame";
 
@@ -69,7 +68,7 @@ describe("ragged + all-null", () => {
 
 describe("window over one large partition", () => {
   it("runs in linear time and never spreads the partition into Math.min", () => {
-    const n = DEEP ? 200_000 : 70_000;
+    const n = 200_000;
     const f: FrameValue = { __frame: true, columns: [{ name: "v", type: "number", values: Array.from({ length: n }, (_, i) => i % 7) }] };
     for (const fn of ["group_min", "cummax", "cumsum", "dense_rank", "rank"] as const) {
       const out = windowFrame(f, { partitionBy: [], orderBy: "v", fn, column: "v", as: "w" });
@@ -82,7 +81,7 @@ describe("window over one large partition", () => {
 
 describe("aggregates over one large group", () => {
   it("never spread the group into a call", () => {
-    const n = DEEP ? 200_000 : 70_000;
+    const n = 200_000;
     const f: FrameValue = {
       __frame: true,
       columns: [
@@ -94,8 +93,7 @@ describe("aggregates over one large group", () => {
     const g = groupByFrame(f, ["k"], ops.map((op) => ({ column: "v", op, as: op })));
     const at = (op: string) => g.columns.find((c) => c.name === op)!.values[0];
     for (const op of ops) expect(typeof at(op), op).toBe("number");
-    const expectedSum = Array.from({ length: n }, (_, i) => i % 7).reduce((a, b) => a + b, 0);
-    expect([at("sum"), at("min"), at("max"), at("product"), at("median")]).toEqual([expectedSum, 0, 6, 0, 3]);
+    expect([at("sum"), at("min"), at("max"), at("product"), at("median")]).toEqual([599_994, 0, 6, 0, 3]);
   }, 10_000);
 });
 

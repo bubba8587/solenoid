@@ -81,8 +81,7 @@ fn refused_or_blank(got: &Cv) -> Option<&'static str> {
 
 #[test]
 fn every_card_takes_dates_where_they_can_be_wired() {
-    let deep = std::env::var("FUZZ").is_ok_and(|v| v == "deep");
-    let take_cases = if deep { 400 } else { 100 };
+    let take_cases = 400;
     let report = std::env::var("DATE_FUZZ_REPORT").is_ok();
     let only: Option<Vec<String>> = std::env::var("NODES").ok().map(|s| s.split(',').map(String::from).collect());
     let dir = std::path::PathBuf::from(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../fixtures/core/nodes");

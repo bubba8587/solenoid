@@ -1,6 +1,5 @@
 // [[C22]] rowFormulaRefs, [[engineering#Performance]], [[computed-columns#Names inside a row]], [[C22]], [[engineering#Nothing whole-table runs once per row]]
 import { describe, expect, it } from "vitest";
-import { DEEP } from "./fuzzDepth";
 import { growthAt4x } from "./timing";
 import { computeColumnOnEngine } from "../../src/graph/frameBackend";
 import { isSolError } from "../../src/graph/errorValue";
@@ -25,6 +24,6 @@ describe("a range function over a whole column", () => {
 
   it("stays linear in the rows", () => {
     const rows = (n: number) => run("@price / SUM(price)", Array.from({ length: n }, (_, i) => i));
-    expect(growthAt4x(rows, DEEP ? 40_000 : 10_000)).toBeLessThan(8);
+    expect(growthAt4x(rows, 40_000)).toBeLessThan(8);
   });
 });

@@ -32,6 +32,8 @@ export function SolverLimitsPopup() {
   const wholeVar = node.varType !== "number";
   const active = editing && editing.nodeId === node.id && editing.list === list && (editing.index < 0 || editing.index < list.length)
     ? editing : null;
+  // A draft left on another card or a shifted list is dropped, so it can't come back when that card reopens.
+  if (editing && !active) setEditing(null);
 
   function commit(next: SolverLimit[]) {
     node.limitList = next;

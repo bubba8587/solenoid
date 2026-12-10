@@ -11,7 +11,7 @@ import { readRecord, RECORDS } from "./records.ts";
 import { adoptSaved, BOOK } from "./from-excel.ts";
 
 /** The most cases one part holds: the whole set in one workbook, with huge cases and per-function sheets, slowed
- *  opening in Excel; keep as few files as is reasonable. */
+ *  finished opening in Excel (author 2026-12-10); the author wants as few files as is reasonable. */
 const PART = 33_000;
 const ROOT = process.cwd();
 const storage = excelStorage(ROOT);

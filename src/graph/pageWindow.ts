@@ -91,10 +91,13 @@ async function pushAll(): Promise<void> {
           shown.net = net;
           await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net, focus: false }).catch(() => {});
         }
-        const text = await payloadFor(node, shown.anchor);
-        if (text === shown.sent && shown.anchor === undefined) continue;
+        const anchor = shown.anchor;
+        const text = await payloadFor(node, anchor);
+        // A followed link turned the window to another page meanwhile: that page's push is the next round's.
+        if (shown.id !== node.id) { _again = true; continue; }
+        if (text === shown.sent && anchor === undefined) continue;
         shown.sent = text;
-        shown.anchor = undefined;
+        if (shown.anchor === anchor) shown.anchor = undefined;
         const alive = await invoke<boolean>("page_window_push", { label, payload: text }).catch(() => false);
         if (!alive) _windows.delete(label);
       }

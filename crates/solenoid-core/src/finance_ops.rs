@@ -163,7 +163,7 @@ fn trunc_freq(freq: f64) -> Option<f64> {
 }
 
 fn trunc_basis(basis: f64) -> Option<f64> {
-    (basis >= 0.0).then(|| basis.trunc()).filter(|b| (0.0..=4.0).contains(b))
+    Some(basis.trunc() + 0.0).filter(|b| (0.0..=4.0).contains(b))
 }
 
 /// Excel's `#NUM!` checks as a `#DOMAIN!`; a left-out frequency or basis goes unchecked.
@@ -854,7 +854,7 @@ pub fn security_disc(op: SecurityDiscOp, settle_serial: f64, maturity_serial: f6
         return Fin::Err(e);
     }
     let basis_code = basis.trunc();
-    if a <= 0.0 || b <= 0.0 {
+    if !(a > 0.0 && b > 0.0) {
         return Fin::Err(domain(name, positive));
     }
     let settle = day_of_serial(settle_serial);
@@ -895,7 +895,7 @@ pub fn price_disc(
         return Fin::Err(e);
     }
     let b = basis.trunc();
-    if rate_or_price <= 0.0 || redemption <= 0.0 {
+    if !(rate_or_price > 0.0 && redemption > 0.0) {
         return Fin::Err(domain(
             name,
             if pricedisc { "a discount and redemption above 0" } else { "a price and redemption above 0" },
@@ -1052,6 +1052,7 @@ pub fn bond_price_yield(
     };
     match r {
         Fin::Num(n) if n.is_finite() => Fin::Num(n),
+        Fin::Num(n) if n.is_nan() => Fin::Null,
         Fin::Num(_) => Fin::Err(sol_error(ErrorCode::Overflow, "Numeric result overflowed")),
         other => other,
     }

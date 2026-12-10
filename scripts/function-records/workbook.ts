@@ -169,7 +169,7 @@ const EXCEL_FEWEST_ARGS: Record<string, number> = { TEXTJOIN: 3 };
 let traits: Record<string, { needsArg?: boolean; maxArgs?: number }> | null = null;
 
 /** The first call in an Excel formula with more arguments than Excel takes, or none where it takes some, such as
- *  `ROUND(2.6, 1, 3)` or `SIN()`: Excel refuses the formula on opening, and repairing it can hang Excel. */
+ *  `ROUND(2.6, 1, 3)` or `SIN()`: Excel refuses the formula on opening, and repairing it hung Excel (2026-12-10). */
 export function wrongArgumentCount(f: string): string | null {
   traits ??= JSON.parse(readFileSync("crates/solenoid-core/data/call_traits.json", "utf8"));
   for (const { name, args } of callsIn(f)) {
@@ -250,13 +250,13 @@ export interface RecordCase { formula: string; env: string[] }
 const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
 /** The functions whose answer depends on where the case sits: in the workbook a bound value lives on the Values sheet,
  *  not where the case's source had it, so ROW(c_A2) reads 19231 rather than 2. INDIRECT and OFFSET also recalculate
- *  on every change and reach whole rows of other cases, which can stall Excel. */
+ *  on every change and reached whole rows of other cases; the last workbook with them hung Excel (2026-12-10). */
 const POSITIONAL = /\b(INDIRECT|OFFSET|ANCHORARRAY|CELL|INFO|FORMULATEXT|ISFORMULA|SHEETS?|ROW|COLUMN)\s*\(/i;
 /** A case that sizes an array or a text past what Excel finishes in reasonable time: a size function with any number
  *  of 10,000 or more, or two whose product reaches 250,000, such as `MUNIT(100000)`, `MAKEARRAY(1E9, …)` or
- *  `MAKEARRAY(2000, 2000, …)`. It tests Solenoid's own limits. */
+ *  `MAKEARRAY(2000, 2000, …)` (one hung Excel on opening, 2026-12-10). It tests Solenoid's own limits. */
 /** Functions Excel answers by stepping once per period, day, term or coupon: given a count of ten million or more,
- *  such as `VDB(1, 0, 1e300, 0, 1e300)` or WORKDAY over 1e15 days, Excel stalls on open. */
+ *  such as `VDB(1, 0, 1e300, 0, 1e300)` or WORKDAY over 1e15 days, Excel never finishes (one hung it, 2026-12-10). */
 const LOOPS = /\b(VDB|DDB|DB|SYD|AMORDEGRC|AMORLINC|WORKDAY(?:\.INTL)?|NETWORKDAYS(?:\.INTL)?|BINOM\.[A-Z.]+|CRITBINOM|POISSON(?:\.DIST)?|HYPGEOM\.DIST|NEGBINOM\.DIST|BESSEL[IJKY]|COUP\w+|DURATION|MDURATION|ODD[FL]\w+|PRICE\w*|YIELD\w*|ACCRINTM?|SERIESSUM|FACTDOUBLE|MULTINOMIAL)\s*\(/i;
 const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
 /** The longest case sent: a cell holds at most 32,767 characters, and the case key names the case in one. */
