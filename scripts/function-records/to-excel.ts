@@ -1,11 +1,13 @@
 // Writes the workbooks for Excel: `node scripts/vite-run.mjs scripts/function-records/to-excel.ts <Family>… | --all`.
 // Each holds a family's cases Excel hasn't answered yet; the author opens fixtures/functions/excel/<slug>.to-excel.xlsx in
-// Excel, lets it recalculate and saves it beside it as <slug>.xlsx (a later round <slug>.2.xlsx, and on), every one kept.
+// Excel, lets it recalculate and saves it under the same name; from-excel.ts moves it to <slug>.xlsx (a later round
+// <slug>.2.xlsx, and on), every one kept. A save not yet imported is moved there first, never written over.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { families, familyFunctions } from "./families.ts";
 import { buildWorkbook, excelStorage, type RecordCase } from "./workbook.ts";
 import { RECORDS } from "./records.ts";
+import { adoptSaved } from "./from-excel.ts";
 
 export const slug = (family: string) => family.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -25,6 +27,7 @@ for (const family of list) {
     const groups = JSON.parse(readFileSync(p, "utf8")) as Array<{ cases: Array<RecordCase & { excel: string }> }>;
     records.set(fn, groups.flatMap((g) => g.cases.filter((c) => !c.excel).map((c) => ({ formula: c.formula, env: c.env }))));
   }
+  for (const p of adoptSaved(ROOT, family)) console.log(`${family}: kept Excel's save as ${p}; import it with from-excel.ts`);
   const file = join(out, `${slug(family)}.to-excel.xlsx`);
   const { xlsx, written, left } = buildWorkbook(records, storage);
   if (written) writeFileSync(file, xlsx);

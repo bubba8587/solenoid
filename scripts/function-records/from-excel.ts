@@ -1,7 +1,7 @@
 // Reads Excel's answers back: `node scripts/vite-run.mjs scripts/function-records/from-excel.ts <Family>`, after the
-// author saved fixtures/functions/excel/<Family>.xlsx in Excel. The only code that writes an `excel` answer
+// author opened fixtures/functions/excel/<slug>.to-excel.xlsx in Excel and saved it under the same name. The only code that writes an `excel` answer
 // (tree/specs/computation/function-records.md § Getting Excel's answers); it changes nothing unless every check passes.
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readZip } from "./zip.ts";
 import { readBook, type Book, type Cell } from "./xlsx.ts";
@@ -41,9 +41,17 @@ function sheet(book: Book, name: string) {
   return s;
 }
 
+const stemOf = (family: string) => family.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** The program that last saved a workbook, as its docProps/app.xml names it. */
+function savedBy(buf: Buffer): string {
+  return /<Application>([^<]*)<\/Application>/.exec(readZip(buf).get("docProps/app.xml")?.toString("utf8") ?? "")?.[1] ?? "";
+}
+const isExcelSave = (app: string) => /Excel/.test(app) && !/Solenoid/.test(app);
+
 /** Every workbook the author saved for a family, in order: <slug>.xlsx, then <slug>.2.xlsx and on. */
 export function savedWorkbooks(root: string, family: string): string[] {
-  const stem = family.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const stem = stemOf(family);
   const dir = join(root, RECORDS, "excel");
   const round = (f: string) => Number(/\.(\d+)\.xlsx$/i.exec(f)?.[1] ?? 1);
   return readdirSync(dir)
@@ -52,11 +60,30 @@ export function savedWorkbooks(root: string, family: string): string[] {
     .map((f) => join(dir, f));
 }
 
+/** Files the author saved in Excel under the name they were handed (<slug>.to-excel.xlsx, or a browser's
+ *  "<slug>.to-excel (1).xlsx"), moved to the family's next round, <slug>.xlsx then <slug>.2.xlsx and on, so nobody
+ *  renames a file by hand. A file Excel never saved is left where it is. Returns the new paths. */
+export function adoptSaved(root: string, family: string): string[] {
+  const stem = stemOf(family);
+  const dir = join(root, RECORDS, "excel");
+  const handed = readdirSync(dir).filter((f) => new RegExp(`^${stem}\\.to-excel.*\\.xlsx$`, "i").test(f)).sort();
+  const moved: string[] = [];
+  for (const f of handed) {
+    const from = join(dir, f);
+    if (!isExcelSave(savedBy(readFileSync(from)))) continue;
+    const n = savedWorkbooks(root, family).length + 1;
+    const to = join(dir, n === 1 ? `${stem}.xlsx` : `${stem}.${n}.xlsx`);
+    renameSync(from, to);
+    moved.push(to);
+  }
+  return moved;
+}
+
 /** One saved workbook's answers into the family's records; throws, changing nothing, on any check that fails. */
 function importWorkbook(root: string, family: string, path: string): { written: number; unchanged: number } {
   const buf = readFileSync(path);
-  const app = /<Application>([^<]*)<\/Application>/.exec(readZip(buf).get("docProps/app.xml")?.toString("utf8") ?? "")?.[1] ?? "";
-  if (!/Excel/.test(app) || /Solenoid/.test(app)) throw new Error(`${path}: last saved by ${JSON.stringify(app || "nothing that says")}, not Excel`);
+  const app = savedBy(buf);
+  if (!isExcelSave(app)) throw new Error(`${path}: last saved by ${JSON.stringify(app || "nothing that says")}, not Excel`);
   const book = readBook(buf);
   const cal = sheet(book, "Calibration");
   CALIBRATION.forEach((c, i) => {
@@ -97,6 +124,7 @@ function importWorkbook(root: string, family: string, path: string): { written: 
 }
 
 export function importFamily(root: string, family: string): { written: number; unchanged: number } {
+  adoptSaved(root, family);
   const files = savedWorkbooks(root, family);
   if (!files.length) throw new Error(`no saved workbook for ${family}`);
   let written = 0, unchanged = 0;
