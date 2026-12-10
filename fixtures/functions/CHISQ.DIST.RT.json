@@ -1,9 +1,7 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"CHISQ.DIST.RT(8, 5)","env":[],"excel":"0.1562356275777223","ours":"num:0.15623562757766496","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
-  {"formula":"CHISQ.DIST.RT(-1, 2)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CHISQ.DIST.RT(c_A2,c_B2)","env":["c_A2=num:12.3","c_B2=num:4"],"excel":"1.5254394655769613E-2","ours":"num:0.01525439465576961","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"CHISQ.DIST.RT(c_A3,c_B3)","env":["c_A3=num:8","c_B3=num:3.34"],"excel":"4.6011705689231373E-2","ours":"num:0.04601170568924129","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
-  {"formula":"CHISQ.DIST.RT(c_A4,c_B4)","env":["c_A4=num:12.3","c_B4=num:7.2"],"excel":"9.1114886000313047E-2","ours":"num:0.09111488600032835","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
-]}
+{"formula":"CHISQ.DIST.RT(8, 5)","env":[],"excel":"0.1562356275777223","ours":"num:0.15623562757766496","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+{"formula":"CHISQ.DIST.RT(-1, 2)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"CHISQ.DIST.RT(c_A2,c_B2)","env":["c_A2=num:12.3","c_B2=num:4"],"excel":"1.5254394655769613E-2","ours":"num:0.01525439465576961","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"CHISQ.DIST.RT(c_A3,c_B3)","env":["c_A3=num:8","c_B3=num:3.34"],"excel":"4.6011705689231373E-2","ours":"num:0.04601170568924129","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+{"formula":"CHISQ.DIST.RT(c_A4,c_B4)","env":["c_A4=num:12.3","c_B4=num:7.2"],"excel":"9.1114886000313047E-2","ours":"num:0.09111488600032835","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
 ]

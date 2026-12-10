@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"UUID()","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
-]}
+{"formula":"UUID()","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
 ]

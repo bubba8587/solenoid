@@ -1,6 +1,4 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TOEPOCH(DATE(1970, 1, 2), \"ms\")","env":[],"excel":"","ours":"num:86400000","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TOEPOCH(DATE(1970, 1, 2), \"h\")","env":[],"excel":"","ours":"err:#DOMAIN! \"TOEPOCH unit must be s or ms\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"TOEPOCH(DATE(1970, 1, 2), \"ms\")","env":[],"excel":"","ours":"num:86400000","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"TOEPOCH(DATE(1970, 1, 2), \"h\")","env":[],"excel":"","ours":"err:#DOMAIN! \"TOEPOCH unit must be s or ms\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

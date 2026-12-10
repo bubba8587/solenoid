@@ -211,8 +211,7 @@ export function writeRecordIndex(root: string): Record<string, RecordSummary> {
   for (const file of readdirSync(dir).sort()) {
     if (!file.endsWith(".json") || file === "harvest.json" || file === "index.json") continue;
     const fn = file.slice(0, -".json".length);
-    const groups = JSON.parse(readFileSync(join(dir, file), "utf8")) as Group[];
-    const summary = summarizeRecord(groups);
+    const summary = summarizeRecord(readRecord(root, fn) ?? []);
     if (summary.cases > 0) index[fn] = summary;
   }
   const lines = Object.entries(index).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);

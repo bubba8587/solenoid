@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"GAUSSIANSMOOTH(SEQUENCE(5), 1e12)","env":[],"excel":"","ours":"err:#DOMAIN! \"Sigma is too wide for this list: keep 8 × sigma × its length under 100 million\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"GAUSSIANSMOOTH(SEQUENCE(5), 1e12)","env":[],"excel":"","ours":"err:#DOMAIN! \"Sigma is too wide for this list: keep 8 × sigma × its length under 100 million\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

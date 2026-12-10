@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"REVERSE(5)","env":[],"excel":"","ours":"list:num:[5]","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"REVERSE(5)","env":[],"excel":"","ours":"list:num:[5]","expect":"","truth":"","verdict":"gap","cite":""}
 ]

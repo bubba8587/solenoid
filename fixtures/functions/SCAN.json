@@ -1,6 +1,4 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"SCAN(1,r_A1_C2, LAMBDA(x,y,x+8*y))","env":["r_A1_C2=table:num:[[3, 4, 7], [4, 5, 8]]"],"excel":"{25,57,113;145,185,249}","ours":"table:num:[[25, 57, 113], [145, 185, 249]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SCAN(\"Days: \", r_A6_C6, LAMBDA(x,y, CONCAT(x, \" AND \", y)))","env":["r_A6_C6=list:text:[\"Monday\", \"Tuesday\", \"Wednesday\"]"],"excel":"{\"Days:  AND Monday\",\"Days:  AND Monday AND Tuesday\",\"Days:  AND Monday AND Tuesday AND Wednesday\"}","ours":"list:text:[\"Days:  AND Monday\", \"Days:  AND Monday AND Tuesday\", \"Days:  AND Monday AND Tuesday AND Wednesday\"]","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"SCAN(1,r_A1_C2, LAMBDA(x,y,x+8*y))","env":["r_A1_C2=table:num:[[3, 4, 7], [4, 5, 8]]"],"excel":"{25,57,113;145,185,249}","ours":"table:num:[[25, 57, 113], [145, 185, 249]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"SCAN(\"Days: \", r_A6_C6, LAMBDA(x,y, CONCAT(x, \" AND \", y)))","env":["r_A6_C6=list:text:[\"Monday\", \"Tuesday\", \"Wednesday\"]"],"excel":"{\"Days:  AND Monday\",\"Days:  AND Monday AND Tuesday\",\"Days:  AND Monday AND Tuesday AND Wednesday\"}","ours":"list:text:[\"Days:  AND Monday\", \"Days:  AND Monday AND Tuesday\", \"Days:  AND Monday AND Tuesday AND Wednesday\"]","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

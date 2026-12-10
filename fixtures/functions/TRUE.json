@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TRUE()","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"TRUE()","env":[],"excel":"TRUE","ours":"bool:TRUE","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

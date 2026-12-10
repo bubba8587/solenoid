@@ -1,14 +1,12 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MUNIT(100000)","env":[],"excel":"","ours":"err:#OVERFLOW! \"MUNIT would build 100000×100000 cells, past the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MUNIT(3)","env":[],"excel":"{1,0,0;0,1,0;0,0,1}","ours":"table:num:[[1, 0, 0], [0, 1, 0], [0, 0, 1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(2)","env":[],"excel":"{1,0;0,1}","ours":"table:num:[[1, 0], [0, 1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(5)*3","env":[],"excel":"{3,0,0,0,0;0,3,0,0,0;0,0,3,0,0;0,0,0,3,0;0,0,0,0,3}","ours":"table:num:[[3, 0, 0, 0, 0], [0, 3, 0, 0, 0], [0, 0, 3, 0, 0], [0, 0, 0, 3, 0], [0, 0, 0, 0, 3]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(-1)","env":[],"excel":"#VALUE!","ours":"err:#DOMAIN! \"MUNIT needs a size of 0 or more\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
-  {"formula":"MUNIT(0.2)","env":[],"excel":"#VALUE!","ours":"list:[]","expect":"","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
-  {"formula":"MUNIT(1.7)","env":[],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(1/0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(TRUE)","env":[],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MUNIT(\"hola\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"MUNIT needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"MUNIT(100000)","env":[],"excel":"","ours":"err:#OVERFLOW! \"MUNIT would build 100000×100000 cells, past the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"MUNIT(3)","env":[],"excel":"{1,0,0;0,1,0;0,0,1}","ours":"table:num:[[1, 0, 0], [0, 1, 0], [0, 0, 1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(2)","env":[],"excel":"{1,0;0,1}","ours":"table:num:[[1, 0], [0, 1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(5)*3","env":[],"excel":"{3,0,0,0,0;0,3,0,0,0;0,0,3,0,0;0,0,0,3,0;0,0,0,0,3}","ours":"table:num:[[3, 0, 0, 0, 0], [0, 3, 0, 0, 0], [0, 0, 3, 0, 0], [0, 0, 0, 3, 0], [0, 0, 0, 0, 3]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(-1)","env":[],"excel":"#VALUE!","ours":"err:#DOMAIN! \"MUNIT needs a size of 0 or more\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
+{"formula":"MUNIT(0.2)","env":[],"excel":"#VALUE!","ours":"list:[]","expect":"","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"MUNIT(1.7)","env":[],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(1/0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(TRUE)","env":[],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MUNIT(\"hola\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"MUNIT needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

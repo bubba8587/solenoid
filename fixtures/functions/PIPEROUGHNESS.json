@@ -1,6 +1,4 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"PIPEROUGHNESS(\"steel\")","env":[],"excel":"","ours":"num:0.045","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PIPEROUGHNESS(\"adamantium\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown material \"\"adamantium\"\". Try pvc, copper, steel or castiron\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"PIPEROUGHNESS(\"steel\")","env":[],"excel":"","ours":"num:0.045","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"PIPEROUGHNESS(\"adamantium\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown material \"\"adamantium\"\". Try pvc, copper, steel or castiron\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

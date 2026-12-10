@@ -1,7 +1,5 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"HEARTRATEZONES(200)","env":[],"excel":"","ours":"table:num:[[100, 120], [120, 140], [140, 160], [160, 180], [180, 200]]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HEARTRATEZONES(200, 60)","env":[],"excel":"","ours":"table:num:[[130, 144], [144, 158], [158, 172], [172, 186], [186, 200]]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HEARTRATEZONES(200, 300)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs max HR > 0 and resting HR below it\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"HEARTRATEZONES(200)","env":[],"excel":"","ours":"table:num:[[100, 120], [120, 140], [140, 160], [160, 180], [180, 200]]","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HEARTRATEZONES(200, 60)","env":[],"excel":"","ours":"table:num:[[130, 144], [144, 158], [158, 172], [172, 186], [186, 200]]","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HEARTRATEZONES(200, 300)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs max HR > 0 and resting HR below it\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

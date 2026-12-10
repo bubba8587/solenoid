@@ -1,14 +1,12 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"2 + NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"r_A1_C1+NA()","env":["r_A1_C1=list:num:[1, 2, 3]"],"excel":"{#N/A,#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"r_A1_C1/NA()","env":["r_A1_C1=list:num:[1, 2, 3]"],"excel":"{#N/A,#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"NA()^k1","env":["k1=list:num:[1, 2]"],"excel":"{#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"r_A1_A2*NA()","env":["r_A1_A2=table:num:[[1], [4]]"],"excel":"{#N/A;#N/A}","ours":"table:[[#N/A \"The formula produced an error\"], [#N/A \"The formula produced an error\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"1/0+NA()","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"NA()&c_A1","env":["c_A1=num:1"],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"c_A1=NA()","env":["c_A1=num:1"],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"--NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"2 + NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"r_A1_C1+NA()","env":["r_A1_C1=list:num:[1, 2, 3]"],"excel":"{#N/A,#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"r_A1_C1/NA()","env":["r_A1_C1=list:num:[1, 2, 3]"],"excel":"{#N/A,#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"NA()^k1","env":["k1=list:num:[1, 2]"],"excel":"{#N/A,#N/A}","ours":"list:[#N/A \"The formula produced an error\", #N/A \"The formula produced an error\"]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"r_A1_A2*NA()","env":["r_A1_A2=table:num:[[1], [4]]"],"excel":"{#N/A;#N/A}","ours":"table:[[#N/A \"The formula produced an error\"], [#N/A \"The formula produced an error\"]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"1/0+NA()","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"NA()&c_A1","env":["c_A1=num:1"],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"c_A1=NA()","env":["c_A1=num:1"],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"--NA()","env":[],"excel":"#N/A","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

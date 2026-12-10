@@ -3,11 +3,11 @@
 // will do. The author opens each fixtures/functions/excel/functions.to-excel.part<N>.xlsx in Excel, lets it
 // recalculate and saves it under the same name; from-excel.ts moves each to the next round, functions.xlsx then
 // functions.2.xlsx and on, every one kept. A save not yet imported is moved there first, never written over.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { familyOf } from "./families.ts";
 import { buildWorkbook, excelStorage, type RecordCase } from "./workbook.ts";
-import { RECORDS } from "./records.ts";
+import { readRecord, RECORDS } from "./records.ts";
 import { adoptSaved, BOOK } from "./from-excel.ts";
 
 /** The most cases one part holds: the whole set in one workbook, with the huge cases and a sheet per function, never
@@ -24,10 +24,7 @@ for (const f of readdirSync(out)) if (new RegExp(`^${BOOK}\\.to-excel.*\\.xlsx$`
 const family = familyOf();
 const cases: Array<[string, RecordCase]> = [];
 for (const fn of [...family.keys()].sort()) {
-  const p = join(ROOT, RECORDS, `${fn}.json`);
-  if (!existsSync(p)) continue;
-  const groups = JSON.parse(readFileSync(p, "utf8")) as Array<{ cases: Array<RecordCase & { excel: string }> }>;
-  for (const g of groups) for (const c of g.cases) {
+  for (const g of readRecord(ROOT, fn) ?? []) for (const c of g.cases) {
     if (c.excel) continue;
     cases.push([fn, { formula: c.formula, env: c.env }]);
   }

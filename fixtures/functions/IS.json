@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"IS(\"Apple\", \"APPLE\")","env":[],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"IS(\"Apple\", \"APPLE\")","env":[],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""}
 ]

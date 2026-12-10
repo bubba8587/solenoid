@@ -1,6 +1,4 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"BINOMTEST(5, 1e9, 0.5)","env":[],"excel":"","ours":"err:#DOMAIN! \"An exact test sums at most 1,000,000 outcomes\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"BINOMTEST(7, 20, 0.5)","env":[],"excel":"","ours":"num:0.2631759643554679","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"BINOMTEST(5, 1e9, 0.5)","env":[],"excel":"","ours":"err:#DOMAIN! \"An exact test sums at most 1,000,000 outcomes\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"BINOMTEST(7, 20, 0.5)","env":[],"excel":"","ours":"num:0.2631759643554679","expect":"","truth":"","verdict":"gap","cite":""}
 ]

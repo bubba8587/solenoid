@@ -1,4 +1,5 @@
-// A function record on disk (tree/specs/computation/function-records.md § What a record holds).
+// A function record on disk (tree/specs/computation/function-records.md § What a record holds): one row per case,
+// read as its groups.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -12,16 +13,39 @@ export const RECORDS = "fixtures/functions";
 export const keyOf = (formula: string, env: readonly string[]) =>
   JSON.stringify([formula.replace(/"[^"]*"|\s+/g, (s) => (s.startsWith('"') ? s : "")), [...env].sort()]);
 
+/** A case as the record file holds it: one row, naming its group where the record has more than one. */
+export interface Row extends Case { group?: string }
+
+/** The group every harvested case belongs to, and the one a row without a `group` is in. */
+export const EXAMPLES = "Examples";
+
+/** What a group varies, read off its name: "1. text" sweeps one argument; "Examples" and "Sweep" are harvested. */
+const axisOf = (group: string) => (/^\d+\. /.test(group) ? "argument" : "examples");
+
+/** A record file's rows as its groups, in first-seen order. */
+export function groupsOf(rows: readonly Row[]): Group[] {
+  const groups = new Map<string, Group>();
+  for (const { group = EXAMPLES, ...c } of rows) {
+    let g = groups.get(group);
+    if (!g) groups.set(group, (g = { group, axis: axisOf(group), cite: [], cases: [] }));
+    g.cases.push(c);
+  }
+  return [...groups.values()];
+}
+
+/** A record's groups as its file's rows: one row per case, a `group` key only where the record has another group. */
+export function rowsOf(record: readonly Group[]): Row[] {
+  const named = record.length > 1 || record.some((g) => g.group !== EXAMPLES);
+  return record.flatMap((g) => g.cases.map((c) => (named ? { group: g.group, ...c } : { ...c })));
+}
+
 export function readRecord(root: string, fn: string): Group[] | null {
   const p = join(root, RECORDS, `${fn}.json`);
-  return existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as Group[]) : null;
+  return existsSync(p) ? groupsOf(JSON.parse(readFileSync(p, "utf8")) as Row[]) : null;
 }
 
 /** A record as text, one case to a line, so a diff names the cases that changed. */
 export function recordText(record: Group[]): string {
-  const groups = record.map((g) => {
-    const head = JSON.stringify({ group: g.group, axis: g.axis, cite: g.cite }).slice(0, -1);
-    return `${head}, "cases": [\n${g.cases.map((c) => `  ${JSON.stringify(c)}`).join(",\n")}\n]}`;
-  });
-  return `[\n${groups.join(",\n")}\n]\n`;
+  const rows = rowsOf(record);
+  return rows.length ? `[\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n` : "[]\n";
 }

@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"LOG2(\"8\")","env":[],"excel":"","ours":"err:#VALUE! \"LOG2 needs a number\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"LOG2(\"8\")","env":[],"excel":"","ours":"err:#VALUE! \"LOG2 needs a number\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,9 +1,7 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MINVERSE(c_H12)","env":["c_H12=num:1"],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MINVERSE(c_H13)","env":["c_H13=num:-1"],"excel":"-1","ours":"table:num:[[-1]]","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MINVERSE(c_H14)","env":["c_H14=num:0"],"excel":"#NUM!","ours":"err:#DIV/0! \"Matrix is singular. It has no inverse\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
-  {"formula":"MINVERSE(r_I20_J20)","env":["r_I20_J20=list:num:[1, 2]"],"excel":"#VALUE!","ours":"err:#SHAPE! \"Matrix must be square\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
-  {"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"MINVERSE(c_H12)","env":["c_H12=num:1"],"excel":"1","ours":"table:num:[[1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MINVERSE(c_H13)","env":["c_H13=num:-1"],"excel":"-1","ours":"table:num:[[-1]]","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MINVERSE(c_H14)","env":["c_H14=num:0"],"excel":"#NUM!","ours":"err:#DIV/0! \"Matrix is singular. It has no inverse\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
+{"formula":"MINVERSE(r_I20_J20)","env":["r_I20_J20=list:num:[1, 2]"],"excel":"#VALUE!","ours":"err:#SHAPE! \"Matrix must be square\"","expect":"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
+{"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,9 +1,7 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"HASH(\"abc\")","env":[],"excel":"","ours":"text:\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HASH(\"abc\", \"SHA-1\")","env":[],"excel":"","ours":"text:\"a9993e364706816aba3e25717850c26c9cd0d89d\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HASH(\"abc\", \"fnv1a64\")","env":[],"excel":"","ours":"text:\"e71fa2190541574b\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HASH(\"abc\", \"blake\")","env":[],"excel":"","ours":"err:#DOMAIN! \"HASH algorithm must be one of sha256, sha1, md5, crc32, fnv1a32, fnv1a64\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"HASH(\"abc\", \"Constructor\")","env":[],"excel":"","ours":"err:#DOMAIN! \"HASH algorithm must be one of sha256, sha1, md5, crc32, fnv1a32, fnv1a64\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"HASH(\"abc\")","env":[],"excel":"","ours":"text:\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HASH(\"abc\", \"SHA-1\")","env":[],"excel":"","ours":"text:\"a9993e364706816aba3e25717850c26c9cd0d89d\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HASH(\"abc\", \"fnv1a64\")","env":[],"excel":"","ours":"text:\"e71fa2190541574b\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HASH(\"abc\", \"blake\")","env":[],"excel":"","ours":"err:#DOMAIN! \"HASH algorithm must be one of sha256, sha1, md5, crc32, fnv1a32, fnv1a64\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"HASH(\"abc\", \"Constructor\")","env":[],"excel":"","ours":"err:#DOMAIN! \"HASH algorithm must be one of sha256, sha1, md5, crc32, fnv1a32, fnv1a64\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

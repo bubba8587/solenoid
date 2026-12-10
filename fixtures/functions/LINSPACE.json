@@ -1,7 +1,5 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"LINSPACE(0, 1, 5)","env":[],"excel":"","ours":"list:num:[0, 0.25, 0.5, 0.75, 1]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"LINSPACE(0, 1, 2000000)","env":[],"excel":"","ours":"err:#OVERFLOW! \"LINSPACE count 2000000 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"LINSPACE(0,1,1000000.6)","env":[],"excel":"","ours":"err:#OVERFLOW! \"LINSPACE count 1000001 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"LINSPACE(0, 1, 5)","env":[],"excel":"","ours":"list:num:[0, 0.25, 0.5, 0.75, 1]","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"LINSPACE(0, 1, 2000000)","env":[],"excel":"","ours":"err:#OVERFLOW! \"LINSPACE count 2000000 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"LINSPACE(0,1,1000000.6)","env":[],"excel":"","ours":"err:#OVERFLOW! \"LINSPACE count 1000001 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,8 +1,6 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TRIANGLESOLVER(2, 2, \"2\")","env":[],"excel":"","ours":"err:#VALUE! \"TRIANGLESOLVER needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TRIANGLESOLVER(3, 4, , , , 90)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TRIANGLESOLVER(3, 4)","env":[],"excel":"","ours":"list:num:[3, 4, blank, blank, blank, blank]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"TRIANGLESOLVER(3, 4, , , , , , 12)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"TRIANGLESOLVER(2, 2, \"2\")","env":[],"excel":"","ours":"err:#VALUE! \"TRIANGLESOLVER needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"TRIANGLESOLVER(3, 4, , , , 90)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"TRIANGLESOLVER(3, 4)","env":[],"excel":"","ours":"list:num:[3, 4, blank, blank, blank, blank]","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"TRIANGLESOLVER(3, 4, , , , , , 12)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","expect":"","truth":"","verdict":"gap","cite":""}
 ]

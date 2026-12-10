@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"HARMEAN(4, 5, 8, 7, 11, 4, 3)","env":[],"excel":"5.0283759620617277","ours":"num:5.028375962061728","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"HARMEAN(4, 5, 8, 7, 11, 4, 3)","env":[],"excel":"5.0283759620617277","ours":"num:5.028375962061728","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

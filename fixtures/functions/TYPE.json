@@ -1,16 +1,14 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"TYPE(1)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(\"a\")","env":[],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(TRUE)","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(1/0)","env":[],"excel":"16","ours":"num:16","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A2)","env":["c_A2=num:1"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A3)","env":["c_A3=num:2"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A4)","env":["c_A4=num:-3"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A5)","env":["c_A5=blank:"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A6)","env":["c_A6=bool:TRUE"],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(c_A11)","env":["c_A11=text:\"Hello\""],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(--TRUE)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TYPE(+\"3\")","env":[],"excel":"2","ours":"num:16","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: unary + on text is #VALUE!, so TYPE answers 16 (an error), where Excel reads \"3\" as text and answers 2"}
-]}
+{"formula":"TYPE(1)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(\"a\")","env":[],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(TRUE)","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(1/0)","env":[],"excel":"16","ours":"num:16","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A2)","env":["c_A2=num:1"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A3)","env":["c_A3=num:2"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A4)","env":["c_A4=num:-3"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A5)","env":["c_A5=blank:"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A6)","env":["c_A6=bool:TRUE"],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(c_A11)","env":["c_A11=text:\"Hello\""],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(--TRUE)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"TYPE(+\"3\")","env":[],"excel":"2","ours":"num:16","expect":"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: unary + on text is #VALUE!, so TYPE answers 16 (an error), where Excel reads \"3\" as text and answers 2"}
 ]

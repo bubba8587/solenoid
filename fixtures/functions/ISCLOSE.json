@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ISCLOSE(1, 1.0000001, 0.001)","env":[],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"ISCLOSE(1, 1.0000001, 0.001)","env":[],"excel":"","ours":"bool:TRUE","expect":"","truth":"","verdict":"gap","cite":""}
 ]

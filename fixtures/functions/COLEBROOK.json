@@ -1,8 +1,6 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"COLEBROOK(\"1e5\", 0.001)","env":[],"excel":"","ours":"err:#VALUE! \"COLEBROOK needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"COLEBROOK(100000, 0.0001)","env":[],"excel":"","ours":"num:0.01851386607747165","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"COLEBROOK(1000, 0)","env":[],"excel":"","ours":"num:0.064","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"COLEBROOK(-5, 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs Re > 0 and relative roughness 0 ≤ ε/D < 1\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"COLEBROOK(\"1e5\", 0.001)","env":[],"excel":"","ours":"err:#VALUE! \"COLEBROOK needs a number\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"COLEBROOK(100000, 0.0001)","env":[],"excel":"","ours":"num:0.01851386607747165","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"COLEBROOK(1000, 0)","env":[],"excel":"","ours":"num:0.064","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"COLEBROOK(-5, 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs Re > 0 and relative roughness 0 ≤ ε/D < 1\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,12 +1,10 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"RANDARRAY(1, 1, 1.2, 1.8, TRUE)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min and Max hold no whole number\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"RANDARRAY(2, 3, 0, 10)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"RANDARRAY(5,, 1, 6, TRUE)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"RANDARRAY(-1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"RANDARRAY(2, -1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"RANDARRAY(2, 1, 5, 1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min is above its Max\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"RANDARRAY(2.9)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-  {"formula":"RANDARRAY(0)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
-]}
+{"formula":"RANDARRAY(1, 1, 1.2, 1.8, TRUE)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min and Max hold no whole number\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"RANDARRAY(2, 3, 0, 10)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
+{"formula":"RANDARRAY(5,, 1, 6, TRUE)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
+{"formula":"RANDARRAY(-1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"RANDARRAY(2, -1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"RANDARRAY(2, 1, 5, 1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min is above its Max\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"RANDARRAY(2.9)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
+{"formula":"RANDARRAY(0)","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
 ]

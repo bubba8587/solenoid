@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"DATETRUNC(46000, \"month\")","env":[],"excel":"","ours":"date:2025-12-01","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"DATETRUNC(46000, \"month\")","env":[],"excel":"","ours":"date:2025-12-01","expect":"","truth":"","verdict":"gap","cite":""}
 ]

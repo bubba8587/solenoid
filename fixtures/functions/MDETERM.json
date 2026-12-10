@@ -1,7 +1,5 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MDETERM(MAKEARRAY(2, 2, LAMBDA(r, c, IF(r = c, 1, 0))))","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MDETERM(MUNIT(3)*4)","env":[],"excel":"64","ours":"num:64","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"MDETERM(r_A16_C18)","env":["r_A16_C18=table:num:[[1, 2, 3], [3, 4, -2], [2, 3.5, 6]]"],"excel":"-5.5","ours":"num:-5.5","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"MDETERM(MAKEARRAY(2, 2, LAMBDA(r, c, IF(r = c, 1, 0))))","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MDETERM(MUNIT(3)*4)","env":[],"excel":"64","ours":"num:64","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"MDETERM(r_A16_C18)","env":["r_A16_C18=table:num:[[1, 2, 3], [3, 4, -2], [2, 3.5, 6]]"],"excel":"-5.5","ours":"num:-5.5","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

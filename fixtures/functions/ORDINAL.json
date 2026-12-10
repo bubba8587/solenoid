@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"ORDINAL(113)","env":[],"excel":"","ours":"text:\"113th\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"ORDINAL(113)","env":[],"excel":"","ours":"text:\"113th\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"RANK(1, 5)","env":[],"excel":"","ours":"err:#VALUE! \"RANK's ref takes a list\"","expect":"","truth":"","verdict":"gap","cite":""}
-]}
+{"formula":"RANK(1, 5)","env":[],"excel":"","ours":"err:#VALUE! \"RANK's ref takes a list\"","expect":"","truth":"","verdict":"gap","cite":""}
 ]

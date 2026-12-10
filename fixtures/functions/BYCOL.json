@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"BYCOL(r_A1_C2, LAMBDA(x, SUM(x)))","env":["r_A1_C2=table:num:[[1, 2, 3], [4, 5, 6]]"],"excel":"{5,7,9}","ours":"list:num:[5, 7, 9]","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"BYCOL(r_A1_C2, LAMBDA(x, SUM(x)))","env":["r_A1_C2=table:num:[[1, 2, 3], [4, 5, 6]]"],"excel":"{5,7,9}","ours":"list:num:[5, 7, 9]","expect":"","truth":"excel","verdict":"same","cite":""}
 ]

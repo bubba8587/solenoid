@@ -1,5 +1,3 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"CHISQ.TEST(r_A1_A4,r_B1_B4)","env":["r_A1_A4=table:num:[[1], [2], [3], [4]]","r_B1_B4=table:num:[[3], [4], [2], [3]]"],"excel":"0.36663538407527141","ours":"num:0.36663538407531127","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
-]}
+{"formula":"CHISQ.TEST(r_A1_A4,r_B1_B4)","env":["r_A1_A4=table:num:[[1], [2], [3], [4]]","r_B1_B4=table:num:[[3], [4], [2], [3]]"],"excel":"0.36663538407527141","ours":"num:0.36663538407531127","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
 ]

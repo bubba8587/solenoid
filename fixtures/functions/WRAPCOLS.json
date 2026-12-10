@@ -1,7 +1,5 @@
 [
-{"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"WRAPCOLS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"err:#OVERFLOW! \"WRAPCOLS count 1000000000000 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"WRAPCOLS(SEQUENCE(4), 0)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"WRAPCOLS needs a wrap count of 1 or more\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"WRAPCOLS(IF(1=0, k1),2)","env":["k1=list:num:[1, 2, 3]"],"excel":"FALSE","ours":"table:bool:[[FALSE]]","expect":"","truth":"excel","verdict":"same","cite":""}
-]}
+{"formula":"WRAPCOLS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"err:#OVERFLOW! \"WRAPCOLS count 1000000000000 exceeds the 1000000 element limit\"","expect":"","truth":"","verdict":"gap","cite":""},
+{"formula":"WRAPCOLS(SEQUENCE(4), 0)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"WRAPCOLS needs a wrap count of 1 or more\"","expect":"","truth":"excel","verdict":"same","cite":""},
+{"formula":"WRAPCOLS(IF(1=0, k1),2)","env":["k1=list:num:[1, 2, 3]"],"excel":"FALSE","ours":"table:bool:[[FALSE]]","expect":"","truth":"excel","verdict":"same","cite":""}
 ]
