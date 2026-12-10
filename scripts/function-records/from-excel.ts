@@ -84,7 +84,7 @@ export function adoptSaved(root: string): string[] {
 }
 
 /** One saved workbook's answers into the records; throws, changing nothing, on any check that fails. */
-function importWorkbook(root: string, path: string): { written: number; unchanged: number } {
+function importWorkbook(root: string, path: string): { written: number; unchanged: number; refused: string[] } {
   const buf = readFileSync(path);
   const app = savedBy(buf);
   if (!isExcelSave(app)) throw new Error(`${path}: last saved by ${JSON.stringify(app || "nothing that says")}, not Excel`);
@@ -98,6 +98,7 @@ function importWorkbook(root: string, path: string): { written: number; unchange
   const cases = sheet(book, "Cases");
   const records = new Map<string, { record: NonNullable<ReturnType<typeof readRecord>>; byKey: Map<string, Case> }>();
   let written = 0, unchanged = 0;
+  const refused: string[] = [];
   for (let r = 2; cases.cells.has(`A${r}`); r++) {
     const fn = cases.cells.get(`A${r}`)!.v!;
     if (!records.has(fn)) {
@@ -108,6 +109,8 @@ function importWorkbook(root: string, path: string): { written: number; unchange
     const key = cases.cells.get(`B${r}`)?.v ?? "";
     const c = records.get(fn)!.byKey.get(key);
     if (!c) throw new Error(`${path}: row ${r}: a ${fn} case the record no longer has (${key})`);
+    // A formula Excel couldn't read is gone after its repair on opening: that case has no answer, the rest do.
+    if (cases.cells.get(`C${r}`)?.f === undefined) { refused.push(`${fn} ${c.formula}`); continue; }
     const ans = excelAnswer(cases.cells.get(`C${r}`), cases.cells.get(`D${r}`));
     checkExcel(ans);
     if (c.excel === ans) {
@@ -124,19 +127,21 @@ function importWorkbook(root: string, path: string): { written: number; unchange
   const updates = [...records].map(([fn, { record }]) => [fn, record] as const);
   for (const [fn, record] of updates) writeFileSync(join(root, RECORDS, `${fn}.json`), recordText(record));
   writeRecordIndex(root);
-  return { written, unchanged };
+  return { written, unchanged, refused };
 }
 
-export function importAll(root: string): { written: number; unchanged: number } {
+export function importAll(root: string): { written: number; unchanged: number; refused: string[] } {
   adoptSaved(root);
   const files = savedWorkbooks(root);
   if (!files.length) throw new Error(`no Excel-saved ${BOOK}.to-excel.xlsx in ${RECORDS}/excel`);
   let written = 0, unchanged = 0;
-  for (const f of files) { const r = importWorkbook(root, f); written += r.written; unchanged += r.unchanged; }
-  return { written, unchanged };
+  const refused: string[] = [];
+  for (const f of files) { const r = importWorkbook(root, f); written += r.written; unchanged += r.unchanged; refused.push(...r.refused); }
+  return { written, unchanged, refused };
 }
 
 if (process.argv[1]?.endsWith("from-excel.ts")) {
-  const { written, unchanged } = importAll(process.cwd());
+  const { written, unchanged, refused } = importAll(process.cwd());
   console.log(`${written} Excel answers written, ${unchanged} unchanged`);
+  if (refused.length) console.log(`${refused.length} formulas Excel refused on opening, left unanswered:\n  ${refused.join("\n  ")}`);
 }
