@@ -5,7 +5,7 @@
   {"formula":"UPPER(0.1 + 0.2)","env":[],"excel":"\"0.3\"","ours":"text:\"0.3\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"UPPER(name)","env":["name=list:text:[\"alice\", \"bob\", \"cara\"]"],"excel":"{\"ALICE\",\"BOB\",\"CARA\"}","ours":"list:text:[\"ALICE\", \"BOB\", \"CARA\"]","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"UPPER(\"hi\")","env":[],"excel":"\"HI\"","ours":"text:\"HI\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"UPPER(b)","env":["b=blank:"],"excel":"\"\"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[D86]] blankRoles"},
+  {"formula":"UPPER(b)","env":["b=blank:"],"excel":"\"\"","ours":"blank:","expect":"blank:","truth":"rule","verdict":"same","cite":"[[D86]] blankRoles: a blank text is missing data and stays blank, where Excel reads it as \"\" and answers \"\""},
   {"formula":"UPPER(c_A2)","env":["c_A2=text:\"A wonderful world\""],"excel":"\"A WONDERFUL WORLD\"","ours":"text:\"A WONDERFUL WORLD\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"UPPER(c_A3)","env":["c_A3=text:\"Hello     \""],"excel":"\"HELLO     \"","ours":"text:\"HELLO     \"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"UPPER(c_A4)","env":["c_A4=text:\"園田 直子  \""],"excel":"\"園田 直子  \"","ours":"text:\"園田 直子  \"","expect":"","truth":"excel","verdict":"same","cite":""},
