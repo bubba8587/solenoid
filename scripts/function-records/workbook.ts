@@ -192,9 +192,12 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
     }
   }
   let out = "";
+  let call = false; // just wrote a function's name: Excel refuses a space before its "(", as in `SUM (1)`
   for (const m of formula.matchAll(/"[^"]*"|[A-Za-z_λ][A-Za-z0-9_λ]*(?:\.[A-Za-z0-9_λ]+)*|[0-9.]+[eE][+-]?\d+|[\s\S]/g)) {
     const tok = m[0];
     if (/^[0-9.]+[eE]/.test(tok) && Number(tok) > EXCEL_MAX) throw new Error(`writes ${tok}, past the largest number Excel reads`);
+    if (call && /^\s$/.test(tok)) continue;
+    call = false;
     if (!/^[A-Za-z_λ]/.test(tok)) { out += tok; continue; }
     const after = formula.slice(m.index! + tok.length).trimStart();
     if (after.startsWith("(")) {
@@ -202,6 +205,7 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
       const pre = storage.get(up);
       if (pre === undefined) throw new Error(`calls ${up}, which no Excel-saved workbook shows`);
       out += pre + up;
+      call = true;
     } else if (rename.has(tok)) out += rename.get(tok);
     else if (/^(TRUE|FALSE)$/i.test(tok)) out += tok.toUpperCase();
     else if (params.has(tok)) out += `_xlpm.${tok}${CELL_LIKE.test(tok) ? "_" : ""}`;
@@ -224,14 +228,17 @@ const POSITIONAL = /\b(INDIRECT|OFFSET|ANCHORARRAY|CELL|INFO|FORMULATEXT|ISFORMU
 /** A case that sizes an array or a text past what Excel finishes in reasonable time: a size function with any number
  *  of 10,000 or more, or two whose product reaches 250,000, such as `MUNIT(100000)`, `MAKEARRAY(1E9, …)` or
  *  `MAKEARRAY(2000, 2000, …)` (one hung Excel on opening, 2026-12-10). It tests Solenoid's own limits. */
+/** Functions Excel answers by stepping once per period, day, term or coupon: given a count of ten million or more,
+ *  such as `VDB(1, 0, 1e300, 0, 1e300)` or WORKDAY over 1e15 days, Excel never finishes (one hung it, 2026-12-10). */
+const LOOPS = /\b(VDB|DDB|DB|SYD|AMORDEGRC|AMORLINC|WORKDAY(?:\.INTL)?|NETWORKDAYS(?:\.INTL)?|BINOM\.[A-Z.]+|CRITBINOM|POISSON(?:\.DIST)?|HYPGEOM\.DIST|NEGBINOM\.DIST|BESSEL[IJKY]|COUP\w+|DURATION|MDURATION|ODD[FL]\w+|PRICE\w*|YIELD\w*|ACCRINTM?|SERIESSUM|FACTDOUBLE|MULTINOMIAL)\s*\(/i;
 const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
 /** The longest case sent: a cell holds at most 32,767 characters, and the case key names the case in one. */
 const LONGEST = 2000;
 function huge(c: RecordCase): boolean {
-  if (!SIZES.test(c.formula)) return false;
   const text = `${c.formula.replace(/"[^"]*"/g, '""')} ${c.env.map((e) => (/=num:/.test(e) ? e.slice(e.indexOf("num:") + 4) : "")).join(" ")}`;
   const nums = [...text.matchAll(/(?<![A-Za-z_$\d.])\d+\.?\d*(?:[eE][+-]?\d+)?/g)].map((m) => Math.abs(Number(m[0]))).sort((a, b) => b - a);
-  return (nums[0] ?? 0) >= 10_000 || (nums[0] ?? 0) * (nums[1] ?? 0) >= 250_000;
+  if (LOOPS.test(c.formula) && (nums[0] ?? 0) >= 10_000_000) return true;
+  return SIZES.test(c.formula) && ((nums[0] ?? 0) >= 10_000 || (nums[0] ?? 0) * (nums[1] ?? 0) >= 250_000);
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

@@ -1,18 +1,18 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"SMALL(r_A1_A6,c_B1)","env":["c_B1=num:1","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"num:-5","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(r_A1_A6,c_B2)","env":["c_B2=num:2","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(k1,1)","env":["k1=list:num:[1, 2, 3, -8]"],"excel":"","ours":"num:-8","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(r_A1_A6,c_B3)","env":["c_B3=num:3","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(3.4,1)","env":[],"excel":"","ours":"num:3.4","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(\"3.4\", 1)","env":[],"excel":"","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(r_A1_A6,c_B4)","env":["c_B4=num:3.4","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"num:3","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(TRUE, 1)","env":[],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(\"Hello\", 1)","env":[],"excel":"","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(r_A1_A6,c_B5)","env":["c_B5=num:0","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"err:#DOMAIN! \"k starts at 1, the largest or smallest value\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(r_A1_A6,c_B6)","env":["c_B6=num:10","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(c_I9,1)","env":["c_I9=bool:TRUE"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(c_J9,1)","env":["c_J9=text:\"Hello\""],"excel":"","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"SMALL(c_K9,1)","env":["c_K9=text:\"13\""],"excel":"","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"SMALL(r_A1_A6,c_B1)","env":["c_B1=num:1","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"-5","ours":"num:-5","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(r_A1_A6,c_B2)","env":["c_B2=num:2","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(k1,1)","env":["k1=list:num:[1, 2, 3, -8]"],"excel":"-8","ours":"num:-8","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(r_A1_A6,c_B3)","env":["c_B3=num:3","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(3.4,1)","env":[],"excel":"3.4","ours":"num:3.4","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(\"3.4\", 1)","env":[],"excel":"3.4","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SMALL(r_A1_A6,c_B4)","env":["c_B4=num:3.4","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"3","ours":"num:3","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(TRUE, 1)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(\"Hello\", 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SMALL(r_A1_A6,c_B5)","env":["c_B5=num:0","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"#NUM!","ours":"err:#DOMAIN! \"k starts at 1, the largest or smallest value\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"SMALL(r_A1_A6,c_B6)","env":["c_B6=num:10","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"#NUM!","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SMALL(c_I9,1)","env":["c_I9=bool:TRUE"],"excel":"#NUM!","ours":"num:1","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SMALL(c_J9,1)","env":["c_J9=text:\"Hello\""],"excel":"#NUM!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"SMALL(c_K9,1)","env":["c_K9=text:\"13\""],"excel":"#NUM!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""}
 ]}
 ]
