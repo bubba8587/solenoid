@@ -189,6 +189,10 @@ export interface RecordCase { formula: string; env: string[] }
 
 /** The functions whose answer changes on every recalculation: their cases record a property, never Excel's value. */
 const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
+/** The functions whose answer depends on where the case sits: in the workbook a bound value lives on the Values sheet,
+ *  not where the case's source had it, so ROW(c_A2) reads 19231 rather than 2. INDIRECT and OFFSET also recalculate
+ *  on every change and reached whole rows of other cases; the last workbook with them hung Excel (2026-12-10). */
+const POSITIONAL = /\b(INDIRECT|OFFSET|ANCHORARRAY|CELL|INFO|FORMULATEXT|ISFORMULA|SHEETS?|ROW|COLUMN)\s*\(/i;
 /** A case that sizes an array or a text past what Excel finishes in reasonable time: a size function with any number
  *  of 10,000 or more, or two whose product reaches 250,000, such as `MUNIT(100000)`, `MAKEARRAY(1E9, …)` or
  *  `MAKEARRAY(2000, 2000, …)` (one hung Excel on opening, 2026-12-10). It tests Solenoid's own limits. */
@@ -295,6 +299,8 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
       let f = "";
       const volatile = VOLATILE.exec(c.formula.replace(/"[^"]*"/g, '""'));
       if (!why && volatile) why = `calls ${volatile[1].toUpperCase()}, which answers differently on every recalculation`;
+      const positional = POSITIONAL.exec(c.formula.replace(/"[^"]*"/g, '""'));
+      if (!why && positional) why = `calls ${positional[1].toUpperCase()}, whose answer depends on where the case sits`;
       if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
       if (!why && keyOf(c.formula, c.env).length > LONGEST) why = `runs past ${LONGEST} characters, too long to send`;
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
