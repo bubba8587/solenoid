@@ -33,10 +33,15 @@ for (const fn of [...family.keys()].sort()) {
   }
 }
 const parts: Array<[string, Map<string, RecordCase[]>]> = [];
+// `--cuts 0.8,0.9` splits at those fractions of the cases instead, to corner a case that stalls Excel.
+const cutsArg = process.argv.indexOf("--cuts");
 const size = Math.ceil(cases.length / Math.ceil(cases.length / PART));
-for (let i = 0; i < cases.length; i += size) {
+const bounds = cutsArg > 0
+  ? [0, ...process.argv[cutsArg + 1].split(",").map((x) => Math.round(Number(x) * cases.length)), cases.length]
+  : Array.from({ length: Math.ceil(cases.length / size) + 1 }, (_, i) => Math.min(i * size, cases.length));
+for (let b = 0; b + 1 < bounds.length; b++) {
   const m = new Map<string, RecordCase[]>();
-  for (const [fn, c] of cases.slice(i, i + size)) m.set(fn, [...(m.get(fn) ?? []), c]);
+  for (const [fn, c] of cases.slice(bounds[b], bounds[b + 1])) m.set(fn, [...(m.get(fn) ?? []), c]);
   parts.push([`part${parts.length + 1}`, m]);
 }
 
