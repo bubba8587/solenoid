@@ -28,7 +28,7 @@
 {"formula":"FISHER(c_A20)","env":["c_A20=num:100"],"excel":"#NUM!","ours":"err:#DOMAIN! \"FISHER requires −1 < x < 1\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"FISHER(c_A21)","env":["c_A21=num:10000000000"],"excel":"#NUM!","ours":"err:#DOMAIN! \"FISHER requires −1 < x < 1\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"FISHER(c_A22)","env":["c_A22=num:1e-10"],"excel":"1.0000000826403709E-10","ours":"num:1e-10","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
-{"formula":"FISHER(c_A23)","env":["c_A23=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+{"formula":"FISHER(c_A23)","env":["c_A23=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"FISHER(c_A24)","env":["c_A24=err:#DIV/0!"],"excel":"#DIV/0!","ours":"err:#DIV/0!","truth":"excel","verdict":"same","cite":""},
 {"formula":"FISHER(c_A25)","env":["c_A25=err:#N/A"],"excel":"#N/A","ours":"err:#N/A","truth":"excel","verdict":"same","cite":""},
 {"formula":"FISHER(c_A26)","env":["c_A26=bool:TRUE"],"excel":"#NUM!","ours":"err:#DOMAIN! \"FISHER requires −1 < x < 1\"","truth":"excel","verdict":"same","cite":""},

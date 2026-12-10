@@ -4,13 +4,13 @@
 {"formula":"SMALL(k1,1)","env":["k1=list:num:[1, 2, 3, -8]"],"excel":"-8","ours":"num:-8","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(r_A1_A6,c_B3)","env":["c_B3=num:3","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"3","ours":"num:3","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(3.4,1)","env":[],"excel":"3.4","ours":"num:3.4","truth":"excel","verdict":"same","cite":""},
-{"formula":"SMALL(\"3.4\", 1)","env":[],"excel":"3.4","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
+{"formula":"SMALL(\"3.4\", 1)","env":[],"excel":"3.4","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","truth":"excel","verdict":"text","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"SMALL(r_A1_A6,c_B4)","env":["c_B4=num:3.4","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"3","ours":"num:3","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(TRUE, 1)","env":[],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(\"Hello\", 1)","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(r_A1_A6,c_B5)","env":["c_B5=num:0","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"#NUM!","ours":"err:#DOMAIN! \"k starts at 1, the largest or smallest value\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"SMALL(r_A1_A6,c_B6)","env":["c_B6=num:10","r_A1_A6=table:num:[[3], [4], [2], [4], [-5], [3]]"],"excel":"#NUM!","ours":"blank:","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
-{"formula":"SMALL(c_I9,1)","env":["c_I9=bool:TRUE"],"excel":"#NUM!","ours":"num:1","truth":"excel","verdict":"deliberate","cite":"[[D108]] aggregatesCountLogicals: every aggregate reads TRUE as 1 and FALSE as 0, where Excel skips a logical it finds in a cell"},
+{"formula":"SMALL(c_I9,1)","env":["c_I9=bool:TRUE"],"excel":"#NUM!","ours":"num:1","truth":"excel","verdict":"logical","cite":"[[D108]] aggregatesCountLogicals: every aggregate reads TRUE as 1 and FALSE as 0, where Excel skips a logical it finds in a cell"},
 {"formula":"SMALL(c_J9,1)","env":["c_J9=text:\"Hello\""],"excel":"#NUM!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
 {"formula":"SMALL(c_K9,1)","env":["c_K9=text:\"13\""],"excel":"#NUM!","ours":"err:#TYPE! \"SMALL can't order text among numbers; Cast it to a number first\"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"}
 ]

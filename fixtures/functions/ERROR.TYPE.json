@@ -10,6 +10,6 @@
 {"formula":"ERROR.TYPE(c_A10)","env":["c_A10=num:1"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"ERROR.TYPE(c_A11)","env":["c_A11=blank:"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"ERROR.TYPE(c_A12)","env":["c_A12=bool:TRUE"],"excel":"#N/A","ours":"err:#N/A \"ERROR.TYPE: the value is not an error\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"ERROR.TYPE(c_A13)","env":["c_A13=err:#NULL!"],"excel":"1","ours":"num:3","truth":"excel","verdict":"deliberate","cite":"Solenoid has no #NULL! (it has no range intersection), so that input reads as #VALUE! ([[error-values#The codes]])"},
+{"formula":"ERROR.TYPE(c_A13)","env":["c_A13=err:#NULL!"],"excel":"1","ours":"num:3","truth":"excel","verdict":"scope","cite":"Solenoid has no #NULL! (it has no range intersection), so that input reads as #VALUE! ([[error-values#The codes]])"},
 {"formula":"ERROR.TYPE(c_A14)","env":["c_A14=err:#VALUE!"],"excel":"3","ours":"num:3","truth":"excel","verdict":"same","cite":""}
 ]

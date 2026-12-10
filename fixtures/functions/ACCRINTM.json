@@ -1,5 +1,5 @@
 [
-{"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 3)","env":[],"excel":"20.547945205479451","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","truth":"excel","verdict":"deliberate","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
+{"formula":"ACCRINTM(39539, 39614, 0.1, 1000, 3)","env":[],"excel":"20.547945205479451","ours":"err:#TYPE! \"ACCRINTM takes a date there, not a number. Cast to Date or build it with DATE()\"","truth":"excel","verdict":"date","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
 {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 0)","env":[],"excel":"16.666666666666664","ours":"num:16.666666666666668","truth":"excel","verdict":"same","cite":""},
 {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 1)","env":[],"excel":"16.393442622950818","ours":"num:16.39344262295082","truth":"excel","verdict":"same","cite":""},
 {"formula":"ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 2)","env":[],"excel":"16.666666666666664","ours":"num:16.666666666666668","truth":"excel","verdict":"same","cite":""},

@@ -11,7 +11,9 @@ export interface FunctionRecordSummary {
   ours: number;
   excel: number;
   same: number;
-  deliberate: number;
+  /** Cases Solenoid answers otherwise on purpose, all reasons together, and by reason ("text", "blank", …). */
+  different: number;
+  purposes: Record<string, number>;
   bug: number;
   extends: number;
   untestable: number;
@@ -70,7 +72,8 @@ export function functionRecordTooltip(name: string): string {
   const parts: string[] = [];
   if (s.same > 0) parts.push(`${s.same} same`);
   if (s.extends > 0) parts.push(`${s.extends} beyond Excel`);
-  if (s.deliberate > 0) parts.push(`${s.deliberate} different on purpose`);
+  // Each reason by its verdict's name, most cases first: "12 text, 9 blank".
+  for (const [why, n] of Object.entries(s.purposes ?? {}).sort((a, b) => b[1] - a[1])) parts.push(`${n} ${why}`);
   if (s.bug > 0) parts.push(`${s.bug} bug`);
   if (s.unexplained > 0) parts.push(`${s.unexplained} unexplained`);
   if (s.untestable > 0) parts.push(`${s.untestable} Excel can't test`);

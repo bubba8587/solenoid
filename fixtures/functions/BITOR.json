@@ -15,7 +15,7 @@
 {"formula":"BITOR(c_A14,c_B14)","env":["c_A14=num:1","c_B14=num:4"],"excel":"5","ours":"num:5","truth":"excel","verdict":"same","cite":""},
 {"formula":"BITOR(c_A15,c_B15)","env":["c_A15=bool:TRUE","c_B15=bool:TRUE"],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""},
 {"formula":"BITOR(c_A16,c_B16)","env":["c_A16=bool:TRUE","c_B16=bool:FALSE"],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""},
-{"formula":"BITOR(c_A17,c_B17)","env":["c_A17=text:\"123\"","c_B17=num:456"],"excel":"507","ours":"err:#VALUE! \"BITOR needs a number, not text\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
+{"formula":"BITOR(c_A17,c_B17)","env":["c_A17=text:\"123\"","c_B17=num:456"],"excel":"507","ours":"err:#VALUE! \"BITOR needs a number, not text\"","truth":"excel","verdict":"text","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"BITOR(c_A18,c_B18)","env":["c_A18=err:#DIV/0!","c_B18=num:1"],"excel":"#DIV/0!","ours":"err:#DIV/0!","truth":"excel","verdict":"same","cite":""},
 {"formula":"BITOR(c_A19,c_B19)","env":["c_A19=num:0.1","c_B19=num:2"],"excel":"#NUM!","ours":"err:#DOMAIN! \"BITOR has no answer for these arguments: one is out of its range\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BITOR(c_A20,c_B20)","env":["c_A20=num:3","c_B20=num:0.1"],"excel":"#NUM!","ours":"err:#DOMAIN! \"BITOR has no answer for these arguments: one is out of its range\"","truth":"excel","verdict":"same","cite":""},

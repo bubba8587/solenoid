@@ -1,3 +1,3 @@
 [
-{"formula":"IMEXP(COMPLEX(0, PI()))","env":[],"excel":"\"-1+3.2311393144413E-15i\"","ours":"cx:-1+1.2246467991473532e-16i","truth":"excel","verdict":"deliberate","cite":"Floating point: e^(iπ)'s imaginary part is sin(π) rounded, 1.2e-16 here and 3.2e-15 in Excel; both are zero up to rounding ([[rust-core#The Rust is the spec]])"}
+{"formula":"IMEXP(COMPLEX(0, PI()))","env":[],"excel":"\"-1+3.2311393144413E-15i\"","ours":"cx:-1+1.2246467991473532e-16i","truth":"excel","verdict":"convention","cite":"Floating point: e^(iπ)'s imaginary part is sin(π) rounded, 1.2e-16 here and 3.2e-15 in Excel; both are zero up to rounding ([[rust-core#The Rust is the spec]])"}
 ]

@@ -37,7 +37,7 @@
 {"formula":"BIN2OCT(c_A18)","env":["c_A18=num:1100011011"],"excel":"\"7777777433\"","ours":"text:\"7777777433\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_A19,c_B19)","env":["c_A19=num:1100011011","c_B19=num:2.3"],"excel":"\"7777777433\"","ours":"text:\"7777777433\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_A19)","env":["c_A19=num:1100011011"],"excel":"\"7777777433\"","ours":"text:\"7777777433\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"BIN2OCT(c_A20,c_B20)","env":["c_A20=num:1100011011","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"text:\"7777777433\"","truth":"excel","verdict":"deliberate","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
+{"formula":"BIN2OCT(c_A20,c_B20)","env":["c_A20=num:1100011011","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"text:\"7777777433\"","truth":"excel","verdict":"logical","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
 {"formula":"BIN2OCT(c_A20)","env":["c_A20=num:1100011011"],"excel":"\"7777777433\"","ours":"text:\"7777777433\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_A21,c_B21)","env":["c_A21=num:110111","c_B21=num:4"],"excel":"\"0067\"","ours":"text:\"0067\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_A21)","env":["c_A21=num:110111"],"excel":"\"67\"","ours":"text:\"67\"","truth":"excel","verdict":"same","cite":""},
@@ -91,5 +91,5 @@
 {"formula":"BIN2OCT(c_F29)","env":["c_F29=err:#NUM!"],"excel":"#NUM!","ours":"err:#DOMAIN!","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_F30)","env":["c_F30=text:\"3777777777\""],"excel":"#NUM!","ours":"err:#DOMAIN! \"BIN2OCT has no answer for these arguments: one is out of its range\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2OCT(c_F31)","env":["c_F31=err:#NUM!"],"excel":"#NUM!","ours":"err:#DOMAIN!","truth":"excel","verdict":"same","cite":""},
-{"formula":"BIN2OCT(c_F32)","env":["c_F32=blank:"],"excel":"\"0\"","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"}
+{"formula":"BIN2OCT(c_F32)","env":["c_F32=blank:"],"excel":"\"0\"","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"}
 ]

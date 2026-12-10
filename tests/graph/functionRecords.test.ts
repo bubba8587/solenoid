@@ -4,6 +4,7 @@ import {
   compareOursToExcel,
   compareOursToOurs,
   computeVerdict,
+  purposeOf,
   parseExcelComplex,
   sameNum15,
   summarizeRecord,
@@ -98,7 +99,7 @@ describe("function-records comparison and verdict engine", () => {
     expect(computeVerdict(blankCase({ ours: "num:1" }))).toBe("pending");
     expect(computeVerdict(blankCase({ ours: "num:1", excel: "1", truth: "excel" }))).toBe("same");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel" }))).toBe("unexplained");
-    expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "[[C44]] dateSerials" }))).toBe("deliberate");
+    expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "[[C44]] dateSerials" }))).toBe("date");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "backlog.md § Engine" }))).toBe("bug");
     expect(computeVerdict(blankCase({ ours: 'list:MIXED:[num:1, text:"a"]', excel: '{1,"a"}', truth: "excel" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: 'list:MIXED:[num:1, text:"a"]', excel: '{1,"a"}', truth: "excel", cite: "backlog: x" }))).toBe("bug");
@@ -126,7 +127,8 @@ describe("function-records comparison and verdict engine", () => {
       ours: 2,
       excel: 1,
       same: 1,
-      deliberate: 0,
+      different: 0,
+      purposes: {},
       bug: 0,
       extends: 0,
       untestable: 0,
@@ -181,6 +183,17 @@ describe("functionRecords UI adapter", () => {
       expect(snap!.stack.length, fn).toBe(1);
       expect(snap!.stack[0].label).toBe(fn);
     }
+  });
+
+  it("a difference on purpose is named by its reason, read off the rule it cites", () => {
+    expect(purposeOf("[[D86]] blankRoles: a blank input is missing data")).toBe("blank");
+    expect(purposeOf("[[C10]] socketLattice: text is never read as a number")).toBe("text");
+    expect(purposeOf("[[E20]] pointError: a date is a point in time")).toBe("date");
+    expect(purposeOf("An error argument answers that error once ([[formula-language#The dispatch ladder]], step 8)")).toBe("error");
+    expect(purposeOf("[[formula-language#Argument routing]]: TEXTSPLIT answers a list for each text")).toBe("shape");
+    expect(purposeOf("[[excel-divergences#Names]]: no cell references")).toBe("scope");
+    expect(purposeOf("[[A6]] divergeByDesign: a rule no reason names")).toBeNull();
+    expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "[[A6]] divergeByDesign" }))).toBe("unexplained");
   });
 
   it("a case without an Excel answer says why: untestable, beyond Excel, both refusing, or not yet asked", () => {

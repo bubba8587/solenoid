@@ -1,5 +1,5 @@
 [
-{"formula":"HOUR(\"3:30 PM\")","env":[],"excel":"15","ours":"err:#TYPE! \"HOUR needs a date\"","truth":"excel","verdict":"deliberate","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
+{"formula":"HOUR(\"3:30 PM\")","env":[],"excel":"15","ours":"err:#TYPE! \"HOUR needs a date\"","truth":"excel","verdict":"date","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
 {"formula":"HOUR(c_D2)","env":["c_D2=date:1899-12-31T03:02:01.000"],"excel":"3","ours":"num:3","truth":"excel","verdict":"same","cite":""},
 {"formula":"HOUR(c_D3)","env":["c_D3=date:1899-12-31T00:02:03.000"],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},
 {"formula":"HOUR(c_D4)","env":["c_D4=date:1899-12-31T17:00:24.000"],"excel":"17","ours":"num:17","truth":"excel","verdict":"same","cite":""},

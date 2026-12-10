@@ -153,11 +153,34 @@ export function compareOursToOurs(oursText: string, expectText: string): boolean
   }
 }
 
+/** Why Solenoid answers otherwise than Excel on purpose, read off the rule a case cites; a difference with none of
+ *  these reasons is unexplained (function-records.md § Verdicts). */
+export const PURPOSES = ["blank", "text", "date", "logical", "type", "error", "shape", "scope", "convention"] as const;
+export type Purpose = (typeof PURPOSES)[number];
+
+/** Each reason by the rules that give it, checked in order: a case's cite names the rule. */
+const PURPOSE_OF: ReadonlyArray<[RegExp, Purpose]> = [
+  [/^An error argument/, "error"],
+  [/^\[\[(D86|C24|D125)\]\]/, "blank"],
+  [/^\[\[(C10)\]\]|^\[\[excel-divergences#Text and number parsing\]\]/, "text"],
+  [/^\[\[(E20|C137|C44)\]\]|^\[\[excel-divergences#Dates\]\]|^A day before 1 March 1900|^Excel counts a fictional 29 February/, "date"],
+  [/^\[\[(C133|D108)\]\]/, "logical"],
+  [/^\[\[(B17)\]\]|^\[\[value-semantics#The kinds\]\]/, "type"],
+  [/^\[\[(D85)\]\]|^\[\[formula-language#(Broadcasting|Argument routing|The dispatch ladder)\]\]|^A ported function takes values and 1-D/, "shape"],
+  [/^\[\[(B16|C50)\]\]|^\[\[excel-divergences#Names\]\]|^\[\[formula-language#Syntax and evaluation\]\]|^A count of periods past 1,000,000|^Solenoid has no #NULL!/, "scope"],
+  [/^Solved:|^Floating point:|^BESSEL|^NPV reads a blank|^CONVERT's millimetre|^CHAR and CODE read full Unicode|^The workbook stores a line break|^\[\[excel-divergences#(Finance|Scalar math)\]\]|^\[\[shared-kernels#/, "convention"],
+];
+
+/** The reason a cited difference is on purpose, or null where the cite names none of them. */
+export function purposeOf(cite: string): Purpose | null {
+  return PURPOSE_OF.find(([re]) => re.test(cite))?.[1] ?? null;
+}
+
 /** same: Excel's answer, or both refuse. extends: Solenoid goes past Excel (Excel has no answer to give, or refuses
- *  where Solenoid's answer means something). deliberate: Excel answers and Solenoid answers otherwise on purpose. bug:
- *  wrong, citing its backlog line. untestable: Excel's engine can't run the case (too large, past its range,
- *  recalculating, positional). pending: Excel hasn't been asked yet. unexplained: none of these. */
-export type Verdict = "same" | "extends" | "deliberate" | "untestable" | "bug" | "pending" | "unexplained" | "";
+ *  where Solenoid's answer means something). A Purpose: Excel answers and Solenoid answers otherwise on purpose, for
+ *  that reason. untestable: Excel's engine can't run the case. bug: wrong, citing its backlog line. pending: Excel
+ *  hasn't been asked yet. unexplained: none of these. */
+export type Verdict = "same" | "extends" | Purpose | "untestable" | "bug" | "pending" | "unexplained" | "";
 
 /** Compute a case's verdict from its current fields per function-records.md § Verdicts. */
 export function computeVerdict(c: Case): Verdict {
@@ -172,7 +195,7 @@ export function computeVerdict(c: Case): Verdict {
   }
   if (c.excel) {
     if (compareOursToExcel(c.ours, c.excel)) return "same";
-    if (LEAF_CITE.test(c.cite)) return "deliberate";
+    if (LEAF_CITE.test(c.cite)) return purposeOf(c.cite) ?? "unexplained";
     if (/\bbacklog\b/i.test(c.cite)) return "bug";
     return "unexplained";
   }
@@ -186,7 +209,9 @@ export interface RecordSummary {
   ours: number;
   excel: number;
   same: number;
-  deliberate: number;
+  /** Cases Solenoid answers otherwise on purpose, all reasons together, and by reason. */
+  different: number;
+  purposes: Partial<Record<Purpose, number>>;
   bug: number;
   extends: number;
   untestable: number;
@@ -196,14 +221,17 @@ export interface RecordSummary {
 
 /** Summarize a function record's counts for fixtures/functions/index.json and Function Reference tooltips. */
 export function summarizeRecord(groups: readonly Group[]): RecordSummary {
-  const s: RecordSummary = { groups: groups.length, cases: 0, ours: 0, excel: 0, same: 0, deliberate: 0, bug: 0, extends: 0, untestable: 0, pending: 0, unexplained: 0 };
+  const s: RecordSummary = { groups: groups.length, cases: 0, ours: 0, excel: 0, same: 0, different: 0, purposes: {}, bug: 0, extends: 0, untestable: 0, pending: 0, unexplained: 0 };
   for (const g of groups) {
     for (const c of g.cases) {
       s.cases++;
       if (c.ours) s.ours++;
       if (c.excel) s.excel++;
       if (c.verdict === "same") s.same++;
-      else if (c.verdict === "deliberate") s.deliberate++;
+      else if ((PURPOSES as readonly string[]).includes(c.verdict)) {
+        s.different++;
+        s.purposes[c.verdict as Purpose] = (s.purposes[c.verdict as Purpose] ?? 0) + 1;
+      }
       else if (c.verdict === "bug") s.bug++;
       else if (c.verdict === "extends") s.extends++;
       else if (c.verdict === "untestable") s.untestable++;

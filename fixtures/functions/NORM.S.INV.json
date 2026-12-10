@@ -63,6 +63,6 @@
 {"formula":"NORM.S.INV(c_A63)","env":["c_A63=num:1.000001"],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"NORM.S.INV(c_A64)","env":["c_A64=bool:TRUE"],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"NORM.S.INV(c_A65)","env":["c_A65=bool:FALSE"],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"NORM.S.INV(c_A66)","env":["c_A66=text:\"0.5\""],"excel":"0","ours":"err:#VALUE! \"NORM.S.INV needs a number\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
+{"formula":"NORM.S.INV(c_A66)","env":["c_A66=text:\"0.5\""],"excel":"0","ours":"err:#VALUE! \"NORM.S.INV needs a number\"","truth":"excel","verdict":"text","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"NORM.S.INV(c_A67)","env":["c_A67=text:\"hello\""],"excel":"#VALUE!","ours":"err:#VALUE! \"NORM.S.INV needs a number\"","truth":"excel","verdict":"same","cite":""}
 ]

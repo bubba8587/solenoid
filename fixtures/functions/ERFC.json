@@ -13,10 +13,10 @@
 {"formula":"ERFC(c_A12)","env":["c_A12=num:-1.2"],"excel":"1.9103139782296354","ours":"num:1.9103139782296354","truth":"excel","verdict":"same","cite":""},
 {"formula":"ERFC(c_A13)","env":["c_A13=num:2"],"excel":"4.6777349810472645E-3","ours":"num:0.004677734981047266","truth":"excel","verdict":"same","cite":""},
 {"formula":"ERFC(c_A14)","env":["c_A14=num:-100000"],"excel":"2","ours":"num:2","truth":"excel","verdict":"same","cite":""},
-{"formula":"ERFC(c_A15)","env":["c_A15=bool:TRUE"],"excel":"#VALUE!","ours":"num:0.15729920705028513","truth":"excel","verdict":"deliberate","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
-{"formula":"ERFC(c_A16)","env":["c_A16=text:\"1\""],"excel":"0.15729920705028513","ours":"err:#VALUE! \"ERFC needs a number, not text\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
+{"formula":"ERFC(c_A15)","env":["c_A15=bool:TRUE"],"excel":"#VALUE!","ours":"num:0.15729920705028513","truth":"excel","verdict":"logical","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
+{"formula":"ERFC(c_A16)","env":["c_A16=text:\"1\""],"excel":"0.15729920705028513","ours":"err:#VALUE! \"ERFC needs a number, not text\"","truth":"excel","verdict":"text","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"ERFC(c_A17)","env":["c_A17=err:#N/A"],"excel":"#N/A","ours":"err:#N/A","truth":"excel","verdict":"same","cite":""},
-{"formula":"ERFC(c_A18)","env":["c_A18=blank:"],"excel":"1","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
-{"formula":"ERFC(c_A19)","env":["c_A19=blank:"],"excel":"1","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+{"formula":"ERFC(c_A18)","env":["c_A18=blank:"],"excel":"1","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
+{"formula":"ERFC(c_A19)","env":["c_A19=blank:"],"excel":"1","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"ERFC(c_A20)","env":["c_A20=num:7"],"excel":"4.1838256077794166E-23","ours":"num:4.183825607779414e-23","truth":"excel","verdict":"same","cite":""}
 ]

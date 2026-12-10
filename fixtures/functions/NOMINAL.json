@@ -36,7 +36,7 @@
 {"formula":"NOMINAL(c_D18,c_B18)","env":["c_B18=num:2.4","c_D18=num:29.25"],"excel":"9","ours":"num:9","truth":"excel","verdict":"same","cite":""},
 {"formula":"NOMINAL(c_A19,c_B19)","env":["c_A19=num:10","c_B19=num:2.9"],"excel":"4.6332495807107996","ours":"num:4.6332495807108","truth":"excel","verdict":"same","cite":""},
 {"formula":"NOMINAL(c_D19,c_B19)","env":["c_B19=num:2.9","c_D19=num:35"],"excel":"10","ours":"num:10","truth":"excel","verdict":"same","cite":""},
-{"formula":"NOMINAL(c_A20,c_B20)","env":["c_A20=num:10","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"num:10","truth":"excel","verdict":"deliberate","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
+{"formula":"NOMINAL(c_A20,c_B20)","env":["c_A20=num:10","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"num:10","truth":"excel","verdict":"logical","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
 {"formula":"NOMINAL(c_D20,c_B20)","env":["c_B20=bool:TRUE","c_D20=err:#VALUE!"],"excel":"#VALUE!","ours":"err:#VALUE!","truth":"excel","verdict":"same","cite":""},
 {"formula":"NOMINAL(c_A21,c_B21)","env":["c_A21=bool:FALSE","c_B21=num:2.9"],"excel":"#VALUE!","ours":"err:#DOMAIN! \"NOMINAL has no answer for these arguments: one is out of its range\"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
 {"formula":"NOMINAL(c_D21,c_B21)","env":["c_B21=num:2.9","c_D21=err:#VALUE!"],"excel":"#VALUE!","ours":"err:#VALUE!","truth":"excel","verdict":"same","cite":""},

@@ -1,6 +1,6 @@
 [
 {"formula":"ABS(0.1+0.2-0.3)","env":[],"excel":"5.5511151231257827E-17","ours":"num:5.551115123125783e-17","truth":"excel","verdict":"same","cite":""},
-{"formula":"ABS(\"5\")","env":[],"excel":"5","ours":"err:#VALUE! \"ABS needs a number, not text\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
+{"formula":"ABS(\"5\")","env":[],"excel":"5","ours":"err:#VALUE! \"ABS needs a number, not text\"","truth":"excel","verdict":"text","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"ABS(PPMT(c_A5,c_B5,c_C5,c_D5,c_E5,c_F5)--0.001975232536 )<c_L2","env":["c_A5=num:0.7","c_B5=num:10","c_C5=num:36","c_D5=num:8000","c_E5=num:0","c_F5=num:1","c_L2=num:0.000001"],"excel":"TRUE","ours":"bool:TRUE","truth":"excel","verdict":"same","cite":""},
 {"formula":"ABS(PPMT(c_A5,c_B5,c_C5,c_D5)--0.0033578953107)<c_L2","env":["c_A5=num:0.7","c_B5=num:10","c_C5=num:36","c_D5=num:8000","c_L2=num:0.000001"],"excel":"TRUE","ours":"bool:TRUE","truth":"excel","verdict":"same","cite":""},
 {"formula":"ABS(PPMT(c_A7,c_B7,c_C7,c_D7,c_E7,c_F7)+0.00102502002392 )<c_L2","env":["c_A7=num:0.8","c_B7=num:10","c_C7=num:36","c_D7=num:18000","c_E7=num:0","c_F7=num:1","c_L2=num:0.000001"],"excel":"TRUE","ours":"bool:TRUE","truth":"excel","verdict":"same","cite":""},

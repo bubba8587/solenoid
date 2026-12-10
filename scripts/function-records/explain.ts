@@ -7,6 +7,8 @@ import { excelSerial } from "./workbook.ts";
 import type { Case } from "./records.ts";
 import { excelSection } from "../../src/graph/excelSections.ts";
 
+/** A case's explanation. `deliberate` stands for "on purpose": the runner names the reason from the rule the cite
+ *  gives (`purposeOf`), so no record holds it. */
 export interface Explanation { verdict: "same" | "extends" | "deliberate" | "untestable" | "pending"; cite: string }
 
 /** Each reading Excel does and Solenoid doesn't, the leaf that decides it, and the sentence the cube shows. */

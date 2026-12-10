@@ -38,7 +38,7 @@
 {"formula":"BIN2HEX(c_A18)","env":["c_A18=num:1100011011"],"excel":"\"FFFFFFFF1B\"","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2HEX(c_A19,c_B19)","env":["c_A19=num:1100011011","c_B19=num:2.3"],"excel":"\"FFFFFFFF1B\"","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2HEX(c_A19)","env":["c_A19=num:1100011011"],"excel":"\"FFFFFFFF1B\"","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"BIN2HEX(c_A20,c_B20)","env":["c_A20=num:1100011011","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"deliberate","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
+{"formula":"BIN2HEX(c_A20,c_B20)","env":["c_A20=num:1100011011","c_B20=bool:TRUE"],"excel":"#VALUE!","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"logical","cite":"[[C133]] logicalIsZeroOrOne: a logical is the number 0 or 1, where Excel refuses it here"},
 {"formula":"BIN2HEX(c_A20)","env":["c_A20=num:1100011011"],"excel":"\"FFFFFFFF1B\"","ours":"text:\"FFFFFFFF1B\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2HEX(c_A21,c_B21)","env":["c_A21=num:110111","c_B21=num:4"],"excel":"\"0037\"","ours":"text:\"0037\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BIN2HEX(c_A21)","env":["c_A21=num:110111"],"excel":"\"37\"","ours":"text:\"37\"","truth":"excel","verdict":"same","cite":""},

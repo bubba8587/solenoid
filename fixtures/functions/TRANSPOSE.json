@@ -3,5 +3,5 @@
 {"formula":"TRANSPOSE(k1)","env":["k1=list:num:[1, 2, 3, 4]"],"excel":"{1;2;3;4}","ours":"table:num:[[1], [2], [3], [4]]","truth":"excel","verdict":"same","cite":""},
 {"formula":"TRANSPOSE(r_I1_L1)","env":["r_I1_L1=list:num:[1, 2, 3, 4]"],"excel":"{1;2;3;4}","ours":"table:num:[[1], [2], [3], [4]]","truth":"excel","verdict":"same","cite":""},
 {"formula":"TRANSPOSE(k1)","env":["k1=table:num:[[1, 2, 3], [4, 5, 6]]"],"excel":"{1,4;2,5;3,6}","ours":"table:num:[[1, 4], [2, 5], [3, 6]]","truth":"excel","verdict":"same","cite":""},
-{"formula":"TRANSPOSE(ANCHORARRAY(c_E5))","env":["c_E5=num:1"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","truth":"","verdict":"deliberate","cite":"[[excel-divergences#Names]]: Solenoid has no cell references, so OFFSET, ROW() and their kin aren't offered; a formula reads named inputs"}
+{"formula":"TRANSPOSE(ANCHORARRAY(c_E5))","env":["c_E5=num:1"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","truth":"","verdict":"scope","cite":"[[excel-divergences#Names]]: Solenoid has no cell references, so OFFSET, ROW() and their kin aren't offered; a formula reads named inputs"}
 ]

@@ -13,8 +13,8 @@ import { isLambdaValue } from "../../src/graph/lambdaValue";
 import { isUnitCell, tagDim, type UnitCell } from "../../src/graph/unitValue";
 import { fcUnitToUnit, formatDim, DIMENSIONLESS } from "../../src/graph/dimension";
 import { checkOurs, parseOurs, printOurs, type Item, type Ours } from "./forms.ts";
-import { computeVerdict, summarizeRecord, type RecordSummary } from "./compare.ts";
-import { explain, explainUnanswered, isOwnCite } from "./explain.ts";
+import { computeVerdict, purposeOf, summarizeRecord, type RecordSummary } from "./compare.ts";
+import { explain, explainUnanswered, isOwnCite, type Explanation } from "./explain.ts";
 import { buildWorkbook, excelStorage } from "./workbook.ts";
 import { familyFunctions, families } from "./families.ts";
 import { readRecord, recordText, RECORDS, type Case, type Group } from "./records.ts";
@@ -177,9 +177,13 @@ function whyLeftOut(fn: string, c: Case): string | null {
 
 /** A case Excel has no answer for, explained by why it has none. */
 function settleUnanswered(fn: string, c: Case): void {
-  const why = explainUnanswered(fn, c, whyLeftOut(fn, c));
-  c.verdict = why.verdict;
+  settle(c, explainUnanswered(fn, c, whyLeftOut(fn, c)));
+}
+
+/** An explanation onto its case: a difference on purpose takes the reason its rule gives. */
+function settle(c: Case, why: Explanation): void {
   c.cite = why.cite;
+  c.verdict = why.verdict === "deliberate" ? (purposeOf(why.cite) ?? "unexplained") : why.verdict;
 }
 
 /** Evaluate every case of one function record, updating `ours` and `verdict` in place. */
@@ -208,7 +212,7 @@ export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: num
       if (c.verdict === "pending" && !c.excel && !c.cite) settleUnanswered(fn, c);
       if (c.verdict === "unexplained") {
         const why = explain(fn, c, evaluateCase, (v) => printOurs(runtimeToOurs(v)), variedArgument(g.group));
-        if (why) { c.verdict = why.verdict; c.cite = why.cite; }
+        if (why) settle(c, why);
       }
       evaluated++;
     }

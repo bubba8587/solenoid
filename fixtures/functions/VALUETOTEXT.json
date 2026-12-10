@@ -1,16 +1,16 @@
 [
-{"formula":"VALUETOTEXT(c_A2)","env":["c_A2=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+{"formula":"VALUETOTEXT(c_A2)","env":["c_A2=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
 {"formula":"VALUETOTEXT(c_A3)","env":["c_A3=text:\"123\""],"excel":"\"123\"","ours":"text:\"123\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A4)","env":["c_A4=num:123"],"excel":"\"123\"","ours":"text:\"123\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A5)","env":["c_A5=text:\"qwerty\""],"excel":"\"qwerty\"","ours":"text:\"qwerty\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A6)","env":["c_A6=bool:TRUE"],"excel":"\"TRUE\"","ours":"text:\"TRUE\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VALUETOTEXT(c_A7)","env":["c_A7=err:#DIV/0!"],"excel":"\"#DIV/0!\"","ours":"err:#DIV/0!","truth":"excel","verdict":"deliberate","cite":"An error argument answers that error even where the function wouldn't use it, where Excel never looks at it ([[formula-language#The dispatch ladder]], step 8)"},
+{"formula":"VALUETOTEXT(c_A7)","env":["c_A7=err:#DIV/0!"],"excel":"\"#DIV/0!\"","ours":"err:#DIV/0!","truth":"excel","verdict":"error","cite":"An error argument answers that error even where the function wouldn't use it, where Excel never looks at it ([[formula-language#The dispatch ladder]], step 8)"},
 {"formula":"VALUETOTEXT(c_A8)","env":["c_A8=text:\"1e-5\""],"excel":"\"1e-5\"","ours":"text:\"1e-5\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A9)","env":["c_A9=text:\"12€\""],"excel":"\"12€\"","ours":"text:\"12€\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A10)","env":["c_A10=num:1.2345"],"excel":"\"1.2345\"","ours":"text:\"1.2345\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"VALUETOTEXT(c_A11)","env":["c_A11=num:7.123456e-9"],"excel":"\"0.000000007123456\"","ours":"text:\"0.000000007123456\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VALUETOTEXT(c_A12)","env":["c_A12=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+{"formula":"VALUETOTEXT(c_A12)","env":["c_A12=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
 {"formula":"VALUETOTEXT(c_A13)","env":["c_A13=num:4200"],"excel":"\"4200\"","ours":"text:\"4200\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VALUETOTEXT(c_A14)","env":["c_A14=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
+{"formula":"VALUETOTEXT(c_A14)","env":["c_A14=blank:"],"excel":"\"\"","ours":"blank:","truth":"excel","verdict":"blank","cite":"[[D86]] blankRoles: a blank input is missing data, so the answer is blank ([[C24]] arraySemantics), where Excel reads the blank as 0"},
 {"formula":"VALUETOTEXT(c_A15)","env":["c_A15=text:\"2/3/2023\""],"excel":"\"2/3/2023\"","ours":"text:\"2/3/2023\"","truth":"excel","verdict":"same","cite":""}
 ]
