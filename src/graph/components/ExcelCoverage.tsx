@@ -31,7 +31,7 @@ interface XlEntry {
   /** How its cards' answers stand against Excel's: Excel's own answers where its record has them, else the cards'
    *  declared parity (a declared difference is told on the card's page). */
   parity?: Parity;
-  /** How many recorded cases are behind the mark: those differing on purpose, or those differing with no reason. */
+  /** How many recorded cases differ with no reason yet, shown beside ⚠ only. */
   count?: number;
 }
 
@@ -45,8 +45,8 @@ const PARITY: Record<Parity, { icon: () => React.ReactNode; label: string; legen
 };
 
 /** A row's parity mark, closing the row: = where its cards answer as Excel does, ≠ where they differ on purpose, ⚠
- *  where a difference has no reason yet, each with how many recorded cases it counts. Where the function has a record,
- *  the mark opens the cases behind it ([[function-records]]). */
+ *  with how many recorded cases differ with no reason yet. Where the function has a record, the mark opens the cases
+ *  behind it ([[function-records]]). */
 function ParityMark({ parity, name, count }: { parity: Parity; name?: string; count?: number }) {
   const { icon, label } = PARITY[parity];
   const cls = `fr-xl__parity fr-xl__parity--${parity}`;
@@ -84,7 +84,7 @@ export function ExcelCoverage() {
       if (!s?.excel) continue;
       const unexplained = s.unexplained + s.bug;
       e.parity = unexplained ? "differs" : s.deliberate ? "deliberate" : "same";
-      e.count = unexplained || s.deliberate || undefined;
+      e.count = unexplained || undefined;
     }
     // A replaced function points at its replacement, by the card that answers it when the note names one.
     for (const r of rows) {
