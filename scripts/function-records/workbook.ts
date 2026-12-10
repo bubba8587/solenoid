@@ -148,6 +148,10 @@ export interface RecordCase { formula: string; env: string[] }
 
 /** The functions whose answer changes on every recalculation: their cases record a property, never Excel's value. */
 const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
+/** A case that sizes an array or a text with a number of five digits or more, such as `MUNIT(100000)`: it tests
+ *  Solenoid's own limits, and Excel may never finish building it. */
+const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
+const huge = (c: RecordCase) => SIZES.test(c.formula) && /(?<![\d.])\d{5,}/.test(`${c.formula} ${c.env.join(" ")}`);
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Text as a cell's XML: control characters and a literal `_xHHHH_` written as Excel escapes them. */
@@ -241,6 +245,7 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
       let f = "";
       const volatile = VOLATILE.exec(c.formula.replace(/"[^"]*"/g, '""'));
       if (!why && volatile) why = `calls ${volatile[1].toUpperCase()}, which answers differently on every recalculation`;
+      if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
       if (why) { left.push({ fn, formula: c.formula, why }); continue; }
       for (const [e, cells] of fresh) refs.set(e, place(cells));
