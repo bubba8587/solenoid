@@ -965,7 +965,7 @@ export const NODE_CATALOG: CatalogEntry[] = [
           { type: "xnpv", label: "XNPV", description: "Net present value of cash flows, each with an explicit date. Excel: `XNPV`.", create: () => new NPVNode({ op: "dates" }), parity: false },
         ],
       },
-      { type: "bond-pricing", label: "Bond Pricing", description: "A coupon bond's price from its yield, or yield from price, `30/360` basis, odd first or last coupons too. Excel: `PRICE`, `YIELD`, `ODDF` / `ODDL`.", create: () => new BondPricingNode(), parity: false, keywords: "bond price yield coupon clean price yield to maturity ytm odd first last irregular period redemption par frequency" },
+      { type: "bond-pricing", label: "Bond Pricing", description: "A coupon bond's price from its yield, or yield from price, regular or odd first or last coupons too. Excel: `PRICE`, `YIELD`, `ODDF` / `ODDL`.", create: () => new BondPricingNode(), parity: false, keywords: "bond price yield coupon clean price yield to maturity ytm odd first last irregular period redemption par frequency" },
       {
         type: "category", label: "Depreciation", description: "Depreciate an asset over its useful life.",
         children: [

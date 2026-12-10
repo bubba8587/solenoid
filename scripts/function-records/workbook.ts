@@ -33,6 +33,7 @@ export function excelStorage(root: string): Map<string, string> {
   };
   walk(join(root, "fixtures/functions/sources/ironcalc"));
   for (const [name, pre] of Object.entries(STORED_BY_HAND)) if (!out.has(name)) out.set(name, pre.prefix);
+  if (!out.has("PRICEDISC")) out.set("PRICEDISC", "");
   return out;
 }
 
@@ -129,7 +130,17 @@ function* callsIn(f: string): Generator<{ name: string; args: string[] }> {
     let depth = 0, start = m.index! + m[0].length;
     for (let j = start - 1; j < f.length; j++) {
       const c = f[j];
-      if (c === '"') { j = f.indexOf('"', j + 1); if (j < 0) break; continue; }
+      if (c === '"') {
+        j++;
+        while (j < f.length) {
+          if (f[j] === '"') {
+            if (f[j + 1] === '"') { j += 2; continue; }
+            break;
+          }
+          j++;
+        }
+        continue;
+      }
       if (c === "(" || c === "{") depth++;
       else if (c === ")" || c === "}") { if (--depth === 0) { args.push(f.slice(start, j)); break; } }
       else if (c === "," && depth === 1) { args.push(f.slice(start, j)); start = j + 1; }
@@ -158,7 +169,7 @@ const EXCEL_FEWEST_ARGS: Record<string, number> = { TEXTJOIN: 3 };
 let traits: Record<string, { needsArg?: boolean; maxArgs?: number }> | null = null;
 
 /** The first call in an Excel formula with more arguments than Excel takes, or none where it takes some, such as
- *  `ROUND(2.6, 1, 3)` or `SIN()`: Excel refuses the formula on opening, and repairing it hung Excel (2026-12-10). */
+ *  `ROUND(2.6, 1, 3)` or `SIN()`: Excel refuses the formula on opening, and repairing it can hang Excel. */
 export function wrongArgumentCount(f: string): string | null {
   traits ??= JSON.parse(readFileSync("crates/solenoid-core/data/call_traits.json", "utf8"));
   for (const { name, args } of callsIn(f)) {
@@ -187,7 +198,17 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
     let slot = 0;
     for (let j = start; j < formula.length; j++) {
       const c = formula[j];
-      if (c === '"') { j = formula.indexOf('"', j + 1); continue; }
+      if (c === '"') {
+        j++;
+        while (j < formula.length) {
+          if (formula[j] === '"') {
+            if (formula[j + 1] === '"') { j += 2; continue; }
+            break;
+          }
+          j++;
+        }
+        continue;
+      }
       if (c === "(") depth++;
       else if (c === ")") { if (depth === 0) break; depth--; }
       else if (c === "," && depth === 0) { const p = formula.slice(start, j).trim(); if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(p)) {
@@ -199,7 +220,7 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
   }
   let out = "";
   let call = false; // just wrote a function's name: Excel refuses a space before its "(", as in `SUM (1)`
-  for (const m of formula.matchAll(/"[^"]*"|[A-Za-z_λ][A-Za-z0-9_λ]*(?:\.[A-Za-z0-9_λ]+)*|[0-9.]+[eE][+-]?\d+|[\s\S]/g)) {
+  for (const m of formula.matchAll(/"(?:""|[^"])*"|[A-Za-z_λ][A-Za-z0-9_λ]*(?:\.[A-Za-z0-9_λ]+)*|[0-9.]+[eE][+-]?\d+|[\s\S]/g)) {
     const tok = m[0];
     if (/^[0-9.]+[eE]/.test(tok) && Number(tok) > EXCEL_MAX) throw new Error(`writes ${tok}, past the largest number Excel reads`);
     if (call && /^\s$/.test(tok)) continue;
@@ -229,19 +250,19 @@ export interface RecordCase { formula: string; env: string[] }
 const VOLATILE = /\b(TODAY|NOW|RAND|RANDARRAY|RANDBETWEEN)\s*\(/i;
 /** The functions whose answer depends on where the case sits: in the workbook a bound value lives on the Values sheet,
  *  not where the case's source had it, so ROW(c_A2) reads 19231 rather than 2. INDIRECT and OFFSET also recalculate
- *  on every change and reached whole rows of other cases; the last workbook with them hung Excel (2026-12-10). */
+ *  on every change and reach whole rows of other cases, which can stall Excel. */
 const POSITIONAL = /\b(INDIRECT|OFFSET|ANCHORARRAY|CELL|INFO|FORMULATEXT|ISFORMULA|SHEETS?|ROW|COLUMN)\s*\(/i;
 /** A case that sizes an array or a text past what Excel finishes in reasonable time: a size function with any number
  *  of 10,000 or more, or two whose product reaches 250,000, such as `MUNIT(100000)`, `MAKEARRAY(1E9, …)` or
- *  `MAKEARRAY(2000, 2000, …)` (one hung Excel on opening, 2026-12-10). It tests Solenoid's own limits. */
+ *  `MAKEARRAY(2000, 2000, …)`. It tests Solenoid's own limits. */
 /** Functions Excel answers by stepping once per period, day, term or coupon: given a count of ten million or more,
- *  such as `VDB(1, 0, 1e300, 0, 1e300)` or WORKDAY over 1e15 days, Excel never finishes (one hung it, 2026-12-10). */
+ *  such as `VDB(1, 0, 1e300, 0, 1e300)` or WORKDAY over 1e15 days, Excel stalls on open. */
 const LOOPS = /\b(VDB|DDB|DB|SYD|AMORDEGRC|AMORLINC|WORKDAY(?:\.INTL)?|NETWORKDAYS(?:\.INTL)?|BINOM\.[A-Z.]+|CRITBINOM|POISSON(?:\.DIST)?|HYPGEOM\.DIST|NEGBINOM\.DIST|BESSEL[IJKY]|COUP\w+|DURATION|MDURATION|ODD[FL]\w+|PRICE\w*|YIELD\w*|ACCRINTM?|SERIESSUM|FACTDOUBLE|MULTINOMIAL)\s*\(/i;
 const SIZES = /\b(SEQUENCE|MUNIT|MAKEARRAY|EXPAND|REPT|RANDARRAY|ENCODEURL|WRAPROWS|WRAPCOLS|LINSPACE|TOCOL|TOROW)\s*\(/i;
 /** The longest case sent: a cell holds at most 32,767 characters, and the case key names the case in one. */
 const LONGEST = 2000;
 function huge(c: RecordCase): boolean {
-  const text = `${c.formula.replace(/"[^"]*"/g, '""')} ${c.env.map((e) => (/=num:/.test(e) ? e.slice(e.indexOf("num:") + 4) : "")).join(" ")}`;
+  const text = `${c.formula.replace(/"(?:""|[^"])*"/g, '""')} ${c.env.map((e) => (/=num:/.test(e) ? e.slice(e.indexOf("num:") + 4) : "")).join(" ")}`;
   const nums = [...text.matchAll(/(?<![A-Za-z_$\d.])\d+\.?\d*(?:[eE][+-]?\d+)?/g)].map((m) => Math.abs(Number(m[0]))).sort((a, b) => b - a);
   if (LOOPS.test(c.formula) && (nums[0] ?? 0) >= 10_000_000) return true;
   return SIZES.test(c.formula) && ((nums[0] ?? 0) >= 10_000 || (nums[0] ?? 0) * (nums[1] ?? 0) >= 250_000);
@@ -338,9 +359,9 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
         next += cells.length + 1;
       }
       let f = "";
-      const volatile = VOLATILE.exec(c.formula.replace(/"[^"]*"/g, '""'));
+      const volatile = VOLATILE.exec(c.formula.replace(/"(?:""|[^"])*"/g, '""'));
       if (!why && volatile) why = `calls ${volatile[1].toUpperCase()}, which answers differently on every recalculation`;
-      const positional = POSITIONAL.exec(c.formula.replace(/"[^"]*"/g, '""'));
+      const positional = POSITIONAL.exec(c.formula.replace(/"(?:""|[^"])*"/g, '""'));
       if (!why && positional) why = `calls ${positional[1].toUpperCase()}, whose answer depends on where the case sits`;
       if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
       if (!why && keyOf(c.formula, c.env).length > LONGEST) why = `runs past ${LONGEST} characters, too long to send`;

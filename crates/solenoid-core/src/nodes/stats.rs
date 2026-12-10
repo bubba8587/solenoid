@@ -713,39 +713,6 @@ fn interpolate_grid(c: &mut Call) -> Answer {
 
 // ─── Fit ───────────────────────────────────────────────────────────────────────
 
-/// The R² of a linear fit over the logs.
-fn exp_fit_r2(xs: &[f64], ys: &[f64]) -> Option<(f64, f64, f64)> {
-    let n = xs.len().min(ys.len());
-    let ys = &ys[..n];
-    if !ys.iter().all(|y| *y > 0.0) {
-        return None;
-    }
-    let ly: Vec<f64> = ys.iter().map(|y| log(*y)).collect();
-    if n < 2 {
-        return None;
-    }
-    let (mut xm, mut ym) = (0.0, 0.0);
-    for i in 0..n {
-        xm += xs[i];
-        ym += ly[i];
-    }
-    xm /= n as f64;
-    ym /= n as f64;
-    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
-    for i in 0..n {
-        let (dx, dy) = (xs[i] - xm, ly[i] - ym);
-        sxy += dx * dy;
-        sxx += dx * dx;
-        syy += dy * dy;
-    }
-    if sxx == 0.0 {
-        return None;
-    }
-    let slope = sxy / sxx;
-    let r2 = if sxx > 0.0 && syy > 0.0 { libm::pow(sxy / (sxx * syy).sqrt(), 2.0) } else { 0.0 };
-    Some((exp(slope), exp(ym - slope * xm), r2))
-}
-
 fn linest(c: &mut Call) -> Answer {
     let exponential = c.field_str("op", "linear") == "exponential";
     let outs = |c: &mut Call, s: V, i: V, r: V| -> Answer {
@@ -758,29 +725,19 @@ fn linest(c: &mut Call) -> Answer {
         Ok(p) => p,
         Err(e) => return outs(c, e.clone(), e.clone(), e),
     };
-    let fit: Option<(V, V, V)> = if exponential {
-        let (xn, yn): (Vec<f64>, Vec<f64>) =
-            (items(&xs).iter().map(js_num).collect(), items(&ys).iter().map(js_num).collect());
-        let e = exp_fit_r2(&xn, &yn);
-        if e.is_none() && len(&xs) >= 2 && yn.iter().any(|y| y.is_nan() || *y <= 0.0) {
-            let e = err(ErrorCode::Domain, "Exponential fit needs every y above 0 (Excel: #NUM!)");
-            return outs(c, e.clone(), e.clone(), e);
+    let fn_name = if exponential { "LOGEST" } else { "LINEST" };
+    // LINEST / LOGEST with statistics: slope and intercept on the first row, R² first on the third.
+    let fit: Option<(V, V, V)> = match core_call(fn_name, &[ys, xs.clone(), V::Bool(true), V::Bool(true)]) {
+        e @ V::Err(_) => return outs(c, e.clone(), e.clone(), e),
+        V::List(rows) => {
+            let at = |r: usize, i: usize| match rows.get(r) {
+                Some(V::List(row)) => or(row.get(i).cloned().unwrap_or(V::Undef), V::Null),
+                _ => V::Null,
+            };
+            Some((at(0, 0), at(0, 1), at(2, 0)))
         }
-        e.map(|(m, b, r2)| (V::Num(m), V::Num(b), V::Num(r2)))
-    } else {
-        // LINEST with its statistics: slope and intercept on the first row, R² first on the third.
-        match core_call("LINEST", &[ys, xs.clone(), V::Bool(true), V::Bool(true)]) {
-            e @ V::Err(_) => return outs(c, e.clone(), e.clone(), e),
-            V::List(rows) => {
-                let at = |r: usize, i: usize| match rows.get(r) {
-                    Some(V::List(row)) => or(row.get(i).cloned().unwrap_or(V::Undef), V::Null),
-                    _ => V::Null,
-                };
-                Some((at(0, 0), at(0, 1), at(2, 0)))
-            }
-            other if !blank(&other) => Some((V::Null, V::Null, V::Null)),
-            _ => None,
-        }
+        other if !blank(&other) => Some((V::Null, V::Null, V::Null)),
+        _ => None,
     };
     match fit {
         Some((s, i, r)) => outs(c, s, i, r),

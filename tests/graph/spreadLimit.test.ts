@@ -1,5 +1,6 @@
 // [[C15]] matricesInFormulas, [[C17]] shareImpl
 import { describe, it, expect } from "vitest";
+import { DEEP } from "./fuzzDepth";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { SetCellNode } from "../../src/graph/nodes/matrix";
 import { coerceScriptResult } from "../../src/graph/nodes/scriptCoerce";
@@ -8,7 +9,7 @@ import { pivotFrame } from "./coreVerbs";
 // A call takes about 125k arguments, so JavaScript that spreads a list into one throws past that. The kernels run in
 // Rust now; what these hold is each path a long value crosses between JavaScript and the core: a formula's nested
 // column and flat list, a wide row, a frame, a card's table input, a script's answer.
-const N = 150_000;
+const N = DEEP ? 150_000 : 130_000;
 const ev = (expr: string, env: Record<string, unknown>) => compileEvaluator(expr)!(env);
 const list = Array.from({ length: N }, (_, i) => i);
 const col = list.map((v) => [v]);

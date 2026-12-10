@@ -1,5 +1,6 @@
 // [[B19]] spreadsheetHabits, [[engineering#Performance]]
 import { it, expect } from "vitest";
+import { DEEP } from "../fuzzDepth";
 import { coreFunction } from "../coreFunction";
 
 const kendallTau = (xs: number[], ys: number[]) => coreFunction("KENDALL")!(xs, ys);
@@ -17,7 +18,7 @@ function slow(xs: number[], ys: number[]) {
 }
 it("Kendall's O(n log n) counts equal the pairwise loop, signed zeros, extremes and ties included", () => {
   let seed = 1; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let t = 0; t < 20000; t++) {
+  for (let t = 0; t < (DEEP ? 20_000 : 2_000); t++) {
     const n = Math.floor(r() * 40), k = 1 + Math.floor(r() * 6);
     const pool = [0, -0, 1, 2, 1e308, -1e308, 5e-324, -5e-324, 3.5];
     const v = () => (r() < 0.3 ? pool[Math.floor(r() * pool.length)] : Math.floor(r() * k));

@@ -14,14 +14,15 @@ import { isFrameValue } from "../frame";
 import { collectPreview } from "../frameBackend";
 
 /** Column pickers: tree/specs/values/type-propagation-on-in-place-socket-retype.md; writes the same string literal the plain field does, and renders only for an unwired socket. */
-export function ColumnPickerField({ nodeId, frameInput, value, onChange, placeholder }: {
+export function ColumnPickerField({ nodeId, frameInput, exclude, value, onChange, placeholder }: {
   nodeId: string;
   frameInput: string;
+  exclude?: string;
   value?: string;
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
-  const columns = useFeedColumns(nodeId, frameInput);
+  const columns = useFeedColumns(nodeId, frameInput, exclude);
   const field = useDraftCommit(value ?? "", (v) => v, (t) => t, onChange);
   const listId = `colpick-${nodeId}-${frameInput}`;
   return (
@@ -52,6 +53,9 @@ export function ColumnPickerField({ nodeId, frameInput, value, onChange, placeho
   );
 }
 
+const NO_SUB = () => () => {};
+const ZERO = () => 0;
+
 /** The columns (name and type) of the Frame wired into `frameInput`: its static shape, else the columns of the table
  *  the last pass sent down the cable, so a card whose shape can't be told ahead still lists them; empty when unwired
  *  or neither is known. */
@@ -59,14 +63,20 @@ export function useFeedShape(nodeId: string, frameInput: string): ShapeColumn[] 
   // Resolve once per wiring change or graph pass (an upstream rename reaches the shape only through a pass), so typing never re-walks.
   const connVersion = useSyncExternalStore(connectionVersionStore.subscribe, connectionVersionStore.get);
   const passVersion = useSyncExternalStore(compositePassStore.subscribe, compositePassStore.version);
-  const landedVersion = useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
-  const { shape, landed } = useMemo(() => {
+  const { feed, shape } = useMemo(() => {
     const editor = getOwningEditor(nodeId);
-    const feed = editor?.getConnections().find((c) => c.target === nodeId && c.targetInput === frameInput);
-    if (!editor || !feed) return { shape: NONE, landed: undefined };
-    const columns = makeFrameShapeResolver(editor).outShape(feed.source, feed.sourceOutput)?.columns ?? NONE;
-    return { shape: columns, landed: columns.length ? undefined : cableValueStore.get(feed.source, feed.sourceOutput as string) };
-  }, [nodeId, frameInput, connVersion, passVersion, landedVersion]);
+    const f = editor?.getConnections().find((c) => c.target === nodeId && c.targetInput === frameInput);
+    if (!editor || !f) return { feed: undefined, shape: NONE };
+    return { feed: f, shape: makeFrameShapeResolver(editor).outShape(f.source, f.sourceOutput)?.columns ?? NONE };
+  }, [nodeId, frameInput, connVersion, passVersion]);
+  const landedVersion = useSyncExternalStore(
+    shape.length ? NO_SUB : cableValueStore.subscribe,
+    shape.length ? ZERO : cableValueStore.version,
+  );
+  const landed = useMemo(
+    () => (shape.length || !feed ? undefined : cableValueStore.get(feed.source, feed.sourceOutput as string)),
+    [shape.length, feed, landedVersion],
+  );
   const [seen, setSeen] = useState<{ from: unknown; columns: ShapeColumn[] }>({ from: undefined, columns: [] });
   useEffect(() => {
     if (landed === undefined) return;
@@ -83,20 +93,26 @@ export function useFeedShape(nodeId: string, frameInput: string): ShapeColumn[] 
 const NONE: ShapeColumn[] = [];
 
 /** The static column names of the Frame wired into `frameInput`; empty when unwired or unknown. */
-export function useFeedColumns(nodeId: string, frameInput: string): string[] {
+export function useFeedColumns(nodeId: string, frameInput: string, exclude?: string): string[] {
   const shape = useFeedShape(nodeId, frameInput);
-  return useMemo(() => shape.map((c) => c.name), [shape]);
+  return useMemo(() => {
+    const names = shape.map((c) => c.name);
+    if (!exclude) return names;
+    const drop = exclude.trim().toLowerCase();
+    return names.filter((c) => c.trim().toLowerCase() !== drop);
+  }, [shape, exclude]);
 }
 
 /** A list of column names: the plain list field, suggesting the feed's columns not yet listed after what is typed. */
-export function ColumnListField({ nodeId, frameInput, value, onChange, placeholder }: {
+export function ColumnListField({ nodeId, frameInput, exclude, value, onChange, placeholder }: {
   nodeId: string;
   frameInput: string;
+  exclude?: string;
   value?: string;
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
-  const columns = useFeedColumns(nodeId, frameInput);
+  const columns = useFeedColumns(nodeId, frameInput, exclude);
   const field = useDraftCommit(value ?? "", (v) => v, (t) => t, onChange);
   const listId = `collist-${nodeId}-${frameInput}`;
   const cut = field.draft.lastIndexOf(",");

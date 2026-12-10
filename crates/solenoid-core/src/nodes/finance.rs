@@ -8,7 +8,7 @@ use super::Cv;
 use super::{err, list, Answer, Call};
 use crate::error_value::ErrorCode;
 use crate::excel_functions::V;
-use crate::finance_ops::{self as f, Cell, CouponOp, Fin, SecurityDiscOp};
+use crate::finance_ops::{self as f, Cell};
 use crate::finance_units::currency_clash;
 use crate::unit_dims::{dim_equal, is_dimensionless, Dim, UnitCell};
 use crate::unit_lists::format_dim;
@@ -64,15 +64,6 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
 fn answer(c: &mut Call, result: V) -> Answer {
     c.show("cachedResult", result.clone());
     Ok(vec![("result".into(), Cv::from(result))])
-}
-
-fn fin(r: Fin) -> V {
-    match r {
-        Fin::Num(n) => V::Num(n),
-        Fin::Err(e) => V::err(e),
-        Fin::Null => V::Null,
-        Fin::Throw(m) => err(ErrorCode::Value, m),
-    }
 }
 
 fn cells(v: &V) -> Vec<Cell> {
@@ -371,11 +362,6 @@ fn dollar(c: &mut Call) -> Answer {
     answer(c, result)
 }
 
-/// A date input's day; anything but a date is NaN.
-fn serial(v: &V) -> f64 {
-    super::kit::day(v).unwrap_or(f64::NAN)
-}
-
 fn discount_security(c: &mut Call, op: &str) -> V {
     let s = super::stats::first_raw(c, "settle");
     let m = super::stats::first_raw(c, "maturity");
@@ -395,42 +381,20 @@ fn discount_security(c: &mut Call, op: &str) -> V {
         "disc" | "intrate" | "received" => {
             let a = read(c, if op == "disc" { "pr" } else { "investment" });
             let b = read(c, if op == "received" { "discount" } else { "redemption" });
-            let basis = read(c, "basis");
+            let basis = read_role(c, "basis", Role::Setting(V::Num(0.0)));
             if any_null(&[&a, &b, &basis]) {
                 return V::Null;
             }
-            if op == "disc" {
-                fin(f::security_disc(
-                    SecurityDiscOp::Disc,
-                    serial(&s),
-                    serial(&m),
-                    js_num(&a),
-                    js_num(&b),
-                    js_num(&basis),
-                ))
-            } else {
-                core_call(&op.to_uppercase(), &[s, m, a, b, basis])
-            }
+            core_call(&op.to_uppercase(), &[s, m, a, b, basis])
         }
         "pricedisc" | "yielddisc" => {
             let rate_or_price = read(c, if op == "pricedisc" { "discount" } else { "pr" });
             let redemption = read(c, "redemption");
-            let basis = read(c, "basis");
+            let basis = read_role(c, "basis", Role::Setting(V::Num(0.0)));
             if any_null(&[&rate_or_price, &redemption, &basis]) {
                 return V::Null;
             }
-            if op == "pricedisc" {
-                fin(f::price_disc(
-                    true,
-                    serial(&s),
-                    serial(&m),
-                    js_num(&rate_or_price),
-                    js_num(&redemption),
-                    js_num(&basis),
-                ))
-            } else {
-                core_call("YIELDDISC", &[s, m, rate_or_price, redemption, basis])
-            }
+            core_call(&op.to_uppercase(), &[s, m, rate_or_price, redemption, basis])
         }
         _ => {
             let issue = super::stats::first_raw(c, "issue");
@@ -439,7 +403,7 @@ fn discount_security(c: &mut Call, op: &str) -> V {
             }
             let rate = read(c, "rate");
             let yp = read(c, if op == "pricemat" { "yld" } else { "pr" });
-            let basis = read(c, "basis");
+            let basis = read_role(c, "basis", Role::Setting(V::Num(0.0)));
             if any_null(&[&rate, &yp, &basis]) {
                 return V::Null;
             }
@@ -457,11 +421,7 @@ fn coupon(c: &mut Call) -> Answer {
     }
     let freq = read_role(c, "frequency", Role::Setting(V::Num(2.0)));
     let basis = read_role(c, "basis", Role::Setting(V::Num(0.0)));
-    let result = if op == "coupdays" {
-        fin(f::coupon_value(CouponOp::Coupdays, serial(&s), serial(&m), js_num(&freq), js_num(&basis)))
-    } else {
-        core_call(&op.to_uppercase(), &[s, m, freq, basis])
-    };
+    let result = core_call(&op.to_uppercase(), &[s, m, freq, basis]);
     answer(c, result)
 }
 

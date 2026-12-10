@@ -1,15 +1,12 @@
 // [[A1]] visualGraphCalculator, [[add-menu]]
 // Each card says the release that brought it and the last that reworked it; no `added` is 1.5 or earlier.
 import { describe, it, expect } from "vitest";
-import { buildCatalog } from "../../src/graph/catalogUtils";
-import { flattenLeaves } from "../../src/graph/catalogSearch";
+import { cachedLeaves } from "./catalogFixture";
 import { addedIn } from "../../src/graph/AddNodeMenu";
-import { initPackFormulas } from "../../src/graph/formulaExtensions";
 import { NEXT_RELEASE, compareRelease } from "../../src/graph/release";
 import pkg from "../../package.json";
 
-initPackFormulas();
-const leaves = flattenLeaves(buildCatalog(false)).map((l) => l.leaf);
+const leaves = cachedLeaves(false).map((l) => l.leaf);
 
 describe("catalog releases", () => {
   it("a card is never reworked before it arrived", () => {

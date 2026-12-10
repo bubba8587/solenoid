@@ -15,16 +15,23 @@ for (const [path, mod] of Object.entries(seedModules)) {
   const name = path.replace("./seedGraphs/", "");
 
   describe(`text form round-trip: ${name}`, () => {
+    let cached: { text1: string; reloaded: SavedGraph } | null = null;
+    const round = () => {
+      if (!cached) {
+        const text1 = writeTextForm(g);
+        cached = { text1, reloaded: readTextForm(text1) };
+      }
+      return cached;
+    };
+
     it("second write is byte-identical to the first", () => {
-      const text1 = writeTextForm(g);
-      const reloaded = readTextForm(text1);
+      const { text1, reloaded } = round();
       const text2 = writeTextForm(reloaded);
       expect(text2).toBe(text1);
     });
 
     it("every node survives with a unique name and its original type", () => {
-      const text = writeTextForm(g);
-      const reloaded = readTextForm(text);
+      const { reloaded } = round();
       expect(reloaded.nodes.length).toBe(g.nodes.length);
       const names = new Set(reloaded.nodes.map((n) => n.name));
       expect(names.size).toBe(reloaded.nodes.length);
@@ -34,8 +41,7 @@ for (const [path, mod] of Object.entries(seedModules)) {
     });
 
     it("every connection survives, re-addressed by name", () => {
-      const text = writeTextForm(g);
-      const reloaded = readTextForm(text);
+      const { reloaded } = round();
       expect(reloaded.connections.length).toBe(g.connections.length);
       // Every connection must resolve to real (name-addressed) nodes in the
       // round-tripped graph, and no two connections collapse into one.
@@ -51,7 +57,7 @@ for (const [path, mod] of Object.entries(seedModules)) {
 
     it("node lines are in valid topological order (forward references only inside a real dependency cycle, if any)", () => {
       // A seed may hold a real cycle, whose own edges can't all point forward.
-      const text = writeTextForm(g);
+      const { text1: text } = round();
       const lines = text.split("\n---\n")[0].split("\n").filter((l) => l.length > 0);
       const adj = new Map<string, string[]>();
       for (const line of lines) {
@@ -87,8 +93,7 @@ for (const [path, mod] of Object.entries(seedModules)) {
     });
 
     it("standoffs and pins round-trip", () => {
-      const text = writeTextForm(g);
-      const reloaded = readTextForm(text);
+      const { reloaded } = round();
       expect(reloaded.standoffs?.length ?? 0).toBe(g.standoffs?.length ?? 0);
       expect(reloaded.pins?.length ?? 0).toBe(g.pins?.length ?? 0);
     });

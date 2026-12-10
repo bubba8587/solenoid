@@ -99,7 +99,10 @@ export class SolverNode extends GraphNode {
     this.addOutput("limits", frameOut("Constraints"));
   }
 
-  columnPickers(): ColumnPickerSpec[] { return [{ key: "objective", frameInput: "options" }, { key: "balance", frameInput: "options" }]; }
+  columnPickers(): ColumnPickerSpec[] {
+    const exclude = this.variableName();
+    return [{ key: "objective", frameInput: "options", exclude }, { key: "balance", frameInput: "options", exclude }];
+  }
 
   /** The variable's column as the Plan names it: By changing's Column, else the Fallback. */
   variableName(): string { return this.stringLiterals.variable?.trim() || SOLVER_VARIABLE; }

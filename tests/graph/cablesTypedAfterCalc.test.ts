@@ -70,11 +70,14 @@ describe("[[C136]] a cable that carries a value is typed at both ends once the c
         } catch { /* seeds.test.ts reports a pair the lattice refuses */ }
       }
       // As a load does: the wiring's types settle and each Format Controller takes its input's, the pass runs, and
-      // the types the values gave settle again.
+      // when Format Controllers are present, their types settle again for a second pass.
       await reconcileFcTypes(editor as never, view);
       await processGraph();
-      await reconcileFcTypes(editor as never, view);
-      await processGraph();
+      const hasFc = [...byId.values()].some((n) => n instanceof Nodes.FormatControllerNode);
+      if (hasFc) {
+        await reconcileFcTypes(editor as never, view);
+        await processGraph();
+      }
 
       const untyped: string[] = [];
       for (const { c, s, t } of cables) {

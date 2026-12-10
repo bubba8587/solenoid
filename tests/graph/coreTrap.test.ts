@@ -1,5 +1,6 @@
 // [[C130]] rustCore, [[D99]] rustIsSpec, [[graph-core#Traps]], [[rust-core#Where it runs]]
 import { it, expect } from "vitest";
+import { DEEP } from "./fuzzDepth";
 import { wasmEngineLoaded, wasmInvokeSync, onCore, CoreTrap } from "../../src/graph/engineWasm";
 import { evaluateOnCore, callOnCore } from "../../src/graph/coreValues";
 import { computeColumnOnEngine, collectPreview } from "../../src/graph/frameBackend";
@@ -12,8 +13,8 @@ it("a trap answers its own call and leaves later calls on a working core", async
   expect(onCore(() => wasmInvokeSync("engine_trap"), "trapped")).toBe("trapped");
   expect(() => wasmInvokeSync("engine_clear")).toThrow(CoreTrap);
   await recovered();
-  // Hundreds of traps, each on its own fresh instance.
-  for (let i = 0; i < 300; i++) {
+  // Repeated traps, each on its own fresh instance.
+  for (let i = 0; i < (DEEP ? 300 : 25); i++) {
     expect(() => wasmInvokeSync("engine_trap")).toThrow(CoreTrap);
     await recovered();
   }

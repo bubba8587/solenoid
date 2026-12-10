@@ -15,8 +15,9 @@ import { applyGraphDelta } from "../../src/graph/graphDelta";
 import { sameLanding } from "../../src/graph/flow/flowHistoryDigest";
 import { readFrame } from "../../src/graph/frameBackend";
 import { SEEDS } from "../../src/graph/seeds";
+import { DEEP, fuzzSeeds } from "./fuzzDepth";
 
-const STEPS = Number(process.env.STEPS ?? 6);
+const STEPS = Number(process.env.STEPS ?? (DEEP ? 10 : 4));
 
 let editor: GraphEditor<Schemes>;
 let engine: DataflowEngine<Schemes>;
@@ -158,7 +159,7 @@ function step(g: SavedGraph, r: () => number, cut: SavedGraph["connections"]): {
 }
 
 describe("a run of edits undone and redone by delta", () => {
-  for (const [id, seed] of Object.entries(SEEDS)) {
+  for (const [id, seed] of Object.entries(fuzzSeeds(SEEDS))) {
     if (!Array.isArray(seed.graph.nodes)) continue;
 
     it(`seed ${id}`, async () => {
@@ -166,9 +167,9 @@ describe("a run of edits undone and redone by delta", () => {
       const cut: SavedGraph["connections"] = [];
       // Each step is made live, as an edit is, and captured as the history captures it: a save of the live canvas.
       const first = await whole(seed.graph);
-      const chain = [first];
-      const steady = JSON.stringify((await whole(first.save)).answers) === JSON.stringify(first.answers);
-      await whole(first.save);
+      const second = await whole(first.save);
+      const chain = [second];
+      const steady = JSON.stringify(second.answers) === JSON.stringify(first.answers);
       const whats: string[] = [];
       for (let i = 0; i < STEPS; i++) {
         const s = step(chain[i].save, r, cut);

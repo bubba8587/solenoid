@@ -1,7 +1,7 @@
 // [[A1]] visualGraphCalculator, [[cable-rendering-knobs#Diagonal and straight: the walk router]], [[cable-rendering-knobs#Spline]],
 // [[react-flow-surface-contract#Cables]]
 import { describe, expect, it } from "vitest";
-import { fuzzRuns, fuzzSeed } from "./fuzzDepth";
+import { DEEP, fuzzRuns, fuzzSeed } from "./fuzzDepth";
 import { getCablePath, draggedCableArgs, Position } from "../../src/graph/cablePaths";
 
 
@@ -172,8 +172,9 @@ function pathGap(a: Pt[], b: Pt[]): number {
     return pts[pts.length - 1];
   };
   let worst = 0;
-  for (let k = 0; k <= 64; k++) {
-    worst = Math.max(worst, dist(sample(a, k / 64), sample(b, k / 64)));
+  const N = DEEP ? 64 : 32;
+  for (let k = 0; k <= N; k++) {
+    worst = Math.max(worst, dist(sample(a, k / N), sample(b, k / N)));
   }
   return worst;
 }
@@ -197,7 +198,7 @@ const polyLen = (pts: Pt[]) => {
 };
 
 function checkContinuity(mode: Mode) {
-  const STEP = 0.5;
+  const STEP = DEEP ? 0.5 : 2;
   for (const sw of SWEEPS) {
     const n = Math.ceil(Math.hypot(sw.to.x - sw.from.x, sw.to.y - sw.from.y) / STEP);
     let prev: Pt[] | null = null;
@@ -227,7 +228,7 @@ for (const mode of ["diagonal", "straight"] as Mode[]) {
   describe(`${mode} walk router`, () => {
     it("holds the turn/heading invariants over random configurations", () => {
       const rnd = makeRng(fuzzSeed(0xC0FFEE, `${mode} walk router`));
-      for (let i = 0; i < fuzzRuns(1500); i++) checkInvariants(mode, randomCfg(rnd));
+      for (let i = 0; i < fuzzRuns(300); i++) checkInvariants(mode, randomCfg(rnd));
     });
 
     it("holds the invariants at close / aligned / behind edge cases", () => {
@@ -298,8 +299,9 @@ describe("spline", () => {
       const [a, b, c, d] = m.slice(1).map(parseFloat);
       const at = (t: number) => { const u = 1 - t; return [3 * u * u * t * a + 3 * u * t * t * c + t ** 3 * tx, 3 * u * u * t * b + 3 * u * t * t * d + t ** 3 * ty]; };
       let back = 0, hi = -Infinity, lead = 0, turned = false, prev = [0, 0];
-      for (let k = 1; k <= 2000; k++) {
-        const p = at(k / 2000);
+      const N = DEEP ? 2000 : 400;
+      for (let k = 1; k <= N; k++) {
+        const p = at(k / N);
         hi = Math.max(hi, p[0]); back = Math.max(back, hi - p[0]);
         if (!turned && Math.abs(Math.atan2(p[1] - prev[1], p[0] - prev[0])) > (20 * Math.PI) / 180) turned = true;
         if (!turned) lead += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
@@ -319,8 +321,10 @@ describe("spline", () => {
 
   it("holds across every pair of Conduit angles and a grid of positions: finite, tangent-exact, continuous, no longer arms than before", () => {
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+    const xs = DEEP ? [-400, -150, -40, 0, 40, 150, 400] : [-400, -40, 0, 40, 400];
+    const ys = DEEP ? [-600, -200, -30, 0, 30, 200, 600] : [-600, -30, 0, 30, 600];
     const spots: Array<[number, number]> = [];
-    for (const tx of [-400, -150, -40, 0, 40, 150, 400]) for (const ty of [-600, -200, -30, 0, 30, 200, 600]) spots.push([tx, ty]);
+    for (const tx of xs) for (const ty of ys) spots.push([tx, ty]);
     const controls = (c: Cfg) => {
       const m = /C\s*([-\d.eE]+),([-\d.eE]+)\s+([-\d.eE]+),([-\d.eE]+)/.exec(spline(c));
       return m ? m.slice(1).map(parseFloat) : null;

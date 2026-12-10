@@ -15,7 +15,7 @@ export function isPair(e: CatalogEntry): e is CatalogPair {
   return e.type === "pair";
 }
 
-type LeafWithContext = { leaf: NodeCatalogEntry; categoryPath: string[] };
+export type LeafWithContext = { leaf: NodeCatalogEntry; categoryPath: string[] };
 
 export function flattenLeaves(entries: CatalogEntry[], ancestors: string[] = []): LeafWithContext[] {
   const out = flattenTree(entries, ancestors);

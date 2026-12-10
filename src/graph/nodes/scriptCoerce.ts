@@ -40,6 +40,12 @@ function coerceCell(c: unknown): { value: unknown; family: CellFamily | null } {
     }
     return { value: n, family: "date" };
   }
+  if (isSolDate(c)) {
+    if (!Number.isFinite(c.__date)) {
+      return { value: solError("#DOMAIN!", "The result is an invalid date"), family: null };
+    }
+    return { value: c.__date, family: "date" };
+  }
   if (typeof c === "bigint") {
     if (c > BigInt(Number.MAX_SAFE_INTEGER) || c < -BigInt(Number.MAX_SAFE_INTEGER)) {
       return { value: solError("#OVERFLOW!", "The result is too large to represent exactly"), family: null };
@@ -62,7 +68,7 @@ function coerceCell(c: unknown): { value: unknown; family: CellFamily | null } {
 
 function isRowObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v)
-    && !(v instanceof Date) && !isSolError(v) && !isSolDateTag(v) && !isCx(v)
+    && !(v instanceof Date) && !isSolError(v) && !isSolDateTag(v) && !isSolDate(v) && !isCx(v)
     && !("__unclonable" in v);
 }
 
@@ -166,35 +172,70 @@ function buildFrame(rows: Record<string, unknown>[], names: string[]): unknown {
 function cubeCellFromJs(v: unknown): CubeCell | SolError {
   if (Array.isArray(v)) {
     if (v.length > 0 && v.every(isRowObject)) {
-      const nested = buildRows(v);
-      return nested as SolError | CubeCell;
+      return buildRows(v) as SolError | CubeCell;
     }
+    if (v.some(isRowObject)) {
+      return solError("#SHAPE!", "Returned {name: value} rows mixed with other values; a table is rows of {name: value} only");
+    }
+    if (v.some(Array.isArray)) {
+      const cells: CubeCell[] = [];
+      for (const c of v) {
+        const cell = cubeCellFromJs(c);
+        if (isSolError(cell)) return cell;
+        cells.push(cell);
+      }
+      return cells;
+    }
+    let vote: Vote = null;
     const cells: CubeCell[] = [];
     for (const c of v) {
-      const cell = cubeCellFromJs(c);
-      cells.push(cell as CubeCell);
+      const r = looseCell(c);
+      if (isSolError(r.value)) return r.value;
+      vote = combine(vote, r.family);
+      cells.push(r.value as CubeCell);
+    }
+    if (vote === "mixed") {
+      return solError("#TYPE!", "Returned a list that mixes value types; a list is one type. For a mixed row, return {name: value} rows");
     }
     return cells;
   }
   if (isRowObject(v)) {
-    const nested = buildRows([v]);
-    return nested as SolError | CubeCell;
+    return buildRows([v]) as SolError | CubeCell;
   }
-  return coerceCell(v).value as CubeCell;
+  const c = coerceCell(v);
+  if (c.family === "complex") {
+    return solError("#TYPE!", "Returned complex numbers in a table column; a column holds numbers, text, dates, or booleans");
+  }
+  return c.value as CubeCell;
 }
 
 function buildCube(rows: Record<string, unknown>[], names: string[]): unknown {
-  const cols: Array<{ name: string; cells: CubeCell[] }> = [];
+  const cols: Array<{ name: string; cells: CubeCell[]; type?: FrameColType }> = [];
   for (const name of names) {
+    let vote: Vote = null;
+    let nested = false;
     const cells: CubeCell[] = [];
     for (const r of rows) {
-      const cell = cubeCellFromJs(r[name]);
-      if (isSolError(cell) && (Array.isArray(r[name]) || isRowObject(r[name]))) {
-        return cell;
+      const raw = r[name];
+      if (Array.isArray(raw) || isRowObject(raw)) {
+        nested = true;
+        const cell = cubeCellFromJs(raw);
+        if (isSolError(cell)) return cell;
+        cells.push(cell);
+      } else {
+        const c = coerceCell(raw);
+        if (c.family === "complex") {
+          return solError("#TYPE!", `Column "${name}" holds complex numbers; a frame column is numbers, text, dates, or booleans`);
+        }
+        if (!isSolError(c.value)) vote = combine(vote, c.family);
+        cells.push(c.value as CubeCell);
       }
-      cells.push(cell as CubeCell);
     }
-    cols.push({ name, cells });
+    if (vote === "mixed") {
+      return solError("#TYPE!", `Column "${name}" mixes value types; a frame column is one type`);
+    }
+    const type: FrameColType | undefined = !nested && vote !== null && vote !== "complex" ? COL_TYPE[vote] : undefined;
+    cols.push({ name, cells, ...(type ? { type } : {}) });
   }
   return cubeFromColumns(cols);
 }

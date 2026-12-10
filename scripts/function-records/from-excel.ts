@@ -133,7 +133,7 @@ function importWorkbook(root: string, path: string): { written: number; unchange
 export function importAll(root: string): { written: number; unchanged: number; refused: string[] } {
   adoptSaved(root);
   const files = savedWorkbooks(root);
-  if (!files.length) throw new Error(`no Excel-saved ${BOOK}.to-excel.xlsx in ${RECORDS}/excel`);
+  if (!files.length) throw new Error(`no Excel-saved ${BOOK}.xlsx or ${BOOK}.to-excel.*.xlsx in ${RECORDS}/excel`);
   let written = 0, unchanged = 0;
   const refused: string[] = [];
   for (const f of files) { const r = importWorkbook(root, f); written += r.written; unchanged += r.unchanged; refused.push(...r.refused); }

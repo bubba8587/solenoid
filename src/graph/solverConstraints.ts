@@ -34,7 +34,8 @@ const pct = (n: number) => `${Math.round(n * 1e6) / 1e4}%`;
 /** The measure as a formula writes it: `SUMPRODUCT(Wood, Units)`, `Units`, `COUNTIF(Units, ">0")`. A Boolean `v` sums as
  *  1 and 0 ([[D108]] aggregatesCountLogicals), but COUNTIF's `">0"` skips it, so it is counted where TRUE. */
 function constraintLeft(l: SolverLimit, v: string, boolean: boolean): string {
-  const c = l.of.trim();
+  const raw = l.of.trim();
+  const c = raw.toLowerCase() === v.trim().toLowerCase() ? "" : raw;
   const m = l.measure ?? "total";
   if (boolean && m === "used") return `COUNTIF(${v}, TRUE)`;
   switch (m) {
@@ -78,11 +79,13 @@ export const newDraft = (): ConstraintDraft => ({
   measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "",
 });
 
-export function draftOf(l: SolverLimit): ConstraintDraft {
+export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
   const measure = l.measure ?? "total";
+  const rawOf = measureHasOf(measure) ? l.of.trim() : "";
+  const of = variable && rawOf.toLowerCase() === variable.trim().toLowerCase() ? "" : rawOf;
   return {
     measure,
-    of: measureHasOf(measure) ? l.of.trim() : "",
+    of,
     relation: l.sign,
     valueFrom: l.limitColumn?.trim() ? "column" : "number",
     number: l.limit == null ? "" : measure === "share" ? String(Math.round(l.limit * 1e8) / 1e6) : String(l.limit),

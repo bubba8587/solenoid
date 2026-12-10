@@ -745,6 +745,9 @@ fn format_date(x: f64, s: &Section) -> Result<String, FormatError> {
     let whole_secs = (total / unit).floor();
     let sub = (total - whole_secs * unit) as u64;
     let days = (whole_secs / 86_400.0).floor();
+    if !days.is_finite() || !(-700_000.0..=3_000_000.0).contains(&days) {
+        return Err("The date is outside the calendar's range");
+    }
     let in_day = (whole_secs - days * 86_400.0) as i64;
     let (y, mo, d) = civil_from_days(days as i64 - 25_569);
     if !(1..=9999).contains(&y) {

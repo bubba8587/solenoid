@@ -122,8 +122,8 @@ describe("scalar-math — formula path overrides Formula.js where it's wrong", (
     for (const src of ["DB(1000, 10, 1e300, 1e300)", "BINOM.DIST.RANGE(10, 0.5, 0, 1e9)"]) {
       expect((ev(src, {}) as SolError).code).toBe("#DOMAIN!");
     }
-    // DDB is Excel's closed form, one step for any period, and answers as Excel does.
-    expect(ev("DDB(1000, 10, 1e300, 1e300)", {})).toBeCloseTo(2e-297, 310);
+    // DDB is Excel's closed form, one step for any period, using log1p/exp so large life stays accurate (2e-297 * e^-2).
+    expect(ev("DDB(1000, 10, 1e300, 1e300)", {})).toBeCloseTo(2e-297 * Math.exp(-2), 310);
     expect(ev("DDB(1000, 10, 5, 2)", {})).toBe(240);
     for (const src of ["BINOMTEST(5, 1e9, 0.5)", "FISHEREXACT(1e7, 1e7, 1e7, 1e7)"]) {
       expect((ev(src, {}) as SolError).code).toBe("#DOMAIN!");

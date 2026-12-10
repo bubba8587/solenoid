@@ -204,7 +204,7 @@ fn contains_cx(a: &V) -> bool {
     }
 }
 
-fn too_deep(v: &V) -> bool {
+pub(crate) fn too_deep(v: &V) -> bool {
     match v {
         V::List(rows) if is_matrix(v) => rows.iter().any(|r| matches!(r, V::List(cells) if cells.iter().any(is_arr))),
         _ => false,
@@ -982,10 +982,14 @@ impl Eval<'_> {
     /// `lam.fn(...args)`.
     pub fn call_lambda(&self, lam: &LambdaV, args: &[V]) -> V {
         if let Some(name) = &lam.eta {
-            return match self.dispatch(name, None, args) {
-                V::Num(r) => guard(r, args),
-                r => r,
-            };
+            let Ok(v) = crate::date_values::call(name, args.to_vec(), |argv| {
+                let raw = match self.dispatch(name, None, &argv) {
+                    V::Num(r) => guard(r, &argv),
+                    r => r,
+                };
+                Ok::<_, !>(named_call(name, &argv, raw))
+            });
+            return v;
         }
         let body = lam.body.as_ref().expect("a LAMBDA has a body");
         // A LAMBDA's body is a formula of its own: its last `+` or `-` snaps as a formula's does
@@ -1215,6 +1219,11 @@ impl Eval<'_> {
         if let Some(on_error) = type_test_on_error(name)
             && argv.len() == 1
             && holds_error(&argv[0])
+            && !too_deep(&argv[0])
+            && (t.matrix_args
+                || t.fast.reads_matrices
+                || (t.kind == Kind::Broadcast && t.known)
+                || !is_matrix(&argv[0]))
         {
             return map_leaves(&argv[0], &mut |cell| {
                 if cell.is_err() {
@@ -1456,8 +1465,10 @@ impl Eval<'_> {
     }
 
     fn broadcast_call(&self, name: &str, t: &Traits, argv: &[V], blank_slots: &[bool]) -> V {
+        let scalar_selector =
+            matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| rank_of(&collapse_singleton_rank(i)) == 0);
         let out = self.broadcast_cells(name, t, argv, blank_slots);
-        if matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| !is_arr(i)) {
+        if scalar_selector {
             return out;
         }
         let whole = whole_positions(name);
@@ -1485,14 +1496,30 @@ impl Eval<'_> {
     fn broadcast_cells(&self, name: &str, t: &Traits, argv: &[V], blank_slots: &[bool]) -> V {
         // One index chooses one argument whole: CHOOSE(2, a, b) is all of b, however long a is, and IF(FALSE, list) is
         // FALSE, never a list of them, as Excel's are. A list of indexes or conditions still chooses cell by cell.
-        if matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| !is_arr(i)) {
-            return self.dispatch(name, Some(t), argv);
+        if matches!(name, "CHOOSE" | "IF")
+            && let Some(first) = argv.first()
+        {
+            let sel = collapse_singleton_rank(first);
+            if rank_of(&sel) == 0 {
+                if matches!(first, V::List(_)) {
+                    let mut collapsed = argv.to_vec();
+                    collapsed[0] = sel;
+                    return self.dispatch(name, Some(t), &collapsed);
+                }
+                return self.dispatch(name, Some(t), argv);
+            }
         }
         let whole_at = whole_positions(name);
         if whole_at.iter().any(|&w| matches!(argv.get(w), Some(V::List(_)))) {
             let mut wholes: Vec<(usize, V)> = Vec::new();
             for &w in whole_at {
                 let Some(list @ V::List(_)) = argv.get(w) else { continue };
+                if too_deep(list) {
+                    return V::err(sol_error(
+                        ErrorCode::Shape,
+                        "A value nested deeper than a 2-D matrix isn't a thing formulas compute on",
+                    ));
+                }
                 let V::List(items) = flat1(list) else { unreachable!() };
                 if let Some(e) = items.iter().find_map(V::as_error) {
                     return e;

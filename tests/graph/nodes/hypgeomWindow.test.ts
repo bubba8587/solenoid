@@ -1,5 +1,6 @@
 // [[B19]] spreadsheetHabits, [[engineering#Performance]]
 import { it, expect } from "vitest";
+import { DEEP } from "../fuzzDepth";
 import { AT_ONCE_MS } from "../timing";
 import { coreFunction } from "../coreFunction";
 it("the cumulative hypergeometric sums only the window where terms are nonzero: the full loop's answer, fast", () => {
@@ -11,8 +12,8 @@ it("the cumulative hypergeometric sums only the window where terms are nonzero: 
     for (let j = lo; j <= Math.min(k, hi); j++) sum += f(j, n, M, N, false) as number;
     return Math.min(1, Math.max(0, sum));
   };
-  for (let t = 0; t < 12; t++) {
-    const N = 10000 + Math.floor(r() * 30000), M = Math.floor(r() * N), n = Math.floor(r() * N), k = Math.floor(r() * Math.min(n, M));
+  for (let t = 0; t < (DEEP ? 12 : 4); t++) {
+    const N = (DEEP ? 10000 : 2500) + Math.floor(r() * (DEEP ? 30000 : 5000)), M = Math.floor(r() * N), n = Math.floor(r() * N), k = Math.floor(r() * Math.min(n, M));
     expect(f(k, n, M, N, true)).toBe(full(k, n, M, N));
   }
   const t0 = performance.now();

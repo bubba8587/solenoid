@@ -1,18 +1,16 @@
 // [[B16]] oneFormulaSurface
 // Tags are the words people mean a card by: each one, typed into the Add menu, lists its card first.
 import { describe, it, expect } from "vitest";
-import { buildCatalog } from "../../src/graph/catalogUtils";
-import { flattenLeaves, searchLeaves, isCategory, isPair } from "../../src/graph/catalogSearch";
+import { searchLeaves, isCategory, isPair } from "../../src/graph/catalogSearch";
+import { cachedCatalog, cachedLeaves } from "./catalogFixture";
 import { CARD_TAGS } from "../../src/graph/catalogTags";
-import { initPackFormulas } from "../../src/graph/formulaExtensions";
 import { FUNCTION_ARITY, LEGACY_ALIASES } from "../../src/graph/excelFunctions";
 import { NODE_EXCEL } from "../../src/graph/nodeExcel";
 import { packFormulaNames } from "../../src/graph/formulaExtensions";
 import type { CatalogEntry, NodeCatalogEntry } from "../../src/graph/AddNodeMenu";
 
-initPackFormulas();
-const catalog = buildCatalog(false);
-const leaves = flattenLeaves(catalog);
+const catalog = cachedCatalog(false);
+const leaves = cachedLeaves(false);
 const labels = new Map<string, string>();
 const walk = (es: CatalogEntry[]): void => {
   for (const e of es) {

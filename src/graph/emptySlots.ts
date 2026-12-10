@@ -26,13 +26,17 @@ const TEXT_PARAMS = new Set([
 ]);
 const LOGICAL_PARAMS = new Set([
   "cumulative", "logical", "ignore_empty", "by_col", "scan_by_column", "descending", "whole_number", "exactly_once",
-  "no_commas", "no_switch", "const",
+  "no_commas", "no_switch", "const", "stats",
 ]);
 
 /** Where Excel reads an empty slot apart from its parameter's type and its role. */
 const EXCEL_EMPTY_SLOT: Record<string, Record<number, unknown>> = {
   TEXTJOIN: { 1: true },
   XLOOKUP: { 3: LEFT_OUT },
+  LINEST: { 1: LEFT_OUT },
+  LOGEST: { 1: LEFT_OUT },
+  TREND: { 1: LEFT_OUT, 2: LEFT_OUT },
+  GROWTH: { 1: LEFT_OUT, 2: LEFT_OUT },
   // A test of a value reads an empty slot as an empty cell: nothing, so ISNUMBER() is FALSE and ISBLANK() TRUE.
   ISNUMBER: { 0: null },
   ISTEXT: { 0: null },
@@ -73,7 +77,7 @@ const OVERRIDES: Record<string, Record<number, "number" | "text" | "logical">> =
 const LEFT_OUT_BY_PARAM: Record<string, string> = {
   basis: "0", type: "0", guess: "0.1", start: "1", step: "1", order: "1", sort_order: "1", sort_index: "1",
   instance_num: "1", by_col: "FALSE", scan_by_column: "FALSE", exactly_once: "FALSE", whole_number: "FALSE",
-  no_commas: "FALSE", const: "TRUE", if_not_found: "none", if_empty: "none", pad_with: "#N/A", holidays: "none",
+  no_commas: "FALSE", const: "TRUE", stats: "FALSE", known_xs: "1, 2, 3…", new_xs: "known_xs", if_not_found: "none", if_empty: "none", pad_with: "#N/A", holidays: "none",
   weekend: "1", significance: "3", places: "auto", factor: "2", base: "10", ignore: "0", mode: "0", columns: "1",
   rows: "1", case_sensitivity: "0",
 };

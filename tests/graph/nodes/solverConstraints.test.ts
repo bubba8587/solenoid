@@ -23,6 +23,9 @@ it("writes each saved constraint as one finished line, in Excel's notation and t
     // The form reads a saved constraint back unchanged.
     expect(limitOf(draftOf(l))).toEqual(l);
   }
+  expect(constraintText({ of: " covers ", sign: "le", limit: 5 }, "Covers")).toBe("SUM(Covers) must be <= 5");
+  expect(constraintText({ measure: "each", of: "Covers", sign: "ge", limit: 2 }, "Covers")).toBe("Covers must be >= 2");
+  expect(draftOf({ measure: "each", of: "Covers", sign: "ge", limit: 2 }, "Covers").of).toBe("");
 });
 
 it("saves nothing until every field the constraint needs is filled", () => {

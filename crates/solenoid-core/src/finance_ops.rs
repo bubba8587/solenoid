@@ -158,6 +158,14 @@ fn domain(op: &str, need: &str) -> SolError {
     sol_error(ErrorCode::Domain, format!("{} needs {need}", op.to_uppercase()))
 }
 
+fn trunc_freq(freq: f64) -> Option<f64> {
+    (freq >= 1.0).then(|| freq.trunc()).filter(|f| valid_freq(*f))
+}
+
+fn trunc_basis(basis: f64) -> Option<f64> {
+    (basis >= 0.0).then(|| basis.trunc()).filter(|b| (0.0..=4.0).contains(b))
+}
+
 /// Excel's `#NUM!` checks as a `#DOMAIN!`; a left-out frequency or basis goes unchecked.
 fn args_error(
     op: &str,
@@ -166,10 +174,10 @@ fn args_error(
     freq: Option<f64>,
     basis: Option<f64>,
 ) -> Option<SolError> {
-    if freq.is_some_and(|f| !valid_freq(f)) {
+    if freq.is_some_and(|f| trunc_freq(f).is_none()) {
         return Some(domain(op, "a frequency of 1, 2 or 4"));
     }
-    if basis.is_some_and(|b| !(b >= 0.0 && b <= 4.0)) {
+    if basis.is_some_and(|b| trunc_basis(b).is_none()) {
         return Some(domain(op, "a basis from 0 to 4"));
     }
     if !(settle_serial < maturity_serial) {
@@ -178,22 +186,83 @@ fn args_error(
     None
 }
 
-pub fn solve_yield(price_at: impl Fn(f64) -> f64, target: f64, coupon_rate: f64) -> f64 {
-    let mut yld = if coupon_rate > 0.0 { coupon_rate } else { 0.05 };
+pub fn solve_yield(price_at: impl Fn(f64) -> f64, target: f64, coupon_rate: f64, min_yld: f64) -> Option<f64> {
+    let low_lim = min_yld + 1e-12;
+    let valid_residual = |y: f64| -> Option<f64> {
+        if !y.is_finite() || y <= min_yld {
+            return None;
+        }
+        let p = price_at(y);
+        let err = (p - target).abs();
+        (p.is_finite() && err <= 1e-7 * target.abs().max(1.0)).then_some(y)
+    };
+    let mut yld = (if coupon_rate > 0.0 { coupon_rate } else { 0.05 }).max(low_lim + 1e-6);
     for _ in 0..100 {
+        if !yld.is_finite() || yld <= min_yld || yld > 1e6 {
+            break;
+        }
         let p = price_at(yld);
-        let dp = (price_at(yld + 1e-7) - p) / 1e-7;
-        if dp.abs() < 1e-15 {
+        let h = 1e-7 * (1.0 + yld.abs());
+        let dp = (price_at(yld + h) - p) / h;
+        if !p.is_finite() || !dp.is_finite() || dp.abs() < 1e-15 {
             break;
         }
         let delta = (p - target) / dp;
-        yld -= delta;
-        if delta.abs() < 1e-10 {
+        let next = yld - delta;
+        if !next.is_finite() || next <= min_yld || next > 1e6 {
             break;
         }
-        yld = nan_max(-0.9999, nan_min(100.0, yld));
+        yld = next;
+        if delta.abs() < 1e-11 * (1.0 + yld.abs())
+            && let Some(ok) = valid_residual(yld)
+        {
+            return Some(ok);
+        }
     }
-    yld
+    // Newton wandered or left domain: bracket along monotonically decreasing price(y) and bisect.
+    let mut pts = Vec::new();
+    for &step in &[1e-10, 1e-7, 1e-4, 1e-2, 0.1, 0.25, 0.5] {
+        pts.push(min_yld + step);
+    }
+    for &p in &[0.0, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 100.0, 1e3, 1e5, 1e6] {
+        if p > min_yld {
+            pts.push(p);
+        }
+    }
+    pts.sort_by(|a, b| a.total_cmp(b));
+    let mut bracket: Option<(f64, f64)> = None;
+    for w in pts.windows(2) {
+        let (fa, fb) = (price_at(w[0]) - target, price_at(w[1]) - target);
+        if fa == 0.0 {
+            return valid_residual(w[0]);
+        }
+        if fb == 0.0 {
+            return valid_residual(w[1]);
+        }
+        if fa.is_finite() && fb.is_finite() && fa.signum() != fb.signum() {
+            bracket = Some((w[0], w[1]));
+            break;
+        }
+    }
+    let (mut lo, mut hi) = bracket?;
+    let mut flo = price_at(lo) - target;
+    for _ in 0..100 {
+        let mid = 0.5 * (lo + hi);
+        let fmid = price_at(mid) - target;
+        if !fmid.is_finite() {
+            return None;
+        }
+        if fmid == 0.0 || (hi - lo) <= 1e-12 * (1.0 + mid.abs()) {
+            return valid_residual(mid);
+        }
+        if flo.signum() == fmid.signum() {
+            lo = mid;
+            flo = fmid;
+        } else {
+            hi = mid;
+        }
+    }
+    valid_residual(0.5 * (lo + hi))
 }
 
 pub fn bond_coupon_count(next: Date, maturity: Date, freq: f64) -> f64 {
@@ -256,8 +325,25 @@ pub fn bond_yield(
     redemption: f64,
     freq: f64,
     basis: f64,
-) -> f64 {
-    solve_yield(|y| bond_price(settle, maturity, coupon_rate, y, redemption, freq, basis), pr, coupon_rate)
+) -> Option<f64> {
+    let (prev, next) = coup_dates(settle, maturity, freq);
+    let n = bond_coupon_count(next, maturity, freq);
+    let min_yld = if n == 1.0 {
+        let e = match basis as u8 {
+            1 => actual_days(prev, next),
+            3 => 365.0 / freq,
+            _ => 360.0 / freq,
+        };
+        let dsc = e - bond_days(basis, prev, settle);
+        if dsc > 0.0 {
+            -freq * (e / dsc)
+        } else {
+            -freq
+        }
+    } else {
+        -freq
+    };
+    solve_yield(|y| bond_price(settle, maturity, coupon_rate, y, redemption, freq, basis), pr, coupon_rate, min_yld)
 }
 
 // The odd-coupon prices walk Excel's coupon schedule a period at a time, each step from the last (so a 30th steps to
@@ -516,13 +602,13 @@ impl CouponOp {
 
 pub fn coupon_value(op: CouponOp, settle_serial: f64, maturity_serial: f64, freq: f64, basis: f64) -> Fin {
     // Every argument truncates before it's checked, as Excel's do: a frequency of 1.5 is annual.
-    let (f, b) = (freq.trunc(), basis.trunc());
     if !settle_serial.is_finite() || !maturity_serial.is_finite() {
         return Fin::Null;
     }
-    if let Some(e) = args_error(op.name(), settle_serial, maturity_serial, Some(f), Some(b)) {
+    if let Some(e) = args_error(op.name(), settle_serial, maturity_serial, Some(freq), Some(basis)) {
         return Fin::Err(e);
     }
+    let (f, b) = (freq.trunc(), basis.trunc());
     let settle = day_of_serial(settle_serial);
     let maturity = day_of_serial(maturity_serial);
     let (prev, next) = coup_dates(settle, maturity, f);
@@ -546,10 +632,10 @@ fn accrual_error(
     freq: Option<f64>,
     basis: f64,
 ) -> Option<SolError> {
-    if freq.is_some_and(|f| !valid_freq(f)) {
+    if freq.is_some_and(|f| trunc_freq(f).is_none()) {
         return Some(domain(op, "a frequency of 1, 2 or 4"));
     }
-    if !(basis >= 0.0 && basis <= 4.0) {
+    if trunc_basis(basis).is_none() {
         return Some(domain(op, "a basis from 0 to 4"));
     }
     if !(issue_serial < settle_serial) {
@@ -626,11 +712,11 @@ pub fn accrint(
     if !issue_serial.is_finite() || first_serial.is_some_and(|f| !f.is_finite()) || !settle_serial.is_finite() {
         return Fin::Null;
     }
-    let freq = frequency.trunc();
-    let b = basis.trunc();
-    if let Some(e) = accrual_error("accrint", issue_serial, settle_serial, rate, par, Some(freq), b) {
+    if let Some(e) = accrual_error("accrint", issue_serial, settle_serial, rate, par, Some(frequency), basis) {
         return Fin::Err(e);
     }
+    let freq = frequency.trunc();
+    let b = basis.trunc();
     let (issue, settle) = (day_of_serial(issue_serial), day_of_serial(settle_serial));
     let step = 12.0 / freq;
     let first = first_serial.map_or_else(|| coupon_date(issue, step), day_of_serial);
@@ -675,6 +761,9 @@ pub fn accrint(
             days / len
         };
     }
+    if front > issue {
+        return Fin::Err(domain("accrint", "issue and settlement within 1,000,000 periods"));
+    }
     Fin::Num(par * rate / freq * total)
 }
 
@@ -682,16 +771,16 @@ pub fn accrint_m(issue_serial: f64, settle_serial: f64, rate: f64, par: f64, bas
     if !issue_serial.is_finite() || !settle_serial.is_finite() {
         return Fin::Null;
     }
-    let b = round_half_up(basis);
-    if let Some(e) = accrual_error("accrintm", issue_serial, settle_serial, rate, par, None, b) {
+    if let Some(e) = accrual_error("accrintm", issue_serial, settle_serial, rate, par, None, basis) {
         return Fin::Err(e);
     }
+    let b = basis.trunc();
     let (issue, settle) = (day_of_serial(issue_serial), day_of_serial(settle_serial));
     let a = day_count(b, issue, settle);
     let d = if b == 3.0 {
         365.0
     } else if b == 1.0 {
-        actual_days(issue, coup_add_months(issue, 12.0))
+        crate::date_ops::actual_year_days(issue_serial, settle_serial)
     } else {
         360.0
     };
@@ -761,19 +850,20 @@ pub fn security_disc(op: SecurityDiscOp, settle_serial: f64, maturity_serial: f6
         SecurityDiscOp::Intrate => ("intrate", "an investment and redemption above 0"),
         SecurityDiscOp::Received => ("received", "an investment and discount above 0"),
     };
-    let basis_code = round_half_up(basis);
-    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(basis_code)) {
+    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(basis)) {
         return Fin::Err(e);
     }
+    let basis_code = basis.trunc();
     if a <= 0.0 || b <= 0.0 {
         return Fin::Err(domain(name, positive));
     }
     let settle = day_of_serial(settle_serial);
     let dsm = day_count(basis_code, settle, day_of_serial(maturity_serial));
-    // Actual/actual's year is the actual one from settlement, as ACCRINTM's is from issue and Excel's INTRATE reads it
-    // (365 days from 15 February 2027), not an average 365.25.
-    let bd =
-        if basis_code == 1.0 { actual_days(settle, coup_add_months(settle, 12.0)) } else { basis_days(basis_code) };
+    let bd = if basis_code == 1.0 {
+        crate::date_ops::actual_year_days(settle_serial, maturity_serial)
+    } else {
+        basis_days(basis_code)
+    };
     match op {
         SecurityDiscOp::Disc => Fin::Num(((b - a) / b) * (bd / dsm)),
         SecurityDiscOp::Intrate => Fin::Num(((b - a) / a) * (bd / dsm)),
@@ -801,10 +891,10 @@ pub fn price_disc(
         return Fin::Null;
     }
     let name = if pricedisc { "pricedisc" } else { "yielddisc" };
-    let b = round_half_up(basis);
-    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(b)) {
+    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(basis)) {
         return Fin::Err(e);
     }
+    let b = basis.trunc();
     if rate_or_price <= 0.0 || redemption <= 0.0 {
         return Fin::Err(domain(
             name,
@@ -813,7 +903,13 @@ pub fn price_disc(
     }
     let (settle, maturity) = (day_of_serial(settle_serial), day_of_serial(maturity_serial));
     let dsm = day_count(b, settle, maturity);
-    let bb = if b == 3.0 { 365.0 } else { 360.0 };
+    let bb = if b == 3.0 {
+        365.0
+    } else if b == 1.0 {
+        crate::date_ops::actual_year_days(settle_serial, maturity_serial)
+    } else {
+        360.0
+    };
     Fin::Num(if pricedisc {
         redemption * (1.0 - rate_or_price * dsm / bb)
     } else {
@@ -835,10 +931,10 @@ pub fn price_mat(
         return Fin::Null;
     }
     let name = if pricemat { "pricemat" } else { "yieldmat" };
-    let b = round_half_up(basis);
-    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(b)) {
+    if let Some(e) = args_error(name, settle_serial, maturity_serial, None, Some(basis)) {
         return Fin::Err(e);
     }
+    let b = basis.trunc();
     if rate < 0.0 {
         return Fin::Err(domain(name, "a rate of 0 or more"));
     }
@@ -877,14 +973,14 @@ pub fn duration_value(
     freq: f64,
     basis: f64,
 ) -> Fin {
-    let (f, b) = (round_half_up(freq), round_half_up(basis));
     if !settle_serial.is_finite() || !maturity_serial.is_finite() {
         return Fin::Null;
     }
     let name = if modified { "mduration" } else { "duration" };
-    if let Some(e) = args_error(name, settle_serial, maturity_serial, Some(f), Some(b)) {
+    if let Some(e) = args_error(name, settle_serial, maturity_serial, Some(freq), Some(basis)) {
         return Fin::Err(e);
     }
+    let (f, b) = (freq.trunc(), basis.trunc());
     if coupon < 0.0 || yld < 0.0 {
         return Fin::Err(domain(name, "a coupon and yield of 0 or more"));
     }
@@ -947,14 +1043,17 @@ pub fn bond_price_yield(
     }
     let (settle, maturity) = (day_of_serial(settle_serial), day_of_serial(maturity_serial));
     let r = if price {
-        bond_price(settle, maturity, rate, yld_or_price, redemption, f, b)
+        Fin::Num(bond_price(settle, maturity, rate, yld_or_price, redemption, f, b))
     } else {
-        bond_yield(settle, maturity, rate, yld_or_price, redemption, f, b)
+        match bond_yield(settle, maturity, rate, yld_or_price, redemption, f, b) {
+            Some(y) => Fin::Num(y),
+            None => return Fin::Err(sol_error(ErrorCode::Conv, "YIELD couldn't converge to a yield for this price")),
+        }
     };
-    if r.is_finite() {
-        Fin::Num(r)
-    } else {
-        Fin::Null
+    match r {
+        Fin::Num(n) if n.is_finite() => Fin::Num(n),
+        Fin::Num(_) => Fin::Err(sol_error(ErrorCode::Overflow, "Numeric result overflowed")),
+        other => other,
     }
 }
 
@@ -985,16 +1084,15 @@ pub fn odd_coupon(
         OddCouponOp::Oddlprice => "oddlprice",
         OddCouponOp::Oddlyield => "oddlyield",
     };
-    let (f, b) = (freq.trunc(), basis.trunc());
     if ![settle_serial, maturity_serial, fl_serial].iter().all(|x| x.is_finite()) {
         return Fin::Null;
     }
-    if !valid_freq(f) {
+    let Some(f) = trunc_freq(freq) else {
         return Fin::Err(domain(name, "a frequency of 1, 2 or 4"));
-    }
-    if !(0.0..=4.0).contains(&b) {
+    };
+    let Some(b) = trunc_basis(basis) else {
         return Fin::Err(domain(name, "a basis from 0 to 4"));
-    }
+    };
     let settle = day_of_serial(settle_serial);
     let maturity = day_of_serial(maturity_serial);
     let fl = day_of_serial(fl_serial);
@@ -1030,7 +1128,12 @@ pub fn odd_coupon(
     let r = match op {
         OddCouponOp::Oddlyield => oddl_value(false, settle, maturity, fl, rate, yld_or_price, redemption, f, b),
         _ if is_price => price_at(yld_or_price),
-        _ => solve_yield(price_at, yld_or_price, rate),
+        _ => match solve_yield(price_at, yld_or_price, rate, -f) {
+            Some(y) => y,
+            None => {
+                return Fin::Err(sol_error(ErrorCode::Conv, "ODDFYIELD couldn't converge to a yield for this price"))
+            }
+        },
     };
     if r.is_finite() {
         Fin::Num(r)
@@ -1141,6 +1244,9 @@ pub fn xnpv(rate: f64, values: &[f64], dates: &[f64], before_first: bool) -> Fin
     if before_first {
         return Fin::Err(date_before_first());
     }
+    if !(rate > -1.0) {
+        return Fin::Err(domain("xnpv", "a discount rate above -100%"));
+    }
     let mut sum = 0.0;
     for i in 0..n {
         sum += values[i] / libm::pow(1.0 + rate, (dates[i] - d0) / 365.0);
@@ -1148,7 +1254,7 @@ pub fn xnpv(rate: f64, values: &[f64], dates: &[f64], before_first: bool) -> Fin
     if sum.is_finite() {
         Fin::Num(sum)
     } else {
-        Fin::Null
+        Fin::Err(sol_error(ErrorCode::Overflow, "Numeric result overflowed"))
     }
 }
 
@@ -1174,9 +1280,15 @@ pub fn xirr(values: &[f64], dates: &[f64], before_first: bool) -> Fin {
 pub fn mirr(cashflows: &[f64], finrate: f64, reinrate: f64) -> Fin {
     let n = cashflows.len() as f64;
     let (mut pv_neg, mut fv_pos) = (0.0, 0.0);
-    for (i, &cf) in cashflows.iter().enumerate() {
-        let i = i as f64;
+    for (idx, &cf) in cashflows.iter().enumerate() {
+        let i = idx as f64;
         if cf < 0.0 {
+            if idx > 0 && finrate == -1.0 {
+                return Fin::Err(sol_error(
+                    ErrorCode::DivZero,
+                    "MIRR divides by zero when the finance rate is -100% with a later outflow",
+                ));
+            }
             pv_neg += cf / libm::pow(1.0 + finrate, i);
         } else {
             fv_pos += cf * libm::pow(1.0 + reinrate, n - 1.0 - i);
@@ -1186,7 +1298,11 @@ pub fn mirr(cashflows: &[f64], finrate: f64, reinrate: f64) -> Fin {
     if pv_neg == 0.0 {
         return Fin::Err(sol_error(ErrorCode::DivZero, "MIRR needs a negative (investment) cash flow"));
     }
-    let r = libm::pow(-fv_pos / pv_neg, 1.0 / (n - 1.0)) - 1.0;
+    let ratio = -fv_pos / pv_neg;
+    if ratio < 0.0 {
+        return Fin::Err(domain("mirr", "cash flows whose compounded total stays non-negative"));
+    }
+    let r = libm::pow(ratio, 1.0 / (n - 1.0)) - 1.0;
     if r.is_finite() {
         Fin::Num(r)
     } else {
@@ -1334,16 +1450,15 @@ pub fn cumulative_payment(cumipmt: bool, rate: f64, nper: f64, pv: f64, start_ra
             format!("{} sums at most 1,000,000 periods", if cumipmt { "CUMIPMT" } else { "CUMPRINC" }),
         ));
     }
-    let r_n = libm::pow(1.0 + rate, nper);
-    let pmt = -(pv * r_n) * rate / ((1.0 + rate * ty) * (r_n - 1.0));
+    let ln_growth = libm::log1p(rate);
+    let pmt = pv * rate / ((1.0 + rate * ty) * libm::expm1(-nper * ln_growth));
     if !pmt.is_finite() {
-        return Fin::Null;
+        return Fin::Err(sol_error(ErrorCode::Overflow, "Numeric result overflowed"));
     }
     // Period p's principal is the payment discounted from the loan's end, pmt v^m with v = 1/(1 + rate) and m the
     // periods left, n - p + 1, and its interest the rest, pmt (1 - v^m); written with log1p and expm1 neither cancels,
     // early in the loan (nearly all interest) or late (nearly all principal), so CUMPRINC(0.7, 36, 8000, 2, 10, 1) keeps
     // the digits Excel's does. Paid at each period's start (type 1), the first payment is all principal.
-    let ln_growth = libm::log1p(rate);
     let mut sum = 0.0;
     let mut per = start;
     while per <= end {
@@ -1359,7 +1474,7 @@ pub fn cumulative_payment(cumipmt: bool, rate: f64, nper: f64, pv: f64, start_ra
     if sum.is_finite() {
         Fin::Num(sum)
     } else {
-        Fin::Null
+        Fin::Err(sol_error(ErrorCode::Overflow, "Numeric result overflowed"))
     }
 }
 

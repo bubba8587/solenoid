@@ -456,7 +456,7 @@ export function InlineInputs({ node, emit, keys, labelFor, titleFor, cableOnlyKe
     .filter((e): e is [string, InputPort] => !!e[1]);
 
   const strLiterals = (node.stringLiterals ??= {});
-  const pickerKeys = new Map(columnPickersOf(node).map((p) => [p.key, p.frameInput]));
+  const pickerKeys = new Map(columnPickersOf(node).map((p) => [p.key, p]));
 
   // A literal edit can move a derived socket type with no connection event ([[B11]] maximalMerge).
   function settleTypes() {
@@ -514,6 +514,7 @@ export function InlineInputs({ node, emit, keys, labelFor, titleFor, cableOnlyKe
         const empty = emptyFieldShown(node.constructor.name, key, roles?.[key], (node as { op?: string }).op);
         const placeholder = empty?.shown;
         const isConn = connected.has(key);
+        const picker = pickerKeys.get(key);
         return (
           <MeasuredSocketRow key={key} side="input" socketKey={key} nodeId={node.id} emit={emit} payload={socket} example={empty?.kind === "example"}>
             {mathLabelKeys?.has(key)
@@ -533,14 +534,14 @@ export function InlineInputs({ node, emit, keys, labelFor, titleFor, cableOnlyKe
             ) : field === "date" ? (
               <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={DEFAULT_DATE_FORMAT} />
             ) : field === "text" ? (
-              pickerKeys.has(key) ? (
-                <ColumnPickerField nodeId={node.id} frameInput={pickerKeys.get(key)!} value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={placeholder} />
+              picker ? (
+                <ColumnPickerField nodeId={node.id} frameInput={picker.frameInput} exclude={picker.exclude} value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={placeholder} />
               ) : (
                 <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={placeholder} listId={suggest && key in suggest ? suggestId : undefined} />
               )
             ) : field === "csv" ? (
-              pickerKeys.has(key) ? (
-                <ColumnListField nodeId={node.id} frameInput={pickerKeys.get(key)!} value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={placeholder} />
+              picker ? (
+                <ColumnListField nodeId={node.id} frameInput={picker.frameInput} exclude={picker.exclude} value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder={placeholder} />
               ) : (
                 <InlineCsvField value={strLiterals[key]} onChange={(v) => setStr(key, v)} listId={suggest && key in suggest ? suggestId : undefined} placeholder={empty ? (placeholder ?? "") : undefined} />
               )

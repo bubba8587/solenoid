@@ -74,6 +74,15 @@ function testFileIndex(): Map<string, string[]> {
 
 describe("the decision tree (tree/decisions/)", () => {
   const nodes = readTree();
+  const fileTextCache = new Map<string, string>();
+  const readCached = (p: string): string => {
+    let text = fileTextCache.get(p);
+    if (text === undefined) {
+      text = fs.readFileSync(p, "utf8");
+      fileTextCache.set(p, text);
+    }
+    return text;
+  };
 
   it("reads a real tree", () => {
     expect(nodes.length).toBeGreaterThan(50);
@@ -86,7 +95,7 @@ describe("the decision tree (tree/decisions/)", () => {
     const citedFromTests = new Set<string>();
     for (const paths of testFileIndex().values()) {
       for (const p of paths) {
-        for (const m of fs.readFileSync(p, "utf8").matchAll(/\[\[([A-Z]\d+)\]\]/g)) citedFromTests.add(m[1]);
+        for (const m of readCached(p).matchAll(/\[\[([A-Z]\d+)\]\]/g)) citedFromTests.add(m[1]);
       }
     }
     const missing = nodes
@@ -120,7 +129,7 @@ describe("the decision tree (tree/decisions/)", () => {
     const names = new Set(nodes.filter((n) => n.name).map((n) => n.name!));
     const offenders: string[] = [];
     const scan = (file: string) => {
-      const text = fs.readFileSync(file, "utf8");
+      const text = readCached(file);
       for (const m of text.matchAll(/\[\[([A-Z]\d+)\]\] `?([A-Za-z][A-Za-z0-9]*(?:-\d+)?)`?/g)) {
         if (!names.has(m[2])) continue;
         const node = byId.get(m[1]);

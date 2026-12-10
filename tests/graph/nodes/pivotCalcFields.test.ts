@@ -1,5 +1,6 @@
 // [[C50]] lambdaBindsByName, [[frame-verbs#pivot]]
 import { describe, it, expect } from "vitest";
+import { DEEP } from "../fuzzDepth";
 import { frameSourceToText, cubeFromColumns, type FrameValue } from "../../../src/graph/frame";
 import { planned } from "../frameRefKit";
 import { isSolDate } from "../../../src/graph/dateValue";
@@ -193,7 +194,7 @@ describe("PIVOTBY calculated fields against a brute-force oracle", () => {
     const rand = rng(20261110);
     const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
     let cells = 0;
-    for (let k = 0; k < 400; k++) {
+    for (let k = 0; k < (DEEP ? 400 : 120); k++) {
       const n = 1 + Math.floor(rand() * 18);
       const rows = Array.from({ length: n }, () => ({
         Plate: pick(["A", "B", "C", ""]),
@@ -244,7 +245,7 @@ describe("PIVOTBY calculated fields against a brute-force oracle", () => {
         });
       });
     }
-    expect(cells).toBeGreaterThan(3000);
+    expect(cells).toBeGreaterThan(DEEP ? 3000 : 900);
   });
 });
 

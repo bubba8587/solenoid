@@ -88,6 +88,12 @@ fn actual_year_length(sd: Date, ed: Date) -> f64 {
     }
 }
 
+/// Actual/actual year length (365, 366, or average across spanned calendar years) for basis 1.
+pub fn actual_year_days(start_serial: f64, end_serial: f64) -> f64 {
+    let (s, e) = (js_min(start_serial.floor(), end_serial.floor()), js_max(start_serial.floor(), end_serial.floor()));
+    actual_year_length(serial_to_ms(s), serial_to_ms(e))
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Rule {
     Us,

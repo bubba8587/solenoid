@@ -20,14 +20,18 @@ const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 export function SolverLimitsPopup() {
   const state = useSyncExternalStore(solverLimits.subscribe, solverLimits.get);
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
-  const columns = useFeedShape(state?.node.id ?? "", "options").map((c) => c.name);
-  // The constraint being edited: its index, or -1 for a new one.
-  const [editing, setEditing] = useState<{ index: number; draft: ConstraintDraft } | null>(null);
+  const rawColumns = useFeedShape(state?.node.id ?? "", "options").map((c) => c.name);
+  // The constraint being edited: its index, or -1 for a new one, tagged by node id and list reference so card switches
+  // or card-side updates never overwrite another card's or shifted constraint.
+  const [editing, setEditing] = useState<{ nodeId: string; list: SolverLimit[]; index: number; draft: ConstraintDraft } | null>(null);
   if (!state) return null;
   const node: SolverNode = state.node;
   const list = node.limitList;
   const variable = node.variableName();
+  const columns = rawColumns.filter((c) => c.trim().toLowerCase() !== variable.toLowerCase());
   const wholeVar = node.varType !== "number";
+  const active = editing && editing.nodeId === node.id && editing.list === list && (editing.index < 0 || editing.index < list.length)
+    ? editing : null;
 
   function commit(next: SolverLimit[]) {
     node.limitList = next;
@@ -38,25 +42,25 @@ export function SolverLimitsPopup() {
   }
   const close = () => { setEditing(null); solverLimits.close(); };
   const save = (limit: SolverLimit) => {
-    if (!editing) return;
-    commit(editing.index < 0 ? [...list, limit] : list.map((l, j) => (j === editing.index ? limit : l)));
+    if (!active) return;
+    commit(active.index < 0 ? [...list, limit] : list.map((l, j) => (j === active.index ? limit : l)));
     setEditing(null);
   };
 
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!editing}>
-      {editing ? (
-        <ConstraintForm draft={editing.draft} columns={columns} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={editing.index < 0}
-          onChange={(draft) => setEditing({ ...editing, draft })} onSave={save} onCancel={() => setEditing(null)} />
+    <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!active}>
+      {active ? (
+        <ConstraintForm draft={active.draft} columns={columns} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
+          onChange={(draft) => setEditing({ ...active, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
-        <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ index: -1, draft: newDraft() }) }}>
+        <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ nodeId: node.id, list, index: -1, draft: newDraft() }) }}>
           <div className="sol-solver__list">
             {list.length === 0 && <div className="sol-rules__empty">No constraints</div>}
             {list.map((l, i) => (
               <RulesItem key={i} index={i + 1} onRemove={() => commit(list.filter((_, j) => j !== i))} removeLabel="Remove constraint" clauses={[]}
                 sentence={<>
                   <span className="sol-solver__formula">{constraintText(l, variable, node.varType === "boolean")}</span>
-                  <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ index: i, draft: draftOf(l) })}>Edit</button>
+                  <button type="button" className="sol-rules__action" onPointerDown={stop} onClick={() => setEditing({ nodeId: node.id, list, index: i, draft: draftOf(l, variable) })}>Edit</button>
                 </>} />
             ))}
           </div>

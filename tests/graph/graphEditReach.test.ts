@@ -21,8 +21,9 @@ import { readFrame } from "../../src/graph/frameBackend";
 import { hasVolatileDates } from "../../src/graph/volatileDates";
 import { connectionStore, whenConnectionsSettled, hasInflightConnections } from "../../src/graph/connectionStore";
 import { SEEDS } from "../../src/graph/seeds";
+import { DEEP, fuzzSeeds } from "./fuzzDepth";
 
-const STEPS = Number(process.env.STEPS ?? 4);
+const STEPS = Number(process.env.STEPS ?? (DEEP ? 8 : 3));
 
 let editor: GraphEditor<Schemes>;
 let engine: DataflowEngine<Schemes>;
@@ -174,7 +175,7 @@ async function edit(r: () => number): Promise<string> {
 }
 
 describe("an edit's pass over what it reaches lands the whole pass's answers", () => {
-  for (const [id, seed] of Object.entries(SEEDS)) {
+  for (const [id, seed] of Object.entries(fuzzSeeds(SEEDS))) {
     if (!Array.isArray(seed.graph.nodes)) continue;
 
     it(`seed ${id}`, async () => {

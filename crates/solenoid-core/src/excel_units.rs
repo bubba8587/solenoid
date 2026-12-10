@@ -286,14 +286,40 @@ pub fn resolve(code: &str) -> Option<Resolved> {
     })
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum ConvertError {
+    BadUnit,
+    Overflow,
+}
+
+/// CONVERT: preserves range when from/to have zero offset by dividing scales first.
+pub fn convert_checked(x: f64, from: &str, to: &str) -> Result<f64, ConvertError> {
+    let (Some(from), Some(to)) = (resolve(from), resolve(to)) else {
+        return Err(ConvertError::BadUnit);
+    };
+    if from.dim != to.dim {
+        return Err(ConvertError::BadUnit);
+    }
+    let out = if from.offset == 0.0 && to.offset == 0.0 {
+        let ratio = from.scale / to.scale;
+        if ratio.is_finite() && ratio != 0.0 {
+            x * ratio
+        } else {
+            (x * from.scale) / to.scale
+        }
+    } else {
+        (x * from.scale + from.offset - to.offset) / to.scale
+    };
+    if out.is_finite() {
+        Ok(out)
+    } else {
+        Err(ConvertError::Overflow)
+    }
+}
+
 /// CONVERT: None for an unknown unit, for units of different dimensions, or for a non-finite answer.
 pub fn convert(x: f64, from: &str, to: &str) -> Option<f64> {
-    let (from, to) = (resolve(from)?, resolve(to)?);
-    if from.dim != to.dim {
-        return None;
-    }
-    let out = (x * from.scale + from.offset - to.offset) / to.scale;
-    out.is_finite().then_some(out)
+    convert_checked(x, from, to).ok()
 }
 
 #[cfg(test)]
@@ -329,5 +355,12 @@ mod tests {
         assert_eq!(si("kibyte"), Some(8192.0));
         assert_eq!(si("Mlbm"), None);
         assert_eq!(convert(1.0, "cal", "J"), Some(4.1868));
+    }
+
+    #[test]
+    fn convert_checked_distinguishes_overflow_from_bad_unit() {
+        assert!(matches!(convert_checked(1e290, "Ym", "Zm"), Ok(v) if ((v - 1e293) / 1e293).abs() < 1e-15));
+        assert_eq!(convert_checked(1e308, "Ym", "pm"), Err(ConvertError::Overflow));
+        assert_eq!(convert_checked(1.0, "nosuch", "m"), Err(ConvertError::BadUnit));
     }
 }

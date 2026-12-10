@@ -41,13 +41,13 @@ type Parity = "same" | "deliberate" | "differs";
 const PARITY: Record<Parity, { icon: () => React.ReactNode; label: string; legend: string }> = {
   same: { icon: () => <EqualIcon size={14} strokeWidth={2.2} />, label: "Same as Excel", legend: "same as Excel" },
   deliberate: { icon: () => <EqualNotIcon size={14} strokeWidth={2.2} />, label: "Differs from Excel on purpose; see the card page for why", legend: "differ on purpose" },
-  differs: { icon: () => <TriangleAlertIcon size={13} />, label: "Differs from Excel with no reason yet", legend: "differ, not yet explained" },
+  differs: { icon: () => <TriangleAlertIcon size={14} />, label: "Differs from Excel with no reason yet", legend: "differ, not yet explained" },
 };
 
 /** A row's parity mark, closing the row: = where its cards answer as Excel does, ≠ where they differ on purpose, ⚠
  *  with how many recorded cases differ with no reason yet. Where the function has a record, the mark opens the cases
  *  behind it ([[function-records]]). */
-function ParityMark({ parity, name, count }: { parity: Parity; name?: string; count?: number }) {
+function ParityMark({ parity, name, count, decorative }: { parity: Parity; name?: string; count?: number; decorative?: boolean }) {
   const { icon, label } = PARITY[parity];
   const cls = `fr-xl__parity fr-xl__parity--${parity}`;
   if (name && hasFunctionRecord(name)) {
@@ -60,7 +60,7 @@ function ParityMark({ parity, name, count }: { parity: Parity; name?: string; co
       </button>
     );
   }
-  return <span className={cls} role="img" aria-label={label}>{icon()}</span>;
+  return <span className={cls} {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label })}>{icon()}</span>;
 }
 
 /** For someone coming from Excel: its functions under its own sections, A to Z, each opening the card that does it. */
@@ -168,7 +168,7 @@ export function ExcelCoverage() {
           <p className="fr-xl__sum">Coming from Excel? Browse functions by Excel category and open the corresponding Solenoid card.</p>
           <div className="fr-xl__legend">
             {counts.map((c) => (
-              <span key={c.key}>{c.parity ? <ParityMark parity={c.parity} /> : null}{c.n} {c.label}</span>
+              <span key={c.key}>{c.parity ? <ParityMark parity={c.parity} decorative /> : null}{c.n} {c.label}</span>
             ))}
           </div>
           <div className="fr-xl__cols-head" aria-hidden="true">

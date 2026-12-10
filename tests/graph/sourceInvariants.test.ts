@@ -14,23 +14,34 @@ import * as path from "node:path";
 
 const SRC = path.resolve(__dirname, "../../src/graph");
 
-function walk(dir: string, out: string[] = []): string[] {
+const walkCache = new Map<string, string[]>();
+function walk(dir: string): string[] {
+  const hit = walkCache.get(dir);
+  if (hit) return hit;
+  const out: string[] = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      walk(p, out);
+      out.push(...walk(p));
     } else if (/\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
       out.push(p);
     }
   }
+  walkCache.set(dir, out);
   return out;
 }
 
+const lineCache = new Map<string, string[]>();
 /** Source lines with `//` comments stripped (string-literal `//` is rare enough
  *  here that the simple strip is the right trade — the scans below match call
  *  syntax, which never lives in a string). */
 function codeLines(file: string): string[] {
-  return fs.readFileSync(file, "utf8").split("\n").map((l) => l.replace(/\/\/.*$/, ""));
+  let hit = lineCache.get(file);
+  if (!hit) {
+    hit = fs.readFileSync(file, "utf8").split("\n").map((l) => l.replace(/\/\/.*$/, ""));
+    lineCache.set(file, hit);
+  }
+  return hit;
 }
 
 // Forward slashes always — path.relative uses "\" on Windows, but every SANCTIONED

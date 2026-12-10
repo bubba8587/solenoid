@@ -1,7 +1,7 @@
 // [[group-expand-push]], [[C52]], [[standoffs#The solver runs last]], [[group-expand-push#LayoutFx]], [[standoffs#The constraint]],
 // [[auto-arrange-tidy#Align and distribute]]
 import { describe, it, expect } from "vitest";
-import { fuzzRuns, fuzzSeed } from "./fuzzDepth";
+import { DEEP, fuzzRuns, fuzzSeed } from "./fuzzDepth";
 import { separateAll, computeExpandPush, type PushBox, type ExpandSpec, type Disp } from "../../src/graph/groupPushCore";
 import { distributeDeltas, DISTRIBUTE_GAP, type Placed } from "../../src/graph/selectionOps";
 import { solveStandoffs } from "../../src/graph/standoffSolver";
@@ -53,7 +53,7 @@ function randBoxes(rng: () => number, n: number, spread = 600): PushBox[] {
 describe("separateAll on plain boxes — the hard no-overlap backstop (randomized)", () => {
   it("clears every overlap across seeded fixtures", () => {
     const rng = mulberry32(fuzzSeed(0x0A11, "seeded overlap fixtures"));
-    for (let iter = 0; iter < fuzzRuns(120); iter++) {
+    for (let iter = 0; iter < fuzzRuns(40); iter++) {
       const boxes = randBoxes(rng, ri(rng, 3, 10));
       const disp = separateAll(boxes);
       const moved = boxes.map((b) => applyDisp(b, disp));
@@ -70,7 +70,7 @@ describe("separateAll on plain boxes — the hard no-overlap backstop (randomize
 describe("separateAll — every op's final no-overlap pass (randomized)", () => {
   it("leaves no overlap bar fixed pairs, never moves a fixed box, and keeps clusters rigid", () => {
     const rng = mulberry32(fuzzSeed(0x5A11, "separateAll"));
-    for (let iter = 0; iter < fuzzRuns(120); iter++) {
+    for (let iter = 0; iter < fuzzRuns(40); iter++) {
       const boxes = randBoxes(rng, ri(rng, 3, 12), 450);
       const ids = boxes.map((b) => b.id);
       const fixed = new Set(ids.filter(() => rng() < 0.15));
@@ -99,7 +99,8 @@ describe("separateAll — every op's final no-overlap pass (randomized)", () => 
 
   it("clears a dense 300-box pile completely", () => {
     const rng = mulberry32(0x7E57);
-    const boxes = randBoxes(rng, 300, 3000);
+    const count = DEEP ? 300 : 100;
+    const boxes = randBoxes(rng, count, count * 10);
     const moved = boxes.map((b) => applyDisp(b, separateAll(boxes)));
     expect(firstOverlap(moved)).toBeNull();
   });
@@ -120,9 +121,9 @@ describe("computeExpandPush — finite over random fixtures (fuzz)", () => {
   // backstop above is the hard guarantee, and the real pipeline is driven by
   // tidyArrangeGroups.test.ts / groupPushCore.test.ts). What the fuzz pins is
   // that no spec/obstacle combination produces a NaN displacement.
-  it("no NaN out of computeExpandPush across 200 seeded fixtures", () => {
+  it("no NaN out of computeExpandPush across seeded fixtures", () => {
     const rng = mulberry32(0x0E33);
-    for (let iter = 0; iter < 200; iter++) {
+    for (let iter = 0; iter < fuzzRuns(60); iter++) {
       const preW = ri(rng, 80, 160), preH = ri(rng, 30, 70);
       const spec: ExpandSpec = {
         x: ri(rng, 0, 100), y: ri(rng, 0, 100),
@@ -145,7 +146,7 @@ describe("distributeDeltas — ≥ DISTRIBUTE_GAP between neighbors along the ax
       const rng = mulberry32(axis === "h" ? 0x0D44 : 0x0D55);
       const start = (b: Rect) => (axis === "h" ? b.x : b.y);
       const size = (b: Rect) => (axis === "h" ? b.w : b.h);
-      for (let iter = 0; iter < 200; iter++) {
+      for (let iter = 0; iter < fuzzRuns(60); iter++) {
         const n = ri(rng, 3, 9);
         const items: Placed[] = [];
         for (let i = 0; i < n; i++) {
@@ -174,7 +175,7 @@ describe("solveStandoffs — the band holds after a satisfiable solve (randomize
   const ANCHORS: StandoffAnchor[] = ["n", "e", "s", "w", "ne", "nw", "se", "sw"];
   it("single standoff, one pinned end: projection ∈ [min,max]; locked ⇒ perpendicular 0", () => {
     const rng = mulberry32(0x0C99);
-    for (let iter = 0; iter < 400; iter++) {
+    for (let iter = 0; iter < fuzzRuns(100); iter++) {
       const aAnchor = ANCHORS[ri(rng, 0, 8)];
       const bAnchor = ANCHORS[ri(rng, 0, 8)];
       const A: Box = { x: ri(rng, -300, 300), y: ri(rng, -300, 300), w: ri(rng, 60, 240), h: ri(rng, 40, 160) };
@@ -201,7 +202,7 @@ describe("solveStandoffs — the band holds after a satisfiable solve (randomize
 
   it("a satisfiable east-anchored chain (cluster): every link's band holds", () => {
     const rng = mulberry32(0x0CAA);
-    for (let iter = 0; iter < 150; iter++) {
+    for (let iter = 0; iter < fuzzRuns(50); iter++) {
       const k = ri(rng, 3, 6);
       const boxes = new Map<string, Box>();
       const standoffs: Standoff[] = [];

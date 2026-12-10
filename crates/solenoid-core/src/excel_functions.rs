@@ -99,7 +99,7 @@ pub fn ported_names() -> Vec<&'static str> {
 
 /// Whether a body reads a matrix (an array of arrays); the rest read flat lists.
 pub fn reads_matrices(name: &str) -> bool {
-    matches!(name, "XLOOKUP" | "XMATCH" | "INDEX" | "CHISQ.TEST")
+    matches!(name, "XLOOKUP" | "XMATCH" | "INDEX" | "CHISQ.TEST" | "IF" | "CHOOSE")
         || crate::fns_random::NAMES.contains(&name)
         || crate::fns_matrix::NAMES.contains(&name)
         || crate::fns_lists::NAMES.contains(&name)
@@ -516,7 +516,7 @@ pub(crate) fn excel_datevalue(t: &str, order: crate::excel_criteria::DateOrder) 
         N(u32, usize),
         M(u32),
     }
-    let date_part = t.split_whitespace().take_while(|w| !w.contains(':')).collect::<Vec<_>>().join(" ");
+    let (date_part, _) = split_date_time(t);
     // A sign isn't part of a date: "-2026-01-01" is no 1 January 2026.
     if date_part.starts_with(['-', '+']) {
         return None;
@@ -1760,7 +1760,35 @@ fn ordinal_text(n: f64) -> String {
     format!("{}{suffix}", number_to_string(i))
 }
 
-/// Over UTF-16 units: a caseless search finds its places in the lowercased text.
+/// Folded UTF-16 units with an index map back to original UTF-16 code unit boundaries (`map.len() == hay.len() + 1`).
+fn folded_utf16(t: &[u16], caseless: bool) -> (Vec<u16>, Vec<usize>) {
+    if !caseless {
+        let mut map: Vec<usize> = (0..=t.len()).collect();
+        if map.is_empty() {
+            map.push(0);
+        }
+        return (t.to_vec(), map);
+    }
+    let s = from_utf16(t);
+    let mut hay = Vec::with_capacity(t.len());
+    let mut map = Vec::with_capacity(t.len() + 1);
+    let mut orig_pos = 0;
+    for ch in s.chars() {
+        let orig_len = ch.len_utf16();
+        let mut buf = [0u8; 4];
+        let low = lower_text(ch.encode_utf8(&mut buf));
+        let fl = low.encode_utf16().count();
+        for (k, u) in low.encode_utf16().enumerate() {
+            hay.push(u);
+            map.push(orig_pos + if fl == orig_len { k } else { 0 });
+        }
+        orig_pos += orig_len;
+    }
+    map.push(orig_pos);
+    (hay, map)
+}
+
+/// Over UTF-16 units: a caseless search finds its places in the lowercased text and slices the original by mapped bounds.
 fn text_after_before(
     after: bool,
     text: &str,
@@ -1777,6 +1805,9 @@ fn text_after_before(
             format!("TEXT{}: instance_num can't be 0", if after { "AFTER" } else { "BEFORE" }),
         ));
     }
+    if delimiters.is_empty() {
+        return V::Null;
+    }
     let t16 = utf16(text);
     // The empty delimiter is found at once: at the start counting forward, at the end counting back.
     if delimiters.iter().any(String::is_empty) {
@@ -1784,16 +1815,18 @@ fn text_after_before(
         return V::str(&from_utf16(if after { &t16[cut..] } else { &t16[..cut] }));
     }
     let fold = |s: &str| if caseless { utf16(&crate::jsnum::lower_text(s)) } else { utf16(s) };
-    let hay = fold(text);
-    let needles: Vec<(Vec<u16>, usize)> = delimiters.iter().map(|d| (fold(d), utf16(d).len())).collect();
+    let (hay, map) = folded_utf16(&t16, caseless);
+    let needles: Vec<Vec<u16>> = delimiters.iter().map(|d| fold(d)).collect();
     // Where two delimiters start at the same place, the longer is the one found.
-    let found_at = |i: usize| needles.iter().filter(|(n, _)| hay[i..].starts_with(n)).max_by_key(|(n, _)| n.len());
+    let found_at = |i: usize| {
+        needles.iter().filter(|n| hay[i..].starts_with(n) && map[i + n.len()] > map[i]).max_by_key(|n| n.len())
+    };
     let mut at: Vec<(usize, usize)> = Vec::new();
     let mut i = 0;
     while i < hay.len() {
         match found_at(i) {
-            Some((needle, dlen)) => {
-                at.push((i, *dlen));
+            Some(needle) => {
+                at.push((map[i], map[i + needle.len()]));
                 i += needle.len();
             }
             None => i += 1,
@@ -1801,7 +1834,7 @@ fn text_after_before(
     }
     if match_end {
         if n > 0.0 {
-            at.push((t16.len(), 0))
+            at.push((t16.len(), t16.len()))
         } else {
             at.insert(0, (0, 0))
         }
@@ -1811,9 +1844,9 @@ fn text_after_before(
     if idx.is_nan() || !(idx >= 0.0 && idx < len) {
         return V::Null;
     }
-    let (hit_i, hit_len) = at[idx as usize];
+    let (hit_start, hit_end) = at[idx as usize];
     let end = t16.len();
-    V::str(&if after { from_utf16(&t16[(hit_i + hit_len).min(end)..]) } else { from_utf16(&t16[..hit_i.min(end)]) })
+    V::str(&if after { from_utf16(&t16[hit_end.min(end)..]) } else { from_utf16(&t16[..hit_start.min(end)]) })
 }
 
 /// Counts code points.
@@ -1922,20 +1955,20 @@ fn split_text(
     let fold = |s: &str| if caseless { utf16(&lower_text(s)) } else { utf16(s) };
     let cut = |t: &[u16], d: Option<&[String]>| -> Vec<Vec<u16>> {
         let Some(d) = d else { return vec![t.to_vec()] };
-        let needles: Vec<(Vec<u16>, usize)> =
-            d.iter().filter(|s| !s.is_empty()).map(|s| (fold(s), s.encode_utf16().count())).collect();
+        let needles: Vec<Vec<u16>> = d.iter().filter(|s| !s.is_empty()).map(|s| fold(s)).collect();
         if needles.is_empty() {
             return from_utf16(t).chars().map(|c| utf16(&c.to_string())).collect();
         }
-        let hay = if caseless { utf16(&lower_text(&from_utf16(t))) } else { t.to_vec() };
+        let (hay, map) = folded_utf16(t, caseless);
         let slice = |from: usize, to: usize| t[from.min(t.len())..to.clamp(from.min(t.len()), t.len())].to_vec();
         let mut parts = Vec::new();
         let (mut from, mut i) = (0, 0);
         while i < hay.len() {
-            let hit = needles.iter().filter(|(n, _)| hay[i..].starts_with(n)).max_by_key(|(n, _)| n.len());
-            if let Some((n, d_len)) = hit {
-                parts.push(slice(from, i));
-                from = i + d_len;
+            let hit =
+                needles.iter().filter(|n| hay[i..].starts_with(n) && map[i + n.len()] > map[i]).max_by_key(|n| n.len());
+            if let Some(n) = hit {
+                parts.push(slice(from, map[i]));
+                from = map[i + n.len()];
                 i += n.len();
             } else {
                 i += 1;
@@ -2361,14 +2394,36 @@ fn clock_fraction(t: &str) -> Option<Result<f64, ()>> {
     Some(Ok(((h * 3600.0 + m * 60.0 + sec) / 86400.0).fract()))
 }
 
+pub(crate) fn split_date_time(t: &str) -> (&str, Option<&str>) {
+    let trimmed = t.trim();
+    let bytes = trimmed.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            let date = trimmed[..i].trim_end();
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if !date.is_empty() && i < bytes.len() {
+                let tail = &trimmed[i..];
+                if clock_fraction(tail).is_some() {
+                    return (date, Some(tail));
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    (trimmed, None)
+}
+
 /// The time of day written after a date (`1/2/26 10:30`) through TIMEVALUE's reading: 0 when none is written, None
 /// when what is written is no time.
 pub(crate) fn time_after_date(t: &str) -> Option<f64> {
-    let rest = t.split_whitespace().skip_while(|w| !w.contains(':')).collect::<Vec<_>>().join(" ");
-    if rest.is_empty() {
+    let (_, Some(rest)) = split_date_time(t) else {
         return Some(0.0);
-    }
-    clock_fraction(&rest)?.ok()
+    };
+    clock_fraction(rest)?.ok()
 }
 
 fn clock_time(t: &str) -> Option<(f64, f64, f64, Option<bool>)> {
@@ -2402,26 +2457,23 @@ fn clock_time(t: &str) -> Option<(f64, f64, f64, Option<bool>)> {
     let m = if colon(&mut i) { digits(&mut i, 1, 2)? } else { String::from("0") };
     let minutes_written = b[..i].contains(&':');
     let mut sec = 0.0;
-    if minutes_written && {
-        let save = i;
-        let found = colon(&mut i);
-        if !found {
-            i = save;
-        }
-        found
-    } {
-        let save = i;
-        match digits(&mut i, 1, 2) {
-            Some(whole) => {
-                let mut text = whole;
-                if b.get(i) == Some(&'.') && b.get(i + 1).is_some_and(char::is_ascii_digit) {
-                    i += 1;
-                    let frac = digits(&mut i, 1, usize::MAX)?;
-                    text = format!("{text}.{frac}");
+    if minutes_written {
+        let before_colon = i;
+        if colon(&mut i) {
+            match digits(&mut i, 1, 2) {
+                Some(whole) => {
+                    let mut text = whole;
+                    if b.get(i) == Some(&'.') && b.get(i + 1).is_some_and(char::is_ascii_digit) {
+                        i += 1;
+                        let frac = digits(&mut i, 1, usize::MAX)?;
+                        text = format!("{text}.{frac}");
+                    }
+                    sec = text.parse().ok()?;
                 }
-                sec = text.parse().ok()?;
+                None => i = before_colon,
             }
-            None => i = save,
+        } else {
+            i = before_colon;
         }
     }
     let mut meridiem = None;
@@ -2532,6 +2584,9 @@ fn fx_pmt(rate: &V, nper: &V, pv: &V, fv: &V, ty: &V) -> V {
         parse_number(or_zero(ty)),
     ];
     let Some([rate, nper, pv, fv, ty]) = all_nums(&nums) else { return V::Fx(FxError::Value) };
+    if rate == -1.0 {
+        return V::Fx(FxError::Num);
+    }
     let result = if rate == 0.0 {
         (pv + fv) / nper
     } else {
@@ -2602,7 +2657,7 @@ fn fx_ipmt(rate: &V, per: &V, nper: &V, pv: &V, fv: &V, ty: &V) -> V {
 }
 
 /// SWITCH's match: text equal ignoring case, as `=` compares it; anything else strictly equal.
-fn switch_matches(a: &V, b: &V) -> bool {
+pub(crate) fn switch_matches(a: &V, b: &V) -> bool {
     match (a, b) {
         (V::Str(x), V::Str(y)) => crate::jsnum::lower_text(x) == crate::jsnum::lower_text(y),
         _ => strict_equals(a, b),
@@ -3574,7 +3629,9 @@ const REFUSED: &[(&str, Refused)] = &[
     ("COUPPCD", every()),
     ("COUPNUM", every()),
     ("ACCRINTM", every()),
+    ("DISC", every()),
     ("INTRATE", every()),
+    ("PRICEDISC", every()),
     ("RECEIVED", every()),
     ("YIELDDISC", every()),
     ("TBILLEQ", every()),
@@ -3897,16 +3954,11 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
             let dd = d.trunc();
             // ROUND's reading first; a value that rounds to 0 is written 0, never "-0.00", as Excel's FIXED writes it.
             let r = round_digits(n, dd, "round");
-            let x = r + 0.0;
+            let rounded = r + 0.0;
+            if !rounded.is_finite() {
+                return Ok(V::err(sol_error(ErrorCode::Overflow, "FIXED overflows")));
+            }
             let no_commas = !matches!(arg(a, 2), V::Null | V::Undef) && truthy(arg(a, 2));
-            // A negative count rounds to tens. The digits are the number's 15 significant ones, then zeros, as TEXT and
-            // Excel write them, never a float's binary expansion.
-            let rounded = if dd < 0.0 {
-                let factor = libm::pow(10.0, -dd);
-                round_half_up(x / factor) * factor + 0.0
-            } else {
-                x
-            };
             let digits = crate::unit_value::to_precision(rounded.abs(), 15);
             let body = usd_text(digits, dd.max(0.0) as usize).replacen('$', "", 1);
             let text = if rounded < 0.0 { format!("-{body}") } else { body };
@@ -5179,18 +5231,31 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if matches!(arg(a, 0), V::Null | V::Undef) || matches!(arg(a, 1), V::Undef) {
                 return V::Null;
             }
+            if crate::eval::too_deep(arg(a, 1)) {
+                return V::err(sol_error(ErrorCode::Shape, "Too many nested lists"));
+            }
+            let delims: Vec<String> = match arg(a, 1) {
+                V::List(_) => {
+                    let flat = flat_all(std::slice::from_ref(arg(a, 1)));
+                    if let Some(e) = flat.iter().find_map(V::as_error) {
+                        return e;
+                    }
+                    flat.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect()
+                }
+                d => {
+                    if let Some(e) = d.as_error() {
+                        return e;
+                    }
+                    vec![to_str(d)]
+                }
+            };
             let instance = arg(a, 2);
             let instance = if matches!(instance, V::Null | V::Undef) { 1.0 } else { to_num(instance) };
             let flag = |v: &V| !matches!(v, V::Null | V::Undef) && is_true(v);
             let r = text_after_before(
                 arm == F::TEXTAFTER,
                 &to_str(arg(a, 0)),
-                &match arg(a, 1) {
-                    V::List(items) => {
-                        items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect::<Vec<_>>()
-                    }
-                    d => vec![to_str(d)],
-                },
+                &delims,
                 instance,
                 flag(arg(a, 3)),
                 flag(arg(a, 4)),
@@ -5283,14 +5348,31 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         }
         F::TEXTJOIN => {
             // The lists arrive whole (`prep: raw`), so a blank cell is an empty piece ignore_empty FALSE keeps.
+            if a.get(2..).unwrap_or(&[]).iter().any(crate::eval::too_deep) {
+                return V::err(sol_error(ErrorCode::Shape, "Too many nested lists"));
+            }
             let items = flat_all(a.get(2..).unwrap_or(&[]));
-            if let Some(e) = items.iter().find(|v| v.is_err()) {
-                return e.clone();
+            if let Some(e) = items.iter().find_map(V::as_error) {
+                return e;
+            }
+            if crate::eval::too_deep(arg(a, 0)) {
+                return V::err(sol_error(ErrorCode::Shape, "Too many nested lists"));
             }
             // A list of delimiters is used in turn, as Excel's: TEXTJOIN({"-", "/"}, , a, b, c) is a-b/c.
             let delimiters: Vec<String> = match arg(a, 0) {
-                V::List(_) => flat_all(std::slice::from_ref(arg(a, 0))).iter().map(to_str).collect(),
-                d => vec![to_str(d)],
+                V::List(_) => {
+                    let ds = flat_all(std::slice::from_ref(arg(a, 0)));
+                    if let Some(e) = ds.iter().find_map(V::as_error) {
+                        return e;
+                    }
+                    ds.iter().map(to_str).collect()
+                }
+                d => {
+                    if let Some(e) = d.as_error() {
+                        return e;
+                    }
+                    vec![to_str(d)]
+                }
             };
             let join = |flag: &V| -> V {
                 if let Some(e) = flag.as_error() {
@@ -5478,9 +5560,14 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if n.is_nan() {
                 return value_err("CONVERT");
             }
-            match crate::excel_units::convert(n, &to_str(arg(a, 1)), &to_str(arg(a, 2))) {
-                Some(r) => V::Num(r),
-                None => V::err(sol_error(ErrorCode::NotAvailable, "CONVERT: unknown or incompatible units")),
+            match crate::excel_units::convert_checked(n, &to_str(arg(a, 1)), &to_str(arg(a, 2))) {
+                Ok(r) => V::Num(r),
+                Err(crate::excel_units::ConvertError::Overflow) => {
+                    V::err(sol_error(ErrorCode::Overflow, crate::value_kinds::OVERFLOW_MESSAGE))
+                }
+                Err(crate::excel_units::ConvertError::BadUnit) => {
+                    V::err(sol_error(ErrorCode::NotAvailable, "CONVERT: unknown or incompatible units"))
+                }
             }
         }
         F::SPEARMAN => {
@@ -5631,14 +5718,42 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 }
                 v => v.clone(),
             };
-            let delims = |v: &V| match v {
-                V::List(items) => {
-                    items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect::<Vec<_>>()
+            let delims = |v: &V| -> Result<Vec<String>, V> {
+                if crate::eval::too_deep(v) {
+                    return Err(V::err(sol_error(ErrorCode::Shape, "Too many nested lists")));
                 }
-                v => vec![to_str(v)],
+                match v {
+                    V::List(_) => {
+                        let flat = flat_all(std::slice::from_ref(v));
+                        if let Some(e) = flat.iter().find_map(V::as_error) {
+                            return Err(e);
+                        }
+                        Ok(flat.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect())
+                    }
+                    v => {
+                        if let Some(e) = v.as_error() {
+                            return Err(e);
+                        }
+                        Ok(vec![to_str(v)])
+                    }
+                }
             };
-            let col = given(col).then(|| delims(col)).filter(|d| !d.is_empty());
-            let row = given(row).then(|| delims(row)).filter(|d| !d.is_empty());
+            let col = if given(col) {
+                match delims(col) {
+                    Ok(d) => (!d.is_empty()).then_some(d),
+                    Err(e) => return e,
+                }
+            } else {
+                None
+            };
+            let row = if given(row) {
+                match delims(row) {
+                    Ok(d) => (!d.is_empty()).then_some(d),
+                    Err(e) => return e,
+                }
+            } else {
+                None
+            };
             if col.is_none() && row.is_none() {
                 return V::Null;
             }
@@ -6283,6 +6398,9 @@ fn dollar(value: &V, decimals: &V) -> Result<V, Thrown> {
         return Err(Thrown::value("DOLLAR shows at most 127 decimal places"));
     }
     let r = round_digits(n, d, "round");
+    if !r.is_finite() {
+        return Ok(V::err(sol_error(ErrorCode::Overflow, "DOLLAR overflows")));
+    }
     // The number's 15 significant digits, then zeros, as TEXT and Excel write them.
     let text = usd_text(crate::unit_value::to_precision(r.abs(), 15), d.max(0.0) as usize);
     // The sign is the number's, so a negative that rounds to zero still reads ($0.00), as in Excel.
@@ -6474,7 +6592,9 @@ const FINANCE: &[&str] = &[
     "COUPNUM",
     "ACCRINT",
     "ACCRINTM",
+    "DISC",
     "INTRATE",
+    "PRICEDISC",
     "RECEIVED",
     "YIELDDISC",
     "TBILLEQ",
@@ -6601,10 +6721,15 @@ fn finance_function(name: &str, a: &[V]) -> Result<V, Thrown> {
             fin(f::accrint(n(0), first, n(2), n(3), n(4), n(5), o(6, 0.0), from_issue))?
         }
         "ACCRINTM" => fin(f::accrint_m(n(0), n(1), n(2), o(3, 1000.0), o(4, 0.0)))?,
-        "INTRATE" | "RECEIVED" => {
-            let op = if name == "INTRATE" { SecurityDiscOp::Intrate } else { SecurityDiscOp::Received };
+        "DISC" | "INTRATE" | "RECEIVED" => {
+            let op = match name {
+                "DISC" => SecurityDiscOp::Disc,
+                "INTRATE" => SecurityDiscOp::Intrate,
+                _ => SecurityDiscOp::Received,
+            };
             fin(f::security_disc(op, n(0), n(1), n(2), n(3), o(4, 0.0)))?
         }
+        "PRICEDISC" => fin(f::price_disc(true, n(0), n(1), n(2), n(3), o(4, 0.0)))?,
         "YIELDDISC" => fin(f::price_disc(false, n(0), n(1), n(2), o(3, 100.0), o(4, 0.0)))?,
         "TBILLEQ" | "TBILLPRICE" | "TBILLYIELD" => {
             let op = match name {
@@ -6749,12 +6874,16 @@ fn fx_finance(name: &str, a: &[V]) -> V {
         "RATE" => {
             let vals = [p(0), p(1), p(2), undef_or(3, 0.0), undef_or(4, 0.0), undef_or(5, 0.1)];
             let Some([nper, pmt, pv, fv, ty, guess]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
+            if nper <= 0.0 {
+                return V::Fx(FxError::Num);
+            }
             let eps_max = 1e-10;
+            let scale = pv.abs().max(fv.abs()).max(pmt.abs() * nper).max(1.0);
             let mut rate = guess;
             let ty = if ty != 0.0 { 1.0 } else { 0.0 };
             for _ in 0..100 {
-                if rate <= -1.0 {
-                    return V::Fx(FxError::Num);
+                if rate <= -1.0 || !rate.is_finite() {
+                    break;
                 }
                 let y = if rate.abs() < eps_max {
                     pv * (1.0 + nper * rate) + pmt * (1.0 + rate * ty) * nper + fv
@@ -6762,7 +6891,7 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                     let f = libm::pow(1.0 + rate, nper);
                     pv * f + pmt * (1.0 / rate + ty) * (f - 1.0) + fv
                 };
-                if y.abs() < eps_max {
+                if y.abs() < eps_max * scale {
                     return V::Num(rate);
                 }
                 let dy = if rate.abs() < eps_max {
@@ -6772,6 +6901,9 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                     let df = nper * libm::pow(1.0 + rate, nper - 1.0);
                     pv * df + pmt * (1.0 / rate + ty) * df + pmt * (-1.0 / (rate * rate)) * (f - 1.0)
                 };
+                if !dy.is_finite() || dy == 0.0 {
+                    break;
+                }
                 rate -= y / dy;
             }
             // Newton wandered off: search for a sign change of the value discounted to today (finite however many
@@ -6791,9 +6923,18 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                 return V::err(sol_error(ErrorCode::Conv, "RATE found no rate that pays off these amounts"));
             };
             let (mut lo, mut hi) = (w[0], w[1]);
+            if discounted(lo) == 0.0 {
+                return V::Num(lo);
+            }
             for _ in 0..200 {
                 let mid = 0.5 * (lo + hi);
-                if discounted(lo).signum() == discounted(mid).signum() {
+                let (flo, fmid) = (discounted(lo), discounted(mid));
+                if fmid == 0.0 {
+                    lo = mid;
+                    hi = mid;
+                    break;
+                }
+                if flo.signum() == fmid.signum() {
                     lo = mid;
                 } else {
                     hi = mid;
@@ -6855,7 +6996,15 @@ fn fx_finance(name: &str, a: &[V]) -> V {
             // depreciates at the rate, capped where the book value would pass the salvage. One step however many periods.
             // A rate past 1 is the whole value in the first period, as Excel's is.
             let rate = crate::jsnum::nan_min(factor / life, 1.0);
-            let before = cost * (1.0 - libm::pow(1.0 - rate, period - 1.0));
+            let before = if rate >= 1.0 {
+                if period <= 1.0 {
+                    0.0
+                } else {
+                    cost - salvage
+                }
+            } else {
+                -cost * libm::expm1((period - 1.0) * libm::log1p(-rate))
+            };
             V::Num(crate::jsnum::nan_max(0.0, crate::jsnum::nan_min((cost - before) * rate, cost - salvage - before)))
         }
         "SYD" => {
@@ -6883,7 +7032,7 @@ fn fx_finance(name: &str, a: &[V]) -> V {
         "PDURATION" => {
             let vals = [p(0), p(1), p(2)];
             let Some([rate, pv, fv]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
-            if rate <= 0.0 {
+            if rate <= 0.0 || pv <= 0.0 || fv <= 0.0 {
                 return V::Fx(FxError::Num);
             }
             V::Num((log(fv) - log(pv)) / log(1.0 + rate))
@@ -6891,8 +7040,8 @@ fn fx_finance(name: &str, a: &[V]) -> V {
         "RRI" => {
             let vals = [p(0), p(1), p(2)];
             let Some([nper, pv, fv]) = all_nums(&vals) else { return V::Fx(FxError::Value) };
-            // A growth rate over no time, or less than none, means nothing, as Excel refuses it.
-            if nper <= 0.0 || pv == 0.0 {
+            // A growth rate over no time, or less than none, or across opposite signs, means nothing, as Excel refuses it.
+            if nper <= 0.0 || pv == 0.0 || (fv != 0.0 && pv.signum() != fv.signum()) {
                 return V::Fx(FxError::Num);
             }
             V::Num(libm::pow(fv / pv, 1.0 / nper) - 1.0)
@@ -6913,7 +7062,7 @@ fn fx_finance(name: &str, a: &[V]) -> V {
                 result += (dollar % 1.0) * libm::pow(10.0, -digits) * fraction;
                 return V::Num(result);
             }
-            // Every digit kept, as Excel's DOLLARDE (12.1234 in twelfths is 13.028333…); Formula.js rounded it.
+            // Every digit kept, as Excel's DOLLARDE (12.1234 in twelfths is 13.028333…).
             result += ((dollar % 1.0) * libm::pow(10.0, digits)) / fraction;
             V::Num(result)
         }
@@ -7062,5 +7211,198 @@ mod case_table {
         assert_eq!(super::upper_chars(&all), want);
         assert_eq!(super::upper_chars("straße"), "STRAßE");
         assert_eq!(super::upper_chars("ǆemal"), "ǄEMAL");
+    }
+}
+
+#[cfg(test)]
+mod wave1_tests {
+    use super::*;
+    use crate::eval::{Env, Eval};
+    use crate::excel_formula::parse_formula;
+    use crate::nodes::{reply, Cv};
+    use serde_json::json;
+    use std::rc::Rc;
+
+    fn eval_with(src: &str, vars: &[(&str, V)]) -> V {
+        let ast = parse_formula(src).expect(src);
+        let mut env = Env::default();
+        for (k, v) in vars {
+            env.insert((*k).to_string(), v.clone());
+        }
+        Eval::default().run(&ast, &Rc::new(env))
+    }
+
+    fn eval(src: &str) -> V {
+        eval_with(src, &[])
+    }
+
+    fn same_v(a: &V, b: &V) -> bool {
+        match (a, b) {
+            (V::Num(x), V::Num(y)) | (V::Date(x), V::Date(y)) => x == y || (x.is_nan() && y.is_nan()),
+            (V::Str(x), V::Str(y)) => x == y,
+            (V::Bool(x), V::Bool(y)) => x == y,
+            (V::Null, V::Null) | (V::Undef, V::Undef) => true,
+            (V::Err(x), V::Err(y)) => x.code == y.code,
+            (V::List(xs), V::List(ys)) => xs.len() == ys.len() && xs.iter().zip(ys.iter()).all(|(p, q)| same_v(p, q)),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn if_choose_and_isnumber_preserve_matrices_and_collapse_singleton_selectors() {
+        assert!(same_v(&eval("IF(TRUE, SEQUENCE(2, 2), 0)"), &eval("SEQUENCE(2, 2)")));
+        assert!(same_v(&eval("CHOOSE(1, SEQUENCE(2, 2))"), &eval("SEQUENCE(2, 2)")));
+        let cond1b = V::List(Rc::new(vec![V::Bool(true)]));
+        assert!(same_v(&eval_with("IF(c, 10, 20)", &[("c", cond1b.clone())]), &V::Num(10.0)));
+        assert!(same_v(&eval("IF(VSTACK(TRUE), 10, 20)"), &V::Num(10.0)));
+        assert!(same_v(&eval_with("IF(c, SEQUENCE(2, 2), 0)", &[("c", cond1b)]), &eval("SEQUENCE(2, 2)")));
+        assert!(same_v(&eval("IF(VSTACK(TRUE), SEQUENCE(2, 2), 0)"), &eval("SEQUENCE(2, 2)")));
+        let idx1 = V::List(Rc::new(vec![V::Num(1.0)]));
+        assert!(same_v(&eval_with("CHOOSE(c, 10)", &[("c", idx1)]), &V::Num(10.0)));
+        assert!(same_v(&eval("CHOOSE(VSTACK(1), SEQUENCE(2, 2))"), &eval("SEQUENCE(2, 2)")));
+        assert!(same_v(
+            &eval("ISNUMBER(1 / SEQUENCE(2, 1, 1, -1))"),
+            &V::List(Rc::new(vec![V::Bool(true), V::Bool(false)]))
+        ));
+        assert!(matches!(eval("ISNUMBER(1 / VSTACK(1, 0))"), V::Err(e) if e.code == ErrorCode::Shape));
+        assert!(same_v(
+            &eval("ISBOOLEAN(1 / VSTACK(1, 0))"),
+            &V::List(Rc::new(vec![V::List(Rc::new(vec![V::Bool(false)])), V::List(Rc::new(vec![V::Bool(false)])),]))
+        ));
+    }
+
+    #[test]
+    fn eta_lambda_map_preserves_dates() {
+        let dates = eval("MAP(SEQUENCE(2), LAMBDA(k, DATE(2024, 1, k)))");
+        assert!(matches!(&dates, V::List(items) if items.iter().all(|v| matches!(v, V::Date(_)))));
+        let years = eval("MAP(MAP(SEQUENCE(2), LAMBDA(k, DATE(2024, 1, k))), YEAR)");
+        assert!(same_v(&years, &V::List(Rc::new(vec![V::Num(2024.0), V::Num(2024.0)]))));
+    }
+
+    #[test]
+    fn fixed_dollar_and_convert_overflow() {
+        assert!(matches!(eval("FIXED(1.7e308, -308)"), V::Err(e) if e.code == ErrorCode::Overflow));
+        assert!(matches!(eval("DOLLAR(1.7e308, -308)"), V::Err(e) if e.code == ErrorCode::Overflow));
+        assert!(same_v(&eval("FIXED(-1234.5, -2)"), &V::str("-1,200")));
+        assert!(matches!(eval("CONVERT(1e308, \"Ym\", \"pm\")"), V::Err(e) if e.code == ErrorCode::Overflow));
+        assert!(matches!(eval("CONVERT(1, \"bogus\", \"m\")"), V::Err(e) if e.code == ErrorCode::NotAvailable));
+        assert!(matches!(eval("CONVERT(1e290, \"Ym\", \"Zm\")"), V::Num(v) if ((v - 1e293) / 1e293).abs() < 1e-15));
+    }
+
+    #[test]
+    fn text_caseless_turkish_i_blanks_and_delimiter_errors() {
+        assert!(same_v(&eval("TEXTAFTER(\"İa-b\", \"İA\", 1, 1)"), &V::str("-b")));
+        assert!(same_v(&eval("TEXTAFTER(\"İ-b\", \"i\" & UNICHAR(775), 1, 1)"), &V::str("-b")));
+        assert!(same_v(&eval("TEXTSPLIT(\"İa-b\", \"İA\", , , 1)"), &V::List(Rc::new(vec![V::str(""), V::str("-b")]))));
+        let blank_delim = call_function(
+            "TEXTAFTER",
+            &[V::str("abc"), V::List(Rc::new(vec![V::Null])), V::Undef, V::Undef, V::Undef, V::str("fallback")],
+        )
+        .unwrap();
+        assert!(same_v(&blank_delim, &V::str("fallback")));
+        let div0_list = V::List(Rc::new(vec![V::err(sol_error(ErrorCode::DivZero, "zero"))]));
+        assert!(matches!(
+            eval_with("TEXTAFTER(\"a\", d)", &[("d", div0_list.clone())]),
+            V::Err(e) if e.code == ErrorCode::DivZero
+        ));
+        assert!(matches!(
+            eval_with("TEXTJOIN(d, TRUE, \"a\")", &[("d", div0_list.clone())]),
+            V::Err(e) if e.code == ErrorCode::DivZero
+        ));
+        assert!(matches!(
+            eval_with("TEXTSPLIT(\"a-b\", d)", &[("d", div0_list)]),
+            V::Err(e) if e.code == ErrorCode::DivZero
+        ));
+    }
+
+    #[test]
+    fn datevalue_space_time_and_trailing_colon() {
+        assert!(matches!(eval("TIMEVALUE(\"10:30:\")"), V::Err(e) if e.code == ErrorCode::Value));
+        let tv = eval("TIMEVALUE(\"January 5, 2026 4 pm\")");
+        assert!(matches!(tv, V::Num(n) if (n - 16.0 / 24.0).abs() < 1e-10), "got {tv:?}");
+        assert!(same_v(&eval("DATEVALUE(\"January 5, 2026 4 pm\")"), &V::Date(46027.0)));
+    }
+
+    #[test]
+    fn finance_wave1_fixes() {
+        assert!(matches!(eval("PMT(-1, 1, -100)"), V::Err(e) if e.code == ErrorCode::Domain));
+        assert!(matches!(
+            eval("DISC(DATE(2026,5,15), DATE(2033,5,17), 97.5, 100, 1)"),
+            V::Num(x) if (x - 0.025 * 365.25 / 2559.0).abs() < 1e-12
+        ));
+        let p = eval("PRICEDISC(DATE(2026,5,15), DATE(2033,5,17), 0.05, 100, 1)");
+        if let (V::Num(price), V::Num(d)) = (
+            p.clone(),
+            eval("DISC(DATE(2026,5,15), DATE(2033,5,17), PRICEDISC(DATE(2026,5,15), DATE(2033,5,17), 0.05, 100, 1), 100, 1)"),
+        ) {
+            assert!(price > 0.0 && price < 100.0);
+            assert!((d - 0.05).abs() < 1e-12, "roundtrip disc={d}");
+        } else {
+            panic!("PRICEDISC/DISC roundtrip failed: {p:?}");
+        }
+        assert!(
+            matches!(eval("YIELD(DATE(2024,1,1), DATE(2025,1,1), 0.05, 1e-12, 100, 2)"), V::Err(e) if e.code == ErrorCode::Conv)
+        );
+        assert!(matches!(eval("RATE(48, -200, 10000, 0, 0, -0.5)"), V::Num(r) if r.is_finite() && r > -1.0));
+        let tiny_cumipmt = eval("CUMIPMT(1e-12, 12, 1000, 1, 12, 0)");
+        assert!(matches!(tiny_cumipmt, V::Num(x) if x < 0.0 && x.is_finite()));
+        assert!(matches!(eval("CUMIPMT(2, 10, 1e308, 1, 5, 0)"), V::Err(e) if e.code == ErrorCode::Overflow));
+        assert!(same_v(&eval("DDB(100, 10, 1, 1, 2)"), &V::Num(90.0)));
+        assert!(matches!(eval("DDB(1e12, 0, 1e16, 2, 1)"), V::Num(x) if (x - 1e-4).abs() < 1e-10));
+        assert!(matches!(eval("PDURATION(0.05, 0, 100)"), V::Err(e) if e.code == ErrorCode::Domain));
+        assert!(matches!(eval("RRI(5, -100, 100)"), V::Err(e) if e.code == ErrorCode::Domain));
+        let ok_mirr = V::List(Rc::new(vec![V::Num(-100.0), V::Num(50.0), V::Num(80.0)]));
+        let div0_mirr = V::List(Rc::new(vec![V::Num(-100.0), V::Num(-50.0), V::Num(80.0)]));
+        assert!(matches!(eval_with("MIRR(cf, -1, 0.1)", &[("cf", ok_mirr)]), V::Num(x) if x.is_finite()));
+        assert!(
+            matches!(eval_with("MIRR(cf, -1, 0.1)", &[("cf", div0_mirr)]), V::Err(e) if e.code == ErrorCode::DivZero)
+        );
+    }
+
+    #[test]
+    fn linest_logest_and_card_nodes() {
+        let lin1 = eval_with(
+            "LINEST(ys, xs, FALSE)",
+            &[("ys", V::List(Rc::new(vec![V::Num(10.0)]))), ("xs", V::List(Rc::new(vec![V::Num(2.0)])))],
+        );
+        assert!(same_v(&lin1, &V::List(Rc::new(vec![V::Num(5.0), V::Num(0.0)]))));
+        assert!(matches!(eval("LINEST(HSTACK(1, 2), HSTACK(1, 2), \"yes\")"), V::Err(e) if e.code == ErrorCode::Value));
+
+        let iferr = reply(&json!({
+            "kind": "IFErrorNode",
+            "init": { "op": "iferror" },
+            "sockets": [["value", "trueany", "Value"], ["fallback", "trueany", "Fallback"]],
+            "inputs": [["value", [{ "__err": "#DIV/0!", "msg": "zero" }]], ["fallback", [{ "__date": 45323 }]]]
+        }));
+        let outs = iferr.answer.unwrap().unwrap();
+        assert!(matches!(&outs[0].1, Cv::V(v) if same_v(v, &V::Date(45323.0))));
+
+        let isnt = reply(&json!({
+            "kind": "IsTestNode",
+            "init": { "op": "isnontext" },
+            "sockets": [["value", "trueany", "Value"]],
+            "inputs": [["value", [{ "__err": "#DIV/0!", "msg": "zero" }]]]
+        }));
+        assert!(matches!(&isnt.answer.unwrap().unwrap()[0].1, Cv::V(v) if same_v(v, &V::Bool(true))));
+
+        let sw = reply(&json!({
+            "kind": "SwitchNode",
+            "init": {},
+            "sockets": [["expr", "trueany", "Value"], ["when0", "trueany", "Case"], ["then0", "trueany", "Then"], ["default", "trueany", "Default"]],
+            "inputs": [["expr", ["Ab"]], ["when0", ["aB"]], ["then0", [42]], ["default", [0]]]
+        }));
+        assert!(matches!(&sw.answer.unwrap().unwrap()[0].1, Cv::V(v) if same_v(v, &V::Num(42.0))));
+
+        let exp = reply(&json!({
+            "kind": "LinestNode",
+            "init": { "op": "exponential" },
+            "sockets": [["ys", "list", "Known Ys"], ["xs", "list", "Known Xs"]],
+            "inputs": [["ys", [[2.0, 6.0, 18.0]]], ["xs", [[0.0, 1.0, 2.0, 99.0]]]]
+        }));
+        let outs = exp.answer.unwrap().unwrap();
+        let (_, Cv::V(V::Num(slope))) = outs.iter().find(|(k, _)| k == "slope").unwrap() else { panic!() };
+        let (_, Cv::V(V::Num(intercept))) = outs.iter().find(|(k, _)| k == "intercept").unwrap() else { panic!() };
+        let (_, Cv::V(V::Num(r2))) = outs.iter().find(|(k, _)| k == "r2").unwrap() else { panic!() };
+        assert!((*slope - 3.0).abs() < 1e-12 && (*intercept - 2.0).abs() < 1e-12 && (*r2 - 1.0).abs() < 1e-12);
     }
 }

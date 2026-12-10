@@ -938,12 +938,11 @@ describe("CompositeNode By-Row run mode", () => {
     // Under the cap → the warning clears itself, and the edge resets so a later relapse fires again.
     await solve([1, 2, 3]);
     expect(alertStore.list().filter((e) => e.nodeId === c.id)).toHaveLength(0);
-    await solve(big);
+    const out = await solve(big);
     const again = alertStore.list().filter((e) => e.nodeId === c.id);
     expect(again).toHaveLength(1);
     expect(again[0].id).not.toBe(fired[0].id);
     // The result still carries the first BY_ROW_MAX_ROWS rows, not an error.
-    const out = await solve(big);
     expect((out[outId] as number[]).length).toBe(BY_ROW_MAX_ROWS);
   });
 

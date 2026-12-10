@@ -2,6 +2,7 @@
 export interface ColumnPickerSpec {
   key: string;
   frameInput: string;
+  exclude?: string;
 }
 
 interface HasColumnPickers {

@@ -2,6 +2,32 @@
 // failure reproduces. FUZZ=deep runs ten times as many on a fresh seed, printed, to reach inputs the fixed seed never
 // makes (.github/workflows/fuzz.yml, weekly); FUZZ_SEED=<n> replays a printed seed.
 export const DEEP = process.env.FUZZ === "deep";
+export const ALL_SEEDS = DEEP || process.env.ALL_SEEDS === "1";
+
+/** Twelve fast representative seeds across every major card family used by default graph-delta walks. */
+export const CORE_SEED_IDS = [
+  "getting-started",
+  "cube-formulas",
+  "dimensional-flow",
+  "computed-columns",
+  "pivot-calculated-fields",
+  "script-tour",
+  "planners",
+  "hiring-team",
+  "dashboard-showcase",
+  "report-showcase",
+  "pack-probability",
+  "pack-geometry",
+] as const;
+
+/** All seeds when FUZZ=deep or ALL_SEEDS=1, else the 12-seed core subset (asserting every ID exists). */
+export function fuzzSeeds<T>(seeds: Record<string, T>): Record<string, T> {
+  for (const id of CORE_SEED_IDS) {
+    if (!(id in seeds)) throw new Error(`CORE_SEED_IDS references unknown seed "${id}"`);
+  }
+  if (ALL_SEEDS) return seeds;
+  return Object.fromEntries(CORE_SEED_IDS.map((id) => [id, seeds[id]]));
+}
 
 /** The loop's count: `everyday`, or ten times it under FUZZ=deep. */
 export const fuzzRuns = (everyday: number): number => (DEEP ? everyday * 10 : everyday);

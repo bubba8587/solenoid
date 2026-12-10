@@ -3,6 +3,7 @@ import { it, expect } from "vitest";
 import { evaluateOnCore, callOnCore } from "../../src/graph/coreValues";
 import { isSolError } from "../../src/graph/errorValue";
 import { EtsForecastNode } from "../../src/graph/nodes/stats";
+import { DEEP } from "./fuzzDepth";
 
 const code = (v: unknown) => (isSolError(v) ? v.code : v);
 const timed = (f: () => unknown) => {
@@ -55,19 +56,21 @@ it("the ETS Forecast card caps its horizon at the generated-values limit", () =>
 });
 
 it("FINDPEAKS with a distance walks each peak's neighbours, not every peak", () => {
-  const xs = Array.from({ length: 100_000 }, (_, i) => Math.sin(i * 2.1) + Math.sin(i * 0.001));
+  const len = DEEP ? 100_000 : 30_000;
+  const xs = Array.from({ length: len }, (_, i) => Math.sin(i * 2.1) + Math.sin(i * 0.001));
   const { v, ms } = timed(() => evaluateOnCore("FINDPEAKS(xs, , 3)", { xs }));
   expect(ms).toBeLessThan(2000);
-  expect(Array.isArray(v) && v.length).toBeGreaterThan(1000);
+  expect(Array.isArray(v) && v.length).toBeGreaterThan(DEEP ? 1000 : 300);
 });
 
 it("a list of lookups indexes the keys once instead of scanning them per lookup", () => {
-  const keys = Array.from({ length: 50_000 }, (_, i) => `ID-${i}`);
+  const len = DEEP ? 50_000 : 15_000;
+  const keys = Array.from({ length: len }, (_, i) => `ID-${i}`);
   const vals = keys.map((_, i) => i);
   const wanted = keys.map((k) => k.toLowerCase()).reverse();
   const { v, ms } = timed(() => evaluateOnCore("XLOOKUP(w, k, v)", { w: wanted, k: keys, v: vals }));
   expect(ms).toBeLessThan(3000);
-  expect((v as number[])[0]).toBe(49_999);
+  expect((v as number[])[0]).toBe(len - 1);
   // Twenty lookups take the index; a search from the end finds the last match, text without case.
   const w = ["ID-1", "id-7", "nope", 3, NaN, ...Array(15).fill("ID-19")];
   for (const [mode, want] of [[-1, [6, 12, "#N/A", 4, "#N/A"]], [1, [1, 2, "#N/A", 4, "#N/A"]]] as const) {
@@ -78,18 +81,19 @@ it("a list of lookups indexes the keys once instead of scanning them per lookup"
 
 it("the Lookup card over a Cube reads its key column once for a list of lookups", async () => {
   const { XLookupNode } = await import("../../src/graph/nodes/frame");
-  const ids = Array.from({ length: 20_000 }, (_, i) => `K${i}`);
+  const len = DEEP ? 20_000 : 6_000;
+  const ids = Array.from({ length: len }, (_, i) => `K${i}`);
   const cube = { __cube: true, depth: 1, columns: [{ name: "id", cells: ids }, { name: "v", cells: ids.map((_, i) => i) }] };
   const n = new XLookupNode();
   n.stringLiterals = { lookup: "", inColumn: "id", returnColumn: "v", ifNotFound: "" };
   const { v, ms } = timed(() => (n.data({ frame: [cube], lookup: [[...ids].reverse()] }) as { value: unknown }).value);
   expect(ms).toBeLessThan(3000);
-  expect((v as number[])[0]).toBe(19_999);
+  expect((v as number[])[0]).toBe(len - 1);
 });
 
 it("range functions per row of a computed column read the column once", async () => {
   const { computeColumnOnEngine } = await import("../../src/graph/frameBackend");
-  const n = 20_000;
+  const n = DEEP ? 20_000 : 5_000;
   const score = Array.from({ length: n }, (_, i) => (i * 7919) % n);
   const frame = { __frame: true as const, columns: [
     { name: "score", type: "number" as const, values: score },

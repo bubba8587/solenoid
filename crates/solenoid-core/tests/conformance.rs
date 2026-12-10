@@ -85,13 +85,14 @@ fn freezing(suite: &str) -> bool {
 /// `check` over the suite's own file; under `FREEZE_NATIVE` the cases whose answer moved take the new one and the
 /// file is rewritten, with no wasm build between a change and its fixtures. The wasm replay (`coreConformance.test.ts`)
 /// then holds the module to them.
-fn check_or_freeze(suite: &str, got: impl Fn(&Json) -> Json) {
+fn check_or_freeze(suite: &str, got: impl Fn(&Json) -> Json + Sync) {
     if !freezing(suite) {
         return check(suite, &load(suite), got);
     }
     let mut cases = load(suite);
     let mut moved = 0;
     for c in &mut cases {
+        SENT.with(|cell| cell.borrow_mut().clear());
         let g = got(c);
         if !same(&g, &c["want"]) {
             c["want"] = g;
@@ -109,19 +110,59 @@ fn check_or_freeze(suite: &str, got: impl Fn(&Json) -> Json) {
 }
 
 /// Every case's `got` against its `want`; the suite fails with the first few that differ.
-fn check(suite: &str, cases: &[Json], got: impl Fn(&Json) -> Json) {
+fn check(suite: &str, cases: &[Json], got: impl Fn(&Json) -> Json + Sync) {
     if !runs(suite) {
         return;
     }
     let started = std::time::Instant::now();
     let mut bad = Vec::new();
     let mut n = 0;
-    for c in cases {
-        let g = got(c);
-        if !same(&g, &c["want"]) {
-            n += 1;
-            if bad.len() < 4 {
-                bad.push(format!("  case {}\n    got  {}", c, g));
+    if cases.len() < 64 {
+        for c in cases {
+            SENT.with(|cell| cell.borrow_mut().clear());
+            let g = got(c);
+            if !same(&g, &c["want"]) {
+                n += 1;
+                if bad.len() < 4 {
+                    bad.push(format!("  case {}\n    got  {}", c, g));
+                }
+            }
+        }
+    } else {
+        let threads = std::thread::available_parallelism().map_or(4, |t| t.get());
+        let chunk_size = cases.len().div_ceil(threads).max(1);
+        let results: Vec<(usize, Vec<String>)> = std::thread::scope(|s| {
+            cases
+                .chunks(chunk_size)
+                .map(|chunk| {
+                    let got = &got;
+                    s.spawn(move || {
+                        let mut cn = 0;
+                        let mut cbad = Vec::new();
+                        for c in chunk {
+                            SENT.with(|cell| cell.borrow_mut().clear());
+                            let g = got(c);
+                            if !same(&g, &c["want"]) {
+                                cn += 1;
+                                if cbad.len() < 4 {
+                                    cbad.push(format!("  case {}\n    got  {}", c, g));
+                                }
+                            }
+                        }
+                        (cn, cbad)
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect()
+        });
+        for (cn, cb) in results {
+            n += cn;
+            for msg in cb {
+                if bad.len() < 4 {
+                    bad.push(msg);
+                }
             }
         }
     }

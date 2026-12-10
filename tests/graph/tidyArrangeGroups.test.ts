@@ -525,8 +525,8 @@ describe("Cleanup with an expanded group (headless)", () => {
     // keep yielding + flushing until it resolves.
     let done = false;
     void run.then(() => { done = true; });
-    for (let i = 0; i < 400 && !done; i++) {
-      await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 1000 && !done; i++) {
+      await new Promise((r) => setTimeout(r, 1));
       await flushRafs(1);
     }
     await run;

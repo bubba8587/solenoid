@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { buildCatalog } from "../../src/graph/catalogUtils";
-import { flattenLeaves, searchLeaves } from "../../src/graph/catalogSearch";
+import { searchLeaves } from "../../src/graph/catalogSearch";
+import { cachedLeaves } from "./catalogFixture";
 import { NODE_EXCEL } from "../../src/graph/nodeExcel";
 import { opsFor } from "../../src/graph/nodeOps";
 import { despace } from "../../src/graph/formulaNodeParity";
@@ -11,8 +11,10 @@ import { despace } from "../../src/graph/formulaNodeParity";
 // [[B16]] oneFormulaSurface: the naming model. Two of its surfaces are pinned here; the card
 // title is cardTitle.test.ts, casing is nameCase.test.ts.
 
+const sharedLeaves = cachedLeaves(false);
+
 describe("[[B16]] oneFormulaSurface — an Excel name a node answers to is a search row that SHOWS the name", () => {
-  const leaves = flattenLeaves(buildCatalog(false));
+  const leaves = sharedLeaves;
   const byType = new Map(leaves.map((l) => [l.leaf.type, l.leaf]));
 
   it("searching any NODE_EXCEL name lands on a row carrying that name", () => {
@@ -31,7 +33,7 @@ describe("[[B16]] oneFormulaSurface — an Excel name a node answers to is a sea
 });
 
 describe("[[B16]] oneFormulaSurface — a description's 'Excel: X.' sign-off agrees with NODE_EXCEL", () => {
-  const leaves = flattenLeaves(buildCatalog(false));
+  const leaves = sharedLeaves;
   const opFx = (type: string): string[] => {
     const decl = opsFor(type);
     return decl?.ops?.map((o) => (o.fx ?? despace(o.label)).toUpperCase()) ?? [];

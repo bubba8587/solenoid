@@ -179,7 +179,7 @@ impl Census {
         use crate::excel_functions::V;
         match v {
             V::List(items) => items.iter().for_each(|x| self.note(x)),
-            V::Null | V::Undef | V::Err(_) => {}
+            V::Null | V::Undef | V::Err(_) | V::Fx(_) => {}
             V::Date(_) => self.dates = true,
             V::Num(n) => self.numbers |= !n.is_nan(),
             V::Unit(_) => self.numbers = true,

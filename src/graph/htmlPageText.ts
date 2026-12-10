@@ -14,7 +14,8 @@ const TAG_RE = /<[a-z][^>]*>/gi;
  *  sanitizer, so they aren't looked for here. */
 export function pageParts(html: string): { body: string; styles: string[] } {
   const styles: string[] = [];
-  const noStyles = html.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, (_m, css: string) => {
+  const noStyles = html.replace(/<!--[\s\S]*?-->|<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, (m, css: string | undefined) => {
+    if (css === undefined) return m;
     styles.push(css);
     return "";
   });
@@ -26,14 +27,15 @@ export function pageParts(html: string): { body: string; styles: string[] } {
 /** A script a page names, in document order: its own text, a file in the data folder, or one on the web. */
 export type PageScript = { module: boolean } & ({ text: string } | { file: string } | { web: string });
 
-const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+const SCRIPT_OR_COMMENT_RE = /<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 
 /** Every script in a page's source, head and body, in the order written; a script in a page window runs from its
  *  source, before the page's tags are filled, so `{{ x }}` in one is left as written. A `src` that climbs out of the
  *  data folder, or names neither a `.js` file nor the web, is left out. */
 export function pageScripts(html: string, baseDir: string): PageScript[] {
   const out: PageScript[] = [];
-  for (const [, attrs, text] of html.matchAll(SCRIPT_RE)) {
+  for (const [, attrs, text] of html.matchAll(SCRIPT_OR_COMMENT_RE)) {
+    if (attrs === undefined) continue;
     const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase() ?? "";
     if (type && type !== "module" && !/javascript|ecmascript/.test(type)) continue;
     const module = type === "module";
@@ -51,7 +53,7 @@ export function pageScripts(html: string, baseDir: string): PageScript[] {
 
 /** The page with its scripts taken out, for a page window, which runs them from `pageScripts`. */
 export function withoutScripts(html: string): string {
-  return html.replace(SCRIPT_RE, "");
+  return html.replace(SCRIPT_OR_COMMENT_RE, (m, attrs: string | undefined) => (attrs === undefined ? m : ""));
 }
 
 /** Text as HTML text: a value printed into the page reads as what it says, never as markup. */

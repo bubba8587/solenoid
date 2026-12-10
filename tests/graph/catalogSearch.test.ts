@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { flattenLeaves, searchLeaves, filterByCompatibleSocket, quickWireCompatibleTypes } from "../../src/graph/catalogSearch";
 import { buildCatalog } from "../../src/graph/catalogUtils";
+import { cachedCatalog, cachedLeaves } from "./catalogFixture";
 import { SolenoidSocket, type SocketDataType } from "../../src/graph/sockets";
 import type { NodeCatalogEntry } from "../../src/graph/AddNodeMenu";
 import { packsStore, BUILTIN_PACKS } from "../../src/graph/packs";
@@ -13,7 +14,9 @@ import { CATALOG_TO_EXCEL } from "../../src/graph/excelToCatalog";
 import { LEGACY_ALIASES } from "../../src/graph/excelFunctions";
 
 // Search against the REAL catalog tree (active entries only, as the menu does).
-const leaves = flattenLeaves(buildCatalog(true));
+const activeTree = cachedCatalog(true);
+const leaves = cachedLeaves(true);
+const allLeaves = cachedLeaves(false);
 const search = (q: string) => searchLeaves(leaves, q);
 const types = (q: string, n = 5) => search(q).slice(0, n).map((l) => l.type);
 
@@ -85,16 +88,15 @@ describe("filterByCompatibleSocket — memoized socket signatures", () => {
   });
 
   it("genuinely narrows the real catalog for a dragged frame output", () => {
-    const all = flattenLeaves(buildCatalog(true));
     const origin = new SolenoidSocket("frame");
-    const compat = filterByCompatibleSocket(all, origin, "output");
+    const compat = filterByCompatibleSocket(leaves, origin, "output");
     expect(compat.length).toBeGreaterThan(0);
-    expect(compat.length).toBeLessThan(all.length); // it filters, not passes-through
+    expect(compat.length).toBeLessThan(leaves.length); // it filters, not passes-through
   });
 
   it("quick-wire's dim set holds catalog leaf types: a number cable lights Arithmetic, not UPPER", () => {
-    const set = quickWireCompatibleTypes(buildCatalog(true), new SolenoidSocket("number"), "output");
-    const types = flattenLeaves(buildCatalog(true)).map((l) => l.leaf.type);
+    const set = quickWireCompatibleTypes(activeTree, new SolenoidSocket("number"), "output");
+    const types = leaves.map((l) => l.leaf.type);
     expect(set.size).toBeLessThan(types.length);
     expect([...set].every((t) => types.includes(t))).toBe(true);
     expect(set.has("arith-add")).toBe(true);
@@ -159,14 +161,13 @@ describe("op leaves are findable by their family's name", () => {
 
 describe("Add-menu search — hyphenated tokens and word hits over description noise", () => {
   it("'savitzky-golay' finds Smooth, whose keyword is spelled with an en dash", () => {
-    const all = flattenLeaves(buildCatalog(false));
-    expect(searchLeaves(all, "savitzky-golay")[0]?.type).toBe("list-smooth");
-    expect(searchLeaves(all, "savitzky golay")[0]?.type).toBe("list-smooth");
+    expect(searchLeaves(allLeaves, "savitzky-golay")[0]?.type).toBe("list-smooth");
+    expect(searchLeaves(allLeaves, "savitzky golay")[0]?.type).toBe("list-smooth");
   });
 });
 
 describe("Excel-alias rows never repeat a name a card already wears", () => {
-  const all = flattenLeaves(buildCatalog(false));
+  const all = allLeaves;
   const bare = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, "").trim().toUpperCase();
   const worn = new Set(all.filter((l) => !l.leaf.type.includes("__")).flatMap(({ leaf }) => [leaf.label, ...(leaf.hiddenOps ?? []).map((o) => o.label)]).map(bare));
 

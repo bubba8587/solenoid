@@ -76,6 +76,13 @@ describe("an HTML Page's text", () => {
   it("turns a bare tag's span into a slot", () => {
     expect(slotsFor("A `=chart` and `=total!`")).toBe(`A <span ${SLOT_ATTR}="chart"></span> and <span ${SLOT_ATTR}="total" data-sol-hl="1"></span>`);
   });
+
+  it("ignores <script> and <style> tags inside HTML comments", () => {
+    const doc = "<!-- <style>.x { color: red }</style><script>alert(1)</script> --><style>h1{margin:0}</style><p>hi</p>";
+    expect(pageParts(doc)).toEqual({ body: "<!-- <style>.x { color: red }</style><script>alert(1)</script> --><p>hi</p>", styles: ["h1{margin:0}"] });
+    expect(pageScripts("<!-- <script>alert(1)</script> --><script>ok()</script>", "pages")).toEqual([{ module: false, text: "ok()" }]);
+    expect(withoutScripts("<!-- <script>alert(1)</script> --><script>ok()</script>")).toBe("<!-- <script>alert(1)</script> -->");
+  });
 });
 
 describe("the HTML Page card", () => {

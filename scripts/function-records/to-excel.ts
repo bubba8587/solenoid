@@ -10,8 +10,8 @@ import { buildWorkbook, excelStorage, type RecordCase } from "./workbook.ts";
 import { readRecord, RECORDS } from "./records.ts";
 import { adoptSaved, BOOK } from "./from-excel.ts";
 
-/** The most cases one part holds: the whole set in one workbook, with the huge cases and a sheet per function, never
- *  finished opening in Excel (author 2026-12-10); the author wants as few files as is reasonable. */
+/** The most cases one part holds: the whole set in one workbook, with huge cases and per-function sheets, slowed
+ *  opening in Excel; keep as few files as is reasonable. */
 const PART = 33_000;
 const ROOT = process.cwd();
 const storage = excelStorage(ROOT);
@@ -32,8 +32,8 @@ for (const fn of [...family.keys()].sort()) {
 const parts: Array<[string, Map<string, RecordCase[]>]> = [];
 // `--cuts 0.8,0.9` splits at those fractions of the cases instead, to corner a case that stalls Excel.
 const cutsArg = process.argv.indexOf("--cuts");
-const size = Math.ceil(cases.length / Math.ceil(cases.length / PART));
-const bounds = cutsArg > 0
+const size = cases.length > 0 ? Math.ceil(cases.length / Math.ceil(cases.length / PART)) : 0;
+const bounds = cases.length === 0 ? [] : cutsArg > 0
   ? [0, ...process.argv[cutsArg + 1].split(",").map((x) => Math.round(Number(x) * cases.length)), cases.length]
   : Array.from({ length: Math.ceil(cases.length / size) + 1 }, (_, i) => Math.min(i * size, cases.length));
 for (let b = 0; b + 1 < bounds.length; b++) {

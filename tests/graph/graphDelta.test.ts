@@ -13,6 +13,7 @@ import { serializeGraph, loadGraph, type SavedGraph, type SavedNode } from "../.
 import { applyGraphDelta, diffGraphs } from "../../src/graph/graphDelta";
 import { sameLanding } from "../../src/graph/flow/flowHistoryDigest";
 import { SEEDS } from "../../src/graph/seeds";
+import { fuzzSeeds } from "./fuzzDepth";
 import { readTextForm } from "../../src/graph/textForm";
 import { deleteSelection } from "../../src/graph/canvasActions";
 import { createCompositeFromSelection, unpackComposite } from "../../src/graph/compositeLogic";
@@ -148,19 +149,22 @@ describe("the delta between two saves", () => {
 });
 
 describe("undo by delta lands where a whole load does", () => {
-  for (const [id, seed] of Object.entries(SEEDS)) {
+  for (const [id, seed] of Object.entries(fuzzSeeds(SEEDS))) {
     if (!Array.isArray(seed.graph.nodes)) continue;
 
+    let base: { a: Awaited<ReturnType<typeof whole>>; steady: boolean } | null = null;
     for (const [how, edit] of [["deleted, moved, cut", edited], ["renamed, folded, typed, pinned", restyled]] as const)
     it(`seed ${id}: ${how}`, async () => {
-      const a = await whole(seed.graph);
+      if (!base) {
+        const a = await whole(seed.graph);
+        const twice = await whole(a.save);
+        // An example whose whole load doesn't land the same answers twice (a random draw, the clock) is checked by its save alone.
+        base = { a, steady: JSON.stringify(twice.answers) === JSON.stringify(a.answers) };
+      }
+      const { a, steady } = base;
       const b = await whole(edit(a.save, id.length));
-      const twice = await whole(a.save);
-      // An example whose whole load doesn't land the same answers twice (a random draw, the clock) is checked by its save alone.
-      const steady = JSON.stringify(twice.answers) === JSON.stringify(a.answers);
 
-      // Undo: from the edited canvas back to the original, then redo forward again.
-      await whole(b.save);
+      // Undo: from the edited canvas back to the original, then redo forward again (`b` is already loaded on the canvas).
       expect(await applyGraphDelta(asStep(a.save))).not.toBeNull();
       expect(sameLanding(serializeGraph()!, a.save)).toBe(true);
       if (steady) expect(answers()).toEqual(a.answers);

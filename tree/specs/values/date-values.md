@@ -48,7 +48,7 @@ Tests: `properties.rs` (solenoid-core) `a_weighted_average_of_dates_is_a_date`; 
 
 ## Functions
 
-Every function is assigned one date-handling class in `class_of` (`date_values.rs`). Blocked legacy names (`VLOOKUP`, `MATCH`) error before reaching `class_of`. After arguments evaluate and before the body runs, `ready` (invoked by `Eval::call`) prepares date arguments from that class, so individual function bodies never inspect for `Date` manually. A class activates only when an argument contains a date or the function builds or reads dates.
+Every function is assigned one date-handling class in `class_of` (`date_values.rs`). Blocked legacy names (`VLOOKUP`, `MATCH`) error before reaching `class_of`. After arguments evaluate and before the body runs, `ready` (invoked by `Eval::call` as well as eta-expanded lambdas and named function calls via `date_values::call`) prepares date arguments from that class, so individual function bodies never inspect for `Date` manually. A class activates only when an argument contains a date or text (`Census::note` ignores `V::Fx` and tracks text presence for date-class checks), or when the function builds or reads dates (while top-level error arguments short-circuit via `V::is_err` before `#TYPE!`).
 
 The classes:
 
@@ -134,7 +134,7 @@ Tests: `formulaDates.test.ts` (Formula card in `Auto` mode): `MAX` of dates adop
 
 ## Cards
 
-Card bodies share the formula date dispatcher (`date_values::call`, used by `Eval::call`, `core_call`, and `engine_call` with `scan`), so date cards and their identically named formulas behave identically ([[C17]] shareImpl, [[D114]] dateIsAKind). Low-level function-body fixtures (`engine_call` without `scan`) continue passing plain numbers.
+Card bodies share the formula date dispatcher (`date_values::call`, used by `Eval::call`, `core_call`, and `engine_call` with `scan`), so date cards and their identically named formulas behave identically ([[C17]] shareImpl, [[D114]] dateIsAKind). Branch and fallback cards (`IfNode`, `IFErrorNode`) verify post-evaluation kind homogeneity via `one_kind`, rejecting mixed date and non-date collections with `#TYPE!`. Low-level function-body fixtures (`engine_call` without `scan`) continue passing plain numbers.
 
 - **Data sources.** Value Input and List Input configured as Date, Get Column reading a Date column, saved literals on date sockets (`Call::literal`), and Date columns in Frames and Cubes all emit `Date` values directly.
 - **Numeric-role planners.** Planners that look up numeric columns by name (`Allocator`, `Payoff Planner`, `Group Cost Settle`, `Earned Value` cost) never accept a Date column for amounts, rates, or weights.

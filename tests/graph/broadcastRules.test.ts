@@ -1,5 +1,6 @@
 // [[C15]] matricesInFormulas, [[C24]] arraySemantics, [[formula-language#Broadcasting]]
 import { describe, it, expect } from "vitest";
+import { DEEP } from "./fuzzDepth";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { callTraits } from "./callTraits";
 
@@ -76,7 +77,7 @@ describe("a tall matrix maps in one pass", () => {
   });
 
   it("more rows than a call can take as arguments still map", () => {
-    const rows = 150_000;
+    const rows = DEEP ? 150_000 : 75_000;
     const m = Array.from({ length: rows }, (_, i) => [i, -i]);
     const out = ev("x + 1", { x: m }) as number[][];
     expect(out.length).toBe(rows);

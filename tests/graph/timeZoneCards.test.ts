@@ -1,5 +1,6 @@
 // [[C44]] dateSerials, [[C130]] rustCore
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { DEEP } from "./fuzzDepth";
 import { coreFunction } from "./coreFunction";
 import { dateSerialOf, isSolDate, solDate } from "../../src/graph/dateValue";
 import { TimeZoneConvertNode, WorldClockNode } from "../../src/graph/nodes/date";
@@ -35,7 +36,7 @@ function offsetOf(zone: string, ms: number): number {
 }
 
 /** The instants in [from, to) where a zone's offset changes, to the second, read every `step`. */
-function transitions(zone: string, from: number, to: number, step = 6 * H): number[] {
+function transitions(zone: string, from: number, to: number, step = (DEEP ? 6 : 24) * H): number[] {
   const out: number[] = [];
   let prev = offsetOf(zone, from);
   for (let t = from + step; t <= to; t += step) {
@@ -145,10 +146,14 @@ describe("Time Zone Convert card", () => {
   });
 
   it("holds every kind of zone across the calendar's span", () => {
-    const at = [
-      serial(2026, 1, 15, 12, 0), serial(2026, 7, 15, 12, 0), serial(1850, 6, 1, 12, 0), serial(1900, 1, 1, 0, 0),
-      serial(2200, 7, 1, 12, 0), serial(9999, 12, 31, 23, 59), serial(100000, 7, 1, 12, 0), -1000.25, 0, 60.5, serial(2026, 7, 15, 12, 0) + 0.5 / 86400,
-    ];
+    const at = DEEP
+      ? [
+          serial(2026, 1, 15, 12, 0), serial(2026, 7, 15, 12, 0), serial(1850, 6, 1, 12, 0), serial(1900, 1, 1, 0, 0),
+          serial(2200, 7, 1, 12, 0), serial(9999, 12, 31, 23, 59), serial(100000, 7, 1, 12, 0), -1000.25, 0, 60.5, serial(2026, 7, 15, 12, 0) + 0.5 / 86400,
+        ]
+      : [
+          serial(2026, 1, 15, 12, 0), serial(2026, 7, 15, 12, 0), serial(1850, 6, 1, 12, 0), serial(9999, 12, 31, 23, 59),
+        ];
     const zones = [...DST_ZONES, ...FIXED_ZONES, ...ALIASES, ...CASES, ...OFFSETS];
     for (const s of at) {
       for (const zone of zones) {

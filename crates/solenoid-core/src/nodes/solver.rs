@@ -719,7 +719,7 @@ fn solver(c: &mut Call) -> Answer {
         }
         // Past the variable's own bounds, the measure's range under the other constraints.
         if let (Report::Linear(a), false) = (&built[i].report, low.is_finite() && high.is_finite()) {
-            let reach = |dir: f64| {
+            let reach = |dir: f64| -> Result<f64, V> {
                 let p = Program {
                     c: a.iter().map(|v| v * dir).collect(),
                     rows: linear_rows.clone(),
@@ -728,12 +728,19 @@ fn solver(c: &mut Call) -> Answer {
                     whole: vec![false; rows],
                 };
                 match solve(&p) {
-                    Outcome::Best { total, .. } => total * dir,
-                    _ => dir * f64::INFINITY,
+                    Outcome::Best { total, .. } => Ok(total * dir),
+                    Outcome::Infeasible => Err(err(ErrorCode::Solve, "No plan meets every constraint")),
+                    Outcome::Unbounded => Ok(dir * f64::INFINITY),
                 }
             };
-            low = reach(-1.0);
-            high = reach(1.0);
+            low = match reach(-1.0) {
+                Ok(v) => v,
+                Err(e) => return fail(c, e),
+            };
+            high = match reach(1.0) {
+                Ok(v) => v,
+                Err(e) => return fail(c, e),
+            };
         }
         if !low.is_finite() || !high.is_finite() {
             return fail(
@@ -861,6 +868,11 @@ fn solver(c: &mut Call) -> Answer {
     let mut scale = vec![1.0; width];
     for (k, &r) in reach.iter().enumerate() {
         scale[rows + k] = r.max(1.0);
+    }
+    for (k, &i) in not_equal.iter().enumerate() {
+        let (low, high) = ne_range[k];
+        let (under, over) = (built[i].bound - 1.0, built[i].bound + 1.0);
+        scale[ne_base + k] = (high - under).max(over - low).max(1.0);
     }
     let program = Program { c: cvec, rows: prog_rows, lo: plo, hi: phi, whole: pwhole };
     let mut sampled = false;
@@ -1127,7 +1139,14 @@ fn build_limits(
         // An average or a share is held as a sum against 0, which keeps its sense only while what it divides by can't
         // go below 0: amounts from 0 up, and for a share a column that isn't negative.
         if matches!(s.measure, Measured::Average | Measured::Share) {
-            if let Some(&r) = counted.iter().find(|&&r| lo[r] < 0.0) {
+            let all_rows: Vec<usize>;
+            let denom = if s.measure == Measured::Share {
+                all_rows = (0..rows).collect();
+                all_rows.as_slice()
+            } else {
+                counted.as_slice()
+            };
+            if let Some(&r) = denom.iter().find(|&&r| lo[r] < 0.0) {
                 return Err(err(
                     ErrorCode::Value,
                     format!(
@@ -1794,4 +1813,92 @@ fn staffing(c: &mut Call) -> Answer {
         shown(col(4, "In Time"), pct()),
     ];
     out(c, frame_v(table), needed.map_or(V::Null, V::Num))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::error_value::ErrorCode;
+    use crate::excel_functions::V;
+    use crate::nodes::{reply, Cv};
+    use serde_json::{json, Value as Json};
+
+    fn solver_call(names: &[&str], profits: &[f64], var_type: &str, limits: Json) -> crate::nodes::NodeReply {
+        reply(&json!({
+            "kind": "SolverNode",
+            "init": { "goal": "max", "varType": var_type, "limitList": limits },
+            "stringLiterals": { "objective": "Profit", "variable": "Amt" },
+            "sockets": [
+                ["options", "frame", "Options"],
+                ["objective", "string", "Goal column"],
+                ["goalFormula", "lambda", "Goal formula"],
+                ["balance", "string", "Balancing column"],
+                ["variable", "string", "Column"]
+            ],
+            "inputs": [["options", [{
+                "__frame": {
+                    "columns": [
+                        { "name": "Name", "type": "string", "values": names },
+                        { "name": "Profit", "type": "number", "values": profits }
+                    ]
+                }
+            }]]]
+        }))
+    }
+
+    #[test]
+    fn share_rejects_negative_uncounted_denominator_row() {
+        let r = solver_call(
+            &["A", "B"],
+            &[10.0, 1.0],
+            "number",
+            json!([
+                { "measure": "each", "of": "", "where": "Name", "is": "B", "sign": "ge", "limit": -5.0 },
+                { "measure": "share", "of": "", "where": "Name", "is": "A", "sign": "le", "limit": 0.5 }
+            ]),
+        );
+        let outs = r.answer.unwrap().unwrap();
+        let (_, Cv::V(V::Err(e))) = outs.iter().find(|(k, _)| k == "best").unwrap() else {
+            panic!("expected Value error on negative denominator row: {outs:?}");
+        };
+        assert_eq!(e.code, ErrorCode::Value);
+    }
+
+    #[test]
+    fn infeasible_ne_program_reports_infeasible_not_unbounded() {
+        let r = solver_call(
+            &["A"],
+            &[10.0],
+            "integer",
+            json!([
+                { "measure": "each", "of": "", "sign": "ge", "limit": 5.0 },
+                { "measure": "each", "of": "", "sign": "le", "limit": 3.0 },
+                { "measure": "each", "of": "", "sign": "ne", "limit": 4.0 }
+            ]),
+        );
+        let outs = r.answer.unwrap().unwrap();
+        let (_, Cv::V(V::Err(e))) = outs.iter().find(|(k, _)| k == "best").unwrap() else {
+            panic!("expected Solve error: {outs:?}");
+        };
+        assert_eq!(e.code, ErrorCode::Solve);
+        assert!(e.message.contains("No plan meets every constraint"), "got: {}", e.message);
+    }
+
+    #[test]
+    fn ne_switch_scale_prevents_large_bound_leakage() {
+        let r = solver_call(
+            &["A"],
+            &[1.0],
+            "integer",
+            json!([
+                { "measure": "each", "of": "", "sign": "le", "limit": 1_000_000.0 },
+                { "measure": "total", "of": "", "sign": "le", "limit": 500_000.0 },
+                { "measure": "total", "of": "", "sign": "ne", "limit": 500_000.0 }
+            ]),
+        );
+        let outs = r.answer.unwrap().unwrap();
+        let (_, Cv::V(V::Num(best))) = outs.iter().find(|(k, _)| k == "best").unwrap() else {
+            panic!("expected numeric best: {outs:?}");
+        };
+        assert_eq!(*best, 499_999.0);
+    }
 }

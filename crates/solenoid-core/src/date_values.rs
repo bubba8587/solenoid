@@ -315,7 +315,7 @@ impl After {
 pub fn concerns(name: &str, argv: &[V]) -> bool {
     matches!(class_of(name), Some(Class::Builds(_) | Class::BuildsLoose | Class::Reads(_)))
         || argv.iter().any(holds_date)
-        || (matches!(name, "HOUR" | "MINUTE" | "SECOND") && matches!(argv.first(), Some(V::Str(_))))
+        || (matches!(name, "HOUR" | "MINUTE" | "SECOND") && argv.first().is_some_and(|a| census(a).text))
 }
 
 /// The arguments a call to `name` takes and what its answer becomes, or the error it answers instead
@@ -323,8 +323,7 @@ pub fn concerns(name: &str, argv: &[V]) -> bool {
 pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
     let n = argv.len();
     let plain_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && kinds(a).1);
-    // A logical where a date belongs is refused with #VALUE!, as the author's Excel refuses it (2026-11-01,
-    // `toolpak_dates_refuse_logicals`).
+    // A logical where a date belongs is refused with #VALUE!, as Excel refuses it.
     let logical_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && census(a).logicals);
     let dates_off = |at: At| argv.iter().enumerate().any(|(i, a)| !at.has(i, n) && holds_date(a));
     // The criteria family reads its dates as dates ([[D123]] typedCriteria).
@@ -332,25 +331,26 @@ pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
     let unwrapped = || if criteria { argv.clone() } else { argv.iter().map(unwrap).collect::<Vec<_>>() };
     // Date text where a date belongs is refused, as a number there is: VALUE reads no date text either
     // ([[excel-divergences#Deliberate differences from Excel]]).
-    let text_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && matches!(a, V::Str(_)));
+    let text_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && census(a).text);
     let date_text = match class_of(name) {
-        Some(Class::Builds(at)) | Some(Class::Reads(at)) => text_at(at) && !plain_at(at),
+        Some(Class::Builds(at)) | Some(Class::Reads(at)) => text_at(at) && !plain_at(at) && !logical_at(at),
         Some(Class::ReadsLoose) => {
-            matches!(name, "HOUR" | "MINUTE" | "SECOND") && matches!(argv.first(), Some(V::Str(_)))
+            matches!(name, "HOUR" | "MINUTE" | "SECOND") && argv.first().is_some_and(|a| census(a).text)
         }
         _ => false,
     };
-    // An error or a blank argument answers first, as it would in the body.
-    let settled = argv.iter().any(|a| a.is_sol_error() || matches!(a, V::Fx(_) | V::Null | V::Undef));
+    // An error or a blank argument answers first, as it would in the body. An omitted optional slot (Undef) is not blank.
+    let err_in = argv.iter().any(V::is_err);
+    let settled = err_in || argv.iter().any(|a| matches!(a, V::Null));
     if date_text && !settled {
         return Err(refused(name, "needs a date"));
     }
     match class_of(name) {
         // An error argument answers first, as the dispatch ladder's error step has it; a blank doesn't excuse a number.
-        Some(Class::Builds(at)) | Some(Class::Reads(at)) if plain_at(at) && !argv.iter().any(V::is_sol_error) => {
+        Some(Class::Builds(at)) | Some(Class::Reads(at)) if plain_at(at) && !err_in => {
             Err(refused(name, "takes a date there, not a number. Cast to Date or build it with DATE()"))
         }
-        Some(Class::Builds(at)) | Some(Class::Reads(at)) if logical_at(at) && !argv.iter().any(V::is_sol_error) => {
+        Some(Class::Builds(at)) | Some(Class::Reads(at)) if logical_at(at) && !err_in => {
             Err(V::err(sol_error(ErrorCode::Value, format!("{name} takes a date there, not TRUE or FALSE"))))
         }
         Some(Class::Builds(_)) | Some(Class::BuildsLoose) => Ok((unwrapped(), After::Dates)),
@@ -412,7 +412,7 @@ pub fn call<E>(name: &str, argv: Vec<V>, body: impl FnOnce(Vec<V>) -> Result<V, 
 /// `#TYPE!` where an answer would hold more than one kind: a list or a matrix holds one kind beside its blanks and
 /// errors, as every socket type is one family's ([[socket-lattice#Requirements]]); records of several kinds
 /// are a Frame's ([[C137]] datesNeverSerials).
-fn one_kind(name: &str, v: V) -> V {
+pub fn one_kind(name: &str, v: V) -> V {
     if !matches!(v, V::List(_)) {
         return v;
     }

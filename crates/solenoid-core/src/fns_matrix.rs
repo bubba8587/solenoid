@@ -1081,7 +1081,7 @@ struct Fit {
 /// Through the origin when `konst` is false, its sums of squares then taken about 0, as Excel's are.
 fn least_squares(xs: &[f64], ys: &[f64], konst: bool) -> Option<Fit> {
     let n = xs.len().min(ys.len());
-    if n < 2 {
+    if n < if konst { 2 } else { 1 } {
         return None;
     }
     let nf = n as f64;
@@ -1095,10 +1095,14 @@ fn least_squares(xs: &[f64], ys: &[f64], konst: bool) -> Option<Fit> {
     let m = sxy / sxx;
     let b = my - m * mx;
     let fitted: Vec<f64> = xs.iter().map(|x| m * x + b).collect();
-    let ss_resid = sum(ys.iter().zip(&fitted).map(|(y, h)| (y - h) * (y - h)).collect());
+    let mut ss_resid = sum(ys.iter().zip(&fitted).map(|(y, h)| (y - h) * (y - h)).collect());
     let ss_reg = sum(fitted.iter().map(|h| (h - my) * (h - my)).collect());
+    let scale_y = sum(ys.iter().map(|y| (y - my) * (y - my)).collect());
+    if ss_resid <= 1e-28 * ss_reg.max(scale_y) {
+        ss_resid = 0.0;
+    }
     let df = if konst { nf - 2.0 } else { nf - 1.0 };
-    let se_y = (ss_resid / df).sqrt();
+    let se_y = if df > 0.0 { (ss_resid / df).sqrt() } else { f64::NAN };
     Some(Fit {
         m,
         b,
@@ -1175,6 +1179,20 @@ fn is_true(v: &V) -> bool {
     }
 }
 
+/// Read an optional regression boolean flag: blank defaults, numbers/booleans convert via `is_true`, text is #VALUE!.
+fn regression_flag(name: &str, flag_name: &str, v: &V, default: bool) -> Result<bool, V> {
+    if matches!(v, V::List(_)) {
+        return Err(err(ErrorCode::Shape, format!("{name}'s {flag_name} takes one value, not a list")));
+    }
+    if nullish(v) {
+        return Ok(default);
+    }
+    if matches!(v, V::Str(_)) {
+        return Err(err(ErrorCode::Value, format!("{name}'s {flag_name} takes TRUE or FALSE, not text")));
+    }
+    Ok(is_true(v))
+}
+
 /// `#VALUE!` where a regression's list holds text, which is never read as a number ([[C10]] socketLattice).
 fn no_text(l: &[V], what: &str) -> Result<(), V> {
     if l.iter().any(crate::excel_functions::holds_text) {
@@ -1192,6 +1210,11 @@ fn trend_like(growth: bool, ys: &V, xs: &V, new_xs: &V, konst: &V) -> V {
     if nullish(ys) {
         return V::Null;
     }
+    let name = if growth { "GROWTH" } else { "TREND" };
+    let fit_const = match regression_flag(name, "const", konst, true) {
+        Ok(b) => b,
+        Err(e) => return e,
+    };
     let (px, py) = match regression_pair(ys, xs) {
         Ok(p) => p,
         Err(e) => return e,
@@ -1213,7 +1236,7 @@ fn trend_like(growth: bool, ys: &V, xs: &V, new_xs: &V, konst: &V) -> V {
     if targets.is_empty() {
         return list(vec![]);
     }
-    if !nullish(konst) && !is_true(konst) {
+    if !fit_const {
         if growth {
             let logs: Vec<f64> = py.iter().map(|y| libm::log(num_blank_zero(y))).collect();
             return match slope_through_origin(&px, &logs) {
@@ -1736,13 +1759,16 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
             let xs: Vec<f64> = px.iter().map(num_blank_zero).collect();
             let ys: Vec<f64> =
                 py.iter().map(|y| if logs { libm::log(num_blank_zero(y)) } else { num_blank_zero(y) }).collect();
-            if matches!(arg(a, 2), V::List(_)) || matches!(arg(a, 3), V::List(_)) {
-                return Ok(err(ErrorCode::Shape, format!("{name}'s const and stats each take one value, not a list")));
-            }
-            let konst = nullish(arg(a, 2)) || is_true(arg(a, 2));
-            let stats = !nullish(arg(a, 3)) && is_true(arg(a, 3));
+            let konst = match regression_flag(name, "const", arg(a, 2), true) {
+                Ok(b) => b,
+                Err(e) => return Ok(e),
+            };
+            let stats = match regression_flag(name, "stats", arg(a, 3), false) {
+                Ok(b) => b,
+                Err(e) => return Ok(e),
+            };
             let Some(fit) = least_squares(&xs, &ys, konst) else {
-                return Ok(if xs.len() >= 2 {
+                return Ok(if xs.len() >= if konst { 2 } else { 1 } {
                     err(ErrorCode::DivZero, "Known Xs have zero variance")
                 } else {
                     V::Null

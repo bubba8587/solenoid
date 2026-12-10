@@ -9,7 +9,7 @@ import { throughBoundary } from "../boundaryKit";
 import { isSolError, solError } from "../../../src/graph/errorValue";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { pasteCopy } from "../fixtures/pasteCopy";
-import { jsDateToSerial } from "../../../src/graph/nodes/dateSerial";
+import { jsDateToSerial, serialToJsDate } from "../../../src/graph/nodes/dateSerial";
 import type { View } from "../../../src/graph/view";
 import { GraphEditor } from "../../../src/graph/graphEditor";
 import { DataflowEngine } from "../../../src/graph/dataflowEngine";
@@ -322,6 +322,19 @@ describe("a date goes into a script as a Date ([[C137]] datesNeverSerials)", () 
     throughBoundary(node as unknown as Parameters<typeof throughBoundary>[0]);
     const out = await (node.data({ d: [solDate(46000)] }) as Promise<{ result: unknown }>);
     expect(out.result).toEqual(solDate(46000));
+  });
+
+  it("a Cube column keeps scalar date types, preserves dates inside 1-D list cells, and rejects mixed types", () => {
+    const cube = coerceScriptResult([
+      { due: serialToJsDate(46000), tags: ["a"], dates: [{ __solDate: 46001 }], sol: solDate(46002) },
+      { due: null, tags: null, dates: [], sol: null },
+    ]) as { __cube?: boolean; columns: Array<{ name: string; type?: string; cells: unknown[] }> };
+    expect(cube.__cube).toBe(true);
+    expect(cube.columns.find((c) => c.name === "due")).toEqual({ name: "due", type: "date", cells: [46000, null] });
+    expect(cube.columns.find((c) => c.name === "sol")).toEqual({ name: "sol", type: "date", cells: [46002, null] });
+    expect(cube.columns.find((c) => c.name === "dates")?.cells[0]).toEqual([solDate(46001)]);
+    expect(code(coerceScriptResult([{ k: [1], v: 1 }, { k: [2], v: "a" }]))).toBe("#TYPE!");
+    expect(code(coerceScriptResult([{ k: [1, "a"] }]))).toBe("#TYPE!");
   });
 });
 

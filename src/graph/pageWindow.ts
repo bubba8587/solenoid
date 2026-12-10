@@ -73,21 +73,34 @@ export async function payloadFor(node: HtmlPageNode, anchor?: string): Promise<s
   return encodePayload(anchor === undefined ? payload : { ...payload, anchor });
 }
 
+let _pushing = false;
+let _again = false;
+
 async function pushAll(): Promise<void> {
-  for (const [label, shown] of [..._windows]) {
-    const node = pageNode(idOf(shown));
-    if (!node) continue;
-    const net = networkAllowed(node.id);
-    if (net !== shown.net) {
-      shown.net = net;
-      await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net, focus: false }).catch(() => {});
-    }
-    const text = await payloadFor(node, shown.anchor);
-    if (text === shown.sent && shown.anchor === undefined) continue;
-    shown.sent = text;
-    shown.anchor = undefined;
-    const alive = await invoke<boolean>("page_window_push", { label, payload: text }).catch(() => false);
-    if (!alive) _windows.delete(label);
+  if (_pushing) { _again = true; return; }
+  _pushing = true;
+  try {
+    do {
+      _again = false;
+      for (const [label, shown] of [..._windows]) {
+        const node = pageNode(idOf(shown));
+        if (!node) continue;
+        shown.id = node.id;
+        const net = networkAllowed(node.id);
+        if (net !== shown.net) {
+          shown.net = net;
+          await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net, focus: false }).catch(() => {});
+        }
+        const text = await payloadFor(node, shown.anchor);
+        if (text === shown.sent && shown.anchor === undefined) continue;
+        shown.sent = text;
+        shown.anchor = undefined;
+        const alive = await invoke<boolean>("page_window_push", { label, payload: text }).catch(() => false);
+        if (!alive) _windows.delete(label);
+      }
+    } while (_again);
+  } finally {
+    _pushing = false;
   }
 }
 
@@ -105,7 +118,8 @@ function followed(label: string, url: string): void {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return; }
   const own = parsed.protocol === "solpage:" || parsed.hostname === "solpage.localhost";
-  const href = own ? decodeURIComponent(parsed.pathname.replace(/^\/+/, "")) + parsed.hash : url;
+  let href: string;
+  try { href = own ? decodeURIComponent(parsed.pathname.replace(/^\/+/, "")) + parsed.hash : url; } catch { return; }
   const link = pageLink(href, own ? dirOf(node.fileName.trim()) : "");
   if (!link) return;
   if ("web" in link) {
@@ -159,7 +173,7 @@ export async function openPageWindow(nodeId: string): Promise<void> {
 /** A card gone takes its window; an undo's reload keeps it, its name finding the page again. */
 registerNodeForget((id) => {
   if (isGraphRebuilding()) return;
-  for (const [label, s] of [..._windows]) if (s.id === id) close(label);
+  for (const [label, s] of [..._windows]) if (idOf(s) === id) close(label);
 });
 registerNodeForgetAll(() => {
   if (isGraphRebuilding()) return;

@@ -175,10 +175,9 @@ fn if_node(c: &mut Call) -> Answer {
         },
     };
     select(c, selected);
-    let list = matches!(cond, V::List(_));
     let result = if_cells(&cond, &then, &els);
-    // A list of conditions takes each cell from either branch: the cells it took may not mix dates with another kind.
-    answer(c, "result", if list { crate::date_values::refuse_mixed(result) } else { result })
+    // An array answer may not mix value families ([[C137]] datesNeverSerials, [[value-semantics#The kinds]]).
+    answer(c, "result", crate::date_values::one_kind("IF", result))
 }
 
 /// IF item by item where any input is a list, a ragged position null: each cell answers its test's error or the
@@ -298,7 +297,7 @@ fn switch(c: &mut Call) -> Answer {
             select(c, None);
             return answer(c, "result", case);
         }
-        if crate::excel_functions::strict_equals(&expr, &case) {
+        if crate::excel_functions::switch_matches(&expr, &case) {
             let then = format!("then{}", &when[4..]);
             select(c, Some(&then));
             let v = pick_slot(c, &then);
@@ -380,14 +379,12 @@ fn if_error(c: &mut Call) -> Answer {
         _ => None,
     };
     select(c, taken);
-    if taken.is_none()
-        && let Some(other) = c.mixes_dates(&["value", "fallback"])
-    {
-        let e = Cv::V(crate::date_values::mixed(other));
-        c.show("cachedResult", e.clone());
-        return Ok(vec![("result".into(), e)]);
-    }
     let r = replace_caught(&value, &fallback, &caught, None);
+    let name = if na_only { "IFNA" } else { "IFERROR" };
+    let r = match r {
+        Cv::V(v) => Cv::V(crate::date_values::one_kind(name, v)),
+        other => other,
+    };
     c.show("cachedResult", r.clone());
     Ok(vec![("result".into(), r)])
 }
@@ -522,7 +519,7 @@ fn is_test(c: &mut Call) -> Answer {
     };
     if input.is_sol_error() {
         let hit = match op.as_str() {
-            "iserror" => true,
+            "iserror" | "isnontext" => true,
             "iserr" => !is_na(&input),
             "isna" => is_na(&input),
             _ => false,

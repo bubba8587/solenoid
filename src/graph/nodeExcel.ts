@@ -3,8 +3,8 @@ import type { ExcelEquiv } from "./AddNodeMenu";
 
 export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   "accrued-interest": [
-    { excel: "ACCRINT", syntax: "=ACCRINT(issue,settle,rate,par,freq,basis)", parity: false, note: "All five day-count bases, Excel's period-by-period accrual. The card puts the first coupon a period after issue; the formula takes Excel's first_interest and calc_method." },
-    { excel: "ACCRINTM", syntax: "=ACCRINTM(issue,settle,rate,par,basis)", parity: true, note: "Accrued interest at maturity; all four bases: 30/360, actual/actual, actual/360, actual/365." },
+    { excel: "ACCRINT", syntax: "=ACCRINT(issue,first_interest,settle,rate,par,freq,[basis],[calc_method])", parity: false, note: "All five day-count bases and Excel's period-by-period accrual; both card and formula take optional first_interest (defaulting to a period after issue) and calc_method." },
+    { excel: "ACCRINTM", syntax: "=ACCRINTM(issue,settle,rate,par,[basis])", parity: true, note: "Accrued interest at maturity; all five day-count bases: 30/360, actual/actual, actual/360, actual/365, and European 30/360." },
   ],
   "arith-mod": [{ excel: "MOD", syntax: "=MOD(a, b)", parity: true }],
   "arith-pow": [{ excel: "POWER", syntax: "=POWER(x, n)", parity: true }],
@@ -36,12 +36,12 @@ export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   "bitwise-bitrshift": [{ excel: "BITRSHIFT", syntax: "=BITRSHIFT(a, n)", parity: true }],
   "bitwise-bitxor": [{ excel: "BITXOR", syntax: "=BITXOR(a, b)", parity: true }],
   "bond-pricing": [
-    { excel: "PRICE", syntax: "=PRICE(settle,maturity,rate,yld,redemption,freq)", parity: false, note: "30/360 basis only (no basis argument). Confirmed against Microsoft's worked example." },
-    { excel: "YIELD", syntax: "=YIELD(settle,maturity,rate,pr,redemption,freq)", parity: false, note: "30/360 basis only" },
-    { excel: "ODDFPRICE", syntax: "=ODDFPRICE(...)", parity: false, note: "30/360 basis only; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },
-    { excel: "ODDFYIELD", syntax: "=ODDFYIELD(...)", parity: false, note: "30/360 basis only; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },
-    { excel: "ODDLPRICE", syntax: "=ODDLPRICE(...)", parity: false, note: "30/360 basis only" },
-    { excel: "ODDLYIELD", syntax: "=ODDLYIELD(...)", parity: false, note: "30/360 basis only" },
+    { excel: "PRICE", syntax: "=PRICE(settle,maturity,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases; the formula omits optional defaults differently only when left blank." },
+    { excel: "YIELD", syntax: "=YIELD(settle,maturity,rate,pr,redemption,freq,[basis])", parity: false, note: "All five day-count bases; returns #CONV! when no finite yield matches the price." },
+    { excel: "ODDFPRICE", syntax: "=ODDFPRICE(settle,maturity,issue,first_coupon,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },
+    { excel: "ODDFYIELD", syntax: "=ODDFYIELD(settle,maturity,issue,first_coupon,rate,pr,redemption,freq,[basis])", parity: false, note: "All five day-count bases; a first coupon off the maturity's coupon cycle computes here where Excel gives #NUM!" },
+    { excel: "ODDLPRICE", syntax: "=ODDLPRICE(settle,maturity,last_interest,rate,yld,redemption,freq,[basis])", parity: false, note: "All five day-count bases." },
+    { excel: "ODDLYIELD", syntax: "=ODDLYIELD(settle,maturity,last_interest,rate,pr,redemption,freq,[basis])", parity: false, note: "All five day-count bases." },
   ],
   "by-axis": [{ excel: "BYROW", syntax: "=BYROW(array, LAMBDA(values, ...))", parity: true, note: "Reduces each row with an inline formula of (values) or a LAMBDA input." }],
   "by-col": [{ excel: "BYCOL", syntax: "=BYCOL(array, LAMBDA(values, ...))", parity: true, note: "Reduces each column with an inline formula of (values) or a LAMBDA input." }],
@@ -244,8 +244,8 @@ export const NODE_EXCEL: Record<string, ExcelEquiv[]> = {
   ],
   "ispmt": [{ excel: "ISPMT", syntax: "=ISPMT(rate, per, nper, pv)" }],
   "linest": [
-    { excel: "LINEST", syntax: "=LINEST(ys, xs)", parity: false, note: "Returns slope, intercept and R² as a List. Excel returns a 2×5 array." },
-    { excel: "LOGEST", syntax: "=LOGEST(ys, xs)", parity: false, note: "Gives m, b and R² as three outputs. Excel returns an array." },
+    { excel: "LINEST", syntax: "=LINEST(known_ys, [known_xs], [const], [stats])", parity: false, note: "The card outputs slope, intercept, and R² as scalars and truncates unequal tails; the formula returns Excel's 1×(p+1) or 5×(p+1) array and requires equal lengths." },
+    { excel: "LOGEST", syntax: "=LOGEST(known_ys, [known_xs], [const], [stats])", parity: false, note: "The card outputs m, b, and R² and truncates unequal tails; the formula returns Excel's 1×(p+1) or 5×(p+1) array and requires equal lengths." },
   ],
   "lambda-make": [{ excel: "LAMBDA", syntax: "=LAMBDA(param, ..., calculation)", parity: false, note: "Works with MAP, BYROW, REDUCE and MAKEARRAY. Variables that aren't parameters become inputs, like LET. No recursion, and no LAMBDAs of LAMBDAs." }],
   "list-running": [{ excel: "SCAN", syntax: "=SCAN(init, array, LAMBDA(acc, value, ...))", parity: false, note: "For a custom running Formula, use the SCAN node." }],

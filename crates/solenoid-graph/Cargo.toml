@@ -43,6 +43,11 @@ incremental = false
 [dev-dependencies]
 flate2 = "1"
 
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+overflow-checks = true
+
 # The tests run in the dev profile, where overflow checks catch our own arithmetic; the crates we depend on (JSON,
 # gzip, regex) are optimized, since every test spends most of its time decoding frozen fixtures through them.
 [profile.dev.package."*"]

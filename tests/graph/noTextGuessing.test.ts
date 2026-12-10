@@ -108,10 +108,11 @@ describe("a formula never reads a number, date or logical out of text ([[C10]] s
     for (const [src, vars] of [
       ['CAGR(r, "1")', { r }], ['SHARPE(r, "0.01")', { r }], ['T.TEST(r, r, "2", 1)', { r }], ['HYPOTENUSE("3", 4)', {}],
       ['LOG2("8")', {}], ['PPMT(0.1, "1", 3, 100)', {}], ['FUZZYMATCH("abc", t, "0.9")', { t: ["abc"] }],
-      ["WAVG(v, w)", { v: [1, "2"], w: [1, 1] }], ['IRR(c, "0.1")', { c }], ["XIRR(c, x)", { c, x: [solDate(45292), "45658", solDate(46023)] }],
+      ["WAVG(v, w)", { v: [1, "2"], w: [1, 1] }], ['IRR(c, "0.1")', { c }],
       ['XNPV("0.1", c, d)', { c, d }], ['GCD("12", 18)', {}], ['MULTINOMIAL("2", 3)', {}], ['TEXTSPLIT("a,b", ",", , , "1")', {}],
     ] as [string, Record<string, unknown>][])
       expect(code(ev(src, vars)), src).toBe("#VALUE!");
+    expect(code(ev("XIRR(c, x)", { c, x: [solDate(45292), "45658", solDate(46023)] })), "XIRR(c, x)").toBe("#TYPE!");
     expect(ev("GCD(12, 18)")).toBe(6);
   });
 });

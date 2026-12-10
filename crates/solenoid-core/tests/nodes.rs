@@ -217,42 +217,68 @@ fn mismatch(case: &Json) -> Option<String> {
 #[test]
 fn card_bodies_answer_as_frozen() {
     let only: Option<Vec<String>> = std::env::var("NODES").ok().map(|s| s.split(',').map(String::from).collect());
-    let mut files: Vec<_> = std::fs::read_dir(fixtures()).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut files: Vec<_> = std::fs::read_dir(fixtures())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|path| {
+            let kind = path.file_name().unwrap().to_str().unwrap().trim_end_matches(".json.gz");
+            only.as_ref().is_none_or(|o| o.iter().any(|x| x == kind))
+        })
+        .collect();
     files.sort();
-    let (mut ported, mut failures) = (0, Vec::new());
-    for path in files {
-        let kind = path.file_name().unwrap().to_str().unwrap().trim_end_matches(".json.gz").to_string();
-        if only.as_ref().is_some_and(|o| !o.contains(&kind)) {
-            continue;
-        }
-        let cases = load(&path);
-        let Some(first) = cases.first() else { continue };
-        let mut probe = first.clone();
-        probe["kind"] = Json::String(kind.clone());
-        if reply(&probe).answer.is_none() {
-            continue;
-        }
-        ported += 1;
-        let (mut bad, mut shown) = (0, Vec::new());
-        for case in &cases {
-            if case.get("unstable").is_some() {
-                continue;
-            }
-            let mut case = case.clone();
-            case["kind"] = Json::String(kind.clone());
-            if let Some(why) = mismatch(&case) {
-                bad += 1;
-                if shown.len() < std::env::var("SHOW").ok().and_then(|s| s.parse().ok()).unwrap_or(4) {
-                    shown.push(format!(
-                        "    {why}\n      init {} lits {} inputs {}",
-                        case["init"], case["literals"], case["inputs"]
-                    ));
-                }
-            }
-        }
-        if bad > 0 {
-            failures.push(format!("{kind}: {bad} of {} differ\n{}", cases.len(), shown.join("\n")));
-        }
+    let show_max = std::env::var("SHOW").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let chunk_size = files.len().div_ceil(threads).max(1);
+    let results: Vec<(usize, Vec<String>)> = std::thread::scope(|s| {
+        files
+            .chunks(chunk_size)
+            .map(|chunk| {
+                s.spawn(move || {
+                    let (mut ported, mut failures) = (0, Vec::new());
+                    for path in chunk {
+                        let kind = path.file_name().unwrap().to_str().unwrap().trim_end_matches(".json.gz").to_string();
+                        let cases = load(path);
+                        let Some(first) = cases.first() else { continue };
+                        let mut probe = first.clone();
+                        probe["kind"] = Json::String(kind.clone());
+                        if reply(&probe).answer.is_none() {
+                            continue;
+                        }
+                        ported += 1;
+                        let (mut bad, mut shown) = (0, Vec::new());
+                        for case in &cases {
+                            if case.get("unstable").is_some() {
+                                continue;
+                            }
+                            let mut case = case.clone();
+                            case["kind"] = Json::String(kind.clone());
+                            if let Some(why) = mismatch(&case) {
+                                bad += 1;
+                                if shown.len() < show_max {
+                                    shown.push(format!(
+                                        "    {why}\n      init {} lits {} inputs {}",
+                                        case["init"], case["literals"], case["inputs"]
+                                    ));
+                                }
+                            }
+                        }
+                        if bad > 0 {
+                            failures.push(format!("{kind}: {bad} of {} differ\n{}", cases.len(), shown.join("\n")));
+                        }
+                    }
+                    (ported, failures)
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .collect()
+    });
+    let mut ported = 0;
+    let mut failures = Vec::new();
+    for (p, f) in results {
+        ported += p;
+        failures.extend(f);
     }
     eprintln!("{ported} classes on the core");
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));

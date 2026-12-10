@@ -60,7 +60,7 @@ export function PairedExtensibleInputs({
   const trailing = trailingKeys ?? [];
   const pairs = node.valuePairKeys();
   const allKeys = [...leading, ...pairs.flat(), ...trailing];
-  const pickerKeys = new Map(columnPickersOf(node).map((p) => [p.key, p.frameInput]));
+  const pickerKeys = new Map(columnPickersOf(node).map((p) => [p.key, p]));
 
   async function setLiteral(key: string, v: number | undefined) {
     if (v === undefined) delete literals[key];
@@ -109,6 +109,7 @@ export function PairedExtensibleInputs({
     const input = node.inputs[key];
     if (!input) return null;
     const isConn = connected.has(key);
+    const picker = pickerKeys.get(key);
     return (
       <MeasuredSocketRow key={key} side="input" socketKey={key} nodeId={node.id} emit={emit} payload={input.socket} example={!!placeholder}>
         <span className="solenoid-node__io-label">{label}</span>
@@ -117,8 +118,8 @@ export function PairedExtensibleInputs({
         ) : literalFieldOf(node, key) === "keyed" ? (
           <KeyedField node={node} slot={key} placeholder={placeholder} />
         ) : literalFieldOf(node, key) === "text" ? (
-          pickerKeys.has(key)
-            ? <ColumnPickerField nodeId={node.id} frameInput={pickerKeys.get(key)!} value={strLiterals[key]} onChange={(v) => void setStrLiteral(key, v)} placeholder={placeholder} />
+          picker
+            ? <ColumnPickerField nodeId={node.id} frameInput={picker.frameInput} exclude={picker.exclude} value={strLiterals[key]} onChange={(v) => void setStrLiteral(key, v)} placeholder={placeholder} />
             : <InlineTextField value={strLiterals[key]} onChange={(v) => void setStrLiteral(key, v)} placeholder={placeholder} />
         ) : literalFieldOf(node, key) === "logical" ? (
           <LogicalCheck checked={!!literals[key]} onToggle={() => void setLiteral(key, literals[key] ? 0 : 1)} />

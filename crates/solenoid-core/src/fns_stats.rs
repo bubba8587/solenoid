@@ -197,8 +197,6 @@ pub const NAMES: &[&str] = &[
     "WILCOXON",
     "KSTEST",
     "CONFIDENCE.T",
-    "DISC",
-    "PRICEDISC",
 ];
 
 fn arg(a: &[V], i: usize) -> &V {
@@ -210,10 +208,7 @@ fn opt(r: Option<f64>) -> V {
 }
 
 pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
-    Ok(match name {
-        "DISC" | "PRICEDISC" => discounted(name, a)?,
-        _ => answer(name, a),
-    })
+    Ok(answer(name, a))
 }
 
 /// `call`'s bodies that can't throw.
@@ -540,8 +535,7 @@ const I1_B: [f64; 9] = [
     -0.420059e-2,
 ];
 
-// The polynomials hold for |x| below 3.75; bessel.js tested x itself, so every negative x took the small-x series
-// (BESSELI(-10, 0) was 2544.7, where I0 is even and Excel's is 2815.7).
+// The polynomials hold for |x| below 3.75 (`I0` is even, so |x| selects the series).
 fn besseli0(x: f64) -> f64 {
     if x.abs() <= 3.75 {
         return horner(&I0_A, x * x / (3.75 * 3.75));
@@ -805,85 +799,4 @@ pub(crate) fn parse_date(v: &V) -> FxDate {
         return FxDate::Date(serial_to_date(d));
     }
     FxDate::Err(FxError::Value)
-}
-
-/// A date argument that reads as no date.
-fn not_a_function(_method: &str) -> Thrown {
-    Thrown::value("A date argument isn't a date")
-}
-
-/// A date's serial, rounded up to its day.
-fn date_to_serial(t: f64) -> f64 {
-    (t / 86_400_000.0).ceil() + 25569.0
-}
-
-/// `DATEDIF(start, end, 'D')`, which is `DAYS(end, start)`: midnights apart.
-fn datedif_days(start: f64, end: f64) -> Result<f64, Thrown> {
-    if start.is_nan() || end.is_nan() {
-        return Err(not_a_function("getFullYear"));
-    }
-    Ok(date_to_serial(civil::start_of_day(end)) - date_to_serial(civil::start_of_day(start)))
-}
-
-/// The days in month `m` (from 0) of year `y`.
-fn days_in_month(y: f64, m: f64) -> f64 {
-    civil::get_date(civil::new_date(y, m + 1.0, 0.0, 0.0, 0.0, 0.0, 0.0))
-}
-
-/// Formula.js `DAYS360` over two Dates; an Invalid Date answers an Error, which the caller's arithmetic reads as NaN.
-fn days360(start: f64, end: f64, european: bool) -> f64 {
-    let (Some(s), Some(e)) = (civil::fields(start), civil::fields(end)) else { return f64::NAN };
-    let sm = s.month;
-    let mut em = e.month;
-    let (sd, ed);
-    if european {
-        sd = if s.date == 31.0 { 30.0 } else { s.date };
-        ed = if e.date == 31.0 { 30.0 } else { e.date };
-    } else {
-        sd = if s.date == days_in_month(s.year, sm) { 30.0 } else { s.date };
-        if e.date == days_in_month(e.year, em) {
-            if sd < 30.0 {
-                em += 1.0;
-                ed = 1.0;
-            } else {
-                ed = 30.0;
-            }
-        } else {
-            ed = e.date;
-        }
-    }
-    360.0 * (e.year - s.year) + 30.0 * (em - sm) + (ed - sd)
-}
-
-/// DISC and PRICEDISC.
-fn discounted(name: &str, a: &[V]) -> Result<V, Thrown> {
-    let (settlement, maturity) = (parse_date(arg(a, 0)), parse_date(arg(a, 1)));
-    let (pr, redemption) = (parse_number(arg(a, 2)), parse_number(arg(a, 3)));
-    let basis = parse_number(arg(a, 4));
-    let (V::Num(pr), V::Num(redemption), V::Num(basis)) = (pr, redemption, basis) else {
-        return Ok(V::Fx(FxError::Value));
-    };
-    let (FxDate::Date(settlement), FxDate::Date(maturity)) = (settlement, maturity) else {
-        return Ok(V::Fx(FxError::Value));
-    };
-    if pr <= 0.0 || redemption <= 0.0 {
-        return Ok(V::Fx(FxError::Num));
-    }
-    if settlement >= maturity {
-        return Ok(V::Fx(FxError::Value));
-    }
-    let (basis_val, diff) = if basis == 0.0 {
-        (360.0, days360(settlement, maturity, false))
-    } else if basis == 4.0 {
-        (360.0, days360(settlement, maturity, true))
-    } else if basis == 1.0 || basis == 2.0 || basis == 3.0 {
-        (if basis == 2.0 { 360.0 } else { 365.0 }, datedif_days(settlement, maturity)?)
-    } else {
-        return Ok(V::Fx(FxError::Num));
-    };
-    Ok(V::Num(if name == "DISC" {
-        (((redemption - pr) / redemption) * basis_val) / diff
-    } else {
-        redemption - (pr * redemption * diff) / basis_val
-    }))
 }
