@@ -46,6 +46,12 @@ jobs:
           - src-tauri/Cargo.toml
     steps:
       - uses: actions/checkout@v7
+      - name: The week's serde_json mute has not run out
+        run: |
+          if [ "$(date -u +%F)" \> 2026-12-17 ] && grep -q RUSTSEC-2026-0649 deny.toml; then
+            echo "::error::The serde_json advisories are still ignored in deny.toml past 2026-12-17: cargo update -p serde_json in every crate and drop them."
+            exit 1
+          fi
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: ${{ matrix.manifest }}

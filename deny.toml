@@ -19,6 +19,14 @@ ignore = [
   "RUSTSEC-2026-0595",
   # calamine .xls/.xlsb/.ods DoS: solenoid-core only opens .xlsx/.xlsm workbooks via calamine::Xlsx.
   "RUSTSEC-2026-0628",
+  # serde_json < 1.0.157: RawValue from a Map skips validation (0649), a crafted Value can overflow the stack (0650),
+  # a bool-keyed map reads non-ASCII keys unsoundly (0659). Nothing here uses RawValue or a bool-keyed map; 0650 can
+  # at worst crash on a crafted file. 1.0.157 (2026-12-07) clears the week's publish age on 2026-12-14: then
+  # `cargo update -p serde_json` in every crate and drop these three. The deny job fails after 2026-12-17 while they
+  # remain (.github/workflows/rust-supply-chain.yml), so the mute lasts a week (author 2026-12-10).
+  "RUSTSEC-2026-0649",
+  "RUSTSEC-2026-0650",
+  "RUSTSEC-2026-0659",
 ]
 
 [licenses]
