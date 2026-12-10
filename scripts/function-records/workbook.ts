@@ -122,23 +122,51 @@ const REFERENCE_ONLY: Record<string, number[] | "ifs" | "pairs" | "rest"> = {
 const REFERENCE = /^\(*\s*(Values!\$|_xlpm\.|(_xlfn\.)?(OFFSET|INDEX|INDIRECT|CHOOSE|IF|IFS|SWITCH|XLOOKUP|LET|_xlfn\.LET)\()/;
 
 /** The first function in an Excel formula given a value where it takes only a reference, or null. */
-export function valueForReference(f: string): string | null {
-  for (const m of f.matchAll(/(?<![A-Za-z0-9_.])(?:_xlfn\.)?([A-Z][A-Z0-9.]*)\(/g)) {
-    const spec = REFERENCE_ONLY[m[1]];
-    if (!spec) continue;
+/** Each call in an Excel formula: its name and its arguments' text (none for `F()`). */
+function* callsIn(f: string): Generator<{ name: string; args: string[] }> {
+  for (const m of f.matchAll(/(?<![A-Za-z0-9_.])(?:_xlfn\.)?(?:_xlws\.)?([A-Z][A-Z0-9.]*)\(/g)) {
     const args: string[] = [];
     let depth = 0, start = m.index! + m[0].length;
     for (let j = start - 1; j < f.length; j++) {
       const c = f[j];
-      if (c === '"') { j = f.indexOf('"', j + 1); continue; }
+      if (c === '"') { j = f.indexOf('"', j + 1); if (j < 0) break; continue; }
       if (c === "(" || c === "{") depth++;
       else if (c === ")" || c === "}") { if (--depth === 0) { args.push(f.slice(start, j)); break; } }
       else if (c === "," && depth === 1) { args.push(f.slice(start, j)); start = j + 1; }
     }
+    yield { name: m[1], args: args.length === 1 && args[0].trim() === "" ? [] : args };
+  }
+}
+
+/** The first function in an Excel formula given a value where it takes only a reference, or null. */
+export function valueForReference(f: string): string | null {
+  for (const { name, args } of callsIn(f)) {
+    const spec = REFERENCE_ONLY[name];
+    if (!spec) continue;
     const at = spec === "ifs" ? args.map((_, i) => i).filter((i) => i === 0 || i % 2 === 1)
       : spec === "pairs" ? args.map((_, i) => i).filter((i) => i % 2 === 0)
       : spec === "rest" ? args.map((_, i) => i).slice(1) : spec;
-    if (at.some((i) => i < args.length && args[i].trim() !== "" && !REFERENCE.test(args[i].trim()))) return m[1];
+    if (at.some((i) => i < args.length && args[i].trim() !== "" && !REFERENCE.test(args[i].trim()))) return name;
+  }
+  return null;
+}
+
+/** Excel's argument counts where the core's call table doesn't give them: its maximum where Excel takes more (an
+ *  optional basis, INDEX's area), its minimum where Excel takes fewer than one. */
+const EXCEL_MOST_ARGS: Record<string, number> = { ODDFPRICE: 9, ODDFYIELD: 9, ODDLPRICE: 8, ODDLYIELD: 8, PRICE: 7, YIELD: 7, INDEX: 4, LINEST: 4, LOGEST: 4 };
+const EXCEL_FEWEST_ARGS: Record<string, number> = { TEXTJOIN: 3 };
+let traits: Record<string, { needsArg?: boolean; maxArgs?: number }> | null = null;
+
+/** The first call in an Excel formula with more arguments than Excel takes, or none where it takes some, such as
+ *  `ROUND(2.6, 1, 3)` or `SIN()`: Excel refuses the formula on opening, and repairing it hung Excel (2026-12-10). */
+export function wrongArgumentCount(f: string): string | null {
+  traits ??= JSON.parse(readFileSync("crates/solenoid-core/data/call_traits.json", "utf8"));
+  for (const { name, args } of callsIn(f)) {
+    const t = traits![name];
+    if (!t || name === "LET" || name === "LAMBDA") continue;
+    const max = EXCEL_MOST_ARGS[name] ?? t.maxArgs;
+    const min = EXCEL_FEWEST_ARGS[name] ?? (t.needsArg ? 1 : 0);
+    if ((max !== undefined && args.length > max) || args.length < min) return `${name} with ${args.length} argument${args.length === 1 ? "" : "s"}`;
   }
   return null;
 }
@@ -304,6 +332,8 @@ export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storag
       if (!why && huge(c)) why = "builds a huge array or text, which Excel may never finish";
       if (!why && keyOf(c.formula, c.env).length > LONGEST) why = `runs past ${LONGEST} characters, too long to send`;
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
+      const count = why ? null : wrongArgumentCount(f);
+      if (count) why = `calls ${count}, a count Excel refuses`;
       const refused = why ? null : valueForReference(f);
       if (refused) why = `gives ${refused} a value where Excel takes only a reference, a formula Excel refuses`;
       if (why) { left.push({ fn, formula: c.formula, why }); continue; }
