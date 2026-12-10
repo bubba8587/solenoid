@@ -25,6 +25,7 @@ const RULES = {
   excelLacks: "Excel answered #NAME?: the Excel that ran the workbook doesn't have this function yet",
   modes: "[[B16]] oneFormulaSurface: XLOOKUP and XMATCH refuse wildcard and binary search modes ([[excel-divergences#Deliberate differences from Excel]])",
   point: "[[E20]] pointError: a date used as an amount is #POINT!, where Excel computes on its serial number",
+  oneKind: "[[value-semantics#The kinds]]: a list or table holds one kind, so an answer putting numbers beside text or logicals is #TYPE!, where Excel holds any mix in one range",
   dateKind: "[[C137]] datesNeverSerials: a date position takes a date, not a serial number",
   complex: "[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it",
   required: "[[D86]] blankRoles: a required setting left blank is #SYNTAX!, where Excel reads the blank as 0",
@@ -345,6 +346,7 @@ export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print, v
   if (!oursErr && ex.k === "err" && ex.code !== "#NAME?" && c.ours !== "blank:") return { verdict: "same", cite: RULES.superset };
   if (!oursErr) return null;
   if (code(msg) === "#POINT!") return { verdict: "deliberate", cite: RULES.point };
+  if (code(msg) === "#TYPE!" && / would answer .+ beside .+ together/.test(msg) && ex.k === "array") return { verdict: "deliberate", cite: RULES.oneKind };
   if (/takes a date there|needs a date/.test(msg)) return { verdict: "deliberate", cite: RULES.dateKind };
   if (/complex number/.test(msg)) return { verdict: "deliberate", cite: RULES.complex };
   if (/is blank, and it has no default/.test(msg)) return { verdict: "deliberate", cite: RULES.required };

@@ -67,7 +67,7 @@ describe("the Boolean Op card answers text as AND, OR, XOR, NAND, NOR and XNOR d
 });
 
 it("Group Lists answers a group holding text as GROUPBY with its formula", () => {
-  const k = ["a", "b", "a"], v = [1, 2, "x"];
+  const k = [10, 20, 10], v = [1, 2, "x"];
   for (const [agg, fn] of [["sum", "SUM"], ["avg", "AVERAGE"], ["min", "MIN"], ["max", "MAX"]] as const) {
     const cols = throughBoundary(new GroupListsNode({ agg })).data({ keys: [k], values: [v] }).result!.columns;
     const fx = ev(`GROUPBY(k, v, LAMBDA(g, ${fn}(g)))`, { k, v }) as unknown[][];

@@ -22,6 +22,8 @@ This spec defines the meaning, origin, propagation rules, and display behavior o
 
 A **complex** value is represented as the tagged object `{ __cx: true, re, im }` (`cxValue.ts`) rather than a bare `[re, im]` array. Because no scalar uses an array representation, `Array.isArray` always indicates a 1-D list—or a matrix when its elements are arrays (rank 2 is supported per [[C15]] matricesInFormulas)—and `isCx` (`cxValue.ts`) is the single test for complex numbers.
 
+**A list or a matrix holds one kind.** Numbers, text, logicals, dates and complex numbers never share a list or a table; blanks and errors stand beside any of them, as every socket type is one family's ([[socket-lattice#Requirements]], the family × rank grid). Records of several kinds belong in a Frame, whose columns each keep one type (Frame from Lists makes each list a column), or a Cube. A function or card whose answer would mix kinds answers `#TYPE!` instead, naming two of them (`one_kind` in `date_values::call`, the one path every formula call, card body and direct engine call takes), so `IFERROR(x / y, "n/a")` over a list, `IF(flags, xs)` without an else, `HSTACK(names, amounts)` or an EXPAND padding numbers with text refuses rather than hand on a mixed value. Dates were the first case of this rule ([[C137]] datesNeverSerials).
+
 ### The value grammar
 
 **MUST:** Every runtime value has one of four shapes:

@@ -14,6 +14,7 @@ The first part catalogs Solenoid's deliberate divergences from Excel. The remain
 
 Each item below is a named divergence ([[B16]] oneFormulaSurface) chosen because consistency across the graph outweighs matching an Excel quirk:
 
+- **Mixed-kind collections:** A list or a matrix holds one kind ([[value-semantics#The kinds]]): an answer that would put numbers beside text, logicals or dates in one list or table is `#TYPE!`, whereas Excel holds any mix in one range (`IFERROR(x / y, "n/a")`, `IF(flags, xs)` with FALSE for the rest, `HSTACK(names, amounts)`, EXPAND padding numbers with `"x"`). Records of several kinds are a Frame's.
 - **Zero to the zero power:** `0^0` evaluates to 1, whereas Excel returns `#NUM!`.
 - **Literal years and date parsing:** DATE treats its year argument literally (26 is year 26 AD, never 1926), and date text requires a four-digit year so years have one consistent meaning everywhere ([[C44]] dateSerials). The exceptions parse Excel-style date text: DATEVALUE and any node configured with an explicit date order (MDY, DMY, or YMD) interpret two-digit years 00–29 as 2000–2029 and 30–99 as 1930–1999, because naming a date order declares the file's convention.
 - **DATEDIF `MD`:** DATEDIF with unit `MD` never returns a negative number, whereas Excel can return a negative count across a short month.
@@ -51,7 +52,6 @@ A date is its own value kind representing a point in time rather than a number (
 - **Cross-kind comparisons:** Comparing a date with a number or text (`date = 46000`, `date < "x"`) is rejected; comparing two dates works as in Excel.
 - **Amount functions on dates:** Passing a date to a function outside any date class is rejected, including `SUM(date)`, `ABS(date)`, `SQRT(date)`, SUMIFS over a range of dates, and sums, products, or shares of dates in Frame verbs.
 - **Numbers in date positions:** Passing a plain number to a date function (`YEAR(46000)`, `EDATE(46000, 1)`) or mixing dates with plain numbers in MIN, MAX, AVERAGE, or other functions that preserve or spread dates is rejected. The Cast to Number node converts a date to its serial, and Cast to Date or DATE converts back.
-- **Mixed-kind collections:** Lists or tables that mix dates with another value kind are rejected, whereas Excel holds both as numbers in one range.
 
 **Tests:** `datesNeverSerials.test.ts` and the date-values tests ([[date-values#Functions]]).
 

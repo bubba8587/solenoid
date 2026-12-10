@@ -159,7 +159,7 @@ export type Verdict = "same" | "deliberate" | "bug" | "gap" | "unexplained" | ""
 export function computeVerdict(c: Case): Verdict {
   if (!c.ours) return c.excel || c.expect ? "gap" : "";
   if (c.ours === "undef:") return "unexplained";
-  // A mixed answer is a finding: flagged once its case cites the backlog line that takes it up.
+  // A mixed list is a finding (value-semantics § The kinds): flagged once its case cites the backlog line that takes it up.
   if (c.ours.startsWith("list:MIXED:")) return /\bbacklog\b/i.test(c.cite) ? "bug" : "unexplained";
   if (c.truth === "rule" || c.truth === "reference") {
     if (!c.expect) return "gap";

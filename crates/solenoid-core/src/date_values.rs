@@ -322,8 +322,10 @@ pub fn concerns(name: &str, argv: &[V]) -> bool {
 /// ([[D114]] dateIsAKind, [[D115]] datesArePoints).
 pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
     let n = argv.len();
-    // A logical is the number 0 or 1 ([[C133]] logicalIsZeroOrOne), so a date slot refuses it as it refuses a number.
-    let plain_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && (kinds(a).1 || census(a).logicals));
+    let plain_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && kinds(a).1);
+    // A logical where a date belongs is refused with #VALUE!, as the author's Excel refuses it (2026-11-01,
+    // `toolpak_dates_refuse_logicals`).
+    let logical_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && census(a).logicals);
     let dates_off = |at: At| argv.iter().enumerate().any(|(i, a)| !at.has(i, n) && holds_date(a));
     // The criteria family reads its dates as dates ([[D123]] typedCriteria).
     let criteria = crate::excel_criteria::is_criteria(name);
@@ -347,6 +349,9 @@ pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
         // An error argument answers first, as the dispatch ladder's error step has it; a blank doesn't excuse a number.
         Some(Class::Builds(at)) | Some(Class::Reads(at)) if plain_at(at) && !argv.iter().any(V::is_sol_error) => {
             Err(refused(name, "takes a date there, not a number. Cast to Date or build it with DATE()"))
+        }
+        Some(Class::Builds(at)) | Some(Class::Reads(at)) if logical_at(at) && !argv.iter().any(V::is_sol_error) => {
+            Err(V::err(sol_error(ErrorCode::Value, format!("{name} takes a date there, not TRUE or FALSE"))))
         }
         Some(Class::Builds(_)) | Some(Class::BuildsLoose) => Ok((unwrapped(), After::Dates)),
         Some(Class::Reads(_)) | Some(Class::ReadsLoose) | Some(Class::Counts) => Ok((unwrapped(), After::AsIs)),
@@ -396,12 +401,42 @@ pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
 /// a formula's, a card body's and the engine's direct one ([[D114]] dateIsAKind).
 pub fn call<E>(name: &str, argv: Vec<V>, body: impl FnOnce(Vec<V>) -> Result<V, E>) -> Result<V, E> {
     if !concerns(name, &argv) {
-        return body(argv);
+        return body(argv).map(|v| one_kind(name, v));
     }
     match ready(name, argv) {
-        Ok((argv, after)) => body(argv).map(|v| after.apply(v)),
+        Ok((argv, after)) => body(argv).map(|v| one_kind(name, after.apply(v))),
         Err(e) => Ok(e),
     }
+}
+
+/// `#TYPE!` where an answer would hold more than one kind: a list or a matrix holds one kind beside its blanks and
+/// errors, as every socket type is one family's ([[socket-lattice#Requirements]]); records of several kinds
+/// are a Frame's ([[C137]] datesNeverSerials).
+fn one_kind(name: &str, v: V) -> V {
+    if !matches!(v, V::List(_)) {
+        return v;
+    }
+    let c = census(&v);
+    let kinds: Vec<&str> = [
+        (c.numbers, "numbers"),
+        (c.dates, "dates"),
+        (c.text, "text"),
+        (c.logicals, "logicals"),
+        (c.complex, "complex numbers"),
+    ]
+    .into_iter()
+    .filter_map(|(has, kind)| has.then_some(kind))
+    .collect();
+    if kinds.len() < 2 {
+        return v;
+    }
+    V::err(sol_error(
+        ErrorCode::Type,
+        format!(
+            "{name} would answer {} beside {} together, and a list or table holds one kind. Give every part the same kind, or Cast one",
+            kinds[0], kinds[1]
+        ),
+    ))
 }
 
 /// The message every operator's point refusal starts with, so the refusal a weighing can lift is told from the other

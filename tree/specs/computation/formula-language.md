@@ -671,7 +671,7 @@ Lambda host functions accept a list, a matrix, or a scalar (treated as 1×1), tr
 | `REDUCE(init, a, λ)` | `(acc, value, step)` in row-major order, starting `acc` at `init` (or `null`) | Final accumulator; any cell error or error accumulator stops the fold and returns immediately. |
 | `SCAN(init, a, λ)` | Same as REDUCE | Intermediate accumulators in the input's shape; once an error occurs, every remaining cell is that error. |
 | `MAKEARRAY(rows, cols, λ)` | `(row, col)`, 1-based | `rows × cols` matrix (including single-column tables per [[D85]] columnsStayColumns); `null` dimension returns `null`, exceeding `MAX_GENERATED` returns `#OVERFLOW!`. |
-| `GROUPBY(keys, values, λ)` | `(the group's values as a list)` | Two-column matrix `[key, result]` in first-seen key order keyed by value (`set_key`) over the shorter list's length. |
+| `GROUPBY(keys, values, λ)` | `(the group's values as a list)` | Two-column matrix `[key, result]` in first-seen key order keyed by value (`set_key`) over the shorter list's length; keys and results of different kinds are `#TYPE!`, a matrix holding one kind ([[value-semantics#The kinds]]), where the Group Lists card answers a Key/Value Frame. |
 
 Hosts do not check lambda arity: missing parameters bind `null` and extra host arguments are ignored.
 

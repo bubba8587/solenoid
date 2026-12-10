@@ -107,7 +107,8 @@ describe("each host computes what its node computes ([[C17]] shareImpl)", () => 
   });
 
   it("GROUPBY — first-seen groups, VALUE-keyed, lambda per group's value list", () => {
-    const k = ["a", "b", "a", "b"], v = [1, 2, 3, 4];
+    // Keys of the results' kind: a matrix holds one kind ([[value-semantics#The kinds]]).
+    const k = [10, 20, 10, 20], v = [1, 2, 3, 4];
     const node = new GroupListsNode({ agg: "sum" });
     // The card answers a Key/Value Frame; the formula spills [key, value] rows.
     const cols = node.data({ keys: [k], values: [v] }).result!.columns;
@@ -115,6 +116,11 @@ describe("each host computes what its node computes ([[C17]] shareImpl)", () => 
     expect(fx.map((r) => r[0])).toEqual(cols[0].values); // Key
     expect(fx.map((r) => r[1])).toEqual(cols[1].values); // aggregated Value
     expect(cols.map((c) => c.name)).toEqual(["Key", "Value"]);
+    // A text list keys by its text, "5" never 5; counts beside text keys would mix kinds in one matrix.
+    const t = ["apple", "5", "5", "banana", "cat"];
+    expect(ev('GROUPBY(t, t, LAMBDA(g, TEXTJOIN("+", TRUE, g)))', { t }))
+      .toEqual([["apple", "apple"], ["5", "5+5"], ["banana", "banana"], ["cat", "cat"]]);
+    expect(ev("GROUPBY(t, t, LAMBDA(g, ROWS(g)))", { t })).toMatchObject({ code: "#TYPE!" });
     // A wired blank keys list → null frame (propagate).
     expect(new GroupListsNode().data({ keys: [null as unknown as unknown[]], values: [v] }).result).toBeNull();
   });

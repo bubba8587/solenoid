@@ -28,11 +28,12 @@ describe("VSTACK stacks; Concat appends (the Excel row semantics)", () => {
       .toEqual([[1, 2], [3, 4], [5, 6]]);
   });
 
-  it("Concat Lists keeps the end-to-end join, N-ary and element-agnostic", () => {
+  it("Concat Lists keeps the end-to-end join, N-ary, for lists of one kind", () => {
     expect(new ConcatListsNode().data({ l0: [[1, 2]], l1: [[3]] }).result).toEqual([1, 2, 3]);
     const n = new ConcatListsNode();
     n.addValueInput(); // l2
-    expect(n.data({ l0: [["a"]], l1: [[1, 2]], l2: [[true]] }).result).toEqual(["a", 1, 2, true]);
+    expect(n.data({ l0: [["a"]], l1: [["b", "c"]], l2: [["d"]] }).result).toEqual(["a", "b", "c", "d"]);
+    expect(n.data({ l0: [["a"]], l1: [[1, 2]], l2: [[true]] }).result).toMatchObject({ code: "#TYPE!" });
   });
 
   it("stackers round-trip their rows through valueKeys (persistence contract)", () => {

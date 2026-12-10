@@ -202,9 +202,8 @@ describe("a step that would mix dates with another kind refuses with #TYPE!", ()
     expect(((await run(bad, [[nums(), "d"]], (c) => c.cachedResult)) as unknown[]).every((v) => isSolError(v) && (v as { code: string }).code === "#VALUE!")).toBe(true);
   });
 
-  it("a mixed answer is typed as mixed, not as its first cell", async () => {
+  it("an answer that would mix kinds refuses with #TYPE!, never a mixed list ([[value-semantics#The kinds]])", async () => {
     const n = new ExpressionNode({ expr: "IF(d > 1, d, \"n/a\")" });
-    expect(await run(n, [[nums(), "d"]], (c) => c.cachedResult)).toEqual(["n/a", 2]);
-    expect(nodeOutputElemFamily(n.id, "result")).toBeUndefined();
+    expect(await run(n, [[nums(), "d"]], (c) => c.cachedResult)).toMatchObject({ code: "#TYPE!" });
   });
 });

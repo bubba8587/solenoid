@@ -14,10 +14,10 @@ describe("list sorting orders every kind", () => {
     expect(ev("SORT(t)", { t: ["b", "a", "c"] })).toEqual(["b", "a", "c"]);
   });
 
-  it("mixed kinds sort numbers, then text, then FALSE and TRUE; blanks, errors and NaN go last", () => {
+  it("blanks, errors and NaN sort last; a list of several kinds is #TYPE!, never sorted", () => {
     const err = solError("#DIV/0!", "x");
-    expect(ev("SORT(t,,,TRUE)", { t: [true, "b", null, 2, err, "a", 1, false, NaN] }))
-      .toEqual([1, 2, "a", "b", false, true, null, err, NaN]);
+    expect(ev("SORT(t,,,TRUE)", { t: [null, 2, err, 1, NaN] })).toEqual([1, 2, null, err, NaN]);
+    expect(ev("SORT(t,,,TRUE)", { t: [true, "b", 2] })).toMatchObject({ code: "#TYPE!" });
   });
 
   it("SORTBY takes text keys and a sort order", () => {
