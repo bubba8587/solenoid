@@ -159,7 +159,9 @@ describe("functionRecords UI adapter", () => {
       { formula: "SUM(1)", env: [], ours: "num:1", excel: "1", verdict: "same", truth: "excel", expect: "", cite: "" },
     ];
     const cube = buildRecordCube(rows);
-    expect(cube.columns.map((col) => col.name)).toEqual(["formula", "env", "ours", "excel", "verdict", "truth", "expect", "cite"]);
+    expect(cube.columns.map((col) => col.name)).toEqual(["formula", "env", "ours", "excel", "verdict", "cite"]);
+    const ruled = buildRecordCube([{ ...rows[0], truth: "rule", expect: "num:3" }]);
+    expect(ruled.columns.map((col) => col.name)).toEqual(["formula", "env", "ours", "excel", "verdict", "truth", "expect", "cite"]);
     expect(cube.columns[0].cells[0]).toBe("SUM(a, b)");
     expect(cube.columns[1].cells[0]).toEqual(["a=num:1", "b=num:2"]);
     expect(cube.columns[1].cells[1]).toBeNull();
@@ -184,6 +186,9 @@ describe("functionRecords UI adapter", () => {
     ]);
     expect(groups.map((g) => [g.group, g.axis])).toEqual([["Examples", "examples"]]);
     expect(rowsOf(groups)[0]).not.toHaveProperty("group");
+    // An empty expect isn't written, and reads back as "".
+    expect(rowsOf(groups)[0]).not.toHaveProperty("expect");
+    expect(groups[0].cases[0].expect).toBe("");
     const two = groupsOf([
       { group: "Examples", formula: "A", env: [], excel: "", ours: "", expect: "", truth: "", verdict: "", cite: "" },
       { group: "2. digits", formula: "B", env: [], excel: "", ours: "", expect: "", truth: "", verdict: "", cite: "" },

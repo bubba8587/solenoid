@@ -1,13 +1,13 @@
 [
-{"formula":"VDB(1000, 0, 5, 4, 5, 2)","env":[],"excel":"108","ours":"num:108","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(1000, 0, 5, 4, 5, 2, TRUE)","env":[],"excel":"51.84","ours":"num:51.84","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(1000, 0, 5, 0, 1, 2, TRUE)","env":[],"excel":"400","ours":"num:400","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000, 1000, 10, 0, 1)","env":[],"excel":"2000","ours":"num:2000","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000, 1000, 10, 5, 2)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs 0 ≤ start ≤ end ≤ life\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000,1000,5,3,5,1.5,TRUE())","env":[],"excel":"1749.2999999999995","ours":"num:1749.3","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000,1000,5,3,5,1.5,FALSE())","env":[],"excel":"2430","ours":"num:2430","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000, 1000, 0, 0, 1)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs a cost and salvage of 0 or more, and a life and factor above 0\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(10000, 1000, 10, 0, 11)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs 0 ≤ start ≤ end ≤ life\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"VDB(1, 0, 1e300, 0, 1e300)","env":[],"excel":"","ours":"err:#DOMAIN! \"VDB needs an end period of at most 1,000,000\"","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"VDB(1000, 0, 2e6, 0, 1e6)","env":[],"excel":"632.12074276831754","ours":"num:632.1207427683762","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
+{"formula":"VDB(1000, 0, 5, 4, 5, 2)","env":[],"excel":"108","ours":"num:108","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(1000, 0, 5, 4, 5, 2, TRUE)","env":[],"excel":"51.84","ours":"num:51.84","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(1000, 0, 5, 0, 1, 2, TRUE)","env":[],"excel":"400","ours":"num:400","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000, 1000, 10, 0, 1)","env":[],"excel":"2000","ours":"num:2000","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000, 1000, 10, 5, 2)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs 0 ≤ start ≤ end ≤ life\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000,1000,5,3,5,1.5,TRUE())","env":[],"excel":"1749.2999999999995","ours":"num:1749.3","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000,1000,5,3,5,1.5,FALSE())","env":[],"excel":"2430","ours":"num:2430","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000, 1000, 0, 0, 1)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs a cost and salvage of 0 or more, and a life and factor above 0\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(10000, 1000, 10, 0, 11)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs 0 ≤ start ≤ end ≤ life\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"VDB(1, 0, 1e300, 0, 1e300)","env":[],"excel":"","ours":"err:#DOMAIN! \"VDB needs an end period of at most 1,000,000\"","truth":"","verdict":"gap","cite":""},
+{"formula":"VDB(1000, 0, 2e6, 0, 1e6)","env":[],"excel":"632.12074276831754","ours":"num:632.1207427683762","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
 ]

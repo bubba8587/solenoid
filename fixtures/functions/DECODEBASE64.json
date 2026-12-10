@@ -1,4 +1,4 @@
 [
-{"formula":"DECODEBASE64(\"YWJj\")","env":[],"excel":"","ours":"text:\"abc\"","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"DECODEBASE64(\"not base64!\")","env":[],"excel":"","ours":"text:\"not base64!\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"DECODEBASE64(\"YWJj\")","env":[],"excel":"","ours":"text:\"abc\"","truth":"","verdict":"gap","cite":""},
+{"formula":"DECODEBASE64(\"not base64!\")","env":[],"excel":"","ours":"text:\"not base64!\"","truth":"","verdict":"gap","cite":""}
 ]

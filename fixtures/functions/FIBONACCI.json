@@ -1,3 +1,3 @@
 [
-{"formula":"FIBONACCI(8)","env":[],"excel":"","ours":"list:num:[1, 1, 2, 3, 5, 8, 13, 21]","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"FIBONACCI(8)","env":[],"excel":"","ours":"list:num:[1, 1, 2, 3, 5, 8, 13, 21]","truth":"","verdict":"gap","cite":""}
 ]

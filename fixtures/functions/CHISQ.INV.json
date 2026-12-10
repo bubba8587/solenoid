@@ -1,4 +1,4 @@
 [
-{"formula":"CHISQ.INV(0.93, 4)","env":[],"excel":"8.6664282344729049","ours":"num:8.666428234472903","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"CHISQ.INV(c_E2,c_B2)","env":["c_B2=num:4","c_E2=num:0.9847456053442304"],"excel":"12.299999999999997","ours":"num:12.299999999999994","expect":"","truth":"excel","verdict":"same","cite":""}
+{"formula":"CHISQ.INV(0.93, 4)","env":[],"excel":"8.6664282344729049","ours":"num:8.666428234472903","truth":"excel","verdict":"same","cite":""},
+{"formula":"CHISQ.INV(c_E2,c_B2)","env":["c_B2=num:4","c_E2=num:0.9847456053442304"],"excel":"12.299999999999997","ours":"num:12.299999999999994","truth":"excel","verdict":"same","cite":""}
 ]

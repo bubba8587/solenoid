@@ -1,3 +1,3 @@
 [
-{"formula":"SLUGIFY(\"Hello World\", \"_\")","env":[],"excel":"","ours":"text:\"hello_world\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"SLUGIFY(\"Hello World\", \"_\")","env":[],"excel":"","ours":"text:\"hello_world\"","truth":"","verdict":"gap","cite":""}
 ]

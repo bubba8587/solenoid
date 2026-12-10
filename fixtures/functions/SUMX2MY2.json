@@ -1,5 +1,5 @@
 [
-{"formula":"SUMX2MY2(r_A1_A5,r_B1_B5)","env":["r_A1_A5=table:num:[[1], [3], [3], [4], [5]]","r_B1_B5=table:num:[[4.4], [5], [6], [2], [3]]"],"excel":"-33.36","ours":"num:-33.36","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"SUMX2MY2(r_A1_A3,k1)","env":["k1=list:num:[1, 2, 3]","r_A1_A3=table:num:[[1], [3], [3]]"],"excel":"5","ours":"num:5","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"SUMX2MY2(r_A3_A7,r_B3_B7)","env":["r_A3_A7=table:num:[[3], [4], [5], [blank], [blank]]","r_B3_B7=table:num:[[6], [2], [3], [blank], [blank]]"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""}
+{"formula":"SUMX2MY2(r_A1_A5,r_B1_B5)","env":["r_A1_A5=table:num:[[1], [3], [3], [4], [5]]","r_B1_B5=table:num:[[4.4], [5], [6], [2], [3]]"],"excel":"-33.36","ours":"num:-33.36","truth":"excel","verdict":"same","cite":""},
+{"formula":"SUMX2MY2(r_A1_A3,k1)","env":["k1=list:num:[1, 2, 3]","r_A1_A3=table:num:[[1], [3], [3]]"],"excel":"5","ours":"num:5","truth":"excel","verdict":"same","cite":""},
+{"formula":"SUMX2MY2(r_A3_A7,r_B3_B7)","env":["r_A3_A7=table:num:[[3], [4], [5], [blank], [blank]]","r_B3_B7=table:num:[[6], [2], [3], [blank], [blank]]"],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""}
 ]

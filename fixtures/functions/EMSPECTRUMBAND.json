@@ -1,5 +1,5 @@
 [
-{"formula":"EMSPECTRUMBAND(5e14)","env":[],"excel":"","ours":"text:\"Visible (orange)\"","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"EMSPECTRUMBAND(, 0.05)","env":[],"excel":"","ours":"text:\"Microwave\"","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"EMSPECTRUMBAND(, -1)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs a positive frequency or wavelength\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"EMSPECTRUMBAND(5e14)","env":[],"excel":"","ours":"text:\"Visible (orange)\"","truth":"","verdict":"gap","cite":""},
+{"formula":"EMSPECTRUMBAND(, 0.05)","env":[],"excel":"","ours":"text:\"Microwave\"","truth":"","verdict":"gap","cite":""},
+{"formula":"EMSPECTRUMBAND(, -1)","env":[],"excel":"","ours":"err:#DOMAIN! \"Needs a positive frequency or wavelength\"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,3 +1,3 @@
 [
-{"formula":"FALSE()","env":[],"excel":"FALSE","ours":"bool:FALSE","expect":"","truth":"excel","verdict":"same","cite":""}
+{"formula":"FALSE()","env":[],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""}
 ]

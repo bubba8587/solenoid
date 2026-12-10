@@ -1,5 +1,5 @@
 [
-{"formula":"F.TEST(r_A1_A5,r_B1_B5)","env":["r_A1_A5=table:num:[[1], [2], [3.3], [4.5], [-1]]","r_B1_B5=table:num:[[5], [6], [7], [2.4], [-2]]"],"excel":"0.32666645556680951","ours":"num:0.32666645556680957","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"F.TEST(k1,r_B1_B4)","env":["k1=list:num:[1, 2, 3, 4]","r_B1_B4=table:num:[[5], [6], [7], [2.4]]"],"excel":"0.5023992107800741","ours":"num:0.5023992107800747","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
-{"formula":"F.TEST(r_A1_A3,k1)","env":["k1=table:num:[[2], [3], [7]]","r_A1_A3=table:num:[[1], [2], [3.3]]"],"excel":"0.3193277310924369","ours":"num:0.31932773109243695","expect":"","truth":"excel","verdict":"same","cite":""}
+{"formula":"F.TEST(r_A1_A5,r_B1_B5)","env":["r_A1_A5=table:num:[[1], [2], [3.3], [4.5], [-1]]","r_B1_B5=table:num:[[5], [6], [7], [2.4], [-2]]"],"excel":"0.32666645556680951","ours":"num:0.32666645556680957","truth":"excel","verdict":"same","cite":""},
+{"formula":"F.TEST(k1,r_B1_B4)","env":["k1=list:num:[1, 2, 3, 4]","r_B1_B4=table:num:[[5], [6], [7], [2.4]]"],"excel":"0.5023992107800741","ours":"num:0.5023992107800747","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+{"formula":"F.TEST(r_A1_A3,k1)","env":["k1=table:num:[[2], [3], [7]]","r_A1_A3=table:num:[[1], [2], [3.3]]"],"excel":"0.3193277310924369","ours":"num:0.31932773109243695","truth":"excel","verdict":"same","cite":""}
 ]

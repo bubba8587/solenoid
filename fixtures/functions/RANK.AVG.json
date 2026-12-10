@@ -1,12 +1,12 @@
 [
-{"formula":"RANK.AVG(c_B1,r_A2_A9,0)","env":["c_B1=num:70","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"3.5","ours":"num:3.5","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B1,r_A2_A9,1)","env":["c_B1=num:70","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"5.5","ours":"num:5.5","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B2,r_A2_A9,0)","env":["c_B2=num:70.5","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B2,r_A2_A9,1)","env":["c_B2=num:70.5","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B3,r_A2_A9,0)","env":["c_B3=num:65","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"6.5","ours":"num:6.5","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B3,r_A2_A9,1)","env":["c_B3=num:65","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"2.5","ours":"num:2.5","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B4,r_A2_A9,0)","env":["c_B4=num:-3","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B4,r_A2_A9,1)","env":["c_B4=num:-3","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B5,r_A2_A9,0)","env":["c_B5=num:37","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"8","ours":"num:8","expect":"","truth":"excel","verdict":"same","cite":""},
-{"formula":"RANK.AVG(c_B5,r_A2_A9,1)","env":["c_B5=num:37","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""}
+{"formula":"RANK.AVG(c_B1,r_A2_A9,0)","env":["c_B1=num:70","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"3.5","ours":"num:3.5","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B1,r_A2_A9,1)","env":["c_B1=num:70","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"5.5","ours":"num:5.5","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B2,r_A2_A9,0)","env":["c_B2=num:70.5","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B2,r_A2_A9,1)","env":["c_B2=num:70.5","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B3,r_A2_A9,0)","env":["c_B3=num:65","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"6.5","ours":"num:6.5","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B3,r_A2_A9,1)","env":["c_B3=num:65","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"2.5","ours":"num:2.5","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B4,r_A2_A9,0)","env":["c_B4=num:-3","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B4,r_A2_A9,1)","env":["c_B4=num:-3","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"#N/A","ours":"err:#N/A \"Value not found in the list\"","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B5,r_A2_A9,0)","env":["c_B5=num:37","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"8","ours":"num:8","truth":"excel","verdict":"same","cite":""},
+{"formula":"RANK.AVG(c_B5,r_A2_A9,1)","env":["c_B5=num:37","r_A2_A9=table:num:[[65], [70], [66], [65], [72], [37], [89], [70]]"],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""}
 ]

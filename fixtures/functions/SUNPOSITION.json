@@ -1,5 +1,5 @@
 [
-{"formula":"SUNPOSITION(46000.5, 40, -74)","env":[],"excel":"","ours":"num:-1.8900752612461815","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"SUNPOSITION(46000.5, 40, -74, \"azimuth\")","env":[],"excel":"","ours":"num:118.67494678176081","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"SUNPOSITION(46000.5, 91, 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Latitude runs −90 to 90\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"SUNPOSITION(46000.5, 40, -74)","env":[],"excel":"","ours":"num:-1.8900752612461815","truth":"","verdict":"gap","cite":""},
+{"formula":"SUNPOSITION(46000.5, 40, -74, \"azimuth\")","env":[],"excel":"","ours":"num:118.67494678176081","truth":"","verdict":"gap","cite":""},
+{"formula":"SUNPOSITION(46000.5, 91, 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Latitude runs −90 to 90\"","truth":"","verdict":"gap","cite":""}
 ]

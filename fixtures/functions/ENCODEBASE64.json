@@ -1,4 +1,4 @@
 [
-{"formula":"ENCODEBASE64(NA())","env":[],"excel":"","ours":"err:#N/A \"The formula produced an error\"","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"ENCODEBASE64(\"abc\")","env":[],"excel":"","ours":"text:\"YWJj\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"ENCODEBASE64(NA())","env":[],"excel":"","ours":"err:#N/A \"The formula produced an error\"","truth":"","verdict":"gap","cite":""},
+{"formula":"ENCODEBASE64(\"abc\")","env":[],"excel":"","ours":"text:\"YWJj\"","truth":"","verdict":"gap","cite":""}
 ]

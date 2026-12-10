@@ -1,4 +1,4 @@
 [
-{"formula":"PHYSICSCONSTANT(\"c\")","env":[],"excel":"","ours":"num:299792458","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"PHYSICSCONSTANT(\"speed\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown constant \"\"speed\"\". Try c, G, h, e, kb or na (case matters)\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"PHYSICSCONSTANT(\"c\")","env":[],"excel":"","ours":"num:299792458","truth":"","verdict":"gap","cite":""},
+{"formula":"PHYSICSCONSTANT(\"speed\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown constant \"\"speed\"\". Try c, G, h, e, kb or na (case matters)\"","truth":"","verdict":"gap","cite":""}
 ]

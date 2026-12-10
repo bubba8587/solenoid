@@ -1,5 +1,5 @@
 [
-{"formula":"MOLARMASS(\"H2O\")","env":[],"excel":"","ours":"num:18.015","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"MOLARMASS(\"CuSO4·5H2O\")","env":[],"excel":"","ours":"num:249.67700000000002","expect":"","truth":"","verdict":"gap","cite":""},
-{"formula":"MOLARMASS(\"Xx2\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown element \"\"Xx\"\"\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"MOLARMASS(\"H2O\")","env":[],"excel":"","ours":"num:18.015","truth":"","verdict":"gap","cite":""},
+{"formula":"MOLARMASS(\"CuSO4·5H2O\")","env":[],"excel":"","ours":"num:249.67700000000002","truth":"","verdict":"gap","cite":""},
+{"formula":"MOLARMASS(\"Xx2\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown element \"\"Xx\"\"\"","truth":"","verdict":"gap","cite":""}
 ]

@@ -1,4 +1,4 @@
 [
-{"formula":"TODAY()","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""},
-{"formula":"TODAY() + 7","env":[],"excel":"","ours":"","expect":"","truth":"","verdict":"","cite":""}
+{"formula":"TODAY()","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""},
+{"formula":"TODAY() + 7","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""}
 ]

@@ -82,9 +82,12 @@ export function functionRecordTooltip(name: string): string {
 }
 
 /** Build the display Cube for a function record: a row per case, a `group` column only where the record has more
- *  than one group, and non-empty `env` arrays as compressed Cube list cells (`[N× List]` chips). */
+ *  than one group, `truth` and `expect` only where a rule settles a case, and non-empty `env` arrays as compressed
+ *  Cube list cells (`[N× List]` chips). */
 export function buildRecordCube(rows: readonly RawRecordRow[]): CubeValue {
   const grouped = rows.some((r) => r.group);
+  // A case settled by a written rule carries its truth and expected answer; where none is, Excel's answer is the truth.
+  const ruled = rows.some((r) => r.expect || (r.truth && r.truth !== "excel"));
   return cubeFromColumns([
     ...(grouped ? [{ name: "group", type: "string" as const, cells: rows.map((r) => r.group ?? "") }] : []),
     { name: "formula", type: "string", cells: rows.map((r) => r.formula ?? "") },
@@ -92,8 +95,12 @@ export function buildRecordCube(rows: readonly RawRecordRow[]): CubeValue {
     { name: "ours", type: "string", cells: rows.map((r) => r.ours ?? "") },
     { name: "excel", type: "string", cells: rows.map((r) => r.excel ?? "") },
     { name: "verdict", type: "string", cells: rows.map((r) => r.verdict ?? "") },
-    { name: "truth", type: "string", cells: rows.map((r) => r.truth ?? "") },
-    { name: "expect", type: "string", cells: rows.map((r) => r.expect ?? "") },
+    ...(ruled
+      ? [
+          { name: "truth", type: "string" as const, cells: rows.map((r) => r.truth ?? "") },
+          { name: "expect", type: "string" as const, cells: rows.map((r) => r.expect ?? "") },
+        ]
+      : []),
     { name: "cite", type: "string", cells: rows.map((r) => r.cite ?? "") },
   ]);
 }

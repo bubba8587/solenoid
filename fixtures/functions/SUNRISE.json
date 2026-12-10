@@ -1,3 +1,3 @@
 [
-{"formula":"SUNRISE(DATE(2024,1,1), \"51.5\", 0)","env":[],"excel":"","ours":"err:#VALUE! \"SUNRISE needs a number\"","expect":"","truth":"","verdict":"gap","cite":""}
+{"formula":"SUNRISE(DATE(2024,1,1), \"51.5\", 0)","env":[],"excel":"","ours":"err:#VALUE! \"SUNRISE needs a number\"","truth":"","verdict":"gap","cite":""}
 ]
