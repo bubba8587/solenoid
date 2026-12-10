@@ -26,6 +26,8 @@ export type Excel =
   | { k: "text"; v: string }
   | { k: "bool"; v: boolean }
   | { k: "err"; code: string }
+  /** A blank cell inside an array: ARRAYTOTEXT leaves its place empty, as in `{1,;2,3}`. */
+  | { k: "blank" }
   | { k: "array"; rows: Excel[][] };
 
 const ERROR_CODE = /^#[A-Z0-9/]+[!?A]$/;
@@ -295,6 +297,7 @@ function excelScalar(v: Excel): string {
     case "text": return quote(v.v);
     case "bool": return v.v ? "TRUE" : "FALSE";
     case "err": return v.code;
+    case "blank": return "";
     case "array": throw new Error("an array inside an array");
   }
 }
@@ -305,10 +308,11 @@ export function printExcel(v: Excel): string {
 
 export function parseExcel(s: string): Excel {
   const r = new Reader(s);
-  const scalar = (): Excel => {
+  const scalar = (inArray: boolean): Excel => {
     if (r.peek('"')) return { k: "text", v: r.quoted() };
     const m = /^[^,;}]*/.exec(s.slice(r.at))![0];
     r.at += m.length;
+    if (m === "" && inArray) return { k: "blank" };
     if (m === "TRUE" || m === "FALSE") return { k: "bool", v: m === "TRUE" };
     if (ERROR_CODE.test(m) || m === "#N/A") return { k: "err", code: m };
     if (/^-?(\d+\.?\d*|\.\d+)(E[+-]?\d+)?$/i.test(m)) return { k: "num", raw: m };
@@ -319,14 +323,14 @@ export function parseExcel(s: string): Excel {
     r.eat("{");
     const rows: Excel[][] = [[]];
     for (;;) {
-      rows[rows.length - 1].push(scalar());
+      rows[rows.length - 1].push(scalar(true));
       if (r.peek(",")) r.eat(",");
       else if (r.peek(";")) { r.eat(";"); rows.push([]); }
       else break;
     }
     r.eat("}");
     out = { k: "array", rows };
-  } else out = scalar();
+  } else out = scalar(false);
   if (!r.done()) throw new Error(`trailing text in ${s}`);
   return out;
 }

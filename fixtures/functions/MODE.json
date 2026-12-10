@@ -1,5 +1,5 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MODE(5)","env":[],"excel":"","ours":"err:#N/A \"No value repeats, so there is no mode\"","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"MODE(5)","env":[],"excel":"#N/A","ours":"err:#N/A \"No value repeats, so there is no mode\"","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

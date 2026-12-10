@@ -1,12 +1,12 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"PHI(0)","env":[],"excel":"","ours":"num:0.3989422804014327","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A2)","env":["c_A2=num:1"],"excel":"","ours":"num:0.24197072451914337","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A3)","env":["c_A3=num:2"],"excel":"","ours":"num:0.05399096651318806","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A4)","env":["c_A4=num:-3"],"excel":"","ours":"num:0.0044318484119380075","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A5)","env":["c_A5=num:2.3"],"excel":"","ours":"num:0.02832703774160119","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A6)","env":["c_A6=num:4"],"excel":"","ours":"num:0.00013383022576488537","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A7)","env":["c_A7=num:0"],"excel":"","ours":"num:0.3989422804014327","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PHI(c_A8)","env":["c_A8=num:3.45"],"excel":"","ours":"num:0.0010382812956614103","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"PHI(0)","env":[],"excel":"0.3989422804014327","ours":"num:0.3989422804014327","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A2)","env":["c_A2=num:1"],"excel":"0.24197072451914337","ours":"num:0.24197072451914337","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A3)","env":["c_A3=num:2"],"excel":"5.3990966513188063E-2","ours":"num:0.05399096651318806","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A4)","env":["c_A4=num:-3"],"excel":"4.4318484119380075E-3","ours":"num:0.0044318484119380075","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A5)","env":["c_A5=num:2.3"],"excel":"2.8327037741601186E-2","ours":"num:0.02832703774160119","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A6)","env":["c_A6=num:4"],"excel":"1.3383022576488537E-4","ours":"num:0.00013383022576488537","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A7)","env":["c_A7=num:0"],"excel":"0.3989422804014327","ours":"num:0.3989422804014327","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PHI(c_A8)","env":["c_A8=num:3.45"],"excel":"1.0382812956614103E-3","ours":"num:0.0010382812956614103","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

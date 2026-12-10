@@ -1,12 +1,12 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"PI()","env":[],"excel":"","ours":"num:3.141592653589793","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI()/2","env":[],"excel":"","ours":"num:1.5707963267948966","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI() - 0.000000000001","env":[],"excel":"","ours":"num:3.141592653588793","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI()/2 - 0.000000000001","env":[],"excel":"","ours":"num:1.5707963267938965","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI()/2 + 0.000000000001","env":[],"excel":"","ours":"num:1.5707963267958966","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"2*PI()","env":[],"excel":"","ours":"num:6.283185307179586","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI()/4","env":[],"excel":"","ours":"num:0.7853981633974483","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"PI()/6","env":[],"excel":"","ours":"num:0.5235987755982988","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"PI()","env":[],"excel":"3.1415926535897931","ours":"num:3.141592653589793","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI()/2","env":[],"excel":"1.5707963267948966","ours":"num:1.5707963267948966","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI() - 0.000000000001","env":[],"excel":"3.141592653588793","ours":"num:3.141592653588793","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI()/2 - 0.000000000001","env":[],"excel":"1.5707963267938965","ours":"num:1.5707963267938965","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI()/2 + 0.000000000001","env":[],"excel":"1.5707963267958966","ours":"num:1.5707963267958966","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"2*PI()","env":[],"excel":"6.2831853071795862","ours":"num:6.283185307179586","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI()/4","env":[],"excel":"0.78539816339744828","ours":"num:0.7853981633974483","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"PI()/6","env":[],"excel":"0.52359877559829882","ours":"num:0.5235987755982988","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

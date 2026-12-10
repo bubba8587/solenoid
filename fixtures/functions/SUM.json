@@ -10,7 +10,7 @@
   {"formula":"SUM(0.1, 0.2, -0.3)","env":[],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SUM(TRUE, 1)","env":[],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SUM(1, 2, 3, 4, 5)","env":[],"excel":"15","ours":"num:15","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"SUM (1)","env":[],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"SUM (1)","env":[],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"SUM(1, \"5\")","env":[],"excel":"6","ours":"err:#VALUE! \"SUM needs numbers, not text; Cast it to a number first\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
   {"formula":"SUM(1E+15, 0.3, -1E+15)","env":[],"excel":"0","ours":"num:0.3","expect":"","truth":"excel","verdict":"unexplained","cite":""},
   {"formula":"SUM(1E+297, -1E+297, -0.089061)","env":[],"excel":"-8.9061000000000001E-2","ours":"num:-0.089061","expect":"","truth":"excel","verdict":"same","cite":""},

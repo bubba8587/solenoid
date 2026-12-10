@@ -56,7 +56,7 @@ function itemMatchesExcel(ours: Item, ex: Excel): boolean {
     case "text": return ex.k === "text" && ours.v === ex.v;
     case "bool": return ex.k === "bool" && ours.v === ex.v;
     case "err": return ex.k === "err" && sameErrorCode(ours.code, ex.code);
-    case "blank": return false; // A Solenoid blank never matches Excel's 0 automatically.
+    case "blank": return ex.k === "blank"; // A Solenoid blank never matches Excel's 0, only Excel's own blank.
     case "date": {
       if (ex.k !== "num") return false;
       const serial = excelSerial(ours.day, ours.time);

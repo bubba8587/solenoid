@@ -1,8 +1,8 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"LOGEST(r_A2_A6,r_B2_B6)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"","ours":"table:num:[[1.5022613087018737], [0.15653044951525139]]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"LOGEST(r_A2_A6)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]"],"excel":"","ours":"table:num:[[1.5034990254289031], [0.15806226100713142]]","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"LOGEST(r_A2_A6,r_B2_B6,FALSE)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"","ours":"err:#SYNTAX! \"LOGEST takes at most 2 arguments\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"LOGEST(r_A2_A6,r_B2_B6,,TRUE)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"","ours":"err:#SYNTAX! \"LOGEST takes at most 2 arguments\"","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"LOGEST(r_A2_A6,r_B2_B6)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"{1.50226130870187,0.156530449515251}","ours":"table:num:[[1.5022613087018737], [0.15653044951525139]]","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"LOGEST(r_A2_A6)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]"],"excel":"{1.5034990254289,0.158062261007131}","ours":"table:num:[[1.5034990254289031], [0.15806226100713142]]","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"LOGEST(r_A2_A6,r_B2_B6,FALSE)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"{0.908242923379621,1}","ours":"err:#SYNTAX! \"LOGEST takes at most 2 arguments\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"LOGEST(r_A2_A6,r_B2_B6,,TRUE)","env":["r_A2_A6=table:num:[[0.2], [0.41], [0.62], [0.8], [1.1]]","r_B2_B6=table:num:[[1.1], [1.9], [3.1], [4.05], [5]]"],"excel":"{1.50226130870187,0.156530449515251;0.0572819338512359,0.191415105266215;0.943901011636872,0.180488092740991;50.4769001640641,3;1.64433305773676,0.0977278548638415}","ours":"err:#SYNTAX! \"LOGEST takes at most 2 arguments\"","expect":"","truth":"excel","verdict":"unexplained","cite":""}
 ]}
 ]

@@ -1,11 +1,11 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"MODE.SNGL(5.6, 4, 4, 3, 2, 4)","env":[],"excel":"","ours":"num:4","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(1, 2, 2, 3, 3)","env":[],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(r_A2_A9)","env":["r_A2_A9=table:num:[[2], [4.5], [6.7], [23], [12], [21], [7.5], [2]]"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(r_A2_A8)","env":["r_A2_A8=table:num:[[2], [4.5], [6.7], [23], [12], [21], [7.5]]"],"excel":"","ours":"err:#N/A \"No value repeats, so there is no mode\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(k1)","env":["k1=list:num:[1, 2, 3, 2, 2, 3]"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(r_M2_M7)","env":["r_M2_M7=table:num:[[1], [1], [1], [2], [2], [2]]"],"excel":"","ours":"num:1","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"MODE.SNGL(r_Q2_Q9)","env":["r_Q2_Q9=table:num:[[2], [2], [2], [1], [1], [1], [3], [3]]"],"excel":"","ours":"num:2","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"MODE.SNGL(5.6, 4, 4, 3, 2, 4)","env":[],"excel":"4","ours":"num:4","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(1, 2, 2, 3, 3)","env":[],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(r_A2_A9)","env":["r_A2_A9=table:num:[[2], [4.5], [6.7], [23], [12], [21], [7.5], [2]]"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(r_A2_A8)","env":["r_A2_A8=table:num:[[2], [4.5], [6.7], [23], [12], [21], [7.5]]"],"excel":"#N/A","ours":"err:#N/A \"No value repeats, so there is no mode\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(k1)","env":["k1=list:num:[1, 2, 3, 2, 2, 3]"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(r_M2_M7)","env":["r_M2_M7=table:num:[[1], [1], [1], [2], [2], [2]]"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"MODE.SNGL(r_Q2_Q9)","env":["r_Q2_Q9=table:num:[[2], [2], [2], [1], [1], [1], [3], [3]]"],"excel":"2","ours":"num:2","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

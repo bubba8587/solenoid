@@ -4,7 +4,7 @@
   {"formula":"ENCODEURL(c_A2)","env":["c_A2=text:\"http://contoso.sharepoint.com/Finance/Profit and Loss Statement.xlsx\""],"excel":"\"http%3A%2F%2Fcontoso.sharepoint.com%2FFinance%2FProfit%20and%20Loss%20Statement.xlsx\"","ours":"text:\"http%3A%2F%2Fcontoso.sharepoint.com%2FFinance%2FProfit%20and%20Loss%20Statement.xlsx\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ENCODEURL(c_A3)","env":["c_A3=text:\"hello world\""],"excel":"\"hello%20world\"","ours":"text:\"hello%20world\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ENCODEURL(c_A4)","env":["c_A4=text:\"abcxyz\""],"excel":"\"abcxyz\"","ours":"text:\"abcxyz\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"ENCODEURL(c_A5)","env":["c_A5=text:\"ABCXYZ0123456789\""],"excel":"","ours":"text:\"ABCXYZ0123456789\"","expect":"","truth":"","verdict":"gap","cite":""},
+  {"formula":"ENCODEURL(c_A5)","env":["c_A5=text:\"ABCXYZ0123456789\""],"excel":"\"ABCXYZ0123456789\"","ours":"text:\"ABCXYZ0123456789\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ENCODEURL(c_A6)","env":["c_A6=text:\"!*'()\""],"excel":"\"%21%2A%27%28%29\"","ours":"text:\"!*'()\"","expect":"","truth":"excel","verdict":"unexplained","cite":""},
   {"formula":"ENCODEURL(c_A7)","env":["c_A7=text:\";:@&=+$,/?#[]\""],"excel":"\"%3B%3A%40%26%3D%2B%24%2C%2F%3F%23%5B%5D\"","ours":"text:\"%3B%3A%40%26%3D%2B%24%2C%2F%3F%23%5B%5D\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"ENCODEURL(c_A8)","env":["c_A8=text:\"%\""],"excel":"\"%25\"","ours":"text:\"%25\"","expect":"","truth":"excel","verdict":"same","cite":""},

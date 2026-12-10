@@ -183,12 +183,18 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
   const params = new Set<string>();
   for (const m of formula.matchAll(/\b(LAMBDA|LET)\s*\(/gi)) {
     let depth = 0, start = m.index! + m[0].length;
+    const own = new Set<string>(), let_ = m[1].toUpperCase() === "LET";
+    let slot = 0;
     for (let j = start; j < formula.length; j++) {
       const c = formula[j];
       if (c === '"') { j = formula.indexOf('"', j + 1); continue; }
       if (c === "(") depth++;
       else if (c === ")") { if (depth === 0) break; depth--; }
-      else if (c === "," && depth === 0) { const p = formula.slice(start, j).trim(); if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(p)) params.add(p); start = j + 1; }
+      else if (c === "," && depth === 0) { const p = formula.slice(start, j).trim(); if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(p)) {
+        if ((!let_ || slot % 2 === 0) && own.has(p.toUpperCase())) throw new Error(`names ${p} twice in one ${m[1].toUpperCase()}, a formula Excel refuses`);
+        if (!let_ || slot % 2 === 0) own.add(p.toUpperCase());
+        params.add(p);
+      } start = j + 1; slot++; }
     }
   }
   let out = "";

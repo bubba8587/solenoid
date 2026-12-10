@@ -1,18 +1,18 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"VALUETOTEXT(c_A2)","env":["c_A2=blank:"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A3)","env":["c_A3=text:\"123\""],"excel":"","ours":"text:\"123\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A4)","env":["c_A4=num:123"],"excel":"","ours":"text:\"123\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A5)","env":["c_A5=text:\"qwerty\""],"excel":"","ours":"text:\"qwerty\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A6)","env":["c_A6=bool:TRUE"],"excel":"","ours":"text:\"TRUE\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A7)","env":["c_A7=err:#DIV/0!"],"excel":"","ours":"err:#DIV/0!","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A8)","env":["c_A8=text:\"1e-5\""],"excel":"","ours":"text:\"1e-5\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A9)","env":["c_A9=text:\"12€\""],"excel":"","ours":"text:\"12€\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A10)","env":["c_A10=num:1.2345"],"excel":"","ours":"text:\"1.2345\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A11)","env":["c_A11=num:7.123456e-9"],"excel":"","ours":"text:\"0.000000007123456\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A12)","env":["c_A12=blank:"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A13)","env":["c_A13=num:4200"],"excel":"","ours":"text:\"4200\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A14)","env":["c_A14=blank:"],"excel":"","ours":"blank:","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VALUETOTEXT(c_A15)","env":["c_A15=text:\"2/3/2023\""],"excel":"","ours":"text:\"2/3/2023\"","expect":"","truth":"","verdict":"gap","cite":""}
+  {"formula":"VALUETOTEXT(c_A2)","env":["c_A2=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"VALUETOTEXT(c_A3)","env":["c_A3=text:\"123\""],"excel":"\"123\"","ours":"text:\"123\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A4)","env":["c_A4=num:123"],"excel":"\"123\"","ours":"text:\"123\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A5)","env":["c_A5=text:\"qwerty\""],"excel":"\"qwerty\"","ours":"text:\"qwerty\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A6)","env":["c_A6=bool:TRUE"],"excel":"\"TRUE\"","ours":"text:\"TRUE\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A7)","env":["c_A7=err:#DIV/0!"],"excel":"\"#DIV/0!\"","ours":"err:#DIV/0!","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"VALUETOTEXT(c_A8)","env":["c_A8=text:\"1e-5\""],"excel":"\"1e-5\"","ours":"text:\"1e-5\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A9)","env":["c_A9=text:\"12€\""],"excel":"\"12€\"","ours":"text:\"12€\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A10)","env":["c_A10=num:1.2345"],"excel":"\"1.2345\"","ours":"text:\"1.2345\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A11)","env":["c_A11=num:7.123456e-9"],"excel":"\"0.000000007123456\"","ours":"text:\"0.000000007123456\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A12)","env":["c_A12=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"VALUETOTEXT(c_A13)","env":["c_A13=num:4200"],"excel":"\"4200\"","ours":"text:\"4200\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"VALUETOTEXT(c_A14)","env":["c_A14=blank:"],"excel":"\"\"","ours":"blank:","expect":"","truth":"excel","verdict":"unexplained","cite":""},
+  {"formula":"VALUETOTEXT(c_A15)","env":["c_A15=text:\"2/3/2023\""],"excel":"\"2/3/2023\"","ours":"text:\"2/3/2023\"","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]
