@@ -1,6 +1,6 @@
 // The workbook a family's cases travel to Excel in (tree/specs/computation/function-records.md § Getting Excel's
 // answers). Every formula is a live dynamic-array formula Excel recalculates on opening; every bound value sits in
-// cells on the Values sheet behind its own defined name; a calibration sheet comes first.
+// cells on the Values sheet the formula reads directly; a calibration sheet comes first.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readZip, writeZip } from "./zip.ts";
@@ -166,8 +166,8 @@ function cellXml(ref: string, c: CellValue): string {
   }
 }
 
-const ANSWER = (f: string) => `_xlfn.LET(_xlpm.r,${f},IF(ISERROR(ROWS(_xlpm.r)),_xlpm.r,IF(ROWS(_xlpm.r)*COLUMNS(_xlpm.r)=1,_xlpm.r,_xlfn.ARRAYTOTEXT(_xlpm.r,1))))`;
-const SHAPE = (f: string) => `_xlfn.LET(_xlpm.r,${f},IFERROR(ROWS(_xlpm.r)&"x"&COLUMNS(_xlpm.r),"1x1"))`;
+/** A case's one formula: it runs the case once and spills its answer into B and its shape into C. */
+const ANSWER = (f: string) => `_xlfn.LET(_xlpm.r,${f},_xlfn.HSTACK(IF(ISERROR(ROWS(_xlpm.r)),_xlpm.r,IF(ROWS(_xlpm.r)*COLUMNS(_xlpm.r)=1,_xlpm.r,_xlfn.ARRAYTOTEXT(_xlpm.r,1))),IFERROR(ROWS(_xlpm.r)&"x"&COLUMNS(_xlpm.r),"1x1")))`;
 
 /** The calibration sheet's cases: a formula as Excel stores it and what Excel's documented rules make it answer. */
 export const CALIBRATION: ReadonlyArray<{ key: string; f: string; shape: string; answer: string }> = [
@@ -190,59 +190,65 @@ const CALIBRATION_VALUES: ReadonlyArray<[string, CellValue[][]]> = [
 
 export interface Built { xlsx: Buffer; written: number; left: Array<{ fn: string; formula: string; why: string }> }
 
-/** One family's workbook. `records` maps each function to its cases; `storage` is how Excel stores each name. */
+/** The workbook. `records` maps each function to its cases; `storage` is how Excel stores each name. */
 export function buildWorkbook(records: ReadonlyMap<string, RecordCase[]>, storage: ReadonlyMap<string, string>): Built {
-  const names = new Map<string, string>(); // binding text → defined name
+  // A case reads its values straight off the Values sheet: tens of thousands of defined names slowed Excel's opening.
+  // The calibration's three keep their names, which the calibration formulas spell.
+  const refs = new Map<string, string>(); // binding text → its cells on the Values sheet
   const valueRows: string[] = [];
   const defined: Array<[string, string]> = [];
   let vRow = 1;
-  const place = (name: string, rows: CellValue[][]) => {
+  const refAt = (top: number, rows: CellValue[][]) => {
+    const width = Math.max(...rows.map((r) => r.length));
+    return rows.length === 1 && width === 1 ? `Values!$A$${top}` : `Values!$A$${top}:$${colName(width)}$${top + rows.length - 1}`;
+  };
+  const place = (rows: CellValue[][]) => {
     const top = vRow;
     rows.forEach((r, i) => valueRows.push(`<row r="${top + i}">${r.map((c, j) => cellXml(`${colName(j + 1)}${top + i}`, c)).join("")}</row>`));
-    const width = Math.max(...rows.map((r) => r.length));
-    const last = `$${colName(width)}$${top + rows.length - 1}`;
-    defined.push([name, rows.length === 1 && width === 1 ? `Values!$A$${top}` : `Values!$A$${top}:${last}`]);
     vRow += rows.length + 1;
+    return refAt(top, rows);
   };
-  for (const [n, rows] of CALIBRATION_VALUES) place(n, rows);
-  const caseRow = (r: number, key: string, f: string) =>
-    `<row r="${r}"><c r="A${r}" t="inlineStr"><is><t${space(key)}>${escText(key)}</t></is></c>` +
-    `<c r="B${r}" cm="1"><f t="array" ref="B${r}">${esc(ANSWER(f))}</f></c>` +
-    `<c r="C${r}" cm="1"><f t="array" ref="C${r}">${esc(SHAPE(f))}</f></c></row>`;
-  const header = '<row r="1"><c r="A1" t="inlineStr"><is><t>case</t></is></c><c r="B1" t="inlineStr"><is><t>answer</t></is></c><c r="C1" t="inlineStr"><is><t>shape</t></is></c></row>';
-  const sheets: Array<[string, string]> = [];
-  sheets.push(["Calibration", header + CALIBRATION.map((c, i) => caseRow(i + 2, c.key, c.f)).join("")]);
+  for (const [n, rows] of CALIBRATION_VALUES) defined.push([n, place(rows)]);
+  // A row: its labels, then the case's formula, which spills its answer and its shape into the two cells after them.
+  const text = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t${space(v)}>${escText(v)}</t></is></c>`;
+  const row = (r: number, labels: string[], f: string) => {
+    const at = colName(labels.length + 1);
+    return `<row r="${r}">${labels.map((l, i) => text(`${colName(i + 1)}${r}`, l)).join("")}` +
+      `<c r="${at}${r}" cm="1"><f t="array" ref="${at}${r}:${colName(labels.length + 2)}${r}">${esc(ANSWER(f))}</f></c></row>`;
+  };
+  const header = (labels: string[]) => `<row r="1">${[...labels, "answer", "shape"].map((l, i) => text(`${colName(i + 1)}1`, l)).join("")}</row>`;
+  const calibration = header(["case"]) + CALIBRATION.map((c, i) => row(i + 2, [c.key], c.f)).join("");
+  // Every case on one sheet, a row each: hundreds of sheets, one per function, slowed Excel's opening.
+  const rows: string[] = [header(["function", "case"])];
   const left: Built["left"] = [];
   let written = 0;
   for (const [fn, cases] of records) {
-    const rows: string[] = [header];
     for (const c of cases) {
       // Check every binding and the formula first; only a case that will be written places its values.
       const rename = new Map<string, string>();
-      const fresh: Array<[string, string, CellValue[][]]> = [];
+      const fresh: Array<[string, CellValue[][]]> = [];
       let why: string | null = null;
+      let next = vRow;
       for (const e of c.env) {
         const name = e.slice(0, e.indexOf("="));
-        if (names.has(e)) { rename.set(name, names.get(e)!); continue; }
+        if (refs.has(e)) { rename.set(name, refs.get(e)!); continue; }
         const cells = cellsOf(parseOurs(e.slice(e.indexOf("=") + 1)));
         if (typeof cells === "string") { why = cells; break; }
-        const id = `_v${names.size + fresh.length + 1}`;
-        fresh.push([e, id, cells]);
-        rename.set(name, id);
+        fresh.push([e, cells]);
+        rename.set(name, refAt(next, cells));
+        next += cells.length + 1;
       }
       let f = "";
       const volatile = VOLATILE.exec(c.formula.replace(/"[^"]*"/g, '""'));
       if (!why && volatile) why = `calls ${volatile[1].toUpperCase()}, which answers differently on every recalculation`;
       if (!why) try { f = excelFormula(c.formula, rename, storage); } catch (err) { why = (err as Error).message; }
       if (why) { left.push({ fn, formula: c.formula, why }); continue; }
-      for (const [e, id, cells] of fresh) { names.set(e, id); place(id, cells); }
-      rows.push(caseRow(rows.length + 1, keyOf(c.formula, c.env), f));
+      for (const [e, cells] of fresh) refs.set(e, place(cells));
+      rows.push(row(rows.length + 1, [fn, keyOf(c.formula, c.env)], f));
       written++;
     }
-    if (rows.length === 1) continue;
-    sheets.push([fn, rows.join("")]);
   }
-  sheets.splice(1, 0, ["Values", valueRows.join("")]);
+  const sheets: Array<[string, string]> = [["Calibration", calibration], ["Values", valueRows.join("")], ["Cases", rows.join("")]];
   return { xlsx: pack(sheets, defined), written, left };
 }
 

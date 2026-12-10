@@ -1,14 +1,13 @@
 // Reads Excel's answers back: `node scripts/vite-run.mjs scripts/function-records/from-excel.ts`, after the author
-// opened fixtures/functions/excel/functions.to-excel.xlsx in Excel and saved it under the same name. The only code that writes an `excel` answer
+// opened each fixtures/functions/excel/functions.to-excel.*.xlsx in Excel and saved it under the same name. The only code that writes an `excel` answer
 // (tree/specs/computation/function-records.md § Getting Excel's answers); it changes nothing unless every check passes.
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readZip } from "./zip.ts";
 import { readBook, type Book, type Cell } from "./xlsx.ts";
 import { checkExcel, parseExcel, printExcel, quote } from "./forms.ts";
-import { familyOf } from "./families.ts";
 import { CALIBRATION } from "./workbook.ts";
-import { keyOf, readRecord, recordText, RECORDS } from "./records.ts";
+import { keyOf, readRecord, recordText, RECORDS, type Case } from "./records.ts";
 import { computeVerdict } from "./compare.ts";
 import { writeRecordIndex } from "./run-solenoid.ts";
 
@@ -60,8 +59,8 @@ export function savedWorkbooks(root: string): string[] {
     .map((f) => join(dir, f));
 }
 
-/** Files the author saved in Excel under the name they were handed (functions.to-excel.xlsx, or a browser's
- *  "functions.to-excel (1).xlsx"), moved to the next round, functions.xlsx then functions.2.xlsx and on, so nobody
+/** Files the author saved in Excel under the name they were handed (functions.to-excel.part1.xlsx, or a browser's
+ *  "functions.to-excel.part1 (1).xlsx"), moved to the next round, functions.xlsx then functions.2.xlsx and on, so nobody
  *  renames a file by hand. A file Excel never saved is left where it is. Returns the new paths. */
 export function adoptSaved(root: string): string[] {
   const dir = join(root, RECORDS, "excel");
@@ -90,33 +89,33 @@ function importWorkbook(root: string, path: string): { written: number; unchange
     const shape = cal.cells.get(`C${i + 2}`)?.v;
     if (got !== c.answer || shape !== c.shape) throw new Error(`${path}: calibration: ${c.key} reads ${got} (${shape}), expected ${c.answer} (${c.shape}); nothing imported`);
   });
-  const updates: Array<[string, NonNullable<ReturnType<typeof readRecord>>]> = [];
+  const cases = sheet(book, "Cases");
+  const records = new Map<string, { record: NonNullable<ReturnType<typeof readRecord>>; byKey: Map<string, Case> }>();
   let written = 0, unchanged = 0;
-  for (const fn of [...familyOf().keys()].sort()) {
-    const s = book.sheets.find((x) => x.name === fn);
-    if (!s) continue; // a later round leaves out a function Excel had answered already
-    const record = readRecord(root, fn);
-    if (!record) throw new Error(`${fn} has no record`);
-    const byKey = new Map(record.flatMap((g) => g.cases).map((c) => [keyOf(c.formula, c.env), c]));
-    for (let r = 2; s.cells.has(`A${r}`); r++) {
-      const key = s.cells.get(`A${r}`)!.v!;
-      const c = byKey.get(key);
-      if (!c) throw new Error(`${path}: ${fn} row ${r}: a case the record no longer has (${key})`);
-      const ans = excelAnswer(s.cells.get(`B${r}`), s.cells.get(`C${r}`));
-      checkExcel(ans);
-      if (c.excel === ans) {
-        c.verdict = computeVerdict(c);
-        unchanged++;
-        continue;
-      }
-      if (c.excel) throw new Error(`${path}: ${fn} row ${r}: Excel answered ${ans}, where an earlier round answered ${c.excel}`);
-      c.excel = ans;
-      if (!c.truth) c.truth = "excel";
-      c.verdict = computeVerdict(c);
-      written++;
+  for (let r = 2; cases.cells.has(`A${r}`); r++) {
+    const fn = cases.cells.get(`A${r}`)!.v!;
+    if (!records.has(fn)) {
+      const record = readRecord(root, fn);
+      if (!record) throw new Error(`${fn} has no record`);
+      records.set(fn, { record, byKey: new Map(record.flatMap((g) => g.cases).map((c) => [keyOf(c.formula, c.env), c])) });
     }
-    updates.push([fn, record]);
+    const key = cases.cells.get(`B${r}`)?.v ?? "";
+    const c = records.get(fn)!.byKey.get(key);
+    if (!c) throw new Error(`${path}: row ${r}: a ${fn} case the record no longer has (${key})`);
+    const ans = excelAnswer(cases.cells.get(`C${r}`), cases.cells.get(`D${r}`));
+    checkExcel(ans);
+    if (c.excel === ans) {
+      c.verdict = computeVerdict(c);
+      unchanged++;
+      continue;
+    }
+    if (c.excel) throw new Error(`${path}: row ${r}: ${fn}: Excel answered ${ans}, where an earlier round answered ${c.excel}`);
+    c.excel = ans;
+    if (!c.truth) c.truth = "excel";
+    c.verdict = computeVerdict(c);
+    written++;
   }
+  const updates = [...records].map(([fn, { record }]) => [fn, record] as const);
   for (const [fn, record] of updates) writeFileSync(join(root, RECORDS, `${fn}.json`), recordText(record));
   writeRecordIndex(root);
   return { written, unchanged };
