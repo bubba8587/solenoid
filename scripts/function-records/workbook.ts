@@ -110,6 +110,9 @@ export function cellsOf(v: Ours): CellValue[][] | string {
 
 // ─── Formulas as Excel stores them ───────────────────────────────────────────────
 
+/** The largest number Excel reads in a formula: one past it, such as `1e400`, makes the whole formula unreadable. */
+const EXCEL_MAX = 9.99999999999999e307;
+
 /** A name Excel refuses for a LET or LAMBDA parameter because it reads as a cell (`A1`, `xy12`) or an R1C1
  *  reference (`r`, `c`, `R2C3`); the Excel copy adds an underscore, which changes nothing the formula means. */
 const CELL_LIKE = /^([rc]|r\d*c\d*|r\d+|c\d+|[a-z]{1,3}\d{1,7})$/i;
@@ -130,6 +133,7 @@ export function excelFormula(formula: string, rename: ReadonlyMap<string, string
   let out = "";
   for (const m of formula.matchAll(/"[^"]*"|[A-Za-z_λ][A-Za-z0-9_λ]*(?:\.[A-Za-z0-9_λ]+)*|[0-9.]+[eE][+-]?\d+|[\s\S]/g)) {
     const tok = m[0];
+    if (/^[0-9.]+[eE]/.test(tok) && Number(tok) > EXCEL_MAX) throw new Error(`writes ${tok}, past the largest number Excel reads`);
     if (!/^[A-Za-z_λ]/.test(tok)) { out += tok; continue; }
     const after = formula.slice(m.index! + tok.length).trimStart();
     if (after.startsWith("(")) {
