@@ -27,5 +27,5 @@
 {"group":"1. text","formula":"CLEAN(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"TRUE\",\"FALSE\"}","ours":"list:text:[\"TRUE\", \"FALSE\"]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text","formula":"CLEAN(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"1\",\"2\";\"3\",\"4\"}","ours":"table:text:[[\"1\", \"2\"], [\"3\", \"4\"]]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text","formula":"CLEAN(COMPLEX(1, 2))","env":[],"excel":"\"1+2i\"","ours":"err:#TYPE! \"CLEAN doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"1. text","formula":"CLEAN(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"CLEAN doesn't carry units.\"","truth":"","verdict":"gap","cite":""}
+{"group":"1. text","formula":"CLEAN(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"CLEAN doesn't carry units.\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

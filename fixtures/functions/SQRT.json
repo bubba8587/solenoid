@@ -1,6 +1,6 @@
 [
-{"formula":"SQRT()","env":[],"excel":"","ours":"num:0","truth":"","verdict":"gap","cite":""},
-{"formula":"SQRT(4, 5)","env":[],"excel":"","ours":"err:#SYNTAX! \"SQRT takes at most 1 argument\"","truth":"","verdict":"gap","cite":""},
+{"formula":"SQRT()","env":[],"excel":"","ours":"num:0","truth":"","verdict":"extends","cite":"Excel won't take this formula (it calls SQRT with 0 arguments); Solenoid answers it ([[D96]] emptySlotShowsItsValue)"},
+{"formula":"SQRT(4, 5)","env":[],"excel":"","ours":"err:#SYNTAX! \"SQRT takes at most 1 argument\"","truth":"","verdict":"same","cite":"Both refuse: Excel won't take this formula either, as it passes more arguments than the function has"},
 {"formula":"SQRT(1 / 0)","env":[],"excel":"#DIV/0!","ours":"err:#DIV/0! \"Division by zero\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"SQRT(\"4\")","env":[],"excel":"2","ours":"err:#VALUE! \"SQRT needs a number\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number; read as the number it spells, Solenoid gives Excel's answer"},
 {"formula":"SQRT(0)","env":[],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},

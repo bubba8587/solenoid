@@ -1,6 +1,6 @@
 [
-{"formula":"STANDARDATMOSPHERE(\"1000\")","env":[],"excel":"","ours":"err:#VALUE! \"STANDARDATMOSPHERE needs a number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"STANDARDATMOSPHERE(0)","env":[],"excel":"","ours":"num:101325","truth":"","verdict":"gap","cite":""},
-{"formula":"STANDARDATMOSPHERE(0, \"temp\")","env":[],"excel":"","ours":"num:288.15","truth":"","verdict":"gap","cite":""},
-{"formula":"STANDARDATMOSPHERE(100000)","env":[],"excel":"","ours":"err:#DOMAIN! \"The 1976 standard atmosphere is defined from −5 to 86 km\"","truth":"","verdict":"gap","cite":""}
+{"formula":"STANDARDATMOSPHERE(\"1000\")","env":[],"excel":"","ours":"err:#VALUE! \"STANDARDATMOSPHERE needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"STANDARDATMOSPHERE(0)","env":[],"excel":"","ours":"num:101325","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"STANDARDATMOSPHERE(0, \"temp\")","env":[],"excel":"","ours":"num:288.15","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"STANDARDATMOSPHERE(100000)","env":[],"excel":"","ours":"err:#DOMAIN! \"The 1976 standard atmosphere is defined from −5 to 86 km\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

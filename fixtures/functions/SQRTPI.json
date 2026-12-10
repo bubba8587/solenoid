@@ -1,7 +1,7 @@
 [
 {"formula":"SQRTPI(2)","env":[],"excel":"2.5066282746310002","ours":"num:2.5066282746310002","truth":"excel","verdict":"same","cite":""},
 {"formula":"SQRTPI(-1)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"Input is outside this function's domain\"","truth":"excel","verdict":"same","cite":""},
-{"formula":"SQRTPI(1) = sqrt(pi)","env":[],"excel":"","ours":"bool:TRUE","truth":"","verdict":"gap","cite":""},
+{"formula":"SQRTPI(1) = sqrt(pi)","env":[],"excel":"","ours":"bool:TRUE","truth":"","verdict":"extends","cite":"The formula uses Solenoid's constant pi, which Excel doesn't have, so only Solenoid answers here"},
 {"formula":"SQRTPI(c_A2)","env":["c_A2=num:-1"],"excel":"#NUM!","ours":"err:#DOMAIN! \"Input is outside this function's domain\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"SQRTPI(c_A3)","env":["c_A3=num:-100"],"excel":"#NUM!","ours":"err:#DOMAIN! \"Input is outside this function's domain\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"SQRTPI(c_A4)","env":["c_A4=num:25"],"excel":"8.8622692545275807","ours":"num:8.86226925452758","truth":"excel","verdict":"same","cite":""},

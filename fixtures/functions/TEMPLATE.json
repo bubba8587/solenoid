@@ -1,6 +1,6 @@
 [
-{"formula":"TEMPLATE(\"{0} owes {1:0.00}\", \"Ada\", 12.5)","env":[],"excel":"","ours":"text:\"Ada owes 12.50\"","truth":"","verdict":"gap","cite":""},
-{"formula":"TEMPLATE(\"{{x}} = {0}\", TRUE)","env":[],"excel":"","ours":"text:\"{x} = TRUE\"","truth":"","verdict":"gap","cite":""},
-{"formula":"TEMPLATE(\"{0} and {1}\", \"a\")","env":[],"excel":"","ours":"text:\"a and \"","truth":"","verdict":"gap","cite":""},
-{"formula":"TEMPLATE(\"Hi {name}\", \"Ada\")","env":[],"excel":"","ours":"err:#NAME? \"TEMPLATE placeholders are positional here: {0}, {1}… (got {name}); the Template node takes names\"","truth":"","verdict":"gap","cite":""}
+{"formula":"TEMPLATE(\"{0} owes {1:0.00}\", \"Ada\", 12.5)","env":[],"excel":"","ours":"text:\"Ada owes 12.50\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TEMPLATE(\"{{x}} = {0}\", TRUE)","env":[],"excel":"","ours":"text:\"{x} = TRUE\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TEMPLATE(\"{0} and {1}\", \"a\")","env":[],"excel":"","ours":"text:\"a and \"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TEMPLATE(\"Hi {name}\", \"Ada\")","env":[],"excel":"","ours":"err:#NAME? \"TEMPLATE placeholders are positional here: {0}, {1}… (got {name}); the Template node takes names\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

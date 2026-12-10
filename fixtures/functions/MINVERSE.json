@@ -3,5 +3,5 @@
 {"formula":"MINVERSE(c_H13)","env":["c_H13=num:-1"],"excel":"-1","ours":"table:num:[[-1]]","truth":"excel","verdict":"same","cite":""},
 {"formula":"MINVERSE(c_H14)","env":["c_H14=num:0"],"excel":"#NUM!","ours":"err:#DIV/0! \"Matrix is singular. It has no inverse\"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
 {"formula":"MINVERSE(r_I20_J20)","env":["r_I20_J20=list:num:[1, 2]"],"excel":"#VALUE!","ours":"err:#SHAPE! \"Matrix must be square\"","truth":"excel","verdict":"same","cite":"Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])"},
-{"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","truth":"","verdict":"gap","cite":""}
+{"formula":"MINVERSE(ANCHORARRAY(c_A21))","env":["c_A21=num:3"],"excel":"","ours":"err:#NAME? \"Unknown function ANCHORARRAY\"","truth":"","verdict":"deliberate","cite":"[[excel-divergences#Names]]: Solenoid has no cell references, so OFFSET, ROW() and their kin aren't offered; a formula reads named inputs"}
 ]

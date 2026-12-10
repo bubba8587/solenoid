@@ -81,7 +81,9 @@ export function ExcelCoverage() {
     // Excel's own answers, where its record has some, overrule the declared parity.
     for (const e of byName.values()) {
       const s = e.cards.length ? functionRecordSummary(e.name) : null;
-      if (!s?.excel) continue;
+      // Only cases Excel's engine actually ran speak for it: a record of untestable or beyond-Excel cases alone keeps
+      // the declared parity.
+      if (!s || !(s.same + s.deliberate + s.bug + s.unexplained)) continue;
       const unexplained = s.unexplained + s.bug;
       e.parity = unexplained ? "differs" : s.deliberate ? "deliberate" : "same";
       e.count = unexplained || undefined;

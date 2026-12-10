@@ -1,3 +1,3 @@
 [
-{"formula":"RANK(1, 5)","env":[],"excel":"","ours":"err:#VALUE! \"RANK's ref takes a list\"","truth":"","verdict":"gap","cite":""}
+{"formula":"RANK(1, 5)","env":[],"excel":"","ours":"err:#VALUE! \"RANK's ref takes a list\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

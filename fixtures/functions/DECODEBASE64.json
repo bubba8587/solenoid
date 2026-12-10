@@ -1,4 +1,4 @@
 [
-{"formula":"DECODEBASE64(\"YWJj\")","env":[],"excel":"","ours":"text:\"abc\"","truth":"","verdict":"gap","cite":""},
-{"formula":"DECODEBASE64(\"not base64!\")","env":[],"excel":"","ours":"text:\"not base64!\"","truth":"","verdict":"gap","cite":""}
+{"formula":"DECODEBASE64(\"YWJj\")","env":[],"excel":"","ours":"text:\"abc\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"DECODEBASE64(\"not base64!\")","env":[],"excel":"","ours":"text:\"not base64!\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

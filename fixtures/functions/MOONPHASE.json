@@ -1,4 +1,4 @@
 [
-{"formula":"MOONPHASE(46000)","env":[],"excel":"","ours":"num:0.6248391162075677","truth":"","verdict":"gap","cite":""},
-{"formula":"MOONPHASE(46000, \"age\")","env":[],"excel":"","ours":"num:18.45186703999757","truth":"","verdict":"gap","cite":""}
+{"formula":"MOONPHASE(46000)","env":[],"excel":"","ours":"num:0.6248391162075677","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"MOONPHASE(46000, \"age\")","env":[],"excel":"","ours":"num:18.45186703999757","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

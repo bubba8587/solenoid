@@ -56,7 +56,7 @@
 {"formula":"ROUNDUP(c_A46,c_B46)","env":["c_A46=num:0.006249999999999999","c_B46=num:4"],"excel":"6.3E-3","ours":"num:0.0063","truth":"excel","verdict":"same","cite":""},
 {"formula":"ROUNDUP(c_A47,c_B47)","env":["c_A47=num:7.123","c_B47=num:10000000"],"excel":"7.1230000000000002","ours":"num:7.123","truth":"excel","verdict":"same","cite":""},
 {"formula":"ROUNDUP(c_A48,c_B48)","env":["c_A48=num:7.123","c_B48=num:1e-7"],"excel":"8","ours":"num:8","truth":"excel","verdict":"same","cite":""},
-{"formula":"ROUNDUP(c_A49,c_B49)","env":["c_A49=num:7.123","c_B49=num:-10000000"],"excel":"#NUM!","ours":"num:0","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"ROUNDUP(c_A49,c_B49)","env":["c_A49=num:7.123","c_B49=num:-10000000"],"excel":"#NUM!","ours":"num:0","truth":"excel","verdict":"extends","cite":"Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])"},
 {"formula":"ROUNDUP(c_A50,c_B50)","env":["c_A50=num:7.123","c_B50=num:-1e-7"],"excel":"8","ours":"num:8","truth":"excel","verdict":"same","cite":""},
 {"formula":"ROUNDUP(c_A51,c_B51)","env":["c_A51=num:10000000","c_B51=num:3"],"excel":"10000000","ours":"num:10000000","truth":"excel","verdict":"same","cite":""},
 {"formula":"ROUNDUP(c_A52,c_B52)","env":["c_A52=num:1e-7","c_B52=num:3"],"excel":"1E-3","ours":"num:0.001","truth":"excel","verdict":"same","cite":""},

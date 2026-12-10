@@ -1,10 +1,10 @@
 [
-{"formula":"AWGWIRE(\"12\")","env":[],"excel":"","ours":"err:#VALUE! \"AWGWIRE needs a number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(12)","env":[],"excel":"","ours":"num:2.052525388493948","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(12, \"ampacity\")","env":[],"excel":"","ours":"num:25","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(12, \"sparkles\")","env":[],"excel":"","ours":"err:#VALUE! \"Unknown property \"\"sparkles\"\". Use diameter, area, resistance or ampacity\"","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(14, \"ampacity\")","env":[],"excel":"","ours":"num:20","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(16, \"ampacity\")","env":[],"excel":"","ours":"blank:","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(18, \"ampacity\")","env":[],"excel":"","ours":"blank:","truth":"","verdict":"gap","cite":""},
-{"formula":"AWGWIRE(50, \"ampacity\")","env":[],"excel":"","ours":"err:#DOMAIN! \"AWG runs 4/0 (enter -3) through 40\"","truth":"","verdict":"gap","cite":""}
+{"formula":"AWGWIRE(\"12\")","env":[],"excel":"","ours":"err:#VALUE! \"AWGWIRE needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(12)","env":[],"excel":"","ours":"num:2.052525388493948","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(12, \"ampacity\")","env":[],"excel":"","ours":"num:25","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(12, \"sparkles\")","env":[],"excel":"","ours":"err:#VALUE! \"Unknown property \"\"sparkles\"\". Use diameter, area, resistance or ampacity\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(14, \"ampacity\")","env":[],"excel":"","ours":"num:20","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(16, \"ampacity\")","env":[],"excel":"","ours":"blank:","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(18, \"ampacity\")","env":[],"excel":"","ours":"blank:","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"AWGWIRE(50, \"ampacity\")","env":[],"excel":"","ours":"err:#DOMAIN! \"AWG runs 4/0 (enter -3) through 40\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

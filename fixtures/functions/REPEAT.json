@@ -1,3 +1,3 @@
 [
-{"formula":"REPEAT(7, 4)","env":[],"excel":"","ours":"list:num:[7, 7, 7, 7]","truth":"","verdict":"gap","cite":""}
+{"formula":"REPEAT(7, 4)","env":[],"excel":"","ours":"list:num:[7, 7, 7, 7]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

@@ -13,7 +13,9 @@ export interface FunctionRecordSummary {
   same: number;
   deliberate: number;
   bug: number;
-  gap: number;
+  extends: number;
+  untestable: number;
+  pending: number;
   unexplained: number;
 }
 
@@ -65,19 +67,14 @@ export function functionRecordTooltip(name: string): string {
   const s = functionRecordSummary(name);
   if (!s) return "No parity cases recorded yet";
   const noun = s.cases === 1 ? "case" : "cases";
-  if (s.excel === 0) {
-    const extras: string[] = [];
-    if (s.same > 0) extras.push(`${s.same} rule pass`);
-    if (s.unexplained > 0) extras.push(`${s.unexplained} unexplained`);
-    const detail = extras.length ? `${extras.join(", ")}; awaiting Excel` : "Solenoid computed; awaiting Excel";
-    return `${s.cases} ${noun} (${detail})`;
-  }
   const parts: string[] = [];
   if (s.same > 0) parts.push(`${s.same} same`);
-  if (s.deliberate > 0) parts.push(`${s.deliberate} deliberate`);
+  if (s.extends > 0) parts.push(`${s.extends} beyond Excel`);
+  if (s.deliberate > 0) parts.push(`${s.deliberate} different on purpose`);
   if (s.bug > 0) parts.push(`${s.bug} bug`);
   if (s.unexplained > 0) parts.push(`${s.unexplained} unexplained`);
-  if (s.gap > 0) parts.push(`${s.gap} gap`);
+  if (s.untestable > 0) parts.push(`${s.untestable} Excel can't test`);
+  if (s.pending > 0) parts.push(`${s.pending} not yet asked of Excel`);
   return parts.length ? `${s.cases} ${noun}: ${parts.join(", ")}` : `${s.cases} ${noun}`;
 }
 

@@ -30,7 +30,7 @@
 {"formula":"INT(c_A27)","env":["c_A27=text:\"2024-01-10\""],"excel":"45301","ours":"err:#VALUE! \"INT needs a number, not text\"","truth":"excel","verdict":"deliberate","cite":"[[C10]] socketLattice: text is never read as a number or a logical, where Excel converts it"},
 {"formula":"INT(c_A28)","env":["c_A28=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"INT(c_A29)","env":["c_A29=date:1899-12-31T02:30:00.000"],"excel":"0","ours":"date:1899-12-31","truth":"excel","verdict":"same","cite":""},
-{"formula":"INT(c_A30)","env":["c_A30=date:1899-12-30T21:30:00.000"],"excel":"","ours":"date:1899-12-30","truth":"","verdict":"gap","cite":""},
+{"formula":"INT(c_A30)","env":["c_A30=date:1899-12-30T21:30:00.000"],"excel":"","ours":"date:1899-12-30","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: it reads the day 1899-12-30, before Excel's calendar starts"},
 {"formula":"INT(c_A31)","env":["c_A31=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"INT(c_A32)","env":["c_A32=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"INT(c_A33)","env":["c_A33=err:#DIV/0!"],"excel":"#DIV/0!","ours":"err:#DIV/0!","truth":"excel","verdict":"same","cite":""},

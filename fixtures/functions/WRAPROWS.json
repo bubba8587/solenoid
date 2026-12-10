@@ -1,5 +1,5 @@
 [
-{"formula":"WRAPROWS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"err:#OVERFLOW! \"WRAPROWS count 1000000000000 exceeds the 1000000 element limit\"","truth":"","verdict":"gap","cite":""},
+{"formula":"WRAPROWS(SEQUENCE(3), 1e12)","env":[],"excel":"","ours":"err:#OVERFLOW! \"WRAPROWS count 1000000000000 exceeds the 1000000 element limit\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case builds a huge array or text, which Excel may never finish"},
 {"formula":"WRAPROWS(SEQUENCE(4), 0.5)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"WRAPROWS needs a wrap count of 1 or more\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"WRAPROWS(SEQUENCE(4), 1.9)","env":[],"excel":"{1;2;3;4}","ours":"table:num:[[1], [2], [3], [4]]","truth":"excel","verdict":"same","cite":""}
 ]

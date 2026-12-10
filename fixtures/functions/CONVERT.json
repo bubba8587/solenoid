@@ -6,7 +6,7 @@
 {"formula":"CONVERT(1, \"m\", \"ft\")","env":[],"excel":"3.2808398950131235","ours":"num:3.280839895013123","truth":"excel","verdict":"same","cite":""},
 {"formula":"CONVERT(1, \"m\", \"kg\")","env":[],"excel":"#N/A","ours":"err:#N/A \"CONVERT: unknown or incompatible units\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"CONVERT(1, \"oz\", \"ml\")","env":[],"excel":"29.573529562499999","ours":"num:29.573529562500003","truth":"excel","verdict":"same","cite":""},
-{"formula":"CONVERT(36, \"kmh\", \"ms1\")","env":[],"excel":"#N/A","ours":"num:10","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"CONVERT(36, \"kmh\", \"ms1\")","env":[],"excel":"#N/A","ours":"num:10","truth":"excel","verdict":"extends","cite":"Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])"},
 {"formula":"CONVERT(1, \"toString\", \"m\")","env":[],"excel":"#N/A","ours":"err:#N/A \"CONVERT: unknown or incompatible units\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"CONVERT(1,c_B2,c_B2)","env":["c_B2=text:\"g\""],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""},
 {"formula":"CONVERT(0.05,c_F2,c_B2)","env":["c_B2=text:\"g\"","c_F2=text:\"Mg\""],"excel":"50000","ours":"num:50000","truth":"excel","verdict":"same","cite":""},

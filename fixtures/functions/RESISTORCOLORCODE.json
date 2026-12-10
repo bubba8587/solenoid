@@ -1,4 +1,4 @@
 [
-{"formula":"RESISTORCOLORCODE(\"brown\", \"black\", \"red\", \"gold\")","env":[],"excel":"","ours":"num:1000","truth":"","verdict":"gap","cite":""},
-{"formula":"RESISTORCOLORCODE(\"brown\", \"black\", \"black\", \"red\", \"brown\")","env":[],"excel":"","ours":"num:10000","truth":"","verdict":"gap","cite":""}
+{"formula":"RESISTORCOLORCODE(\"brown\", \"black\", \"red\", \"gold\")","env":[],"excel":"","ours":"num:1000","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"RESISTORCOLORCODE(\"brown\", \"black\", \"black\", \"red\", \"brown\")","env":[],"excel":"","ours":"num:10000","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

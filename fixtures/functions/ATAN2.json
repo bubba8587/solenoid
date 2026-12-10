@@ -4,7 +4,7 @@
 {"formula":"ATAN2(c_A2,c_B2)","env":["c_A2=num:1","c_B2=num:1"],"excel":"0.78539816339744828","ours":"num:0.7853981633974483","truth":"excel","verdict":"same","cite":""},
 {"formula":"ATAN2(c_A3,c_B3)","env":["c_A3=num:1","c_B3=num:0"],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},
 {"formula":"ATAN2(c_A4,c_B4)","env":["c_A4=num:0","c_B4=num:1"],"excel":"1.5707963267948966","ours":"num:1.5707963267948966","truth":"excel","verdict":"same","cite":""},
-{"formula":"ATAN2(c_A5,c_B5)","env":["c_A5=num:0","c_B5=num:0"],"excel":"#DIV/0!","ours":"num:0","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"ATAN2(c_A5,c_B5)","env":["c_A5=num:0","c_B5=num:0"],"excel":"#DIV/0!","ours":"num:0","truth":"excel","verdict":"extends","cite":"Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])"},
 {"formula":"ATAN2(c_A6,c_B6)","env":["c_A6=num:-1","c_B6=num:1"],"excel":"2.3561944901923448","ours":"num:2.356194490192345","truth":"excel","verdict":"same","cite":""},
 {"formula":"ATAN2(c_A7,c_B7)","env":["c_A7=num:-2","c_B7=num:1"],"excel":"2.677945044588987","ours":"num:2.677945044588987","truth":"excel","verdict":"same","cite":""},
 {"formula":"ATAN2(c_A8,c_B8)","env":["c_A8=num:-2.4","c_B8=num:5"],"excel":"2.0183163019520665","ours":"num:2.0183163019520665","truth":"excel","verdict":"same","cite":""},
@@ -26,6 +26,6 @@
 {"formula":"ATAN2(c_A24,c_B24)","env":["c_A24=num:1","c_B24=blank:"],"excel":"0","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"ATAN2(c_A25,c_B25)","env":["c_A25=blank:","c_B25=num:2"],"excel":"1.5707963267948966","ours":"blank:","truth":"excel","verdict":"deliberate","cite":"[[D86]] blankRoles: a blank input is missing data (or a setting left out), not Excel's 0; read as 0, Solenoid gives Excel's answer"},
 {"formula":"ATAN2(c_A26,c_B26)","env":["c_A26=bool:TRUE","c_B26=num:2"],"excel":"1.1071487177940904","ours":"num:1.1071487177940904","truth":"excel","verdict":"same","cite":""},
-{"formula":"ATAN2(c_A27,c_B27)","env":["c_A27=bool:FALSE","c_B27=bool:FALSE"],"excel":"#DIV/0!","ours":"num:0","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"ATAN2(c_A27,c_B27)","env":["c_A27=bool:FALSE","c_B27=bool:FALSE"],"excel":"#DIV/0!","ours":"num:0","truth":"excel","verdict":"extends","cite":"Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])"},
 {"formula":"ATAN2(c_A28,c_B28)","env":["c_A28=bool:TRUE","c_B28=bool:TRUE"],"excel":"0.78539816339744828","ours":"num:0.7853981633974483","truth":"excel","verdict":"same","cite":""}
 ]

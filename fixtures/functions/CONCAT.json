@@ -56,7 +56,7 @@
 {"group":"1. text1","formula":"CONCAT(p_bools, \"b\", \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"TRUEFALSEbc\"","ours":"text:\"TRUEFALSEbc\"","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"CONCAT(p_table, \"b\", \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"1234bc\"","ours":"text:\"1234bc\"","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"CONCAT(COMPLEX(1, 2), \"b\", \"c\")","env":[],"excel":"\"1+2ibc\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"1. text1","formula":"CONCAT(p_unit, \"b\", \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"5bc\"","truth":"","verdict":"gap","cite":""},
+{"group":"1. text1","formula":"CONCAT(p_unit, \"b\", \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"5bc\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"},
 {"group":"2. text2","formula":"CONCAT(\"a\", 0, \"c\")","env":[],"excel":"\"a0c\"","ours":"text:\"a0c\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCAT(\"a\", -1, \"c\")","env":[],"excel":"\"a-1c\"","ours":"text:\"a-1c\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCAT(\"a\", 0.5, \"c\")","env":[],"excel":"\"a0.5c\"","ours":"text:\"a0.5c\"","truth":"excel","verdict":"same","cite":""},
@@ -82,7 +82,7 @@
 {"group":"2. text2","formula":"CONCAT(\"a\", p_bools, \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"aTRUEFALSEc\"","ours":"text:\"aTRUEFALSEc\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCAT(\"a\", p_table, \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"a1234c\"","ours":"text:\"a1234c\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCAT(\"a\", COMPLEX(1, 2), \"c\")","env":[],"excel":"\"a1+2ic\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"2. text2","formula":"CONCAT(\"a\", p_unit, \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"a5c\"","truth":"","verdict":"gap","cite":""},
+{"group":"2. text2","formula":"CONCAT(\"a\", p_unit, \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"a5c\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"},
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", 0)","env":[],"excel":"\"ab0\"","ours":"text:\"ab0\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", -1)","env":[],"excel":"\"ab-1\"","ours":"text:\"ab-1\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", 0.5)","env":[],"excel":"\"ab0.5\"","ours":"text:\"ab0.5\"","truth":"excel","verdict":"same","cite":""},
@@ -108,5 +108,5 @@
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"\"abTRUEFALSE\"","ours":"text:\"abTRUEFALSE\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"\"ab1234\"","ours":"text:\"ab1234\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", COMPLEX(1, 2))","env":[],"excel":"\"ab1+2i\"","ours":"err:#TYPE! \"CONCAT doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"ab5\"","truth":"","verdict":"gap","cite":""}
+{"group":"3. text2, repeated","formula":"CONCAT(\"a\", \"b\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"ab5\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

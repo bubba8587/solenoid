@@ -47,7 +47,7 @@
 {"group":"1. text1","formula":"EXACT(p_bools, \"a\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{FALSE,FALSE}","ours":"list:bool:[FALSE, FALSE]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"EXACT(p_table, \"a\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{FALSE,FALSE;FALSE,FALSE}","ours":"table:bool:[[FALSE, FALSE], [FALSE, FALSE]]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"EXACT(COMPLEX(1, 2), \"a\")","env":[],"excel":"FALSE","ours":"err:#TYPE! \"EXACT doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"1. text1","formula":"EXACT(p_unit, \"a\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"bool:FALSE","truth":"","verdict":"gap","cite":""},
+{"group":"1. text1","formula":"EXACT(p_unit, \"a\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"bool:FALSE","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"},
 {"group":"2. text2","formula":"EXACT(\"a\", 0)","env":[],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"EXACT(\"a\", -1)","env":[],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"EXACT(\"a\", 0.5)","env":[],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},
@@ -73,5 +73,5 @@
 {"group":"2. text2","formula":"EXACT(\"a\", p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{FALSE,FALSE}","ours":"list:bool:[FALSE, FALSE]","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"EXACT(\"a\", p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{FALSE,FALSE;FALSE,FALSE}","ours":"table:bool:[[FALSE, FALSE], [FALSE, FALSE]]","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"EXACT(\"a\", COMPLEX(1, 2))","env":[],"excel":"FALSE","ours":"err:#TYPE! \"EXACT doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"2. text2","formula":"EXACT(\"a\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"bool:FALSE","truth":"","verdict":"gap","cite":""}
+{"group":"2. text2","formula":"EXACT(\"a\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"bool:FALSE","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

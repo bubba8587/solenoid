@@ -1,4 +1,4 @@
 [
-{"formula":"LINKPATH(\"[[Projects/Website launch#Plan|Launch]]\")","env":[],"excel":"","ours":"text:\"Projects/Website launch\"","truth":"","verdict":"gap","cite":""},
-{"formula":"LINKPATH(\"![[People/Ada]]\")","env":[],"excel":"","ours":"text:\"People/Ada\"","truth":"","verdict":"gap","cite":""}
+{"formula":"LINKPATH(\"[[Projects/Website launch#Plan|Launch]]\")","env":[],"excel":"","ours":"text:\"Projects/Website launch\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"LINKPATH(\"![[People/Ada]]\")","env":[],"excel":"","ours":"text:\"People/Ada\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

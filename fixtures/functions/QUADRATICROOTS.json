@@ -1,5 +1,5 @@
 [
-{"formula":"QUADRATICROOTS(1, -3, 2)","env":[],"excel":"","ours":"list:cx:[1+0i, 2+0i]","truth":"","verdict":"gap","cite":""},
-{"formula":"QUADRATICROOTS(1, 0, 1)","env":[],"excel":"","ours":"list:cx:[0-1i, 0+1i]","truth":"","verdict":"gap","cite":""},
-{"formula":"QUADRATICROOTS(0, 2, 1)","env":[],"excel":"","ours":"err:#DOMAIN! \"a = 0 is a line, not a quadratic. Solve b·x + c = 0 directly\"","truth":"","verdict":"gap","cite":""}
+{"formula":"QUADRATICROOTS(1, -3, 2)","env":[],"excel":"","ours":"list:cx:[1+0i, 2+0i]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"QUADRATICROOTS(1, 0, 1)","env":[],"excel":"","ours":"list:cx:[0-1i, 0+1i]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"QUADRATICROOTS(0, 2, 1)","env":[],"excel":"","ours":"err:#DOMAIN! \"a = 0 is a line, not a quadratic. Solve b·x + c = 0 directly\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

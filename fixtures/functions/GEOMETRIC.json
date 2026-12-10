@@ -1,4 +1,4 @@
 [
-{"formula":"GEOMETRIC(1, 3, 5)","env":[],"excel":"","ours":"list:num:[1, 3, 9, 27, 81]","truth":"","verdict":"gap","cite":""},
-{"formula":"GEOMETRIC(\"1\", 2, 3)","env":[],"excel":"","ours":"err:#VALUE! \"GEOMETRIC needs a number\"","truth":"","verdict":"gap","cite":""}
+{"formula":"GEOMETRIC(1, 3, 5)","env":[],"excel":"","ours":"list:num:[1, 3, 9, 27, 81]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"GEOMETRIC(\"1\", 2, 3)","env":[],"excel":"","ours":"err:#VALUE! \"GEOMETRIC needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

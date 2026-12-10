@@ -1,5 +1,5 @@
 [
-{"formula":"ANTOINE(\"water\", \"100\")","env":[],"excel":"","ours":"err:#VALUE! \"ANTOINE needs a number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"ANTOINE(\"water\", 100)","env":[],"excel":"","ours":"num:101336.52937866763","truth":"","verdict":"gap","cite":""},
-{"formula":"ANTOINE(\"mercury\", 25)","env":[],"excel":"","ours":"err:#NAME? \"Unknown substance \"\"mercury\"\". Try water, ethanol or acetone\"","truth":"","verdict":"gap","cite":""}
+{"formula":"ANTOINE(\"water\", \"100\")","env":[],"excel":"","ours":"err:#VALUE! \"ANTOINE needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ANTOINE(\"water\", 100)","env":[],"excel":"","ours":"num:101336.52937866763","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ANTOINE(\"mercury\", 25)","env":[],"excel":"","ours":"err:#NAME? \"Unknown substance \"\"mercury\"\". Try water, ethanol or acetone\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

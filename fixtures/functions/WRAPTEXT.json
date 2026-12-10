@@ -1,4 +1,4 @@
 [
-{"formula":"WRAPTEXT(\"the quick brown fox\", 10)","env":[],"excel":"","ours":"list:text:[\"the quick\", \"brown fox\"]","truth":"","verdict":"gap","cite":""},
-{"formula":"WRAPTEXT(\"a b\", 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Width must be at least 1\"","truth":"","verdict":"gap","cite":""}
+{"formula":"WRAPTEXT(\"the quick brown fox\", 10)","env":[],"excel":"","ours":"list:text:[\"the quick\", \"brown fox\"]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"WRAPTEXT(\"a b\", 0)","env":[],"excel":"","ours":"err:#DOMAIN! \"Width must be at least 1\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

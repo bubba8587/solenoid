@@ -1,5 +1,5 @@
 [
-{"formula":"RANGE(0, 5, 0)","env":[],"excel":"","ours":"err:#VALUE! \"RANGE needs a number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"RANGE(0, 5)","env":[],"excel":"","ours":"list:num:[0, 1, 2, 3, 4, 5]","truth":"","verdict":"gap","cite":""},
-{"formula":"RANGE(0, 10, 3)","env":[],"excel":"","ours":"list:num:[0, 3, 6, 9]","truth":"","verdict":"gap","cite":""}
+{"formula":"RANGE(0, 5, 0)","env":[],"excel":"","ours":"err:#VALUE! \"RANGE needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"RANGE(0, 5)","env":[],"excel":"","ours":"list:num:[0, 1, 2, 3, 4, 5]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"RANGE(0, 10, 3)","env":[],"excel":"","ours":"list:num:[0, 3, 6, 9]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

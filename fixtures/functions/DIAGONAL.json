@@ -1,3 +1,3 @@
 [
-{"formula":"DIAGONAL(SEQUENCE(2000))","env":[],"excel":"","ours":"err:#OVERFLOW! \"DIAGONAL would build 2000×2000 cells, past the 1000000 element limit\"","truth":"","verdict":"gap","cite":""}
+{"formula":"DIAGONAL(SEQUENCE(2000))","env":[],"excel":"","ours":"err:#OVERFLOW! \"DIAGONAL would build 2000×2000 cells, past the 1000000 element limit\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

@@ -1,4 +1,4 @@
 [
-{"formula":"PIPEROUGHNESS(\"steel\")","env":[],"excel":"","ours":"num:0.045","truth":"","verdict":"gap","cite":""},
-{"formula":"PIPEROUGHNESS(\"adamantium\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown material \"\"adamantium\"\". Try pvc, copper, steel or castiron\"","truth":"","verdict":"gap","cite":""}
+{"formula":"PIPEROUGHNESS(\"steel\")","env":[],"excel":"","ours":"num:0.045","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"PIPEROUGHNESS(\"adamantium\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown material \"\"adamantium\"\". Try pvc, copper, steel or castiron\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

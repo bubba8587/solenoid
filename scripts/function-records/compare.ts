@@ -153,16 +153,20 @@ export function compareOursToOurs(oursText: string, expectText: string): boolean
   }
 }
 
-export type Verdict = "same" | "deliberate" | "bug" | "gap" | "unexplained" | "";
+/** same: Excel's answer, or both refuse. extends: Solenoid goes past Excel (Excel has no answer to give, or refuses
+ *  where Solenoid's answer means something). deliberate: Excel answers and Solenoid answers otherwise on purpose. bug:
+ *  wrong, citing its backlog line. untestable: Excel's engine can't run the case (too large, past its range,
+ *  recalculating, positional). pending: Excel hasn't been asked yet. unexplained: none of these. */
+export type Verdict = "same" | "extends" | "deliberate" | "untestable" | "bug" | "pending" | "unexplained" | "";
 
 /** Compute a case's verdict from its current fields per function-records.md § Verdicts. */
 export function computeVerdict(c: Case): Verdict {
-  if (!c.ours) return c.excel || c.expect ? "gap" : "";
+  if (!c.ours) return c.excel || c.expect ? "pending" : "";
   if (c.ours === "undef:") return "unexplained";
   // A mixed list is a finding (value-semantics § The kinds): flagged once its case cites the backlog line that takes it up.
   if (c.ours.startsWith("list:MIXED:")) return /\bbacklog\b/i.test(c.cite) ? "bug" : "unexplained";
   if (c.truth === "rule" || c.truth === "reference") {
-    if (!c.expect) return "gap";
+    if (!c.expect) return "pending";
     if (compareOursToOurs(c.ours, c.expect)) return "same";
     return /\bbacklog\b/i.test(c.cite) ? "bug" : "unexplained";
   }
@@ -172,8 +176,8 @@ export function computeVerdict(c: Case): Verdict {
     if (/\bbacklog\b/i.test(c.cite)) return "bug";
     return "unexplained";
   }
-  // Solenoid computed an answer, awaiting Excel's answer (or a rule/reference expectation).
-  return "gap";
+  // Solenoid computed an answer and Excel has none yet; explain.ts says why (`explainUnanswered`).
+  return "pending";
 }
 
 export interface RecordSummary {
@@ -184,13 +188,15 @@ export interface RecordSummary {
   same: number;
   deliberate: number;
   bug: number;
-  gap: number;
+  extends: number;
+  untestable: number;
+  pending: number;
   unexplained: number;
 }
 
 /** Summarize a function record's counts for fixtures/functions/index.json and Function Reference tooltips. */
 export function summarizeRecord(groups: readonly Group[]): RecordSummary {
-  const s: RecordSummary = { groups: groups.length, cases: 0, ours: 0, excel: 0, same: 0, deliberate: 0, bug: 0, gap: 0, unexplained: 0 };
+  const s: RecordSummary = { groups: groups.length, cases: 0, ours: 0, excel: 0, same: 0, deliberate: 0, bug: 0, extends: 0, untestable: 0, pending: 0, unexplained: 0 };
   for (const g of groups) {
     for (const c of g.cases) {
       s.cases++;
@@ -199,7 +205,9 @@ export function summarizeRecord(groups: readonly Group[]): RecordSummary {
       if (c.verdict === "same") s.same++;
       else if (c.verdict === "deliberate") s.deliberate++;
       else if (c.verdict === "bug") s.bug++;
-      else if (c.verdict === "gap") s.gap++;
+      else if (c.verdict === "extends") s.extends++;
+      else if (c.verdict === "untestable") s.untestable++;
+      else if (c.verdict === "pending") s.pending++;
       else if (c.verdict === "unexplained") s.unexplained++;
     }
   }

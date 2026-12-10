@@ -1,5 +1,5 @@
 [
-{"formula":"NOW ( )","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""},
-{"formula":"NOW() > 0","env":[],"excel":"","ours":"err:#TYPE! \"A date compares only with a date. Build one with DATE(), or Cast to Date\"","truth":"","verdict":"gap","cite":""},
-{"formula":"NOW() + 1","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""}
+{"formula":"NOW ( )","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls NOW, which answers differently on every recalculation"},
+{"formula":"NOW() > 0","env":[],"excel":"","ours":"err:#TYPE! \"A date compares only with a date. Build one with DATE(), or Cast to Date\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls NOW, which answers differently on every recalculation"},
+{"formula":"NOW() + 1","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls NOW, which answers differently on every recalculation"}
 ]

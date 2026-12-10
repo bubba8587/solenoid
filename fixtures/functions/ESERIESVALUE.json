@@ -1,5 +1,5 @@
 [
-{"formula":"ESERIESVALUE(4700)","env":[],"excel":"","ours":"num:4700","truth":"","verdict":"gap","cite":""},
-{"formula":"ESERIESVALUE(5000, \"E12\")","env":[],"excel":"","ours":"num:4700","truth":"","verdict":"gap","cite":""},
-{"formula":"ESERIESVALUE(-5)","env":[],"excel":"","ours":"err:#DOMAIN! \"A component value must be a positive number\"","truth":"","verdict":"gap","cite":""}
+{"formula":"ESERIESVALUE(4700)","env":[],"excel":"","ours":"num:4700","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ESERIESVALUE(5000, \"E12\")","env":[],"excel":"","ours":"num:4700","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ESERIESVALUE(-5)","env":[],"excel":"","ours":"err:#DOMAIN! \"A component value must be a positive number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

@@ -1,7 +1,7 @@
 [
 {"formula":"COUNT(1, NA())","env":[],"excel":"1","ours":"num:1","truth":"excel","verdict":"same","cite":""},
 {"formula":"COUNT(TRUE, 1)","env":[],"excel":"2","ours":"num:2","truth":"excel","verdict":"same","cite":""},
-{"formula":"COUNT(LINSPACE(0,1,1000000.4))","env":[],"excel":"","ours":"num:1000000","truth":"","verdict":"gap","cite":""},
+{"formula":"COUNT(LINSPACE(0,1,1000000.4))","env":[],"excel":"","ours":"num:1000000","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case builds a huge array or text, which Excel may never finish"},
 {"formula":"COUNT(c_E6)","env":["c_E6=blank:"],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},
 {"formula":"COUNT(r_D2_D3,c_D4,r_D6_D9)","env":["c_D4=text:\"Three\"","r_D2_D3=table:text:[[\"One\"], [\"Two\"]]","r_D6_D9=table:text:[[\"Five\"], [\"Six\"], [\"Seven\"], [\"Eight\"]]"],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},
 {"formula":"COUNT(r_E2_E3,c_E4,r_E6_E9)","env":["c_E4=num:-1000","r_E2_E3=table:[[#N/A], [#NAME?]]","r_E6_E9=table:num:[[blank], [3.14], [blank], [blank]]"],"excel":"2","ours":"num:2","truth":"excel","verdict":"same","cite":""},

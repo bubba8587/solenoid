@@ -1,10 +1,10 @@
 [
-{"formula":"RANDARRAY(1, 1, 1.2, 1.8, TRUE)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min and Max hold no whole number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"RANDARRAY(2, 3, 0, 10)","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""},
-{"formula":"RANDARRAY(5,, 1, 6, TRUE)","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""},
-{"formula":"RANDARRAY(-1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","truth":"","verdict":"gap","cite":""},
-{"formula":"RANDARRAY(2, -1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","truth":"","verdict":"gap","cite":""},
-{"formula":"RANDARRAY(2, 1, 5, 1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min is above its Max\"","truth":"","verdict":"gap","cite":""},
-{"formula":"RANDARRAY(2.9)","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""},
-{"formula":"RANDARRAY(0)","env":[],"excel":"","ours":"","truth":"","verdict":"","cite":""}
+{"formula":"RANDARRAY(1, 1, 1.2, 1.8, TRUE)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min and Max hold no whole number\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(2, 3, 0, 10)","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(5,, 1, 6, TRUE)","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(-1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(2, -1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY needs a count of 0 or more\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(2, 1, 5, 1)","env":[],"excel":"","ours":"err:#VALUE! \"RANDARRAY's Min is above its Max\"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(2.9)","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"},
+{"formula":"RANDARRAY(0)","env":[],"excel":"","ours":"","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls RANDARRAY, which answers differently on every recalculation"}
 ]

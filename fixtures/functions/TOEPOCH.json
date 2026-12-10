@@ -1,4 +1,4 @@
 [
-{"formula":"TOEPOCH(DATE(1970, 1, 2), \"ms\")","env":[],"excel":"","ours":"num:86400000","truth":"","verdict":"gap","cite":""},
-{"formula":"TOEPOCH(DATE(1970, 1, 2), \"h\")","env":[],"excel":"","ours":"err:#DOMAIN! \"TOEPOCH unit must be s or ms\"","truth":"","verdict":"gap","cite":""}
+{"formula":"TOEPOCH(DATE(1970, 1, 2), \"ms\")","env":[],"excel":"","ours":"num:86400000","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TOEPOCH(DATE(1970, 1, 2), \"h\")","env":[],"excel":"","ours":"err:#DOMAIN! \"TOEPOCH unit must be s or ms\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

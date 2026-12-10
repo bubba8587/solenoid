@@ -290,5 +290,5 @@
 {"group":"1. code","formula":"CHAR(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"\u0001\",#VALUE!}","ours":"list:text:[\"\u0001\", #VALUE! \"A character code is a code point from 1 to 1114111\"]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. code","formula":"CHAR(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"\u0001\",\"\u0002\";\"\u0003\",\"\u0004\"}","ours":"table:text:[[\"\u0001\", \"\u0002\"], [\"\u0003\", \"\u0004\"]]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. code","formula":"CHAR(COMPLEX(1, 2))","env":[],"excel":"#VALUE!","ours":"err:#TYPE! \"CHAR doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"same","cite":""},
-{"group":"1. code","formula":"CHAR(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"CHAR doesn't carry units.\"","truth":"","verdict":"gap","cite":""}
+{"group":"1. code","formula":"CHAR(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"CHAR doesn't carry units.\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

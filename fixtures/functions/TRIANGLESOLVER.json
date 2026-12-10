@@ -1,6 +1,6 @@
 [
-{"formula":"TRIANGLESOLVER(2, 2, \"2\")","env":[],"excel":"","ours":"err:#VALUE! \"TRIANGLESOLVER needs a number\"","truth":"","verdict":"gap","cite":""},
-{"formula":"TRIANGLESOLVER(3, 4, , , , 90)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","truth":"","verdict":"gap","cite":""},
-{"formula":"TRIANGLESOLVER(3, 4)","env":[],"excel":"","ours":"list:num:[3, 4, blank, blank, blank, blank]","truth":"","verdict":"gap","cite":""},
-{"formula":"TRIANGLESOLVER(3, 4, , , , , , 12)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","truth":"","verdict":"gap","cite":""}
+{"formula":"TRIANGLESOLVER(2, 2, \"2\")","env":[],"excel":"","ours":"err:#VALUE! \"TRIANGLESOLVER needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TRIANGLESOLVER(3, 4, , , , 90)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TRIANGLESOLVER(3, 4)","env":[],"excel":"","ours":"list:num:[3, 4, blank, blank, blank, blank]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"TRIANGLESOLVER(3, 4, , , , , , 12)","env":[],"excel":"","ours":"list:num:[3, 4, 5, 36.86989764584401, 53.13010235415599, 90]","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

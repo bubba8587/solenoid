@@ -9,6 +9,7 @@ import {
   summarizeRecord,
 } from "../../scripts/function-records/compare";
 import { groupsOf, rowsOf, type Case, type Group } from "../../scripts/function-records/records";
+import { explainUnanswered } from "../../scripts/function-records/explain";
 import {
   buildRecordCube,
   functionRecordSummary,
@@ -94,7 +95,7 @@ describe("function-records comparison and verdict engine", () => {
   });
 
   it("assigns verdicts accurately", () => {
-    expect(computeVerdict(blankCase({ ours: "num:1" }))).toBe("gap");
+    expect(computeVerdict(blankCase({ ours: "num:1" }))).toBe("pending");
     expect(computeVerdict(blankCase({ ours: "num:1", excel: "1", truth: "excel" }))).toBe("same");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: "num:2", excel: "1", truth: "excel", cite: "[[C44]] dateSerials" }))).toBe("deliberate");
@@ -104,7 +105,7 @@ describe("function-records comparison and verdict engine", () => {
     expect(computeVerdict(blankCase({ ours: "undef:" }))).toBe("unexplained");
     expect(computeVerdict(blankCase({ ours: "text:\"a\"", truth: "rule", expect: "text:\"a\"", cite: "[[C50]]" }))).toBe("same");
     expect(computeVerdict(blankCase({ ours: "text:\"b\"", truth: "rule", expect: "text:\"a\"", cite: "[[C50]]" }))).toBe("unexplained");
-    expect(computeVerdict(blankCase({ ours: "text:\"a\"", truth: "rule" }))).toBe("gap");
+    expect(computeVerdict(blankCase({ ours: "text:\"a\"", truth: "rule" }))).toBe("pending");
   });
 
   it("summarizes group counts", () => {
@@ -115,7 +116,7 @@ describe("function-records comparison and verdict engine", () => {
         cite: [],
         cases: [
           blankCase({ ours: "num:1", excel: "1", verdict: "same" }),
-          blankCase({ ours: "num:2", verdict: "gap" }),
+          blankCase({ ours: "num:2", verdict: "pending" }),
         ],
       },
     ];
@@ -127,7 +128,9 @@ describe("function-records comparison and verdict engine", () => {
       same: 1,
       deliberate: 0,
       bug: 0,
-      gap: 1,
+      extends: 0,
+      untestable: 0,
+      pending: 1,
       unexplained: 0,
     });
   });
@@ -155,7 +158,7 @@ describe("functionRecords UI adapter", () => {
 
   it("a record's Cube is its rows: env as compressed list cells, a group column only where there are groups", () => {
     const rows: RawRecordRow[] = [
-      { formula: "SUM(a, b)", env: ["a=num:1", "b=num:2"], ours: "num:3", excel: "", verdict: "gap", truth: "", expect: "", cite: "" },
+      { formula: "SUM(a, b)", env: ["a=num:1", "b=num:2"], ours: "num:3", excel: "", verdict: "pending", truth: "", expect: "", cite: "" },
       { formula: "SUM(1)", env: [], ours: "num:1", excel: "1", verdict: "same", truth: "excel", expect: "", cite: "" },
     ];
     const cube = buildRecordCube(rows);
@@ -165,7 +168,7 @@ describe("functionRecords UI adapter", () => {
     expect(cube.columns[0].cells[0]).toBe("SUM(a, b)");
     expect(cube.columns[1].cells[0]).toEqual(["a=num:1", "b=num:2"]);
     expect(cube.columns[1].cells[1]).toBeNull();
-    expect(cube.columns[4].cells[0]).toBe("gap");
+    expect(cube.columns[4].cells[0]).toBe("pending");
     const grouped = buildRecordCube(rows.map((r, i) => ({ ...r, group: i ? "1. number1" : "Examples" })));
     expect(grouped.columns[0].name).toBe("group");
     expect(grouped.columns[0].cells).toEqual(["Examples", "1. number1"]);
@@ -178,6 +181,17 @@ describe("functionRecords UI adapter", () => {
       expect(snap!.stack.length, fn).toBe(1);
       expect(snap!.stack[0].label).toBe(fn);
     }
+  });
+
+  it("a case without an Excel answer says why: untestable, beyond Excel, both refusing, or not yet asked", () => {
+    const at = (formula: string, ours: string, env: string[] = []) => blankCase({ formula, ours, env });
+    expect(explainUnanswered("SEQUENCE", at("SEQUENCE(2000000)", "err:#OVERFLOW! \"x\""), "builds a huge array or text, which Excel may never finish"))
+      .toEqual({ verdict: "untestable", cite: "Excel's engine can't test this: the case builds a huge array or text, which Excel may never finish" });
+    expect(explainUnanswered("SQRT", at("SQRT(4, 5)", 'err:#SYNTAX! "SQRT takes at most 1 argument"'), null).verdict).toBe("same");
+    expect(explainUnanswered("SIN", at("SIN()", "num:0"), "calls SIN with 0 arguments, a count Excel refuses").verdict).toBe("extends");
+    expect(explainUnanswered("LEFT", at("LEFT(u, 2)", "err:#UNIT! \"x\"", ["u=unit:5 m"]), "a value with a unit, which Excel has no form for").verdict).toBe("extends");
+    expect(explainUnanswered("HASH", at('HASH("abc")', 'text:"ba78"'), null).verdict).toBe("extends");
+    expect(explainUnanswered("ABS", at("ABS(1)", "num:1"), null)).toMatchObject({ verdict: "pending" });
   });
 
   it("records round-trip between rows on disk and groups in memory", () => {

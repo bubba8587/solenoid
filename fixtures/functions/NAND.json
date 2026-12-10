@@ -1,3 +1,3 @@
 [
-{"formula":"NAND(TRUE, \"a\")","env":[],"excel":"","ours":"err:#TYPE! \"NAND: \"\"a\"\" is text. Use TRUE, FALSE or a number\"","truth":"","verdict":"gap","cite":""}
+{"formula":"NAND(TRUE, \"a\")","env":[],"excel":"","ours":"err:#TYPE! \"NAND: \"\"a\"\" is text. Use TRUE, FALSE or a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

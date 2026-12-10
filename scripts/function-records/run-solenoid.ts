@@ -14,7 +14,8 @@ import { isUnitCell, tagDim, type UnitCell } from "../../src/graph/unitValue";
 import { fcUnitToUnit, formatDim, DIMENSIONLESS } from "../../src/graph/dimension";
 import { checkOurs, parseOurs, printOurs, type Item, type Ours } from "./forms.ts";
 import { computeVerdict, summarizeRecord, type RecordSummary } from "./compare.ts";
-import { explain, isOwnCite } from "./explain.ts";
+import { explain, explainUnanswered, isOwnCite } from "./explain.ts";
+import { buildWorkbook, excelStorage } from "./workbook.ts";
 import { familyFunctions, families } from "./families.ts";
 import { readRecord, recordText, RECORDS, type Case, type Group } from "./records.ts";
 
@@ -167,6 +168,20 @@ export function evaluateCase(c: Case): unknown {
   }
 }
 
+let storage: Map<string, string> | undefined;
+/** Why the workbook generator leaves a case out of Excel's workbooks, or null where it would send it. */
+function whyLeftOut(fn: string, c: Case): string | null {
+  storage ??= excelStorage(process.cwd());
+  return buildWorkbook(new Map([[fn, [{ formula: c.formula, env: c.env }]]]), storage).left[0]?.why ?? null;
+}
+
+/** A case Excel has no answer for, explained by why it has none. */
+function settleUnanswered(fn: string, c: Case): void {
+  const why = explainUnanswered(fn, c, whyLeftOut(fn, c));
+  c.verdict = why.verdict;
+  c.cite = why.cite;
+}
+
 /** Evaluate every case of one function record, updating `ours` and `verdict` in place. */
 export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: number; skippedVolatile: number } {
   const isVolatile = VOLATILE_FNS.has(fn.toUpperCase());
@@ -178,7 +193,9 @@ export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: num
       // Volatile functions keep `ours` blank for non-deterministic non-error values unless the result is a deterministic boolean check.
       if (isVolatile && !isSolError(raw) && typeof raw !== "boolean") {
         c.ours = "";
+        if (isOwnCite(c.cite)) c.cite = "";
         c.verdict = computeVerdict(c);
+        if (!c.excel && !c.cite) settleUnanswered(fn, c);
         skippedVolatile++;
         continue;
       }
@@ -188,6 +205,7 @@ export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: num
       if (isOwnCite(c.cite)) c.cite = "";
       c.verdict = computeVerdict(c);
       if (c.verdict === "same" && c.truth === "excel") c.cite = "";
+      if (c.verdict === "pending" && !c.excel && !c.cite) settleUnanswered(fn, c);
       if (c.verdict === "unexplained") {
         const why = explain(fn, c, evaluateCase, (v) => printOurs(runtimeToOurs(v)), variedArgument(g.group));
         if (why) { c.verdict = why.verdict; c.cite = why.cite; }

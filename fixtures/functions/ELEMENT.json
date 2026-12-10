@@ -1,7 +1,7 @@
 [
-{"formula":"ELEMENT(\"Fe\", \"number\")","env":[],"excel":"","ours":"num:26","truth":"","verdict":"gap","cite":""},
-{"formula":"ELEMENT(\"Fe\")","env":[],"excel":"","ours":"num:55.845","truth":"","verdict":"gap","cite":""},
-{"formula":"ELEMENT(26, \"symbol\")","env":[],"excel":"","ours":"text:\"Fe\"","truth":"","verdict":"gap","cite":""},
-{"formula":"ELEMENT(\"Fe\", \"name\")","env":[],"excel":"","ours":"text:\"Iron\"","truth":"","verdict":"gap","cite":""},
-{"formula":"ELEMENT(\"Xx\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown element \"\"Xx\"\"\"","truth":"","verdict":"gap","cite":""}
+{"formula":"ELEMENT(\"Fe\", \"number\")","env":[],"excel":"","ours":"num:26","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ELEMENT(\"Fe\")","env":[],"excel":"","ours":"num:55.845","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ELEMENT(26, \"symbol\")","env":[],"excel":"","ours":"text:\"Fe\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ELEMENT(\"Fe\", \"name\")","env":[],"excel":"","ours":"text:\"Iron\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ELEMENT(\"Xx\")","env":[],"excel":"","ours":"err:#NAME? \"Unknown element \"\"Xx\"\"\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

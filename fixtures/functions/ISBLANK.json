@@ -1,5 +1,5 @@
 [
-{"formula":"ISBLANK()","env":[],"excel":"","ours":"bool:TRUE","truth":"","verdict":"gap","cite":""},
+{"formula":"ISBLANK()","env":[],"excel":"","ours":"bool:TRUE","truth":"","verdict":"extends","cite":"Excel won't take this formula (it calls ISBLANK with 0 arguments); Solenoid answers it ([[D96]] emptySlotShowsItsValue)"},
 {"formula":"ISBLANK(c_A2)","env":["c_A2=num:1"],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},
 {"formula":"ISBLANK(c_A3)","env":["c_A3=text:\"Hello\""],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},
 {"formula":"ISBLANK(c_A4)","env":["c_A4=err:#N/A"],"excel":"FALSE","ours":"bool:FALSE","truth":"excel","verdict":"same","cite":""},

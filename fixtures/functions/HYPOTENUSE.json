@@ -1,3 +1,3 @@
 [
-{"formula":"HYPOTENUSE(\"3\", 4)","env":[],"excel":"","ours":"err:#VALUE! \"HYPOTENUSE needs a number\"","truth":"","verdict":"gap","cite":""}
+{"formula":"HYPOTENUSE(\"3\", 4)","env":[],"excel":"","ours":"err:#VALUE! \"HYPOTENUSE needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

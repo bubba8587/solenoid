@@ -39,7 +39,7 @@
 {"group":"1. text1","formula":"CONCATENATE(p_bools, \"b\", \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"TRUEbc\",\"FALSEbc\"}","ours":"list:text:[\"TRUEbc\", \"FALSEbc\"]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"CONCATENATE(p_table, \"b\", \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"1bc\",\"2bc\";\"3bc\",\"4bc\"}","ours":"table:text:[[\"1bc\", \"2bc\"], [\"3bc\", \"4bc\"]]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text1","formula":"CONCATENATE(COMPLEX(1, 2), \"b\", \"c\")","env":[],"excel":"\"1+2ibc\"","ours":"err:#TYPE! \"CONCATENATE doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"1. text1","formula":"CONCATENATE(p_unit, \"b\", \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"5bc\"","truth":"","verdict":"gap","cite":""},
+{"group":"1. text1","formula":"CONCATENATE(p_unit, \"b\", \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"5bc\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"},
 {"group":"2. text2","formula":"CONCATENATE(\"a\", 0, \"c\")","env":[],"excel":"\"a0c\"","ours":"text:\"a0c\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCATENATE(\"a\", -1, \"c\")","env":[],"excel":"\"a-1c\"","ours":"text:\"a-1c\"","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCATENATE(\"a\", 0.5, \"c\")","env":[],"excel":"\"a0.5c\"","ours":"text:\"a0.5c\"","truth":"excel","verdict":"same","cite":""},
@@ -65,7 +65,7 @@
 {"group":"2. text2","formula":"CONCATENATE(\"a\", p_bools, \"c\")","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"aTRUEc\",\"aFALSEc\"}","ours":"list:text:[\"aTRUEc\", \"aFALSEc\"]","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCATENATE(\"a\", p_table, \"c\")","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"a1c\",\"a2c\";\"a3c\",\"a4c\"}","ours":"table:text:[[\"a1c\", \"a2c\"], [\"a3c\", \"a4c\"]]","truth":"excel","verdict":"same","cite":""},
 {"group":"2. text2","formula":"CONCATENATE(\"a\", COMPLEX(1, 2), \"c\")","env":[],"excel":"\"a1+2ic\"","ours":"err:#TYPE! \"CONCATENATE doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"2. text2","formula":"CONCATENATE(\"a\", p_unit, \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"a5c\"","truth":"","verdict":"gap","cite":""},
+{"group":"2. text2","formula":"CONCATENATE(\"a\", p_unit, \"c\")","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"a5c\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"},
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", 0)","env":[],"excel":"\"ab0\"","ours":"text:\"ab0\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", -1)","env":[],"excel":"\"ab-1\"","ours":"text:\"ab-1\"","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", 0.5)","env":[],"excel":"\"ab0.5\"","ours":"text:\"ab0.5\"","truth":"excel","verdict":"same","cite":""},
@@ -91,5 +91,5 @@
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{\"abTRUE\",\"abFALSE\"}","ours":"list:text:[\"abTRUE\", \"abFALSE\"]","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{\"ab1\",\"ab2\";\"ab3\",\"ab4\"}","ours":"table:text:[[\"ab1\", \"ab2\"], [\"ab3\", \"ab4\"]]","truth":"excel","verdict":"same","cite":""},
 {"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", COMPLEX(1, 2))","env":[],"excel":"\"ab1+2i\"","ours":"err:#TYPE! \"CONCATENATE doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"ab5\"","truth":"","verdict":"gap","cite":""}
+{"group":"3. text2, repeated","formula":"CONCATENATE(\"a\", \"b\", p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"text:\"ab5\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

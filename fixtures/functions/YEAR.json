@@ -1,7 +1,7 @@
 [
 {"formula":"YEAR(DATE(1066,10,14))","env":[],"excel":"2966","ours":"num:1066","truth":"excel","verdict":"deliberate","cite":"A day before 1 March 1900 is the real calendar day, where Excel has no such day or counts its fictional 29 February 1900 ([[excel-divergences#Days before 1900]])"},
 {"formula":"YEAR(46000)","env":[],"excel":"2025","ours":"err:#TYPE! \"YEAR takes a date there, not a number. Cast to Date or build it with DATE()\"","truth":"excel","verdict":"deliberate","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
-{"formula":"YEAR(TODAY())","env":[],"excel":"","ours":"num:2026","truth":"","verdict":"gap","cite":""},
+{"formula":"YEAR(TODAY())","env":[],"excel":"","ours":"num:2026","truth":"","verdict":"untestable","cite":"Excel's engine can't test this: the case calls TODAY, which answers differently on every recalculation"},
 {"formula":"YEAR(\"2024-01-01\")","env":[],"excel":"2024","ours":"err:#TYPE! \"YEAR needs a date\"","truth":"excel","verdict":"deliberate","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
 {"formula":"YEAR(\"7/5/2008\")","env":[],"excel":"2008","ours":"err:#TYPE! \"YEAR needs a date\"","truth":"excel","verdict":"deliberate","cite":"[[C137]] datesNeverSerials: a date position takes a date, not a serial number"},
 {"formula":"YEAR(DATE(2025, 12, 9))","env":[],"excel":"2025","ours":"num:2025","truth":"excel","verdict":"same","cite":""},

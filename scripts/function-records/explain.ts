@@ -5,8 +5,9 @@ import { compareOursToExcel } from "./compare.ts";
 import { parseExcel, parseOurs, printExcel, printOurs, type Item, type Ours } from "./forms.ts";
 import { excelSerial } from "./workbook.ts";
 import type { Case } from "./records.ts";
+import { excelSection } from "../../src/graph/excelSections.ts";
 
-export interface Explanation { verdict: "same" | "deliberate" | "gap"; cite: string }
+export interface Explanation { verdict: "same" | "extends" | "deliberate" | "untestable" | "pending"; cite: string }
 
 /** Each reading Excel does and Solenoid doesn't, the leaf that decides it, and the sentence the cube shows. */
 const READINGS = {
@@ -22,7 +23,12 @@ const READINGS = {
 const RULES = {
   refusal: "Both refuse: where Excel refuses an input, any refusal counts ([[excel-divergences#The parity mark]])",
   blankRefusal: "Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])",
-  excelLacks: "Excel answered #NAME?: the Excel that ran the workbook doesn't have this function yet",
+  excelLacks: "Excel's engine can't test this yet: the Excel that ran the workbooks answered #NAME?, as it doesn't have this function",
+  excelRejects: "Both refuse: Excel won't take this formula either, as it passes more arguments than the function has",
+  solenoidOnly: "A Solenoid function with no Excel counterpart, so only Solenoid answers here",
+  usesSolenoidOnly: "The formula calls a Solenoid function Excel doesn't have, so only Solenoid answers here",
+  noCellRefs: "[[excel-divergences#Names]]: Solenoid has no cell references, so OFFSET, ROW() and their kin aren't offered; a formula reads named inputs",
+  notAsked: "Not yet asked of Excel: this case waits for the next workbook round",
   modes: "[[B16]] oneFormulaSurface: XLOOKUP and XMATCH refuse wildcard and binary search modes ([[excel-divergences#Deliberate differences from Excel]])",
   point: "[[E20]] pointError: a date used as an amount is #POINT!, where Excel computes on its serial number",
   oneKind: "[[value-semantics#The kinds]]: a list or table holds one kind, so an answer putting numbers beside text or logicals is #TYPE!, where Excel holds any mix in one range",
@@ -49,7 +55,7 @@ const RULES = {
   bessel: "BESSEL keeps the polynomial approximations Excel documents its answers with (bessel.js); away from small x the two series part after 5 or more digits ([[excel-divergences#Scalar math]])",
   npvBlank: "NPV reads a blank period as a zero cash flow, keeping later periods in place, where Excel drops it and shifts them ([[excel-divergences#Finance]])",
   fictionalLeapDay: "Excel counts a fictional 29 February 1900 (serial 60), a day that never was; Solenoid's calendar has no such day ([[excel-divergences#Days before 1900]])",
-  superset: "Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])",
+  superset: "Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])",
   approximated: "Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])",
   solved: "Solved: both find this by a root search, each stopping at its own precision, and the two agree within 0.00000001 ([[function-records#Comparing the two answers]])",
   nearZero: "Zero up to rounding: the terms cancel, and both answers are what each program's rounding leaves, under 0.000000001 ([[function-records#Comparing the two answers]])",
@@ -144,7 +150,9 @@ const AGGREGATES = /^(SUM|SUMSQ|PRODUCT|AVERAGE|MIN|MAX|COUNT|MEDIAN|MODE|STDEV.
 
 /** Every sentence this module writes, so a rerun recognizes its own and recomputes it. */
 const OWN = new Set<string>([...Object.values(READINGS), ...Object.values(RULES)]);
-export const isOwnCite = (cite: string) => OWN.has(cite);
+/** The sentences `explainUnanswered` builds around the workbook generator's reason. */
+const OWN_PREFIXES = /^(Excel's engine can't test this: |Excel's engine can't test this yet: |Excel can't hold this input: |The formula uses Solenoid's constant |Both refuse: Excel won't take this formula, as it |Excel won't take this formula \(it )/;
+export const isOwnCite = (cite: string) => OWN.has(cite) || OWN_PREFIXES.test(cite);
 
 type Evaluate = (c: Case) => unknown;
 type Print = (v: unknown) => string;
@@ -273,7 +281,7 @@ export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print, v
   // A list of refusals carries its message as one refusal does.
   const oursErr = c.ours.startsWith("err:") || /^(list|table):\[+#/.test(c.ours);
   const msg = c.ours;
-  if (ex.k === "err" && ex.code === "#NAME?" && code(c.ours) !== "#NAME?" && !c.env.some((b) => b.includes("err:#NAME?"))) return { verdict: "gap", cite: RULES.excelLacks };
+  if (ex.k === "err" && ex.code === "#NAME?" && code(c.ours) !== "#NAME?" && !c.env.some((b) => b.includes("err:#NAME?"))) return { verdict: "untestable", cite: RULES.excelLacks };
   if (/isn't supported/.test(msg)) return { verdict: "deliberate", cite: RULES.modes };
   if (oursErr && ex.k === "err") return { verdict: "same", cite: RULES.refusal };
   const approx = ex.k === "num" ? approximatelySame(fn, c.ours, c.excel) : null;
@@ -343,7 +351,7 @@ export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print, v
   if (!oursErr && ex.k === "err" && ex.code === "#VALUE!" && logicalIn) return { verdict: "deliberate", cite: READINGS.logical };
   // Reviewed case by case (function-records.md § Explaining a difference): every answer here where Excel refuses was
   // checked to mean something, and the ones that didn't were fixed.
-  if (!oursErr && ex.k === "err" && ex.code !== "#NAME?" && c.ours !== "blank:") return { verdict: "same", cite: RULES.superset };
+  if (!oursErr && ex.k === "err" && ex.code !== "#NAME?" && c.ours !== "blank:") return { verdict: "extends", cite: RULES.superset };
   if (!oursErr) return null;
   if (code(msg) === "#POINT!") return { verdict: "deliberate", cite: RULES.point };
   if (code(msg) === "#TYPE!" && / would answer .+ beside .+ together/.test(msg) && ex.k === "array") return { verdict: "deliberate", cite: RULES.oneKind };
@@ -382,4 +390,34 @@ function topLevelArguments(formula: string): string[] {
 function isLogicalArgument(arg: string, env: readonly string[]): boolean {
   if (/^(TRUE|FALSE)(\(\))?$/.test(arg)) return true;
   return env.some((b) => b.startsWith(`${arg}=`) && /=(list:|table:)?bool:/.test(b));
+}
+
+/** Why a case has no Excel answer to meet (function-records.md § Explaining a difference), from why the workbook
+ *  generator leaves it out (`buildWorkbook`'s `why`, null when it would send the case): Excel's engine can't test it
+ *  (untestable, the generator's own reason as the sentence), Excel refuses the formula (same where Solenoid refuses
+ *  too, extends where it answers), the case reads a Solenoid-only value, constant or function (extends), Solenoid has
+ *  no cell references (deliberate), or Excel hasn't been asked yet (pending). */
+export function explainUnanswered(fn: string, c: Case, why: string | null): Explanation {
+  const oursErr = c.ours.startsWith("err:");
+  if (/^err:#SYNTAX! "\S+ takes at most \d+ argument/.test(c.ours)) return { verdict: "same", cite: RULES.excelRejects };
+  if (/Unknown function (OFFSET|INDIRECT|ANCHORARRAY)\b|ROW\(\) is this row|Columns are read by name/.test(c.ours) || /\b(OFFSET|INDIRECT|ANCHORARRAY)\(/.test(c.formula)) {
+    return { verdict: "deliberate", cite: RULES.noCellRefs };
+  }
+  if (!excelSection(fn)) return { verdict: "extends", cite: RULES.solenoidOnly };
+  if (why === null) return { verdict: "pending", cite: RULES.notAsked };
+  if (/which Excel has no form for$/.test(why)) return { verdict: "extends", cite: `Excel can't hold this input: ${why}, so only Solenoid answers here` };
+  if (/^uses Solenoid's constant/.test(why)) return { verdict: "extends", cite: `The formula ${why}, so only Solenoid answers here` };
+  if (/which no Excel-saved workbook shows$/.test(why)) {
+    const name = /^calls (\S+)/.exec(why)?.[1] ?? "";
+    if (!excelSection(name)) return { verdict: "extends", cite: RULES.usesSolenoidOnly };
+  }
+  if (/a count Excel refuses$|a formula Excel refuses$/.test(why)) {
+    const what = why.replace(/, a (count|formula) Excel refuses$/, "");
+    if (oursErr) return { verdict: "same", cite: `Both refuse: Excel won't take this formula, as it ${what}` };
+    const rule = /where Excel takes only a reference/.test(what) ? "[[excel-divergences#Names]]" : "[[D96]] emptySlotShowsItsValue";
+    return { verdict: "extends", cite: `Excel won't take this formula (it ${what}); Solenoid answers it (${rule})` };
+  }
+  // The generator's reason names what the case does ("builds a huge array…") or a value it reads ("the day …").
+  const told = /^(calls|builds|runs|writes|uses|gives) /.test(why) ? `the case ${why}` : `it reads ${why}`;
+  return { verdict: "untestable", cite: `Excel's engine can't test this: ${told}` };
 }

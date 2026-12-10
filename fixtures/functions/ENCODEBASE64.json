@@ -1,4 +1,4 @@
 [
-{"formula":"ENCODEBASE64(NA())","env":[],"excel":"","ours":"err:#N/A \"The formula produced an error\"","truth":"","verdict":"gap","cite":""},
-{"formula":"ENCODEBASE64(\"abc\")","env":[],"excel":"","ours":"text:\"YWJj\"","truth":"","verdict":"gap","cite":""}
+{"formula":"ENCODEBASE64(NA())","env":[],"excel":"","ours":"err:#N/A \"The formula produced an error\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ENCODEBASE64(\"abc\")","env":[],"excel":"","ours":"text:\"YWJj\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

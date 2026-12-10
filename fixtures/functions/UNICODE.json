@@ -42,5 +42,5 @@
 {"group":"1. text","formula":"UNICODE(p_bools)","env":["p_bools=list:bool:[TRUE, FALSE]"],"excel":"{84,70}","ours":"list:num:[84, 70]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text","formula":"UNICODE(p_table)","env":["p_table=table:num:[[1, 2], [3, 4]]"],"excel":"{49,50;51,52}","ours":"table:num:[[49, 50], [51, 52]]","truth":"excel","verdict":"same","cite":""},
 {"group":"1. text","formula":"UNICODE(COMPLEX(1, 2))","env":[],"excel":"49","ours":"err:#TYPE! \"UNICODE doesn't compute on complex numbers. Use the IM* family\"","truth":"excel","verdict":"deliberate","cite":"[[B17]] typedValueModel: a complex number is its own kind, not text, so text functions refuse it"},
-{"group":"1. text","formula":"UNICODE(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"UNICODE doesn't carry units.\"","truth":"","verdict":"gap","cite":""}
+{"group":"1. text","formula":"UNICODE(p_unit)","env":["p_unit=unit:5000 m as km"],"excel":"","ours":"err:#UNIT! \"UNICODE doesn't carry units.\"","truth":"","verdict":"extends","cite":"Excel can't hold this input: a value with a unit, which Excel has no form for, so only Solenoid answers here"}
 ]

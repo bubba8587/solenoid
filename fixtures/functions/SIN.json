@@ -1,5 +1,5 @@
 [
-{"formula":"SIN()","env":[],"excel":"","ours":"num:0","truth":"","verdict":"gap","cite":""},
+{"formula":"SIN()","env":[],"excel":"","ours":"num:0","truth":"","verdict":"extends","cite":"Excel won't take this formula (it calls SIN with 0 arguments); Solenoid answers it ([[D96]] emptySlotShowsItsValue)"},
 {"formula":"SIN(0)","env":[],"excel":"0","ours":"num:0","truth":"excel","verdict":"same","cite":""},
 {"formula":"SIN(1/16)","env":[],"excel":"6.2459317842380201E-2","ours":"num:0.0624593178423802","truth":"excel","verdict":"same","cite":""},
 {"formula":"SIN(r_A1_A4)","env":["r_A1_A4=table:num:[[1], [2], [3], [4]]"],"excel":"{0.841470984807897;0.909297426825682;0.141120008059867;-0.756802495307928}","ours":"err:#SHAPE! \"SIN works on values and 1-D lists, not a 2-D matrix\"","truth":"excel","verdict":"deliberate","cite":"A ported function takes values and 1-D lists, so a 2-D table is #SHAPE!, where Excel maps it cell by cell ([[formula-language#The dispatch ladder]], step 9)"},

@@ -1,5 +1,5 @@
 [
-{"formula":"BINOM.DIST.RANGE(1E16, 0.5, 1E16 - 4, 1E16)","env":[],"excel":"#NUM!","ours":"num:0","truth":"excel","verdict":"same","cite":"Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])"},
+{"formula":"BINOM.DIST.RANGE(1E16, 0.5, 1E16 - 4, 1E16)","env":[],"excel":"#NUM!","ours":"num:0","truth":"excel","verdict":"extends","cite":"Solenoid answers an input Excel refuses, and the answer means something: it goes past Excel, never against it ([[excel-divergences#The parity mark]])"},
 {"formula":"BINOM.DIST.RANGE(10, 0.5, 0, 1e9)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"BINOM.DIST.RANGE needs 0 ≤ s ≤ s2 ≤ trials and a probability from 0 to 1\"","truth":"excel","verdict":"same","cite":""},
 {"formula":"BINOM.DIST.RANGE(1e5, 0.5, 0, 50000)","env":[],"excel":"0.50126156310709824","ours":"num:0.5012615630928284","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
 {"formula":"BINOM.DIST.RANGE(c_B2,c_C2,c_A2,c_D2)","env":["c_A2=num:7","c_B2=num:8","c_C2=num:0.7","c_D2=num:8"],"excel":"0.2552983299999998","ours":"num:0.2552983299999999","truth":"excel","verdict":"same","cite":""},
