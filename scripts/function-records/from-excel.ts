@@ -1,12 +1,12 @@
-// Reads Excel's answers back: `node scripts/vite-run.mjs scripts/function-records/from-excel.ts <Family>`, after the
-// author opened fixtures/functions/excel/<slug>.to-excel.xlsx in Excel and saved it under the same name. The only code that writes an `excel` answer
+// Reads Excel's answers back: `node scripts/vite-run.mjs scripts/function-records/from-excel.ts`, after the author
+// opened fixtures/functions/excel/functions.to-excel.xlsx in Excel and saved it under the same name. The only code that writes an `excel` answer
 // (tree/specs/computation/function-records.md § Getting Excel's answers); it changes nothing unless every check passes.
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readZip } from "./zip.ts";
 import { readBook, type Book, type Cell } from "./xlsx.ts";
 import { checkExcel, parseExcel, printExcel, quote } from "./forms.ts";
-import { familyFunctions } from "./families.ts";
+import { familyOf } from "./families.ts";
 import { CALIBRATION } from "./workbook.ts";
 import { keyOf, readRecord, recordText, RECORDS } from "./records.ts";
 import { computeVerdict } from "./compare.ts";
@@ -41,7 +41,8 @@ function sheet(book: Book, name: string) {
   return s;
 }
 
-const stemOf = (family: string) => family.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** The one workbook every function's cases go to Excel in, a sheet per function. */
+export const BOOK = "functions";
 
 /** The program that last saved a workbook, as its docProps/app.xml names it. */
 function savedBy(buf: Buffer): string {
@@ -49,38 +50,36 @@ function savedBy(buf: Buffer): string {
 }
 const isExcelSave = (app: string) => /Excel/.test(app) && !/Solenoid/.test(app);
 
-/** Every workbook the author saved for a family, in order: <slug>.xlsx, then <slug>.2.xlsx and on. */
-export function savedWorkbooks(root: string, family: string): string[] {
-  const stem = stemOf(family);
+/** Every workbook the author saved, in order: functions.xlsx, then functions.2.xlsx and on. */
+export function savedWorkbooks(root: string): string[] {
   const dir = join(root, RECORDS, "excel");
   const round = (f: string) => Number(/\.(\d+)\.xlsx$/i.exec(f)?.[1] ?? 1);
   return readdirSync(dir)
-    .filter((f) => new RegExp(`^${stem}(\\.\\d+)?\\.xlsx$`, "i").test(f))
+    .filter((f) => new RegExp(`^${BOOK}(\\.\\d+)?\\.xlsx$`, "i").test(f))
     .sort((a, b) => round(a) - round(b))
     .map((f) => join(dir, f));
 }
 
-/** Files the author saved in Excel under the name they were handed (<slug>.to-excel.xlsx, or a browser's
- *  "<slug>.to-excel (1).xlsx"), moved to the family's next round, <slug>.xlsx then <slug>.2.xlsx and on, so nobody
+/** Files the author saved in Excel under the name they were handed (functions.to-excel.xlsx, or a browser's
+ *  "functions.to-excel (1).xlsx"), moved to the next round, functions.xlsx then functions.2.xlsx and on, so nobody
  *  renames a file by hand. A file Excel never saved is left where it is. Returns the new paths. */
-export function adoptSaved(root: string, family: string): string[] {
-  const stem = stemOf(family);
+export function adoptSaved(root: string): string[] {
   const dir = join(root, RECORDS, "excel");
-  const handed = readdirSync(dir).filter((f) => new RegExp(`^${stem}\\.to-excel.*\\.xlsx$`, "i").test(f)).sort();
+  const handed = readdirSync(dir).filter((f) => new RegExp(`^${BOOK}\\.to-excel.*\\.xlsx$`, "i").test(f)).sort();
   const moved: string[] = [];
   for (const f of handed) {
     const from = join(dir, f);
     if (!isExcelSave(savedBy(readFileSync(from)))) continue;
-    const n = savedWorkbooks(root, family).length + 1;
-    const to = join(dir, n === 1 ? `${stem}.xlsx` : `${stem}.${n}.xlsx`);
+    const n = savedWorkbooks(root).length + 1;
+    const to = join(dir, n === 1 ? `${BOOK}.xlsx` : `${BOOK}.${n}.xlsx`);
     renameSync(from, to);
     moved.push(to);
   }
   return moved;
 }
 
-/** One saved workbook's answers into the family's records; throws, changing nothing, on any check that fails. */
-function importWorkbook(root: string, family: string, path: string): { written: number; unchanged: number } {
+/** One saved workbook's answers into the records; throws, changing nothing, on any check that fails. */
+function importWorkbook(root: string, path: string): { written: number; unchanged: number } {
   const buf = readFileSync(path);
   const app = savedBy(buf);
   if (!isExcelSave(app)) throw new Error(`${path}: last saved by ${JSON.stringify(app || "nothing that says")}, not Excel`);
@@ -93,7 +92,7 @@ function importWorkbook(root: string, family: string, path: string): { written: 
   });
   const updates: Array<[string, NonNullable<ReturnType<typeof readRecord>>]> = [];
   let written = 0, unchanged = 0;
-  for (const fn of familyFunctions(family)) {
+  for (const fn of [...familyOf().keys()].sort()) {
     const s = book.sheets.find((x) => x.name === fn);
     if (!s) continue; // a later round leaves out a function Excel had answered already
     const record = readRecord(root, fn);
@@ -123,18 +122,16 @@ function importWorkbook(root: string, family: string, path: string): { written: 
   return { written, unchanged };
 }
 
-export function importFamily(root: string, family: string): { written: number; unchanged: number } {
-  adoptSaved(root, family);
-  const files = savedWorkbooks(root, family);
-  if (!files.length) throw new Error(`no saved workbook for ${family}`);
+export function importAll(root: string): { written: number; unchanged: number } {
+  adoptSaved(root);
+  const files = savedWorkbooks(root);
+  if (!files.length) throw new Error(`no Excel-saved ${BOOK}.to-excel.xlsx in ${RECORDS}/excel`);
   let written = 0, unchanged = 0;
-  for (const f of files) { const r = importWorkbook(root, family, f); written += r.written; unchanged += r.unchanged; }
+  for (const f of files) { const r = importWorkbook(root, f); written += r.written; unchanged += r.unchanged; }
   return { written, unchanged };
 }
 
 if (process.argv[1]?.endsWith("from-excel.ts")) {
-  const family = process.argv[2];
-  if (!family) throw new Error("Usage: from-excel.ts <Family>");
-  const { written, unchanged } = importFamily(process.cwd(), family);
-  console.log(`${family}: ${written} Excel answers written, ${unchanged} unchanged`);
+  const { written, unchanged } = importAll(process.cwd());
+  console.log(`${written} Excel answers written, ${unchanged} unchanged`);
 }
