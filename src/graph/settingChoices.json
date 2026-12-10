@@ -1536,6 +1536,11 @@
   "goal": [
    "max",
    "min"
+  ],
+  "varType": [
+   "boolean",
+   "integer",
+   "number"
   ]
  },
  "SortFrameNode": {
