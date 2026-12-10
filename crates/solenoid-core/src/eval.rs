@@ -231,6 +231,17 @@ fn row_len(r: &V) -> Option<usize> {
     }
 }
 
+/// The arguments a broadcast function reads whole: a list there is one value, never mapped over.
+fn whole_positions(name: &str) -> &'static [usize] {
+    match name {
+        "WORKDAY" | "NETWORKDAYS" => &[2],
+        "WORKDAY.INTL" | "NETWORKDAYS.INTL" => &[3],
+        "TEXTSPLIT" => &[1, 2],
+        "TEXTAFTER" | "TEXTBEFORE" => &[1],
+        _ => &[],
+    }
+}
+
 /// The function over each cell of its arguments, by the broadcast-rules table.
 pub fn map_cells(argv: &[V], cell: &mut dyn FnMut(&[V]) -> V) -> V {
     if argv.iter().any(too_deep) {
@@ -1445,35 +1456,65 @@ impl Eval<'_> {
     }
 
     fn broadcast_call(&self, name: &str, t: &Traits, argv: &[V], blank_slots: &[bool]) -> V {
+        let out = self.broadcast_cells(name, t, argv, blank_slots);
+        if matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| !is_arr(i)) {
+            return out;
+        }
+        let whole = whole_positions(name);
+        let rank_in = argv
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !whole.contains(i))
+            .map(|(_, a)| rank_of(&collapse_singleton_rank(a)))
+            .max()
+            .unwrap_or(0);
+        let nested = match &out {
+            V::List(cells) if rank_in == 1 => cells.iter().any(is_arr),
+            V::List(_) if rank_in == 2 => too_deep(&out),
+            _ => false,
+        };
+        if nested {
+            return V::err(sol_error(
+                ErrorCode::Shape,
+                format!("{name} answers a list for each value it's given, so it takes one value here, not a list"),
+            ));
+        }
+        out
+    }
+
+    fn broadcast_cells(&self, name: &str, t: &Traits, argv: &[V], blank_slots: &[bool]) -> V {
         // One index chooses one argument whole: CHOOSE(2, a, b) is all of b, however long a is, and IF(FALSE, list) is
         // FALSE, never a list of them, as Excel's are. A list of indexes or conditions still chooses cell by cell.
         if matches!(name, "CHOOSE" | "IF") && argv.first().is_some_and(|i| !is_arr(i)) {
             return self.dispatch(name, Some(t), argv);
         }
-        let whole_at = match name {
-            "WORKDAY" | "NETWORKDAYS" => Some(2),
-            "WORKDAY.INTL" | "NETWORKDAYS.INTL" => Some(3),
-            _ => None,
-        };
-        if let Some(w) = whole_at
-            && let Some(list @ V::List(_)) = argv.get(w)
-        {
-            let V::List(items) = flat1(list) else { unreachable!() };
-            if let Some(e) = items.iter().find_map(V::as_error) {
-                return e;
+        let whole_at = whole_positions(name);
+        if whole_at.iter().any(|&w| matches!(argv.get(w), Some(V::List(_)))) {
+            let mut wholes: Vec<(usize, V)> = Vec::new();
+            for &w in whole_at {
+                let Some(list @ V::List(_)) = argv.get(w) else { continue };
+                let V::List(items) = flat1(list) else { unreachable!() };
+                if let Some(e) = items.iter().find_map(V::as_error) {
+                    return e;
+                }
+                wholes.push((
+                    w,
+                    V::List(Rc::new(items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).cloned().collect())),
+                ));
             }
-            let whole = V::List(Rc::new(items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).cloned().collect()));
-            let rest: Vec<V> = argv.iter().enumerate().filter(|&(i, _)| i != w).map(|(_, v)| v.clone()).collect();
+            let taken = |i: usize| wholes.iter().any(|&(w, _)| w == i);
+            let rest: Vec<V> = argv.iter().enumerate().filter(|&(i, _)| !taken(i)).map(|(_, v)| v.clone()).collect();
             let blanks: Vec<bool> =
-                (0..argv.len()).filter(|&i| i != w).map(|i| blank_slots.get(i).copied().unwrap_or(false)).collect();
+                (0..argv.len()).filter(|&i| !taken(i)).map(|i| blank_slots.get(i).copied().unwrap_or(false)).collect();
             return self.broadcast_with(
                 &rest,
                 &blanks,
                 t.inspects_null,
                 &|args: &[V]| {
-                    let mut full: Vec<V> = args[..w.min(args.len())].to_vec();
-                    full.push(whole.clone());
-                    full.extend_from_slice(&args[w.min(args.len())..]);
+                    let mut full: Vec<V> = args.to_vec();
+                    for (w, whole) in &wholes {
+                        full.insert((*w).min(full.len()), whole.clone());
+                    }
                     self.dispatch(name, Some(t), &full)
                 },
                 None,

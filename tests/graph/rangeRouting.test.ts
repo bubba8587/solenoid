@@ -109,12 +109,15 @@ describe("the regression quartet is a whole-list native, not a range function", 
     expect((ev("GROWTH(y)", { y: EXP }) as number[])[3]).toBeCloseTo(16, 10);
   });
 
-  it("LINEST matches the node's three outputs as [slope, intercept, r²]", () => {
+  it("LINEST is Excel's [m, b] row, the node's slope, intercept and R² in its stats grid", () => {
     const node = new LinestNode();
     const nodeOut = node.data({ ys: [YS], xs: [XS] });
-    expect(ev("LINEST(y, x)", { y: YS, x: XS }))
-      .toEqual([nodeOut.slope, nodeOut.intercept, nodeOut.r2]);
-    expect(ev("LINEST(y, x)", { y: YS, x: XS })).toEqual([2, 1, 1]);
+    expect(ev("LINEST(y, x)", { y: YS, x: XS })).toEqual([nodeOut.slope, nodeOut.intercept]);
+    expect(ev("LINEST(y, x)", { y: YS, x: XS })).toEqual([2, 1]);
+    const grid = ev("LINEST(y, x, TRUE, TRUE)", { y: YS, x: XS }) as unknown[][];
+    expect(grid.length).toBe(5);
+    expect(grid[2][0]).toBe(nodeOut.r2);
+    expect(ev("LINEST(y, x, FALSE)", { y: [2, 4, 6], x: [1, 2, 3] })).toEqual([2, 0]);
     const flat = ev("LINEST(y, x)", { y: YS, x: [2, 2, 2, 2] });
     expect(isSolError(flat) && flat.code).toBe("#DIV/0!");
   });
@@ -142,6 +145,6 @@ describe("the regression quartet is a whole-list native, not a range function", 
     const r = ev("LINEST(y, x)", { y: [3, err, 7], x: [1, 2, 3] });
     expect((r as { code?: string }).code).toBe("#DIV/0!");
     // [1,3]/[3,7] after the null pair drops — still the exact 2x + 1 line.
-    expect(ev("LINEST(y, x)", { y: [3, null, 7], x: [1, 2, 3] })).toEqual([2, 1, 1]);
+    expect(ev("LINEST(y, x)", { y: [3, null, 7], x: [1, 2, 3] })).toEqual([2, 1]);
   });
 });

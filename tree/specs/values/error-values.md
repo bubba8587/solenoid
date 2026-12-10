@@ -198,7 +198,7 @@ Tests:
 
 ### Producers of each code
 
-- **Finance nodes:** IRR, RATE, and XIRR return `#CONV!` when iteration does not converge (for example, all-positive cash flows have no IRR). The TVM node returns `#SOLVE!` via Equation's numeric fallback when no rate balances all-same-sign cash flows. IRR stays blank when wired with too few points. MIRR returns `#DIV/0!` for same-sign cash flows and `#OVERFLOW!` on overflow.
+- **Finance nodes:** IRR, RATE, and XIRR return `#CONV!` when iteration does not converge (for example, all-positive cash flows have no IRR). The TVM node returns `#SOLVE!` via Equation's numeric fallback when no rate balances all-same-sign cash flows. IRR stays blank when wired with too few points. MIRR returns `#DIV/0!` when no flow is negative (nothing was invested), answers −1 when no flow is positive (everything is lost), as Excel does, and returns `#OVERFLOW!` on overflow.
 - **Scalar nodes:** Combinatorics returns `#DOMAIN!` for out-of-domain arguments and `#OVERFLOW!` when the result exceeds float range.
 - **Convert node:** Convert returns `#N/A` for an incommensurable unit choice and `#OVERFLOW!` on overflow.
 - **Statistics nodes:** Correl, Standardize, Forecast, and Regression return `#DIV/0!` on zero variance. Fisher and Percentile return `#DOMAIN!` on out-of-domain inputs. Rank, PercentRank, and FIND return `#N/A` when nothing matches.

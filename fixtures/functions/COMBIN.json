@@ -21,7 +21,7 @@
   {"formula":"COMBIN(c_A13,c_B13)","env":["c_A13=num:5","c_B13=num:2.51"],"excel":"10","ours":"num:10","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COMBIN(c_A14,c_B14)","env":["c_A14=num:10.9","c_B14=num:3.9"],"excel":"120","ours":"num:120","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COMBIN(c_A15,c_B15)","env":["c_A15=num:5","c_B15=num:0.9"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"COMBIN(c_A16,c_B16)","env":["c_A16=num:1000","c_B16=num:200"],"excel":"6.6171555606593128E+215","ours":"num:6.617155560659299e+215","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"COMBIN(c_A16,c_B16)","env":["c_A16=num:1000","c_B16=num:200"],"excel":"6.6171555606593128E+215","ours":"num:6.617155560659299e+215","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"COMBIN(c_A17,c_B17)","env":["c_A17=num:1e-10","c_B17=num:0.1"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COMBIN(c_A18,c_B18)","env":["c_A18=num:1e-10","c_B18=num:1e-10"],"excel":"1","ours":"num:1","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"COMBIN(c_A19,c_B19)","env":["c_A19=blank:","c_B19=num:2"],"excel":"#NUM!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},

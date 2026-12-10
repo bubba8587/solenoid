@@ -1,8 +1,8 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"EFFECT(0.0525, 4)","env":[],"excel":"5.3542667370758412E-2","ours":"num:0.05354266737075819","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"EFFECT(0.0525, 4)","env":[],"excel":"5.3542667370758412E-2","ours":"num:0.05354266737075819","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"EFFECT(c_A2,c_B2)","env":["c_A2=num:0.5","c_B2=num:10"],"excel":"0.62889462677744157","ours":"num:0.6288946267774422","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"EFFECT(c_C2,c_B2)","env":["c_B2=num:10","c_C2=num:0.4137974399241062"],"excel":"0.50000000000000133","ours":"num:0.5000000000000004","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"EFFECT(c_C2,c_B2)","env":["c_B2=num:10","c_C2=num:0.4137974399241062"],"excel":"0.50000000000000133","ours":"num:0.5000000000000004","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"EFFECT(c_A3,c_B3)","env":["c_A3=num:0.2","c_B3=num:12"],"excel":"0.21939108490523185","ours":"num:0.21939108490523163","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"EFFECT(c_C3,c_B3)","env":["c_B3=num:12","c_C3=num:0.1837136459967743"],"excel":"0.19999999999999951","ours":"num:0.19999999999999973","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"EFFECT(c_A4,c_B4)","env":["c_A4=num:10","c_B4=num:15"],"excel":"2125.8224907304752","ours":"num:2125.8224907304757","expect":"","truth":"excel","verdict":"same","cite":""},

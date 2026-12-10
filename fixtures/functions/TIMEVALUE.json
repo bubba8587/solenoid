@@ -1,7 +1,7 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
   {"formula":"TIMEVALUE(\"12:00\")","env":[],"excel":"0.5","ours":"num:0.5","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TIMEVALUE(\"24:00\")","env":[],"excel":"0","ours":"err:#VALUE! \"Cannot parse \"\"24:00\"\" as a time\"","expect":"","truth":"excel","verdict":"bug","cite":"Not built yet: TIMEVALUE refuses \"4 pm\", \"4 : 35\", 24:00 and a 60th second, which Excel reads or wraps (backlog: Excel forms not built yet)"},
+  {"formula":"TIMEVALUE(\"24:00\")","env":[],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(\" 1:30 \")","env":[],"excel":"6.25E-2","ours":"num:0.0625","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(\"12:00 PM\")","env":[],"excel":"0.5","ours":"num:0.5","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A2)","env":["c_A2=text:\"4:35 AM\""],"excel":"0.19097222222222221","ours":"num:0.1909722222222222","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -11,7 +11,7 @@
   {"formula":"TIMEVALUE(c_A6)","env":["c_A6=text:\"16:35\""],"excel":"0.69097222222222221","ours":"num:0.6909722222222222","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A7)","env":["c_A7=text:\"-0.2\""],"excel":"#VALUE!","ours":"err:#VALUE! \"Cannot parse \"\"-0.2\"\" as a time\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A8)","env":["c_A8=text:\"-4:35 AM\""],"excel":"#VALUE!","ours":"err:#VALUE! \"Cannot parse \"\"-4:35 AM\"\" as a time\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TIMEVALUE(c_A9)","env":["c_A9=text:\"4 pm\""],"excel":"0.66666666666666663","ours":"err:#VALUE! \"Cannot parse \"\"4 pm\"\" as a time\"","expect":"","truth":"excel","verdict":"bug","cite":"Not built yet: TIMEVALUE refuses \"4 pm\", \"4 : 35\", 24:00 and a 60th second, which Excel reads or wraps (backlog: Excel forms not built yet)"},
+  {"formula":"TIMEVALUE(c_A9)","env":["c_A9=text:\"4 pm\""],"excel":"0.66666666666666663","ours":"num:0.6666666666666666","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A10)","env":["c_A10=text:\"4:5 pm\""],"excel":"0.67013888888888884","ours":"num:0.6701388888888888","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A11)","env":["c_A11=text:\"4:05:20 pm\""],"excel":"0.67037037037037039","ours":"num:0.6703703703703704","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A12)","env":["c_A12=text:\"04:35\""],"excel":"0.19097222222222221","ours":"num:0.1909722222222222","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -41,9 +41,9 @@
   {"formula":"TIMEVALUE(c_A36)","env":["c_A36=err:#NUM!"],"excel":"#NUM!","ours":"err:#DOMAIN!","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A37)","env":["c_A37=err:#VALUE!"],"excel":"#VALUE!","ours":"err:#VALUE!","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A39)","env":["c_A39=text:\"0:00\""],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TIMEVALUE(c_A40)","env":["c_A40=text:\"24:00\""],"excel":"0","ours":"err:#VALUE! \"Cannot parse \"\"24:00\"\" as a time\"","expect":"","truth":"excel","verdict":"bug","cite":"Not built yet: TIMEVALUE refuses \"4 pm\", \"4 : 35\", 24:00 and a 60th second, which Excel reads or wraps (backlog: Excel forms not built yet)"},
+  {"formula":"TIMEVALUE(c_A40)","env":["c_A40=text:\"24:00\""],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A41)","env":["c_A41=text:\"23:59:59\""],"excel":"0.99998842592592596","ours":"num:0.999988425925926","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"TIMEVALUE(c_A42)","env":["c_A42=text:\"23:59:60\""],"excel":"0","ours":"err:#VALUE! \"Cannot parse \"\"23:59:60\"\" as a time\"","expect":"","truth":"excel","verdict":"bug","cite":"Not built yet: TIMEVALUE refuses \"4 pm\", \"4 : 35\", 24:00 and a 60th second, which Excel reads or wraps (backlog: Excel forms not built yet)"},
+  {"formula":"TIMEVALUE(c_A42)","env":["c_A42=text:\"23:59:60\""],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A43)","env":["c_A43=text:\"12:00 AM\""],"excel":"0","ours":"num:0","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A44)","env":["c_A44=text:\"12:00 PM\""],"excel":"0.5","ours":"num:0.5","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A45)","env":["c_A45=text:\"13:00 PM\""],"excel":"#VALUE!","ours":"err:#VALUE! \"Cannot parse \"\"13:00 PM\"\" as a time\"","expect":"","truth":"excel","verdict":"same","cite":""},
@@ -57,6 +57,6 @@
   {"formula":"TIMEVALUE(c_A53)","env":["c_A53=text:\"1600\""],"excel":"#VALUE!","ours":"err:#VALUE! \"Cannot parse \"\"1600\"\" as a time\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A54)","env":["c_A54=text:\"4:35 PMx\""],"excel":"#VALUE!","ours":"err:#VALUE! \"Cannot parse \"\"4:35 PMx\"\" as a time\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"TIMEVALUE(c_A55)","env":["c_A55=blank:"],"excel":"#VALUE!","ours":"blank:","expect":"","truth":"excel","verdict":"same","cite":"Blank where Excel refuses: a blank counts as a refusal ([[excel-divergences#The parity mark]])"},
-  {"formula":"TIMEVALUE(c_A2)","env":["c_A2=text:\"4 : 35\""],"excel":"0.19097222222222221","ours":"err:#VALUE! \"Cannot parse \"\"4 : 35\"\" as a time\"","expect":"","truth":"excel","verdict":"bug","cite":"Not built yet: TIMEVALUE refuses \"4 pm\", \"4 : 35\", 24:00 and a 60th second, which Excel reads or wraps (backlog: Excel forms not built yet)"}
+  {"formula":"TIMEVALUE(c_A2)","env":["c_A2=text:\"4 : 35\""],"excel":"0.19097222222222221","ours":"num:0.1909722222222222","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

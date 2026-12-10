@@ -97,6 +97,8 @@ is parked there.
   are deleted; see `v2.0/README.md`.
 - **`dev-notes.md`** — session DIGESTS + open problems only; per-item history in
   `archive/dev-notes-history.md`.
+- **`review-2026-12-10.md`** — a code review of the non-Excel work from 2026-12-08 to 2026-12-10, its findings to
+  check against the code and fold into the backlog.
 - **`settings-audit.md`** — the settings sweep's proposed roles for review ([[D86]] blankRoles); archived once
   the sweep lands.
 

@@ -48,6 +48,26 @@ describe("text functions: formula matches node", () => {
     expect(fromNode).toEqual(["a", "b", "c"]);
   });
 
+  it("TEXTSPLIT reads a list of delimiters as alternatives", () => {
+    const ds = [",", ";"];
+    expect(ev("TEXTSPLIT(t, ds)", { t: "a,b;c", ds })).toEqual(["a", "b", "c"]);
+    expect(ev('TEXTSPLIT(t, , ds)', { t: "a,b;c", ds })).toEqual([["a"], ["b"], ["c"]]);
+    expect(ev('TEXTSPLIT("a,,b", ds)', { ds: [",", ",,"] })).toEqual(["a", "b"]);
+  });
+
+  it("30/360 US moves both ends to the 30th when both are February's last day, as Excel's COUPDAYBS", () => {
+    expect(ev("COUPDAYBS(DATE(2019,2,28), DATE(2024,2,29), 2, 0)")).toBe(0);
+    expect(ev("COUPDAYS(DATE(2019,2,28), DATE(2024,2,29), 1, 2)")).toBe(360);
+  });
+
+  it("a function answering a list per value is #SHAPE! over a list, never lists inside a list", () => {
+    for (const f of ['TEXTSPLIT(ts, ",")', "WRAPTEXT(ts, 3)", 'TEXTSPLIT("a,b", ",", , FALSE, ms)']) {
+      const r = ev(f, { ts: ["a,b", "c"], ms: [0, 1] });
+      expect(isSolError(r) && r.code, f).toBe("#SHAPE!");
+    }
+    expect(ev('LEN(ts)', { ts: ["ab", "c"] })).toEqual([2, 1]);
+  });
+
   it("TEXTAFTER / TEXTBEFORE, including the not-found blank", () => {
     const after = new TextAfterBeforeNode({ op: "after" });
     const before = new TextAfterBeforeNode({ op: "before" });

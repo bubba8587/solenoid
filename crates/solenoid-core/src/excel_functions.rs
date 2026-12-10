@@ -1783,7 +1783,14 @@ fn ordinal_text(n: f64) -> String {
 }
 
 /// Over UTF-16 units: a caseless search finds its places in the lowercased text.
-fn text_after_before(after: bool, text: &str, delimiter: &str, instance: f64, caseless: bool, match_end: bool) -> V {
+fn text_after_before(
+    after: bool,
+    text: &str,
+    delimiters: &[String],
+    instance: f64,
+    caseless: bool,
+    match_end: bool,
+) -> V {
     // Excel takes the instance's INT: -1.2 is the second from the end.
     let n = instance.floor();
     if n == 0.0 {
@@ -1794,27 +1801,25 @@ fn text_after_before(after: bool, text: &str, delimiter: &str, instance: f64, ca
     }
     let t16 = utf16(text);
     // The empty delimiter is found at once: at the start counting forward, at the end counting back.
-    if delimiter.is_empty() {
+    if delimiters.iter().any(String::is_empty) {
         let cut = if n > 0.0 { 0 } else { t16.len() };
         return V::str(&from_utf16(if after { &t16[cut..] } else { &t16[..cut] }));
     }
-    let (hay, needle) = if caseless {
-        (utf16(&crate::jsnum::lower_text(text)), utf16(&crate::jsnum::lower_text(delimiter)))
-    } else {
-        (t16.clone(), utf16(delimiter))
-    };
-    let dlen = utf16(delimiter).len();
-    let index_of = |from: usize| -> Option<usize> {
-        if needle.is_empty() {
-            return Some(from.min(hay.len()));
-        }
-        (from..hay.len()).find(|&i| hay[i..].starts_with(&needle))
-    };
+    let fold = |s: &str| if caseless { utf16(&crate::jsnum::lower_text(s)) } else { utf16(s) };
+    let hay = fold(text);
+    let needles: Vec<(Vec<u16>, usize)> = delimiters.iter().map(|d| (fold(d), utf16(d).len())).collect();
+    // Where two delimiters start at the same place, the longer is the one found.
+    let found_at = |i: usize| needles.iter().filter(|(n, _)| hay[i..].starts_with(n)).max_by_key(|(n, _)| n.len());
     let mut at: Vec<(usize, usize)> = Vec::new();
-    let mut i = index_of(0);
-    while let Some(k) = i {
-        at.push((k, dlen));
-        i = index_of(k + needle.len());
+    let mut i = 0;
+    while i < hay.len() {
+        match found_at(i) {
+            Some((needle, dlen)) => {
+                at.push((i, *dlen));
+                i += needle.len();
+            }
+            None => i += 1,
+        }
     }
     if match_end {
         if n > 0.0 {
@@ -1928,23 +1933,32 @@ fn number_value(text: &str, decimal_sep: &str, group_sep: &str) -> V {
 
 /// A caseless split finds the delimiter in the lowercased text and cuts the original at those UTF-16 offsets, even
 /// where lowercasing changed the length.
-fn split_text(text: &str, col: Option<&str>, row: Option<&str>, ignore_empty: bool, caseless: bool, pad: &V) -> V {
-    let cut = |t: &[u16], d: Option<&str>| -> Vec<Vec<u16>> {
+fn split_text(
+    text: &str,
+    col: Option<&[String]>,
+    row: Option<&[String]>,
+    ignore_empty: bool,
+    caseless: bool,
+    pad: &V,
+) -> V {
+    let fold = |s: &str| if caseless { utf16(&lower_text(s)) } else { utf16(s) };
+    let cut = |t: &[u16], d: Option<&[String]>| -> Vec<Vec<u16>> {
         let Some(d) = d else { return vec![t.to_vec()] };
-        if d.is_empty() {
+        let needles: Vec<(Vec<u16>, usize)> =
+            d.iter().filter(|s| !s.is_empty()).map(|s| (fold(s), s.encode_utf16().count())).collect();
+        if needles.is_empty() {
             return from_utf16(t).chars().map(|c| utf16(&c.to_string())).collect();
         }
-        let (hay, needle) =
-            if caseless { (utf16(&lower_text(&from_utf16(t))), utf16(&lower_text(d))) } else { (t.to_vec(), utf16(d)) };
+        let hay = if caseless { utf16(&lower_text(&from_utf16(t))) } else { t.to_vec() };
         let slice = |from: usize, to: usize| t[from.min(t.len())..to.clamp(from.min(t.len()), t.len())].to_vec();
-        let d_len = d.encode_utf16().count();
         let mut parts = Vec::new();
         let (mut from, mut i) = (0, 0);
-        while i + needle.len() <= hay.len() {
-            if hay[i..i + needle.len()] == needle[..] {
+        while i < hay.len() {
+            let hit = needles.iter().filter(|(n, _)| hay[i..].starts_with(n)).max_by_key(|(n, _)| n.len());
+            if let Some((n, d_len)) = hit {
                 parts.push(slice(from, i));
                 from = i + d_len;
-                i += needle.len();
+                i += n.len();
             } else {
                 i += 1;
             }
@@ -2356,16 +2370,17 @@ fn clock_fraction(t: &str) -> Option<Result<f64, ()>> {
     let (h, m, sec, meridiem) = clock_time(t)?;
     let hour_ok = match meridiem {
         Some(_) => (1.0..=12.0).contains(&h),
-        None => h <= 23.0,
+        None => h <= 24.0,
     };
-    if !hour_ok || m > 59.0 || sec >= 60.0 {
+    if !hour_ok || m > 59.0 || sec > 60.0 || (h == 24.0 && (m, sec) != (0.0, 0.0)) {
         return Some(Err(()));
     }
     let h = match meridiem {
         Some(pm) => h % 12.0 + if pm { 12.0 } else { 0.0 },
         None => h,
     };
-    Some(Ok((h * 3600.0 + m * 60.0 + sec) / 86400.0))
+    // 24:00 and a 60th second are the next midnight, whose time of day is 0, as Excel reads them.
+    Some(Ok(((h * 3600.0 + m * 60.0 + sec) / 86400.0).fract()))
 }
 
 /// The time of day written after a date (`1/2/26 10:30`) through TIMEVALUE's reading: 0 when none is written, None
@@ -2388,16 +2403,36 @@ fn clock_time(t: &str) -> Option<(f64, f64, f64, Option<bool>)> {
         }
         (*i - start >= min).then(|| b[start..*i].iter().collect())
     };
+    // Spaces may stand around a colon, as Excel reads "4 : 35".
+    let colon = |i: &mut usize| -> bool {
+        let mut k = *i;
+        while k < b.len() && is_space_char(b[k]) {
+            k += 1;
+        }
+        if b.get(k) != Some(&':') {
+            return false;
+        }
+        k += 1;
+        while k < b.len() && is_space_char(b[k]) {
+            k += 1;
+        }
+        *i = k;
+        true
+    };
     let h = digits(&mut i, 1, 2)?;
-    if b.get(i) != Some(&':') {
-        return None;
-    }
-    i += 1;
-    let m = digits(&mut i, 1, 2)?;
+    // An hour alone is a time only with AM or PM after it ("4 pm").
+    let m = if colon(&mut i) { digits(&mut i, 1, 2)? } else { String::from("0") };
+    let minutes_written = b[..i].contains(&':');
     let mut sec = 0.0;
-    if b.get(i) == Some(&':') {
+    if minutes_written && {
         let save = i;
-        i += 1;
+        let found = colon(&mut i);
+        if !found {
+            i = save;
+        }
+        found
+    } {
+        let save = i;
         match digits(&mut i, 1, 2) {
             Some(whole) => {
                 let mut text = whole;
@@ -2434,7 +2469,7 @@ fn clock_time(t: &str) -> Option<(f64, f64, f64, Option<bool>)> {
             i = k;
         }
     }
-    if i != b.len() {
+    if i != b.len() || (!minutes_written && meridiem.is_none()) {
         return None;
     }
     Some((h.parse().ok()?, m.parse().ok()?, sec, meridiem))
@@ -3878,7 +3913,10 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
             if n.is_nan() || d.is_nan() {
                 return Ok(value_err("FIXED"));
             }
-            let dd = crate::jsnum::nan_min(d.trunc(), 100.0);
+            if d.trunc() > 127.0 {
+                return Err(Thrown::value("FIXED shows at most 127 decimal places"));
+            }
+            let dd = d.trunc();
             // ROUND's reading first; a value that rounds to 0 is written 0, never "-0.00", as Excel's FIXED writes it.
             let r = round_digits(n, dd, "round");
             let x = r + 0.0;
@@ -3889,8 +3927,8 @@ pub fn call_resolved(name: &str, r: &Resolved, a: &[V]) -> Result<V, Thrown> {
                 number_to_string(round_half_up(x / factor) * factor)
             } else {
                 match crate::jsnum::fixed_text(x, dd) {
-                    Some(t) => t,
-                    None => return Err(Thrown::value("FIXED shows at most 100 decimal places")),
+                    Some(t) if x.abs() < 1e21 => t,
+                    _ => format!("{x:.0$}", dd as usize),
                 }
             };
             V::str(&if no_commas { text.replace(',', "") } else { group_thousands(&text) })
@@ -5168,7 +5206,12 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             let r = text_after_before(
                 arm == F::TEXTAFTER,
                 &to_str(arg(a, 0)),
-                &to_str(arg(a, 1)),
+                &match arg(a, 1) {
+                    V::List(items) => {
+                        items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect::<Vec<_>>()
+                    }
+                    d => vec![to_str(d)],
+                },
                 instance,
                 flag(arg(a, 3)),
                 flag(arg(a, 4)),
@@ -5265,21 +5308,34 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if let Some(e) = items.iter().find(|v| v.is_err()) {
                 return e.clone();
             }
-            let keep_all = matches!(arg(a, 1), V::Bool(false)) || matches!(arg(a, 1), V::Num(n) if *n == 0.0);
-            let parts: Vec<String> = items.iter().map(to_str).filter(|p| keep_all || !p.is_empty()).collect();
             // A list of delimiters is used in turn, as Excel's: TEXTJOIN({"-", "/"}, , a, b, c) is a-b/c.
             let delimiters: Vec<String> = match arg(a, 0) {
                 V::List(_) => flat_all(std::slice::from_ref(arg(a, 0))).iter().map(to_str).collect(),
                 d => vec![to_str(d)],
             };
-            let mut out = String::new();
-            for (i, p) in parts.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(delimiters.get((i - 1) % delimiters.len().max(1)).map_or("", String::as_str));
+            let join = |flag: &V| -> V {
+                if let Some(e) = flag.as_error() {
+                    return e;
                 }
-                out.push_str(p);
+                let keep_all = matches!(flag, V::Bool(false)) || matches!(flag, V::Num(n) if *n == 0.0);
+                let parts: Vec<String> = items.iter().map(to_str).filter(|p| keep_all || !p.is_empty()).collect();
+                let mut out = String::new();
+                for (i, p) in parts.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(delimiters.get((i - 1) % delimiters.len().max(1)).map_or("", String::as_str));
+                    }
+                    out.push_str(p);
+                }
+                V::str(&out)
+            };
+            // A list of ignore_empty flags joins once for each, as Excel maps it.
+            fn each(v: &V, f: &dyn Fn(&V) -> V) -> V {
+                match v {
+                    V::List(items) => V::List(Rc::new(items.iter().map(|x| each(x, f)).collect())),
+                    x => f(x),
+                }
             }
-            V::str(&out)
+            each(arg(a, 1), &join)
         }
         F::FIND => {
             let start = arg(a, 2);
@@ -5596,8 +5652,17 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 }
                 v => v.clone(),
             };
-            let col = given(col).then(|| to_str(col));
-            let row = given(row).then(|| to_str(row));
+            let delims = |v: &V| match v {
+                V::List(items) => {
+                    items.iter().filter(|v| !matches!(v, V::Null | V::Undef)).map(to_str).collect::<Vec<_>>()
+                }
+                v => vec![to_str(v)],
+            };
+            let col = given(col).then(|| delims(col)).filter(|d| !d.is_empty());
+            let row = given(row).then(|| delims(row)).filter(|d| !d.is_empty());
+            if col.is_none() && row.is_none() {
+                return V::Null;
+            }
             split_text(&to_str(arg(a, 0)), col.as_deref(), row.as_deref(), is_true(arg(a, 3)), caseless, &pad)
         }
         F::WRAPTEXT => {
@@ -6235,8 +6300,8 @@ fn dollar(value: &V, decimals: &V) -> Result<V, Thrown> {
     if n.is_nan() || d.is_nan() {
         return Ok(value_err("DOLLAR"));
     }
-    if d > 100.0 {
-        return Err(Thrown::value("DOLLAR shows at most 100 decimal places"));
+    if d > 127.0 {
+        return Err(Thrown::value("DOLLAR shows at most 127 decimal places"));
     }
     let r = round_digits(n, d, "round");
     let text = usd_text(r.abs(), d.max(0.0) as usize);

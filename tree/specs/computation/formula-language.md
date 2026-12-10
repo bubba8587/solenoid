@@ -382,6 +382,8 @@ flowchart TD
 
 **MUST:** Every function taking whole lists—and every scalar-argument function returning a list—must route past element-wise broadcasting. Otherwise the evaluator invokes the function once per element, returning N results to a single-result question (as when `T.TEST` and `F.TEST` returned lists of empty objects or `MODE.SNGL` echoed its input) or building nested 2-D arrays that violate formula rank rules ([[C15]] matricesInFormulas).
 
+A broadcast function that answers a list for one value (`TEXTSPLIT`, `WRAPTEXT`, `REGEXEXTRACT` returning every match) still broadcasts over a list given where it takes one value, but if any cell's answer is itself a list, the whole call is one `#SHAPE!` ("{NAME} answers a list for each value it's given, so it takes one value here, not a list") rather than lists inside a list (`broadcast_call`, `eval.rs`). Excel keeps each cell's first piece and drops the rest, which reads as an answer while losing data. Arguments a broadcast function reads whole (`whole_positions`: the holidays of `WORKDAY` and `NETWORKDAYS`, `TEXTSPLIT`'s delimiters) take a list as one value and don't count toward the check.
+
 Tests: `rangeRouting.test.ts` verifies output shape for every whole-sample function (`GCD`, hypothesis tests, pairwise sums, `MODE.SNGL`, `PROB`, `SERIESSUM`, `FVSCHEDULE`, `SUM`, `CORREL`, `SUMPRODUCT`, `NPV`, and siblings) and confirms that element-wise functions like `SQRT` still broadcast.
 
 ### Whole-list natives
@@ -394,7 +396,7 @@ Functions with `kind` set to `whole` (and not blocked) receive all arguments unc
 - **Vector direction (`free` vs. `axis`, [[D85]] columnsStayColumns):**
   - Before the matrix guard, a `free` function passes arguments through `read_vectors`: a one-column table (multiple 1-cell rows) unwraps to its items, a one-row table unwraps to its row, and wider matrices stay tables so grid modes (`INTERPOLATE`, `DIAGONAL`) receive their grids.
   - When the first vector argument arrived as a column, any flat list output wraps back into a one-column table via `as_column`, so `SUM(price * REVERSE(price))` for `price` = 10, 20, 30 evaluates element-by-element (10·30 + 20·20 + 30·10 = 1000) rather than forming a 3×3 grid (3600).
-  - An `axis` function (`SORT`, `UNIQUE`, `TAKE`, `DROP`, `INDEX`, `ROWS`, `COLUMNS`, `VSTACK`, `HSTACK`, `TRANSPOSE`, linear algebra, and LAMBDA hosts) receives tables unchanged and inspects rows and columns directly.
+  - An `axis` function (`SORT`, `UNIQUE`, `TAKE`, `DROP`, `INDEX`, `ROWS`, `COLUMNS`, `VSTACK`, `HSTACK`, `TRANSPOSE`, linear algebra, `LINEST`, `LOGEST`, and LAMBDA hosts) receives tables unchanged and inspects rows and columns directly. LINEST and LOGEST are axis functions because their answer is coefficients, not a value for each input item: it is Excel's row whatever direction the data came in, while their body reads a one-column or one-row table as the one series it is.
 
 ```mermaid
 flowchart TD
@@ -639,7 +641,7 @@ Tests: `excelFormula.test.ts` verifies `IFERROR` and `IFNA` catching formula and
 
 ### Syntax and evaluation
 
-`LAMBDA(p1, …, pn, body)` is a special form whose arguments are not eagerly evaluated. Calling `LAMBDA()` with no arguments returns `#VALUE!` ("LAMBDA needs a body…"). Every argument except the final body must be a bare name (`#VALUE!` "LAMBDA parameters must be plain names" otherwise), parameter names must be unique (`#NAME?` "LAMBDA parameter x appears twice"), and constant names are forbidden (`#NAME?` "e is a constant, so it can't name a LAMBDA parameter", [[C50]] lambdaBindsByName). Evaluating a LAMBDA produces a closure (`LambdaV`) capturing its parameters, body, and full defining environment so bodies can reference outer formula variables and return other lambdas. Calling a closure (`call_lambda`) clones the defining environment, binds parameter `i` to argument `i` (with missing arguments bound to `undefined`), and evaluates the body.
+`LAMBDA(p1, …, pn, body)` is a special form whose arguments are not eagerly evaluated. Calling `LAMBDA()` with no arguments returns `#VALUE!` ("LAMBDA needs a body…"). Every argument except the final body must be a bare name (`#VALUE!` "LAMBDA parameters must be plain names" otherwise), parameter names must be unique (`#NAME?` "LAMBDA parameter x appears twice"), and constant names are forbidden (`#NAME?` "e is a constant, so it can't name a LAMBDA parameter", [[C50]] lambdaBindsByName). Evaluating a LAMBDA produces a closure (`LambdaV`) capturing its parameters, body, and full defining environment so bodies can reference outer formula variables and return other lambdas. Calling a closure (`call_lambda`) clones the defining environment, binds parameter `i` to argument `i` (with missing arguments bound to `undefined`), and evaluates the body. A call passes exactly as many arguments as the LAMBDA has parameters (`#VALUE!` "This LAMBDA takes 2 arguments, not 1" otherwise), so no parameter is optional and Excel's ISOMITTED isn't offered (the author, 2026-12-10, restating an earlier refusal); an empty slot passes a blank.
 
 A lambda can be invoked in three ways:
 

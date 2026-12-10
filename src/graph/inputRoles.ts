@@ -42,6 +42,8 @@ export const ARG_ROLES: Record<string, ArgRoles> = {
   VDB: { 5: setting(LEFT_OUT), 6: setting(false) },
   INTERPOLATE: { 1: setting(LEFT_OUT), 2: setting(LEFT_OUT) },
   TREND: { 3: setting(LEFT_OUT) },
+  LINEST: { 2: setting(LEFT_OUT), 3: setting(LEFT_OUT) },
+  LOGEST: { 2: setting(LEFT_OUT), 3: setting(LEFT_OUT) },
   GROWTH: { 3: setting(LEFT_OUT) },
   TEXTSPLIT: { 1: setting(LEFT_OUT), 2: setting(LEFT_OUT), 3: setting(false), 4: setting(0), 5: setting(LEFT_OUT) },
   TEXTAFTER: { 2: setting(LEFT_OUT), 3: setting(0), 4: setting(0), 5: setting(LEFT_OUT) },

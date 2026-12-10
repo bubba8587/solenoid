@@ -187,14 +187,21 @@ export function runFunctionRecord(fn: string, groups: Group[]): { evaluated: num
       c.ours = printed;
       if (isOwnCite(c.cite)) c.cite = "";
       c.verdict = computeVerdict(c);
+      if (c.verdict === "same" && c.truth === "excel") c.cite = "";
       if (c.verdict === "unexplained") {
-        const why = explain(fn, c, evaluateCase, (v) => printOurs(runtimeToOurs(v)));
+        const why = explain(fn, c, evaluateCase, (v) => printOurs(runtimeToOurs(v)), variedArgument(g.group));
         if (why) { c.verdict = why.verdict; c.cite = why.cite; }
       }
       evaluated++;
     }
   }
   return { evaluated, skippedVolatile };
+}
+
+/** The zero-based argument a grid group varies (group "4. ignore_empty" is 3); examples vary none. */
+function variedArgument(group: string): number | undefined {
+  const m = /^(\d+)\. /.exec(group);
+  return m ? Number(m[1]) - 1 : undefined;
 }
 
 /** Rebuild `fixtures/functions/index.json` across every record file on disk. */

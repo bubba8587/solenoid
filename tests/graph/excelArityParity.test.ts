@@ -9,8 +9,6 @@ import { TextAfterBeforeNode } from "../../src/graph/nodes/text";
 // gap and on an entry that no longer applies, so the list only shrinks.
 const KNOWN_SHORT: Record<string, string> = {
   GROUPBY: "field_headers, total_depth, sort_order, filter_array and field_relationship are not built",
-  LINEST: "answers [slope, intercept, R²], not Excel's row; const and stats wait on that shape",
-  LOGEST: "answers [m, b] as a list; const and stats wait on the same call as LINEST",
   MAP: "the LAMBDA takes each cell's row and column after up to three arrays' cells, so more arrays would collide",
 };
 

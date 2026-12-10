@@ -322,7 +322,8 @@ pub fn concerns(name: &str, argv: &[V]) -> bool {
 /// ([[D114]] dateIsAKind, [[D115]] datesArePoints).
 pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
     let n = argv.len();
-    let plain_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && kinds(a).1);
+    // A logical is the number 0 or 1 ([[C133]] logicalIsZeroOrOne), so a date slot refuses it as it refuses a number.
+    let plain_at = |at: At| argv.iter().enumerate().any(|(i, a)| at.has(i, n) && (kinds(a).1 || census(a).logicals));
     let dates_off = |at: At| argv.iter().enumerate().any(|(i, a)| !at.has(i, n) && holds_date(a));
     // The criteria family reads its dates as dates ([[D123]] typedCriteria).
     let criteria = crate::excel_criteria::is_criteria(name);
@@ -343,7 +344,8 @@ pub fn ready(name: &str, argv: Vec<V>) -> Result<(Vec<V>, After), V> {
         return Err(refused(name, "needs a date"));
     }
     match class_of(name) {
-        Some(Class::Builds(at)) | Some(Class::Reads(at)) if plain_at(at) => {
+        // An error argument answers first, as the dispatch ladder's error step has it; a blank doesn't excuse a number.
+        Some(Class::Builds(at)) | Some(Class::Reads(at)) if plain_at(at) && !argv.iter().any(V::is_sol_error) => {
             Err(refused(name, "takes a date there, not a number. Cast to Date or build it with DATE()"))
         }
         Some(Class::Builds(_)) | Some(Class::BuildsLoose) => Ok((unwrapped(), After::Dates)),

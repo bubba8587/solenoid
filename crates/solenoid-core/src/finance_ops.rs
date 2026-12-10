@@ -100,19 +100,6 @@ pub fn coup_dates(settle: Date, maturity: Date, freq: f64) -> (Date, Date) {
     (coupon_date(maturity, -k * step), coupon_date(maturity, -(k - 1.0) * step))
 }
 
-pub fn days30_360(d1: Date, d2: Date) -> f64 {
-    let (y1, m1, mut v1) = ymd(d1);
-    let m1 = m1 + 1.0;
-    let (y2, m2, v2raw) = ymd(d2);
-    let m2 = m2 + 1.0;
-    let last_of_feb = m1 == 2.0 && utc_month(utc(y1, 1.0, v1 + 1.0)) == 2.0;
-    if v1 == 31.0 || last_of_feb {
-        v1 = 30.0;
-    }
-    let v2 = if v2raw == 31.0 && v1 == 30.0 { 30.0 } else { v2raw };
-    (y2 - y1) * 360.0 + (m2 - m1) * 30.0 + (v2 - v1)
-}
-
 pub fn actual_days(d1: Date, d2: Date) -> f64 {
     round_half_up((d2 - d1) / 86_400_000.0)
 }
@@ -135,8 +122,8 @@ fn use30(basis: f64) -> bool {
 fn day_count(basis: f64, a: Date, b: Date) -> f64 {
     if basis == 4.0 {
         days360_eu(a, b)
-    } else if use30(basis) {
-        days30_360(a, b)
+    } else if basis == 0.0 {
+        days360_us(a, b, false)
     } else {
         actual_days(a, b)
     }

@@ -44,7 +44,7 @@
   {"formula":"DOLLAR(1234.567, 0)","env":[],"excel":"\"$1,235\"","ours":"text:\"$1,235\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"DOLLAR(1234.567, -1)","env":[],"excel":"\"$1,230\"","ours":"text:\"$1,230\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"DOLLAR(1234.567, 0.5)","env":[],"excel":"\"$1,235\"","ours":"text:\"$1,235\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"DOLLAR(1234.567, 1E+307)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"DOLLAR shows at most 100 decimal places\"","expect":"","truth":"excel","verdict":"same","cite":""},
+  {"formula":"DOLLAR(1234.567, 1E+307)","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"DOLLAR shows at most 127 decimal places\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"DOLLAR(1234.567, 1E-307)","env":[],"excel":"\"$1,235\"","ours":"text:\"$1,235\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"DOLLAR(1234.567, \"\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"DOLLAR needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"DOLLAR(1234.567, \"abc\")","env":[],"excel":"#VALUE!","ours":"err:#VALUE! \"DOLLAR needs a number\"","expect":"","truth":"excel","verdict":"same","cite":""},

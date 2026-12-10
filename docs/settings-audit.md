@@ -123,8 +123,10 @@ argument; a value is the typed blank it reads as.
 | ISOUTLIER | `method` → omitted; `threshold` → omitted |
 | LARGE | `k` → #SYNTAX! |
 | LEFT | `count` → omitted |
+| LINEST | `const` → omitted; `stats` → omitted |
 | LINSPACE | `start` → #SYNTAX!; `count` → #SYNTAX! |
 | LOG | `base` → omitted |
+| LOGEST | `const` → omitted; `stats` → omitted |
 | LOGNORM.DIST | `cumulative` → false |
 | MAKEARRAY | `rows` → #SYNTAX!; `columns` → #SYNTAX! |
 | MDURATION | `frequency` → omitted; `basis` → omitted |

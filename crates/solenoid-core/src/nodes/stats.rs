@@ -768,11 +768,15 @@ fn linest(c: &mut Call) -> Answer {
         }
         e.map(|(m, b, r2)| (V::Num(m), V::Num(b), V::Num(r2)))
     } else {
-        match core_call("LINEST", &[ys, xs.clone()]) {
+        // LINEST with its statistics: slope and intercept on the first row, R² first on the third.
+        match core_call("LINEST", &[ys, xs.clone(), V::Bool(true), V::Bool(true)]) {
             e @ V::Err(_) => return outs(c, e.clone(), e.clone(), e),
-            V::List(l) => {
-                let at = |i: usize| or(l.get(i).cloned().unwrap_or(V::Undef), V::Null);
-                Some((at(0), at(1), at(2)))
+            V::List(rows) => {
+                let at = |r: usize, i: usize| match rows.get(r) {
+                    Some(V::List(row)) => or(row.get(i).cloned().unwrap_or(V::Undef), V::Null),
+                    _ => V::Null,
+                };
+                Some((at(0, 0), at(0, 1), at(2, 0)))
             }
             other if !blank(&other) => Some((V::Null, V::Null, V::Null)),
             _ => None,

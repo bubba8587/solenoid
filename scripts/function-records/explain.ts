@@ -49,7 +49,7 @@ const RULES = {
   npvBlank: "NPV reads a blank period as a zero cash flow, keeping later periods in place, where Excel drops it and shifts them ([[excel-divergences#Finance]])",
   fictionalLeapDay: "Excel counts a fictional 29 February 1900 (serial 60), a day that never was; Solenoid's calendar has no such day ([[excel-divergences#Days before 1900]])",
   superset: "Solenoid answers an input Excel refuses, and the answer means something: a superset input counts as parity ([[excel-divergences#The parity mark]])",
-  approximated: "Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])",
+  approximated: "Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])",
   solved: "Solved: both find this by a root search, each stopping at its own precision, and the two agree within 0.00000001 ([[function-records#Comparing the two answers]])",
   nearZero: "Zero up to rounding: the terms cancel, and both answers are what each program's rounding leaves, under 0.000000001 ([[function-records#Comparing the two answers]])",
 } as const;
@@ -97,13 +97,21 @@ function approximatelySameItems(fn: string, ours: string, ex: ReturnType<typeof 
   try { o = parseOurs(ours); } catch { return null; }
   const a = o.k === "list" ? o.items : o.k === "table" ? o.rows.flat() : null;
   const b = ex.k === "array" ? ex.rows.flat() : null;
-  if (!a || !b || a.length !== b.length) return null;
+  if (!a || !b || a.length !== b.length || !sameShape(o, ex)) return null;
   const ok = a.every((x, i) => {
     const y = b[i];
     if (x.k === "num" && y.k === "num") return approximatelySame(fn, `num:${x.v}`, y.raw) !== null || compareOursToExcel(printOurs(x as Ours), printExcel(y));
     return compareOursToExcel(printOurs(x as Ours), printExcel(y));
   });
   return ok ? "approximated" : null;
+}
+
+/** The shapes compareOursToExcel accepts as one: a table row for row, a list as one row or one column. */
+function sameShape(o: Ours, ex: ReturnType<typeof parseExcel>): boolean {
+  if (ex.k !== "array") return false;
+  if (o.k === "table") return o.rows.length === ex.rows.length && o.rows.every((r, i) => r.length === ex.rows[i].length);
+  if (o.k === "list") return ex.rows.length === 1 || ex.rows.every((r) => r.length === 1);
+  return false;
 }
 
 /** Ours and Excel's floating point agreeing to 6 digits (or both under 1e-9) in a function on libm. */
@@ -120,7 +128,7 @@ function blankItems(ours: string, ex: ReturnType<typeof parseExcel>): boolean {
   try { o = parseOurs(ours); } catch { return false; }
   const a = o.k === "list" ? o.items : o.k === "table" ? o.rows.flat() : null;
   const b = ex.k === "array" ? ex.rows.flat() : null;
-  if (!a || !b || a.length !== b.length) return false;
+  if (!a || !b || a.length !== b.length || !sameShape(o, ex)) return false;
   let blanks = 0;
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
@@ -246,7 +254,7 @@ function raggedPads(ours: string, ex: ReturnType<typeof parseExcel>): boolean {
   try { o = parseOurs(ours); } catch { return false; }
   const a = o.k === "list" ? o.items : o.k === "table" ? o.rows.flat() : null;
   const b = ex.k === "array" ? ex.rows.flat() : null;
-  if (!a || !b || a.length !== b.length) return false;
+  if (!a || !b || a.length !== b.length || !sameShape(o, ex)) return false;
   let padded = false;
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
@@ -257,7 +265,7 @@ function raggedPads(ours: string, ex: ReturnType<typeof parseExcel>): boolean {
 }
 
 /** Why a case that doesn't match Excel differs, or null when no written rule says. */
-export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print): Explanation | null {
+export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print, varied?: number): Explanation | null {
   if (!c.excel || !c.ours || c.truth !== "excel") return null;
   let ex: ReturnType<typeof parseExcel>;
   try { ex = parseExcel(c.excel); } catch { return null; }
@@ -328,7 +336,9 @@ export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print): 
   if (blankItems(c.ours, ex)) return { verdict: "deliberate", cite: RULES.blankData };
   const logicalInput = c.env.some((b) => /=(list:|table:)?bool:/.test(b)) || /\b(TRUE|FALSE)\b/.test(c.formula) || /[<>=]/.test(c.formula);
   if (AGGREGATES.test(fn) && /^num:/.test(c.ours) && logicalInput) return { verdict: "deliberate", cite: RULES.logicalsCount };
-  const logicalIn = c.env.some((b) => b.includes("=bool:")) || /\b(TRUE|FALSE)\b/.test(c.formula);
+  const logicalIn = varied === undefined
+    ? c.env.some((b) => b.includes("=bool:")) || /\b(TRUE|FALSE)\b/.test(c.formula)
+    : isLogicalArgument(topLevelArguments(c.formula)[varied] ?? "", c.env);
   if (!oursErr && ex.k === "err" && ex.code === "#VALUE!" && logicalIn) return { verdict: "deliberate", cite: READINGS.logical };
   // Reviewed case by case (function-records.md § Explaining a difference): every answer here where Excel refuses was
   // checked to mean something, and the ones that didn't were fixed.
@@ -343,4 +353,31 @@ export function explain(fn: string, c: Case, evaluate: Evaluate, print: Print): 
     return { verdict: "deliberate", cite: RULES.textRefused };
   }
   return null;
+}
+
+/** A call's top-level arguments as written: `F(a, G(b, c), "x,y")` is `a`, `G(b, c)` and `"x,y"`. */
+function topLevelArguments(formula: string): string[] {
+  const open = formula.indexOf("(");
+  if (open < 0) return [];
+  const out: string[] = [];
+  let depth = 0, quoted = false, from = open + 1;
+  for (let i = from; i < formula.length; i++) {
+    const ch = formula[i];
+    if (ch === '"') quoted = !quoted;
+    if (quoted) continue;
+    if (ch === "(" || ch === "{") depth++;
+    else if ((ch === ")" || ch === "}") && depth > 0) depth--;
+    else if (ch === ")" || (ch === "," && depth === 0)) {
+      out.push(formula.slice(from, i).trim());
+      from = i + 1;
+      if (ch === ")") break;
+    }
+  }
+  return out;
+}
+
+/** The argument is a logical: a TRUE or FALSE literal or a variable bound to logicals. */
+function isLogicalArgument(arg: string, env: readonly string[]): boolean {
+  if (/^(TRUE|FALSE)(\(\))?$/.test(arg)) return true;
+  return env.some((b) => b.startsWith(`${arg}=`) && /=(list:|table:)?bool:/.test(b));
 }

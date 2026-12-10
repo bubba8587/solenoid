@@ -82,14 +82,7 @@ export function compareOursToExcel(oursText: string, excelText: string): boolean
   let ours: Ours, ex: Excel;
   try { ours = parseOurs(oursText); ex = parseExcel(excelText); } catch { return false; }
   switch (ours.k) {
-    case "mixed": {
-      // A table whose cells are of more than one kind prints as a list of its rows; compared row by row, cell by cell.
-      if (ex.k !== "array") return false;
-      const rows = ours.items.map((r) =>
-        r.k === "list" ? r.items : r.k === "table" ? r.rows.flat() : r.k === "mixed" ? (r.items as Item[]) : [r as Item]);
-      const exFlat = ex.rows.length === 1 && rows.every((r) => r.length === 1) ? ex.rows[0].map((x) => [x]) : ex.rows;
-      return exFlat.length === rows.length && rows.every((r, i) => r.length === exFlat[i].length && r.every((it, j) => itemMatchesExcel(it, exFlat[i][j])));
-    }
+    case "mixed":
     case "undef":
     case "unit":
     case "lambda":
@@ -165,7 +158,7 @@ export type Verdict = "same" | "deliberate" | "bug" | "gap" | "unexplained" | ""
 /** Compute a case's verdict from its current fields per function-records.md § Verdicts. */
 export function computeVerdict(c: Case): Verdict {
   if (!c.ours) return c.excel || c.expect ? "gap" : "";
-  if (c.ours === "undef:") return "unexplained";
+  if (c.ours.startsWith("list:MIXED:") || c.ours === "undef:") return "unexplained";
   if (c.truth === "rule" || c.truth === "reference") {
     if (!c.expect) return "gap";
     if (compareOursToOurs(c.ours, c.expect)) return "same";

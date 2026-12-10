@@ -269,8 +269,8 @@ export const FORMULA_SIGNATURES: Record<string, string> = {
   INTERPOLATE: "known_ys, [known_xs], [new_xs], [forecast]",
   TREND: "known_ys, [known_xs], [new_xs], [const]",
   GROWTH: "known_ys, [known_xs], [new_xs], [const]",
-  LINEST: "known_ys, [known_xs]",
-  LOGEST: "known_ys, [known_xs]",
+  LINEST: "known_ys, [known_xs], [const], [stats]",
+  LOGEST: "known_ys, [known_xs], [const], [stats]",
   // ── distributions ──
   "T.DIST.RT": "x, deg_freedom",
   "T.DIST.2T": "x, deg_freedom",

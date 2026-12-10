@@ -10,6 +10,6 @@
   {"formula":"VDB(10000, 1000, 0, 0, 1)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs a cost and salvage of 0 or more, and a life and factor above 0\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"VDB(10000, 1000, 10, 0, 11)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"VDB needs 0 ≤ start ≤ end ≤ life\"","expect":"","truth":"excel","verdict":"same","cite":""},
   {"formula":"VDB(1, 0, 1e300, 0, 1e300)","env":[],"excel":"","ours":"err:#DOMAIN! \"VDB needs an end period of at most 1,000,000\"","expect":"","truth":"","verdict":"gap","cite":""},
-  {"formula":"VDB(1000, 0, 2e6, 0, 1e6)","env":[],"excel":"632.12074276831754","ours":"num:632.1207427683762","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
+  {"formula":"VDB(1000, 0, 2e6, 0, 1e6)","env":[],"excel":"632.12074276831754","ours":"num:632.1207427683762","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"}
 ]}
 ]

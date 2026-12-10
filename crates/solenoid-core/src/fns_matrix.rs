@@ -1064,6 +1064,55 @@ fn linear_fit(xs: &[V], ys: &[V], with_r2: bool) -> Option<(f64, f64, f64)> {
 }
 
 /// (m, b).
+/// One X's least-squares line and the statistics Excel's LINEST lays out under it.
+struct Fit {
+    m: f64,
+    b: f64,
+    se_m: f64,
+    se_b: Option<f64>,
+    r2: f64,
+    se_y: f64,
+    f: f64,
+    df: f64,
+    ss_reg: f64,
+    ss_resid: f64,
+}
+
+/// Through the origin when `konst` is false, its sums of squares then taken about 0, as Excel's are.
+fn least_squares(xs: &[f64], ys: &[f64], konst: bool) -> Option<Fit> {
+    let n = xs.len().min(ys.len());
+    if n < 2 {
+        return None;
+    }
+    let nf = n as f64;
+    let sum = |v: Vec<f64>| crate::exact_sum::exact_sum(&v);
+    let (mx, my) = if konst { (sum(xs.to_vec()) / nf, sum(ys.to_vec()) / nf) } else { (0.0, 0.0) };
+    let sxx = sum(xs.iter().map(|x| (x - mx) * (x - mx)).collect());
+    if sxx == 0.0 {
+        return None;
+    }
+    let sxy = sum(xs.iter().zip(ys).map(|(x, y)| (x - mx) * (y - my)).collect());
+    let m = sxy / sxx;
+    let b = my - m * mx;
+    let fitted: Vec<f64> = xs.iter().map(|x| m * x + b).collect();
+    let ss_resid = sum(ys.iter().zip(&fitted).map(|(y, h)| (y - h) * (y - h)).collect());
+    let ss_reg = sum(fitted.iter().map(|h| (h - my) * (h - my)).collect());
+    let df = if konst { nf - 2.0 } else { nf - 1.0 };
+    let se_y = (ss_resid / df).sqrt();
+    Some(Fit {
+        m,
+        b,
+        se_m: se_y / sxx.sqrt(),
+        se_b: konst.then(|| se_y * (1.0 / nf + mx * mx / sxx).sqrt()),
+        r2: ss_reg / (ss_reg + ss_resid),
+        se_y,
+        f: ss_reg / (ss_resid / df),
+        df,
+        ss_reg,
+        ss_resid,
+    })
+}
+
 fn exp_fit(xs: &[V], ys: &[V]) -> Option<(f64, f64)> {
     let n = xs.len().min(ys.len());
     if !ys[..n].iter().all(|y| num_blank_zero(y) > 0.0) {
@@ -1658,26 +1707,93 @@ pub fn call(name: &str, a: &[V]) -> Result<V, Thrown> {
             if nullish(ys) {
                 return Ok(V::Null);
             }
-            let (px, py) = tri!(regression_pair(ys, arg(a, 1)));
-            let enough = px.len() >= 2;
-            let zero_var = || err(ErrorCode::DivZero, "Known Xs have zero variance");
-            if name == "LINEST" {
-                return Ok(match linear_fit(&px, &py, true) {
-                    Some((slope, intercept, r2)) => nums_v(vec![slope, intercept, r2]),
-                    None if enough => zero_var(),
-                    None => V::Null,
-                });
-            }
-            if py.iter().any(|y| !(num_blank_zero(y) > 0.0)) {
+            // A one-column or one-row table is one series; a wider one is a table of series, which this fit doesn't take.
+            let series = |v: &V| -> Option<V> {
+                let V::List(rows) = v else { return Some(v.clone()) };
+                if !rows.iter().any(|r| matches!(r, V::List(_))) {
+                    return Some(v.clone());
+                }
+                let width = |r: &V| if let V::List(c) = r { c.len() } else { 1 };
+                (rows.len() == 1 || rows.iter().all(|r| width(r) == 1)).then(|| {
+                    list(
+                        rows.iter()
+                            .flat_map(|r| if let V::List(c) = r { c.to_vec() } else { vec![r.clone()] })
+                            .collect(),
+                    )
+                })
+            };
+            let (Some(ys), Some(xs)) = (series(ys), series(arg(a, 1))) else {
+                return Ok(err(
+                    ErrorCode::Shape,
+                    format!("{name} fits one series of Ys against one of Xs, not a table"),
+                ));
+            };
+            let (px, py) = tri!(regression_pair(&ys, &xs));
+            let logs = name == "LOGEST";
+            if logs && py.iter().any(|y| !(num_blank_zero(y) > 0.0)) {
                 return Ok(nonpositive_y());
             }
-            match exp_fit(&px, &py) {
-                Some((m, b)) => nums_v(vec![m, b]),
-                None if enough => zero_var(),
-                None => list(vec![]),
+            let xs: Vec<f64> = px.iter().map(num_blank_zero).collect();
+            let ys: Vec<f64> =
+                py.iter().map(|y| if logs { libm::log(num_blank_zero(y)) } else { num_blank_zero(y) }).collect();
+            if matches!(arg(a, 2), V::List(_)) || matches!(arg(a, 3), V::List(_)) {
+                return Ok(err(ErrorCode::Shape, format!("{name}'s const and stats each take one value, not a list")));
             }
+            let konst = nullish(arg(a, 2)) || is_true(arg(a, 2));
+            let stats = !nullish(arg(a, 3)) && is_true(arg(a, 3));
+            let Some(fit) = least_squares(&xs, &ys, konst) else {
+                return Ok(if xs.len() >= 2 {
+                    err(ErrorCode::DivZero, "Known Xs have zero variance")
+                } else {
+                    V::Null
+                });
+            };
+            // LOGEST fits ln y, so its coefficients are the fit's, raised: y = b · mᵡ.
+            let (m, b) = if logs { (libm::exp(fit.m), libm::exp(fit.b)) } else { (fit.m, fit.b) };
+            if !m.is_finite() || !b.is_finite() {
+                return Ok(err(ErrorCode::Overflow, "The fit's coefficients are too large for a number"));
+            }
+            if !stats {
+                return Ok(nums_v(vec![m, b]));
+            }
+            let no_se_b = || err(ErrorCode::NotAvailable, "Without a constant there is no intercept to estimate");
+            // A statistic the points leave undefined is blank, and one too large for a number is #OVERFLOW!
+            // ([[C24]] arraySemantics): two points on a line with a constant leave no freedom for an error estimate,
+            // and ys that never vary explain nothing.
+            let stat = |x: f64, defined: bool| match (defined, x.is_finite()) {
+                (false, _) => V::Null,
+                (true, true) => V::Num(x),
+                (true, false) => err(ErrorCode::Overflow, "The fit's sums are too large for a number"),
+            };
+            let free = fit.df > 0.0;
+            let varies = fit.ss_reg + fit.ss_resid != 0.0;
+            list(vec![
+                nums_v(vec![m, b]),
+                list(vec![stat(fit.se_m, free), fit.se_b.map_or_else(no_se_b, |x| stat(x, free))]),
+                list(vec![stat(fit.r2, varies), stat(fit.se_y, free)]),
+                list(vec![stat(fit.f, free && fit.ss_resid != 0.0), V::Num(fit.df)]),
+                list(vec![stat(fit.ss_reg, true), stat(fit.ss_resid, true)]),
+            ])
         }
         "HISTOGRAM2D" => histogram2d(&to_list(arg(a, 0)), &to_list(arg(a, 1)), to_num(arg(a, 2)), to_num(arg(a, 3))),
         _ => err(ErrorCode::Name, format!("Unknown function {name}")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::least_squares;
+
+    /// Excel's LINEST, the function record's two datasets, to Excel's 15 significant digits.
+    #[test]
+    fn least_squares_agrees_with_excel() {
+        let fifteen = |x: f64| format!("{x:.14e}");
+        let ys = [0.2, 0.41, 0.62, 0.8, 1.1];
+        let fit = least_squares(&[1.0, 2.0, 3.0, 4.0, 5.0], &ys, true).unwrap();
+        assert_eq!((fifteen(fit.m), fifteen(fit.b)), (fifteen(0.219), fifteen(-0.031)));
+        // Excel's own rounding differs in the intercept's last digit here; the slope and R² are its digits.
+        let fit = least_squares(&[1.1, 1.9, 3.1, 4.05, 5.0], &ys, true).unwrap();
+        assert_eq!((fifteen(fit.m), fifteen(fit.r2)), (fifteen(0.219288879935536), fifteen(0.98818889821919)));
+        assert!((fit.b / -0.0384453062046737 - 1.0).abs() < 1e-13);
+    }
 }

@@ -482,7 +482,8 @@ fn format_plain(x: f64, s: &Section) -> Result<String, FormatError> {
         }
         for t in toks {
             match t {
-                Tok::General | Tok::At => out.push_str(&crate::excel_functions::number_to_text(x)),
+                Tok::General => out.push_str(&general_text(x)),
+                Tok::At => out.push_str(&crate::excel_functions::number_to_text(x)),
                 Tok::Lit(l) => out.push_str(l),
                 Tok::Percent => out.push('%'),
                 Tok::Date(..) | Tok::AmPm(..) | Tok::Elapsed(..) => out.push_str(&letters(t)),
@@ -823,7 +824,7 @@ fn format_date(x: f64, s: &Section) -> Result<String, FormatError> {
             Tok::Slash => out.push('/'),
             Tok::Percent => out.push('%'),
             Tok::Digit(k) => out.push(char::from(*k)),
-            Tok::General => out.push_str(&crate::excel_functions::number_to_text(x)),
+            Tok::General => out.push_str(&general_text(x)),
             Tok::At | Tok::Exp(_) => {}
         }
         i += 1;
@@ -833,6 +834,52 @@ fn format_date(x: f64, s: &Section) -> Result<String, FormatError> {
 
 fn pad(v: i64, width: usize) -> String {
     format!("{v:0width$}")
+}
+
+/// Excel's General: the number in at most 11 characters, its sign aside. Written whole, rounded to fit, unless E form
+/// keeps more significant digits or the whole form can't fit (`0.333333333`, `25000000000`, `1.23457E+11`, `2.5E-09`).
+pub(crate) fn general_text(x: f64) -> String {
+    const WIDTH: usize = 11;
+    if !x.is_finite() || x == 0.0 {
+        return crate::excel_functions::number_to_text(x);
+    }
+    let a = x.abs();
+    let significant = |t: &str| {
+        let digits: String = t.chars().take_while(|c| *c != 'E').filter(char::is_ascii_digit).collect();
+        digits.trim_start_matches('0').trim_end_matches('0').len()
+    };
+    let trim = |t: String| -> String {
+        if t.contains('.') {
+            t.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            t
+        }
+    };
+    let whole = {
+        let int_digits = if a < 1.0 { 1 } else { libm::log10(a).floor() as usize + 1 };
+        let decimals = WIDTH.saturating_sub(int_digits + 1);
+        let t = trim(format!("{a:.decimals$}"));
+        (t.len() <= WIDTH && significant(&t) > 0).then_some(t)
+    };
+    let e_form = {
+        let probe = format!("{a:e}");
+        let exp: i32 = probe.split_once('e').map_or(0, |(_, e)| e.parse().unwrap_or(0));
+        let exp_len = 2 + exp.unsigned_abs().to_string().len().max(2);
+        let decimals = WIDTH.saturating_sub(exp_len + 2);
+        let t = format!("{a:.decimals$e}");
+        let (m, e) = t.split_once('e').unwrap_or((&t, "0"));
+        let e: i32 = e.parse().unwrap_or(0);
+        format!("{}E{}{:02}", trim(m.to_string()), if e < 0 { '-' } else { '+' }, e.unsigned_abs())
+    };
+    let body = match whole {
+        Some(w) if significant(&w) >= significant(&e_form) => w,
+        _ => e_form,
+    };
+    if x < 0.0 {
+        format!("-{body}")
+    } else {
+        body
+    }
 }
 
 #[cfg(test)]
@@ -897,6 +944,31 @@ mod tests {
         assert_eq!(f(-0.001, "0.00"), "0.00");
         assert_eq!(f(150.0, "[>100]\"big\";\"small\""), "big");
         assert_eq!(f(1234.5, "General"), "1234.5");
+    }
+
+    /// Excel's answers in the TEXT function record.
+    #[test]
+    fn general_fits_eleven_characters() {
+        let cases: &[(f64, &str)] = &[
+            (12.0, "12"),
+            (1.0 / 3.0, "0.333333333"),
+            (-1.0 / 3.0, "-0.333333333"),
+            (12345.6789, "12345.6789"),
+            (123456789012.0, "1.23457E+11"),
+            (1.2e-16, "1.2E-16"),
+            (12345600000000000000.0, "1.23456E+19"),
+            (25000000000.0, "25000000000"),
+            (250000000000.0, "2.5E+11"),
+            (1e16, "1E+16"),
+            (-2.7e-18, "-2.7E-18"),
+            (-2.5e-10, "-2.5E-10"),
+            (-2.5e-9, "-2.5E-09"),
+            (-1e-8, "-0.00000001"),
+            (-1000000000.0, "-1000000000"),
+        ];
+        for &(x, want) in cases {
+            assert_eq!(general_text(x), want, "{x}");
+        }
     }
 
     /// The author's Excel, 2026-11-01.

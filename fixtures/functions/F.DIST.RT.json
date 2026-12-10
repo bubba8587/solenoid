@@ -1,9 +1,9 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"F.DIST.RT(15.2068649, 6, 4)","env":[],"excel":"9.9999999524646062E-3","ours":"num:0.009999999952464589","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
-  {"formula":"F.DIST.RT(3, 5, 10)","env":[],"excel":"6.5557562093844127E-2","ours":"num:0.06555756209384422","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"F.DIST.RT(15.2068649, 6, 4)","env":[],"excel":"9.9999999524646062E-3","ours":"num:0.009999999952464589","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"F.DIST.RT(3, 5, 10)","env":[],"excel":"6.5557562093844127E-2","ours":"num:0.06555756209384422","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"F.DIST.RT(-1, 2, 7)","env":[],"excel":"#NUM!","ours":"err:#DOMAIN! \"A parameter is outside the distribution's domain\"","expect":"","truth":"excel","verdict":"same","cite":""},
-  {"formula":"F.DIST.RT(c_A2,c_B2,c_C2)","env":["c_A2=num:0.8","c_B2=num:2.4","c_C2=num:3"],"excel":"0.52667794766559672","ours":"num:0.5266779476655892","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"F.DIST.RT(c_A2,c_B2,c_C2)","env":["c_A2=num:0.8","c_B2=num:2.4","c_C2=num:3"],"excel":"0.52667794766559672","ours":"num:0.5266779476655892","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"F.DIST.RT(c_A3,c_B3,c_C3)","env":["c_A3=num:0.7","c_B3=num:4","c_C3=num:2.4"],"excel":"0.65972222222222232","ours":"num:0.6597222222222219","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

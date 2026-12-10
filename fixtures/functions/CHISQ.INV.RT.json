@@ -1,6 +1,6 @@
 [
 {"group":"Examples","axis":"examples","cite":[], "cases": [
-  {"formula":"CHISQ.INV.RT(0.05, 5)","env":[],"excel":"11.070497693516353","ours":"num:11.070497693515936","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series or iteration and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
+  {"formula":"CHISQ.INV.RT(0.05, 5)","env":[],"excel":"11.070497693516353","ours":"num:11.070497693515936","expect":"","truth":"excel","verdict":"same","cite":"Approximated: both compute this by series, iteration or least squares and agree to 10 significant digits ([[function-records#Comparing the two answers]])"},
   {"formula":"CHISQ.INV.RT(c_G2,c_B2)","env":["c_B2=num:4","c_G2=num:0.015254394655769613"],"excel":"12.3","ours":"num:12.299999999999994","expect":"","truth":"excel","verdict":"same","cite":""}
 ]}
 ]

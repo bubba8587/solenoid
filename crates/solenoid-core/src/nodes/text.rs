@@ -2,7 +2,7 @@
 //! The text cards' bodies, each sharing its kernel with the formula of its name and broadcast item by item over a list,
 //! and Cast, which reads a value as each of the five targets.
 
-use super::kit::{broadcast_err, core_call};
+use super::kit::{broadcast_err, core_call, each};
 use super::Cv;
 use super::{err, list, Answer, Call};
 use crate::error_value::ErrorCode;
@@ -402,10 +402,22 @@ fn text_after_before(c: &mut Call) -> Answer {
     let mode =
         V::Num(if c.field("matchCase").and_then(serde_json::Value::as_bool).unwrap_or(true) { 0.0 } else { 1.0 });
     let end = V::Num(if c.field("matchEnd").and_then(serde_json::Value::as_bool).unwrap_or(false) { 1.0 } else { 0.0 });
-    let fallback = !matches!(&if_not_found, V::Undef) && !matches!(&if_not_found, V::Str(s) if s.is_empty());
-    let r = broadcast_err(&[str_val(c, "text"), str_val(c, "delimiter")], |o| {
-        match core_call(name, &[o[0].clone(), o[1].clone(), instance.clone(), mode.clone(), end.clone()]) {
-            V::Null if fallback => if_not_found.clone(),
+    // A list of delimiters is a set of alternatives, and a list of fallbacks pairs with the texts, as the formula reads them.
+    let delimiter = str_val(c, "delimiter");
+    if matches!(delimiter, V::Null) {
+        return done(c, "cachedText", V::Null);
+    }
+    let field_empty = matches!(&if_not_found, V::Str(s) if s.is_empty());
+    let r = each(&[str_val(c, "text"), if_not_found], |o| {
+        if let Some(e) = o.iter().find(|v| v.is_sol_error()) {
+            return (*e).clone();
+        }
+        if matches!(o[0], V::Null) {
+            return V::Null;
+        }
+        let fallback = !field_empty && !matches!(o[1], V::Undef | V::Null);
+        match core_call(name, &[o[0].clone(), delimiter.clone(), instance.clone(), mode.clone(), end.clone()]) {
+            V::Null if fallback => o[1].clone(),
             r => r,
         }
     });
