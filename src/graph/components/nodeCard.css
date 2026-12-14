@@ -1775,3 +1775,6 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
   gap: 6px;
   padding: 0 4px;
 }
+
+/* A control in an output row's label place (Get Column's Summary pick): as wide as its choices, the value at the right. */
+.solenoid-node__io-control { flex: 0 1 auto; min-width: 104px; }

@@ -141,13 +141,16 @@ type OutputRowDef = {
   key: string;
   label: string;
   value: OutputRowValue;
+  /** A control in the label's place that picks what the row gives (Get Column's Summary statistic). */
+  control?: ReactNode;
 };
 
 function MeasuredOutputRow({
-  rowKey, label, value, node, emit,
+  rowKey, label, value, node, emit, control,
 }: {
   rowKey: string;
   label: string;
+  control?: ReactNode;
   value: OutputRowValue;
   node: ShellNode;
   emit: Emit;
@@ -158,7 +161,7 @@ function MeasuredOutputRow({
   if (!port) return null;
   return (
     <MeasuredSocketRow side="output" socketKey={rowKey} nodeId={node.id} emit={emit} payload={port.socket}>
-      <span className="solenoid-node__io-label">{label}</span>
+      {control ? <span className="solenoid-node__io-control" title={label}>{control}</span> : <span className="solenoid-node__io-label">{label}</span>}
       {isSolError(value) ? (
         <span
           className={`solenoid-node__output-value solenoid-node__display-value--error${value.origin ? " sol-error-chip--clickable" : ""}`}
@@ -197,6 +200,7 @@ export function InlineOutputRows({
           value={r.value}
           node={node}
           emit={emit}
+          control={r.control}
         />
       ))}
     </>

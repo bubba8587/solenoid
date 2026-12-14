@@ -101,7 +101,7 @@ import { ResultDisplay } from "./ResultDisplay";
 import { nodeOutputElemFamily } from "./valueDisplayFormat";
 import { ArrayChip } from "./ArrayChip";
 import { readChipPopupStyle } from "./chipStyle";
-import { NodeShell, ValueDisplay, OpSelect, ArgSelect, useNodeField, MarkdownDiv, type NodeProps, type OpOption, type Emit } from "./nodeKit";
+import { NodeShell, ValueDisplay, OpSelect, ArgSelect, InlineOutputRows, useNodeField, MarkdownDiv, type NodeProps, type OpOption, type Emit } from "./nodeKit";
 import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
@@ -1102,10 +1102,10 @@ export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>)
       <MeasuredSocketRow side="output" socketKey="values" nodeId={data.id} emit={emit} payload={data.outputs.values!.socket} hero>
         <ValueDisplay value={data.cachedResult} />
       </MeasuredSocketRow>
-      <MeasuredSocketRow side="output" socketKey="summary" nodeId={data.id} emit={emit} payload={data.outputs.summary!.socket}>
-        <ArgSelect value={shown} options={statOptions} onChange={setStat} />
-        <ValueDisplay value={data.cachedSummary as Parameters<typeof ValueDisplay>[0]["value"]} />
-      </MeasuredSocketRow>
+      <InlineOutputRows node={data} emit={emit} rows={[{
+        key: "summary", label: FOOTER_STAT_LABEL[shown], value: data.cachedSummary as never,
+        control: <ArgSelect value={shown} options={statOptions} onChange={setStat} />,
+      }]} />
     </NodeShell>
   );
 }
