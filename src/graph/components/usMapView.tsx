@@ -368,19 +368,15 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
         <g fill={land} stroke={border} strokeWidth={0.6 * unit} strokeLinejoin="round">
           {paths.map((s) => (
             <path key={s.id} d={s.d} data-state={s.id} style={{ cursor: "pointer" }}
-              fillOpacity={filter?.kind === "state" && filter.id !== s.id ? 0.55 : 1}
-              onPointerEnter={(e) => show(e, <div style={{ color: "var(--text)" }}>{s.name}</div>)}
-              onPointerMove={(e) => show(e, <div style={{ color: "var(--text)" }}>{s.name}</div>)} />
+              fillOpacity={filter?.kind === "state" && filter.id !== s.id ? 0.55 : 1} />
           ))}
         </g>
-        {regionPaths.map(({ group, places, d }) => {
-          const card = groupCard("Region", payload.names.region, group, places.length);
-          return (
-            <g key={group} opacity={0.22} onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)}>
-              <path d={d} fill={colorOf(group)} stroke={colorOf(group)} strokeWidth={2 * REGION_PAD * unit} strokeLinejoin="round" strokeLinecap="round" />
-            </g>
-          );
-        })}
+        {/* An area shows no hover card, a state's nor a region's: the pointer is over one almost everywhere. */}
+        {regionPaths.map(({ group, d }) => (
+          <g key={group} opacity={0.22} pointerEvents="none">
+            <path d={d} fill={colorOf(group)} stroke={colorOf(group)} strokeWidth={2 * REGION_PAD * unit} strokeLinejoin="round" strokeLinecap="round" />
+          </g>
+        ))}
         {rings.map(({ i, d }) => {
           const card = (
             <>
@@ -389,8 +385,12 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
             </>
           );
           return (
-            <path key={i} d={d} fill={fill(i)} fillOpacity={0.06} stroke={fill(i)} strokeOpacity={0.8} strokeWidth={1.2 * unit} strokeDasharray={`${4 * unit} ${3 * unit}`}
-              onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)} />
+            <g key={i}>
+              <path d={d} fill={fill(i)} fillOpacity={0.06} stroke={fill(i)} strokeOpacity={0.8} strokeWidth={1.2 * unit} strokeDasharray={`${4 * unit} ${3 * unit}`} pointerEvents="none" />
+              {/* A ring's card shows on its edge alone, a few px either side of the dashes. */}
+              <path d={d} fill="none" stroke="transparent" strokeWidth={8 * unit} pointerEvents="stroke"
+                onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)} />
+            </g>
           );
         })}
         {spokes.map(({ i, places }) => (
