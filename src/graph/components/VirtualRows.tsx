@@ -1,6 +1,6 @@
 // [[B19]] spreadsheetHabits, [[engineering#Performance]]
 // A <tbody>'s rows windowed to the scroll view by TanStack Virtual: spacer rows stand in for the rest.
-import { useEffect, useReducer, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useReducer, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useVirtualizer, defaultRangeExtractor, type Virtualizer } from "@tanstack/react-virtual";
 
 const ROW_ESTIMATE_PX = 28;
@@ -39,4 +39,29 @@ export function VirtualRows({ count, scrollRef, virtualRef, colSpan, pinned, row
   }
   out.push(spacer(virtualizer.getTotalSize() - cursor, "gap-end"));
   return <>{out}</>;
+}
+
+/** A windowed table's column widths, read once from its first layout (the header and the first rows drawn) and then
+ *  held: drawn rows come and go as it scrolls, and a table sized by its content would change width with them. Read
+ *  again only when `key` (what the columns are) changes; a null key holds nothing (a table that isn't windowed). Null
+ *  until read: the table lays out on its own once. */
+export function useHeldColumnWidths(tableRef: RefObject<HTMLTableElement | null>, key: string | null): number[] | null {
+  const [held, setHeld] = useState<{ key: string; widths: number[] } | null>(null);
+  useLayoutEffect(() => {
+    if (key === null || held?.key === key) return;
+    const head = tableRef.current?.querySelector("thead tr");
+    if (!head) return;
+    setHeld({ key, widths: Array.from(head.children, (th) => th.getBoundingClientRect().width) });
+  });
+  return held?.key === key ? held.widths : null;
+}
+
+/** The `<colgroup>` that holds `widths`, and the table style that keeps them: fixed layout, at least its box's width. */
+export function heldColumns(widths: number[] | null): { colgroup: ReactNode; style: CSSProperties } {
+  if (!widths) return { colgroup: null, style: {} };
+  const total = widths.reduce((a, b) => a + b, 0);
+  return {
+    colgroup: <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>,
+    style: { tableLayout: "fixed", width: `max(100%, ${Math.ceil(total)}px)` },
+  };
 }

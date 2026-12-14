@@ -58,6 +58,8 @@ export interface TablePopupState {
   pinNodeId?: string;
   /** Opened before its data arrived: the popup shows its loading skeleton until `open` is called again with the data. */
   loading?: boolean;
+  /** Showing a lazy frame's first rows while the whole is read: its whole length. Sort and Filter wait for it. */
+  partialOf?: number;
   formLayout?: string;
   /** The Cards view's authored layout ([[table-popup#The Cards view]]), in the Form layout's grammar. */
   cardLayout?: string;

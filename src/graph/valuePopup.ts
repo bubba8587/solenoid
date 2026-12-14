@@ -2,7 +2,7 @@
 import { tablePopup, type Cell, type TablePopupState } from "./tablePopupStore";
 import { cubePopup, type CubeEditBinding } from "./cubePopupStore";
 import { frameToGrid, frameRowCount, isFrameValue, isCubeValue, type FrameValue, type CubeValue } from "./frame";
-import { readFrame } from "./frameBackend";
+import { collectPreview, readFrame } from "./frameBackend";
 import { afterNextPaint } from "./components/PopupSkeleton";
 import { matrixUnitOf, isUnitCell } from "./unitValue";
 import { isSolError } from "./errorValue";
@@ -95,29 +95,59 @@ export async function openFramePopup(
   { label, hostId, accent, groupColor, groupColorDark }: PopupStyle,
   overrides?: Partial<TablePopupState>,
 ): Promise<void> {
-  let resolved = value;
-  if (value.__totalRows != null && value.__ref) {
-    // Opens at once on its skeleton while the whole frame is read, unless something else opened meanwhile.
-    const loading = { title: label || "Frame", data: [], loading: true, accent, groupColor, groupColorDark, pinNodeId: hostId ?? undefined };
-    tablePopup.open(loading);
-    await afterNextPaint();
-    if (tablePopup.get() !== loading) return;
-    const collected = await readFrame(value.__ref);
-    if (tablePopup.get() !== loading) return;
-    if (isFrameValue(collected)) resolved = collected;
-  }
-  tablePopup.open({
+  const opened = (f: FrameValue, partialOf?: number): TablePopupState => ({
     title: label || "Frame",
-    ...framePopupData(resolved),
+    ...framePopupData(f),
     cellType: "number",
     formatControls: "columns",
     accent,
     groupColor,
     groupColorDark,
     pinNodeId: hostId ?? undefined,
+    ...(partialOf !== undefined ? { partialOf } : {}),
     ...overrides,
   });
+  if (value.__totalRows != null && value.__ref) {
+    // Opens at once on its skeleton, then on the frame's first rows (the card's preview, read longer), while the whole
+    // frame is read; unless something else opened meanwhile.
+    const loading = { title: label || "Frame", data: [], loading: true, accent, groupColor, groupColorDark, pinNodeId: hostId ?? undefined };
+    tablePopup.open(loading);
+    await afterNextPaint();
+    if (tablePopup.get() !== loading) return;
+    let showing: TablePopupState = loading;
+    const first = await collectPreview(value.__ref, POPUP_FIRST_ROWS).catch(() => null);
+    if (tablePopup.get() !== loading) return;
+    if (isFrameValue(first) && first.__totalRows != null) {
+      showing = opened(first, first.__totalRows);
+      tablePopup.open(showing);
+      await afterNextPaint();
+      if (tablePopup.get() !== showing) return;
+    }
+    const collected = await readFrame(value.__ref);
+    if (tablePopup.get() !== showing) return;
+    tablePopup.open(opened(isFrameValue(collected) ? collected : value));
+    return;
+  }
+  // A long frame already in hand: its first rows paint at once, and the whole grid is built after that paint.
+  const total = frameRowCount(value);
+  if (total > 2 * POPUP_FIRST_ROWS && !pivotLayoutOf(value) && !describeTilesOf(value)) {
+    const showing = opened(headOf(value, POPUP_FIRST_ROWS), total);
+    tablePopup.open(showing);
+    // Two paints: the popup's skeleton, then its grid of these rows (it draws one frame after its shell).
+    await afterNextPaint();
+    await afterNextPaint();
+    if (tablePopup.get() !== showing) return;
+  }
+  tablePopup.open(opened(value));
 }
+
+/** A frame's first `n` rows, its columns otherwise as they are. */
+function headOf(f: FrameValue, n: number): FrameValue {
+  return { __frame: true, columns: f.columns.map((c) => ({ ...c, values: c.values.slice(0, n), ...(c.raw ? { raw: c.raw.slice(0, n) } : {}) })) };
+}
+
+/** The rows a lazy frame's popup shows while the rest is read: enough to fill the window. */
+const POPUP_FIRST_ROWS = 60;
 
 /** What a frame popup shows of a whole frame: its cells, names, types, units, formats, typed text and pivot layout. */
 export function framePopupData(f: FrameValue): Pick<TablePopupState, "data" | "headers" | "columnTypes" | "sourceCells" | "columnUnits" | "columnFormats" | "pivot" | "describe"> {

@@ -4,7 +4,7 @@ import { neutralizeFormulaCell, csvField as csvText } from "../csvSafety";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
-import { VirtualRows } from "./VirtualRows";
+import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import { copyText } from "../clipboard";
 import { tablePopup, getRecordCardsAction, getPivotHostAction, getProfileView, type PivotHost, type TablePopupState, type Cell as CellValue, type FramePopupColumn } from "../tablePopupStore";
 import { appThemeStore } from "../appTheme";
@@ -286,6 +286,11 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     setFormRow(0);
   }, [state]);
 
+  // Column widths held while rows scroll in and out: read again only when the columns themselves change.
+  const heldWidths = useHeldColumnWidths(gridRef, [
+    state?.pinNodeId, state?.title, view, displayMode, listVertical, grid.reduce((m, r) => Math.max(m, r.length), 0),
+    headerNames.join("\u0001"), columnTypes.join(","), colExprs.map((e) => (e === undefined ? 0 : 1)).join(""),
+  ].join("|"));
   if (!state) return null;
   // Open at once: the shell and a skeleton paint first, and the grid renders the frame after (or once the data lands).
   if (!painted || state.loading) {
@@ -657,7 +662,8 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     textColDistinct.set(ec, values);
   }
 
-  const sortable = !(state.list && !vertical);
+  // Sort and Filter wait for the whole frame: on its first rows they would answer for those alone.
+  const sortable = !(state.list && !vertical) && state.partialOf === undefined;
   const sortOrder = sortedOrder(viewRows, sort, (r, c) =>
     sortKeyOf(vertical ? grid[0]?.[r] : rawAt(r, c), vertical ? cellType : colTypeAt(c)));
   const filtering = query.trim() !== "" && sortable;
@@ -1066,6 +1072,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     virtualRef.current?.scrollToIndex(target.vi, { align: "auto" });
     requestAnimationFrame(() => requestAnimationFrame(() => { const next = find(); if (next) focus(next); }));
   };
+  // The row numbers' column is measured on the first rows drawn: it widens to the last row's number, which scrolls in later.
+  const ROWHEAD_CH_PX = 10 * (27 / 42);
+  const held = heldColumns(heldWidths && heldWidths.map((w, i) => (i === 0 ? Math.max(w, Math.ceil(String(state.partialOf ?? viewRows).length * ROWHEAD_CH_PX) + 14) : w)));
   const chipCols = new Map<number, Map<string, number>>();
   if (!vertical) {
     for (let cc = 0; cc < viewCols; cc++) {
@@ -1251,11 +1260,11 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
       cardStyle={cardStyle}
       resizable={{ min: { w: 320, h: 220 } }}
       fitNarrow
-      filter={view !== "csv" && (view !== "grid" || sortable)
+      filter={view !== "csv" && state.partialOf === undefined && (view !== "grid" || sortable)
         ? { value: query, onChange: setQuery, count: filtering && view !== "pivot" && view !== "profile" ? `${matchedOrder.length} of ${viewRows}` : undefined }
         : undefined}
       headerExtra={<>
-        <span className="table-popup__dims">{state.list ? `${listLen} items` : `${rows}×${cols}`}</span>
+        <span className="table-popup__dims">{state.list ? `${listLen} items` : `${state.partialOf ?? rows}×${cols}`}{state.partialOf !== undefined ? ` · first ${rows}, reading the rest` : ""}</span>
       </>}
       pinNodeId={state.pinNodeId}
       menuItems={[
@@ -1316,7 +1325,8 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
         />
       ) : view === "grid" ? (
         <div className="table-popup__grid-scroll sol-popup__scroll" ref={scrollRef}>
-          <table className={`table-popup__grid${frozen ? "" : " table-popup__grid--unfrozen"}`} ref={gridRef}>
+          <table className={`table-popup__grid${frozen ? "" : " table-popup__grid--unfrozen"}${heldWidths ? " table-popup__grid--held" : ""}`} ref={gridRef} style={held.style}>
+            {held.colgroup}
             <thead>
               <tr>
                 <th className="table-popup__corner">

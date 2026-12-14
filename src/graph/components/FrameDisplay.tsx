@@ -1,7 +1,8 @@
 // [[C118]] formatTravelsWithValue, [[error-values#Producers and provenance]]
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
-import { VirtualRows } from "./VirtualRows";
+import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
+import "./TablePopup.css";
 import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
@@ -54,11 +55,14 @@ export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: Forma
   return formatScalar(c);
 }
 
-export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows, chip = true, windowed }: {
+export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows, chip = true, windowed, sheet }: {
   frame: FrameValue | SolError | null;
   /** Every row and column, the rows drawn only as they scroll into the nearest scrolling box (a Dashboard's), with the
    *  row count beneath: no preview cap. */
   windowed?: boolean;
+  /** Drawn as the Table popup's grid draws (its header, cell and value classes): a table on a Report or a Dashboard,
+   *  read as a sheet rather than a card's compact preview. */
+  sheet?: boolean;
   /** False where the surface opens the popup itself (a Dashboard box, a page slot): no chip under the grid. */
   chip?: boolean;
   /** A click on a row opens it whole (a Dashboard's, a Report's or a page's table); a card's preview stays still. */
@@ -89,6 +93,8 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const [openRow, setOpenRow] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
+  const tableRef = useRef<HTMLTableElement | null>(null);
+  const heldWidths = useHeldColumnWidths(tableRef, windowed && frame && !isSolError(frame) ? frame.columns.map((c) => `${c.name}:${c.type}`).join("\u0001") : null);
 
   if (isSolError(frame)) {
     return (
@@ -139,13 +145,21 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
                 const nan = isNanCell(cell);
                 const cAnn = annFor(c);
                 const cellStyle = cellFormatStyle(cAnn, c.type, cell);
+                const content = cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
+                  ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
+                  : barCols.has(j)
+                    ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, cAnn, cellUnitOf(c))}</NumberMarkCell>
+                    : fmtCell(cell, c.type, cAnn, cellUnitOf(c));
+                if (sheet) {
+                  return (
+                    <td key={j} className={`table-popup__cell${nan ? " table-popup__cell--nan" : ""}`} title={nan ? "Not a number: an undefined value in the data" : undefined}>
+                      <div className={`table-popup__input table-popup__input--ro${c.type === "string" ? " table-popup__input--text" : ""}`} style={cellStyle}>{content}</div>
+                    </td>
+                  );
+                }
                 return (
-                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: wide ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: wide ? 13 : 12, fontFamily: c.type === "string" ? "var(--font-sans)" : "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: wide ? "nowrap" : undefined, ...(wide ? {} : { overflow: "hidden", textOverflow: "ellipsis" }), ...cellStyle }}>
-                  {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
-                    ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
-                    : barCols.has(j)
-                      ? <NumberMarkCell value={cell} {...barCols.get(j)!}>{fmtCell(cell, c.type, cAnn, cellUnitOf(c))}</NumberMarkCell>
-                      : fmtCell(cell, c.type, cAnn, cellUnitOf(c))}
+                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: wide ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: wide ? 13 : 12, fontFamily: c.type === "string" ? "var(--font-sans)" : "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: wide ? "nowrap" : undefined, ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }), ...cellStyle }}>
+                  {content}
                 </td>
                 );
               })}
@@ -161,11 +175,12 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     >
       {/* Separate borders where the header sticks: a collapsed border belongs to the table, not the stuck cell, so rows
           would show through a sliver along it (the Table popup and the Pivot do the same). */}
-      <table className="solenoid-table-display__grid" style={{ borderCollapse: windowed ? "separate" : "collapse", borderSpacing: 0, width: "100%", tableLayout: wide ? "auto" : "fixed" }}>
+      <table ref={tableRef} className={`solenoid-table-display__grid${sheet ? " table-popup__grid" : ""}`} style={{ borderCollapse: windowed ? "separate" : "collapse", borderSpacing: 0, width: "100%", tableLayout: wide ? "auto" : "fixed", ...heldColumns(heldWidths).style }}>
+        {heldColumns(heldWidths).colgroup}
         <thead>
           <tr>
             {frame.columns.slice(0, maxC).map((c, j) => (
-              <th key={j} title={c.name} style={{ padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(wide ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
                 {c.name}
               </th>
             ))}

@@ -252,9 +252,9 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 }
 .dashboard-box__value .solenoid-table-display { background: none; border: none; border-radius: 0; padding: 0 !important; }
 .dashboard-box__value .solenoid-table-display__grid { margin-top: 0; }
-.dashboard-box__value .solenoid-table-display__grid :is(th, td) { padding-top: 4px !important; padding-bottom: 4px !important; }
-.dashboard-box__value .solenoid-table-display__grid :is(th, td):first-child { padding-left: 14px !important; }
-.dashboard-box__value .solenoid-table-display__grid :is(th, td):last-child { padding-right: 14px !important; }
+.dashboard-box__value .solenoid-table-display__grid:not(.table-popup__grid) :is(th, td) { padding-top: 4px !important; padding-bottom: 4px !important; }
+.dashboard-box__value .solenoid-table-display__grid:not(.table-popup__grid) :is(th, td):first-child { padding-left: 14px !important; }
+.dashboard-box__value .solenoid-table-display__grid:not(.table-popup__grid) :is(th, td):last-child { padding-right: 14px !important; }
 .dashboard-box__value .solenoid-table-display__grid thead th {
   position: sticky;
   top: 0;
@@ -262,7 +262,7 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   background: var(--surface-sunken);
   box-shadow: inset 0 -1px 0 var(--border);
 }
-.dashboard-box__value .solenoid-table-display__grid tbody tr + tr td { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+.dashboard-box__value .solenoid-table-display__grid:not(.table-popup__grid) tbody tr + tr td { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
 .dashboard-box__value .solenoid-table-display__chip { padding: 6px 14px 8px; }
 /* A Pivot sits flush the same way: its first column lines up with the box's name. */
 .dashboard-box__value .pivot-figure .pivot-view__table tr > :first-child { padding-left: 14px; }
