@@ -45,16 +45,6 @@
       "y": 2017
     },
     {
-      "id": "reach",
-      "type": "ValueInputNode",
-      "init": {
-        "label": "Farthest a site is served from (road miles)",
-        "value": "300"
-      },
-      "x": 1829,
-      "y": 1443
-    },
-    {
       "id": "g_cost",
       "type": "GroupNode",
       "init": {
@@ -158,7 +148,6 @@
       "init": {
         "label": "Optimize",
         "members": [
-          "near",
           "solve",
           "best"
         ],
@@ -169,29 +158,6 @@
       },
       "x": 2137,
       "y": 1554
-    },
-    {
-      "id": "near",
-      "type": "FilterFrameNode",
-      "init": {
-        "label": "Within reach",
-        "condConfig": {
-          "0": {
-            "op": "lte"
-          }
-        },
-        "valueKeys": [
-          "frame",
-          "column0",
-          "value0"
-        ]
-      },
-      "stringLiterals": {
-        "column0": "Road Miles",
-        "value0": ""
-      },
-      "x": 2161,
-      "y": 1612
     },
     {
       "id": "solve",
@@ -213,6 +179,15 @@
             "sign": "le",
             "limit": null,
             "limitColumn": "Capacity"
+          },
+          {
+            "measure": "each",
+            "of": "",
+            "where": "Road Miles",
+            "is": 300,
+            "isOp": "gt",
+            "sign": "eq",
+            "limit": 0
           }
         ]
       },
@@ -255,7 +230,6 @@
           "h_today_col",
           "h_best_col",
           "h_today",
-          "uncovered",
           "h_best"
         ],
         "color": "gray",
@@ -291,30 +265,6 @@
       "y": 2295
     },
     {
-      "id": "u_today_col",
-      "type": "GetColumnNode",
-      "init": {
-        "label": "Every site today"
-      },
-      "stringLiterals": {
-        "name": "Site"
-      },
-      "x": 2900,
-      "y": 2330
-    },
-    {
-      "id": "u_best_col",
-      "type": "GetColumnNode",
-      "init": {
-        "label": "Every site optimized"
-      },
-      "stringLiterals": {
-        "name": "Site"
-      },
-      "x": 2900,
-      "y": 2560
-    },
-    {
       "id": "h_today",
       "type": "AggregateNode",
       "init": {
@@ -325,21 +275,11 @@
       "y": 1986
     },
     {
-      "id": "uncovered",
-      "type": "ExpressionNode",
-      "init": {
-        "label": "Sites outside reach",
-        "expr": "COUNTA(today) - COUNTA(best)"
-      },
-      "x": 3612,
-      "y": 2185
-    },
-    {
       "id": "h_best",
       "type": "ExpressionNode",
       "init": {
         "label": "Drive hours a year, optimized",
-        "expr": "IF(uncovered > 0, NA(), SUM(hours))"
+        "expr": "SUM(hours)"
       },
       "x": 3946,
       "y": 2300
@@ -704,18 +644,6 @@
     {
       "source": "is_today",
       "sourceOutput": "frame",
-      "target": "near",
-      "targetInput": "frame"
-    },
-    {
-      "source": "reach",
-      "sourceOutput": "value",
-      "target": "near",
-      "targetInput": "value0"
-    },
-    {
-      "source": "near",
-      "sourceOutput": "frame",
       "target": "solve",
       "targetInput": "options"
     },
@@ -744,40 +672,10 @@
       "targetInput": "list"
     },
     {
-      "source": "today",
-      "sourceOutput": "frame",
-      "target": "u_today_col",
-      "targetInput": "frame"
-    },
-    {
-      "source": "best",
-      "sourceOutput": "frame",
-      "target": "u_best_col",
-      "targetInput": "frame"
-    },
-    {
-      "source": "u_today_col",
-      "sourceOutput": "values",
-      "target": "uncovered",
-      "targetInput": "today"
-    },
-    {
-      "source": "u_best_col",
-      "sourceOutput": "values",
-      "target": "uncovered",
-      "targetInput": "best"
-    },
-    {
       "source": "h_best_col",
       "sourceOutput": "values",
       "target": "h_best",
       "targetInput": "hours"
-    },
-    {
-      "source": "uncovered",
-      "sourceOutput": "result",
-      "target": "h_best",
-      "targetInput": "uncovered"
     },
     {
       "source": "h_best",

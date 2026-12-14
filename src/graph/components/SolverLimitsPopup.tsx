@@ -5,11 +5,11 @@ import { useState, useSyncExternalStore } from "react";
 import { solverLimits } from "../solverLimitsStore";
 import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
-import type { SolverLimit, SolverMeasure, SolverNode, SolverSign } from "../nodes/optimize";
+import type { SolverLimit, SolverMeasure, SolverNode, SolverSign, SolverWhereOp } from "../nodes/optimize";
 import { useFeedShape } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
-  MEASURE_OPTIONS, constraintText, draftMissing, draftOf, type NumericColumn, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
+  MEASURE_OPTIONS, constraintText, draftMissing, draftOf, whereOpOptions, type NumericColumn, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
   newDraft, relationOptions, type ConstraintDraft,
 } from "../solverConstraints";
 
@@ -93,6 +93,8 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
     if (!relationOptions(next.measure, next.of, wholeVar).some((o) => o.value === next.relation)) next.relation = "le";
     // Each row has no For each: the constraint is already per row.
     if (next.measure === "each") next.by = null;
+    // An order on a Where column that doesn't hold numbers goes back to =.
+    if (!whereOpOptions(next.where ? numeric(next.where) : false).some((o) => o.value === next.isOp)) next.isOp = "eq";
     onChange(next);
   };
   const limit = limitOf(d, numeric);
@@ -118,7 +120,7 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
         <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
         {d.where !== null && (
           <>
-            <span className="sol-rules__word">=</span>
+            <RulesChoice label="Where relation" value={d.isOp} options={whereOpOptions(numeric(d.where))} onChange={(v: SolverWhereOp) => set({ isOp: v })} />
             <input className="sol-rules__input" aria-label="Where value" value={d.is} placeholder="[blank]" onChange={(e) => set({ is: e.target.value })} onPointerDown={stop} />
           </>
         )}

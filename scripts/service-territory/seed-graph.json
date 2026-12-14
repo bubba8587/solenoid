@@ -11932,14 +11932,6 @@
    }
   },
   {
-   "id": "reach",
-   "type": "ValueInputNode",
-   "init": {
-    "label": "Farthest a site is served from (road miles)",
-    "value": "300"
-   }
-  },
-  {
    "id": "g_cost",
    "type": "GroupNode",
    "init": {
@@ -12029,33 +12021,11 @@
    "init": {
     "label": "Optimize",
     "members": [
-     "near",
      "solve",
      "best"
     ],
     "color": "gray",
     "collapsed": false
-   }
-  },
-  {
-   "id": "near",
-   "type": "FilterFrameNode",
-   "init": {
-    "label": "Within reach",
-    "condConfig": {
-     "0": {
-      "op": "lte"
-     }
-    },
-    "valueKeys": [
-     "frame",
-     "column0",
-     "value0"
-    ]
-   },
-   "stringLiterals": {
-    "column0": "Road Miles",
-    "value0": ""
    }
   },
   {
@@ -12078,6 +12048,15 @@
       "sign": "le",
       "limit": null,
       "limitColumn": "Capacity"
+     },
+     {
+      "measure": "each",
+      "of": "",
+      "where": "Road Miles",
+      "is": 300,
+      "isOp": "gt",
+      "sign": "eq",
+      "limit": 0
      }
     ]
    },
@@ -12116,7 +12095,6 @@
      "h_today_col",
      "h_best_col",
      "h_today",
-     "uncovered",
      "h_best"
     ],
     "color": "gray",
@@ -12144,26 +12122,6 @@
    }
   },
   {
-   "id": "u_today_col",
-   "type": "GetColumnNode",
-   "init": {
-    "label": "Every site today"
-   },
-   "stringLiterals": {
-    "name": "Site"
-   }
-  },
-  {
-   "id": "u_best_col",
-   "type": "GetColumnNode",
-   "init": {
-    "label": "Every site optimized"
-   },
-   "stringLiterals": {
-    "name": "Site"
-   }
-  },
-  {
    "id": "h_today",
    "type": "AggregateNode",
    "init": {
@@ -12172,19 +12130,11 @@
    }
   },
   {
-   "id": "uncovered",
-   "type": "ExpressionNode",
-   "init": {
-    "label": "Sites outside reach",
-    "expr": "COUNTA(today) - COUNTA(best)"
-   }
-  },
-  {
    "id": "h_best",
    "type": "ExpressionNode",
    "init": {
     "label": "Drive hours a year, optimized",
-    "expr": "IF(uncovered > 0, NA(), SUM(hours))"
+    "expr": "SUM(hours)"
    }
   },
   {
@@ -12471,19 +12421,12 @@
   "pairs.frame -> hours.frame",
   "hours.frame -> is_today.frame",
   "is_today.frame -> today.frame",
-  "is_today.frame -> near.frame",
-  "reach.value -> near.value0",
-  "near.frame -> solve.options",
+  "is_today.frame -> solve.options",
   "solve.plan -> best.frame",
   "show_today.frame -> h_today_col.frame",
   "show_best.frame -> h_best_col.frame",
   "h_today_col.values -> h_today.list",
-  "today.frame -> u_today_col.frame",
-  "best.frame -> u_best_col.frame",
-  "u_today_col.values -> uncovered.today",
-  "u_best_col.values -> uncovered.best",
   "h_best_col.values -> h_best.hours",
-  "uncovered.result -> h_best.uncovered",
   "h_best.result -> kpi.value",
   "h_today.result -> kpi.prev",
   "today.frame -> plan_today.frame",

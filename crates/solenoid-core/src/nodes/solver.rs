@@ -10,8 +10,9 @@ use super::matrix::wired_lambda;
 use super::measure::{meet, Measure};
 use super::queue::{key, keys, position, taken};
 use super::{err, Answer, Call, Column, Cv, Frame};
-use crate::error_value::ErrorCode;
+use crate::error_value::{sol_error, ErrorCode};
 use crate::eval::Eval;
+use crate::excel_criteria::{card_criterion, Op};
 use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
 use crate::lp::{solve, solve_scaled, Outcome, Program, Sign, MAX_NODES};
@@ -119,6 +120,8 @@ struct LimitSpec {
     by_unchosen: bool,
     filter_unchosen: bool,
     is: V,
+    /// How Where's column is held to `is`: `=` unless the constraint says otherwise (the SUMIFS card's names).
+    is_op: Op,
     rule: Rule,
     bound: f64,
     bound_col: String,
@@ -153,6 +156,7 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 Some(Json::Number(n)) => V::Num(n.as_f64().unwrap_or(f64::NAN)),
                 _ => V::Null,
             },
+            is_op: e.get("isOp").and_then(Json::as_str).and_then(Op::of_card).unwrap_or(Op::Eq),
             rule: match e.get("sign").and_then(Json::as_str) {
                 None | Some("le") => Rule::Cmp(Sign::Le),
                 Some("ge") => Rule::Cmp(Sign::Ge),
@@ -640,7 +644,8 @@ fn solver(c: &mut Call) -> Answer {
         Ok(b) => b,
         Err(e) => return fail(c, e),
     };
-    if built.len() > MAX_LIMITS {
+    // The cap is the program's rows: an option's bound costs the program nothing.
+    if built.iter().filter(|b| !matches!(b.report, Report::Bound(_))).count() > MAX_LIMITS {
         return fail(c, err(ErrorCode::Domain, format!("The Solver takes at most {MAX_LIMITS} constraints")));
     }
     let sense = if minimize { -1.0 } else { 1.0 };
@@ -1297,14 +1302,24 @@ fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<
             ),
         ));
     }
-    Ok((
-        (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
-        format!(
-            " where {} = {}",
-            f.columns[j].name,
-            if blank(Some(&s.is)) { "[blank]".into() } else { value_text(&s.is) }
-        ),
-    ))
+    let shown = if blank(Some(&s.is)) { "[blank]".into() } else { value_text(&s.is) };
+    let text = format!(" where {} {} {shown}", f.columns[j].name, s.is_op.prefix());
+    let counted = match s.is_op {
+        Op::Eq => (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
+        Op::Neq => (0..rows).filter(|&r| !same(cell(f, j, r), Some(&s.is))).collect(),
+        // An order reads as a SUMIFS condition row does ([[D123]] typedCriteria): the relation and a typed value.
+        op => {
+            if blank(Some(&s.is)) {
+                return Err(err(ErrorCode::Value, format!("{what}: Where {} needs a value", op.prefix())));
+            }
+            let test = card_criterion(op, &s.is, &f.columns[j].values, false).map_err(|e| match e {
+                V::Err(x) => V::Err(Rc::new(sol_error(x.code, format!("{what}: {}", x.message)))),
+                other => other,
+            })?;
+            (0..rows).filter(|&r| cell(f, j, r).is_some_and(&test)).collect()
+        }
+    };
+    Ok((counted, text))
 }
 
 /// The number a group (or an option) is held to: typed, or its column's value, the same down the group; `None` when

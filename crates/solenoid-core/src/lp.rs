@@ -137,6 +137,54 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
 }
 
 fn solve_scaled_uncached(p: &Program, scale: Option<&[f64]>) -> Outcome {
+    match presolved(p, scale) {
+        Some(out) => out,
+        None => solve_whole(p, scale),
+    }
+}
+
+/// A variable whose bounds meet is a constant, not a column: the program without it, its part of each row moved into
+/// the row's limit and its part of the goal added back, has the same answer and the same duals (every row stays), and
+/// solves much faster where many are pinned (a Solver option held to 0 where a column is past a value). None where
+/// nothing is pinned.
+fn presolved(p: &Program, scale: Option<&[f64]>) -> Option<Outcome> {
+    let n = p.c.len();
+    let pinned: Vec<bool> = (0..n).map(|i| p.lo[i].is_finite() && p.hi[i] == p.lo[i]).collect();
+    let keep: Vec<usize> = (0..n).filter(|&i| !pinned[i]).collect();
+    if keep.len() == n || keep.is_empty() || scale.is_some_and(|s| s.len() != n) {
+        return None;
+    }
+    let pick = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+    let rows = p
+        .rows
+        .iter()
+        .map(|(a, sign, b)| {
+            let moved: f64 = (0..n).filter(|&i| pinned[i]).map(|i| a.get(i).copied().unwrap_or(0.0) * p.lo[i]).sum();
+            (keep.iter().map(|&i| a.get(i).copied().unwrap_or(0.0)).collect(), *sign, b - moved)
+        })
+        .collect();
+    let small = Program {
+        c: pick(&p.c),
+        rows,
+        lo: pick(&p.lo),
+        hi: pick(&p.hi),
+        whole: keep.iter().map(|&i| p.whole[i]).collect(),
+    };
+    let constant: f64 = (0..n).filter(|&i| pinned[i]).map(|i| p.c[i] * p.lo[i]).sum();
+    Some(match solve_whole(&small, scale.map(pick).as_deref()) {
+        Outcome::Best { x, total, duals, stopped } => {
+            let mut full = p.lo.clone();
+            for (k, &i) in keep.iter().enumerate() {
+                full[i] = x[k];
+            }
+            Outcome::Best { x: full, total: total + constant, duals, stopped }
+        }
+        other => other,
+    })
+}
+
+/// The simplex, then branch and bound over the whole variables.
+fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
     let first = simplex(p, &p.lo, &p.hi);
     if !p.whole.iter().any(|&w| w) {
         return first;
@@ -620,6 +668,50 @@ mod brute_force {
                 }
                 (Outcome::Infeasible, None) => {}
                 (o, b) => panic!("case {case}: {o:?} vs {b:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_variables_drop_out_with_the_same_answer_and_duals() {
+        // Programs with some variables pinned (bounds that meet), solved with them dropped and with them kept.
+        let mut r = Lcg(11);
+        for case in 0..300 {
+            let n = 3 + (r.next() % 4) as usize;
+            let m = 1 + (r.next() % 3) as usize;
+            let c: Vec<f64> = (0..n).map(|_| r.int(-3, 9)).collect();
+            let rows: Vec<(Vec<f64>, Sign, f64)> = (0..m)
+                .map(|_| {
+                    let a: Vec<f64> = (0..n).map(|_| r.int(-2, 6)).collect();
+                    let s = match r.next() % 5 {
+                        0 => Sign::Ge,
+                        1 => Sign::Eq,
+                        _ => Sign::Le,
+                    };
+                    (a, s, r.int(2, 20))
+                })
+                .collect();
+            let whole = r.next().is_multiple_of(2);
+            let mut lo = vec![0.0; n];
+            let mut hi = vec![4.0; n];
+            for i in 0..n {
+                if r.next().is_multiple_of(3) {
+                    let at = r.int(0, 3);
+                    (lo[i], hi[i]) = (at, at);
+                }
+            }
+            let p = Program { c, rows, lo, hi, whole: vec![whole; n] };
+            match (solve_scaled_uncached(&p, None), solve_whole(&p, None)) {
+                (Outcome::Best { total: a, duals: da, .. }, Outcome::Best { total: b, duals: db, .. }) => {
+                    assert!((a - b).abs() < 1e-6, "case {case}: {a} vs {b}");
+                    if let (Some(da), Some(db)) = (da, db) {
+                        assert_eq!(da.len(), db.len(), "case {case}");
+                        for (x, y) in da.iter().zip(&db) {
+                            assert!((x - y).abs() < 1e-6, "case {case}: duals {da:?} vs {db:?}");
+                        }
+                    }
+                }
+                (a, b) => assert_eq!(a, b, "case {case}"),
             }
         }
     }

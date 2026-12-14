@@ -230,7 +230,6 @@ const graph = {
     ] },
     { id: "credit", type: "NoteNode", init: { label: "Where the roads come from", body:
       "Road miles and drive minutes, one way, from each operator's home base to each site, routed over OpenStreetMap's roads by OSRM (router.project-osrm.org). Road data © OpenStreetMap contributors, ODbL." } },
-    value("reach", "Farthest a site is served from (road miles)", 300),
     // ── every site with every operator, what each pairing costs, and which pairings are today's ──
     group("g_cost", "Drive hours for every site and operator", ["with_sites", "pairs", "hours", "is_today", "today"], true),
     { id: "with_sites", type: "JoinNode", init: { label: "Each route with its site", how: "inner" }, stringLiterals: { leftKey: "Site", rightKey: "Site" } },
@@ -239,23 +238,21 @@ const graph = {
     cc("is_today", "Is today's operator?", "Today", "@Operator = @[Current Operator]", { addAs: "logical" }),
     filter("today", "Today's allocation", "Today", "eq", "TRUE"),
     // ── the optimized allocation ──
-    group("g_solve", "Optimize", ["near", "solve", "best"], false),
-    filter("near", "Within reach", "Road Miles", "lte", ""),
-    // Covers is Boolean, an operator covering a site or not; each site is covered once, each operator within capacity.
+    group("g_solve", "Optimize", ["solve", "best"], false),
+    // Covers is Boolean, an operator covering a site or not; each site is covered once, each operator within capacity,
+    // and none from more than 300 road miles.
     { id: "solve", type: "SolverNode", init: { label: "Fewest drive hours within capacity", goal: "min", varType: "boolean", limitList: [
       { of: "", by: "Site", sign: "eq", limit: 1 },
       { of: "Incidents per Yr", by: "Operator", sign: "le", limit: null, limitColumn: "Capacity" },
+      { measure: "each", of: "", where: "Road Miles", is: 300, isOp: "gt", sign: "eq", limit: 0 },
     ] }, stringLiterals: { variable: "Covers", objective: "Drive Hours" } },
     filter("best", "Optimized allocation", "Covers", "eq", "TRUE"),
     // ── the headline: drive hours today vs optimized ──
-    group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "uncovered", "h_best"], true),
+    group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "h_best"], true),
     { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
     { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
-    { id: "u_today_col", type: "GetColumnNode", init: { label: "Every site today" }, stringLiterals: { name: "Site" } },
-    { id: "u_best_col", type: "GetColumnNode", init: { label: "Every site optimized" }, stringLiterals: { name: "Site" } },
     sumOf("h_today", "Drive hours a year, today"),
-    { id: "uncovered", type: "ExpressionNode", init: { label: "Sites outside reach", expr: "COUNTA(today) - COUNTA(best)" } },
-    { id: "h_best", type: "ExpressionNode", init: { label: "Drive hours a year, optimized", expr: "IF(uncovered > 0, NA(), SUM(hours))" } },
+    { id: "h_best", type: "ExpressionNode", init: { label: "Drive hours a year, optimized", expr: "SUM(hours)" } },
     { id: "kpi", type: "KpiNode", init: { label: "Drive hours a year" }, literals: { goodUp: 0 }, stringLiterals: { options: "title=Drive hours a year, optimized vs today" } },
     // ── each operator's load, today vs optimized ──
     group("g_stack", "Both allocations in one table", ["plan_today", "plan_best", "both"], true),
@@ -296,19 +293,12 @@ const graph = {
     "pairs.frame -> hours.frame",
     "hours.frame -> is_today.frame",
     "is_today.frame -> today.frame",
-    "is_today.frame -> near.frame",
-    "reach.value -> near.value0",
-    "near.frame -> solve.options",
+    "is_today.frame -> solve.options",
     "solve.plan -> best.frame",
     "show_today.frame -> h_today_col.frame",
     "show_best.frame -> h_best_col.frame",
     "h_today_col.values -> h_today.list",
-    "today.frame -> u_today_col.frame",
-    "best.frame -> u_best_col.frame",
-    "u_today_col.values -> uncovered.today",
-    "u_best_col.values -> uncovered.best",
     "h_best_col.values -> h_best.hours",
-    "uncovered.result -> h_best.uncovered",
     "h_best.result -> kpi.value",
     "h_today.result -> kpi.prev",
     "today.frame -> plan_today.frame",
@@ -353,7 +343,7 @@ if (process.argv.includes("--write")) {
   const at = new Map(was.map((n) => [n.id, n]));
   const REPLACED = { routes: "road", credit: "mph", with_sites: "pairs", pairs: "miles" };
   const PLACE = {
-    pairs: [771, 2467], u_today_col: [2900, 2330], u_best_col: [2900, 2560],
+    pairs: [771, 2467],
     ctl: [4100, 3960], show_today: [4500, 3960], show_best: [4500, 4290],
     map_today: [4900, 3960], map_best: [4900, 4290], board: [5320, 3960],
     moved_site_col: [4950, 1426], moved_n: [5280, 1426],

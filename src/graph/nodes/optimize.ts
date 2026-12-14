@@ -46,10 +46,14 @@ export interface SolverLimit {
   where?: string;
   /** Where's value: a number on a column of numbers, else text. */
   is?: string | number;
+  /** How Where's column is held to its value: `=` when absent (the SUMIFS card's names). */
+  isOp?: SolverWhereOp;
   sign: SolverSign;
   limit: number | null;
   limitColumn?: string;
 }
+/** Where's relation, by the SUMIFS card's names: `=` (`eq`), `<>`, and on a column of numbers `<`, `<=`, `>`, `>=`. */
+export type SolverWhereOp = "eq" | "neq" | "lt" | "lte" | "gt" | "gte";
 /** `<=`, `>=`, `=`; `<`, `>` and `<>` on a whole-number measure only; and on each option's own variable only, 0 or at
  *  least a number (`semi`). */
 export type SolverSign = "le" | "ge" | "eq" | "lt" | "gt" | "ne" | "semi";

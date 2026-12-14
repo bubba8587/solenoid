@@ -2,7 +2,7 @@
 // A saved constraint reads as one finished line over the Options table, `SUMPRODUCT(Wood, Units) <= 300`, named by
 // the card's variable, and is edited in a form like Excel's Add Constraint dialog: a measure, what it's of, a relation
 // and a limit. A draft that isn't complete can't be saved.
-import type { SolverLimit, SolverMeasure, SolverSign } from "./nodes/optimize";
+import type { SolverLimit, SolverMeasure, SolverSign, SolverWhereOp } from "./nodes/optimize";
 
 export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
   { value: "total", label: "Total" },
@@ -57,8 +57,16 @@ function constraintRule(l: SolverLimit): string {
  *  must be: `% of total of SUM(Kg) per Blend, where Bean = Brazil must be <= 50%`. */
 export function constraintText(l: SolverLimit, v: string, boolean = false): string {
   const per = l.by?.trim() && (l.measure ?? "total") !== "each" ? ` per ${l.by.trim()}` : "";
-  const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} = ${String(l.is ?? "").trim() || "[blank]"}` : "";
+  const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} ${WHERE_OP_TEXT[l.isOp ?? "eq"]} ${String(l.is ?? "").trim() || "[blank]"}` : "";
   return `${constraintLeft(l, v, boolean)}${per}${where} must be ${constraintRule(l)}`;
+}
+
+const WHERE_OP_TEXT: Record<SolverWhereOp, string> = { eq: "=", neq: "<>", lt: "<", lte: "<=", gt: ">", gte: ">=" };
+
+/** Where's relations: `=` and `<>` on any column; the orders on a column of numbers. */
+export function whereOpOptions(numericColumn: boolean): { value: SolverWhereOp; label: string }[] {
+  const ops: SolverWhereOp[] = numericColumn ? ["eq", "neq", "lt", "lte", "gt", "gte"] : ["eq", "neq"];
+  return ops.map((value) => ({ value, label: WHERE_OP_TEXT[value] }));
 }
 
 /** The constraint form's fields. Text fields hold what is keyed; `null` For each or Where is left out; an empty Of
@@ -73,10 +81,11 @@ export interface ConstraintDraft {
   by: string | null;
   where: string | null;
   is: string;
+  isOp: SolverWhereOp;
 }
 
 export const newDraft = (): ConstraintDraft => ({
-  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "",
+  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "", isOp: "eq",
 });
 
 export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
@@ -93,6 +102,7 @@ export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
     by: l.by !== undefined && measure !== "each" ? l.by : null,
     where: l.where ?? null,
     is: l.is == null ? "" : String(l.is),
+    isOp: l.isOp ?? "eq",
   };
 }
 
@@ -123,6 +133,10 @@ export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => 
   if (d.by !== null && !d.by) return "No For each column";
   if (d.where !== null && !d.where) return "No Where column";
   if (d.where !== null && whereValue(d, numeric) === undefined) return `${d.where} holds numbers`;
+  if (d.where !== null && d.isOp !== "eq" && d.isOp !== "neq") {
+    if (!numeric(d.where)) return `${WHERE_OP_TEXT[d.isOp]} needs a column of numbers`;
+    if (d.is.trim() === "") return "No Where value";
+  }
   if (d.valueFrom === "column" && limitFromColumnAllowed(d.measure, d.by)) {
     if (!d.valueColumn) return "No bound column";
   } else if (parsedNumber(d) === null) return "No bound";
@@ -138,7 +152,7 @@ export function limitOf(d: ConstraintDraft, numeric: NumericColumn = () => false
     ...(d.measure === "total" ? {} : { measure: d.measure }),
     of: measureHasOf(d.measure) ? d.of : "",
     ...(d.by !== null && d.measure !== "each" ? { by: d.by } : {}),
-    ...(d.where !== null ? { where: d.where, is: whereValue(d, numeric) } : {}),
+    ...(d.where !== null ? { where: d.where, is: whereValue(d, numeric), ...(d.isOp === "eq" ? {} : { isOp: d.isOp }) } : {}),
     sign: d.relation,
     limit: fromColumn ? null : parsedNumber(d),
     ...(fromColumn ? { limitColumn: d.valueColumn } : {}),

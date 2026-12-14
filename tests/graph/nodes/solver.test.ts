@@ -387,6 +387,18 @@ describe("Solver", () => {
     expect(rows(typed.out.plan).map((r) => r.Amount)).toEqual([true, false]);
   });
 
+  it("holds Where to a relation: an option past a value held to 0", () => {
+    const options = frame([{ Site: "a", Miles: 100, Gain: 1 }, { Site: "b", Miles: 350, Gain: 5 }, { Site: "c", Miles: 300, Gain: 2 }]);
+    const far: SolverLimit = { measure: "each", of: "", where: "Miles", is: 300, isOp: "gt", sign: "eq", limit: 0 };
+    const { out } = solve(options, [far], "Gain", "max", undefined, "boolean");
+    expect(rows(out.plan).map((r) => r.Amount)).toEqual([true, false, true]);
+    expect(rows(out.limits).map((r) => r.Constraint)).toEqual(["Amount where Miles > 300, for b"]);
+    // <> keeps every option but the one, and <= the near ones.
+    const near = solve(options, [{ of: "", where: "Miles", is: 300, isOp: "lte", sign: "le", limit: 1 }], "Gain", "max", undefined, "boolean");
+    expect(rows(near.out.limits)[0].Constraint).toBe("SUM(Amount) where Miles <= 300");
+    expect(near.out.best).toBe(5 + 2);
+  });
+
   it("refuses a goal column of dates, which don't add", () => {
     const options = { __frame: true, columns: [
       { name: "Task", type: "string", values: ["a", "b"] },

@@ -65,3 +65,16 @@ it("saves Where's value as a number on a column of numbers, and won't save text 
   // Editing it again shows the number.
   expect(draftOf({ of: "", where: "Miles", is: 1200, sign: "le", limit: 1 }).is).toBe("1200");
 });
+
+it("holds Where to a relation: = and <> on any column, the orders on a column of numbers", () => {
+  const numeric = (c: string) => c === "Miles";
+  const d = { ...newDraft(), measure: "each" as const, relation: "eq" as const, number: "0", where: "Miles", is: "300", isOp: "gt" as const };
+  const l = limitOf(d, numeric);
+  expect(l).toMatchObject({ measure: "each", where: "Miles", is: 300, isOp: "gt", sign: "eq", limit: 0 });
+  expect(constraintText(l!, "Covers", true)).toBe("Covers where Miles > 300 must be = 0");
+  // = is the default and isn't stored; an order on text, or with no value, isn't saved.
+  expect(limitOf({ ...d, isOp: "eq" }, numeric)).not.toHaveProperty("isOp");
+  expect(draftMissing({ ...d, where: "Blend", is: "House" }, numeric)).toBe("> needs a column of numbers");
+  expect(draftMissing({ ...d, is: "" }, numeric)).toBe("No Where value");
+  expect(draftOf(l!).isOp).toBe("gt");
+});
