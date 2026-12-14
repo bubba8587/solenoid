@@ -1,66 +1,116 @@
 /* [[C100]] chartIsAValue: a Controls card's panel, on the card and wherever the figure is drawn. */
 .sol-controls {
+  --ctl-accent: var(--node-accent, var(--accent));
+  --ctl-ink: var(--node-accent-ink, var(--accent-ink));
+  --ctl-h: calc(26px * var(--chart-fscale, 1));
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 10px 16px;
+  align-items: flex-end;
+  gap: 12px 24px;
   width: 100%;
   min-width: 0;
+  font-family: var(--font-sans);
 }
 .sol-controls__control {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
 }
-.sol-controls__control--search { flex: 1 1 180px; }
+.sol-controls__control--search { flex: 1 1 200px; }
 .sol-controls__label {
   font-size: calc(10px * var(--chart-fscale, 1));
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
+
+/* Pills: round, the UI's own type; the picked ones in the full accent with its ink. */
 .sol-controls__pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
-.sol-controls__select { min-width: 140px; color: var(--text); }
-.sol-controls__search {
-  width: 100%;
-  min-width: 0;
+.sol-controls__pill {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: var(--ctl-h);
   box-sizing: border-box;
+  padding: 0 calc(12px * var(--chart-fscale, 1));
   background: var(--surface-sunken);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 999px;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: calc(12px * var(--chart-fscale, 1));
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+.sol-controls__pill:hover { color: var(--text); border-color: var(--border-strong); }
+.sol-controls__pill:focus-visible { outline: 2px solid var(--ctl-accent); outline-offset: 2px; }
+.sol-controls__pill--on,
+.sol-controls__pill--on:hover {
+  background: var(--ctl-accent);
+  border-color: var(--ctl-accent);
+  color: var(--ctl-ink);
+  font-weight: 600;
+}
+
+/* Fields: a search, a dropdown and a range's ends, the pills' height and a softer round. */
+.sol-controls__search,
+.sol-controls__select {
+  height: var(--ctl-h);
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   color: var(--text);
   font: inherit;
   font-size: calc(12px * var(--chart-fscale, 1));
-  padding: 4px 8px;
+  padding: 0 calc(10px * var(--chart-fscale, 1));
+  transition: border-color 0.1s, box-shadow 0.1s;
 }
-.sol-controls__search:focus { outline: none; border-color: var(--node-accent, var(--accent)); }
+.sol-controls__search { width: 100%; }
+.sol-controls__select { min-width: 140px; cursor: pointer; }
+.sol-controls__search::placeholder { color: var(--text-muted); }
+.sol-controls__search:hover,
+.sol-controls__select:hover { border-color: var(--border-strong); }
+.sol-controls__search:focus,
+.sol-controls__select:focus {
+  outline: none;
+  border-color: var(--ctl-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ctl-accent) 25%, transparent);
+}
 .sol-controls__range {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .sol-controls__range-end { width: 9.5em; flex: 0 1 auto; }
 .sol-controls__range-to {
   color: var(--text-muted);
   font-size: calc(11px * var(--chart-fscale, 1));
 }
+
+/* Clear Filters: quiet until it's wanted. */
 .sol-controls__clear {
-  align-self: flex-end;
+  height: var(--ctl-h);
   margin-left: auto;
   background: none;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   color: var(--text-dim);
   font: inherit;
-  font-size: calc(11px * var(--chart-fscale, 1));
-  padding: 3px 8px;
+  font-size: calc(12px * var(--chart-fscale, 1));
+  padding: 0 calc(12px * var(--chart-fscale, 1));
   cursor: pointer;
 }
-.sol-controls__clear:hover { color: var(--text); border-color: var(--node-accent, var(--accent)); }
+.sol-controls__clear:hover { color: var(--text); border-color: var(--border-strong); }

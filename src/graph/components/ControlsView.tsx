@@ -42,14 +42,14 @@ function Pills({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
   return (
     <div className="sol-controls__pills">
       {row.kind === "filter" && (
-        <button type="button" className={`slicer-node__pill${picked.length === 0 ? " slicer-node__pill--selected" : ""}`}
+        <button type="button" aria-pressed={picked.length === 0} className={`sol-controls__pill${picked.length === 0 ? " sol-controls__pill--on" : ""}`}
           onClick={() => act({ id: row.id, picked: [] })}>All</button>
       )}
       {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Connect a list of options</span>}
       {options.map((v, i) => {
         const text = row.labels?.[i] ?? cellText(v, row, type);
         return (
-          <button key={i} type="button" title={text} className={`slicer-node__pill${isOn(v) ? " slicer-node__pill--selected" : ""}`}
+          <button key={i} type="button" title={text} aria-pressed={isOn(v)} className={`sol-controls__pill${isOn(v) ? " sol-controls__pill--on" : ""}`}
             onClick={() => toggle(v)}>{text}</button>
         );
       })}
@@ -62,7 +62,7 @@ function Dropdown({ row, act }: { row: ControlRow; act: (a: ControlAction) => vo
   const type = (row.type ?? "string") as FrameColType;
   const at = options.findIndex((v) => (row.picked ?? []).some((p) => same(p, v)));
   return (
-    <select className="solenoid-node__select sol-controls__select" value={at < 0 ? "" : String(at)}
+    <select className="sol-controls__select" value={at < 0 ? "" : String(at)}
       onChange={(e) => act({ id: row.id, picked: e.target.value === "" ? [] : [options[Number(e.target.value)]] })}>
       {row.kind === "filter" && <option value="">All</option>}
       {options.map((v, i) => <option key={i} value={String(i)}>{row.labels?.[i] ?? cellText(v, row, type)}</option>)}
