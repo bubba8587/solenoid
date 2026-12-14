@@ -2,12 +2,14 @@
 // year, who covers it today) and a table of operators (home base, how many incidents a year they can take).
 // Out: today's cost of driving to every incident, the allocation the Solver finds cheapest within each operator's
 // capacity, the drive hours that saves, each operator's load before and after, and the sites that change hands.
-//   node scripts/service-territory/gen-seed.mjs [--seed 2026]
+//   node scripts/service-territory/gen-seed.mjs [--seed 2026] [--refetch]
+// Road miles and drive times come from OpenStreetMap's roads through the public OSRM server (router.project-osrm.org),
+// fetched once and kept in routes.json beside this script; a site that moved, or --refetch, asks the server again.
 // then `npm run -s validate-graph -- scripts/service-territory/seed-graph.json --json`, with the menu fields added,
 // is src/graph/seedGraphs/service-territory.json (`node scripts/service-territory/gen-seed.mjs --write` does both).
 // Seeded, so the sites are the same on every run.
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const seedArg = process.argv.indexOf("--seed");
 let state = seedArg > 0 ? Number(process.argv[seedArg + 1]) : 2026;
@@ -135,7 +137,7 @@ if (sites.some((x) => offLimits(x.lat, x.lon))) throw new Error("a site landed i
 // Incidents a year: lognormal, so most sites see a few and a handful see many, scaled to INCIDENTS in all.
 const weight = sites.map(() => Math.exp(0.6 * normal()));
 const totalWeight = weight.reduce((a, b) => a + b, 0);
-// Listed by today's operator, as a roster would be; with operators first in the cross join below, both maps meet the
+// Listed by today's operator, as a roster would be; with the routes listed operator by operator below, both maps meet the
 // operators in the same order and so give each the same color.
 const rows = sites.map((s, i) => ({ s, i })).sort((a, b) => a.s.op.localeCompare(b.s.op) || a.i - b.i).map(({ s, i }, k) => ({
   Site: `S-${String(k + 1).padStart(3, "0")}`,
@@ -146,13 +148,40 @@ const rows = sites.map((s, i) => ({ s, i })).sort((a, b) => a.s.op.localeCompare
   "Current Operator": s.op,
 }));
 const col = (name, type) => ({ name, type, cells: rows.map((r) => r[name]) });
+
+// Every operator's route to every site, by road: miles and minutes one way. OSRM's table takes 100 places a request.
+const routesFile = new URL("./routes.json", import.meta.url);
+const placesKey = JSON.stringify([OPERATORS.map((o) => [o[2], o[3]]), rows.map((r) => [r.Latitude, r.Longitude])]);
+const cached = existsSync(routesFile) ? JSON.parse(readFileSync(routesFile, "utf8")) : null;
+let routes = cached?.places === placesKey && !process.argv.includes("--refetch") ? cached.routes : null;
+if (!routes) {
+  routes = OPERATORS.map(() => []);
+  const PER = 100 - OPERATORS.length;
+  for (let i = 0; i < rows.length; i += PER) {
+    const chunk = rows.slice(i, i + PER);
+    const places = [...OPERATORS.map((o) => [o[2], o[3]]), ...chunk.map((r) => [r.Latitude, r.Longitude])];
+    const url = `https://router.project-osrm.org/table/v1/driving/${places.map(([la, lo]) => `${lo},${la}`).join(";")}` +
+      `?sources=${OPERATORS.map((_, k) => k).join(";")}&destinations=${chunk.map((_, k) => k + OPERATORS.length).join(";")}` +
+      "&annotations=distance,duration";
+    const r = await (await fetch(url)).json();
+    if (r.code !== "Ok") throw new Error(`OSRM: ${r.code} ${r.message ?? ""}`);
+    OPERATORS.forEach((_, o) => chunk.forEach((_, k) => routes[o].push([
+      Math.round((r.distances[o][k] / 1609.344) * 10) / 10,
+      Math.round((r.durations[o][k] / 60) * 10) / 10,
+    ])));
+    await new Promise((done) => setTimeout(done, 1100));
+  }
+  writeFileSync(routesFile, JSON.stringify({ source: "router.project-osrm.org, OpenStreetMap data", places: placesKey, routes }) + "\n");
+  console.log("fetched routes from OSRM");
+}
+const routeRows = OPERATORS.flatMap((o, i) => rows.map((r, k) => [o[0], r.Site, ...routes[i][k]]));
+const routeCol = (name, j) => ({ name, type: j < 2 ? "string" : "number", cells: routeRows.map((x) => x[j]) });
 const cc = (id, label, name, expr, init = {}) => ({ id, type: "ComputedColumnNode", init: { label, expr, ...init }, stringLiterals: { name } });
 const value = (id, label, v) => ({ id, type: "ValueInputNode", init: { label, value: String(v) } });
 const filter = (id, label, column, op, v) => ({ id, type: "FilterFrameNode", init: { label, condConfig: { 0: { op } }, valueKeys: ["frame", "column0", "value0"] },
   stringLiterals: { column0: column, value0: String(v) } });
 const sumOf = (id, label) => ({ id, type: "AggregateNode", init: { label, op: "sum" } });
 
-const ROAD_MILES = "ROUND(road * 3958.8 * 2 * ASIN(SQRT(SIN((@[Base Lat] - @Latitude) * PI() / 360)^2 + COS(@Latitude * PI() / 180) * COS(@[Base Lat] * PI() / 180) * SIN((@[Base Lon] - @Longitude) * PI() / 360)^2)), 1)";
 
 const group = (id, label, members, collapsed) => ({ id, type: "GroupNode", init: { label, members, color: "gray", collapsed } });
 
@@ -170,14 +199,17 @@ const graph = {
       { name: "Base Lon", type: "number", cells: OPERATORS.map((o) => o[3]) },
       { name: "Capacity", type: "number", cells: OPERATORS.map(() => CAPACITY) },
     ] },
-    value("road", "Road factor (road miles per straight mile)", 1.25),
-    value("mph", "Average speed (mph)", 50),
+    { id: "routes", type: "FrameInputNode", init: { label: "Roads from each home base (OpenStreetMap)" }, frame: [
+      routeCol("Operator", 0), routeCol("Site", 1), routeCol("Road Miles", 2), routeCol("Drive Minutes", 3),
+    ] },
+    { id: "credit", type: "NoteNode", init: { label: "Where the roads come from", body:
+      "Road miles and drive minutes, one way, from each operator's home base to each site, routed over OpenStreetMap's roads by OSRM (router.project-osrm.org). Road data © OpenStreetMap contributors, ODbL." } },
     value("reach", "Farthest a site is served from (road miles)", 300),
     // ── every site with every operator, what each pairing costs, and which pairings are today's ──
-    group("g_cost", "Drive hours for every site and operator", ["pairs", "miles", "hours", "is_today", "today"], true),
-    { id: "pairs", type: "JoinNode", init: { label: "Every operator with every site", how: "cross" } },
-    cc("miles", "Road miles from home base", "Road Miles", ROAD_MILES, { sideVars: ["road"] }),
-    cc("hours", "Drive hours a year (round trips)", "Drive Hours", "ROUND(@[Incidents per Yr] * 2 * @[Road Miles] / mph, 1)", { sideVars: ["mph"] }),
+    group("g_cost", "Drive hours for every site and operator", ["with_sites", "pairs", "hours", "is_today", "today"], true),
+    { id: "with_sites", type: "JoinNode", init: { label: "Each route with its site", how: "inner" }, stringLiterals: { leftKey: "Site", rightKey: "Site" } },
+    { id: "pairs", type: "JoinNode", init: { label: "Each route with its operator", how: "inner" }, stringLiterals: { leftKey: "Operator", rightKey: "Operator" } },
+    cc("hours", "Drive hours a year (round trips)", "Drive Hours", "ROUND(@[Incidents per Yr] * 2 * @[Drive Minutes] / 60, 1)"),
     cc("is_today", "Is today's operator?", "Today", "@Operator = @[Current Operator]", { addAs: "logical" }),
     filter("today", "Today's allocation", "Today", "eq", "TRUE"),
     // ── the optimized allocation ──
@@ -215,12 +247,11 @@ const graph = {
     { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized" } },
   ],
   cables: [
-    "operators.frame -> pairs.left",
-    "sites.frame -> pairs.right",
-    "pairs.frame -> miles.frame",
-    "road.value -> miles.road",
-    "miles.frame -> hours.frame",
-    "mph.value -> hours.mph",
+    "routes.frame -> with_sites.left",
+    "sites.frame -> with_sites.right",
+    "with_sites.frame -> pairs.left",
+    "operators.frame -> pairs.right",
+    "pairs.frame -> hours.frame",
     "hours.frame -> is_today.frame",
     "is_today.frame -> today.frame",
     "is_today.frame -> near.frame",
@@ -261,6 +292,16 @@ if (process.argv.includes("--write")) {
     const [, source, sourceOutput, target, targetInput] = c.match(/^(\w+)\.(\w+) -> (\w+)\.(\w+)$/);
     return { source, sourceOutput, target, targetInput };
   }));
+  // Cards keep where they stand in the seed now; a new card takes the place of the one it replaced.
+  const seedFile = new URL("../../src/graph/seedGraphs/service-territory.json", import.meta.url);
+  const was = existsSync(seedFile) ? JSON.parse(readFileSync(seedFile, "utf8")).nodes : [];
+  const at = new Map(was.map((n) => [n.id, n]));
+  const REPLACED = { routes: "road", credit: "mph", with_sites: "pairs", pairs: "miles" };
+  for (const n of json.nodes) {
+    const old = at.get(n.id) ?? at.get(REPLACED[n.id]);
+    if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
+    if (old?.init?.width !== undefined && n.type === "GroupNode") Object.assign(n.init, { width: old.init.width, height: old.init.height });
+  }
   const { cables: _, ...rest } = json;
   const seed = { v: 2, order: 330, label: "Service territory: who covers which site", group: "Modeling", ...rest, connections };
   writeFileSync(new URL("../../src/graph/seedGraphs/service-territory.json", import.meta.url), JSON.stringify(seed, null, 2) + "\n");
