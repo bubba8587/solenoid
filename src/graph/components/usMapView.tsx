@@ -291,12 +291,6 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
       )}
     </>
   );
-  const groupCard = (kind: string, groupName: string | undefined, group: number, count: number) => (
-    <>
-      <div style={{ color: "var(--text)", fontWeight: 500, marginBottom: 2 }}>{group >= 0 ? (cats?.[group] || "(blank)") : kind}</div>
-      <Row name={groupName ?? kind} value={`${count} place${count === 1 ? "" : "s"}`} swatch={colorOf(group)} />
-    </>
-  );
 
   const clusters = useMemo(
     () => (options.cluster ? clusterPins(shownPins, CLUSTER_PX * unit) : null),
@@ -394,17 +388,13 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           );
         })}
         {spokes.map(({ i, places }) => (
-          <path key={`s${i}`} d={linePath(places)} fill="none" stroke={fill(i)} strokeOpacity={0.55} strokeWidth={(options.linewidth ?? 1) * unit} strokeLinecap="round"
-            onPointerEnter={(e) => show(e, pinCard(i))} onPointerMove={(e) => show(e, pinCard(i))} onPointerLeave={() => setHover(null)} />
+          <path key={`s${i}`} d={linePath(places)} fill="none" stroke={fill(i)} strokeOpacity={0.55} strokeWidth={(options.linewidth ?? 1) * unit} strokeLinecap="round" pointerEvents="none" />
         ))}
-        {lines.map(({ group, places }) => {
-          const card = groupCard("Line", payload.lines?.groupName, group, places.length);
-          return (
-            <path key={group} d={linePath(places)} fill="none" stroke={colorOf(group)} strokeOpacity={0.85}
-              strokeWidth={(options.linewidth ?? 1.6) * unit} strokeLinejoin="round" strokeLinecap="round"
-              onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)} />
-          );
-        })}
+        {/* Lines show no hover card: a line is a hair-thin target, and the pins at its ends carry the cards. */}
+        {lines.map(({ group, places }) => (
+          <path key={group} d={linePath(places)} fill="none" stroke={colorOf(group)} strokeOpacity={0.85}
+            strokeWidth={(options.linewidth ?? 1.6) * unit} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+        ))}
         <g stroke={land} strokeWidth={0.6 * unit} fillOpacity={options.alpha ?? 0.9}>
           {clusters
             ? clusters.map((c) => c.members.length === 1
