@@ -402,10 +402,10 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
             {filter.name || "(blank)"} ✕
           </button>
         )}
-        {zoomed && (
-          <button type="button" className="nodrag" title="Fit" aria-label="Fit" style={{ ...chip, padding: 2, display: "inline-flex" }}
+        {(pins.length > 0 || lines.length > 0 || regions.length > 0 || rings.length > 0) && (
+          <button type="button" className="nodrag" title="Fit to what the map shows" aria-label="Fit" style={{ ...chip, padding: 3, display: "inline-flex" }}
             onClick={(e) => { e.stopPropagation(); fit(); }}>
-            <FitIcon size={10 * fscale} />
+            <FitIcon size={12 * fscale} />
           </button>
         )}
       </div>
