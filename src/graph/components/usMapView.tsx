@@ -411,8 +411,10 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
       </div>
       {hover && (
         <div style={{
-          position: "absolute", left: Math.min(hover.x + 12, width - 150), pointerEvents: "none", zIndex: 2,
-          // Below the pointer in the map's top half, above it in the bottom half, so the card stays inside the figure.
+          position: "absolute", pointerEvents: "none", zIndex: 2, whiteSpace: "nowrap",
+          // Beside the pointer on the side with room: right of it in the map's left half, left of it in the right half,
+          // below it in the top half, above it in the bottom half, so the card stays inside the figure.
+          ...(hover.x < width / 2 ? { left: hover.x + 12 } : { right: width - hover.x + 12 }),
           ...(hover.y < (topH + mapH) / 2 ? { top: hover.y + 12 } : { bottom: (wrapRef.current?.offsetHeight ?? height) - hover.y + 12 }),
           fontSize: 11, padding: "3px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)", minWidth: 90, maxWidth: 240,
         }}>
