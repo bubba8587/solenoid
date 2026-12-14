@@ -8,6 +8,7 @@ import { numIn, dateIn, numListOut, tableOut, strTableOut, dateTableOut, logical
 import { setting, required, LEFT_OUT } from "../inputRoles";
 import type { PassthroughSpec, ProjectContext } from "./passthrough";
 import { dropInputCables } from "../components/cablePrune";
+import { FOOTER_STAT_LABEL, type FooterStat } from "../components/tableFooterStats";
 import { getOwningView } from "../activeGraph";
 import type { FrameHint } from "../frameHint";
 import { SolenoidSocket, comboOfFamily, type SocketDataType } from "../sockets";
@@ -1764,10 +1765,15 @@ type GetColumnValues =
 export class GetColumnNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     values: "Number and Date reads coerce rather than filter: a text cell parses or becomes NaN, a boolean becomes 1 or 0, and blanks stay blank.",
+    summary: "One statistic of the column as it stands, as the table footer shows it: Sum, Average, Earliest, Count and so on, by its type. Sums and averages keep the column's unit.",
   };
 
   label: string;
   readAs: GetColumnReadAs;
+  /** The Summary's statistic, as the table footer names them; empty is the column type's default (Sum, else Count). */
+  stat: FooterStat | "";
+  /** The Summary the last pass gave, which the card shows. */
+  cachedSummary: unknown = null;
   /** Read as Date's order for dates written in numbers alone. */
   dateOrder: DateOrder;
   cachedResult: (number | UnitCell | null | SolError)[] | string[] | (boolean | null | SolError)[] | null = null;
@@ -1777,15 +1783,17 @@ export class GetColumnNode extends GraphNode {
   stringLiterals: Record<string, string> = { name: "" };
   width = 200; height = 205;
 
-  constructor(init?: { label?: string; readAs?: GetColumnReadAs; dateOrder?: DateOrder }) {
+  constructor(init?: { label?: string; readAs?: GetColumnReadAs; dateOrder?: DateOrder; stat?: FooterStat | "" }) {
     super("GetColumn");
     this.label = init?.label ?? "Get Column";
+    this.stat = init?.stat && init.stat in FOOTER_STAT_LABEL ? init.stat : "";
     this.dateOrder = isDateOrder(init?.dateOrder) ? init.dateOrder : "";
     // Auto reads a column as its own type, so a date column comes out as dates ([[C137]] datesNeverSerials).
     this.readAs = init?.readAs ?? "auto";
     this.addInput("frame", cubeAdoptIn("Table / Cube"));
     this.addInput("name", strIn("Column"));
     this.addOutput("values", getColumnOutput(this.readAs));
+    this.addOutput("summary", valueTypedOut("Summary"));
   }
 
   /** On Auto, the output takes the named column's family where the shape is known, else the values it carried. */
@@ -1818,7 +1826,7 @@ export class GetColumnNode extends GraphNode {
   }
 
   data(inputs: Inputs) {
-    return nodeOnCore(this, inputs) as { values: GetColumnValues };
+    return nodeOnCore(this, inputs) as { values: GetColumnValues; summary: unknown };
   }
 }
 

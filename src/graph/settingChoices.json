@@ -882,6 +882,24 @@
    "logical",
    "number",
    "text"
+  ],
+  "stat": [
+   "",
+   "avg",
+   "blank",
+   "checked",
+   "count",
+   "distinct",
+   "earliest",
+   "error",
+   "latest",
+   "max",
+   "median",
+   "min",
+   "range",
+   "stddev",
+   "sum",
+   "unchecked"
   ]
  },
  "GreedyQueueNode": {

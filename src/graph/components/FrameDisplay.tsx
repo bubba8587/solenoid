@@ -4,6 +4,7 @@ import type { Virtualizer } from "@tanstack/react-virtual";
 import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import "./TablePopup.css";
 import { TypeIcon } from "./TypeIcon";
+import { useColumnSort, sortedOrder, sortKeyOf, sortDirOf, SortButton } from "./columnSort";
 import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
@@ -95,6 +96,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
   const tableRef = useRef<HTMLTableElement | null>(null);
+  const { sort, cycle: cycleSort } = useColumnSort(frame && !isSolError(frame) ? frame.columns.map((c) => c.name).join("\u0001") : "");
   const heldWidths = useHeldColumnWidths(tableRef, windowed && frame && !isSolError(frame) ? frame.columns.map((c) => `${c.name}:${c.type}`).join("\u0001") : null);
 
   if (isSolError(frame)) {
@@ -139,8 +141,12 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
 
   // A full table, or a windowed one, sizes each column to its content; a preview fits the box.
   const wide = full || windowed;
-  const row = (i: number, measure?: (el: HTMLTableRowElement | null) => void) => (
-            <tr key={i} ref={measure} data-index={i} className={openRows ? "solenoid-table-display__row--opens" : undefined} onClick={openRows ? () => setOpenRow(i) : undefined}>
+  // A sheet sorts as the popup does: drawn row `vi` shows the frame's row `order[vi]`.
+  const order = sheet && sort.length > 0
+    ? sortedOrder(rows, sort, (r, c) => sortKeyOf(frame.columns[c]?.values[r], frame.columns[c]?.type))
+    : null;
+  const row = (vi: number, measure?: (el: HTMLTableRowElement | null) => void) => { const i = order ? order[vi] : vi; return (
+            <tr key={i} ref={measure} data-index={vi} className={openRows ? "solenoid-table-display__row--opens" : undefined} onClick={openRows ? () => setOpenRow(i) : undefined}>
               {frame.columns.slice(0, maxC).map((c, j) => {
                 const cell = c.values[i] ?? null;
                 const nan = isNanCell(cell);
@@ -166,7 +172,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
               })}
               {extraCols && <td style={{ color: "var(--text-muted)", fontSize: 10 }}>…</td>}
             </tr>
-  );
+  ); };
 
   return (
     <div
@@ -176,16 +182,17 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     >
       {/* Separate borders where the header sticks: a collapsed border belongs to the table, not the stuck cell, so rows
           would show through a sliver along it (the Table popup and the Pivot do the same). */}
-      <table ref={tableRef} className={`solenoid-table-display__grid${sheet ? " table-popup__grid" : ""}`} style={{ borderCollapse: windowed ? "separate" : "collapse", borderSpacing: 0, width: "100%", tableLayout: wide ? "auto" : "fixed", ...heldColumns(heldWidths).style }}>
-        {heldColumns(heldWidths).colgroup}
+      <table ref={tableRef} className={`solenoid-table-display__grid${sheet ? " table-popup__grid" : ""}`} style={{ borderCollapse: windowed ? "separate" : "collapse", borderSpacing: 0, width: "100%", tableLayout: wide ? "auto" : "fixed", ...heldColumns(heldWidths, true).style }}>
+        {heldColumns(heldWidths, true).colgroup}
         <thead>
           <tr>
             {frame.columns.slice(0, maxC).map((c, j) => (
-              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name table-popup__colhead--sortpad" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
                 {sheet ? (
                   <div className="table-popup__colhead-edit">
                     <span className="table-popup__typeglyph"><TypeIcon type={c.type} size={12} /></span>
                     <span className="table-popup__colhead-label">{c.name}</span>
+                    <SortButton dir={sortDirOf(sort, j)} onCycle={() => cycleSort(j)} label={c.name} />
                   </div>
                 ) : c.name}
               </th>

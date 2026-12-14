@@ -56,12 +56,15 @@ export function useHeldColumnWidths(tableRef: RefObject<HTMLTableElement | null>
   return held?.key === key ? held.widths : null;
 }
 
-/** The `<colgroup>` that holds `widths`, and the table style that keeps them: fixed layout, at least its box's width. */
-export function heldColumns(widths: number[] | null): { colgroup: ReactNode; style: CSSProperties } {
+/** The `<colgroup>` that holds `widths`, and the table style that keeps them: fixed layout, the widths' own total, or at
+ *  least its box's width where the table `fills` its box (a Dashboard's; a popup's keeps its columns as read, since
+ *  fixed layout would share the spare width out to every column, the row numbers' included). */
+export function heldColumns(widths: number[] | null, fills = false): { colgroup: ReactNode; style: CSSProperties } {
   if (!widths) return { colgroup: null, style: {} };
   const total = widths.reduce((a, b) => a + b, 0);
   return {
     colgroup: <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>,
-    style: { tableLayout: "fixed", width: `max(100%, ${Math.ceil(total)}px)` },
+    // Floored: the widths were read off a table that filled its box, and a total rounded up past it scrolls sideways.
+    style: { tableLayout: "fixed", width: fills ? `max(100%, ${Math.floor(total)}px)` : total },
   };
 }

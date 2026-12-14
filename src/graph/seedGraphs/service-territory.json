@@ -247,9 +247,7 @@
         "label": "Total drive hours",
         "members": [
           "h_today_col",
-          "h_best_col",
-          "h_today",
-          "h_best"
+          "h_best_col"
         ],
         "color": "gray",
         "collapsed": true,
@@ -263,7 +261,7 @@
       "id": "h_today_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Drive Hours"
+        "label": "Drive hours a year, today"
       },
       "stringLiterals": {
         "name": "Drive Hours"
@@ -275,33 +273,13 @@
       "id": "h_best_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Drive Hours"
+        "label": "Drive hours a year, optimized"
       },
       "stringLiterals": {
         "name": "Drive Hours"
       },
       "x": 3275,
       "y": 2295
-    },
-    {
-      "id": "h_today",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Drive hours a year, today",
-        "op": "sum"
-      },
-      "x": 3612,
-      "y": 1986
-    },
-    {
-      "id": "h_best",
-      "type": "ExpressionNode",
-      "init": {
-        "label": "Drive hours a year, optimized",
-        "expr": "SUM(hours)"
-      },
-      "x": 3946,
-      "y": 2300
     },
     {
       "id": "kpi",
@@ -403,6 +381,24 @@
       "y": 3105
     },
     {
+      "id": "g_board",
+      "type": "GroupNode",
+      "init": {
+        "label": "What the board shows, as filtered",
+        "members": [
+          "ctl",
+          "show_today",
+          "show_best"
+        ],
+        "color": "gray",
+        "collapsed": false,
+        "width": 790,
+        "height": 720
+      },
+      "x": 4076,
+      "y": 3900
+    },
+    {
       "id": "ctl",
       "type": "ControlsNode",
       "init": {
@@ -476,22 +472,13 @@
       "id": "moved_site_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Sites moving"
+        "label": "Sites that change operator",
+        "stat": "count"
       },
       "stringLiterals": {
         "name": "Site"
       },
       "x": 4950,
-      "y": 1426
-    },
-    {
-      "id": "moved_n",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Sites that change operator",
-        "op": "countdistinct"
-      },
-      "x": 5280,
       "y": 1426
     },
     {
@@ -685,26 +672,14 @@
       "targetInput": "frame"
     },
     {
-      "source": "h_today_col",
-      "sourceOutput": "values",
-      "target": "h_today",
-      "targetInput": "list"
-    },
-    {
       "source": "h_best_col",
-      "sourceOutput": "values",
-      "target": "h_best",
-      "targetInput": "hours"
-    },
-    {
-      "source": "h_best",
-      "sourceOutput": "result",
+      "sourceOutput": "summary",
       "target": "kpi",
       "targetInput": "value"
     },
     {
-      "source": "h_today",
-      "sourceOutput": "result",
+      "source": "h_today_col",
+      "sourceOutput": "summary",
       "target": "kpi",
       "targetInput": "prev"
     },
@@ -787,12 +762,6 @@
       "targetInput": "frame"
     },
     {
-      "source": "moved_site_col",
-      "sourceOutput": "values",
-      "target": "moved_n",
-      "targetInput": "list"
-    },
-    {
       "source": "show_today",
       "sourceOutput": "frame",
       "target": "map_today",
@@ -817,8 +786,8 @@
       "targetInput": "Drive hours a year"
     },
     {
-      "source": "moved_n",
-      "sourceOutput": "result",
+      "source": "moved_site_col",
+      "sourceOutput": "summary",
       "target": "board",
       "targetInput": "Sites changing operator"
     },

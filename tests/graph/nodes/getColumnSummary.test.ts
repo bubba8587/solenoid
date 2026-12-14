@@ -1,0 +1,54 @@
+// [[C137]] datesNeverSerials, [[C25]] firstClassUnits: Get Column's Summary, the table footer's statistics on a card.
+import { describe, it, expect } from "vitest";
+import { GetColumnNode } from "../../../src/graph/nodes/frame";
+import { extractInit } from "../../../src/graph/nodeInit";
+import { isSolDate } from "../../../src/graph/dateValue";
+import { isUnitCell } from "../../../src/graph/unitValue";
+import { summarizeColumns, footerStatValue } from "../../../src/graph/components/tableFooterStats";
+
+type Col = { name: string; type: string; values: unknown[]; unit?: unknown };
+const frame = (columns: Col[]) => ({ __frame: true, columns }) as never;
+const t = frame([
+  { name: "Site", type: "string", values: ["a", "b", "b", null] },
+  { name: "Hours", type: "number", values: [1.5, 2, 3, null] },
+  { name: "Due", type: "date", values: [46027, 46082, 46054, null] },
+  { name: "Done", type: "logical", values: [true, false, true, null] },
+]);
+const summary = (name: string, init: ConstructorParameters<typeof GetColumnNode>[0] = {}) => {
+  const n = new GetColumnNode(init);
+  n.stringLiterals.name = name;
+  return n.data({ frame: [t] }).summary as unknown;
+};
+
+describe("Get Column's Summary", () => {
+  it("defaults to its type's footer statistic: Sum on numbers, Count otherwise", () => {
+    expect(summary("Hours")).toBe(6.5);
+    expect(summary("Site")).toBe(3);
+    expect(summary("Done", { stat: "checked" })).toBe(2);
+  });
+
+  it("gives what the table footer gives for the same column", () => {
+    const [hours] = summarizeColumns([{ type: "number", values: [1.5, 2, 3, null] }])!;
+    for (const stat of ["sum", "avg", "min", "max", "median", "range", "stddev", "count", "distinct", "blank"] as const) {
+      expect(summary("Hours", { stat })).toBe(footerStatValue(stat, hours));
+    }
+  });
+
+  it("keeps a date a date, and a column's unit on an amount", () => {
+    const late = summary("Due", { stat: "latest" });
+    expect(isSolDate(late) && Math.floor(late.__date)).toBe(46082);
+    const kg = frame([{ name: "Mass", type: "number", values: [1, 2], unit: { dim: { mass: 1 }, display: "kg" } }]);
+    const n = new GetColumnNode({ stat: "sum" });
+    n.stringLiterals.name = "Mass";
+    expect(isUnitCell(n.data({ frame: [kg] }).summary)).toBe(true);
+  });
+
+  it("falls back to the read type's default when its pick doesn't fit, as the footer does", () => {
+    expect(summary("Site", { stat: "sum" })).toBe(3);
+    expect(summary("Hours", { stat: "sum", readAs: "text" })).toBe(3);
+  });
+
+  it("saves its statistic", () => {
+    expect(extractInit(new GetColumnNode({ stat: "median" }))).toMatchObject({ stat: "median" });
+  });
+});

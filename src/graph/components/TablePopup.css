@@ -274,6 +274,10 @@
 
 /* A long name wraps at word breaks onto a second line, then clips, so it never widens its column past 14em. */
 .table-popup__colhead-label {
+  /* A column's name in the UI's type, as the Frame Input's name field shows it, not the grid's mono. */
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
   flex: 1 1 auto;
   min-width: 0;
   max-width: 14em;
@@ -1037,11 +1041,14 @@
    and `td` there, as the Pivot's do, so a cell keeps the popup's borders and padding rather than a boxed, padded
    Markdown cell. */
 .solenoid-table-display table.table-popup__grid { margin: 0; }
-.table-popup__grid td.table-popup__cell { padding: 0; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: inherit; }
-.table-popup__grid th.table-popup__colhead { border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.table-popup__grid th.table-popup__colhead--name { padding: 3px 6px; }
-/* An embedded table's column names read as names, in the UI's type, not the grid's mono. */
-.solenoid-table-display .table-popup__grid .table-popup__colhead-label {
-  font-family: var(--font-sans);
-  font-size: 12px;
+/* Scoped to the embed: in the popup itself these would out-rank `--sortpad`, the room the sort button keeps. */
+.solenoid-table-display .table-popup__grid td.table-popup__cell { padding: 0; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: inherit; }
+.solenoid-table-display .table-popup__grid th.table-popup__colhead { border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.solenoid-table-display .table-popup__grid th.table-popup__colhead--name {
+  /* Room to breathe above and below; the name lines up with the cells' text, and the right keeps `--sortpad`'s room. */
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 8px;
 }
+/* An embedded table's column names at the cells' size. */
+.solenoid-table-display .table-popup__grid .table-popup__colhead-label { font-size: 12px; }

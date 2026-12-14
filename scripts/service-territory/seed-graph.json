@@ -12110,19 +12110,19 @@
     "label": "Total drive hours",
     "members": [
      "h_today_col",
-     "h_best_col",
-     "h_today",
-     "h_best"
+     "h_best_col"
     ],
     "color": "gray",
-    "collapsed": true
+    "collapsed": true,
+    "width": 300,
+    "height": 560
    }
   },
   {
    "id": "h_today_col",
    "type": "GetColumnNode",
    "init": {
-    "label": "Drive Hours"
+    "label": "Drive hours a year, today"
    },
    "stringLiterals": {
     "name": "Drive Hours"
@@ -12132,26 +12132,10 @@
    "id": "h_best_col",
    "type": "GetColumnNode",
    "init": {
-    "label": "Drive Hours"
+    "label": "Drive hours a year, optimized"
    },
    "stringLiterals": {
     "name": "Drive Hours"
-   }
-  },
-  {
-   "id": "h_today",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Drive hours a year, today",
-    "op": "sum"
-   }
-  },
-  {
-   "id": "h_best",
-   "type": "ExpressionNode",
-   "init": {
-    "label": "Drive hours a year, optimized",
-    "expr": "SUM(hours)"
    }
   },
   {
@@ -12238,6 +12222,22 @@
    }
   },
   {
+   "id": "g_board",
+   "type": "GroupNode",
+   "init": {
+    "label": "What the board shows, as filtered",
+    "members": [
+     "ctl",
+     "show_today",
+     "show_best"
+    ],
+    "color": "gray",
+    "collapsed": false,
+    "width": 790,
+    "height": 720
+   }
+  },
+  {
    "id": "ctl",
    "type": "ControlsNode",
    "init": {
@@ -12305,18 +12305,11 @@
    "id": "moved_site_col",
    "type": "GetColumnNode",
    "init": {
-    "label": "Sites moving"
+    "label": "Sites that change operator",
+    "stat": "count"
    },
    "stringLiterals": {
     "name": "Site"
-   }
-  },
-  {
-   "id": "moved_n",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Sites that change operator",
-    "op": "countdistinct"
    }
   },
   {
@@ -12442,10 +12435,8 @@
   "solve.plan -> best.frame",
   "show_today.frame -> h_today_col.frame",
   "show_best.frame -> h_best_col.frame",
-  "h_today_col.values -> h_today.list",
-  "h_best_col.values -> h_best.hours",
-  "h_best.result -> kpi.value",
-  "h_today.result -> kpi.prev",
+  "h_best_col.summary -> kpi.value",
+  "h_today_col.summary -> kpi.prev",
   "today.frame -> plan_today.frame",
   "best.frame -> plan_best.frame",
   "plan_today.frame -> both.f0",
@@ -12459,12 +12450,11 @@
   "moved.frame -> moved_cols.frame",
   "moved_cols.frame -> new_op.frame",
   "new_op.frame -> moved_site_col.frame",
-  "moved_site_col.values -> moved_n.list",
   "show_today.frame -> map_today.frame",
   "show_best.frame -> map_best.frame",
   "ctl.controls -> board.Filters",
   "kpi.chart -> board.Drive hours a year",
-  "moved_n.result -> board.Sites changing operator",
+  "moved_site_col.summary -> board.Sites changing operator",
   "map_today.chart -> board.Today",
   "map_best.chart -> board.Optimized",
   "new_op.frame -> board.What moves"

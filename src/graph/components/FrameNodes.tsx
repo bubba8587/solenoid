@@ -106,7 +106,8 @@ import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
-import { ColumnPickerField } from "./ColumnPickerField";
+import { ColumnPickerField, useFeedShape } from "./ColumnPickerField";
+import { STATS_BY_TYPE, FOOTER_STAT_LABEL, footerStatFor, type FooterColType } from "./tableFooterStats";
 import { cableValueStore } from "../cableValueStore";
 import { ChartChip } from "./ChartChip";
 import { applyLadderAction } from "./ladderNav";
@@ -1076,17 +1077,35 @@ const GET_COLUMN_READ_OPTIONS: { value: GetColumnReadAs; label: ReactNode; title
 export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>) {
   const [readAs, setReadAs] = useState<GetColumnReadAs>(data.readAs);
   useEffect(() => { setReadAs(data.readAs); }, [data.readAs]);
+  const [stat, setStat] = useNodeField(data, "stat");
+  // The Summary offers what the values as read offer, as the table footer does: Auto reads the column as its own type.
+  const shape = useFeedShape(data.id, "frame");
+  const named = (data.stringLiterals.name ?? "").trim();
+  const ownType = shape.find((c) => c.name === named)?.type;
+  const readType: FooterColType = readAs === "text" ? "string" : readAs === "auto" ? (ownType ?? "number") as FooterColType : readAs;
+  // The footer's rule: the pick while the read's type offers it, else the type's default.
+  const shown = footerStatFor(readType, stat || undefined);
+  const statOptions = STATS_BY_TYPE[readType].map((s) => ({ value: s, label: FOOTER_STAT_LABEL[s] }));
 
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} />
       <SegToggle
         value={readAs}
         options={GET_COLUMN_READ_OPTIONS}
-        onChange={(next) => { setReadAs(next); void applyGetColumnReadAs(data, next); }}
+        onChange={(next) => {
+          setReadAs(next);
+          void applyGetColumnReadAs(data, next);
+        }}
       />
       {readAs === "date" && <DateOrderToggle node={data} />}
-      <ValueDisplay value={data.cachedResult} />
+      <MeasuredSocketRow side="output" socketKey="values" nodeId={data.id} emit={emit} payload={data.outputs.values!.socket} hero>
+        <ValueDisplay value={data.cachedResult} />
+      </MeasuredSocketRow>
+      <MeasuredSocketRow side="output" socketKey="summary" nodeId={data.id} emit={emit} payload={data.outputs.summary!.socket}>
+        <ArgSelect value={shown} options={statOptions} onChange={setStat} />
+        <ValueDisplay value={data.cachedSummary as Parameters<typeof ValueDisplay>[0]["value"]} />
+      </MeasuredSocketRow>
     </NodeShell>
   );
 }

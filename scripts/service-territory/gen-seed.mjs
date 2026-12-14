@@ -206,7 +206,6 @@ const cc = (id, label, name, expr, init = {}) => ({ id, type: "ComputedColumnNod
 const value = (id, label, v) => ({ id, type: "ValueInputNode", init: { label, value: String(v) } });
 const filter = (id, label, column, op, v) => ({ id, type: "FilterFrameNode", init: { label, condConfig: { 0: { op } }, valueKeys: ["frame", "column0", "value0"] },
   stringLiterals: { column0: column, value0: String(v) } });
-const sumOf = (id, label) => ({ id, type: "AggregateNode", init: { label, op: "sum" } });
 
 
 const group = (id, label, members, collapsed) => ({ id, type: "GroupNode", init: { label, members, color: "gray", collapsed } });
@@ -249,11 +248,10 @@ const graph = {
     ] }, stringLiterals: { variable: "Covers", objective: "Drive Hours" } },
     filter("best", "Optimized allocation", "Covers", "eq", "TRUE"),
     // ── the headline: drive hours today vs optimized ──
-    group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "h_best"], true),
-    { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
-    { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
-    sumOf("h_today", "Drive hours a year, today"),
-    { id: "h_best", type: "ExpressionNode", init: { label: "Drive hours a year, optimized", expr: "SUM(hours)" } },
+    { ...group("g_hours", "Total drive hours", ["h_today_col", "h_best_col"], true), init: { label: "Total drive hours", members: ["h_today_col", "h_best_col"], color: "gray", collapsed: true, width: 300, height: 560 } },
+    // A column's Summary is its total: Sum, the default for numbers.
+    { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive hours a year, today" }, stringLiterals: { name: "Drive Hours" } },
+    { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive hours a year, optimized" }, stringLiterals: { name: "Drive Hours" } },
     { id: "kpi", type: "KpiNode", init: { label: "Drive hours a year" }, literals: { goodUp: 0 }, stringLiterals: { options: "title=Drive hours a year, optimized vs today" } },
     // ── each operator's load, today vs optimized ──
     group("g_stack", "Both allocations in one table", ["plan_today", "plan_best", "both"], true),
@@ -264,14 +262,14 @@ const graph = {
       stringLiterals: { rowFields: "Operator, Capacity", colFields: "Plan", values: "Incidents per Yr" } },
     cc("over", "Over capacity today?", "Over Today", "@Today > @Capacity", { addAs: "logical" }),
     // ── the board: what's shown, narrowed by state or operator ──
+    { id: "g_board", type: "GroupNode", init: { label: "What the board shows, as filtered", members: ["ctl", "show_today", "show_best"], color: "gray", collapsed: false, width: 790, height: 720 } },
     { id: "ctl", type: "ControlsNode", init: { label: "Filters", controlList: [
       { id: 0, kind: "filter", style: "pills", column: "State", multi: true },
       { id: 1, kind: "filter", style: "search", column: "Operator" },
     ] } },
     filter("show_today", "Today, as filtered", "Plan", "eq", "Today"),
     filter("show_best", "Optimized, as filtered", "Plan", "eq", "Optimized"),
-    { id: "moved_site_col", type: "GetColumnNode", init: { label: "Sites moving" }, stringLiterals: { name: "Site" } },
-    { id: "moved_n", type: "AggregateNode", init: { label: "Sites that change operator", op: "countdistinct" } },
+    { id: "moved_site_col", type: "GetColumnNode", init: { label: "Sites that change operator", stat: "count" }, stringLiterals: { name: "Site" } },
     { id: "board", type: "DashboardNode", init: { label: "Service territory", board: { dir: "col", items: [
       { dir: "row", snap: true, items: [{ box: "Filters", w: 2 }, { box: "Drive hours a year", w: 1 }, { box: "Sites changing operator", w: 1 }] },
       { dir: "row", snap: true, h: 560, items: [{ box: "Today", w: 1 }, { box: "Optimized", w: 1 }] },
@@ -298,10 +296,8 @@ const graph = {
     "solve.plan -> best.frame",
     "show_today.frame -> h_today_col.frame",
     "show_best.frame -> h_best_col.frame",
-    "h_today_col.values -> h_today.list",
-    "h_best_col.values -> h_best.hours",
-    "h_best.result -> kpi.value",
-    "h_today.result -> kpi.prev",
+    "h_best_col.summary -> kpi.value",
+    "h_today_col.summary -> kpi.prev",
     "today.frame -> plan_today.frame",
     "best.frame -> plan_best.frame",
     "plan_today.frame -> both.f0",
@@ -315,12 +311,11 @@ const graph = {
     "moved.frame -> moved_cols.frame",
     "moved_cols.frame -> new_op.frame",
     "new_op.frame -> moved_site_col.frame",
-    "moved_site_col.values -> moved_n.list",
     "show_today.frame -> map_today.frame",
     "show_best.frame -> map_best.frame",
     "ctl.controls -> board.Filters",
     "kpi.chart -> board.Drive hours a year",
-    "moved_n.result -> board.Sites changing operator",
+    "moved_site_col.summary -> board.Sites changing operator",
     "map_today.chart -> board.Today",
     "map_best.chart -> board.Optimized",
     "new_op.frame -> board.What moves",
@@ -348,7 +343,7 @@ if (process.argv.includes("--write")) {
     pairs: [771, 2467],
     ctl: [4100, 3960], show_today: [4500, 3960], show_best: [4500, 4290],
     map_today: [4900, 3960], map_best: [4900, 4290], board: [5320, 3960],
-    moved_site_col: [4950, 1426], moved_n: [5280, 1426],
+    moved_site_col: [4950, 1426], g_board: [4076, 3900],
   };
   for (const n of json.nodes) {
     const old = at.get(n.id) ?? at.get(REPLACED[n.id]);

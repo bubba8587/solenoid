@@ -307,8 +307,22 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 
 /* A box tint is user-authored color (DESIGN.md § The Quiet Accent Rule), drawn as a Group draws its own. */
 .dashboard-box--tinted {
-  border: 2px solid var(--box-border);
+  position: relative;
+  border: 0;
+  padding: 2px;
   background: linear-gradient(var(--box-fill), var(--box-fill)), var(--surface);
+}
+/* The colored border is drawn over the box's content, inside its edge (the box keeps its room as padding), not under
+   it: drawn beneath, the box's own ground showed through its anti-aliased inner edge as a dark hairline wherever the
+   content met it in another color (the header's bar, a table's sunken ground) in the corners. */
+.dashboard-box--tinted::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--box-border);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
 }
 /* A chart keeps a neutral ground under a tint: its own colors are its meaning, and a wash shifts every one of them. The
    color stays on the header and the border. */

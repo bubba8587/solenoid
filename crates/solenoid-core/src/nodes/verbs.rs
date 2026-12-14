@@ -700,7 +700,41 @@ fn no_such_column<'a>(c: &mut Call, name: &str, has: impl Iterator<Item = &'a st
 fn values_answer(c: &mut Call, shown: V, values: V) -> Answer {
     c.show("cachedResult", shown);
     c.show("cachedFormat", Cv::NULL);
-    Ok(vec![("values".into(), Cv::from(values))])
+    // No column read, no summary of it: an error is the summary's too.
+    let summary = if matches!(values, V::Err(_)) { values.clone() } else { V::Null };
+    c.show("cachedSummary", summary.clone());
+    Ok(vec![("values".into(), Cv::from(values)), ("summary".into(), Cv::from(summary))])
+}
+
+/// Get Column's Summary: one statistic of the values as Read as read them (`ty`, its type), the one its Summary names
+/// (empty: the type's default, Sum or Count), from the profile the table footer reads, so the card and the footer
+/// agree. Amounts keep the column's unit; Earliest and Latest are dates.
+fn column_summary(c: &Call, col: &Column, ty: FrameColType, values: &[V], unit: Option<&Json>) -> V {
+    // The table footer's rule: the pick while the read's type offers it, else the type's default (Sum, else Count).
+    let offered = crate::frame_fns::stats_for(ty);
+    let picked = c.field_str("stat", "");
+    let stat = if offered.contains(&picked) { picked } else { offered[0] };
+    // A blank cell stays blank whatever the read made of it (Text reads it as "").
+    let cells: Vec<FrameCell> = values
+        .iter()
+        .zip(&col.values)
+        .map(|(v, was)| {
+            if matches!(was, V::Null | V::Undef) {
+                FrameCell::Null
+            } else {
+                core_cell(&crate::date_values::unwrap(v))
+            }
+        })
+        .collect();
+    let Some(n) = crate::frame_fns::column_stat(&cells, ty, stat) else { return V::Null };
+    match stat {
+        "earliest" | "latest" => V::Date(n),
+        "sum" | "avg" | "min" | "max" | "median" | "range" | "stddev" => match unit {
+            Some(u) => UnitTag::new(u).tag(&V::Num(n)),
+            None => V::Num(n),
+        },
+        _ => V::Num(n),
+    }
 }
 
 /// A column read as the card's Read as: text as it shows, logicals as Cast reads them, numbers and dates coerced
@@ -773,8 +807,22 @@ fn read_column(c: &mut Call, col: &Column) -> Answer {
                 .collect()
         }
     };
+    let read_ty = match read_as.as_str() {
+        "text" => FrameColType::String,
+        "logical" => FrameColType::Logical,
+        "date" => FrameColType::Date,
+        _ => FrameColType::Number,
+    };
+    let unit = col.unit.as_ref().filter(|_| read_as == "number");
+    let summary = column_summary(c, col, read_ty, &out, unit);
     let out = if read_as == "date" { crate::date_values::wrap(&list(out)) } else { list(out) };
-    let answer = values_answer(c, out.clone(), out);
+    let answer = values_answer(c, out.clone(), out).map(|mut outs| {
+        c.show("cachedSummary", summary.clone());
+        if let Some(o) = outs.iter_mut().find(|(k, _)| k == "summary") {
+            o.1 = Cv::from(summary);
+        }
+        outs
+    });
     // A number or date read keeps its column's format, so the list's totals read as the column did ([[C118]]
     // formatTravelsWithValue); text and logical reads have made the column something else.
     if let Some(f) = col.format.as_ref().filter(|_| read_as == "number" || read_as == "date") {

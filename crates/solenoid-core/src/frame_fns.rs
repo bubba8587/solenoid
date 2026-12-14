@@ -485,6 +485,47 @@ fn column_profiles(f: &FrameValue) -> V {
     V::List(Rc::new(cols.collect()))
 }
 
+/// The statistics a column's type offers, as the table footer and Get Column's Summary pick them, its default first.
+pub(crate) fn stats_for(ty: FrameColType) -> &'static [&'static str] {
+    match ty {
+        FrameColType::Number => {
+            &["sum", "avg", "min", "max", "median", "range", "stddev", "count", "distinct", "blank", "error"]
+        }
+        FrameColType::Date => &["count", "earliest", "latest", "distinct", "blank", "error"],
+        FrameColType::Logical => &["count", "checked", "unchecked", "distinct", "blank", "error"],
+        FrameColType::String => &["count", "distinct", "blank", "error"],
+    }
+}
+
+/// One statistic of a column, from the same profile the table footer reads (`column_profiles`): `None` where it has
+/// none (an empty column's mean). `stat` must be one `stats_for` offers the column's type.
+pub(crate) fn column_stat(values: &[FrameCell], ty: FrameColType, stat: &str) -> Option<f64> {
+    let (count, blank, error, distinct, [mean, std, min, _, median, _, max]) = describe_column(values, ty);
+    let tally = |b: bool| values.iter().filter(|v| matches!(v, FrameCell::Bool(x) if *x == b)).count() as f64;
+    match stat {
+        "sum" => {
+            let finite: Vec<f64> = values
+                .iter()
+                .filter_map(|v| if let FrameCell::Num(n) = v { n.is_finite().then_some(*n) } else { None })
+                .collect();
+            Some(crate::excel_functions::sum(&finite)).filter(|s| s.is_finite())
+        }
+        "avg" => mean,
+        "min" | "earliest" => min,
+        "max" | "latest" => max,
+        "median" => median,
+        "range" => min.zip(max).map(|(a, b)| b - a),
+        "stddev" => std,
+        "checked" => Some(tally(true)),
+        "unchecked" => Some(tally(false)),
+        "count" => Some(count),
+        "distinct" => Some(distinct),
+        "blank" => Some(blank),
+        "error" => Some(error),
+        _ => None,
+    }
+}
+
 /// One row per column.
 fn describe_frame(f: &FrameValue) -> FrameValue {
     let n = f.columns.len();
