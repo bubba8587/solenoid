@@ -780,6 +780,14 @@ pub const KEEPS_ANSWER: &[&str] = &[
     "WindowNode",
 ];
 
+/// Direct classes too costly to solve on every change: each gives its last answer until a recalculation (Recalculate,
+/// F9), solving afresh only when it has none to give (`tree/specs/computation/frame-analysis-verbs.md` § Solver).
+pub const SOLVES_ON_RECALC: &[&str] = &["SolverNode"];
+
+pub fn solves_on_recalc(kind: &str) -> bool {
+    SOLVES_ON_RECALC.contains(&kind)
+}
+
 pub fn keeps_answer(kind: &str) -> bool {
     KEEPS_ANSWER.binary_search(&kind).is_ok()
 }

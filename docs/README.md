@@ -184,6 +184,7 @@ results get retried and settled rulings relapse.
 | `frameOps.ts`, `frameBackend.ts`, `binaryCells.ts`, `frame.ts`, `frameShape.ts`, `nodes/frame.ts`, `nodes/ladderOps.ts`, `crates/solenoid-core/src/frame_verbs.rs`, `frame_backend.rs`, `binary.rs`, `crates/solenoid-parquet` | `../tree/specs/computation/frame-model.md`; `../tree/specs/computation/frame-verbs.md`; `../tree/specs/computation/frame-analysis-verbs.md`; [[C130]] rustCore |
 | `csv.ts` (and the core's `csv` module) | `../tree/specs/computation/frame-model.md` § Reading CSV text; [[engineering#Untrusted content]] |
 | `nodeOps.ts`, any `op` field, `OpSelect`/`ArgSelect`/`SegToggle`/`OpToggle` | [[C26]] opArgDistinct; `../DESIGN.md` § Op pickers; `node-coverage.md` |
+| `CycleButton.tsx`, `colType.css` (the type button and its hold flyout) | `../tree/specs/documents/inline-literal-maps.md` § Explicit kind display; `../DESIGN.md` § Op pickers |
 | `nodeCatalog.ts` | `node-coverage.md`; [[B16]] oneFormulaSurface (eliminated functions stay eliminated) |
 | any `.css`, any visual change | `../DESIGN.md` |
 | any bar/overlay position or z-index | `tree/specs/canvas/layout-chrome.md` |

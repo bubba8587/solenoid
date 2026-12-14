@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import "./SegToggle.css";
 import "./colType.css";
+import { CycleButton } from "./CycleButton";
 import { stopDragStart } from "../coarse";
 
 type SegProps<T extends string> = {
@@ -49,18 +50,13 @@ export function OpToggle<T extends string>(props: SegProps<T>) {
 export function OpCycle<T extends string>({ value, onChange, options, className }: SegProps<T>) {
   const at = Math.max(0, options.findIndex((o) => o.value === value));
   const cur = options[at];
-  const next = options[(at + 1) % options.length];
   return (
-    <button
-      type="button"
-      className={`sol-coltype sol-coltype--op${className ? ` ${className}` : ""}`}
-      title={`${cur?.title ?? cur?.value}. Cycles ${options.map((o) => o.title ?? o.value).join(" / ")}.`}
-      aria-label={cur?.title ?? cur?.value}
-      onClick={(e) => { e.stopPropagation(); if (next) onChange(next.value); }}
-      onPointerDown={stopDragStart}
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      {cur?.label}
-    </button>
+    <CycleButton
+      className={`sol-coltype--op${className ? ` ${className}` : ""}`}
+      title={`${cur?.title ?? cur?.value}. Cycles ${options.map((o) => o.title ?? o.value).join(" / ")}; hold to pick one.`}
+      choices={options.map((o) => ({ icon: o.label, name: o.title ?? o.value }))}
+      at={at}
+      onPick={(i) => { const o = options[i]; if (o) onChange(o.value); }}
+    />
   );
 }

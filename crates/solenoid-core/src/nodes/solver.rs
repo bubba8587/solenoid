@@ -601,6 +601,13 @@ fn solver(c: &mut Call) -> Answer {
             Ok(g) => g,
             Err(e) => return fail(c, e),
         };
+        // A date is a point in time ([[D115]] datesArePoints): a sum of them measures nothing.
+        if f.columns[g].ty == FrameColType::Date {
+            let msg = format!(
+                "The goal column \"{goal}\" holds dates, which don't add. Use a column of days, such as {goal} − a start date"
+            );
+            return fail(c, err(ErrorCode::Type, msg));
+        }
         goal_m = Measure::of_column(&f.columns[g]);
         obj = match numbers(g) {
             Ok(o) => o,

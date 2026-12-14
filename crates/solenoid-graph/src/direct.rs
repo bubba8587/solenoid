@@ -710,6 +710,8 @@ pub(crate) fn call<'a>(
                 .map(|e| (e.clone(), k.clone()))
         })
     {
+        // A card that solves on Recalculate solves again once its inputs are whole.
+        card.direct.kept.borrow_mut().take();
         return ready(Ok(run.error_out(e, Some(&slot))));
     }
     if let Err(m) = header {
@@ -741,6 +743,51 @@ pub(crate) fn call<'a>(
         .cloned();
     let fields = keeps.as_ref().and_then(|h| run.core_fields(h));
     let generation = || crate::wasm::session(|s| s.recalc_gen);
+    // A card that solves on Recalculate gives its last plan until the next one, saying when what it reads has changed.
+    let on_recalc = run
+        .header
+        .as_ref()
+        .filter(|h| nodes::solves_on_recalc(&h.kind))
+        .cloned();
+    if let Some(h) = &on_recalc {
+        let fields = run.core_fields(h);
+        let held = card
+            .direct
+            .kept
+            .borrow()
+            .as_ref()
+            .and_then(|(kh, ks, kf, kin, kout, kgen)| {
+                (*ks == sketch && *kgen == Some(generation())).then(|| {
+                    let changed = !Rc::ptr_eq(kh, h) || *kf != fields || !same_inputs(kin, &raw);
+                    (kout.clone(), changed)
+                })
+            });
+        if let Some((out, changed)) = held {
+            card.direct
+                .set_field(card, "cachedStale", Val::bare(V::Bool(changed)));
+            timed(&run, t0);
+            return ready(Ok(out));
+        }
+        let out = run.run(&raw, fields.clone());
+        card.direct
+            .set_field(card, "cachedStale", Val::bare(V::Bool(false)));
+        // Nothing to solve yet, or a refusal: the next change solves again.
+        let solved = out
+            .get("plan")
+            .is_some_and(|v| matches!(v.core().map(|a| &a.v), Some(Cv::Frame(_) | Cv::Ref(_))));
+        *card.direct.kept.borrow_mut() = solved.then(|| {
+            (
+                h.clone(),
+                sketch,
+                fields,
+                raw,
+                out.clone(),
+                Some(generation()),
+            )
+        });
+        timed(&run, t0);
+        return ready(Ok(out));
+    }
     if let Some(h) = &keeps
         && let Some((kh, ks, kf, kin, kout, kgen)) = &*card.direct.kept.borrow()
         && Rc::ptr_eq(kh, h)

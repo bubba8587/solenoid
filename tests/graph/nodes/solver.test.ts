@@ -4,6 +4,14 @@ import { SolverNode, type SolverLimit, type SolverVarType } from "../../../src/g
 import { extractInit } from "../../../src/graph/nodeInit";
 import { LambdaNode } from "../../../src/graph/nodes/lambda";
 import { isSolError } from "../../../src/graph/errorValue";
+import { processGraph, requestRecalc, setEditorRefs } from "../../../src/graph/process";
+import { GraphEditor } from "../../../src/graph/graphEditor";
+import { GraphConnection } from "../../../src/graph/graphModel";
+import { DataflowEngine } from "../../../src/graph/dataflowEngine";
+import { FrameInputNode } from "../../../src/graph/nodes/frame";
+import type { Schemes } from "../../../src/graph/schemes";
+import type { View } from "../../../src/graph/view";
+
 
 type Row = Record<string, unknown>;
 const frame = (rows: Row[]) => {
@@ -367,5 +375,56 @@ describe("Solver", () => {
     const init = extractInit(new SolverNode({ goal: "min", varType: "integer", limitList }));
     expect(init).toMatchObject({ goal: "min", varType: "integer", limitList });
     expect((init.limitList as SolverLimit[])[0]).not.toBe(limitList[0]);
+  });
+
+  it("refuses a goal column of dates, which don't add", () => {
+    const options = { __frame: true, columns: [
+      { name: "Task", type: "string", values: ["a", "b"] },
+      { name: "Due", type: "date", values: [46027, 46054] },
+    ] } as never;
+    const { out } = solve(options, [{ of: "", sign: "le", limit: 1 }], "Due");
+    expect(isSolError(out.best) && out.best.code).toBe("#TYPE!");
+    expect(isSolError(out.best) && out.best.message).toContain("holds dates, which don't add");
+  });
+
+  it("gives its last plan until a recalculation, saying what it reads has changed", async () => {
+    const editor = new GraphEditor<Schemes>();
+    const engine = new DataflowEngine<Schemes>();
+    editor.use(engine);
+    setEditorRefs(editor, engine, { rerenderNode: async () => {} } as unknown as View);
+    const mix = (profit: number) => JSON.stringify([
+      { name: "Product", type: "string", values: ["Doors", "Windows"] },
+      { name: "Profit", type: "number", values: [profit, 5] },
+      { name: "P1", type: "number", values: [1, 1] },
+    ]);
+    const table = new FrameInputNode({ frameText: mix(3) });
+    const n = new SolverNode({ limitList: [{ of: "P1", sign: "le", limit: 4 }] });
+    n.stringLiterals.objective = "Profit";
+    await editor.addNode(table as unknown as Schemes["Node"]);
+    await editor.addNode(n as unknown as Schemes["Node"]);
+    await editor.addConnection(new GraphConnection(table, "frame", n, "options") as unknown as Schemes["Connection"]);
+    const amounts = async () => rows((await engine.fetch(n.id)).plan).map((r) => r.Amount);
+    expect(await amounts()).toEqual([0, 4]);
+    expect(n.cachedStale).toBe(false);
+    // Doors now pay more, but the plan holds until Recalculate.
+    table.frameText = mix(9);
+    table.edited();
+    await processGraph(table.id);
+    expect(await amounts()).toEqual([0, 4]);
+    expect(n.cachedStale).toBe(true);
+    await requestRecalc();
+    expect(await amounts()).toEqual([4, 0]);
+    expect(n.cachedStale).toBe(false);
+  });
+
+
+  it("solves again on the next change after a refusal, holding only a plan", () => {
+    const n = new SolverNode({ limitList: [{ of: "", sign: "le", limit: 1 }] });
+    const options = frame([{ Product: "A", Profit: 2 }, { Product: "B", Profit: 3 }]);
+    n.stringLiterals.objective = "Gain";
+    expect(isSolError((n.data({ options: [options] }) as Out).best)).toBe(true);
+    n.stringLiterals.objective = "Profit";
+    n.edited?.();
+    expect((n.data({ options: [options] }) as Out).best).toBe(3);
   });
 });

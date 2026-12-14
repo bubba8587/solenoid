@@ -20,10 +20,10 @@ import { emptyFieldShown } from "../emptySlots";
 import { cardName } from "../sourceNames";
 import { rolesOf } from "../nodes/shared";
 import { DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
-import { COLTYPE_ORDER, COLTYPE_NAME } from "./columnHeadControls";
+import { COLTYPE_ORDER, COLTYPE_NAME, COLTYPE_CHOICES } from "./columnHeadControls";
+import { CycleButton } from "./CycleButton";
 import { drawnFieldOf, keyedKindOf, type KeyedKind, type DrawnField } from "../literalFields";
 export type { KeyedKind } from "../literalFields";
-import { TypeIcon } from "./TypeIcon";
 import "./colType.css";
 import { isEnter } from "../enterKey";
 
@@ -301,7 +301,6 @@ export function KeyedField({ node, slot, placeholder }: { node: AutoLiteralHost 
     if (ed && ar) reconcileTypesAfterEdit(ed, ar);
     await processGraph(node.id);
   }
-  const cycle = () => void commit({ kind: COLTYPE_ORDER[(COLTYPE_ORDER.indexOf(kind) + 1) % COLTYPE_ORDER.length] });
   return (
     <span className="solenoid-node__keyed">
       {kind === "string" ? (
@@ -309,16 +308,12 @@ export function KeyedField({ node, slot, placeholder }: { node: AutoLiteralHost 
       ) : (
         <KeyedInput value={text} onChange={(t) => void commit({ text: t })} placeholder={kind === "date" ? DEFAULT_DATE_FORMAT : placeholder} />
       )}
-      <button
-        type="button"
-        className="sol-coltype"
-        title={`Read as ${COLTYPE_NAME[kind]}. Cycle Number / Text / Date / Boolean.`}
-        onPointerDown={stopDragStart}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); cycle(); }}
-      >
-        <TypeIcon type={kind} size={12} />
-      </button>
+      <CycleButton
+        title={`Read as ${COLTYPE_NAME[kind]}. Cycles Number / Text / Date / Boolean; hold to pick one.`}
+        choices={COLTYPE_CHOICES}
+        at={COLTYPE_ORDER.indexOf(kind)}
+        onPick={(i) => void commit({ kind: COLTYPE_ORDER[i] })}
+      />
     </span>
   );
 }

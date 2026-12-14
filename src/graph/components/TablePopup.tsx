@@ -33,7 +33,8 @@ import "./confirmDialog.css";
 import { settingsStore } from "../settingsStore";
 import { gridKeyOf, nextCell } from "./gridKeyboard";
 import { useColumnSort, sortedOrder, sortKeyOf, sortDirOf, SortButton } from "./columnSort";
-import { ColumnFormatButton, ColumnExprField, HeaderHelpButton, HeaderNameField, AutoGrowField, COLTYPE_ORDER, COLTYPE_NAME } from "./columnHeadControls";
+import { ColumnFormatButton, ColumnExprField, HeaderHelpButton, HeaderNameField, AutoGrowField, COLTYPE_ORDER, COLTYPE_NAME, COLTYPE_CHOICES, FX_CHOICE, type ColType } from "./columnHeadControls";
+import { CycleButton } from "./CycleButton";
 import { TypeIcon } from "./TypeIcon";
 import { CellEditAffix } from "./CellEditAffix";
 import { CsvEditor } from "./CsvEditor";
@@ -707,26 +708,23 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const taken = new Set(headerNames.filter((_, j) => j !== c).map((h) => (h ?? "").trim().toLowerCase()));
     return editHead.options.map((o) => o.name).filter((n) => !taken.has(n.trim().toLowerCase()));
   }
-  function toggleColumnType(c: number) {
-    setColumnTypes((t) => {
-      const next = t.slice();
-      while (next.length <= c) next.push("number");
-      const i = COLTYPE_ORDER.indexOf(next[c]);
-      next[c] = COLTYPE_ORDER[(i + 1) % COLTYPE_ORDER.length];
-      return next;
-    });
-  }
-  function cycleColumnKind(c: number) {
-    if (colExprs[c] !== undefined) {
+  /** A column's kind as its type button picks it: a type, or (with formula columns) Fx. */
+  function setColumnKind(c: number, kind: ColType | "fx") {
+    if (kind === "fx") {
+      if (colExprs[c] === undefined) setColExprs((xs) => { const next = [...xs]; next[c] = ""; return next; });
+    } else if (colExprs[c] !== undefined) {
       const exprs = [...colExprs]; exprs[c] = undefined;
-      const types = [...columnTypes]; types[c] = "number";
+      const types = [...columnTypes]; types[c] = kind;
       setColExprs(exprs);
       setColumnTypes(types);
       void commitLive({ exprs, types });
-    } else if (fxColumns && colTypeAt(c) === COLTYPE_ORDER[COLTYPE_ORDER.length - 1]) {
-      setColExprs((xs) => { const next = [...xs]; next[c] = ""; return next; });
     } else {
-      toggleColumnType(c);
+      setColumnTypes((t) => {
+        const next = t.slice();
+        while (next.length <= c) next.push("number");
+        next[c] = kind;
+        return next;
+      });
     }
   }
   // ── Rows and columns: insert and delete anywhere (table-popup § The grid) ──
@@ -1327,14 +1325,13 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
                   >
                     {vertical ? colLabel(0) : editableHeaders ? (
                       <div className="table-popup__colhead-edit">
-                        <button
-                          type="button"
-                          className={`sol-coltype${colExprs[c] !== undefined ? " sol-coltype--fx" : ""}`}
-                          title={`Column type: ${colExprs[c] !== undefined ? "Formula" : COLTYPE_NAME[colTypeAt(c)]}. Cycle Number / Text / Date / Boolean${fxColumns ? " / Formula" : ""}.`}
-                          onClick={(e) => { e.stopPropagation(); cycleColumnKind(c); }}
-                        >
-                          {colExprs[c] !== undefined ? "Fx" : <TypeIcon type={colTypeAt(c)} size={12} />}
-                        </button>
+                        <CycleButton
+                          className={colExprs[c] !== undefined ? "sol-coltype--fx" : undefined}
+                          title={`Column type: ${colExprs[c] !== undefined ? "Formula" : COLTYPE_NAME[colTypeAt(c)]}. Cycles Number / Text / Date / Boolean${fxColumns ? " / Formula" : ""}; hold to pick one.`}
+                          choices={fxColumns ? [...COLTYPE_CHOICES, FX_CHOICE] : COLTYPE_CHOICES}
+                          at={colExprs[c] !== undefined ? COLTYPE_ORDER.length : COLTYPE_ORDER.indexOf(colTypeAt(c))}
+                          onPick={(i) => setColumnKind(c, COLTYPE_ORDER[i] ?? "fx")}
+                        />
                         {(() => {
                           const nameOptions = headerNameOptions(c);
                           return (
@@ -1377,18 +1374,12 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
                       </div>
                     ) : state.onRetypeColumn && !vertical ? (
                       <div className="table-popup__colhead-edit">
-                        <button
-                          type="button"
-                          className="sol-coltype"
-                          title={`Column type: ${COLTYPE_NAME[colTypeAt(c)]}. Cycle Number / Text / Date / Boolean; the source reads the column again as it.`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const i = COLTYPE_ORDER.indexOf(colTypeAt(c));
-                            state.onRetypeColumn?.(c, COLTYPE_ORDER[(i + 1) % COLTYPE_ORDER.length]);
-                          }}
-                        >
-                          <TypeIcon type={colTypeAt(c)} size={12} />
-                        </button>
+                        <CycleButton
+                          title={`Column type: ${COLTYPE_NAME[colTypeAt(c)]}. Cycles Number / Text / Date / Boolean, or hold to pick one; the source reads the column again as it.`}
+                          choices={COLTYPE_CHOICES}
+                          at={COLTYPE_ORDER.indexOf(colTypeAt(c))}
+                          onPick={(i) => state.onRetypeColumn?.(c, COLTYPE_ORDER[i])}
+                        />
                         <span className="table-popup__colhead-label">{colHeaderLabel(c)}</span>
                         {colFmtControls && fmtButton(c)}
                       </div>

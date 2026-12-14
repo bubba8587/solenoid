@@ -1,4 +1,5 @@
 // [[C77]] compositeIsSubgraph. Mechanics: tree/specs/canvas/composite-drill-in-mount-lifecycle.md.
+import { StatusDot } from "./StatusDot";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { CompositeNode as CompositeNodeType, CompositeInputNode as CompositeInputNodeType, CompositeOutputNode as CompositeOutputNodeType, CompositeRunMode } from "../nodeClasses";
 import { CompositeInputNode, type CompositeStopOp, type PipelineFault } from "../nodes/composite";
@@ -466,18 +467,6 @@ function GoalSeekEditor({ node, emit }: { node: CompositeNodeType; emit?: NodePr
 function formatRunTime(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
-}
-
-// An SVG circle: a small CSS box reads as an oval in the flex row.
-function StatusDot({ state }: { state: "stale" | "failed" | "ok" }) {
-  const color = state === "stale" ? "var(--sol-warn)" : state === "failed" ? "var(--sol-error)" : "var(--sol-ok)";
-  const title = state === "stale" ? "Stale" : state === "failed" ? "No solution" : "Up to date";
-  return (
-    <svg width="11" height="11" viewBox="0 0 11 11" style={{ flexShrink: 0, display: "block" }}>
-      <title>{title}</title>
-      <circle cx="5.5" cy="5.5" r="4" fill={state === "stale" ? "none" : color} stroke={color} strokeWidth="1.5" />
-    </svg>
-  );
 }
 
 // Lucide "play".

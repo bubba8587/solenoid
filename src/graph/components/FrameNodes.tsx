@@ -75,7 +75,7 @@ function FrameOrCubeDisplay({ value, label }: { value: FrameValue | CubeValue | 
     ? <CubeDisplay cube={value} label={label} />
     : <FrameDisplay frame={value} label={label} />;
 }
-import { notifyGraphChanged, processGraph, processEdited } from "../process";
+import { processGraph, processEdited } from "../process";
 import { bumpConnectionVersion } from "../graphSignals";
 import { scheduleAutosave } from "../persistence";
 import { getOwningEditor, getOwningView } from "../activeGraph";
@@ -87,7 +87,8 @@ import { pivotEditor } from "../pivotEditorStore";
 import { solverLimits } from "../solverLimitsStore";
 import { queueRules } from "../queueRulesStore";
 import { queueRuleSteps } from "./QueueRulesPopup";
-import { constraintText } from "../solverConstraints";
+import { RecalcButton } from "./RecalcButton";
+import { StatusDot } from "./StatusDot";
 import { InlineInputs, InlineTextField, useConnectedInputs } from "./inlineInput";
 import { CollapsedInputPill } from "./CollapsedInputPill";
 import { ExtensibleInputs } from "./ExtensibleInputs";
@@ -1442,18 +1443,10 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
   // Balancing reads the goal column alone: with a goal formula wired it stays, under a caption saying it isn't used,
   // as Chart Builder's options its chart ignores do (DESIGN.md § Card sections).
   const balanceIdle = connected.has("goalFormula");
-  const [, bump] = useState(0);
-  const removeLimit = (i: number) => {
-    data.limitList = data.limitList.filter((_, j) => j !== i);
-    bump((n) => n + 1);
-    // The Constraints popup, open on this card, lists them too.
-    const open = solverLimits.get();
-    if (open?.node === data) solverLimits.open({ ...open });
-    notifyGraphChanged();
-    void processGraph(data.id);
-  };
   const limits = previewed(() => data.cachedLimits);
   const count = limits && isFrameValue(limits) ? frameRowCount(limits) : null;
+  // A held plan's outputs don't change, so the pass doesn't redraw the card: it reads its staleness at each pass's end.
+  const stale = useSyncExternalStore(cableValueStore.subscribe, () => data.cachedStale);
   // Collapsed, one InlineInputs carries every input, so the card draws one pill.
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
   return (
@@ -1478,32 +1471,11 @@ export function SolverComponent({ data, emit }: NodeProps<SolverNodeType>) {
       </>}
       <CardSection label="Constraints">
         <CardOpenButton label="Edit Constraints" onOpen={(el) => solverLimits.open({ node: data, title: `${nodeDisplayName(data)}: Constraints`, accent: readChipPopupStyle(el).accent })} />
-        <div className="solenoid-pipeline">
-          {data.limitList.length === 0
-            ? <div className="solenoid-node__text-empty">no constraints</div>
-            : (
-              <div className="solenoid-pipeline__list nowheel">
-                {data.limitList.map((l, i) => (
-                  <div key={i} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={constraintText(l, data.variableName(), varType === "boolean")}>
-                    <span className="solenoid-pipeline__num">{i + 1}</span>
-                    <span className="solenoid-pipeline__name solver-constraint">{constraintText(l, data.variableName(), varType === "boolean")}</span>
-                    <button
-                      type="button"
-                      className="solenoid-edit-frame__remove"
-                      title="Remove this constraint"
-                      aria-label="Remove this constraint"
-                      onPointerDown={stopDragStart}
-                      onMouseDown={stopDragStart}
-                      onClick={(ev) => { ev.stopPropagation(); removeLimit(i); }}
-                    >
-                      <CloseIcon size={10} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-        </div>
       </CardSection>
+      <div className="solenoid-composite__solve">
+        <RecalcButton title="Solve again (F9 recalculates every card that waits for it)" />
+        <StatusDot state={stale ? "stale" : isSolError(data.cachedBest) ? "failed" : "ok"} />
+      </div>
       <MeasuredSocketRow side="output" socketKey="plan" nodeId={data.id} emit={emit} payload={data.outputs.plan!.socket} hero>
         <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
       </MeasuredSocketRow>

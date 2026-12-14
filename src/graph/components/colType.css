@@ -42,3 +42,67 @@
   }
   .sol-coltype--fx { font-size: 10px; }
 }
+
+/* A press held on the type button (`CycleButton`): every choice in a strip that slides out down and to the right, the
+   current one ringed, a light following the pointer. */
+.sol-coltype--held { border-color: var(--node-accent, var(--accent)); }
+.sol-cycle-flyout {
+  position: fixed;
+  z-index: 9900; /* over the popups (9500–9600) and notices' confirm overlay, below the socket menu */
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  outline: none;
+  transform-origin: 0 0;
+  animation: sol-cycle-out 140ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+:root[data-theme="light"] .sol-cycle-flyout { box-shadow: 0 4px 16px rgba(20, 30, 50, 0.12); }
+.sol-cycle-flyout__light {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--node-accent, var(--accent)) 28%, transparent);
+  transition: transform 110ms ease-out, width 110ms ease-out;
+  pointer-events: none;
+}
+.sol-cycle-flyout__tile {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  animation: sol-cycle-tile 160ms ease-out backwards;
+}
+.sol-cycle-flyout__tile--lit { color: var(--text); }
+.sol-cycle-flyout__tile--current { border-color: var(--node-accent, var(--accent)); }
+@keyframes sol-cycle-out {
+  from { opacity: 0; transform: translate(-8px, -8px) scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sol-cycle-tile {
+  from { opacity: 0; transform: translate(-6px, -4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-cycle-flyout, .sol-cycle-flyout__tile { animation: none; }
+  .sol-cycle-flyout__light { transition: none; }
+}
+@media (max-width: 640px) {
+  .sol-cycle-flyout__tile { width: 30px; height: 30px; font-size: 11px; }
+}

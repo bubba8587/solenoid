@@ -81,6 +81,8 @@ export class SolverNode extends GraphNode {
   cachedBest: number | SolError | null = null;
   cachedLimits: FrameValue | SolError | null = null;
   cachedStatus: string | null = null;
+  /** The options, the inputs or the settings changed since the plan was solved: it solves again on Recalculate. */
+  cachedStale = false;
   width = 260; height = 260;
 
   constructor(init?: { label?: string; goal?: SolverGoal; varType?: SolverVarType; limitList?: SolverLimit[] }) {

@@ -8,12 +8,16 @@ import { useDismissOnOutside } from "./useDismissOnOutside";
 import { PaintbrushIcon } from "./PaintbrushIcon";
 import { InfoIcon } from "./Icons";
 import { TypeIcon } from "./TypeIcon";
+import type { CycleChoice } from "./CycleButton";
 import { closeParens } from "../closeParens";
 import { isEnter } from "../enterKey";
 
 export type ColType = "number" | "string" | "date" | "logical";
 export const COLTYPE_ORDER: ColType[] = ["number", "string", "date", "logical"];
 export const COLTYPE_NAME: Record<ColType, string> = { number: "Number", string: "Text", date: "Date", logical: "Boolean" };
+/** The type button's choices (`CycleButton`), in COLTYPE_ORDER; a formula column's Fx after them. */
+export const COLTYPE_CHOICES: CycleChoice[] = COLTYPE_ORDER.map((t) => ({ icon: <TypeIcon type={t} size={12} />, name: COLTYPE_NAME[t] }));
+export const FX_CHOICE: CycleChoice = { icon: "Fx", name: "Formula" };
 
 
 /** Hidden until first placed; carries the popup's accent, which a portal would otherwise lose. */

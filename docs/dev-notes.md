@@ -6,6 +6,11 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-14: Solver solves on Recalculate; the type button's hold flyout; cloud session)
+- **Solver holds its plan until a recalculation** (`nodes::SOLVES_ON_RECALC`, the branch in `direct.rs::call`), flagging `cachedStale`, drawn as the Composite's `StatusDot` (now `StatusDot.tsx`). A held card's outputs don't change, so the pass doesn't redraw it: the card reads `cachedStale` on `cableValueStore`'s pass-end notice. Reopen if a second heavy card wants a per-card Solve rather than the global generation (Recalculate also rerolls RAND).
+- **A Date goal column is `#TYPE!`** ([[D115]] datesArePoints). A Date column named as By changing is still replaced by a Number column, as the spec says; constraint Of on a Date column still reads serials (open, below the bar for now).
+- **`CycleButton`** is every type button: click cycles, a 350 ms hold opens the flyout. `shot-graph --drag-hold <css> 0 0` then `--hover` a tile shows it; release can only be checked with a synthetic `pointerup` (`--eval`).
+
 ### SESSION DIGEST (2026-12-10: an audit of `4d5fb5511`, the outside audit; cloud session)
 - **Answers put back:** RATE converges on Excel's tolerance again and accepts a root only where the value discounted to today is 0 too (the loose test took -100% for a root); basis truncates before it's checked (COUPNUM basis -0.25 is 38); the TEXTSPLIT card passes a delimiter list whole, as the formula does; TREND and GROWTH read their const flag after their arguments, so an argument's error answers first; a bond's NaN is blank and the discount functions refuse NaN.
 - **Solver 0 or >=:** the review's 2.1 was wrong (the floor of 0 while unused is `42a6c3f64`'s design and test); used, an option now takes the higher of the two floors. The spec Neon rewrote says so.

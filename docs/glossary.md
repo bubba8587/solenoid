@@ -347,6 +347,6 @@ Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; thi
 - **Inspector**: the right-dock node detail panel ((i) in the top bar). `InspectorPanel.tsx` ·
   `inspectorStore.ts` · `html.sol-inspector-docked`.
 - **Kind button**: the small type button beside a card's wildcard field (`#`, `Aa`, the calendar, the checkbox); a
-  click cycles the kind its keyed text is read as. Neutral, never the card's accent. `KeyedField` in `inlineInput.tsx`
+  click cycles the kind its keyed text is read as; a hold opens every kind in a flyout (`CycleButton`, shared by every type button). Neutral, never the card's accent. `KeyedField` in `inlineInput.tsx`
   · `.solenoid-node__keyed > .sol-coltype`. Value Input's type button looks the same but is the card's op (`OpCycle`,
   in the accent).
