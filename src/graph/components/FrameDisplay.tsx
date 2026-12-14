@@ -1,5 +1,7 @@
 // [[C118]] formatTravelsWithValue, [[error-values#Producers and provenance]]
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import type { Virtualizer } from "@tanstack/react-virtual";
+import { VirtualRows } from "./VirtualRows";
 import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
@@ -20,6 +22,7 @@ import { frameFormatStore } from "../frameFormatStore";
 import { formatNumberWithAnnotation, applyLogicalStyle, applyTextCase, isDateStyle, type FormatAnnotation } from "../formatAnnotationStore";
 import { formatScalar } from "./format";
 import { settingsStore } from "../settingsStore";
+import { APP_LOCALE } from "../locale";
 import { cellUnitAnnotation } from "../unitColumn";
 import { cellFormatStyle } from "./controlledCell";
 import type { TablePopupState } from "../tablePopupStore";
@@ -51,8 +54,11 @@ export function fmtCell(v: FrameCell, type: FrameColType = "number", ann?: Forma
   return formatScalar(c);
 }
 
-export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows, chip = true }: {
+export function FrameDisplay({ frame: given, label, source, onSaveSource, onCommitSource, full, previewRows, previewCols, scroll, formatNodeId, lambdaOptions, formLayout, cardLayout, peek, popupOverrides, openRows, chip = true, windowed }: {
   frame: FrameValue | SolError | null;
+  /** Every row and column, the rows drawn only as they scroll into the nearest scrolling box (a Dashboard's), with the
+   *  row count beneath: no preview cap. */
+  windowed?: boolean;
   /** False where the surface opens the popup itself (a Dashboard box, a page slot): no chip under the grid. */
   chip?: boolean;
   /** A click on a row opens it whole (a Dashboard's, a Report's or a page's table); a card's preview stays still. */
@@ -73,7 +79,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   popupOverrides?: Partial<TablePopupState>;
 }) {
   // A big frame a card's box shows is its first rows (`listPreview.ts`); a full table takes the whole.
-  const frame = full && given && !isSolError(given) ? fullList(given) : given;
+  const frame = (full || windowed) && given && !isSolError(given) ? fullList(given) : given;
   const ctxNodeId = useHostNodeId();
   const hostNodeId = formatNodeId ?? ctxNodeId;
   useSyncExternalStore(frameFormatStore.subscribe, frameFormatStore.version);
@@ -81,6 +87,8 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const annFor = (col: { name: string; format?: FormatAnnotation }): FormatAnnotation | undefined =>
     (hostNodeId ? frameFormatStore.get(hostNodeId, col.name) : undefined) ?? col.format;
   const [openRow, setOpenRow] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
 
   if (isSolError(frame)) {
     return (
@@ -110,8 +118,8 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
   }
   const rows = frameRows(frame);
-  const maxR = full ? Math.min(rows, 100) : Math.min(rows, previewRows ?? 3);
-  const maxC = full ? frame.columns.length : Math.min(frame.columns.length, previewCols ?? 3);
+  const maxR = windowed ? rows : full ? Math.min(rows, 100) : Math.min(rows, previewRows ?? 3);
+  const maxC = full || windowed ? frame.columns.length : Math.min(frame.columns.length, previewCols ?? 3);
   const extraCols = !full && frame.columns.length > maxC;
   const chipCols = new Map<number, Map<string, number>>();
   const barCols = new Map<number, { mark: NumberMark; scale: BarScale }>();
@@ -122,32 +130,17 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     if (mark && scale) barCols.set(j, { mark, scale });
   });
 
-  return (
-    <div
-      className="solenoid-node__display-value solenoid-table-display"
-      style={{ padding: "4px 8px", userSelect: "text", ...(scroll ? { overflowX: "auto" } : null) }}
-    >
-      <table className="solenoid-table-display__grid" style={{ borderCollapse: "collapse", width: "100%", tableLayout: full ? "auto" : "fixed" }}>
-        <thead>
-          <tr>
-            {frame.columns.slice(0, maxC).map((c, j) => (
-              <th key={j} title={c.name} style={{ padding: full ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: full ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
-                {c.name}
-              </th>
-            ))}
-            {extraCols && <th style={{ fontSize: 10, color: "var(--text-muted)", width: 14 }}>…</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: maxR }, (_, i) => (
-            <tr key={i} className={openRows ? "solenoid-table-display__row--opens" : undefined} onClick={openRows ? () => setOpenRow(i) : undefined}>
+  // A full table, or a windowed one, sizes each column to its content; a preview fits the box.
+  const wide = full || windowed;
+  const row = (i: number, measure?: (el: HTMLTableRowElement | null) => void) => (
+            <tr key={i} ref={measure} data-index={i} className={openRows ? "solenoid-table-display__row--opens" : undefined} onClick={openRows ? () => setOpenRow(i) : undefined}>
               {frame.columns.slice(0, maxC).map((c, j) => {
                 const cell = c.values[i] ?? null;
                 const nan = isNanCell(cell);
                 const cAnn = annFor(c);
                 const cellStyle = cellFormatStyle(cAnn, c.type, cell);
                 return (
-                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: full ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: full ? 13 : 12, fontFamily: c.type === "string" ? "var(--font-sans)" : "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: full ? "nowrap" : undefined, ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }), ...cellStyle }}>
+                <td key={j} className={nan ? "solenoid-nan-cell" : undefined} title={nan ? "Not a number: an undefined value in the data" : undefined} style={{ padding: wide ? "2px 8px" : "1px 4px", textAlign: c.type === "string" ? "left" : "right", fontSize: wide ? 13 : 12, fontFamily: c.type === "string" ? "var(--font-sans)" : "var(--font-mono)", color: "var(--text)", borderRight: "1px solid var(--border)", whiteSpace: wide ? "nowrap" : undefined, ...(wide ? {} : { overflow: "hidden", textOverflow: "ellipsis" }), ...cellStyle }}>
                   {cellImageSrc(cell) ? <CellImage src={cellImageSrc(cell)!} /> : cell !== null && chipCols.has(j)
                     ? <CategoryChip value={String(cell)} index={chipCols.get(j)!.get(String(cell)) ?? 0} />
                     : barCols.has(j)
@@ -158,7 +151,31 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
               })}
               {extraCols && <td style={{ color: "var(--text-muted)", fontSize: 10 }}>…</td>}
             </tr>
-          ))}
+  );
+
+  return (
+    <div
+      className={`solenoid-node__display-value solenoid-table-display${windowed ? " solenoid-table-display--windowed" : ""}`}
+      style={{ padding: "4px 8px", userSelect: "text", ...(scroll && !windowed ? { overflowX: "auto" } : null) }}
+      ref={windowed ? (el) => { scrollRef.current = el ? scrollParentOf(el) : null; } : undefined}
+    >
+      {/* Separate borders where the header sticks: a collapsed border belongs to the table, not the stuck cell, so rows
+          would show through a sliver along it (the Table popup and the Pivot do the same). */}
+      <table className="solenoid-table-display__grid" style={{ borderCollapse: windowed ? "separate" : "collapse", borderSpacing: 0, width: "100%", tableLayout: wide ? "auto" : "fixed" }}>
+        <thead>
+          <tr>
+            {frame.columns.slice(0, maxC).map((c, j) => (
+              <th key={j} title={c.name} style={{ padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(wide ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+                {c.name}
+              </th>
+            ))}
+            {extraCols && <th style={{ fontSize: 10, color: "var(--text-muted)", width: 14 }}>…</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {windowed
+            ? <VirtualRows count={maxR} scrollRef={scrollRef} virtualRef={virtualRef} colSpan={maxC} pinned={-1} row={(i, measure) => row(i, measure)} />
+            : Array.from({ length: maxR }, (_, i) => row(i))}
           {rows > maxR && (
             <tr>
               <td colSpan={maxC + (extraCols ? 1 : 0)} style={{ textAlign: "center", color: "var(--text-muted)", fontSize: 10 }}>…</td>
@@ -166,6 +183,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
           )}
         </tbody>
       </table>
+      {windowed && <div className="solenoid-table-display__count">{rows.toLocaleString(APP_LOCALE)} {rows === 1 ? "row" : "rows"}</div>}
       {openRow !== null && openRow < rows && <RecordPeek frame={frame} row={openRow} annFor={annFor} onClose={() => setOpenRow(null)} />}
       {!full && !peek && chip && (
         <div className="solenoid-table-display__chip">
@@ -174,4 +192,13 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
       )}
     </div>
   );
+}
+
+/** The nearest box that scrolls `el` (a Dashboard box's body): what a windowed table measures its rows against. */
+function scrollParentOf(el: HTMLElement): HTMLDivElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p instanceof HTMLDivElement) return p;
+  }
+  return null;
 }

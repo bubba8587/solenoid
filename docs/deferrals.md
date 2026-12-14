@@ -17,8 +17,8 @@ the decision tree (`dte.md`).
 - **Feature/value copy doc** for landing/marketing — author will initiate; ranked candidate
   copy lines per feature, author ranks value.
 - **Table/cube popup virtualization for wide EDITABLE frames** (author 2026-08-30: "don't
-  really care" — parked; `archive/1.4-plan.md` B9 HOLD). Since then the `tan` branch virtualizes the popup's rows with
-  TanStack Virtual, waiting on upstream (`backlog.md` § Performance); the notes below stay for the editable case. Read-only cells already render plain text
+  really care" — parked; `archive/1.4-plan.md` B9 HOLD). The Table and Cube popups' rows are windowed
+  since 2026-12-14 (Path A below: TanStack Virtual over the `<tr>`s, `VirtualRows.tsx`, ported from the `tan` branch); the notes below stay for wide editable frames' columns. Read-only cells already render plain text
   (~50% off every read-only popup, landed 2026-08-24; `scripts/table-popup-probe.mjs` has the
   measurements). The open call is Path A (keep the `<table>`, window the `<tr>`s ourselves,
   ~60 lines) vs Path B (div-grid rewrite on `react-window` — settled: react-window CANNOT wrap
