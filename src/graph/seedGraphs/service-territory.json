@@ -58,7 +58,7 @@
       "type": "NoteNode",
       "init": {
         "label": "Where the roads come from",
-        "body": "Road miles and drive minutes, one way, from each operator's home base to each site, routed over OpenStreetMap's roads by OSRM (router.project-osrm.org). Road data © OpenStreetMap contributors, ODbL."
+        "body": "Road miles and drive minutes, one way, from each operator's home base to each site, routed over OpenStreetMap's roads by OSRM (router.project-osrm.org). Road data \u00a9 OpenStreetMap contributors, ODbL."
       },
       "x": 0,
       "y": 2735
@@ -626,7 +626,7 @@
           "map_today",
           "map_best"
         ],
-        "color": "gray",
+        "color": "green",
         "collapsed": false,
         "width": 721,
         "height": 1056
