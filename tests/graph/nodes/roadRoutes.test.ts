@@ -1,6 +1,6 @@
 // [[C23]] calcModes, [[live-connections#Fetching in the background]]: Road Routes, every From to every To by road.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { RoadRoutesNode } from "../../../src/graph/nodes/connection";
+import { RoadRoutesNode, GeocodeNode } from "../../../src/graph/nodes/connection";
 import { routeBlocks, MAX_REQUESTS } from "../../../src/graph/roadProvider";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { isSolError, type SolError } from "../../../src/graph/errorValue";
@@ -43,11 +43,7 @@ function routeServer() {
   return urls;
 }
 
-const make = () => {
-  const n = new RoadRoutesNode();
-  Object.assign(n.stringLiterals, { fromLat: "Lat", fromLon: "Lon", toLat: "Latitude", toLon: "Longitude" });
-  return n;
-};
+const make = () => new RoadRoutesNode();
 const col = (f: unknown, name: string) => (f as { columns: Col[] }).columns.find((c) => c.name === name)!;
 
 describe("Road Routes", () => {
@@ -83,29 +79,51 @@ describe("Road Routes", () => {
     expect(urls).toHaveLength(1);
   });
 
-  it("refuses a column it can't read before asking the server anything", async () => {
+  it("reads each side by position, [name], [lat], [lon], and refuses one it can't before asking the server", async () => {
     const urls = routeServer();
     const n = make();
-    n.stringLiterals.fromLat = "";
-    expect(((await n.data({ from: [depots], to: [stops] })).routes as SolError).message).toBe("Choose From's latitude column");
-    n.stringLiterals.fromLat = "Latt";
-    expect((await n.data({ from: [depots], to: [stops] })).routes).toMatchObject({ code: "#REF!", message: 'From has no column "Latt"' });
-    n.stringLiterals.fromLat = "Depot";
-    expect(((await n.data({ from: [depots], to: [stops] })).routes as SolError).message).toBe("From: Depot for Austin isn't a number from -90 to 90");
+    const twoCols = frame([{ name: "Depot", type: "string", values: ["Austin"] }, { name: "Lat", type: "number", values: [30.27] }]);
+    expect((await n.data({ from: [twoCols], to: [stops] })).routes).toMatchObject({ code: "#SHAPE!", message: "From needs a place per row: a name, a latitude and a longitude, in that order" });
+    const swapped = frame([
+      { name: "Depot", type: "string", values: ["Austin"] }, { name: "Lon", type: "number", values: [-97.74] }, { name: "Lat", type: "number", values: [30.27] },
+    ]);
+    expect(((await n.data({ from: [swapped], to: [stops] })).routes as SolError).message).toBe("From: the latitude of Austin (Lon) isn't a number from -90 to 90");
     expect(urls).toHaveLength(0);
   });
 
   it("refuses a table larger than the free server's fair use", async () => {
     routeServer();
     const many = (k: number) => frame([
+      { name: "Name", type: "string", values: Array.from({ length: k }, (_, i) => `P${i}`) },
       { name: "Latitude", type: "number", values: Array.from({ length: k }, () => 30) },
       { name: "Longitude", type: "number", values: Array.from({ length: k }, () => -97) },
     ]);
     const n = new RoadRoutesNode();
-    Object.assign(n.stringLiterals, { fromLat: "Latitude", fromLon: "Longitude", toLat: "Latitude", toLon: "Longitude" });
     const r = (await n.data({ from: [many(500)], to: [many(500)] })).routes as SolError;
     expect(r.code).toBe("#DOMAIN!");
     expect(r.message).toContain(`at most ${MAX_REQUESTS}`);
+  });
+
+  it("takes Geocode's Place frame as it stands: [Place], [Lat], [Lon], [Time zone]", async () => {
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true, status: 200, statusText: "OK", headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ results: [{ name: "Waco", admin1: "Texas", country: "United States", latitude: 31.55, longitude: -97.15, timezone: "America/Chicago" }] }),
+    }) as unknown as Response) as unknown as typeof fetch;
+    const g = new GeocodeNode();
+    g.stringLiterals.place = "Waco";
+    g.data({});
+    await whenConnectionsSettled([g.id]);
+    const found = g.data({}).found;
+    expect((found as { columns: Col[] }).columns.map((c) => [c.name, c.values[0]])).toEqual([
+      ["Place", "Waco, Texas, United States"], ["Lat", 31.55], ["Lon", -97.15], ["Time zone", "America/Chicago"],
+    ]);
+    routeServer();
+    const n = make();
+    await n.data({ from: [depots], to: [found] });
+    await whenConnectionsSettled([n.id]);
+    const routes = (await n.data({ from: [depots], to: [found] })).routes;
+    expect(col(routes, "Place").values).toEqual(["Waco, Texas, United States", "Waco, Texas, United States"]);
+    expect(col(routes, "Road Distance").values).toEqual([102, 112]);
   });
 
   it("saves its refresh cadence", () => {

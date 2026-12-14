@@ -1,6 +1,23 @@
 {
  "nodes": [
   {
+   "id": "g_inputs",
+   "type": "GroupNode",
+   "init": {
+    "label": "Sites, operators and the roads between them",
+    "members": [
+     "sites",
+     "operators",
+     "routes",
+     "credit"
+    ],
+    "color": "gray",
+    "collapsed": false,
+    "width": 380,
+    "height": 1200
+   }
+  },
+  {
    "id": "sites",
    "type": "FrameInputNode",
    "init": {

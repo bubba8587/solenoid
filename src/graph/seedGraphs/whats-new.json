@@ -419,18 +419,6 @@
       "targetInput": "in"
     },
     {
-      "source": "geocode",
-      "sourceOutput": "lat",
-      "target": "weather",
-      "targetInput": "lat"
-    },
-    {
-      "source": "geocode",
-      "sourceOutput": "lon",
-      "target": "weather",
-      "targetInput": "lon"
-    },
-    {
       "source": "weather",
       "sourceOutput": "daily",
       "target": "weatherDisplay",
@@ -459,6 +447,12 @@
       "sourceOutput": "frame",
       "target": "chipDisplay",
       "targetInput": "in"
+    },
+    {
+      "source": "geocode",
+      "sourceOutput": "found",
+      "target": "weather",
+      "targetInput": "place"
     }
   ]
 }

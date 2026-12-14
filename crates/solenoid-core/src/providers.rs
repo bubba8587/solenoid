@@ -200,40 +200,39 @@ pub fn geocode(text: &str) -> Vec<(String, f64, f64, String)> {
 pub const ROAD_SNAP_MILES: f64 = 5.0;
 const METERS_PER_MILE: f64 = 1609.344;
 
-/// A row's name in a message: its first text cell, else its row number.
+/// A row's name in a message: its first column's cell, the place's name, else its row number.
 fn row_name(f: &FrameValue, r: usize) -> String {
-    f.columns
-        .iter()
-        .find(|c| c.ty == FrameColType::String)
-        .and_then(|c| match c.cell_at(r) {
-            FrameCell::Str(s) if !trim_space(s).is_empty() => Some(s.to_string()),
-            _ => None,
-        })
-        .unwrap_or_else(|| format!("row {}", r + 1))
+    match f.columns.first().map(|c| c.cell_at(r)) {
+        Some(FrameCell::Str(s)) if !trim_space(s).is_empty() => s.to_string(),
+        Some(FrameCell::Num(n)) => number_to_string(*n),
+        _ => format!("row {}", r + 1),
+    }
 }
 
-/// Each row's latitude and longitude, read from the columns the card names (Road Routes' From or To).
-pub fn road_places(f: &FrameValue, lat: &str, lon: &str, side: &str) -> Result<Vec<(f64, f64)>, SolError> {
-    let pick = |name: &str, what: &str| {
-        let name = trim_space(name);
-        if name.is_empty() {
-            return Err(sol_error(ErrorCode::Value, format!("Choose {side}'s {what} column")));
-        }
-        crate::frame::get_column(f, name)
-            .ok_or_else(|| sol_error(ErrorCode::Ref, format!("{side} has no column \"{name}\"")))
+/// Each row's latitude and longitude: a table of places (Geocode's, Weather's place, a side of Road Routes) holds a
+/// place per row, its columns `[name], [lat], [lon]` in that order whatever their headers.
+pub fn places(f: &FrameValue, side: &str) -> Result<Vec<(f64, f64)>, SolError> {
+    let [_, la, lo, ..] = &f.columns[..] else {
+        return Err(sol_error(
+            ErrorCode::Shape,
+            format!("{side} needs a place per row: a name, a latitude and a longitude, in that order"),
+        ));
     };
-    let (la, lo) = (pick(lat, "latitude")?, pick(lon, "longitude")?);
     (0..crate::frame::frame_row_count(f))
         .map(|r| {
-            let read = |c: &FrameColumn, limit: f64| match c.cell_at(r) {
+            let read = |c: &FrameColumn, what: &str, limit: f64| match c.cell_at(r) {
                 FrameCell::Num(n) if n.is_finite() && n.abs() <= limit => Ok(*n),
                 FrameCell::Err(e) => Err((**e).clone()),
                 _ => Err(sol_error(
                     ErrorCode::Value,
-                    format!("{side}: {} for {} isn't a number from -{limit} to {limit}", c.name, row_name(f, r)),
+                    format!(
+                        "{side}: the {what} of {} ({}) isn't a number from -{limit} to {limit}",
+                        row_name(f, r),
+                        c.name
+                    ),
                 )),
             };
-            Ok((read(la, 90.0)?, read(lo, 180.0)?))
+            Ok((read(la, "latitude", 90.0)?, read(lo, "longitude", 180.0)?))
         })
         .collect()
 }

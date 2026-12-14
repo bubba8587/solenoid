@@ -260,18 +260,6 @@
   ],
   "connections": [
     {
-      "source": "geocode",
-      "sourceOutput": "lat",
-      "target": "weather",
-      "targetInput": "lat"
-    },
-    {
-      "source": "geocode",
-      "sourceOutput": "lon",
-      "target": "weather",
-      "targetInput": "lon"
-    },
-    {
       "source": "weather",
       "sourceOutput": "daily",
       "target": "filterPast",
@@ -336,6 +324,12 @@
       "sourceOutput": "result",
       "target": "alert",
       "targetInput": "value"
+    },
+    {
+      "source": "geocode",
+      "sourceOutput": "found",
+      "target": "weather",
+      "targetInput": "place"
     }
   ]
 }

@@ -44,8 +44,11 @@ describe("a connection card answers for its current reference only", () => {
   it("a Weather response for an old place never replaces the new one's", async () => {
     const held = heldFetch();
     const w = new WeatherNode();
-    w.data({ lat: [1], lon: [1] });
-    w.data({ lat: [2], lon: [2] });
+    const at = (lat: number) => ({ place: [{ __frame: true, columns: [
+      { name: "Place", type: "string", values: ["P"] }, { name: "Lat", type: "number", values: [lat] }, { name: "Lon", type: "number", values: [lat] },
+    ] }] });
+    await w.data(at(1));
+    await w.data(at(2));
     expect(held).toHaveLength(2);
     const body = (t: number) => ({ current: { temperature_2m: t, weather_code: 0 }, daily: { time: [], weather_code: [] } });
     held[1].release(body(20));

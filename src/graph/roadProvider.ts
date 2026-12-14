@@ -14,13 +14,13 @@ export const MAX_REQUESTS = 60;
 
 export type Place = [lat: number, lon: number];
 
-/** Each side's places, From then To; throws the core's error for a column missing or a cell that isn't a place. */
-export function roadPlaces(from: FrameValue, to: FrameValue, cols: [string, string, string, string]): [Place[], Place[]] | null {
-  const r = frameFnOnCore("roadPlaces", [from, to], cols);
+/** A place table's latitudes and longitudes, read by position: `[name], [lat], [lon]` (Road Routes' From and To,
+ *  Weather's Place). Throws the core's error, which names `side`. */
+export function placesOf(frame: FrameValue, side: string): Place[] | null {
+  const r = frameFnOnCore("places", [frame], [side]);
   if (!r || "frame" in r) return null;
-  const pairs = (flat: number[]): Place[] => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
-  const [f, t] = r.value as [number[], number[]];
-  return [pairs(f), pairs(t)];
+  const flat = r.value as number[];
+  return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 }
 
 /** The requests a From × To table takes: each a block of From places and a block of To places, 100 places at most. */

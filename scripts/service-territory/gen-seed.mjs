@@ -214,6 +214,7 @@ const group = (id, label, members, collapsed) => ({ id, type: "GroupNode", init:
 const graph = {
   nodes: [
     // ── what we know ──
+    { id: "g_inputs", type: "GroupNode", init: { label: "Sites, operators and the roads between them", members: ["sites", "operators", "routes", "credit"], color: "gray", collapsed: false, width: 380, height: 1200 } },
     { id: "sites", type: "FrameInputNode", init: { label: "Sites" }, frame: [
       col("Site", "string"), col("Area", "string"), col("State", "string"), col("Latitude", "number"), col("Longitude", "number"),
       col("Incidents per Yr", "number"), col("Current Operator", "string"),
@@ -343,6 +344,7 @@ if (process.argv.includes("--write")) {
   const at = new Map(was.map((n) => [n.id, n]));
   const REPLACED = { routes: "road", credit: "mph", with_sites: "pairs", pairs: "miles" };
   const PLACE = {
+    g_inputs: [-24, 1950], credit: [0, 2010], routes: [0, 2200], sites: [0, 2560], operators: [0, 2900],
     pairs: [771, 2467],
     ctl: [4100, 3960], show_today: [4500, 3960], show_best: [4500, 4290],
     map_today: [4900, 3960], map_best: [4900, 4290], board: [5320, 3960],
@@ -352,7 +354,7 @@ if (process.argv.includes("--write")) {
     const old = at.get(n.id) ?? at.get(REPLACED[n.id]);
     if (PLACE[n.id]) Object.assign(n, { x: PLACE[n.id][0], y: PLACE[n.id][1] });
     else if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
-    if (old?.init?.width !== undefined && n.type === "GroupNode") Object.assign(n.init, { width: old.init.width, height: old.init.height });
+    if (old?.init?.width !== undefined && n.type === "GroupNode" && !PLACE[n.id]) Object.assign(n.init, { width: old.init.width, height: old.init.height });
   }
   const { cables: _, ...rest } = json;
   const seed = { v: 2, order: 330, label: "Service territory: who covers which site", group: "Modeling", ...rest, connections };

@@ -96,15 +96,13 @@ pub fn call(name: &str, frames: &[&FrameValue], args: &[V]) -> FrameOut {
                 })
                 .collect(),
         )))),
-        // Road Routes: each side's places, one route-server reply read, and the routes table from the replies merged.
-        ("roadPlaces", Some(from)) => {
-            let to = second.ok_or_else(bad)?;
-            let side = |f: &FrameValue, lat: usize, lon: usize, name: &str| -> Res<V> {
-                let places = crate::providers::road_places(f, &str_arg(args, lat)?, &str_arg(args, lon)?, name)
-                    .map_err(FrameOut::Error)?;
-                Ok(V::List(Rc::new(places.into_iter().flat_map(|(a, b)| [V::Num(a), V::Num(b)]).collect())))
-            };
-            Ok(FrameOut::Value(V::List(Rc::new(vec![side(from, 0, 1, "From")?, side(to, 2, 3, "To")?]))))
+        // Road Routes: one route-server reply read, and the routes table from the replies merged.
+        // A place table's latitudes and longitudes (Road Routes' From and To, Weather's Place). args: its name in a message.
+        ("places", Some(f)) => {
+            let places = crate::providers::places(f, &str_arg(args, 0)?).map_err(FrameOut::Error)?;
+            Ok(FrameOut::Value(V::List(Rc::new(
+                places.into_iter().flat_map(|(a, b)| [V::Num(a), V::Num(b)]).collect(),
+            ))))
         }
         ("osrmTable", _) => {
             let (miles, minutes, from_snap, to_snap) =

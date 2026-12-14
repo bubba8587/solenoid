@@ -1,7 +1,7 @@
 // [[B11]], [[engineering#Untrusted content]], [[vault-read#Which notes are read]]
 import { dayOf } from "../dateValue";
 import { GraphInput, GraphNode, GraphOutput, GraphSocket } from "../graphModel";
-import { frameIn, frameOut, strListOut, strIn, numIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
+import { frameIn, frameOut, strListOut, strIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
 import { serialToJsDate } from "./dateSerial";
 import { geocodeUrl, parseGeocode, pickGeocodeMatch, type GeocodeMatch } from "../geocodeProvider";
 import { weatherUrl, parseWeather, forecastChart, placeToday, type TempUnit, type WeatherResult } from "../weatherProvider";
@@ -22,10 +22,9 @@ import { connectionStore, requestNetwork, fetchInBackground } from "../connectio
 import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault } from "../fileBridge";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
-import { roadPlaces, routeBlocks, routeUrl, readRouteReply, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
+import { placesOf, routeBlocks, routeUrl, readRouteReply, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
 import type { FrameHint } from "../frameHint";
 import type { FrameShapeContext } from "./frameShapeHook";
-import type { ColumnPickerSpec } from "./columnPickerHook";
 import { frameFromCells, frameFromRecords, frameFromRows, frameFromColumnar, frameRowCount, cubeRowCount, cubeFromColumns, retypeColumns, type FrameValue, type CubeValue, type FrameColType } from "../frame";
 import { readParquetFrame, csvToFrame, xlsxToFrame, xlsxTables, isFrameRef, readFrame } from "../frameBackend";
 import type { XlsxTableInfo } from "../engineWasm";
@@ -562,13 +561,15 @@ export class LocalFileNode extends GraphNode {
 export class GeocodeNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     place: "A place name, for example Boise or Paris.",
-    timezone: "The IANA time zone name, for example America/Boise.",
+    found: "One row: [Place], [Lat], [Lon], [Time zone], the IANA name such as America/Boise. Weather and Road Routes read it as it stands.",
   };
   label: string;
   stringLiterals: Record<string, string> = {};
   pickedLabel = "";
-  width = 240; height = 230;
+  width = 240; height = 200;
   matches: GeocodeMatch[] = [];
+  /** The Place frame the last pass gave, which the card shows. */
+  cachedResult: FrameValue | null = null;
   private _lastFetchKey: string | undefined;
 
   constructor(init?: { label?: string; pickedLabel?: string }) {
@@ -576,13 +577,16 @@ export class GeocodeNode extends GraphNode {
     this.label = init?.label ?? "Geocode";
     this.pickedLabel = init?.pickedLabel ?? "";
     this.addInput("place", strIn("Place"));
-    this.addOutput("lat", numOut("Lat"));
-    this.addOutput("lon", numOut("Lon"));
-    this.addOutput("timezone", strOut("Time zone"));
-    this.addOutput("label", strOut("Place"));
+    this.addOutput("found", frameOut("Place"));
   }
 
-  data(inputs: { place?: string[] }): { lat: number | null; lon: number | null; timezone: string | null; label: string | null } {
+  frameShape(): Shape {
+    return { columns: [
+      { name: "Place", type: "string" }, { name: "Lat", type: "number" }, { name: "Lon", type: "number" }, { name: "Time zone", type: "string" },
+    ] };
+  }
+
+  data(inputs: { place?: string[] }): { found: FrameValue | null } {
     const raw = readInput(inputs.place, this.stringLiterals.place ?? "");
     const place = typeof raw === "string" ? raw.trim() : "";
     const key = connectionStore.key(this.id, place);
@@ -598,7 +602,8 @@ export class GeocodeNode extends GraphNode {
       }
     }
     const m = pickGeocodeMatch(this.matches, this.pickedLabel);
-    return { lat: m?.lat ?? null, lon: m?.lon ?? null, timezone: m?.timezone ?? null, label: m?.label ?? null };
+    this.cachedResult = m ? geocodeFrame(m) : null;
+    return { found: this.cachedResult };
   }
 
   private async fetchMatches(place: string): Promise<void> {
@@ -619,17 +624,32 @@ export class GeocodeNode extends GraphNode {
   }
 }
 
+/** The picked match as Geocode's Place frame: one row, `[Place], [Lat], [Lon], [Time zone]`. */
+function geocodeFrame(m: GeocodeMatch): FrameValue {
+  return { __frame: true, columns: [
+    { name: "Place", type: "string", values: [m.label] },
+    { name: "Lat", type: "number", values: [m.lat] },
+    { name: "Lon", type: "number", values: [m.lon] },
+    { name: "Time zone", type: "string", values: [m.timezone || null] },
+  ] } as FrameValue;
+}
+
 // ─── WEATHER (Open-Meteo forecast: a Daily frame + Now scalars) ─────────────────
 export class WeatherNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    lat: "Latitude.",
-    lon: "Longitude.",
+    place: "[name], [lat], [lon], in that order whatever the headers, as Geocode outputs; the first row is the place.",
     daily: "One row per day: date, rain mm, rain %, high, low, ET₀, condition. Past and future in one frame; split with a Frame Filter against TODAY.",
     temp: "The current temperature, carrying its °C/°F unit downstream.",
     chart: "Forecast figure showing daily highs, lows, rain, and sky conditions with today marked, ready for a Dashboard or Display.",
   };
+  static frameHints: Record<string, FrameHint> = {
+    place: { columns: [
+      { name: "Place", type: "string", cells: ["Boise", "Austin", "Paris"] },
+      { name: "Lat", type: "number", cells: [43.62, 30.27, 48.86] },
+      { name: "Lon", type: "number", cells: [-116.2, -97.74, 2.35] },
+    ] },
+  };
   label: string;
-  literals: Record<string, number> = { lat: 0, lon: 0 };
   unit: TempUnit;
   pastDays: number;
   forecastDays: number;
@@ -647,8 +667,7 @@ export class WeatherNode extends GraphNode {
     this.pastDays = init?.pastDays ?? 0;
     this.forecastDays = init?.forecastDays ?? 7;
     this.refreshMinutes = init?.refreshMinutes ?? 0;
-    this.addInput("lat", numIn("Lat"));
-    this.addInput("lon", numIn("Lon"));
+    this.addInput("place", frameIn("Place"));
     this.addOutput("daily", frameOut("Daily"));
     this.addOutput("temp", numOut("Now"));
     this.addOutput("condition", strOut("Condition"));
@@ -659,20 +678,27 @@ export class WeatherNode extends GraphNode {
     return shapeOfFrameValue(parseWeather("{}", this.unit).daily);
   }
 
-  data(inputs: { lat?: number[]; lon?: number[] }): { daily: FrameValue | null; temp: unknown; condition: string | null; chart: ChartValue | null } {
+  async data(inputs: { place?: unknown[] }): Promise<{ daily: FrameValue | SolError | null; temp: unknown; condition: string | null; chart: ChartValue | null }> {
     connectionStore.autoRefresh(this.id, this.refreshMinutes);
-    const lat = readInput(inputs.lat, this.literals.lat);
-    const lon = readInput(inputs.lon, this.literals.lon);
-    const have = typeof lat === "number" && typeof lon === "number";
-    const key = connectionStore.key(this.id, have ? `${lat},${lon},${this.unit},${this.pastDays},${this.forecastDays}` : "");
+    const frame = await readFrame(inputs.place?.[0]);
+    if (isSolError(frame)) return { daily: frame, temp: frame, condition: null, chart: null };
+    let at: Place | undefined;
+    try {
+      at = frame ? placesOf(frame, "Place")?.[0] : undefined;
+    } catch (e) {
+      const err = isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e));
+      return { daily: err, temp: err, condition: null, chart: null };
+    }
+    const have = at !== undefined;
+    const key = connectionStore.key(this.id, at ? `${at[0]},${at[1]},${this.unit},${this.pastDays},${this.forecastDays}` : "");
     if (key !== this._lastKey) {
       if (!have) {
         this._lastKey = key;
         this.cached = null;
         connectionStore.setState(this.id, { status: "idle" });
-      } else if (requestNetwork(this.id)) {
+      } else if (at && requestNetwork(this.id)) {
         this._lastKey = key;
-        fetchInBackground(this.id, this.fetchWeather(lat, lon));
+        fetchInBackground(this.id, this.fetchWeather(at[0], at[1]));
       }
     }
     const c = this.cached;
@@ -705,8 +731,8 @@ export class WeatherNode extends GraphNode {
 // ─── ROAD ROUTES (OSRM over OpenStreetMap: road distance and drive time, every From to every To) ─────────────────
 export class RoadRoutesNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    from: "One row per starting place, with latitude and longitude columns.",
-    to: "One row per destination, with latitude and longitude columns.",
+    from: "A place per row: [name], [lat], [lon], in that order whatever the headers, as Geocode outputs.",
+    to: "A place per row: [name], [lat], [lon], in that order whatever the headers.",
     routes: "Every From row with every To row, From's columns first, then Road Distance (mi) and Drive Time (min), one way. A pair no road joins is #N/A. Rows are never saved into the project file.",
   };
   static frameHints: Record<string, FrameHint> = {
@@ -715,11 +741,15 @@ export class RoadRoutesNode extends GraphNode {
       { name: "Lat", type: "number", cells: [30.27, 29.76, 32.78] },
       { name: "Lon", type: "number", cells: [-97.74, -95.37, -96.8] },
     ] },
+    to: { columns: [
+      { name: "Stop", type: "string", cells: ["Waco", "Bryan", "Victoria"] },
+      { name: "Lat", type: "number", cells: [31.55, 30.67, 28.81] },
+      { name: "Lon", type: "number", cells: [-97.15, -96.37, -97.0] },
+    ] },
   };
   label: string;
-  stringLiterals: Record<string, string> = { fromLat: "", fromLon: "", toLat: "", toLon: "" };
   refreshMinutes: number;
-  width = 250; height = 260;
+  width = 250; height = 220;
   cachedResult: FrameValue | SolError | null = null;
   private _lastKey: string | undefined;
   private _matrix: { key: string; m: RouteMatrix } | null = null;
@@ -730,19 +760,8 @@ export class RoadRoutesNode extends GraphNode {
     this.label = init?.label ?? "Road Routes";
     this.refreshMinutes = init?.refreshMinutes ?? 0;
     this.addInput("from", frameIn("From"));
-    this.addInput("fromLat", strIn("Latitude"));
-    this.addInput("fromLon", strIn("Longitude"));
     this.addInput("to", frameIn("To"));
-    this.addInput("toLat", strIn("Latitude"));
-    this.addInput("toLon", strIn("Longitude"));
     this.addOutput("routes", frameOut("Routes"));
-  }
-
-  columnPickers(): ColumnPickerSpec[] {
-    return [
-      { key: "fromLat", frameInput: "from" }, { key: "fromLon", frameInput: "from" },
-      { key: "toLat", frameInput: "to" }, { key: "toLon", frameInput: "to" },
-    ];
   }
 
   frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
@@ -763,15 +782,15 @@ export class RoadRoutesNode extends GraphNode {
       connectionStore.setState(this.id, { status: "idle" });
       return answer(null);
     }
-    const col = (k: string) => readTextInput(inputs[k], this.stringLiterals[k] ?? "", k);
-    let places: [Place[], Place[]] | null;
+    let fp: Place[] | null, tp: Place[] | null;
     try {
-      places = roadPlaces(from, to, [col("fromLat"), col("fromLon"), col("toLat"), col("toLon")]);
+      fp = placesOf(from, "From");
+      tp = placesOf(to, "To");
     } catch (e) {
       return answer(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
     }
-    if (!places) return answer(null);
-    const [fp, tp] = places;
+    if (!fp || !tp) return answer(null);
+    const places = [fp, tp];
     if (fp.length === 0 || tp.length === 0) return answer(null);
     const blocks = routeBlocks(fp.length, tp.length);
     if (blocks.length > MAX_REQUESTS) {

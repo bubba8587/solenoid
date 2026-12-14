@@ -46,7 +46,6 @@ import "./ConnectionNodes.css";
 import { stopDragStart } from "../coarse";
 import { isFilePattern } from "../fileGlob";
 import { nodeDisplayName } from "../catalogUtils";
-import { pickGeocodeMatch } from "../geocodeProvider";
 import { NAGER_COUNTRIES } from "../holidaysProvider";
 import { FX_CURRENCIES } from "../fxProvider";
 import { frameRowCount, cubeRowCount } from "../frame";
@@ -242,12 +241,7 @@ export function WebSourceComponent({ data, emit }: NodeProps<WebSourceNodeType>)
 export function RoadRoutesComponent({ data, emit }: NodeProps<RoadRoutesNodeType>) {
   return (
     <NodeShell node={data} emit={emit}>
-      <CardSection label="From">
-        <InlineInputs node={data} emit={emit} keys={["from", "fromLat", "fromLon"]} fullWiredKeys={ROUTE_WHOLE} />
-      </CardSection>
-      <CardSection label="To">
-        <InlineInputs node={data} emit={emit} keys={["to", "toLat", "toLon"]} fullWiredKeys={ROUTE_WHOLE} />
-      </CardSection>
+      <InlineInputs node={data} emit={emit} fullWiredKeys={ROUTE_WHOLE} />
       <div className="sol-conn">
         <div className="sol-conn__note">OpenStreetMap roads, routed by OSRM's free server.</div>
         <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
@@ -259,7 +253,7 @@ export function RoadRoutesComponent({ data, emit }: NodeProps<RoadRoutesNodeType
     </NodeShell>
   );
 }
-const ROUTE_WHOLE = new Set(["from", "to", "fromLat", "fromLon", "toLat", "toLon"]);
+const ROUTE_WHOLE = new Set(["from", "to"]);
 
 // ─── IMPORT HTML (Nth table on a page → Frame) ──────────────────────────────────
 
@@ -579,8 +573,6 @@ export function DataFeedComponent({ data, emit }: NodeProps<DataFeedNodeType>) {
 // ─── GEOCODE ─────────────────────────────────────────────────────────────────────
 export function GeocodeComponent({ data, emit }: NodeProps<GeocodeNodeType>) {
   useSyncExternalStore(connectionStore.subscribe, connectionStore.version); // re-read matches when a fetch lands
-  // The SAME pick the node computes, so the rows never disagree with the cables.
-  const m = pickGeocodeMatch(data.matches, data.pickedLabel);
 
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets className="solenoid-node--geocode">
@@ -599,16 +591,9 @@ export function GeocodeComponent({ data, emit }: NodeProps<GeocodeNodeType>) {
         <div className="sol-conn__note">Open-Meteo geocoding.</div>
         <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
       </div>
-      <InlineOutputRows
-        node={data}
-        emit={emit}
-        rows={[
-          { key: "lat",      label: "LAT",       value: m?.lat ?? null },
-          { key: "lon",      label: "LON",       value: m?.lon ?? null },
-          { key: "timezone", label: "TIME ZONE", value: m?.timezone ?? null },
-          { key: "label",    label: "PLACE",     value: m?.label ?? null },
-        ]}
-      />
+      <MeasuredSocketRow side="output" socketKey="found" nodeId={data.id} emit={emit} payload={data.outputs.found!.socket} hero>
+        <FrameDisplay frame={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
+      </MeasuredSocketRow>
     </NodeShell>
   );
 }

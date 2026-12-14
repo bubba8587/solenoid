@@ -136,7 +136,7 @@ describe("a source with nothing fetched emits blank", () => {
   it("Weather's daily frame is null until its fetch lands, never a column-less frame", async () => {
     const { WeatherNode } = await import("../../src/graph/nodes/connection");
     const w = new WeatherNode();
-    // Wired blank coordinates: nothing to fetch.
-    expect(w.data({ lat: [null as unknown as number], lon: [null as unknown as number] }).daily).toBeNull();
+    // A wired blank place: nothing to fetch.
+    expect((await w.data({ place: [null] })).daily).toBeNull();
   });
 });
