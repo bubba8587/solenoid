@@ -135,15 +135,13 @@ export function ExtensibleInputs({
             {isWireOnly ? (
               isConn ? (
                 showLabels ? (
-                  <>
-                    <span className="solenoid-node__io-label">{input.label ?? key}</span>
-                    <span className="solenoid-node__io-wired" style={{ flex: 1, textAlign: "right" }} title="Driven by the incoming cable named here">↩ {incoming.get(key)?.label || "wired"}</span>
-                  </>
+                  // Named for its source card, as Input Switch's rows are: the row is that card's table.
+                  <span className="solenoid-node__io-label" style={{ flex: 1 }} title={`${input.label ?? key}: ${incoming.get(key)?.label || "wired"}`}>{incoming.get(key)?.label || input.label || key}</span>
                 ) : (
                   <span className="solenoid-node__io-wired" style={{ flex: 1 }} title="Driven by the incoming cable named here">↩ {incoming.get(key)?.label || "wired"}</span>
                 )
               ) : (
-                <span className="solenoid-node__io-label" style={{ flex: 1 }}>{showLabels ? (input.label ?? key) : rowIdx + 1}</span>
+                <span className="solenoid-node__io-label" style={{ flex: 1, ...(showLabels ? { color: "var(--text-muted)" } : {}) }}>{showLabels ? (input.label ?? key) : rowIdx + 1}</span>
               )
             ) : isConn ? (
               <span className="solenoid-node__io-wired" style={{ flex: 1 }} title="Driven by an incoming cable">↩ wired</span>
