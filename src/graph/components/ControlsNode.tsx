@@ -4,6 +4,7 @@ import type { ControlsNode as ControlsNodeType } from "../nodes/control";
 import { NodeShell, type NodeProps } from "./nodeKit";
 import { nodeDisplayName } from "../catalogUtils";
 import { InlineInputs } from "./inlineInput";
+import { ExtensibleInputs } from "./ExtensibleInputs";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { CardOpenButton } from "./CardOpenButton";
 import { readChipPopupStyle } from "./chipStyle";
@@ -18,9 +19,11 @@ export function ControlsComponent({ data, emit }: NodeProps<ControlsNodeType>) {
   useSyncExternalStore(controlsEditor.subscribe, controlsEditor.version);
   const chart = data.cachedChart;
   const picks = data.controlList.filter((c) => c.kind === "pick");
+  const tables = data.tableKeys();
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
-      <InlineInputs node={data} emit={emit} keys={["data", ...picks.map((c) => `options${c.id}`)]} />
+      <ExtensibleInputs node={data} emit={emit} leadingKeys={["data"]} valueKeys={tables} minRows={0} addLabel="Add table" showLabels />
+      {picks.length > 0 && <InlineInputs node={data} emit={emit} keys={picks.map((c) => `options${c.id}`)} />}
       <CardOpenButton label="Edit Controls" onOpen={(el) => controlsEditor.open({ node: data, title: `${nodeDisplayName(data)}: Controls`, accent: readChipPopupStyle(el).accent })} />
       {isChartValue(chart) && chart.payload?.kind === "controls" && (
         <MeasuredSocketRow side="output" socketKey="controls" nodeId={data.id} emit={emit} payload={data.outputs.controls!.socket} hero>
@@ -30,6 +33,11 @@ export function ControlsComponent({ data, emit }: NodeProps<ControlsNodeType>) {
       <MeasuredSocketRow side="output" socketKey="data" nodeId={data.id} emit={emit} payload={data.outputs.data!.socket}>
         <span className="solenoid-node__io-label">Filtered</span>
       </MeasuredSocketRow>
+      {tables.map((k) => (
+        <MeasuredSocketRow key={k} side="output" socketKey={k} nodeId={data.id} emit={emit} payload={data.outputs[k]!.socket}>
+          <span className="solenoid-node__io-label">{data.outputs[k]!.label}</span>
+        </MeasuredSocketRow>
+      ))}
       {picks.map((c) => (
         <MeasuredSocketRow key={c.id} side="output" socketKey={`pick${c.id}`} nodeId={data.id} emit={emit} payload={data.outputs[`pick${c.id}`]!.socket}>
           <span className="solenoid-node__io-label">{data.outputs[`pick${c.id}`]!.label}</span>

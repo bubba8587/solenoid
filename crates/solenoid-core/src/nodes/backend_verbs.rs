@@ -550,19 +550,40 @@ fn control_specs(c: &Call) -> Vec<ControlSpec> {
 /// pick control hands on one of its wired options. The panel itself leaves as a figure, so a Dashboard draws the same
 /// controls and a click there is a click on the card.
 fn controls(c: &mut Call) -> Answer {
-    let raw = first(c, "data");
-    let source = if raw.is_nullish() { None } else { refs::planned(&raw) };
-    let schema = match &source {
-        Some(r) => match refs::schema(r) {
-            Ok(f) => Some(f),
-            Err(e) => return one("data", e),
-        },
-        None => None,
-    };
-    let names: Vec<String> =
-        schema.as_ref().map(|f| f.columns.iter().map(|k| k.name.clone()).collect()).unwrap_or_default();
+    // One filter bar narrows every table wired in: Data and each Data 2, 3… beside it, each with its own Filtered.
+    let keys: Vec<String> = c
+        .sockets
+        .iter()
+        .map(|s| s.key.clone())
+        .filter(|k| k == "data" || (k.starts_with("data") && k[4..].chars().all(|ch| ch.is_ascii_digit())))
+        .collect();
+    let mut tables: Vec<Table> = Vec::new();
+    for key in &keys {
+        let raw = first(c, key);
+        let source = if raw.is_nullish() { None } else { refs::planned(&raw) };
+        let schema = match &source {
+            Some(r) => match refs::schema(r) {
+                Ok(f) => Some(f),
+                Err(e) => return Ok(keys.iter().map(|k| (k.clone(), Cv::V(e.clone()))).collect()),
+            },
+            None => None,
+        };
+        let names: Vec<String> =
+            schema.as_ref().map(|f| f.columns.iter().map(|k| k.name.clone()).collect()).unwrap_or_default();
+        let kept = source.as_ref().map(|r| Cv::Ref(r.clone()));
+        tables.push(Table { key: key.clone(), source, schema, names, kept });
+    }
+    // The popup offers every table's columns, the first table's first.
+    let mut names: Vec<String> = Vec::new();
+    for t in &tables {
+        for n in &t.names {
+            if !names.contains(n) {
+                names.push(n.clone());
+            }
+        }
+    }
     c.show("cachedColumns", texts(&names));
-    let mut kept: Option<Cv> = source.as_ref().map(|r| Cv::Ref(r.clone()));
+    let any_schema = tables.iter().any(|t| t.schema.is_some());
     let mut failed: Option<V> = None;
     let mut rows: Vec<Json> = Vec::new();
     let mut outs: Vec<(String, Cv)> = Vec::new();
@@ -626,7 +647,8 @@ fn controls(c: &mut Call) -> Answer {
             continue;
         }
         row["column"] = Json::String(spec.column.clone());
-        if !spec.column.is_empty() && schema.is_some() && !names.contains(&spec.column) {
+        // A table without the column passes the filter by; a column no table has is a misspelling, never every row.
+        if !spec.column.is_empty() && any_schema && !names.contains(&spec.column) {
             failed.get_or_insert_with(|| {
                 err(
                     ErrorCode::Ref,
@@ -640,29 +662,40 @@ fn controls(c: &mut Call) -> Answer {
         if spec.style == "search" {
             row["query"] = Json::String(spec.query.clone());
             let needle = trim_space(&spec.query);
-            let searched: Vec<&str> = match &schema {
-                Some(_) if !spec.column.is_empty() => vec![spec.column.as_str()],
-                Some(f) => f.columns.iter().filter(|k| k.ty == FrameColType::String).map(|k| k.name.as_str()).collect(),
-                None => Vec::new(),
-            };
-            if let (Some(k), false, false) = (&kept, needle.is_empty(), searched.is_empty()) {
-                let conditions: Vec<Json> = searched
-                    .iter()
-                    .map(|n| json!({ "column": n, "op": "contains", "value": needle, "matchCase": false }))
-                    .collect();
-                kept = Some(plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions })));
+            for t in tables.iter_mut() {
+                let searched: Vec<&str> = match &t.schema {
+                    Some(f) if !spec.column.is_empty() => {
+                        f.columns.iter().filter(|k| k.name == spec.column).map(|k| k.name.as_str()).collect()
+                    }
+                    Some(f) => {
+                        f.columns.iter().filter(|k| k.ty == FrameColType::String).map(|k| k.name.as_str()).collect()
+                    }
+                    None => Vec::new(),
+                };
+                if let (Some(k), false, false) = (&t.kept, needle.is_empty(), searched.is_empty()) {
+                    let conditions: Vec<Json> = searched
+                        .iter()
+                        .map(|n| json!({ "column": n, "op": "contains", "value": needle, "matchCase": false }))
+                        .collect();
+                    t.kept = Some(plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions })));
+                }
             }
             rows.push(row);
             continue;
         }
-        let col = match (&source, spec.column.is_empty()) {
-            (Some(r), false) => match refs::column(r, &spec.column) {
-                Ok(k) => k,
-                Err(e) => return one("data", e),
-            },
-            _ => None,
-        };
-        let values = col.as_ref().map(|k| k.values.clone()).unwrap_or_default();
+        // Each table's own column; the options, bounds and picks read them all, the first table's type and format.
+        let mut cols: Vec<Option<Column>> = Vec::new();
+        for t in &tables {
+            cols.push(match (&t.source, spec.column.is_empty() || !t.names.contains(&spec.column)) {
+                (Some(r), false) => match refs::column(r, &spec.column) {
+                    Ok(k) => k,
+                    Err(e) => return Ok(keys.iter().map(|k| (k.clone(), Cv::V(e.clone()))).collect()),
+                },
+                _ => None,
+            });
+        }
+        let col = cols.iter().flatten().next().cloned();
+        let values: Vec<V> = cols.iter().flatten().flat_map(|k| k.values.iter().cloned()).collect();
         row["type"] = Json::String(col.as_ref().map_or("string", |k| k.ty.as_str()).to_string());
         // The column's own format and unit ride along, so the panel writes its values as a table cell or a chart's
         // labels do ([[C118]] formatTravelsWithValue).
@@ -692,17 +725,19 @@ fn controls(c: &mut Call) -> Answer {
             row["from"] = spec.from.map_or(Json::Null, |n| json!(n));
             row["to"] = spec.to.map_or(Json::Null, |n| json!(n));
             rows.push(row);
-            let Some(k) = &kept else { continue };
-            if col.is_none() {
-                continue;
-            }
             let end = |n: f64| super::frames::to_json(&if date { V::Date(n) } else { V::Num(n) });
             let conditions: Vec<Json> = [("gte", spec.from), ("lte", spec.to)]
                 .into_iter()
                 .filter_map(|(op, n)| n.map(|n| json!({ "column": spec.column, "op": op, "value": end(n) })))
                 .collect();
-            if !conditions.is_empty() {
-                kept = Some(plan(k, json!({ "kind": "filterMulti", "combine": "and", "conditions": conditions })));
+            if conditions.is_empty() {
+                continue;
+            }
+            for (t, own) in tables.iter_mut().zip(&cols) {
+                if let (Some(k), Some(_)) = (&t.kept, own) {
+                    t.kept =
+                        Some(plan(k, json!({ "kind": "filterMulti", "combine": "and", "conditions": conditions })));
+                }
             }
             continue;
         }
@@ -716,34 +751,54 @@ fn controls(c: &mut Call) -> Answer {
                 .collect(),
         );
         rows.push(row);
-        let Some(k) = &kept else { continue };
-        if spec.picked.is_empty() || col.is_none() {
+        if spec.picked.is_empty() {
             continue;
         }
-        kept = Some(if picks.is_empty() {
-            plan(k, json!({ "kind": "head", "n": 0 }))
-        } else {
-            let conditions: Vec<Json> = picks
-                .iter()
-                .map(|t| json!({ "column": spec.column, "op": "eq", "value": super::frames::to_json(t), "matchCase": true }))
-                .collect();
-            plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions }))
-        });
+        for (t, own) in tables.iter_mut().zip(&cols) {
+            let (Some(k), Some(_)) = (&t.kept, own) else { continue };
+            t.kept = Some(if picks.is_empty() {
+                plan(k, json!({ "kind": "head", "n": 0 }))
+            } else {
+                let conditions: Vec<Json> = picks
+                    .iter()
+                    .map(|v| json!({ "column": spec.column, "op": "eq", "value": super::frames::to_json(v), "matchCase": true }))
+                    .collect();
+                plan(k, json!({ "kind": "filterMulti", "combine": "or", "conditions": conditions }))
+            });
+        }
     }
     let label = c.field_str("label", "");
     let title = if label.is_empty() { "Controls" } else { label };
     let chart = json!({ "__chart": true, "op": "controls", "values": null, "payload": { "kind": "controls", "rows": rows }, "options": {}, "title": title });
-    let data = match (failed, kept) {
-        (Some(e), _) => Cv::V(e),
-        (None, Some(k)) => k,
-        (None, None) => Cv::NULL,
-    };
-    c.show("cachedResult", data.clone());
+    let filtered: Vec<(String, Cv)> = tables
+        .into_iter()
+        .map(|t| {
+            let out = match (&failed, t.kept) {
+                (Some(e), _) => Cv::V(e.clone()),
+                (None, Some(k)) => k,
+                (None, None) => Cv::NULL,
+            };
+            (t.key, out)
+        })
+        .collect();
+    if let Some((_, data)) = filtered.iter().find(|(k, _)| k == "data") {
+        c.show("cachedResult", data.clone());
+    }
     let chart = Cv::Json(Rc::new(chart));
     c.show("cachedChart", chart.clone());
-    let mut answer = vec![("data".to_string(), data), ("controls".to_string(), chart)];
+    let mut answer = filtered;
+    answer.push(("controls".to_string(), chart));
     answer.extend(outs);
     Ok(answer)
+}
+
+/// A table the Controls narrow: its socket, its planned source and schema, and what its filters have kept so far.
+struct Table {
+    key: String,
+    source: Option<Rc<crate::frame_ref::FrameRef>>,
+    schema: Option<Rc<Frame>>,
+    names: Vec<String>,
+    kept: Option<Cv>,
 }
 
 // ─── PIVOTBY ────────────────────────────────────────────────────────────────────

@@ -14,9 +14,9 @@ The **Controls** node builds an interactive filter bar in one place: pills, drop
 
 ## What it answers
 
-The **Data** input takes the Frame object to control (materialized or lazy; `ControlsNode` is in `LAZY_FRAME_NODES`, so lazy refs arrive as refs and filters plan onto them). It is the node's only Frame input; all filter settings live in the popup, and each pick's options wire into its own input socket.
+The **Data** input takes the Frame object to control (materialized or lazy; `ControlsNode` is in `LAZY_FRAME_NODES`, so lazy refs arrive as refs and filters plan onto them). **Add table** grows more tables beside it (Data 2, Data 3…, sockets `data1`, `data2`…, kept in `valueKeys`), each with its own Filtered output, so one filter bar narrows several tables, as one Excel slicer drives several pivots ([[B19]] spreadsheetHabits): the sites a dashboard maps and the home bases among them. Removing a table prunes the cables of its input and its Filtered first. All filter settings live in the popup, and each pick's options wire into its own input socket.
 
-- **Filtered (`data`):** The Filtered output returns Data with every active filter applied together (a row stays only if every filter keeps it). With no filters or no active selections, Data passes through unchanged; with no Data input, it outputs blank.
+- **Filtered (`data`, and `data1`… for the tables beside it):** Each Filtered output returns its table with every active filter applied together (a row stays only if every filter keeps it). A filter narrows only the tables holding its column and leaves the others whole; a search over all text columns searches each table's own. With no filters or no active selections, a table passes through unchanged; with nothing wired, its Filtered is blank.
 - **Controls (`controls`, on the `chart` socket):** The Controls output emits the control panel as a figure of op `controls` whose payload lists each control's style, title, options, and current selections (`ControlsPayload`, `chartValue.ts`). Its title is the node's label, defaulting to Controls when blank.
 - **One output per pick (`pick{id}`):** Each pick output emits the selected option for that choice control. Its socket type adopts the value's type once the node has run (`valueTypedOut`, [[C136]] typesKnownAfterCalc), supporting numbers, text, or dates.
 
@@ -25,7 +25,7 @@ The **Data** input takes the Frame object to control (materialized or lazy; `Con
 Each filter targets a column of Data with one of four styles:
 
 - **Pills and Dropdown:**
-  - Both styles offer the column's distinct non-blank values, sorted numerically for numbers and lexicographically for other types (using Slicer's `slicer_uniques`), always computed from the full Data Frame rather than from rows left by other filters so options never vanish due to another filter.
+  - Both styles offer the column's distinct non-blank values across every table that has it, sorted numerically for numbers and lexicographically for other types (using Slicer's `slicer_uniques`), always computed from the full tables rather than from rows left by other filters so options never vanish due to another filter.
   - Matching keeps rows whose cell equals a picked value (Slicer's `slicer_picks`), passing each selection as its native value (numbers and dates as numbers, rather than formatted text that would fail to match a Date column).
   - With **several at once**, rows matching any picked value stay, and the control renders as pills because a dropdown holds only one value. With **one at a time**, each new pick replaces the previous selection.
   - An All pill or option clears all selections, and picking every available value is equivalent to picking none (so All displays as active).
@@ -36,7 +36,7 @@ Each filter targets a column of Data with one of four styles:
   - Bounds persist as numbers (dates as serials), while empty From and To fields show the column's minimum and maximum values muted (`bounds`).
   - Date bounds parse using the app's standard date parser (`15-Jan-2027`, `2027-01-15`), and numeric bounds accept commas or a `$`; unparseable input is rejected and reverts the field to its previous value. Bounds commit on Enter or blur.
 - **Column formatting:** Every filter displays values using its column's format and unit (`format`, `unit` on its row, [[C118]] formatTravelsWithValue) via `fmtCell`, so a month column formatted `MMM YYYY` offers `Mar 2026` and a dollar range displays `$1,435,954`. Typed range bounds accept a currency sign, commas, the column's unit, and percent, while rejecting scaled formats (`$1.4M`) and reverting to the previous value. Unmodified displayed text keeps its underlying value on blur so bounds never re-parse as rounded or month-start values.
-- **Missing columns:** If Data lacks a filter's target column, Filtered returns `#REF!` naming the control (and naming Data's spelling when it differs only in case), ensuring a misspelled column never silently passes every row.
+- **Missing columns:** If no table has a filter's target column, every Filtered returns `#REF!` naming the control (and naming the spelling a table has when it differs only in case), ensuring a misspelled column never silently passes every row. A column only some tables have narrows those and passes the rest by. A filter's type, format and unit come from the first table that has its column, and a range's bounds span them all.
 
 ### Picks
 

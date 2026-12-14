@@ -284,6 +284,46 @@ describe("Controls", () => {
     expect(Object.keys(back.inputs)).toEqual(["data", "options3"]);
     expect(Object.keys(back.outputs)).toEqual(["data", "controls", "pick3"]);
   });
+
+  it.each([false, true])("narrows each table beside Data by the filters whose column it has, the rest whole (lazy %s)", async (isLazy) => {
+    const n = new ControlsNode({ controlList: [
+      { id: 0, kind: "filter", style: "pills", column: "Rep", multi: true, picked: ["Ada", "Di"] },
+      { id: 1, kind: "filter", style: "pills", column: "Region", picked: ["N"] },
+    ] });
+    const key = n.addValueInput();
+    expect(key).toBe("data1");
+    expect(n.outputs.data1?.label).toBe("Filtered 2");
+    const [a, b] = isLazy ? [await lazy(sales), await lazy(reps)] : [sales, reps];
+    const out = (await n.data({ data: [a], data1: [b] })) as Record<string, unknown>;
+    expect(cols(await shown(out.data))?.Rep).toEqual(["Ada", "Ada"]);
+    // Reps has Rep but no Region: the Rep pick narrows it, the Region pick leaves it be.
+    expect(cols(await shown(out.data1))?.Rep).toEqual(["Ada", "Di"]);
+    // The pills offer every table's values.
+    const rows = (out.controls as { payload: ControlsPayload }).payload.rows;
+    expect(rows[0].options).toEqual(["Ada", "Bo", "Cy", "Di"]);
+    expect(rows[0].picked).toEqual(["Ada", "Di"]);
+  });
+
+  it("refuses a column no table has, a search reads each table's own text columns, and a table comes and goes with its Filtered", async () => {
+    const n = new ControlsNode({ controlList: [{ id: 0, kind: "filter", style: "pills", column: "Team", picked: ["Red"] }] });
+    n.addValueInput();
+    const out = (await n.data({ data: [sales], data1: [reps] })) as Record<string, unknown>;
+    expect(cols(await shown(out.data))?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
+    expect(cols(await shown(out.data1))?.Rep).toEqual(["Ada"]);
+    n.controlList = [{ id: 0, kind: "filter", style: "pills", column: "Nope", picked: ["x"] }];
+    const bad = (await n.data({ data: [sales], data1: [reps] })) as Record<string, unknown>;
+    expect(bad.data).toMatchObject({ code: "#REF!" });
+    expect(bad.data1).toMatchObject({ code: "#REF!" });
+    n.controlList = [{ id: 0, kind: "filter", style: "search", query: "gold" }];
+    const searched = (await n.data({ data: [sales], data1: [reps] })) as Record<string, unknown>;
+    expect(cols(await shown(searched.data))?.Rep).toEqual([]);
+    expect(cols(await shown(searched.data1))?.Rep).toEqual(["Di"]);
+    const back = new ControlsNode(extractInit(n) as never);
+    expect(Object.keys(back.outputs)).toEqual(["data", "data1", "controls"]);
+    back.removeValueInput("data1");
+    expect(Object.keys(back.inputs)).toEqual(["data"]);
+    expect(Object.keys(back.outputs)).toEqual(["data", "controls"]);
+  });
 });
 
 describe("Slicer", () => {

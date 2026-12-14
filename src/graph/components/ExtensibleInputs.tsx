@@ -20,7 +20,7 @@ import {
 import { NodeSocket, MeasuredSocketRow } from "./NodeSocket";
 import { CollapsedInputPill } from "./CollapsedInputPill";
 import "./nodeCard.css";
-import { dropInputCables } from "./cablePrune";
+import { dropInputCables, dropOutputCables } from "./cablePrune";
 
 export interface ExtensibleNode {
   id: string;
@@ -32,11 +32,13 @@ export interface ExtensibleNode {
   literalKinds?: Record<string, KeyedKind>;
   addValueInput: () => string;
   removeValueInput: (key: string) => void;
+  /** The output that comes and goes with an input, if any (a Controls table's Filtered). */
+  pairedOutput?: (key: string) => string | undefined;
 }
 
 /** For distinct in-node values; interchangeable inputs take one multi-connection socket instead. */
 export function ExtensibleInputs({
-  node, emit, leadingKeys, valueKeys, minRows = 1, addLabel = "Add",
+  node, emit, leadingKeys, valueKeys, minRows = 1, addLabel = "Add", showLabels = false,
 }: {
   node: ExtensibleNode;
   emit: Emit;
@@ -45,6 +47,8 @@ export function ExtensibleInputs({
   // The fewest rows the remove button leaves; an optional group passes 0.
   minRows?: number;
   addLabel?: string;
+  /** An unwired row shows its input's label rather than its number. */
+  showLabels?: boolean;
 }) {
   const connected = useConnectedInputs(node.id);
   const incoming = useIncomingSources(node.id);
@@ -74,6 +78,8 @@ export function ExtensibleInputs({
 
   async function removeRow(key: string) {
     await dropInputCables(node.id, [key]);
+    const out = node.pairedOutput?.(key);
+    if (out) await dropOutputCables(node.id, [out]);
     node.removeValueInput(key);
     await getOwningView(node.id)?.rerenderNode(node.id);
     bumpConnectionVersion(); // re-route cables on rows that shifted up
@@ -117,9 +123,16 @@ export function ExtensibleInputs({
           <MeasuredSocketRow key={key} side="input" socketKey={key} nodeId={node.id} emit={emit} payload={input.socket}>
             {isWireOnly ? (
               isConn ? (
-                <span className="solenoid-node__io-wired" style={{ flex: 1 }} title="Driven by the incoming cable named here">↩ {incoming.get(key)?.label || "wired"}</span>
+                showLabels ? (
+                  <>
+                    <span className="solenoid-node__io-label">{input.label ?? key}</span>
+                    <span className="solenoid-node__io-wired" style={{ flex: 1, textAlign: "right" }} title="Driven by the incoming cable named here">↩ {incoming.get(key)?.label || "wired"}</span>
+                  </>
+                ) : (
+                  <span className="solenoid-node__io-wired" style={{ flex: 1 }} title="Driven by the incoming cable named here">↩ {incoming.get(key)?.label || "wired"}</span>
+                )
               ) : (
-                <span className="solenoid-node__io-label" style={{ flex: 1 }}>{rowIdx + 1}</span>
+                <span className="solenoid-node__io-label" style={{ flex: 1 }}>{showLabels ? (input.label ?? key) : rowIdx + 1}</span>
               )
             ) : isConn ? (
               <span className="solenoid-node__io-wired" style={{ flex: 1 }} title="Driven by an incoming cable">↩ wired</span>

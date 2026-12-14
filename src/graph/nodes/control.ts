@@ -525,7 +525,7 @@ export interface ControlSpec {
 
 export class ControlsNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    data: "The table the filter controls narrow. Pick controls work without it.",
+    data: "The table the filter controls narrow. Pick controls work without it. Add tables beside it, each with its own Filtered: a filter narrows every table that has its column and leaves the others whole.",
     controls: "The interactive controls panel, for display on a Dashboard.",
   };
   label: string;
@@ -535,17 +535,49 @@ export class ControlsNode extends GraphNode {
   cachedColumns: string[] = [];
   cachedResult: FrameRef | FrameValue | SolError | null = null;
   cachedChart: ChartValue | SolError | null = null;
+  /** The next extra table's number: `data1`, `data2`… beside `data`. */
+  nextInputId = 1;
   width = 260;
   height = 220;
 
-  constructor(init?: { label?: string; controlList?: ControlSpec[] }) {
+  constructor(init?: { label?: string; controlList?: ControlSpec[]; valueKeys?: string[] }) {
     super("Controls");
     this.label = init?.label ?? "Controls";
     if (Array.isArray(init?.controlList)) this.controlList = init.controlList.map((c) => ({ ...c, picked: c.picked ? [...c.picked] : undefined }));
     this.addInput("data", frameIn("Data"));
     this.addOutput("data", frameOut("Filtered"));
+    for (const k of (init?.valueKeys ?? []).filter((k) => /^data\d+$/.test(k))) this.addTable(k);
     this.addOutput("controls", chartOut("Controls"));
     for (const c of this.controlList) if (c.kind === "pick") this.addPickSockets(c);
+  }
+
+  /** A table beside Data: its input and its own Filtered, numbered from 2 as the card shows them. */
+  private addTable(key: string): void {
+    const n = Number(key.slice(4));
+    this.addInput(key, frameIn(`Data ${n + 1}`));
+    this.addOutput(key, frameOut(`Filtered ${n + 1}`));
+    this.nextInputId = Math.max(this.nextInputId, n + 1);
+  }
+
+  /** The extra tables' keys, in the order they were added. */
+  tableKeys(): string[] {
+    return Object.keys(this.inputs).filter((k) => /^data\d+$/.test(k));
+  }
+
+  addValueInput(): string {
+    const key = `data${this.nextInputId}`;
+    this.addTable(key);
+    return key;
+  }
+
+  removeValueInput(key: string): void {
+    this.removeInput(key);
+    this.removeOutput(key);
+  }
+
+  /** A table's Filtered output goes with its input. */
+  pairedOutput(key: string): string | undefined {
+    return /^data\d+$/.test(key) ? key : undefined;
   }
 
   private addPickSockets(c: ControlSpec): void {
@@ -585,7 +617,7 @@ export class ControlsNode extends GraphNode {
   }
 
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
-    return outKey === "data" ? ctx.inputShape("data") : null;
+    return outKey === "data" || /^data\d+$/.test(outKey) ? ctx.inputShape(outKey) : null;
   }
 
   data(inputs: Record<string, unknown[] | undefined>) {

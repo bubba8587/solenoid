@@ -31,8 +31,6 @@ const CLUSTER_PX = 22;
 const REGION_PAD = 7;
 /** A shape column's values take these in turn. */
 const SHAPES: readonly MarkerShape[] = ["circle", "square", "diamond", "triangle", "cross", "star", "wye"];
-/** The marker where lines from pins end (a base), its radius in px. */
-const END_R = 5.5;
 /** A press that moves less than this many px is a click, not a pan. */
 const CLICK_SLOP = 4;
 
@@ -204,17 +202,6 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     }
     return out;
   }, [payload, shownPins]);
-
-  // Each place the lines end at, once however many lines reach it (a base its sites share), in the first such pin's color.
-  const ends = useMemo(() => {
-    const byPlace = new Map<string, { at: [number, number]; i: number; count: number }>();
-    for (const { i, places } of spokes) {
-      const at = places[1].at, k = `${at[0].toFixed(1)},${at[1].toFixed(1)}`;
-      const hit = byPlace.get(k);
-      if (hit) hit.count++; else byPlace.set(k, { at, i, count: 1 });
-    }
-    return [...byPlace.values()];
-  }, [spokes]);
 
   // A line's path, along the great circle with `geodesic` on; a stretch that leaves the map, or jumps between the insets, is left out.
   const linePath = (places: { at: [number, number]; lonlat: [number, number] }[]): string => {
@@ -432,20 +419,6 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
               ))
             : shownPins.map(drawPin)}
         </g>
-        {ends.map(({ at, i, count }) => {
-          const cat = payload.cCats && payload.c?.[i] != null ? payload.cCats[payload.c[i] as number] : undefined;
-          const card = (
-            <>
-              <div style={{ color: "var(--text)", fontWeight: 500, marginBottom: 2 }}>{cat || "Line end"}</div>
-              <Row name="Lines here" value={String(count)} swatch={fill(i)} />
-            </>
-          );
-          return (
-            <path key={`e${i}`} d={shapePath("square", END_R)} transform={`translate(${at[0]},${at[1]}) scale(${unit})`}
-              fill={fill(i)} stroke={land} strokeWidth={1.4} vectorEffect="non-scaling-stroke"
-              onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)} />
-          );
-        })}
       </svg>
       <div style={{ position: "absolute", right: 2, top: topH + 2, display: "flex", gap: 3, alignItems: "center" }}>
         {filter && (
