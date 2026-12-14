@@ -711,9 +711,9 @@ export class RoadRoutesNode extends GraphNode {
   };
   static frameHints: Record<string, FrameHint> = {
     from: { columns: [
-      { name: "Depot", type: "string", cells: ["Austin", "Houston"] },
-      { name: "Lat", type: "number", cells: [30.27, 29.76] },
-      { name: "Lon", type: "number", cells: [-97.74, -95.37] },
+      { name: "Depot", type: "string", cells: ["Austin", "Houston", "Dallas"] },
+      { name: "Lat", type: "number", cells: [30.27, 29.76, 32.78] },
+      { name: "Lon", type: "number", cells: [-97.74, -95.37, -96.8] },
     ] },
   };
   label: string;

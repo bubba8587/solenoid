@@ -520,6 +520,262 @@
      ]
     },
     {
+     "name": "State",
+     "type": "string",
+     "cells": [
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Arkansas",
+      "Texas",
+      "Arkansas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Texas",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Alabama",
+      "Tennessee",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Florida",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Georgia",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Georgia",
+      "Florida",
+      "Georgia",
+      "Alabama",
+      "Florida",
+      "Alabama",
+      "Georgia",
+      "Tennessee",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Florida",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Georgia",
+      "Florida",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Tennessee",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Georgia",
+      "Georgia",
+      "Georgia",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "North Carolina",
+      "Tennessee",
+      "North Carolina",
+      "Alabama",
+      "Alabama",
+      "Alabama",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "North Carolina",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee",
+      "Tennessee"
+     ]
+    },
+    {
      "name": "Latitude",
      "type": "number",
      "cells": [
@@ -11888,6 +12144,26 @@
    }
   },
   {
+   "id": "u_today_col",
+   "type": "GetColumnNode",
+   "init": {
+    "label": "Every site today"
+   },
+   "stringLiterals": {
+    "name": "Site"
+   }
+  },
+  {
+   "id": "u_best_col",
+   "type": "GetColumnNode",
+   "init": {
+    "label": "Every site optimized"
+   },
+   "stringLiterals": {
+    "name": "Site"
+   }
+  },
+  {
    "id": "h_today",
    "type": "AggregateNode",
    "init": {
@@ -11900,7 +12176,7 @@
    "type": "ExpressionNode",
    "init": {
     "label": "Sites outside reach",
-    "expr": "COUNT(today) - COUNT(best)"
+    "expr": "COUNTA(today) - COUNTA(best)"
    }
   },
   {
@@ -11995,6 +12271,136 @@
    }
   },
   {
+   "id": "ctl",
+   "type": "ControlsNode",
+   "init": {
+    "label": "Filters",
+    "controlList": [
+     {
+      "id": 0,
+      "kind": "filter",
+      "style": "pills",
+      "column": "State",
+      "multi": true
+     },
+     {
+      "id": 1,
+      "kind": "filter",
+      "style": "search",
+      "column": "Operator"
+     }
+    ]
+   }
+  },
+  {
+   "id": "show_today",
+   "type": "FilterFrameNode",
+   "init": {
+    "label": "Today, as filtered",
+    "condConfig": {
+     "0": {
+      "op": "eq"
+     }
+    },
+    "valueKeys": [
+     "frame",
+     "column0",
+     "value0"
+    ]
+   },
+   "stringLiterals": {
+    "column0": "Plan",
+    "value0": "Today"
+   }
+  },
+  {
+   "id": "show_best",
+   "type": "FilterFrameNode",
+   "init": {
+    "label": "Optimized, as filtered",
+    "condConfig": {
+     "0": {
+      "op": "eq"
+     }
+    },
+    "valueKeys": [
+     "frame",
+     "column0",
+     "value0"
+    ]
+   },
+   "stringLiterals": {
+    "column0": "Plan",
+    "value0": "Optimized"
+   }
+  },
+  {
+   "id": "moved_site_col",
+   "type": "GetColumnNode",
+   "init": {
+    "label": "Sites moving"
+   },
+   "stringLiterals": {
+    "name": "Site"
+   }
+  },
+  {
+   "id": "moved_n",
+   "type": "AggregateNode",
+   "init": {
+    "label": "Sites that change operator",
+    "op": "countdistinct"
+   }
+  },
+  {
+   "id": "board",
+   "type": "DashboardNode",
+   "init": {
+    "label": "Service territory",
+    "board": {
+     "dir": "col",
+     "items": [
+      {
+       "dir": "row",
+       "snap": true,
+       "items": [
+        {
+         "box": "Filters",
+         "w": 2
+        },
+        {
+         "box": "Drive hours a year",
+         "w": 1
+        },
+        {
+         "box": "Sites changing operator",
+         "w": 1
+        }
+       ]
+      },
+      {
+       "dir": "row",
+       "snap": true,
+       "h": 560,
+       "items": [
+        {
+         "box": "Today",
+         "w": 1
+        },
+        {
+         "box": "Optimized",
+         "w": 1
+        }
+       ]
+      },
+      {
+       "box": "What moves"
+      }
+     ]
+    }
+   }
+  },
+  {
    "id": "moved",
    "type": "FilterFrameNode",
    "init": {
@@ -12022,7 +12428,7 @@
     "label": "What moves"
    },
    "stringLiterals": {
-    "columns": "Site, Area, Incidents per Yr, Current Operator, Operator"
+    "columns": "Site, Area, State, Incidents per Yr, Current Operator, Operator"
    }
   },
   {
@@ -12043,7 +12449,7 @@
     "label": "Today"
    },
    "stringLiterals": {
-    "options": "c=Current Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today"
+    "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10"
    }
   },
   {
@@ -12053,7 +12459,7 @@
     "label": "Optimized"
    },
    "stringLiterals": {
-    "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized"
+    "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10"
    }
   }
  ],
@@ -12069,11 +12475,13 @@
   "reach.value -> near.value0",
   "near.frame -> solve.options",
   "solve.plan -> best.frame",
-  "today.frame -> h_today_col.frame",
-  "best.frame -> h_best_col.frame",
+  "show_today.frame -> h_today_col.frame",
+  "show_best.frame -> h_best_col.frame",
   "h_today_col.values -> h_today.list",
-  "h_today_col.values -> uncovered.today",
-  "h_best_col.values -> uncovered.best",
+  "today.frame -> u_today_col.frame",
+  "best.frame -> u_best_col.frame",
+  "u_today_col.values -> uncovered.today",
+  "u_best_col.values -> uncovered.best",
   "h_best_col.values -> h_best.hours",
   "uncovered.result -> h_best.uncovered",
   "h_best.result -> kpi.value",
@@ -12084,10 +12492,21 @@
   "plan_best.frame -> both.f1",
   "both.frame -> load.frame",
   "load.frame -> over.frame",
-  "best.frame -> moved.frame",
+  "both.frame -> ctl.data",
+  "ctl.data -> show_today.frame",
+  "ctl.data -> show_best.frame",
+  "show_best.frame -> moved.frame",
   "moved.frame -> moved_cols.frame",
   "moved_cols.frame -> new_op.frame",
-  "sites.frame -> map_today.frame",
-  "best.frame -> map_best.frame"
+  "new_op.frame -> moved_site_col.frame",
+  "moved_site_col.values -> moved_n.list",
+  "show_today.frame -> map_today.frame",
+  "show_best.frame -> map_best.frame",
+  "ctl.controls -> board.Filters",
+  "kpi.chart -> board.Drive hours a year",
+  "moved_n.result -> board.Sites changing operator",
+  "map_today.chart -> board.Today",
+  "map_best.chart -> board.Optimized",
+  "new_op.frame -> board.What moves"
  ]
 }

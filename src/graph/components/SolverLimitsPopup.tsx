@@ -9,7 +9,7 @@ import type { SolverLimit, SolverMeasure, SolverNode, SolverSign } from "../node
 import { useFeedShape } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
-  MEASURE_OPTIONS, constraintText, draftMissing, draftOf, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
+  MEASURE_OPTIONS, constraintText, draftMissing, draftOf, type NumericColumn, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
   newDraft, relationOptions, type ConstraintDraft,
 } from "../solverConstraints";
 
@@ -20,7 +20,9 @@ const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 export function SolverLimitsPopup() {
   const state = useSyncExternalStore(solverLimits.subscribe, solverLimits.get);
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
-  const rawColumns = useFeedShape(state?.node.id ?? "", "options").map((c) => c.name);
+  const shape = useFeedShape(state?.node.id ?? "", "options");
+  const rawColumns = shape.map((c) => c.name);
+  const numeric = (name: string) => shape.some((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase() && c.type === "number");
   // The constraint being edited: its index, or -1 for a new one, tagged by node id and list reference so card switches
   // or card-side updates never overwrite another card's or shifted constraint.
   const [editing, setEditing] = useState<{ nodeId: string; list: SolverLimit[]; index: number; draft: ConstraintDraft } | null>(null);
@@ -52,7 +54,7 @@ export function SolverLimitsPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!active}>
       {active ? (
-        <ConstraintForm draft={active.draft} columns={columns} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
+        <ConstraintForm draft={active.draft} columns={columns} numeric={numeric} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
           onChange={(draft) => setEditing({ ...active, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ nodeId: node.id, list, index: -1, draft: newDraft() }) }}>
@@ -72,9 +74,10 @@ export function SolverLimitsPopup() {
   );
 }
 
-function ConstraintForm({ draft: d, columns, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
+function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
   draft: ConstraintDraft;
   columns: string[];
+  numeric: NumericColumn;
   variable: string;
   wholeVar: boolean;
   boolean: boolean;
@@ -92,8 +95,8 @@ function ConstraintForm({ draft: d, columns, variable, wholeVar, boolean, adding
     if (next.measure === "each") next.by = null;
     onChange(next);
   };
-  const limit = limitOf(d);
-  const missing = draftMissing(d);
+  const limit = limitOf(d, numeric);
+  const missing = draftMissing(d, numeric);
   const columnValue = limitFromColumnAllowed(d.measure, d.by);
   return (
     <RulesSection title={adding ? "New constraint" : "Edit constraint"}>

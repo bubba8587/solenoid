@@ -44,7 +44,8 @@ export interface SolverLimit {
   of: string;
   by?: string;
   where?: string;
-  is?: string;
+  /** Where's value: a number on a column of numbers, else text. */
+  is?: string | number;
   sign: SolverSign;
   limit: number | null;
   limitColumn?: string;

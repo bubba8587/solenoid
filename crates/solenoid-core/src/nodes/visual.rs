@@ -319,7 +319,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
         };
         match key.as_str() {
             "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
-            | "sync_id" => text(&mut o, &key),
+            | "sync_id" | "order" => text(&mut o, &key),
             "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" => flag(&mut o, &key),
             "curve" => word(
                 &mut o,
@@ -2714,6 +2714,14 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     let c_numeric = c_col.is_some_and(|i| cols[i].ty == FrameColType::Number);
     let (mut lat, mut lon, mut text, mut color, mut size) = (vec![], vec![], vec![], vec![], vec![]);
     let (mut cats, mut cat_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
+    // `order=` fixes the colors' order, so two maps of parts of one table color each category alike.
+    for t in opts.get("order").and_then(Json::as_str).unwrap_or("").split(',').map(trim_space).filter(|t| !t.is_empty())
+    {
+        if !cat_at.contains_key(t) {
+            cat_at.insert(t.to_string(), cats.len());
+            cats.push(t.to_string());
+        }
+    }
     let (mut c_lo, mut c_hi, mut s_lo, mut s_hi) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     let mut skipped = 0usize;
     for r in 0..rows {

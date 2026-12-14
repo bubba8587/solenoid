@@ -57,7 +57,7 @@ function constraintRule(l: SolverLimit): string {
  *  must be: `% of total of SUM(Kg) per Blend, where Bean = Brazil must be <= 50%`. */
 export function constraintText(l: SolverLimit, v: string, boolean = false): string {
   const per = l.by?.trim() && (l.measure ?? "total") !== "each" ? ` per ${l.by.trim()}` : "";
-  const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} = ${l.is?.trim() || "[blank]"}` : "";
+  const where = l.where?.trim() ? `${per ? "," : ""} where ${l.where.trim()} = ${String(l.is ?? "").trim() || "[blank]"}` : "";
   return `${constraintLeft(l, v, boolean)}${per}${where} must be ${constraintRule(l)}`;
 }
 
@@ -92,7 +92,7 @@ export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
     valueColumn: l.limitColumn?.trim() ?? "",
     by: l.by !== undefined && measure !== "each" ? l.by : null,
     where: l.where ?? null,
-    is: l.is ?? "",
+    is: l.is == null ? "" : String(l.is),
   };
 }
 
@@ -105,11 +105,24 @@ function parsedNumber(d: ConstraintDraft): number | null {
   return d.measure === "share" ? n / 100 : n;
 }
 
+/** Whether an Options column holds numbers, as the form knows its columns. */
+export type NumericColumn = (name: string) => boolean;
+
+/** Where's value as it's saved: a number for a column of numbers ("" matching a blank), else the text keyed. Undefined
+ *  when the column holds numbers and the text isn't one, which could match no option. */
+function whereValue(d: ConstraintDraft, numeric: NumericColumn): string | number | undefined {
+  const t = d.is.trim();
+  if (!d.where || !numeric(d.where) || t === "") return t;
+  const n = Number(t.replace(/,/g, ""));
+  return Number.isFinite(n) ? n : undefined;
+}
+
 /** What a draft still needs, for the form to show beside its disabled Add or Save; null when it's complete. */
-export function draftMissing(d: ConstraintDraft): string | null {
+export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => false): string | null {
   if (measureNeedsOf(d.measure) && !d.of) return "No column";
   if (d.by !== null && !d.by) return "No For each column";
   if (d.where !== null && !d.where) return "No Where column";
+  if (d.where !== null && whereValue(d, numeric) === undefined) return `${d.where} holds numbers`;
   if (d.valueFrom === "column" && limitFromColumnAllowed(d.measure, d.by)) {
     if (!d.valueColumn) return "No bound column";
   } else if (parsedNumber(d) === null) return "No bound";
@@ -118,14 +131,14 @@ export function draftMissing(d: ConstraintDraft): string | null {
 }
 
 /** The saved constraint a complete draft stands for; null while it's incomplete. */
-export function limitOf(d: ConstraintDraft): SolverLimit | null {
-  if (draftMissing(d) !== null) return null;
+export function limitOf(d: ConstraintDraft, numeric: NumericColumn = () => false): SolverLimit | null {
+  if (draftMissing(d, numeric) !== null) return null;
   const fromColumn = d.valueFrom === "column" && limitFromColumnAllowed(d.measure, d.by);
   return {
     ...(d.measure === "total" ? {} : { measure: d.measure }),
     of: measureHasOf(d.measure) ? d.of : "",
     ...(d.by !== null && d.measure !== "each" ? { by: d.by } : {}),
-    ...(d.where !== null ? { where: d.where, is: d.is.trim() } : {}),
+    ...(d.where !== null ? { where: d.where, is: whereValue(d, numeric) } : {}),
     sign: d.relation,
     limit: fromColumn ? null : parsedNumber(d),
     ...(fromColumn ? { limitColumn: d.valueColumn } : {}),

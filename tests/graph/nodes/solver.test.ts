@@ -203,9 +203,9 @@ describe("Solver", () => {
     ]);
     const limits: SolverLimit[] = [
       { of: "", sign: "le", limit: 1e7 },
-      { measure: "average", of: "Fat", where: "G", is: "1", sign: "le", limit: 5 },
-      { measure: "average", of: "Fat", where: "G", is: "2", sign: "le", limit: 5 },
-      { measure: "used", of: "", where: "Fat", is: "10", sign: "le", limit: 1 },
+      { measure: "average", of: "Fat", where: "G", is: 1, sign: "le", limit: 5 },
+      { measure: "average", of: "Fat", where: "G", is: 2, sign: "le", limit: 5 },
+      { measure: "used", of: "", where: "Fat", is: 10, sign: "le", limit: 1 },
       atMost("Max"),
     ];
     const { out } = solve(opts, limits, "Gain");
@@ -377,13 +377,23 @@ describe("Solver", () => {
     expect((init.limitList as SolverLimit[])[0]).not.toBe(limitList[0]);
   });
 
+  it("matches a Where number on a column of numbers, and refuses text there, which could match no option", () => {
+    const options = frame([{ Site: "a", Miles: 100, Gain: 1 }, { Site: "b", Miles: 350, Gain: 5 }]);
+    const { out } = solve(options, [{ measure: "each", of: "", where: "Miles", is: ">300", sign: "eq", limit: 0 }], "Gain", "max", undefined, "boolean");
+    expect(isSolError(out.best) && out.best.code).toBe("#TYPE!");
+    expect(isSolError(out.best) && out.best.message).toBe('Constraint 1: Miles holds numbers, and ">300" is text, so Where matches no option');
+    // The form saves a number for a column of numbers, which matches.
+    const typed = solve(options, [{ measure: "each", of: "", where: "Miles", is: 350, sign: "eq", limit: 0 }], "Gain", "max", undefined, "boolean");
+    expect(rows(typed.out.plan).map((r) => r.Amount)).toEqual([true, false]);
+  });
+
   it("refuses a goal column of dates, which don't add", () => {
     const options = { __frame: true, columns: [
       { name: "Task", type: "string", values: ["a", "b"] },
       { name: "Due", type: "date", values: [46027, 46054] },
     ] } as never;
     const { out } = solve(options, [{ of: "", sign: "le", limit: 1 }], "Due");
-    expect(isSolError(out.best) && out.best.code).toBe("#TYPE!");
+    expect(isSolError(out.best) && out.best.code).toBe("#POINT!");
     expect(isSolError(out.best) && out.best.message).toContain("holds dates, which don't add");
   });
 

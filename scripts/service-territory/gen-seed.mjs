@@ -147,6 +147,32 @@ const rows = sites.map((s, i) => ({ s, i })).sort((a, b) => a.s.op.localeCompare
   "Incidents per Yr": Math.max(1, Math.round((weight[i] * INCIDENTS) / totalWeight)),
   "Current Operator": s.op,
 }));
+// Each site's state, from the outlines the US Map draws (lon/lat in hundredths, each ring's points as deltas).
+const STATES = JSON.parse(readFileSync(new URL("../../src/graph/geo/usStates.json", import.meta.url), "utf8"));
+const inRing = (ring, x, y) => {
+  let inside = false;
+  const pts = [];
+  for (let i = 0, lon = 0, lat = 0; i < ring.length; i += 2) { lon += ring[i]; lat += ring[i + 1]; pts.push([lon / 100, lat / 100]); }
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const stateOf = (lat, lon) => {
+  for (const s of STATES) if (s.rings.reduce((n, r) => n + (inRing(r, lon, lat) ? 1 : 0), 0) % 2 === 1) return s.name;
+  // On a coast the outline is coarser than the shore: the state whose outline comes nearest.
+  let best = null, bestD = Infinity;
+  for (const s of STATES) for (const r of s.rings) {
+    for (let i = 0, x = 0, y = 0; i < r.length; i += 2) {
+      x += r[i]; y += r[i + 1];
+      const d = (x / 100 - lon) ** 2 + (y / 100 - lat) ** 2;
+      if (d < bestD) { bestD = d; best = s.name; }
+    }
+  }
+  return best;
+};
+for (const r of rows) r.State = stateOf(r.Latitude, r.Longitude);
 const col = (name, type) => ({ name, type, cells: rows.map((r) => r[name]) });
 
 // Every operator's route to every site, by road: miles and minutes one way. OSRM's table takes 100 places a request.
@@ -189,7 +215,7 @@ const graph = {
   nodes: [
     // ── what we know ──
     { id: "sites", type: "FrameInputNode", init: { label: "Sites" }, frame: [
-      col("Site", "string"), col("Area", "string"), col("Latitude", "number"), col("Longitude", "number"),
+      col("Site", "string"), col("Area", "string"), col("State", "string"), col("Latitude", "number"), col("Longitude", "number"),
       col("Incidents per Yr", "number"), col("Current Operator", "string"),
     ] },
     { id: "operators", type: "FrameInputNode", init: { label: "Operators" }, frame: [
@@ -225,8 +251,10 @@ const graph = {
     group("g_hours", "Total drive hours", ["h_today_col", "h_best_col", "h_today", "uncovered", "h_best"], true),
     { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
     { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive Hours" }, stringLiterals: { name: "Drive Hours" } },
+    { id: "u_today_col", type: "GetColumnNode", init: { label: "Every site today" }, stringLiterals: { name: "Site" } },
+    { id: "u_best_col", type: "GetColumnNode", init: { label: "Every site optimized" }, stringLiterals: { name: "Site" } },
     sumOf("h_today", "Drive hours a year, today"),
-    { id: "uncovered", type: "ExpressionNode", init: { label: "Sites outside reach", expr: "COUNT(today) - COUNT(best)" } },
+    { id: "uncovered", type: "ExpressionNode", init: { label: "Sites outside reach", expr: "COUNTA(today) - COUNTA(best)" } },
     { id: "h_best", type: "ExpressionNode", init: { label: "Drive hours a year, optimized", expr: "IF(uncovered > 0, NA(), SUM(hours))" } },
     { id: "kpi", type: "KpiNode", init: { label: "Drive hours a year" }, literals: { goodUp: 0 }, stringLiterals: { options: "title=Drive hours a year, optimized vs today" } },
     // ── each operator's load, today vs optimized ──
@@ -237,14 +265,28 @@ const graph = {
     { id: "load", type: "PivotNode", init: { label: "Each operator's load (incidents a year)", agg: "sum" },
       stringLiterals: { rowFields: "Operator, Capacity", colFields: "Plan", values: "Incidents per Yr" } },
     cc("over", "Over capacity today?", "Over Today", "@Today > @Capacity", { addAs: "logical" }),
+    // ── the board: what's shown, narrowed by state or operator ──
+    { id: "ctl", type: "ControlsNode", init: { label: "Filters", controlList: [
+      { id: 0, kind: "filter", style: "pills", column: "State", multi: true },
+      { id: 1, kind: "filter", style: "search", column: "Operator" },
+    ] } },
+    filter("show_today", "Today, as filtered", "Plan", "eq", "Today"),
+    filter("show_best", "Optimized, as filtered", "Plan", "eq", "Optimized"),
+    { id: "moved_site_col", type: "GetColumnNode", init: { label: "Sites moving" }, stringLiterals: { name: "Site" } },
+    { id: "moved_n", type: "AggregateNode", init: { label: "Sites that change operator", op: "countdistinct" } },
+    { id: "board", type: "DashboardNode", init: { label: "Service territory", board: { dir: "col", items: [
+      { dir: "row", snap: true, items: [{ box: "Filters", w: 2 }, { box: "Drive hours a year", w: 1 }, { box: "Sites changing operator", w: 1 }] },
+      { dir: "row", snap: true, h: 560, items: [{ box: "Today", w: 1 }, { box: "Optimized", w: 1 }] },
+      { box: "What moves" },
+    ] } } },
     // ── the decision: which sites change hands ──
     filter("moved", "Sites that change operator", "Today", "eq", "FALSE"),
     { id: "moved_cols", type: "PickColumnsNode", init: { label: "What moves" },
-      stringLiterals: { columns: "Site, Area, Incidents per Yr, Current Operator, Operator" } },
+      stringLiterals: { columns: "Site, Area, State, Incidents per Yr, Current Operator, Operator" } },
     { id: "new_op", type: "RenameNode", init: { label: "Name the new operator" }, stringLiterals: { from: "Operator", to: "New Operator" } },
     // ── pictures ──
-    { id: "map_today", type: "UsMapNode", init: { label: "Today" }, stringLiterals: { options: "c=Current Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today" } },
-    { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized" } },
+    { id: "map_today", type: "UsMapNode", init: { label: "Today" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=" + OPERATORS.map((o) => o[0]).join(",") + "" } },
+    { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=" + OPERATORS.map((o) => o[0]).join(",") + "" } },
   ],
   cables: [
     "routes.frame -> with_sites.left",
@@ -258,11 +300,13 @@ const graph = {
     "reach.value -> near.value0",
     "near.frame -> solve.options",
     "solve.plan -> best.frame",
-    "today.frame -> h_today_col.frame",
-    "best.frame -> h_best_col.frame",
+    "show_today.frame -> h_today_col.frame",
+    "show_best.frame -> h_best_col.frame",
     "h_today_col.values -> h_today.list",
-    "h_today_col.values -> uncovered.today",
-    "h_best_col.values -> uncovered.best",
+    "today.frame -> u_today_col.frame",
+    "best.frame -> u_best_col.frame",
+    "u_today_col.values -> uncovered.today",
+    "u_best_col.values -> uncovered.best",
     "h_best_col.values -> h_best.hours",
     "uncovered.result -> h_best.uncovered",
     "h_best.result -> kpi.value",
@@ -273,11 +317,22 @@ const graph = {
     "plan_best.frame -> both.f1",
     "both.frame -> load.frame",
     "load.frame -> over.frame",
-    "best.frame -> moved.frame",
+    "both.frame -> ctl.data",
+    "ctl.data -> show_today.frame",
+    "ctl.data -> show_best.frame",
+    "show_best.frame -> moved.frame",
     "moved.frame -> moved_cols.frame",
     "moved_cols.frame -> new_op.frame",
-    "sites.frame -> map_today.frame",
-    "best.frame -> map_best.frame",
+    "new_op.frame -> moved_site_col.frame",
+    "moved_site_col.values -> moved_n.list",
+    "show_today.frame -> map_today.frame",
+    "show_best.frame -> map_best.frame",
+    "ctl.controls -> board.Filters",
+    "kpi.chart -> board.Drive hours a year",
+    "moved_n.result -> board.Sites changing operator",
+    "map_today.chart -> board.Today",
+    "map_best.chart -> board.Optimized",
+    "new_op.frame -> board.What moves",
   ],
 };
 const out = new URL("./seed-graph.json", import.meta.url);
@@ -289,7 +344,7 @@ console.log(`${rows.length} sites, ${rows.reduce((t, r) => t + r["Incidents per 
 if (process.argv.includes("--write")) {
   const json = JSON.parse(execFileSync("npm", ["run", "-s", "validate-graph", "--", out.pathname, "--json"], { encoding: "utf8", maxBuffer: 1 << 26 }));
   const connections = (json.connections ?? json.cables.map((c) => {
-    const [, source, sourceOutput, target, targetInput] = c.match(/^(\w+)\.(\w+) -> (\w+)\.(\w+)$/);
+    const [, source, sourceOutput, target, targetInput] = c.match(/^(\w+)\.(\w+) -> (\w+)\.(.+)$/);
     return { source, sourceOutput, target, targetInput };
   }));
   // Cards keep where they stand in the seed now; a new card takes the place of the one it replaced.
@@ -297,9 +352,16 @@ if (process.argv.includes("--write")) {
   const was = existsSync(seedFile) ? JSON.parse(readFileSync(seedFile, "utf8")).nodes : [];
   const at = new Map(was.map((n) => [n.id, n]));
   const REPLACED = { routes: "road", credit: "mph", with_sites: "pairs", pairs: "miles" };
+  const PLACE = {
+    pairs: [771, 2467], u_today_col: [2900, 2330], u_best_col: [2900, 2560],
+    ctl: [4100, 3960], show_today: [4500, 3960], show_best: [4500, 4290],
+    map_today: [4900, 3960], map_best: [4900, 4290], board: [5320, 3960],
+    moved_site_col: [4950, 1426], moved_n: [5280, 1426],
+  };
   for (const n of json.nodes) {
     const old = at.get(n.id) ?? at.get(REPLACED[n.id]);
-    if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
+    if (PLACE[n.id]) Object.assign(n, { x: PLACE[n.id][0], y: PLACE[n.id][1] });
+    else if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
     if (old?.init?.width !== undefined && n.type === "GroupNode") Object.assign(n.init, { width: old.init.width, height: old.init.height });
   }
   const { cables: _, ...rest } = json;

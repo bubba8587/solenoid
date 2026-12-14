@@ -52,3 +52,16 @@ it("offers <, > and <> only where the measure is a whole number, and 0 or >= onl
   expect(labels("each", "", false)).toEqual(["<=", "=", ">=", "0 or >="]);
   expect(labels("each", "Wood", false)).toEqual(["<=", "=", ">="]);
 });
+
+it("saves Where's value as a number on a column of numbers, and won't save text there", () => {
+  const d = { ...newDraft(), number: "1", where: "Miles", is: "1,200" };
+  const numeric = (c: string) => c === "Miles";
+  expect(limitOf(d, numeric)).toMatchObject({ where: "Miles", is: 1200 });
+  expect(draftMissing({ ...d, is: ">300" }, numeric)).toBe("Miles holds numbers");
+  expect(limitOf({ ...d, is: ">300" }, numeric)).toBe(null);
+  // Blank matches a blank cell; a text column keeps the text keyed.
+  expect(limitOf({ ...d, is: "" }, numeric)).toMatchObject({ is: "" });
+  expect(limitOf({ ...d, where: "Blend", is: "House" }, numeric)).toMatchObject({ is: "House" });
+  // Editing it again shows the number.
+  expect(draftOf({ of: "", where: "Miles", is: 1200, sign: "le", limit: 1 }).is).toBe("1200");
+});

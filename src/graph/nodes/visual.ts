@@ -475,7 +475,7 @@ export const US_MAP_SCOPE_OPTIONS = Object.entries(US_MAP_SCOPE_META).map(([valu
 export class UsMapNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     frame: "A pin per row, placed by its Latitude and Longitude columns (Lat, Lon and Lng also read). A row without both draws no pin.",
-    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column and annotate the label; also title, color, markersize, alpha, cmap.",
+    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column and annotate the label; also title, color, markersize, alpha, cmap, and order (c's categories in color order, so two maps color alike).",
   };
 
   label: string;

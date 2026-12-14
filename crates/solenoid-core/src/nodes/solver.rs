@@ -601,12 +601,12 @@ fn solver(c: &mut Call) -> Answer {
             Ok(g) => g,
             Err(e) => return fail(c, e),
         };
-        // A date is a point in time ([[D115]] datesArePoints): a sum of them measures nothing.
+        // A date is a point in time, not an amount ([[E20]] pointError): a sum of them measures nothing.
         if f.columns[g].ty == FrameColType::Date {
             let msg = format!(
                 "The goal column \"{goal}\" holds dates, which don't add. Use a column of days, such as {goal} − a start date"
             );
-            return fail(c, err(ErrorCode::Type, msg));
+            return fail(c, err(ErrorCode::Point, msg));
         }
         goal_m = Measure::of_column(&f.columns[g]);
         obj = match numbers(g) {
@@ -1286,6 +1286,17 @@ fn counted_of(f: &Frame, s: &LimitSpec, rows: usize, what: &str) -> Result<(Vec<
     }
     let j = position(f, &s.filter)
         .ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{}\"", s.filter)))?;
+    // Text never matches a number ([[D123]] typedCriteria): a Where that could count nothing (a typo) says so.
+    if matches!(s.is, V::Str(_)) && !blank(Some(&s.is)) && f.columns[j].ty == FrameColType::Number {
+        return Err(err(
+            ErrorCode::Type,
+            format!(
+                "{what}: {} holds numbers, and \"{}\" is text, so Where matches no option",
+                f.columns[j].name,
+                value_text(&s.is)
+            ),
+        ));
+    }
     Ok((
         (0..rows).filter(|&r| same(cell(f, j, r), Some(&s.is))).collect(),
         format!(
