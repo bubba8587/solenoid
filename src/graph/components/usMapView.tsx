@@ -7,7 +7,7 @@ import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode 
 import type { ChartOptions, MarkerShape } from "../nodes/chartOptions";
 import type { UsMapPayload, UsMapLayer } from "../chartValue";
 import {
-  usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, convexHull, inState, clusterPins,
+  usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, regionShape, inState, clusterPins,
   type Box, type PlacedPin,
 } from "../geo/usMapLayout";
 import { legendEntries, legendLines } from "../geo/usMapLegend";
@@ -28,7 +28,7 @@ const SIZE_D: [number, number] = [5, 18];
 /** Pins nearer than this many px draw as one count, with `cluster` on. */
 const CLUSTER_PX = 22;
 /** How far a region's shading reaches past its outermost places, in px. */
-const REGION_PAD = 9;
+const REGION_PAD = 7;
 /** A shape column's values take these in turn. */
 const SHAPES: readonly MarkerShape[] = ["circle", "square", "diamond", "triangle", "cross", "star", "wye"];
 /** A press that moves less than this many px is a click, not a pan. */
@@ -157,6 +157,15 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   };
   const lines = useMemo(() => layerPlaces(payload.lines), [payload, keep]); // eslint-disable-line react-hooks/exhaustive-deps
   const regions = useMemo(() => layerPlaces(payload.regions), [payload, keep]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each region's tight shape, in map units so it holds still as the view zooms; the floor is about 12 px of the whole map.
+  const homeUnit = Math.max(home.w / width, home.h / mapH);
+  const regionPaths = useMemo(() => regions.map(({ group, places }) => {
+    const shape = regionShape(places.map((p) => p.at), 12 * homeUnit);
+    const d = shape.triangles.map((t) => `${points(t)}Z`).join("")
+      + shape.links.map(([a, b]) => points([a, b])).join("")
+      + shape.dots.map(([x, y]) => `M${x.toFixed(1)},${y.toFixed(1)}l0.01,0`).join("");
+    return { group, places, d };
+  }), [regions, homeUnit]);
   const rings = useMemo(() => {
     const r = payload.rings;
     if (!r) return [];
@@ -342,9 +351,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
               onPointerMove={(e) => show(e, <div style={{ color: "var(--text)" }}>{s.name}</div>)} />
           ))}
         </g>
-        {regions.map(({ group, places }) => {
-          const hull = convexHull(places.map((p) => p.at));
-          const d = hull.length === 1 ? `M${hull[0][0]},${hull[0][1]}Z` : `${points(hull)}Z`;
+        {regionPaths.map(({ group, places, d }) => {
           const card = groupCard("Region", payload.regions, group, places.length);
           return (
             <g key={group} opacity={0.22} onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)}>

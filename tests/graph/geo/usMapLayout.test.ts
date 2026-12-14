@@ -2,7 +2,7 @@
 // The US Map's projection and view box.
 import { describe, it, expect } from "vitest";
 import { albersUsa } from "../../../src/graph/geo/albersUsa";
-import { usMapGeometry, placePins, zoomBox, panBox, greatCircle, groundCircle, convexHull, inState, fitBox, clusterPins } from "../../../src/graph/geo/usMapLayout";
+import { usMapGeometry, placePins, zoomBox, panBox, greatCircle, groundCircle, inState, fitBox, clusterPins, delaunay, regionShape } from "../../../src/graph/geo/usMapLayout";
 
 describe("Albers USA", () => {
   // d3-geo 3.1.1's geoAlbersUsa().scale(1300).translate([487.5, 305]) on the same points.
@@ -63,11 +63,6 @@ describe("US Map layers' geometry", () => {
     for (const p of groundCircle(-97.74, 30.27, 300, 12)) expect(hav([-97.74, 30.27], p)).toBeCloseTo(300, 3);
   });
 
-  it("outlines the points' convex hull, leaving an inside point out", () => {
-    expect(convexHull([[0, 0], [4, 0], [4, 4], [0, 4], [2, 2]])).toHaveLength(4);
-    expect(convexHull([[1, 1]])).toEqual([[1, 1]]);
-  });
-
   it("knows which state holds a place", () => {
     expect(inState("48", -97.74, 30.27)).toBe(true);
     expect(inState("08", -97.74, 30.27)).toBe(false);
@@ -82,5 +77,22 @@ describe("US Map layers' geometry", () => {
     expect(fitBox([], home)).toEqual(home);
     const groups = clusterPins([{ x: 1, y: 1, i: 0 }, { x: 2, y: 2, i: 1 }, { x: 50, y: 50, i: 2 }], 10);
     expect(groups.map((g) => g.members)).toEqual([[0, 1], [2]]);
+  });
+});
+
+describe("a region's tight shape", () => {
+  it("triangulates a square's four corners into two triangles", () => {
+    expect(delaunay([[0, 0], [10, 0], [10, 10], [0, 10]])).toHaveLength(2);
+    expect(delaunay([[0, 0], [1, 1]])).toEqual([]);
+  });
+
+  it("fills a dense cluster, bridges a near neighbor and leaves a far place alone", () => {
+    const cluster: [number, number][] = [[0, 0], [10, 0], [0, 10], [10, 10], [5, 5]];
+    const shape = regionShape([...cluster, [20, 5], [400, 400]], 5);
+    expect(shape.triangles.length).toBeGreaterThanOrEqual(4);
+    expect(shape.links.some(([a, b]) => [a, b].some((p) => p[0] === 20))).toBe(true);
+    expect(shape.links.some(([a, b]) => [a, b].some((p) => p[0] === 400))).toBe(false);
+    expect(shape.triangles.every((t) => t.every((p) => p[0] !== 400))).toBe(true);
+    expect(shape.dots).toHaveLength(7);
   });
 });

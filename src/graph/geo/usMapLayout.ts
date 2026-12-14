@@ -133,23 +133,6 @@ export function groundCircle(lon: number, lat: number, miles: number, n = 72): [
   return out;
 }
 
-/** The smallest convex outline around the points (Andrew's monotone chain), in order; one or two points stand as they are. */
-export function convexHull(points: [number, number][]): [number, number][] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (p.length < 3) return p;
-  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: [number, number][] = [], upper: [number, number][] = [];
-  for (const q of p) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
-    lower.push(q);
-  }
-  for (let i = p.length - 1; i >= 0; i--) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p[i]) <= 0) upper.pop();
-    upper.push(p[i]);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
-
 const decoded = new Map<string, number[][]>();
 function lonLatRings(s: StateRecord): number[][] {
   let hit = decoded.get(s.id);
@@ -218,4 +201,71 @@ export function clusterPins(pins: PlacedPin[], reach: number): PinCluster[] {
     y: members.reduce((a, p) => a + p.y, 0) / members.length,
     members: members.map((p) => p.i),
   }));
+}
+
+type Pt = [number, number];
+
+/** The Delaunay triangles of the points (Bowyer–Watson), as index triples; fewer than three distinct points have none. */
+export function delaunay(points: Pt[]): [number, number, number][] {
+  const n = points.length;
+  if (n < 3) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const d = Math.max(x1 - x0, y1 - y0, 1) * 20, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const P: Pt[] = [...points, [mx - d, my - d], [mx + d, my - d], [mx, my + d]];
+  type Tri = { a: number; b: number; c: number; cx: number; cy: number; r2: number };
+  const circum = (a: number, b: number, c: number): Tri => {
+    const [ax, ay] = P[a], [bx, by] = P[b], [cx, cy] = P[c];
+    const dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)) || 1e-12;
+    const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / dd;
+    const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / dd;
+    return { a, b, c, cx: ux, cy: uy, r2: (ax - ux) ** 2 + (ay - uy) ** 2 };
+  };
+  let tris: Tri[] = [circum(n, n + 1, n + 2)];
+  for (let i = 0; i < n; i++) {
+    const [px, py] = P[i];
+    const bad: Tri[] = [], keep: Tri[] = [];
+    for (const t of tris) ((px - t.cx) ** 2 + (py - t.cy) ** 2 < t.r2 ? bad : keep).push(t);
+    // The hole's edges are the bad triangles' edges that only one of them has.
+    const edges = new Map<string, [number, number]>();
+    for (const t of bad) {
+      for (const [u, v] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]] as const) {
+        const k = u < v ? `${u},${v}` : `${v},${u}`;
+        if (edges.has(k)) edges.delete(k); else edges.set(k, [u, v]);
+      }
+    }
+    for (const [u, v] of edges.values()) keep.push(circum(u, v, i));
+    tris = keep;
+  }
+  return tris.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
+}
+
+/** A tight shape around a group of places: the Delaunay triangles whose every edge is short, the spanning tree's short
+ *  links between what they leave apart, and each place as a dot; a far place stands alone. "Short" is 2.5 times the
+ *  group's typical spacing (the median spanning-tree link), and never under `floor`. Drawn with a round stroke, padded. */
+export function regionShape(points: Pt[], floor: number): { triangles: Pt[][]; links: [Pt, Pt][]; dots: Pt[] } {
+  const seen = new Set<string>();
+  const pts = points.filter(([x, y]) => { const k = `${x.toFixed(2)},${y.toFixed(2)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const n = pts.length;
+  const dist = (i: number, j: number) => Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+  // Prim's spanning tree, O(n²): a group is at most a few hundred places.
+  const tree: [number, number, number][] = [];
+  if (n > 1) {
+    const inTree = new Array<boolean>(n).fill(false), best = new Array<number>(n).fill(Infinity), from = new Array<number>(n).fill(-1);
+    best[0] = 0;
+    for (let k = 0; k < n; k++) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!inTree[i] && (u < 0 || best[i] < best[u])) u = i;
+      inTree[u] = true;
+      if (from[u] >= 0) tree.push([from[u], u, best[u]]);
+      for (let v = 0; v < n; v++) if (!inTree[v]) { const w = dist(u, v); if (w < best[v]) { best[v] = w; from[v] = u; } }
+    }
+  }
+  const sorted = tree.map((e) => e[2]).sort((a, b) => a - b);
+  const reach = Math.max(floor, 2.5 * (sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0));
+  const triangles = delaunay(pts)
+    .filter(([a, b, c]) => dist(a, b) <= reach && dist(b, c) <= reach && dist(c, a) <= reach)
+    .map((t) => t.map((i) => pts[i]));
+  const links = tree.filter((e) => e[2] <= reach).map(([a, b]): [Pt, Pt] => [pts[a], pts[b]]);
+  return { triangles, links, dots: pts };
 }
