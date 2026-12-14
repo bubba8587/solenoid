@@ -1777,4 +1777,5 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 }
 
 /* A control in an output row's label place (Get Column's Summary pick): as wide as its choices, the value at the right. */
-.solenoid-node__io-control { flex: 0 1 auto; min-width: 104px; }
+/* Out past the row's 4px side padding, so its left edge lines up with the card's full-width controls above it. */
+.solenoid-node__io-control { flex: 0 1 auto; min-width: 104px; margin-left: -4px; }

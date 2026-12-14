@@ -60,7 +60,6 @@
   background: var(--ctl-accent);
   border-color: var(--ctl-accent);
   color: var(--ctl-ink);
-  font-weight: 600;
 }
 
 /* Fields: a search, a dropdown and a range's ends, the pills' height and a softer round. */

@@ -1,8 +1,8 @@
 // [[B17]], [[C48]]
 import type { FormatAnnotation } from "../formatAnnotationStore";
-import { GraphNode } from "../graphModel";
+import { GraphNode, type GraphOutput } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
-import { chartOut, adoptiveListOut } from "./shared";
+import { chartOut, adoptiveListOut, numOut, dateOut } from "./shared";
 import type { ChartValue } from "../chartValue";
 import { numIn, dateIn, numListOut, tableOut, strTableOut, dateTableOut, logicalTableOut, listIn, listOut, strIn, strComboIn, strOut, strListIn, strListOut, dateListIn, dateListOut, logicalListIn, logicalListOut, frameIn, frameOut, cubeIn, cubeOut, cubeAdoptIn, tableAdoptOut, anyIn, anyDataIn, valueTypedOut, trueAnyOut, adoptiveTableIn, adoptiveListIn, lambdaIn } from "./shared";
 import { setting, required, LEFT_OUT } from "../inputRoles";
@@ -1762,6 +1762,12 @@ type GetColumnValues =
   | SolError
   | null;
 
+/** Get Column's Summary socket: what its statistic gives, a date for Earliest and Latest and a number for the rest, so a
+ *  card downstream (a Format Controller) reads it as the Aggregate's number it stands in for. */
+function summaryOutput(stat: FooterStat | ""): GraphOutput {
+  return stat === "earliest" || stat === "latest" ? dateOut("Summary") : numOut("Summary");
+}
+
 export class GetColumnNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     values: "Number and Date reads coerce rather than filter: a text cell parses or becomes NaN, a boolean becomes 1 or 0, and blanks stay blank.",
@@ -1793,7 +1799,7 @@ export class GetColumnNode extends GraphNode {
     this.addInput("frame", cubeAdoptIn("Table / Cube"));
     this.addInput("name", strIn("Column"));
     this.addOutput("values", getColumnOutput(this.readAs));
-    this.addOutput("summary", valueTypedOut("Summary"));
+    this.addOutput("summary", summaryOutput(this.stat));
   }
 
   /** On Auto, the output takes the named column's family where the shape is known, else the values it carried. */
@@ -1817,6 +1823,13 @@ export class GetColumnNode extends GraphNode {
     this.readAs = next;
     const out = this.outputs.values;
     if (out) out.socket = getColumnOutput(next).socket;
+  }
+
+  /** The Summary's statistic, its socket typed by it (a date for Earliest and Latest, else a number). */
+  setStat(next: FooterStat | ""): void {
+    this.stat = next;
+    const out = this.outputs.summary;
+    if (out) out.socket = summaryOutput(next).socket;
   }
 
   columnPickers(): ColumnPickerSpec[] { return [{ key: "name", frameInput: "frame" }]; }

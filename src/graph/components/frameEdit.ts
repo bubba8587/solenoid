@@ -1,4 +1,5 @@
 // [[B11]] maximalMerge
+import type { FooterStat } from "./tableFooterStats";
 import type { GetColumnNode, AddColumnNode, SplitFrameNode } from "../nodeClasses";
 import type { GetColumnReadAs, AddColumnAddAs, SplitColType } from "../nodeClasses";
 import { processEdited } from "../process";
@@ -12,6 +13,18 @@ export async function applyGetColumnReadAs(node: GetColumnNode, readAs: GetColum
   const editor = getOwningEditor(node.id);
   const view = getOwningView(node.id);
   if (editor && view) await retypeOutputCables(editor, view, node.id, "values");
+  if (view) await view.rerenderNode(node.id);
+  await processEdited(node.id, [], { topology: true });
+}
+
+/** Get Column's Summary statistic: its socket retyped (a date or a number) and the cables and Format Controllers on it
+ *  with it, as a Read as change does. */
+export async function applyGetColumnStat(node: GetColumnNode, stat: FooterStat | ""): Promise<void> {
+  if (node.stat === stat) return;
+  node.setStat(stat);
+  const editor = getOwningEditor(node.id);
+  const view = getOwningView(node.id);
+  if (editor && view) await retypeOutputCables(editor, view, node.id, "summary");
   if (view) await view.rerenderNode(node.id);
   await processEdited(node.id, [], { topology: true });
 }

@@ -99,6 +99,18 @@ describe("card bodies on the core answer as frozen", () => {
         if (REFREEZE) {
           // A thrown JS text stays as frozen unless the answer moved.
           if (!moved) c.result = asFrozen;
+          // An output the core now answers that the case never froze (a socket added since) is recorded.
+          if (c.result.out) {
+            for (const k of Object.keys(r.out ?? {})) {
+              if (k in c.result.out) continue;
+              const from = (r.out?.[k] as { input?: [string, number] } | undefined)?.input;
+              if (from) continue;
+              const got = readNodeReply(r.out?.[k])?.value;
+              if (r.matrixUnits?.[k]) withMatrixUnit(got, jsonDec(r.matrixUnits[k]) as ColumnUnit);
+              c.result.out[k] = wireOf(got);
+              rewritten++;
+            }
+          }
           // A shown field that moved is rewritten, with the answer or alone (a type the card reports). Its frozen value is
           // the case's display, else its prior, else its init, as `tests/nodes.rs` reads it.
           const out = Object.fromEntries(Object.entries(r.out ?? {}).map(([k, v]) => [k, readNodeReply(v)?.value]));

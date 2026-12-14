@@ -213,7 +213,7 @@ const group = (id, label, members, collapsed) => ({ id, type: "GroupNode", init:
 const graph = {
   nodes: [
     // ── what we know ──
-    { id: "g_inputs", type: "GroupNode", init: { label: "Sites, operators and the roads between them", members: ["sites", "operators", "routes", "credit"], color: "gray", collapsed: false, width: 380, height: 1200 } },
+    { id: "g_inputs", type: "GroupNode", init: { label: "Sites, operators and the roads between them", members: ["sites", "operators", "routes", "credit"], color: "gray", collapsed: false } },
     { id: "sites", type: "FrameInputNode", init: { label: "Sites" }, frame: [
       col("Site", "string"), col("Area", "string"), col("State", "string"), col("Latitude", "number"), col("Longitude", "number"),
       col("Incidents per Yr", "number"), col("Current Operator", "string"),
@@ -248,7 +248,7 @@ const graph = {
     ] }, stringLiterals: { variable: "Covers", objective: "Drive Hours" } },
     filter("best", "Optimized allocation", "Covers", "eq", "TRUE"),
     // ── the headline: drive hours today vs optimized ──
-    { ...group("g_hours", "Total drive hours", ["h_today_col", "h_best_col"], true), init: { label: "Total drive hours", members: ["h_today_col", "h_best_col"], color: "gray", collapsed: true, width: 300, height: 560 } },
+    group("g_hours", "Total drive hours", ["h_today_col", "h_best_col"], true),
     // A column's Summary is its total: Sum, the default for numbers.
     { id: "h_today_col", type: "GetColumnNode", init: { label: "Drive hours a year, today" }, stringLiterals: { name: "Drive Hours" } },
     { id: "h_best_col", type: "GetColumnNode", init: { label: "Drive hours a year, optimized" }, stringLiterals: { name: "Drive Hours" } },
@@ -258,11 +258,12 @@ const graph = {
     cc("plan_today", "Mark as Today", "Plan", '"Today"', { addAs: "text" }),
     cc("plan_best", "Mark as Optimized", "Plan", '"Optimized"', { addAs: "text" }),
     { id: "both", type: "AppendNode", init: { label: "Both allocations" } },
+    { id: "g_load", type: "GroupNode", init: { label: "Each operator's load", members: ["load", "over"], color: "gray", collapsed: false } },
     { id: "load", type: "PivotNode", init: { label: "Each operator's load (incidents a year)", agg: "sum" },
       stringLiterals: { rowFields: "Operator, Capacity", colFields: "Plan", values: "Incidents per Yr" } },
     cc("over", "Over capacity today?", "Over Today", "@Today > @Capacity", { addAs: "logical" }),
     // ── the board: what's shown, narrowed by state or operator ──
-    { id: "g_board", type: "GroupNode", init: { label: "What the board shows, as filtered", members: ["ctl", "show_today", "show_best"], color: "gray", collapsed: false, width: 790, height: 720 } },
+    { id: "g_board", type: "GroupNode", init: { label: "What the board shows, as filtered", members: ["ctl", "show_today", "show_best"], color: "gray", collapsed: false } },
     { id: "ctl", type: "ControlsNode", init: { label: "Filters", controlList: [
       { id: 0, kind: "filter", style: "pills", column: "State", multi: true },
       { id: 1, kind: "filter", style: "search", column: "Operator" },
@@ -276,11 +277,13 @@ const graph = {
       { box: "What moves" },
     ] } } },
     // ── the decision: which sites change hands ──
+    { id: "g_moves", type: "GroupNode", init: { label: "Which sites change hands", members: ["moved", "moved_cols", "new_op", "moved_site_col"], color: "gray", collapsed: false } },
     filter("moved", "Sites that change operator", "Today", "eq", "FALSE"),
     { id: "moved_cols", type: "PickColumnsNode", init: { label: "What moves" },
       stringLiterals: { columns: "Site, Area, State, Incidents per Yr, Current Operator, Operator" } },
     { id: "new_op", type: "RenameNode", init: { label: "Name the new operator" }, stringLiterals: { from: "Operator", to: "New Operator" } },
     // ── pictures ──
+    { id: "g_maps", type: "GroupNode", init: { label: "Who covers each site, today and optimized", members: ["map_today", "map_best"], color: "gray", collapsed: false } },
     { id: "map_today", type: "UsMapNode", init: { label: "Today" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=" + OPERATORS.map((o) => o[0]).join(",") + "" } },
     { id: "map_best", type: "UsMapNode", init: { label: "Optimized" }, stringLiterals: { options: "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=" + OPERATORS.map((o) => o[0]).join(",") + "" } },
   ],
@@ -344,12 +347,14 @@ if (process.argv.includes("--write")) {
     ctl: [4100, 3960], show_today: [4500, 3960], show_best: [4500, 4290],
     map_today: [4900, 3960], map_best: [4900, 4290], board: [5320, 3960],
     moved_site_col: [4950, 1426], g_board: [4076, 3900],
+    g_moves: [3587, 1180], g_load: [4261, 2860], g_maps: [4876, 3900],
   };
   for (const n of json.nodes) {
     const old = at.get(n.id) ?? at.get(REPLACED[n.id]);
-    if (PLACE[n.id]) Object.assign(n, { x: PLACE[n.id][0], y: PLACE[n.id][1] });
-    else if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
-    if (old?.init?.width !== undefined && n.type === "GroupNode" && !PLACE[n.id]) Object.assign(n.init, { width: old.init.width, height: old.init.height });
+    // Where `tune-seeds` left it (its Tidy and autofit); a new card starts at its place below until the next tune.
+    if (old?.x !== undefined) Object.assign(n, { x: old.x, y: old.y });
+    else if (PLACE[n.id]) Object.assign(n, { x: PLACE[n.id][0], y: PLACE[n.id][1] });
+    if (old?.init?.width !== undefined && n.type === "GroupNode") Object.assign(n.init, { width: old.init.width, height: old.init.height });
   }
   const { cables: _, ...rest } = json;
   const seed = { v: 2, order: 330, label: "Service territory: who covers which site", group: "Modeling", ...rest, connections };

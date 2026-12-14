@@ -114,7 +114,7 @@ import { applyLadderAction } from "./ladderNav";
 import type { LadderAction } from "../nodes/ladderOps";
 import "./ladderView.css";
 import { isSolError } from "../errorValue";
-import { applyGetColumnReadAs, applyAddColumnAddAs, applySplitColType } from "./frameEdit";
+import { applyGetColumnReadAs, applyGetColumnStat, applyAddColumnAddAs, applySplitColType } from "./frameEdit";
 import type { GetColumnReadAs, AddColumnAddAs } from "../nodeClasses";
 import { stopDragStart } from "../coarse";
 import { dropInputCables } from "./cablePrune";
@@ -1077,7 +1077,9 @@ const GET_COLUMN_READ_OPTIONS: { value: GetColumnReadAs; label: ReactNode; title
 export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>) {
   const [readAs, setReadAs] = useState<GetColumnReadAs>(data.readAs);
   useEffect(() => { setReadAs(data.readAs); }, [data.readAs]);
-  const [stat, setStat] = useNodeField(data, "stat");
+  const [stat, setStatShown] = useState(data.stat);
+  useEffect(() => { setStatShown(data.stat); }, [data.stat]);
+  const setStat = (next: typeof stat) => { setStatShown(next); void applyGetColumnStat(data, next); };
   // The Summary offers what the values as read offer, as the table footer does: Auto reads the column as its own type.
   const shape = useFeedShape(data.id, "frame");
   const named = (data.stringLiterals.name ?? "").trim();

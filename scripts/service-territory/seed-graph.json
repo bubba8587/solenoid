@@ -12,9 +12,7 @@
      "credit"
     ],
     "color": "gray",
-    "collapsed": false,
-    "width": 380,
-    "height": 1200
+    "collapsed": false
    }
   },
   {
@@ -12113,9 +12111,7 @@
      "h_best_col"
     ],
     "color": "gray",
-    "collapsed": true,
-    "width": 300,
-    "height": 560
+    "collapsed": true
    }
   },
   {
@@ -12197,6 +12193,19 @@
    }
   },
   {
+   "id": "g_load",
+   "type": "GroupNode",
+   "init": {
+    "label": "Each operator's load",
+    "members": [
+     "load",
+     "over"
+    ],
+    "color": "gray",
+    "collapsed": false
+   }
+  },
+  {
    "id": "load",
    "type": "PivotNode",
    "init": {
@@ -12232,9 +12241,7 @@
      "show_best"
     ],
     "color": "gray",
-    "collapsed": false,
-    "width": 790,
-    "height": 720
+    "collapsed": false
    }
   },
   {
@@ -12361,6 +12368,21 @@
    }
   },
   {
+   "id": "g_moves",
+   "type": "GroupNode",
+   "init": {
+    "label": "Which sites change hands",
+    "members": [
+     "moved",
+     "moved_cols",
+     "new_op",
+     "moved_site_col"
+    ],
+    "color": "gray",
+    "collapsed": false
+   }
+  },
+  {
    "id": "moved",
    "type": "FilterFrameNode",
    "init": {
@@ -12400,6 +12422,19 @@
    "stringLiterals": {
     "from": "Operator",
     "to": "New Operator"
+   }
+  },
+  {
+   "id": "g_maps",
+   "type": "GroupNode",
+   "init": {
+    "label": "Who covers each site, today and optimized",
+    "members": [
+     "map_today",
+     "map_best"
+    ],
+    "color": "gray",
+    "collapsed": false
    }
   },
   {
