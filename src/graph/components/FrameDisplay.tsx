@@ -3,6 +3,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import "./TablePopup.css";
+import { TypeIcon } from "./TypeIcon";
 import { RecordPeek } from "./RecordPeek";
 import { frameRows, fullList } from "../listPreview";
 import { FrameChip } from "./FrameChip";
@@ -181,7 +182,12 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
           <tr>
             {frame.columns.slice(0, maxC).map((c, j) => (
               <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
-                {c.name}
+                {sheet ? (
+                  <div className="table-popup__colhead-edit">
+                    <span className="table-popup__typeglyph"><TypeIcon type={c.type} size={12} /></span>
+                    <span className="table-popup__colhead-label">{c.name}</span>
+                  </div>
+                ) : c.name}
               </th>
             ))}
             {extraCols && <th style={{ fontSize: 10, color: "var(--text-muted)", width: 14 }}>…</th>}
