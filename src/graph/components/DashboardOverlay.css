@@ -307,6 +307,10 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 
 /* A box tint is user-authored color (DESIGN.md § The Quiet Accent Rule), drawn as a Group draws its own. */
 .dashboard-box--tinted {
+  /* The box's color is the accent of everything in it, as a card's is (the Nearest-Accent Rule): a table's names, its
+     sort arrows and focus, a Controls panel's picked pills, each with the color's own ink. */
+  --node-accent: var(--box-color);
+  --node-accent-ink: var(--box-ink);
   position: relative;
   border: 0;
   padding: 2px;
@@ -530,8 +534,4 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   color: var(--text-muted);
   background: var(--surface-sunken);
   box-shadow: inset 0 1px 0 var(--border);
-}
-/* A tinted box's table names its columns in the box's color, as the popup names them in its accent. */
-.dashboard-box--tinted .table-popup__grid .table-popup__colhead-label {
-  color: color-mix(in srgb, var(--box-color) 70%, var(--text));
 }
