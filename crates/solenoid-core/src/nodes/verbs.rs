@@ -714,17 +714,16 @@ fn column_summary(c: &Call, col: &Column, ty: FrameColType, values: &[V], unit: 
     let offered = crate::frame_fns::stats_for(ty);
     let picked = c.field_str("stat", "");
     let stat = if offered.contains(&picked) { picked } else { offered[0] };
+    // A read amount carries its unit in base SI: profiled as the column shows it, as the footer profiles the column.
+    let shown = |v: &V| match v {
+        V::Unit(u) => V::Num((u.value - u.offset.unwrap_or(0.0)) / u.scale.unwrap_or(1.0)),
+        other => crate::date_values::unwrap(other),
+    };
     // A blank cell stays blank whatever the read made of it (Text reads it as "").
     let cells: Vec<FrameCell> = values
         .iter()
         .zip(&col.values)
-        .map(|(v, was)| {
-            if matches!(was, V::Null | V::Undef) {
-                FrameCell::Null
-            } else {
-                core_cell(&crate::date_values::unwrap(v))
-            }
-        })
+        .map(|(v, was)| if matches!(was, V::Null | V::Undef) { FrameCell::Null } else { core_cell(&shown(v)) })
         .collect();
     let Some(n) = crate::frame_fns::column_stat(&cells, ty, stat) else { return V::Null };
     match stat {

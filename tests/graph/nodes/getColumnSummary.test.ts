@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { GetColumnNode } from "../../../src/graph/nodes/frame";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { isSolDate } from "../../../src/graph/dateValue";
-import { isUnitCell } from "../../../src/graph/unitValue";
+import { isUnitCell, magnitudeOf } from "../../../src/graph/unitValue";
 import { summarizeColumns, footerStatValue } from "../../../src/graph/components/tableFooterStats";
 
 type Col = { name: string; type: string; values: unknown[]; unit?: unknown };
@@ -40,7 +40,14 @@ describe("Get Column's Summary", () => {
     const kg = frame([{ name: "Mass", type: "number", values: [1, 2], unit: { dim: { mass: 1 }, display: "kg" } }]);
     const n = new GetColumnNode({ stat: "sum" });
     n.stringLiterals.name = "Mass";
-    expect(isUnitCell(n.data({ frame: [kg] }).summary)).toBe(true);
+    const total = n.data({ frame: [kg] }).summary;
+    expect(isUnitCell(total)).toBe(true);
+    // In the column's own unit: 3 kg, not the read cells' base SI and not 0.
+    expect(magnitudeOf(total)).toBe(3);
+    const usd = frame([{ name: "Cost", type: "number", values: [1200, 300], unit: { dim: { currency: 1 }, display: "usd" } }]);
+    const m = new GetColumnNode({ stat: "avg" });
+    m.stringLiterals.name = "Cost";
+    expect(magnitudeOf(m.data({ frame: [usd] }).summary)).toBe(750);
   });
 
   it("falls back to the read type's default when its pick doesn't fit, as the footer does", () => {
