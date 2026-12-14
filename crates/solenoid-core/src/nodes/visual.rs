@@ -2819,7 +2819,8 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
             }
             if let Some(gi) = region_col {
                 let t = shown_text(&cols[gi], r, cols[gi].format.as_ref()).unwrap_or_default();
-                let at = if shared { category(&mut cats, &mut cat_at, t) } else { category(&mut groups, &mut group_at, t) };
+                let at =
+                    if shared { category(&mut cats, &mut cat_at, t) } else { category(&mut groups, &mut group_at, t) };
                 region.push(jn(at as f64));
             }
             if !hover_cols.is_empty() {
