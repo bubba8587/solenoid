@@ -1040,3 +1040,8 @@
 .table-popup__grid td.table-popup__cell { padding: 0; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: inherit; }
 .table-popup__grid th.table-popup__colhead { border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .table-popup__grid th.table-popup__colhead--name { padding: 3px 6px; }
+/* An embedded table's column names read as names, in the UI's type, not the grid's mono. */
+.solenoid-table-display .table-popup__grid .table-popup__colhead-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
