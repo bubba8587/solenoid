@@ -69,7 +69,7 @@ const targetOpts = (current: string) => CHART_TARGET_LIST
   .filter((t) => !t.hidden || t.id === current)
   .map((t) => ({ value: t.id, label: t.label, group: t.group }));
 
-const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "lat", "lon", "secondary_y", "s", "c", "symbol", "annotate", "hover", "by", "fmt", "sync_id", "window", "columns"];
+const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "lat", "lon", "secondary_y", "s", "c", "symbol", "annotate", "hover", "region", "ring", "to_lat", "to_lon", "by", "fmt", "sync_id", "window", "columns"];
 
 const CMAP_OPTS: readonly SelectOption[] = [
   { value: "", label: "—", group: "Palette" },
@@ -274,8 +274,8 @@ const SECTIONED_ABOVE = 10;
 // Keys in no section (the title, axis labels, font size, a few one-figure settings) stay at the top.
 const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] = [
   { label: "Columns", keys: ["x", "y", "lat", "lon", "s", "c", "symbol", "annotate", "hover", "by"] },
-  { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "size_min", "size_max", "alpha", "maxgap", "legend_pos", "sync_id"] },
-  { label: "Map", keys: ["cluster", "geodesic"] },
+  { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "size_min", "size_max", "cluster", "alpha", "maxgap", "legend_pos", "sync_id"] },
+  { label: "Layers", keys: ["region", "ring", "to_lat", "to_lon", "geodesic"] },
   { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },
@@ -287,6 +287,7 @@ const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] =
 const SECTION_LABELS: Partial<Record<ChartBuilderKey, string>> = {
   x: "X", y: "Y", s: "Size", c: "Color", annotate: "Labels", fmt: "Format",
   lat: "Latitude", lon: "Longitude", symbol: "Shape", hover: "Hover card",
+  region: "Regions by", ring: "Rings (mi)", to_lat: "Line to lat", to_lon: "Line to lon",
   linestyle: "Line",
   vmin: "Min", vmax: "Max", center: "Center",
 };

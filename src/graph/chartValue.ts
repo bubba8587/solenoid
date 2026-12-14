@@ -273,12 +273,17 @@ export interface UsMapPayload {
   symbolCats?: string[];
   /** The hover card's cells per pin, one per `names.hover` column. */
   hover?: string[][];
-  names: { c?: string; s?: string; text?: string; symbol?: string; hover?: string[] };
-  /** The layers' group names, where the pins aren't colored by category (then a group indexes `cCats`). */
+  names: { c?: string; s?: string; text?: string; symbol?: string; hover?: string[]; region?: string };
+  /** Each pin's region group, an index into `cCats` where the pins are colored by category, else into `groups`. */
+  region?: number[];
+  /** Each pin's ring radius in miles, null for none. */
+  ring?: (number | null)[];
+  /** A second place each pin draws a line to, null for none. */
+  toLat?: (number | null)[];
+  toLon?: (number | null)[];
+  /** The region and line groups' names, where the pins aren't colored by category (then a group indexes `cCats`). */
   groups?: string[];
   lines?: UsMapLayer;
-  regions?: UsMapLayer;
-  rings?: UsMapLayer & { miles: number[] };
   /** Rows without a finite latitude and longitude in range, the layers' included. */
   skipped: number;
 }

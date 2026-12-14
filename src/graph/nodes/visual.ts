@@ -476,9 +476,7 @@ export class UsMapNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     frame: "A pin per row, placed by its Latitude and Longitude columns (Lat, Lon and Lng also read). A row without both draws no pin.",
     lines: "A line through each row in row order: a name, a latitude and a longitude, read by position. A fourth column groups the rows, a line per group.",
-    regions: "A shaded outline around each group of places: a name, a latitude, a longitude and a group, read by position. Without a group, one outline around them all.",
-    rings: "A circle around each place: a name, a latitude, a longitude and a radius in miles, read by position.",
-    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column, annotate the label and hover the columns the hover card shows; also title, color, marker, markersize, size_min, size_max, alpha, cmap, cluster, geodesic, and order (c's categories in color order, so two maps color alike).",
+    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column, annotate the label and hover the columns the hover card shows; region a column that groups pins into shaded regions, ring a radius column (or one radius) in miles, to_lat and to_lon a second place each pin draws a line to; also title, color, marker, markersize, size_min, size_max, alpha, linewidth, cmap, cluster, geodesic, and order (c's categories in color order, so two maps color alike).",
   };
 
   label: string;
@@ -500,18 +498,6 @@ export class UsMapNode extends GraphNode {
       { name: "Lon", type: "number", cells: [-97.74, -92.29, -83.92] },
       { name: "Route", type: "string", cells: ["East", "East", "East"] },
     ] },
-    regions: { columns: [
-      { name: "Site", type: "string", cells: ["Austin", "Dallas", "Houston"] },
-      { name: "Lat", type: "number", cells: [30.27, 32.78, 29.76] },
-      { name: "Lon", type: "number", cells: [-97.74, -96.8, -95.37] },
-      { name: "Operator", type: "string", cells: ["Lone Star", "Lone Star", "Lone Star"] },
-    ] },
-    rings: { columns: [
-      { name: "Base", type: "string", cells: ["Austin", "Knoxville", "Denver"] },
-      { name: "Lat", type: "number", cells: [30.27, 35.96, 39.74] },
-      { name: "Lon", type: "number", cells: [-97.74, -83.92, -104.99] },
-      { name: "Miles", type: "number", cells: [300, 300, 250] },
-    ] },
   };
 
   constructor(init?: { label?: string; scope?: UsMapScope }) {
@@ -520,8 +506,6 @@ export class UsMapNode extends GraphNode {
     if (init?.scope === "all50") this.scope = "all50";
     this.addInput("frame", frameIn("Pins"));
     this.addInput("lines", frameIn("Lines"));
-    this.addInput("regions", frameIn("Regions"));
-    this.addInput("rings", frameIn("Rings"));
     this.addInput("options", strIn("Options"));
     this.addOutput("chart", chartOut("Chart"));
   }
@@ -992,7 +976,7 @@ export class QuiverNode extends GraphNode {
 
 // ─── Chart Builder ────────────────────────────────────────────────────────────
 
-const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic"] as const;
+const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic", "ring", "to_lat", "to_lon", "region"] as const;
 /** The fields that are discrete picks (a checkbox or a dropdown): plain card settings with no socket, since nobody
  *  drives a grid line or a colormap from a cable. The rest (text, column names, numbers) keep their sockets. */
 export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "cluster", "geodesic"]);
@@ -1006,6 +990,8 @@ export class ChartBuilderNode extends GraphNode {
     size_min: "A pin's diameter in pixels at the size column's smallest value.",
     size_max: "A pin's diameter in pixels at the size column's largest value.",
     hover: "Column names, separated by commas. Left empty, the card shows every column but the place.",
+    ring: "A column of radii in miles (a length unit converts), or one number for every pin.",
+    region: "A column whose values group the pins; each group is shaded.",
   };
   /** The picks, kept in `stringLiterals` with no socket. */
   static savedFields: ReadonlySet<string> = CB_PICK_FIELDS;
@@ -1064,6 +1050,10 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("hover",     strIn("Hover columns"));
     this.addInput("size_min",  numIn("Smallest pin"));
     this.addInput("size_max",  numIn("Largest pin"));
+    this.addInput("region",    strIn("Region column"));
+    this.addInput("ring",      strIn("Ring column"));
+    this.addInput("to_lat",    strIn("Line-to latitude column"));
+    this.addInput("to_lon",    strIn("Line-to longitude column"));
     this.addOutput("result", strOut("Options"));
   }
 

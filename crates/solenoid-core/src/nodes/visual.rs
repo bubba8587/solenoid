@@ -319,7 +319,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
         };
         match key.as_str() {
             "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
-            | "sync_id" | "order" | "symbol" => text(&mut o, &key),
+            | "sync_id" | "order" | "symbol" | "ring" | "to_lat" | "to_lon" | "region" => text(&mut o, &key),
             "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic" => {
                 flag(&mut o, &key)
             }
@@ -2691,6 +2691,15 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     let s_col = find("s", "size", &[])?;
     let t_col = find("annotate", "annotate", &[])?;
     let sym_col = find("symbol", "symbol", &[])?;
+    let region_col = find("region", "region", &[])?;
+    let to_lat_col = find("to_lat", "destination latitude", &[])?;
+    let to_lon_col = find("to_lon", "destination longitude", &[])?;
+    if to_lat_col.is_some() != to_lon_col.is_some() {
+        return Err(err(ErrorCode::Value, "to_lat and to_lon go together: name both to draw a line from each pin"));
+    }
+    // `ring=` is a radius in miles for every pin, or the column that holds each pin's.
+    let ring_all = opts.get("ring").and_then(Json::as_str).and_then(to_num).filter(|m| *m > 0.0);
+    let ring_col = if ring_all.is_some() { None } else { find("ring", "ring", &[])? };
     let mut hover_cols: Option<Vec<usize>> = None;
     if let Some(names) = opts.get("hover").and_then(Json::as_array) {
         let mut at = Vec::new();
@@ -2716,6 +2725,9 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     let mut skipped = 0usize;
     let mut names = Obj::new();
     let c_numeric = c_col.is_some_and(|i| cols[i].ty == FrameColType::Number);
+    // A region or a line group shares the pins' colors where the pins are colored by category, so a group and its pins match.
+    let shared = c_col.is_some() && !c_numeric;
+    let (mut groups, mut group_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
     if !cols.is_empty() {
         let (Some(lat_col), Some(lon_col)) = (lat_col, lon_col) else {
             return Err(err(
@@ -2731,6 +2743,13 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
         }
         let lats = col_numbers(cols.get(lat_col));
         let lons = col_numbers(cols.get(lon_col));
+        let per_mile = match ring_col {
+            Some(i) => miles_per(&cols[i], "The ring")?,
+            None => 1.0,
+        };
+        let rings = ring_col.map(|i| col_numbers(cols.get(i))).unwrap_or_default();
+        let to_lats = to_lat_col.map(|i| col_numbers(cols.get(i))).unwrap_or_default();
+        let to_lons = to_lon_col.map(|i| col_numbers(cols.get(i))).unwrap_or_default();
         // With no annotate column, the first text column that isn't the color names each pin.
         let t_col = t_col.or_else(|| {
             (0..cols.len())
@@ -2743,6 +2762,7 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
         let rows = cols.iter().map(|c| c.values.len()).max().unwrap_or(0);
         let (mut lat, mut lon, mut text, mut color, mut size, mut sym, mut hover) =
             (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut ring, mut to_lat, mut to_lon, mut region) = (vec![], vec![], vec![], vec![]);
         let (mut sym_cats, mut sym_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
         let (mut c_lo, mut c_hi, mut s_lo, mut s_hi) =
             (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
@@ -2785,6 +2805,23 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
                 let t = shown_text(&cols[mi], r, cols[mi].format.as_ref()).unwrap_or_default();
                 sym.push(jn(category(&mut sym_cats, &mut sym_at, t) as f64));
             }
+            if ring_all.is_some() || ring_col.is_some() {
+                let m = ring_all.or_else(|| rings.get(r).copied().flatten().map(|m| m * per_mile)).filter(|m| *m > 0.0);
+                ring.push(jopt(m));
+            }
+            if to_lat_col.is_some() {
+                // A destination out of range draws no line from its pin, like a blank one.
+                let ty = to_lats.get(r).copied().flatten().filter(|y| y.abs() <= 90.0);
+                let tx = to_lons.get(r).copied().flatten().filter(|x| x.abs() <= 180.0);
+                let both = ty.is_some() && tx.is_some();
+                to_lat.push(jopt(ty.filter(|_| both)));
+                to_lon.push(jopt(tx.filter(|_| both)));
+            }
+            if let Some(gi) = region_col {
+                let t = shown_text(&cols[gi], r, cols[gi].format.as_ref()).unwrap_or_default();
+                let at = if shared { category(&mut cats, &mut cat_at, t) } else { category(&mut groups, &mut group_at, t) };
+                region.push(jn(at as f64));
+            }
             if !hover_cols.is_empty() {
                 hover.push(Json::Array(
                     hover_cols
@@ -2820,29 +2857,36 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
             p.insert("symbolCats".into(), strs(&sym_cats));
             names.insert("symbol".into(), Json::String(cols[mi].name.clone()));
         }
+        if ring_all.is_some() || ring_col.is_some() {
+            p.insert("ring".into(), Json::Array(ring));
+        }
+        if to_lat_col.is_some() {
+            p.insert("toLat".into(), Json::Array(to_lat));
+            p.insert("toLon".into(), Json::Array(to_lon));
+        }
+        if let Some(gi) = region_col {
+            p.insert("region".into(), Json::Array(region));
+            names.insert("region".into(), Json::String(cols[gi].name.clone()));
+        }
         if !hover_cols.is_empty() {
             p.insert("hover".into(), Json::Array(hover));
             names.insert("hover".into(), strs(&hover_cols.iter().map(|h| cols[*h].name.clone()).collect::<Vec<_>>()));
         }
     }
-    // The layers' groups share the pins' colors where the pins are colored by category, so a group and its pins match.
-    let shared = c_col.is_some() && !c_numeric;
-    let (mut groups, mut group_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
-    let mut layers = Obj::new();
-    for (socket, what, extra) in [("lines", "Lines", false), ("regions", "Regions", false), ("rings", "Rings", true)] {
+    let lines = {
         let (cats, at) = if shared { (&mut cats, &mut cat_at) } else { (&mut groups, &mut group_at) };
-        if let Some((layer, off)) = map_layer(&first(c, socket), what, extra, cats, at)? {
-            skipped += off;
-            layers.insert(socket.into(), layer);
-        }
-    }
+        map_lines(&first(c, "lines"), cats, at)?
+    };
     let p = payload.as_object_mut().expect("an object");
     if shared {
         p.insert("cCats".into(), strs(&cats));
     } else if !groups.is_empty() {
         p.insert("groups".into(), strs(&groups));
     }
-    p.extend(layers);
+    if let Some((layer, off)) = lines {
+        skipped += off;
+        p.insert("lines".into(), layer);
+    }
     p.insert("skipped".into(), jn(skipped as f64));
     p.insert("names".into(), Json::Object(names));
     figure(c, "usmap", Json::Null, payload, opts, "US Map")
@@ -2856,60 +2900,38 @@ fn category(cats: &mut Vec<String>, at: &mut HashMap<String, usize>, t: String) 
     })
 }
 
-/// A layer of the map from a table of places, read by position like every table of places: `[name], [lat], [lon]`,
-/// then a group (Lines, Regions) or a radius in miles (Rings). Its rows without a place on the globe are counted, not
-/// drawn; an unwired or empty socket is no layer.
-fn map_layer(
-    v: &Cv,
-    what: &str,
-    rings: bool,
-    cats: &mut Vec<String>,
-    at: &mut HashMap<String, usize>,
-) -> Result<Option<(Json, usize)>, V> {
+/// How many miles one of the column's numbers is: 1 for plain numbers, its length unit's worth otherwise.
+fn miles_per(col: &Column, what: &str) -> Result<f64, V> {
+    if col.ty != FrameColType::Number {
+        return Err(err(ErrorCode::Type, format!("{what} column \"{}\" holds {}, not numbers", col.name, col.ty)));
+    }
+    let Some(u) = col.unit.as_ref() else { return Ok(1.0) };
+    let shown = u.get("display").and_then(Json::as_str).unwrap_or("");
+    let mile = crate::unit_catalog::parse_unit("mi").expect("miles");
+    match crate::unit_catalog::parse_unit(shown) {
+        Some(u) if crate::unit_dims::dim_equal(&u.dim, &mile.dim) => Ok(u.scale / mile.scale),
+        _ => Err(err(ErrorCode::Unit, format!("{what} column \"{}\" is in {shown}, not a length", col.name))),
+    }
+}
+
+/// The map's Lines, a table of places in row order read by position like every table of places: `[name], [lat], [lon]`,
+/// and a group fourth, a line per group. Its rows without a place on the globe are counted, not drawn; an unwired or
+/// empty socket draws none.
+fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) -> Result<Option<(Json, usize)>, V> {
     let cols = frame_columns(v);
     if cols.is_empty() {
         return Ok(None);
     }
-    let need = if rings { 4 } else { 3 };
-    if cols.len() < need {
+    if cols.len() < 3 {
         return Err(err(
             ErrorCode::Shape,
-            if rings {
-                format!("{what} need a name, a latitude, a longitude and a radius in miles per row, in that order")
-            } else {
-                format!("{what} need a name, a latitude and a longitude per row, in that order (a group fourth)")
-            },
-        ));
-    }
-    // A radius column with a length unit is read in miles.
-    let per_mile = match (rings, cols.get(3).and_then(|c| c.unit.as_ref())) {
-        (true, Some(u)) => {
-            let shown = u.get("display").and_then(Json::as_str).unwrap_or("");
-            let unit = crate::unit_catalog::parse_unit(shown);
-            let mile = crate::unit_catalog::parse_unit("mi").expect("miles");
-            match unit {
-                Some(u) if crate::unit_dims::dim_equal(&u.dim, &mile.dim) => u.scale / mile.scale,
-                _ => {
-                    return Err(err(
-                        ErrorCode::Unit,
-                        format!("{what}' radius column \"{}\" is in {shown}, not a length", cols[3].name),
-                    ))
-                }
-            }
-        }
-        _ => 1.0,
-    };
-    if rings && cols[3].ty != FrameColType::Number {
-        return Err(err(
-            ErrorCode::Type,
-            format!("{what}' radius column \"{}\" holds {}, not numbers", cols[3].name, cols[3].ty),
+            "Lines need a name, a latitude and a longitude per row, in that order (a group fourth)",
         ));
     }
     let lats = col_numbers(cols.get(1));
     let lons = col_numbers(cols.get(2));
-    let radii = if rings { col_numbers(cols.get(3)) } else { Vec::new() };
     let rows = cols.iter().map(|c| c.values.len()).max().unwrap_or(0);
-    let (mut lat, mut lon, mut name, mut extra) = (vec![], vec![], vec![], vec![]);
+    let (mut lat, mut lon, mut name, mut group) = (vec![], vec![], vec![], vec![]);
     let mut off = 0usize;
     for r in 0..rows {
         let (Some(y), Some(x)) = (lats.get(r).copied().flatten(), lons.get(r).copied().flatten()) else {
@@ -2920,36 +2942,26 @@ fn map_layer(
             off += 1;
             continue;
         }
-        if rings {
-            match radii.get(r).copied().flatten().filter(|m| *m > 0.0) {
-                Some(m) => extra.push(jn(m * per_mile)),
-                None => {
-                    off += 1;
-                    continue;
-                }
-            }
-        } else if let Some(g) = cols.get(3) {
+        if let Some(g) = cols.get(3) {
             let t = shown_text(g, r, g.format.as_ref()).unwrap_or_default();
-            extra.push(jn(category(cats, at, t) as f64));
+            group.push(jn(category(cats, at, t) as f64));
         }
         lat.push(jn(y));
         lon.push(jn(x));
         name.push(Json::String(shown_text(&cols[0], r, cols[0].format.as_ref()).unwrap_or_default()));
     }
     let mut layer = json!({ "lat": lat, "lon": lon, "name": name });
-    let o = layer.as_object_mut().expect("an object");
-    if rings {
-        o.insert("miles".into(), Json::Array(extra));
-    } else if cols.len() > 3 {
-        o.insert("group".into(), Json::Array(extra));
-        o.insert("groupName".into(), Json::String(cols[3].name.clone()));
+    if let Some(g) = cols.get(3) {
+        let o = layer.as_object_mut().expect("an object");
+        o.insert("group".into(), Json::Array(group));
+        o.insert("groupName".into(), Json::String(g.name.clone()));
     }
     Ok(Some((layer, off)))
 }
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 63] = [
+const CB_STR_KEYS: [&str; 67] = [
     "title",
     "xlabel",
     "ylabel",
@@ -3013,6 +3025,10 @@ const CB_STR_KEYS: [&str; 63] = [
     "hover",
     "cluster",
     "geodesic",
+    "ring",
+    "to_lat",
+    "to_lon",
+    "region",
 ];
 const CB_NUM_KEYS: [&str; 17] = [
     "linewidth",

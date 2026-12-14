@@ -84,33 +84,51 @@ const STOPS = frame([
 ]);
 
 describe("US Map layers", () => {
-  it("reads Lines and Regions by position, whatever the headers, and counts a row with no place", () => {
-    const p = payload(layer(new UsMapNode(), { lines: STOPS, regions: STOPS }));
+  it("reads Lines by position, whatever the headers, a line per group, and counts a row with no place", () => {
+    const p = payload(layer(new UsMapNode(), { lines: STOPS }));
     expect(p.lines).toMatchObject({ lat: [30.27, 32.78, 39.74], lon: [-97.74, -96.8, -104.99], name: ["Austin", "Dallas", "Denver"], group: [0, 0, 1], groupName: "Team" });
     expect(p.groups).toEqual(["B", "C"]);
-    expect(p.regions?.group).toEqual([0, 0, 1]);
-    expect(p.skipped).toBe(2);
+    expect(p.skipped).toBe(1);
+    const short = layer(new UsMapNode(), { lines: frame([{ name: "Y", type: "number", values: [1] }]) });
+    expect(isSolError(short) && short.code).toBe("#SHAPE!");
   });
 
-  it("gives a group the pins' color where the pins are colored by the same names", () => {
-    const p = payload(layer(new UsMapNode(), { frame: PLACES, lines: STOPS }, "c=Team"));
-    expect(p.cCats).toEqual(["A", "B", "C"]);
-    expect(p.lines?.group).toEqual([1, 1, 2]);
-    expect(p.groups).toBeUndefined();
+  it("groups the pins into regions by a column, sharing the pins' colors where they're colored by the same names", () => {
+    const own = payload(map(new UsMapNode(), PLACES, "region=Team"));
+    expect(own.region).toEqual([0, 1, 0]);
+    expect(own.groups).toEqual(["A", "B"]);
+    expect(own.names.region).toBe("Team");
+    const shared = payload(layer(new UsMapNode(), { frame: PLACES, lines: STOPS }, "c=Team; region=Team"));
+    expect(shared.cCats).toEqual(["A", "B", "C"]);
+    expect(shared.region).toEqual([0, 1, 0]);
+    expect(shared.lines?.group).toEqual([1, 1, 2]);
+    expect(shared.groups).toBeUndefined();
   });
 
-  it("reads Rings' fourth column as miles, a length unit converted, and refuses a short table", () => {
-    const rings = frame([
-      { name: "Base", type: "string", values: ["Austin"] },
-      { name: "Y", type: "number", values: [30.27] },
-      { name: "X", type: "number", values: [-97.74] },
+  it("rings each pin by one radius or a column's, a length unit read in miles", () => {
+    expect(payload(map(new UsMapNode(), PLACES, "ring=300")).ring).toEqual([300, 300, 300]);
+    expect(payload(map(new UsMapNode(), PLACES, "ring=Calls")).ring).toEqual([4, 10, 1]);
+    const km = frame([
+      { name: "Lat", type: "number", values: [30.27] },
+      { name: "Lon", type: "number", values: [-97.74] },
       { name: "R", type: "number", values: [100], unit: { dim: { length: 1 }, display: "km" } } as never,
     ]);
-    const miles = payload(layer(new UsMapNode(), { rings })).rings?.miles[0] ?? 0;
-    expect(miles).toBeCloseTo(62.137, 2);
-    for (const [k, f] of [["rings", STOPS], ["lines", frame([{ name: "Y", type: "number", values: [1] }])]] as const) {
-      const out = layer(new UsMapNode(), { [k]: f });
-      expect(isSolError(out) && out.code).toBe(k === "rings" ? "#TYPE!" : "#SHAPE!");
-    }
+    expect(payload(map(new UsMapNode(), km, "ring=R")).ring?.[0]).toBeCloseTo(62.137, 2);
+    const text = map(new UsMapNode(), PLACES, "ring=Team");
+    expect(isSolError(text) && text.code).toBe("#TYPE!");
+  });
+
+  it("draws a line from each pin to its row's second place, and wants both of its columns", () => {
+    const f = frame([
+      { name: "Lat", type: "number", values: [30.27, 34.75] },
+      { name: "Lon", type: "number", values: [-97.74, -92.29] },
+      { name: "Base Lat", type: "number", values: [30.51, null] },
+      { name: "Base Lon", type: "number", values: [-97.68, -90] },
+    ]);
+    const p = payload(map(new UsMapNode(), f, "to_lat=Base Lat; to_lon=Base Lon"));
+    expect(p.toLat).toEqual([30.51, null]);
+    expect(p.toLon).toEqual([-97.68, null]);
+    const half = map(new UsMapNode(), f, "to_lat=Base Lat");
+    expect(isSolError(half) && half.code).toBe("#VALUE!");
   });
 });

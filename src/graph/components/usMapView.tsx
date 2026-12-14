@@ -133,7 +133,8 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     if (filter.kind === "state") return (lon: number, lat: number) => inState(filter.id, lon, lat);
     return (_lon: number, _lat: number, cat?: number | null) => cat === filter.index;
   }, [filter]);
-  const pinCat = (i: number): number | null => (payload.cCats ? (payload.c?.[i] ?? null) : null);
+  // A pin's category for narrowing: its color category, else its region's group (the legend lists those then).
+  const pinCat = (i: number): number | null => (payload.cCats ? (payload.c?.[i] ?? null) : (payload.region?.[i] ?? null));
   const shownPins = useMemo(
     () => (filter ? pins.filter((p) => keep(payload.lon[p.i], payload.lat[p.i], pinCat(p.i))) : pins),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +157,18 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     return [...byGroup.entries()].map(([group, places]) => ({ group, places }));
   };
   const lines = useMemo(() => layerPlaces(payload.lines), [payload, keep]); // eslint-disable-line react-hooks/exhaustive-deps
-  const regions = useMemo(() => layerPlaces(payload.regions), [payload, keep]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The pins' own layers follow the pins shown: each region's group, each pin's ring, each pin's line to its second place.
+  const regions = useMemo(() => {
+    if (!payload.region) return [];
+    const byGroup = new Map<number, { at: [number, number] }[]>();
+    for (const p of shownPins) {
+      const g = payload.region[p.i];
+      const list = byGroup.get(g) ?? [];
+      list.push({ at: [p.x, p.y] });
+      byGroup.set(g, list);
+    }
+    return [...byGroup.entries()].map(([group, places]) => ({ group, places }));
+  }, [payload, shownPins]);
   // Each region's tight shape, in map units so it holds still as the view zooms; the floor is about 12 px of the whole map.
   const homeUnit = Math.max(home.w / width, home.h / mapH);
   const regionPaths = useMemo(() => regions.map(({ group, places }) => {
@@ -167,18 +179,29 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     return { group, places, d };
   }), [regions, homeUnit]);
   const rings = useMemo(() => {
-    const r = payload.rings;
-    if (!r) return [];
-    const out: { k: number; d: string; center: [number, number] }[] = [];
-    for (let k = 0; k < r.lat.length; k++) {
-      if (!keep(r.lon[k], r.lat[k], null)) continue;
-      const center = placeOn(r.lon[k], r.lat[k], payload.scope);
-      if (!center) continue;
-      const ring = groundCircle(r.lon[k], r.lat[k], r.miles[k]).map(([lo, la]) => placeOn(lo, la, payload.scope)).filter((p): p is [number, number] => !!p);
-      if (ring.length > 2) out.push({ k, d: `${points(ring)}Z`, center });
+    const miles = payload.ring;
+    if (!miles) return [];
+    const out: { i: number; d: string }[] = [];
+    for (const p of shownPins) {
+      const m = miles[p.i];
+      if (m == null) continue;
+      const ring = groundCircle(payload.lon[p.i], payload.lat[p.i], m).map(([lo, la]) => placeOn(lo, la, payload.scope)).filter((q): q is [number, number] => !!q);
+      if (ring.length > 2) out.push({ i: p.i, d: `${points(ring)}Z` });
     }
     return out;
-  }, [payload, keep]);
+  }, [payload, shownPins]);
+  const spokes = useMemo(() => {
+    const { toLat, toLon } = payload;
+    if (!toLat || !toLon) return [];
+    const out: { i: number; places: { at: [number, number]; lonlat: [number, number] }[] }[] = [];
+    for (const p of shownPins) {
+      const la = toLat[p.i], lo = toLon[p.i];
+      if (la == null || lo == null) continue;
+      const at = placeOn(lo, la, payload.scope);
+      if (at) out.push({ i: p.i, places: [{ at: [p.x, p.y], lonlat: [payload.lon[p.i], payload.lat[p.i]] }, { at, lonlat: [lo, la] }] });
+    }
+    return out;
+  }, [payload, shownPins]);
 
   // A line's path, along the great circle with `geodesic` on; a stretch that leaves the map, or jumps between the insets, is left out.
   const linePath = (places: { at: [number, number]; lonlat: [number, number] }[]): string => {
@@ -203,8 +226,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const everything = (): [number, number][] => [
     ...shownPins.map((p): [number, number] => [p.x, p.y]),
     ...lines.flatMap((g) => g.places.map((p) => p.at)),
-    ...regions.flatMap((g) => g.places.map((p) => p.at)),
-    ...rings.map((r) => r.center),
+    ...spokes.map((s) => s.places[1].at),
   ];
   const fit = () => setView(fitBox(everything(), home));
   // A filter frames what it keeps, a state's whole outline with it.
@@ -269,10 +291,10 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
       )}
     </>
   );
-  const groupCard = (kind: string, l: UsMapLayer | undefined, group: number, count: number) => (
+  const groupCard = (kind: string, groupName: string | undefined, group: number, count: number) => (
     <>
       <div style={{ color: "var(--text)", fontWeight: 500, marginBottom: 2 }}>{group >= 0 ? (cats?.[group] || "(blank)") : kind}</div>
-      <Row name={l?.groupName ?? kind} value={`${count} place${count === 1 ? "" : "s"}`} swatch={colorOf(group)} />
+      <Row name={groupName ?? kind} value={`${count} place${count === 1 ? "" : "s"}`} swatch={colorOf(group)} />
     </>
   );
 
@@ -352,28 +374,31 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           ))}
         </g>
         {regionPaths.map(({ group, places, d }) => {
-          const card = groupCard("Region", payload.regions, group, places.length);
+          const card = groupCard("Region", payload.names.region, group, places.length);
           return (
             <g key={group} opacity={0.22} onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)}>
               <path d={d} fill={colorOf(group)} stroke={colorOf(group)} strokeWidth={2 * REGION_PAD * unit} strokeLinejoin="round" strokeLinecap="round" />
             </g>
           );
         })}
-        {rings.map(({ k, d }) => {
-          const r = payload.rings!;
+        {rings.map(({ i, d }) => {
           const card = (
             <>
-              <div style={{ color: "var(--text)", fontWeight: 500, marginBottom: 2 }}>{r.name[k] || "Ring"}</div>
-              <Row name="Radius" value={`${formatScalar(r.miles[k])} mi`} />
+              <div style={{ color: "var(--text)", fontWeight: 500, marginBottom: 2 }}>{payload.text?.[i] || "Ring"}</div>
+              <Row name="Radius" value={`${formatScalar(payload.ring![i] as number)} mi`} swatch={fill(i)} />
             </>
           );
           return (
-            <path key={k} d={d} fill={viz} fillOpacity={0.06} stroke={viz} strokeOpacity={0.8} strokeWidth={1.2 * unit} strokeDasharray={`${4 * unit} ${3 * unit}`}
+            <path key={i} d={d} fill={fill(i)} fillOpacity={0.06} stroke={fill(i)} strokeOpacity={0.8} strokeWidth={1.2 * unit} strokeDasharray={`${4 * unit} ${3 * unit}`}
               onPointerEnter={(e) => show(e, card)} onPointerMove={(e) => show(e, card)} onPointerLeave={() => setHover(null)} />
           );
         })}
+        {spokes.map(({ i, places }) => (
+          <path key={`s${i}`} d={linePath(places)} fill="none" stroke={fill(i)} strokeOpacity={0.55} strokeWidth={(options.linewidth ?? 1) * unit} strokeLinecap="round"
+            onPointerEnter={(e) => show(e, pinCard(i))} onPointerMove={(e) => show(e, pinCard(i))} onPointerLeave={() => setHover(null)} />
+        ))}
         {lines.map(({ group, places }) => {
-          const card = groupCard("Line", payload.lines, group, places.length);
+          const card = groupCard("Line", payload.lines?.groupName, group, places.length);
           return (
             <path key={group} d={linePath(places)} fill="none" stroke={colorOf(group)} strokeOpacity={0.85}
               strokeWidth={(options.linewidth ?? 1.6) * unit} strokeLinejoin="round" strokeLinecap="round"
@@ -402,7 +427,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
             {filter.name || "(blank)"} ✕
           </button>
         )}
-        {(pins.length > 0 || lines.length > 0 || regions.length > 0 || rings.length > 0) && (
+        {(pins.length > 0 || lines.length > 0) && (
           <button type="button" className="nodrag" title="Fit to what the map shows" aria-label="Fit" style={{ ...chip, padding: 3, display: "inline-flex" }}
             onClick={(e) => { e.stopPropagation(); fit(); }}>
             <FitIcon size={12 * fscale} />

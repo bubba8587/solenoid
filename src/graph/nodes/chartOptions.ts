@@ -71,6 +71,11 @@ export interface ChartOptions {
    *  two switches: crowded pins drawn as counts, and lines along the great circle. */
   symbol?: string;
   hover?: string[];
+  /** The US Map's per-pin layers: a column grouping pins into regions, a ring radius (column or miles), a second place to line to. */
+  region?: string;
+  ring?: string;
+  to_lat?: string;
+  to_lon?: string;
   size_min?: number;
   size_max?: number;
   cluster?: boolean;
@@ -113,7 +118,7 @@ export type ChartBuilderKey =
   | "x" | "y" | "s" | "c" | "annotate" | "by" | "linestyle" | "aspect" | "xmin" | "xmax"
   | "ymin" | "ymax" | "linewidth" | "markersize" | "alpha" | "fontsize"
   | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period"
-  | "lat" | "lon" | "symbol" | "hover" | "size_min" | "size_max" | "cluster" | "geodesic";
+  | "lat" | "lon" | "symbol" | "hover" | "size_min" | "size_max" | "cluster" | "geodesic" | "ring" | "to_lat" | "to_lon" | "region";
 
 export type ChartTargetId =
   | "column" | "bar" | "line" | "area" | "scatter" | "xyline"
@@ -152,7 +157,7 @@ const CONTOUR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "
 const FIELD_KEYS: readonly ChartBuilderKey[] = ["title", "cmap", "fontsize"];
 const USMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "fontsize", "lat", "lon", "c", "s", "symbol", "annotate", "hover", "color", "marker", "markersize", "size_min", "size_max", "alpha",
-    "linewidth", "cluster", "geodesic", "cmap"];
+    "linewidth", "cluster", "region", "ring", "to_lat", "to_lon", "geodesic", "cmap"];
 const HEATMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "annot", "fmt", "cbar", "aspect", "origin", "fontsize"];
 

@@ -19,7 +19,7 @@ const SAMPLE: Record<ChartBuilderKey, string> = {
   x: "t", y: "a,b", s: "n", c: "k", annotate: "name", by: "group", linestyle: "--", aspect: "equal", yscale: "log", maxgap: "0.5", xmin: "0", xmax: "5",
   cmap: "viridis", vmin: "0", vmax: "1", center: "0", annot: "on", fmt: ".2f", cbar: "off", origin: "lower", period: "week",
   curve: "monotone", connect_nulls: "on", bar_radius: "4", inner_radius: "50", start_angle: "180", end_angle: "0", pad_angle: "2", reversed: "on", tick_angle: "-30", xscale: "log", legend_pos: "top", sync_id: "sales",
-  lat: "la", lon: "lo", symbol: "kind", hover: "a,b", size_min: "4", size_max: "20", cluster: "on", geodesic: "on",
+  lat: "la", lon: "lo", symbol: "kind", hover: "a,b", size_min: "4", size_max: "20", cluster: "on", geodesic: "on", ring: "300", to_lat: "la2", to_lon: "lo2", region: "k",
 };
 const RECORD_ONLY = new Set<ChartBuilderKey>(["cardsize", "cardstyle", "clamp", "lanes"]);
 
