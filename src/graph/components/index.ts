@@ -133,7 +133,7 @@ export { TornadoComponent } from "./TornadoNode";
 
 export { BuildCubeComponent, NestJoinComponent, CubeColumnsComponent, CubeRollupComponent } from "./CubeNodes";
 
-export { WebSourceComponent, LocalFileComponent, ImportHtmlComponent, ImportXmlComponent, DataFeedComponent, GeocodeComponent, WeatherComponent, HolidaysComponent, FxComponent, VaultFolderComponent, TaskNotesComponent } from "./ConnectionNodes";
+export { WebSourceComponent, LocalFileComponent, ImportHtmlComponent, ImportXmlComponent, DataFeedComponent, GeocodeComponent, WeatherComponent, RoadRoutesComponent, HolidaysComponent, FxComponent, VaultFolderComponent, TaskNotesComponent } from "./ConnectionNodes";
 export { QrCodeComponent } from "./QrNode";
 
 export { WriteFileComponent, WriteObsidianComponent, WriteTasksComponent } from "./WriteNodes";

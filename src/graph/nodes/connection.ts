@@ -1,7 +1,7 @@
 // [[B11]], [[engineering#Untrusted content]], [[vault-read#Which notes are read]]
 import { dayOf } from "../dateValue";
 import { GraphInput, GraphNode, GraphOutput, GraphSocket } from "../graphModel";
-import { frameOut, strListOut, strIn, numIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
+import { frameIn, frameOut, strListOut, strIn, numIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
 import { serialToJsDate } from "./dateSerial";
 import { geocodeUrl, parseGeocode, pickGeocodeMatch, type GeocodeMatch } from "../geocodeProvider";
 import { weatherUrl, parseWeather, forecastChart, placeToday, type TempUnit, type WeatherResult } from "../weatherProvider";
@@ -22,6 +22,10 @@ import { connectionStore, requestNetwork, fetchInBackground } from "../connectio
 import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault } from "../fileBridge";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
+import { roadPlaces, routeBlocks, routeUrl, readRouteReply, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
+import type { FrameHint } from "../frameHint";
+import type { FrameShapeContext } from "./frameShapeHook";
+import type { ColumnPickerSpec } from "./columnPickerHook";
 import { frameFromCells, frameFromRecords, frameFromRows, frameFromColumnar, frameRowCount, cubeRowCount, cubeFromColumns, retypeColumns, type FrameValue, type CubeValue, type FrameColType } from "../frame";
 import { readParquetFrame, csvToFrame, xlsxToFrame, xlsxTables, isFrameRef, readFrame } from "../frameBackend";
 import type { XlsxTableInfo } from "../engineWasm";
@@ -694,6 +698,126 @@ export class WeatherNode extends GraphNode {
       if (this._lastKey !== key) return;
       this.cached = null;
       connectionStore.setState(this.id, { status: "error", message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+}
+
+// ─── ROAD ROUTES (OSRM over OpenStreetMap: road distance and drive time, every From to every To) ─────────────────
+export class RoadRoutesNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    from: "One row per starting place, with latitude and longitude columns.",
+    to: "One row per destination, with latitude and longitude columns.",
+    routes: "Every From row with every To row, From's columns first, then Road Distance (mi) and Drive Time (min), one way. A pair no road joins is #N/A. Rows are never saved into the project file.",
+  };
+  static frameHints: Record<string, FrameHint> = {
+    from: { columns: [
+      { name: "Depot", type: "string", cells: ["Austin", "Houston"] },
+      { name: "Lat", type: "number", cells: [30.27, 29.76] },
+      { name: "Lon", type: "number", cells: [-97.74, -95.37] },
+    ] },
+  };
+  label: string;
+  stringLiterals: Record<string, string> = { fromLat: "", fromLon: "", toLat: "", toLon: "" };
+  refreshMinutes: number;
+  width = 250; height = 260;
+  cachedResult: FrameValue | SolError | null = null;
+  private _lastKey: string | undefined;
+  private _matrix: { key: string; m: RouteMatrix } | null = null;
+  private _failed: { key: string; error: SolError } | null = null;
+
+  constructor(init?: { label?: string; refreshMinutes?: number }) {
+    super("Road Routes");
+    this.label = init?.label ?? "Road Routes";
+    this.refreshMinutes = init?.refreshMinutes ?? 0;
+    this.addInput("from", frameIn("From"));
+    this.addInput("fromLat", strIn("Latitude"));
+    this.addInput("fromLon", strIn("Longitude"));
+    this.addInput("to", frameIn("To"));
+    this.addInput("toLat", strIn("Latitude"));
+    this.addInput("toLon", strIn("Longitude"));
+    this.addOutput("routes", frameOut("Routes"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [
+      { key: "fromLat", frameInput: "from" }, { key: "fromLon", frameInput: "from" },
+      { key: "toLat", frameInput: "to" }, { key: "toLon", frameInput: "to" },
+    ];
+  }
+
+  frameShape(_outKey: string, ctx: FrameShapeContext): Shape | null {
+    const f = ctx.inputShape("from"), t = ctx.inputShape("to");
+    if (!f || !t) return null;
+    return { ...f, columns: [...f.columns, ...t.columns, { name: "Road Distance", type: "number" }, { name: "Drive Time", type: "number" }] };
+  }
+
+  async data(inputs: Record<string, unknown[] | undefined>): Promise<{ routes: FrameValue | SolError | null }> {
+    connectionStore.autoRefresh(this.id, this.refreshMinutes);
+    const answer = (routes: FrameValue | SolError | null) => { this.cachedResult = routes; return { routes }; };
+    const from = await readFrame(inputs.from?.[0]);
+    const to = await readFrame(inputs.to?.[0]);
+    if (isSolError(from)) return answer(from);
+    if (isSolError(to)) return answer(to);
+    if (!from || !to) {
+      this._lastKey = undefined;
+      connectionStore.setState(this.id, { status: "idle" });
+      return answer(null);
+    }
+    const col = (k: string) => readTextInput(inputs[k], this.stringLiterals[k] ?? "", k);
+    let places: [Place[], Place[]] | null;
+    try {
+      places = roadPlaces(from, to, [col("fromLat"), col("fromLon"), col("toLat"), col("toLon")]);
+    } catch (e) {
+      return answer(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
+    }
+    if (!places) return answer(null);
+    const [fp, tp] = places;
+    if (fp.length === 0 || tp.length === 0) return answer(null);
+    const blocks = routeBlocks(fp.length, tp.length);
+    if (blocks.length > MAX_REQUESTS) {
+      return answer(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
+    }
+    const key = connectionStore.key(this.id, JSON.stringify(places));
+    if (key !== this._lastKey && requestNetwork(this.id)) {
+      // Commit the key only once the fetch launches, so a gated pass asks again.
+      this._lastKey = key;
+      fetchInBackground(this.id, this.fetchRoutes(key, fp, tp, blocks));
+    }
+    if (this._failed?.key === key) return answer(this._failed.error);
+    // Until this key's routes land, the last table stands: it is whole, if old.
+    if (this._matrix?.key !== key) return { routes: this.cachedResult };
+    return answer(routesFrame(from, to, this._matrix.m));
+  }
+
+  private async fetchRoutes(key: string, from: Place[], to: Place[], blocks: ReturnType<typeof routeBlocks>): Promise<void> {
+    const n = to.length;
+    const m: RouteMatrix = { miles: Array(from.length * n).fill(null), minutes: Array(from.length * n).fill(null), fromSnap: Array(from.length).fill(0), toSnap: Array(n).fill(0) };
+    try {
+      for (let b = 0; b < blocks.length; b++) {
+        if (this._lastKey !== key) return;
+        connectionStore.setState(this.id, { status: "loading", message: blocks.length > 1 ? `Routing ${b + 1} of ${blocks.length}…` : undefined });
+        if (b > 0) await new Promise((r) => setTimeout(r, REQUEST_GAP_MS));
+        const { from: [f0, f1], to: [t0, t1] } = blocks[b];
+        const { text } = await fetchText(routeUrl(from.slice(f0, f1), to.slice(t0, t1)));
+        const r = readRouteReply(text);
+        for (let i = f0; i < f1; i++) {
+          m.fromSnap[i] = r.fromSnap[i - f0] ?? 0;
+          for (let j = t0; j < t1; j++) {
+            m.miles[i * n + j] = r.miles[i - f0]?.[j - t0] ?? null;
+            m.minutes[i * n + j] = r.minutes[i - f0]?.[j - t0] ?? null;
+          }
+        }
+        for (let j = t0; j < t1; j++) m.toSnap[j] = r.toSnap[j - t0] ?? 0;
+      }
+      if (this._lastKey !== key) return;
+      this._matrix = { key, m };
+      this._failed = null;
+      connectionStore.setState(this.id, { status: "ok", rows: from.length * n, cols: 2, fetchedAt: Date.now() });
+    } catch (e) {
+      if (this._lastKey !== key) return;
+      const message = isSolError(e) ? e.message : e instanceof Error ? e.message : String(e);
+      this._failed = { key, error: isSolError(e) ? e : solError("#ERROR!", message) };
+      connectionStore.setState(this.id, { status: "error", message });
     }
   }
 }

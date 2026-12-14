@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use serde_json::Value as Json;
 
+use crate::error_value::{sol_error, ErrorCode, SolError};
 use crate::excel_criteria::{parse_date, DateReading};
 use crate::excel_functions::V;
 use crate::frame::{ColumnUnit, FrameCell, FrameColType, FrameColumn, FrameValue};
@@ -193,4 +194,120 @@ pub fn geocode(text: &str) -> Vec<(String, f64, f64, String)> {
             Some((label, lat, lon, text_of(&o["timezone"])))
         })
         .collect()
+}
+
+/// A place farther than this from its nearest road isn't routed: the server would route from that road instead.
+pub const ROAD_SNAP_MILES: f64 = 5.0;
+const METERS_PER_MILE: f64 = 1609.344;
+
+/// A row's name in a message: its first text cell, else its row number.
+fn row_name(f: &FrameValue, r: usize) -> String {
+    f.columns
+        .iter()
+        .find(|c| c.ty == FrameColType::String)
+        .and_then(|c| match c.cell_at(r) {
+            FrameCell::Str(s) if !trim_space(s).is_empty() => Some(s.to_string()),
+            _ => None,
+        })
+        .unwrap_or_else(|| format!("row {}", r + 1))
+}
+
+/// Each row's latitude and longitude, read from the columns the card names (Road Routes' From or To).
+pub fn road_places(f: &FrameValue, lat: &str, lon: &str, side: &str) -> Result<Vec<(f64, f64)>, SolError> {
+    let pick = |name: &str, what: &str| {
+        let name = trim_space(name);
+        if name.is_empty() {
+            return Err(sol_error(ErrorCode::Value, format!("Choose {side}'s {what} column")));
+        }
+        crate::frame::get_column(f, name)
+            .ok_or_else(|| sol_error(ErrorCode::Ref, format!("{side} has no column \"{name}\"")))
+    };
+    let (la, lo) = (pick(lat, "latitude")?, pick(lon, "longitude")?);
+    (0..crate::frame::frame_row_count(f))
+        .map(|r| {
+            let read = |c: &FrameColumn, limit: f64| match c.cell_at(r) {
+                FrameCell::Num(n) if n.is_finite() && n.abs() <= limit => Ok(*n),
+                FrameCell::Err(e) => Err((**e).clone()),
+                _ => Err(sol_error(
+                    ErrorCode::Value,
+                    format!("{side}: {} for {} isn't a number from -{limit} to {limit}", c.name, row_name(f, r)),
+                )),
+            };
+            Ok((read(la, 90.0)?, read(lo, 180.0)?))
+        })
+        .collect()
+}
+
+/// One reply of OSRM's table service: miles and minutes from each source to each destination (None where no road joins
+/// them), and how far each source and destination lies from the road the route starts or ends on, in miles.
+#[allow(clippy::type_complexity)]
+pub fn osrm_table(text: &str) -> Result<(Vec<Vec<Option<f64>>>, Vec<Vec<Option<f64>>>, Vec<f64>, Vec<f64>), SolError> {
+    let root = body(text);
+    if root["code"].as_str() != Some("Ok") {
+        let why = root["message"].as_str().or(root["code"].as_str()).unwrap_or("the route server didn't answer");
+        return Err(sol_error(ErrorCode::Error, format!("The route server: {why}")));
+    }
+    let grid = |key: &str, per: f64| -> Vec<Vec<Option<f64>>> {
+        root[key].as_array().map_or_else(Vec::new, |rows| {
+            rows.iter()
+                .map(|r| {
+                    r.as_array().map_or_else(Vec::new, |r| r.iter().map(|x| x.as_f64().map(|x| x / per)).collect())
+                })
+                .collect()
+        })
+    };
+    let snaps = |key: &str| -> Vec<f64> {
+        root[key].as_array().map_or_else(Vec::new, |a| {
+            a.iter().map(|w| w["distance"].as_f64().unwrap_or(0.0) / METERS_PER_MILE).collect()
+        })
+    };
+    Ok((grid("distances", METERS_PER_MILE), grid("durations", 60.0), snaps("sources"), snaps("destinations")))
+}
+
+/// Every From row with every To row, From's first, each with its road distance (mi) and drive time (min), one way.
+/// `miles` and `minutes` run From by From; a pair no road joins, or a place too far from any road, is an error cell
+/// saying so.
+pub fn road_routes(
+    from: &FrameValue,
+    to: &FrameValue,
+    miles: &[Option<f64>],
+    minutes: &[Option<f64>],
+    from_snap: &[f64],
+    to_snap: &[f64],
+) -> FrameValue {
+    let joined = crate::frame_verbs::cross_join_frames(from, to);
+    let (m, n) = (crate::frame::frame_row_count(from), crate::frame::frame_row_count(to));
+    let cell = |vals: &[Option<f64>], k: usize| -> FrameCell {
+        let (i, j) = (k / n.max(1), k % n.max(1));
+        let far = |snap: &[f64], f: &FrameValue, r: usize| {
+            snap.get(r).copied().filter(|d| *d > ROAD_SNAP_MILES).map(|d| {
+                format!(
+                    "{} is {} miles from the nearest road",
+                    row_name(f, r),
+                    number_to_string(round_half_up(d * 10.0) / 10.0)
+                )
+            })
+        };
+        if let Some(why) = far(from_snap, from, i).or_else(|| far(to_snap, to, j)) {
+            return FrameCell::Err(Rc::new(sol_error(ErrorCode::NotAvailable, why)));
+        }
+        match vals.get(k).copied().flatten() {
+            Some(v) => FrameCell::Num(round_half_up(v * 10.0) / 10.0),
+            None => FrameCell::Err(Rc::new(sol_error(
+                ErrorCode::NotAvailable,
+                format!("No road joins {} and {}", row_name(from, i), row_name(to, j)),
+            ))),
+        }
+    };
+    let with_unit = |name: &str, id: &str, vals: &[Option<f64>]| FrameColumn {
+        unit: fc_unit_to_unit(id).map(|u| Rc::new(ColumnUnit { dim: u.dim, display: Some(id.into()) })),
+        ..column(name, FrameColType::Number, (0..m * n).map(|k| cell(vals, k)).collect())
+    };
+    let mut columns = joined.columns;
+    let names: Vec<String> =
+        columns.iter().map(|c| c.name.clone()).chain(["Road Distance".into(), "Drive Time".into()]).collect();
+    let names = crate::frame::make_headers(&names, names.len());
+    columns.push(FrameColumn { name: names[names.len() - 2].clone(), ..with_unit("", "mi", miles) });
+    columns.push(FrameColumn { name: names[names.len() - 1].clone(), ..with_unit("", "min", minutes) });
+    FrameValue { columns }
 }

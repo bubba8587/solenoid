@@ -96,6 +96,37 @@ pub fn call(name: &str, frames: &[&FrameValue], args: &[V]) -> FrameOut {
                 })
                 .collect(),
         )))),
+        // Road Routes: each side's places, one route-server reply read, and the routes table from the replies merged.
+        ("roadPlaces", Some(from)) => {
+            let to = second.ok_or_else(bad)?;
+            let side = |f: &FrameValue, lat: usize, lon: usize, name: &str| -> Res<V> {
+                let places = crate::providers::road_places(f, &str_arg(args, lat)?, &str_arg(args, lon)?, name)
+                    .map_err(FrameOut::Error)?;
+                Ok(V::List(Rc::new(places.into_iter().flat_map(|(a, b)| [V::Num(a), V::Num(b)]).collect())))
+            };
+            Ok(FrameOut::Value(V::List(Rc::new(vec![side(from, 0, 1, "From")?, side(to, 2, 3, "To")?]))))
+        }
+        ("osrmTable", _) => {
+            let (miles, minutes, from_snap, to_snap) =
+                crate::providers::osrm_table(&str_arg(args, 0)?).map_err(FrameOut::Error)?;
+            let grid = |g: Vec<Vec<Option<f64>>>| {
+                V::List(Rc::new(
+                    g.into_iter()
+                        .map(|r| V::List(Rc::new(r.into_iter().map(|x| x.map_or(V::Null, V::Num)).collect())))
+                        .collect(),
+                ))
+            };
+            let list = |l: Vec<f64>| V::List(Rc::new(l.into_iter().map(V::Num).collect()));
+            Ok(FrameOut::Value(V::List(Rc::new(vec![grid(miles), grid(minutes), list(from_snap), list(to_snap)]))))
+        }
+        ("roadRoutes", Some(from)) => {
+            let to = second.ok_or_else(bad)?;
+            let opt = |i: usize| -> Res<Vec<Option<f64>>> {
+                Ok(list_arg(args, i)?.iter().map(|v| if let V::Num(n) = v { Some(*n) } else { None }).collect())
+            };
+            let nums = |i: usize| -> Res<Vec<f64>> { Ok(opt(i)?.into_iter().map(|x| x.unwrap_or(0.0)).collect()) };
+            Ok(FrameOut::Frame(crate::providers::road_routes(from, to, &opt(0)?, &opt(1)?, &nums(2)?, &nums(3)?)))
+        }
         ("fxSeries", _) => Ok(FrameOut::Frame(crate::providers::fx_series(&str_arg(args, 0)?, &str_arg(args, 1)?))),
         // A Format Controller's tagging (`tag_fc_unit`). args: the value, the unit id, the custom unit, and the unit a
         // grid holds as `{dim, display}` JSON or null. Answers the value beside its grid's unit: that JSON, "pass" for

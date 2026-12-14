@@ -5,6 +5,7 @@ import { collapseStore } from "../collapseStore";
 import type React from "react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type {
+  RoadRoutesNode as RoadRoutesNodeType,
   TaskNotesNode as TaskNotesNodeType,
   WebSourceNode as WebSourceNodeType,
   LocalFileNode as LocalFileNodeType,
@@ -63,7 +64,7 @@ import { isFrameValue, type FrameColType } from "../frame";
 
 function statusText(s: ConnectionState): string {
   switch (s.status) {
-    case "loading": return "Loading…";
+    case "loading": return s.message || "Loading…";
     case "error":   return s.message || "Failed";
     // The size is the output's to show (a frame chip's 11×6), so the status says only when and how many files.
     case "ok":      return [s.files ? `${s.files} file${s.files === 1 ? "" : "s"}` : "", s.fetchedAt ? new Date(s.fetchedAt).toLocaleTimeString() : "Loaded"].filter(Boolean).join(" · ");
@@ -235,6 +236,30 @@ export function WebSourceComponent({ data, emit }: NodeProps<WebSourceNodeType>)
     </NodeShell>
   );
 }
+
+// ─── ROAD ROUTES (every From to every To by road) ──────────────────────────────
+
+export function RoadRoutesComponent({ data, emit }: NodeProps<RoadRoutesNodeType>) {
+  return (
+    <NodeShell node={data} emit={emit}>
+      <CardSection label="From">
+        <InlineInputs node={data} emit={emit} keys={["from", "fromLat", "fromLon"]} fullWiredKeys={ROUTE_WHOLE} />
+      </CardSection>
+      <CardSection label="To">
+        <InlineInputs node={data} emit={emit} keys={["to", "toLat", "toLon"]} fullWiredKeys={ROUTE_WHOLE} />
+      </CardSection>
+      <div className="sol-conn">
+        <div className="sol-conn__note">OpenStreetMap roads, routed by OSRM's free server.</div>
+        <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
+        <ConnOptions node={data}>
+          <div className="sol-conn__note">Roads change slowly: 10080 (weekly) at most keeps within the server's fair use.</div>
+        </ConnOptions>
+        <FrameDisplay frame={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
+      </div>
+    </NodeShell>
+  );
+}
+const ROUTE_WHOLE = new Set(["from", "to", "fromLat", "fromLon", "toLat", "toLon"]);
 
 // ─── IMPORT HTML (Nth table on a page → Frame) ──────────────────────────────────
 

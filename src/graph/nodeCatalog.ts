@@ -49,7 +49,7 @@ import {
   PickColumnsNode, GroupByFrameNode, PivotNode, UnpivotNode, NestNode, UnnestNode, AppendNode, BindColumnsNode, RenameNode, SplitColumnNode, AddIndexNode, DecisionMatrixNode, DecisionSensitivityNode, ChoiceLadderNode, AllocatorNode, SettleNode, PayoffPlannerNode, ScheduleNode, EarnedValueNode,
   ReconcileNode,
   BuildCubeNode, NestJoinNode, CubeColumnsNode, CubeRollupNode, CubeInputNode,
-  WebSourceNode, LocalFileNode, ImportHtmlNode, ImportXmlNode, DataFeedNode, GeocodeNode, WeatherNode, HolidaysNode, FxNode, VaultFolderNode,
+  WebSourceNode, LocalFileNode, ImportHtmlNode, ImportXmlNode, DataFeedNode, GeocodeNode, WeatherNode, RoadRoutesNode, HolidaysNode, FxNode, VaultFolderNode,
   WriteFileNode, WriteObsidianNode, TaskNotesNode, WriteTasksNode, ImportObsidianNode,
   GroupNode, NoteNode, ReportNode, DashboardNode, HtmlPageNode, SessionHistoryNode, PresentationNode, ImageNode, FileLinkNode, SvgPickerNode,
   CompositeNode, CompositeInputNode, CompositeOutputNode,
@@ -220,6 +220,7 @@ export const NODE_CATALOG: CatalogEntry[] = [
             { type: "geocode",       label: "Geocode",     description: "A place name to latitude, longitude and timezone, with a pick among matches when the name is ambiguous. No key needed.", create: () => new GeocodeNode(), parity: false, keywords: "geocode place location city coordinates latitude longitude timezone lookup open-meteo" },
             { type: "weather", updated: "1.6.2", label: "Weather",     description: "A daily forecast frame, a forecast chart for a Dashboard, and the current temperature for a latitude and longitude. °C or °F carries as a unit. No key needed.", create: () => new WeatherNode(), parity: false, keywords: "weather forecast rain temperature precipitation climate open-meteo garden watering chart dashboard" },
           ]},
+          { type: "road-routes", added: NEXT_RELEASE, label: "Road Routes", description: "Road distance and drive time from every row of one table to every row of another, by their latitude and longitude, over OpenStreetMap's roads. Carries mi and min as units. No key needed; refresh by hand, since the free server allows a request a second.", create: () => new RoadRoutesNode(), parity: false, keywords: "road routes distance drive time driving travel matrix osrm openstreetmap map miles minutes route depot territory logistics delivery commute" },
           { type: "pair", children: [
             { type: "holidays",      label: "Holidays",    description: "Public holidays for a country and year as a frame, the dates alone for NETWORKDAYS and WORKDAY, and days until the next one. No key needed.", create: () => new HolidaysNode(), parity: false, keywords: "holiday holidays public bank national country region nager networkdays workday calendar days off" },
             { type: "fx",            label: "Currency",    description: "Converts an amount at the latest ECB rate, carrying the target currency as a unit. History gives a date range's daily rates. No key needed.", create: () => new FxNode(), parity: false, keywords: "currency fx exchange rate money forex frankfurter ecb usd eur gbp dollar euro convert conversion history time series chart" },
