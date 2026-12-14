@@ -15,7 +15,7 @@
           "routes",
           "credit"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": false,
         "width": 672,
         "height": 565
@@ -75,7 +75,7 @@
           "is_today",
           "today"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": true,
         "width": 1608,
         "height": 958
@@ -170,13 +170,13 @@
           "solve",
           "best"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": false,
         "width": 621,
-        "height": 682
+        "height": 683
       },
       "x": 2391,
-      "y": 2331
+      "y": 2330
     },
     {
       "id": "solve",
@@ -215,7 +215,7 @@
         "objective": "Drive Hours"
       },
       "x": 2415,
-      "y": 2389
+      "y": 2388
     },
     {
       "id": "best",
@@ -249,13 +249,13 @@
           "h_today_col",
           "h_best_col"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": true,
         "width": 292,
         "height": 517
       },
-      "x": 4801,
-      "y": 2189
+      "x": 4770,
+      "y": 2173
     },
     {
       "id": "h_today_col",
@@ -266,8 +266,8 @@
       "stringLiterals": {
         "name": "Drive Hours"
       },
-      "x": 4825,
-      "y": 2247
+      "x": 4794,
+      "y": 2231
     },
     {
       "id": "h_best_col",
@@ -278,8 +278,8 @@
       "stringLiterals": {
         "name": "Drive Hours"
       },
-      "x": 4825,
-      "y": 2468
+      "x": 4794,
+      "y": 2452
     },
     {
       "id": "kpi",
@@ -293,8 +293,8 @@
       "stringLiterals": {
         "options": "title=Drive hours a year, optimized vs today"
       },
-      "x": 5767,
-      "y": 2077
+      "x": 5704,
+      "y": 2072
     },
     {
       "id": "g_stack",
@@ -306,7 +306,7 @@
           "plan_best",
           "both"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": true,
         "width": 634,
         "height": 824
@@ -360,7 +360,7 @@
           "load",
           "over"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": false,
         "width": 621,
         "height": 614
@@ -407,7 +407,7 @@
           "show_today",
           "show_best"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": false,
         "width": 635,
         "height": 796
@@ -495,8 +495,8 @@
       "stringLiterals": {
         "name": "Site"
       },
-      "x": 6408,
-      "y": 3030
+      "x": 6344,
+      "y": 3036
     },
     {
       "id": "board",
@@ -545,8 +545,8 @@
           ]
         }
       },
-      "x": 6804,
-      "y": 2842
+      "x": 6736,
+      "y": 2807
     },
     {
       "id": "g_moves",
@@ -559,13 +559,13 @@
           "new_op",
           "moved_site_col"
         ],
-        "color": "gray",
+        "color": "violet",
         "collapsed": false,
         "width": 1279,
         "height": 552
       },
-      "x": 5397,
-      "y": 2716
+      "x": 5333,
+      "y": 2722
     },
     {
       "id": "moved",
@@ -587,8 +587,8 @@
         "column0": "Today",
         "value0": "FALSE"
       },
-      "x": 5421,
-      "y": 2774
+      "x": 5357,
+      "y": 2780
     },
     {
       "id": "moved_cols",
@@ -599,8 +599,8 @@
       "stringLiterals": {
         "columns": "Site, Area, State, Incidents per Yr, Current Operator, Operator"
       },
-      "x": 5750,
-      "y": 2884
+      "x": 5686,
+      "y": 2890
     },
     {
       "id": "new_op",
@@ -612,8 +612,8 @@
         "from": "Operator",
         "to": "New Operator"
       },
-      "x": 6079,
-      "y": 2958
+      "x": 6015,
+      "y": 2964
     },
     {
       "id": "g_maps",
@@ -621,16 +621,42 @@
       "init": {
         "label": "Who covers each site, today and optimized",
         "members": [
+          "terr_today",
+          "terr_best",
           "map_today",
           "map_best"
         ],
         "color": "gray",
         "collapsed": false,
-        "width": 786,
-        "height": 475
+        "width": 721,
+        "height": 1056
       },
-      "x": 4554,
-      "y": 3284
+      "x": 4555,
+      "y": 3289
+    },
+    {
+      "id": "terr_today",
+      "type": "PickColumnsNode",
+      "init": {
+        "label": "Territories, today"
+      },
+      "stringLiterals": {
+        "columns": "Site, Latitude, Longitude, Operator"
+      },
+      "x": 4579,
+      "y": 3379
+    },
+    {
+      "id": "terr_best",
+      "type": "PickColumnsNode",
+      "init": {
+        "label": "Territories, optimized"
+      },
+      "stringLiterals": {
+        "columns": "Site, Latitude, Longitude, Operator"
+      },
+      "x": 4579,
+      "y": 3876
     },
     {
       "id": "map_today",
@@ -639,10 +665,10 @@
         "label": "Today"
       },
       "stringLiterals": {
-        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10"
+        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours"
       },
-      "x": 4578,
-      "y": 3342
+      "x": 4908,
+      "y": 3347
     },
     {
       "id": "map_best",
@@ -651,10 +677,10 @@
         "label": "Optimized"
       },
       "stringLiterals": {
-        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10"
+        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours"
       },
-      "x": 4972,
-      "y": 3342
+      "x": 4908,
+      "y": 3844
     }
   ],
   "connections": [
@@ -861,6 +887,30 @@
       "sourceOutput": "frame",
       "target": "board",
       "targetInput": "What moves"
+    },
+    {
+      "source": "show_today",
+      "sourceOutput": "frame",
+      "target": "terr_today",
+      "targetInput": "frame"
+    },
+    {
+      "source": "show_best",
+      "sourceOutput": "frame",
+      "target": "terr_best",
+      "targetInput": "frame"
+    },
+    {
+      "source": "terr_today",
+      "sourceOutput": "frame",
+      "target": "map_today",
+      "targetInput": "regions"
+    },
+    {
+      "source": "terr_best",
+      "sourceOutput": "frame",
+      "target": "map_best",
+      "targetInput": "regions"
     }
   ]
 }

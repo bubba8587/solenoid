@@ -51,6 +51,9 @@ export function useHeldColumnWidths(tableRef: RefObject<HTMLTableElement | null>
     if (key === null || held?.key === key) return;
     const head = tableRef.current?.querySelector("thead tr");
     if (!head) return;
+    // The first pass has no scroll box yet and draws only a spacer: widths read then would be the header's alone.
+    const body = tableRef.current?.querySelector("tbody");
+    if (body?.querySelector(".virtual-rows__gap") && !body.querySelector("tr:not(.virtual-rows__gap)")) return;
     setHeld({ key, widths: Array.from(head.children, (th) => th.getBoundingClientRect().width) });
   });
   return held?.key === key ? held.widths : null;

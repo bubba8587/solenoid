@@ -1,9 +1,11 @@
 // Tunes seed geometry: for each seed, calls window.__solenoidTuneSeed(id) on the running dev server
 // (per-group tidy, autofit, then a whole-canvas Tidy, with painted DOM sizes) and patches only node x/y
-// and group width/height back into src/graph/seedGraphs/<id>.json, leaving ids and every other field.
+// and group width/height back into src/graph/seedGraphs/<id>.json, leaving ids and every other field. A group left at
+// the default gray takes the color the app gives a new group of its members (the majority's).
 // URL and CHROME point a worktree at its own server and browser; NO_SANDBOX=1 allows running as root.
 //   node scripts/tune-seeds.mjs                     # all seeds
 //   node scripts/tune-seeds.mjs cubes table-verbs   # a subset
+//   node scripts/tune-seeds.mjs --colors            # only the gray groups' colors, no layout
 // WORKERS sets how many browsers tune at once (default: up to 4, one per core).
 import fs from "node:fs";
 import os from "node:os";
@@ -37,7 +39,8 @@ const main = async () => {
   const logs = [];
   // A seed's id is its file's name, so every browser can open at once.
   const all = fs.readdirSync(seedsDir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
-  const wanted = process.argv.slice(2);
+  const colorsOnly = process.argv.includes("--colors");
+  const wanted = process.argv.slice(2).filter((a) => a !== "--colors");
   const ids = wanted.length ? wanted : all;
   for (const id of wanted) if (!all.includes(id)) throw new Error(`unknown seed "${id}" (have: ${all.join(", ")})`);
   const tuners = await Promise.all(Array.from({ length: Math.min(WORKERS, ids.length) }, () => openTuner(logs)));
@@ -50,7 +53,7 @@ const main = async () => {
     const queue = [...ids].sort((a, b) => weight(b) - weight(a));
     await Promise.all(tuners.map(async ({ page }) => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        results.set(id, await page.evaluate((sid) => window.__solenoidTuneSeed(sid), id));
+        results.set(id, await page.evaluate((sid) => window.__solenoidTuneSeed(sid.id, { colorsOnly: sid.colorsOnly }), { id, colorsOnly }));
         console.log(`tuned ${id}`);
       }
     }));
@@ -64,10 +67,15 @@ const main = async () => {
       const geom = results.get(id);
       const file = path.join(seedsDir, `${id}.json`);
       const seed = JSON.parse(fs.readFileSync(file, "utf8"));
-      let moved = 0, resized = 0, missing = 0;
+      let moved = 0, resized = 0, recolored = 0, missing = 0;
       for (const node of seed.nodes) {
         const g = geom[node.id];
         if (!g) { missing++; continue; }
+        if (node.type === "GroupNode" && g.color && (node.init.color ?? "gray") === "gray" && g.color !== "gray") {
+          node.init.color = g.color;
+          recolored++;
+        }
+        if (colorsOnly) continue;
         if (node.x !== g.x || node.y !== g.y) { node.x = g.x; node.y = g.y; moved++; }
         if (node.type === "GroupNode" && g.width !== undefined && g.height !== undefined) {
           if (node.init.width !== g.width || node.init.height !== g.height) {
@@ -77,8 +85,9 @@ const main = async () => {
           }
         }
       }
-      if (moved || resized) fs.writeFileSync(file, JSON.stringify(seed, null, 2) + "\n");
-      console.log(`${id}: ${moved} moved, ${resized} groups resized${missing ? `, ${missing} not mapped` : ""}${moved || resized ? "" : " (unchanged)"}`);
+      const changed = moved || resized || recolored;
+      if (changed) fs.writeFileSync(file, JSON.stringify(seed, null, 2) + "\n");
+      console.log(`${id}: ${moved} moved, ${resized} groups resized, ${recolored} recolored${missing ? `, ${missing} not mapped` : ""}${changed ? "" : " (unchanged)"}`);
     }
   } finally {
     await Promise.all(tuners.map((t) => t.browser.close()));

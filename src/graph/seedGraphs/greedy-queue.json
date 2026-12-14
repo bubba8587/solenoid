@@ -474,7 +474,7 @@
           "machines",
           "day"
         ],
-        "color": "gray",
+        "color": "violet",
         "width": 587,
         "height": 477
       },
@@ -607,7 +607,7 @@
           "depot",
           "km"
         ],
-        "color": "gray",
+        "color": "violet",
         "width": 647,
         "height": 510
       },

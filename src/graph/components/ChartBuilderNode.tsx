@@ -69,7 +69,7 @@ const targetOpts = (current: string) => CHART_TARGET_LIST
   .filter((t) => !t.hidden || t.id === current)
   .map((t) => ({ value: t.id, label: t.label, group: t.group }));
 
-const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "secondary_y", "s", "c", "annotate", "by", "fmt", "sync_id", "window", "columns"];
+const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "lat", "lon", "secondary_y", "s", "c", "symbol", "annotate", "hover", "by", "fmt", "sync_id", "window", "columns"];
 
 const CMAP_OPTS: readonly SelectOption[] = [
   { value: "", label: "—", group: "Palette" },
@@ -88,6 +88,7 @@ const TOGGLE_KEYS: readonly { key: ChartBuilderKey; label: string; on: boolean }
   { key: "status", label: "Status line", on: true }, { key: "weekends", label: "Weekend shading", on: true },
   { key: "labels", label: "Bar labels", on: true }, { key: "histogram", label: "Resource band", on: false },
   { key: "minutes", label: "Exact times", on: false }, { key: "group_by", label: "Project groups", on: true },
+  { key: "cluster", label: "Group crowded pins", on: false }, { key: "geodesic", label: "Great-circle lines", on: false },
 ];
 const SELECT_KEYS: readonly {
   key: ChartBuilderKey;
@@ -265,15 +266,16 @@ const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilder
 };
 const NUM_KEYS: readonly ChartBuilderKey[] = [
   "xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize",
-  "maxgap", "wrap", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "tick_angle",
+  "maxgap", "wrap", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "tick_angle", "size_min", "size_max",
 ];
 
 // A target offering more rows than this folds its secondary ones into sections; a shorter card stays uncaptioned.
 const SECTIONED_ABOVE = 10;
 // Keys in no section (the title, axis labels, font size, a few one-figure settings) stay at the top.
 const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] = [
-  { label: "Columns", keys: ["x", "y", "s", "c", "annotate", "by"] },
-  { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "alpha", "maxgap", "legend_pos", "sync_id"] },
+  { label: "Columns", keys: ["x", "y", "lat", "lon", "s", "c", "symbol", "annotate", "hover", "by"] },
+  { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "size_min", "size_max", "alpha", "maxgap", "legend_pos", "sync_id"] },
+  { label: "Map", keys: ["cluster", "geodesic"] },
   { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },
@@ -284,6 +286,7 @@ const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] =
 // Inside its section a row drops the words the caption already says; the socket keeps its full name for the collapsed card and cables.
 const SECTION_LABELS: Partial<Record<ChartBuilderKey, string>> = {
   x: "X", y: "Y", s: "Size", c: "Color", annotate: "Labels", fmt: "Format",
+  lat: "Latitude", lon: "Longitude", symbol: "Shape", hover: "Hover card",
   linestyle: "Line",
   vmin: "Min", vmax: "Max", center: "Center",
 };

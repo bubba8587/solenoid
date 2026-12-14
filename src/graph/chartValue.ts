@@ -268,9 +268,27 @@ export interface UsMapPayload {
   cRange?: [number, number];
   s?: (number | null)[];
   sRange?: [number, number];
-  names: { c?: string; s?: string; text?: string };
-  /** Rows without a finite latitude and longitude in range. */
+  /** A shape per pin, an index into `symbolCats` (the shape column's values in first-seen order). */
+  symbol?: number[];
+  symbolCats?: string[];
+  /** The hover card's cells per pin, one per `names.hover` column. */
+  hover?: string[][];
+  names: { c?: string; s?: string; text?: string; symbol?: string; hover?: string[] };
+  /** The layers' group names, where the pins aren't colored by category (then a group indexes `cCats`). */
+  groups?: string[];
+  lines?: UsMapLayer;
+  regions?: UsMapLayer;
+  rings?: UsMapLayer & { miles: number[] };
+  /** Rows without a finite latitude and longitude in range, the layers' included. */
   skipped: number;
+}
+/** A layer's places in row order, each with its name and, where the table has one, its group. */
+export interface UsMapLayer {
+  lat: number[];
+  lon: number[];
+  name: string[];
+  group?: number[];
+  groupName?: string;
 }
 /** Small multiples: a chart split by a column, each group a panel of the same figure on one shared value range. */
 export interface FacetPayload {

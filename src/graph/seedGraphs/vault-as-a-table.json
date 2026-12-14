@@ -184,7 +184,8 @@
           "bookDisplay"
         ],
         "width": 1599,
-        "height": 540
+        "height": 540,
+        "color": "violet"
       }
     },
     {
@@ -269,7 +270,8 @@
           "dh-chart"
         ],
         "width": 1608,
-        "height": 713
+        "height": 713,
+        "color": "violet"
       }
     }
   ],

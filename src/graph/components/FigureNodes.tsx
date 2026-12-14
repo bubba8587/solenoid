@@ -143,7 +143,7 @@ function UsMapControls({ data }: { data: UsMapNode }) {
 export const UsMapComponent = makeFigureComponent<UsMapNode>(
   (cv, w) => {
     const p = cv.payload?.kind === "usmap" ? cv.payload : null;
-    const extra = (cv.options.title ? 16 : 0) + (p ? legendLines(p.cCats, !!p.cRange, w) * 16 : 0);
+    const extra = (cv.options.title ? 16 : 0) + (p ? legendLines(p, w) * 16 : 0);
     return Math.round(w * (p?.scope === "all50" ? 0.63 : 0.6)) + extra;
   },
   (p) => p?.kind === "usmap",

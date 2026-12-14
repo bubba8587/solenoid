@@ -2746,7 +2746,7 @@
           "d_b64",
           "d_uuid"
         ],
-        "color": "gray",
+        "color": "lime",
         "collapsed": false,
         "width": 785,
         "height": 700

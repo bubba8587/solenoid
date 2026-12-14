@@ -31,6 +31,16 @@ export const BookIcon = (p: IconProps) => (
     <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
   </Svg>
 );
+/** The four corners of a frame: fit the view to what it shows (the canvas's Fit all, a map's Fit). */
+export const FitIcon = ({ size = 14, strokeWidth = 1.5, style }: IconProps) => (
+  <svg viewBox="0 0 16 16" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+    strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", flexShrink: 0, ...style }} aria-hidden="true">
+    <path d="M2 5.5 V3 a1 1 0 0 1 1-1 H5.5" />
+    <path d="M10.5 2 H13 a1 1 0 0 1 1 1 V5.5" />
+    <path d="M14 10.5 V13 a1 1 0 0 1-1 1 H10.5" />
+    <path d="M5.5 14 H3 a1 1 0 0 1-1-1 V10.5" />
+  </svg>
+);
 export const ChevronDownIcon = (p: IconProps) => <Svg {...p}><path d="m6 9 6 6 6-6" /></Svg>;
 export const PlayIcon = (p: IconProps) => <Svg {...p}><path d="M6 3 20 12 6 21z" /></Svg>;
 /** "link": a chain, for anything that follows cables. */

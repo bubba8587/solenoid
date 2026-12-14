@@ -2,7 +2,7 @@
 // The US Map's projection and view box.
 import { describe, it, expect } from "vitest";
 import { albersUsa } from "../../../src/graph/geo/albersUsa";
-import { usMapGeometry, placePins, zoomBox, panBox } from "../../../src/graph/geo/usMapLayout";
+import { usMapGeometry, placePins, zoomBox, panBox, greatCircle, groundCircle, convexHull, inState, fitBox, clusterPins } from "../../../src/graph/geo/usMapLayout";
 
 describe("Albers USA", () => {
   // d3-geo 3.1.1's geoAlbersUsa().scale(1300).translate([487.5, 305]) on the same points.
@@ -43,5 +43,44 @@ describe("US Map layout", () => {
     expect(z).toEqual({ x: 25, y: 12.5, w: 50, h: 25 });
     expect(zoomBox(z, home, 0.1, 0, 0)).toEqual(home);
     expect(panBox(z, home, 1000, -1000)).toEqual({ x: 50, y: 0, w: 50, h: 25 });
+  });
+});
+
+describe("US Map layers' geometry", () => {
+  it("runs a great circle end to end, bowing north between two places on one parallel", () => {
+    const run = greatCircle([-120, 40], [-75, 40], 10);
+    expect(run[0][0]).toBeCloseTo(-120, 6);
+    expect(run[10][1]).toBeCloseTo(40, 6);
+    expect(run[5][1]).toBeGreaterThan(41);
+  });
+
+  it("puts a ground circle's places its radius from the middle", () => {
+    const hav = (a: [number, number], b: [number, number]) => {
+      const r = Math.PI / 180, dLa = (b[1] - a[1]) * r, dLo = (b[0] - a[0]) * r;
+      const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLo / 2) ** 2;
+      return 2 * 3958.8 * Math.asin(Math.sqrt(h));
+    };
+    for (const p of groundCircle(-97.74, 30.27, 300, 12)) expect(hav([-97.74, 30.27], p)).toBeCloseTo(300, 3);
+  });
+
+  it("outlines the points' convex hull, leaving an inside point out", () => {
+    expect(convexHull([[0, 0], [4, 0], [4, 4], [0, 4], [2, 2]])).toHaveLength(4);
+    expect(convexHull([[1, 1]])).toEqual([[1, 1]]);
+  });
+
+  it("knows which state holds a place", () => {
+    expect(inState("48", -97.74, 30.27)).toBe(true);
+    expect(inState("08", -97.74, 30.27)).toBe(false);
+    expect(inState("08", -104.99, 39.74)).toBe(true);
+  });
+
+  it("frames points at the map's aspect, and gathers near pins", () => {
+    const { box: home } = usMapGeometry("lower48");
+    const b = fitBox([[400, 300], [500, 320]], home);
+    expect(b.w).toBeLessThan(home.w);
+    expect(b.h / b.w).toBeCloseTo(home.h / home.w, 6);
+    expect(fitBox([], home)).toEqual(home);
+    const groups = clusterPins([{ x: 1, y: 1, i: 0 }, { x: 2, y: 2, i: 1 }, { x: 50, y: 50, i: 2 }], 10);
+    expect(groups.map((g) => g.members)).toEqual([[0, 1], [2]]);
   });
 });

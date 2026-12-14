@@ -75,7 +75,7 @@ The figure value itself selects its renderer rather than the hosting surface ([[
 | `boxplot` | `boxes: { name, lo, q1, med, q3, hi, outliers: number[] }[]`. |
 | `calheat` | `period: "day" \| "week" \| "month" \| "year"`, `days: number[]` (unique ascending whole date serials representing each day, ISO-week Monday, first of the month, or January 1), and parallel `values: number[]` holding each period's total. |
 | `heatmap` | Row-major `z: (number \| null)[][]` (`null` marks a gap), `rows` and `cols: string[]` labels, plus optional `totalRows?` and `totalCols?` set only when the table was truncated to `HEATMAP_MAX` (400) rows or columns. |
-| `usmap` | `scope: "lower48" \| "all50"`, `lat` and `lon: number[]` (one pin per drawn row in row order), optional `text?: string[]` (pin labels), optional `c?: (number \| null)[]` (a numeric value or an index into `cCats` for text color columns), optional `cCats?`, `cRange?: [lo, hi]`, `s?: (number \| null)[]`, `sRange?`, `names: { c?, s?, text? }` (column names for tooltips and legends), and `skipped` (count of rows lacking finite in-range coordinates). |
+| `usmap` | `scope: "lower48" \| "all50"`, `lat` and `lon: number[]` (one pin per drawn row in row order), optional `text?: string[]` (pin labels), optional `c?: (number \| null)[]` (a numeric value or an index into `cCats` for text color columns), optional `cCats?`, `cRange?: [lo, hi]`, `s?: (number \| null)[]`, `sRange?`, optional `symbol?: number[]` (an index into `symbolCats`, the shape column's values), optional `hover?: string[][]` (each pin's hover card cells), `names: { c?, s?, text?, symbol?, hover? }` (column names for the hover card and legends), the layers `lines?`, `regions?` and `rings?` (each `{ lat, lon, name, group?, groupName? }`, Rings with `miles`), `groups?` (the layers' group names where the pins carry no color categories; otherwise a group indexes `cCats`), and `skipped` (count of rows, the layers' included, lacking finite in-range coordinates). |
 | `quiver` | Same-shaped `(number \| null)[][]` matrices `u` and `v` giving the x and y vector components for each cell. |
 | `record` | Structured card, board, gallery, or list payload (see The Record figure). |
 | `overlay` | `series: OverlaySeries[]` and optional `labels?: (string \| number)[]`. Each `OverlaySeries` is `{ name, kind: "line" \| "area" \| "column" \| "bar", values: (number \| null)[], color?, markersize?, linewidth?, alpha?, marker?: boolean, secondary?: true }`, with `secondary` set when the source's `secondary_y` selects that series. |
@@ -132,6 +132,11 @@ Option names follow matplotlib (`marker`, `markersize`, `fontsize`, `linestyle`,
 | `linestyle`, `ls` | `-` or `solid`, `--` or `dashed`, `:` or `dotted`, `-.` or `dashdot`, or `none` | `solid` on XY Line, `none` on Scatter and Bubble | Connects XY series points in row order, breaking at gaps. |
 | `x`, `s`, `c`, `annotate`, `by` | non-empty text (column name) | see XY plots | Names the x, size, color, point-text, and series-splitting columns of an XY figure (`s` and `c` come from pandas; `annotate` and `by` are custom). |
 | `lat`, `lon` | non-empty text (column name) | standard coordinate column names (see US Map) | Names the US Map latitude and longitude columns (plotly's `scatter_geo` names). |
+| `symbol` | non-empty text (column name) | none (every pin the `marker` shape) | Names the US Map's shape column (plotly's `symbol`): its values take circle, square, diamond, triangle, cross, star and wye in turn, with a legend. |
+| `hover` | comma-separated column names | every column but the place and the pin's name, the first eight | Names the columns the US Map's hover card shows (plotly's `hover_data`). |
+| `size_min`, `size_max` | positive number (px, at most 80) | 5 and 18 | A US Map pin's diameter at the size column's smallest and largest values. |
+| `cluster` | boolean | off | On the US Map, pins nearer than 22 px draw as one count; a click on a count zooms to its pins. |
+| `geodesic` | boolean | off | On the US Map, Lines follow the great circle between places rather than a straight line on the map. |
 | `y` | comma-separated column names | see XY plots | Names the y columns of an XY figure. |
 | `cmap` | colormap name (any case, optional `_r` suffix to reverse; see Heatmap) or `palette` (theme palette), stored in matplotlib spelling | theme height ramp, or diverging ramp when `center` is set; XY points without `c` use their series color | Sets colors for Heatmap and continuous numeric `c` on XY figures. When `cmap` is set on an XY figure without `c`, points are colored sequentially: `palette` cycles theme series colors while named colormaps step along the ramp from first point to last. A `c` column always takes precedence. Chart Builder lists `—` (unset) first, then Theme palette and named maps. |
 | `vmin`, `vmax` | number | data range | Sets values mapped to the colormap endpoints; out-of-range values clamp to the end colors. |
@@ -193,7 +198,7 @@ Any key a renderer does not consume is inert on that figure. Each Chart Builder 
 | Merge Plots (`overlay`) | `title`, `xlabel`, `ylabel`, `grid`, `aspect`, `xmin`/`xmax`, `ymin`/`ymax`, `xscale`, `yscale`, `maxgap`, `linewidth` (fallback for series without one), `fontsize`, `reversed`, `tick_angle`, `legend_pos`, `sync_id`; each series retains its inherited `color`, `markersize`, `linewidth`, `alpha`, `marker`, and right-axis placement (`secondary_y` on Line/Area/Column merges; dropped on Bar and rejected on XY merges). |
 | KPI, Gauge (`scale`), Proportion, Sankey, Waterfall, Candlestick, Boxplot | `title`, `fontsize`. |
 | Calendar Heatmap | `title`, `period`, `cmap`, `center`, `vmin`/`vmax`, `cbar`, `fontsize`. |
-| US Map | `title`, `fontsize`, `lat`, `lon`, `c`, `s`, `annotate`, `color`, `cmap`, `markersize`, `alpha`. |
+| US Map | `title`, `fontsize`, `lat`, `lon`, `c`, `s`, `symbol`, `annotate`, `hover`, `color`, `marker`, `cmap`, `markersize`, `size_min`/`size_max`, `alpha`, `linewidth`, `cluster`, `geodesic`, `order`. |
 | Contour (Surface, Flat view) | `title`, `xlabel`, `ylabel`, `cmap`, `center`, `vmin`/`vmax`, `cbar`, `fontsize`. |
 | Surface (3-D view), Vector Field | `title`, `cmap`, `fontsize`. |
 | Heatmap, Histogram 2-D | `title`, `xlabel`, `ylabel`, `cmap`, `center`, `vmin`/`vmax`, `annot`, `fmt`, `cbar`, `aspect`, `origin`, `fontsize`. |
@@ -348,7 +353,7 @@ Every figure node except Chart uses the error guard's short-circuit ([[compute-p
 | Sankey | `#SHAPE!` when every flow closes a loop. |
 | Candlestick | `#SHAPE!` when the Frame has fewer than four columns. |
 | Gantt | `#VALUE!` when no task column exists or a task lacks Start or Finish. |
-| US Map | `#REF!` when options name a missing column or the Frame has no coordinate columns; `#TYPE!` when the size column is non-numeric. |
+| US Map | `#REF!` when options name a missing column or the Frame has no coordinate columns; `#TYPE!` when the size column or a Rings radius column is non-numeric; `#SHAPE!` when a layer's table has fewer than its columns (three, four for Rings); `#UNIT!` when a Rings radius column's unit is not a length. |
 
 A `SolError` on a `chart` output renders as an error on every surface: Display's error box, a Report's inline error code, Merge Plots' error chip, and the shared figure card's error code with its message as tooltip.
 

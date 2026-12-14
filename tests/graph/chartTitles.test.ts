@@ -7,7 +7,7 @@ import { UNTITLED_FIGURES } from "../../src/graph/components/chartTitle";
 import { ganttViewOf } from "./scheduleOnCard";
 
 /** Figures that draw their own title inside the plot. */
-const SELF_TITLED_FIGURES: ReadonlySet<string> = new Set(["column", "bar", "line", "area", "scatter", "xyline", "pie", "radar", "radialbar", "funnel", "bubble", "overlay", "record"]);
+const SELF_TITLED_FIGURES: ReadonlySet<string> = new Set(["column", "bar", "line", "area", "scatter", "xyline", "pie", "radar", "radialbar", "funnel", "bubble", "overlay", "record", "usmap"]);
 
 const SAMPLE: Record<ChartBuilderKey, string> = {
   title: "T", xlabel: "X", ylabel: "Y", color: "#123456", grid: "off", marker: "on", pielabels: "inside",
@@ -19,6 +19,7 @@ const SAMPLE: Record<ChartBuilderKey, string> = {
   x: "t", y: "a,b", s: "n", c: "k", annotate: "name", by: "group", linestyle: "--", aspect: "equal", yscale: "log", maxgap: "0.5", xmin: "0", xmax: "5",
   cmap: "viridis", vmin: "0", vmax: "1", center: "0", annot: "on", fmt: ".2f", cbar: "off", origin: "lower", period: "week",
   curve: "monotone", connect_nulls: "on", bar_radius: "4", inner_radius: "50", start_angle: "180", end_angle: "0", pad_angle: "2", reversed: "on", tick_angle: "-30", xscale: "log", legend_pos: "top", sync_id: "sales",
+  lat: "la", lon: "lo", symbol: "kind", hover: "a,b", size_min: "4", size_max: "20", cluster: "on", geodesic: "on",
 };
 const RECORD_ONLY = new Set<ChartBuilderKey>(["cardsize", "cardstyle", "clamp", "lanes"]);
 

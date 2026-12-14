@@ -72,7 +72,8 @@
           "ts-netDisplay"
         ],
         "width": 1139,
-        "height": 715
+        "height": 715,
+        "color": "violet"
       }
     },
     {
@@ -164,7 +165,8 @@
           "dp-snowballDisplay"
         ],
         "width": 1155,
-        "height": 770
+        "height": 770,
+        "color": "violet"
       }
     }
   ],

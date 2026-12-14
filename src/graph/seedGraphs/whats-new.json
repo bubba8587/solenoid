@@ -71,7 +71,8 @@
           "vaultDisplay"
         ],
         "width": 1270,
-        "height": 503
+        "height": 503,
+        "color": "violet"
       }
     },
     {
@@ -219,7 +220,8 @@
           "ganttDisplay"
         ],
         "width": 1275,
-        "height": 570
+        "height": 570,
+        "color": "violet"
       }
     },
     {
@@ -269,7 +271,8 @@
           "weatherDisplay"
         ],
         "width": 950,
-        "height": 512
+        "height": 512,
+        "color": "amber"
       }
     },
     {
@@ -331,7 +334,8 @@
           "payoffDisplay"
         ],
         "width": 1120,
-        "height": 501
+        "height": 501,
+        "color": "violet"
       }
     },
     {

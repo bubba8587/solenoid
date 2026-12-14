@@ -67,6 +67,14 @@ export interface ChartOptions {
   /** The US Map's latitude and longitude columns, by plotly's `scatter_geo` names. */
   lat?: string;
   lon?: string;
+  /** The US Map's shape column (plotly's `symbol`), hover card columns (`hover_data`), pin size range in px, and its
+   *  two switches: crowded pins drawn as counts, and lines along the great circle. */
+  symbol?: string;
+  hover?: string[];
+  size_min?: number;
+  size_max?: number;
+  cluster?: boolean;
+  geodesic?: boolean;
   by?: string;
   cmap?: string;
   vmin?: number;
@@ -104,14 +112,15 @@ export type ChartBuilderKey =
   | "cardsize" | "cardstyle" | "clamp" | "lanes" | "wrap" | "facet"
   | "x" | "y" | "s" | "c" | "annotate" | "by" | "linestyle" | "aspect" | "xmin" | "xmax"
   | "ymin" | "ymax" | "linewidth" | "markersize" | "alpha" | "fontsize"
-  | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period";
+  | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period"
+  | "lat" | "lon" | "symbol" | "hover" | "size_min" | "size_max" | "cluster" | "geodesic";
 
 export type ChartTargetId =
   | "column" | "bar" | "line" | "area" | "scatter" | "xyline"
   | "pie" | "radar" | "radialbar" | "funnel"
   | "bubble" | "overlay"
   | "histogram" | "histogram2d" | "kpi" | "scale" | "proportion" | "sankey"
-  | "waterfall" | "candle" | "boxplot" | "calheat" | "heatmap" | "contour" | "surface" | "quiver" | "gantt" | "record";
+  | "waterfall" | "candle" | "boxplot" | "calheat" | "heatmap" | "contour" | "surface" | "quiver" | "gantt" | "record" | "usmap";
 
 const XY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "reversed", "alpha", "fontsize"];
@@ -141,6 +150,9 @@ const RECORD_KEYS: readonly ChartBuilderKey[] =
 const CALHEAT_KEYS: readonly ChartBuilderKey[] = ["title", "period", "cmap", "center", "vmin", "vmax", "cbar", "fontsize"];
 const CONTOUR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "cbar", "fontsize"];
 const FIELD_KEYS: readonly ChartBuilderKey[] = ["title", "cmap", "fontsize"];
+const USMAP_KEYS: readonly ChartBuilderKey[] =
+  ["title", "fontsize", "lat", "lon", "c", "s", "symbol", "annotate", "hover", "color", "marker", "markersize", "size_min", "size_max", "alpha",
+    "linewidth", "cluster", "geodesic", "cmap"];
 const HEATMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "annot", "fmt", "cbar", "aspect", "origin", "fontsize"];
 
@@ -173,6 +185,7 @@ export const CHART_BUILDER_TARGETS: Record<ChartTargetId, { label: string; group
   quiver:    { label: "Vector Field",     group: "Figures",      op: "quiver", keys: FIELD_KEYS },
   gantt:     { label: "Gantt",            group: "Figures",      op: "gantt", keys: GANTT_TIMELINE_KEYS, hidden: true },
   record:    { label: "Record",           group: "Figures",      op: "record", keys: RECORD_KEYS },
+  usmap:     { label: "US Map",           group: "Figures",      op: "usmap", keys: USMAP_KEYS },
 };
 
 export const CHART_TARGET_LIST = (Object.keys(CHART_BUILDER_TARGETS) as ChartTargetId[])

@@ -319,8 +319,11 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
         };
         match key.as_str() {
             "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
-            | "sync_id" | "order" => text(&mut o, &key),
-            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" => flag(&mut o, &key),
+            | "sync_id" | "order" | "symbol" => text(&mut o, &key),
+            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic" => {
+                flag(&mut o, &key)
+            }
+            "size_min" | "size_max" => put_num(&mut o, &key, to_num(val).filter(|n| *n > 0.0).map(|n| n.min(80.0))),
             "curve" => word(
                 &mut o,
                 "curve",
@@ -434,7 +437,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
                     }
                 }
             },
-            "y" => {
+            "y" | "hover" => {
                 let names: Vec<Json> = val
                     .split(',')
                     .map(trim_space)
@@ -442,7 +445,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
                     .map(|t| Json::String(t.to_string()))
                     .collect();
                 if !names.is_empty() {
-                    o.insert("y".into(), Json::Array(names));
+                    o.insert(key, Json::Array(names));
                 }
             }
             "cmap" => {
@@ -2687,32 +2690,20 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     let c_col = find("c", "color", &[])?;
     let s_col = find("s", "size", &[])?;
     let t_col = find("annotate", "annotate", &[])?;
+    let sym_col = find("symbol", "symbol", &[])?;
+    let mut hover_cols: Option<Vec<usize>> = None;
+    if let Some(names) = opts.get("hover").and_then(Json::as_array) {
+        let mut at = Vec::new();
+        for name in names.iter().filter_map(Json::as_str) {
+            let want = key(name);
+            let i = cols.iter().position(|c| key(&c.name) == want).ok_or_else(|| {
+                err(ErrorCode::Ref, format!("The options name a hover column \"{name}\", which the data doesn't have"))
+            })?;
+            at.push(i);
+        }
+        hover_cols = Some(at);
+    }
     let mut payload = json!({ "kind": "usmap", "scope": scope, "lat": [], "lon": [], "skipped": 0, "names": {} });
-    if cols.is_empty() {
-        return figure(c, "usmap", Json::Null, payload, opts, "US Map");
-    }
-    let (Some(lat_col), Some(lon_col)) = (lat_col, lon_col) else {
-        return Err(err(
-            ErrorCode::Ref,
-            "The data has no Latitude and Longitude columns; name them with lat= and lon= in the options",
-        ));
-    };
-    if let Some(i) = s_col.filter(|i| cols[*i].ty != FrameColType::Number) {
-        return Err(err(
-            ErrorCode::Type,
-            format!("Column \"{}\" is the size column but holds {}, not numbers", cols[i].name, cols[i].ty),
-        ));
-    }
-    let lats = col_numbers(cols.get(lat_col));
-    let lons = col_numbers(cols.get(lon_col));
-    // With no annotate column, the first text column that isn't the color names each pin.
-    let t_col = t_col.or_else(|| {
-        (0..cols.len())
-            .find(|i| cols[*i].ty == FrameColType::String && Some(*i) != c_col && *i != lat_col && *i != lon_col)
-    });
-    let rows = cols.iter().map(|c| c.values.len()).max().unwrap_or(0);
-    let c_numeric = c_col.is_some_and(|i| cols[i].ty == FrameColType::Number);
-    let (mut lat, mut lon, mut text, mut color, mut size) = (vec![], vec![], vec![], vec![], vec![]);
     let (mut cats, mut cat_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
     // `order=` fixes the colors' order, so two maps of parts of one table color each category alike.
     for t in opts.get("order").and_then(Json::as_str).unwrap_or("").split(',').map(trim_space).filter(|t| !t.is_empty())
@@ -2722,82 +2713,243 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
             cats.push(t.to_string());
         }
     }
-    let (mut c_lo, mut c_hi, mut s_lo, mut s_hi) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     let mut skipped = 0usize;
-    for r in 0..rows {
-        let (Some(y), Some(x)) = (lats.get(r).copied().flatten(), lons.get(r).copied().flatten()) else {
-            skipped += 1;
-            continue;
+    let mut names = Obj::new();
+    let c_numeric = c_col.is_some_and(|i| cols[i].ty == FrameColType::Number);
+    if !cols.is_empty() {
+        let (Some(lat_col), Some(lon_col)) = (lat_col, lon_col) else {
+            return Err(err(
+                ErrorCode::Ref,
+                "The data has no Latitude and Longitude columns; name them with lat= and lon= in the options",
+            ));
         };
-        if y.abs() > 90.0 || x.abs() > 180.0 {
-            skipped += 1;
-            continue;
+        if let Some(i) = s_col.filter(|i| cols[*i].ty != FrameColType::Number) {
+            return Err(err(
+                ErrorCode::Type,
+                format!("Column \"{}\" is the size column but holds {}, not numbers", cols[i].name, cols[i].ty),
+            ));
         }
-        lat.push(jn(y));
-        lon.push(jn(x));
+        let lats = col_numbers(cols.get(lat_col));
+        let lons = col_numbers(cols.get(lon_col));
+        // With no annotate column, the first text column that isn't the color names each pin.
+        let t_col = t_col.or_else(|| {
+            (0..cols.len())
+                .find(|i| cols[*i].ty == FrameColType::String && Some(*i) != c_col && *i != lat_col && *i != lon_col)
+        });
+        // The hover card shows the row: every column but the place and the pin's name, the first eight, unless named.
+        let hover_cols = hover_cols.unwrap_or_else(|| {
+            (0..cols.len()).filter(|i| *i != lat_col && *i != lon_col && Some(*i) != t_col).take(8).collect()
+        });
+        let rows = cols.iter().map(|c| c.values.len()).max().unwrap_or(0);
+        let (mut lat, mut lon, mut text, mut color, mut size, mut sym, mut hover) =
+            (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut sym_cats, mut sym_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
+        let (mut c_lo, mut c_hi, mut s_lo, mut s_hi) =
+            (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        for r in 0..rows {
+            let (Some(y), Some(x)) = (lats.get(r).copied().flatten(), lons.get(r).copied().flatten()) else {
+                skipped += 1;
+                continue;
+            };
+            if y.abs() > 90.0 || x.abs() > 180.0 {
+                skipped += 1;
+                continue;
+            }
+            lat.push(jn(y));
+            lon.push(jn(x));
+            if let Some(t) = t_col {
+                text.push(Json::String(shown_text(&cols[t], r, cols[t].format.as_ref()).unwrap_or_default()));
+            }
+            if let Some(ci) = c_col {
+                if c_numeric {
+                    let v = finite(&cell(&cols[ci], r));
+                    if let Some(v) = v {
+                        c_lo = c_lo.min(v);
+                        c_hi = c_hi.max(v);
+                    }
+                    color.push(jopt(v));
+                } else {
+                    let t = shown_text(&cols[ci], r, cols[ci].format.as_ref()).unwrap_or_default();
+                    color.push(jn(category(&mut cats, &mut cat_at, t) as f64));
+                }
+            }
+            if let Some(si) = s_col {
+                let v = finite(&cell(&cols[si], r));
+                if let Some(v) = v {
+                    s_lo = s_lo.min(v);
+                    s_hi = s_hi.max(v);
+                }
+                size.push(jopt(v));
+            }
+            if let Some(mi) = sym_col {
+                let t = shown_text(&cols[mi], r, cols[mi].format.as_ref()).unwrap_or_default();
+                sym.push(jn(category(&mut sym_cats, &mut sym_at, t) as f64));
+            }
+            if !hover_cols.is_empty() {
+                hover.push(Json::Array(
+                    hover_cols
+                        .iter()
+                        .map(|h| Json::String(shown_text(&cols[*h], r, cols[*h].format.as_ref()).unwrap_or_default()))
+                        .collect(),
+                ));
+            }
+        }
+        let p = payload.as_object_mut().expect("an object");
+        p.insert("lat".into(), Json::Array(lat));
+        p.insert("lon".into(), Json::Array(lon));
         if let Some(t) = t_col {
-            text.push(Json::String(shown_text(&cols[t], r, cols[t].format.as_ref()).unwrap_or_default()));
+            p.insert("text".into(), Json::Array(text));
+            names.insert("text".into(), Json::String(cols[t].name.clone()));
         }
         if let Some(ci) = c_col {
-            if c_numeric {
-                let v = finite(&cell(&cols[ci], r));
-                if let Some(v) = v {
-                    c_lo = c_lo.min(v);
-                    c_hi = c_hi.max(v);
-                }
-                color.push(jopt(v));
-            } else {
-                let t = shown_text(&cols[ci], r, cols[ci].format.as_ref()).unwrap_or_default();
-                let at = *cat_at.entry(t.clone()).or_insert_with(|| {
-                    cats.push(t);
-                    cats.len() - 1
-                });
-                color.push(jn(at as f64));
+            p.insert("c".into(), Json::Array(color));
+            names.insert("c".into(), Json::String(cols[ci].name.clone()));
+            if c_numeric && c_lo <= c_hi {
+                p.insert("cRange".into(), json!([jn(c_lo), jn(c_hi)]));
             }
         }
         if let Some(si) = s_col {
-            let v = finite(&cell(&cols[si], r));
-            if let Some(v) = v {
-                s_lo = s_lo.min(v);
-                s_hi = s_hi.max(v);
+            p.insert("s".into(), Json::Array(size));
+            names.insert("s".into(), Json::String(cols[si].name.clone()));
+            if s_lo <= s_hi {
+                p.insert("sRange".into(), json!([jn(s_lo), jn(s_hi)]));
             }
-            size.push(jopt(v));
+        }
+        if let Some(mi) = sym_col {
+            p.insert("symbol".into(), Json::Array(sym));
+            p.insert("symbolCats".into(), strs(&sym_cats));
+            names.insert("symbol".into(), Json::String(cols[mi].name.clone()));
+        }
+        if !hover_cols.is_empty() {
+            p.insert("hover".into(), Json::Array(hover));
+            names.insert("hover".into(), strs(&hover_cols.iter().map(|h| cols[*h].name.clone()).collect::<Vec<_>>()));
+        }
+    }
+    // The layers' groups share the pins' colors where the pins are colored by category, so a group and its pins match.
+    let shared = c_col.is_some() && !c_numeric;
+    let (mut groups, mut group_at): (Vec<String>, HashMap<String, usize>) = (vec![], HashMap::new());
+    let mut layers = Obj::new();
+    for (socket, what, extra) in [("lines", "Lines", false), ("regions", "Regions", false), ("rings", "Rings", true)] {
+        let (cats, at) = if shared { (&mut cats, &mut cat_at) } else { (&mut groups, &mut group_at) };
+        if let Some((layer, off)) = map_layer(&first(c, socket), what, extra, cats, at)? {
+            skipped += off;
+            layers.insert(socket.into(), layer);
         }
     }
     let p = payload.as_object_mut().expect("an object");
-    let mut names = Obj::new();
-    p.insert("lat".into(), Json::Array(lat));
-    p.insert("lon".into(), Json::Array(lon));
+    if shared {
+        p.insert("cCats".into(), strs(&cats));
+    } else if !groups.is_empty() {
+        p.insert("groups".into(), strs(&groups));
+    }
+    p.extend(layers);
     p.insert("skipped".into(), jn(skipped as f64));
-    if let Some(t) = t_col {
-        p.insert("text".into(), Json::Array(text));
-        names.insert("text".into(), Json::String(cols[t].name.clone()));
-    }
-    if let Some(ci) = c_col {
-        p.insert("c".into(), Json::Array(color));
-        names.insert("c".into(), Json::String(cols[ci].name.clone()));
-        if c_numeric {
-            if c_lo <= c_hi {
-                p.insert("cRange".into(), json!([jn(c_lo), jn(c_hi)]));
-            }
-        } else {
-            p.insert("cCats".into(), strs(&cats));
-        }
-    }
-    if let Some(si) = s_col {
-        p.insert("s".into(), Json::Array(size));
-        names.insert("s".into(), Json::String(cols[si].name.clone()));
-        if s_lo <= s_hi {
-            p.insert("sRange".into(), json!([jn(s_lo), jn(s_hi)]));
-        }
-    }
     p.insert("names".into(), Json::Object(names));
     figure(c, "usmap", Json::Null, payload, opts, "US Map")
 }
 
+/// The category's index, a new one appended the first time it's seen.
+fn category(cats: &mut Vec<String>, at: &mut HashMap<String, usize>, t: String) -> usize {
+    *at.entry(t.clone()).or_insert_with(|| {
+        cats.push(t);
+        cats.len() - 1
+    })
+}
+
+/// A layer of the map from a table of places, read by position like every table of places: `[name], [lat], [lon]`,
+/// then a group (Lines, Regions) or a radius in miles (Rings). Its rows without a place on the globe are counted, not
+/// drawn; an unwired or empty socket is no layer.
+fn map_layer(
+    v: &Cv,
+    what: &str,
+    rings: bool,
+    cats: &mut Vec<String>,
+    at: &mut HashMap<String, usize>,
+) -> Result<Option<(Json, usize)>, V> {
+    let cols = frame_columns(v);
+    if cols.is_empty() {
+        return Ok(None);
+    }
+    let need = if rings { 4 } else { 3 };
+    if cols.len() < need {
+        return Err(err(
+            ErrorCode::Shape,
+            if rings {
+                format!("{what} need a name, a latitude, a longitude and a radius in miles per row, in that order")
+            } else {
+                format!("{what} need a name, a latitude and a longitude per row, in that order (a group fourth)")
+            },
+        ));
+    }
+    // A radius column with a length unit is read in miles.
+    let per_mile = match (rings, cols.get(3).and_then(|c| c.unit.as_ref())) {
+        (true, Some(u)) => {
+            let shown = u.get("display").and_then(Json::as_str).unwrap_or("");
+            let unit = crate::unit_catalog::parse_unit(shown);
+            let mile = crate::unit_catalog::parse_unit("mi").expect("miles");
+            match unit {
+                Some(u) if crate::unit_dims::dim_equal(&u.dim, &mile.dim) => u.scale / mile.scale,
+                _ => {
+                    return Err(err(
+                        ErrorCode::Unit,
+                        format!("{what}' radius column \"{}\" is in {shown}, not a length", cols[3].name),
+                    ))
+                }
+            }
+        }
+        _ => 1.0,
+    };
+    if rings && cols[3].ty != FrameColType::Number {
+        return Err(err(
+            ErrorCode::Type,
+            format!("{what}' radius column \"{}\" holds {}, not numbers", cols[3].name, cols[3].ty),
+        ));
+    }
+    let lats = col_numbers(cols.get(1));
+    let lons = col_numbers(cols.get(2));
+    let radii = if rings { col_numbers(cols.get(3)) } else { Vec::new() };
+    let rows = cols.iter().map(|c| c.values.len()).max().unwrap_or(0);
+    let (mut lat, mut lon, mut name, mut extra) = (vec![], vec![], vec![], vec![]);
+    let mut off = 0usize;
+    for r in 0..rows {
+        let (Some(y), Some(x)) = (lats.get(r).copied().flatten(), lons.get(r).copied().flatten()) else {
+            off += 1;
+            continue;
+        };
+        if y.abs() > 90.0 || x.abs() > 180.0 {
+            off += 1;
+            continue;
+        }
+        if rings {
+            match radii.get(r).copied().flatten().filter(|m| *m > 0.0) {
+                Some(m) => extra.push(jn(m * per_mile)),
+                None => {
+                    off += 1;
+                    continue;
+                }
+            }
+        } else if let Some(g) = cols.get(3) {
+            let t = shown_text(g, r, g.format.as_ref()).unwrap_or_default();
+            extra.push(jn(category(cats, at, t) as f64));
+        }
+        lat.push(jn(y));
+        lon.push(jn(x));
+        name.push(Json::String(shown_text(&cols[0], r, cols[0].format.as_ref()).unwrap_or_default()));
+    }
+    let mut layer = json!({ "lat": lat, "lon": lon, "name": name });
+    let o = layer.as_object_mut().expect("an object");
+    if rings {
+        o.insert("miles".into(), Json::Array(extra));
+    } else if cols.len() > 3 {
+        o.insert("group".into(), Json::Array(extra));
+        o.insert("groupName".into(), Json::String(cols[3].name.clone()));
+    }
+    Ok(Some((layer, off)))
+}
+
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 57] = [
+const CB_STR_KEYS: [&str; 63] = [
     "title",
     "xlabel",
     "ylabel",
@@ -2855,8 +3007,14 @@ const CB_STR_KEYS: [&str; 57] = [
     "cbar",
     "origin",
     "period",
+    "lat",
+    "lon",
+    "symbol",
+    "hover",
+    "cluster",
+    "geodesic",
 ];
-const CB_NUM_KEYS: [&str; 15] = [
+const CB_NUM_KEYS: [&str; 17] = [
     "linewidth",
     "markersize",
     "alpha",
@@ -2872,6 +3030,8 @@ const CB_NUM_KEYS: [&str; 15] = [
     "end_angle",
     "pad_angle",
     "tick_angle",
+    "size_min",
+    "size_max",
 ];
 
 /// The chart options over the card's fields: each one given a value, as `key=value` joined by semicolons.

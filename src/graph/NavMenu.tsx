@@ -1,4 +1,5 @@
 // [[C88]] collapsedGroupCard (collapsedAwareNodesRect), [[touch-gestures#Standing rules]]
+import { FitIcon } from "./components/Icons";
 import { boundZoom } from "./viewPresets";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { getActiveView, getActiveEditor } from "./activeGraph";
@@ -184,12 +185,7 @@ export function NavMenu() {
         </svg>
       </button>
       <button className="solenoid-nav__btn solenoid-nav__btn--fit" title="Fit all" onClick={() => fitAll()}>
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2 5.5 V3 a1 1 0 0 1 1-1 H5.5" />
-          <path d="M10.5 2 H13 a1 1 0 0 1 1 1 V5.5" />
-          <path d="M14 10.5 V13 a1 1 0 0 1-1 1 H10.5" />
-          <path d="M5.5 14 H3 a1 1 0 0 1-1-1 V10.5" />
-        </svg>
+        <FitIcon />
       </button>
       <button
         className={`solenoid-nav__btn${locked ? " solenoid-nav__btn--on" : ""}`}

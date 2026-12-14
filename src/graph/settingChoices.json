@@ -216,6 +216,7 @@
    "scale",
    "scatter",
    "surface",
+   "usmap",
    "waterfall",
    "xyline"
   ]

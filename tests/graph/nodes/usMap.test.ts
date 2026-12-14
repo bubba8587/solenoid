@@ -61,4 +61,56 @@ describe("US Map", () => {
     expect(new UsMapNode(extractInit(n) as never).scope).toBe("all50");
     expect(new UsMapNode({ scope: "bogus" as never }).scope).toBe("lower48");
   });
+
+  it("shows the row on hover, every column but the place and the name unless hover= names them, and reads a shape column", () => {
+    const p = payload(map(new UsMapNode(), PLACES, "symbol=Team"));
+    expect(p.names.hover).toEqual(["Team", "Calls"]);
+    expect(p.hover?.[0]).toEqual(["A", "4"]);
+    expect(p.symbol).toEqual([0, 1, 0]);
+    expect(p.symbolCats).toEqual(["A", "B"]);
+    expect(payload(map(new UsMapNode(), PLACES, "hover=Calls")).hover).toEqual([["4"], ["10"], ["1"]]);
+    const bad = map(new UsMapNode(), PLACES, "hover=Nope");
+    expect(isSolError(bad) && bad.code).toBe("#REF!");
+  });
+});
+
+const layer = (n: UsMapNode, inputs: Record<string, unknown>, options?: string) =>
+  n.data({ ...Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, [v]])), ...(options ? { options: [options] } : {}) }).chart as ChartValue | SolError;
+const STOPS = frame([
+  { name: "Stop", type: "string", values: ["Austin", "Dallas", "Denver", "Nowhere"] },
+  { name: "Y", type: "number", values: [30.27, 32.78, 39.74, null] },
+  { name: "X", type: "number", values: [-97.74, -96.8, -104.99, -90] },
+  { name: "Team", type: "string", values: ["B", "B", "C", "C"] },
+]);
+
+describe("US Map layers", () => {
+  it("reads Lines and Regions by position, whatever the headers, and counts a row with no place", () => {
+    const p = payload(layer(new UsMapNode(), { lines: STOPS, regions: STOPS }));
+    expect(p.lines).toMatchObject({ lat: [30.27, 32.78, 39.74], lon: [-97.74, -96.8, -104.99], name: ["Austin", "Dallas", "Denver"], group: [0, 0, 1], groupName: "Team" });
+    expect(p.groups).toEqual(["B", "C"]);
+    expect(p.regions?.group).toEqual([0, 0, 1]);
+    expect(p.skipped).toBe(2);
+  });
+
+  it("gives a group the pins' color where the pins are colored by the same names", () => {
+    const p = payload(layer(new UsMapNode(), { frame: PLACES, lines: STOPS }, "c=Team"));
+    expect(p.cCats).toEqual(["A", "B", "C"]);
+    expect(p.lines?.group).toEqual([1, 1, 2]);
+    expect(p.groups).toBeUndefined();
+  });
+
+  it("reads Rings' fourth column as miles, a length unit converted, and refuses a short table", () => {
+    const rings = frame([
+      { name: "Base", type: "string", values: ["Austin"] },
+      { name: "Y", type: "number", values: [30.27] },
+      { name: "X", type: "number", values: [-97.74] },
+      { name: "R", type: "number", values: [100], unit: { dim: { length: 1 }, display: "km" } } as never,
+    ]);
+    const miles = payload(layer(new UsMapNode(), { rings })).rings?.miles[0] ?? 0;
+    expect(miles).toBeCloseTo(62.137, 2);
+    for (const [k, f] of [["rings", STOPS], ["lines", frame([{ name: "Y", type: "number", values: [1] }])]] as const) {
+      const out = layer(new UsMapNode(), { [k]: f });
+      expect(isSolError(out) && out.code).toBe(k === "rings" ? "#TYPE!" : "#SHAPE!");
+    }
+  });
 });

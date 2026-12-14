@@ -168,6 +168,13 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("ChartBuilderNode", "xmin", Empty::Behavior("auto")),
     ("ChartBuilderNode", "y", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "ylabel", Empty::Fallback(Fill::Text(""))),
+    // The US Map finds its place columns by their usual names, and its hover card shows the row.
+    ("ChartBuilderNode", "lat", Empty::Behavior("auto")),
+    ("ChartBuilderNode", "lon", Empty::Behavior("auto")),
+    ("ChartBuilderNode", "symbol", Empty::Fallback(Fill::Text(""))),
+    ("ChartBuilderNode", "hover", Empty::Behavior("auto")),
+    ("ChartBuilderNode", "size_min", Empty::Behavior("auto")),
+    ("ChartBuilderNode", "size_max", Empty::Behavior("auto")),
     ("ChartBuilderNode", "ymax", Empty::Behavior("auto")),
     ("ChartBuilderNode", "ymin", Empty::Behavior("auto")),
     ("ChartNode", "options", Empty::Fallback(Fill::Text(""))),

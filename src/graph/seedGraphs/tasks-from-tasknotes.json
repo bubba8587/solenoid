@@ -189,7 +189,8 @@
           "chart"
         ],
         "width": 1289,
-        "height": 740
+        "height": 740,
+        "color": "violet"
       }
     }
   ],
