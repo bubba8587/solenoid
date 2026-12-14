@@ -28,9 +28,7 @@ const lambda = (id, label, params, expr) => add(id, "LambdaNode", { label, param
 const queue = (id, label, extra, strs, lits) =>
   add(id, "GreedyQueueNode", { label, ...extra }, { stringLiterals: strs, ...(lits ? { literals: lits } : {}) });
 const round1 = (id, label) => add(id, "RoundNNode", { label, op: "round" }, { literals: { digits: 1 } });
-const getCol = (id, label, name) => add(id, "GetColumnNode", { label }, { stringLiterals: { name } });
 const total = (id, label, name) => add(id, "GetColumnNode", { label, stat: "sum" }, { stringLiterals: { name } });
-const sum = (id, label) => add(id, "AggregateNode", { label, op: "sum" });
 
 // ── 1. A job shop: three machines, 8 hours a day, jobs arriving with due days ──
 const jobs = Array.from({ length: 60 }, (_, i) => {
@@ -55,9 +53,8 @@ wire("day.value -> job_wait.day", "day.value -> job_late.day");
 for (const [id, label, extra] of [["jobs_scored", "Earliest due plan", { literals: { passes: 0 } }], ["jobs_better", "Improved plan", {}]]) {
   add(id, "LocalSearchNode", { label }, { stringLiterals: { group: "Machine", costColumn: "Hours" }, ...extra });
   wire(`by_due.picks -> ${id}.items`, `machines.frame -> ${id}.start`, `job_wait.result -> ${id}.cost`, `job_late.result -> ${id}.penalty`);
-  getCol(`${id}_pen`, "Penalty", "Penalty");
-  sum(`${id}_sum`, id === "jobs_scored" ? "Hours late before" : "Hours late after");
-  wire(`${id}.plan -> ${id}_pen.frame`, `${id}_pen.values -> ${id}_sum.list`);
+  total(`${id}_pen`, id === "jobs_scored" ? "Hours late before" : "Hours late after", "Penalty");
+  wire(`${id}.plan -> ${id}_pen.frame`);
 }
 
 // ── 2. Loading trucks: boxes, 1,000 kg a truck, heaviest first ──
@@ -101,7 +98,7 @@ const problems = [
   ["grp_jobs", "Job shop", ["jobs", "machines", "day"],
     ["note_jobs", "The setup", "Jobs open on their **Arrives** day, and any machine can do any job."],
     ["grp_jobs_weak", "Job shop, not optimized", ["by_short", "by_short_late", "by_short_col"]],
-    ["grp_jobs_good", "Job shop, optimized", ["by_due", "by_due_late", "by_due_col", "job_wait", "job_late", "jobs_scored", "jobs_scored_pen", "jobs_scored_sum", "jobs_better", "jobs_better_pen", "jobs_better_sum"]]],
+    ["grp_jobs_good", "Job shop, optimized", ["by_due", "by_due_late", "by_due_col", "job_wait", "job_late", "jobs_scored", "jobs_scored_pen", "jobs_better", "jobs_better_pen"]]],
   ["grp_trucks", "Truck loading", ["boxes", "capacity"],
     ["note_trucks", "The setup", "A truck is one step: it loads until its capacity is used, then the next truck pulls up."],
     ["grp_trucks_weak", "Truck loading, not optimized", ["nofit", "nofit_kg", "nofit_chart"]],

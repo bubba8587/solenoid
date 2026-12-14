@@ -160,23 +160,14 @@
       "id": "jobs_scored_pen",
       "type": "GetColumnNode",
       "init": {
-        "label": "Penalty"
+        "label": "Hours late before",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Penalty"
       },
       "x": 1491,
       "y": 8242
-    },
-    {
-      "id": "jobs_scored_sum",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Hours late before",
-        "op": "sum"
-      },
-      "x": 1820,
-      "y": 8267
     },
     {
       "id": "jobs_better",
@@ -195,23 +186,14 @@
       "id": "jobs_better_pen",
       "type": "GetColumnNode",
       "init": {
-        "label": "Penalty"
+        "label": "Hours late after",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Penalty"
       },
       "x": 1491,
       "y": 9296
-    },
-    {
-      "id": "jobs_better_sum",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Hours late after",
-        "op": "sum"
-      },
-      "x": 1820,
-      "y": 9331
     },
     {
       "id": "boxes",
@@ -529,10 +511,8 @@
           "job_late",
           "jobs_scored",
           "jobs_scored_pen",
-          "jobs_scored_sum",
           "jobs_better",
-          "jobs_better_pen",
-          "jobs_better_sum"
+          "jobs_better_pen"
         ],
         "color": "green",
         "width": 1329,
@@ -776,12 +756,6 @@
       "targetInput": "frame"
     },
     {
-      "source": "jobs_scored_pen",
-      "sourceOutput": "values",
-      "target": "jobs_scored_sum",
-      "targetInput": "list"
-    },
-    {
       "source": "by_due",
       "sourceOutput": "picks",
       "target": "jobs_better",
@@ -810,12 +784,6 @@
       "sourceOutput": "plan",
       "target": "jobs_better_pen",
       "targetInput": "frame"
-    },
-    {
-      "source": "jobs_better_pen",
-      "sourceOutput": "values",
-      "target": "jobs_better_sum",
-      "targetInput": "list"
     },
     {
       "source": "boxes",

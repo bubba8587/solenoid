@@ -408,18 +408,11 @@
    "id": "jobs_scored_pen",
    "type": "GetColumnNode",
    "init": {
-    "label": "Penalty"
+    "label": "Hours late before",
+    "stat": "sum"
    },
    "stringLiterals": {
     "name": "Penalty"
-   }
-  },
-  {
-   "id": "jobs_scored_sum",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Hours late before",
-    "op": "sum"
    }
   },
   {
@@ -437,18 +430,11 @@
    "id": "jobs_better_pen",
    "type": "GetColumnNode",
    "init": {
-    "label": "Penalty"
+    "label": "Hours late after",
+    "stat": "sum"
    },
    "stringLiterals": {
     "name": "Penalty"
-   }
-  },
-  {
-   "id": "jobs_better_sum",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Hours late after",
-    "op": "sum"
    }
   },
   {
@@ -890,10 +876,8 @@
      "job_late",
      "jobs_scored",
      "jobs_scored_pen",
-     "jobs_scored_sum",
      "jobs_better",
-     "jobs_better_pen",
-     "jobs_better_sum"
+     "jobs_better_pen"
     ],
     "color": "green"
    }
@@ -1019,13 +1003,11 @@
   "job_wait.result -> jobs_scored.cost",
   "job_late.result -> jobs_scored.penalty",
   "jobs_scored.plan -> jobs_scored_pen.frame",
-  "jobs_scored_pen.values -> jobs_scored_sum.list",
   "by_due.picks -> jobs_better.items",
   "machines.frame -> jobs_better.start",
   "job_wait.result -> jobs_better.cost",
   "job_late.result -> jobs_better.penalty",
   "jobs_better.plan -> jobs_better_pen.frame",
-  "jobs_better_pen.values -> jobs_better_sum.list",
   "boxes.frame -> fit.items",
   "capacity.value -> fit.budget",
   "fit.picks -> fit_kg.frame",
