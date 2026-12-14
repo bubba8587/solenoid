@@ -27,9 +27,10 @@ const wire = (...cs) => cables.push(...cs);
 const lambda = (id, label, params, expr) => add(id, "LambdaNode", { label, params, expr });
 const queue = (id, label, extra, strs, lits) =>
   add(id, "GreedyQueueNode", { label, ...extra }, { stringLiterals: strs, ...(lits ? { literals: lits } : {}) });
-const total = (id, label) => add(id, "AggregateNode", { label, op: "sum" });
 const round1 = (id, label) => add(id, "RoundNNode", { label, op: "round" }, { literals: { digits: 1 } });
 const getCol = (id, label, name) => add(id, "GetColumnNode", { label }, { stringLiterals: { name } });
+const total = (id, label, name) => add(id, "GetColumnNode", { label, stat: "sum" }, { stringLiterals: { name } });
+const sum = (id, label) => add(id, "AggregateNode", { label, op: "sum" });
 
 // ── 1. A job shop: three machines, 8 hours a day, jobs arriving with due days ──
 const jobs = Array.from({ length: 60 }, (_, i) => {
@@ -43,9 +44,8 @@ for (const [id, label, column] of [["by_due", "Earliest due first", "Due"], ["by
   queue(id, label, { mode: "skip" }, { group: "Machine", step: "Arrives", orderColumn: column, costColumn: "Hours" });
   wire(`jobs.frame -> ${id}.items`, `machines.frame -> ${id}.start`, `day.value -> ${id}.budget`);
   add(`${id}_late`, "ComputedColumnNode", { label: "Days late", expr: "MAX(0, @Picked - @Due)" }, { stringLiterals: { name: "Late" } });
-  getCol(`${id}_col`, "Late", "Late");
-  total(`${id}_sum`, `Days late (${label.toLowerCase()})`);
-  wire(`${id}.picks -> ${id}_late.frame`, `${id}_late.frame -> ${id}_col.frame`, `${id}_col.values -> ${id}_sum.list`);
+  total(`${id}_col`, `Days late (${label.toLowerCase()})`, "Late");
+  wire(`${id}.picks -> ${id}_late.frame`, `${id}_late.frame -> ${id}_col.frame`);
 }
 // Then improved: the earliest-due plan as a start, counted by the hour. A job waits for its arrival day, and each hour
 // past its due day's end counts; Local Search moves jobs between machines and reorders them while that helps.
@@ -56,7 +56,7 @@ for (const [id, label, extra] of [["jobs_scored", "Earliest due plan", { literal
   add(id, "LocalSearchNode", { label }, { stringLiterals: { group: "Machine", costColumn: "Hours" }, ...extra });
   wire(`by_due.picks -> ${id}.items`, `machines.frame -> ${id}.start`, `job_wait.result -> ${id}.cost`, `job_late.result -> ${id}.penalty`);
   getCol(`${id}_pen`, "Penalty", "Penalty");
-  total(`${id}_sum`, id === "jobs_scored" ? "Hours late before" : "Hours late after");
+  sum(`${id}_sum`, id === "jobs_scored" ? "Hours late before" : "Hours late after");
   wire(`${id}.plan -> ${id}_pen.frame`, `${id}_pen.values -> ${id}_sum.list`);
 }
 
@@ -100,8 +100,8 @@ const note = (id, label, body) => add(id, "NoteNode", { label, body, width: 320,
 const problems = [
   ["grp_jobs", "Job shop", ["jobs", "machines", "day"],
     ["note_jobs", "The setup", "Jobs open on their **Arrives** day, and any machine can do any job."],
-    ["grp_jobs_weak", "Job shop, not optimized", ["by_short", "by_short_late", "by_short_col", "by_short_sum"]],
-    ["grp_jobs_good", "Job shop, optimized", ["by_due", "by_due_late", "by_due_col", "by_due_sum", "job_wait", "job_late", "jobs_scored", "jobs_scored_pen", "jobs_scored_sum", "jobs_better", "jobs_better_pen", "jobs_better_sum"]]],
+    ["grp_jobs_weak", "Job shop, not optimized", ["by_short", "by_short_late", "by_short_col"]],
+    ["grp_jobs_good", "Job shop, optimized", ["by_due", "by_due_late", "by_due_col", "job_wait", "job_late", "jobs_scored", "jobs_scored_pen", "jobs_scored_sum", "jobs_better", "jobs_better_pen", "jobs_better_sum"]]],
   ["grp_trucks", "Truck loading", ["boxes", "capacity"],
     ["note_trucks", "The setup", "A truck is one step: it loads until its capacity is used, then the next truck pulls up."],
     ["grp_trucks_weak", "Truck loading, not optimized", ["nofit", "nofit_kg", "nofit_chart"]],

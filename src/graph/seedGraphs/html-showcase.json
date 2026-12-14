@@ -40,23 +40,14 @@
       "id": "q_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Bookings",
-        "readAs": "number"
+        "label": "Total bookings",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Bookings"
       },
       "x": 720,
-      "y": 0
-    },
-    {
-      "id": "q_total",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Total bookings",
-        "op": "sum"
-      },
-      "x": 1060,
       "y": 0
     },
     {
@@ -181,23 +172,14 @@
       "id": "p_actual",
       "type": "GetColumnNode",
       "init": {
-        "label": "Actual",
-        "readAs": "number"
+        "label": "Spent",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Actual"
       },
       "x": 720,
-      "y": 1050
-    },
-    {
-      "id": "p_spent",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Spent",
-        "op": "sum"
-      },
-      "x": 1060,
       "y": 1050
     },
     {
@@ -265,24 +247,15 @@
       "id": "t_sales",
       "type": "GetColumnNode",
       "init": {
-        "label": "Sales YTD",
-        "readAs": "number"
+        "label": "Sold this year",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Sales YTD"
       },
       "x": 0,
       "y": 2630
-    },
-    {
-      "id": "t_sold",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Sold this year",
-        "op": "sum"
-      },
-      "x": 0,
-      "y": 2880
     },
     {
       "id": "t_prog",
@@ -494,23 +467,14 @@
       "id": "i_paid",
       "type": "GetColumnNode",
       "init": {
-        "label": "Paid",
-        "readAs": "logical"
+        "label": "Awaiting payment",
+        "readAs": "logical",
+        "stat": "unchecked"
       },
       "stringLiterals": {
         "name": "Paid"
       },
       "x": 1060,
-      "y": 4250
-    },
-    {
-      "id": "i_unpaid",
-      "type": "ExpressionNode",
-      "init": {
-        "label": "Awaiting payment",
-        "expr": "COUNTIF(paid, FALSE)"
-      },
-      "x": 1400,
       "y": 4250
     },
     {
@@ -540,23 +504,14 @@
       "id": "i_total",
       "type": "GetColumnNode",
       "init": {
-        "label": "Total",
-        "readAs": "number"
+        "label": "Subtotal",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Total"
       },
       "x": 720,
-      "y": 4630
-    },
-    {
-      "id": "i_sub",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Subtotal",
-        "op": "sum"
-      },
-      "x": 1060,
       "y": 4630
     },
     {
@@ -615,7 +570,8 @@
       "type": "GetColumnNode",
       "init": {
         "label": "Amounts",
-        "readAs": "number"
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Amount"
@@ -645,16 +601,6 @@
       },
       "x": 360,
       "y": 5900
-    },
-    {
-      "id": "m_net",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Kept",
-        "op": "sum"
-      },
-      "x": 360,
-      "y": 6150
     },
     {
       "id": "m_budgets",
@@ -830,23 +776,14 @@
       "id": "w_mooncol",
       "type": "GetColumnNode",
       "init": {
-        "label": "Moons",
-        "readAs": "number"
+        "label": "Total moons",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Moons"
       },
       "x": 720,
-      "y": 7280
-    },
-    {
-      "id": "w_total",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Total moons",
-        "op": "sum"
-      },
-      "x": 1060,
       "y": 7280
     },
     {
@@ -905,7 +842,8 @@
       "type": "GetColumnNode",
       "init": {
         "label": "Miles",
-        "readAs": "number"
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Miles"
@@ -917,24 +855,15 @@
       "id": "r_nightcol",
       "type": "GetColumnNode",
       "init": {
-        "label": "Nights",
-        "readAs": "number"
+        "label": "Nights away",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Nights"
       },
       "x": 720,
       "y": 7950
-    },
-    {
-      "id": "r_miles",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Total miles",
-        "op": "sum"
-      },
-      "x": 1060,
-      "y": 7700
     },
     {
       "id": "r_longest",
@@ -945,16 +874,6 @@
       },
       "x": 1060,
       "y": 7950
-    },
-    {
-      "id": "r_nights",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Nights away",
-        "op": "sum"
-      },
-      "x": 1060,
-      "y": 8200
     },
     {
       "id": "r_mpg",
@@ -1281,7 +1200,8 @@
       "type": "GetColumnNode",
       "init": {
         "label": "Distance",
-        "readAs": "number"
+        "readAs": "number",
+        "stat": "max"
       },
       "stringLiterals": {
         "name": "Km"
@@ -1321,16 +1241,6 @@
       },
       "x": 720,
       "y": 10700
-    },
-    {
-      "id": "y_longest",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Longest run",
-        "op": "max"
-      },
-      "x": 720,
-      "y": 10950
     },
     {
       "id": "y_avg",
@@ -1517,7 +1427,6 @@
           "q_quarter",
           "q_ledger",
           "q_col",
-          "q_total",
           "q_growth",
           "q_chart",
           "q_regions",
@@ -1544,7 +1453,6 @@
           "p_budget",
           "p_spend",
           "p_actual",
-          "p_spent",
           "p_left",
           "p_burn",
           "p_milestones",
@@ -1566,7 +1474,6 @@
         "members": [
           "t_crew",
           "t_sales",
-          "t_sold",
           "t_prog",
           "t_stars",
           "t_sorted",
@@ -1614,11 +1521,9 @@
           "i_issued",
           "i_mine",
           "i_paid",
-          "i_unpaid",
           "i_products",
           "i_lines",
           "i_total",
-          "i_sub",
           "i_tax",
           "i_due",
           "i_page"
@@ -1641,7 +1546,6 @@
           "m_amt",
           "m_cat",
           "m_income",
-          "m_net",
           "m_budgets",
           "m_bycat",
           "m_join",
@@ -1672,7 +1576,6 @@
           "w_progress",
           "w_planets",
           "w_mooncol",
-          "w_total",
           "w_pick",
           "w_chart",
           "w_page"
@@ -1694,9 +1597,7 @@
           "r_stops",
           "r_milecol",
           "r_nightcol",
-          "r_miles",
           "r_longest",
-          "r_nights",
           "r_mpg",
           "r_gas",
           "r_hours",
@@ -1759,7 +1660,6 @@
           "y_kind",
           "y_total",
           "y_count",
-          "y_longest",
           "y_avg",
           "y_races",
           "y_longs",
@@ -1789,20 +1689,14 @@
       "targetInput": "frame"
     },
     {
-      "source": "q_col",
-      "sourceOutput": "values",
-      "target": "q_total",
-      "targetInput": "list"
-    },
-    {
       "source": "q_ledger",
       "sourceOutput": "frame",
       "target": "q_chart",
       "targetInput": "values"
     },
     {
-      "source": "q_total",
-      "sourceOutput": "result",
+      "source": "q_col",
+      "sourceOutput": "summary",
       "target": "q_growth",
       "targetInput": "total"
     },
@@ -1819,8 +1713,8 @@
       "targetInput": "quarter"
     },
     {
-      "source": "q_total",
-      "sourceOutput": "result",
+      "source": "q_col",
+      "sourceOutput": "summary",
       "target": "q_page",
       "targetInput": "total"
     },
@@ -1861,20 +1755,14 @@
       "targetInput": "frame"
     },
     {
-      "source": "p_actual",
-      "sourceOutput": "values",
-      "target": "p_spent",
-      "targetInput": "list"
-    },
-    {
       "source": "p_budget",
       "sourceOutput": "value",
       "target": "p_left",
       "targetInput": "budget"
     },
     {
-      "source": "p_spent",
-      "sourceOutput": "result",
+      "source": "p_actual",
+      "sourceOutput": "summary",
       "target": "p_left",
       "targetInput": "spent"
     },
@@ -1909,8 +1797,8 @@
       "targetInput": "budget"
     },
     {
-      "source": "p_spent",
-      "sourceOutput": "result",
+      "source": "p_actual",
+      "sourceOutput": "summary",
       "target": "p_page",
       "targetInput": "spent"
     },
@@ -2036,19 +1924,13 @@
     },
     {
       "source": "i_total",
-      "sourceOutput": "values",
-      "target": "i_sub",
-      "targetInput": "list"
-    },
-    {
-      "source": "i_sub",
-      "sourceOutput": "result",
+      "sourceOutput": "summary",
       "target": "i_tax",
       "targetInput": "subtotal"
     },
     {
-      "source": "i_sub",
-      "sourceOutput": "result",
+      "source": "i_total",
+      "sourceOutput": "summary",
       "target": "i_due",
       "targetInput": "subtotal"
     },
@@ -2083,8 +1965,8 @@
       "targetInput": "customer"
     },
     {
-      "source": "i_sub",
-      "sourceOutput": "result",
+      "source": "i_total",
+      "sourceOutput": "summary",
       "target": "i_page",
       "targetInput": "subtotal"
     },
@@ -2233,20 +2115,14 @@
       "targetInput": "amount"
     },
     {
-      "source": "m_amt",
-      "sourceOutput": "values",
-      "target": "m_net",
-      "targetInput": "list"
-    },
-    {
       "source": "m_income",
       "sourceOutput": "result",
       "target": "m_page",
       "targetInput": "income"
     },
     {
-      "source": "m_net",
-      "sourceOutput": "result",
+      "source": "m_amt",
+      "sourceOutput": "summary",
       "target": "m_page",
       "targetInput": "net"
     },
@@ -2258,13 +2134,7 @@
     },
     {
       "source": "t_sales",
-      "sourceOutput": "values",
-      "target": "t_sold",
-      "targetInput": "list"
-    },
-    {
-      "source": "t_sold",
-      "sourceOutput": "result",
+      "sourceOutput": "summary",
       "target": "t_page",
       "targetInput": "sold"
     },
@@ -2276,13 +2146,7 @@
     },
     {
       "source": "i_paid",
-      "sourceOutput": "values",
-      "target": "i_unpaid",
-      "targetInput": "paid"
-    },
-    {
-      "source": "i_unpaid",
-      "sourceOutput": "result",
+      "sourceOutput": "summary",
       "target": "i_page",
       "targetInput": "unpaid"
     },
@@ -2294,13 +2158,7 @@
     },
     {
       "source": "w_mooncol",
-      "sourceOutput": "values",
-      "target": "w_total",
-      "targetInput": "list"
-    },
-    {
-      "source": "w_total",
-      "sourceOutput": "result",
+      "sourceOutput": "summary",
       "target": "w_page",
       "targetInput": "total_moons"
     },
@@ -2319,30 +2177,18 @@
     {
       "source": "r_milecol",
       "sourceOutput": "values",
-      "target": "r_miles",
-      "targetInput": "list"
-    },
-    {
-      "source": "r_milecol",
-      "sourceOutput": "values",
       "target": "r_longest",
       "targetInput": "list"
     },
     {
-      "source": "r_nightcol",
-      "sourceOutput": "values",
-      "target": "r_nights",
-      "targetInput": "list"
-    },
-    {
-      "source": "r_miles",
-      "sourceOutput": "result",
+      "source": "r_milecol",
+      "sourceOutput": "summary",
       "target": "r_hours",
       "targetInput": "miles"
     },
     {
-      "source": "r_miles",
-      "sourceOutput": "result",
+      "source": "r_milecol",
+      "sourceOutput": "summary",
       "target": "r_fuel",
       "targetInput": "miles"
     },
@@ -2377,8 +2223,8 @@
       "targetInput": "values"
     },
     {
-      "source": "r_nights",
-      "sourceOutput": "result",
+      "source": "r_nightcol",
+      "sourceOutput": "summary",
       "target": "r_page",
       "targetInput": "nights"
     },
@@ -2389,8 +2235,8 @@
       "targetInput": "stops"
     },
     {
-      "source": "r_miles",
-      "sourceOutput": "result",
+      "source": "r_milecol",
+      "sourceOutput": "summary",
       "target": "r_page",
       "targetInput": "miles"
     },
@@ -2607,12 +2453,6 @@
     {
       "source": "y_km",
       "sourceOutput": "values",
-      "target": "y_longest",
-      "targetInput": "list"
-    },
-    {
-      "source": "y_km",
-      "sourceOutput": "values",
       "target": "y_avg",
       "targetInput": "km"
     },
@@ -2707,8 +2547,8 @@
       "targetInput": "by_month"
     },
     {
-      "source": "y_longest",
-      "sourceOutput": "result",
+      "source": "y_km",
+      "sourceOutput": "summary",
       "target": "y_page",
       "targetInput": "longest"
     },

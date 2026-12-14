@@ -21,7 +21,8 @@
       "y": 69,
       "init": {
         "label": "Get Column → Bookings",
-        "readAs": "number"
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Bookings"
@@ -38,16 +39,6 @@
       },
       "stringLiterals": {
         "options": "title=Bookings by month;color=#e8a33d"
-      }
-    },
-    {
-      "id": "total",
-      "type": "AggregateNode",
-      "x": 1297,
-      "y": 245,
-      "init": {
-        "label": "Total bookings",
-        "op": "sum"
       }
     },
     {
@@ -147,8 +138,7 @@
         "members": [
           "data",
           "col",
-          "chart",
-          "total"
+          "chart"
         ],
         "color": "gold",
         "collapsed": false,
@@ -201,20 +191,14 @@
       "targetInput": "values"
     },
     {
-      "source": "col",
-      "sourceOutput": "values",
-      "target": "total",
-      "targetInput": "list"
-    },
-    {
       "source": "chart",
       "sourceOutput": "chart",
       "target": "report",
       "targetInput": "fig"
     },
     {
-      "source": "total",
-      "sourceOutput": "result",
+      "source": "col",
+      "sourceOutput": "summary",
       "target": "report",
       "targetInput": "total"
     },

@@ -236,21 +236,12 @@
       "x": 881,
       "y": 1303,
       "init": {
-        "label": "Gains",
-        "readAs": "number"
+        "label": "Unrealized gain",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "gain"
-      }
-    },
-    {
-      "id": "sumGain",
-      "type": "AggregateNode",
-      "x": 1210,
-      "y": 1336,
-      "init": {
-        "label": "Unrealized gain",
-        "op": "sum"
       }
     },
     {
@@ -259,21 +250,12 @@
       "x": 881,
       "y": 2155,
       "init": {
-        "label": "Harvestable",
-        "readAs": "number"
+        "label": "Loss to harvest",
+        "readAs": "number",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "harvestable"
-      }
-    },
-    {
-      "id": "sumH",
-      "type": "AggregateNode",
-      "x": 1210,
-      "y": 2188,
-      "init": {
-        "label": "Loss to harvest",
-        "op": "sum"
       }
     },
     {
@@ -315,9 +297,7 @@
           "keepH",
           "barH",
           "colGain",
-          "sumGain",
-          "colH",
-          "sumH"
+          "colH"
         ],
         "color": "amber",
         "collapsed": false,
@@ -400,22 +380,10 @@
       "targetInput": "frame"
     },
     {
-      "source": "colGain",
-      "sourceOutput": "values",
-      "target": "sumGain",
-      "targetInput": "list"
-    },
-    {
       "source": "port",
       "sourceOutput": "cube",
       "target": "colH",
       "targetInput": "frame"
-    },
-    {
-      "source": "colH",
-      "sourceOutput": "values",
-      "target": "sumH",
-      "targetInput": "list"
     }
   ],
   "standoffs": []

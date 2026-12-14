@@ -329,18 +329,11 @@
    "id": "by_due_col",
    "type": "GetColumnNode",
    "init": {
-    "label": "Late"
+    "label": "Days late (earliest due first)",
+    "stat": "sum"
    },
    "stringLiterals": {
     "name": "Late"
-   }
-  },
-  {
-   "id": "by_due_sum",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Days late (earliest due first)",
-    "op": "sum"
    }
   },
   {
@@ -372,18 +365,11 @@
    "id": "by_short_col",
    "type": "GetColumnNode",
    "init": {
-    "label": "Late"
+    "label": "Days late (shortest first)",
+    "stat": "sum"
    },
    "stringLiterals": {
     "name": "Late"
-   }
-  },
-  {
-   "id": "by_short_sum",
-   "type": "AggregateNode",
-   "init": {
-    "label": "Days late (shortest first)",
-    "op": "sum"
    }
   },
   {
@@ -886,8 +872,7 @@
     "members": [
      "by_short",
      "by_short_late",
-     "by_short_col",
-     "by_short_sum"
+     "by_short_col"
     ],
     "color": "amber"
    }
@@ -901,7 +886,6 @@
      "by_due",
      "by_due_late",
      "by_due_col",
-     "by_due_sum",
      "job_wait",
      "job_late",
      "jobs_scored",
@@ -1023,13 +1007,11 @@
   "day.value -> by_due.budget",
   "by_due.picks -> by_due_late.frame",
   "by_due_late.frame -> by_due_col.frame",
-  "by_due_col.values -> by_due_sum.list",
   "jobs.frame -> by_short.items",
   "machines.frame -> by_short.start",
   "day.value -> by_short.budget",
   "by_short.picks -> by_short_late.frame",
   "by_short_late.frame -> by_short_col.frame",
-  "by_short_col.values -> by_short_sum.list",
   "day.value -> job_wait.day",
   "day.value -> job_late.day",
   "by_due.picks -> jobs_scored.items",

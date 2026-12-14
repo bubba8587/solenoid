@@ -67,23 +67,14 @@
       "id": "by_due_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Late"
+        "label": "Days late (earliest due first)",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Late"
       },
       "x": 1491,
       "y": 8574
-    },
-    {
-      "id": "by_due_sum",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Days late (earliest due first)",
-        "op": "sum"
-      },
-      "x": 1820,
-      "y": 8590
     },
     {
       "id": "by_short",
@@ -118,23 +109,14 @@
       "id": "by_short_col",
       "type": "GetColumnNode",
       "init": {
-        "label": "Late"
+        "label": "Days late (shortest first)",
+        "stat": "sum"
       },
       "stringLiterals": {
         "name": "Late"
       },
       "x": 1381,
       "y": 7414
-    },
-    {
-      "id": "by_short_sum",
-      "type": "AggregateNode",
-      "init": {
-        "label": "Days late (shortest first)",
-        "op": "sum"
-      },
-      "x": 1710,
-      "y": 7440
     },
     {
       "id": "job_wait",
@@ -525,8 +507,7 @@
         "members": [
           "by_short",
           "by_short_late",
-          "by_short_col",
-          "by_short_sum"
+          "by_short_col"
         ],
         "color": "amber",
         "width": 1219,
@@ -544,7 +525,6 @@
           "by_due",
           "by_due_late",
           "by_due_col",
-          "by_due_sum",
           "job_wait",
           "job_late",
           "jobs_scored",
@@ -724,12 +704,6 @@
       "targetInput": "frame"
     },
     {
-      "source": "by_due_col",
-      "sourceOutput": "values",
-      "target": "by_due_sum",
-      "targetInput": "list"
-    },
-    {
       "source": "jobs",
       "sourceOutput": "frame",
       "target": "by_short",
@@ -758,12 +732,6 @@
       "sourceOutput": "frame",
       "target": "by_short_col",
       "targetInput": "frame"
-    },
-    {
-      "source": "by_short_col",
-      "sourceOutput": "values",
-      "target": "by_short_sum",
-      "targetInput": "list"
     },
     {
       "source": "day",
