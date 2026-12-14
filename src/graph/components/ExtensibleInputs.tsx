@@ -32,18 +32,21 @@ export interface ExtensibleNode {
   literalKinds?: Record<string, KeyedKind>;
   addValueInput: () => string;
   removeValueInput: (key: string) => void;
-  /** The output that comes and goes with an input, if any (a Controls table's Filtered). */
+  /** The output that comes and goes with an input, if any (a Controls table's Filtered): drawn on the input's row. */
   pairedOutput?: (key: string) => string | undefined;
+  outputs?: Record<string, { socket: GraphSocket; label?: string } | undefined>;
 }
 
 /** For distinct in-node values; interchangeable inputs take one multi-connection socket instead. */
 export function ExtensibleInputs({
-  node, emit, leadingKeys, valueKeys, minRows = 1, addLabel = "Add", showLabels = false,
+  node, emit, leadingKeys, valueKeys, fixedKeys = [], minRows = 1, addLabel = "Add", showLabels = false,
 }: {
   node: ExtensibleNode;
   emit: Emit;
   leadingKeys?: string[];
   valueKeys?: string[];
+  /** Rows among `valueKeys` that stay put, with no remove button (a Controls card's first table). */
+  fixedKeys?: string[];
   // The fewest rows the remove button leaves; an optional group passes 0.
   minRows?: number;
   addLabel?: string;
@@ -58,6 +61,12 @@ export function ExtensibleInputs({
   const leading = leadingKeys ?? [];
   const keys = valueKeys ?? Object.keys(node.inputs);
   const allKeys = [...leading, ...keys];
+  const pairOf = (key: string) => {
+    const out = node.pairedOutput?.(key);
+    const port = out ? node.outputs?.[out] : undefined;
+    return out && port ? { socketKey: out, payload: port.socket } : undefined;
+  };
+  const removable = keys.filter((k) => !fixedKeys.includes(k)).length;
 
   async function setLiteral(key: string, v: number | undefined) {
     if (v === undefined) delete literals[key];
@@ -86,7 +95,9 @@ export function ExtensibleInputs({
     await processEdited(node.id, [], { topology: true });
   }
 
-  if (collapsed) {
+  // Rows that hand on their own output stay rows collapsed, as an Equation's variables do; the others fold into a pill.
+  const throughRows = allKeys.length > 0 && allKeys.every((k) => pairOf(k));
+  if (collapsed && !throughRows) {
     if (allKeys.length >= 2) {
       return <CollapsedInputPill node={node} emit={emit} keys={allKeys} />;
     }
@@ -120,7 +131,7 @@ export function ExtensibleInputs({
         const field = literalFieldOf(node, key);
         const isWireOnly = field === "none";
         return (
-          <MeasuredSocketRow key={key} side="input" socketKey={key} nodeId={node.id} emit={emit} payload={input.socket}>
+          <MeasuredSocketRow key={key} side="input" socketKey={key} nodeId={node.id} emit={emit} payload={input.socket} through={pairOf(key)}>
             {isWireOnly ? (
               isConn ? (
                 showLabels ? (
@@ -145,7 +156,11 @@ export function ExtensibleInputs({
             ) : (
               <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} />
             )}
-            {keys.length > minRows && (
+            {/* A fixed row holds the remove button's place, so its field lines up with the rows that have one. */}
+            {!collapsed && fixedKeys.includes(key) && removable > minRows && (
+              <span className="solenoid-node__row-remove" aria-hidden="true" style={{ visibility: "hidden" }}>×</span>
+            )}
+            {!collapsed && !fixedKeys.includes(key) && removable > minRows && (
               <button
                 type="button"
                 className="solenoid-node__row-remove"
@@ -158,13 +173,15 @@ export function ExtensibleInputs({
           </MeasuredSocketRow>
         );
       })}
-      <button
-        type="button"
-        className="solenoid-node__add-input"
-        onClick={(e) => { e.stopPropagation(); void addRow(); }}
-      >
-        {addLabel}
-      </button>
+      {!collapsed && (
+        <button
+          type="button"
+          className="solenoid-node__add-input"
+          onClick={(e) => { e.stopPropagation(); void addRow(); }}
+        >
+          {addLabel}
+        </button>
+      )}
     </>
   );
 }

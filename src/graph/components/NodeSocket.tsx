@@ -67,7 +67,7 @@ export function useRowSocketTop(ref: React.RefObject<HTMLElement | null>): numbe
 }
 
 export function MeasuredSocketRow({
-  side, socketKey, nodeId, emit, payload, children, hero = false, example = false,
+  side, socketKey, nodeId, emit, payload, children, hero = false, example = false, through,
 }: {
   side: Side;
   socketKey: string;
@@ -79,6 +79,9 @@ export function MeasuredSocketRow({
   hero?: boolean;
   /** The empty field's placeholder is an Example, set in italics ([[D96]] emptySlotShowsItsValue). */
   example?: boolean;
+  /** An input row's own output on its right edge, what comes out of what goes in (an Equation's variable, a Controls table);
+   *  the row stays shown on a collapsed card, as an output row does. */
+  through?: { socketKey: string; payload: GraphSocket };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const top = useRowSocketTop(ref);
@@ -91,7 +94,7 @@ export function MeasuredSocketRow({
     frameHintStore.open({ kind: "example", hint, anchor: { left: r.left, right: r.right, centerY: r.top + r.height / 2 } });
   };
   return (
-    <div ref={ref} onPointerUp={rowHintTap} className={"solenoid-node__io-row" + (side === "output" ? " solenoid-node__io-row--output" : "") + (hero ? " solenoid-node__io-row--hero" : "") + (example ? " solenoid-node__io-row--example" : "")}>
+    <div ref={ref} onPointerUp={rowHintTap} className={"solenoid-node__io-row" + (side === "output" || through ? " solenoid-node__io-row--output" : "") + (hero ? " solenoid-node__io-row--hero" : "") + (example ? " solenoid-node__io-row--example" : "")}>
       {top !== undefined && (
         <NodeSocket
           side={side}
@@ -101,6 +104,9 @@ export function MeasuredSocketRow({
           payload={payload}
           top={top}
         />
+      )}
+      {top !== undefined && through && (
+        <NodeSocket side="output" socketKey={through.socketKey} nodeId={nodeId} emit={emit} payload={through.payload} top={top} />
       )}
       {children}
     </div>
