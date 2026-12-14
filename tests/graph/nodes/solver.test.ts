@@ -472,7 +472,7 @@ describe("Solver Specific row", () => {
     expect(lines[0]["Cost of Rule"]).toBeNull();
     const missing = assign([onePerSite, { ...pin, row: { Site: "C", Op: "Y" } }]);
     expect(isSolError(missing.best) && missing.best.code).toBe("#REF!");
-    expect(isSolError(missing.best) && missing.best.message).toMatch(/no option is Site C, Op Y/);
+    expect(isSolError(missing.best) && missing.best.message).toMatch(/no option is Site = C, Op = Y/);
   });
 
   it("prices a pin exactly where capacity makes the rest of the plan move to make room", () => {

@@ -16,8 +16,9 @@ export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
 export const measureHasOf = (m: SolverMeasure): boolean => m !== "used" && m !== "row";
 /** Whether a measure narrows by For each and Where: a Specific row is already one option. */
 export const measureHasScope = (m: SolverMeasure): boolean => m !== "row";
-/** A Specific row's name, its text cells joined as the picker lists them. */
-export const rowLabel = (row: Record<string, string> | undefined | null): string => (row ? Object.values(row).join(" · ") : "");
+/** A Specific row's name, its cells as the form keys them: `Site = S-123, Operator = OP-09`. */
+export const rowText = (row: Record<string, string | number> | undefined | null): string =>
+  row ? Object.entries(row).map(([k, v]) => `${k} = ${v}`).join(", ") : "";
 /** An average is of a column, weighted by the variable: its Of is required. */
 export const measureNeedsOf = (m: SolverMeasure): boolean => m === "average";
 
@@ -49,7 +50,7 @@ function constraintLeft(l: SolverLimit, v: string, boolean: boolean): string {
     case "average": return `WAVG(${c}, ${v})`;
     case "share": return c ? `% of total of SUMPRODUCT(${c}, ${v})` : `% of total of SUM(${v})`;
     case "used": return `COUNTIF(${v}, ">0")`;
-    case "row": return `${v} for ${rowLabel(l.row) || "?"}`;
+    case "row": return `${v} for ${rowText(l.row) || "?"}`;
   }
 }
 
@@ -88,12 +89,12 @@ export interface ConstraintDraft {
   where: string | null;
   is: string;
   isOp: SolverWhereOp;
-  /** Specific row: the picked option's text cells; null until one is picked. */
-  row: Record<string, string> | null;
+  /** Specific row: the conditions that name the option, a column and the value keyed for it each. */
+  rowKeys: { column: string; value: string }[];
 }
 
 export const newDraft = (): ConstraintDraft => ({
-  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "", isOp: "eq", row: null,
+  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "", isOp: "eq", rowKeys: [{ column: "", value: "" }],
 });
 
 export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
@@ -111,7 +112,7 @@ export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
     where: l.where ?? null,
     is: l.is == null ? "" : String(l.is),
     isOp: l.isOp ?? "eq",
-    row: measure === "row" && l.row ? { ...l.row } : null,
+    rowKeys: measure === "row" && l.row ? Object.entries(l.row).map(([column, value]) => ({ column, value: String(value) })) : [{ column: "", value: "" }],
   };
 }
 
@@ -138,7 +139,16 @@ function whereValue(d: ConstraintDraft, numeric: NumericColumn): string | number
 
 /** What a draft still needs, for the form to show beside its disabled Add or Save; null when it's complete. */
 export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => false): string | null {
-  if (d.measure === "row" && !d.row) return "No row";
+  if (d.measure === "row") {
+    const seen = new Set<string>();
+    for (const k of d.rowKeys) {
+      if (!k.column) return "No row column";
+      if (seen.has(k.column.toLowerCase())) return `${k.column} is named twice`;
+      seen.add(k.column.toLowerCase());
+      if (k.value.trim() === "") return `No value for ${k.column}`;
+      if (numeric(k.column) && !Number.isFinite(Number(k.value.replace(/,/g, "")))) return `${k.column} holds numbers`;
+    }
+  }
   if (measureNeedsOf(d.measure) && !d.of) return "No column";
   if (d.by !== null && !d.by) return "No For each column";
   if (d.where !== null && !d.where) return "No Where column";
@@ -154,6 +164,11 @@ export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => 
   return null;
 }
 
+/** A Specific row's conditions as saved: each column's value, a number on a column of numbers. */
+function rowOf(d: ConstraintDraft, numeric: NumericColumn): Record<string, string | number> {
+  return Object.fromEntries(d.rowKeys.map((k) => [k.column, numeric(k.column) ? Number(k.value.replace(/,/g, "")) : k.value.trim()]));
+}
+
 /** The saved constraint a complete draft stands for; null while it's incomplete. */
 export function limitOf(d: ConstraintDraft, numeric: NumericColumn = () => false): SolverLimit | null {
   if (draftMissing(d, numeric) !== null) return null;
@@ -166,6 +181,6 @@ export function limitOf(d: ConstraintDraft, numeric: NumericColumn = () => false
     sign: d.relation,
     limit: fromColumn ? null : parsedNumber(d),
     ...(fromColumn ? { limitColumn: d.valueColumn } : {}),
-    ...(d.measure === "row" && d.row ? { row: { ...d.row } } : {}),
+    ...(d.measure === "row" ? { row: rowOf(d, numeric) } : {}),
   };
 }

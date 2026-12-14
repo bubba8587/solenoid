@@ -78,3 +78,17 @@ it("holds Where to a relation: = and <> on any column, the orders on a column of
   expect(draftMissing({ ...d, is: "" }, numeric)).toBe("No Where value");
   expect(draftOf(l!).isOp).toBe("gt");
 });
+
+it("names a Specific row by typed column values, a number column's saved as a number, and says what's missing", () => {
+  const numeric = (c: string) => c === "Miles";
+  const d = { ...newDraft(), measure: "row" as const, relation: "eq" as const, number: "1",
+    rowKeys: [{ column: "Site", value: "S-123" }, { column: "Miles", value: "1,200" }] };
+  const l = limitOf(d, numeric);
+  expect(l).toMatchObject({ measure: "row", sign: "eq", limit: 1, row: { Site: "S-123", Miles: 1200 } });
+  expect(constraintText(l!, "Covers")).toBe("Covers for Site = S-123, Miles = 1200 must be = 1");
+  expect(draftOf(l!).rowKeys).toEqual([{ column: "Site", value: "S-123" }, { column: "Miles", value: "1200" }]);
+  expect(draftMissing({ ...d, rowKeys: [{ column: "", value: "" }] }, numeric)).toBe("No row column");
+  expect(draftMissing({ ...d, rowKeys: [{ column: "Site", value: " " }] }, numeric)).toBe("No value for Site");
+  expect(draftMissing({ ...d, rowKeys: [{ column: "Miles", value: "far" }] }, numeric)).toBe("Miles holds numbers");
+  expect(draftMissing({ ...d, rowKeys: [{ column: "Site", value: "a" }, { column: "site", value: "b" }] }, numeric)).toBe("site is named twice");
+});

@@ -39,3 +39,6 @@
   margin-top: 10px;
 }
 .sol-solver__form-actions .sol-rules__done:disabled { opacity: 0.45; cursor: default; filter: none; }
+
+/* A Specific row's condition: the column, an equals sign, the value keyed for it. */
+.sol-solver__eq { color: var(--text-dim); padding: 0 2px; }

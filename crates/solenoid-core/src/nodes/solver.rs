@@ -1353,7 +1353,7 @@ fn pinned_row(
     if s.row.is_empty() {
         return Err(err(ErrorCode::Value, format!("{what}: choose the row for Specific row")));
     }
-    let named = s.row.iter().map(|(k, v)| format!("{k} {}", value_text(v))).collect::<Vec<_>>().join(", ");
+    let named = s.row.iter().map(|(k, v)| format!("{k} = {}", value_text(v))).collect::<Vec<_>>().join(", ");
     let mut cols = Vec::with_capacity(s.row.len());
     for (k, _) in &s.row {
         cols.push(position(f, k).ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{k}\"")))?);

@@ -51,8 +51,9 @@ export interface SolverLimit {
   sign: SolverSign;
   limit: number | null;
   limitColumn?: string;
-  /** Specific row: the option's text cells by column, every one matched, so the rule survives a sort or new rows. */
-  row?: Record<string, string>;
+  /** Specific row: the option named by its cells, column = value, every one matched (a number column's as a number), so
+   *  the rule survives a sort or new rows. */
+  row?: Record<string, string | number>;
 }
 /** Where's relation, by the SUMIFS card's names: `=` (`eq`), `<>`, and on a column of numbers `<`, `<=`, `>`, `>=`. */
 export type SolverWhereOp = "eq" | "neq" | "lt" | "lte" | "gt" | "gte";

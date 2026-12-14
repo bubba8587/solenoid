@@ -1,16 +1,16 @@
 // [[B19]] spreadsheetHabits: the Solver's constraints popup (tree/specs/computation/frame-analysis-verbs.md § Solver),
 // laid out as Excel's Solver: the constraints as finished lines with Edit and remove, and Add Constraint or Edit opening
 // a form like Excel's Add Constraint dialog, whose Add or Save waits until the constraint is complete.
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { solverLimits } from "../solverLimitsStore";
 import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
 import type { SolverLimit, SolverMeasure, SolverNode, SolverSign, SolverWhereOp } from "../nodes/optimize";
-import { useFeedShape, useFeedRows } from "./ColumnPickerField";
+import { useFeedShape } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
   MEASURE_OPTIONS, constraintText, draftMissing, draftOf, whereOpOptions, type NumericColumn, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
-  measureHasScope, rowLabel,
+  measureHasScope,
   newDraft, relationOptions, type ConstraintDraft,
 } from "../solverConstraints";
 
@@ -55,7 +55,7 @@ export function SolverLimitsPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!active}>
       {active ? (
-        <ConstraintForm nodeId={node.id} draft={active.draft} columns={columns} numeric={numeric} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
+        <ConstraintForm draft={active.draft} columns={columns} numeric={numeric} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
           onChange={(draft) => setEditing({ ...active, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ nodeId: node.id, list, index: -1, draft: newDraft() }) }}>
@@ -75,11 +75,7 @@ export function SolverLimitsPopup() {
   );
 }
 
-/** The Solver reads at most this many options, so the picker lists no more. */
-const MAX_PICK_ROWS = 5000;
-
-function ConstraintForm({ nodeId, draft: d, columns, numeric, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
-  nodeId: string;
+function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
   draft: ConstraintDraft;
   columns: string[];
   numeric: NumericColumn;
@@ -99,7 +95,6 @@ function ConstraintForm({ nodeId, draft: d, columns, numeric, variable, wholeVar
     // Each row has no For each: the constraint is already per row; a Specific row is one option, with no Where either.
     if (next.measure === "each" || next.measure === "row") next.by = null;
     if (next.measure === "row") next.where = null;
-    if (next.measure !== "row") next.row = null;
     // An order on a Where column that doesn't hold numbers goes back to =.
     if (!whereOpOptions(next.where ? numeric(next.where) : false).some((o) => o.value === next.isOp)) next.isOp = "eq";
     onChange(next);
@@ -107,15 +102,9 @@ function ConstraintForm({ nodeId, draft: d, columns, numeric, variable, wholeVar
   const limit = limitOf(d, numeric);
   const missing = draftMissing(d, numeric);
   const columnValue = limitFromColumnAllowed(d.measure, d.by);
-  const rows = useFeedRows(nodeId, "options", d.measure === "row" ? MAX_PICK_ROWS : 0);
-  const listId = useId();
-  // What's typed in the row field: a row is picked once it reads as one of the rows listed.
-  const [rowText, setRowText] = useState(rowLabel(d.row));
-  const pickRow = (text: string) => {
-    setRowText(text);
-    const hit = rows.find((r) => r.label === text.trim());
-    set({ row: hit ? { ...hit.cells } : null });
-  };
+  // A Specific row is named by typed values, as Where is: the form lists no rows, so it reads nothing of a big table.
+  const setKey = (i: number, p: Partial<{ column: string; value: string }>) =>
+    set({ rowKeys: d.rowKeys.map((k, j) => (j === i ? { ...k, ...p } : k)) });
   return (
     <RulesSection title={adding ? "New constraint" : "Edit constraint"}>
       <RulesRow label="Measure">
@@ -127,11 +116,22 @@ function ConstraintForm({ nodeId, draft: d, columns, numeric, variable, wholeVar
             onChange={(v) => set({ of: v })} />
         </RulesRow>
       )}
+      {d.measure === "row" && d.rowKeys.map((k, i) => (
+        <RulesRow key={i} label={i === 0 ? "Row where" : "and"}>
+          <RulesColumn label={`Row column ${i + 1}`} value={k.column} columns={columns} blank="choose a column" onChange={(v) => setKey(i, { column: v })} />
+          <span className="sol-solver__eq">=</span>
+          <input className="sol-rules__input" aria-label={`Row value ${i + 1}`} value={k.value} placeholder="value"
+            onChange={(e) => setKey(i, { value: e.target.value })} onPointerDown={stop} />
+          {d.rowKeys.length > 1 && (
+            <button type="button" className="sol-rules__action" aria-label="Remove condition" onPointerDown={stop}
+              onClick={() => set({ rowKeys: d.rowKeys.filter((_, j) => j !== i) })}>×</button>
+          )}
+        </RulesRow>
+      ))}
       {d.measure === "row" && (
-        <RulesRow label="Row">
-          <input className="sol-rules__input" aria-label="Row" list={listId} value={rowText} placeholder="type to find a row"
-            onChange={(e) => pickRow(e.target.value)} onPointerDown={stop} />
-          <datalist id={listId}>{rows.map((r, i) => <option key={i} value={r.label} />)}</datalist>
+        <RulesRow label="">
+          <button type="button" className="sol-rules__action" onPointerDown={stop}
+            onClick={() => set({ rowKeys: [...d.rowKeys, { column: "", value: "" }] })}>and…</button>
         </RulesRow>
       )}
       {d.measure !== "each" && measureHasScope(d.measure) && (
