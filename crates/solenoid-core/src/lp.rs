@@ -33,11 +33,27 @@ pub enum Outcome {
     },
     Infeasible,
     Unbounded,
+    /// Branch and bound spent its budget before it found a whole-number plan: not proof that none exists.
+    Unfinished,
 }
 
 const EPS: f64 = 1e-9;
+
+thread_local! {
+    /// The simplex's work so far, in tableau cells updated: what branch and bound's budget counts.
+    static WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The tableau cells updated since the thread began, for a caller to measure a solve by.
+pub fn work_done() -> u64 {
+    WORK.with(|w| w.get())
+}
 /// Branch and bound looks at this many sub-problems before it answers with the best plan found.
 pub const MAX_NODES: usize = 20_000;
+/// Branch and bound stops after this many tableau cells updated, about eight times what a 2,500-option assignment's
+/// whole solve takes, so a search that would run for hours (balancing a big assignment's loads) answers in seconds,
+/// with the best plan found, rather than freezing the app.
+pub const WORK_BUDGET: u64 = 15_000_000_000;
 const MAX_PIVOTS: usize = 50_000;
 
 /// Solves the program: the relaxation by simplex, then whole-number variables by depth-first branch and bound on the
@@ -190,14 +206,16 @@ fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
         return first;
     }
     let Outcome::Best { x, total, .. } = first else { return first };
+    // A plan in hand from the start, so the search prunes from its first branch and a stopped search still answers.
+    let mut best: Option<(Vec<f64>, f64)> = dive(p, &x, scale);
     let mut root = Some((x, total));
-    let mut best: Option<(Vec<f64>, f64)> = None;
     let mut stack: Vec<(Vec<f64>, Vec<f64>)> = vec![(p.lo.clone(), p.hi.clone())];
     let mut nodes = 0;
     let mut stopped = false;
+    let started = work_done();
     while let Some((lo, hi)) = stack.pop() {
         nodes += 1;
-        if nodes > MAX_NODES {
+        if nodes > MAX_NODES || work_done() - started > WORK_BUDGET {
             stopped = true;
             break;
         }
@@ -241,8 +259,55 @@ fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
     }
     match best {
         Some((x, total)) => Outcome::Best { x, total, duals: None, stopped },
+        None if stopped => Outcome::Unfinished,
         None => Outcome::Infeasible,
     }
+}
+
+/// A whole-number plan found fast, before branch and bound: fix every whole variable the relaxation holds whole above
+/// its floor (a chosen option; one left at its floor stays free, so the rest can make room), solve again, then fix the
+/// most fractional one to its nearest whole, or the other way where that leaves no plan, and repeat. Each round fixes many
+/// at once, so a 2,500-option assignment that a depth-first search reaches only some 250 solves deep is found in a few.
+/// None if both roundings leave no plan or the rounds run out: branch and bound then searches without it.
+fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>) -> Option<(Vec<f64>, f64)> {
+    const ROUNDS: usize = 200;
+    let fractional = |x: &[f64], j: usize| {
+        let f = (x[j] - x[j].round()).abs();
+        f > 1e-6 || scale.is_some_and(|s| f * s[j] > 1e-7)
+    };
+    let (mut lo, mut hi) = (p.lo.clone(), p.hi.clone());
+    let mut x = root.to_vec();
+    for _ in 0..ROUNDS {
+        for j in 0..x.len() {
+            if p.whole[j] && !fractional(&x, j) && x[j].round() > p.lo[j] {
+                lo[j] = x[j].round();
+                hi[j] = lo[j];
+            }
+        }
+        let pick = (0..x.len())
+            .filter(|&j| p.whole[j] && fractional(&x, j))
+            .max_by(|&a, &b| (x[a] - x[a].round()).abs().total_cmp(&(x[b] - x[b].round()).abs()));
+        let Some(j) = pick else {
+            let x: Vec<f64> = x.iter().enumerate().map(|(j, &v)| if p.whole[j] { v.round() } else { v }).collect();
+            let total = x.iter().zip(&p.c).map(|(a, b)| a * b).sum();
+            return Some((x, total));
+        };
+        let near = x[j].round();
+        let far = if near > x[j] { x[j].floor() } else { x[j].ceil() };
+        let mut next = None;
+        for v in [near, far] {
+            let v = v.clamp(p.lo[j], p.hi[j]);
+            let (mut l, mut h) = (lo.clone(), hi.clone());
+            l[j] = v;
+            h[j] = v;
+            if let Outcome::Best { x: found, .. } = simplex(p, &l, &h) {
+                (lo, hi, next) = (l, h, Some(found));
+                break;
+            }
+        }
+        x = next?;
+    }
+    None
 }
 
 /// The relaxation: variables shifted to start at their `lo`, each finite `hi` a row of its own, every row's limit made
@@ -458,6 +523,7 @@ fn pivot(t: &mut [Vec<f64>], basis: &mut [usize], i: usize, j: usize, width: usi
             nz.push((col, *v));
         }
     }
+    WORK.with(|w| w.set(w.get() + (t.len() * nz.len()) as u64));
     for (k, r) in t.iter_mut().enumerate() {
         if k != i && r[j] != 0.0 {
             let f = r[j];

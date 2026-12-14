@@ -15,7 +15,7 @@ use crate::eval::Eval;
 use crate::excel_criteria::{card_criterion, Op};
 use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
-use crate::lp::{solve, solve_scaled, Outcome, Program, Sign, MAX_NODES};
+use crate::lp::{solve, solve_scaled, Outcome, Program, Sign};
 use serde_json::Value as Json;
 use std::rc::Rc;
 
@@ -276,6 +276,7 @@ fn curved(
             Program { c, rows: program.rows.clone(), lo: lo.clone(), hi: program.hi.clone(), whole: vec![false; n] };
         hi[i] = match solve(&reach) {
             Outcome::Best { x, .. } => x[i],
+            Outcome::Unfinished => return Err(unfinished()),
             Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
             Outcome::Unbounded => return Err(unbounded(i, "so the formula has a range")),
         };
@@ -402,6 +403,7 @@ fn curved(
                 }
                 last = Some(Curved { x: x[..n].to_vec(), duals: duals.map(|d| d[..limits].to_vec()), stopped, bumpy });
             }
+            Outcome::Unfinished => return Err(unfinished()),
             Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
             Outcome::Unbounded => {
                 return Err(err(ErrorCode::Solve, "The goal grows without end: a constraint is missing"))
@@ -441,6 +443,7 @@ fn search(
             c[i] = 1.0;
             match solve(&Program { c, whole: vec![false; n], ..program.clone() }) {
                 Outcome::Best { x, .. } => x[i],
+                Outcome::Unfinished => return Err(unfinished()),
                 Outcome::Infeasible => return Err(err(ErrorCode::Solve, "No plan meets every constraint")),
                 Outcome::Unbounded if i < n_opt => return Err(unbounded(i, "so the search has a range")),
                 Outcome::Unbounded => program.lo[i] + 1.0,
@@ -720,6 +723,7 @@ fn solver(c: &mut Call) -> Answer {
         let p = Program { c: cr, rows: linear_rows.clone(), lo: lo.clone(), hi: hi.clone(), whole: vec![false; rows] };
         match solve(&p) {
             Outcome::Best { x, .. } => reach.push(x[r]),
+            Outcome::Unfinished => return fail(c, unfinished()),
             Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every constraint")),
             Outcome::Unbounded => return fail(c, unbounded(r, "so it can count as used or not")),
         }
@@ -765,6 +769,7 @@ fn solver(c: &mut Call) -> Answer {
                 };
                 match solve(&p) {
                     Outcome::Best { total, .. } => Ok(total * dir),
+                    Outcome::Unfinished => Err(unfinished()),
                     Outcome::Infeasible => Err(err(ErrorCode::Solve, "No plan meets every constraint")),
                     Outcome::Unbounded => Ok(dir * f64::INFINITY),
                 }
@@ -916,6 +921,7 @@ fn solver(c: &mut Call) -> Answer {
     let (x, total, duals, stopped) = match &formula {
         None => match solve_scaled(&program, Some(&scale)) {
             Outcome::Best { x, total, duals, stopped } => (x, total * sense, duals, stopped),
+            Outcome::Unfinished => return fail(c, unfinished()),
             Outcome::Infeasible => return fail(c, err(ErrorCode::Solve, "No plan meets every constraint")),
             Outcome::Unbounded => {
                 return fail(c, err(ErrorCode::Solve, "The goal grows without end: a constraint is missing"))
@@ -1083,7 +1089,23 @@ fn solver(c: &mut Call) -> Answer {
         frame_v(cols)
     };
     let status = if stopped {
-        format!("Best found: stopped after {MAX_NODES} branches")
+        // The continuous best bounds every whole-number plan, so a stopped search says how far it can be from the best.
+        let gap = formula
+            .is_none()
+            .then(|| match solve_scaled(&Program { whole: vec![false; program.c.len()], ..program.clone() }, None) {
+                Outcome::Best { total: relaxed, .. } => {
+                    Some(((relaxed - total * sense).max(0.0) * 100.0).round() / 100.0)
+                }
+                _ => None,
+            })
+            .flatten();
+        match gap {
+            Some(g) => format!(
+                "Best found: at most {} from the best possible; the search stopped before it could prove more",
+                value_text(&goal_m.value(goal_m.base(g)))
+            ),
+            None => "Best found: the search stopped before it could prove no plan is better".to_string(),
+        }
     } else if let Some(n) = searched {
         format!("Best found: the best of {n} searches from different starting plans, each to a plan no small change improves")
     } else if sampled {
@@ -1092,6 +1114,16 @@ fn solver(c: &mut Call) -> Answer {
         "Optimal".into()
     };
     out(c, frame_v(plan_cols), goal_m.value(goal_m.base(clean(total))), limits, V::str(&status))
+}
+
+/// Branch and bound spent its budget (`lp::WORK_BUDGET`) without finding a whole-number plan: said as that, never as
+/// no plan existing, with what makes the search smaller.
+fn unfinished() -> V {
+    err(
+        ErrorCode::Solve,
+        "The search for a whole-number plan grew too large to finish: try fewer options or constraints, a Balancing column \
+         left empty, or Number in place of Integer or Boolean",
+    )
 }
 
 /// The options split by a column's value, in first-seen order, each with its label ("From is A"); a blank is a group.

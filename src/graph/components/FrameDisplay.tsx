@@ -1,5 +1,5 @@
 // [[C118]] formatTravelsWithValue, [[error-values#Producers and provenance]]
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import "./TablePopup.css";
@@ -97,7 +97,18 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
   const tableRef = useRef<HTMLTableElement | null>(null);
   const { sort, cycle: cycleSort } = useColumnSort(frame && !isSolError(frame) ? frame.columns.map((c) => c.name).join("\u0001") : "");
-  const heldWidths = useHeldColumnWidths(tableRef, windowed && frame && !isSolError(frame) ? frame.columns.map((c) => `${c.name}:${c.type}`).join("\u0001") : null);
+  // The widths are held while rows scroll in and out, and read again when the box changes width, so a Dashboard box
+  // resized fits its table again: in 8px steps, so a drag re-reads a few times, not on every pixel.
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const [boxSteps, setBoxSteps] = useState(0);
+  useEffect(() => {
+    if (!windowed || !scrollEl) return;
+    const ro = new ResizeObserver(([e]) => setBoxSteps(Math.round(e.contentRect.width / 8)));
+    ro.observe(scrollEl);
+    return () => ro.disconnect();
+  }, [windowed, scrollEl]);
+  const heldWidths = useHeldColumnWidths(tableRef, windowed && frame && !isSolError(frame)
+    ? `${frame.columns.map((c) => `${c.name}:${c.type}`).join("\u0001")}|${boxSteps}` : null);
 
   if (isSolError(frame)) {
     return (
@@ -178,7 +189,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     <div
       className={`solenoid-node__display-value solenoid-table-display${windowed ? " solenoid-table-display--windowed" : ""}`}
       style={{ padding: "4px 8px", userSelect: "text", ...(scroll && !windowed ? { overflowX: "auto" } : null) }}
-      ref={windowed ? (el) => { scrollRef.current = el ? scrollParentOf(el) : null; } : undefined}
+      ref={windowed ? (el) => { scrollRef.current = el ? scrollParentOf(el) : null; if (scrollRef.current !== scrollEl) setScrollEl(scrollRef.current); } : undefined}
     >
       {/* Separate borders where the header sticks: a collapsed border belongs to the table, not the stuck cell, so rows
           would show through a sliver along it (the Table popup and the Pivot do the same). */}
