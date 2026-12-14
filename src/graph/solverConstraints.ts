@@ -10,16 +10,21 @@ export const MEASURE_OPTIONS: { value: SolverMeasure; label: string }[] = [
   { value: "average", label: "Weighted average" },
   { value: "share", label: "% of total" },
   { value: "used", label: "# rows chosen" },
+  { value: "row", label: "Specific row" },
 ];
 /** Whether a measure has an Of column: # rows chosen counts rows, so it has none. */
-export const measureHasOf = (m: SolverMeasure): boolean => m !== "used";
+export const measureHasOf = (m: SolverMeasure): boolean => m !== "used" && m !== "row";
+/** Whether a measure narrows by For each and Where: a Specific row is already one option. */
+export const measureHasScope = (m: SolverMeasure): boolean => m !== "row";
+/** A Specific row's name, its text cells joined as the picker lists them. */
+export const rowLabel = (row: Record<string, string> | undefined | null): string => (row ? Object.values(row).join(" · ") : "");
 /** An average is of a column, weighted by the variable: its Of is required. */
 export const measureNeedsOf = (m: SolverMeasure): boolean => m === "average";
 
 const RELATIONS: Record<SolverSign, string> = { le: "<=", eq: "=", ge: ">=", lt: "<", gt: ">", ne: "<>", semi: "0 or >=" };
 /** Whether `<`, `>` and `<>` hold exactly: a count does, a total or each option's measure when the variable is a whole
  *  number (the engine refuses a column that isn't). */
-const strictExact = (m: SolverMeasure, wholeVar: boolean): boolean => m === "used" || (wholeVar && (m === "total" || m === "each"));
+const strictExact = (m: SolverMeasure, wholeVar: boolean): boolean => m === "used" || (wholeVar && (m === "total" || m === "each" || m === "row"));
 export function relationOptions(m: SolverMeasure, of: string, wholeVar: boolean) {
   const signs: SolverSign[] = ["le", "eq", "ge"];
   if (strictExact(m, wholeVar)) signs.push("lt", "gt", "ne");
@@ -27,7 +32,7 @@ export function relationOptions(m: SolverMeasure, of: string, wholeVar: boolean)
   return signs.map((value) => ({ value, label: RELATIONS[value] }));
 }
 /** A limit from a column: per group (For each) or per option. */
-export const limitFromColumnAllowed = (m: SolverMeasure, by: string | null): boolean => m === "each" || by !== null;
+export const limitFromColumnAllowed = (m: SolverMeasure, by: string | null): boolean => m === "each" || (m !== "row" && by !== null);
 
 const pct = (n: number) => `${Math.round(n * 1e6) / 1e4}%`;
 
@@ -44,6 +49,7 @@ function constraintLeft(l: SolverLimit, v: string, boolean: boolean): string {
     case "average": return `WAVG(${c}, ${v})`;
     case "share": return c ? `% of total of SUMPRODUCT(${c}, ${v})` : `% of total of SUM(${v})`;
     case "used": return `COUNTIF(${v}, ">0")`;
+    case "row": return `${v} for ${rowLabel(l.row) || "?"}`;
   }
 }
 
@@ -82,10 +88,12 @@ export interface ConstraintDraft {
   where: string | null;
   is: string;
   isOp: SolverWhereOp;
+  /** Specific row: the picked option's text cells; null until one is picked. */
+  row: Record<string, string> | null;
 }
 
 export const newDraft = (): ConstraintDraft => ({
-  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "", isOp: "eq",
+  measure: "total", of: "", relation: "le", valueFrom: "number", number: "", valueColumn: "", by: null, where: null, is: "", isOp: "eq", row: null,
 });
 
 export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
@@ -103,6 +111,7 @@ export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
     where: l.where ?? null,
     is: l.is == null ? "" : String(l.is),
     isOp: l.isOp ?? "eq",
+    row: measure === "row" && l.row ? { ...l.row } : null,
   };
 }
 
@@ -129,6 +138,7 @@ function whereValue(d: ConstraintDraft, numeric: NumericColumn): string | number
 
 /** What a draft still needs, for the form to show beside its disabled Add or Save; null when it's complete. */
 export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => false): string | null {
+  if (d.measure === "row" && !d.row) return "No row";
   if (measureNeedsOf(d.measure) && !d.of) return "No column";
   if (d.by !== null && !d.by) return "No For each column";
   if (d.where !== null && !d.where) return "No Where column";
@@ -156,5 +166,6 @@ export function limitOf(d: ConstraintDraft, numeric: NumericColumn = () => false
     sign: d.relation,
     limit: fromColumn ? null : parsedNumber(d),
     ...(fromColumn ? { limitColumn: d.valueColumn } : {}),
+    ...(d.measure === "row" && d.row ? { row: { ...d.row } } : {}),
   };
 }

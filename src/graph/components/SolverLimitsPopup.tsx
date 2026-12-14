@@ -1,15 +1,16 @@
 // [[B19]] spreadsheetHabits: the Solver's constraints popup (tree/specs/computation/frame-analysis-verbs.md § Solver),
 // laid out as Excel's Solver: the constraints as finished lines with Edit and remove, and Add Constraint or Edit opening
 // a form like Excel's Add Constraint dialog, whose Add or Save waits until the constraint is complete.
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { solverLimits } from "../solverLimitsStore";
 import { notifyGraphChanged, processGraph } from "../process";
 import { appThemeStore } from "../appTheme";
 import type { SolverLimit, SolverMeasure, SolverNode, SolverSign, SolverWhereOp } from "../nodes/optimize";
-import { useFeedShape } from "./ColumnPickerField";
+import { useFeedShape, useFeedRows } from "./ColumnPickerField";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg, RulesChoice, RulesColumn, RulesItem } from "./RulesPopup";
 import {
   MEASURE_OPTIONS, constraintText, draftMissing, draftOf, whereOpOptions, type NumericColumn, limitFromColumnAllowed, limitOf, measureHasOf, measureNeedsOf,
+  measureHasScope, rowLabel,
   newDraft, relationOptions, type ConstraintDraft,
 } from "../solverConstraints";
 
@@ -54,7 +55,7 @@ export function SolverLimitsPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={close} footer={!active}>
       {active ? (
-        <ConstraintForm draft={active.draft} columns={columns} numeric={numeric} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
+        <ConstraintForm nodeId={node.id} draft={active.draft} columns={columns} numeric={numeric} variable={variable} wholeVar={wholeVar} boolean={node.varType === "boolean"} adding={active.index < 0}
           onChange={(draft) => setEditing({ ...active, draft })} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <RulesSection title="Constraints" action={{ label: "Add Constraint", onClick: () => setEditing({ nodeId: node.id, list, index: -1, draft: newDraft() }) }}>
@@ -74,7 +75,11 @@ export function SolverLimitsPopup() {
   );
 }
 
-function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
+/** The Solver reads at most this many options, so the picker lists no more. */
+const MAX_PICK_ROWS = 5000;
+
+function ConstraintForm({ nodeId, draft: d, columns, numeric, variable, wholeVar, boolean, adding, onChange, onSave, onCancel }: {
+  nodeId: string;
   draft: ConstraintDraft;
   columns: string[];
   numeric: NumericColumn;
@@ -91,8 +96,10 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
     if (!measureHasOf(next.measure)) next.of = "";
     // A relation the new measure doesn't take goes back to <=.
     if (!relationOptions(next.measure, next.of, wholeVar).some((o) => o.value === next.relation)) next.relation = "le";
-    // Each row has no For each: the constraint is already per row.
-    if (next.measure === "each") next.by = null;
+    // Each row has no For each: the constraint is already per row; a Specific row is one option, with no Where either.
+    if (next.measure === "each" || next.measure === "row") next.by = null;
+    if (next.measure === "row") next.where = null;
+    if (next.measure !== "row") next.row = null;
     // An order on a Where column that doesn't hold numbers goes back to =.
     if (!whereOpOptions(next.where ? numeric(next.where) : false).some((o) => o.value === next.isOp)) next.isOp = "eq";
     onChange(next);
@@ -100,6 +107,15 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
   const limit = limitOf(d, numeric);
   const missing = draftMissing(d, numeric);
   const columnValue = limitFromColumnAllowed(d.measure, d.by);
+  const rows = useFeedRows(nodeId, "options", d.measure === "row" ? MAX_PICK_ROWS : 0);
+  const listId = useId();
+  // What's typed in the row field: a row is picked once it reads as one of the rows listed.
+  const [rowText, setRowText] = useState(rowLabel(d.row));
+  const pickRow = (text: string) => {
+    setRowText(text);
+    const hit = rows.find((r) => r.label === text.trim());
+    set({ row: hit ? { ...hit.cells } : null });
+  };
   return (
     <RulesSection title={adding ? "New constraint" : "Edit constraint"}>
       <RulesRow label="Measure">
@@ -111,12 +127,19 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
             onChange={(v) => set({ of: v })} />
         </RulesRow>
       )}
-      {d.measure !== "each" && (
+      {d.measure === "row" && (
+        <RulesRow label="Row">
+          <input className="sol-rules__input" aria-label="Row" list={listId} value={rowText} placeholder="type to find a row"
+            onChange={(e) => pickRow(e.target.value)} onPointerDown={stop} />
+          <datalist id={listId}>{rows.map((r, i) => <option key={i} value={r.label} />)}</datalist>
+        </RulesRow>
+      )}
+      {d.measure !== "each" && measureHasScope(d.measure) && (
         <RulesRow label="For each">
           <RulesColumn label="For each" value={d.by ?? ""} columns={columns} blank="[none]" onChange={(v) => set({ by: v || null })} />
         </RulesRow>
       )}
-      <RulesRow label="Where">
+      {measureHasScope(d.measure) && <RulesRow label="Where">
         <RulesColumn label="Where" value={d.where ?? ""} columns={columns} blank="[all]" onChange={(v) => set({ where: v || null })} />
         {d.where !== null && (
           <>
@@ -124,7 +147,7 @@ function ConstraintForm({ draft: d, columns, numeric, variable, wholeVar, boolea
             <input className="sol-rules__input" aria-label="Where value" value={d.is} placeholder="[blank]" onChange={(e) => set({ is: e.target.value })} onPointerDown={stop} />
           </>
         )}
-      </RulesRow>
+      </RulesRow>}
       <RulesRow label="Relation">
         <RulesChoice label="Relation" value={d.relation} options={relationOptions(d.measure, d.of, wholeVar)} onChange={(v: SolverSign) => set({ relation: v })} />
       </RulesRow>

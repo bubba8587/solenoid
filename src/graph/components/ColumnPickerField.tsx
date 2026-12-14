@@ -142,3 +142,33 @@ export function ColumnListField({ nodeId, frameInput, exclude, value, onChange, 
     </>
   );
 }
+
+/** The rows of the Frame wired into `frameInput`, each as its text columns' cells (a row's name, as a Specific row rule
+ *  saves it) and those cells joined `·` (what the picker lists), up to `limit` rows; empty until a pass lands one. */
+export function useFeedRows(nodeId: string, frameInput: string, limit: number): { label: string; cells: Record<string, string> }[] {
+  const connVersion = useSyncExternalStore(connectionVersionStore.subscribe, connectionVersionStore.get);
+  const landedVersion = useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
+  const landed = useMemo(() => {
+    const f = getOwningEditor(nodeId)?.getConnections().find((c) => c.target === nodeId && c.targetInput === frameInput);
+    return f ? cableValueStore.get(f.source, f.sourceOutput as string) : undefined;
+  }, [nodeId, frameInput, connVersion, landedVersion]);
+  const [seen, setSeen] = useState<{ from: unknown; rows: { label: string; cells: Record<string, string> }[] }>({ from: undefined, rows: [] });
+  useEffect(() => {
+    if (landed === undefined) return;
+    let live = true;
+    void collectPreview(landed, limit).then((f) => {
+      if (!live) return;
+      if (!isFrameValue(f)) { setSeen({ from: landed, rows: [] }); return; }
+      const text = f.columns.filter((c) => c.type === "string");
+      const n = Math.max(0, ...f.columns.map((c) => c.values.length));
+      const rows = Array.from({ length: n }, (_, r) => {
+        const cells = Object.fromEntries(text.map((c) => [c.name, c.values[r] == null ? "" : String(c.values[r])]));
+        return { label: Object.values(cells).join(" · "), cells };
+      });
+      setSeen({ from: landed, rows });
+    }, () => { if (live) setSeen({ from: landed, rows: [] }); });
+    return () => { live = false; };
+  }, [landed, limit]);
+  return seen.from === landed ? seen.rows : NO_ROWS;
+}
+const NO_ROWS: { label: string; cells: Record<string, string> }[] = [];

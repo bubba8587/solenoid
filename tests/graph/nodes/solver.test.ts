@@ -450,3 +450,40 @@ describe("Solver", () => {
     expect((n.data({ options: [options] }) as Out).best).toBe(3);
   });
 });
+
+describe("Solver Specific row", () => {
+  const sites = frame([
+    { Site: "A", Op: "X", Hours: 10, Jobs: 3 }, { Site: "A", Op: "Y", Hours: 12, Jobs: 3 },
+    { Site: "B", Op: "X", Hours: 20, Jobs: 2 }, { Site: "B", Op: "Y", Hours: 15, Jobs: 2 },
+  ]);
+  const onePerSite: SolverLimit = { of: "", by: "Site", sign: "eq", limit: 1 };
+  const assign = (limitList: SolverLimit[]) => {
+    const n = new SolverNode({ goal: "min", limitList, varType: "boolean" });
+    n.stringLiterals.objective = "Hours";
+    return n.data({ options: [sites] }) as Out;
+  };
+
+  it("pins a Specific row, reporting the goal it gives up, and names a row it can't find", () => {
+    const pin: SolverLimit = { measure: "row", of: "", sign: "eq", limit: 1, row: { Site: "A", Op: "Y" } };
+    const out = assign([onePerSite, pin]);
+    expect(rows(out.plan).filter((r) => r.Amount).map((r) => `${r.Site}${r.Op}`)).toEqual(["AY", "BY"]);
+    const lines = rows(out.limits);
+    expect(lines[lines.length - 1]).toMatchObject({ Constraint: "Amount for A", "Cost of Rule": 2 });
+    expect(lines[0]["Cost of Rule"]).toBeNull();
+    const missing = assign([onePerSite, { ...pin, row: { Site: "C", Op: "Y" } }]);
+    expect(isSolError(missing.best) && missing.best.code).toBe("#REF!");
+    expect(isSolError(missing.best) && missing.best.message).toMatch(/no option is Site C, Op Y/);
+  });
+
+  it("prices a pin exactly where capacity makes the rest of the plan move to make room", () => {
+    // X takes at most 3 jobs. Forcing B onto X pushes A to Y: the pin costs B's move and A's both.
+    const cap: SolverLimit = { of: "Jobs", by: "Op", sign: "le", limit: 3 };
+    const pin: SolverLimit = { measure: "row", of: "", sign: "eq", limit: 1, row: { Site: "B", Op: "X" } };
+    const free = assign([onePerSite, cap]);
+    const held = assign([onePerSite, cap, pin]);
+    expect(rows(held.plan).filter((r) => r.Amount).map((r) => `${r.Site}${r.Op}`)).toEqual(["AY", "BX"]);
+    const lines = rows(held.limits);
+    expect(lines[lines.length - 1]["Cost of Rule"]).toBe((held.best as number) - (free.best as number));
+    expect(lines[lines.length - 1]["Cost of Rule"]).toBe(7);
+  });
+});

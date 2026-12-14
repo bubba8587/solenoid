@@ -78,6 +78,8 @@ enum Measured {
     Used,
     /// Column × amount, for each option on its own.
     Each,
+    /// One option, named by its cells: the Solver holds it to the bound, and reports what holding it costs.
+    Row,
 }
 
 /// The relation a constraint holds its measure to its limit by. `<`, `>` and `≠` hold exactly only a whole-number
@@ -125,6 +127,8 @@ struct LimitSpec {
     rule: Rule,
     bound: f64,
     bound_col: String,
+    /// Specific row: the option's cells by column, as the rule was set; every one must match.
+    row: Vec<(String, V)>,
 }
 
 impl LimitSpec {
@@ -144,6 +148,7 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 Some("share") => Measured::Share,
                 Some("used") => Measured::Used,
                 Some("each") => Measured::Each,
+                Some("row") => Measured::Row,
                 _ => Measured::Total,
             },
             of: text(e, "of"),
@@ -172,6 +177,21 @@ fn limit_specs(c: &Call) -> Vec<LimitSpec> {
                 _ => f64::NAN,
             },
             bound_col: text(e, "limitColumn"),
+            row: match e.get("row") {
+                Some(Json::Object(cells)) => cells
+                    .iter()
+                    .map(|(k, v)| {
+                        let v = match v {
+                            Json::Number(n) => V::Num(n.as_f64().unwrap_or(f64::NAN)),
+                            Json::String(s) => V::str(s),
+                            Json::Bool(b) => V::Bool(*b),
+                            _ => V::Null,
+                        };
+                        (k.clone(), v)
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
         })
         .collect()
 }
@@ -204,6 +224,8 @@ struct Built {
     unit: Measure,
     /// The row's dual is the goal's change for one more of `bound` (a Total or Each limit); not for a ratio or a count.
     priced: bool,
+    /// A Specific row rule: the Constraints table reports the goal's cost of holding it, solved again without it.
+    pin: bool,
 }
 
 fn cell(fr: &Frame, j: usize, r: usize) -> Option<&V> {
@@ -1029,6 +1051,35 @@ fn solver(c: &mut Call) -> Answer {
             )
         });
         cols.push(price_m.column("Shadow Price", prices));
+        // A Specific row's cost: the goal with the row held, against the goal solved again without it, so a pin's price
+        // is exact even where a whole-number plan has no shadow price.
+        if built.iter().any(|b| b.pin) {
+            let costs: Vec<V> = built
+                .iter()
+                .enumerate()
+                .map(|(i, b)| {
+                    if !b.pin {
+                        return V::Null;
+                    }
+                    if formula.is_some() {
+                        return err(ErrorCode::NotAvailable, "A pin's cost needs a goal column, not a goal formula");
+                    }
+                    let Some(k) = row_of[i] else { return V::Null };
+                    let mut freed = program.clone();
+                    freed.rows.remove(k);
+                    match solve_scaled(&freed, Some(&scale)) {
+                        // Both totals in the program's sense, which maximizes: holding the row can only cost.
+                        Outcome::Best { total: free_total, .. } => {
+                            V::Num(goal_m.base(clean((free_total - total * sense).max(0.0))))
+                        }
+                        _ => err(ErrorCode::Solve, "Without this rule the Solver found no plan"),
+                    }
+                })
+                .collect();
+            let mut cost = goal_m.column("Cost of Rule", std::iter::empty());
+            cost.values = costs;
+            cols.push(cost);
+        }
         frame_v(cols)
     };
     let status = if stopped {
@@ -1073,6 +1124,7 @@ fn left_side(measure: Measured, of: &str, var: &str, boolean: bool) -> String {
         (Measured::Used, _) => format!("COUNTIF({var}, \">0\")"),
         (Measured::Each, true) => var.to_string(),
         (Measured::Each, false) => format!("{of} * {var}"),
+        (Measured::Row, _) => var.to_string(),
     }
 }
 
@@ -1114,6 +1166,10 @@ fn build_limits(
             // 0 or at least is each option's bound alone (`option_bounds`), never a row.
             Rule::ZeroOrAtLeast => continue,
             _ => {}
+        }
+        if s.measure == Measured::Row {
+            out.push(pinned_row(f, s, rows, var, whole_all, option_name, &what)?);
+            continue;
         }
         if s.by_unchosen && s.measure != Measured::Each {
             return Err(err(ErrorCode::Value, format!("{what}: choose the column for For each")));
@@ -1204,7 +1260,7 @@ fn build_limits(
         let counted_set = in_set(&counted);
         let rule_unit = match s.measure {
             Measured::Total | Measured::Average | Measured::Each => unit.clone(),
-            Measured::Share | Measured::Used => Measure::none(),
+            Measured::Share | Measured::Used | Measured::Row => Measure::none(),
         };
         if s.measure == Measured::Each {
             for &r in &counted {
@@ -1235,6 +1291,7 @@ fn build_limits(
                     priced: !bounds && !s.rule.strict(),
                     report,
                     unit: rule_unit.clone(),
+                    pin: false,
                 });
             }
             continue;
@@ -1262,7 +1319,7 @@ fn build_limits(
                     false,
                 ),
                 Measured::Used => (Report::Count(both.clone()), false),
-                Measured::Each => unreachable!(),
+                Measured::Each | Measured::Row => unreachable!(),
             };
             let limit = bound_for(members, g)?;
             let (sign, bound) = held(s.rule, limit, whole(&both), &what)?;
@@ -1275,10 +1332,63 @@ fn build_limits(
                 report,
                 unit: rule_unit.clone(),
                 priced: priced && !s.rule.strict(),
+                pin: false,
             });
         }
     }
     Ok(out)
+}
+
+/// A Specific row rule: the one option whose cells match every saved one, held to the bound as a row of the program, so
+/// the Solver can price it and solve again without it. No option matching, or several, is an error naming the cells.
+fn pinned_row(
+    f: &Frame,
+    s: &LimitSpec,
+    rows: usize,
+    var: &str,
+    whole_all: bool,
+    option_name: &dyn Fn(usize) -> String,
+    what: &str,
+) -> Result<Built, V> {
+    if s.row.is_empty() {
+        return Err(err(ErrorCode::Value, format!("{what}: choose the row for Specific row")));
+    }
+    let named = s.row.iter().map(|(k, v)| format!("{k} {}", value_text(v))).collect::<Vec<_>>().join(", ");
+    let mut cols = Vec::with_capacity(s.row.len());
+    for (k, _) in &s.row {
+        cols.push(position(f, k).ok_or_else(|| err(ErrorCode::Ref, format!("{what}: Options has no column \"{k}\"")))?);
+    }
+    let hits: Vec<usize> =
+        (0..rows).filter(|&r| s.row.iter().zip(&cols).all(|((_, v), &j)| same(cell(f, j, r), Some(v)))).collect();
+    let r = match hits.as_slice() {
+        [r] => *r,
+        [] => return Err(err(ErrorCode::Ref, format!("{what}: no option is {named}"))),
+        many => {
+            return Err(err(
+                ErrorCode::Ambiguous,
+                format!("{what}: {} options are {named}; a Specific row names one", many.len()),
+            ))
+        }
+    };
+    let (sign, bound) = held(
+        s.rule,
+        s.bound,
+        if whole_all { Ok(()) } else { Err(format!("so {var} needs to be Integer or Boolean")) },
+        what,
+    )?;
+    let mut a = vec![0.0; rows];
+    a[r] = 1.0;
+    Ok(Built {
+        label: format!("{var} for {}", option_name(r)),
+        sign,
+        bound,
+        rule: s.rule,
+        limit: s.bound,
+        report: Report::Linear(a),
+        unit: Measure::none(),
+        priced: !s.rule.strict(),
+        pin: true,
+    })
 }
 
 /// The options a limit counts, those where its column is the value it names (else all), and the words that say so.

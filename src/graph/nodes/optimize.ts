@@ -34,7 +34,7 @@ const added = (shape: Shape, cols: { name: string; type: "number" | "logical" }[
 
 /** What a Solver constraint measures: the variable's total (or a column's, weighted by it), a column's average weighted
  *  by it, the counted options' share, how many options use it, or each option's on its own. */
-export type SolverMeasure = "total" | "average" | "share" | "used" | "each";
+export type SolverMeasure = "total" | "average" | "share" | "used" | "each" | "row";
 
 /** A Solver constraint: a measure of an Options column (blank: of the variable), optionally where a column is a value
  *  and once for each value of `by`, against `limit` or the group's `limitColumn`. A share's limit is a fraction.
@@ -51,6 +51,8 @@ export interface SolverLimit {
   sign: SolverSign;
   limit: number | null;
   limitColumn?: string;
+  /** Specific row: the option's text cells by column, every one matched, so the rule survives a sort or new rows. */
+  row?: Record<string, string>;
 }
 /** Where's relation, by the SUMIFS card's names: `=` (`eq`), `<>`, and on a column of numbers `<`, `<=`, `>`, `>=`. */
 export type SolverWhereOp = "eq" | "neq" | "lt" | "lte" | "gt" | "gte";
@@ -67,7 +69,7 @@ export class SolverNode extends GraphNode {
     balance: "Balances the goal across this column's groups: Minimize lowers the highest group's goal; Maximize raises the lowest.",
     plan: "Options with the changing column filled in.",
     best: "The goal's best value.",
-    limits: "Each constraint's Value, Slack and Shadow Price.",
+    limits: "Each constraint's Value, Slack and Shadow Price; a Specific row rule's Cost of Rule, the goal it gives up, solved again without it.",
   };
   static frameHints: Record<string, FrameHint> = {
     options: { columns: [
@@ -128,6 +130,7 @@ export class SolverNode extends GraphNode {
     return { columns: [
       { name: "Constraint", type: "string" }, { name: "Value", type: "number" }, { name: "Relation", type: "string" },
       { name: "Bound", type: "number" }, { name: "Slack", type: "number" }, { name: "Shadow Price", type: "number" },
+      ...(this.limitList.some((l) => l.measure === "row") ? [{ name: "Cost of Rule", type: "number" as const }] : []),
     ] };
   }
 
