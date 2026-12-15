@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (a1c18500fa54) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (0d9a9d027e87) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -174,6 +174,24 @@ export function tint(hex        , surface        , strength              , mode 
   const [sl] = hexToOklch(surface);
   const { l, c } = TINT[strength][mode];
   const out = oklchToHex(sl + l * (L - sl), C * c, h);
+  tintCache.set(key, out);
+  return out;
+}
+
+/** How much of the ground a see-through Wash lets through: the canvas's dots stay visible under a Note or a Group. */
+export const VEIL_ALPHA = 0.6;
+
+/** The Wash of `hex` on `ground`, as a see-through fill: the rgba that, laid over `ground` at VEIL_ALPHA, lands on that
+ *  Wash where nothing shows through (a channel the ground can't reach clamps). Memoized like `tint`. */
+export function veil(hex        , ground        , mode                  )         {
+  const key = `veil|${hex}|${ground}|${mode}`;
+  const hit = tintCache.get(key);
+  if (hit) return hit;
+  const g = parseHex(ground);
+  const t = parseHex(tint(hex, ground, "wash", mode));
+  if (!g || !t) return hex;
+  const [r, gr, b] = t.map((v, i) => Math.round(Math.min(255, Math.max(0, (v - (1 - VEIL_ALPHA) * g[i]) / VEIL_ALPHA))));
+  const out = `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`;
   tintCache.set(key, out);
   return out;
 }

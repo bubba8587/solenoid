@@ -2,7 +2,7 @@ import { useFlowResizeGrip } from "../flowSurface";
 import { Fragment, useState, useRef, useLayoutEffect, useSyncExternalStore, type CSSProperties } from "react";
 import type { GroupNode as GroupNodeType } from "../nodeClasses";
 import { hexToRgba, contrastInk, themeAccent, darkenAccent, resolveColor } from "../palette";
-import { appThemeStore } from "../appTheme";
+import { appThemeStore, canvasVeil } from "../appTheme";
 import { SwatchGrid } from "./SwatchGrid";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { autoArrange } from "../canvasCommands";
@@ -105,7 +105,6 @@ export function GroupComponent({ data, emit }: NodeProps<GroupNodeType>) {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   useSyncExternalStore(formatAnnotationStore.subscribe, formatAnnotationStore.version);
   const mode = appThemeStore.getMode();
-  const fillAlpha = mode === "light" ? 0.14 : 0.08;
 
   useLayoutEffect(() => {
     const el = getOwningView(node.id)?.nodeElement(node.id);
@@ -191,6 +190,7 @@ export function GroupComponent({ data, emit }: NodeProps<GroupNodeType>) {
   // `node.color` stays canonical: a palette slot id, resolved here.
   const baseHex = resolveColor(node.color);
   const color = themeAccent(baseHex, mode);
+  const fill = canvasVeil(color);
   const ink = contrastInk(color);
   const borderCol = mode === "light" ? darkenAccent(baseHex) : color;
   const collapsed = node.collapsed;
@@ -306,7 +306,7 @@ export function GroupComponent({ data, emit }: NodeProps<GroupNodeType>) {
 
       {collapsed ? (
         <>
-        <div className="solenoid-group__summary" style={{ borderColor: hexToRgba(borderCol, mode === "light" ? 0.65 : 0.5), background: hexToRgba(color, fillAlpha), minHeight: summaryMinH }}>
+        <div className="solenoid-group__summary" style={{ borderColor: hexToRgba(borderCol, mode === "light" ? 0.65 : 0.5), background: fill, minHeight: summaryMinH }}>
           {retained.length === 0 && inputPills.length === 0 ? (
             <div className="solenoid-group__empty">no readouts</div>
           ) : (
@@ -385,7 +385,7 @@ export function GroupComponent({ data, emit }: NodeProps<GroupNodeType>) {
         })}
         </>
       ) : (
-        <div className="solenoid-group__body" style={{ borderColor: borderCol, background: hexToRgba(color, fillAlpha) }}>
+        <div className="solenoid-group__body" style={{ borderColor: borderCol, background: fill }}>
           {/* The only body surface that grabs an unselected group; the wrapper is pointer-transparent (flow.css). */}
           <div className="solenoid-group__band solenoid-group__band--e" />
           <div className="solenoid-group__band solenoid-group__band--s" />

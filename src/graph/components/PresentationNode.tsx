@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PresentationNode as PresentationNodeType } from "../nodeClasses";
-import { hexToRgba, themeAccent, resolveColor } from "../palette";
+import { themeAccent, resolveColor } from "../palette";
 import { appThemeStore } from "../appTheme";
 import { SwatchGrid } from "./SwatchGrid";
 import { useDismissOnOutside } from "./useDismissOnOutside";
@@ -15,7 +15,7 @@ import "./PresentationNode.css";
 import { getOwningEditor } from "../activeGraph";
 import { PlayIcon } from "./Icons";
 import { useDraftCommit, useEditableLabel } from "./inlineInput";
-import { headerBand } from "../appTheme";
+import { headerBand, canvasVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -79,7 +79,7 @@ export function PresentationComponent({ data }: NodeProps<PresentationNodeType>)
   const vars = {
     "--pres-color": themed,
     "--pres-header": headerBand(themed),
-    "--pres-bg": hexToRgba(themed, 0.3),
+    "--pres-bg": canvasVeil(themed),
   } as React.CSSProperties;
 
   return (

@@ -8,6 +8,8 @@ const ALL_CHROME_VARS: string[] = [...CHROME_VARS.map((v) => v.var), ...DERIVED_
 /** `null` means remove that property. */
 /** The surface the last `themeVars` call tinted onto, per mode, for a tint taken outside it (`headerBand`). */
 export const lastSurface: Record<ThemeMode, string> = { dark: "#1e1e1e", light: "#fbfcfd" };
+/** The canvas the last `themeVars` call saw, per mode, for a see-through Wash laid on it (`canvasVeil`). */
+export const lastCanvas: Record<ThemeMode, string> = { dark: "#0b0b0b", light: "#eef1f5" };
 
 export function themeVars(accentSlot: string, mode: ThemeMode): Record<string, string | null> {
   const vars: Record<string, string | null> = {};
@@ -40,6 +42,7 @@ export function themeVars(accentSlot: string, mode: ThemeMode): Record<string, s
   // math to paint. The Default palette leaves its ramp to App.css, so its surface is the Default ramp's own.
   const surface = chrome["--surface"] || DEFAULT_CHROME[mode].surface;
   lastSurface[mode] = surface;
+  lastCanvas[mode] = chrome["--canvas-bg"] || DEFAULT_CHROME[mode].canvasBg;
   for (const slot of COLOR_PALETTE) {
     vars[`--wash-${slot}`] = tint(resolveColor(slot), surface, "wash", mode);
     vars[`--header-${slot}`] = tint(themeAccent(resolveColor(slot), mode), surface, "header", mode);

@@ -4,7 +4,7 @@ import { useFlowResizeGrip } from "../flowSurface";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { sanitizeNoteHtml, useNetworkGrant } from "../noteHtml";
 import type { NoteNode as NoteNodeType } from "../nodeClasses";
-import { hexToRgba, themeAccent, resolveColor } from "../palette";
+import { themeAccent, resolveColor } from "../palette";
 import { appThemeStore } from "../appTheme";
 import { SwatchGrid } from "./SwatchGrid";
 import { SocketDot, type SocketGlyph } from "./SocketLegend";
@@ -35,7 +35,7 @@ import "./NoteNode.css";
 import { renderNoteMarkdown, toggleTaskMarker } from "../noteMarkdown";
 import { useKatexReady } from "./katexLoader";
 import { measureThenWrite } from "./layoutBatch";
-import { headerBand } from "../appTheme";
+import { headerBand, canvasVeil } from "../appTheme";
 
 type FieldValue = FrontmatterValue | SolDate | (FrontmatterScalar | SolDate)[] | (FrontmatterScalar | SolDate)[][] | FrameValue | CubeValue | SolError;
 
@@ -229,7 +229,7 @@ export function NoteComponent({ data, emit }: NodeProps<NoteNodeType>) {
   const vars = {
     "--note-color": themed,
     "--note-header": headerBand(themed),
-    "--note-bg": hexToRgba(themed, 0.3),
+    "--note-bg": canvasVeil(themed),
   } as React.CSSProperties;
 
   return (

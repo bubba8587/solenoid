@@ -7,7 +7,7 @@ import { useEscapeToClose } from "./useEscapeToClose";
 import { CloseIcon } from "./CloseIcon";
 import {
   paletteStore, paletteEditorPanel, BUILTIN_PALETTES, BUILTIN_CHROME, DEFAULT_CHROME, chromeCssVars,
-  hexToRgba, contrastInk, themeAccent, darkenAccent,
+  contrastInk, themeAccent, darkenAccent,
   type PaletteSlot, type PaletteName, type ChromeKey, type PaletteChrome,
 } from "../palette";
 import { appThemeStore } from "../appTheme";
@@ -15,7 +15,7 @@ import "../Settings.css";
 import "./GroupNode.css";
 import "./NoteNode.css";
 import "./PaletteEditor.css";
-import { headerBand } from "../appTheme";
+import { headerBand, canvasVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -197,7 +197,7 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
           <div className="solenoid-group__header" style={{ background: gc, borderColor: gcDark, color: gInk }}>
             <div className="solenoid-group__label solenoid-group__label--display" style={{ color: gInk }}>Group</div>
           </div>
-          <div className="solenoid-group__body" style={{ borderColor: gcDark, background: hexToRgba(gc, mode === "light" ? 0.12 : 0.14) }}>
+          <div className="solenoid-group__body" style={{ borderColor: gcDark, background: canvasVeil(gc) }}>
             <div className="sol-pal-sample__nodeslot">
               <div
                 className="solenoid-node solenoid-node--grouped"
@@ -226,7 +226,7 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
 
         <div
           className="solenoid-note"
-          style={{ width: 196, "--note-color": nc, "--note-header": headerBand(nc), "--note-bg": hexToRgba(nc, 0.3) } as React.CSSProperties}
+          style={{ width: 196, "--note-color": nc, "--note-header": headerBand(nc), "--note-bg": canvasVeil(nc) } as React.CSSProperties}
         >
           <div className="solenoid-note__bar">
             <div className="solenoid-note__name-display">Note</div>

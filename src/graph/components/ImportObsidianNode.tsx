@@ -3,7 +3,7 @@ import { useFlowResizeGrip } from "../flowSurface";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { sanitizeNoteHtml, useNetworkGrant } from "../noteHtml";
 import type { ImportObsidianNode as ImportObsidianNodeType } from "../nodeClasses";
-import { hexToRgba, themeAccent, resolveColor } from "../palette";
+import { themeAccent, resolveColor } from "../palette";
 import { appThemeStore } from "../appTheme";
 import { settingsStore } from "../settingsStore";
 import { SwatchGrid } from "./SwatchGrid";
@@ -33,7 +33,7 @@ import { renderNoteMarkdown } from "../noteMarkdown";
 import { useKatexReady } from "./katexLoader";
 import { measureThenWrite } from "./layoutBatch";
 import { isEnter } from "../enterKey";
-import { headerBand } from "../appTheme";
+import { headerBand, canvasVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -141,7 +141,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
 
   const mode = appThemeStore.getMode();
   const themed = themeAccent(resolveColor(color), mode);
-  const vars = { "--note-color": themed, "--note-header": headerBand(themed), "--note-bg": hexToRgba(themed, 0.3) } as React.CSSProperties;
+  const vars = { "--note-color": themed, "--note-header": headerBand(themed), "--note-bg": canvasVeil(themed) } as React.CSSProperties;
 
   const Grip = useFlowResizeGrip();
   function onResize(size: { width: number; height: number }) {

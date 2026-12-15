@@ -1,6 +1,6 @@
 // [[obsidian-plugin]]
-import { tint } from "../../../src/graph/palette";
-import { lastSurface } from "../../../src/graph/themeVars";
+import { tint, veil } from "../../../src/graph/palette";
+import { lastSurface, lastCanvas } from "../../../src/graph/themeVars";
 import { obsidianMode, themeVersion } from "../shadow";
 
 export const appThemeStore = {
@@ -12,4 +12,10 @@ export const appThemeStore = {
 export function headerBand(hex: string): string {
   const mode = obsidianMode();
   return tint(hex, lastSurface[mode], "header", mode);
+}
+
+/** A color's see-through Wash on the canvas, as the app's: a Note's, a Presentation's or a Group's body. */
+export function canvasVeil(hex: string): string {
+  const mode = obsidianMode();
+  return veil(hex, lastCanvas[mode], mode);
 }

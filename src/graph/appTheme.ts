@@ -1,6 +1,6 @@
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette, tint } from "./palette";
-import { themeVars, lastSurface, type ThemeMode } from "./themeVars";
+import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette";
+import { themeVars, lastSurface, lastCanvas, type ThemeMode } from "./themeVars";
 import { createNotifier } from "./storeKit";
 import { syncNativeAccent } from "./nativeAccent";
 
@@ -79,4 +79,10 @@ export function initAppTheme(opts?: { site?: boolean }) {
  *  its title bar with, from the accent it already has. Memoized in `tint`. */
 export function headerBand(hex: string): string {
   return tint(hex, lastSurface[_mode], "header", _mode);
+}
+
+/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Note's, a Presentation's
+ *  or a Group's body. Memoized in `veil`. */
+export function canvasVeil(hex: string): string {
+  return veil(hex, lastCanvas[_mode], _mode);
 }

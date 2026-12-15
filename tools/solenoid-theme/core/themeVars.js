@@ -1,4 +1,4 @@
-// GENERATED from src/graph/themeVars.ts (5576db4f8122) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/themeVars.ts (a4725d46beb8) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { hexToRgba, contrastInk, themeAccent, resolveColor, resolveAccent, paletteStore, tint, COLOR_PALETTE, DEFAULT_CHROME, SOCKET_VARS, socketArrayShade, socketMatrixShade, socketRingShade, chromeCssVars, adaptChrome, CHROME_VARS, DERIVED_CHROME_VARS } from "./palette.js";
 
@@ -9,6 +9,8 @@ const ALL_CHROME_VARS           = [...CHROME_VARS.map((v) => v.var), ...DERIVED_
 /** `null` means remove that property. */
 /** The surface the last `themeVars` call tinted onto, per mode, for a tint taken outside it (`headerBand`). */
 export const lastSurface                            = { dark: "#1e1e1e", light: "#fbfcfd" };
+/** The canvas the last `themeVars` call saw, per mode, for a see-through Wash laid on it (`canvasVeil`). */
+export const lastCanvas                            = { dark: "#0b0b0b", light: "#eef1f5" };
 
 export function themeVars(accentSlot        , mode           )                                {
   const vars                                = {};
@@ -41,6 +43,7 @@ export function themeVars(accentSlot        , mode           )                  
   // math to paint. The Default palette leaves its ramp to App.css, so its surface is the Default ramp's own.
   const surface = chrome["--surface"] || DEFAULT_CHROME[mode].surface;
   lastSurface[mode] = surface;
+  lastCanvas[mode] = chrome["--canvas-bg"] || DEFAULT_CHROME[mode].canvasBg;
   for (const slot of COLOR_PALETTE) {
     vars[`--wash-${slot}`] = tint(resolveColor(slot), surface, "wash", mode);
     vars[`--header-${slot}`] = tint(themeAccent(resolveColor(slot), mode), surface, "header", mode);

@@ -1,7 +1,7 @@
-// GENERATED from src/graph/appTheme.ts (201bcb86ed09) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/appTheme.ts (df2b0505695d) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette, tint } from "./palette.js";
-import { themeVars, lastSurface,                } from "./themeVars.js";
+import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette.js";
+import { themeVars, lastSurface, lastCanvas,                } from "./themeVars.js";
 import { createNotifier } from "./storeKit.js";
 import { syncNativeAccent } from "./nativeAccent.js";
 
@@ -80,4 +80,10 @@ export function initAppTheme(opts                     ) {
  *  its title bar with, from the accent it already has. Memoized in `tint`. */
 export function headerBand(hex        )         {
   return tint(hex, lastSurface[_mode], "header", _mode);
+}
+
+/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Note's, a Presentation's
+ *  or a Group's body. Memoized in `veil`. */
+export function canvasVeil(hex        )         {
+  return veil(hex, lastCanvas[_mode], _mode);
 }
