@@ -15,7 +15,7 @@ export type SitePage = "about" | "obsidian" | "download" | "examples" | "packs";
 export const SITE_PAGES: Record<SitePage, SitePageMeta> = {
   about: {
     path: "/about",
-    title: "Solenoid · Live dashboards, reports, and HTML pages from your files",
+    title: "Solenoid",
     description:
       "Open an Excel workbook, CSV, or Obsidian folder on a canvas where every step is a card you can see, and build boards, reports, and pages from the same graph.",
     image: "/og-hero.png",
