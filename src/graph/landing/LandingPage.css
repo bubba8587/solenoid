@@ -13,7 +13,7 @@
   -webkit-font-smoothing: antialiased;
 
   --accent: #f5b914;
-  --accent-text: #f5b914;
+  --accent-text: var(--accent);
   --accent-soft: rgba(245, 185, 20, 0.14);
   --accent-mid: rgba(245, 185, 20, 0.4);
   --accent-ink: #1a1a1a;
@@ -25,8 +25,8 @@
 /* Redefining --app-bg on the landing subtree reaches both the wrapper and the sticky header, which both paint it. */
 :root[data-theme="light"] .sol-landing {
   --app-bg: #fdfdfe;
-  /* Deep amber keeps WCAG AA >= 5:1 contrast for foreground accent text on light backgrounds. */
-  --accent-text: #8a5e00;
+  /* DESIGN.md §2 Accent-Mix Ladder (--mix-ink toward --text) keeps accent text legible on light surfaces. */
+  --accent-text: color-mix(in srgb, var(--accent) var(--mix-ink), var(--text));
 }
 
 .sol-landing__inner {
@@ -57,7 +57,7 @@
 
 .sol-scene-thread path {
   fill: none;
-  stroke: color-mix(in srgb, var(--text-muted) 30%, transparent);
+  stroke: color-mix(in srgb, var(--text-muted) var(--mix-hairline), transparent);
   stroke-width: 2;
   stroke-linecap: round;
 }
@@ -70,7 +70,7 @@
 .sol-landing main p a {
   color: var(--accent-text);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent-text) 45%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--accent-text) var(--mix-edge), transparent);
   text-underline-offset: 2px;
   transition: text-decoration-color 80ms ease;
 }
@@ -446,7 +446,6 @@
   font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
-  box-shadow: var(--shadow-card);
   transition: background 80ms ease, border-color 80ms ease, color 80ms ease;
 }
 
@@ -455,8 +454,8 @@
 }
 
 .sol-landing__stage-action--primary {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface-sunken));
-  border-color: var(--accent-mid);
+  background: color-mix(in srgb, var(--accent) var(--mix-hairline), var(--surface-sunken));
+  border-color: color-mix(in srgb, var(--accent) var(--mix-edge), var(--border));
   color: var(--text-bright);
 }
 
@@ -468,8 +467,8 @@
 }
 
 .sol-landing__stage-action--primary:hover {
-  background: color-mix(in srgb, var(--accent) 24%, var(--surface-sunken));
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--mix-edge), var(--surface-sunken));
+  border-color: color-mix(in srgb, var(--accent) var(--mix-emphasis), var(--border));
 }
 
 .sol-landing__stage-scenes {
@@ -480,7 +479,6 @@
   border-radius: 999px;
   background: var(--surface-sunken);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-card);
   pointer-events: auto;
 }
 
