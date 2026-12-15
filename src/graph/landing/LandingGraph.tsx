@@ -17,6 +17,7 @@ import { nodeNameStore } from "../nodeNameStore";
 import { TableInputNode } from "../nodes/matrix";
 import { InterpolateNode } from "../nodes/stats";
 import { SmoothNode } from "../nodes/list";
+import { SliderInputNode } from "../nodes/input";
 import { SurfaceNode, ChartNode } from "../nodes/visual";
 import { FrameInputNode, GetColumnNode, GroupByFrameNode, DecisionMatrixNode } from "../nodes/frame";
 import { ControlsNode, ValueInputNode } from "../nodes/control";
@@ -135,8 +136,7 @@ async function buildDashboardAndReportGraph(s: SurfaceStack) {
   const byProd = new GroupByFrameNode({ label: "By product", agg: "sum" });
   byProd.stringLiterals.keys = "Product";
   byProd.stringLiterals.column = "Revenue";
-  const chart = new ChartNode({ label: "Revenue by product", op: "column" });
-  chart.stringLiterals.options = "grid=true; color=#f5b914";
+  const chart = new ChartNode({ label: "Revenue by product", op: "pie" });
   const brief = new ReportNode({
     label: "Q3 brief",
     body:
@@ -268,13 +268,14 @@ async function buildDemoGraph(s: SurfaceStack) {
   const interp = new InterpolateNode({ label: "Fill gaps", mode: "grid" });
   const raw = new SurfaceNode({ label: "Raw survey" });
   const smooth = new SmoothNode({ label: "Smooth", op: "gaussian", mode: "grid" });
-  smooth.literals.sigma = 1.2;
+  const sigma = new SliderInputNode({ label: "Sigma", value: 1.2, min: 0.2, max: 3, step: 0.1 });
   const surface = new SurfaceNode({ label: "Smoothed terrain" });
   const contour = new SurfaceNode({ op: "contour", label: "Contour" });
 
   await place(s, [
     [survey, 0, 150],
     [interp, 330, 130],
+    [sigma, 330, 540],
     [raw, 650, -40],
     [smooth, 650, 400],
     [surface, 1000, -40],
@@ -286,6 +287,7 @@ async function buildDemoGraph(s: SurfaceStack) {
   await wire(survey, "table", interp, "z");
   await wire(interp, "result", raw, "z");
   await wire(interp, "result", smooth, "grid");
+  await wire(sigma, "value", smooth, "sigma");
   await wire(smooth, "result", surface, "z");
   await wire(smooth, "result", contour, "z");
 }
@@ -314,7 +316,7 @@ const LANDING_SCENES: LiveScene[] = [
   },
   {
     label: "3D surface",
-    hint: "Live graph: a noisy survey with gaps, filled and then smoothed. Change Sigma on Smooth to sharpen or soften the terrain.",
+    hint: "Live graph: a noisy survey with gaps, filled and then smoothed. Drag the Sigma slider to sharpen or soften the terrain.",
     build: buildDemoGraph,
   },
 ];
