@@ -43,6 +43,12 @@
   overflow: visible;
 }
 
+/* The thread runs behind the page: a card or a box it passes covers it rather than being crossed out by it. */
+.sol-scene-thread ~ main {
+  position: relative;
+  z-index: 1;
+}
+
 .sol-landing--anim .sol-scene-thread {
   animation: sol-thread-in 0.4s ease 0.2s both;
 }
