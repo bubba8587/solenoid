@@ -86,3 +86,9 @@ export function headerBand(hex: string): string {
 export function canvasVeil(hex: string): string {
   return veil(hex, lastCanvas[_mode], _mode);
 }
+
+/** A color's Wash at a card's brightness, see-through: a Note's or a Presentation's body, which is a card, not a stretch
+ *  of canvas. */
+export function cardVeil(hex: string): string {
+  return veil(hex, lastSurface[_mode], _mode, lastCanvas[_mode]);
+}

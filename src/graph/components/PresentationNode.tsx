@@ -15,7 +15,7 @@ import "./PresentationNode.css";
 import { getOwningEditor } from "../activeGraph";
 import { PlayIcon } from "./Icons";
 import { useDraftCommit, useEditableLabel } from "./inlineInput";
-import { headerBand, canvasVeil } from "../appTheme";
+import { headerBand, cardVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -79,7 +79,7 @@ export function PresentationComponent({ data }: NodeProps<PresentationNodeType>)
   const vars = {
     "--pres-color": themed,
     "--pres-header": headerBand(themed),
-    "--pres-bg": canvasVeil(themed),
+    "--pres-bg": cardVeil(themed),
   } as React.CSSProperties;
 
   return (

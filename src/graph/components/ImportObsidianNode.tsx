@@ -33,7 +33,7 @@ import { renderNoteMarkdown } from "../noteMarkdown";
 import { useKatexReady } from "./katexLoader";
 import { measureThenWrite } from "./layoutBatch";
 import { isEnter } from "../enterKey";
-import { headerBand, canvasVeil } from "../appTheme";
+import { headerBand, cardVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -141,7 +141,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
 
   const mode = appThemeStore.getMode();
   const themed = themeAccent(resolveColor(color), mode);
-  const vars = { "--note-color": themed, "--note-header": headerBand(themed), "--note-bg": canvasVeil(themed) } as React.CSSProperties;
+  const vars = { "--note-color": themed, "--note-header": headerBand(themed), "--note-bg": cardVeil(themed) } as React.CSSProperties;
 
   const Grip = useFlowResizeGrip();
   function onResize(size: { width: number; height: number }) {

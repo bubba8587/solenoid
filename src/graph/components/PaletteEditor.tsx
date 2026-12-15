@@ -15,7 +15,7 @@ import "../Settings.css";
 import "./GroupNode.css";
 import "./NoteNode.css";
 import "./PaletteEditor.css";
-import { headerBand, canvasVeil } from "../appTheme";
+import { headerBand, canvasVeil, cardVeil } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -226,7 +226,7 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
 
         <div
           className="solenoid-note"
-          style={{ width: 196, "--note-color": nc, "--note-header": headerBand(nc), "--note-bg": canvasVeil(nc) } as React.CSSProperties}
+          style={{ width: 196, "--note-color": nc, "--note-header": headerBand(nc), "--note-bg": cardVeil(nc) } as React.CSSProperties}
         >
           <div className="solenoid-note__bar">
             <div className="solenoid-note__name-display">Note</div>

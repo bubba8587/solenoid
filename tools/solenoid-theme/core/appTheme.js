@@ -1,4 +1,4 @@
-// GENERATED from src/graph/appTheme.ts (df2b0505695d) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/appTheme.ts (bec34e3e4572) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette.js";
 import { themeVars, lastSurface, lastCanvas,                } from "./themeVars.js";
@@ -86,4 +86,10 @@ export function headerBand(hex        )         {
  *  or a Group's body. Memoized in `veil`. */
 export function canvasVeil(hex        )         {
   return veil(hex, lastCanvas[_mode], _mode);
+}
+
+/** A color's Wash at a card's brightness, see-through: a Note's or a Presentation's body, which is a card, not a stretch
+ *  of canvas. */
+export function cardVeil(hex        )         {
+  return veil(hex, lastSurface[_mode], _mode, lastCanvas[_mode]);
 }

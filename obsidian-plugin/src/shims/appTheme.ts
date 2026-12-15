@@ -19,3 +19,9 @@ export function canvasVeil(hex: string): string {
   const mode = obsidianMode();
   return veil(hex, lastCanvas[mode], mode);
 }
+
+/** A color's Wash at a card's brightness, see-through, as the app's: a Note's or a Presentation's body. */
+export function cardVeil(hex: string): string {
+  const mode = obsidianMode();
+  return veil(hex, lastSurface[mode], mode, lastCanvas[mode]);
+}

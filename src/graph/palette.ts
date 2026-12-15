@@ -180,13 +180,13 @@ export function tint(hex: string, surface: string, strength: TintStrength, mode:
 /** How much of the ground a see-through Wash lets through: the canvas's dots stay visible under a Note or a Group. */
 export const VEIL_ALPHA = 0.6;
 
-/** The Wash of `hex` on `ground`, as a see-through fill: the rgba that, laid over `ground` at VEIL_ALPHA, lands on that
- *  Wash where nothing shows through (a channel the ground can't reach clamps). Memoized like `tint`. */
-export function veil(hex: string, ground: string, mode: "dark" | "light"): string {
-  const key = `veil|${hex}|${ground}|${mode}`;
+/** The Wash of `hex` on `ground`, as a see-through fill: the rgba that, laid over `under` (the ground itself by default)
+ *  at VEIL_ALPHA, lands on that Wash where nothing shows through (a channel out of reach clamps). Memoized like `tint`. */
+export function veil(hex: string, ground: string, mode: "dark" | "light", under = ground): string {
+  const key = `veil|${hex}|${ground}|${under}|${mode}`;
   const hit = tintCache.get(key);
   if (hit) return hit;
-  const g = parseHex(ground);
+  const g = parseHex(under);
   const t = parseHex(tint(hex, ground, "wash", mode));
   if (!g || !t) return hex;
   const [r, gr, b] = t.map((v, i) => Math.round(Math.min(255, Math.max(0, (v - (1 - VEIL_ALPHA) * g[i]) / VEIL_ALPHA))));
