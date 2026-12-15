@@ -29,7 +29,7 @@ const SURFACES: SurfaceTab[] = [
     label: "Dashboards",
     title: "Live boards with built-in filtering",
     summary:
-      "Snap KPIs, charts, tables, and filters onto a full-screen board. Interactive pills and dropdowns narrow multiple tables at once, and every tile links straight back to its formula on the canvas.",
+      "Snap KPIs, charts, tables, and filters onto a full-screen board. Pills and dropdowns narrow several tables at once.",
     shot: "dashboard",
     alt: "A Solenoid Dashboard showing live revenue KPIs, a line chart, target gauge, channel treemap, deal funnel, monthly table, and embedded report",
     exampleLabel: "Open Dashboard showcase",
@@ -69,7 +69,7 @@ function SurfaceShowcase() {
         <div>
           <h2>One model, three live surfaces</h2>
           <p className="sol-landing__lede">
-            Keep every calculation auditable on the canvas, and hand readers the view they actually need.
+            Build the numbers once on the canvas, then show them as a board, a report, or a page.
           </p>
         </div>
         <div className="sol-surfaces__tabs" role="tablist" focusgroup="tablist inline" aria-label="Output surfaces">

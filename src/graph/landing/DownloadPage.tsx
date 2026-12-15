@@ -69,11 +69,11 @@ export default function DownloadPage() {
                 </li>
                 <li>
                   <strong>Plain document folders.</strong> Save each model as a plain JSON file in a
-                  folder you choose, readable offline by any editor or tool.
+                  folder you choose.
                 </li>
                 <li>
                   <strong>HTML Page windows.</strong> Open custom HTML Pages in isolated desktop
-                  windows where page scripts can subscribe to live graph updates safely.
+                  windows, where page scripts can follow the graph as it changes.
                 </li>
               </ul>
             </Reveal>
@@ -98,7 +98,6 @@ export default function DownloadPage() {
 
           <section className="sol-landing__strip">
             <Reveal className="sol-landing__strip-in">
-              <p>MIT licensed, with no accounts, no cloud lock-in, and no telemetry.</p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
                 <a className="sol-landing__cta" href={HOME_HREF}>What is Solenoid?</a>
