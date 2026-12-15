@@ -7,21 +7,23 @@ import "./PackPoster.css";
 /** Each pack's card: one thing it does that a reader recognizes, on a light wash of a color. A canvas shot of a few
  *  cards that small says nothing; a name like Periodic Table says what the pack is for. Each caption is in its
  *  description. Where one card shows the pack at a glance, it sits on the poster too (scripts/card-stills.mjs). */
+// A poster with a card takes a wash that sets off the card's header: the Element's amber on sky, the blue cards on warm
+// or green washes, never a card on its own color or a near clash.
 export const POSTERS: Record<string, { caption: string; slot: PaletteSlot }> = {
-  geometry: { caption: "Triangle Solver", slot: "blue" },
-  timesavers: { caption: "QR Codes", slot: "gold" },
+  geometry: { caption: "Triangle Solver", slot: "gold" },
+  timesavers: { caption: "QR Codes", slot: "teal" },
   sets: { caption: "Count Distinct", slot: "violet" },
   health: { caption: "Heart-Rate Zones", slot: "vermilion" },
   scientific: { caption: "Polynomial Roots", slot: "purple" },
   signals: { caption: "FFT Spectrum", slot: "teal" },
   datascience: { caption: "K-Means Clustering", slot: "sky" },
-  probability: { caption: "A/B Tests", slot: "pink" },
-  electricity: { caption: "Resistor Color Codes", slot: "amber" },
+  probability: { caption: "A/B Tests", slot: "lime" },
+  electricity: { caption: "Resistor Color Codes", slot: "vermilion" },
   electromagnetism: { caption: "Lorentz Force", slot: "blue" },
-  fluids: { caption: "Pipe Friction", slot: "sky" },
-  thermo: { caption: "Heat Index", slot: "vermilion" },
+  fluids: { caption: "Pipe Friction", slot: "teal" },
+  thermo: { caption: "Heat Index", slot: "pink" },
   earthsky: { caption: "Sunrise & Moon Phase", slot: "purple" },
-  chemistry: { caption: "Periodic Table", slot: "green" },
+  chemistry: { caption: "Periodic Table", slot: "sky" },
 };
 
 /** The packs whose poster carries a card, cut out by scripts/card-stills.mjs into public/site/cards/. */
