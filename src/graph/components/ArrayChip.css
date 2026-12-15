@@ -15,6 +15,14 @@
 .solenoid-array-chip:hover {
   background: color-mix(in srgb, var(--chip-accent) 22%, transparent);
 }
+/* On a light ground the light slots (number yellow, string lime) wash out; the label is inked toward the text at the
+   --mix-ink rung and keeps its hue. The plugin's chips sit in a shadow root, whose theme is on :host. */
+:root[data-theme="light"] .solenoid-array-chip {
+  color: color-mix(in srgb, var(--chip-accent) var(--mix-ink, 55%), var(--text));
+}
+:host([data-theme="light"]) .solenoid-array-chip {
+  color: color-mix(in srgb, var(--chip-accent) var(--mix-ink, 55%), var(--text));
+}
 
 .solenoid-array-chip--array { --chip-accent: var(--sock-number); } /* lists + tables */
 /* Set only when the family is known; numeric keeps the default above. */
