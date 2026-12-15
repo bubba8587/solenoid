@@ -264,8 +264,8 @@ export default function LandingPage() {
                   <SiteShot
                     id="cubes"
                     alt="A Cube of neighborhoods, each row holding its own table of apartments, and one neighborhood's apartments drilled into"
-                    width={2102}
-                    height={1106}
+                    width={2455}
+                    height={1292}
                   />
                 </div>
                 <div className="sol-tile__body">
