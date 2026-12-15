@@ -67,6 +67,13 @@
   --wordmark-color: light-dark(#1b1e23, var(--accent));
 }
 
+/* Accent text: the accent in dark, the ink in light (DESIGN.md § Accent-Mix Ladder, accent text in light mode). Set on
+   every element so each resolves against its own `--accent` and `--node-accent` (a card's, a popup's, the site's gold). */
+* {
+  --accent-text: light-dark(var(--text), var(--accent));
+  --node-accent-text: light-dark(var(--text), var(--node-accent, var(--accent)));
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 

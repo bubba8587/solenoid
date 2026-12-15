@@ -1,6 +1,6 @@
 // The About page's Optimization tile: the service territory board's two maps, today's coverage beside the optimized
-// one, each fitted to its pins, in both themes, into public/site/optimize-<dark|light>.webp. A map's Fit is view state,
-// not saved, so it is pressed here. Starts the dev server if it is down; needs python3 with Pillow for the WebP.
+// one, each narrowed to Alabama, in both themes, into public/site/optimize-<dark|light>.webp. A map's filter is view state,
+// not saved, so the state is clicked here. Starts the dev server if it is down; needs python3 with Pillow for the WebP.
 //   node scripts/site-shots/optimize-maps.mjs
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
@@ -10,6 +10,7 @@ import { browserPath } from "../browser.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const MAPS = ['.dashboard-box[data-name="Today"]', '.dashboard-box[data-name="Optimized"]'];
+const STATE = process.env.STATE ?? "01"; // Alabama
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 execFileSync("node", ["scripts/dev-up.mjs"], { cwd: root, stdio: "inherit" });
@@ -42,8 +43,22 @@ try {
     });
     // The board's entrance and the maps' first draw settle.
     await sleep(10000);
-    await page.evaluate(() => { for (const b of document.querySelectorAll('.dashboard-overlay button[aria-label="Fit"]')) b.click(); });
-    await sleep(2000);
+    // Each map narrowed to one state, which fits the view to it: a state's routes read where the whole country's can't.
+    for (const map of MAPS) {
+      const at = await page.evaluate((sel, id) => {
+        // A spot where the state itself is on top: a pin there would narrow to the pin's category instead.
+        const state = document.querySelector(`${sel} path[data-state="${id}"]`);
+        const r = state.getBoundingClientRect();
+        for (let fy = 0.3; fy < 0.9; fy += 0.05) for (let fx = 0.2; fx < 0.8; fx += 0.05) {
+          const x = r.left + r.width * fx, y = r.top + r.height * fy;
+          if (document.elementFromPoint(x, y) === state) return { x, y };
+        }
+        throw new Error(`no clear spot on state ${id}`);
+      }, map, STATE);
+      await page.mouse.click(at.x, at.y);
+      await sleep(800);
+    }
+    await sleep(1200);
     // The picture is the maps: the box menus and the Fit buttons are app chrome.
     await page.addStyleTag({ content: ".dashboard-box button { visibility: hidden !important; }" });
     const clip = await page.evaluate((sels) => {

@@ -76,11 +76,13 @@ function lower48Only(lon: number, lat: number): [number, number] | null {
   return main[0] === at[0] && main[1] === at[1] ? at : null;
 }
 
-/** The view box `factor` times closer about the point `(fx, fy)`, a fraction across and down the current box, held
- *  between the scope's whole box and 40 times closer. */
+/** The view box `factor` times closer about the point `(fx, fy)`, a fraction across and down the current box, at its
+ *  aspect; no closer than 40 times, and home once it would need more than home. */
 export function zoomBox(view: Box, home: Box, factor: number, fx: number, fy: number): Box {
-  const w = Math.min(home.w, Math.max(home.w / 40, view.w / factor));
-  const h = w * (home.h / home.w);
+  const aspect = view.h / view.w;
+  const w = Math.max(home.w / 40, view.w / factor);
+  const h = w * aspect;
+  if (w > home.w || h > home.h) return home;
   return clampBox({ x: view.x + (view.w - w) * fx, y: view.y + (view.h - h) * fy, w, h }, home);
 }
 
@@ -161,16 +163,16 @@ export function inState(stateId: string, lon: number, lat: number): boolean {
   return inside;
 }
 
-/** The view that frames these map points with a margin, at the map's own aspect, no closer than 40 times and no wider than home. */
-export function fitBox(points: [number, number][], home: Box): Box {
+/** The view that frames these map points with a margin, at the shown map's aspect (height over width; the whole map's
+ *  by default), no closer than 40 times; a view that would need more than home is home. */
+export function fitBox(points: [number, number][], home: Box, aspect = home.h / home.w): Box {
   if (points.length === 0) return home;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  const aspect = home.h / home.w;
   const pad = 0.08;
-  let w = Math.max((x1 - x0) * (1 + 2 * pad), ((y1 - y0) * (1 + 2 * pad)) / aspect, home.w / 40);
-  w = Math.min(home.w, w);
+  const w = Math.max((x1 - x0) * (1 + 2 * pad), ((y1 - y0) * (1 + 2 * pad)) / aspect, home.w / 40);
   const h = w * aspect;
+  if (w > home.w || h > home.h) return home;
   return clampBox({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h }, home);
 }
 

@@ -145,16 +145,18 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const layerPlaces = (l: UsMapLayer | undefined) => {
     if (!l) return [];
     const byGroup = new Map<number, { at: [number, number]; lonlat: [number, number]; k: number }[]>();
+    // A state keeps a line only whole: a line that leaves the state would lead to nothing.
+    const out = new Set<number>();
     for (let k = 0; k < l.lat.length; k++) {
       const g = l.group?.[k] ?? -1;
-      if (!keep(l.lon[k], l.lat[k], g < 0 ? null : g)) continue;
+      if (!keep(l.lon[k], l.lat[k], g < 0 ? null : g)) { if (filter?.kind === "state") out.add(g); continue; }
       const at = placeOn(l.lon[k], l.lat[k], payload.scope);
       if (!at) continue;
       const list = byGroup.get(g) ?? [];
       list.push({ at, lonlat: [l.lon[k], l.lat[k]], k });
       byGroup.set(g, list);
     }
-    return [...byGroup.entries()].map(([group, places]) => ({ group, places }));
+    return [...byGroup.entries()].filter(([group]) => !out.has(group)).map(([group, places]) => ({ group, places }));
   };
   const lines = useMemo(() => layerPlaces(payload.lines), [payload, keep]); // eslint-disable-line react-hooks/exhaustive-deps
   // The pins' own layers follow the pins shown: each region's group, each pin's ring, each pin's line to its second place.
@@ -197,11 +199,12 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     for (const p of shownPins) {
       const la = toLat[p.i], lo = toLon[p.i];
       if (la == null || lo == null) continue;
+      if (filter?.kind === "state" && !inState(filter.id, lo, la)) continue;
       const at = placeOn(lo, la, payload.scope);
       if (at) out.push({ i: p.i, places: [{ at: [p.x, p.y], lonlat: [payload.lon[p.i], payload.lat[p.i]] }, { at, lonlat: [lo, la] }] });
     }
     return out;
-  }, [payload, shownPins]);
+  }, [payload, shownPins, filter]);
 
   // A line's path, along the great circle with `geodesic` on; a stretch that leaves the map, or jumps between the insets, is left out.
   const linePath = (places: { at: [number, number]; lonlat: [number, number] }[]): string => {
@@ -228,7 +231,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     ...lines.flatMap((g) => g.places.map((p) => p.at)),
     ...spokes.map((s) => s.places[1].at),
   ];
-  const fit = () => setView(fitBox(everything(), home));
+  const fit = () => setView(fitBox(everything(), home, mapH / width));
   // A filter frames what it keeps, a state's whole outline with it.
   const fitTo = useRef(false);
   useEffect(() => {
@@ -237,7 +240,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     const pts = everything();
     const s = filter?.kind === "state" ? paths.find((p) => p.id === filter.id) : undefined;
     if (s) pts.push([s.box.x, s.box.y], [s.box.x + s.box.w, s.box.y + s.box.h]);
-    setView(pts.length ? fitBox(pts, home) : home);
+    setView(pts.length ? fitBox(pts, home, mapH / width) : home);
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const narrow = (next: Filter | null) => {
     setFilter((f) => (next && f && f.kind === next.kind && (f.kind === "state" ? f.id === (next as typeof f).id : f.index === (next as typeof f).index) ? null : next));
@@ -351,7 +354,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           const d = drag.current;
           drag.current = null;
           if (!d || d.moved) return;
-          if (d.on.cluster) { setView(fitBox(d.on.cluster.map((i) => pins.find((p) => p.i === i)).filter((p): p is PlacedPin => !!p).map((p) => [p.x, p.y]), home)); return; }
+          if (d.on.cluster) { setView(fitBox(d.on.cluster.map((i) => pins.find((p) => p.i === i)).filter((p): p is PlacedPin => !!p).map((p) => [p.x, p.y]), home, mapH / width)); return; }
           if (d.on.pin != null) { const c = pinCat(d.on.pin); if (c != null) narrow({ kind: "cat", index: c, name: cats?.[c] ?? "" }); return; }
           if (d.on.state) { const s = paths.find((p) => p.id === d.on.state); if (s) narrow({ kind: "state", id: s.id, name: s.name }); }
         }}

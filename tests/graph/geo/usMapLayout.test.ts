@@ -75,6 +75,10 @@ describe("US Map layers' geometry", () => {
     expect(b.w).toBeLessThan(home.w);
     expect(b.h / b.w).toBeCloseTo(home.h / home.w, 6);
     expect(fitBox([], home)).toEqual(home);
+    // A square box frames a tall state by its height, not at the whole map's wide aspect.
+    const tall = fitBox([[600, 300], [640, 400]], home, 1);
+    expect(tall.h).toBeCloseTo(100 * 1.16, 6);
+    expect(tall.w).toBeCloseTo(tall.h, 6);
     const groups = clusterPins([{ x: 1, y: 1, i: 0 }, { x: 2, y: 2, i: 1 }, { x: 50, y: 50, i: 2 }], 10);
     expect(groups.map((g) => g.members)).toEqual([[0, 1], [2]]);
   });

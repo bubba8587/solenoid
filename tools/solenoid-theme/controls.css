@@ -78,7 +78,7 @@
 .solenoid-apptools__btn:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* src/graph/components/SwatchGrid.css */
@@ -162,7 +162,7 @@
   color: var(--text);
   cursor: pointer;
 }
-.sol-pal-editor__template-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sol-pal-editor__template-btn:hover { border-color: var(--accent); color: var(--accent-text); }
 
 /* The drafted ramp is scoped here as inline custom properties; the border is deliberately the live --border, since it belongs to the modal framing the preview. */
 .sol-pal-sample {
@@ -288,7 +288,7 @@
 
 .solenoid-settings__close:hover {
   background: var(--btn-hover);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-settings__body {
@@ -371,7 +371,7 @@
   white-space: nowrap;
 }
 
-.solenoid-settings__palette-edit:hover { border-color: var(--accent); color: var(--accent); }
+.solenoid-settings__palette-edit:hover { border-color: var(--accent); color: var(--accent-text); }
 
 .solenoid-settings__select-wrap {
   position: relative;
