@@ -69,7 +69,7 @@ export function tokenHex(name: string): string | undefined {
   return themeVars(accentSlot, obsidianMode())[name] ?? undefined;
 }
 
-function obsidianMode(): ThemeMode {
+export function obsidianMode(): ThemeMode {
   return document.body.classList.contains("theme-light") ? "light" : "dark";
 }
 
