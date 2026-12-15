@@ -307,6 +307,23 @@ export default function LandingPage() {
 
               <Reveal className="sol-tile">
                 <div className="sol-tile__media">
+                  <PackPoster id="chemistry" name="Chemistry Basics" className="sol-packs__poster--tile" />
+                </div>
+                <div className="sol-tile__body">
+                  <h3>Modular domain packs</h3>
+                  <p>
+                    Keep the core workspace uncluttered and switch on specialized nodes, units, and
+                    functions only when a model needs them, from data science and signal processing
+                    to circuits, fluids, and chemistry.
+                  </p>
+                  <div className="sol-tile__links">
+                    <a href="/packs">Browse packs →</a>
+                  </div>
+                </div>
+              </Reveal>
+
+              <Reveal className="sol-tile" delay={70}>
+                <div className="sol-tile__media">
                   <VaultFlow />
                 </div>
                 <div className="sol-tile__body">
@@ -319,23 +336,6 @@ export default function LandingPage() {
                   <div className="sol-tile__links">
                     <a href="/obsidian">Obsidian integration →</a>
                     <a href="/?seed=vault-as-a-table">Vault as a table →</a>
-                  </div>
-                </div>
-              </Reveal>
-
-              <Reveal className="sol-tile" delay={70}>
-                <div className="sol-tile__media">
-                  <PackPoster id="chemistry" name="Chemistry Basics" className="sol-packs__poster--tile" />
-                </div>
-                <div className="sol-tile__body">
-                  <h3>Modular domain packs</h3>
-                  <p>
-                    Keep the core workspace uncluttered and switch on specialized nodes, units, and
-                    functions only when a model needs them, from data science and signal processing
-                    to circuits, fluids, and chemistry.
-                  </p>
-                  <div className="sol-tile__links">
-                    <a href="/packs">Browse packs →</a>
                   </div>
                 </div>
               </Reveal>
