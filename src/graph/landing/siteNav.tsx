@@ -2,7 +2,9 @@
 // Routes are plain pathnames and navigation is ordinary anchors (a full reload), which Vercel rewrites back to index.html.
 import { useSyncExternalStore, type ReactNode } from "react";
 import { appThemeStore } from "../appTheme";
-import wordmark from "../../logo/solenoidwordmark.svg";
+// The site's wordmark is the one with the larger mark (the letters about 58% of its height); the app's bars keep the
+// equal-height one, where room is tight.
+import wordmark from "../../../assets/solenoid-wordmark-mono.svg";
 import pkg from "../../../package.json";
 import { Reveal } from "./LandingScenes";
 import { SITE_PAGES } from "./siteMeta";

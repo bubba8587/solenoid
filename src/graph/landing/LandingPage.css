@@ -139,9 +139,9 @@
 /* Masked, not an <img>, so the single-color art recolors per theme via --wordmark-color. */
 .sol-landing__wordmark {
   display: block;
-  height: 26px;
-  /* Wordmark viewBox is 573×119; derive width from the fixed height. */
-  aspect-ratio: 573 / 119;
+  height: 34px;
+  /* assets/solenoid-wordmark-mono.svg's viewBox: the width follows the fixed height. */
+  aspect-ratio: 946.198 / 159.631;
   background-color: var(--wordmark-color);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
@@ -1094,6 +1094,11 @@
 @media (max-width: 580px) {
   .sol-landing__inner {
     padding: 0 18px;
+  }
+
+  /* About the old equal-height mark's width, so the header stays one row. */
+  .sol-landing__wordmark {
+    height: 26px;
   }
 
   .sol-scene-stage {
