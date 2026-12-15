@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (b4c4031143f4) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (45293bb29ff3) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -157,8 +157,8 @@ function oklchShade(hex        , lScale        , cScale        , dh        )    
  *  its chroma, in OKLCH, so the hue stays clean where a mix toward a near-black or near-white surface goes gray. Two
  *  strengths: the Wash, a large ground (a poster, a backdrop), and the header band (a card's or popup's title bar). */
 export const TINT = {
-  wash: { dark: { l: 0.12, c: 0.32 }, light: { l: 0.12, c: 0.22 } },
-  header: { dark: { l: 0.22, c: 0.4 }, light: { l: 0.52, c: 0.62 } },
+  wash: { dark: { l: 0.12, c: 0.27 }, light: { l: 0.12, c: 0.19 } },
+  header: { dark: { l: 0.22, c: 0.34 }, light: { l: 0.52, c: 0.53 } },
 }         ;
 
 

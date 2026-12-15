@@ -156,8 +156,8 @@ function oklchShade(hex: string, lScale: number, cScale: number, dh: number): st
  *  its chroma, in OKLCH, so the hue stays clean where a mix toward a near-black or near-white surface goes gray. Two
  *  strengths: the Wash, a large ground (a poster, a backdrop), and the header band (a card's or popup's title bar). */
 export const TINT = {
-  wash: { dark: { l: 0.12, c: 0.32 }, light: { l: 0.12, c: 0.22 } },
-  header: { dark: { l: 0.22, c: 0.4 }, light: { l: 0.52, c: 0.62 } },
+  wash: { dark: { l: 0.12, c: 0.27 }, light: { l: 0.12, c: 0.19 } },
+  header: { dark: { l: 0.22, c: 0.34 }, light: { l: 0.52, c: 0.53 } },
 } as const;
 export type TintStrength = keyof typeof TINT;
 
