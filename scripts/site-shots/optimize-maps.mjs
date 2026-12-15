@@ -34,8 +34,9 @@ try {
       const { dashboardStore } = await window.appImport("/src/graph/dashboardStore.ts");
       const { cableValueStore } = await window.appImport("/src/graph/cableValueStore.ts");
       const board = getEditor().getNodes().find((n) => n.constructor.name === "DashboardNode");
-      // The two maps bare: no box label or frame, their own titles name them.
-      board.boxStyles = { ...board.boxStyles, Today: { label: false, frame: false }, Optimized: { label: false, frame: false } };
+      // No box label (the maps' own titles name them), but the frame stays: it is the map's ground, and without it the
+      // map sits on the board's gray.
+      board.boxStyles = { ...board.boxStyles, Today: { label: false }, Optimized: { label: false } };
       dashboardStore.open(board.id);
       cableValueStore.bump();
     });
