@@ -5,6 +5,8 @@
   --muted: #6f9a6d;
   --amber: #ffb000;
   --rule: #1f3a1e;
+  --screen: #050905;
+  --glow: rgba(125, 255, 122, 0.45);
   --surface: transparent;
   --surface-raised: #0a120a;
   --surface-sunken: #0d180d;
@@ -19,7 +21,7 @@
   --chart-1: var(--bright);
 }
 body {
-  background: #050905;
+  background: var(--screen);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 14px;
@@ -31,7 +33,7 @@ body {
 .eyebrow { font-size: 13px; color: var(--amber); margin: 0 0 10px; }
 .eyebrow::before { content: "$ cat "; color: var(--muted); }
 h1 { font-size: 34px; font-weight: 400; line-height: 1.2; margin: 0 0 10px; color: var(--ink); }
-h1 em { font-style: normal; color: var(--bright); text-shadow: 0 0 12px rgba(125, 255, 122, 0.45); }
+h1 em { font-style: normal; color: var(--bright); text-shadow: 0 0 12px var(--glow); }
 .lede { font-size: 14px; color: var(--muted); margin: 0; }
 .lede::before { content: "# "; }
 .regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 26px; }
@@ -39,7 +41,7 @@ h1 em { font-style: normal; color: var(--bright); text-shadow: 0 0 12px rgba(125
 .region h2 { font-size: 12px; font-weight: 400; text-transform: uppercase; color: var(--amber); margin: 0; }
 .region h2::before { content: "[ "; color: var(--muted); }
 .region h2::after { content: " ]"; color: var(--muted); }
-.region .figure { font-size: 40px; color: var(--bright); margin: 6px 0 2px; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(125, 255, 122, 0.35); }
+.region .figure { font-size: 40px; color: var(--bright); margin: 6px 0 2px; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px var(--glow); }
 .region .owner { font-size: 12px; color: var(--muted); margin: 0; }
 .region .owner::before { content: "> "; }
 .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
@@ -51,3 +53,18 @@ h1 em { font-style: normal; color: var(--bright); text-shadow: 0 0 12px rgba(125
 footer { margin-top: 24px; padding-top: 10px; border-top: 1px dashed var(--muted); font-size: 12px; color: var(--muted); }
 footer::before { content: "-- "; }
 @media (max-width: 720px) { h1 { font-size: 26px; } .split { grid-template-columns: 1fr; } }
+
+/* In the app's light theme: the printout, green on pale paper, with no phosphor glow. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ink: #1f3d1c;
+    --bright: #13751a;
+    --muted: #5e7a5b;
+    --amber: #9a5800;
+    --rule: #cfdccb;
+    --screen: #f3f7ef;
+    --glow: transparent;
+    --surface-raised: #ffffff;
+    --surface-sunken: #e9f0e4;
+  }
+}

@@ -46,3 +46,18 @@ h1 em { font-weight: 700; font-style: italic; color: var(--accent-red); }
 .sol-box__label, .sol-box__title { display: none; }
 footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); font-style: italic; }
 @media (max-width: 720px) { h1 { font-size: 38px; } .split { grid-template-columns: 1fr; } .region { border-left: none; padding-left: 0; border-top: 1px solid var(--rule); } }
+
+/* In the app's dark theme: the same broadsheet on warm charcoal, its red lifted to read on it. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #ece3d2;
+    --muted: #a99f8d;
+    --paper: #1d1b17;
+    --rule: #3d3830;
+    --accent-red: #e8694a;
+    --surface-raised: #24211c;
+    --surface-sunken: #2a2620;
+    --chart-1: #e8694a;
+  }
+  body { background: var(--paper); }
+}
