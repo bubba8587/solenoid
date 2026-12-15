@@ -23,8 +23,9 @@
   border-radius: 6px;
   cursor: pointer;
 }
+/* Hover lifts the border, as the picker's cells do; the fill stays its tint. */
 .el-card__tile:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--el-hue) calc(var(--header-tint) + 12%), var(--surface));
+  border-color: var(--accent);
 }
 .el-card__tile:disabled { cursor: default; }
 .el-card__tile:focus-visible { outline: 2px solid var(--node-accent, var(--accent)); outline-offset: 2px; }
