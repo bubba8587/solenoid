@@ -33,6 +33,7 @@ import { FlowConnectionLine } from "./FlowConnectionLine";
 import { ViewportLayer } from "./ViewportLayer";
 import { mirrorSelection, rfSelectionSource } from "./selectionMirror";
 import { CanvasBacking } from "./CanvasBacking";
+import { CableFlourish } from "../components/CableFlourish";
 import { alignedViewport, createPanLayer, promotesPans } from "./panLayer";
 import { useIsMobile } from "../useDeviceMode";
 import { cableSelectionStore, socketHighlightStore, dragSocketKey } from "../cableState";
@@ -177,6 +178,8 @@ export type SurfaceHooks = {
   afterConnect?: () => void;
   standoffs?: boolean;
   drawnCables?: boolean;
+  /** The Cable flourish button draws here, over the canvas color and under the cards. */
+  flourish?: boolean;
   standsDownWhenDrilled?: boolean;
   noKeyboard?: boolean;
   noContextMenu?: boolean;
@@ -904,6 +907,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
       >
         <ViewportLayer>
           <CanvasBacking />
+          {hooks.flourish && <CableFlourish />}
         </ViewportLayer>
         {hooks.standoffs && (
           <ViewportLayer>

@@ -20,7 +20,6 @@ import { startDesktopDocs } from "../desktopDocs";
 import { SEEDS } from "../seeds";
 import { paletteStore } from "../paletteStore";
 import { CommandPalette } from "../CommandPalette";
-import { CableFlourish } from "../components/CableFlourish";
 import { SocketLegend, ConfirmDialog, NoticeToasts } from "../components";
 import { makeEnsureElk, makeArrangeFn, makeCleanupFn } from "../tidyArrange";
 import { settleCableChange } from "../cableSettle";
@@ -122,6 +121,7 @@ const MAIN_HOOKS: SurfaceHooks = {
   },
   standoffs: true,
   drawnCables: true,
+  flourish: true,
   standsDownWhenDrilled: true,
 };
 
@@ -248,7 +248,6 @@ function FlowCanvasInner() {
       )}
       <SocketLegend />
       <IsolatePill />
-      <CableFlourish />
       <ConfirmDialog />
       <NoticeToasts />
       <LoadOverlay />

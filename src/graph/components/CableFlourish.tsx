@@ -1,12 +1,14 @@
 import { clamp } from "../nodes/mathUtils";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useOptionsStore, useReactFlow } from "@xyflow/react";
 import { getCablePath, Position } from "../cablePaths";
 import { cableShapeStore } from "../cableShape";
 import { cableFlourishBridge } from "../cableFlourishStore";
 import { COLOR_PALETTE, resolveColor } from "../palette";
 
-// A cosmetic viewport-space overlay (pointer-events none), triggered by the NavMenu button or `window.__cableFlourish()`.
+// A cosmetic overlay (pointer-events none) in the viewport layer, one step over the opaque canvas backing and under every
+// cable and card, triggered by the NavMenu button or `window.__cableFlourish()`. A run is routed across the screen at the
+// moment it fires and drawn in canvas units, so it rides a pan as a cable does.
 
 const SVGNS = "http://www.w3.org/2000/svg";
 
@@ -22,6 +24,7 @@ type Run = {
   total: number;
   start: number;
   duration: number;
+  k: number;           // the zoom it fired at: trail, stroke and head keep their screen size
 };
 
 const angleDeg = (from: Pt, to: Pt) => (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
@@ -65,7 +68,7 @@ function trackElement(waypoints: Pt[], shape: ReturnType<typeof cableShapeStore.
   return { d, el, total: el.getTotalLength() };
 }
 
-function makeRun(id: number, w: number, h: number): Run {
+function makeRun(id: number, w: number, h: number, [tx, ty, k]: [number, number, number]): Run {
   const off = 140;
   const edges: Pt[] = [
     { x: rand(0.1, 0.9) * w, y: -off },
@@ -81,7 +84,7 @@ function makeRun(id: number, w: number, h: number): Run {
   for (let i = 0; i < interiorCount; i++) {
     interior.push({ x: rand(0.15, 0.85) * w, y: rand(0.15, 0.85) * h });
   }
-  const waypoints = [edges[startEdge], ...interior, edges[endEdge]];
+  const waypoints = [edges[startEdge], ...interior, edges[endEdge]].map((p) => ({ x: (p.x - tx) / k, y: (p.y - ty) / k }));
 
   const { d, el, total } = trackElement(waypoints, cableShapeStore.get());
 
@@ -94,29 +97,27 @@ function makeRun(id: number, w: number, h: number): Run {
     total,
     start: performance.now(),
     duration: rand(11000, 16000),
+    k,
   };
 }
 
 export function CableFlourish() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [, setFrame] = useState(0);
-  const [canvasEl, setCanvasEl] = useState<HTMLElement | null>(null);
   const nextId = useRef(0);
   const runsRef = useRef(runs);
   runsRef.current = runs;
+  const rf = useReactFlow();
+  const domNode = useOptionsStore((st) => st.domNode);
+  const domRef = useRef(domNode);
+  domRef.current = domNode;
 
-  // Portal into the canvas pane so it paints behind nodes/cables but above the grid.
-  // The trigger is registered once, so it reads the pane through a ref, not the first render's state.
-  const canvasRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    canvasRef.current = document.querySelector<HTMLElement>(".sol-rf-appcanvas .react-flow");
-    setCanvasEl(canvasRef.current);
-  }, []);
-
+  // The trigger is registered once, so it reads the view and the pane when it fires.
   const trigger = () => {
-    const w = canvasRef.current?.clientWidth || window.innerWidth;
-    const h = canvasRef.current?.clientHeight || window.innerHeight;
-    const run = makeRun(nextId.current++, w, h);
+    const { x, y, zoom } = rf.getViewport();
+    const w = domRef.current?.clientWidth || window.innerWidth;
+    const h = domRef.current?.clientHeight || window.innerHeight;
+    const run = makeRun(nextId.current++, w, h, [x, y, zoom]);
     if (run.total > 0) setRuns((r) => [...r, run]);
   };
 
@@ -152,16 +153,20 @@ export function CableFlourish() {
 
   const now = performance.now();
 
-  const overlay = (
+  if (runs.length === 0) return null;
+  return (
     <svg
       className="solenoid-cable-flourish"
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: -1 }}
+      aria-hidden
+      width={1}
+      height={1}
+      style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible", zIndex: -999 }}
     >
       <defs>
           {runs.map((run) => {
             const u = clamp((now - run.start) / run.duration, 0, 1);
             const headLen = u * run.total;
-            const trailLen = Math.min(180, run.total * 0.28);
+            const trailLen = Math.min(180 / run.k, run.total * 0.28);
             const fromLen = Math.max(0, headLen - trailLen);
             const head = run.el.getPointAtLength(headLen);
             const tail = run.el.getPointAtLength(fromLen);
@@ -182,7 +187,7 @@ export function CableFlourish() {
         {runs.map((run) => {
           const u = clamp((now - run.start) / run.duration, 0, 1);
           const headLen = u * run.total;
-          const trailLen = Math.min(180, run.total * 0.28);
+          const trailLen = Math.min(180 / run.k, run.total * 0.28);
           const fromLen = Math.max(0, headLen - trailLen);
           const head = run.el.getPointAtLength(headLen);
           const envelope = Math.sin(u * Math.PI);
@@ -193,17 +198,15 @@ export function CableFlourish() {
                 d={run.d}
                 fill="none"
                 stroke={`url(#flourish-${run.id})`}
-                strokeWidth={2.2}
+                strokeWidth={2.2 / run.k}
                 strokeLinecap="round"
                 strokeDasharray={`${trailLen} ${run.total + trailLen}`}
                 strokeDashoffset={-fromLen}
               />
-              <circle cx={head.x} cy={head.y} r={3} fill={run.color} />
+              <circle cx={head.x} cy={head.y} r={3 / run.k} fill={run.color} />
             </g>
           );
         })}
     </svg>
   );
-
-  return canvasEl ? createPortal(overlay, canvasEl) : null;
 }
