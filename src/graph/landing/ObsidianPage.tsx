@@ -88,44 +88,36 @@ export default function ObsidianPage() {
         <main>
           <section className="sol-landing__hero">
             <div className="sol-landing__hero-copy">
-              <Reveal>
-                <span className="obs-eyebrow">For Obsidian &amp; TaskNotes</span>
-                <h1>Spreadsheet calculations over your Obsidian vault.</h1>
-              </Reveal>
-              <Reveal delay={110}>
-                <p>
-                  Read folders of Obsidian notes as tables, run Excel formulas and table joins over
-                  their properties, pull tasks from{" "}
-                  <a href="https://tasknotes.dev/" target="_blank" rel="noreferrer">
-                    TaskNotes
-                  </a>
-                  , and write computed values or{" "}
-                  <a href="https://github.com/obsidianmd/knap" target="_blank" rel="noreferrer">
-                    Knap
-                  </a>{" "}
-                  reports back into your vault. With the Solenoid Properties plugin, your Obsidian
-                  notes can also store lists, matrices, frames, and cubes in frontmatter and edit
-                  them in Solenoid&apos;s table editor.
-                </p>
-              </Reveal>
-              <Reveal delay={220}>
-                <p className="obs-note">
-                  New to Solenoid? It is a node-graph alternative to Excel where values flow
-                  through cards on a canvas and Excel functions keep their standard names. This
-                  page covers the Obsidian integration.
-                </p>
-              </Reveal>
-              <Reveal delay={300}>
-                <div className="sol-landing__actions">
-                  <a className="sol-landing__cta sol-landing__cta--primary" href={PLUGIN_URL} target="_blank" rel="noreferrer">
-                    Get the plugin
-                  </a>
-                  <DownloadLink />
-                  <a className="sol-landing__cta" href={HOME_HREF}>
-                    What is Solenoid?
-                  </a>
-                </div>
-              </Reveal>
+              <span className="obs-eyebrow">For Obsidian &amp; TaskNotes</span>
+              <h1>Spreadsheet calculations over your Obsidian vault.</h1>
+              <p>
+                Read folders of Obsidian notes as tables, run Excel formulas and table joins over
+                their properties, pull tasks from{" "}
+                <a href="https://tasknotes.dev/" target="_blank" rel="noreferrer">
+                  TaskNotes
+                </a>
+                , and write computed values or{" "}
+                <a href="https://github.com/obsidianmd/knap" target="_blank" rel="noreferrer">
+                  Knap
+                </a>{" "}
+                reports back into your vault. With the Solenoid Properties plugin, your Obsidian
+                notes can also store lists, matrices, frames, and cubes in frontmatter and edit
+                them in Solenoid&apos;s table editor.
+              </p>
+              <p className="obs-note">
+                New to Solenoid? It connects your notes, spreadsheets, and data files on a visual
+                canvas to build live dashboards, reports, and pages. This page covers the Obsidian
+                integration.
+              </p>
+              <div className="sol-landing__actions">
+                <a className="sol-landing__cta sol-landing__cta--primary" href={PLUGIN_URL} target="_blank" rel="noreferrer">
+                  Get the plugin
+                </a>
+                <DownloadLink />
+                <a className="sol-landing__cta" href={HOME_HREF}>
+                  What is Solenoid?
+                </a>
+              </div>
             </div>
           </section>
 
@@ -205,13 +197,11 @@ export default function ObsidianPage() {
           </section>
 
           <section className="sol-landing__demo">
-            <Reveal>
-              <LiveGraph build={buildReportPipeline} />
-              <p className="sol-landing__demo-note">
-                This graph is live. Edit an input to recalculate downstream values, or open the
-                report chip to inspect the generated note.
-              </p>
-            </Reveal>
+            <LiveGraph build={buildReportPipeline} />
+            <p className="sol-landing__demo-note">
+              This graph is live. Edit an input to recalculate downstream values, or open the
+              report chip to inspect the generated note.
+            </p>
           </section>
 
           <section className="sol-landing__section obs-flow-section">

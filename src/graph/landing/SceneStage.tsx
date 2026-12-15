@@ -1,5 +1,5 @@
 // [[B3]] sameNodeEverywhere
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { GraphEditor } from "../graphEditor";
 import { DataflowEngine } from "../dataflowEngine";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
@@ -80,18 +80,66 @@ type SceneStageProps = {
   awaitConnections?: boolean;
 };
 
-/** Holds the scene's box empty until the core loads; the scene builds a graph on it. */
+/** Holds the scene's framed box from frame 0, lazily mounts React Flow when near the viewport, and pauses offscreen cable beads. */
 export function SceneStage(props: SceneStageProps) {
-  if (!useCoreReady()) return <div className={props.className} />;
-  return <LoadedSceneStage {...props} />;
+  const coreReady = useCoreReady();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      setVisible(true);
+      return;
+    }
+    const nearObs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNear(true);
+          nearObs.disconnect();
+        }
+      },
+      { rootMargin: "320px 0px" },
+    );
+    const visObs = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { threshold: 0 },
+    );
+    nearObs.observe(el);
+    visObs.observe(el);
+    return () => {
+      nearObs.disconnect();
+      visObs.disconnect();
+    };
+  }, []);
+
+  const cls = [
+    "sol-scene-stage",
+    ready ? "sol-scene-stage--ready sol-flow-reveal" : "",
+    visible ? "is-visible" : "",
+    props.className ?? "",
+  ].filter(Boolean).join(" ");
+
+  return (
+    <div ref={hostRef} className={cls}>
+      {coreReady && near && <LoadedSceneStage {...props} ready={ready} onReady={() => setReady(true)} />}
+    </div>
+  );
 }
 
-function LoadedSceneStage({ build, className, manualLayout, awaitConnections }: SceneStageProps) {
+function LoadedSceneStage({
+  build,
+  manualLayout,
+  awaitConnections,
+  ready,
+  onReady,
+}: SceneStageProps & { ready: boolean; onReady: () => void }) {
   const stack = useMemo(makeSceneStack, []);
   useEffect(() => () => stack.editor.dispose(), [stack]);
   const rfId = useId();
-  // Held until the headless layout settles, or the entrance plays at the origin-stacked positions.
-  const [ready, setReady] = useState(false);
 
   const hooks: SurfaceHooks = useMemo(
     () => ({
@@ -114,22 +162,20 @@ function LoadedSceneStage({ build, className, manualLayout, awaitConnections }: 
   );
 
   return (
-    <div className={`sol-scene-stage${ready ? " sol-flow-reveal" : ""}${className ? ` ${className}` : ""}`}>
-      <ReactFlowProvider>
-        <FlowSurfaceContext.Provider value={true}>
-          <FlowRevealContext.Provider value={ready}>
-            <SceneInner
-              stack={stack}
-              build={build}
-              hooks={hooks}
-              manualLayout={manualLayout}
-              awaitConnections={awaitConnections}
-              onReady={() => setReady(true)}
-            />
-          </FlowRevealContext.Provider>
-        </FlowSurfaceContext.Provider>
-      </ReactFlowProvider>
-    </div>
+    <ReactFlowProvider>
+      <FlowSurfaceContext.Provider value={true}>
+        <FlowRevealContext.Provider value={ready}>
+          <SceneInner
+            stack={stack}
+            build={build}
+            hooks={hooks}
+            manualLayout={manualLayout}
+            awaitConnections={awaitConnections}
+            onReady={onReady}
+          />
+        </FlowRevealContext.Provider>
+      </FlowSurfaceContext.Provider>
+    </ReactFlowProvider>
   );
 }
 

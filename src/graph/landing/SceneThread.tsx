@@ -6,6 +6,19 @@ import { getCablePath, Position } from "../cablePaths";
 
 const STAGE_SELECTOR = ".sol-scene-stage, .sol-landing__stage, .sol-diagram";
 
+/** Layout coordinates of `el` relative to `ancestor`, unaffected by CSS transform animations or scroll. */
+function offsetIn(el: HTMLElement, ancestor: HTMLElement): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== ancestor) {
+    x += cur.offsetLeft;
+    y += cur.offsetTop;
+    cur = cur.offsetParent as HTMLElement | null;
+  }
+  return { x, y };
+}
+
 export function SceneThread() {
   const ref = useRef<SVGSVGElement>(null);
   const [paths, setPaths] = useState<string[]>([]);
@@ -17,15 +30,13 @@ export function SceneThread() {
     if (!inner) return;
 
     const compute = () => {
-      const innerRect = inner.getBoundingClientRect();
       const stages = Array.from(inner.querySelectorAll<HTMLElement>(STAGE_SELECTOR));
-      // In the inner's own coordinates: the difference of two viewport rects is scroll-independent.
       const pts = stages.map((el) => {
-        const r = el.getBoundingClientRect();
+        const { x, y } = offsetIn(el, inner);
         return {
-          cx: r.left - innerRect.left + r.width / 2,
-          top: r.top - innerRect.top,
-          bottom: r.bottom - innerRect.top,
+          cx: x + el.offsetWidth / 2,
+          top: y,
+          bottom: y + el.offsetHeight,
         };
       });
       const ds: string[] = [];
@@ -49,25 +60,14 @@ export function SceneThread() {
     };
 
     compute();
-    schedule();
     const ro = new ResizeObserver(schedule);
     ro.observe(inner);
     for (const el of inner.querySelectorAll(STAGE_SELECTOR)) ro.observe(el);
     window.addEventListener("resize", schedule);
-    // A scroll means the page has settled, which self-heals a thread measured before fonts and reveals landed.
-    const scroller = inner.parentElement;
-    scroller?.addEventListener("scroll", schedule, { passive: true });
-    // Web fonts reflow the prose (and move the scenes) after first paint.
     document.fonts?.ready.then(schedule).catch(() => {});
-    // Scenes lay out asynchronously (headless ELK, async reads); a couple of late passes.
-    const t1 = window.setTimeout(compute, 500);
-    const t2 = window.setTimeout(compute, 1600);
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", schedule);
-      scroller?.removeEventListener("scroll", schedule);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
     };
   }, []);
 

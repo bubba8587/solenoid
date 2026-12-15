@@ -21,20 +21,14 @@ export default function ExamplesPage() {
         <main>
           <section className="sol-landing__hero sol-landing__hero--solo">
             <div className="sol-landing__hero-copy">
-              <Reveal>
-                <h1>Examples</h1>
-              </Reveal>
-              <Reveal delay={110}>
-                <p>
-                  Every example below ships inside Solenoid. Open any graph to inspect and edit it
-                  on the canvas without affecting your own documents.
-                </p>
-              </Reveal>
-              <Reveal delay={220}>
-                <div className="sol-landing__actions">
-                  <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
-                </div>
-              </Reveal>
+              <h1>Examples</h1>
+              <p>
+                Every example below ships inside Solenoid. Open any graph to inspect and edit it
+                on the canvas without affecting your own documents.
+              </p>
+              <div className="sol-landing__actions">
+                <a className="sol-landing__cta sol-landing__cta--primary" href="/">Open Solenoid</a>
+              </div>
             </div>
           </section>
 

@@ -15,9 +15,9 @@ export type SitePage = "about" | "obsidian" | "download" | "examples" | "packs";
 export const SITE_PAGES: Record<SitePage, SitePageMeta> = {
   about: {
     path: "/about",
-    title: "Solenoid · Spreadsheets as a node graph",
+    title: "Solenoid · Live dashboards, reports, and HTML pages from your files",
     description:
-      "Build calculations as connected cards on a canvas. Every intermediate step is visible and editable, from simple formulas to multi-table analysis.",
+      "Open an Excel workbook, CSV, or Obsidian folder on a traceable canvas where every step stays visible. Update the source file and every board, report, and page wired to it updates automatically.",
     image: "/og-hero.png",
     imageAlt: "A Solenoid graph in dark and light themes: inputs wired into formulas, a payback chart and a break-even date",
   },

@@ -22,12 +22,8 @@ export default function DownloadPage() {
         <main>
           <section className="sol-landing__hero sol-landing__hero--solo">
             <div className="sol-landing__hero-copy">
-              <Reveal>
-                <h1>Get Solenoid</h1>
-              </Reveal>
-              <Reveal delay={110}>
-                <p>Solenoid is free and open source. Use it in your browser, or install the desktop app on Windows and Linux.</p>
-              </Reveal>
+              <h1>Get Solenoid</h1>
+              <p>Solenoid is free and open source. Use it in your browser, or install the desktop app on Windows and Linux.</p>
             </div>
           </section>
 
@@ -70,6 +66,14 @@ export default function DownloadPage() {
                   <strong>Local files.</strong> Read Excel workbooks (<code>.xlsx</code>,{" "}
                   <code>.xlsm</code>), CSV, and Parquet files from disk, and export tables back to
                   CSV or JSON.
+                </li>
+                <li>
+                  <strong>Plain document folders.</strong> Save each model as a plain JSON file in a
+                  folder you choose, readable offline by any editor or tool.
+                </li>
+                <li>
+                  <strong>HTML Page windows.</strong> Open custom HTML Pages in isolated desktop
+                  windows where page scripts can subscribe to live graph updates safely.
                 </li>
               </ul>
             </Reveal>

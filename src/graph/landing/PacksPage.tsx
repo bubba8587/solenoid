@@ -23,16 +23,12 @@ export default function PacksPage() {
         <main>
           <section className="sol-landing__hero sol-landing__hero--solo">
             <div className="sol-landing__hero-copy">
-              <Reveal>
-                <h1>Packs</h1>
-              </Reveal>
-              <Reveal delay={110}>
-                <p>
-                  Packs add specialized nodes, formula functions, and units for specific domains.
-                  Geometry, Common Excel Timesavers, and Sets &amp; Comparisons are enabled by
-                  default; enable any others under Settings ▸ Node Packs.
-                </p>
-              </Reveal>
+              <h1>Packs</h1>
+              <p>
+                Packs add specialized nodes, formula functions, and units for specific domains.
+                Geometry, Common Excel Timesavers, and Sets &amp; Comparisons are enabled by
+                default; enable any others under Settings ▸ Node Packs.
+              </p>
             </div>
           </section>
 

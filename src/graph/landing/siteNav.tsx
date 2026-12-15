@@ -49,11 +49,42 @@ export function SiteThumb({ kind, id }: { kind: "examples" | "packs"; id: string
   );
 }
 
+/** A marketing showcase capture in the site's theme, rendered from the live app into `public/site/`. */
+export function SiteShot({
+  id,
+  alt,
+  width = 1440,
+  height = 900,
+  eager = false,
+  className = "",
+}: {
+  id: string;
+  alt: string;
+  width?: number;
+  height?: number;
+  eager?: boolean;
+  className?: string;
+}) {
+  const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
+  return (
+    <img
+      className={`sol-shot${className ? ` ${className}` : ""}`}
+      src={`/site/${id}-${mode}.webp`}
+      width={width}
+      height={height}
+      alt={alt}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+    />
+  );
+}
+
 function ThemeToggle() {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   const dark = mode === "dark";
   return (
     <button
+      type="button"
       className="sol-landing__theme"
       onClick={() => appThemeStore.toggleMode()}
       title={dark ? "Switch to light theme" : "Switch to dark theme"}
@@ -76,18 +107,8 @@ function ThemeToggle() {
 function GitHubLink() {
   return (
     <a className="sol-landing__icon" href={GITHUB_URL} target="_blank" rel="noreferrer" title="Solenoid on GitHub" aria-label="Solenoid on GitHub">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.78 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-      </svg>
-    </a>
-  );
-}
-
-function BlueskyLink() {
-  return (
-    <a className="sol-landing__icon" href={BLUESKY_URL} target="_blank" rel="noreferrer" title="Solenoid on Bluesky" aria-label="Solenoid on Bluesky">
-      <svg width="15" height="15" viewBox="0 0 600 530" fill="currentColor" aria-hidden="true">
-        <path d="m135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z" />
       </svg>
     </a>
   );
@@ -96,7 +117,7 @@ function BlueskyLink() {
 export function SiteHeader({ current }: { current?: string }) {
   return (
     <header className="sol-landing__top">
-      <a href={HOME_HREF} aria-label="Solenoid">
+      <a className="sol-landing__brand" href={HOME_HREF} aria-label="Solenoid">
         <span
           className="sol-landing__wordmark"
           role="img"
@@ -104,7 +125,7 @@ export function SiteHeader({ current }: { current?: string }) {
           style={{ WebkitMaskImage: `url("${wordmark}")`, maskImage: `url("${wordmark}")` }}
         />
       </a>
-      <nav className="sol-landing__nav">
+      <nav className="sol-landing__nav" aria-label="Site">
         {SITE_NAV.map((r) => (
           <a
             key={r.href}
@@ -115,11 +136,15 @@ export function SiteHeader({ current }: { current?: string }) {
             {r.label}
           </a>
         ))}
-        <a href="/" className="sol-landing__nav-app">Open app</a>
-        <GitHubLink />
-        <BlueskyLink />
-        <ThemeToggle />
       </nav>
+      <div className="sol-landing__header-actions">
+        <span className="sol-landing__nav-sep" aria-hidden="true" />
+        <div className="sol-landing__utils">
+          <GitHubLink />
+          <ThemeToggle />
+        </div>
+        <a href="/" className="sol-landing__nav-app">Open App</a>
+      </div>
     </header>
   );
 }
@@ -165,9 +190,9 @@ export function Feature({
         <h2>{title}</h2>
         {children}
       </Reveal>
-      <Reveal className="sol-landing__deep-scene" delay={90}>
+      <div className="sol-landing__deep-scene">
         {scene}
-      </Reveal>
+      </div>
     </section>
   );
 }

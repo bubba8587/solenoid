@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { browserPath } from "./browser.mjs";
 import { expand } from "./shot-graph-expand.mjs";
-import { SHOTS, CARDS, THUMB_FOCUS } from "./site-shots/shots.mjs";
+import { SHOTS, CARDS, THUMB_FOCUS, SITE_SHOTS } from "./site-shots/shots.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RAW = join(ROOT, ".dev", "site-shots");
@@ -182,6 +182,7 @@ async function clipFor(page, shot) {
       r = { x: f.left, y: top + 2, width: f.width, height: bottom - top - 2 };
     }
     else if (crop === "popup") r = rect(document.querySelector(".table-popup, .report-panel, [role=dialog]"));
+    else if (crop === "overlay") r = rect(document.querySelector(".dashboard-overlay, .sol-htmlpage, .report-panel"));
     else if (crop === "nodes") {
       const rs = [...document.querySelectorAll(".react-flow__node")].map(rect)
         .filter((x) => x.right > 0 && x.bottom > 0 && x.left < innerWidth && x.top < innerHeight);
@@ -240,10 +241,22 @@ async function runShot(browser, shot) {
     }
     await runSteps(page, shot.steps);
     await sleep(600);
-    const path = join(RAW, `${shot.name}.png`);
-    await page.screenshot({ path, clip: await clipFor(page, shot) });
-    if (shot.out) writeFileSync(join(ROOT, shot.out), readFileSync(path));
-    console.log(`  saved ${shot.out ?? path}`);
+    const clip = await clipFor(page, shot);
+    if (shot.out?.endsWith(".webp")) {
+      const dest = join(ROOT, shot.out);
+      mkdirSync(dirname(dest), { recursive: true });
+      await page.screenshot({ path: dest, type: "webp", quality: shot.quality ?? 88, clip });
+      console.log(`  saved ${shot.out}`);
+    } else {
+      const path = join(RAW, `${shot.name}.png`);
+      await page.screenshot({ path, clip });
+      if (shot.out) {
+        const dest = join(ROOT, shot.out);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, readFileSync(path));
+      }
+      console.log(`  saved ${shot.out ?? path}`);
+    }
   } finally {
     await ctx.close();
   }
@@ -348,6 +361,10 @@ const browser = await puppeteer.launch({ executablePath: browserPath(), headless
 try {
   if (argv[0] === "--thumbs") {
     await runThumbs(browser, argv.slice(1));
+  } else if (argv[0] === "--site") {
+    const only = argv.slice(1);
+    const list = only.length ? SITE_SHOTS.filter((s) => only.some((w) => s.name.includes(w))) : SITE_SHOTS;
+    for (const shot of list) { console.log(`site ${shot.name}`); await runShot(browser, shot); }
   } else if (argv[0] === "--labels") {
     const { ctx, page } = await openGraph(browser, { graph: argv[1] });
     for (const l of await labels(page)) console.log(l);

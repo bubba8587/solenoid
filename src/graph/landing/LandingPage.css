@@ -1,5 +1,5 @@
 /* [[C3]] brandGoldChrome */
-/* ─── Landing page (/about) ───────────────────────────────────────────────── */
+/* ─── Landing page (/about) and shared site chrome ─────────────────────────── */
 
 .sol-landing {
   position: fixed;
@@ -16,6 +16,9 @@
   --accent-soft: rgba(245, 185, 20, 0.14);
   --accent-mid: rgba(245, 185, 20, 0.4);
   --accent-ink: #1a1a1a;
+  /* Standalone site pages have no app menubar or status bar, so live overlays fill the viewport cleanly. */
+  --chrome-top: 0px;
+  --chrome-bottom: 0px;
 }
 
 /* Redefining --app-bg on the landing subtree reaches both the wrapper and the sticky header, which both paint it. */
@@ -24,12 +27,13 @@
 }
 
 .sol-landing__inner {
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 0 24px;
   position: relative;
 }
 
+/* ── Optional scene thread (used on /obsidian) ── */
 .sol-scene-thread {
   position: absolute;
   top: 0;
@@ -39,9 +43,8 @@
   overflow: visible;
 }
 
-/* The delayed fade sits on the container, because the paths recompute on scroll and resize and would restart it. */
 .sol-landing--anim .sol-scene-thread {
-  animation: sol-thread-in 0.6s ease 0.85s both;
+  animation: sol-thread-in 0.4s ease 0.2s both;
 }
 
 @keyframes sol-thread-in {
@@ -68,24 +71,33 @@
   text-decoration-color: var(--accent);
 }
 
+.sol-landing__brand:focus-visible,
 .sol-landing__nav a:focus-visible,
+.sol-landing__nav-app:focus-visible,
 .sol-landing__theme:focus-visible,
-.sol-landing__nav .sol-landing__icon:focus-visible,
+.sol-landing__icon:focus-visible,
 .sol-landing__cta:focus-visible,
+.sol-landing__link-pill:focus-visible,
+.sol-surfaces__tab:focus-visible,
+.sol-landing__stage-scene:focus-visible,
+.sol-landing__stage-action:focus-visible,
+.sol-landing__stage-reset:focus-visible,
+.sol-card__links a:focus-visible,
+.sol-landing__strip-links a:focus-visible,
 .sol-landing__footer a:focus-visible,
 .sol-landing main p a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
-/* ── Scroll reveal ── */
+/* ── Scroll reveal (short, crisp, below-the-fold only) ── */
 .sol-landing--anim .sol-reveal {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(8px);
   transition:
-    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .sol-landing--anim .sol-reveal.is-in {
@@ -93,23 +105,30 @@
   transform: none;
 }
 
-/* ── Top strip ── */
+/* ── Top bar (3-zone instrument header: brand | site nav | utilities + Open App) ── */
 .sol-landing__top {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 0;
+  gap: 24px;
+  padding: 13px 0;
   background: var(--app-bg);
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.sol-landing__brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
 }
 
 /* Masked, not an <img>, so the single-color art recolors per theme via --wordmark-color. */
 .sol-landing__wordmark {
   display: block;
-  height: 28px;
+  height: 26px;
   /* Wordmark viewBox is 573×119; derive width from the fixed height. */
   aspect-ratio: 573 / 119;
   background-color: var(--wordmark-color);
@@ -124,13 +143,17 @@
 .sol-landing__nav {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
+  margin-left: auto;
 }
 
 .sol-landing__nav a {
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-dim);
   text-decoration: none;
+  padding: 4px 0;
+  transition: color 80ms ease;
 }
 
 .sol-landing__nav a:hover {
@@ -141,30 +164,66 @@
   color: var(--accent);
 }
 
-.sol-landing__nav-app {
-  color: var(--text-bright);
+.sol-landing__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.sol-landing__nav-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+}
+
+.sol-landing__utils {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .sol-landing__theme,
-.sol-landing__nav .sol-landing__icon {
+.sol-landing__icon {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0;
+  text-decoration: none;
+  transition: background 80ms ease, border-color 80ms ease, color 80ms ease;
 }
 
 .sol-landing__theme:hover,
-.sol-landing__nav .sol-landing__icon:hover {
-  background: var(--btn-hover);
-  border-color: var(--border-strong);
+.sol-landing__icon:hover {
+  background: var(--surface-sunken);
+  border-color: var(--border);
   color: var(--text);
+}
+
+.sol-landing__nav-app {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: filter 80ms ease;
+}
+
+.sol-landing__nav-app:hover {
+  filter: brightness(1.08);
 }
 
 /* ── Hero ── */
@@ -172,53 +231,79 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 40px;
-  padding: 58px 0 0;
+  gap: 36px;
+  padding: 52px 0 0;
 }
 
 .sol-landing__hero-copy {
-  max-width: 620px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 600px;
 }
 
-.sol-landing__hero-legend {
-  flex-shrink: 0;
-  width: 168px;
+.sol-landing__hero-card {
+  flex: 0 0 320px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 14px;
-  box-shadow: var(--shadow-card);
+  border-radius: 10px;
+  padding: 16px 18px;
 }
 
-.sol-landing__hero-legend-heading {
+.sol-landing__hero-card-heading {
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-dim);
-  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
 }
 
 .sol-landing__hero h1 {
   margin: 0;
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 600;
-  line-height: 1.18;
+  line-height: 1.15;
   color: var(--text-bright);
   text-wrap-style: balance;
 }
 
 .sol-landing__hero p {
   margin: 14px 0 0;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 14.5px;
+  line-height: 1.6;
   color: var(--text-dim);
   text-wrap-style: pretty;
+}
+
+.sol-landing__hero-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  text-wrap-style: pretty;
+}
+
+.sol-landing__hero-points strong {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.sol-landing__hero-points code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
 }
 
 .sol-landing__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 24px;
+  margin-top: 22px;
 }
 
 .sol-landing__cta {
@@ -248,79 +333,123 @@
 .sol-landing__cta--primary:hover {
   background: var(--accent);
   border-color: var(--accent);
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 
 /* ── Live demo stage ── */
 .sol-landing__demo {
-  margin-top: 34px;
+  margin-top: 32px;
 }
 
 /* The live FlowSurface needs position: relative and a definite height to fill the stage. */
 .sol-landing__stage {
   position: relative;
-  height: clamp(360px, 56vh, 560px);
+  height: clamp(390px, 58vh, 560px);
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
   background-color: var(--canvas-bg);
 }
 
-.sol-landing__stage .react-flow__minimap {
+.sol-landing__stage .react-flow__viewport {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.sol-landing__stage--ready .react-flow__viewport {
+  opacity: 1;
+}
+
+.sol-landing__stage .react-flow__minimap,
+.sol-scene-stage .react-flow__minimap {
   display: none;
+}
+
+/* Pause infinite SVG bead animations when scrolled offscreen. */
+.sol-landing__stage:not(.is-visible) .solenoid-cable-flow,
+.sol-scene-stage:not(.is-visible) .solenoid-cable-flow {
+  animation-play-state: paused;
 }
 
 .sol-scene-stage {
   position: relative;
-  height: 300px;
+  height: 320px;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
   background-color: var(--canvas-bg);
 }
-.sol-scene-stage--units {
-  height: 480px;
+
+.sol-scene-stage .react-flow {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease;
 }
-.sol-scene-stage--verbs {
-  height: 440px;
+
+.sol-scene-stage--ready .react-flow {
+  opacity: 1;
+  visibility: visible;
 }
-.sol-scene-stage--draw {
-  height: 400px;
-}
-.sol-scene-stage--equation {
-  height: 380px;
-}
+
 .sol-scene-stage--sockets {
-  height: 440px;
+  height: 430px;
 }
-.sol-scene-stage--obsidian {
-  height: 460px;
-}
+
 .sol-scene-stage--obs-note {
   height: 360px;
 }
-.sol-scene-stage .react-flow__minimap {
-  display: none;
+
+.sol-scene-stage--vault-table,
+.sol-scene-stage--tasknotes,
+.sol-scene-stage--obs-csv {
+  height: 340px;
 }
 
-.sol-landing__stage-reset {
+.sol-landing__stage-actions {
   position: absolute;
   top: 10px;
   right: 10px;
-  padding: 4px 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sol-landing__stage-action,
+.sol-landing__stage-reset {
+  padding: 5px 12px;
   border-radius: 999px;
   background: var(--surface-sunken);
   border: 1px solid var(--border);
   color: var(--text-dim);
   font-size: 11px;
+  font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: background 80ms ease, border-color 80ms ease, color 80ms ease;
 }
 
+.sol-landing__stage-action {
+  color: var(--text);
+}
+
+.sol-landing__stage-action--primary {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-sunken));
+  border-color: var(--accent-mid);
+  color: var(--text-bright);
+}
+
+.sol-landing__stage-action:hover,
 .sol-landing__stage-reset:hover {
   background: var(--btn-hover);
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.sol-landing__stage-action--primary:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-sunken));
+  border-color: var(--accent);
 }
 
 .sol-landing__stage-scenes {
@@ -329,6 +458,7 @@
   left: 10px;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
@@ -361,21 +491,51 @@
 
 .sol-landing__demo-note {
   margin: 8px 2px 0;
-  max-width: 720px;
-  font-size: 11px;
+  max-width: 78ch;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-muted);
+  text-wrap-style: pretty;
+}
+
+.sol-landing__demo-mobile {
+  display: none;
+}
+
+.sol-landing__demo-still {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  text-decoration: none;
+  background: var(--surface);
+}
+
+.sol-landing__demo-still .sol-shot {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: none;
+  border-radius: 0;
+}
+
+.sol-landing__demo-still-cta {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* ── Sections ── */
 .sol-landing__section {
-  margin: 92px 0 0;
+  margin: 84px 0 0;
 }
 
 .sol-landing__section h2,
 .sol-landing__deep h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 600;
   line-height: 1.25;
   color: var(--text-bright);
@@ -385,12 +545,251 @@
 .sol-landing__lede {
   max-width: 68ch;
   margin: 10px 0 24px;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--text-dim);
+  text-wrap-style: pretty;
+}
+
+/* ── Output surfaces tabbed showcase ── */
+.sol-surfaces__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.sol-surfaces__top .sol-landing__lede {
+  margin-bottom: 0;
+}
+
+.sol-surfaces__tabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+
+.sol-surfaces__tab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 80ms ease, color 80ms ease;
+}
+
+.sol-surfaces__tab:hover {
+  color: var(--text-bright);
+}
+
+.sol-surfaces__tab.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.sol-surfaces__panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sol-surfaces__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 22px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sol-surfaces__copy {
+  max-width: 68ch;
+}
+
+.sol-surfaces__copy h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-bright);
+  text-wrap-style: balance;
+}
+
+.sol-surfaces__copy p {
+  margin: 6px 0 0;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--text-dim);
   text-wrap-style: pretty;
 }
-/* ── Deep-feature rows (copy beside a scene, alternating) ── */
+
+.sol-landing__link-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 80ms ease, color 80ms ease, background 80ms ease;
+}
+
+.sol-landing__link-pill:hover {
+  background: var(--btn-hover);
+  border-color: var(--accent-mid);
+  color: var(--accent);
+}
+
+.sol-surfaces__frame {
+  background: var(--canvas-bg);
+  padding: 12px;
+}
+
+.sol-surfaces__frame .sol-shot {
+  aspect-ratio: 1320 / 860;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.sol-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--canvas-bg);
+}
+
+/* ── Typed sockets section ── */
+.sol-landing__sockets-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  gap: 20px;
+  align-items: start;
+}
+
+.sol-landing__sockets-legend {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.sol-landing__sockets-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sol-landing__sockets-head .sol-landing__hero-card-heading {
+  margin-bottom: 0;
+}
+
+.sol-landing__sockets-scale {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ── Pair & 2×2 capability bento cards ── */
+.sol-landing__pair,
+.sol-landing__bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sol-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sol-card__media {
+  background: var(--canvas-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px;
+}
+
+.sol-card__media .sol-shot {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.sol-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 18px 20px 20px;
+}
+
+.sol-card__body h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-bright);
+  text-wrap-style: balance;
+}
+
+.sol-card__body p {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  text-wrap-style: pretty;
+}
+
+.sol-card__body code,
+.sol-landing__deep-copy code,
+.sol-landing__lede code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.sol-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.sol-card__links a {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.sol-card__links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Deep-feature rows (copy beside a scene, used on /obsidian) ── */
 .sol-landing__deep {
   display: grid;
   grid-template-columns: minmax(280px, 5fr) 7fr;
@@ -409,106 +808,27 @@
 
 .sol-landing__deep-copy p {
   margin: 10px 0 0;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.62;
   color: var(--text-dim);
   text-wrap-style: pretty;
 }
 
-.sol-landing__deep-copy code,
-.sol-landing__lede code {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text);
-  white-space: nowrap;
+/* ── File over app editorial framing ── */
+.sol-landing__manifesto {
+  padding-left: 22px;
+  border-left: 2px solid var(--accent-mid);
 }
 
-/* ── Diagram plane (fixed-coordinate scenes, scaled to fit) ── */
-.sol-diagram {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+.sol-landing__manifesto .sol-landing__lede {
+  margin-bottom: 14px;
 }
 
-.sol-diagram--canvas {
-  background-color: var(--canvas-bg);
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--canvas-dot) 85%, transparent) 1px,
-    transparent 1px
-  );
+.sol-landing__manifesto .sol-landing__lede:last-child {
+  margin-bottom: 0;
 }
 
-.sol-diagram__plane {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: top left;
-}
-
-/* ── Presenter scene: mini clusters + a flying camera frame ── */
-.sol-cam__card {
-  position: absolute;
-  width: 64px;
-  height: 38px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.sol-cam__card::before {
-  content: "";
-  display: block;
-  height: 9px;
-  background: color-mix(in srgb, var(--sock-number) var(--header-tint), var(--surface));
-}
-
-.sol-cam__card:nth-of-type(3n + 2)::before {
-  background: color-mix(in srgb, var(--sock-frame) var(--header-tint), var(--surface));
-}
-
-.sol-cam__card:nth-of-type(3n)::before {
-  background: color-mix(in srgb, var(--sock-table) var(--header-tint), var(--surface));
-}
-
-.sol-cam__frame {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 190px;
-  height: 150px;
-  border: 2px solid var(--accent);
-  border-radius: 10px;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent);
-  transform: translate(22px, 22px);
-}
-
-.sol-landing--anim .sol-cam__frame {
-  animation: sol-cam 10.5s cubic-bezier(0.6, 0, 0.2, 1) infinite;
-}
-
-@keyframes sol-cam {
-  0%,
-  26% {
-    transform: translate(22px, 22px);
-  }
-  33%,
-  59% {
-    transform: translate(238px, 74px);
-  }
-  66%,
-  92% {
-    transform: translate(430px, 16px);
-  }
-  100% {
-    transform: translate(22px, 22px);
-  }
-}
-
-/* ── The function wall ── */
+/* ── The function wall (pixel-exact seamless loop) ── */
 .sol-landing__parity {
   margin-bottom: 10px;
 }
@@ -526,25 +846,30 @@
 }
 
 .sol-fnwall__track {
-  display: inline-flex;
-  gap: 34px;
+  display: flex;
   width: max-content;
   padding: 2px 0;
 }
 
+.sol-fnwall__group {
+  display: flex;
+  flex-shrink: 0;
+  gap: 34px;
+  padding-right: 34px;
+}
+
 .sol-landing--anim .sol-fnwall__track {
-  animation: sol-marquee 60s linear infinite;
+  animation: sol-marquee 64s linear infinite;
 }
 
 .sol-landing--anim .sol-fnwall__track--rev {
-  animation-duration: 72s;
+  animation-duration: 76s;
   animation-direction: reverse;
 }
 
 @keyframes sol-marquee {
-  to {
-    transform: translateX(-50%);
-  }
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
 }
 
 .sol-fnwall__fn {
@@ -556,7 +881,7 @@
 
 /* ── Closing strip ── */
 .sol-landing__strip {
-  margin: 100px 0 76px;
+  margin: 92px 0 68px;
   text-align: center;
 }
 
@@ -570,6 +895,29 @@
 
 .sol-landing__strip .sol-landing__actions {
   justify-content: center;
+}
+
+.sol-landing__strip-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sol-landing__strip-links a {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+}
+
+.sol-landing__strip-links a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 
 /* ── Footer ── */
@@ -595,6 +943,32 @@
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
+  .sol-landing__hero {
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 38px;
+  }
+
+  .sol-landing__hero-card {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sol-landing__sockets-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sol-surfaces__top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sol-surfaces__meta {
+    flex-direction: column;
+    gap: 14px;
+  }
+
   .sol-landing__deep,
   .sol-landing__deep--flip {
     grid-template-columns: 1fr;
@@ -606,27 +980,61 @@
     order: 0;
   }
 
-  .sol-landing__hero-legend {
-    display: none;
-  }
-
   .sol-scene-thread {
     display: none;
   }
 
   .sol-landing__section {
-    margin: 68px 0 0;
+    margin: 64px 0 0;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
+  .sol-landing__pair,
+  .sol-landing__bento {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
   .sol-landing__top {
     flex-wrap: wrap;
     row-gap: 10px;
+    column-gap: 12px;
   }
+
+  .sol-landing__brand {
+    order: 1;
+  }
+
+  .sol-landing__header-actions {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .sol-landing__nav-sep {
+    display: none;
+  }
+
   .sol-landing__nav {
-    flex-wrap: wrap;
-    gap: 8px 14px;
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+    gap: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .sol-landing__cta--download {
+    display: none;
+  }
+
+  .sol-landing__demo-desktop {
+    display: none;
+  }
+
+  .sol-landing__demo-mobile {
+    display: block;
   }
 }
 
@@ -640,11 +1048,11 @@
   }
 
   .sol-landing__hero {
-    padding-top: 34px;
+    padding-top: 28px;
   }
 
   .sol-landing__hero h1 {
-    font-size: 24px;
+    font-size: 25px;
   }
 
   .sol-landing__hero p {
@@ -665,8 +1073,20 @@
     font-size: 20px;
   }
 
+  .sol-surfaces__meta {
+    padding: 16px;
+  }
+
+  .sol-surfaces__frame {
+    padding: 8px;
+  }
+
+  .sol-landing__manifesto {
+    padding-left: 16px;
+  }
+
   .sol-landing__strip {
-    margin: 72px 0 56px;
+    margin: 68px 0 52px;
   }
 
   .sol-landing__actions {
@@ -679,83 +1099,20 @@
   }
 }
 
-.sol-landing__hero-points {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-dim);
-}
-
-.sol-landing__hero-points strong {
-  color: var(--text-bright);
-  font-weight: 600;
-}
-
-.sol-landing__sockets-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
-  gap: 24px;
-  align-items: start;
-}
-
-.sol-landing__demo-mobile {
-  display: none;
-}
-
-.sol-landing__demo-still {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  text-decoration: none;
-  background: var(--surface);
-}
-
-.sol-landing__demo-still .sol-thumb {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.sol-landing__demo-still-cta {
-  padding: 10px 14px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-@media (max-width: 640px) {
-  .sol-landing__cta--download {
-    display: none;
-  }
-
-  .sol-landing__demo-desktop {
-    display: none;
-  }
-
-  .sol-landing__demo-mobile {
-    display: block;
-  }
-
-  .sol-landing__sockets-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sol-landing--anim .sol-reveal {
+  .sol-landing--anim .sol-reveal,
+  .sol-landing--anim .sol-scene-thread {
     opacity: 1;
     transform: none;
     transition: none;
+    animation: none;
   }
 
-  .sol-landing--anim .sol-cam__frame,
+  .sol-landing__stage .react-flow__viewport,
+  .sol-scene-stage .react-flow {
+    transition: none;
+  }
+
   .sol-landing--anim .sol-fnwall__track {
     animation: none;
   }

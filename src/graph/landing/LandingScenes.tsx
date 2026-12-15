@@ -5,15 +5,12 @@ import { NODE_KIND_ACCENTS, type NodeKind } from "../nodes/shared";
 import { GraphConnection, GraphNode } from "../graphModel";
 import type { SolenoidNode, SolenoidConnection } from "../schemes";
 import { nodeNameStore } from "../nodeNameStore";
-import { ArithmeticNode } from "../nodes/scalar";
-import { EquationNode } from "../nodes/equation";
-import { FrameInputNode, JoinNode, GroupByFrameNode, FilterFrameNode, SortFrameNode } from "../nodes/frame";
+import { FrameInputNode, FilterFrameNode, SortFrameNode } from "../nodes/frame";
 import { collapseStore } from "../collapseStore";
-import { PointPlotterNode, CurveNode, ValueInputNode } from "../nodes/control";
+import { ValueInputNode } from "../nodes/control";
 import { ListInputNode } from "../nodes/list";
 import { DisplayNode } from "../nodes/display";
 import { NoteNode } from "../nodes/annotation";
-import { TvmNode } from "../nodes/finance";
 import { VaultFolderNode, LocalFileNode } from "../nodes/connection";
 import { TaskNotesNode } from "../nodes/taskNotes";
 import { WriteObsidianNode } from "../nodes/obsidian";
@@ -63,6 +60,10 @@ export function Reveal({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      el.classList.add("is-in");
+      return;
+    }
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -70,7 +71,7 @@ export function Reveal({
           io.disconnect();
         }
       },
-      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -4% 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -86,44 +87,6 @@ export function Reveal({
   );
 }
 
-// ── Diagram: a fixed-size plane scaled to fit its container ──
-function Diagram({
-  w,
-  h,
-  children,
-  className = "",
-  canvas = true,
-}: {
-  w: number;
-  h: number;
-  children: ReactNode;
-  className?: string;
-  canvas?: boolean;
-}) {
-  const outerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
-    const outer = outerRef.current;
-    if (!outer) return;
-    const fit = () => setScale(Math.min(1, outer.clientWidth / w));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(outer);
-    return () => ro.disconnect();
-  }, [w]);
-  return (
-    <div
-      ref={outerRef}
-      className={`sol-diagram${canvas ? " sol-diagram--canvas" : ""} ${className}`}
-      style={{ height: Math.ceil(h * scale), backgroundSize: `${24 * scale}px ${24 * scale}px` }}
-    >
-      <div className="sol-diagram__plane" style={{ width: w, height: h, transform: `scale(${scale})` }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 // ─── Scene: the typed cable board (real nodes, computed once) ────────────────────
 export function CableBoardScene() {
   return (
@@ -131,147 +94,25 @@ export function CableBoardScene() {
       className="sol-scene-stage--sockets"
       manualLayout
       build={async (s) => {
-        const num = new ValueInputNode({ label: "Number", value: "42" });
-        const list = new ListInputNode({ label: "Text list", dataType: "string" });
-        list.stringLiterals.v0 = "red, green, blue";
-        const date = new ValueInputNode({ label: "Date", op: "date" });
-        const frame = new FrameInputNode({ label: "Frame", frameText: "a, b\n1, 2\n3, 4" });
-        const SPAN = 240;
+        const num = new ValueInputNode({ label: "Budget", value: "14500" });
+        const list = new ListInputNode({ label: "Regions", dataType: "string" });
+        list.stringLiterals.v0 = "North, South, East";
+        const date = new ValueInputNode({ label: "Quarter end", op: "date", value: "30-Sep-2026" });
+        const frame = new FrameInputNode({ label: "Sales", frameText: "Region, Revenue\nNorth, 142000\nSouth, 98500" });
+        const SPAN = 245;
         const pairs: [GraphNode, string, number, number][] = [
           [num, "value", 0, 0],
-          [list, "list", 0, 260],
+          [list, "list", 0, 195],
           [date, "value", 660, 0],
-          [frame, "frame", 650, 260],
+          [frame, "frame", 660, 195],
         ];
         for (const [src, outKey, x, y] of pairs) {
-          const disp = new DisplayNode({ label: "Display" });
+          const disp = new DisplayNode({ label: src.label });
           await addNodes(s, [src, disp]);
           await s.view.moveNode(src.id, { x, y });
           await s.view.moveNode(disp.id, { x: x + SPAN + 50, y: y + 30 });
           await wire(s, src, outKey, disp, "in");
         }
-      }}
-    />
-  );
-}
-
-// ─── Scene: real units (real nodes, computed once) ──────────────────────────────
-export function UnitsScene() {
-  return (
-    <SceneStage
-      className="sol-scene-stage--units"
-      build={async (s) => {
-        const dist = new ValueInputNode({ label: "Distance", value: "300", unit: "km" });
-        const time = new ValueInputNode({ label: "Time", value: "5", unit: "hr" });
-        const speed = new ArithmeticNode({ label: "Speed", op: "div" });
-        await addNodes(s, [dist, time, speed]);
-        await wire(s, dist, "value", speed, "a");
-        await wire(s, time, "value", speed, "b");
-      }}
-    />
-  );
-}
-
-// ─── Scene: the Equation node (real nodes, computed once) ───────────────────────
-export function EquationScene() {
-  return (
-    <SceneStage
-      className="sol-scene-stage--equation"
-      build={async (s) => {
-        const volts = new ValueInputNode({ label: "Volts", value: "12" });
-        const ohms = new ValueInputNode({ label: "Ohms", value: "240" });
-        const eq = new EquationNode({ label: "Ohm's law", expr: "V = I * R" });
-        await addNodes(s, [volts, ohms, eq]);
-        await wire(s, volts, "value", eq, "V");
-        await wire(s, ohms, "value", eq, "R");
-      }}
-    />
-  );
-}
-
-// ─── Scene: relational verbs (real nodes, computed once) ────────────────────────
-export function VerbsScene() {
-  return (
-    <SceneStage
-      className="sol-scene-stage--verbs"
-      build={async (s) => {
-        const sales = new FrameInputNode({
-          label: "Sales",
-          frameText: "region, sales\nEast, 100\nWest, 200\nEast, 50\nWest, 80\nEast, 40",
-        });
-        const regions = new FrameInputNode({
-          label: "Regions",
-          frameText: "region, manager\nEast, Ann\nWest, Bo",
-        });
-        const join = new JoinNode({ label: "Join", how: "left" });
-        join.stringLiterals.leftKey = "region";
-        const gb = new GroupByFrameNode({ label: "GROUPBY", agg: "sum" });
-        gb.stringLiterals.keys = "region";
-        gb.stringLiterals.column = "sales";
-        await addNodes(s, [sales, regions, join, gb]);
-        await wire(s, sales, "frame", join, "left");
-        await wire(s, regions, "frame", join, "right");
-        await wire(s, join, "frame", gb, "frame");
-      }}
-    />
-  );
-}
-
-// ─── Scene: draw your data (real nodes, computed once) ──────────────────────────
-export function DrawScene() {
-  return (
-    <SceneStage
-      className="sol-scene-stage--draw"
-      manualLayout
-      build={async (s) => {
-        const plot = new PointPlotterNode({
-          label: "Point Plotter",
-          pointsText: "1, 2\n2, 3\n3, 3\n4, 5\n5, 4\n6, 6\n7, 8\n8, 7\n9, 9",
-          xmax: 10,
-          ymax: 10,
-        });
-        const curve = new CurveNode({
-          label: "Curve",
-          pointsText: "0, 1\n3, 6\n6, 4\n10, 9",
-          xmax: 10,
-          ymax: 10,
-        });
-        await addNodes(s, [plot, curve]);
-        await s.view.moveNode(plot.id, { x: 20, y: 20 });
-        await s.view.moveNode(curve.id, { x: 300, y: 20 });
-      }}
-    />
-  );
-}
-
-// ─── Scene: Obsidian — a plain note's frontmatter as typed values ───────────────
-export function ObsidianScene() {
-  return (
-    <SceneStage
-      className="sol-scene-stage--obsidian"
-      build={async (s) => {
-        const note = new NoteNode({
-          label: "refi.md",
-          height: 280,
-          body:
-            "---\n" +
-            "lender: First National\n" +
-            "principal: 250000\n" +
-            "rate: 0.005\n" +
-            "months: 360\n" +
-            "balance: 0\n" +
-            "apr: 6.0%\n" +
-            "opened: 2026-01-15\n" +
-            "---\n" +
-            "Refinancing the 30-year fixed. `rate` is the monthly rate (APR / 12) and\n" +
-            "`balance` is the payoff target. Edit any figure to recalculate the payment.",
-        });
-        const pmt = new TvmNode({ label: "Payment" });
-        await addNodes(s, [note, pmt]);
-        await wire(s, note, "principal", pmt, "pv");
-        await wire(s, note, "rate", pmt, "rate");
-        await wire(s, note, "months", pmt, "nper");
-        await wire(s, note, "balance", pmt, "fv");
       }}
     />
   );
@@ -392,69 +233,57 @@ export async function buildReportPipeline(s: SurfaceStack): Promise<void> {
   await wire(s, report, "document", write, "in");
 }
 
-// ─── Scene: presenter mode (the camera flies) ───────────────────────────────────
-export function PresenterScene() {
-  const W = 620;
-  const H = 240;
-  const clusters: [number, number][][] = [
-    [[52, 44], [128, 88], [52, 118]],
-    [[268, 130], [344, 96], [344, 168]],
-    [[468, 40], [544, 78], [468, 110]],
-  ];
-  return (
-    <Diagram w={W} h={H}>
-      {clusters.flat().map(([px, py], i) => (
-        <div key={i} className="sol-cam__card" style={{ left: px, top: py }} />
-      ))}
-      <div className="sol-cam__frame" aria-hidden="true" />
-    </Diagram>
-  );
-}
-
 // ─── The function wall ──────────────────────────────────────────────────────────
 const FN_ROW_A = [
-  "XLOOKUP", "TEXTJOIN", "NPV", "EOMONTH", "FILTER", "IFS", "REDUCE", "IMSQRT",
-  "INDEX", "LEFT", "PMT", "NETWORKDAYS", "SORT", "SWITCH", "MAKEARRAY", "IMABS",
-  "XMATCH", "SUBSTITUTE", "SUMIFS", "WEEKDAY", "UNIQUE", "IFERROR",
+  "XLOOKUP", "GROUPBY", "TEXTJOIN", "NPV", "EOMONTH", "FILTER", "IFS", "REDUCE", "IMSQRT",
+  "INDEX", "LEFT", "PMT", "NETWORKDAYS", "SORT", "SWITCH", "MAKEARRAY", "XIRR",
+  "XMATCH", "SUBSTITUTE", "SUMIFS", "WEEKDAY", "UNIQUE", "IFERROR", "LET",
 ];
 const FN_ROW_B = [
-  "PIVOTBY", "CONCAT", "FV", "WORKDAY", "SORTBY", "AND", "MAP", "IMLN", "TRIM",
-  "STDEV.S", "EDATE", "DROP", "NOT", "SCAN", "IMEXP", "MID", "FORECAST.LINEAR",
-  "DATEDIF", "VSTACK", "OR", "BYCOL", "UPPER",
+  "PIVOTBY", "CONCAT", "FV", "WORKDAY", "SORTBY", "AND", "MAP", "NORM.DIST", "TRIM",
+  "STDEV.S", "EDATE", "DROP", "NOT", "SCAN", "LINEST", "MID", "FORECAST.LINEAR",
+  "DATEDIF", "VSTACK", "OR", "BYROW", "BYCOL", "UPPER", "IMABS",
 ];
 
 const FN_KIND: Record<string, NodeKind> = {
-  XLOOKUP: "frame", INDEX: "frame", XMATCH: "frame", PIVOTBY: "frame",
+  XLOOKUP: "frame", INDEX: "frame", XMATCH: "frame", PIVOTBY: "frame", GROUPBY: "frame",
   TEXTJOIN: "string", LEFT: "string", SUBSTITUTE: "string", CONCAT: "string",
   TRIM: "string", MID: "string", UPPER: "string",
   NPV: "math", PMT: "math", SUMIFS: "math", FV: "math", "STDEV.S": "math",
-  "FORECAST.LINEAR": "math",
+  "FORECAST.LINEAR": "math", XIRR: "math", "NORM.DIST": "math", LINEST: "math",
   EOMONTH: "date", NETWORKDAYS: "date", WEEKDAY: "date", WORKDAY: "date",
   EDATE: "date", DATEDIF: "date",
   FILTER: "list", SORT: "list", UNIQUE: "list", SORTBY: "list", DROP: "list", VSTACK: "list",
   IFS: "logic", SWITCH: "logic", IFERROR: "logic", AND: "logic", NOT: "logic", OR: "logic",
-  REDUCE: "lambda", MAKEARRAY: "lambda", MAP: "lambda", SCAN: "lambda", BYCOL: "lambda",
-  IMSQRT: "complex", IMABS: "complex", IMLN: "complex", IMEXP: "complex",
+  REDUCE: "lambda", MAKEARRAY: "lambda", MAP: "lambda", SCAN: "lambda", BYROW: "lambda", BYCOL: "lambda", LET: "lambda",
+  IMSQRT: "complex", IMABS: "complex",
 };
 
+function FnGroup({ names, hidden }: { names: string[]; hidden?: boolean }) {
+  return (
+    <div className="sol-fnwall__group" aria-hidden={hidden || undefined}>
+      {names.map((n) => {
+        const kind = FN_KIND[n];
+        return (
+          <span
+            key={n}
+            className="sol-fnwall__fn"
+            style={kind ? { color: NODE_KIND_ACCENTS[kind] } : undefined}
+          >
+            {n}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function FnRow({ names, reverse }: { names: string[]; reverse?: boolean }) {
-  const track = [...names, ...names];
   return (
     <div className="sol-fnwall__lane">
       <div className={`sol-fnwall__track${reverse ? " sol-fnwall__track--rev" : ""}`}>
-        {track.map((n, i) => {
-          const kind = FN_KIND[n];
-          return (
-            <span
-              key={i}
-              className="sol-fnwall__fn"
-              aria-hidden={i >= names.length}
-              style={kind ? { color: NODE_KIND_ACCENTS[kind] } : undefined}
-            >
-              {n}
-            </span>
-          );
-        })}
+        <FnGroup names={names} />
+        <FnGroup names={names} hidden />
       </div>
     </div>
   );

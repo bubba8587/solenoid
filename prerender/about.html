@@ -2,39 +2,57 @@
 <p><a href="/examples">Examples</a></p>
 <p><a href="/packs">Packs</a></p>
 <p><a href="/download">Download</a></p>
-<p><a href="/">Open app</a></p>
-<h1>Spreadsheets as a node graph.</h1>
-<p>Build calculations as connected cards on a canvas. Every intermediate step is visible and editable, from simple formulas to multi-table analysis.</p>
-<p><a href="./">Open Solenoid</a></p>
+<p><a href="/">Open App</a></p>
+<h1>Live dashboards, reports, and HTML pages from your files.</h1>
+<p>Open an Excel workbook, CSV, or Obsidian folder on a traceable canvas where every step stays visible. Update the source file and every board, report, and page wired to it updates automatically.</p>
+<p><a href="/">Open Solenoid</a></p>
 <p><a href="https://github.com/bubba8587/solenoid/releases/latest">Download for Linux</a></p>
-<li>Excel function parity. Every familiar function by its own name and syntax.</li>
-<li>Units that travel. Physical and currency units flow through every step.</li>
-<li>Relational tables. Filter, Join, GROUPBY, and PIVOTBY on the canvas.</li>
-<li>Local-first. Plain files, Obsidian vaults, no accounts or lock-in.</li>
-<p>This graph is live. Edit the input table, or switch tabs above to try a join and a 3D surface.</p>
-<p><a href="./">Open the live canvas →</a></p>
+<li>Works alongside Excel. Read .xlsx, CSV, and Parquet tables with familiar Excel syntax.</li>
+<li>Built for Obsidian. Query vault folders and TaskNotes, then write computed results back.</li>
+<li>Fully auditable. Jump from any dashboard KPI or report chart straight back to its formula.</li>
+<li>Local and open. Plain JSON files on your machine. Free, MIT licensed, no accounts.</li>
+<p>Live graph: filter Region or Channel on the canvas, or preview the live Sales board and Q3 brief driven by the same table.</p>
+<p><a href="/">Open the live canvas →</a></p>
+<h2>One model, three live surfaces</h2>
+<p>Keep every calculation auditable on the canvas, and hand readers the view they actually need.</p>
+<h3>Live boards with built-in filtering</h3>
+<p>Snap KPIs, charts, tables, and filters onto a full-screen board. Interactive pills and dropdowns narrow multiple tables at once, and every tile links straight back to its formula on the canvas.</p>
+<p><a href="/?seed=dashboard-showcase">Open Dashboard showcase →</a></p>
 <h2>Typed sockets and cables</h2>
-<p>Every socket and cable is colored by data type and shaped by dimension. Types carry through the whole graph, so dates, numbers, and text can't get mixed up by mistake.</p>
-<h2>Units</h2>
-<p>Values carry physical and currency units through calculations. SUM(5 km, 3) equals 8 km, and 2 m × 4 m equals 8 m².</p>
-<h2>Solve for any variable</h2>
-<p>Enter an equation once in the Equation node without rearranging it. Supply every variable except one and Solenoid solves for the missing variable. Quadratics return both roots; other multi-solution equations return the root closest to zero.</p>
-<h2>Relational table operations</h2>
-<p>Run Filter, Sort, Join, GROUPBY, PIVOTBY, Append, Distinct, and Unpivot directly on the canvas. Both the browser and desktop apps run the same Rust engine.</p>
-<h2>Draw your data</h2>
-<p>Plot points or sketch a response curve directly on a card to feed custom data into the rest of the graph.</p>
-<h2>Frontmatter inputs</h2>
-<p>Write a Markdown note with YAML frontmatter, or import one from disk, and use each property as a typed input in your calculation.</p>
-<h2>Live documents and presentations</h2>
-<p>Write a Markdown report that embeds live numbers, tables, charts, and typeset equations from the graph. Everything updates automatically when your inputs change.</p>
-<p>You can also step through the canvas as a slideshow, moving the camera from one section of the graph to the next.</p>
+<p>Every socket and cable is colored by data type and shaped by size: circle for a single value, square for a list, grid for a matrix. Incompatible wires are blocked up front, so dates, numbers, and text cannot get mixed up silently.</p>
+<h3>Units that travel</h3>
+<p>Values carry physical and currency units through every step, chart axis, and KPI. Divide 300 km by 5 hr for 60 km/h, multiply 2 m by 4 m for 8 m², and catch 5 m + 3 kg as #UNIT! before a mistake slips through.</p>
+<p><a href="/?seed=dimensional-flow">Types &amp; shapes →</a></p>
+<h3>Solve for any variable</h3>
+<p>Enter a relation once in Equation without rearranging it. Supply every variable except one and Solenoid solves for the missing value, forwards or backwards.</p>
+<p><a href="/?seed=equation-solver">Equation solver →</a></p>
+<h2>Where spreadsheets run out of road</h2>
+<p>Keep tabular work clean, model nested data without flattening it, and connect your notes and files directly into the graph.</p>
+<h3>Tables, pivots, and nested Cubes</h3>
+<p>Filter, join, group, and pivot tables without tangled formulas. Store nested data in Cubes, like neighborhoods holding their own apartment tables, so you can roll up and drill in without flattening into lookup sheets.</p>
+<p><a href="/?seed=apartment-hunt">Apartment hunt →</a></p>
+<p><a href="/?seed=table-verbs">Table verbs →</a></p>
+<h3>Optimization beyond Simplex LP</h3>
+<p>Go past Excel's Simplex LP with routing, scheduling, assignment, shortest path, and Pareto trade-offs. Stress-test multi-criteria choices with Decision Matrix deal-breakers and sensitivity flip points.</p>
+<p><a href="/?seed=optimize">Optimization examples →</a></p>
+<p><a href="/?seed=decision-matrix">Decision Matrix →</a></p>
+<h3>Obsidian vaults and local files</h3>
+<p>Read folders of Obsidian notes and TaskNotes as typed tables, join them with Excel workbooks, CSV, or Parquet files, and write computed properties or reports back after reviewing a line-by-line change plan.</p>
+<p><a href="/obsidian">Obsidian integration →</a></p>
+<p><a href="/?seed=vault-as-a-table">Vault as a table →</a></p>
+<h3>Modular domain packs</h3>
+<p>Keep the core workspace uncluttered and switch on specialized nodes, units, and functions only when a model needs them, from data science and signal processing to circuits, fluids, and chemistry.</p>
+<p><a href="/packs">Browse packs →</a></p>
 <h2>File over app</h2>
 <p>Solenoid envisions a future of knowledge work where information flows freely from notes, to tables, to charts, all through open file formats and open protocols. Obsidian and its <a href="https://stephango.com/file-over-app">file-over-app</a> philosophy directly inspired Solenoid. I wanted to make something to help people break free not just of Excel, but of the rigid spreadsheet grid entirely. Tables are a way of organizing data, but row-column references don't tell you anything about the world.</p>
-<p>So your work stays in files you own. On desktop, each document is a plain JSON file in a folder you choose, with its notes, formulas, and tables written out as text. Your data stays in CSV and Markdown, and results are written back as files. Any app or agent can read them offline, with no login, no API key, and no permission from us.</p>
+<p>So your work stays in files you own. On desktop, each document is a plain JSON file in a folder you choose, with its notes, formulas, and tables written out as text. Your data stays in Excel workbooks, CSV, Parquet, and Markdown, and results are written back as files. Any app or agent can read them offline, with no login, no API key, and no permission from us.</p>
 <p><a href="https://interoperable.md/">Interoperability requires no permission.</a></p>
 <h2>Excel parity</h2>
-<p>Solenoid uses Excel's function names, syntax, and calculation rules.</p>
+<p>Already know Excel? Solenoid keeps Excel's function names, syntax, and calculation rules across nearly 400 functions, and reads .xlsx tables directly.</p>
 <p>Solenoid is free and open source. Use it in your browser, or download the desktop app for Windows and Linux.</p>
+<p><a href="/?seed=dashboard-showcase">Dashboard showcase</a></p>
+<p><a href="/?seed=report-showcase">Report showcase</a></p>
+<p><a href="/examples">All examples</a></p>
 <p><a href="/about">What is Solenoid?</a></p>
 <p><a href="https://github.com/bubba8587/solenoid">GitHub</a></p>
 <p><a href="https://bsky.app/profile/solenoid-ngc.bsky.social">Bluesky</a></p>
