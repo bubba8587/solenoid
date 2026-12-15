@@ -1,4 +1,4 @@
-/* A pack's poster: one thing it does, large, on a light wash of its color, inked in the same hue. */
+/* A pack's poster: one thing it does, large, on its color's Wash (DESIGN.md), inked in the same hue. */
 .sol-packs__poster {
   position: relative;
   overflow: hidden;
@@ -9,7 +9,7 @@
   padding: 18px 20px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--poster) 22%, var(--border-subtle));
-  background: color-mix(in srgb, var(--poster) 14%, var(--surface));
+  background: var(--wash);
   color: color-mix(in srgb, var(--poster) var(--mix-ink, 55%), var(--text));
 }
 .sol-packs__poster span {

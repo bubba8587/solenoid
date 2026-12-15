@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (b78157172e74) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (e6ad09e9e5ee) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -151,6 +151,22 @@ function oklchShade(hex        , lScale        , cScale        , dh        )    
   if (!parseHex(hex)) return hex;
   const [L, C, h] = hexToOklch(hex);
   return oklchToHex(L * lScale, C * cScale, h + dh);
+}
+
+/** The Wash (DESIGN.md § The Wash): a slot as a large tinted ground (a poster, a diagram's backdrop). Its hue, a share of
+ *  its chroma, and a lightness one step off the surface it sits on: OKLCH, so the hue stays clean where a mix toward a
+ *  near-black or near-white surface goes gray. Computed when the palette or theme changes (`themeVars`), never per paint. */
+export const WASH = {
+  dark: { dl: 0.06, chroma: 0.32 },
+  light: { dl: -0.035, chroma: 0.22 },
+}         ;
+
+export function washShade(hex        , surface        , mode                  )         {
+  if (!parseHex(hex) || !parseHex(surface)) return hex;
+  const [, C, h] = hexToOklch(hex);
+  const [sl] = hexToOklch(surface);
+  const w = WASH[mode];
+  return oklchToHex(Math.min(1, Math.max(0, sl + w.dl)), C * w.chroma, h);
 }
 
 export function socketArrayShade(hex        )         {

@@ -1,6 +1,6 @@
-// GENERATED from src/graph/themeVars.ts (3f258b4d909f) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/themeVars.ts (d5ff5dc1ad1b) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { hexToRgba, contrastInk, themeAccent, resolveColor, resolveAccent, paletteStore, SOCKET_VARS, socketArrayShade, socketMatrixShade, socketRingShade, chromeCssVars, adaptChrome, CHROME_VARS, DERIVED_CHROME_VARS } from "./palette.js";
+import { hexToRgba, contrastInk, themeAccent, resolveColor, resolveAccent, paletteStore, washShade, COLOR_PALETTE, DEFAULT_CHROME, SOCKET_VARS, socketArrayShade, socketMatrixShade, socketRingShade, chromeCssVars, adaptChrome, CHROME_VARS, DERIVED_CHROME_VARS } from "./palette.js";
 
 
 
@@ -34,5 +34,9 @@ export function themeVars(accentSlot        , mode           )                  
   const ramp = paletteStore.chrome()[mode];
   const chrome = chromeCssVars(home ? adaptChrome(ramp, home, hex, paletteStore.chromeBand(mode)) : ramp, mode);
   for (const name of ALL_CHROME_VARS) vars[name] = chrome[name] || null;
+  // Each slot's Wash, on this palette's own surface: a plain hex per slot, so a ground costs no color math to paint.
+  // The Default palette leaves its ramp to App.css, so its surface comes from the Default ramp itself.
+  const surface = chrome["--surface"] || DEFAULT_CHROME[mode].surface;
+  for (const slot of COLOR_PALETTE) vars[`--wash-${slot}`] = washShade(resolveColor(slot), surface, mode);
   return vars;
 }

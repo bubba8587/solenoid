@@ -115,6 +115,8 @@ Tests: `nodes/kind.test.ts` checks plain card theme-resolved kind colors (always
 
 Tests: `palette.test.ts` verifies that every slot in both modes receives one of the two inks, matches Android Chrome's rule, and returns cached values identical to fresh computations.
 
+- `washShade(hex, surface, mode)` is the Wash (DESIGN.md): the hex's OKLCH hue, `WASH[mode].chroma` of its chroma, and the surface's lightness plus `WASH[mode].dl`, clamped into sRGB by `oklchToHex`. `themeVars` publishes it for every slot as `--wash-<slot>`, on the effective chrome ramp's `--surface` (the Default ramp's own when the palette authors none), so a tinted ground costs one CSS variable read.
+
 ## The built-in palettes
 
 `BUILTIN_PALETTES` defines nine palettes, each setting hex values for all twelve slots. Slots may share a color only where color-vision accessibility requires a smaller proven set (Colorblind-safe) or where monochrome design is the point (Equinox); every other built-in palette gives all twelve slots distinct colors. `PALETTE_NAMES` lists them in this order:

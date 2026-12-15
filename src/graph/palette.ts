@@ -152,6 +152,22 @@ function oklchShade(hex: string, lScale: number, cScale: number, dh: number): st
   return oklchToHex(L * lScale, C * cScale, h + dh);
 }
 
+/** The Wash (DESIGN.md § The Wash): a slot as a large tinted ground (a poster, a diagram's backdrop). Its hue, a share of
+ *  its chroma, and a lightness one step off the surface it sits on: OKLCH, so the hue stays clean where a mix toward a
+ *  near-black or near-white surface goes gray. Computed when the palette or theme changes (`themeVars`), never per paint. */
+export const WASH = {
+  dark: { dl: 0.06, chroma: 0.32 },
+  light: { dl: -0.035, chroma: 0.22 },
+} as const;
+
+export function washShade(hex: string, surface: string, mode: "dark" | "light"): string {
+  if (!parseHex(hex) || !parseHex(surface)) return hex;
+  const [, C, h] = hexToOklch(hex);
+  const [sl] = hexToOklch(surface);
+  const w = WASH[mode];
+  return oklchToHex(Math.min(1, Math.max(0, sl + w.dl)), C * w.chroma, h);
+}
+
 export function socketArrayShade(hex: string): string {
   const t = parseHex(hex);
   if (!t) return hex;

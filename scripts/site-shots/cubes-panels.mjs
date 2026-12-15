@@ -14,7 +14,7 @@ const TMP = `${root}.dev/site-shots`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The picture's background, resolved by the page in each theme: the Obsidian tile's diagram wash (VaultFlow.css).
-const BACKGROUND_CSS = "color-mix(in srgb, #7c4dff 12%, var(--surface))";
+const BACKGROUND_CSS = "var(--wash-violet)";
 // The glyph's rendered size in CSS px (doubled by the device scale), before it is fitted beside the panels.
 const ICON_PX = 400;
 

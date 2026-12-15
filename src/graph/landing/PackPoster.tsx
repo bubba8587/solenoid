@@ -33,7 +33,7 @@ export function PackPoster({ id, name, className = "" }: { id: string; name: str
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   const poster = POSTERS[id];
   return (
-    <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray") } as CSSProperties}>
+    <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray"), "--wash": `var(--wash-${poster?.slot ?? "gray"})` } as CSSProperties}>
       <span>{poster?.caption ?? name}</span>
       {POSTER_CARDS.has(id) && <img src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
     </div>
