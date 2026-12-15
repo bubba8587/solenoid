@@ -15,8 +15,16 @@ describe("site page text snapshots (scripts/prerender-site.mjs)", () => {
 
   it("goes inside the empty #root and nowhere else", () => {
     const html = withPrerender('<body><div id="root"></div></body>', "<h1>Hi</h1>");
-    expect(html).toContain('<div id="root"><style>');
+    expect(html).toContain('<div id="root"><script>');
     expect(html).toContain("<h1>Hi</h1>\n</main></div></body>");
+  });
+
+  it("hides the text from a browser that runs the app, before it paints, and leaves it to one that doesn't", () => {
+    const html = withPrerender('<body><div id="root"></div></body>', "<h1>Hi</h1>");
+    // The mark comes first in #root, so it runs before the text is parsed.
+    expect(html.indexOf('classList.add("sol-js")')).toBeLessThan(html.indexOf("<h1>Hi</h1>"));
+    expect(html).toContain(".sol-js #root > .sol-prerender { display: none; }");
+    expect(html).toContain('<main class="sol-prerender"');
     expect(() => withPrerender("<body></body>", "<h1>Hi</h1>")).toThrow();
   });
 });
