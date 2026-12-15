@@ -139,9 +139,8 @@ export default function LandingPage() {
             <div className="sol-landing__hero-copy">
               <h1>Live dashboards, reports, and HTML pages from your files.</h1>
               <p>
-                Open an Excel workbook, CSV, or Obsidian folder on a traceable canvas where every
-                step stays visible. Update the source file and every board, report, and page wired
-                to it updates automatically.
+                Open an Excel workbook, CSV, or Obsidian folder on a canvas where every step is a
+                card you can see, and build boards, reports, and pages from the same graph.
               </p>
               <div className="sol-landing__actions">
                 <a className="sol-landing__cta sol-landing__cta--primary" href="/">
@@ -151,12 +150,9 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="sol-landing__hero-card">
-              <div className="sol-landing__hero-card-heading">Built to work with your files</div>
               <ul className="sol-landing__hero-points">
                 <li><strong>Works alongside Excel.</strong> Read <code>.xlsx</code>, CSV, and Parquet tables with familiar Excel syntax.</li>
                 <li><strong>Built for Obsidian.</strong> Query vault folders and TaskNotes, then write computed results back.</li>
-                <li><strong>Fully auditable.</strong> Jump from any dashboard KPI or report chart straight back to its formula.</li>
-                <li><strong>Local and open.</strong> Plain JSON files on your machine. Free, MIT licensed, no accounts.</li>
               </ul>
             </div>
           </section>
