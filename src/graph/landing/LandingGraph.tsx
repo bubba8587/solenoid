@@ -16,6 +16,7 @@ import { computeStack, latestOnlyQueue } from "./landingCompute";
 import { nodeNameStore } from "../nodeNameStore";
 import { TableInputNode } from "../nodes/matrix";
 import { InterpolateNode } from "../nodes/stats";
+import { SmoothNode } from "../nodes/list";
 import { SurfaceNode, ChartNode } from "../nodes/visual";
 import { FrameInputNode, GetColumnNode, GroupByFrameNode, DecisionMatrixNode } from "../nodes/frame";
 import { ControlsNode, ValueInputNode } from "../nodes/control";
@@ -28,12 +29,22 @@ import { reportStore } from "../reportStore";
 
 const asNode = (n: GraphNode) => n as unknown as SolenoidNode;
 
+// A field survey of two hills: noisy readings, about a fifth of the points missing.
 const SURVEY_GRID = [
-  "2,   , 6,   , 2",
-  " , 11,   , 11, 5",
-  "6,   , 20,   , 6",
-  "5, 11,   , 11,  ",
-  "2,   , 6, 5, 2",
+  "-0.5, , , 0.5, , , , 3.5, -1.9, -1.8, 3.0, 2.4, 3.4, 3.9",
+  "1.3, 3.1, , , 1.4, 0.2, 0.2, 2.4, 2.0, 5.0, 2.1, , , 4.8",
+  "3.4, 2.0, 4.3, 3.6, 3.8, 3.9, , 2.9, -2.1, -3.4, , 4.7, , 4.0",
+  "1.7, 3.6, 8.1, 11.4, 14.0, 6.0, 3.2, , 3.0, 3.6, , 1.7, 0.9, 5.1",
+  "-2.2, , 11.9, 12.9, , 15.9, , , , , , 4.0, 2.0, 2.2",
+  "0.1, 4.4, , , 17.3, , 14.2, , 2.9, 3.3, 5.7, 0.8, 5.1, 6.5",
+  "-0.2, 3.9, 8.7, 7.7, 13.2, , 8.7, 5.2, 7.1, 4.8, 7.5, 4.2, 4.4, 4.9",
+  "1.6, -0.8, 6.0, 7.0, , 3.4, 3.0, 8.8, 2.8, , 9.5, 7.9, 7.6, 7.2",
+  ", , 4.4, 1.6, -1.3, , 3.9, 8.1, , 14.1, 10.2, 11.1, 2.0, 6.7",
+  "-0.4, , , 1.1, 1.0, -0.7, , 5.2, 10.2, 14.6, 9.2, 8.5, 4.7, 2.8",
+  "-2.6, 1.0, -0.9, -3.5, -3.8, , , 7.2, 11.6, 12.4, 12.8, , , 0.4",
+  "-2.0, 1.7, 1.7, 2.7, 1.7, , , 3.2, , 5.6, , 0.5, 8.4, ",
+  "-4.3, 2.5, 3.4, 4.7, 1.6, 1.7, 6.5, 5.0, , 6.7, 2.8, 4.8, 3.5, 4.5",
+  ", , -0.3, 2.4, -0.4, , 1.5, 2.4, 3.4, , 4.1, 1.0, 1.0, 4.7",
 ].join("\n");
 
 const Q3_SALES_FRAME = JSON.stringify([
@@ -240,21 +251,29 @@ async function buildCubesGraph(s: SurfaceStack) {
 async function buildDemoGraph(s: SurfaceStack) {
   await s.editor.clear();
   const survey = new TableInputNode({ label: "Survey grid", tableText: SURVEY_GRID });
-  const interp = new InterpolateNode({ label: "Grid Interpolate", mode: "grid" });
-  const surface = new SurfaceNode({ label: "Area" });
+  const interp = new InterpolateNode({ label: "Fill gaps", mode: "grid" });
+  const raw = new SurfaceNode({ label: "Raw survey" });
+  const smooth = new SmoothNode({ label: "Smooth", op: "gaussian", mode: "grid" });
+  smooth.literals.sigma = 1.2;
+  const surface = new SurfaceNode({ label: "Smoothed terrain" });
   const contour = new SurfaceNode({ op: "contour", label: "Contour" });
 
   await place(s, [
-    [survey, 20, 130],
-    [interp, 380, 90],
-    [surface, 740, 50],
-    [contour, 1090, 50],
+    [survey, 0, 150],
+    [interp, 330, 130],
+    [raw, 650, -40],
+    [smooth, 650, 400],
+    [surface, 1000, -40],
+    [contour, 1000, 400],
   ]);
+  collapseStore.set(survey.id, true);
 
   const wire = connect(s);
   await wire(survey, "table", interp, "z");
-  await wire(interp, "result", surface, "z");
-  await wire(interp, "result", contour, "z");
+  await wire(interp, "result", raw, "z");
+  await wire(interp, "result", smooth, "grid");
+  await wire(smooth, "result", surface, "z");
+  await wire(smooth, "result", contour, "z");
 }
 
 export type LiveScene = {
@@ -281,7 +300,7 @@ const LANDING_SCENES: LiveScene[] = [
   },
   {
     label: "3D surface",
-    hint: "Live graph: edit any cell in the survey grid to re-interpolate the 3D surface and contour plot.",
+    hint: "Live graph: a noisy survey with gaps, filled and then smoothed. Change Sigma on Smooth to sharpen or soften the terrain.",
     build: buildDemoGraph,
   },
 ];
