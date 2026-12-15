@@ -246,6 +246,7 @@ Three layers determine the active palette:
 
 - **The app base:** The user's picker choice (a built-in name or `"Custom"`), persisted in `localStorage` under `solenoid.palette`.
 - **The document pin:** An optional `palette: { base?, overrides? }` declaration in the document ([[save-format]]), where `base` must be a built-in name and `overrides` maps slot ids to `#rrggbb` hex values. Any unknown base, unknown slot, or non-hex value is dropped so shared files cannot inject markup into exported stylesheets ([[engineering#Untrusted content]]). A document pin overrides the app base for that document without altering the user's app base.
+- **The site's pages:** A site path (`isSitePath`, `siteMeta.ts`: /about, /obsidian, /download, /examples, /packs) starts the theme in site mode (`initAppTheme({ site })`): the app base stays Default and the accent gold, and neither the saved palette nor the saved accent is read. Only light or dark is shared with the app; a mode toggle on the site saves the mode and keeps the app's saved accent. The site is the product's face, the same in every visitor's browser.
 - **The report palette:** An optional `reportPalette` declaration in the same shape that colors only report and export surfaces, keeping export branding from retinting the live canvas ([[reports-and-notes]]).
 
 ```mermaid
