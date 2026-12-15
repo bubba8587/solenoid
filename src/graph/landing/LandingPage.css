@@ -776,16 +776,17 @@
   overflow: hidden;
 }
 
+/* The tile's picture runs to the card's edges, under its rounded corners: no frame of its own. */
 .sol-card__media {
-  background: var(--canvas-bg);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 10px;
 }
 
 .sol-card__media .sol-shot {
   aspect-ratio: 19 / 10;
-  object-fit: contain;
-  border-radius: 6px;
+  object-fit: cover;
+  object-position: top center;
+  border: 0;
+  border-radius: 0;
 }
 
 .sol-card__body {

@@ -285,9 +285,9 @@ export default function LandingPage() {
                 <div className="sol-card__media">
                   <SiteShot
                     id="optimize"
-                    alt="Territory plans filtered to the Pareto frontier and charted as drive hours versus wait time"
-                    width={1120}
-                    height={680}
+                    alt="Two maps of a service territory: which operator covers each site today, tangled across states, and the optimized assignment in compact regions"
+                    width={1524}
+                    height={840}
                   />
                 </div>
                 <div className="sol-card__body">

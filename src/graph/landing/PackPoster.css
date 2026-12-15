@@ -39,4 +39,4 @@
 }
 
 /* The About page's packs tile: the same poster in the tile's picture box, without the card's spacing. */
-.sol-packs__poster.sol-packs__poster--tile { margin-bottom: 0; }
+.sol-packs__poster.sol-packs__poster--tile { margin-bottom: 0; aspect-ratio: 19 / 10; border: 0; border-radius: 0; }
