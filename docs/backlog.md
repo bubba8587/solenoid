@@ -135,6 +135,7 @@ code does. Biggest first.
 - [ ] **About 30 of 41 seeds have no value pinned** (`seedsCompute.test.ts` fails only on an unexpected error cell; 11 per-seed suites pin about 180 values): a golden snapshot per seed, regenerated on purpose, or pins on the showcase seeds only.
 - [ ] **`linux_webview.rs` turns off `AsyncOverflowScrolling` by name**: a renamed identifier in a WebKitGTK update fails silently. Log when no identifier matched, and set `bundle.linux.deb.depends: ["libwebkit2gtk-4.1-0 (>= 2.42)"]`.
 - [ ] **No written recovery for a failed release build**: a flaky run is "Re-run failed jobs" on the tag's run; a code fix is delete the tag, fix on develop, merge, re-tag. Write it beside the release paragraph in CLAUDE.md.
+- [ ] **`--mix-ink` (55%, the color's share toward `--text`) for header labels on the new OKLCH header bands** (author 2026-12-15: "let me live with it for a bit"). Tried 2026-12-15 against every Default slot's header band: dark has room (62% keeps every label at 4.9:1 or better, vermilion lowest; 70% at 4.5:1), light doesn't (55% is already 3.2 to 4.2:1, lime lowest; 62% drops lime to 2.75:1). The proposal was 62% in dark, 55% in light, one number per theme like `TINT`.
 - [ ] **On a phone (needs the rig's mobile emulation):** the table popup footer's touch targets, and the keyboard covering the Save row.
 
 ## Risks: security and robustness
