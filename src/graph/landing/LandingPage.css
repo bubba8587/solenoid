@@ -96,7 +96,7 @@
 .sol-landing__stage-scene:focus-visible,
 .sol-landing__stage-action:focus-visible,
 .sol-landing__stage-reset:focus-visible,
-.sol-card__links a:focus-visible,
+.sol-tile__links a:focus-visible,
 .sol-landing__strip-links a:focus-visible,
 .sol-landing__footer a:focus-visible,
 .sol-landing main p a:focus-visible {
@@ -767,7 +767,7 @@
   gap: 18px;
 }
 
-.sol-card {
+.sol-tile {
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -777,11 +777,11 @@
 }
 
 /* The tile's picture runs to the card's edges, under its rounded corners: no frame of its own. */
-.sol-card__media {
+.sol-tile__media {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.sol-card__media .sol-shot {
+.sol-tile__media .sol-shot {
   aspect-ratio: 19 / 10;
   object-fit: cover;
   object-position: top center;
@@ -789,14 +789,14 @@
   border-radius: 0;
 }
 
-.sol-card__body {
+.sol-tile__body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   padding: 18px 20px 20px;
 }
 
-.sol-card__body h3 {
+.sol-tile__body h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -804,7 +804,7 @@
   text-wrap-style: balance;
 }
 
-.sol-card__body p {
+.sol-tile__body p {
   margin: 8px 0 0;
   font-size: 13.5px;
   line-height: 1.6;
@@ -812,7 +812,7 @@
   text-wrap-style: pretty;
 }
 
-.sol-card__body code,
+.sol-tile__body code,
 .sol-landing__deep-copy code,
 .sol-landing__lede code {
   font-family: var(--font-mono);
@@ -821,7 +821,7 @@
   white-space: nowrap;
 }
 
-.sol-card__links {
+.sol-tile__links {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
@@ -829,14 +829,14 @@
   padding-top: 14px;
 }
 
-.sol-card__links a {
+.sol-tile__links a {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--accent-text);
   text-decoration: none;
 }
 
-.sol-card__links a:hover {
+.sol-tile__links a:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }

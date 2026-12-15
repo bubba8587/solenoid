@@ -32,12 +32,19 @@ try {
     await page.evaluate(async () => {
       const { getEditor } = await window.appImport("/src/graph/process.ts");
       const { dashboardStore } = await window.appImport("/src/graph/dashboardStore.ts");
-      dashboardStore.open(getEditor().getNodes().find((n) => n.constructor.name === "DashboardNode").id);
+      const { cableValueStore } = await window.appImport("/src/graph/cableValueStore.ts");
+      const board = getEditor().getNodes().find((n) => n.constructor.name === "DashboardNode");
+      // The two maps bare: no box label or frame, their own titles name them.
+      board.boxStyles = { ...board.boxStyles, Today: { label: false, frame: false }, Optimized: { label: false, frame: false } };
+      dashboardStore.open(board.id);
+      cableValueStore.bump();
     });
     // The board's entrance and the maps' first draw settle.
     await sleep(10000);
     await page.evaluate(() => { for (const b of document.querySelectorAll('.dashboard-overlay button[aria-label="Fit"]')) b.click(); });
     await sleep(2000);
+    // The picture is the maps: the box menus and the Fit buttons are app chrome.
+    await page.addStyleTag({ content: ".dashboard-box button { visibility: hidden !important; }" });
     const clip = await page.evaluate((sels) => {
       const rs = sels.map((s) => document.querySelector(s).getBoundingClientRect());
       const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top));

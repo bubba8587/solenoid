@@ -9,6 +9,7 @@ import { CubePopup } from "../components/CubePopup";
 import { siteChrome } from "../siteChrome";
 import { SurfaceLive, type SurfaceKind } from "./SurfaceLive";
 import { PackPoster } from "./PackPoster";
+import { VaultFlow } from "./VaultFlow";
 import { HOME_HREF, SiteHeader, SiteFooter, DownloadLink, SiteShot } from "./siteNav";
 import { Reveal, useRevealAnim, CableBoardScene, FnWall } from "./LandingScenes";
 import { SITE_PAGES } from "./siteMeta";
@@ -203,8 +204,8 @@ export default function LandingPage() {
 
           <section className="sol-landing__section">
             <div className="sol-landing__pair">
-              <Reveal className="sol-card">
-                <div className="sol-card__media">
+              <Reveal className="sol-tile">
+                <div className="sol-tile__media">
                   <SiteShot
                     id="units"
                     alt="Road-trip distances in miles summed, divided by hours into average speed, converted to mph and kilometers, beside fuel cost in dollars"
@@ -212,7 +213,7 @@ export default function LandingPage() {
                     height={680}
                   />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Units that travel</h3>
                   <p>
                     Values carry physical and currency units through every step, chart axis, and KPI.
@@ -220,14 +221,14 @@ export default function LandingPage() {
                     multiply <code>2 m</code> by <code>4 m</code> for <code>8 m²</code>, and catch{" "}
                     <code>5 m + 3 kg</code> as <code>#UNIT!</code> before a mistake slips through.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/?seed=dimensional-flow">Types &amp; shapes →</a>
                   </div>
                 </div>
               </Reveal>
 
-              <Reveal className="sol-card" delay={70}>
-                <div className="sol-card__media">
+              <Reveal className="sol-tile" delay={70}>
+                <div className="sol-tile__media">
                   <SiteShot
                     id="formulas"
                     alt="A mortgage payment calculated forward with PMT beside an Equation node solving the same relation backwards for the largest loan a budget allows"
@@ -235,13 +236,13 @@ export default function LandingPage() {
                     height={680}
                   />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Solve for any variable</h3>
                   <p>
                     Enter a relation once in Equation without rearranging it. Supply every variable
                     except one and Solenoid solves for the missing value, forwards or backwards.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/?seed=equation-solver">Equation solver →</a>
                   </div>
                 </div>
@@ -258,8 +259,8 @@ export default function LandingPage() {
               </p>
             </Reveal>
             <div className="sol-landing__bento">
-              <Reveal className="sol-card">
-                <div className="sol-card__media">
+              <Reveal className="sol-tile">
+                <div className="sol-tile__media">
                   <SiteShot
                     id="cubes"
                     alt="Neighborhoods joined to their apartments as a nested Cube and scored together in a Decision Matrix"
@@ -267,22 +268,22 @@ export default function LandingPage() {
                     height={680}
                   />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Tables, pivots, and nested Cubes</h3>
                   <p>
                     Filter, join, group, and pivot tables without tangled formulas. Store nested
                     data in Cubes, like neighborhoods holding their own apartment tables, so you can
                     roll up and drill in without flattening into lookup sheets.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/?seed=apartment-hunt">Apartment hunt →</a>
                     <a href="/?seed=table-verbs">Table verbs →</a>
                   </div>
                 </div>
               </Reveal>
 
-              <Reveal className="sol-card" delay={70}>
-                <div className="sol-card__media">
+              <Reveal className="sol-tile" delay={70}>
+                <div className="sol-tile__media">
                   <SiteShot
                     id="optimize"
                     alt="Two maps of a service territory: which operator covers each site today, tangled across states, and the optimized assignment in compact regions"
@@ -290,55 +291,50 @@ export default function LandingPage() {
                     height={840}
                   />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Optimization beyond Simplex LP</h3>
                   <p>
                     Go past Excel&apos;s Simplex LP with routing, scheduling, assignment, shortest
                     path, and Pareto trade-offs. Stress-test multi-criteria choices with Decision
                     Matrix deal-breakers and sensitivity flip points.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/?seed=optimize">Optimization examples →</a>
                     <a href="/?seed=decision-matrix">Decision Matrix →</a>
                   </div>
                 </div>
               </Reveal>
 
-              <Reveal className="sol-card">
-                <div className="sol-card__media">
-                  <SiteShot
-                    id="obsidian"
-                    alt="A folder of Obsidian daily notes read as a table, sorted, averaged over seven days, and charted"
-                    width={1120}
-                    height={680}
-                  />
+              <Reveal className="sol-tile">
+                <div className="sol-tile__media">
+                  <VaultFlow />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Obsidian vaults and local files</h3>
                   <p>
                     Read folders of Obsidian notes and TaskNotes as typed tables, join them with
                     Excel workbooks, CSV, or Parquet files, and write computed properties or reports
                     back after reviewing a line-by-line change plan.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/obsidian">Obsidian integration →</a>
                     <a href="/?seed=vault-as-a-table">Vault as a table →</a>
                   </div>
                 </div>
               </Reveal>
 
-              <Reveal className="sol-card" delay={70}>
-                <div className="sol-card__media">
+              <Reveal className="sol-tile" delay={70}>
+                <div className="sol-tile__media">
                   <PackPoster id="chemistry" name="Chemistry Basics" className="sol-packs__poster--tile" />
                 </div>
-                <div className="sol-card__body">
+                <div className="sol-tile__body">
                   <h3>Modular domain packs</h3>
                   <p>
                     Keep the core workspace uncluttered and switch on specialized nodes, units, and
                     functions only when a model needs them, from data science and signal processing
                     to circuits, fluids, and chemistry.
                   </p>
-                  <div className="sol-card__links">
+                  <div className="sol-tile__links">
                     <a href="/packs">Browse packs →</a>
                   </div>
                 </div>
