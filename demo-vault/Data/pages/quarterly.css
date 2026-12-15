@@ -43,6 +43,8 @@ h1 em { font-weight: 700; font-style: italic; color: var(--accent-red); }
 .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
 .panel h3 { font-size: 18px; font-weight: 600; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
 .sol-box { border: none; border-radius: 0; background: transparent; }
+/* With the box's frame gone, a table keeps its own: the grid draws its top and right edges, the box the left and bottom. */
+.sol-box__value:has(.solenoid-table-display) { border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .sol-box__label, .sol-box__title { display: none; }
 footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); font-style: italic; }
 @media (max-width: 720px) { h1 { font-size: 38px; } .split { grid-template-columns: 1fr; } .region { border-left: none; padding-left: 0; border-top: 1px solid var(--rule); } }

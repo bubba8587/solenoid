@@ -49,6 +49,8 @@ h1 em { font-style: normal; color: var(--bright); text-shadow: 0 0 12px var(--gl
 .panel h3 { font-size: 13px; font-weight: 400; color: var(--amber); margin: 0 0 8px; }
 .panel h3::before { content: "## "; color: var(--muted); }
 .sol-box { border: none; border-radius: 0; background: transparent; }
+/* With the box's frame gone, a table keeps its own: the grid draws its top and right edges, the box the left and bottom. */
+.sol-box__value:has(.solenoid-table-display) { border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .sol-box__label, .sol-box__title { display: none; }
 footer { margin-top: 24px; padding-top: 10px; border-top: 1px dashed var(--muted); font-size: 12px; color: var(--muted); }
 footer::before { content: "-- "; }
