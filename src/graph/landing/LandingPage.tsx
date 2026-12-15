@@ -263,9 +263,9 @@ export default function LandingPage() {
                 <div className="sol-tile__media">
                   <SiteShot
                     id="cubes"
-                    alt="Neighborhoods joined to their apartments as a nested Cube and scored together in a Decision Matrix"
-                    width={1120}
-                    height={680}
+                    alt="A Cube of neighborhoods, each row holding its own table of apartments, and one neighborhood's apartments drilled into"
+                    width={2102}
+                    height={1106}
                   />
                 </div>
                 <div className="sol-tile__body">
