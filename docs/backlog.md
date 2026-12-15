@@ -346,6 +346,7 @@ Schedule. Each comes back once its review is done.
 
 ## Canvas and chrome (author 2026-09-07: "not top priority")
 
+- [ ] **The Value input's type switch is misaligned** (author 2026-12-15): look at it on a real card in both modes and line it up with the row it sits in.
 - [ ] **The Composite's run modes aren't Add menu keywords** (author 2026-12-09): "goal seek" finds nothing. Give the Composite row keywords for its modes (Goal seek, By Row, …), or a row per mode the way Proportion and Record expose theirs (`DESIGN.md` § the OP/ARG test).
 - [ ] **Rename List Sort and List Filter to Sort and Filter**, beside Frame Sort and Frame Filter: both take tables now, so "List" no longer describes them. Update the seeds and the catalog.
 - [ ] **Fix titles that come out of code names**: "IFError" → "If Error"; Mat Det (MDETERM, MINVERSE, TRACE, NORM, MATRIXRANK) and MRound (MROUND, CEILING, FLOOR) get family names; automatic naming learns acronyms and hyphens ("URL Encode", "E-Series"). A bad family name is fixed by renaming the class (`../tree/specs/canvas/add-menu.md`).
