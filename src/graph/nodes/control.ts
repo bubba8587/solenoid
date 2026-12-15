@@ -575,9 +575,11 @@ export class ControlsNode extends GraphNode {
     this.removeOutput(key);
   }
 
-  /** A table's Filtered output goes with its input, Data's too. */
+  /** A table's Filtered output goes with its input, Data's too; a pick's value goes with its Options. */
   pairedOutput(key: string): string | undefined {
-    return key === "data" || /^data\d+$/.test(key) ? key : undefined;
+    if (key === "data" || /^data\d+$/.test(key)) return key;
+    const pick = /^options(\d+)$/.exec(key);
+    return pick ? `pick${pick[1]}` : undefined;
   }
 
   private addPickSockets(c: ControlSpec): void {

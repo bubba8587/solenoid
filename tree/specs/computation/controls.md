@@ -61,7 +61,7 @@ Because control setup is an authored list that no cable configures, it lives in 
 
 ## The card
 
-- **Layout:** From top to bottom ([[config-popups#What stays on the card]]), the Controls card shows Data and each pick's Options input, the Edit Controls button, the live `ControlsView` panel (serving as the card's summary), and finally Filtered and each pick's output. The panel is the exact same `ControlsView` component rendered on Dashboards ([[B3]] sameNodeEverywhere), using Slicer-styled pills under small uppercase titles that wrap across the available width.
+- **Layout:** From top to bottom ([[config-popups#What stays on the card]]), the Controls card shows the Edit Controls button, the live `ControlsView` panel (serving as the card's summary), each table's row (its input on the left, its Filtered on the right), then each pick's row the same way: its Options input on the left, its picked value on the right, titled by the pick and muted while Options is unwired (`pairedOutput` pairs `options{id}` with `pick{id}`). The panel is the exact same `ControlsView` component rendered on Dashboards ([[B3]] sameNodeEverywhere), using Slicer-styled pills under small uppercase titles that wrap across the available width.
 - **Clear Filters:** Whenever any filter is narrowing the data (a selection, search text, or range bound), the panel ends with **Clear Filters**, which clears every filter at once while leaving all choices intact (`filtering`, `ControlsView.tsx`; `clear` action in `applyControlAction`).
 
 ## A pick wherever it is drawn

@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from "react";
 import type { ControlsNode as ControlsNodeType } from "../nodes/control";
 import { NodeShell, type NodeProps } from "./nodeKit";
 import { nodeDisplayName } from "../catalogUtils";
-import { InlineInputs } from "./inlineInput";
+import { useConnectedInputs } from "./inlineInput";
 import { ExtensibleInputs } from "./ExtensibleInputs";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { CardOpenButton } from "./CardOpenButton";
@@ -20,6 +20,7 @@ export function ControlsComponent({ data, emit }: NodeProps<ControlsNodeType>) {
   const chart = data.cachedChart;
   const picks = data.controlList.filter((c) => c.kind === "pick");
   const tables = data.tableKeys();
+  const connected = useConnectedInputs(data.id);
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <CardOpenButton label="Edit Controls" onOpen={(el) => controlsEditor.open({ node: data, title: `${nodeDisplayName(data)}: Controls`, accent: readChipPopupStyle(el).accent })} />
@@ -30,12 +31,17 @@ export function ControlsComponent({ data, emit }: NodeProps<ControlsNodeType>) {
       )}
       {/* Each table goes in on the left and comes out filtered on the right of its own row. */}
       <ExtensibleInputs node={data} emit={emit} valueKeys={["data", ...tables]} fixedKeys={["data"]} minRows={0} addLabel="Add table" showLabels />
-      {picks.length > 0 && <InlineInputs node={data} emit={emit} keys={picks.map((c) => `options${c.id}`)} />}
-      {picks.map((c) => (
-        <MeasuredSocketRow key={c.id} side="output" socketKey={`pick${c.id}`} nodeId={data.id} emit={emit} payload={data.outputs[`pick${c.id}`]!.socket}>
-          <span className="solenoid-node__io-label">{data.outputs[`pick${c.id}`]!.label}</span>
-        </MeasuredSocketRow>
-      ))}
+      {/* Each choice is one row too: its options go in on the left, the picked value comes out on the right. */}
+      {picks.map((c) => {
+        const input = data.inputs[`options${c.id}`];
+        const output = data.outputs[`pick${c.id}`];
+        if (!input || !output) return null;
+        return (
+          <MeasuredSocketRow key={c.id} side="input" socketKey={`options${c.id}`} nodeId={data.id} emit={emit} payload={input.socket} through={{ socketKey: `pick${c.id}`, payload: output.socket }}>
+            <span className="solenoid-node__io-label" style={{ flex: 1, ...(connected.has(`options${c.id}`) ? {} : { color: "var(--text-muted)" }) }}>{output.label}</span>
+          </MeasuredSocketRow>
+        );
+      })}
     </NodeShell>
   );
 }
