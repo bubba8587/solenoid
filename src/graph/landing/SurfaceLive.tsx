@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SurfaceStack } from "../flow/FlowSurface";
 import type { SavedGraph } from "../persistence";
 import { registerOwnedGraph } from "../activeGraph";
-import { setEditorRefs } from "../process";
+import { setEditorRefs, processGraph } from "../process";
 import { whenConnectionsSettled, hasInflightConnections } from "../connectionStore";
 import { useCoreReady } from "../coreReady";
 import { DashboardOverlay } from "../components/DashboardOverlay";
@@ -47,7 +47,13 @@ function StyleCycler({ stack, nodeId }: { stack: SurfaceStack; nodeId: string })
     const n = (i + 1) % PAGE_STYLES.length;
     setBusy(true);
     node.styleFile = PAGE_STYLES[n].file;
-    await settle(stack);
+    // Only the page moved: recompute it alone, and again once its new files are read.
+    setEditorRefs(stack.editor, stack.engine, stack.view);
+    await processGraph(nodeId);
+    while (hasInflightConnections()) {
+      await whenConnectionsSettled();
+      await processGraph(nodeId);
+    }
     setI(n);
     setBusy(false);
   };

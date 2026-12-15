@@ -32,6 +32,9 @@ export const MAX_ASSET_BYTES = 8 * 1024 * 1024;
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** How many reads a page keeps to switch back to (a page's stylesheets, a few pages). */
+const RECENT_READS = 4;
+
 export class HtmlPageNode extends GraphNode {
   static socketDocs: Record<string, string> = {};
   /** Shows its values as they are: a wired amount keeps its unit, so `$697,500` never prints as `697500` ([[C25]] firstClassUnits). */
@@ -62,6 +65,9 @@ export class HtmlPageNode extends GraphNode {
   private _scriptFiles = new Map<string, string | { missing: string }>();
   /** Each local file the page drew on, inline, or why it couldn't be: read once a Refresh. */
   private _assets = new Map<string, string | { missing: string }>();
+  /** The last few reads by key, each with its assets and scripts, so switching between stylesheets (or pages) and back
+   *  reads and inlines nothing again; a Refresh moves the key on, so it still reads afresh. */
+  private _recent = new Map<string, { files: { html: string; css: string }; assets: HtmlPageNode["_assets"]; scripts: HtmlPageNode["_scriptFiles"] }>();
 
   constructor(init?: { label?: string; fileName?: string; styleFile?: string; sideVars?: string[]; runScripts?: boolean; collapsed?: boolean }) {
     super("HtmlPage");
@@ -110,12 +116,20 @@ export class HtmlPageNode extends GraphNode {
     if (!folder) return solError("#REF!", "No data folder: choose one in Settings ▸ Data");
     const key = connectionStore.key(this.id, `${folder}\u0000${page}\u0000${style}`);
     if (key === this._key && this._files) return this._files;
+    const hit = this._recent.get(key);
+    if (hit) {
+      ({ files: this._files, assets: this._assets, scripts: this._scriptFiles } = hit);
+      this._key = key;
+      return hit.files;
+    }
     try {
       const [html, css] = await Promise.all([readFileText(folder, page), style ? readFileText(folder, style) : Promise.resolve("")]);
       this._assets = new Map();
       this._scriptFiles = new Map();
       this._files = { html, css: await this.inlined(folder, css, dirOf(style)) };
       this._key = key;
+      this._recent.set(key, { files: this._files, assets: this._assets, scripts: this._scriptFiles });
+      if (this._recent.size > RECENT_READS) this._recent.delete(this._recent.keys().next().value!);
       return this._files;
     } catch {
       this._files = null;

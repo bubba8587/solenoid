@@ -203,7 +203,8 @@ export function HtmlPageView({ nodeId }: { nodeId: string }) {
   const render = node?.render;
   if (!node || !render) return null;
   return (
-    <div className="sol-htmlpage__embedded">
+    // Keyed by the stylesheet: a chart takes its colors from the page's variables when it draws, so a new sheet redraws.
+    <div className="sol-htmlpage__embedded" key={node.styleFile}>
       <style>{render.css}</style>
       <PageBody node={node} body={render.body} />
     </div>

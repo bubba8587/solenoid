@@ -688,7 +688,7 @@
   object-position: center;
 }
 
-/* The live surface takes the picture's box, and scrolls inside it as the real one does. */
+/* The live surface is as tall as it is: a long report or page runs on down the section. */
 .sol-surfaces__live { position: relative; }
 .sol-surfaces__style {
   position: absolute;
@@ -709,11 +709,10 @@
 .sol-surfaces__style:hover { border-color: var(--accent-mid); color: var(--accent-text); }
 .sol-surfaces__style:disabled { opacity: 0.6; cursor: progress; }
 .sol-surfaces__scroll {
-  aspect-ratio: 16 / 10;
-  overflow: auto;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .sol-shot {
