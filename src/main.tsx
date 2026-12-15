@@ -2,6 +2,7 @@
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { initAppTheme } from "./graph/appTheme";
+import { isSitePath } from "./graph/landing/siteMeta";
 import { initCableFlow } from "./graph/cableFlowStore";
 import { initGridSnap } from "./graph/gridSnapStore";
 import { initCableShape } from "./graph/cableShape";
@@ -104,7 +105,7 @@ if (OWN_WINDOW_CONTROLS) document.documentElement.dataset.webview = "webkitgtk";
   });
 }
 
-initAppTheme();
+initAppTheme({ site: isSitePath(window.location.pathname) });
 initCableFlow();
 initGridSnap();
 initCableShape();

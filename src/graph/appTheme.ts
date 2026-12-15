@@ -9,6 +9,8 @@ const DEFAULT_ACCENT = "gold";
 
 let _accent = DEFAULT_ACCENT;
 let _mode: ThemeMode = "dark";
+/** A site page: the Default palette and the gold accent, whatever the app is set to; only light or dark is shared. */
+let _site = false;
 const { notify, subscribe, version } = createNotifier();
 
 function apply() {
@@ -34,7 +36,15 @@ function apply() {
 }
 
 function persist() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify({ accent: _accent, mode: _mode })); }
+  try {
+    // On a site page the accent is the site's, not a choice: the app's saved accent is kept.
+    let accent = _accent;
+    if (_site) {
+      const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? "{}") as Partial<{ accent: string }>;
+      accent = typeof saved.accent === "string" ? saved.accent : DEFAULT_ACCENT;
+    }
+    localStorage.setItem(LS_KEY, JSON.stringify({ accent, mode: _mode }));
+  }
   catch { /* private mode / quota — non-fatal */ }
 }
 
@@ -50,14 +60,15 @@ export const appThemeStore = {
 
 paletteStore.subscribe(() => { apply(); notify(); });
 
-/** Call once at startup. */
-export function initAppTheme() {
-  initPalette(); // must run first: the accent resolves through the persisted palette
+/** Call once at startup; `site` on the site's pages. */
+export function initAppTheme(opts?: { site?: boolean }) {
+  _site = !!opts?.site;
+  initPalette({ site: _site }); // must run first: the accent resolves through the persisted palette
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<{ accent: string; mode: ThemeMode }>;
-      if (typeof saved.accent === "string") _accent = saved.accent;
+      if (typeof saved.accent === "string" && !_site) _accent = saved.accent;
       if (saved.mode === "dark" || saved.mode === "light") _mode = saved.mode;
     }
   } catch { /* ignore malformed */ }

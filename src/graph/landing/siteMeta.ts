@@ -17,7 +17,7 @@ export const SITE_PAGES: Record<SitePage, SitePageMeta> = {
     path: "/about",
     title: "Solenoid · Live dashboards, reports, and HTML pages from your files",
     description:
-      "Open an Excel workbook, CSV, or Obsidian folder on a traceable canvas where every step stays visible. Update the source file and every board, report, and page wired to it updates automatically.",
+      "Open an Excel workbook, CSV, or Obsidian folder on a canvas where every step is a card you can see, and build boards, reports, and pages from the same graph.",
     image: "/og-hero.png",
     imageAlt: "A Solenoid graph in dark and light themes: inputs wired into formulas, a payback chart and a break-even date",
   },
@@ -93,4 +93,10 @@ export function sitemapXml(): string {
 
 export function robotsTxt(): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+}
+
+/** Whether a pathname is one of the site's pages (a trailing slash allowed). */
+export function isSitePath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, "");
+  return Object.values(SITE_PAGES).some((p) => p.path === path);
 }
