@@ -89,7 +89,9 @@ const COUNT_MS = 900;
 function CountUp({ nodeId, refKey, value: given }: { nodeId: string; refKey: string; value: number | UnitCell }) {
   // An amount counts up in the unit it shows in, and is written with that unit.
   const ann = annotationForValue(given, useRefAnnotation(nodeId, refKey));
-  const value = typeof given === "number" ? given : unwrapUnitCells(given, ann) as number;
+  // With no annotation an amount counts in its own magnitude and each frame is written as that amount, never as its text.
+  const value = typeof given === "number" ? given : ann ? unwrapUnitCells(given, ann) as number : given.value;
+  const preview = (n: number) => (typeof given === "number" || ann ? refPreview(n, ann) : refPreview({ ...given, value: n }, undefined));
   const still = prefersReducedMotion();
   const [shown, setShown] = useState(still ? value : 0);
   const from = useRef(still ? value : 0);
@@ -109,10 +111,11 @@ function CountUp({ nodeId, refKey, value: given }: { nodeId: string; refKey: str
     return () => cancelAnimationFrame(raf);
   }, [value, still]);
   // Unformatted, a passing value would print every float digit; it keeps the decimals its final value shows.
-  const places = (formatScalar(value).split(".")[1] ?? "").replace(/\D.*/, "").length;
+  const final = preview(value);
+  const places = ((typeof given === "number" ? formatScalar(value) : final).split(".")[1] ?? "").replace(/\D.*/, "").length;
   const v = shown === value || ann ? shown : Math.round(shown * 10 ** places) / 10 ** places;
   // The final value's length, so a phone's half box can size the figure to fit while it counts.
-  return <span className="solenoid-ref-inline" style={{ "--chars": refPreview(value, ann).length } as CSSProperties}>{refPreview(v, ann)}</span>;
+  return <span className="solenoid-ref-inline" style={{ "--chars": final.length } as CSSProperties}>{preview(v)}</span>;
 }
 
 /** A box small enough to share a phone's row: a lone value, short text, or a widget figure (a KPI card or a gauge). */
