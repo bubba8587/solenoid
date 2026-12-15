@@ -897,8 +897,13 @@
 .sol-fnwall__fn {
   font-family: var(--font-mono);
   font-size: 14px;
-  color: var(--text-muted);
+  color: var(--fn-color, var(--text-muted));
   white-space: nowrap;
+}
+
+/* On white the light slots (yellow, lime) wash out; inked toward the text they read as their color. */
+:root[data-theme="light"] .sol-fnwall__fn {
+  color: color-mix(in srgb, var(--fn-color, var(--text-muted)) var(--mix-ink), var(--text));
 }
 
 /* ── Closing strip ── */

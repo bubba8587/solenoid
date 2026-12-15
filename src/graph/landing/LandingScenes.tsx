@@ -1,6 +1,6 @@
 // [[B3]] sameNodeEverywhere, [[D62]] demoVaultResolution
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { NODE_KIND_ACCENTS, type NodeKind } from "../nodes/shared";
 import { GraphConnection, GraphNode } from "../graphModel";
 import type { SolenoidNode, SolenoidConnection } from "../schemes";
@@ -268,7 +268,7 @@ function FnGroup({ names, hidden }: { names: string[]; hidden?: boolean }) {
           <span
             key={n}
             className="sol-fnwall__fn"
-            style={kind ? { color: NODE_KIND_ACCENTS[kind] } : undefined}
+            style={kind ? { "--fn-color": NODE_KIND_ACCENTS[kind] } as CSSProperties : undefined}
           >
             {n}
           </span>
