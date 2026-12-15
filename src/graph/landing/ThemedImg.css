@@ -1,0 +1,4 @@
+/* A themed picture's swap: the new version fades in over the page, once it is ready. */
+.sol-themed-img--in { animation: sol-themed-img-in 160ms ease-out; }
+@keyframes sol-themed-img-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sol-themed-img--in { animation: none; } }
