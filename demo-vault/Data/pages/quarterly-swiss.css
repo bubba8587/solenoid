@@ -46,8 +46,6 @@ h1 em { font-style: normal; color: var(--red); }
 .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
 .panel h3 { font-family: "Space Grotesk", sans-serif; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); }
 .sol-box { border: none; border-radius: 0; background: transparent; }
-/* With the box's frame gone, a table keeps its own: the grid draws its top and right edges, the box the left and bottom. */
-.sol-box__value:has(.solenoid-table-display) { border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .sol-box__label, .sol-box__title { display: none; }
 footer { margin-top: 32px; padding-top: 12px; border-top: 3px solid var(--ink); font-size: 13px; font-weight: 500; color: var(--muted); }
 @media (max-width: 720px) { h1 { font-size: 42px; } .split { grid-template-columns: 1fr; } .region { border-right: none; border-bottom: 2px solid var(--page); } }

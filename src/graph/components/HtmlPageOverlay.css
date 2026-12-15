@@ -114,3 +114,20 @@ html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { bottom: calc(12px
 /* The page drawn in place (the site's surfaces section): the page's own z-indexes stay inside it, as in the overlay. */
 .sol-htmlpage__embedded { isolation: isolate; background: var(--surface); min-height: 100%; }
 .sol-htmlpage__embedded .solenoid-table-display__chip { display: none; }
+
+/* A table on a page keeps its own frame. On a Dashboard it runs to the box's edges and the box's frame closes it; a
+   page's boxes are the page's to style, and a page that drops their frame would leave the grid open on two sides. */
+.sol-htmlpage__box .dashboard-box__value:has(> .solenoid-ref-figure > :is(.solenoid-table-display, .pivot-figure)) {
+  padding: 0;
+  margin-top: 0;
+  background: none;
+  border-top: none;
+}
+.sol-htmlpage__box .dashboard-box__value .solenoid-table-display {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+/* The frame is the grid's right edge, so the last column draws none of its own. */
+.sol-htmlpage__box .solenoid-table-display .table-popup__grid :is(td.table-popup__cell, th.table-popup__colhead):last-child { border-right: 0; }
