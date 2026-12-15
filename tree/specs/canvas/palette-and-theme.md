@@ -30,7 +30,7 @@ The twelve slots, their Default hex values, and the socket variables they drive 
 | Slot | Default | Socket color it drives |
 |---|---|---|
 | `gray` | `#8a8f98` | `--sock-any` |
-| `amber` | `#d9742b` | none (the input node kind) |
+| `amber` | `#ee7a1f` | none (the input node kind) |
 | `blue` | `#3173e0` | the logical sockets (and the math node kind) |
 | `teal` | `#4fc89a` | none (the convert node kind) |
 | `purple` | `#c05dd1` | none (the logic node kind) |

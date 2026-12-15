@@ -119,7 +119,7 @@ export function socketRingShade(hex: string): string {
 // ── Palette slots ────────────────────────────────────────────────────────────
 export const PALETTE = {
   gray:      "#8a8f98",
-  amber:     "#d9742b",
+  amber:     "#ee7a1f",
   blue:      "#3173e0",
   teal:      "#4fc89a",
   purple:    "#c05dd1",

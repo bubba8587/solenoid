@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (f933e53f69e5) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (a1c18500fa54) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -120,7 +120,7 @@ export function socketRingShade(hex        )         {
 // ── Palette slots ────────────────────────────────────────────────────────────
 export const PALETTE = {
   gray:      "#8a8f98",
-  amber:     "#d9742b",
+  amber:     "#ee7a1f",
   blue:      "#3173e0",
   teal:      "#4fc89a",
   purple:    "#c05dd1",
