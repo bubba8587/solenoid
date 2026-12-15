@@ -586,8 +586,8 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 .solenoid-node__md p { margin: 0.3em 0; }
 .solenoid-node__md ul, .solenoid-node__md ol { margin: 0.3em 0; padding-left: 1.4em; text-align: left; }
 .solenoid-node__md li { margin: 0.1em 0; }
-.solenoid-node__md a { color: var(--accent-text); text-decoration: none; }
-.solenoid-node__md a:hover { text-decoration: underline; }
+.solenoid-node__md a { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; }
+.solenoid-node__md a:hover { text-decoration-color: currentColor; }
 .solenoid-node__md strong { font-weight: 700; color: var(--text-bright); }
 .solenoid-node__md code {
   font-family: var(--font-mono); font-size: 0.9em;
