@@ -34,6 +34,7 @@ import "./ReportOverlay.css";
 import { renderNoteMarkdown } from "../noteMarkdown";
 import { useKatexReady } from "./katexLoader";
 import { isEnter } from "../enterKey";
+import { cableValueStore } from "../cableValueStore";
 
 const NO_VARS: Record<string, unknown> = {};
 
@@ -433,5 +434,23 @@ export function ReportOverlay() {
 
   return docked ? panel : (
     <div className="report-backdrop" onPointerDown={() => closeReport()}>{panel}</div>
+  );
+}
+
+/** A Report's rendered document alone, live and read-only: the overlay's preview without its editor or chrome (the
+ *  site's surfaces section). */
+export function ReportDocumentView({ nodeId }: { nodeId: string }) {
+  const found = getOwningEditor(nodeId)?.getNode(nodeId);
+  const node = found instanceof ReportNode ? found : undefined;
+  const version = useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
+  const { text } = useKnapRender(node ? node.templateSource() : "", node?.templateVars ?? NO_VARS, version, null);
+  const tex = useKatexReady();
+  const net = useNetworkGrant(nodeId);
+  const bodyHtml = useMemo(() => sanitizeNoteHtml(renderNoteMarkdown(text || ""), nodeId), [text, tex, net, nodeId]);
+  if (!node) return null;
+  return (
+    <div className="report-preview report-preview--solo sol-md">
+      <InlineRefBody nodeId={nodeId} bodyHtml={bodyHtml} className="report-preview__md" />
+    </div>
   );
 }

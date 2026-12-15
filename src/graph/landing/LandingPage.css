@@ -688,6 +688,34 @@
   object-position: center;
 }
 
+/* The live surface takes the picture's box, and scrolls inside it as the real one does. */
+.sol-surfaces__live { position: relative; }
+.sol-surfaces__style {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.sol-surfaces__style:hover { border-color: var(--accent-mid); color: var(--accent-text); }
+.sol-surfaces__style:disabled { opacity: 0.6; cursor: progress; }
+.sol-surfaces__scroll {
+  aspect-ratio: 16 / 10;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
 .sol-shot {
   display: block;
   width: 100%;

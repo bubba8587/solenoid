@@ -110,3 +110,7 @@ html.sol-canvas-covered:has(.sol-htmlpage) .solenoid-notices { bottom: calc(12px
 /* In a window of its own the page has no button back to clear. */
 .sol-htmlpage--window .sol-htmlpage__doc { padding-top: calc(32px + env(safe-area-inset-top)); }
 .sol-htmlpage--window { position: static; height: 100vh; }
+
+/* The page drawn in place (the site's surfaces section): the page's own z-indexes stay inside it, as in the overlay. */
+.sol-htmlpage__embedded { isolation: isolate; background: var(--surface); min-height: 100%; }
+.sol-htmlpage__embedded .solenoid-table-display__chip { display: none; }

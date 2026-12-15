@@ -1,0 +1,47 @@
+@font-face { font-family: "Space Grotesk"; src: url(fonts/SpaceGrotesk.woff2) format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "Instrument Sans"; src: url(fonts/InstrumentSans.woff2) format("woff2"); font-weight: 400 700; }
+
+/* The same page as a Swiss poster: one grid, heavy type, two flat colors. */
+:root {
+  --ink: #111111;
+  --muted: #5c5c5c;
+  --red: #e2231a;
+  --blue: #1d4ed8;
+  --surface: transparent;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f1f1f1;
+  --border: #111111;
+  --border-strong: #111111;
+  --text: var(--ink);
+  --text-bright: var(--ink);
+  --text-dim: var(--muted);
+  --text-muted: var(--muted);
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --chart-font-scale: 1.2;
+  --chart-1: var(--red);
+}
+body {
+  background: #ffffff;
+  color: var(--ink);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+.masthead { padding: 0 0 24px; margin-bottom: 0; border-bottom: 10px solid var(--ink); }
+.eyebrow { font-family: "Space Grotesk", sans-serif; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--red); margin: 0 0 12px; }
+h1 { font-family: "Space Grotesk", sans-serif; font-size: 64px; font-weight: 700; line-height: 0.95; letter-spacing: -0.04em; margin: 0 0 14px; text-wrap-style: balance; }
+h1 em { font-style: normal; color: var(--red); }
+.lede { font-size: 19px; font-weight: 500; margin: 0; max-width: 34em; }
+.regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; margin: 0 0 30px; }
+.region { padding: 18px 18px 16px; background: var(--ink); color: #ffffff; border-right: 2px solid #ffffff; }
+.region:nth-child(2) { background: var(--red); }
+.region:nth-child(3) { background: var(--blue); border-right: none; }
+.region h2 { font-family: "Space Grotesk", sans-serif; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin: 0; color: #ffffff; }
+.region .figure { font-family: "Space Grotesk", sans-serif; font-size: 56px; font-weight: 700; letter-spacing: -0.03em; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.region .owner { font-size: 13px; font-weight: 500; margin: 0; opacity: 0.85; }
+.split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
+.panel h3 { font-family: "Space Grotesk", sans-serif; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); }
+.sol-box { border: none; border-radius: 0; background: transparent; }
+.sol-box__label, .sol-box__title { display: none; }
+footer { margin-top: 32px; padding-top: 12px; border-top: 3px solid var(--ink); font-size: 13px; font-weight: 500; color: var(--muted); }
+@media (max-width: 720px) { h1 { font-size: 42px; } .split { grid-template-columns: 1fr; } .region { border-right: none; border-bottom: 2px solid #ffffff; } }

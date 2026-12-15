@@ -7,6 +7,7 @@ import { ReportOverlay } from "../components/ReportOverlay";
 import { TablePopup } from "../components/TablePopup";
 import { CubePopup } from "../components/CubePopup";
 import { siteChrome } from "../siteChrome";
+import { SurfaceLive, type SurfaceKind } from "./SurfaceLive";
 import { HOME_HREF, SiteHeader, SiteFooter, DownloadLink, SiteShot } from "./siteNav";
 import { Reveal, useRevealAnim, CableBoardScene, FnWall } from "./LandingScenes";
 import { SITE_PAGES } from "./siteMeta";
@@ -18,6 +19,7 @@ type SurfaceTab = {
   title: string;
   summary: string;
   shot: string;
+  kind: SurfaceKind;
   alt: string;
   exampleLabel: string;
   exampleHref: string;
@@ -31,6 +33,7 @@ const SURFACES: SurfaceTab[] = [
     summary:
       "Snap KPIs, charts, tables, and filters onto a full-screen board. Pills and dropdowns narrow several tables at once.",
     shot: "dashboard",
+    kind: "dashboard",
     alt: "A Solenoid Dashboard showing live revenue KPIs, a line chart, target gauge, channel treemap, deal funnel, monthly table, and embedded report",
     exampleLabel: "Open Dashboard showcase",
     exampleHref: "/?seed=dashboard-showcase",
@@ -42,6 +45,7 @@ const SURFACES: SurfaceTab[] = [
     summary:
       "Write Markdown with live {{ name }} embeds beside a rendered preview. Drop in formatted numbers, tables, charts, typeset math, or diagrams, and mail-merge up to 500 pages to HTML or straight into Obsidian.",
     shot: "report",
+    kind: "report",
     alt: "The Solenoid Report surface showing a Markdown template beside its rendered preview with a live table and bookings chart",
     exampleLabel: "Open Report showcase",
     exampleHref: "/?seed=report-showcase",
@@ -53,6 +57,7 @@ const SURFACES: SurfaceTab[] = [
     summary:
       "Bring your own .html and .css when you want exact branding, typography, or print layout. Live numbers, charts, tables, and filters render straight into your markup with no JavaScript required.",
     shot: "htmlpage",
+    kind: "html",
     alt: "A custom-styled quarterly report rendered by Solenoid's HTML Page node with live tables and charts",
     exampleLabel: "Open HTML showcase",
     exampleHref: "/?seed=html-showcase",
@@ -106,7 +111,7 @@ function SurfaceShowcase() {
           </a>
         </div>
         <div className="sol-surfaces__frame">
-          <SiteShot id={surface.shot} alt={surface.alt} width={1320} height={860} />
+          <SurfaceLive key={surface.id} kind={surface.kind} fallback={<SiteShot id={surface.shot} alt={surface.alt} width={1320} height={860} />} />
         </div>
       </div>
     </section>

@@ -193,3 +193,19 @@ export function HtmlPageOverlay() {
     </div>
   );
 }
+
+/** An HTML Page's page alone, live and read-only: no Back button, print or keyboard capture (the site's surfaces
+ *  section). Its styles are scoped to the page, as the overlay's are. */
+export function HtmlPageView({ nodeId }: { nodeId: string }) {
+  useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
+  const found = getOwningEditor(nodeId)?.getNode(nodeId);
+  const node = found instanceof HtmlPageNode ? found : undefined;
+  const render = node?.render;
+  if (!node || !render) return null;
+  return (
+    <div className="sol-htmlpage__embedded">
+      <style>{render.css}</style>
+      <PageBody node={node} body={render.body} />
+    </div>
+  );
+}

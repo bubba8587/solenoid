@@ -537,3 +537,6 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   background: var(--surface-sunken);
   box-shadow: inset 0 1px 0 var(--border);
 }
+
+/* A board drawn in place (the site's surfaces section) fills its frame instead of the window. */
+.dashboard-overlay.dashboard-overlay--embedded { position: relative; inset: auto; top: auto; bottom: auto; z-index: auto; height: 100%; }

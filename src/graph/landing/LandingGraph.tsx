@@ -76,7 +76,7 @@ const WEIGHTS_FRAME = JSON.stringify([
   { name: "At most", type: "number", values: [null, null, 40, 2400, null, null, null] },
 ]);
 
-function makeLandingStack(): SurfaceStack {
+export function makeLandingStack(): SurfaceStack {
   const editor = new GraphEditor<Schemes>();
   const engine = new DataflowEngine<Schemes>();
   editor.use(engine);
@@ -450,8 +450,10 @@ export function LiveGraph({
     visible ? "is-visible" : "",
   ].filter(Boolean).join(" ");
 
+  const claimGlobal = () => setEditorRefs(stack.editor, stack.engine, stack.view);
   return (
-    <div ref={stageRef} className={cls}>
+    // A click or key here makes this graph the one edits recompute; the surfaces section below has graphs of its own.
+    <div ref={stageRef} className={cls} onPointerDownCapture={claimGlobal} onFocusCapture={claimGlobal}>
       <ReactFlowProvider>
         <FlowSurfaceContext.Provider value={true}>
           <FlowRevealContext.Provider value={ready}>

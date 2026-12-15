@@ -207,8 +207,11 @@ function BoxMenu({ color, cards, onCards, expanded, onExpand, onLocate, onColor,
   );
 }
 
-export function DashboardOverlay() {
-  const nodeId = useSyncExternalStore(dashboardStore.subscribe, dashboardStore.openNodeId);
+/** `embedded` draws one board in place (the site's surfaces section): its node rather than the open one, in the page
+ *  rather than over the canvas, locked, with no close, Escape or canvas cover. */
+export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
+  const openId = useSyncExternalStore(dashboardStore.subscribe, dashboardStore.openNodeId);
+  const nodeId = embedded ?? openId;
   useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   const found = nodeId ? getOwningEditor(nodeId)?.getNode(nodeId) : undefined;
@@ -233,14 +236,14 @@ export function DashboardOverlay() {
   const arrange = useBoardEditing(gridRef, node?.board ?? EMPTY_BOARD, (next) => { if (node) void commitDashboardLayout(node, next); });
   useEscapeLayer(!!renaming, () => setRenaming(null));
   useEscapeLayer(!!focus, () => setFocus(null));
-  useEscapeToClose(() => dashboardStore.close(), !!node);
+  useEscapeToClose(() => dashboardStore.close(), !!node && !embedded);
   // A covered canvas stops painting, a drill-in's included.
-  useCoversCanvas(!!node, () => dashboardStore.close());
+  useCoversCanvas(!!node && !embedded, () => dashboardStore.close());
   const hasGrid = !!node && node.board.items.length > 0;
   useEffect(() => (hasGrid && gridRef.current ? installTouchScrollChain(gridRef.current) : undefined), [hasGrid, node]);
   // On a phone the board opens under the app's accent bar, which stays: its height holds the notch inset, so it is measured.
   useEffect(() => {
-    if (!node) return;
+    if (!node || embedded) return;
     const root = document.documentElement;
     const place = () => root.style.setProperty("--dash-top", `${document.querySelector(".solenoid-menubar")?.getBoundingClientRect().bottom ?? 0}px`);
     place();
@@ -251,7 +254,7 @@ export function DashboardOverlay() {
 
   const board: BoardLayout = arrange.shown;
   // The handles show unless the board is locked or one box is shown alone; a phone stacks the boxes, so it has none.
-  const editable = !node.boardLocked && !focus;
+  const editable = !node.boardLocked && !focus && !embedded;
   function toggleLock() {
     if (!node) return;
     node.boardLocked = !node.boardLocked;
@@ -358,7 +361,7 @@ export function DashboardOverlay() {
             />
           )}
           {filterKind === "records" && source && <RecordQuery sourceId={source} query={query} />}
-          <BoxMenu
+          {!embedded && <BoxMenu
             color={node.boxColors[name]}
             cards={asCards}
             onCards={isFrameValue(value) ? () => toggleCards(name) : undefined}
@@ -370,7 +373,7 @@ export function DashboardOverlay() {
             onRemove={() => void removeBox(name)}
             style={style}
             onStyle={(next) => setStyle(name, next)}
-          />
+          />}
         </div>
         <div className="dashboard-box__value sol-md" style={typeof value === "string" ? { "--chars": value.length } as CSSProperties : undefined}>
           {value === undefined
@@ -428,7 +431,7 @@ export function DashboardOverlay() {
   };
 
   return (
-    <div className={`dashboard-overlay${intro ? " dashboard-overlay--intro" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`dashboard-overlay${embedded ? " dashboard-overlay--embedded" : ""}${intro ? " dashboard-overlay--intro" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
       {arrange.drag && <div className="dashboard-ghost" style={{ left: arrange.drag.x + 12, top: arrange.drag.y + 12 }}>{arrange.drag.name}</div>}
       <div className="report-header">
         <span className="report-title">
@@ -441,18 +444,22 @@ export function DashboardOverlay() {
               <Minimize2Icon size={16} />
             </button>
           )}
-          {!focus && board.items.length > 0 && (
+          {!focus && !embedded && board.items.length > 0 && (
             <button type="button" className={`report-close dashboard-lock${node.boardLocked ? " dashboard-lock--on" : ""}`} onClick={toggleLock}
               title={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-label={node.boardLocked ? "Unlock the layout" : "Lock the layout"} aria-pressed={node.boardLocked}>
               {node.boardLocked ? <LockIcon size={14} /> : <UnlockIcon size={14} />}
             </button>
           )}
-          <button type="button" className="report-close" onClick={() => void refreshAllConnections()} title="Refresh all connections" aria-label="Refresh all connections">
-            <RefreshIcon size={14} />
-          </button>
-          <button className="report-close" onClick={() => dashboardStore.close()} title="Close (Esc)" aria-label="Close">
-            <CloseIcon size={16} />
-          </button>
+          {!embedded && (
+            <>
+              <button type="button" className="report-close" onClick={() => void refreshAllConnections()} title="Refresh all connections" aria-label="Refresh all connections">
+                <RefreshIcon size={14} />
+              </button>
+              <button className="report-close" onClick={() => dashboardStore.close()} title="Close (Esc)" aria-label="Close">
+                <CloseIcon size={16} />
+              </button>
+            </>
+          )}
         </div>
       </div>
       {board.items.length === 0 ? (
