@@ -210,6 +210,8 @@ Tint FILLS stay separate: the header band uses `--header-tint` (22% dark / 52% l
 ### Named Rules
 **The Hyperlegible Rule.** The UI face is Atkinson Hyperlegible Next and the value face is Atkinson Hyperlegible Mono. This is a fixed accessibility constraint, not a style choice. Never substitute a generic geometric sans for "polish"; the glyph disambiguation is the point.
 
+**Weight follows size and importance (author 2026-12-15).** The steps above are defaults, not a ceiling. Both faces load as variable fonts across the whole weight range, so text that is large and carries the screen (an overlay title, a dashboard's headline figure, a KPI) may go above semibold (700, or 800 for a figure) where it reads better. Small text stays at 400 to 600: at 11 to 14px a heavier weight closes up the counters the Hyperlegible Rule depends on.
+
 **The Small-and-Dense Rule.** Body is 12px and labels are 11px. The graph wants information per pixel. Do not inflate type for breathing room; rhythm comes from spacing and grouping, not from large headings.
 
 **The Wrap Rule.** Text that wraps to more than one line picks a wrap style; greedy wrapping is for text that never wraps. Two styles, and the choice is the block's job:
