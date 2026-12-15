@@ -340,7 +340,7 @@
   border-bottom: 1px solid transparent;
   border-top-left-radius: 6px;
   border-top-right-radius: 6px;
-  background: color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface));
+  background: var(--node-header, color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface)));
   /* padding-box ends the tint at the strokes' inner edges, so zoom rounding never pokes a tinted halo outside the card. */
   background-clip: padding-box;
 }
@@ -404,7 +404,7 @@
   /* A hint wider than the label's 44px reserve covers the label's end in the header's own tint, faded in, never printed over it. */
   padding-left: 8px;
   background: linear-gradient(to right, transparent,
-    color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface)) 8px);
+    var(--node-header, color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface))) 8px);
   white-space: normal;
   line-height: 1.25;
   text-align: right;

@@ -13,6 +13,7 @@ import { PopupShell } from "./PopupShell";
 import { nodeDisplayName } from "../catalogUtils";
 import "./ScriptPopup.css";
 import { isEnter } from "../enterKey";
+import { headerBand } from "../appTheme";
 
 function scriptNodeOf(nodeId: string | null): ScriptNode | null {
   if (!nodeId) return null;
@@ -69,6 +70,7 @@ export function ScriptPopup() {
     const accent = themeAccent(rawAccent, mode);
     cssVars["--node-accent"] = accent;
     cssVars["--node-accent-ink"] = contrastInk(accent);
+    cssVars["--node-header"] = headerBand(accent);
     cssVars["--node-accent-dark"] = darkenAccent(rawAccent);
   }
   if (groupColor) { cssVars["--group-color"] = themeAccent(groupColor, mode); cssVars["--group-color-dark"] = darkenAccent(groupColor); }

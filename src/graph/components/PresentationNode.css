@@ -18,7 +18,7 @@
   align-items: center;
   height: 26px;
   padding: 0 8px;
-  background: color-mix(in srgb, var(--pres-color) var(--header-tint), var(--surface));
+  background: var(--pres-header, color-mix(in srgb, var(--pres-color) var(--header-tint), var(--surface)));
   border-radius: 6px 6px 0 0;
   box-shadow: inset 0 -1px 0 var(--pres-color);
 }

@@ -20,7 +20,7 @@
   justify-content: space-between;
   height: 26px;
   padding: 0 8px 0 10px;
-  background: color-mix(in srgb, var(--sock-any) var(--header-tint), var(--surface));
+  background: var(--header-gray, color-mix(in srgb, var(--sock-any) var(--header-tint), var(--surface)));
   border-radius: 5px 5px 0 0;
   box-shadow: inset 0 -1px 0 var(--border);
 }

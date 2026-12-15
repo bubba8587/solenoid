@@ -21,6 +21,7 @@ import { PopupShell } from "./PopupShell";
 import "./FormulaPopup.css";
 import { nodeDisplayName } from "../catalogUtils";
 import { ChevronRightIcon } from "./Icons";
+import { headerBand } from "../appTheme";
 
 // The step-by-step evaluator is shelved; true re-enables its intact wiring.
 const SHOW_STEPS = false;
@@ -209,6 +210,7 @@ export function FormulaPopup() {
     const accent = themeAccent(rawAccent, mode);
     cssVars["--node-accent"] = accent;
     cssVars["--node-accent-ink"] = contrastInk(accent);
+    cssVars["--node-header"] = headerBand(accent);
     cssVars["--node-accent-dark"] = darkenAccent(rawAccent);
   }
   if (groupColor) { cssVars["--group-color"] = themeAccent(groupColor, mode); cssVars["--group-color-dark"] = darkenAccent(groupColor); }

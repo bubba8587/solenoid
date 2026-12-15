@@ -9,6 +9,7 @@ import { useEscapeToClose } from "./useEscapeToClose";
 import { contrastInk, darkenAccent } from "../palette";
 import { PopupResizeGrip, type PopupSize } from "./PopupResizeGrip";
 import { useHeaderHeightVar } from "./useHeaderHeightVar";
+import { headerBand } from "../appTheme";
 
 export function popupCardVars(v: {
   accent?: string;
@@ -20,6 +21,7 @@ export function popupCardVars(v: {
     vars["--node-accent"] = v.accent;
     vars["--node-accent-ink"] = contrastInk(v.accent);
     vars["--node-accent-dark"] = darkenAccent(v.accent);
+    vars["--node-header"] = headerBand(v.accent);
   }
   if (v.groupColor) vars["--group-color"] = v.groupColor;
   if (v.groupColorDark) vars["--group-color-dark"] = v.groupColorDark;

@@ -28,6 +28,7 @@ import { FolderPage, leavesOf } from "./FolderPage";
 import "./nodeCard.css";
 import type { GraphNode } from "../graphModel";
 import { isEnter } from "../enterKey";
+import { headerBand } from "../appTheme";
 
 /** An op or formula row's leaf ("list-smooth__op-gaussian") belongs to its host card. */
 const cardTypeOf = (leaf: NodeCatalogEntry) => leaf.type.split("__")[0];
@@ -260,7 +261,7 @@ function folderAccent(cards: NodeCatalogEntry[], mode: "dark" | "light"): string
 /** The color vars a surface in that color publishes, as NodeCard does. */
 export function accentVars(accent: string | null): React.CSSProperties | undefined {
   return accent
-    ? ({ "--node-accent": accent, "--node-accent-ink": contrastInk(accent), "--node-accent-dark": darkenAccent(accent) } as React.CSSProperties)
+    ? ({ "--node-accent": accent, "--node-accent-ink": contrastInk(accent), "--node-accent-dark": darkenAccent(accent), "--node-header": headerBand(accent) } as React.CSSProperties)
     : undefined;
 }
 

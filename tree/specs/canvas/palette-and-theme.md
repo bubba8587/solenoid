@@ -115,7 +115,7 @@ Tests: `nodes/kind.test.ts` checks plain card theme-resolved kind colors (always
 
 Tests: `palette.test.ts` verifies that every slot in both modes receives one of the two inks, matches Android Chrome's rule, and returns cached values identical to fresh computations.
 
-- `washShade(hex, surface, mode)` is the Wash (DESIGN.md): the hex's OKLCH hue, `WASH[mode].chroma` of its chroma, and the surface's lightness plus `WASH[mode].dl`, clamped into sRGB by `oklchToHex`. `themeVars` publishes it for every slot as `--wash-<slot>`, on the effective chrome ramp's `--surface` (the Default ramp's own when the palette authors none), so a tinted ground costs one CSS variable read.
+- `tint(hex, surface, strength, mode)` is a Tint (DESIGN.md § Tints): the hex's OKLCH hue, `TINT[strength][mode].l` of the way from the surface's lightness to its own, and `.c` of its chroma, clamped into sRGB by `oklchToHex` and memoized per hex, surface, strength and mode. `themeVars` publishes every slot's `--wash-<slot>` (raw slot) and `--header-<slot>` (theme-resolved slot) on the effective chrome ramp's `--surface` (the Default ramp's own when the palette authors none) and records that surface (`lastSurface`); `headerBand(hex)` (`appTheme.ts`) tints any color onto it, and the card, popup, note, chip and element components publish theirs as `--node-header` and kin, which their header-band rules read before falling back to the old mix.
 
 ## The built-in palettes
 

@@ -12,6 +12,7 @@ import { useConnectedInputs, useDraftCommit } from "./inlineInput";
 import { useDataColors } from "./chartCore";
 import { CloseIcon } from "./CloseIcon";
 import "./CategorizePopup.css";
+import { headerBand } from "../appTheme";
 
 /** A category's name, typed in place: it commits on Enter or blur, and a name another category has is refused. */
 function CategoryName({ name, taken, onRename }: { name: string; taken: readonly string[]; onRename: (to: string) => void }) {
@@ -130,7 +131,7 @@ export function CategorizePopup() {
       <div
         key={name}
         className={`categorize-zone${over === name ? " categorize-zone--over" : ""}${picked.size ? " categorize-zone--target" : ""}`}
-        style={{ "--cat": colors[i % colors.length] } as React.CSSProperties}
+        style={{ "--cat": colors[i % colors.length], "--cat-header": headerBand(colors[i % colors.length]) } as React.CSSProperties}
         onDragOver={(e) => { e.preventDefault(); if (over !== name) setOver(name); }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((p) => (p === name ? null : p)); }}
         onDrop={(e) => { e.preventDefault(); dropInto(name); }}

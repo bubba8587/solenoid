@@ -20,6 +20,7 @@ import { elementPicker } from "../elementPickerStore";
 import { getOwningView } from "../activeGraph";
 import { processEdited } from "../process";
 import { stopDragStart } from "../coarse";
+import { headerBand } from "../appTheme";
 
 /** A fact's number at rest, with its unit; blank where nobody has measured it. */
 const fact = (v: unknown, unit = "") => (typeof v === "number" && Number.isFinite(v) ? `${shortNum(v)}${unit}` : "–");
@@ -70,7 +71,7 @@ export function ElementComponent({ data, emit }: NodeProps<ElementNodeType>) {
           ref={tileRef}
           type="button"
           className={`el-card__tile${wired ? " el-card__tile--wired" : ""}`}
-          style={hue ? ({ "--el-hue": hue } as React.CSSProperties) : undefined}
+          style={hue ? ({ "--el-hue": hue, "--el-header": headerBand(hue) } as React.CSSProperties) : undefined}
           disabled={wired}
           onClick={(e) => { e.stopPropagation(); openPicker(); }}
           onPointerDown={stopDragStart}

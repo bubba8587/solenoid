@@ -23,7 +23,7 @@
   align-items: center;
   gap: 4px;
   padding: 3px 4px 3px 2px;
-  background: color-mix(in srgb, var(--cat) var(--header-tint), var(--surface));
+  background: var(--cat-header, color-mix(in srgb, var(--cat) var(--header-tint), var(--surface)));
   border: 1px solid var(--cat);
   border-bottom-color: var(--border);
   border-radius: 6px 6px 0 0;

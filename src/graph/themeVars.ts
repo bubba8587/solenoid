@@ -1,11 +1,14 @@
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { hexToRgba, contrastInk, themeAccent, resolveColor, resolveAccent, paletteStore, washShade, COLOR_PALETTE, DEFAULT_CHROME, SOCKET_VARS, socketArrayShade, socketMatrixShade, socketRingShade, chromeCssVars, adaptChrome, CHROME_VARS, DERIVED_CHROME_VARS } from "./palette";
+import { hexToRgba, contrastInk, themeAccent, resolveColor, resolveAccent, paletteStore, tint, COLOR_PALETTE, DEFAULT_CHROME, SOCKET_VARS, socketArrayShade, socketMatrixShade, socketRingShade, chromeCssVars, adaptChrome, CHROME_VARS, DERIVED_CHROME_VARS } from "./palette";
 
 export type ThemeMode = "dark" | "light";
 
 const ALL_CHROME_VARS: string[] = [...CHROME_VARS.map((v) => v.var), ...DERIVED_CHROME_VARS];
 
 /** `null` means remove that property. */
+/** The surface the last `themeVars` call tinted onto, per mode, for a tint taken outside it (`headerBand`). */
+export const lastSurface: Record<ThemeMode, string> = { dark: "#1e1e1e", light: "#fbfcfd" };
+
 export function themeVars(accentSlot: string, mode: ThemeMode): Record<string, string | null> {
   const vars: Record<string, string | null> = {};
   const hex = resolveAccent(accentSlot);
@@ -33,9 +36,13 @@ export function themeVars(accentSlot: string, mode: ThemeMode): Record<string, s
   const ramp = paletteStore.chrome()[mode];
   const chrome = chromeCssVars(home ? adaptChrome(ramp, home, hex, paletteStore.chromeBand(mode)) : ramp, mode);
   for (const name of ALL_CHROME_VARS) vars[name] = chrome[name] || null;
-  // Each slot's Wash, on this palette's own surface: a plain hex per slot, so a ground costs no color math to paint.
-  // The Default palette leaves its ramp to App.css, so its surface comes from the Default ramp itself.
+  // Each slot's Wash and header band on this palette's own surface, as plain hexes, so a tinted ground costs no color
+  // math to paint. The Default palette leaves its ramp to App.css, so its surface is the Default ramp's own.
   const surface = chrome["--surface"] || DEFAULT_CHROME[mode].surface;
-  for (const slot of COLOR_PALETTE) vars[`--wash-${slot}`] = washShade(resolveColor(slot), surface, mode);
+  lastSurface[mode] = surface;
+  for (const slot of COLOR_PALETTE) {
+    vars[`--wash-${slot}`] = tint(resolveColor(slot), surface, "wash", mode);
+    vars[`--header-${slot}`] = tint(themeAccent(resolveColor(slot), mode), surface, "header", mode);
+  }
   return vars;
 }

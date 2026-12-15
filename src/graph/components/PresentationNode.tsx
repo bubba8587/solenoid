@@ -15,6 +15,7 @@ import "./PresentationNode.css";
 import { getOwningEditor } from "../activeGraph";
 import { PlayIcon } from "./Icons";
 import { useDraftCommit, useEditableLabel } from "./inlineInput";
+import { headerBand } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -77,6 +78,7 @@ export function PresentationComponent({ data }: NodeProps<PresentationNodeType>)
   const themed = themeAccent(resolveColor(color), mode);
   const vars = {
     "--pres-color": themed,
+    "--pres-header": headerBand(themed),
     "--pres-bg": hexToRgba(themed, 0.3),
   } as React.CSSProperties;
 

@@ -35,6 +35,7 @@ import "./NoteNode.css";
 import { renderNoteMarkdown, toggleTaskMarker } from "../noteMarkdown";
 import { useKatexReady } from "./katexLoader";
 import { measureThenWrite } from "./layoutBatch";
+import { headerBand } from "../appTheme";
 
 type FieldValue = FrontmatterValue | SolDate | (FrontmatterScalar | SolDate)[] | (FrontmatterScalar | SolDate)[][] | FrameValue | CubeValue | SolError;
 
@@ -227,6 +228,7 @@ export function NoteComponent({ data, emit }: NodeProps<NoteNodeType>) {
   const themed = themeAccent(resolveColor(color), mode);
   const vars = {
     "--note-color": themed,
+    "--note-header": headerBand(themed),
     "--note-bg": hexToRgba(themed, 0.3),
   } as React.CSSProperties;
 

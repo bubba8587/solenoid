@@ -152,20 +152,29 @@ function oklchShade(hex: string, lScale: number, cScale: number, dh: number): st
   return oklchToHex(L * lScale, C * cScale, h + dh);
 }
 
-/** The Wash (DESIGN.md § The Wash): a slot as a large tinted ground (a poster, a diagram's backdrop). Its hue, a share of
- *  its chroma, and a lightness one step off the surface it sits on: OKLCH, so the hue stays clean where a mix toward a
- *  near-black or near-white surface goes gray. Computed when the palette or theme changes (`themeVars`), never per paint. */
-export const WASH = {
-  dark: { dl: 0.06, chroma: 0.32 },
-  light: { dl: -0.035, chroma: 0.22 },
+/** A tint (DESIGN.md § Tints): the color's hue, `l` of the way from the surface's lightness to the color's, and `c` of
+ *  its chroma, in OKLCH, so the hue stays clean where a mix toward a near-black or near-white surface goes gray. Two
+ *  strengths: the Wash, a large ground (a poster, a backdrop), and the header band (a card's or popup's title bar). */
+export const TINT = {
+  wash: { dark: { l: 0.12, c: 0.32 }, light: { l: 0.12, c: 0.22 } },
+  header: { dark: { l: 0.22, c: 0.4 }, light: { l: 0.52, c: 0.62 } },
 } as const;
+export type TintStrength = keyof typeof TINT;
 
-export function washShade(hex: string, surface: string, mode: "dark" | "light"): string {
+const tintCache = new Map<string, string>();
+
+/** `hex` tinted onto `surface` at `strength` (see TINT). Memoized: a card asks every render, the math runs once a color. */
+export function tint(hex: string, surface: string, strength: TintStrength, mode: "dark" | "light"): string {
+  const key = `${hex}|${surface}|${strength}|${mode}`;
+  const hit = tintCache.get(key);
+  if (hit) return hit;
   if (!parseHex(hex) || !parseHex(surface)) return hex;
-  const [, C, h] = hexToOklch(hex);
+  const [L, C, h] = hexToOklch(hex);
   const [sl] = hexToOklch(surface);
-  const w = WASH[mode];
-  return oklchToHex(Math.min(1, Math.max(0, sl + w.dl)), C * w.chroma, h);
+  const { l, c } = TINT[strength][mode];
+  const out = oklchToHex(sl + l * (L - sl), C * c, h);
+  tintCache.set(key, out);
+  return out;
 }
 
 export function socketArrayShade(hex: string): string {

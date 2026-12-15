@@ -15,6 +15,7 @@ import "../Settings.css";
 import "./GroupNode.css";
 import "./NoteNode.css";
 import "./PaletteEditor.css";
+import { headerBand } from "../appTheme";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -200,7 +201,7 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
             <div className="sol-pal-sample__nodeslot">
               <div
                 className="solenoid-node solenoid-node--grouped"
-                style={{ "--node-accent": nodeAccent, "--node-accent-dark": nodeAccentDark, "--group-color": gc, "--group-color-dark": gcDark } as React.CSSProperties}
+                style={{ "--node-accent": nodeAccent, "--node-header": headerBand(nodeAccent), "--node-accent-dark": nodeAccentDark, "--group-color": gc, "--group-color-dark": gcDark } as React.CSSProperties}
               >
                 <CardFrame />
                 <div className="solenoid-node__header" ref={headerRef}>
@@ -225,7 +226,7 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
 
         <div
           className="solenoid-note"
-          style={{ width: 196, "--note-color": nc, "--note-bg": hexToRgba(nc, 0.3) } as React.CSSProperties}
+          style={{ width: 196, "--note-color": nc, "--note-header": headerBand(nc), "--note-bg": hexToRgba(nc, 0.3) } as React.CSSProperties}
         >
           <div className="solenoid-note__bar">
             <div className="solenoid-note__name-display">Note</div>

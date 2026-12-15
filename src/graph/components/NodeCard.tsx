@@ -12,6 +12,7 @@ import { appThemeStore } from "../appTheme";
 import { themeAccent, darkenAccent, contrastInk } from "../palette";
 import { measureThenWrite, observeResize } from "./layoutBatch";
 import { socketMoved } from "../flow/remeasure";
+import { headerBand } from "../appTheme";
 
 // Under this many px a header pointer is a tap, not a drag; shared with the title label.
 export const HEADER_TAP_SLOP = 4;
@@ -258,6 +259,7 @@ export function NodeCard({ selected, node, className, accentOverride, collapsibl
   if (accent) (style as Record<string, string>)["--node-accent"] = accent;
   if (accent) (style as Record<string, string>)["--node-accent-dark"] = darkenAccent(accent);
   if (accent) (style as Record<string, string>)["--node-accent-ink"] = contrastInk(accent);
+  if (accent) (style as Record<string, string>)["--node-header"] = headerBand(accent);
   if (groupColor) (style as Record<string, string>)["--group-color"] = themeAccent(groupColor, mode);
   if (groupColor) (style as Record<string, string>)["--group-color-dark"] = darkenAccent(groupColor);
   if (size) {

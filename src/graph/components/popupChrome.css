@@ -67,7 +67,7 @@
   box-shadow: inset 0 -1px 0 var(--border);
   border-top-left-radius: 6px;
   border-top-right-radius: 6px;
-  background: color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface));
+  background: var(--node-header, color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface)));
 }
 
 /* Wraps to two lines, then ellipsizes, as a node card's title does; a zero basis keeps it from pushing the buttons onto a line of their own. */

@@ -18,7 +18,7 @@
   padding: 0;
   font: inherit;
   color: var(--text-bright);
-  background: color-mix(in srgb, var(--el-hue) var(--header-tint), var(--surface));
+  background: var(--el-header, color-mix(in srgb, var(--el-hue) var(--header-tint), var(--surface)));
   border: 1.5px solid var(--el-hue);
   border-radius: 6px;
   cursor: pointer;

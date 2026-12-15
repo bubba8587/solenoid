@@ -1,7 +1,7 @@
-// GENERATED from src/graph/appTheme.ts (2d98a831fd49) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/appTheme.ts (201bcb86ed09) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette } from "./palette.js";
-import { themeVars,                } from "./themeVars.js";
+import { resolveAccent, paletteStore, initPalette, tint } from "./palette.js";
+import { themeVars, lastSurface,                } from "./themeVars.js";
 import { createNotifier } from "./storeKit.js";
 import { syncNativeAccent } from "./nativeAccent.js";
 
@@ -74,4 +74,10 @@ export function initAppTheme(opts                     ) {
     }
   } catch { /* ignore malformed */ }
   apply();
+}
+
+/** A color's header band (DESIGN.md § Tints) in the current theme, on its surface: what a card, a popup or a chip paints
+ *  its title bar with, from the accent it already has. Memoized in `tint`. */
+export function headerBand(hex        )         {
+  return tint(hex, lastSurface[_mode], "header", _mode);
 }

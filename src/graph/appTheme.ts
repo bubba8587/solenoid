@@ -1,6 +1,6 @@
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette } from "./palette";
-import { themeVars, type ThemeMode } from "./themeVars";
+import { resolveAccent, paletteStore, initPalette, tint } from "./palette";
+import { themeVars, lastSurface, type ThemeMode } from "./themeVars";
 import { createNotifier } from "./storeKit";
 import { syncNativeAccent } from "./nativeAccent";
 
@@ -73,4 +73,10 @@ export function initAppTheme(opts?: { site?: boolean }) {
     }
   } catch { /* ignore malformed */ }
   apply();
+}
+
+/** A color's header band (DESIGN.md § Tints) in the current theme, on its surface: what a card, a popup or a chip paints
+ *  its title bar with, from the accent it already has. Memoized in `tint`. */
+export function headerBand(hex: string): string {
+  return tint(hex, lastSurface[_mode], "header", _mode);
 }
