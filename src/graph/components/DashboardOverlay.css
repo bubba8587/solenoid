@@ -75,6 +75,8 @@ html.is-mobile.sol-canvas-covered .solenoid-menubar__center { visibility: hidden
   cursor: ns-resize;
   touch-action: none;
   border-radius: 4px;
+  /* Over the box's content: a table's sticky row count (z-index 1) sits on the box's bottom edge. */
+  z-index: 2;
 }
 .dashboard-gap, .dashboard-share {
   position: absolute;
