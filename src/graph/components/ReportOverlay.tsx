@@ -437,8 +437,8 @@ export function ReportOverlay() {
   );
 }
 
-/** A Report's rendered document alone, live and read-only: the overlay's preview without its editor or chrome (the
- *  site's surfaces section). */
+/** A Report's template beside its rendered document, live and read-only: the overlay's two panes without editing or
+ *  chrome (the site's surfaces section). */
 export function ReportDocumentView({ nodeId }: { nodeId: string }) {
   const found = getOwningEditor(nodeId)?.getNode(nodeId);
   const node = found instanceof ReportNode ? found : undefined;
@@ -449,8 +449,13 @@ export function ReportDocumentView({ nodeId }: { nodeId: string }) {
   const bodyHtml = useMemo(() => sanitizeNoteHtml(renderNoteMarkdown(text || ""), nodeId), [text, tex, net, nodeId]);
   if (!node) return null;
   return (
-    <div className="report-preview report-preview--solo sol-md">
-      <InlineRefBody nodeId={nodeId} bodyHtml={bodyHtml} className="report-preview__md" />
+    <div className="report-body report-body--embedded">
+      <div className="report-source">
+        <pre className="report-source__hl fx-tokens" dangerouslySetInnerHTML={{ __html: highlightKnap(node.activeSource()) }} />
+      </div>
+      <div className="report-preview sol-md">
+        <InlineRefBody nodeId={nodeId} bodyHtml={bodyHtml} className="report-preview__md" />
+      </div>
     </div>
   );
 }

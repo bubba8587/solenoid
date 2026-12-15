@@ -470,3 +470,11 @@ html.sol-report-docked .solenoid-cmdpalette {
   transform: translateZ(0);
   contain: paint;
 }
+
+/* The two panes drawn in place (the site's surfaces section): as tall as the document, the template in the page's flow. */
+.report-body--embedded { align-items: stretch; }
+.report-body--embedded .report-source__hl { position: static; overflow: visible; }
+@media (max-width: 720px) {
+  .report-body--embedded { flex-direction: column; }
+  .report-body--embedded .report-source { border-right: none; border-bottom: 1px solid var(--border); }
+}
