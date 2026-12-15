@@ -140,7 +140,7 @@ export default function LandingPage() {
         <main>
           <section className="sol-landing__hero">
             <div className="sol-landing__hero-copy">
-              <h1>Live dashboards, reports, and HTML pages from your files.</h1>
+              <h1>Your workbooks, now in node-graph form.</h1>
               <p>
                 Open an Excel workbook, CSV, or Obsidian folder on a canvas where every step is a
                 card you can see, and build boards, reports, and pages from the same graph.
