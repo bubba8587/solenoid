@@ -18,7 +18,6 @@ type SurfaceTab = {
   label: string;
   title: string;
   summary: string;
-  shot: string;
   kind: SurfaceKind;
   alt: string;
   exampleLabel: string;
@@ -32,9 +31,8 @@ const SURFACES: SurfaceTab[] = [
     title: "Live boards with built-in filtering",
     summary:
       "Snap KPIs, charts, tables, and filters onto a full-screen board. Pills and dropdowns narrow several tables at once.",
-    shot: "dashboard",
     kind: "dashboard",
-    alt: "A Solenoid Dashboard showing live revenue KPIs, a line chart, target gauge, channel treemap, deal funnel, monthly table, and embedded report",
+    alt: "A live Solenoid Dashboard of quarterly bookings: region and channel filters, the quarter's total, growth and best region, a monthly chart, a region mix, and the orders",
     exampleLabel: "Open Dashboard showcase",
     exampleHref: "/?seed=dashboard-showcase",
   },
@@ -44,9 +42,8 @@ const SURFACES: SurfaceTab[] = [
     title: "Narrative documents that never go stale",
     summary:
       "Write Markdown with live {{ name }} embeds beside a rendered preview. Drop in formatted numbers, tables, charts, typeset math, or diagrams, and mail-merge up to 500 pages to HTML or straight into Obsidian.",
-    shot: "report",
     kind: "report",
-    alt: "The Solenoid Report surface showing a Markdown template beside its rendered preview with a live table and bookings chart",
+    alt: "A live Solenoid Report on the same bookings, with its monthly chart and region table",
     exampleLabel: "Open Report showcase",
     exampleHref: "/?seed=report-showcase",
   },
@@ -56,9 +53,8 @@ const SURFACES: SurfaceTab[] = [
     title: "Your own layout, powered by the graph",
     summary:
       "Bring your own .html and .css when you want exact branding, typography, or print layout. Live numbers, charts, tables, and filters render straight into your markup with no JavaScript required.",
-    shot: "htmlpage",
     kind: "html",
-    alt: "A custom-styled quarterly report rendered by Solenoid's HTML Page node with live tables and charts",
+    alt: "A live custom HTML page of the same bookings, drawn from its own HTML and CSS",
     exampleLabel: "Open HTML showcase",
     exampleHref: "/?seed=html-showcase",
   },
@@ -111,7 +107,7 @@ function SurfaceShowcase() {
           </a>
         </div>
         <div className="sol-surfaces__frame">
-          <SurfaceLive key={surface.id} kind={surface.kind} fallback={<SiteShot id={surface.shot} alt={surface.alt} width={1320} height={860} />} />
+          <SurfaceLive kind={surface.kind} fallback={<div className="sol-surfaces__pending" role="img" aria-label={surface.alt} />} />
         </div>
       </div>
     </section>

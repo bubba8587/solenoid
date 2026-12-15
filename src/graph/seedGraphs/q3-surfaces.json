@@ -1,0 +1,600 @@
+{
+ "v": 2,
+ "order": 10000,
+ "label": "Q3 bookings: one dataset, three surfaces",
+ "group": "Charts & reports",
+ "hidden": true,
+ "nodes": [
+  {
+   "id": "Orders",
+   "type": "FrameInputNode",
+   "name": "Orders",
+   "x": 0,
+   "y": 0,
+   "init": {
+    "label": "Orders",
+    "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"values\":[\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\"]},{\"name\":\"Quarter\",\"type\":\"string\",\"values\":[\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\"]},{\"name\":\"Region\",\"type\":\"string\",\"values\":[\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\"]},{\"name\":\"Owner\",\"type\":\"string\",\"values\":[\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\"]},{\"name\":\"Channel\",\"type\":\"string\",\"values\":[\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"values\":[\"32\",\"45\",\"41\",\"36\",\"47\",\"46\",\"42\",\"58\",\"51\",\"39\",\"31\",\"37\",\"40\",\"42\",\"42\",\"47\",\"43\",\"50\",\"59\",\"57\",\"57\",\"68\",\"65\",\"61\",\"70\",\"79\",\"65\",\"32\",\"35\",\"47\",\"36\",\"55\",\"33\",\"46\",\"65\",\"63\",\"34\",\"35\",\"33\",\"46\",\"46\",\"30\",\"52\",\"41\",\"71\",\"50\",\"77\",\"54\",\"82\",\"95\",\"92\",\"117\",\"80\",\"85\"]}]"
+   }
+  },
+  {
+   "id": "Filters",
+   "type": "ControlsNode",
+   "name": "Filters",
+   "x": 460,
+   "y": 0,
+   "init": {
+    "label": "Filters",
+    "controlList": [
+     {
+      "id": 1,
+      "kind": "filter",
+      "style": "pills",
+      "column": "Region",
+      "label": "Region",
+      "multi": true
+     },
+     {
+      "id": 2,
+      "kind": "filter",
+      "style": "pills",
+      "column": "Channel",
+      "label": "Channel",
+      "multi": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "ThisQ",
+   "type": "FilterFrameNode",
+   "name": "ThisQ",
+   "x": 920,
+   "y": 0,
+   "init": {
+    "label": "Q3 orders",
+    "condConfig": {
+     "0": {
+      "op": "eq"
+     }
+    },
+    "valueKeys": [
+     "frame",
+     "column0",
+     "value0"
+    ]
+   },
+   "stringLiterals": {
+    "column0": "Quarter",
+    "value0": "Q3"
+   }
+  },
+  {
+   "id": "LastQ",
+   "type": "FilterFrameNode",
+   "name": "LastQ",
+   "x": 920,
+   "y": 360,
+   "init": {
+    "label": "Q2 orders",
+    "condConfig": {
+     "0": {
+      "op": "eq"
+     }
+    },
+    "valueKeys": [
+     "frame",
+     "column0",
+     "value0"
+    ]
+   },
+   "stringLiterals": {
+    "column0": "Quarter",
+    "value0": "Q2"
+   }
+  },
+  {
+   "id": "ByMonth",
+   "type": "GroupByFrameNode",
+   "name": "ByMonth",
+   "x": 920,
+   "y": 720,
+   "init": {
+    "label": "Bookings by month",
+    "agg": "sum"
+   },
+   "stringLiterals": {
+    "keys": "Month",
+    "column": "Bookings"
+   }
+  },
+  {
+   "id": "ByRegion",
+   "type": "GroupByFrameNode",
+   "name": "ByRegion",
+   "x": 1380,
+   "y": 0,
+   "init": {
+    "label": "By region",
+    "agg": "sum"
+   },
+   "stringLiterals": {
+    "keys": "Region, Owner",
+    "column": "Bookings"
+   }
+  },
+  {
+   "id": "Total",
+   "type": "GetColumnNode",
+   "name": "Total",
+   "x": 1380,
+   "y": 360,
+   "init": {
+    "label": "Q3 bookings",
+    "stat": "sum",
+    "readAs": "number"
+   },
+   "stringLiterals": {
+    "name": "Bookings"
+   }
+  },
+  {
+   "id": "TotalFmt",
+   "type": "FormatControllerNode",
+   "name": "TotalFmt",
+   "x": 1840,
+   "y": 0,
+   "init": {
+    "label": "Q3 bookings",
+    "format": "decimal",
+    "decimalDigits": 0,
+    "grouping": true
+   }
+  },
+  {
+   "id": "Prior",
+   "type": "GetColumnNode",
+   "name": "Prior",
+   "x": 1380,
+   "y": 720,
+   "init": {
+    "label": "Q2 bookings",
+    "stat": "sum",
+    "readAs": "number"
+   },
+   "stringLiterals": {
+    "name": "Bookings"
+   }
+  },
+  {
+   "id": "Growth",
+   "type": "ExpressionNode",
+   "name": "Growth",
+   "x": 2300,
+   "y": 0,
+   "init": {
+    "label": "Growth",
+    "expr": "TEXT(total / prior - 1, \"0.0%\")"
+   }
+  },
+  {
+   "id": "RegionNames",
+   "type": "GetColumnNode",
+   "name": "RegionNames",
+   "x": 1840,
+   "y": 360,
+   "init": {
+    "label": "Regions",
+    "readAs": "text"
+   },
+   "stringLiterals": {
+    "name": "Region"
+   }
+  },
+  {
+   "id": "RegionTotals",
+   "type": "GetColumnNode",
+   "name": "RegionTotals",
+   "x": 1840,
+   "y": 720,
+   "init": {
+    "label": "Region totals",
+    "readAs": "number"
+   },
+   "stringLiterals": {
+    "name": "Bookings"
+   }
+  },
+  {
+   "id": "Best",
+   "type": "ExpressionNode",
+   "name": "Best",
+   "x": 2300,
+   "y": 360,
+   "init": {
+    "label": "Best region",
+    "expr": "XLOOKUP(MAX(b), b, r)"
+   }
+  },
+  {
+   "id": "Trend",
+   "type": "ChartNode",
+   "name": "Trend",
+   "x": 1380,
+   "y": 1080,
+   "init": {
+    "label": "Bookings by month",
+    "op": "column"
+   }
+  },
+  {
+   "id": "Mix",
+   "type": "ChartNode",
+   "name": "Mix",
+   "x": 1840,
+   "y": 1080,
+   "init": {
+    "label": "Region mix",
+    "op": "pie"
+   }
+  },
+  {
+   "id": "Company",
+   "type": "ValueInputNode",
+   "name": "Company",
+   "x": 0,
+   "y": 360,
+   "init": {
+    "label": "Company",
+    "op": "string",
+    "value": "Northwind Supply"
+   }
+  },
+  {
+   "id": "Quarter",
+   "type": "ValueInputNode",
+   "name": "Quarter",
+   "x": 0,
+   "y": 720,
+   "init": {
+    "label": "Quarter",
+    "op": "string",
+    "value": "Q3 2026"
+   }
+  },
+  {
+   "id": "Page",
+   "type": "HtmlPageNode",
+   "name": "Page",
+   "x": 2760,
+   "y": 0,
+   "init": {
+    "label": "Quarterly one-pager",
+    "fileName": "pages/quarterly.html",
+    "styleFile": "pages/quarterly.css",
+    "sideVars": [
+     "company",
+     "quarter",
+     "total",
+     "growth",
+     "best",
+     "regions",
+     "trend",
+     "ledger"
+    ]
+   }
+  },
+  {
+   "id": "Review",
+   "type": "ReportNode",
+   "name": "Review",
+   "x": 2760,
+   "y": 360,
+   "init": {
+    "label": "Q3 review",
+    "body": "# Quarterly review\n\n{{ company }} booked **{{ total }}** units in {{ quarter }}, a change of {{ growth }} on the quarter before. {{ best }} booked the most.\n\n{{ trend }}\n\n### By region\n\n{{ regions }}\n",
+    "sideVars": [
+     "company",
+     "quarter",
+     "total",
+     "growth",
+     "best",
+     "trend",
+     "regions"
+    ]
+   }
+  },
+  {
+   "id": "Board",
+   "type": "DashboardNode",
+   "name": "Board",
+   "x": 2760,
+   "y": 720,
+   "init": {
+    "label": "Q3 board",
+    "board": {
+     "dir": "col",
+     "items": [
+      {
+       "dir": "row",
+       "snap": true,
+       "items": [
+        {
+         "box": "Filters",
+         "w": 2
+        },
+        {
+         "box": "Q3 bookings",
+         "w": 1
+        },
+        {
+         "box": "Growth",
+         "w": 1
+        },
+        {
+         "box": "Best region",
+         "w": 1
+        }
+       ]
+      },
+      {
+       "dir": "row",
+       "snap": true,
+       "items": [
+        {
+         "box": "Bookings by month",
+         "w": 2
+        },
+        {
+         "box": "Region mix",
+         "w": 1
+        }
+       ]
+      },
+      {
+       "box": "By region"
+      },
+      {
+       "box": "Orders"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "connections": [
+  {
+   "source": "Orders",
+   "sourceOutput": "frame",
+   "target": "Filters",
+   "targetInput": "data"
+  },
+  {
+   "source": "Filters",
+   "sourceOutput": "data",
+   "target": "ThisQ",
+   "targetInput": "frame"
+  },
+  {
+   "source": "Filters",
+   "sourceOutput": "data",
+   "target": "LastQ",
+   "targetInput": "frame"
+  },
+  {
+   "source": "Filters",
+   "sourceOutput": "data",
+   "target": "ByMonth",
+   "targetInput": "frame"
+  },
+  {
+   "source": "ThisQ",
+   "sourceOutput": "frame",
+   "target": "ByRegion",
+   "targetInput": "frame"
+  },
+  {
+   "source": "ThisQ",
+   "sourceOutput": "frame",
+   "target": "Total",
+   "targetInput": "frame"
+  },
+  {
+   "source": "Total",
+   "sourceOutput": "summary",
+   "target": "TotalFmt",
+   "targetInput": "in"
+  },
+  {
+   "source": "LastQ",
+   "sourceOutput": "frame",
+   "target": "Prior",
+   "targetInput": "frame"
+  },
+  {
+   "source": "TotalFmt",
+   "sourceOutput": "out",
+   "target": "Growth",
+   "targetInput": "total"
+  },
+  {
+   "source": "Prior",
+   "sourceOutput": "summary",
+   "target": "Growth",
+   "targetInput": "prior"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "RegionNames",
+   "targetInput": "frame"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "RegionTotals",
+   "targetInput": "frame"
+  },
+  {
+   "source": "RegionTotals",
+   "sourceOutput": "values",
+   "target": "Best",
+   "targetInput": "b"
+  },
+  {
+   "source": "RegionNames",
+   "sourceOutput": "values",
+   "target": "Best",
+   "targetInput": "r"
+  },
+  {
+   "source": "ByMonth",
+   "sourceOutput": "frame",
+   "target": "Trend",
+   "targetInput": "values"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "Mix",
+   "targetInput": "values"
+  },
+  {
+   "source": "Company",
+   "sourceOutput": "value",
+   "target": "Page",
+   "targetInput": "company"
+  },
+  {
+   "source": "Quarter",
+   "sourceOutput": "value",
+   "target": "Page",
+   "targetInput": "quarter"
+  },
+  {
+   "source": "TotalFmt",
+   "sourceOutput": "out",
+   "target": "Page",
+   "targetInput": "total"
+  },
+  {
+   "source": "Growth",
+   "sourceOutput": "result",
+   "target": "Page",
+   "targetInput": "growth"
+  },
+  {
+   "source": "Best",
+   "sourceOutput": "result",
+   "target": "Page",
+   "targetInput": "best"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "Page",
+   "targetInput": "regions"
+  },
+  {
+   "source": "Trend",
+   "sourceOutput": "chart",
+   "target": "Page",
+   "targetInput": "trend"
+  },
+  {
+   "source": "ByMonth",
+   "sourceOutput": "frame",
+   "target": "Page",
+   "targetInput": "ledger"
+  },
+  {
+   "source": "Company",
+   "sourceOutput": "value",
+   "target": "Review",
+   "targetInput": "company"
+  },
+  {
+   "source": "Quarter",
+   "sourceOutput": "value",
+   "target": "Review",
+   "targetInput": "quarter"
+  },
+  {
+   "source": "TotalFmt",
+   "sourceOutput": "out",
+   "target": "Review",
+   "targetInput": "total"
+  },
+  {
+   "source": "Growth",
+   "sourceOutput": "result",
+   "target": "Review",
+   "targetInput": "growth"
+  },
+  {
+   "source": "Best",
+   "sourceOutput": "result",
+   "target": "Review",
+   "targetInput": "best"
+  },
+  {
+   "source": "Trend",
+   "sourceOutput": "chart",
+   "target": "Review",
+   "targetInput": "trend"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "Review",
+   "targetInput": "regions"
+  },
+  {
+   "source": "Filters",
+   "sourceOutput": "controls",
+   "target": "Board",
+   "targetInput": "Filters"
+  },
+  {
+   "source": "TotalFmt",
+   "sourceOutput": "out",
+   "target": "Board",
+   "targetInput": "Q3 bookings"
+  },
+  {
+   "source": "Growth",
+   "sourceOutput": "result",
+   "target": "Board",
+   "targetInput": "Growth"
+  },
+  {
+   "source": "Best",
+   "sourceOutput": "result",
+   "target": "Board",
+   "targetInput": "Best region"
+  },
+  {
+   "source": "Trend",
+   "sourceOutput": "chart",
+   "target": "Board",
+   "targetInput": "Bookings by month"
+  },
+  {
+   "source": "Mix",
+   "sourceOutput": "chart",
+   "target": "Board",
+   "targetInput": "Region mix"
+  },
+  {
+   "source": "Filters",
+   "sourceOutput": "data",
+   "target": "Board",
+   "targetInput": "Orders"
+  },
+  {
+   "source": "ByRegion",
+   "sourceOutput": "frame",
+   "target": "Board",
+   "targetInput": "By region"
+  }
+ ]
+}

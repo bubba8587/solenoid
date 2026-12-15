@@ -690,6 +690,8 @@
 
 /* The live surface is as tall as it is: a long report or page runs on down the section. */
 .sol-surfaces__live { position: relative; }
+/* The surface's room while its graph builds, the size a board takes, so the section doesn't jump when it lands. */
+.sol-surfaces__pending { min-height: 720px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface); }
 .sol-surfaces__style {
   position: absolute;
   top: 12px;

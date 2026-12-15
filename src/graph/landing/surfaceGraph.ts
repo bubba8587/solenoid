@@ -20,10 +20,10 @@ function resolveCtor(type: string): NodeCtor | undefined {
   return ctorRegistry().get(type);
 }
 
-/** The saved ids of `target` and every node that feeds it, by cable. */
-function upstreamOf(g: SavedGraph, target: string): Set<string> {
-  const keep = new Set([target]);
-  const stack = [target];
+/** The saved ids of the targets and every node that feeds them, by cable. */
+function upstreamOf(g: SavedGraph, targets: string[]): Set<string> {
+  const keep = new Set(targets);
+  const stack = [...targets];
   while (stack.length) {
     const id = stack.pop()!;
     for (const c of g.connections) {
@@ -33,19 +33,19 @@ function upstreamOf(g: SavedGraph, target: string): Set<string> {
   return keep;
 }
 
-/** Builds the part of seed `seedId` that `pick` (a saved node) draws into the stack, and returns that node's live id.
- *  Only what feeds it is built: a showcase holds more than one surface needs. */
-export async function buildSeedSurface(
+/** Builds the part of seed `seedId` that the named nodes (saved ids) draw, into the stack, and returns each one's live
+ *  id. Only what feeds them is built: a seed may hold more than the surfaces need. */
+export async function buildSeedSurfaces(
   stack: SurfaceStack,
   seedId: string,
-  pick: (n: SavedGraph["nodes"][number]) => boolean,
-): Promise<string | null> {
+  targets: string[],
+): Promise<Record<string, string> | null> {
   const load = seedFiles[`../seedGraphs/${seedId}.json`];
   if (!load) return null;
   const g = await load();
-  const target = g.nodes.find(pick);
-  if (!target) return null;
-  const keep = upstreamOf(g, target.id);
+  const found = targets.filter((t) => g.nodes.some((n) => n.id === t));
+  if (found.length === 0) return null;
+  const keep = upstreamOf(g, found);
 
   const { editor, view } = stack;
   const idMap = new Map<string, string>();
@@ -75,5 +75,7 @@ export async function buildSeedSurface(
   }
   restoreSideTables(g, (id) => idMap.get(id));
   reconcileFcTypes(editor, view);
-  return idMap.get(target.id) ?? null;
+  const live: Record<string, string> = {};
+  for (const t of found) { const id = idMap.get(t); if (id) live[t] = id; }
+  return live;
 }

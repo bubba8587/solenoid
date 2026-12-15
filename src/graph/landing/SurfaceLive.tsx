@@ -1,7 +1,6 @@
-// [[B3]] sameNodeEverywhere: the surfaces section draws a real board, report and page, each its showcase seed's.
+// [[B3]] sameNodeEverywhere: the surfaces section draws a real board, report and page over one dataset.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SurfaceStack } from "../flow/FlowSurface";
-import type { SavedGraph } from "../persistence";
 import { registerOwnedGraph } from "../activeGraph";
 import { setEditorRefs, processGraph } from "../process";
 import { whenConnectionsSettled, hasInflightConnections } from "../connectionStore";
@@ -11,16 +10,14 @@ import { ReportDocumentView } from "../components/ReportOverlay";
 import { HtmlPageView } from "../components/HtmlPageOverlay";
 import { makeLandingStack } from "./LandingGraph";
 import { computeStack } from "./landingCompute";
-import { buildSeedSurface } from "./surfaceGraph";
+import { buildSeedSurfaces } from "./surfaceGraph";
 import { HtmlPageNode } from "../nodeClasses";
 
 export type SurfaceKind = "dashboard" | "report" | "html";
 
-const SOURCES: Record<SurfaceKind, { seed: string; pick: (n: SavedGraph["nodes"][number]) => boolean }> = {
-  dashboard: { seed: "dashboard-showcase", pick: (n) => n.id === "board" },
-  report: { seed: "report-showcase", pick: (n) => n.id === "report" },
-  html: { seed: "html-showcase", pick: (n) => n.id === "q_page" },
-};
+/** One dataset under all three: the board's filters narrow what the report and the page show too (q3-surfaces.json). */
+const SEED = "q3-surfaces";
+const TARGETS: Record<SurfaceKind, string> = { dashboard: "Board", report: "Review", html: "Page" };
 
 /** The quarterly page's stylesheets, one set of numbers under each (demo-vault/Data/pages). */
 const PAGE_STYLES = [
@@ -70,16 +67,15 @@ function View({ kind, nodeId }: { kind: SurfaceKind; nodeId: string }) {
   return <HtmlPageView nodeId={nodeId} />;
 }
 
-/** The live surface once it is built, `fallback` (its picture) until then. Built when the frame first scrolls into
- *  view, once per kind; a click or key inside makes this graph the one edits recompute. */
+/** The live surface once it is built, `fallback` (its picture) until then. The one graph behind all three is built when
+ *  the frame first scrolls into view; a click or key inside makes it the one edits recompute. */
 export function SurfaceLive({ kind, fallback }: { kind: SurfaceKind; fallback: React.ReactNode }) {
   const core = useCoreReady();
-  const stacks = useMemo(() => new Map<SurfaceKind, SurfaceStack>(), []);
-  const [built, setBuilt] = useState<Partial<Record<SurfaceKind, string>>>({});
+  const stack = useMemo(makeLandingStack, []);
+  const [ids, setIds] = useState<Record<string, string> | null>(null);
   const [seen, setSeen] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
-  const building = useRef(new Set<SurfaceKind>());
-  const unregisters = useMemo(() => [] as (() => void)[], []);
+  const started = useRef(false);
 
   useEffect(() => {
     const el = frameRef.current;
@@ -89,34 +85,27 @@ export function SurfaceLive({ kind, fallback }: { kind: SurfaceKind; fallback: R
     return () => io.disconnect();
   }, []);
 
+  useEffect(() => registerOwnedGraph({ editor: stack.editor, view: stack.view }), [stack]);
+  useEffect(() => () => stack.editor.dispose(), [stack]);
+
   useEffect(() => {
-    if (!seen || !core || built[kind] || building.current.has(kind)) return;
-    building.current.add(kind);
-    const stack = makeLandingStack();
-    stacks.set(kind, stack);
-    const unregister = registerOwnedGraph({ editor: stack.editor, view: stack.view });
-    unregisters.push(unregister);
+    if (!seen || !core || started.current) return;
+    started.current = true;
     void (async () => {
-      const id = await buildSeedSurface(stack, SOURCES[kind].seed, SOURCES[kind].pick);
-      if (!id) { unregister(); return; }
+      const live = await buildSeedSurfaces(stack, SEED, Object.values(TARGETS));
+      if (!live) return;
       // A page reads its files through connections: settle them, and compute again with what they read.
       await settle(stack);
-      setBuilt((b) => ({ ...b, [kind]: id }));
+      setIds(live);
     })();
-  }, [seen, core, kind, built, stacks, unregisters]);
+  }, [seen, core, stack]);
 
-  useEffect(() => () => {
-    for (const u of unregisters) u();
-    for (const s of stacks.values()) s.editor.dispose();
-  }, [stacks, unregisters]);
-
-  const nodeId = built[kind];
-  const stack = stacks.get(kind);
-  const claim = () => { if (stack) setEditorRefs(stack.editor, stack.engine, stack.view); };
+  const nodeId = ids?.[TARGETS[kind]];
+  const claim = () => setEditorRefs(stack.editor, stack.engine, stack.view);
   return (
     <div ref={frameRef} className="sol-surfaces__live" onPointerDownCapture={claim} onFocusCapture={claim}>
       {nodeId ? <div className="sol-surfaces__scroll"><View kind={kind} nodeId={nodeId} /></div> : fallback}
-      {nodeId && stack && kind === "html" && <StyleCycler stack={stack} nodeId={nodeId} />}
+      {nodeId && kind === "html" && <StyleCycler stack={stack} nodeId={nodeId} />}
     </div>
   );
 }
