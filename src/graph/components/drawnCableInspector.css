@@ -46,7 +46,7 @@
 
 @media (hover: hover) {
   .solenoid-drawn-inspector__segment:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--btn-hover);
     --icon-bg: var(--btn-hover);
   }
@@ -142,7 +142,7 @@
 }
 
 .solenoid-drawn-inspector__stepper button:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--btn-hover);
 }
 
@@ -170,7 +170,7 @@
 
 .solenoid-drawn-inspector__auto:hover:not(:disabled) {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-drawn-inspector__auto:disabled {
@@ -199,7 +199,7 @@
 
 .solenoid-drawn-inspector__pointbtn:hover:not(:disabled) {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-drawn-inspector__pointbtn--drop:hover:not(:disabled) {

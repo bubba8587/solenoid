@@ -49,7 +49,7 @@
   color: var(--text);
   cursor: pointer;
 }
-.sol-pal-editor__template-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sol-pal-editor__template-btn:hover { border-color: var(--accent); color: var(--accent-text); }
 
 /* The drafted ramp is scoped here as inline custom properties; the border is deliberately the live --border, since it belongs to the modal framing the preview. */
 .sol-pal-sample {

@@ -59,7 +59,7 @@
 }
 
 .obs-flow__node--hub .obs-flow__name {
-  color: var(--accent-text);
+  color: light-dark(color-mix(in srgb, var(--accent) var(--mix-ink), var(--text)), var(--accent));
 }
 
 .obs-flow__node small,
@@ -255,7 +255,7 @@
 }
 
 .obs-badge--change {
-  color: var(--accent-text);
+  color: light-dark(color-mix(in srgb, var(--accent) var(--mix-ink), var(--text)), var(--accent));
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
@@ -345,7 +345,7 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent-text);
+  color: light-dark(color-mix(in srgb, var(--accent) var(--mix-ink), var(--text)), var(--accent));
   font-size: 13px;
   font-weight: 600;
 }

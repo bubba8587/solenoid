@@ -52,7 +52,7 @@
 .slicer-node__multiselect:hover { border-color: var(--text-muted); color: var(--text-dim); }
 .slicer-node__multiselect--on {
   border-color: var(--node-accent, var(--accent));
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
 }
 
 /* Scrolls past a few rows, so the card's height stays sane. */

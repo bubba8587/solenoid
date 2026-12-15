@@ -202,7 +202,7 @@
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--accent-text);
+  color: light-dark(color-mix(in srgb, var(--accent) var(--mix-ink), var(--text)), var(--accent));
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   white-space: nowrap;

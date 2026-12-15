@@ -76,7 +76,7 @@
 .solenoid-menubar__check {
   flex: 0 0 12px;
   width: 12px;
-  color: var(--accent);
+  color: var(--accent-text);
   text-align: center;
 }
 

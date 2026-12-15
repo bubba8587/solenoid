@@ -186,4 +186,4 @@ html.is-mobile .solenoid-apptools__inspector { display: none; }
   color: var(--text-dim);
   cursor: pointer;
 }
-.inspector-ref-link:hover { color: var(--accent); }
+.inspector-ref-link:hover { color: var(--accent-text); }

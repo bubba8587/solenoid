@@ -198,7 +198,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
         <thead>
           <tr>
             {frame.columns.slice(0, maxC).map((c, j) => (
-              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name table-popup__colhead--sortpad" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent, var(--text-dim))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name table-popup__colhead--sortpad" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent-text)", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
                 {sheet ? (
                   <div className="table-popup__colhead-edit">
                     <span className="table-popup__typeglyph"><TypeIcon type={c.type} size={12} /></span>

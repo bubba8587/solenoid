@@ -56,7 +56,7 @@ function DirArrow({ dir }: { dir: "up" | "down" }) {
     <span
       aria-hidden="true"
       title={dir === "up" ? "This sets the upstream unit" : "This sets the downstream unit"}
-      style={{ display: "inline-flex", color: "var(--node-accent, #9aa0a6)", opacity: 0.6, flex: "0 0 auto" }}
+      style={{ display: "inline-flex", color: "var(--node-accent-text)", opacity: 0.6, flex: "0 0 auto" }}
     >
       <svg width="10" height="10" viewBox="0 0 14 14" fill="none" stroke="currentColor"
            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

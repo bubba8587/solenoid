@@ -116,7 +116,7 @@
   margin-left: auto;
   flex: none;
   font-size: 10px;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
 }
 .file-picker__folder + .file-picker__now,
 .file-picker__count + .file-picker__now { margin-left: 0; }

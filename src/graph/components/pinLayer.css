@@ -32,7 +32,7 @@
 .solenoid-pin-layer__trigger:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-pin-layer__count {

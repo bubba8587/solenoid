@@ -160,7 +160,7 @@ html:not(.is-mobile) .report-panel { max-height: calc(100% - 24px); }
 .md-em { font-style: italic; }
 .md-code { color: color-mix(in srgb, var(--sock-lambda) var(--fx-mix, 100%), var(--text)); }
 .md-fence { color: var(--text-muted); }
-.md-link { color: var(--accent); }
+.md-link { color: var(--accent-text); }
 
 .report-preview {
   flex: 1 1 50%;

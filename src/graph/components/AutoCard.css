@@ -93,7 +93,7 @@
   cursor: pointer;
 }
 .sol-card__edit:hover {
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   border-color: var(--border);
 }
 .sol-card__label {
@@ -223,7 +223,7 @@
 }
 .sol-card__fx {
   margin-right: 4px;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   vertical-align: 1px;
   overflow: visible;
 }

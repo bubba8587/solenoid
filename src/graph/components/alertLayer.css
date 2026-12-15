@@ -30,7 +30,7 @@
 .solenoid-alert-layer__trigger:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Amber, not red: an alert isn't necessarily bad. */

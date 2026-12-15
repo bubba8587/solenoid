@@ -55,7 +55,7 @@ export function EquationVarRow({
       )}
       <span
         className="solenoid-node__io-label"
-        style={solved ? { color: "var(--node-accent)" } : undefined}
+        style={solved ? { color: "var(--node-accent-text)" } : undefined}
         title={desc || (solved ? "Solved from the other variables" : undefined)}
       >
         {label ?? varKey}

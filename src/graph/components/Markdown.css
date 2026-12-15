@@ -20,7 +20,7 @@
 .sol-md ul, .sol-md ol { margin: 8px 0; padding-left: 22px; }
 .sol-md li { margin: 3px 0; text-wrap-style: pretty; }
 .sol-md li > ul, .sol-md li > ol { margin: 3px 0; }
-.sol-md a { color: var(--accent); text-decoration: none; }
+.sol-md a { color: var(--accent-text); text-decoration: none; }
 .sol-md a:hover { text-decoration: underline; }
 .sol-md strong { color: var(--text-bright); font-weight: 600; }
 /* A wikilink has a dotted underline to tell it from a URL, and a tag is a chip; both take the note's color (--note-color, else the app accent) at the --mix-ink rung. */

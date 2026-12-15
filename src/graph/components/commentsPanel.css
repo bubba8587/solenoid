@@ -34,7 +34,7 @@
 .solenoid-comments-layer__trigger:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-comments-layer__count {
@@ -120,7 +120,7 @@
 .solenoid-comment__resolve {
   background: none;
   border: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 10px;
   font-weight: 600;
   cursor: pointer;

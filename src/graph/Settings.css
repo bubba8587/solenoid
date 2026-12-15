@@ -60,7 +60,7 @@
 }
 .solenoid-settings__close:hover {
   background: var(--btn-hover);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-settings__body {
@@ -124,8 +124,8 @@
 }
 .solenoid-settings__pack-arrow { color: var(--text-dim); }
 .solenoid-settings__pack-link:hover .solenoid-settings__row-label,
-.solenoid-settings__pack-link:focus-visible .solenoid-settings__row-label { color: var(--accent); }
-.solenoid-settings__pack-link:hover .solenoid-settings__pack-arrow { color: var(--accent); }
+.solenoid-settings__pack-link:focus-visible .solenoid-settings__row-label { color: var(--accent-text); }
+.solenoid-settings__pack-link:hover .solenoid-settings__pack-arrow { color: var(--accent-text); }
 
 .solenoid-settings__acc { border-bottom: 1px solid var(--border-subtle); }
 .solenoid-settings__acc:last-of-type { border-bottom: none; }
@@ -344,7 +344,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.solenoid-settings__palette-edit:hover { border-color: var(--accent); color: var(--accent); }
+.solenoid-settings__palette-edit:hover { border-color: var(--accent); color: var(--accent-text); }
 
 .solenoid-settings__select-wrap {
   position: relative;

@@ -49,7 +49,7 @@
 /* Hover only where a pointer can hover, so it can't stick after a tap; the --active state below stays unconditional. */
 @media (hover: hover) {
   .solenoid-toolbar__segment:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--btn-hover);
     --icon-bg: var(--btn-hover);
   }
@@ -76,7 +76,7 @@
 }
 @media (hover: hover) {
   .solenoid-toolbar__flow:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--btn-hover);
     border-color: var(--accent);
   }

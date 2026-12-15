@@ -38,7 +38,7 @@
   background: var(--surface);
 }
 .solenoid-composite-editor__crumb--current {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   cursor: default;
 }

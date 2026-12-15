@@ -36,7 +36,7 @@
 @media (hover: hover) {
   .solenoid-nav__btn:hover {
     background: var(--btn-hover);
-    color: var(--accent);
+    color: var(--accent-text);
   }
   /* A hovered ON button keeps its ring and fill, because plain :hover outranks the single-class --on. */
   .solenoid-nav__btn--on:hover {

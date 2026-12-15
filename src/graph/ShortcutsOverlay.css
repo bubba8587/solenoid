@@ -52,7 +52,7 @@
 }
 .solenoid-shortcuts__close:hover {
   background: var(--btn-hover);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-shortcuts__grid {

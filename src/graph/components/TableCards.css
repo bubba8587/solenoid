@@ -61,7 +61,7 @@
 .table-cards__dir:hover:not(:disabled) { border-color: var(--node-accent, var(--accent)); }
 .table-cards__dir:disabled { opacity: 0.4; cursor: default; }
 .table-cards__dir[aria-pressed="true"] {
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   border-color: var(--node-accent, var(--accent));
 }
 .table-cards__rules {

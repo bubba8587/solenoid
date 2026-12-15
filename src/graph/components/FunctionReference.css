@@ -131,7 +131,8 @@
 
 /* ─── Reference: the Add menu's navigator beside a card's page ─────────────── */
 /* The page wears its card's own color (--node-accent, as the card on the canvas does): one rule under the title,
-   the captions, the picked rows and the formula that answers the picked operation. */
+   the captions, the picked rows and the formula that answers the picked operation. Its text in that color is
+   `--node-accent-text`: the ink in light mode (DESIGN.md, accent text in light mode). */
 
 .fr-cards {
   flex: 1 1 auto;
@@ -198,7 +199,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-.fr-card__retrace:hover { color: var(--node-accent, var(--accent)); }
+.fr-card__retrace:hover { color: var(--node-accent-text); }
 
 .fr-card__desc {
   max-width: 760px;
@@ -229,7 +230,7 @@
 .fr-card__desc code, .fr-card__fx code { font-family: var(--font-mono); font-size: 12px; }
 .fr-xref {
   cursor: pointer;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--node-accent, var(--accent)) var(--mix-edge), transparent);
   text-underline-offset: 3px;
@@ -254,7 +255,7 @@
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
 }
 
 /* Inputs and outputs, a row per socket as the card draws it */
@@ -273,7 +274,7 @@
 }
 
 
-/* Formulas: each line copies on click; the one the picked operation answers to is in the card's color */
+/* Formulas: each line copies on click; the one the picked operation answers to is bold, in the card's accent text */
 .fr-card__fx {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -293,7 +294,7 @@
 }
 .fr-card__fx-code code { color: var(--text-bright); }
 
-.fr-card__fx--on .fr-card__fx-code code { color: var(--node-accent, var(--accent)); font-weight: 700; }
+.fr-card__fx--on .fr-card__fx-code code { color: var(--node-accent-text); font-weight: 700; }
 .fr-card__fx-copied { font-size: 11px; color: color-mix(in srgb, var(--sol-ok) 70%, var(--text)); font-weight: 600; }
 .fr-card__fx-note {
   grid-column: 1 / -1;
@@ -313,7 +314,7 @@
   padding: 2px 0;
   border: 0;
   background: none;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   font: inherit;
   font-size: 12px;
   text-align: left;
@@ -383,9 +384,9 @@
   font-size: 12px;
   cursor: pointer;
 }
-.fr-land__card:hover { color: var(--node-accent, var(--accent)); text-decoration: underline; }
+.fr-land__card:hover { color: var(--node-accent-text); text-decoration: underline; }
 .fr-land__more--probe { position: absolute; visibility: hidden; pointer-events: none; }
-.fr-land__more { color: var(--node-accent, var(--accent)); font-weight: 600; white-space: nowrap; }
+.fr-land__more { color: var(--node-accent-text); font-weight: 600; white-space: nowrap; }
 
 
 /* The reused pieces, sized for the page: the input card's edit button, the Settings switch, the card's own field. */
@@ -422,7 +423,7 @@
 .fr-fold__icon {
   display: inline-flex;
   align-items: center;
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
 }
 /* A socket glyph is drawn at 12px, so it scales up beside the title; a type icon is drawn at size. */
 .fr-fold__icon--socket > * { transform: scale(1.6); transform-origin: center; }
@@ -450,7 +451,7 @@
   font: inherit;
   cursor: pointer;
 }
-.fr-card__crumb-link:hover { color: var(--node-accent, var(--accent)); text-decoration: underline; }
+.fr-card__crumb-link:hover { color: var(--node-accent-text); text-decoration: underline; }
 
 /* The page names a card's operations and pack, so the navigator drops the Add menu's marks for them. */
 .fr-nav .solenoid-add-menu__ops-mark,
@@ -465,7 +466,7 @@
   text-align: left;
   cursor: pointer;
 }
-.fr-fold__row:hover .solenoid-settings__row-label { color: var(--node-accent, var(--accent)); }
+.fr-fold__row:hover .solenoid-settings__row-label { color: var(--node-accent-text); }
 
 /* ─── Second review pass ─── */
 
@@ -525,20 +526,20 @@
 
 /* A top-level folder's way in: the cards to start with, as links in the copy. */
 .fr-fold__start { margin: 14px 0 0; font-size: 13px; color: var(--text); }
-.fr-fold__start-link { color: var(--node-accent, var(--accent)); font-weight: 600; }
+.fr-fold__start-link { color: var(--node-accent-text); font-weight: 600; }
 
 /* Between the core folders and the packs: the Add menu's group divider, at the page's width. */
 .fr-land__divider { height: 1px; margin: 26px 0 22px; background: var(--border); }
 
 /* The landing's two group headings: the Reference is where cards are found, so they read as headings in the app's
-   accent, uppercase and tracked like a section caption, at a heading's size. */
+   accent text, uppercase and tracked like a section caption, at a heading's size. */
 .fr-land__caption {
   margin: 4px 0 12px;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* A landing box's title reads as a node card's header title: its color's ink, uppercase and tracked, and following
@@ -596,7 +597,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 /* EXCEL and its arrow fill the name column, the arrow centered in the gap before SOLENOID. */
 .fr-xl__from { display: flex; align-items: center; margin-right: -12px; }
@@ -612,7 +613,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
   padding: 14px 0 6px;
   background: var(--surface);
   box-shadow: 0 1px 0 var(--border);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .fr-xl__row {
   display: grid;
@@ -633,8 +634,7 @@ html.hdr-case-proper .fr-land__head > span { text-transform: capitalize; }
   border: 0;
   background: none;
   font: inherit;
-  /* Accent text on a neutral ground reads at full strength (DESIGN.md, the Accent-Mix Ladder). */
-  color: var(--node-accent, var(--accent));
+  color: var(--node-accent-text);
   cursor: pointer;
 }
 .fr-xl__card:hover { text-decoration: underline; }

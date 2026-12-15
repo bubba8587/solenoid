@@ -13,7 +13,6 @@
   -webkit-font-smoothing: antialiased;
 
   --accent: #f5b914;
-  --accent-text: var(--accent);
   --accent-soft: rgba(245, 185, 20, 0.14);
   --accent-mid: rgba(245, 185, 20, 0.4);
   --accent-ink: #1a1a1a;
@@ -25,8 +24,6 @@
 /* Redefining --app-bg on the landing subtree reaches both the wrapper and the sticky header, which both paint it. */
 :root[data-theme="light"] .sol-landing {
   --app-bg: #fdfdfe;
-  /* DESIGN.md §2 Accent-Mix Ladder (--mix-ink toward --text) keeps accent text legible on light surfaces. */
-  --accent-text: color-mix(in srgb, var(--accent) var(--mix-ink), var(--text));
 }
 
 .sol-landing__inner {

@@ -46,7 +46,7 @@ html.is-mobile .solenoid-cable-inspector {
   color: var(--text-muted, var(--text));
   --icon-bg: var(--overlay-bg); /* fills the target ring's hollow */
 }
-.solenoid-cable-inspector--chip:hover { color: var(--accent); border-color: var(--accent); }
+.solenoid-cable-inspector--chip:hover { color: var(--accent-text); border-color: var(--accent); }
 .solenoid-cable-inspector__chip-icon {
   width: 18px;
   height: 18px;
@@ -81,7 +81,7 @@ html.is-mobile .solenoid-cable-inspector {
   padding: 0;
   cursor: pointer;
 }
-.solenoid-cable-inspector__close:hover { opacity: 1; color: var(--accent); }
+.solenoid-cable-inspector__close:hover { opacity: 1; color: var(--accent-text); }
 
 .solenoid-cable-inspector__end {
   display: flex;
@@ -116,7 +116,7 @@ html.is-mobile .solenoid-cable-inspector {
   text-align: left;
   cursor: pointer;
 }
-.solenoid-cable-inspector__node:hover { color: var(--accent); text-decoration: underline; }
+.solenoid-cable-inspector__node:hover { color: var(--accent-text); text-decoration: underline; }
 .solenoid-cable-inspector__port {
   flex: none;
   color: var(--text-muted, var(--text));

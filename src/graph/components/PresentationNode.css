@@ -202,7 +202,7 @@
   gap: 4px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--pres-color, var(--text-bright));
+  color: var(--node-accent-text);
   border-color: color-mix(in srgb, var(--pres-color, var(--border-strong)) var(--mix-edge), var(--border));
 }
 

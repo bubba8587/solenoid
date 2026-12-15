@@ -75,5 +75,5 @@
 .solenoid-apptools__btn:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }

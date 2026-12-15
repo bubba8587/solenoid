@@ -36,7 +36,7 @@
 @media (hover: hover) {
   .solenoid-selbar__btn:hover:not(:disabled) {
     background: var(--btn-hover);
-    color: var(--accent);
+    color: var(--accent-text);
   }
 }
 

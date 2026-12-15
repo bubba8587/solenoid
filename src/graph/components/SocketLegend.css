@@ -68,7 +68,7 @@ html.minimap-hidden .solenoid-legend {
 .solenoid-legend--collapsed .solenoid-legend__toggle:hover {
   background: var(--btn-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .solenoid-legend__heading {
@@ -180,7 +180,7 @@ html.is-mobile .solenoid-legend { display: none; }
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.05em;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .solenoid-dimflow__name { font-size: 12px; color: var(--text); }
 .solenoid-dimflow__sub { font-size: 10px; color: var(--text-dim); }
