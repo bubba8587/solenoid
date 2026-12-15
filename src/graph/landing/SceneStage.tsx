@@ -102,7 +102,7 @@ export function SceneStage(props: SceneStageProps) {
           nearObs.disconnect();
         }
       },
-      { rootMargin: "320px 0px" },
+      { rootMargin: "640px 0px" },
     );
     const visObs = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),

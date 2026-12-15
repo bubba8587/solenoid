@@ -76,9 +76,11 @@ function SurfaceShowcase() {
           {SURFACES.map((s, i) => (
             <button
               key={s.id}
+              id={`surface-tab-${s.id}`}
               type="button"
               role="tab"
               aria-selected={i === active}
+              aria-controls={`surface-panel-${s.id}`}
               className={`sol-surfaces__tab${i === active ? " is-active" : ""}`}
               onClick={() => setActive(i)}
             >
@@ -88,7 +90,12 @@ function SurfaceShowcase() {
         </div>
       </div>
 
-      <div className="sol-surfaces__panel" role="tabpanel">
+      <div
+        id={`surface-panel-${surface.id}`}
+        className="sol-surfaces__panel"
+        role="tabpanel"
+        aria-labelledby={`surface-tab-${surface.id}`}
+      >
         <div className="sol-surfaces__meta">
           <div className="sol-surfaces__copy">
             <h3>{surface.title}</h3>

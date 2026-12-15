@@ -461,44 +461,46 @@ export function LiveGraph({
           </FlowRevealContext.Provider>
         </FlowSurfaceContext.Provider>
       </ReactFlowProvider>
-      {scenes && (
-        <div className="sol-landing__stage-scenes" role="tablist" focusgroup="tablist inline" aria-label="Example graphs">
-          {scenes.map((sc, i) => (
+      <div className="sol-landing__stage-bar">
+        {scenes && (
+          <div className="sol-landing__stage-scenes" role="tablist" focusgroup="tablist inline" aria-label="Example graphs">
+            {scenes.map((sc, i) => (
+              <button
+                key={sc.label}
+                type="button"
+                role="tab"
+                aria-selected={i === sceneIdx}
+                className={`sol-landing__stage-scene${i === sceneIdx ? " is-active" : ""}`}
+                onClick={() => selectScene(i)}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="sol-landing__stage-actions">
+          {boardId && (
             <button
-              key={sc.label}
               type="button"
-              role="tab"
-              aria-selected={i === sceneIdx}
-              className={`sol-landing__stage-scene${i === sceneIdx ? " is-active" : ""}`}
-              onClick={() => selectScene(i)}
+              className="sol-landing__stage-action sol-landing__stage-action--primary"
+              onClick={() => dashboardStore.open(boardId)}
             >
-              {sc.label}
+              Preview Dashboard
             </button>
-          ))}
+          )}
+          {reportId && (
+            <button
+              type="button"
+              className="sol-landing__stage-action"
+              onClick={() => reportStore.open(reportId)}
+            >
+              Preview Report
+            </button>
+          )}
+          <button type="button" className="sol-landing__stage-reset" onClick={() => runBuild(activeBuild)} title="Reset the graph">
+            Reset
+          </button>
         </div>
-      )}
-      <div className="sol-landing__stage-actions">
-        {boardId && (
-          <button
-            type="button"
-            className="sol-landing__stage-action sol-landing__stage-action--primary"
-            onClick={() => dashboardStore.open(boardId)}
-          >
-            Preview Dashboard
-          </button>
-        )}
-        {reportId && (
-          <button
-            type="button"
-            className="sol-landing__stage-action"
-            onClick={() => reportStore.open(reportId)}
-          >
-            Preview Report
-          </button>
-        )}
-        <button type="button" className="sol-landing__stage-reset" onClick={() => runBuild(activeBuild)} title="Reset the graph">
-          Reset
-        </button>
       </div>
     </div>
   );
