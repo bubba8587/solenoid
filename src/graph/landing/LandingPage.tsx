@@ -152,7 +152,7 @@ export default function LandingPage() {
             <div className="sol-landing__hero-card">
               <ul className="sol-landing__hero-points">
                 <li><strong>Works alongside Excel.</strong> Open <code>.xlsx</code>, CSV, and Parquet tables, and write formulas the way you would in Excel.</li>
-                <li><strong>Built for Obsidian.</strong> Pull in vault data and note properties, transform and analyze, write back updated properties and new notes.</li>
+                <li><strong>Built for Obsidian.</strong> Pull in vault data &amp; note properties, transform &amp; analyze, write back updated properties &amp; new notes.</li>
               </ul>
             </div>
           </section>
