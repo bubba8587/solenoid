@@ -182,8 +182,6 @@ async function buildDashboardAndReportGraph(s: SurfaceStack) {
     [brief, 1340, 10],
     [board, 1340, 315],
   ]);
-  collapseStore.set(sales.id, true);
-  collapseStore.set(byProd.id, true);
 
   const wire = connect(s);
   await wire(sales, "frame", controls, "data");
