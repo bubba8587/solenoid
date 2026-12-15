@@ -660,9 +660,10 @@
   padding: 12px;
 }
 
+/* One box for all three tabs so switching doesn't jump; the shots differ in shape, so each fits whole inside it. */
 .sol-surfaces__frame .sol-shot {
   aspect-ratio: 1320 / 860;
-  object-fit: cover;
+  object-fit: contain;
   object-position: top center;
 }
 
