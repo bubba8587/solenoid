@@ -21,11 +21,15 @@ describe("theme tokens", () => {
       for (const m of s.matchAll(/["'`](--[\w-]+)/g)) defined.add(m[1]);
     }
     for (const d of [...defined]) if (d.startsWith("--sock-")) defined.add(`${d}-ring`);
+    // A family written from code in a template (`--wash-${slot}`) defines every name that starts with its prefix.
+    const families = new Set<string>();
+    for (const { s } of files) for (const m of s.matchAll(/`(--[\w-]+-)\$\{/g)) families.add(m[1]);
+    const isDefined = (t: string) => defined.has(t) || [...families].some((p) => t.startsWith(p) && t.length > p.length);
     const undefinedUses: string[] = [];
     for (const { f, s } of files) {
       for (const m of s.matchAll(/var\(\s*(--[\w-]+)(\$\{)?/g)) {
         if (m[2] || m[1].endsWith("-")) continue; // a name built in a template literal, or a family written as --sock-*
-        if (!defined.has(m[1])) undefinedUses.push(`${f}: ${m[1]}`);
+        if (!isDefined(m[1])) undefinedUses.push(`${f}: ${m[1]}`);
       }
     }
     // A fallback-only token hides a typo: --accent-contrast drew white on a gold accent where --accent-ink is dark.

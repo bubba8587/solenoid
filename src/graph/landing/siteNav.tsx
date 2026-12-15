@@ -6,6 +6,7 @@ import wordmark from "../../logo/solenoidwordmark.svg";
 import pkg from "../../../package.json";
 import { Reveal } from "./LandingScenes";
 import { SITE_PAGES } from "./siteMeta";
+import { ThemedImg } from "./ThemedImg";
 
 export const GITHUB_URL = "https://github.com/bubba8587/solenoid";
 
@@ -45,7 +46,7 @@ const SITE_NAV: { href: string; label: string }[] = [
 export function SiteThumb({ kind, id }: { kind: "examples" | "packs"; id: string }) {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   return (
-    <img className="sol-thumb" src={`/thumbs/${kind}/${id}-${mode}.webp`} width={640} height={360} alt="" loading="lazy" decoding="async" />
+    <ThemedImg className="sol-thumb" src={`/thumbs/${kind}/${id}-${mode}.webp`} width={640} height={360} alt="" loading="lazy" decoding="async" />
   );
 }
 
@@ -67,7 +68,7 @@ export function SiteShot({
 }) {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   return (
-    <img
+    <ThemedImg
       className={`sol-shot${className ? ` ${className}` : ""}`}
       src={`/site/${id}-${mode}.webp`}
       width={width}

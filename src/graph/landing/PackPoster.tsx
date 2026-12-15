@@ -3,6 +3,7 @@ import { useSyncExternalStore, type CSSProperties } from "react";
 import { resolveColor, type PaletteSlot } from "../palette";
 import { appThemeStore } from "../appTheme";
 import "./PackPoster.css";
+import { ThemedImg } from "./ThemedImg";
 
 /** Each pack's card: one thing it does that a reader recognizes, on a light wash of a color. A canvas shot of a few
  *  cards that small says nothing; a name like Periodic Table says what the pack is for. Each caption is in its
@@ -35,7 +36,7 @@ export function PackPoster({ id, name, className = "" }: { id: string; name: str
   return (
     <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray"), "--wash": `var(--wash-${poster?.slot ?? "gray"})` } as CSSProperties}>
       <span>{poster?.caption ?? name}</span>
-      {POSTER_CARDS.has(id) && <img src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
+      {POSTER_CARDS.has(id) && <ThemedImg src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
     </div>
   );
 }
