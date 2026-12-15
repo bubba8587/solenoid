@@ -13,6 +13,7 @@
   -webkit-font-smoothing: antialiased;
 
   --accent: #f5b914;
+  --accent-text: var(--accent);
   --accent-soft: rgba(245, 185, 20, 0.14);
   --accent-mid: rgba(245, 185, 20, 0.4);
   --accent-ink: #1a1a1a;
@@ -24,6 +25,8 @@
 /* Redefining --app-bg on the landing subtree reaches both the wrapper and the sticky header, which both paint it. */
 :root[data-theme="light"] .sol-landing {
   --app-bg: #fdfdfe;
+  /* DESIGN.md §2 Accent-Mix Ladder (--mix-ink toward --text) keeps accent text legible on light surfaces. */
+  --accent-text: color-mix(in srgb, var(--accent) var(--mix-ink), var(--text));
 }
 
 .sol-landing__inner {
@@ -60,21 +63,26 @@
 
 .sol-scene-thread path {
   fill: none;
-  stroke: color-mix(in srgb, var(--text-muted) 30%, transparent);
+  stroke: color-mix(in srgb, var(--text-muted) var(--mix-hairline), transparent);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
+.sol-landing main {
+  position: relative;
+  z-index: 1;
+}
+
 .sol-landing main p a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
-  text-decoration-color: var(--accent-mid);
+  text-decoration-color: color-mix(in srgb, var(--accent-text) var(--mix-edge), transparent);
   text-underline-offset: 2px;
   transition: text-decoration-color 80ms ease;
 }
 
 .sol-landing main p a:hover {
-  text-decoration-color: var(--accent);
+  text-decoration-color: var(--accent-text);
 }
 
 .sol-landing__brand:focus-visible,
@@ -167,7 +175,7 @@
 }
 
 .sol-landing__nav a.is-current {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sol-landing__header-actions {
@@ -398,7 +406,7 @@
 }
 
 .sol-scene-stage--sockets {
-  height: 430px;
+  height: 340px;
 }
 
 .sol-scene-stage--obs-note {
@@ -411,14 +419,26 @@
   height: 340px;
 }
 
-.sol-landing__stage-actions {
+.sol-landing__stage-bar {
   position: absolute;
   top: 10px;
+  left: 10px;
   right: 10px;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.sol-landing__stage-actions {
+  display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
+  pointer-events: auto;
 }
 
 .sol-landing__stage-action,
@@ -432,7 +452,6 @@
   font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
-  box-shadow: var(--shadow-card);
   transition: background 80ms ease, border-color 80ms ease, color 80ms ease;
 }
 
@@ -441,8 +460,8 @@
 }
 
 .sol-landing__stage-action--primary {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface-sunken));
-  border-color: var(--accent-mid);
+  background: color-mix(in srgb, var(--accent) var(--mix-hairline), var(--surface-sunken));
+  border-color: color-mix(in srgb, var(--accent) var(--mix-edge), var(--border));
   color: var(--text-bright);
 }
 
@@ -454,15 +473,11 @@
 }
 
 .sol-landing__stage-action--primary:hover {
-  background: color-mix(in srgb, var(--accent) 24%, var(--surface-sunken));
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--mix-edge), var(--surface-sunken));
+  border-color: color-mix(in srgb, var(--accent) var(--mix-emphasis), var(--border));
 }
 
 .sol-landing__stage-scenes {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -470,7 +485,7 @@
   border-radius: 999px;
   background: var(--surface-sunken);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-card);
+  pointer-events: auto;
 }
 
 .sol-landing__stage-scene {
@@ -530,7 +545,7 @@
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* ── Sections ── */
@@ -658,7 +673,7 @@
 .sol-landing__link-pill:hover {
   background: var(--btn-hover);
   border-color: var(--accent-mid);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sol-surfaces__frame {
@@ -668,9 +683,9 @@
 
 /* One box for all three tabs so switching doesn't jump; the shots differ in shape, so each fits whole inside it. */
 .sol-surfaces__frame .sol-shot {
-  aspect-ratio: 1320 / 860;
+  aspect-ratio: 16 / 10;
   object-fit: contain;
-  object-position: top center;
+  object-position: center;
 }
 
 .sol-shot {
@@ -739,7 +754,7 @@
 }
 
 .sol-card__media .sol-shot {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 19 / 10;
   object-fit: contain;
   border-radius: 6px;
 }
@@ -787,7 +802,7 @@
 .sol-card__links a {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 }
 
@@ -923,8 +938,8 @@
 }
 
 .sol-landing__strip-links a:hover {
-  color: var(--accent);
-  text-decoration-color: var(--accent);
+  color: var(--accent-text);
+  text-decoration-color: var(--accent-text);
 }
 
 /* ── Footer ── */
@@ -1032,7 +1047,8 @@
     border-top: 1px solid var(--border-subtle);
   }
 
-  .sol-landing__cta--download {
+  .sol-landing__hero .sol-landing__cta--download,
+  .sol-landing__strip .sol-landing__cta--download {
     display: none;
   }
 

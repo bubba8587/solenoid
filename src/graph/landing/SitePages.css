@@ -115,7 +115,7 @@
   flex: 0 0 auto;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   opacity: 0;
   transition: opacity 90ms ease;
 }
@@ -200,7 +200,7 @@
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   white-space: nowrap;
