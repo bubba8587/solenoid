@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (1932b3469dc8) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (b78157172e74) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -1050,8 +1050,10 @@ export const reportPaletteStore = {
 
 export const paletteEditorPanel = createToggleStore();
 
-/** Read the persisted app palette choice and apply it. Call once at startup. */
-export function initPalette() {
+/** Read the persisted app palette choice and apply it. Call once at startup. The site's pages pass `site`: they wear
+ *  the Default palette whatever the app is set to, and read none of the app's saved palette. */
+export function initPalette(opts                     ) {
+  if (opts?.site) { recompute(); notifyPalette(); return; }
   try {
     const raw = readSaved(LS_CUSTOM_KEY);
     if (raw) {
