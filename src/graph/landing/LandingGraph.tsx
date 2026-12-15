@@ -149,12 +149,26 @@ async function buildDashboardAndReportGraph(s: SurfaceStack) {
   const board = new DashboardNode({
     label: "Sales board",
     boxColors: { "Total revenue": "green" },
+    // The filters and the headline over the orders on the left; the chart over its table on the right.
     board: {
       dir: "col",
       items: [
-        { box: "Filters" },
-        { dir: "row", snap: true, items: [{ box: "Total revenue", w: 1 }, { box: "Revenue by product", w: 2 }] },
-        { dir: "row", snap: true, items: [{ box: "Filtered orders", w: 2 }, { box: "By product", w: 1 }] },
+        {
+          dir: "row",
+          snap: true,
+          items: [
+            {
+              dir: "col",
+              snap: true,
+              w: 2,
+              items: [
+                { dir: "row", snap: true, items: [{ box: "Filters", w: 1.8 }, { box: "Total revenue", w: 1 }] },
+                { box: "Filtered orders" },
+              ],
+            },
+            { dir: "col", snap: true, w: 1, items: [{ box: "Revenue by product" }, { box: "By product" }] },
+          ],
+        },
       ],
     },
   });
