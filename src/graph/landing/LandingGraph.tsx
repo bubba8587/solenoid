@@ -208,8 +208,8 @@ async function buildSolarPaybackGraph(s: SurfaceStack) {
   const installed = new ValueInputNode({ label: "Installed", op: "date", value: "15-Apr-2026" });
   const net = new ExpressionNode({ label: "Net by year", expr: "12 * savings * ((1 + rise) ^ SEQUENCE(25) - 1) / rise - cost" });
   const payback = new ExpressionNode({ label: "Payback years", expr: 'COUNTIF(net, "<0") + 1' });
-  const chart = new ChartNode({ label: "25 years", op: "column" });
-  chart.stringLiterals.options = "title=Net savings; color=#f5b914";
+  const chart = new ChartNode({ label: "25 years", op: "area" });
+  chart.stringLiterals.options = "title=Net savings; color=#22c55e; grid=true; curve=monotone";
   const even = new ExpressionNode({ label: "Breaks even on", expr: "EDATE(installed, years * 12)" });
 
   await place(s, [
@@ -218,9 +218,9 @@ async function buildSolarPaybackGraph(s: SurfaceStack) {
     [rise, 0, 210],
     [installed, 0, 315],
     [net, 260, 0],
-    [payback, 260, 290],
+    [payback, 260, 340],
     [chart, 560, 0],
-    [even, 560, 355],
+    [even, 560, 380],
   ]);
   collapseStore.set(savings.id, true);
   collapseStore.set(cost.id, true);
