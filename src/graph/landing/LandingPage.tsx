@@ -8,6 +8,7 @@ import { TablePopup } from "../components/TablePopup";
 import { CubePopup } from "../components/CubePopup";
 import { siteChrome } from "../siteChrome";
 import { SurfaceLive, type SurfaceKind } from "./SurfaceLive";
+import { PackPoster } from "./PackPoster";
 import { HOME_HREF, SiteHeader, SiteFooter, DownloadLink, SiteShot } from "./siteNav";
 import { Reveal, useRevealAnim, CableBoardScene, FnWall } from "./LandingScenes";
 import { SITE_PAGES } from "./siteMeta";
@@ -328,12 +329,7 @@ export default function LandingPage() {
 
               <Reveal className="sol-card" delay={70}>
                 <div className="sol-card__media">
-                  <SiteShot
-                    id="packs"
-                    alt="Domain pack cards in Solenoid including moon phase, resistor color code, periodic table elements, and molar mass"
-                    width={1120}
-                    height={680}
-                  />
+                  <PackPoster id="chemistry" name="Chemistry Basics" className="sol-packs__poster--tile" />
                 </div>
                 <div className="sol-card__body">
                   <h3>Modular domain packs</h3>

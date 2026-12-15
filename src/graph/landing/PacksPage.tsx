@@ -1,43 +1,14 @@
 // [[B3]] sameNodeEverywhere, [[B15]] leanCore, [[components#The design system]] (DESIGN.md § Voice)
-import { useEffect, type CSSProperties } from "react";
+import { useEffect } from "react";
 import { SiteHeader, SiteFooter } from "./siteNav";
 import { Reveal, useRevealAnim } from "./LandingScenes";
 import "./LandingPage.css";
 import "./SitePages.css";
 import { BUILTIN_PACKS, PACK_GROUP_ORDER } from "../packs";
 import { SITE_PAGES } from "./siteMeta";
-import { contrastInk, resolveColor, type PaletteSlot } from "../palette";
+import { PackPoster } from "./PackPoster";
 
 const PACK_GROUPS = PACK_GROUP_ORDER.map((head) => ({ head, packs: BUILTIN_PACKS.filter((p) => p.group === head) }));
-
-/** Each pack's card: one thing it does that a reader recognizes, on a block of color. A canvas shot of a few cards
- *  that small says nothing; a name like Periodic Table says what the pack is for. Each caption is in its description. */
-const POSTERS: Record<string, { caption: string; slot: PaletteSlot }> = {
-  geometry: { caption: "Triangle Solver", slot: "blue" },
-  timesavers: { caption: "QR Codes", slot: "gold" },
-  sets: { caption: "Count Distinct", slot: "violet" },
-  health: { caption: "Heart-Rate Zones", slot: "vermilion" },
-  scientific: { caption: "Polynomial Roots", slot: "purple" },
-  signals: { caption: "FFT Spectrum", slot: "teal" },
-  datascience: { caption: "K-Means Clustering", slot: "sky" },
-  probability: { caption: "A/B Tests", slot: "pink" },
-  electricity: { caption: "Resistor Color Codes", slot: "amber" },
-  electromagnetism: { caption: "Lorentz Force", slot: "blue" },
-  fluids: { caption: "Pipe Friction", slot: "sky" },
-  thermo: { caption: "Heat Index", slot: "vermilion" },
-  earthsky: { caption: "Sunrise & Moon Phase", slot: "purple" },
-  chemistry: { caption: "Periodic Table", slot: "green" },
-};
-
-function PackPoster({ id, name }: { id: string; name: string }) {
-  const poster = POSTERS[id];
-  const fill = resolveColor(poster?.slot ?? "gray");
-  return (
-    <div className="sol-packs__poster" style={{ "--poster": fill, color: contrastInk(fill) } as CSSProperties}>
-      <span>{poster?.caption ?? name}</span>
-    </div>
-  );
-}
 
 export default function PacksPage() {
   const anim = useRevealAnim();

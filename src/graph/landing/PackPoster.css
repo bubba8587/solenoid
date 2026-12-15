@@ -1,0 +1,38 @@
+/* A pack's poster: one thing it does, large, on a light wash of its color, inked in the same hue. */
+.sol-packs__poster {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 14px;
+  padding: 18px 20px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--poster) 22%, var(--border-subtle));
+  background: color-mix(in srgb, var(--poster) 14%, var(--surface));
+  color: color-mix(in srgb, var(--poster) var(--mix-ink, 55%), var(--text));
+}
+.sol-packs__poster span {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap-style: balance;
+}
+/* A poster with a card: the caption top left, the card coming in from the bottom right, cut off by the edge. */
+.sol-packs__poster--card { align-items: flex-start; }
+.sol-packs__poster--card span { max-width: 48%; }
+.sol-packs__poster img {
+  position: absolute;
+  right: -4%;
+  top: 22%;
+  width: 58%;
+  height: auto;
+  transform: rotate(-3deg);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.18));
+}
+
+/* The About page's packs tile: the same poster in the tile's picture box, without the card's spacing. */
+.sol-packs__poster.sol-packs__poster--tile { margin-bottom: 0; }

@@ -167,25 +167,7 @@
   margin-bottom: 14px;
 }
 
-/* A pack's poster: one thing it does, large, on a block of its color. */
-.sol-packs__poster {
-  aspect-ratio: 16 / 9;
-  display: flex;
-  align-items: flex-end;
-  margin-bottom: 14px;
-  padding: 18px 20px;
-  border-radius: 6px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--poster) 70%, white) 0%, transparent 60%),
-    var(--poster);
-}
-.sol-packs__poster span {
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-  text-wrap-style: balance;
-}
+
 
 .sol-packs__card {
   padding: 10px 10px 18px;
