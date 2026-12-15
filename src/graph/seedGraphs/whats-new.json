@@ -1,7 +1,7 @@
 {
   "v": 2,
   "order": 5,
-  "label": "What's new in 1.4",
+  "label": "A tour of everyday features",
   "group": "Start here",
   "standoffs": [],
   "frameFormats": [
@@ -22,8 +22,8 @@
       "x": 0,
       "y": 1236,
       "init": {
-        "label": "What's new in 1.4",
-        "body": "# What's new in 1.4\n\nOne group per headline. Hover any **output socket** for a live peek of its value: the frames, cubes and charts below all show one. Press **D** to draw a cable of your own.\n\nThe vault and task readers use the bundled sample until you set a vault folder or a TaskNotes URL in Settings."
+        "label": "A tour of everyday features",
+        "body": "# A tour of everyday features\n\nOne group per feature. Hover any **output socket** for a live peek of its value: the frames, cubes and charts below all show one. Press **D** to draw a cable of your own.\n\nThe vault and task readers use the bundled sample until you set a vault folder or a TaskNotes URL in Settings."
       }
     },
     {
