@@ -14,6 +14,8 @@ import { ChartFigure } from "./chartView";
 import { calendarHeight, periodHeight } from "./heatmapLayout";
 import { legendLines } from "../geo/usMapLegend";
 import { ChartChip } from "./ChartChip";
+import { ChartExpandButton } from "./ChartExpandButton";
+import { nodeDisplayName } from "../catalogUtils";
 import { OpToggle, SegToggle } from "./SegToggle";
 import { collapseStore } from "../collapseStore";
 import { processEdited } from "../process";
@@ -46,7 +48,13 @@ function makeFigureComponent<N extends FigureNode>(
         <InlineInputs node={data} emit={emit} />
         <div className="solenoid-node__section-divider" />
         {!collapsed && has && cv
-          ? <ChartFigure value={cv} width={figW} height={typeof figHeight === "number" ? figHeight : figHeight(cv, figW)} />
+          ? (
+            // Expands to the chart popup, as every chart card does.
+            <div style={{ position: "relative" }}>
+              <ChartFigure value={cv} width={figW} height={typeof figHeight === "number" ? figHeight : figHeight(cv, figW)} />
+              <ChartExpandButton title={cv.title || nodeDisplayName(data)} value={cv} op="line" axes series={[]} />
+            </div>
+          )
           : !(collapsed && cv) && <div className="solenoid-node__display-value solenoid-node__display-value--empty" title={err?.message}>{err ? err.code : "—"}</div>}
         {cv && (
           <div className="solenoid-node__collapsed-only solenoid-node__display-value solenoid-node__display-value--chip">

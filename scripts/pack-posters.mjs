@@ -19,6 +19,10 @@ export const POSTER_GRAPHS = {
   earthsky: ["--click", '[title="Expand"]'],
   // Spectrum (FFT) of three tones under noise: the peaks at 50, 120 and 210 Hz.
   signals: ["--click", '[title="Expand"]'],
+  // K-Means over five blobs: the points colored by the cluster found, the centers over them (Merge Plots, the last card).
+  datascience: ["--click", '.react-flow__node:last-child [title="Expand"]'],
+  // The NWS heat index over temperature and humidity: Heat Index's formula per cell, PIVOTBY to a grid, a Heatmap.
+  thermo: ["--click", '.react-flow__node:last-child [title="Expand"]'],
 };
 
 const only = process.argv.slice(2);

@@ -22,6 +22,7 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
 
 ## Needs the author's call
 
+- [ ] **PIVOTBY sorts text labels as text**, so `100°F` comes before `80°F` and `Item 10` before `Item 2`, as Excel's PIVOTBY does; numbers sort as numbers. A natural sort (digit runs compared as numbers) is what a reader expects and diverges from Excel, reordering saved pivots ([[excel-divergences]] would record it). Found building the Heat Index poster (2026-12-16), whose graph pads its two-digit labels with a space to sort (`scripts/site-shots/posters/thermo.txt`).
 Each was tried or reasoned through and either moves an answer a saved graph already gives or is a product call, so it
 waits for the author's word however much it reads like a plain bug (CLAUDE.md § Reflexes).
 
