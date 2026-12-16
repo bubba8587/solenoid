@@ -22,6 +22,13 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
 
 ## Needs the author's call
 
+- [ ] **A Computed Column on Auto reads text as numbers when it looks numeric** (found 2026-12-16, store/stand IDs):
+  `@Store` alone, a text column of `007`, `0420`, comes out a Number column, by the rule in
+  `tree/specs/computation/computed-columns.md` (Auto infers from the cells' text, `infer_cells` in `nodes/list.rs`, as a
+  typed-in table does). IDs, ZIP codes and part numbers lose their leading zeros unless the card's type is pinned to
+  Text. The author's rule for sorting (2026-12-16) says what the app knows is text stays text: Auto would take a
+  cell's kind first (text from a text column stays text) and read its look only where it has no kind. That moves the
+  type of saved columns built from numeric-looking text, such as `TEXT(@Opening, "YYYY")`, which are Number today.
 - [ ] **A PIVOTBY column named from a number with a unit drops the unit**: Temperature in °F as the column field sorts as numbers (80, 90, 100, as a number column should, unit or not; text labels sort as text) but names its columns `80`, `90`, `100`, not `80 °F`. Naming them with the unit changes saved pivots' column names, so a formula reading `[80]` would break. Found building the Heat Index poster (2026-12-16, `scripts/site-shots/posters/thermo.txt`).
 Each was tried or reasoned through and either moves an answer a saved graph already gives or is a product call, so it
 waits for the author's word however much it reads like a plain bug (CLAUDE.md § Reflexes).
@@ -206,6 +213,11 @@ Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item la
 
 ## Tables, pivots and the Frame popup
 
+- [ ] **A Computed Column inferred as Number keeps its text cells** (found 2026-12-16): on Auto, a column of `"007"`,
+  `"0420"` is typed Number while its cells stay the strings (`computed_column_type` types the column; `settled_cells`
+  leaves the values as they are). The table formats them as numbers, `7` and `420`, and the footer's Sum is 0, since
+  it skips text: a mislabel, not a conversion. A Number column should hold numbers (converted, or `#VALUE!` where a
+  cell can't be), or stay Text.
 ### Pivot (`tree/specs/computation/frame-verbs.md` § pivot)
 - [ ] **Conditional formatting, what is left** (author 2026-11-11: one layer every Frame and List view hooks into): the color scale and data bars landed 2026-12-01 as a number column's Mark (Tint, Bar), saved with the column's format and drawn by one component (`NumberMarkCell`) in the card grid, a Dashboard table, the popup's grid and the Pivot view, totals out of the range ([[format-model#The control truth table]]). Left: the Cards view and a List's popup, rules driven by a graph value (a logical column tinting its rows), and icon sets.
 - [ ] **Date filters on a pivot field, what is left**: Before, After and Between on a date field, and relative ones (This Month, Year to Date), which recalculate as days pass and so stay opt-in by [[C44]] dateSerials: the author's call. The year › month › day checklist landed 2026-11-11 (`PivotFilterList.tsx`).
