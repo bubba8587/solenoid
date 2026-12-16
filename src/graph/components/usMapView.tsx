@@ -68,7 +68,7 @@ function shapePath(shape: MarkerShape, r: number): string {
 }
 
 /** What the map is narrowed to: a state, or a color category (the pins' and the layers' groups alike). */
-type Filter = { kind: "state"; id: string; name: string } | { kind: "cat"; index: number; name: string };
+type Filter = { kind: "state"; id: string; name: string } | { kind: "cat"; name: string };
 type Hover = { x: number; y: number; body: ReactNode };
 /** What a press began on, read before the press captures the pointer. */
 type Pressed = { state?: string; pin?: number; cluster?: number[] };
@@ -131,8 +131,9 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const keep = useMemo(() => {
     if (!filter) return () => true;
     if (filter.kind === "state") return (lon: number, lat: number) => inState(filter.id, lon, lat);
-    return (_lon: number, _lat: number, cat?: number | null) => cat === filter.index;
-  }, [filter]);
+    // By name, so upstream categories reordered or dropped never leave the chip naming one and the map showing another.
+    return (_lon: number, _lat: number, cat?: number | null) => cat != null && (cats?.[cat] ?? "") === filter.name;
+  }, [filter, cats]);
   // A pin's category for narrowing: its color category, else its region's group (the legend lists those then).
   const pinCat = (i: number): number | null => (payload.cCats ? (payload.c?.[i] ?? null) : (payload.region?.[i] ?? null));
   const shownPins = useMemo(
@@ -243,7 +244,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     setView(pts.length ? fitBox(pts, home, mapH / width) : home);
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const narrow = (next: Filter | null) => {
-    setFilter((f) => (next && f && f.kind === next.kind && (f.kind === "state" ? f.id === (next as typeof f).id : f.index === (next as typeof f).index) ? null : next));
+    setFilter((f) => (next && f && f.kind === next.kind && (f.kind === "state" ? f.id === (next as typeof f).id : f.name === (next as typeof f).name) ? null : next));
     fitTo.current = true;
   };
 
@@ -270,10 +271,12 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     return k == null ? baseShape : SHAPES[k % SHAPES.length];
   };
 
-  // The hover card, beside the pointer inside the figure.
+  // The hover card, beside the pointer inside the figure: in the figure's own pixels, so a zoomed canvas places it right.
   const at = (e: { clientX: number; clientY: number }) => {
-    const r = wrapRef.current?.getBoundingClientRect();
-    return r ? { x: e.clientX - r.left, y: e.clientY - r.top } : { x: 0, y: 0 };
+    const el = wrapRef.current;
+    const r = el?.getBoundingClientRect();
+    if (!el || !r || r.width <= 0 || r.height <= 0) return { x: 0, y: 0 };
+    return { x: ((e.clientX - r.left) * el.offsetWidth) / r.width, y: ((e.clientY - r.top) * el.offsetHeight) / r.height };
   };
   const show = (e: { clientX: number; clientY: number }, body: ReactNode) => { if (!drag.current) setHover({ ...at(e), body }); };
   const Row = ({ name, value, swatch }: { name: string; value: string; swatch?: string }) => (
@@ -295,6 +298,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     </>
   );
 
+  const pinByI = useMemo(() => new Map(pins.map((p) => [p.i, p])), [pins]);
   const clusters = useMemo(
     () => (options.cluster ? clusterPins(shownPins, CLUSTER_PX * unit) : null),
     [options.cluster, shownPins, unit],
@@ -306,7 +310,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
       d={shapePath(shapeOf(p.i), radius(p.i))}
       transform={`translate(${p.x},${p.y}) scale(${unit})`}
       fill={fill(p.i)}
-      style={{ cursor: payload.cCats ? "pointer" : "default" }}
+      style={{ cursor: pinCat(p.i) != null ? "pointer" : "default" }}
       onPointerEnter={(e) => show(e, pinCard(p.i))}
       onPointerMove={(e) => show(e, pinCard(p.i))}
       onPointerLeave={() => setHover(null)}
@@ -354,8 +358,8 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           const d = drag.current;
           drag.current = null;
           if (!d || d.moved) return;
-          if (d.on.cluster) { setView(fitBox(d.on.cluster.map((i) => pins.find((p) => p.i === i)).filter((p): p is PlacedPin => !!p).map((p) => [p.x, p.y]), home, mapH / width)); return; }
-          if (d.on.pin != null) { const c = pinCat(d.on.pin); if (c != null) narrow({ kind: "cat", index: c, name: cats?.[c] ?? "" }); return; }
+          if (d.on.cluster) { setView(fitBox(d.on.cluster.map((i) => pinByI.get(i)).filter((p): p is PlacedPin => !!p).map((p) => [p.x, p.y]), home, mapH / width)); return; }
+          if (d.on.pin != null) { const c = pinCat(d.on.pin); if (c != null) narrow({ kind: "cat", name: cats?.[c] ?? "" }); return; }
           if (d.on.state) { const s = paths.find((p) => p.id === d.on.state); if (s) narrow({ kind: "state", id: s.id, name: s.name }); }
         }}
         onPointerCancel={() => { drag.current = null; }}
@@ -401,7 +405,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
         <g stroke={land} strokeWidth={0.6 * unit} fillOpacity={options.alpha ?? 0.9}>
           {clusters
             ? clusters.map((c) => c.members.length === 1
-              ? drawPin(shownPins.find((p) => p.i === c.members[0])!)
+              ? drawPin(pinByI.get(c.members[0])!)
               : (
                 <g key={`c${c.members[0]}`} transform={`translate(${c.x},${c.y}) scale(${unit})`} style={{ cursor: "zoom-in" }}
                   onPointerEnter={(e) => show(e, <div style={{ color: "var(--text)" }}>{c.members.length} pins</div>)}
@@ -450,8 +454,8 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           )}
           {legend.map((e) => e.kind === "color"
             ? (
-              <span key={`c${e.index}`} className="nodrag" onClick={(ev) => { ev.stopPropagation(); narrow({ kind: "cat", index: e.index, name: e.label }); }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", opacity: filter?.kind === "cat" && filter.index !== e.index ? 0.45 : 1 }}>
+              <span key={`c${e.index}`} className="nodrag" onClick={(ev) => { ev.stopPropagation(); narrow({ kind: "cat", name: e.label }); }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", opacity: filter?.kind === "cat" && filter.name !== e.label ? 0.45 : 1 }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: colorOf(e.index) }} />{e.label || "(blank)"}
               </span>
             )

@@ -43,16 +43,19 @@ function StyleCycler({ stack, nodeId }: { stack: SurfaceStack; nodeId: string })
     if (!(node instanceof HtmlPageNode) || busy) return;
     const n = (i + 1) % PAGE_STYLES.length;
     setBusy(true);
-    node.styleFile = PAGE_STYLES[n].file;
-    // Only the page moved: recompute it alone, and again once its new files are read.
-    setEditorRefs(stack.editor, stack.engine, stack.view);
-    await processGraph(nodeId);
-    while (hasInflightConnections()) {
-      await whenConnectionsSettled();
+    try {
+      node.styleFile = PAGE_STYLES[n].file;
+      // Only the page moved: recompute it alone, and again once its new files are read.
+      setEditorRefs(stack.editor, stack.engine, stack.view);
       await processGraph(nodeId);
+      while (hasInflightConnections()) {
+        await whenConnectionsSettled();
+        await processGraph(nodeId);
+      }
+      setI(n);
+    } finally {
+      setBusy(false);
     }
-    setI(n);
-    setBusy(false);
   };
   return (
     <button type="button" className="sol-surfaces__style" onClick={() => void next()} disabled={busy} title="The same page under another stylesheet">
@@ -91,13 +94,16 @@ export function SurfaceLive({ kind, fallback }: { kind: SurfaceKind; fallback: R
   useEffect(() => {
     if (!seen || !core || started.current) return;
     started.current = true;
+    let gone = false;
     void (async () => {
       const live = await buildSeedSurfaces(stack, SEED, Object.values(TARGETS));
-      if (!live) return;
+      // Left the page while it built: the stack is disposed, so nothing more computes on it.
+      if (!live || gone) return;
       // A page reads its files through connections: settle them, and compute again with what they read.
       await settle(stack);
-      setIds(live);
+      if (!gone) setIds(live);
     })();
+    return () => { gone = true; };
   }, [seen, core, stack]);
 
   const nodeId = ids?.[TARGETS[kind]];

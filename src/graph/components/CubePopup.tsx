@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type * as React from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
-import { VirtualRows } from "./VirtualRows";
+import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import { cubePopup, gridPosOf, type DrillView, type CellRef } from "../cubePopupStore";
 import { CubeEditCell, ListEditCell, GridEditCell, CubeEditChip, cubeEditAxes, CubeEditHeader } from "./cubeEditCell";
 import { TableEditMenus, TableContextMenu, useEditShortcuts } from "./TableEditMenu";
@@ -159,6 +159,11 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
   if (levelKey !== seenLevel) { setSeenLevel(levelKey); setSel(null); setFocusCell(null); setCtxMenu(null); setQuery(""); setColStat({}); }
 
   const gridRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  // Column widths held while rows scroll in and out, as the table popup holds them: read again when the level changes.
+  const heldWidths = useHeldColumnWidths(tableRef, state && painted && layout === "grid" ? [
+    state.pinNodeId, state.stack[0]?.label, levelKey, listVertical, sourceMode, table?.columns.map((c) => c.name).join("\u0001") ?? "",
+  ].join("|") : null);
   const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
   const orderRef = useRef<readonly number[]>([]);
   const listVerticalRef = useRef(listVertical);
@@ -169,6 +174,7 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
     const at = gridPosOf(focus, listVerticalRef.current);
     const sel = at.c === undefined ? `[data-r="${at.r}"]` : `[data-r="${at.r}"][data-c="${at.c}"]`;
     let t = 0;
+    let raf = 0;
     const flash = (el: HTMLElement) => {
       el.scrollIntoView({ block: "center", inline: "center" });
       el.classList.add("table-popup__cell--return");
@@ -180,9 +186,9 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
       // The row is outside the drawn window: scroll it in, then flash it once it is drawn.
       const vi = orderRef.current.indexOf(at.r);
       if (vi >= 0) virtualRef.current?.scrollToIndex(vi, { align: "center" });
-      requestAnimationFrame(() => requestAnimationFrame(() => { const next = gridRef.current?.querySelector<HTMLElement>(sel); if (next) flash(next); }));
+      raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => { const next = gridRef.current?.querySelector<HTMLElement>(sel); if (next) flash(next); }); });
     }
-    return () => window.clearTimeout(t);
+    return () => { window.clearTimeout(t); cancelAnimationFrame(raf); };
   }, [focus]);
 
   if (!state) return null;
@@ -206,6 +212,7 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
   const filtering = !!table && query.trim() !== "";
   const matchedOrder = filtering ? sortOrder.filter((r) => cardMatches(rowText(r), query)) : sortOrder;
   const visibleOrder = matchedOrder;
+  const held = heldColumns(heldWidths);
   orderRef.current = visibleOrder;
   const cards = !!table && layout === "cards";
 
@@ -331,7 +338,8 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
         />
       ) : (
       <div ref={gridRef} className="table-popup__grid-scroll sol-popup__scroll">
-        <table className="table-popup__grid">
+        <table className={`table-popup__grid${heldWidths ? " table-popup__grid--held" : ""}`} ref={tableRef} style={held.style}>
+          {held.colgroup}
           <thead>
             <tr>
               <th className="table-popup__corner">

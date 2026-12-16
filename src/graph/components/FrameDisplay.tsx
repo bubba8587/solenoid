@@ -1,5 +1,5 @@
 // [[C118]] formatTravelsWithValue, [[error-values#Producers and provenance]]
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import "./TablePopup.css";
@@ -101,6 +101,10 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
   // resized fits its table again: in 8px steps, so a drag re-reads a few times, not on every pixel.
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const [boxSteps, setBoxSteps] = useState(0);
+  const attachScroll = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el ? scrollParentOf(el) : null;
+    setScrollEl(scrollRef.current);
+  }, []);
   useEffect(() => {
     if (!windowed || !scrollEl) return;
     const ro = new ResizeObserver(([e]) => setBoxSteps(Math.round(e.contentRect.width / 8)));
@@ -189,7 +193,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
     <div
       className={`solenoid-node__display-value solenoid-table-display${windowed ? " solenoid-table-display--windowed" : ""}`}
       style={{ padding: "4px 8px", userSelect: "text", ...(scroll && !windowed ? { overflowX: "auto" } : null) }}
-      ref={windowed ? (el) => { scrollRef.current = el ? scrollParentOf(el) : null; if (scrollRef.current !== scrollEl) setScrollEl(scrollRef.current); } : undefined}
+      ref={windowed ? attachScroll : undefined}
     >
       {/* Separate borders where the header sticks: a collapsed border belongs to the table, not the stuck cell, so rows
           would show through a sliver along it (the Table popup and the Pivot do the same). */}
@@ -198,7 +202,7 @@ export function FrameDisplay({ frame: given, label, source, onSaveSource, onComm
         <thead>
           <tr>
             {frame.columns.slice(0, maxC).map((c, j) => (
-              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name table-popup__colhead--sortpad" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "var(--node-accent-text)", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
+              <th key={j} title={c.name} className={sheet ? "table-popup__colhead table-popup__colhead--name table-popup__colhead--sortpad" : undefined} style={sheet ? undefined : { padding: wide ? "2px 8px" : "1px 4px", textAlign: "left", fontSize: wide ? 13 : 11, fontWeight: 600, color: "light-dark(var(--text), var(--node-accent, var(--text-dim)))", borderRight: "1px solid var(--border)", whiteSpace: "nowrap", ...(full ? {} : { overflow: "hidden", textOverflow: "ellipsis" }) }}>
                 {sheet ? (
                   <div className="table-popup__colhead-edit">
                     <span className="table-popup__typeglyph"><TypeIcon type={c.type} size={12} /></span>

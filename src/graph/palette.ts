@@ -162,6 +162,13 @@ export const TINT = {
 export type TintStrength = keyof typeof TINT;
 
 const tintCache = new Map<string, string>();
+/** A palette edit drags a color through thousands: past this many the cache starts over. */
+const TINT_CACHE_MAX = 4096;
+function remember(key: string, out: string): string {
+  if (tintCache.size >= TINT_CACHE_MAX) tintCache.clear();
+  tintCache.set(key, out);
+  return out;
+}
 
 /** `hex` tinted onto `surface` at `strength` (see TINT). Memoized: a card asks every render, the math runs once a color. */
 export function tint(hex: string, surface: string, strength: TintStrength, mode: "dark" | "light"): string {
@@ -172,9 +179,7 @@ export function tint(hex: string, surface: string, strength: TintStrength, mode:
   const [L, C, h] = hexToOklch(hex);
   const [sl] = hexToOklch(surface);
   const { l, c } = TINT[strength][mode];
-  const out = oklchToHex(sl + l * (L - sl), C * c, h);
-  tintCache.set(key, out);
-  return out;
+  return remember(key, oklchToHex(sl + l * (L - sl), C * c, h));
 }
 
 /** How much of the ground a see-through Wash lets through: the canvas's dots stay visible under a Note or a Group. */
@@ -190,9 +195,7 @@ export function veil(hex: string, ground: string, mode: "dark" | "light", under 
   const t = parseHex(tint(hex, ground, "wash", mode));
   if (!g || !t) return hex;
   const [r, gr, b] = t.map((v, i) => Math.round(Math.min(255, Math.max(0, (v - (1 - VEIL_ALPHA) * g[i]) / VEIL_ALPHA))));
-  const out = `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`;
-  tintCache.set(key, out);
-  return out;
+  return remember(key, `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`);
 }
 
 export function socketArrayShade(hex: string): string {

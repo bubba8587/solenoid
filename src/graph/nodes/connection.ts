@@ -681,13 +681,19 @@ export class WeatherNode extends GraphNode {
   async data(inputs: { place?: unknown[] }): Promise<{ daily: FrameValue | SolError | null; temp: unknown; condition: string | null; chart: ChartValue | null }> {
     connectionStore.autoRefresh(this.id, this.refreshMinutes);
     const frame = await readFrame(inputs.place?.[0]);
-    if (isSolError(frame)) return { daily: frame, temp: frame, condition: null, chart: null };
+    // An error answers for the card: a fetch still out is dropped, and the last place's chart goes with it.
+    const failed = (err: SolError) => {
+      this._lastKey = undefined;
+      this.cachedChart = null;
+      connectionStore.setState(this.id, { status: "idle" });
+      return { daily: err, temp: err, condition: null, chart: null };
+    };
+    if (isSolError(frame)) return failed(frame);
     let at: Place | undefined;
     try {
       at = frame ? placesOf(frame, "Place")?.[0] : undefined;
     } catch (e) {
-      const err = isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e));
-      return { daily: err, temp: err, condition: null, chart: null };
+      return failed(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
     }
     const have = at !== undefined;
     const key = connectionStore.key(this.id, at ? `${at[0]},${at[1]},${this.unit},${this.pastDays},${this.forecastDays}` : "");
@@ -773,34 +779,36 @@ export class RoadRoutesNode extends GraphNode {
   async data(inputs: Record<string, unknown[] | undefined>): Promise<{ routes: FrameValue | SolError | null }> {
     connectionStore.autoRefresh(this.id, this.refreshMinutes);
     const answer = (routes: FrameValue | SolError | null) => { this.cachedResult = routes; return { routes }; };
-    const from = await readFrame(inputs.from?.[0]);
-    const to = await readFrame(inputs.to?.[0]);
-    if (isSolError(from)) return answer(from);
-    if (isSolError(to)) return answer(to);
-    if (!from || !to) {
+    // Nothing to route, or an error: a fetch still out is dropped, so it can't land as "ok" under this answer.
+    const settled = (routes: SolError | null) => {
       this._lastKey = undefined;
       connectionStore.setState(this.id, { status: "idle" });
-      return answer(null);
-    }
+      return answer(routes);
+    };
+    const from = await readFrame(inputs.from?.[0]);
+    const to = await readFrame(inputs.to?.[0]);
+    if (isSolError(from)) return settled(from);
+    if (isSolError(to)) return settled(to);
+    if (!from || !to) return settled(null);
     let fp: Place[] | null, tp: Place[] | null;
     try {
       fp = placesOf(from, "From");
       tp = placesOf(to, "To");
     } catch (e) {
-      return answer(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
+      return settled(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
     }
-    if (!fp || !tp) return answer(null);
+    if (!fp || !tp) return settled(null);
     const places = [fp, tp];
-    if (fp.length === 0 || tp.length === 0) return answer(null);
+    if (fp.length === 0 || tp.length === 0) return settled(null);
     const blocks = routeBlocks(fp.length, tp.length);
     if (blocks.length > MAX_REQUESTS) {
-      return answer(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
+      return settled(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
     }
     const key = connectionStore.key(this.id, JSON.stringify(places));
     if (key !== this._lastKey && requestNetwork(this.id)) {
       // Commit the key only once the fetch launches, so a gated pass asks again.
       this._lastKey = key;
-      fetchInBackground(this.id, this.fetchRoutes(key, fp, tp, blocks));
+      fetchInBackground(this.id, this.fetchRoutes(key, fp, tp, blocks, from.columns.length + to.columns.length + 2));
     }
     if (this._failed?.key === key) return answer(this._failed.error);
     // Until this key's routes land, the last table stands: it is whole, if old.
@@ -808,7 +816,7 @@ export class RoadRoutesNode extends GraphNode {
     return answer(routesFrame(from, to, this._matrix.m));
   }
 
-  private async fetchRoutes(key: string, from: Place[], to: Place[], blocks: ReturnType<typeof routeBlocks>): Promise<void> {
+  private async fetchRoutes(key: string, from: Place[], to: Place[], blocks: ReturnType<typeof routeBlocks>, cols: number): Promise<void> {
     const n = to.length;
     const m: RouteMatrix = { miles: Array(from.length * n).fill(null), minutes: Array(from.length * n).fill(null), fromSnap: Array(from.length).fill(0), toSnap: Array(n).fill(0) };
     try {
@@ -816,6 +824,7 @@ export class RoadRoutesNode extends GraphNode {
         if (this._lastKey !== key) return;
         connectionStore.setState(this.id, { status: "loading", message: blocks.length > 1 ? `Routing ${b + 1} of ${blocks.length}…` : undefined });
         if (b > 0) await new Promise((r) => setTimeout(r, REQUEST_GAP_MS));
+        if (this._lastKey !== key) return;
         const { from: [f0, f1], to: [t0, t1] } = blocks[b];
         const { text } = await fetchText(routeUrl(from.slice(f0, f1), to.slice(t0, t1)));
         const r = readRouteReply(text);
@@ -831,7 +840,7 @@ export class RoadRoutesNode extends GraphNode {
       if (this._lastKey !== key) return;
       this._matrix = { key, m };
       this._failed = null;
-      connectionStore.setState(this.id, { status: "ok", rows: from.length * n, cols: 2, fetchedAt: Date.now() });
+      connectionStore.setState(this.id, { status: "ok", rows: from.length * n, cols, fetchedAt: Date.now() });
     } catch (e) {
       if (this._lastKey !== key) return;
       const message = isSolError(e) ? e.message : e instanceof Error ? e.message : String(e);

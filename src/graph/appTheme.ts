@@ -40,8 +40,10 @@ function persist() {
     // On a site page the accent is the site's, not a choice: the app's saved accent is kept.
     let accent = _accent;
     if (_site) {
-      const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? "{}") as Partial<{ accent: string }>;
-      accent = typeof saved.accent === "string" ? saved.accent : DEFAULT_ACCENT;
+      // A malformed saved entry keeps the default accent, never stops the mode from saving.
+      let saved: Partial<{ accent: string }> | null = null;
+      try { saved = JSON.parse(localStorage.getItem(LS_KEY) ?? "{}") as Partial<{ accent: string }> | null; } catch { /* malformed */ }
+      accent = typeof saved?.accent === "string" ? saved.accent : DEFAULT_ACCENT;
     }
     localStorage.setItem(LS_KEY, JSON.stringify({ accent, mode: _mode }));
   }

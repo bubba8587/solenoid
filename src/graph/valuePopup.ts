@@ -95,6 +95,9 @@ export async function openFramePopup(
   { label, hostId, accent, groupColor, groupColorDark }: PopupStyle,
   overrides?: Partial<TablePopupState>,
 ): Promise<void> {
+  // First rows only read: nothing that writes the table back (a save would keep only those rows).
+  const readOnly = (o: Partial<TablePopupState> | undefined): Partial<TablePopupState> | undefined =>
+    o && Object.fromEntries(Object.entries(o).filter(([k]) => !/^on[A-Z]/.test(k) && k !== "editableHeaders"));
   const opened = (f: FrameValue, partialOf?: number): TablePopupState => ({
     title: label || "Frame",
     ...framePopupData(f),
@@ -105,7 +108,7 @@ export async function openFramePopup(
     groupColorDark,
     pinNodeId: hostId ?? undefined,
     ...(partialOf !== undefined ? { partialOf } : {}),
-    ...overrides,
+    ...(partialOf !== undefined ? readOnly(overrides) : overrides),
   });
   if (value.__totalRows != null && value.__ref) {
     // Opens at once on its skeleton, then on the frame's first rows (the card's preview, read longer), while the whole
@@ -125,6 +128,11 @@ export async function openFramePopup(
     }
     const collected = await readFrame(value.__ref);
     if (tablePopup.get() !== showing) return;
+    // A failed read shows its error, never the card's few preview rows as if they were the table.
+    if (isSolError(collected)) {
+      tablePopup.open({ title: label || "Frame", data: [[collected]], accent, groupColor, groupColorDark, pinNodeId: hostId ?? undefined });
+      return;
+    }
     tablePopup.open(opened(isFrameValue(collected) ? collected : value));
     return;
   }

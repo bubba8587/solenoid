@@ -7,6 +7,7 @@ import { useSeriesColors } from "./seriesColors";
 import { PopupShell } from "./PopupShell";
 import { formatScalar } from "./format";
 import "./ElementPicker.css";
+import { headerBand } from "../appTheme";
 import { isEnter } from "../enterKey";
 
 /** The Element node's periodic-table picker; module store, mounted once in App. */
@@ -75,7 +76,7 @@ export function ElementPicker() {
                 key={e.symbol}
                 type="button"
                 className={cellClass(e)}
-                style={{ gridRow: row, gridColumn: col, "--el-hue": hueOf(e.category) } as React.CSSProperties}
+                style={{ gridRow: row, gridColumn: col, ...hueVars(hueOf(e.category)) } as React.CSSProperties}
                 aria-label={`${e.n} ${e.name}`}
                 onMouseEnter={() => setHovered(e.symbol)}
                 onFocus={() => setHovered(e.symbol)}
@@ -87,12 +88,12 @@ export function ElementPicker() {
             );
           })}
           {/* Where the f-block's two rows belong in the main body. */}
-          <span className="el-picker__gap" style={{ gridRow: 6, gridColumn: 3, "--el-hue": hueOf("Lanthanide") } as React.CSSProperties} title="Lanthanides, 57–71"><span>57–71</span></span>
-          <span className="el-picker__gap" style={{ gridRow: 7, gridColumn: 3, "--el-hue": hueOf("Actinide") } as React.CSSProperties} title="Actinides, 89–103"><span>89–103</span></span>
+          <span className="el-picker__gap" style={{ gridRow: 6, gridColumn: 3, ...hueVars(hueOf("Lanthanide")) } as React.CSSProperties} title="Lanthanides, 57–71"><span>57–71</span></span>
+          <span className="el-picker__gap" style={{ gridRow: 7, gridColumn: 3, ...hueVars(hueOf("Actinide")) } as React.CSSProperties} title="Actinides, 89–103"><span>89–103</span></span>
         </div>
         <ul className="el-picker__legend">
           {ELEMENT_CATEGORIES.map((c) => (
-            <li key={c} style={{ "--el-hue": hueOf(c) } as React.CSSProperties}>{c}</li>
+            <li key={c} style={{ ...hueVars(hueOf(c)) } as React.CSSProperties}>{c}</li>
           ))}
         </ul>
       </div>
@@ -126,7 +127,7 @@ function ElementDetail({ e, hue, placement }: { e: ElementMeta; hue: string; pla
   return (
     <div
       className={`el-picker__detail el-picker__detail--${placement}`}
-      style={{ ...(placement === "gap" ? { gridRow: "1 / 4", gridColumn: "3 / 13" } : {}), "--el-hue": hue } as React.CSSProperties}
+      style={{ ...(placement === "gap" ? { gridRow: "1 / 4", gridColumn: "3 / 13" } : {}), ...hueVars(hue) } as React.CSSProperties}
     >
       <div className="el-picker__detail-tile">
         <span className="el-picker__detail-z">{e.n}</span>
@@ -141,4 +142,9 @@ function ElementDetail({ e, hue, placement }: { e: ElementMeta; hue: string; pla
       ))}
     </div>
   );
+}
+
+/** A category's hue and its header band; a hue that is a CSS variable has no band and the CSS mixes one. */
+function hueVars(hue: string): Record<string, string> {
+  return hue.startsWith("#") ? { "--el-hue": hue, "--el-header": headerBand(hue) } : { "--el-hue": hue };
 }

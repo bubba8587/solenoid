@@ -36,7 +36,17 @@ export function CycleButton({ choices, at, onPick, className, title, ariaLabel }
   const cur = choices[Math.max(0, at)];
 
   const clearTimer = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } };
-  useEffect(() => clearTimer, []);
+  // A release anywhere ends the hold, the button's edge left behind included: the flyout never opens after it.
+  const released = useRef<(() => void) | null>(null);
+  const endHold = () => {
+    clearTimer();
+    if (released.current) {
+      window.removeEventListener("pointerup", released.current, true);
+      window.removeEventListener("pointercancel", released.current, true);
+      released.current = null;
+    }
+  };
+  useEffect(() => endHold, []);
 
   return (
     <>
@@ -53,7 +63,10 @@ export function CycleButton({ choices, at, onPick, className, title, ariaLabel }
           if (e.button !== 0) return;
           held.current = false;
           start.current = { x: e.clientX, y: e.clientY };
-          clearTimer();
+          endHold();
+          released.current = endHold;
+          window.addEventListener("pointerup", endHold, true);
+          window.addEventListener("pointercancel", endHold, true);
           timer.current = window.setTimeout(() => {
             timer.current = null;
             held.current = true;
@@ -64,8 +77,6 @@ export function CycleButton({ choices, at, onPick, className, title, ariaLabel }
           const s = start.current;
           if (s && timer.current !== null && Math.hypot(e.clientX - s.x, e.clientY - s.y) > SLOP_PX) clearTimer();
         }}
-        onPointerUp={clearTimer}
-        onPointerCancel={clearTimer}
         onMouseDown={(e) => e.stopPropagation()}
         onContextMenu={(e) => { if (held.current) e.preventDefault(); }}
         onClick={(e) => {
@@ -106,6 +117,22 @@ function CycleFlyout({ anchor, choices, at, pressed, onPick, onClose, button }: 
   const [lit, setLit] = useState(at);
   useEscapeLayer(true, onClose);
   const [light, setLight] = useState<{ x: number; w: number } | null>(null);
+  // The handlers as last rendered, so a parent's re-render while open doesn't re-arm the listeners or steal focus.
+  const pick = useRef(onPick);
+  const close = useRef(onClose);
+  pick.current = onPick;
+  close.current = onClose;
+  // Kept on screen: flipped left of the right edge, and above the button where it would run off the bottom.
+  const [place, setPlace] = useState({ left: anchor.left, top: anchor.bottom + 3 });
+  useLayoutEffect(() => {
+    const p = panel.current;
+    if (!p) return;
+    const { width, height } = p.getBoundingClientRect();
+    const left = Math.max(4, Math.min(anchor.left, window.innerWidth - width - 4));
+    const below = anchor.bottom + 3;
+    const top = below + height > window.innerHeight - 4 ? Math.max(4, anchor.top - height - 3) : below;
+    setPlace({ left, top });
+  }, [anchor]);
 
   useLayoutEffect(() => {
     const t = tiles.current[lit];
@@ -129,24 +156,25 @@ function CycleFlyout({ anchor, choices, at, pressed, onPick, onClose, button }: 
       if (!down) return;
       down = false;
       const i = tileAt(e.clientX, e.clientY);
-      if (i >= 0) onPick(i);
+      if (i >= 0) pick.current(i);
     };
     const outside = (e: PointerEvent) => {
       const n = e.target as Node;
       if (panel.current?.contains(n) || button?.contains(n)) return;
-      onClose();
+      close.current();
     };
+    const blur = () => close.current();
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("blur", onClose);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("blur", onClose);
+      window.removeEventListener("blur", blur);
     };
-  }, [pressed, onPick, onClose, button]);
+  }, [pressed, button]);
 
   const n = choices.length;
   return (
@@ -156,7 +184,7 @@ function CycleFlyout({ anchor, choices, at, pressed, onPick, onClose, button }: 
       role="listbox"
       aria-activedescendant={`sol-cycle-${lit}`}
       tabIndex={-1}
-      style={{ left: anchor.left, top: anchor.bottom + 3, ...accentOf(button) }}
+      style={{ left: place.left, top: place.top, ...accentOf(button) }}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}

@@ -112,7 +112,7 @@ export function draftOf(l: SolverLimit, variable?: string): ConstraintDraft {
     where: l.where ?? null,
     is: l.is == null ? "" : String(l.is),
     isOp: l.isOp ?? "eq",
-    rowKeys: measure === "row" && l.row ? Object.entries(l.row).map(([column, value]) => ({ column, value: String(value) })) : [{ column: "", value: "" }],
+    rowKeys: measure === "row" && l.row && Object.keys(l.row).length ? Object.entries(l.row).map(([column, value]) => ({ column, value: String(value) })) : [{ column: "", value: "" }],
   };
 }
 
@@ -140,6 +140,7 @@ function whereValue(d: ConstraintDraft, numeric: NumericColumn): string | number
 /** What a draft still needs, for the form to show beside its disabled Add or Save; null when it's complete. */
 export function draftMissing(d: ConstraintDraft, numeric: NumericColumn = () => false): string | null {
   if (d.measure === "row") {
+    if (d.rowKeys.length === 0) return "No row column";
     const seen = new Set<string>();
     for (const k of d.rowKeys) {
       if (!k.column) return "No row column";

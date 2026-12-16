@@ -1,5 +1,7 @@
 // [[B11]] maximalMerge
 import { isUnitCell, type UnitCell } from "../unitValue";
+import { dimEqual, fcUnitToUnit } from "../dimension";
+import { displayMagnitudeOf } from "../unitBridge";
 import { annotationForValue, unwrapUnitCells } from "./valueDisplayFormat";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -89,9 +91,14 @@ const COUNT_MS = 900;
 function CountUp({ nodeId, refKey, value: given }: { nodeId: string; refKey: string; value: number | UnitCell }) {
   // An amount counts up in the unit it shows in, and is written with that unit.
   const ann = annotationForValue(given, useRefAnnotation(nodeId, refKey));
-  // With no annotation an amount counts in its own magnitude and each frame is written as that amount, never as its text.
-  const value = typeof given === "number" ? given : ann ? unwrapUnitCells(given, ann) as number : given.value;
-  const preview = (n: number) => (typeof given === "number" || ann ? refPreview(n, ann) : refPreview({ ...given, value: n }, undefined));
+  // With no annotation an amount counts in its own display unit (0 °C up, not 0 K; kilometres, not metres) and each frame
+  // is written as that amount, never as its text.
+  const unit = typeof given !== "number" && !ann && given.display ? fcUnitToUnit(given.display) : null;
+  const shownUnit = unit && typeof given !== "number" && dimEqual(unit.dim, given.dim) ? unit : null;
+  const value = typeof given === "number" ? given : ann ? unwrapUnitCells(given, ann) as number : shownUnit ? displayMagnitudeOf(given) : given.value;
+  const preview = (n: number) => (typeof given === "number" || ann
+    ? refPreview(n, ann)
+    : refPreview(n === value ? given : { ...given, value: shownUnit ? n * shownUnit.scale + (shownUnit.offset ?? 0) : n }, undefined));
   const still = prefersReducedMotion();
   const [shown, setShown] = useState(still ? value : 0);
   const from = useRef(still ? value : 0);

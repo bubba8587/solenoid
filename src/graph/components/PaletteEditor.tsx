@@ -7,7 +7,7 @@ import { useEscapeToClose } from "./useEscapeToClose";
 import { CloseIcon } from "./CloseIcon";
 import {
   paletteStore, paletteEditorPanel, BUILTIN_PALETTES, BUILTIN_CHROME, DEFAULT_CHROME, chromeCssVars,
-  contrastInk, themeAccent, darkenAccent,
+  contrastInk, themeAccent, darkenAccent, tint, veil,
   type PaletteSlot, type PaletteName, type ChromeKey, type PaletteChrome,
 } from "../palette";
 import { appThemeStore } from "../appTheme";
@@ -15,7 +15,7 @@ import "../Settings.css";
 import "./GroupNode.css";
 import "./NoteNode.css";
 import "./PaletteEditor.css";
-import { headerBand, canvasVeil, cardVeil } from "../appTheme";
+import { lastSurface, lastCanvas } from "../themeVars";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
@@ -187,6 +187,12 @@ function PaletteSample({ draft, chrome }: { draft: Draft; chrome: PaletteChrome 
   const numberColor = themeAccent(draft.gold, mode);
   // The drafted chrome vars are scoped to the sample, not :root, so the real node CSS inside resolves against the draft while the modal keeps the live theme.
   const scoped = chromeCssVars(chrome[mode], mode) as React.CSSProperties;
+  // Tints on the drafted surface and canvas, not the live theme's, so the sample shows what the draft would paint.
+  const surface = chrome[mode].surface ?? lastSurface[mode];
+  const canvas = chrome[mode].canvasBg ?? lastCanvas[mode];
+  const headerBand = (hex: string) => tint(hex, surface, "header", mode);
+  const canvasVeil = (hex: string) => veil(hex, canvas, mode);
+  const cardVeil = (hex: string) => veil(hex, surface, mode, canvas);
   return (
     <div className="sol-pal-editor__preview">
       <div className="sol-pal-sample" style={scoped}>

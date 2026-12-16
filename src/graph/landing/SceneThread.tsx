@@ -53,10 +53,12 @@ export function SceneThread() {
     };
 
     let queued = false;
+    let raf = 0;
+    let gone = false;
     const schedule = () => {
-      if (queued) return;
+      if (queued || gone) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; compute(); });
+      raf = requestAnimationFrame(() => { queued = false; compute(); });
     };
 
     compute();
@@ -66,6 +68,8 @@ export function SceneThread() {
     window.addEventListener("resize", schedule);
     document.fonts?.ready.then(schedule).catch(() => {});
     return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("resize", schedule);
     };

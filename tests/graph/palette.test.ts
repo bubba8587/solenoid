@@ -2,7 +2,7 @@
 // [[palette-and-theme#Accent-adaptive ramps]], [[palette-and-theme#Derived chrome tokens]], [[palette-and-theme#The gray swatch's neutral cycle]],
 // [[palette-and-theme#The Custom palette]], [[palette-and-theme#Which palette is in effect]], [[palette-and-theme#Accent helpers]]
 import { describe, it, expect, afterEach } from "vitest";
-import { SOCKET_VARS, BUILTIN_PALETTES, BUILTIN_CHROME, CHROME_HOME, CHROME_KEYS, type ChromeKey, type PaletteName, type PaletteSlot, CHROME_VARS, DERIVED_CHROME_VARS, DEFAULT_CHROME, adaptChrome, bandChroma, CHROME_TINT_BAND, chromeCssVars, hexToOklch, PALETTE_NAMES, COLOR_PALETTE, paletteStore, reportPaletteStore, resolveColor, resolveAccent, NEUTRAL_HEX, NEUTRAL_WHITE, NEUTRAL_DARK, nextNeutral, isNeutralShade, PALETTE, themeAccent, contrastInk } from "../../src/graph/palette";
+import { SOCKET_VARS, BUILTIN_PALETTES, BUILTIN_CHROME, CHROME_HOME, CHROME_KEYS, type ChromeKey, type PaletteName, type PaletteSlot, CHROME_VARS, DERIVED_CHROME_VARS, DEFAULT_CHROME, adaptChrome, bandChroma, CHROME_TINT_BAND, chromeCssVars, hexToOklch, PALETTE_NAMES, COLOR_PALETTE, paletteStore, reportPaletteStore, resolveColor, resolveAccent, NEUTRAL_HEX, NEUTRAL_WHITE, NEUTRAL_DARK, nextNeutral, isNeutralShade, PALETTE, themeAccent, contrastInk, tint, veil, TINT, VEIL_ALPHA } from "../../src/graph/palette";
 
 // WCAG luminance and contrast, shared by the structure checks and the accent-adaptive suite.
 const chan = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255;
@@ -590,5 +590,35 @@ describe("contrast ink is baked, not recomputed", () => {
       const hex = themeAccent(BUILTIN_PALETTES[name][slot], mode);
       expect(contrastInk(hex), `${name}/${slot}/${mode}`).toBe(chrome(hex));
     }
+  });
+});
+
+describe("tints and veils (DESIGN.md § Tints)", () => {
+  const hue = (h: string) => hexToOklch(h)[2];
+  it("keeps the color's hue and lands its lightness the strength's way from the surface", () => {
+    for (const [mode, surface] of [["dark", "#1e1e1e"], ["light", "#fbfcfd"]] as const) {
+      for (const strength of ["wash", "header"] as const) {
+        const out = tint("#3b82f6", surface, strength, mode);
+        expect(Math.abs(hue(out) - hue("#3b82f6")), `${mode}/${strength}`).toBeLessThan(3);
+        const [L] = hexToOklch("#3b82f6"), [sl] = hexToOklch(surface), [tl] = hexToOklch(out);
+        expect(tl).toBeCloseTo(sl + TINT[strength][mode].l * (L - sl), 2);
+      }
+    }
+  });
+
+  it("a veil laid over its ground lands on the Wash", () => {
+    const ground = "#0b0b0b";
+    const wash = tint("#22c55e", ground, "wash", "dark");
+    const m = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(veil("#22c55e", ground, "dark"))!;
+    expect(Number(m[4])).toBe(VEIL_ALPHA);
+    for (let i = 0; i < 3; i++) {
+      const laid = VEIL_ALPHA * Number(m[i + 1]) + (1 - VEIL_ALPHA) * chan(ground, i) * 255;
+      expect(Math.abs(laid - chan(wash, i) * 255)).toBeLessThan(1.5);
+    }
+  });
+
+  it("leaves a color it can't read as it is", () => {
+    expect(tint("var(--x)", "#1e1e1e", "header", "dark")).toBe("var(--x)");
+    expect(veil("var(--x)", "#1e1e1e", "dark")).toBe("var(--x)");
   });
 });
