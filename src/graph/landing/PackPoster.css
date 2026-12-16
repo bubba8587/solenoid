@@ -40,6 +40,7 @@
 .sol-packs__poster--panel img { width: 108%; left: 8%; right: auto; top: 44%; border-radius: 6px; }
 /* The About tile is wider, its caption one line: the panel comes up under it. */
 .sol-packs__poster--tile.sol-packs__poster--panel img { top: 26%; }
+.sol-packs__poster--low img { top: auto; bottom: 5%; }
 /* A chart: wide and flat, the plot nearly whole under a one-line caption, level so its axes read as axes. */
 .sol-packs__poster--chart span { max-width: 80%; }
 .sol-packs__poster--chart img { width: 96%; left: 4%; right: auto; top: 33%; border-radius: 6px; transform: none; }

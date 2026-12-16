@@ -14,9 +14,11 @@ type Picture = "card" | "panel" | "chart";
  *  is a color block with the pack's own name, since a single card's name on a bare block reads as a mislabel. A picture
  *  goes only where the pack's own cards make a strong one; a weak picture is worse than the block.
  *  A card takes a wash that sets off its header: the blue cards on warm or green washes, never a card on its own color. */
-export const POSTERS: Record<string, { slot: PaletteSlot; picture?: { kind: Picture; caption: string } }> = {
+/** `low`: the picture sits on the poster's bottom edge, its top running off instead (a card whose point is at its foot,
+ *  as the QR code is: whole, so a phone can scan it off the page). */
+export const POSTERS: Record<string, { slot: PaletteSlot; picture?: { kind: Picture; caption: string; low?: true } }> = {
   geometry: { slot: "gold", picture: { kind: "card", caption: "Triangle Solver" } },
-  timesavers: { slot: "teal" },
+  timesavers: { slot: "teal", picture: { kind: "card", caption: "QR Codes", low: true } },
   sets: { slot: "violet" },
   health: { slot: "vermilion" },
   scientific: { slot: "purple" },
@@ -37,7 +39,7 @@ export function PackPoster({ id, name, className = "" }: { id: string; name: str
   const picture = poster?.picture;
   const slot = poster?.slot ?? "gray";
   return (
-    <div className={`sol-packs__poster${picture ? ` sol-packs__poster--${picture.kind}` : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(slot), "--wash": `var(--wash-${slot})` } as CSSProperties}>
+    <div className={`sol-packs__poster${picture ? ` sol-packs__poster--${picture.kind}` : ""}${picture?.low ? " sol-packs__poster--low" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(slot), "--wash": `var(--wash-${slot})` } as CSSProperties}>
       <span>{picture?.caption ?? name}</span>
       {picture && <ThemedImg src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
     </div>

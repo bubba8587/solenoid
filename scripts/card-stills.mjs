@@ -19,6 +19,12 @@ export const CARDS = {
   electricity: "elec-resistor-code",
   geometry: "geo-triangle-solver",
   probability: "ab-test",
+  timesavers: "ts-qr-code",
+};
+/** What to type into a card before its shot, where it starts empty: an input and the text. */
+const FILL = {
+  // A code a phone can scan from the page, and the author's pick of where it goes (2026-12-16).
+  timesavers: [".react-flow__node input", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
 };
 
 // Everything but the card is hidden, and nothing behind it paints, so the cut-out keeps its own corners and shadow.
@@ -90,6 +96,12 @@ try {
     for (const key of keys.filter((k) => CARDS[k])) {
       await page.goto(`${ORIGIN}/?showcase=${encodeURIComponent(CARDS[key])}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
       await page.waitForSelector(".react-flow__node", { timeout: 30_000 });
+      if (FILL[key]) {
+        const [input, text] = FILL[key];
+        await page.click(input);
+        await page.type(input, text);
+        await page.keyboard.press("Enter");
+      }
       // A card computes, then draws its result; give a chart or a diagram the frames it needs.
       await new Promise((r) => setTimeout(r, 1500));
       await page.$eval(".react-flow__node", (el) => el.classList.add("sol-still"));
