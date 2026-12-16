@@ -726,10 +726,22 @@ fn column_summary(c: &Call, col: &Column, ty: FrameColType, values: &[V], unit: 
         .map(|(v, was)| if matches!(was, V::Null | V::Undef) { FrameCell::Null } else { core_cell(&shown(v)) })
         .collect();
     let Some(n) = crate::frame_fns::column_stat(&cells, ty, stat) else { return V::Null };
+    let tag = unit.map(UnitTag::new);
+    // On an offset scale (°C, °F) a sum of readings has no meaning and a spread is a kelvin delta, as GROUPBY answers
+    // ([[unit-flow]] § Frame and Cube verbs).
+    if let Some(UnitTag::Catalog(u, _)) = &tag
+        && u.offset.is_some_and(|o| o != 0.0)
+    {
+        match stat {
+            "sum" => return V::err(crate::unit_value::point_error(crate::unit_value::READINGS_ADD)),
+            "range" | "stddev" => return super::units::tag(n * u.scale, u.dim.clone(), None),
+            _ => {}
+        }
+    }
     match stat {
         "earliest" | "latest" => V::Date(n),
-        "sum" | "avg" | "min" | "max" | "median" | "range" | "stddev" => match unit {
-            Some(u) => UnitTag::new(u).tag(&V::Num(n)),
+        "sum" | "avg" | "min" | "max" | "median" | "range" | "stddev" => match &tag {
+            Some(t) => t.tag(&V::Num(n)),
             None => V::Num(n),
         },
         _ => V::Num(n),

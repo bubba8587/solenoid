@@ -114,6 +114,7 @@ import { applyLadderAction } from "./ladderNav";
 import type { LadderAction } from "../nodes/ladderOps";
 import "./ladderView.css";
 import { isSolError } from "../errorValue";
+import { isSolDate } from "../dateValue";
 import { applyGetColumnReadAs, applyGetColumnStat, applyAddColumnAddAs, applySplitColType } from "./frameEdit";
 import type { GetColumnReadAs, AddColumnAddAs } from "../nodeClasses";
 import { stopDragStart } from "../coarse";
@@ -1074,6 +1075,15 @@ const GET_COLUMN_READ_OPTIONS: { value: GetColumnReadAs; label: ReactNode; title
   { value: "logical", label: <TypeIcon type="logical" />, title: "Read the column as logicals (TRUE/FALSE). A 0/1 or true/false column coerces." },
 ];
 
+/** The type of a column's values as Auto read them, by the first that isn't blank or an error. */
+function typeOfRead(values: readonly unknown[] | null): FooterColType | undefined {
+  const v = values?.find((x) => x !== null && x !== undefined && x !== "" && !isSolError(x));
+  if (v === undefined) return undefined;
+  if (typeof v === "string") return "string";
+  if (typeof v === "boolean") return "logical";
+  return isSolDate(v) ? "date" : "number";
+}
+
 export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>) {
   const [readAs, setReadAs] = useState<GetColumnReadAs>(data.readAs);
   useEffect(() => { setReadAs(data.readAs); }, [data.readAs]);
@@ -1083,7 +1093,8 @@ export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>)
   // The Summary offers what the values as read offer, as the table footer does: Auto reads the column as its own type.
   const shape = useFeedShape(data.id, "frame");
   const named = (data.stringLiterals.name ?? "").trim();
-  const ownType = shape.find((c) => c.name === named)?.type;
+  // A name wired in has no literal to look up: the values as Auto read them carry the column's type.
+  const ownType = shape.find((c) => c.name === named)?.type ?? (readAs === "auto" ? typeOfRead(data.cachedResult) : undefined);
   const readType: FooterColType = readAs === "text" ? "string" : readAs === "auto" ? (ownType ?? "number") as FooterColType : readAs;
   // The footer's rule: the pick while the read's type offers it, else the type's default.
   const shown = footerStatFor(readType, stat || undefined);

@@ -3,7 +3,9 @@ import { describe, it, expect } from "vitest";
 import { GetColumnNode } from "../../../src/graph/nodes/frame";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { isSolDate } from "../../../src/graph/dateValue";
+import { isSolError } from "../../../src/graph/errorValue";
 import { isUnitCell, magnitudeOf } from "../../../src/graph/unitValue";
+import { displayMagnitudeOf } from "../../../src/graph/unitBridge";
 import { summarizeColumns, footerStatValue } from "../../../src/graph/components/tableFooterStats";
 
 type Col = { name: string; type: string; values: unknown[]; unit?: unknown };
@@ -48,6 +50,24 @@ describe("Get Column's Summary", () => {
     const m = new GetColumnNode({ stat: "avg" });
     m.stringLiterals.name = "Cost";
     expect(magnitudeOf(m.data({ frame: [usd] }).summary)).toBe(750);
+  });
+
+  it("refuses a sum of temperature readings and gives their spread as a kelvin difference", () => {
+    const temps = frame([
+      { name: "Temp", type: "number", values: [20, 30], unit: { dim: { temperature: 1 }, display: "degC" } },
+    ]);
+    const stat = (s: "sum" | "avg" | "range") => {
+      const n = new GetColumnNode({ stat: s });
+      n.stringLiterals.name = "Temp";
+      return n.data({ frame: [temps] }).summary as unknown;
+    };
+    expect(isSolError(stat("sum")) && (stat("sum") as { code: string }).code).toBe("#POINT!");
+    const avg = stat("avg");
+    expect(isUnitCell(avg) && avg.display).toBe("degC");
+    expect(isUnitCell(avg) && displayMagnitudeOf(avg)).toBeCloseTo(25);
+    const range = stat("range");
+    expect(isUnitCell(range) && range.display).toBeFalsy();
+    expect(isUnitCell(range) && range.value).toBeCloseTo(10);
   });
 
   it("falls back to the read type's default when its pick doesn't fit, as the footer does", () => {
