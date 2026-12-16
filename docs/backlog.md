@@ -22,7 +22,7 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
 
 ## Needs the author's call
 
-- [ ] **PIVOTBY sorts text labels as text**, so `100°F` comes before `80°F` and `Item 10` before `Item 2`, as Excel's PIVOTBY does; numbers sort as numbers. A natural sort (digit runs compared as numbers) is what a reader expects and diverges from Excel, reordering saved pivots ([[excel-divergences]] would record it). Found building the Heat Index poster (2026-12-16), whose graph pads its two-digit labels with a space to sort (`scripts/site-shots/posters/thermo.txt`).
+- [ ] **A PIVOTBY column named from a number with a unit drops the unit**: Temperature in °F as the column field sorts as numbers (80, 90, 100, as a number column should, unit or not; text labels sort as text) but names its columns `80`, `90`, `100`, not `80 °F`. Naming them with the unit changes saved pivots' column names, so a formula reading `[80]` would break. Found building the Heat Index poster (2026-12-16, `scripts/site-shots/posters/thermo.txt`).
 Each was tried or reasoned through and either moves an answer a saved graph already gives or is a product call, so it
 waits for the author's word however much it reads like a plain bug (CLAUDE.md § Reflexes).
 
@@ -331,6 +331,7 @@ Schedule. Each comes back once its review is done.
 
 ## Cards, packs and seeds
 
+- [ ] **ODE Integrate solves one equation, not a system** (2026-12-16): `y0` is a number and the lambda must return one (a `VSTACK` of three is `#SHAPE!`: "Expected a single value, got 3"; `{…}` literals aren't formula syntax), so the textbook systems (Lorenz, predator–prey, a pendulum as two first-order equations) can't be integrated; scipy's `solve_ivp`, which the card names, takes a vector. The Lorenz attractor would be the Scientific pack's poster.
 - [ ] **The engineering packs' standard charts aren't cards** (author 2026-12-16, "probably actual gaps in the app"): the Moody chart took a Reynolds-number table, eight Computed Columns of `COLEBROOK` and a log-log XY chart (`scripts/site-shots/posters/fluids.txt`). A Fluids card that draws it for a pipe (its Re and ε/D marked) is the obvious one; the same question stands for the other packs' textbook figures (a psychrometric chart for Thermo, a Bode plot for Electricity).
 - [ ] **Tests the 2026-12-16 review asked for and that weren't written**: `ControlsNode.pairedOutput` (`control.ts`); `lp::dive` and `WORK_BUDGET` reaching `Outcome::Unfinished` and the stopped-search gap status (needs a MIP big enough to stop, cheaply); CountUp over plain numbers, annotated cells, km and °C, which needs its counting pulled out of `DashboardOverlay.tsx` into a pure function first (vitest runs in node, no component renders).
 - [ ] **The plugin's breakdown bars in the app** (author 2026-09-29, queued as its own task): the Decision Matrix
