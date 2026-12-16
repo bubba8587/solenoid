@@ -392,6 +392,11 @@ Schedule. Each comes back once its review is done.
 
 ## Engine and tooling
 
+- [ ] **Two silent slips in the text form** (found 2026-12-16 drafting a coverage variant of service-territory):
+  a JSON setting with spaces in it (`limitList=[{"of": "", …}]`, as `json.dumps` writes it) loses its whole line,
+  and `validate-graph` then reports the cables into it (`cable Solve.plan -> Plan.frame names no node "Solve"`), not
+  the line it couldn't read; and a Frame Input whose `frameText` is JSON-encoded twice (a JSON string of the JSON
+  string) loads as an empty table with no error, so every card downstream reports a missing column instead.
 - [ ] **Layer the core**: five groups (formulas, values, tables, planners, cards), each relying only on those below; today it's a flat list and a couple of low-level pieces reach up into card code. Publishing the function library on its own needs it.
 - [ ] **Cargo 1.100 reports `wasm-bindgen-futures` as unused** in the graph crate's Obsidian plugin build (`--features plugin`; the warning shows in `scripts/check-rust.sh`, which passes). Whether that build drops it is the author's call; the rest of the Rust 1.100 report (`git show origin/bleeding-edge:tree/specs/bleeding-edge/rust-1-100.md`) is ported.
 - [ ] **serde_json 1.0.157 on or after 2026-12-14** (when it clears the week's publish age): `cargo update -p serde_json` in every crate's lock, drop RUSTSEC-2026-0649/0650/0659 from `deny.toml` and the expiry step from `rust-supply-chain.yml`, which turns the deny job red after 2026-12-17 until then.
