@@ -1,0 +1,14 @@
+Re: FrameInputNode label="Reynolds numbers" frameText="[{\"name\": \"Re\", \"type\": \"number\", \"values\": [600, 690, 793, 913, 1049, 1207, 1388, 1596, 1835, 2111, 2427, 2791, 3210, 3692, 4245, 4882, 5615, 6457, 7425, 8539, 9820, 11293, 12987, 14935, 17175, 19751, 22714, 26121, 30039, 34545, 39727, 45686, 52539, 60420, 69483, 79905, 91891, 105675, 121526, 139755, 160718, 184826, 212550, 244432, 281097, 323262, 371751, 427513, 491640, 565386, 650194, 747724, 859882, 988865, 1137194, 1307773, 1503939, 1729530, 1988960, 2287304, 2630399, 3024959, 3478703, 4000508, 4600585, 5290672, 6084273, 6996914, 8046451, 9253419, 10641432, 12237647, 14073294, 16184288, 18611931, 21403721, 24614279, 28306421, 32552384, 37435241, 43050528, 49508107, 56934323, 65474471, 75295642, 86589988, 99578486]}]"
+L: ComputedColumnNode str:name="Laminar" expr="IF(@Re <= 2300, 64 / @Re, NA())" frame<-Re.frame
+C0: ComputedColumnNode str:name="ε/D 0.05" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.05))" frame<-L.frame
+C1: ComputedColumnNode str:name="ε/D 0.03" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.03))" frame<-C0.frame
+C2: ComputedColumnNode str:name="ε/D 0.015" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.015))" frame<-C1.frame
+C3: ComputedColumnNode str:name="ε/D 0.005" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.005))" frame<-C2.frame
+C4: ComputedColumnNode str:name="ε/D 0.001" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.001))" frame<-C3.frame
+C5: ComputedColumnNode str:name="ε/D 0.0002" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.0002))" frame<-C4.frame
+C6: ComputedColumnNode str:name="ε/D 0.00005" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0.00005))" frame<-C5.frame
+C7: ComputedColumnNode str:name="Smooth" expr="IF(@Re < 4000, NA(), COLEBROOK(@Re, 0))" frame<-C6.frame
+CB: ChartBuilderNode target="xyline" str:title="Moody chart" str:x="Re" str:xlabel="Reynolds number" str:ylabel="Darcy friction factor" str:xscale="log" str:yscale="log" lit:ymin=0.006 lit:xmin=500 lit:ymax=0.1 lit:linewidth=3
+Moody: ChartNode op="xyline" values<-C7.frame options<-CB.result
+---
+{ "v": 2 }

@@ -20,6 +20,7 @@
 //   --hscroll <css> <px> scroll the first match sideways to that many px (a wide table's scroller)
 //   --wheel <css> <dy>   turn the wheel by dy (negative zooms in) over the first match's center
 //   --drag <css> <dx> <dy>  press the first match's center, move by (dx, dy) screen px, release; prints each card's box before and after
+// --shot <css> crops the shot to the first match (a popup opened by a --click: `--shot .sol-popup`).
 // --setting key=value opens with that app setting (Settings' key, JSON value): --setting wasmEngine=false.
 // --size 390x844 shoots a phone (mobile UA, coarse pointer, touch) instead of the 1600×1000 desktop; --click taps and --drag drags a finger there.
 // --insets 40,28 reports a status bar and a gesture bar of those heights through env(safe-area-inset-top/bottom), as
@@ -56,13 +57,14 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--setting") { const [k, v] = argv[++i].split("="); (opt.settings ??= {})[k] = JSON.parse(v); }
   else if (a === "--local") { const [k, ...v] = argv[++i].split("="); (opt.local ??= {})[k] = v.join("="); }
   else if (a === "--full") opt.full = true;
+  else if (a === "--shot") opt.shot = argv[++i];
   else if (a === "--size") { const [w, h] = argv[++i].split("x").map(Number); opt.size = { width: w, height: h }; }
   else if (a === "--scale") opt.scale = Number(argv[++i]);
   else if (a === "--insets") { const [top, bottom] = argv[++i].split(",").map(Number); opt.insets = { top, bottom }; }
   else if (a === "--popup") opt.steps.push({ popup: /^\d+$/.test(argv[i + 1] ?? "") ? Number(argv[++i]) : 1 });
   else opt.file = a;
 }
-if (!opt.file) { console.error("usage: node scripts/shot-graph.mjs <graph.json> [--out file.png] [--popup [N]] [--click css] [--hover css] [--click-edge css] [--type css text] [--press key] [--eval js] [--hscroll css px] [--wheel css dy] [--drag css dx dy] [--drag-hold css dx dy]… [--wait ms] [--palette name] [--light] [--setting key=value] [--full] [--size WxH] [--insets top,bottom] [--scale N]"); process.exit(2); }
+if (!opt.file) { console.error("usage: node scripts/shot-graph.mjs <graph.json> [--out file.png] [--popup [N]] [--click css] [--hover css] [--click-edge css] [--type css text] [--press key] [--eval js] [--hscroll css px] [--wheel css dy] [--drag css dx dy] [--drag-hold css dx dy]… [--wait ms] [--palette name] [--light] [--setting key=value] [--full] [--shot css] [--size WxH] [--insets top,bottom] [--scale N]"); process.exit(2); }
 
 // A text-form file (the AI grounding's format) is validated and read by the app's own reader first.
 const source = readFileSync(opt.file, "utf8");
@@ -211,7 +213,9 @@ try {
     await printTexts();
   }
   let clip;
-  if (popupOpen && await page.$(".table-popup")) {
+  if (opt.shot) {
+    clip = await page.$eval(opt.shot, (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  } else if (popupOpen && await page.$(".table-popup")) {
     clip = await page.evaluate(() => {
       const p = document.querySelector(".table-popup");
       const r = p?.getBoundingClientRect();

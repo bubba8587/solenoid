@@ -22,7 +22,7 @@
   text-wrap-style: balance;
 }
 /* A poster with a card: the caption top left, the card coming in from the bottom right, cut off by the edge. */
-.sol-packs__poster--card { align-items: flex-start; }
+.sol-packs__poster--card, .sol-packs__poster--panel, .sol-packs__poster--chart { align-items: flex-start; }
 .sol-packs__poster--card span { max-width: 48%; }
 .sol-packs__poster img {
   position: absolute;
@@ -35,11 +35,14 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.22));
 }
 /* A popup is wide: it runs off the right and the bottom, the caption above its top edge. */
-/* A popup's part, cut from inside it: a panel with its own corners, under the caption, running off the right. */
-.sol-packs__poster--popup span { max-width: 70%; }
-.sol-packs__poster--popup img { width: 108%; left: 8%; right: auto; top: 44%; border-radius: 6px; }
+/* A panel (a popup or a chart the pack's cards draw): its own corners, under the caption, running off the right. */
+.sol-packs__poster--panel span { max-width: 70%; }
+.sol-packs__poster--panel img { width: 108%; left: 8%; right: auto; top: 44%; border-radius: 6px; }
 /* The About tile is wider, its caption one line: the panel comes up under it. */
-.sol-packs__poster--tile.sol-packs__poster--popup img { top: 26%; }
+.sol-packs__poster--tile.sol-packs__poster--panel img { top: 26%; }
+/* A chart: wide and flat, the plot nearly whole under a one-line caption, level so its axes read as axes. */
+.sol-packs__poster--chart span { max-width: 80%; }
+.sol-packs__poster--chart img { width: 96%; left: 4%; right: auto; top: 33%; border-radius: 6px; transform: none; }
 :root[data-theme="dark"] .sol-packs__poster img {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)) drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
 }

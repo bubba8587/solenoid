@@ -4,7 +4,7 @@ import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, Cartesia
 import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -1199,7 +1199,17 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   let xTicks: number[] | undefined = xcats && xcats.length <= ALL_TICKS_UPTO ? xcats.map((_, i) => i) : undefined;
   let yTicks: number[] | undefined;
   const pw = width - yAxisW - margin.left - margin.right, ph = chartH - margin.top - margin.bottom - xAxisH;
-  if (!xcats && opts?.xmin !== undefined && opts?.xmax !== undefined) xTicks = niceTicks(opts.xmin, opts.xmax, Math.max(3, Math.round(pw / 60)));
+  // A given bound is where the axis ends; the other end is the data's, rounded out to a tick: Recharts left alone rounds
+  // a given end out past it too (an xmax of 500 drew to 600).
+  const pinned = (vals: number[], lo: number | undefined, hi: number | undefined, count: number): { domain: [number, number]; ticks: number[] } => {
+    const [dlo, dhi] = ext(vals, lo, hi);
+    const [nlo, nhi] = niceBounds(dlo, dhi, count);
+    const domain: [number, number] = [lo ?? nlo, hi ?? nhi];
+    return { domain, ticks: niceTicks(domain[0], domain[1], count) };
+  };
+  if (!xcats && !xDate && (opts?.xmin !== undefined || opts?.xmax !== undefined)) {
+    ({ domain: xDomain, ticks: xTicks } = pinned(pts.map((p) => p.x), opts?.xmin, opts?.xmax, Math.max(3, Math.round(pw / 60))));
+  }
   // A date axis spans its data exactly (round serials mean nothing) and ticks on calendar boundaries.
   let byYear = false;
   if (xDate) {
@@ -1207,7 +1217,9 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     xDomain = [lo, hi];
     ({ ticks: xTicks, byYear } = dateTicks(lo, hi, Math.max(3, Math.round(pw / 70))));
   }
-  if (opts?.ymin !== undefined && opts?.ymax !== undefined) yTicks = niceTicks(opts.ymin, opts.ymax, Math.max(3, Math.round(ph / 40)));
+  if (opts?.ymin !== undefined || opts?.ymax !== undefined) {
+    ({ domain: yDomain, ticks: yTicks } = pinned(pts.map((p) => p.y), opts?.ymin, opts?.ymax, Math.max(3, Math.round(ph / 40))));
+  }
   if (opts?.aspect === "equal" && !xcats) {
     const eq = equalDomains(ext(pts.map((p) => p.x), opts?.xmin, opts?.xmax), ext(pts.map((p) => p.y), opts?.ymin, opts?.ymax), pw, ph);
     xDomain = eq.x;

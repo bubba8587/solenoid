@@ -5,41 +5,41 @@ import { appThemeStore } from "../appTheme";
 import "./PackPoster.css";
 import { ThemedImg } from "./ThemedImg";
 
-/** Each pack's card: one thing it does that a reader recognizes, on a light wash of a color. A canvas shot of a few
- *  cards that small says nothing; a name like Periodic Table says what the pack is for. Each caption is in its
- *  description. Where one card shows the pack at a glance, it sits on the poster too (scripts/card-stills.mjs). */
-// A poster with a card takes a wash that sets off the card's header: the Element's amber on sky, the blue cards on warm
-// or green washes, never a card on its own color or a near clash.
-export const POSTERS: Record<string, { caption: string; slot: PaletteSlot }> = {
-  geometry: { caption: "Triangle Solver", slot: "gold" },
-  timesavers: { caption: "QR Codes", slot: "teal" },
-  sets: { caption: "Count Distinct", slot: "violet" },
-  health: { caption: "Heart-Rate Zones", slot: "vermilion" },
-  scientific: { caption: "Polynomial Roots", slot: "purple" },
-  signals: { caption: "FFT Spectrum", slot: "teal" },
-  datascience: { caption: "K-Means Clustering", slot: "sky" },
-  probability: { caption: "A/B Tests", slot: "lime" },
-  electricity: { caption: "Resistor Color Codes", slot: "vermilion" },
-  electromagnetism: { caption: "Lorentz Force", slot: "blue" },
-  fluids: { caption: "Pipe Friction", slot: "teal" },
-  thermo: { caption: "Heat Index", slot: "pink" },
-  earthsky: { caption: "Sunrise & Moon Phase", slot: "purple" },
-  chemistry: { caption: "Periodic Table", slot: "sky" },
-};
+/** What a poster shows beside its caption, in public/site/cards/<pack>-<mode>.webp: a card cut out of the app
+ *  (scripts/card-stills.mjs CARDS), a panel cut from a popup a card opens (card-stills.mjs POPUPS), or a chart the
+ *  pack's cards draw, the figure from its expanded view (scripts/pack-posters.mjs). */
+type Picture = "card" | "panel" | "chart";
 
-/** The packs whose poster carries a card, cut out by scripts/card-stills.mjs into public/site/cards/. */
-const POSTER_CARDS = new Set(["chemistry", "electricity", "geometry", "probability"]);
-/** Of those, the ones whose picture is a popup the card opens (card-stills.mjs POPUPS): wider, so it sits larger. */
-const POSTER_POPUPS = new Set(["chemistry"]);
+/** Each pack's poster on a light wash of a color. One with a picture is captioned with what the picture is; one without
+ *  is a color block with the pack's own name, since a single card's name on a bare block reads as a mislabel. A picture
+ *  goes only where the pack's own cards make a strong one; a weak picture is worse than the block.
+ *  A card takes a wash that sets off its header: the blue cards on warm or green washes, never a card on its own color. */
+export const POSTERS: Record<string, { slot: PaletteSlot; picture?: { kind: Picture; caption: string } }> = {
+  geometry: { slot: "gold", picture: { kind: "card", caption: "Triangle Solver" } },
+  timesavers: { slot: "teal" },
+  sets: { slot: "violet" },
+  health: { slot: "vermilion" },
+  scientific: { slot: "purple" },
+  signals: { slot: "teal", picture: { kind: "chart", caption: "FFT Spectrum" } },
+  datascience: { slot: "sky" },
+  probability: { slot: "lime", picture: { kind: "card", caption: "A/B Tests" } },
+  electricity: { slot: "vermilion", picture: { kind: "card", caption: "Resistor Color Codes" } },
+  electromagnetism: { slot: "blue" },
+  fluids: { slot: "teal", picture: { kind: "chart", caption: "Moody Chart" } },
+  thermo: { slot: "pink" },
+  earthsky: { slot: "purple", picture: { kind: "chart", caption: "Sun Paths" } },
+  chemistry: { slot: "sky", picture: { kind: "panel", caption: "Periodic Table" } },
+};
 
 export function PackPoster({ id, name, className = "" }: { id: string; name: string; className?: string }) {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   const poster = POSTERS[id];
+  const picture = poster?.picture;
+  const slot = poster?.slot ?? "gray";
   return (
-    <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${POSTER_POPUPS.has(id) ? " sol-packs__poster--popup" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray"), "--wash": `var(--wash-${poster?.slot ?? "gray"})` } as CSSProperties}>
-      <span>{poster?.caption ?? name}</span>
-      {POSTER_CARDS.has(id) && <ThemedImg src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
+    <div className={`sol-packs__poster${picture ? ` sol-packs__poster--${picture.kind}` : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(slot), "--wash": `var(--wash-${slot})` } as CSSProperties}>
+      <span>{picture?.caption ?? name}</span>
+      {picture && <ThemedImg src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
     </div>
   );
 }
-

@@ -181,6 +181,8 @@ code does. Biggest first.
 
 ## Charts
 
+- [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log axis reads `100000000` where 10⁸ or 100M would, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
+- [ ] **A Spectrum (FFT) table charts its phase as noise**: its `[frequency, magnitude, phase]` rows have no headers (by spec, `tree/specs/computation/shared-kernels.md`), so a Chart reads `Col1`–`Col3` and plots phase beside magnitude; the poster graph names `x=Col1;y=Col2` by hand (`scripts/site-shots/posters/signals.txt`).
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
 - [ ] **The US Map has no fit-to-pins view**: a regional data set draws small on the whole country. Adding a US Map Chart Builder target is tracked above under renderer options.
 ### Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
@@ -328,6 +330,7 @@ Schedule. Each comes back once its review is done.
 
 ## Cards, packs and seeds
 
+- [ ] **The engineering packs' standard charts aren't cards** (author 2026-12-16, "probably actual gaps in the app"): the Moody chart took a Reynolds-number table, eight Computed Columns of `COLEBROOK` and a log-log XY chart (`scripts/site-shots/posters/fluids.txt`). A Fluids card that draws it for a pipe (its Re and ε/D marked) is the obvious one; the same question stands for the other packs' textbook figures (a psychrometric chart for Thermo, a Bode plot for Electricity).
 - [ ] **Tests the 2026-12-16 review asked for and that weren't written**: `ControlsNode.pairedOutput` (`control.ts`); `lp::dive` and `WORK_BUDGET` reaching `Outcome::Unfinished` and the stopped-search gap status (needs a MIP big enough to stop, cheaply); CountUp over plain numbers, annotated cells, km and °C, which needs its counting pulled out of `DashboardOverlay.tsx` into a pure function first (vitest runs in node, no component renders).
 - [ ] **The plugin's breakdown bars in the app** (author 2026-09-29, queued as its own task): the Decision Matrix
   Bases View's Rankings view draws each option as a bar split into each criterion's signed contribution, with
