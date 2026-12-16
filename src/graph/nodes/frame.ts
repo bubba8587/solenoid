@@ -1782,7 +1782,7 @@ export class GetColumnNode extends GraphNode {
   cachedSummary: unknown = null;
   /** Read as Date's order for dates written in numbers alone. */
   dateOrder: DateOrder;
-  cachedResult: (number | UnitCell | null | SolError)[] | string[] | (boolean | null | SolError)[] | null = null;
+  cachedResult: (number | UnitCell | null | SolError)[] | string[] | (boolean | null | SolError)[] | SolError | null = null;
   /** The read column's own format, carried onto the list as its values' format ([[C118]] formatTravelsWithValue). */
   cachedFormat: FormatAnnotation | null = null;
   noWidenInputs: ReadonlySet<string> = new Set(["frame"]);

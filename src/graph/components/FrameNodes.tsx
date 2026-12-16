@@ -1076,8 +1076,10 @@ const GET_COLUMN_READ_OPTIONS: { value: GetColumnReadAs; label: ReactNode; title
 ];
 
 /** The type of a column's values as Auto read them, by the first that isn't blank or an error. */
-function typeOfRead(values: readonly unknown[] | null): FooterColType | undefined {
-  const v = values?.find((x) => x !== null && x !== undefined && x !== "" && !isSolError(x));
+function typeOfRead(values: unknown): FooterColType | undefined {
+  // An upstream error (a Solver with no plan yet) arrives as one error value, not a list.
+  if (!Array.isArray(values)) return undefined;
+  const v = values.find((x) => x !== null && x !== undefined && x !== "" && !isSolError(x));
   if (v === undefined) return undefined;
   if (typeof v === "string") return "string";
   if (typeof v === "boolean") return "logical";
