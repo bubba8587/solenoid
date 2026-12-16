@@ -1,5 +1,5 @@
 // [[B3]] sameNodeEverywhere, [[components#The design system]] (DESIGN.md § Voice)
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { LandingGraph } from "./LandingGraph";
 import { SocketLegendRows } from "../components/SocketLegend";
 import { DashboardOverlay } from "../components/DashboardOverlay";
@@ -118,6 +118,7 @@ function SurfaceShowcase() {
 
 export default function LandingPage() {
   const anim = useRevealAnim();
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
   const [demoHint, setDemoHint] = useState(
     "Live graph: filter Region or Channel on the canvas, or preview the live Sales board and Q3 brief driven by the same table.",
   );
@@ -161,11 +162,13 @@ export default function LandingPage() {
           </section>
 
           <section className="sol-landing__demo">
-            <div className="sol-landing__demo-desktop">
+            {/* One branch mounts: a phone never builds the live graph, a desktop never fetches the phone's still. The CSS
+                still hides the other in the prerendered page, before this runs. */}
+            {!phone && <div className="sol-landing__demo-desktop">
               <LandingGraph onSceneHint={setDemoHint} />
               <p className="sol-landing__demo-note">{demoHint}</p>
-            </div>
-            <div className="sol-landing__demo-mobile">
+            </div>}
+            {phone && <div className="sol-landing__demo-mobile">
               <a href="/" className="sol-landing__demo-still">
                 <SiteShot
                   id="hero-mobile"
@@ -176,7 +179,7 @@ export default function LandingPage() {
                 />
                 <span className="sol-landing__demo-still-cta">Open the live canvas →</span>
               </a>
-            </div>
+            </div>}
           </section>
 
           <SurfaceShowcase />
@@ -286,7 +289,7 @@ export default function LandingPage() {
                 <div className="sol-tile__media">
                   <SiteShot
                     id="optimize"
-                    alt="Two maps of a service territory: which operator covers each site today, tangled across states, and the optimized assignment in compact regions"
+                    alt="Two maps of Alabama: which operator covers each site today, with overlapping territories and long cross-state runs, and the optimized assignment in compact regions around each home base"
                     width={1524}
                     height={840}
                   />
@@ -414,4 +417,14 @@ export default function LandingPage() {
       <CubePopup />
     </div>
   );
+}
+
+/** The width the landing CSS lays out a phone at (`LandingPage.css`, max-width: 680px). */
+const PHONE = "(max-width: 680px)";
+const isPhone = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const mq = window.matchMedia(PHONE);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
 }

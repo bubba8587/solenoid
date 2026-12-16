@@ -3,7 +3,7 @@
 // Starts the dev server if it is down. Each shot opens its graph as the only document of a fresh profile.
 //   node scripts/site-shots.mjs [name…]        every shot then every card, or only the named ones
 //   node scripts/site-shots.mjs --labels <seed|graph.json>   print each card's and group's label, for framing
-//   node scripts/site-shots.mjs --thumbs [id…]   the /examples and /packs tile thumbnails, into public/thumbs/
+//   node scripts/site-shots.mjs --thumbs [id…]   the /examples tile thumbnails, into public/thumbs/
 // Raw captures land in .dev/site-shots/; each shot or card with `out` is also written there (repo-relative).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -199,10 +199,6 @@ async function runShot(browser, shot) {
     const bare = shot.crop === "canvas";
     await page.addStyleTag({ content: `${[...HIDE, ...(bare ? HIDE_CANVAS : []), ...(shot.hide ?? [])].join(",")} { display: none !important; }` });
     if (shot.css) await page.addStyleTag({ content: shot.css });
-    if (shot.build) {
-      await page.evaluate(buildPack, shot.build);
-      await sleep(1500);
-    }
     if (shot.expand) {
       // Collapsed groups open first, so a focus on one frames its members rather than its pill.
       await page.evaluate(async () => {
@@ -292,46 +288,15 @@ async function runCard(browser, card) {
   }
 }
 
-/** In the page: a pack's own cards on an empty canvas, custom cards before formula presets, in rows of three. */
-async function buildPack({ pack: packId, max = 6 }) {
-  const { BUILTIN_PACKS } = await window.appImport("/src/graph/packs.ts");
-  const { FLAT_CATALOG, addNodeByCatalogType } = await window.appImport("/src/graph/catalogUtils.ts");
-  const { getEditor, getView, processGraph } = await window.appImport("/src/graph/process.ts");
-  const { unselectAllNodes } = await window.appImport("/src/graph/canvasCommands.ts");
-  const pack = BUILTIN_PACKS.find((p) => p.id === packId);
-  const types = [...(pack.nodes ?? []).map((n) => n.entry.type), ...(pack.tags ?? [])];
-  const isPreset = (t) => /^(ExpressionNode|EquationNode)$/.test(FLAT_CATALOG.get(t)?.create().constructor.name ?? "");
-  const chosen = [...types.filter((t) => !isPreset(t)), ...types.filter(isPreset)].slice(0, max);
-  const ed = getEditor(), vw = getView();
-  const ids = [];
-  for (const t of chosen) {
-    const before = new Set(ed.getNodes().map((n) => n.id));
-    if (await addNodeByCatalogType(t)) ids.push(ed.getNodes().find((n) => !before.has(n.id)).id);
-  }
-  unselectAllNodes();
-  await processGraph();
-  await new Promise((r) => setTimeout(r, 600));
-  const k = vw.transform.k;
-  const size = (id) => { const r = vw.nodeElement(id)?.getBoundingClientRect(); return r ? { w: r.width / k, h: r.height / k } : { w: 240, h: 200 }; };
-  let y = 0;
-  for (let row = 0; row * 3 < ids.length; row++) {
-    const cells = ids.slice(row * 3, row * 3 + 3);
-    let x = 0;
-    for (const id of cells) { await vw.moveNode(id, { x, y }); x += size(id).w + 48; }
-    y += Math.max(...cells.map((id) => size(id).h)) + 48;
-  }
-}
-
 /** One thumbnail per example and per pack, in both themes, for the site's /examples and /packs tiles. */
 async function runThumbs(browser, only) {
   const { ctx, page } = await openGraph(browser, { graph: { nodes: [] }, settle: 500 });
   const lists = await page.evaluate(async () => {
     const { SEED_GROUPS } = await window.appImport("/src/graph/seeds.ts");
-    const { BUILTIN_PACKS } = await window.appImport("/src/graph/packs.ts");
-    return { examples: SEED_GROUPS.flatMap((g) => g.ids), packs: BUILTIN_PACKS.map((p) => p.id) };
+    return { examples: SEED_GROUPS.flatMap((g) => g.ids) };
   });
   await ctx.close();
-  for (const kind of ["examples", "packs"]) {
+  for (const kind of ["examples"]) {
     const dir = join(ROOT, "public", "thumbs", kind);
     mkdirSync(dir, { recursive: true });
     for (const id of lists[kind].filter((id) => !only.length || only.includes(id))) {
@@ -340,13 +305,9 @@ async function runThumbs(browser, only) {
         console.log(name);
         const focus = THUMB_FOCUS[id] ?? {};
         await runShot(browser, {
-          name, theme, size: [960, 610], dpr: 1.5, crop: "canvas", settle: kind === "examples" ? 3500 : 1500,
-          ...(kind === "examples" ? { graph: id }
-            : existsSync(join(ROOT, "scripts", "site-shots", "packs", `${id}.json`)) ? { graph: `packs/${id}.json` }
-            : { graph: { nodes: [] }, build: { pack: id } }),
+          name, theme, size: [960, 610], dpr: 1.5, crop: "canvas", settle: 3500, graph: id,
           expand: focus.expand,
-          tidy: kind === "packs",
-          frame: { labels: focus.labels ?? [], pad: 24, maxK: kind === "packs" ? 1.6 : 0.9 },
+          frame: { labels: focus.labels ?? [], pad: 24, maxK: 0.9 },
         });
         execFileSync("convert", [join(RAW, `${name}.png`), "-resize", "640x360^", "-gravity", "center", "-extent", "640x360",
           "-quality", "80", join(dir, `${id}-${theme}.webp`)]);

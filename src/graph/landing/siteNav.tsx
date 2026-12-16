@@ -45,7 +45,7 @@ const SITE_NAV: { href: string; label: string }[] = [
 ];
 
 /** A gallery tile's picture in the site's theme, drawn from the live app by `scripts/site-shots.mjs --thumbs`. */
-export function SiteThumb({ kind, id }: { kind: "examples" | "packs"; id: string }) {
+export function SiteThumb({ kind, id }: { kind: "examples"; id: string }) {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   return (
     <ThemedImg className="sol-thumb" src={`/thumbs/${kind}/${id}-${mode}.webp`} width={640} height={360} alt="" loading="lazy" decoding="async" />

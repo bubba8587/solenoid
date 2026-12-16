@@ -678,13 +678,6 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-/* One box for all three tabs so switching doesn't jump; the shots differ in shape, so each fits whole inside it. */
-.sol-surfaces__frame .sol-shot {
-  aspect-ratio: 16 / 10;
-  object-fit: contain;
-  object-position: center;
-}
-
 /* The live surface is as tall as it is: a long report or page runs on down the section. */
 .sol-surfaces__live { position: relative; }
 /* The surface's room while its graph builds, the size a board takes, so the section doesn't jump when it lands. */
