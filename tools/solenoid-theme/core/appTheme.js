@@ -1,4 +1,4 @@
-// GENERATED from src/graph/appTheme.ts (bec34e3e4572) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/appTheme.ts (cc901ade9823) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette.js";
 import { themeVars, lastSurface, lastCanvas,                } from "./themeVars.js";
@@ -41,8 +41,10 @@ function persist() {
     // On a site page the accent is the site's, not a choice: the app's saved accent is kept.
     let accent = _accent;
     if (_site) {
-      const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? "{}")                               ;
-      accent = typeof saved.accent === "string" ? saved.accent : DEFAULT_ACCENT;
+      // A malformed saved entry keeps the default accent, never stops the mode from saving.
+      let saved                                     = null;
+      try { saved = JSON.parse(localStorage.getItem(LS_KEY) ?? "{}")                                      ; } catch { /* malformed */ }
+      accent = typeof saved?.accent === "string" ? saved.accent : DEFAULT_ACCENT;
     }
     localStorage.setItem(LS_KEY, JSON.stringify({ accent, mode: _mode }));
   }

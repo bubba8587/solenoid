@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (45293bb29ff3) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (aa2fabf9396a) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -163,6 +163,13 @@ export const TINT = {
 
 
 const tintCache = new Map                ();
+/** A palette edit drags a color through thousands: past this many the cache starts over. */
+const TINT_CACHE_MAX = 4096;
+function remember(key        , out        )         {
+  if (tintCache.size >= TINT_CACHE_MAX) tintCache.clear();
+  tintCache.set(key, out);
+  return out;
+}
 
 /** `hex` tinted onto `surface` at `strength` (see TINT). Memoized: a card asks every render, the math runs once a color. */
 export function tint(hex        , surface        , strength              , mode                  )         {
@@ -173,9 +180,7 @@ export function tint(hex        , surface        , strength              , mode 
   const [L, C, h] = hexToOklch(hex);
   const [sl] = hexToOklch(surface);
   const { l, c } = TINT[strength][mode];
-  const out = oklchToHex(sl + l * (L - sl), C * c, h);
-  tintCache.set(key, out);
-  return out;
+  return remember(key, oklchToHex(sl + l * (L - sl), C * c, h));
 }
 
 /** How much of the ground a see-through Wash lets through: the canvas's dots stay visible under a Note or a Group. */
@@ -191,9 +196,7 @@ export function veil(hex        , ground        , mode                  , under 
   const t = parseHex(tint(hex, ground, "wash", mode));
   if (!g || !t) return hex;
   const [r, gr, b] = t.map((v, i) => Math.round(Math.min(255, Math.max(0, (v - (1 - VEIL_ALPHA) * g[i]) / VEIL_ALPHA))));
-  const out = `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`;
-  tintCache.set(key, out);
-  return out;
+  return remember(key, `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`);
 }
 
 export function socketArrayShade(hex        )         {
