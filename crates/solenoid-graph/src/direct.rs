@@ -710,8 +710,7 @@ pub(crate) fn call<'a>(
                 .map(|e| (e.clone(), k.clone()))
         })
     {
-        // A card that solves on Recalculate solves again once its inputs are whole.
-        card.direct.kept.borrow_mut().take();
+        forget_plan(&run);
         return ready(Ok(run.error_out(e, Some(&slot))));
     }
     if let Err(m) = header {
@@ -727,6 +726,7 @@ pub(crate) fn call<'a>(
                     *v = crate::value::collected(&r);
                     if !card.facts.sees && v.is_err() {
                         let failed = v.clone();
+                        forget_plan(&run);
                         timed(&run, t0);
                         return ready(Ok(run.error_out(failed, None)));
                     }
@@ -815,6 +815,21 @@ fn same_inputs(a: &[(String, Vec<Val>)], b: &[(String, Vec<Val>)]) -> bool {
         && a.iter().zip(b).all(|((ka, va), (kb, vb))| {
             ka == kb && va.len() == vb.len() && va.iter().zip(vb).all(|(x, y)| !x.differs(y))
         })
+}
+
+/// An input failed: the card drops its last answer, and one that solves on Recalculate solves again once its inputs are
+/// whole, showing the error now rather than a held plan marked stale.
+fn forget_plan(run: &Run) {
+    run.card.direct.kept.borrow_mut().take();
+    if run
+        .header
+        .as_ref()
+        .is_some_and(|h| nodes::solves_on_recalc(&h.kind))
+    {
+        run.card
+            .direct
+            .set_field(run.card, "cachedStale", Val::bare(V::Bool(false)));
+    }
 }
 
 /// The perf probe's row for the call.

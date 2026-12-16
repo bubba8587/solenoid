@@ -849,7 +849,10 @@ fn solver(c: &mut Call) -> Answer {
         a[z] = -least;
         prog_rows.push((a, Sign::Ge, 0.0));
     }
+    // A `<>` limit's two rows, so a pin's cost can free them; one with a limit that isn't whole has none.
+    let mut ne_rows: Vec<Vec<usize>> = vec![Vec::new(); built.len()];
     for (k, &i) in not_equal.iter().enumerate() {
+        ne_rows[i] = vec![prog_rows.len(), prog_rows.len() + 1];
         let b = &built[i];
         let z = ne_base + k;
         let (low, high) = ne_range[k];
@@ -1070,14 +1073,20 @@ fn solver(c: &mut Call) -> Answer {
                     if formula.is_some() {
                         return err(ErrorCode::NotAvailable, "A pin's cost needs a goal column, not a goal formula");
                     }
-                    let Some(k) = row_of[i] else { return V::Null };
+                    let held: Vec<usize> = row_of[i].map_or_else(|| ne_rows[i].clone(), |k| vec![k]);
+                    if held.is_empty() && b.rule != Rule::NotEqual {
+                        return V::Null;
+                    }
                     let mut freed = program.clone();
-                    freed.rows.remove(k);
+                    for &k in held.iter().rev() {
+                        freed.rows.remove(k);
+                    }
                     match solve_scaled(&freed, Some(&scale)) {
                         // Both totals in the program's sense, which maximizes: holding the row can only cost.
                         Outcome::Best { total: free_total, .. } => {
                             V::Num(goal_m.base(clean((free_total - total * sense).max(0.0))))
                         }
+                        Outcome::Unfinished => unfinished(),
                         _ => err(ErrorCode::Solve, "Without this rule the Solver found no plan"),
                     }
                 })
@@ -1094,7 +1103,7 @@ fn solver(c: &mut Call) -> Answer {
             .is_none()
             .then(|| match solve_scaled(&Program { whole: vec![false; program.c.len()], ..program.clone() }, None) {
                 Outcome::Best { total: relaxed, .. } => {
-                    Some(((relaxed - total * sense).max(0.0) * 100.0).round() / 100.0)
+                    Some(((relaxed - total * sense).max(0.0) * 100.0 - 1e-6).ceil().max(0.0) / 100.0)
                 }
                 _ => None,
             })

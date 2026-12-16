@@ -170,6 +170,9 @@ fn presolved(p: &Program, scale: Option<&[f64]>) -> Option<Outcome> {
     if keep.len() == n || keep.is_empty() || scale.is_some_and(|s| s.len() != n) {
         return None;
     }
+    if (0..n).any(|i| pinned[i] && p.whole[i] && (p.lo[i] - p.lo[i].round()).abs() > 1e-6) {
+        return Some(Outcome::Infeasible);
+    }
     let pick = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<f64>>();
     let rows = p
         .rows
@@ -206,13 +209,13 @@ fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
         return first;
     }
     let Outcome::Best { x, total, .. } = first else { return first };
+    let started = work_done();
     // A plan in hand from the start, so the search prunes from its first branch and a stopped search still answers.
-    let mut best: Option<(Vec<f64>, f64)> = dive(p, &x, scale);
+    let mut best: Option<(Vec<f64>, f64)> = dive(p, &x, scale, started);
     let mut root = Some((x, total));
     let mut stack: Vec<(Vec<f64>, Vec<f64>)> = vec![(p.lo.clone(), p.hi.clone())];
     let mut nodes = 0;
     let mut stopped = false;
-    let started = work_done();
     while let Some((lo, hi)) = stack.pop() {
         nodes += 1;
         if nodes > MAX_NODES || work_done() - started > WORK_BUDGET {
@@ -268,8 +271,9 @@ fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
 /// its floor (a chosen option; one left at its floor stays free, so the rest can make room), solve again, then fix the
 /// most fractional one to its nearest whole, or the other way where that leaves no plan, and repeat. Each round fixes many
 /// at once, so a 2,500-option assignment that a depth-first search reaches only some 250 solves deep is found in a few.
-/// None if both roundings leave no plan or the rounds run out: branch and bound then searches without it.
-fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>) -> Option<(Vec<f64>, f64)> {
+/// None if both roundings leave no plan, the rounds run out or the search's budget (counted from `started`) is spent:
+/// branch and bound then searches without it.
+fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>, started: u64) -> Option<(Vec<f64>, f64)> {
     const ROUNDS: usize = 200;
     let fractional = |x: &[f64], j: usize| {
         let f = (x[j] - x[j].round()).abs();
@@ -278,6 +282,9 @@ fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>) -> Option<(Vec<f64>, f
     let (mut lo, mut hi) = (p.lo.clone(), p.hi.clone());
     let mut x = root.to_vec();
     for _ in 0..ROUNDS {
+        if work_done() - started > WORK_BUDGET {
+            return None;
+        }
         for j in 0..x.len() {
             if p.whole[j] && !fractional(&x, j) && x[j].round() > p.lo[j] {
                 lo[j] = x[j].round();
@@ -296,7 +303,9 @@ fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>) -> Option<(Vec<f64>, f
         let far = if near > x[j] { x[j].floor() } else { x[j].ceil() };
         let mut next = None;
         for v in [near, far] {
-            let v = v.clamp(p.lo[j], p.hi[j]);
+            if v < p.lo[j] - EPS || v > p.hi[j] + EPS {
+                continue;
+            }
             let (mut l, mut h) = (lo.clone(), hi.clone());
             l[j] = v;
             h[j] = v;
@@ -549,6 +558,15 @@ mod tests {
             hi: vec![f64::INFINITY; n],
             whole: vec![false; n],
         }
+    }
+
+    #[test]
+    fn a_whole_variable_pinned_between_whole_numbers_has_no_plan() {
+        let mut p = prog(&[1.0, 1.0], &[(&[1.0, 1.0], Sign::Le, 10.0)]);
+        p.whole = vec![true, true];
+        (p.lo[0], p.hi[0]) = (1.5, 1.5);
+        assert_eq!(solve(&p), Outcome::Infeasible);
+        assert_eq!(solve_whole(&p, None), Outcome::Infeasible);
     }
 
     fn best(o: &Outcome) -> (Vec<f64>, f64) {

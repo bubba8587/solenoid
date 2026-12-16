@@ -486,4 +486,13 @@ describe("Solver Specific row", () => {
     expect(lines[lines.length - 1]["Cost of Rule"]).toBe((held.best as number) - (free.best as number));
     expect(lines[lines.length - 1]["Cost of Rule"]).toBe(7);
   });
+
+  it("prices a <> pin by freeing both of its rows", () => {
+    // Refusing A on X sends A to Y: 12 hours against 10.
+    const pin: SolverLimit = { measure: "row", of: "", sign: "ne", limit: 1, row: { Site: "A", Op: "X" } };
+    const held = assign([onePerSite, pin]);
+    expect(rows(held.plan).filter((r) => r.Amount).map((r) => `${r.Site}${r.Op}`)).toEqual(["AY", "BY"]);
+    const lines = rows(held.limits);
+    expect(lines[lines.length - 1]["Cost of Rule"]).toBe(2);
+  });
 });
