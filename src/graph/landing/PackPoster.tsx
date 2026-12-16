@@ -29,12 +29,14 @@ export const POSTERS: Record<string, { caption: string; slot: PaletteSlot }> = {
 
 /** The packs whose poster carries a card, cut out by scripts/card-stills.mjs into public/site/cards/. */
 const POSTER_CARDS = new Set(["chemistry", "electricity", "geometry", "probability"]);
+/** Of those, the ones whose picture is a popup the card opens (card-stills.mjs POPUPS): wider, so it sits larger. */
+const POSTER_POPUPS = new Set(["chemistry"]);
 
 export function PackPoster({ id, name, className = "" }: { id: string; name: string; className?: string }) {
   const mode = useSyncExternalStore(appThemeStore.subscribe, appThemeStore.getMode);
   const poster = POSTERS[id];
   return (
-    <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray"), "--wash": `var(--wash-${poster?.slot ?? "gray"})` } as CSSProperties}>
+    <div className={`sol-packs__poster${POSTER_CARDS.has(id) ? " sol-packs__poster--card" : ""}${POSTER_POPUPS.has(id) ? " sol-packs__poster--popup" : ""}${className ? ` ${className}` : ""}`} style={{ "--poster": resolveColor(poster?.slot ?? "gray"), "--wash": `var(--wash-${poster?.slot ?? "gray"})` } as CSSProperties}>
       <span>{poster?.caption ?? name}</span>
       {POSTER_CARDS.has(id) && <ThemedImg src={`/site/cards/${id}-${mode}.webp`} alt="" loading="lazy" decoding="async" />}
     </div>

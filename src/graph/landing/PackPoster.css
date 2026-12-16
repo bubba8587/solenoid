@@ -34,6 +34,12 @@
   /* A contact shadow and a soft lift, so the card sits on the poster rather than printed into it. */
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.22));
 }
+/* A popup is wide: it runs off the right and the bottom, the caption above its top edge. */
+/* A popup's part, cut from inside it: a panel with its own corners, under the caption, running off the right. */
+.sol-packs__poster--popup span { max-width: 70%; }
+.sol-packs__poster--popup img { width: 108%; left: 8%; right: auto; top: 44%; border-radius: 6px; }
+/* The About tile is wider, its caption one line: the panel comes up under it. */
+.sol-packs__poster--tile.sol-packs__poster--popup img { top: 26%; }
 :root[data-theme="dark"] .sol-packs__poster img {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)) drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
 }
