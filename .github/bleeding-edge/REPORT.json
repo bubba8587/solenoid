@@ -1,124 +1,312 @@
 {
-  "date": "2026-11-08",
+  "date": "2026-12-19",
   "base": "develop",
-  "baseSha": "ef6f3104ab2d76426da52bbad91f77a7028b5e2e",
-  "fromSha": "d493e6290db3fe436001af2640fe829f237174e9",
+  "baseSha": "b53368a07c52607d7c193765604aab0b3eb1e3cf",
+  "fromSha": "b53368a07c52607d7c193765604aab0b3eb1e3cf",
   "carried": [
     {
-      "sha": "09cce9c14e4f8e99d94bae173f9a9dbdc507f2f6",
+      "sha": "a59041a60a1092cbec4a7efbd36ce5e0d4888c7f",
       "subject": "Bleeding edge 2026-10-30: every dependency at its newest, on rust-port"
     },
     {
-      "sha": "06f5cfec029f4b60da14724610e17c4ec0c6590b",
+      "sha": "7f2a8874947e7de4a6af58fc9e07c098d28d04d9",
       "subject": "Bleeding edge: the experiments ledger"
     },
     {
-      "sha": "d57bcc70275323030f2f10635edc05dcdcf2223e",
+      "sha": "6f793e255a2cfba425fbb0f7928bd5e49b21dfdd",
       "subject": "Bleeding edge: its leaves and specs, on this branch only, and ready-to-port verdicts"
     },
     {
-      "sha": "1c649408f28c0e6fb2e6db3142b491b60f257a7f",
+      "sha": "ea38b193a878d033a6ad6e86358c7864be29b621",
       "subject": "Bleeding edge: uuids for its leaves, and the renumbering in its spec"
     },
     {
-      "sha": "6934000b8596e15d41e714a3aa293fe0574572b7",
+      "sha": "da18df1c9f38276d041f443629ab428059bb9a51",
       "subject": "Bleeding edge: four platform features ported to rust-port"
     },
     {
-      "sha": "8982f18e7c6b713206551eab7efd1b6fd38c46ff",
+      "sha": "6670bc8ef855d18d9ee1db7e6c4a66ea25c8ba64",
       "subject": "Bleeding edge: focusgroup ported too"
     },
     {
-      "sha": "c863180af3961508f3d502a6444a9d7c6aeee46f",
+      "sha": "fe622dc4ce498dbc49e1795950acef08a6e73c91",
       "subject": "Bleeding edge: a ready finding ports as it stands"
     },
     {
-      "sha": "67adbcd44fe350ffb3755d35b29314754b07e85a",
+      "sha": "1f2b0d7711f67fb6949f7f099742afccf72411c8",
       "subject": "Bleeding edge: the wasm-bindgen 0.2.130 port is on rust-port"
     },
     {
-      "sha": "5bcc895a9282aaff2cc073fe7080bd642bfaf79e",
+      "sha": "0770f6e71c4d1477cc5d4d6d6efd00fcbabc58df",
       "subject": "Bleeding edge: a finding is one commit, ported with port.mjs"
     },
     {
-      "sha": "028d91cda272e103479d2177fb2d19dce48b3ec5",
+      "sha": "36a44909d56b7690b59d193de90869a84f683de0",
       "subject": "Bleeding edge 2026-10-31: dependencies to their newest"
     },
     {
-      "sha": "0ecec56f5d00295b0dcec419dd04fe6e56242368",
+      "sha": "a43d05d7b7073402d9d31077807ab9116cd02095",
       "subject": "Bleeding edge: the report lists the toolchain that moved since the last run, with its release notes"
     },
     {
-      "sha": "06cfd788431e2990db4392427bb7b4677ea68926",
-      "subject": "Bleeding edge: build with the newest stable Rust, not the work branches' pin"
-    },
-    {
-      "sha": "86cfd9c4ef1e7964b2182aaeeb241ddf70b7e515",
+      "sha": "fc683967c5708d7365e9233b8335cfdfb07c86ef",
       "subject": "Bleeding edge: the toolchain and dependency features in use, from their release notes"
     },
     {
-      "sha": "723aedddb2261338a2de7b74e3956f9a1fb7a329",
+      "sha": "4c175f7d8236b6d07ec63ecc9bdff0b7d86a6ff5",
       "subject": "B26 edgeReadsReleaseNotes: every bump on bleeding-edge is read through its release notes"
     },
     {
-      "sha": "92f242b7595c9833782fbef636d54403a63f3f68",
+      "sha": "6a1ea99694a802a75d62f2bb7a7441e6bf691fbe",
       "subject": "Bleeding edge: the release notes read for the 23 dependencies ahead of rust-port"
     },
     {
-      "sha": "7c9a838474177ba9f2c3d70081780b4f459f90d7",
+      "sha": "d546d6b8e0b64fed5163899d4f01efd570477ba3",
       "subject": "Bleeding edge report 2026-11-01: 0 failing checks, on develop"
     },
     {
-      "sha": "fdddc45f58dc5ff0b35afcf044e82339dbd55bb8",
+      "sha": "7c48a563564df4c3ecc0e18517cc8bb7ab9684d8",
       "subject": "Bleeding edge analysis 2026-11-01"
     },
     {
-      "sha": "68630470bd349dcaed3eb6ac0995e7cc0f9a9654",
+      "sha": "a1ebb40bd682e935bff63ee940067d36f36d1b94",
       "subject": "Bleeding edge 2026-11-02: dependencies to their newest"
     },
     {
-      "sha": "9f7b5cdc3cd4d6585a4031b1ae6af69cff000863",
+      "sha": "79dfa44f1373b7050812d6f11318f9f568d0912c",
       "subject": "Bleeding edge 2026-11-03: dependencies to their newest"
     },
     {
-      "sha": "b6a04bd1b859c3291ae16be598dcc3cf6fcd5f5f",
+      "sha": "84b3ae4c451fa3b34f130a614e0d67dc3aeb1110",
       "subject": "Bleeding edge 2026-11-04: dependencies to their newest"
     },
     {
-      "sha": "7b130c9157191fbabd097c8c782588369dc374b1",
+      "sha": "bdc84d50a84517b8224d34ada53c06193a79fd8a",
       "subject": "Bleeding edge 2026-11-05: dependencies to their newest"
     },
     {
-      "sha": "c078fdcbe53a742c53e9df4592c04cdd3204408b",
+      "sha": "f2e480bdbcc84c6a9023535dcbed0bf7b26a11b7",
       "subject": "Bleeding edge 2026-11-06: dependencies to their newest"
     },
     {
-      "sha": "52f56fda0da41f8b1d61211ec37309aae1161d13",
+      "sha": "6558a89506463b43a4f60ba42ce765bd6aa840bd",
       "subject": "Bleeding edge 2026-11-07: dependencies to their newest"
+    },
+    {
+      "sha": "cbcee091930d60b33d9bf227349c6f0451614a58",
+      "subject": "Bleeding edge 2026-11-08: dependencies to their newest"
+    },
+    {
+      "sha": "7752ce30de35feb127360bf3fdd928affd76afbe",
+      "subject": "Bleeding edge report 2026-11-08: 0 failing checks, on develop"
+    },
+    {
+      "sha": "9e9b0d72ad0a0525972b2e83c8467893b98bb731",
+      "subject": "Edge: React Flow 13.0.0-next.3, its split stores"
+    },
+    {
+      "sha": "ceb7e80a0442c936c06f53edabbfc594c9405dbb",
+      "subject": "Bleeding edge 2026-11-09: dependencies to their newest"
+    },
+    {
+      "sha": "97b3038be5c3c3c1cb8156bf2b066a0dd53a019a",
+      "subject": "Bleeding edge 2026-11-10: dependencies to their newest"
+    },
+    {
+      "sha": "04372aa74650b5ef59b4d0b48d74ca9b094e5e72",
+      "subject": "Bleeding edge 2026-11-11: dependencies to their newest"
+    },
+    {
+      "sha": "3d80e68043cdfe1343d9b24f05aa328759a666de",
+      "subject": "Bleeding edge 2026-11-12: dependencies to their newest"
+    },
+    {
+      "sha": "a1cca2421b06679a55c4ab588386a02dea8c5bcb",
+      "subject": "Bleeding edge: Rust 1.100 read against the crates, with its sweep script and an allocation probe"
+    },
+    {
+      "sha": "31135142062e77d124769b1947fc95e0226dfc07",
+      "subject": "Bleeding edge: the Rust 1.100 report names the checks that ran"
+    },
+    {
+      "sha": "6d23971ce0c4852e0abf1d77843cd17c58b41684",
+      "subject": "Bleeding edge: stable Rust, and no crate cooldown here"
+    },
+    {
+      "sha": "5f6707fe0836db1aac21248d823f77eb37df584e",
+      "subject": "Bleeding edge: the Rust 1.100 findings after develop's pin moved"
+    },
+    {
+      "sha": "3de481aa29bbf6022e1ec4806361a9a04b19e97f",
+      "subject": "Bleeding edge: the Rust 1.100 findings are ported to develop"
+    },
+    {
+      "sha": "16d2f5d1715dc4853cd0a719bef8fcbb46f66a61",
+      "subject": "Bleeding edge 2026-11-13: dependencies to their newest"
+    },
+    {
+      "sha": "7746d23ef86e5c2d2314cd25b699ce2199dbb450",
+      "subject": "Bleeding edge 2026-11-14: dependencies to their newest"
+    },
+    {
+      "sha": "a0c81955d5af430cfefd675e3fbf18b7abd69b0b",
+      "subject": "Bleeding edge 2026-11-15: dependencies to their newest"
+    },
+    {
+      "sha": "5441ceaa81c0c9fbe17802ade96637bf0ea2b942",
+      "subject": "Bleeding edge 2026-11-16: dependencies to their newest"
+    },
+    {
+      "sha": "ebf661addbf86dd145659a9ee79c497c9f2c19fd",
+      "subject": "Bleeding edge 2026-11-17: dependencies to their newest"
+    },
+    {
+      "sha": "3d89336dc1220cd0ebf92a35896b08e8dee2964c",
+      "subject": "Bleeding edge 2026-11-18: dependencies to their newest"
+    },
+    {
+      "sha": "cf7acd3218e18e77c2b9594b3d5bb3b90ad85422",
+      "subject": "Bleeding edge 2026-11-19: dependencies to their newest"
+    },
+    {
+      "sha": "5d6fe5eb55e07166e8b822232856f3a44c66bfe9",
+      "subject": "Bleeding edge 2026-11-20: dependencies to their newest"
+    },
+    {
+      "sha": "7fcbca23010b731e2daee8d5616547c77edc1962",
+      "subject": "Bleeding edge 2026-11-21: dependencies to their newest"
+    },
+    {
+      "sha": "7a8433680ad546368ca49c42ddfae506a80fb1cf",
+      "subject": "Bleeding edge 2026-11-22: dependencies to their newest"
+    },
+    {
+      "sha": "102c417c56695cd16f13379bfd9fca53d4aa4c6f",
+      "subject": "Bleeding edge 2026-11-23: dependencies to their newest"
+    },
+    {
+      "sha": "bfb28f1b305671608d2d5f5be4b273d92354ad50",
+      "subject": "Bleeding edge 2026-11-24: dependencies to their newest"
+    },
+    {
+      "sha": "dce0c1b73ec0b454b41cbce1ae95760e10df0ef7",
+      "subject": "Bleeding edge 2026-11-25: dependencies to their newest"
+    },
+    {
+      "sha": "ed62fe862b8fd104db7108e8ced9179572b45ed1",
+      "subject": "Bleeding edge 2026-11-26: dependencies to their newest"
+    },
+    {
+      "sha": "8831f243f08eb651dfc4044c864142bec7a4da5b",
+      "subject": "Bleeding edge 2026-11-27: dependencies to their newest"
+    },
+    {
+      "sha": "d261922a19ccf1bca2eb083973ba4d7f8719e69a",
+      "subject": "Bleeding edge 2026-11-28: dependencies to their newest"
+    },
+    {
+      "sha": "a93d53d8507448400ceea4bb7568d0ba2b061fe3",
+      "subject": "Bleeding edge 2026-11-29: dependencies to their newest"
+    },
+    {
+      "sha": "fdf932888e5365ef74f8d23fed676292834cf5d5",
+      "subject": "Bleeding edge 2026-11-30: dependencies to their newest"
+    },
+    {
+      "sha": "1923804a1a44fd96ee38ee82ff2fa945ad0ff72f",
+      "subject": "Bleeding edge 2026-12-02: dependencies to their newest"
+    },
+    {
+      "sha": "78e70d77ff14218d1d6c29ce15289145e561d7e3",
+      "subject": "Bleeding edge 2026-12-03: dependencies to their newest"
+    },
+    {
+      "sha": "7d2d77618e92e042c730ef339c4287702193b307",
+      "subject": "Bleeding edge 2026-12-04: dependencies to their newest"
+    },
+    {
+      "sha": "592d92448ae0ed3f64ea7b591f3091715e709c32",
+      "subject": "Bleeding edge 2026-12-05: dependencies to their newest"
+    },
+    {
+      "sha": "3652ed3fcb5e7a04f19160f751b0fcef8906ab98",
+      "subject": "Bleeding edge 2026-12-06: dependencies to their newest"
+    },
+    {
+      "sha": "26bbd0592570f06f2c59143952ea572bcf1b57d5",
+      "subject": "Bleeding edge 2026-12-07: dependencies to their newest"
+    },
+    {
+      "sha": "7d8f734c7d60713f4d90698e294a9b76e2a7ccf0",
+      "subject": "Bleeding edge 2026-12-08: dependencies to their newest"
+    },
+    {
+      "sha": "0d14e471a3a3998e0e3f65ab10bd710baaa7c72b",
+      "subject": "Bleeding edge 2026-12-10: dependencies to their newest"
+    },
+    {
+      "sha": "700d294e6d2f4b8e402505989a1d5f1b37f2fd11",
+      "subject": "Bleeding edge 2026-12-11: dependencies to their newest"
+    },
+    {
+      "sha": "df954a11c81911bf1943cf9deedda9882311548e",
+      "subject": "Bleeding edge 2026-12-12: dependencies to their newest"
+    },
+    {
+      "sha": "c57bfaa8d806dab8330ee30b1a8f31fbdd34d0d6",
+      "subject": "Bleeding edge 2026-12-13: dependencies to their newest"
+    },
+    {
+      "sha": "a357a091416156224f64a38be33c49d71c18ead9",
+      "subject": "Bleeding edge 2026-12-15: dependencies to their newest"
+    },
+    {
+      "sha": "57e0c635198d87c1e549a04b4a337254c25c758d",
+      "subject": "Bleeding edge 2026-12-16: dependencies to their newest"
+    },
+    {
+      "sha": "8324d7c44fe15dceb097c9339600cff368b44747",
+      "subject": "Bleeding edge 2026-12-16: dependencies to their newest"
+    },
+    {
+      "sha": "588a1a1b7c287a41014f098320b736236376f206",
+      "subject": "Bleeding edge 2026-12-17: dependencies to their newest"
+    },
+    {
+      "sha": "15a088332c4733ba6c05fd766435f23931c67e93",
+      "subject": "Bleeding edge 2026-12-18: dependencies to their newest"
     }
   ],
   "dropped": [],
   "renumbered": [],
-  "ports": [],
+  "ports": [
+    {
+      "sha": "9e9b0d72ad0a0525972b2e83c8467893b98bb731",
+      "subject": "Edge: React Flow 13.0.0-next.3, its split stores",
+      "ok": true,
+      "why": "",
+      "ported": "42e000b56"
+    }
+  ],
   "bumped": true,
   "toolchain": {
-    "node": "v26.13.0",
-    "npm": "11.20.0",
-    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
   },
   "checks": [
     {
       "name": "Engine module builds (npm run build:wasm)",
       "cmd": "npm run build:wasm",
-      "ok": true,
-      "secs": 89,
-      "log": ""
+      "ok": false,
+      "secs": 35,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m   Compiling\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore-engine v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[92m   Compiling\u001b[0m wasm-bindgen-futures v0.4.80\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors\nnode:internal/errors:999\n  const err = new Error(message);\n              ^\n\nError: Command failed: cargo build --profile release --target wasm32-unknown-unknown --manifest-path crates/solenoid-graph/Cargo.toml --target-dir crates/solenoid-graph/target\n    at genericNodeError (node:internal/errors:999:15)\n    at wrappedFn (node:internal/errors:544:14)\n    at checkExecSyncError (node:child_process:999:11)\n    at execFileSync (node:child_process:1035:15)\n    at run (file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:12:28)\n    at build (file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:75:3)\n    at file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:93:1\n    at #evaluateSync (node:internal/modules/esm/module_job:702:24)\n    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)\n    at node:internal/modules/esm/loader:383:11 {\n  status: 101,\n  signal: null,\n  output: [ null, null, null ],\n  pid: 7835,\n  stdout: null,\n  stderr: null\n}\n\nNode.js v26.15.0"
     },
     {
       "name": "Site snapshots regenerate (node scripts/prerender-site.mjs)",
       "cmd": "node scripts/prerender-site.mjs",
       "ok": true,
-      "secs": 32,
+      "secs": 17,
       "log": ""
     },
     {
@@ -131,15 +319,15 @@
     {
       "name": "Unit tests",
       "cmd": "npx vitest run",
-      "ok": true,
-      "secs": 34,
-      "log": ""
+      "ok": false,
+      "secs": 27,
+      "log": "    at \u001b[90m/home/runner/work/solenoid/solenoid/\u001b[39mtests/graph/draftFlush.test.ts:11:12\n    at \u001b[90mfile:///home/runner/work/solenoid/solenoid/\u001b[39mnode_modules/\u001b[4mvitest\u001b[24m/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at \u001b[90mfile:///home/runner/work/solenoid/solenoid/\u001b[39mnode_modules/\u001b[4mvitest\u001b[24m/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at \u001b[90mfile:///home/runner/work/solenoid/solenoid/\u001b[39mnode_modules/\u001b[4mvitest\u001b[24m/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel \u001b[90m(file:///home/runner/work/solenoid/solenoid/\u001b[39mnode_modules/\u001b[4mvitest\u001b[24m/dist/chunks/run.zBhXlcZQ.js:3397:10\u001b[90m)\u001b[39m\n    at \u001b[90mfile:///home/runner/work/solenoid/solenoid/\u001b[39mnode_modules/\u001b[4mvitest\u001b[24m/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 4 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[46m isolated \u001b[49m\u001b[39m tests/graph/noteMarkdown.test.ts\u001b[2m > \u001b[22mrenderNoteMarkdown — Obsidian inline forms\u001b[2m > \u001b[22ma comment that opens a line hides only itself, never the text after it\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected '<p>visible </p>\\n' to be '<p> visible </p>\\n' // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- <p>\u001b[7m \u001b[27mvisible </p>\u001b[39m\n\u001b[31m+ <p>visible </p>\u001b[39m\n\n\n\u001b[36m \u001b[2m❯\u001b[22m tests/graph/noteMarkdown.test.ts:\u001b[2m68:55\u001b[22m\u001b[39m\n    \u001b[90m 66|\u001b[39m\n    \u001b[90m 67|\u001b[39m   it(\"a comment that opens a line hides only itself, never the text af…\n    \u001b[90m 68|\u001b[39m     expect(renderNoteMarkdown(\"%%a%% visible %%b%%\")).toBe(\"<p> visibl…\n    \u001b[90m   |\u001b[39m                                                       \u001b[31m^\u001b[39m\n    \u001b[90m 69|\u001b[39m     expect(renderNoteMarkdown(\"%%todo%% Buy milk\\n\\nSome text %%x%%\"))…\n    \u001b[90m 70|\u001b[39m     expect(renderNoteMarkdown(\"a\\n%%\\nhidden\\nlines\\n%%\\nb\")).toBe(\"<p…\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m shared \u001b[49m\u001b[39m tests/graph/cargoLabels.test.ts\u001b[2m > \u001b[22mevery Rust test file of the core and the graph core has a plain-English name\n\u001b[31m\u001b[1mAssertionError\u001b[22m: add a line to LABELS in scripts/cargo-test.mjs: expected [ Array(1) ] to deeply equal []\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- []\u001b[39m\n\u001b[31m+ [\u001b[39m\n\u001b[31m+   \"solenoid-core/tests/alloc_probe.rs\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m tests/graph/cargoLabels.test.ts:\u001b[2m16:69\u001b[22m\u001b[39m\n    \u001b[90m 14|\u001b[39m     }\n    \u001b[90m 15|\u001b[39m   }\n    \u001b[90m 16|\u001b[39m   expect(missing, \"add a line to LABELS in scripts/cargo-test.mjs\").to…\n    \u001b[90m   |\u001b[39m                                                                     \u001b[31m^\u001b[39m\n    \u001b[90m 17|\u001b[39m })\u001b[33m;\u001b[39m\n    \u001b[90m 18|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m shared \u001b[49m\u001b[39m tests/graph/errorValue.test.ts\u001b[2m > \u001b[22mSolError origin (provenance Tier 1)\u001b[2m > \u001b[22mtags many distinct errors in time linear in the cells ([[engineering#Performance]])\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 8.789198743584647 to be less than 8\u001b[39m\n\u001b[36m \u001b[2m❯\u001b[22m tests/graph/errorValue.test.ts:\u001b[2m184:64\u001b[22m\u001b[39m\n    \u001b[90m182|\u001b[39m     \u001b[35mconst\u001b[39m n \u001b[33m=\u001b[39m \u001b[34m40_000\u001b[39m\u001b[33m;\u001b[39m\n    \u001b[90m183|\u001b[39m     \u001b[35mlet\u001b[39m out\u001b[33m!\u001b[39m\u001b[33m:\u001b[39m { result\u001b[33m:\u001b[39m \u001b[33mSolError\u001b[39m[] }\u001b[33m;\u001b[39m\n    \u001b[90m184|\u001b[39m     expect(growthAt4x((count) => { out = tagged(count); }, n)).toBeLes…\n    \u001b[90m   |\u001b[39m                                                                \u001b[31m^\u001b[39m\n    \u001b[90m185|\u001b[39m     expect(out.result[out.result.length - 1].origin?.nodeName).toBe(\"R…\n    \u001b[90m186|\u001b[39m     \u001b[34mexpect\u001b[39m(out\u001b[33m.\u001b[39mresult[\u001b[34m0\u001b[39m])\u001b[33m.\u001b[39mnot\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(out\u001b[33m.\u001b[39mresult[\u001b[34m1\u001b[39m])\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m shared \u001b[49m\u001b[39m tests/graph/wasmStamp.test.ts\u001b[2m > \u001b[22mthe module is current with the crates it links (run npm run build:wasm)\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 'b7ebe1a15da9fc3c6d63d2748de54063fdc18…' to be '8f4e1d411c6eb47b7484f6648032f63635bde…' // Object.is equality\u001b[39m\n\nExpected: \u001b[32m\"8f4e1d411c6eb47b7484f6648032f63635bdeaea0563854369d07a39f6425712\"\u001b[39m\nReceived: \u001b[31m\"b7ebe1a15da9fc3c6d63d2748de54063fdc18ac4224d1ea69c0488f2997a84fb\"\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m tests/graph/wasmStamp.test.ts:\u001b[2m11:19\u001b[22m\u001b[39m\n    \u001b[90m  9|\u001b[39m   \u001b[35mconst\u001b[39m root \u001b[33m=\u001b[39m path\u001b[33m.\u001b[39m\u001b[34mresolve\u001b[39m(__dirname\u001b[33m,\u001b[39m \u001b[32m\"../..\"\u001b[39m)\u001b[33m;\u001b[39m\n    \u001b[90m 10|\u001b[39m   const stamped = fs.readFileSync(path.join(root, (MODULE as { out: st…\n    \u001b[90m 11|\u001b[39m   \u001b[34mexpect\u001b[39m(stamped)\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34msourceStamp\u001b[39m(root))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                   \u001b[31m^\u001b[39m\n    \u001b[90m 12|\u001b[39m })\u001b[33m;\u001b[39m\n    \u001b[90m 13|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯\u001b[22m\u001b[39m"
     },
     {
       "name": "Site build",
       "cmd": "npm run build",
       "ok": true,
-      "secs": 5,
+      "secs": 3,
       "log": ""
     },
     {
@@ -152,79 +340,79 @@
     {
       "name": "Obsidian plugin build",
       "cmd": "npm run plugin:build",
-      "ok": true,
-      "secs": 2,
-      "log": ""
+      "ok": false,
+      "secs": 31,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m   Compiling\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore-engine v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[92m   Compiling\u001b[0m wasm-bindgen-futures v0.4.80\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors\nnode:internal/errors:999\n  const err = new Error(message);\n              ^\n\nError: Command failed: cargo build --profile ship --target wasm32-unknown-unknown --manifest-path crates/solenoid-graph/Cargo.toml --target-dir crates/solenoid-graph/target --features plugin\n    at genericNodeError (node:internal/errors:999:15)\n    at wrappedFn (node:internal/errors:544:14)\n    at checkExecSyncError (node:child_process:999:11)\n    at execFileSync (node:child_process:1035:15)\n    at run (file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:12:28)\n    at build (file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:75:3)\n    at file:///home/runner/work/solenoid/solenoid/scripts/build-wasm.mjs:93:1\n    at #evaluateSync (node:internal/modules/esm/module_job:702:24)\n    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)\n    at node:internal/modules/esm/loader:383:11 {\n  status: 101,\n  signal: null,\n  output: [ null, null, null ],\n  pid: 11100,\n  stdout: null,\n  stderr: null\n}\n\nNode.js v26.15.0"
     },
     {
       "name": "crates/solenoid-core: clippy",
       "cmd": "cargo clippy --manifest-path crates/solenoid-core/Cargo.toml --all-targets -- -D warnings",
-      "ok": true,
-      "secs": 39,
-      "log": ""
+      "ok": false,
+      "secs": 34,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m serde_derive v1.0.230\n\u001b[1m\u001b[92m    Checking\u001b[0m debug_unsafe v0.1.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v0.1.8\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-vec v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m web-time v1.1.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m libm v0.2.16\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m    Checking\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m    Checking\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m    Checking\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m    Checking\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m    Checking\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m    Checking\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m    Checking\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m    Checking\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m    Checking\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m    Checking\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m    Checking\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m    Checking\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m lru v0.18.5\n\u001b[1m\u001b[92m    Checking\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m    Checking\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m    Checking\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m    Checking\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m zeroize_derive v1.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos-derive v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m g2gen v1.2.2\n\u001b[1m\u001b[92m    Checking\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m    Checking\u001b[0m g2p v1.2.2\n\u001b[1m\u001b[92m    Checking\u001b[0m rqrr v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m zeroize v1.9.2\n\u001b[1m\u001b[92m    Checking\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m    Checking\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0msrc/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `calamine::CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&calamine::CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `calamine::CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib test) due to 2 previous errors"
     },
     {
       "name": "crates/solenoid-core: tests",
       "cmd": "cargo test --manifest-path crates/solenoid-core/Cargo.toml",
-      "ok": true,
-      "secs": 133,
-      "log": ""
+      "ok": false,
+      "secs": 39,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m g2poly v1.2.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m debug_unsafe v0.1.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m uuid v1.29.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m bit-vec v0.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos-derive v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m g2gen v1.2.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m   Compiling\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde v1.0.230\n\u001b[1m\u001b[92m   Compiling\u001b[0m zmij v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m   Compiling\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_json v1.0.157\n\u001b[1m\u001b[92m   Compiling\u001b[0m g2p v1.2.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m libm v0.2.16\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m lru v0.18.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m rqrr v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0msrc/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib test) due to 2 previous errors"
     },
     {
       "name": "crates/solenoid-graph: clippy",
       "cmd": "cargo clippy --manifest-path crates/solenoid-graph/Cargo.toml --all-targets -- -D warnings",
-      "ok": true,
-      "secs": 39,
-      "log": ""
+      "ok": false,
+      "secs": 32,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m serde_json v1.0.157\n\u001b[1m\u001b[92m   Compiling\u001b[0m libm v0.2.16\n\u001b[1m\u001b[92m    Checking\u001b[0m web-time v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m itoa v1.0.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m uuid v1.29.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_derive v1.0.230\n\u001b[1m\u001b[92m    Checking\u001b[0m typed-path v0.13.0\n\u001b[1m\u001b[92m    Checking\u001b[0m debug_unsafe v0.1.4\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v0.1.8\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m    Checking\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m    Checking\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m    Checking\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m    Checking\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m    Checking\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m    Checking\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m    Checking\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m    Checking\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m    Checking\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m    Checking\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m    Checking\u001b[0m netcore v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m    Checking\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m    Checking\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m    Checking\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m    Checking\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m    Checking\u001b[0m netcore-engine v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m zeroize_derive v1.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos-derive v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m    Checking\u001b[0m zeroize v1.9.2\n\u001b[1m\u001b[92m    Checking\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m    Checking\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors"
     },
     {
       "name": "crates/solenoid-graph: tests",
       "cmd": "cargo test --manifest-path crates/solenoid-graph/Cargo.toml",
-      "ok": true,
-      "secs": 115,
-      "log": ""
+      "ok": false,
+      "secs": 37,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m web-time v1.1.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m typed-path v0.13.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m itoa v1.0.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m debug_unsafe v0.1.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-core v0.1.8\n\u001b[1m\u001b[92m   Compiling\u001b[0m bit-vec v0.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m   Compiling\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos-derive v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde v1.0.230\n\u001b[1m\u001b[92m   Compiling\u001b[0m zmij v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m getrandom v0.3.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m   Compiling\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_json v1.0.157\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m   Compiling\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m   Compiling\u001b[0m libm v0.2.16\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m netcore-engine v0.1.0 (https://github.com/bubba8587/netcore-rs?rev=68e667f650dda9a3e2534b633af7da076ba4e2a1#68e667f6)\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors"
     },
     {
       "name": "crates/solenoid-parquet: clippy",
       "cmd": "cargo clippy --manifest-path crates/solenoid-parquet/Cargo.toml --all-targets -- -D warnings",
-      "ok": true,
-      "secs": 28,
-      "log": ""
+      "ok": false,
+      "secs": 24,
+      "log": "\u001b[1m\u001b[92m    Checking\u001b[0m uuid v1.29.3\n\u001b[1m\u001b[92m    Checking\u001b[0m itoa v1.0.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m    Checking\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m    Checking\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m    Checking\u001b[0m lexical-write-float v1.0.6\n\u001b[1m\u001b[92m    Checking\u001b[0m lexical-parse-float v1.0.6\n\u001b[1m\u001b[92m    Checking\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m brotli-decompressor v6.4.2\n\u001b[1m\u001b[92m    Checking\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m    Checking\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m    Checking\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m twox-hash v2.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m    Checking\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m    Checking\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m    Checking\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m    Checking\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m    Checking\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m    Checking\u001b[0m lz4_flex v0.14.2\n\u001b[1m\u001b[92m    Checking\u001b[0m brotli v9.1.6\n\u001b[1m\u001b[92m    Checking\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m    Checking\u001b[0m lexical-core v1.0.6\n\u001b[1m\u001b[92m    Checking\u001b[0m arrow-ipc v60.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m zstd v0.14.5\n\u001b[1m\u001b[92m    Checking\u001b[0m arrow-ord v60.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m    Checking\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m atoi v3.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m seq-macro v0.3.6\n\u001b[1m\u001b[92m    Checking\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m    Checking\u001b[0m arrow-cast v60.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[92m    Checking\u001b[0m parquet v60.2.0\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors"
     },
     {
       "name": "crates/solenoid-parquet: tests",
       "cmd": "cargo test --manifest-path crates/solenoid-parquet/Cargo.toml",
-      "ok": true,
-      "secs": 53,
-      "log": ""
+      "ok": false,
+      "secs": 38,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m   Compiling\u001b[0m flatbuffers v25.12.19\n\u001b[1m\u001b[92m   Compiling\u001b[0m lexical-write-float v1.0.6\n\u001b[1m\u001b[92m   Compiling\u001b[0m lexical-parse-float v1.0.6\n\u001b[1m\u001b[92m   Compiling\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde v1.0.230\n\u001b[1m\u001b[92m   Compiling\u001b[0m brotli-decompressor v6.4.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m zmij v1.0.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m   Compiling\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m twox-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m   Compiling\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m   Compiling\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m lz4_flex v0.14.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_json v1.0.157\n\u001b[1m\u001b[92m   Compiling\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m brotli v9.1.6\n\u001b[1m\u001b[92m   Compiling\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m   Compiling\u001b[0m zstd v0.14.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m lexical-core v1.0.6\n\u001b[1m\u001b[92m   Compiling\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m arrow-ipc v60.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m snap v1.1.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m arrow-ord v60.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m atoi v3.1.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m   Compiling\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m fastrand v2.5.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m parquet v60.2.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[92m   Compiling\u001b[0m arrow-cast v60.2.0\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/work/solenoid/solenoid/crates/solenoid-core/src/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish..."
     },
     {
       "name": "crates/solenoid-schedule: clippy",
       "cmd": "cargo clippy --manifest-path crates/solenoid-schedule/Cargo.toml --all-targets -- -D warnings",
       "ok": true,
-      "secs": 3,
+      "secs": 2,
       "log": ""
     },
     {
       "name": "crates/solenoid-schedule: tests",
       "cmd": "cargo test --manifest-path crates/solenoid-schedule/Cargo.toml",
       "ok": true,
-      "secs": 4,
+      "secs": 3,
       "log": ""
     },
     {
       "name": "crates/solenoid-core: clippy (wasm)",
       "cmd": "cargo clippy --manifest-path crates/solenoid-core/Cargo.toml --target wasm32-unknown-unknown -- -D warnings",
-      "ok": true,
-      "secs": 82,
-      "log": ""
+      "ok": false,
+      "secs": 54,
+      "log": "\u001b[1m\u001b[92m   Compiling\u001b[0m logos-derive v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m aho-corasick v1.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m uuid v1.29.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_json v1.0.157\n\u001b[1m\u001b[92m    Checking\u001b[0m fnv v1.0.7\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v0.1.8\n\u001b[1m\u001b[92m   Compiling\u001b[0m libm v0.2.16\n\u001b[1m\u001b[92m   Compiling\u001b[0m unicode-general-category v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m debug_unsafe v0.1.4\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-vec v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m typed-path v0.13.0\n\u001b[1m\u001b[92m    Checking\u001b[0m zeroize v1.9.2\n\u001b[1m\u001b[92m    Checking\u001b[0m itoa v1.0.19\n\u001b[1m\u001b[92m    Checking\u001b[0m bit-set v0.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m atoi_simd v0.18.1\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v0.2.46\n\u001b[1m\u001b[92m    Checking\u001b[0m regex-automata v0.4.19\n\u001b[1m\u001b[92m    Checking\u001b[0m logos v0.15.1\n\u001b[1m\u001b[92m    Checking\u001b[0m codepage v0.1.3\n\u001b[1m\u001b[92m    Checking\u001b[0m quick-xml v0.42.0\n\u001b[1m\u001b[92m    Checking\u001b[0m csv-core v0.1.13\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-tzdb v1.0.0\n\u001b[1m\u001b[92m    Checking\u001b[0m fast-float2 v0.2.4\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu v1.0.23\n\u001b[1m\u001b[92m    Checking\u001b[0m tinyvec v1.13.3\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff-core v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m ryu-js v1.0.4\n\u001b[1m\u001b[92m    Checking\u001b[0m byteorder v1.5.1\n\u001b[1m\u001b[92m    Checking\u001b[0m foldhash v0.2.0\n\u001b[1m\u001b[92m    Checking\u001b[0m jiff v1.1.1\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-schedule v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-schedule)\n\u001b[1m\u001b[92m    Checking\u001b[0m unicode-normalization v0.1.26\n\u001b[1m\u001b[92m    Checking\u001b[0m csv v1.4.0\n\u001b[1m\u001b[92m    Checking\u001b[0m fancy-regex v0.21.0\n\u001b[1m\u001b[92m    Checking\u001b[0m interim v0.2.1 (/home/runner/work/solenoid/solenoid/crates/vendor/interim)\n\u001b[1m\u001b[92m    Checking\u001b[0m md-5 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha1 v0.11.0\n\u001b[1m\u001b[92m    Checking\u001b[0m sha2 v0.11.3\n\u001b[1m\u001b[92m    Checking\u001b[0m strsim v0.11.1\n\u001b[1m\u001b[92m    Checking\u001b[0m rustc-hash v2.1.5\n\u001b[1m\u001b[92m    Checking\u001b[0m qrcodegen v1.8.0\n\u001b[1m\u001b[92m    Checking\u001b[0m base64 v0.23.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m wasm-bindgen-macro v0.2.130\n\u001b[1m\u001b[92m    Checking\u001b[0m js-sys v0.3.107\n\u001b[1m\u001b[92m    Checking\u001b[0m zip v9.10.0\n\u001b[1m\u001b[92m    Checking\u001b[0m web-time v1.1.0\n\u001b[1m\u001b[92m    Checking\u001b[0m cfb v0.17.0\n\u001b[1m\u001b[92m    Checking\u001b[0m calamine v0.40.0\n\u001b[1m\u001b[92m    Checking\u001b[0m solenoid-core v0.1.0 (/home/runner/work/solenoid/solenoid/crates/solenoid-core)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `to_zoned` found for struct `jiff::Timestamp` in the current scope\u001b[0m\n  \u001b[1m\u001b[94m--> \u001b[0msrc/relative_date.rs:81:72\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m81\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let base = Timestamp::from_millisecond(local.floor() as i64).ok()?.to_zoned(TimeZone::UTC);\n   \u001b[1m\u001b[94m|\u001b[0m                                                                        \u001b[1m\u001b[91m^^^^^^^^\u001b[0m\n   \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `to_owned` with a similar name, but with different arguments\n  \u001b[1m\u001b[94m--> \u001b[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/borrow.rs:48:4\n\n\u001b[1m\u001b[91merror[E0004]\u001b[0m\u001b[1m: non-exhaustive patterns: `&_` not covered\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/xlsx.rs:219:31\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m219\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     let (code, shown) = match e {\n    \u001b[1m\u001b[94m|\u001b[0m                               \u001b[1m\u001b[91m^\u001b[0m \u001b[1m\u001b[91mpattern `&_` not covered\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[92mnote\u001b[0m: `calamine::CellErrorType` defined here\n   \u001b[1m\u001b[94m--> \u001b[0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/calamine-0.40.0/src/lib.rs:136:1\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m136\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub enum CellErrorType {\n    \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[92m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: the matched value is of type `&calamine::CellErrorType`\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: `calamine::CellErrorType` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively\n\u001b[1m\u001b[96mhelp\u001b[0m: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m227\u001b[0m \u001b[92m~ \u001b[0m        CellErrorType::GettingData => (ErrorCode::Uncalc, \"#GETTING_DATA\")\u001b[92m,\u001b[0m\n\u001b[1m\u001b[94m228\u001b[0m \u001b[92m~         &_ => todo!()\u001b[0m,\n    \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0004, E0599.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0004`.\u001b[0m\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `solenoid-core` (lib) due to 2 previous errors"
     },
     {
       "name": "Desktop shell compiles (src-tauri)",
       "cmd": "cargo check --manifest-path src-tauri/Cargo.toml",
-      "ok": true,
-      "secs": 104,
-      "log": ""
+      "ok": false,
+      "secs": 0,
+      "log": "\u001b[1m\u001b[92m    Updating\u001b[0m crates.io index\n\u001b[1m\u001b[91merror\u001b[0m: failed to select a version for `reqwest`.\n    ... required by package `solenoid v1.6.2 (/home/runner/work/solenoid/solenoid/src-tauri)`\nversions that meet the requirements `^0.13` are: 0.13.5, 0.13.4, 0.13.3, 0.13.2, 0.13.1, 0.13.0\n\npackage `solenoid` depends on `reqwest` with feature `rustls-tls` but `reqwest` does not have that feature.\nhelp: available features: __native-tls, __native-tls-alpn, __rustls, __rustls-aws-lc-rs, __tls, blocking, brotli, charset, cookies, default, default-tls, deflate, form, gzip, h2, hickory-dns, http2, http3, json, multipart, native-tls, native-tls-no-alpn, native-tls-vendored, native-tls-vendored-no-alpn, query, rustls, rustls-native-certs, rustls-no-provider, socks, stream, system-proxy, webpki-roots, zstd\n\n\nfailed to select a version for `reqwest` which could resolve this conflict"
     }
   ],
   "setup": [
@@ -239,14 +427,21 @@
       "name": "npm: fresh lockfile (newest transitive versions too)",
       "cmd": "npm install --no-audit --no-fund",
       "ok": true,
-      "secs": 15,
+      "secs": 16,
+      "log": ""
+    },
+    {
+      "name": "rust: the newest stable toolchain",
+      "cmd": "rustup update stable",
+      "ok": true,
+      "secs": 0,
       "log": ""
     },
     {
       "name": "cargo: crates/solenoid-core manifest to the newest releases",
       "cmd": "cargo upgrade --incompatible allow --pinned allow --manifest-path crates/solenoid-core/Cargo.toml",
       "ok": true,
-      "secs": 1,
+      "secs": 2,
       "log": ""
     },
     {
@@ -302,336 +497,252 @@
       "name": "cargo: src-tauri manifest to the newest releases",
       "cmd": "cargo upgrade --incompatible allow --pinned allow --manifest-path src-tauri/Cargo.toml",
       "ok": true,
-      "secs": 4,
+      "secs": 1,
       "log": ""
     },
     {
       "name": "cargo: src-tauri lockfile",
       "cmd": "cargo update --manifest-path src-tauri/Cargo.toml",
-      "ok": true,
-      "secs": 1,
-      "log": ""
+      "ok": false,
+      "secs": 0,
+      "log": "\u001b[1m\u001b[92m    Updating\u001b[0m crates.io index\n\u001b[1m\u001b[91merror\u001b[0m: failed to select a version for `reqwest`.\n    ... required by package `solenoid v1.6.2 (/home/runner/work/solenoid/solenoid/src-tauri)`\nversions that meet the requirements `^0.13` are: 0.13.5, 0.13.4, 0.13.3, 0.13.2, 0.13.1, 0.13.0\n\npackage `solenoid` depends on `reqwest` with feature `rustls-tls` but `reqwest` does not have that feature.\nhelp: available features: __native-tls, __native-tls-alpn, __rustls, __rustls-aws-lc-rs, __tls, blocking, brotli, charset, cookies, default, default-tls, deflate, form, gzip, h2, hickory-dns, http2, http3, json, multipart, native-tls, native-tls-no-alpn, native-tls-vendored, native-tls-vendored-no-alpn, query, rustls, rustls-native-certs, rustls-no-provider, socks, stream, system-proxy, webpki-roots, zstd\n\n\nfailed to select a version for `reqwest` which could resolve this conflict"
     },
     {
       "name": "wasm-bindgen-cli 0.2.130",
       "cmd": "cargo install --force --locked wasm-bindgen-cli --version 0.2.130",
       "ok": true,
-      "secs": 91,
+      "secs": 62,
       "log": ""
     }
   ],
   "changes": [
     {
       "eco": "npm",
-      "name": "ansi-regex",
-      "from": "6.5.0",
-      "to": "6.6.0",
+      "name": "@anthropic-ai/sdk",
+      "from": "1.22.0",
+      "to": "1.23.0",
+      "direct": true,
+      "major": false,
+      "notes": "https://github.com/anthropics/anthropic-sdk-typescript/releases"
+    },
+    {
+      "eco": "npm",
+      "name": "@cacheable/memory",
+      "from": "2.2.0",
+      "to": "2.2.2",
       "direct": false,
       "major": false
     },
     {
       "eco": "npm",
-      "name": "ws",
-      "from": "8.22.1",
-      "to": "8.22.2",
+      "name": "@cacheable/utils",
+      "from": "2.5.0",
+      "to": "2.5.2",
       "direct": false,
       "major": false
     },
     {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "bitflags",
-      "from": "1.3.2",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "defmt",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "defmt-macros",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "defmt-parser",
-      "from": "1.1.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "jiff",
-      "from": "0.2.39",
-      "to": "0.2.40",
+      "eco": "npm",
+      "name": "@tanstack/react-virtual",
+      "from": "3.15.3",
+      "to": "3.15.4",
       "direct": true,
       "major": false,
-      "notes": "https://github.com/BurntSushi/jiff/releases"
+      "notes": "https://github.com/TanStack/virtual/releases"
+    },
+    {
+      "eco": "npm",
+      "name": "@tanstack/virtual-core",
+      "from": "3.22.1",
+      "to": "3.22.2",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/darwin-arm64",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/darwin-x64",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/linux-arm64-gnu",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/linux-arm64-musl",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/linux-x64-gnu",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/linux-x64-musl",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/win32-arm64",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "@tsrs/win32-x64",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "cacheable",
+      "from": "2.5.0",
+      "to": "2.6.0",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "file-entry-cache",
+      "from": "11.1.5",
+      "to": "11.1.7",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "flat-cache",
+      "from": "6.1.23",
+      "to": "6.1.25",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "hashery",
+      "from": "1.5.1",
+      "to": "3.0.6",
+      "direct": false,
+      "major": true
+    },
+    {
+      "eco": "npm",
+      "name": "hookified",
+      "from": "1.15.1",
+      "to": "3.3.0",
+      "direct": false,
+      "major": true
+    },
+    {
+      "eco": "npm",
+      "name": "minimatch",
+      "from": "11.0.18",
+      "to": "11.0.19",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "qified",
+      "from": "0.10.1",
+      "to": "0.13.4",
+      "direct": false,
+      "major": true
+    },
+    {
+      "eco": "npm",
+      "name": "hookified (in qified)",
+      "from": "2.2.0",
+      "to": null,
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "tsrs",
+      "from": "7.1.0-rc.5",
+      "to": "7.1.0",
+      "direct": true,
+      "major": false,
+      "notes": "https://github.com/oxc-project/tsrs/releases"
+    },
+    {
+      "eco": "npm",
+      "name": "ws",
+      "from": "8.23.3",
+      "to": "8.23.4",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "hashery (in @keyv/bigmap)",
+      "from": null,
+      "to": "1.5.1",
+      "direct": false,
+      "major": false
+    },
+    {
+      "eco": "npm",
+      "name": "hookified (in @keyv/bigmap)",
+      "from": null,
+      "to": "1.15.1",
+      "direct": false,
+      "major": false
     },
     {
       "eco": "cargo",
       "where": "crates/solenoid-core",
-      "name": "jiff-core",
-      "from": "0.1.2",
-      "to": "0.1.3",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "jiff-static",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "thiserror",
-      "from": "2.0.21",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-core",
-      "name": "thiserror-impl",
-      "from": "2.0.21",
-      "to": null,
+      "name": "block-buffer",
+      "from": "0.12.2",
+      "to": "0.12.3",
       "direct": false,
       "major": false
     },
     {
       "eco": "cargo",
       "where": "crates/solenoid-graph",
-      "name": "bitflags",
-      "from": "1.3.2",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "defmt",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "defmt-macros",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "defmt-parser",
-      "from": "1.1.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "jiff",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "jiff-core",
-      "from": "0.1.2",
-      "to": "0.1.3",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "jiff-static",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "thiserror",
-      "from": "2.0.21",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-graph",
-      "name": "thiserror-impl",
-      "from": "2.0.21",
-      "to": null,
+      "name": "block-buffer",
+      "from": "0.12.2",
+      "to": "0.12.3",
       "direct": false,
       "major": false
     },
     {
       "eco": "cargo",
       "where": "crates/solenoid-parquet",
-      "name": "bitflags",
-      "from": "1.3.2, 2.13.2",
-      "to": "2.13.2",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "defmt",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "defmt-macros",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "defmt-parser",
-      "from": "1.1.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "jiff",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "jiff-core",
-      "from": "0.1.2",
-      "to": "0.1.3",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "jiff-static",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "thiserror",
-      "from": "2.0.21",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "crates/solenoid-parquet",
-      "name": "thiserror-impl",
-      "from": "2.0.21",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "defmt",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "defmt-macros",
-      "from": "1.2.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "defmt-parser",
-      "from": "1.1.0",
-      "to": null,
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "jiff",
-      "from": "0.2.39",
-      "to": "0.2.40",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "jiff-core",
-      "from": "0.1.2",
-      "to": "0.1.3",
-      "direct": false,
-      "major": false
-    },
-    {
-      "eco": "cargo",
-      "where": "src-tauri",
-      "name": "jiff-static",
-      "from": "0.2.39",
-      "to": "0.2.40",
+      "name": "block-buffer",
+      "from": "0.12.2",
+      "to": "0.12.3",
       "direct": false,
       "major": false
     }
@@ -640,17 +751,22 @@
     "npm": {
       "info": 0,
       "low": 0,
-      "moderate": 0,
+      "moderate": 4,
       "high": 0,
       "critical": 0,
-      "total": 0
+      "total": 4
     },
     "cargo": {
       "crates/solenoid-core": [],
       "crates/solenoid-graph": [],
       "crates/solenoid-parquet": [],
       "crates/solenoid-schedule": [],
-      "src-tauri": []
+      "src-tauri": [
+        "RUSTSEC-2026-0628 calamine 0.38.0: calamine: crafted .xls / .xlsb / .ods files cause panics and unbounded allocations (DoS)",
+        "RUSTSEC-2026-0650 serde_json 1.0.154: Parsing Value from untrusted input can overflow stack",
+        "RUSTSEC-2026-0659 serde_json 1.0.154: Deserialization of `bool` in a map key can produce non-UTF-8 error message",
+        "RUSTSEC-2026-0649 serde_json 1.0.154: Deserializing RawValue from Map skips JSON validation"
+      ]
     }
   }
 }
