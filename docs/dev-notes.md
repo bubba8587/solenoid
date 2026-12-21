@@ -10,7 +10,8 @@ specific item.
 - **Every in-range bump taken under the week's hold** (npm and all five Cargo locks); what stays behind and why is the backlog's Dependencies section. React Flow 13.1's click-after-drag guard is ported into `FlowSocketHandle.tsx`.
 - **Tauri 2.13** (webkit2gtk 3): `linux_webview.rs` builds unchanged; the release binary was built and launched under Xvfb.
 - **`deny.toml`** drops the serde_json (0649/0650/0659) and parquet (0595) ignores with the expiry step that turned CI red.
-- **Recharts 3.11 and blanks**, measured on old and new side by side: Pie, Radial and Funnel unchanged; Radar now leaves a gap at a blank where 3.10 drew a zero, which is what `chart-figures.md` § In-data blanks already required; 3.10 also skipped some horizontal gridlines. Line, Area, Column and XY Line draw the same marks.
+- **eslint 10 and puppeteer-core 26** (the backlog's Dependencies says what each was checked on). `plugin:lint` had been failing before the lint ran: `export-plugin-source.mjs` didn't pin `@tanstack/react-virtual`, which the plugin bundles; pinned, and the two type-assertion errors it then showed are gone.
+- **Recharts 3.11 and blanks**, measured on old and new side by side: Pie, Radial and Funnel unchanged; Radar now leaves a gap at a blank where 3.10 drew a zero, which is what `../tree/specs/computation/chart-figures.md` § In-data blanks already required; 3.10 also skipped some horizontal gridlines. Line, Area, Column and XY Line draw the same marks.
 
 ### SESSION DIGEST (2026-12-16: a review of 2026-12-14/15's commits, checked and fixed; cloud session)
 An outside review's findings, each read against the code first; the ones that didn't hold are listed so nobody re-chases them.

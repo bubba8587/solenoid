@@ -134,7 +134,7 @@ export function knapLivePreview(notes: KnapNotes) {
     /** A press on a chip is the chip's; anywhere else puts the cursor in, which shows the source. */
     ignoreEvent(event: Event): boolean {
       const target = event.target as Node | null;
-      return !!target?.instanceOf(Element) && !!(target as Element).closest(".solenoid-knap-chip");
+      return !!target?.instanceOf(Element) && !!target.closest(".solenoid-knap-chip");
     }
   }
 

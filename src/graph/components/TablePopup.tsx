@@ -26,7 +26,7 @@ import { precisionApplies, groupingApplies, negativeApplies, scaleApplies } from
 import { CategoryChip } from "./CategoryChip";
 import { NumberMarkCell } from "./DataBar";
 import { barScale, tintScale, markScale, type BarScale } from "../dataBar";
-import type { NumberMark, DecimalMode, NegativeStyle, ScaleMode, TextAlign, FormatStyleId } from "../formatAnnotationStore";
+import type { NumberMark, DecimalMode, NegativeStyle, ScaleMode, TextAlign } from "../formatAnnotationStore";
 import { categoryColorIndex } from "../categoryColor";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
@@ -463,7 +463,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     const type = colTypeAt(c);
     const ann = annFor(c);
     const row = fmtRow(c);
-    const style = (row.value || ann.format) as FormatStyleId;
+    const style = row.value || ann.format;
     const isNum = type === "number";
     return (
       <ColumnFormatButton picked={!!colLocal[c]}>
