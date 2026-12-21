@@ -54,7 +54,7 @@ const composed = (cls) =>
     return i > 0 && renderMention(cls.slice(0, i)) && renderMention(cls.slice(i));
   });
 
-// The prefixes code builds classes from: `sol-conn__dot--${s.status}`, `is-${e.kind}`, in a renderer or
+// The prefixes code builds classes from: `solenoid-notice--${n.tone}`, `is-${e.kind}`, in a renderer or
 // in a helper that hands it the class (`elemChipClass`).
 const PREFIXES = new Set();
 for (const [f, t] of srcText) {

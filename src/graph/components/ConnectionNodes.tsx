@@ -1,5 +1,6 @@
 // [[B19]] spreadsheetHabits, [[B11]] maximalMerge, [[B2]] webTryDesktopFull, [[D62]] demoVaultResolution. Fetch/cache mechanics: tree/specs/computation/live-connections.md.
 import { CardSection } from "./CardSection";
+import { StatusDot } from "./StatusDot";
 import { CollapsedInputPill } from "./CollapsedInputPill";
 import { collapseStore } from "../collapseStore";
 import type React from "react";
@@ -66,7 +67,7 @@ function statusText(s: ConnectionState): string {
     case "loading": return s.message || "Loading…";
     case "error":   return s.message || "Failed";
     // The size is the output's to show (a frame chip's 11×6), so the status says only when and how many files.
-    case "ok":      return s.held ? "Inputs changed, waiting for refresh" : [s.files ? `${s.files} file${s.files === 1 ? "" : "s"}` : "", s.fetchedAt ? new Date(s.fetchedAt).toLocaleTimeString() : "Loaded"].filter(Boolean).join(" · ");
+    case "ok":      return [s.files ? `${s.files} file${s.files === 1 ? "" : "s"}` : "", s.fetchedAt ? new Date(s.fetchedAt).toLocaleTimeString() : "Loaded"].filter(Boolean).join(" · ");
     case "gated":   return "Waiting for permission";
     default:        return s.message || "Not connected";
   }
@@ -121,11 +122,11 @@ function ConnectionStatusRow({ nodeId, onRefresh }: { nodeId: string; onRefresh:
   return (
     <>
     <div className="sol-conn__status">
-      <span
-        className={`sol-conn__dot sol-conn__dot--${s.held ? "gated" : s.status}`}
-        title={s.status === "gated" ? "Waiting for permission. Allow this document to connect in Settings ▸ Data." : undefined}
+      <StatusDot
+        state={s.held ? "stale" : s.status === "error" ? "failed" : s.status}
+        title={s.status === "gated" ? "Waiting for permission. Allow this document to connect in Settings ▸ Data." : s.status === "error" ? "Failed" : undefined}
       />
-      <span className="sol-conn__status-text" title={s.status === "error" ? s.message : s.held ? "Showing the last answer. Refresh to use the new inputs now." : undefined}>
+      <span className="sol-conn__status-text" title={s.status === "error" ? s.message : undefined}>
         {statusText(s)}
       </span>
       <button

@@ -60,7 +60,7 @@ A card with **Auto-refresh** above 0 keeps its answer until the next refresh whe
 - **What is never held:** only a landed answer is worth keeping, so a card whose last fetch failed, or that has none, asks. A blank or error input answers for the card at once.
 - **Chains still land:** a card that asks anew (first open, or a refresh) holds nothing until every load and its recompute have settled, so Refresh all connections brings a Web Source's new rows through Road Routes instead of holding them for a cadence.
 - **Composites:** a Solve is itself a request for fresh answers, and a run of many passes (By-Row, live or held) gives a card a different input each pass, so neither holds (`withoutHolding`); a held By-Row would answer every row with the first row's data.
-- **It says so:** the status row reads `"Inputs changed, waiting for refresh"` (`held` on the connection state); Import Obsidian Note says it above the body. The answer shown is wholly the old one: Road Routes keeps its last table rather than joining new places to old distances, and FX converts in the currencies its rate is for.
+- **It shows it:** the status row's dot turns to the hollow gold ring a Composite or Solver waiting on its button shows (`StatusDot`, `held` on the connection state), with no text (author 2026-12-21): the row keeps the time of the answer shown. Import Obsidian Note, which has no status row, shows the ring beside its wired path. The answer shown is wholly the old one: Road Routes keeps its last table rather than joining new places to old distances, and FX converts in the currencies its rate is for.
 
 **Tests:** `connectionHold.test.ts` verifies the hold, each way out of it, chains on a refresh, failed fetches, and composite runs.
 

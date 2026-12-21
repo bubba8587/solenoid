@@ -17,6 +17,7 @@ import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { obsidianOpenUrl } from "../obsidianLinks";
 import { getOwningView, getOwningEditor } from "../activeGraph";
 import { processEdited } from "../process";
+import { StatusDot } from "./StatusDot";
 import { connectionStore, refreshConnection } from "../connectionStore";
 import { bumpConnectionVersion } from "../graphSignals";
 import { reconcileFcTypes } from "../fcReconcile";
@@ -61,7 +62,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
   useDismissOnOutside(colorOpen, () => setColorOpen(false), [swatchRef, paletteRef]);
 
   useSyncExternalStore(connectionStore.subscribe, connectionStore.version);
-  const gone = data.goneText() ?? (connectionStore.isHeld(data.id) ? "The wired path changed. Showing the last note until the next reload." : null);
+  const gone = data.goneText();
   const desktop = isDesktop();
   const vault = useSyncExternalStore(settingsStore.subscribe, () => getVaultRoot());
   const canRead = hasFs() || isDemoVaultPath(vault);
@@ -280,6 +281,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
           <div className="solenoid-note__field-row">
             <NodeSocket side="input" socketKey="path" nodeId={data.id} emit={emit} payload={data.inputs.path.socket} />
             <span className="solenoid-note__field-key" title="Source note path">path</span>
+            {connectionStore.isHeld(data.id) && <StatusDot state="stale" />}
             <span className="solenoid-note__field-val" title={data.fileName || undefined}>{data.fileName ? baseName(data.fileName) : "—"}</span>
             <NodeSocket side="output" socketKey="path" nodeId={data.id} emit={emit} payload={data.outputs.path.socket} />
           </div>
