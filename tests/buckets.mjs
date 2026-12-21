@@ -47,7 +47,7 @@ export const RULES = [
   ["values", /(^|\/)(error\w*|date\w*|datesNeverSerials|volatileDates|unit\w*|coreUnitCatalog|convertUnitLabels|valueKinds|formatModel|format\w*|fc\w*|coreFcReconcile|coreFcTag|noTextGuessing|heldValues|coreAnnotations|coreDimLabels|compositeFcSettle)\.test\./],
 
   // ── engine: the graph model, the pass, sockets and types ──
-  ["engine", /(^|\/)(graph\w*|dataflowEngine|process\w*|core\w*|dimension|settle|socket\w*|passthrough\w*|trueAnyAdopt|typesKnownAfterCalc|namedEdits|cardWireBinary|binaryBytes|passBench|wasmEngineBench|circularReset|clampSeeding|connectionRace|connectionStore|calcModeStore|composite\w*|closedCompositePrune|coerceInputs|cableSettlePipe|cableValueStore)\.test\./],
+  ["engine", /(^|\/)(graph\w*|dataflowEngine|process\w*|core\w*|dimension|settle|socket\w*|passthrough\w*|trueAnyAdopt|typesKnownAfterCalc|namedEdits|cardWireBinary|binaryBytes|passBench|wasmEngineBench|circularReset|clampSeeding|connectionHold|connectionRace|connectionStore|calcModeStore|composite\w*|closedCompositePrune|coerceInputs|cableSettlePipe|cableValueStore)\.test\./],
 
   // ── canvas: layout, cables, gestures, the React Flow view ──
   ["canvas", /^tests\/graph\/(flow|components)\//],

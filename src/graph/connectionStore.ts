@@ -1,7 +1,7 @@
 // [[engineering#Untrusted content]]
 import { isTrustedSource } from "./deploymentConfig";
 import { createNotifier } from "./storeKit";
-import { processGraph, processChanged } from "./process";
+import { processGraph, processChanged, graphSettled, graphBusy } from "./process";
 import { allTopEditors } from "./activeGraph";
 import type { GraphEditor } from "./graphEditor";
 import type { Schemes } from "./schemes";
@@ -21,6 +21,8 @@ export interface ConnectionState {
   /** How many files one read took, where it took several. */
   files?: number;
   fetchedAt?: number;
+  /** What is wired in has changed since the answer standing, which waits for the next refresh. */
+  held?: boolean;
 }
 
 const IDLE: ConnectionState = { status: "idle" };
@@ -30,6 +32,11 @@ const _tokens = new Map<string, number>();
 const _states = new Map<string, ConnectionState>();
 const _live = new Set<string>();
 const _landed = new Map<string, number>();
+/** What each card with wired inputs last asked for: the refresh it asked under, its own settings, what was wired in. */
+const _asked = new Map<string, { stamp: string; own: string; wired: string; key: string }>();
+/** Cards that asked anew and hold nothing until every load has settled, since what feeds them may still be landing. */
+const _settling = new Set<string>();
+const _neverHeld = new Map<string, number>();
 const _timers = new Map<string, { minutes: number; handle: ReturnType<typeof setInterval> }>();
 const { notify, subscribe, version } = createNotifier();
 
@@ -39,6 +46,38 @@ export const connectionStore = {
   key(id: string, reference: string): string {
     _live.add(id);
     return `${_gen}:${_tokens.get(id) ?? 0}:${reference}`;
+  },
+
+  /** The key of a card whose reference is partly wired in ([[live-connections#A cadence holds wired changes]]): with a
+   *  cadence (`minutes`), a change in `wired` alone keeps the key of the answer standing, and the state says `held`.
+   *  `own` is the card's own settings and which inputs are wired, whose edits ask at once. */
+  askKey(id: string, minutes: number, own: string, wired: string, standing = connectionStore.getState(id).status === "ok"): string {
+    const stamp = `${_gen}:${_tokens.get(id) ?? 0}`;
+    const key = connectionStore.key(id, JSON.stringify([own, wired]));
+    const last = _asked.get(id);
+    const held = minutes > 0 && standing && !!last && last.stamp === stamp && last.own === own && last.wired !== wired
+      && !_settling.has(id) && !_neverHeld.has(id);
+    const state = connectionStore.getState(id);
+    if ((state.held ?? false) !== held) connectionStore.setState(id, { ...state, held });
+    if (held) return last.key;
+    if (last?.stamp !== stamp) settleBeforeHolding(id);
+    _asked.set(id, { stamp, own, wired, key });
+    return key;
+  },
+
+  isHeld: (id: string): boolean => _states.get(id)?.held === true,
+
+  /** Runs `fn` with nothing held on these cards: a composite's Solve asks for fresh answers, and a run of many passes
+   *  gives a card another input each pass. */
+  async withoutHolding<T>(ids: Iterable<string>, fn: () => Promise<T>): Promise<T> {
+    const all = [...ids];
+    for (const id of all) _neverHeld.set(id, (_neverHeld.get(id) ?? 0) + 1);
+    try { return await fn(); } finally {
+      for (const id of all) {
+        const n = (_neverHeld.get(id) ?? 1) - 1;
+        if (n > 0) _neverHeld.set(id, n); else _neverHeld.delete(id);
+      }
+    }
   },
 
   /** What a holder of these node ids must re-key on: every refresh and every landed fetch of a live card among them. */
@@ -81,6 +120,8 @@ export const connectionStore = {
     _tokens.delete(id);
     _live.delete(id);
     _landed.delete(id);
+    _asked.delete(id);
+    _settling.delete(id);
     clearTimer(id);
     if (had) notify();
   },
@@ -88,6 +129,15 @@ export const connectionStore = {
   subscribe,
   version,
 };
+
+/** A card's reference split for `askKey`: its settings with the fields typed on it, and what its cables carry. */
+export function ownAndWired(settings: string, fields: [cable: readonly unknown[] | undefined, value: string][]): [own: string, wired: string] {
+  const isWired = fields.map(([cable]) => cable !== undefined && cable.length > 0);
+  return [
+    JSON.stringify([settings, ...fields.map(([, v], i) => (isWired[i] ? null : v))]),
+    JSON.stringify(fields.map(([, v], i) => (isWired[i] ? v : null))),
+  ];
+}
 
 function clearTimer(id: string): void {
   const t = _timers.get(id);
@@ -178,6 +228,8 @@ registerNodeForgetAll(() => {
   _tokens.clear();
   _live.clear();
   _landed.clear();
+  _asked.clear();
+  _settling.clear();
   for (const id of [..._timers.keys()]) clearTimer(id);
   _gated.clear();
   _gatedCards.clear();
@@ -220,6 +272,24 @@ export async function whenConnectionsSettled(ids?: Iterable<string>): Promise<vo
 /** With `ids`, only the loads of those cards. */
 export function hasInflightConnections(ids?: Iterable<string>): boolean {
   return ids ? pendingFor(ids).length > 0 : _inflight.size > 0;
+}
+
+let _watching = false;
+function settleBeforeHolding(id: string): void {
+  _settling.add(id);
+  if (_watching) return;
+  _watching = true;
+  void (async () => {
+    // A landing queues its recompute for the next tick, and that pass may start the next fetch of a chain.
+    do {
+      await new Promise((r) => setTimeout(r, 0));
+      await whenConnectionsSettled();
+      await new Promise((r) => setTimeout(r, 0));
+      await graphSettled();
+    } while (_inflight.size > 0 || _recalcQueued || graphBusy());
+    _settling.clear();
+    _watching = false;
+  })();
 }
 
 /** `id` names the card whose fetch landed, so a heavy composite holding it turns stale. The landings of one tick

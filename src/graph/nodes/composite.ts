@@ -1072,9 +1072,12 @@ export class CompositeNode extends GraphNode {
     if (this.runMode !== "by-row") this.clearByRowCap();
     // A configured multi-run (every heavy mode but Manual refresh, which is one pass) runs its inside many times.
     const multi = this.runsMany();
-    const outputs = multi
-      ? await this.withInner("aroundMultiRun", () => this.runModePasses(inputs))
-      : await this.runModePasses(inputs);
+    const run = () => multi
+      ? this.withInner("aroundMultiRun", () => this.runModePasses(inputs))
+      : this.runModePasses(inputs);
+    const outputs = multi || this.isHeavyMode()
+      ? await connectionStore.withoutHolding(nestedNodeIds(this.internalEditor), run)
+      : await run();
     if (this.aroundMultiRun === 0) {
       await this.computeTheRest();
       if (multi) for (const c of this.innerComposites()) await c.computeTheRestAfterMultiRun();

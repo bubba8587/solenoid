@@ -618,13 +618,14 @@ export class ImportObsidianNode extends NoteNode {
     const gen = `${connectionStore.gen()}:${connectionStore.token(this.id)}`;
     const refresh = gen !== this._seenGen;
     this._seenGen = gen;
+    connectionStore.askKey(this.id, this.refreshMinutes, inputs?.path?.length ? "wired" : "", wired, this.fileName !== "" && this.goneText() === null);
     // Dedupe on the raw wired value, not fileName (which gains `.md`), or a stable input reloads forever.
     if (!wired) {
       this._wiredPath = "";
       if (refresh && readable && this.fileName) void trackInflight(this.reloadFile(), this.id);
       // An opened document checks its note is still there, without re-reading it.
       else if (!this._checked && readable && this.fileName) { this._checked = true; void this.checkGone(); }
-    } else if ((wired !== this._wiredPath || refresh) && readable) {
+    } else if ((wired !== this._wiredPath || refresh) && readable && !connectionStore.isHeld(this.id)) {
       this._wiredPath = wired;
       void trackInflight(this.loadFromWire(wired, refresh), this.id);
     }

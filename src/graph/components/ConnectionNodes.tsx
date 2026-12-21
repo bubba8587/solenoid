@@ -66,7 +66,7 @@ function statusText(s: ConnectionState): string {
     case "loading": return s.message || "Loading…";
     case "error":   return s.message || "Failed";
     // The size is the output's to show (a frame chip's 11×6), so the status says only when and how many files.
-    case "ok":      return [s.files ? `${s.files} file${s.files === 1 ? "" : "s"}` : "", s.fetchedAt ? new Date(s.fetchedAt).toLocaleTimeString() : "Loaded"].filter(Boolean).join(" · ");
+    case "ok":      return s.held ? "Inputs changed, waiting for refresh" : [s.files ? `${s.files} file${s.files === 1 ? "" : "s"}` : "", s.fetchedAt ? new Date(s.fetchedAt).toLocaleTimeString() : "Loaded"].filter(Boolean).join(" · ");
     case "gated":   return "Waiting for permission";
     default:        return s.message || "Not connected";
   }
@@ -83,9 +83,11 @@ function RefreshIntervalField({ node }: { node: { id: string; refreshMinutes: nu
     node.refreshMinutes = n;
     connectionStore.autoRefresh(node.id, n);
     scheduleAutosave();
+    // With no cadence left to wait for, a change held back is asked for now.
+    if (n === 0 && connectionStore.isHeld(node.id)) void processEdited(node.id);
   }
   return (
-    <label className="sol-conn__field" title="Automatically refreshes on this cadence. 0 turns it off.">
+    <label className="sol-conn__field" title="Refreshes on this cadence, holding changes to its wired inputs until then. At 0 it refreshes when they change.">
       <span className="sol-conn__label">Auto-refresh (min)</span>
       <input
         className="sol-conn__num"
@@ -120,10 +122,10 @@ function ConnectionStatusRow({ nodeId, onRefresh }: { nodeId: string; onRefresh:
     <>
     <div className="sol-conn__status">
       <span
-        className={`sol-conn__dot sol-conn__dot--${s.status}`}
+        className={`sol-conn__dot sol-conn__dot--${s.held ? "gated" : s.status}`}
         title={s.status === "gated" ? "Waiting for permission. Allow this document to connect in Settings ▸ Data." : undefined}
       />
-      <span className="sol-conn__status-text" title={s.status === "error" ? s.message : undefined}>
+      <span className="sol-conn__status-text" title={s.status === "error" ? s.message : s.held ? "Showing the last answer. Refresh to use the new inputs now." : undefined}>
         {statusText(s)}
       </span>
       <button

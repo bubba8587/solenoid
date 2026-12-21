@@ -3,7 +3,7 @@ import { dayOf } from "../dateValue";
 import { listLiteralItems } from "../listLiterals";
 import { GraphNode } from "../graphModel";
 import { dateIn, cubeOut, frameOut } from "./shared";
-import { connectionStore, requestNetwork, fetchInBackground } from "../connectionStore";
+import { connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
 import { settingsStore } from "../settingsStore";
 import { apiKeyStore } from "../apiKeyStore";
 import { fetchText } from "../httpBridge";
@@ -108,7 +108,9 @@ export class TaskNotesNode extends GraphNode {
       have = f !== null && t !== null;
       if (f !== null && t !== null) { from = Math.min(f, t); to = Math.max(f, t); }
     }
-    const key = connectionStore.key(this.id, have ? `${this.provider}|${isDemoTaskNotes() ? "demo" : this.apiUrl()}|${from}|${to}` : "");
+    const key = have
+      ? connectionStore.askKey(this.id, this.refreshMinutes, ...ownAndWired(`${this.provider}|${isDemoTaskNotes() ? "demo" : this.apiUrl()}`, [[inputs.from, String(from)], [inputs.to, String(to)]]))
+      : connectionStore.key(this.id, "");
     if (key !== this._lastKey) {
       if (!have) {
         this._lastKey = key;

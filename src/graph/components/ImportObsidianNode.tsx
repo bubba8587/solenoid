@@ -17,7 +17,7 @@ import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { obsidianOpenUrl } from "../obsidianLinks";
 import { getOwningView, getOwningEditor } from "../activeGraph";
 import { processEdited } from "../process";
-import { connectionStore } from "../connectionStore";
+import { connectionStore, refreshConnection } from "../connectionStore";
 import { bumpConnectionVersion } from "../graphSignals";
 import { reconcileFcTypes } from "../fcReconcile";
 import { dropStrandedFrontmatterCables } from "../noteFrontmatterSync";
@@ -61,7 +61,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
   useDismissOnOutside(colorOpen, () => setColorOpen(false), [swatchRef, paletteRef]);
 
   useSyncExternalStore(connectionStore.subscribe, connectionStore.version);
-  const gone = data.goneText();
+  const gone = data.goneText() ?? (connectionStore.isHeld(data.id) ? "The wired path changed. Showing the last note until the next reload." : null);
   const desktop = isDesktop();
   const vault = useSyncExternalStore(settingsStore.subscribe, () => getVaultRoot());
   const canRead = hasFs() || isDemoVaultPath(vault);
@@ -99,6 +99,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
 
   async function reload() {
     if (!data.fileName) return;
+    if (connectionStore.isHeld(data.id)) return refreshConnection(data.id);
     try { await applyBody(await readVaultFile(vault, data.fileName), data.fileName); }
     catch { await data.checkGone(); }
   }
@@ -247,7 +248,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
                 }).then((rel) => { if (rel) void pickFile(rel); })}
               />
               <div className="sol-import__foot">
-                <label className="sol-import__every" title="Reload from the vault on this cadence. 0 turns it off.">
+                <label className="sol-import__every" title="Reloads from the vault on this cadence, holding a change to a wired path until then. At 0 it reloads when the path changes.">
                   every
                   <input
                     className="sol-import__minutes"
@@ -255,7 +256,13 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
                     min={0}
                     value={minutes}
                     onChange={(e) => setMinutes(Math.max(0, Math.round(Number(e.target.value) || 0)))}
-                    onBlur={() => { if (minutes !== data.refreshMinutes) { data.refreshMinutes = minutes; connectionStore.autoRefresh(data.id, minutes); scheduleAutosave(); } }}
+                    onBlur={() => {
+                      if (minutes === data.refreshMinutes) return;
+                      data.refreshMinutes = minutes;
+                      connectionStore.autoRefresh(data.id, minutes);
+                      scheduleAutosave();
+                      if (minutes === 0 && connectionStore.isHeld(data.id)) void processEdited(data.id);
+                    }}
                     onKeyDown={(e) => { if (isEnter(e)) e.currentTarget.blur(); }}
                   />
                   min

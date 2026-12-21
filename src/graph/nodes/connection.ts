@@ -1,9 +1,9 @@
 // [[B11]], [[engineering#Untrusted content]], [[vault-read#Which notes are read]]
 import { dayOf } from "../dateValue";
 import { GraphInput, GraphNode, GraphOutput, GraphSocket } from "../graphModel";
-import { frameIn, frameOut, strListOut, strIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
+import { frameIn, frameOut, strListOut, strIn, strComboIn, numOut, numListIn, numListOut, strOut, dateOut, dateIn, dateListOut, cubeOut, chartOut, readInput, readTextInput } from "./shared";
 import { serialToJsDate } from "./dateSerial";
-import { geocodeUrl, parseGeocode, pickGeocodeMatch, type GeocodeMatch } from "../geocodeProvider";
+import { geocodeUrl, parseGeocode, pickGeocodeMatch, geocodeFrame, geocodeTable, MAX_LOOKUPS, LOOKUP_GAP_MS, type GeocodeMatch } from "../geocodeProvider";
 import { weatherUrl, parseWeather, forecastChart, placeToday, type TempUnit, type WeatherResult } from "../weatherProvider";
 import { holidaysUrl, holidaysOnCore } from "../holidaysProvider";
 import { fxLatestUrl, parseFxRate, fxRangeUrl, parseFxSeries, fxSeriesFrame, type FxRate } from "../fxProvider";
@@ -18,7 +18,7 @@ import { applyFcUnit } from "../unitBridge";
 import { isUnitCell, magnitudeOf, unitError } from "../unitValue";
 import { dimEqual, isDimensionless } from "../dimension";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
-import { connectionStore, requestNetwork, fetchInBackground } from "../connectionStore";
+import { connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
 import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault } from "../fileBridge";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
@@ -557,81 +557,104 @@ export class LocalFileNode extends GraphNode {
   }
 }
 
-// ─── GEOCODE (place name → lat / lon / timezone) ────────────────────────────────
+// ─── GEOCODE (place names → lat / lon / timezone, a row each) ────────────────────
 export class GeocodeNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    place: "A place name, for example Boise or Paris.",
-    found: "One row: [Place], [Lat], [Lon], [Time zone], the IANA name such as America/Boise. Weather and Road Routes read it as it stands.",
+    place: "A place name, or a list of them such as a table's column. Add the state or country to say which one: Paris, Texas.",
+    found: "A row per place: [Place], [Lat], [Lon], [Time zone], the IANA name such as America/Boise. A list adds [Searched], each name as it came in, to join on. Weather and Road Routes read it as it stands.",
   };
   label: string;
   stringLiterals: Record<string, string> = {};
   pickedLabel = "";
   width = 240; height = 200;
+  /** One name's matches, for the card's pick list; a list takes each name's top match. */
   matches: GeocodeMatch[] = [];
   /** The Place frame the last pass gave, which the card shows. */
-  cachedResult: FrameValue | null = null;
+  cachedResult: FrameValue | SolError | null = null;
   private _lastFetchKey: string | undefined;
+  private _isList = false;
+  /** Every name looked up since the last refresh, so a list that gains a place asks for that one alone. */
+  private _found = new Map<string, GeocodeMatch[]>();
+  private _foundStamp = "";
+  private _failed: { key: string; message: string } | null = null;
 
   constructor(init?: { label?: string; pickedLabel?: string }) {
     super("Geocode");
     this.label = init?.label ?? "Geocode";
     this.pickedLabel = init?.pickedLabel ?? "";
-    this.addInput("place", strIn("Place"));
+    this.addInput("place", strComboIn("Place"));
     this.addOutput("found", frameOut("Place"));
   }
 
   frameShape(): Shape {
-    return { columns: [
-      { name: "Place", type: "string" }, { name: "Lat", type: "number" }, { name: "Lon", type: "number" }, { name: "Time zone", type: "string" },
-    ] };
+    return shapeOfFrameValue(this._isList ? geocodeTable([], new Map(), "") : geocodeFrame(null));
   }
 
-  data(inputs: { place?: string[] }): { found: FrameValue | null } {
-    const raw = readInput(inputs.place, this.stringLiterals.place ?? "");
-    const place = typeof raw === "string" ? raw.trim() : "";
-    const key = connectionStore.key(this.id, place);
-    if (key !== this._lastFetchKey) {
-      if (place === "") {
-        this._lastFetchKey = key;
-        this.matches = [];
-        connectionStore.setState(this.id, { status: "idle" });
-      } else if (requestNetwork(this.id)) {
-        // Commit the key only once the fetch launches, so a gated pass asks again.
-        this._lastFetchKey = key;
-        fetchInBackground(this.id, this.fetchMatches(place));
-      }
-    }
-    const m = pickGeocodeMatch(this.matches, this.pickedLabel);
-    this.cachedResult = m ? geocodeFrame(m) : null;
-    return { found: this.cachedResult };
-  }
-
-  private async fetchMatches(place: string): Promise<void> {
-    const key = this._lastFetchKey;
-    connectionStore.setState(this.id, { status: "loading" });
-    try {
-      const { text } = await fetchText(geocodeUrl(place));
-      if (this._lastFetchKey !== key) return;
-      this.matches = parseGeocode(text);
-      connectionStore.setState(this.id, this.matches.length === 0
-        ? { status: "error", message: "No match" }
-        : { status: "ok", rows: this.matches.length, cols: 1, fetchedAt: Date.now() });
-    } catch (e) {
-      if (this._lastFetchKey !== key) return;
+  data(inputs: { place?: unknown[] }): { found: FrameValue | SolError | null } {
+    const answer = (found: FrameValue | SolError | null) => { this.cachedResult = found; return { found }; };
+    const raw = readInput<unknown>(inputs.place, this.stringLiterals.place ?? "");
+    this._isList = Array.isArray(raw);
+    const asked = (Array.isArray(raw) ? raw.flat() : [raw]).map((v) => (typeof v === "string" ? v.trim() : isSolError(v) ? v : ""));
+    const names = [...new Set(asked.filter((v): v is string => typeof v === "string" && v !== ""))];
+    const stamp = connectionStore.key(this.id, "");
+    const key = connectionStore.key(this.id, JSON.stringify(names));
+    if (names.length === 0 || names.length > MAX_LOOKUPS) {
+      this._lastFetchKey = key;
       this.matches = [];
-      connectionStore.setState(this.id, { status: "error", message: e instanceof Error ? e.message : String(e) });
+      if (connectionStore.getState(this.id).status !== "idle") connectionStore.setState(this.id, { status: "idle" });
+      if (names.length > 0) return answer(solError("#DOMAIN!", `${names.length} different places: Geocode looks up at most ${MAX_LOOKUPS}, to keep within the free service's limits`));
+      return answer(this._isList ? geocodeTable(asked, this._found, "") : null);
     }
+    if (key !== this._lastFetchKey && requestNetwork(this.id)) {
+      // Commit the key only once the fetch launches, so a gated pass asks again.
+      this._lastFetchKey = key;
+      this._failed = null;
+      if (stamp !== this._foundStamp) { this._foundStamp = stamp; this._found = new Map(); }
+      fetchInBackground(this.id, this.lookUp(key, names, this._found));
+    }
+    const failure = this._failed?.key === key ? this._failed.message : null;
+    // Until every name has landed, the last whole table stands.
+    if (key !== this._lastFetchKey || (failure === null && names.some((n) => !this._found.has(n)))) return { found: this.cachedResult };
+    if (this._isList) { this.matches = []; return answer(geocodeTable(asked, this._found, failure ?? "")); }
+    this.matches = this._found.get(names[0]) ?? [];
+    const m = pickGeocodeMatch(this.matches, this.pickedLabel);
+    return answer(m ? geocodeFrame(m) : null);
   }
-}
 
-/** The picked match as Geocode's Place frame: one row, `[Place], [Lat], [Lon], [Time zone]`. */
-function geocodeFrame(m: GeocodeMatch): FrameValue {
-  return { __frame: true, columns: [
-    { name: "Place", type: "string", values: [m.label] },
-    { name: "Lat", type: "number", values: [m.lat] },
-    { name: "Lon", type: "number", values: [m.lon] },
-    { name: "Time zone", type: "string", values: [m.timezone || null] },
-  ] } as FrameValue;
+  private async lookUp(key: string, names: string[], found: Map<string, GeocodeMatch[]>): Promise<void> {
+    const missing = names.filter((n) => !found.has(n));
+    let failure: string | null = null;
+    let landed = 0;
+    const say = () => connectionStore.setState(this.id, { status: "loading", message: missing.length > 1 ? `Looking up ${landed} of ${missing.length}…` : undefined });
+    const ask = async (name: string) => {
+      try {
+        const { text } = await fetchText(geocodeUrl(name));
+        found.set(name, parseGeocode(text));
+        landed++;
+        if (this._lastFetchKey === key && failure === null) say();
+      } catch (e) {
+        failure ??= e instanceof Error ? e.message : String(e);
+      }
+    };
+    say();
+    const asks: Promise<void>[] = [];
+    for (const name of missing) {
+      if (asks.length > 0) await new Promise((r) => setTimeout(r, LOOKUP_GAP_MS));
+      if (this._lastFetchKey !== key || failure !== null) break;
+      asks.push(ask(name));
+    }
+    await Promise.all(asks);
+    if (this._lastFetchKey !== key) return;
+    if (failure !== null) {
+      this._failed = { key, message: failure };
+      connectionStore.setState(this.id, { status: "error", message: failure });
+      return;
+    }
+    const none = names.filter((n) => found.get(n)?.length === 0);
+    connectionStore.setState(this.id, none.length === names.length
+      ? { status: "error", message: "No match" }
+      : { status: "ok", rows: names.length, cols: 1, fetchedAt: Date.now(), message: none.length > 0 ? `${none.length} of ${names.length} not found: ${none.slice(0, 3).join("; ")}${none.length > 3 ? "…" : ""}` : undefined });
+  }
 }
 
 // ─── WEATHER (Open-Meteo forecast: a Daily frame + Now scalars) ─────────────────
@@ -696,7 +719,9 @@ export class WeatherNode extends GraphNode {
       return failed(isSolError(e) ? e : solError("#VALUE!", e instanceof Error ? e.message : String(e)));
     }
     const have = at !== undefined;
-    const key = connectionStore.key(this.id, at ? `${at[0]},${at[1]},${this.unit},${this.pastDays},${this.forecastDays}` : "");
+    const key = at
+      ? connectionStore.askKey(this.id, this.refreshMinutes, `${this.unit},${this.pastDays},${this.forecastDays}`, `${at[0]},${at[1]}`)
+      : connectionStore.key(this.id, "");
     if (key !== this._lastKey) {
       if (!have) {
         this._lastKey = key;
@@ -804,7 +829,9 @@ export class RoadRoutesNode extends GraphNode {
     if (blocks.length > MAX_REQUESTS) {
       return settled(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
     }
-    const key = connectionStore.key(this.id, JSON.stringify(places));
+    const key = connectionStore.askKey(this.id, this.refreshMinutes, "", JSON.stringify(places));
+    // The standing table is of the places it was asked for, not the ones wired in now.
+    if (connectionStore.isHeld(this.id)) return { routes: this.cachedResult };
     if (key !== this._lastKey && requestNetwork(this.id)) {
       // Commit the key only once the fetch launches, so a gated pass asks again.
       this._lastKey = key;
@@ -990,6 +1017,7 @@ export class FxNode extends GraphNode {
   width = 240; height = 250;
   cached: FxRate | null = null;
   cachedSeries: FrameValue | null = null;
+  private _ratePair: [from: string, to: string] | null = null;
   private _lastKey: string | undefined;
 
   constructor(init?: { label?: string; mode?: FxMode; refreshMinutes?: number }) {
@@ -1059,7 +1087,9 @@ export class FxNode extends GraphNode {
     const from = (typeof fromRaw === "string" ? fromRaw : "").trim().toUpperCase();
     const to = (typeof toRaw === "string" ? toRaw : "").trim().toUpperCase();
     const have = from !== "" && to !== "";
-    const key = connectionStore.key(this.id, have ? `${from},${to}` : "");
+    const key = have
+      ? connectionStore.askKey(this.id, this.refreshMinutes, ...ownAndWired("spot", [[inputs.from, from], [inputs.to, to]]))
+      : connectionStore.key(this.id, "");
     if (key !== this._lastKey) {
       if (!have) {
         this._lastKey = key;
@@ -1072,9 +1102,11 @@ export class FxNode extends GraphNode {
     }
     const rate = this.cached?.rate ?? null;
     // A list of amounts converts item by item at the one rate.
+    // In the currencies the rate is for: another pair's waits for its fetch, or for the next refresh.
+    const [rateFrom, rateTo] = (rate !== null && this._ratePair ? this._ratePair : [from, to]).map((c) => c.toLowerCase());
     const converted = Array.isArray(amount)
-      ? amount.map((a) => convertAmount(a, from.toLowerCase(), to.toLowerCase(), rate))
-      : convertAmount(amount, from.toLowerCase(), to.toLowerCase(), rate);
+      ? amount.map((a) => convertAmount(a, rateFrom, rateTo, rate))
+      : convertAmount(amount, rateFrom, rateTo, rate);
     const asof = this.cached && Number.isFinite(this.cached.serial) ? this.cached.serial : null;
     return { converted, rate, asof };
   }
@@ -1087,7 +1119,9 @@ export class FxNode extends GraphNode {
     const start = this.readDate(inputs.from_date, this.stringLiterals.from_date, -90);
     const end = this.readDate(inputs.to_date, this.stringLiterals.to_date, 0);
     const have = from !== "" && to !== "" && start !== "" && end !== "";
-    const key = connectionStore.key(this.id, have ? `${from},${to},${start},${end}` : "");
+    const key = have
+      ? connectionStore.askKey(this.id, this.refreshMinutes, ...ownAndWired("history", [[inputs.from, from], [inputs.to, to], [inputs.from_date, start], [inputs.to_date, end]]))
+      : connectionStore.key(this.id, "");
     if (key !== this._lastKey) {
       if (!have) {
         this._lastKey = key;
@@ -1119,6 +1153,7 @@ export class FxNode extends GraphNode {
       if (this._lastKey !== key) return;
       const parsed = parseFxRate(text, to);
       this.cached = parsed;
+      this._ratePair = [from, to];
       connectionStore.setState(this.id, parsed.rate == null
         ? { status: "error", message: `No ${from}→${to} rate` }
         : { status: "ok", rows: 1, cols: 1, fetchedAt: Date.now() });
@@ -1225,7 +1260,8 @@ export class VaultFolderNode extends GraphNode {
     const folder = readTextInput(inputs?.folder, this.folder, "Folder").replace(/^\/+|\/+$/g, "");
     const glob = readTextInput(inputs?.glob, this.glob, "Filter");
     const vault = getVaultRoot();
-    const key = connectionStore.key(this.id, `${vault}\u0000${folder}\u0000${glob}\u0000${this.nameFormat}\u0000${[this.includeBody, this.includeTasks, this.includeTables, this.includeFields, this.includeBacklinks].map((on) => (on ? 1 : 0)).join("")}`);
+    const reads = [this.includeBody, this.includeTasks, this.includeTables, this.includeFields, this.includeBacklinks].map((on) => (on ? 1 : 0)).join("");
+    const key = connectionStore.askKey(this.id, this.refreshMinutes, ...ownAndWired(`${vault}\u0000${this.nameFormat}\u0000${reads}`, [[inputs?.folder, folder], [inputs?.glob, glob]]));
     if (key !== this._lastKey) {
       this._lastKey = key;
       this._folder = folder;

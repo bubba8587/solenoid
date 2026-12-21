@@ -6,6 +6,10 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-21: Geocode takes a list; a cadence holds wired changes; cloud session)
+- **Geocode** takes a list on its Place input (now the text-or-list socket): a row per name plus `Searched`, each different name asked once and paced to the free limit. No formula version; the live-connections spec says why.
+- **Auto-refresh above 0 holds wired changes** until the next refresh, on every connection card with both (`connectionStore.askKey`; live-connections § A cadence holds wired changes). FX converts in the pair its rate is for, where a new pair used to borrow the old rate until its own landed.
+
 ### SESSION DIGEST (2026-12-21: dependency walk, Tauri 2.13, the serde_json mute retired; cloud session)
 - **Every in-range bump taken under the week's hold** (npm and all five Cargo locks); what stays behind and why is the backlog's Dependencies section. React Flow 13.1's click-after-drag guard is ported into `FlowSocketHandle.tsx`.
 - **Tauri 2.13** (webkit2gtk 3): `linux_webview.rs` builds unchanged; the release binary was built and launched under Xvfb.
