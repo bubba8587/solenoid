@@ -189,7 +189,6 @@ code does. Biggest first.
 
 ## Charts
 
-- [ ] **A lone value between blanks draws nothing on a multi-series Line or Area** (found 2026-12-21): markers are off there by default, so a value with a blank on each side (or a blank before the last row) has no segment and no dot; in `Sales = 10, 14, _, 18, _, 22` the 18 and the 22 never appear, the legend gives no hint. Recharts 3.10 and 3.11 alike. Choice: a dot on an isolated point only (Recharts `dot` as a function of its neighbors), markers on whenever a series has a gap, or leave it (matplotlib and Excel's plain Line do the same).
 - [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log axis reads `100000000` where 10⁸ or 100M would, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
 - [ ] **A Spectrum (FFT) table charts its phase as noise**: its `[frequency, magnitude, phase]` rows have no headers (by spec, `tree/specs/computation/shared-kernels.md`), so a Chart reads `Col1`–`Col3` and plots phase beside magnitude; the poster graph names `x=Col1;y=Col2` by hand (`scripts/site-shots/posters/signals.txt`).
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
