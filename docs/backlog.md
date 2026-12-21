@@ -453,8 +453,8 @@ Schedule. Each comes back once its review is done.
 
 ## Dependencies (walking them one at a time)
 
-Last full walk 2026-10-10; as of 2026-12-02 `npm outdated` shows minors behind (tauri, vite, `@xyflow/react` 13.0.3, which pins `@xyflow/system` 1.0.1) and two majors not taken: eslint 10 and puppeteer-core 26.
-`@xyflow/system` stays an exact pin matching the version `@xyflow/react` pins (the socket handle calls its `XYHandle`, the corner grip its `XYResizer`); bump them together, and diff RF's `HandleComponent` and resize control against the app's copies first. `magic-string` stays on 0.30 (the plugin build's pin; 1.x is a new major).
+Last walk 2026-12-21 (held to 2026-12-14): every minor and patch in range taken, npm and the four `crates/` lockfiles. Not taken: eslint 10 and puppeteer-core 26 (majors), three r187+ (the motion player, unverified), `tsrs` 7.1.0 (too new for the hold), and **Tauri 2.13**: the Rust crates moved to webkit2gtk 3 / gtk-rs 0.19 and `src-tauri/Cargo.toml` pins `webkit2gtk = "2.0"` for `linux_webview.rs`, so 2.13 needs that port and a desktop build. The `@tauri-apps/*` packages carry `~` ranges so the JS side stays on the minor the crates are on (the CLI refuses a mismatched minor); `src-tauri/Cargo.lock` was not refreshed.
+`@xyflow/react` and `@xyflow/system` are both exact pins (13.1.0 / 1.0.2), matching the version `@xyflow/react` pins (the socket handle calls its `XYHandle`, the corner grip its `XYResizer`); bump them together, and diff RF's `HandleComponent` and resize control against the app's copies first. `magic-string` stays on 0.30 (the plugin build's pin; 1.x is a new major).
 Crates wait a week (author 2026-11-12): `.cargo/config.toml` keeps Cargo from taking a crate version until it has been public for 7 days, when a lockfile is resolved (`cargo update`, a new dependency); the file names the override for a fix that can't wait. npm 10.9 has no such setting; a bump by hand takes the same hold with `npm install --before=<a week ago> <pkg>@<version>`, which resolves every package, transitive ones included, as of that date.
 
 ## Author-run

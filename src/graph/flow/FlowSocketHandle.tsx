@@ -64,6 +64,7 @@ export function FlowSocketHandle({ side, socketKey, payload, shape, lit, flipped
     const { onClickConnectStart, onClickConnectEnd, updateConnectionClickStart, connectionMode, isValidConnection, rfId: flowId, connectOnClick } = store.getState();
     const { connectionClickStartHandle, connection: connectionState } = connectionStore.getState();
     const { nodeLookup } = nodesStore.getState();
+    if (XYHandle.isClickAfterConnectionDrag(event.currentTarget)) return;
     if (!connectOnClick || !nodeId) return;
     if (!connectionClickStartHandle) {
       onClickConnectStart?.(event.nativeEvent, { nodeId, handleId: socketKey, handleType: type });
