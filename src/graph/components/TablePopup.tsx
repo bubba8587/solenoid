@@ -140,6 +140,8 @@ export function suggestionCells(grid: string[][], c: number, list: boolean): str
   return list ? (grid[0] ?? []) : grid.map((r) => r[c]);
 }
 
+const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+
 function colLabel(i: number): string {
   let s = "";
   for (let n = i; n >= 0; n = Math.floor(n / 26) - 1) s = String.fromCharCode(65 + (n % 26)) + s;
@@ -205,6 +207,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   const [liveComputed, setLiveComputed] = useState<CellValue[][] | null>(null);
   const initedFor = useRef<TablePopupState | null>(null);
   const summaryCache = useRef<{ deps: unknown[]; value: ColSummary[] | null }>({ deps: [], value: null });
+  const orderCache = useRef<{ deps: unknown[]; value: number[] }>({ deps: [], value: [] });
+  const rowTextCache = useRef<{ deps: unknown[]; texts: WeakMap<string[], string> }>({ deps: [], texts: new WeakMap() });
+  const matchCache = useRef<{ deps: unknown[]; value: number[] }>({ deps: [], value: [] });
   const csvTypesFrom = useRef<number | null>(null);
   const cardsKey = useRef<{ deps: unknown[]; key: object }>({ deps: [], key: {} });
   // What Save would write, as of the last save or live commit; a close that differs asks first.
@@ -664,12 +669,33 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
 
   // Sort and Filter wait for the whole frame: on its first rows they would answer for those alone.
   const sortable = !(state.list && !vertical) && state.partialOf === undefined;
-  const sortOrder = sortedOrder(viewRows, sort, (r, c) =>
-    sortKeyOf(vertical ? grid[0]?.[r] : rawAt(r, c), vertical ? cellType : colTypeAt(c)));
+  // Both orders are kept between renders: over a long table each costs far more than the rows the window draws.
+  const orderDeps = [state, grid, viewRows, vertical, typesShown.join(), colExprs, computedVals, sort];
+  if (!sameDeps(orderCache.current.deps, orderDeps)) {
+    orderCache.current = {
+      deps: orderDeps,
+      value: sortedOrder(viewRows, sort, (r, c) =>
+        sortKeyOf(vertical ? grid[0]?.[r] : rawAt(r, c), vertical ? cellType : colTypeAt(c))),
+    };
+  }
+  const sortOrder = orderCache.current.value;
   const filtering = query.trim() !== "" && sortable;
-  const matchedOrder = filtering
-    ? sortOrder.filter((r) => cardMatches(displayRowAt(r, displayMode === "source" ? "source" : "shown"), query))
-    : sortOrder;
+  const rowTextDeps = [state, cols, typesShown.join(), colExprs, computedVals, displayMode, colFmt, showCellUnits];
+  if (!sameDeps(rowTextCache.current.deps, rowTextDeps)) rowTextCache.current = { deps: rowTextDeps, texts: new WeakMap() };
+  const rowText = (r: number): string => {
+    const { texts } = rowTextCache.current;
+    let t = grid[r] && texts.get(grid[r]);
+    if (t === undefined) {
+      t = displayRowAt(r, displayMode === "source" ? "source" : "shown").join("\u0001");
+      if (grid[r]) texts.set(grid[r], t);
+    }
+    return t;
+  };
+  const matchDeps = [grid, sortOrder, rowTextCache.current.texts, query];
+  if (filtering && !sameDeps(matchCache.current.deps, matchDeps)) {
+    matchCache.current = { deps: matchDeps, value: sortOrder.filter((r) => cardMatches([rowText(r)], query)) };
+  }
+  const matchedOrder = filtering ? matchCache.current.value : sortOrder;
   const visibleOrder = matchedOrder;
   // The row holding focus stays drawn when it scrolls out, so an open edit isn't unmounted mid-entry.
   const pinnedVi = roFocus ? roFocus.vi : focusCell && focusCell.r >= 0 ? visibleOrder.indexOf(focusCell.r) : -1;
@@ -869,7 +895,6 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   }
 
   const summaryDeps = [state, grid, columnTypes, computedVals, colExprs, listVertical, editable, showSummary];
-  const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
   if (!sameDeps(summaryCache.current.deps, summaryDeps)) {
     const value: ColSummary[] | null = showSummary && isFramePopup && !vertical ? (() => {
       const frameCols = editable ? buildFrameColumns() : null;
