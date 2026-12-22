@@ -13,6 +13,8 @@ Every surface was opened and driven, and the 1.7 cards checked against independe
 - **Charts**: every option Chart Builder offers draws, held by `chartOptionsRead.test.ts`; facets on Waterfall and the right-hand axis; an edit over a 100k-row table is about 70 ms where it was 780.
 - **Timeline** picks whole periods and lists both outputs. The Obsidian page waits for the engine where a slow phone used to crash.
 - **Opening a document** frames the canvas the bars leave clear (`chromeOver` in `zoomAt.ts`). 16 seeds re-tuned: their cards had grown past their groups. The tuner measures a live card before its data lands, so What's New's Everyday sources group is sized by hand.
+- **Untrusted content**: one allowlist decides what CSS may load (`cssFetch.ts`), for notes, page CSS and SVGs; a `<style>` in a note or report is always dropped. A page window's network grant lives with the window, so its own script can't take it, and WebRTC is removed in every frame. The desktop side was only compiled by CI.
+- **Boards**: a Controls pick the data lost shows as "not in the data"; a range on a text column is `#TYPE!`; the Timeline draws at most 730 tiles; Escape ends a Dashboard drag.
 - **Leaves changed**: [[C23]] calcModes (the auto-refresh hold is an exception), [[C25]] firstClassUnits (an Unenforced note); neither is ratified.
 
 ### SESSION DIGEST (2026-12-21: Geocode takes a list; a cadence holds wired changes; cloud session)

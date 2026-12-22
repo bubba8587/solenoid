@@ -181,6 +181,8 @@ code does. Biggest first.
 
 ## Dashboard
 
+- [ ] **Two boxes of one name in a board's saved text** give the raw "input with key" error on load (found 2026-12-22; the app itself can't make one). Wants the validator's message.
+- [ ] **Does Slicer hide a pick its data lost?** Controls did until 2026-12-22 and Slicer matches the same way; not checked.
 - [ ] **Arranging, what is left** (author 2026-12-01: "fine for now"). Snapped boxes show nothing at rest; a mark on a
   shared edge would say which neighbors move together. The board-edge band (14 px into each item of the board) wins over
   a stack drop aimed at a box's bottom edge in that item. A slow height drag on snapped boxes flashed its handle; the
