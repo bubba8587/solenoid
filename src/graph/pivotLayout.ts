@@ -15,6 +15,8 @@ interface PivotAxisItem {
   fill: number;
   /** A row leaf's source rows, in source order, kept only when the Pivot has Details ([[table-popup#The Pivot view]]). */
   sources?: number[];
+  /** Past the first of the rows a leaf takes to list every value (`each`). */
+  nth?: number;
 }
 
 /** A Details column: the source column's own values, which `sources` index. */
@@ -33,7 +35,8 @@ export interface PivotLayout {
   /** Each value's function; `calc` for a calculated field, which a cell's LAMBDA answers. */
   funcs: (AggOp | "calc")[];
   rows: PivotAxisItem[];
-  cols: (PivotAxisItem & { value: number })[];
+  /** `text` marks a column of listed text, which reads from the left. */
+  cols: (PivotAxisItem & { value: number; text?: boolean })[];
   details?: PivotDetailColumn[];
   /** The totals, which a PIVOTBY card keeps out of its Frame: each total row's cells across every view column, each
    *  total column's cells down every view row, by their place among `rows` and `cols` ([[table-popup#The Pivot view]]). */
@@ -176,14 +179,14 @@ export function savedPivotView(v: PivotViewOptions): Partial<PivotViewOptions> |
 export const FUNC_CAPTION: Record<AggOp, string> = {
   sum: "Sum", avg: "Average", min: "Min", max: "Max", count: "Count", product: "Product",
   median: "Median", mode: "Mode", stdev: "StdDev", stdevp: "StdDevp", var: "Var", varp: "Varp",
-  percentof: "Share",
+  textjoin: "List", percentof: "Share", each: "All Values",
 };
 
 /** Excel's value field caption: "Sum of Revenue". */
 export function valueCaption(layout: PivotLayout, v: number): string {
   const func = layout.funcs[v];
-  // A calculated field is captioned by its own name: it is no function of one column.
-  if (func === "calc") return layout.values[v];
+  // A calculated field is captioned by its own name: it is no function of one column. Nor are listed values.
+  if (func === "calc" || func === "each") return layout.values[v];
   return `${FUNC_CAPTION[func] ?? "Sum"} of ${layout.values[v]}`;
 }
 
@@ -336,7 +339,7 @@ export function buildPivotModel(layout: PivotLayout, opts: PivotViewOptions, row
     }
     if (foldedAbove(t, n - 1) >= 0) return;
     const labels = labelCells();
-    if (labelCols) {
+    if (labelCols && !(it.nth && !opts.repeatLabels)) {
       if (compact) labels[0] = n ? { text: rowText(n - 1, t[n - 1] ?? null), field: n - 1, key: t[n - 1] ?? null } : { text: "" };
       else {
         for (let l = 0; l < n; l++) {
@@ -350,8 +353,8 @@ export function buildPivotModel(layout: PivotLayout, opts: PivotViewOptions, row
       .filter((l) => canFold(groupKey(t.slice(0, l + 1))))
       .map((l) => ({ key: groupKey(t.slice(0, l + 1)), collapsed: false, col: l }));
     const leafKey = groupKey(t);
-    const open = details && openDetails.has(leafKey);
-    if (details) folds.push({ key: leafKey, collapsed: !open, col: compact ? 0 : n - 1, detail: true });
+    const open = details && !it.nth && openDetails.has(leafKey);
+    if (details && !it.nth) folds.push({ key: leafKey, collapsed: !open, col: compact ? 0 : n - 1, detail: true });
     const path = pathOf(t, n);
     body.push({ kind: "leaf", level: Math.max(0, n - 1), labels, src: i, ...(folds.length ? { folds } : {}), band: band++, path });
     if (open) body.push({ kind: "detail", level: Math.max(0, n - 1), labels: labelCells(), src: null, detail: i, path });

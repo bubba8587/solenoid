@@ -8,7 +8,7 @@ import type { FormatAnnotation } from "./formatAnnotationStore";
 export type AggOp =
   | "sum" | "avg" | "min" | "max" | "count"
   | "product" | "median" | "mode" | "stdev" | "stdevp" | "var" | "varp"
-  | "percentof";
+  | "textjoin" | "each" | "percentof";
 
 export type FilterOp =
   | ComparisonOp | "contains" | "startsWith" | "endsWith" | "isblank" | "notblank" | "iserror" | "noterror"

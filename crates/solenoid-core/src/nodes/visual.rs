@@ -3019,7 +3019,7 @@ fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) ->
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 67] = [
+const CB_STR_KEYS: [&str; 68] = [
     "title",
     "xlabel",
     "ylabel",
@@ -3060,6 +3060,7 @@ const CB_STR_KEYS: [&str; 67] = [
     "cardsize",
     "cardstyle",
     "clamp",
+    "show",
     "lanes",
     "facet",
     "x",

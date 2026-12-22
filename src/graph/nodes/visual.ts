@@ -857,7 +857,7 @@ export class RecordNode extends GraphNode {
     rows: "Picks the records, 1-based, in order: 3, or 1, 3, 5; -1 is the last. Blank shows every record. Detail pages through the picks.",
     by: "Names the column whose values become the board's lanes. Blank or unmatched draws nothing.",
     layout: "A line per row, names split by |. Repeat to merge. Photo*2 spans two, #Name titles, Qty: 40 is placeholder, a dot is blank. Empty stacks columns.",
-    options: "title=Parts;fontsize=12;cardsize=l. Tiles size s, m or l: Gallery tiles, List columns, Board lanes and the columns a record with no layout wraps into. cardstyle=plain drops the field boxes; cardstyle=line puts a record on one line. clamp=on caps long values at three lines.",
+    options: "title=Parts;fontsize=12;cardsize=l. Tiles size s, m or l: Gallery tiles, List columns, Board lanes and the columns a record with no layout wraps into. cardstyle=plain drops the field boxes; cardstyle=line puts a record on one line. clamp=on caps long values at three lines. show=all draws every record; without it a view stops at 60, a Board at 60 a lane.",
   };
 
   label: string;
@@ -918,7 +918,7 @@ export class CardsNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     rows: "Picks the records, 1-based, in order: 3, or 1, 3, 5; -1 is the last. Blank shows every record.",
     layout: "A line per row, names split by |. Repeat to merge. Photo*2 spans two, #Name titles, Qty: 40 is placeholder, a dot is blank. Empty lays each card out from the data.",
-    options: "title=Parts;fontsize=12;cardsize=l;c=Status. Cards size s, m or l. c names the column whose color tints each card. clamp=on caps long values at three lines.",
+    options: "title=Parts;fontsize=12;cardsize=l;c=Status. Cards size s, m or l. c names the column whose color tints each card. clamp=on caps long values at three lines. show=all draws every record; without it the first 60 draw.",
   };
 
   label: string;
@@ -976,7 +976,7 @@ export class QuiverNode extends GraphNode {
 
 // ─── Chart Builder ────────────────────────────────────────────────────────────
 
-const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic", "ring", "to_lat", "to_lon", "region"] as const;
+const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "show", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic", "ring", "to_lat", "to_lon", "region"] as const;
 /** The fields that are discrete picks (a checkbox or a dropdown): plain card settings with no socket, since nobody
  *  drives a grid line or a colormap from a cable. The rest (text, column names, numbers) keep their sockets. */
 export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "cluster", "geodesic"]);
@@ -992,6 +992,7 @@ export class ChartBuilderNode extends GraphNode {
     hover: "Column names, separated by commas. Left empty, the card shows every column but the place.",
     ring: "A column of radii in miles (a length unit converts), or one number for every pin.",
     region: "A column whose values group the pins; each group is shaded.",
+    show: "A number, or \"all\" for every record. Left empty, a view stops at 60 records, a Board at 60 a lane.",
   };
   /** The picks, kept in `stringLiterals` with no socket. */
   static savedFields: ReadonlySet<string> = CB_PICK_FIELDS;
@@ -1014,6 +1015,7 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("color",     strIn("Color"));
     this.addInput("window",    strIn("Window"));
     this.addInput("columns",   strIn("Columns"));
+    this.addInput("show",      strIn("Records shown"));
     this.addInput("lanes",     strIn("Lanes"));
     this.addInput("facet",     strIn("Small multiples by"));
     this.addInput("x",         strIn("X column"));

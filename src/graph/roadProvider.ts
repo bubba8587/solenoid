@@ -3,6 +3,7 @@
 // its pacing and its cache; the core reads the places, each reply and the routes table (`providers.rs`).
 import { frameFnOnCore } from "./frameBackend";
 import type { FrameValue } from "./frame";
+import { isSolError } from "./errorValue";
 
 export const ROUTE_SERVER = "router.project-osrm.org";
 /** The server takes at most this many places in one request. */
@@ -21,6 +22,18 @@ export function placesOf(frame: FrameValue, side: string): Place[] | null {
   if (!r || "frame" in r) return null;
   const flat = r.value as number[];
   return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+}
+
+/** The names a place table holds more than once, said for the card: each copy routes as a place of its own, so what
+ *  joins on the name afterwards counts it as often. Null with none. */
+export function repeatedNames(frame: FrameValue, side: string): string | null {
+  const col = frame.columns[0];
+  if (!col) return null;
+  const seen = new Set<unknown>(), again = new Set<unknown>();
+  for (const v of col.values) if (v != null && !isSolError(v)) (seen.has(v) ? again : seen).add(v);
+  if (again.size === 0) return null;
+  const shown = [...again].slice(0, 4).join("; ") + (again.size > 4 ? `; and ${again.size - 4} more` : "");
+  return `Repeated in "${side}": ${shown}. Each copy gets its own routes. To keep one of each, run "${side}" through "Distinct" first, with "${col.name}" as its "Columns".`;
 }
 
 /** The requests a From × To table takes: each a block of From places and a block of To places, 100 places at most. */

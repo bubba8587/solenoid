@@ -6,6 +6,7 @@ import {
 } from "../../src/graph/frame";
 import { type FilterCond, type FilterOp } from "../../src/graph/frameOps";
 import { sortByColumn, distinctRows, sliceRows, filterRowsMulti } from "./coreVerbs";
+import { throughBoundary } from "./boundaryKit";
 import { isSolError } from "../../src/graph/errorValue";
 import {
   ComputedColumnNode, AddColumnNode, SortFrameNode, DistinctNode, HeadNode, FilterFrameNode, WindowNode, type HeadOp, type WindowFn,
@@ -99,6 +100,17 @@ describe("Distinct over a cube", () => {
     const d = await run(new DistinctNode(), c);
     // Rows 0 and 1 have equal tags + sub → row 1 drops; row 2 differs.
     expect(colCells(d, "tags")).toEqual([["a", "b"], ["a"]]);
+  });
+});
+
+describe("Distinct by column over a cube", () => {
+  it("keeps the first row of each value, the nested cells along with it", async () => {
+    const n = throughBoundary(new DistinctNode() as never) as unknown as DistinctNode;
+    n.stringLiterals.columns = "name";
+    const c = cubeFromColumns([{ name: "name", cells: ["a", "b", "a"] }, { name: "tags", cells: [["x"], ["y"], ["z"]] }]);
+    const d = await run(n, c);
+    expect(colCells(d, "name")).toEqual(["a", "b"]);
+    expect(colCells(d, "tags")).toEqual([["x"], ["y"]]);
   });
 });
 

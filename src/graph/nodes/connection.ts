@@ -23,7 +23,7 @@ import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, 
 import { isFullPath, isPickedFile } from "../pickedFiles";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
-import { placesOf, routeBlocks, routeUrl, readRouteReply, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
+import { placesOf, routeBlocks, routeUrl, readRouteReply, repeatedNames, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
 import type { FrameHint } from "../frameHint";
 import type { FrameShapeContext } from "./frameShapeHook";
 import { frameFromCells, frameFromRecords, frameFromRows, frameFromColumnar, frameRowCount, cubeRowCount, cubeFromColumns, retypeColumns, type FrameValue, type CubeValue, type FrameColType } from "../frame";
@@ -788,6 +788,8 @@ export class RoadRoutesNode extends GraphNode {
   refreshMinutes: number;
   width = 250; height = 220;
   cachedResult: FrameValue | SolError | null = null;
+  /** What the card says of names a side holds more than once. */
+  repeats: string[] = [];
   private _lastKey: string | undefined;
   private _matrix: { key: string; m: RouteMatrix } | null = null;
   private _failed: { key: string; error: SolError } | null = null;
@@ -815,6 +817,7 @@ export class RoadRoutesNode extends GraphNode {
       connectionStore.key(this.id, "");
       this._lastKey = undefined;
       connectionStore.setState(this.id, { status: "idle" });
+      this.repeats = [];
       return answer(routes);
     };
     const from = await readFrame(inputs.from?.[0]);
@@ -836,6 +839,7 @@ export class RoadRoutesNode extends GraphNode {
     if (blocks.length > MAX_REQUESTS) {
       return settled(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
     }
+    this.repeats = [repeatedNames(from, "From"), repeatedNames(to, "To")].filter((r) => r !== null);
     const key = connectionStore.askKey(this.id, this.refreshMinutes, "", JSON.stringify(places));
     // The standing table is of the places it was asked for, not the ones wired in now.
     if (connectionStore.isHeld(this.id)) return { routes: this.cachedResult };

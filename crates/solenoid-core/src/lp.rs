@@ -358,7 +358,34 @@ fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>, started: u64) -> Optio
     None
 }
 
-/// The relaxation: variables shifted to start at their `lo`, each finite `hi` a row of its own, every row's limit made
+/// Which upper bounds a row of the program already enforces, so they need no row of their own: with every amount at or
+/// above its `lo` and no negative coefficient, a row Σ a·x ≤ b (or = b) leaves x_j at most `lo_j` plus what is left of b
+/// over a_j. A choice of one operator per site holds each yes-or-no there to 1, which is most of an assignment's bounds.
+fn held_by_a_row(p: &Program, lo: &[f64], hi: &[f64]) -> Vec<bool> {
+    let mut held = vec![false; p.c.len()];
+    for (a, s, b) in &p.rows {
+        if *s == Sign::Ge || a.iter().zip(lo).any(|(&k, l)| k < 0.0 || (k > 0.0 && !l.is_finite())) {
+            continue;
+        }
+        let left = b - a.iter().zip(lo).filter(|(k, _)| **k > 0.0).map(|(k, l)| k * l).sum::<f64>();
+        for (j, &k) in a.iter().enumerate() {
+            held[j] |= k > 0.0 && left <= (hi[j] - lo[j]) * k;
+        }
+    }
+    held
+}
+
+/// The simplex tableau's size in cells for a program as `solve` runs it: its pinned variables out, a row for each limit
+/// and each upper bound no limit holds, a column for each variable and up to two for each row.
+pub fn tableau_cells(p: &Program) -> usize {
+    let free = |j: usize| !(p.lo[j].is_finite() && p.hi[j] == p.lo[j]);
+    let held = held_by_a_row(p, &p.lo, &p.hi);
+    let bounds = (0..p.c.len()).filter(|&j| free(j) && p.hi[j].is_finite() && !held[j]).count();
+    let rows = p.rows.len() + bounds;
+    rows.saturating_mul((0..p.c.len()).filter(|&j| free(j)).count() + 2 * rows)
+}
+
+/// The relaxation: variables shifted to start at their `lo`, each finite `hi` no row holds a row of its own, every row's limit made
 /// non-negative; slacks for ≤, surplus and artificials for ≥, artificials for =. Phase one drives the artificials out,
 /// phase two maximizes. Each row is divided by its largest coefficient (its dual scaled back), so a budget in the
 /// millions leaves the row beside it the same tolerance as ever. Dantzig's rule, falling back to Bland's after a run of degenerate pivots so it can't cycle.
@@ -380,8 +407,8 @@ fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
         size.push(k);
         rows.push((Row::Dense(a), *s, (b - shift) * k, Some(i)));
     }
-    for j in 0..n {
-        if hi[j].is_finite() {
+    for (j, held) in held_by_a_row(p, lo, hi).into_iter().enumerate() {
+        if hi[j].is_finite() && !held {
             rows.push((Row::Upper(j), Sign::Le, hi[j] - lo[j], None));
         }
     }
@@ -653,6 +680,35 @@ mod tests {
         assert!((total - 10.0).abs() < 1e-9 && x[0] >= 1.0 - 1e-9 && x[0] <= 3.0 + 1e-9);
         assert_eq!(solve(&prog(&[1.0], &[(&[1.0], Sign::Le, 1.0), (&[1.0], Sign::Ge, 2.0)])), Outcome::Infeasible);
         assert_eq!(solve(&prog(&[1.0, 1.0], &[(&[1.0, -1.0], Sign::Le, 1.0)])), Outcome::Unbounded);
+    }
+
+    #[test]
+    fn a_choice_of_one_per_group_holds_its_own_upper_bounds() {
+        // Two sites, two operators each: the site rows hold every yes-or-no to 1, so no bound takes a row.
+        let site = |s: usize| -> Vec<f64> { (0..4).map(|j| f64::from(u8::from(j / 2 == s))).collect() };
+        let (a, b) = (site(0), site(1));
+        let mut p = prog(
+            &[-10.0, -12.0, -20.0, -15.0],
+            &[(&a, Sign::Eq, 1.0), (&b, Sign::Eq, 1.0), (&[3.0, 0.0, 2.0, 0.0], Sign::Le, 3.0)],
+        );
+        p.hi = vec![1.0; 4];
+        p.whole = vec![true; 4];
+        assert_eq!(held_by_a_row(&p, &p.lo, &p.hi), vec![true; 4]);
+        assert_eq!(tableau_cells(&p), 3 * (4 + 6));
+        assert_eq!(best(&solve(&p)), (vec![1.0, 0.0, 0.0, 1.0], -25.0));
+        // A row that leaves room past the bound, one with a negative coefficient and a >= hold nothing.
+        for row in [
+            (vec![1.0, 1.0, 1.0, 1.0], Sign::Le, 2.0),
+            (vec![1.0, -1.0, 1.0, 1.0], Sign::Le, 1.0),
+            (vec![1.0; 4], Sign::Ge, 1.0),
+        ] {
+            p.rows = vec![row];
+            assert_eq!(held_by_a_row(&p, &p.lo, &p.hi), vec![false; 4]);
+        }
+        // Raised floors count: 1 of x taken leaves x + y ≤ 2 only 1 for y.
+        p.rows = vec![(vec![1.0, 1.0, 0.0, 0.0], Sign::Le, 2.0)];
+        p.lo[0] = 1.0;
+        assert_eq!(held_by_a_row(&p, &p.lo, &p.hi), vec![false, true, false, false]);
     }
 
     #[test]

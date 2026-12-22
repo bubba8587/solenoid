@@ -170,6 +170,7 @@ describe("[[save-format#A save loses nothing quietly]] — every own field is pe
     plotStock: "Inventory Simulator's stock line as its body last showed it; the body draws it again each run",
     plotShort: "Inventory Simulator's short periods as its body last showed them; the body marks them again each run",
     plotPoint: "Inventory Simulator's reorder point line as its body last showed it; the body draws it again each run",
+    repeats: "Road Routes' notice of names that come in twice, worked out from its tables each run",
     plotBars: "Probability Between's columns-or-curve choice for its picture, worked out again each run",
     shadeLo: "Probability Between's shaded range as its body last read it; literals.lo holds the persisted end",
     shadeHi: "Probability Between's shaded range as its body last read it; literals.hi holds the persisted end",

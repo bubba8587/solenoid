@@ -141,10 +141,17 @@ fn cube_answer(c: &mut Call, r: Result<Cv, SolError>) -> Answer {
 
 fn distinct(c: &mut Call) -> Answer {
     let f = first(c, "frame");
+    let cols = column_list(c, "columns")?;
+    let Some(cols) = cols.map(trimmed_names).filter(|_| !f.is_nullish()) else { return one(V::Null) };
     if let Cv::Cube(k) = &f {
-        return cube_answer(c, Ok(distinct_cube(k)));
+        return cube_answer(c, distinct_cube(k, &cols));
     }
-    one(if f.is_nullish() { Cv::NULL } else { plan(&f, json!({ "kind": "distinct" })) })
+    let op = if cols.is_empty() {
+        json!({ "kind": "distinct" })
+    } else {
+        json!({ "kind": "distinct", "columns": texts(&cols) })
+    };
+    one(plan(&f, op))
 }
 
 fn head(c: &mut Call) -> Answer {
@@ -1309,12 +1316,18 @@ fn value_key(v: &V, out: &mut String) {
     }
 }
 
-fn distinct_cube(cube: &Cube) -> Cv {
+/// The first row of each distinct set of values in the columns named, or in every column with none named.
+fn distinct_cube(cube: &Cube, names: &[String]) -> Result<Cv, SolError> {
+    let cols: Vec<&CubeColumn> = if names.is_empty() {
+        cube.columns.iter().collect()
+    } else {
+        names.iter().map(|n| cube_column(cube, n)).collect::<Result<_, _>>()?
+    };
     let mut seen = std::collections::HashSet::new();
     let mut rows = Vec::new();
     for i in 0..cube_row_count(cube) {
         let mut key = String::new();
-        for col in &cube.columns {
+        for col in &cols {
             cell_key(col.cells.get(i).unwrap_or(&Cv::NULL), &mut key);
             key.push('|');
         }
@@ -1322,24 +1335,20 @@ fn distinct_cube(cube: &Cube) -> Cv {
             rows.push(i);
         }
     }
-    select_cube_rows(cube, &rows)
+    Ok(select_cube_rows(cube, &rows))
+}
+
+fn cube_column<'a>(cube: &'a Cube, name: &str) -> Result<&'a CubeColumn, SolError> {
+    cube.columns.iter().find(|c| c.name == name).ok_or_else(|| {
+        sol_error(ErrorCode::Ref, crate::frame::column_not_found(name, cube.columns.iter().map(|c| c.name.as_str())))
+    })
 }
 
 fn select_cube_columns(cube: &Cube, names: &[String], drop: bool) -> Result<Cv, SolError> {
     if drop {
         return Ok(cube_from_columns(cube.columns.iter().filter(|c| !names.contains(&c.name)).cloned().collect()));
     }
-    let cols = names
-        .iter()
-        .map(|n| {
-            cube.columns.iter().find(|c| &c.name == n).cloned().ok_or_else(|| {
-                sol_error(
-                    ErrorCode::Ref,
-                    crate::frame::column_not_found(n, cube.columns.iter().map(|c| c.name.as_str())),
-                )
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let cols = names.iter().map(|n| cube_column(cube, n).cloned()).collect::<Result<Vec<_>, _>>()?;
     Ok(cube_from_columns(cols))
 }
 

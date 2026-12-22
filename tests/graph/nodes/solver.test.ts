@@ -281,6 +281,24 @@ describe("Solver", () => {
     expect(JSON.stringify(avg.out.best)).toMatch(/can go below 0/);
   });
 
+  it("solves an assignment whose options repeat, taking the cheaper copy, at the size where every yes-or-no's bound would overflow it", () => {
+    // 200 sites by 10 operators, five of the operators listed twice at slightly different miles: 3,000 options.
+    const opts: Row[] = [];
+    for (let s = 0; s < 200; s++) for (let o = 0; o < 10; o++) for (let copy = 0; copy < (o < 5 ? 2 : 1); copy++) {
+      opts.push({ Site: `S${s}`, Operator: `O${o}`, Miles: 10 + ((s * 7 + o * 13) % 50) + copy });
+    }
+    const limits: SolverLimit[] = [{ of: "", by: "Site", sign: "eq", limit: 1 }, { of: "", by: "Operator", sign: "le", limit: 40 }];
+    const clean = solve(frame(opts.filter((r, i) => i === 0 || r.Operator !== opts[i - 1].Operator)), limits, "Miles", "min", undefined, "boolean").out;
+    const { out } = solve(frame(opts), limits, "Miles", "min", undefined, "boolean");
+    expect(out.best).toBe(clean.best);
+    expect(rows(out.plan).filter((r) => r.Amount)).toHaveLength(200);
+  });
+
+  it("says how many options were too many when no constraint holds them", () => {
+    const { out } = solve(frame(Array.from({ length: 4000 }, (_, i) => ({ Item: `I${i}`, Value: 1 + (i % 9) }))), [{ of: "", sign: "le", limit: 500 }], "Value", "max", undefined, "boolean");
+    expect(out.best).toMatchObject({ code: "#DOMAIN!", message: "4000 options are too many under these constraints: filter some out first, or drop a constraint" });
+  });
+
   it("refuses a goal formula too large for the engine instead of stopping it", () => {
     // A thousand options each read at 17 points: tens of thousands of bounded pieces, past the tableau's limit.
     const many = frame(Array.from({ length: 1000 }, (_, i) => ({ Item: `I${i}`, P: 1 + (i % 7), Max: 10 })));

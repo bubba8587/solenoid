@@ -249,6 +249,7 @@ export function RoadRoutesComponent({ data, emit }: NodeProps<RoadRoutesNodeType
       <div className="sol-conn">
         <div className="sol-conn__note">OpenStreetMap roads, routed by OSRM's free server.</div>
         <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
+        {data.repeats.map((r) => <div key={r} className="sol-conn__note">{r}</div>)}
         <ConnOptions node={data}>
           <div className="sol-conn__note">Roads change slowly: 10080 (weekly) at most keeps within the server's fair use.</div>
         </ConnOptions>

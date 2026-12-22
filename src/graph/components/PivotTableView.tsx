@@ -1,5 +1,5 @@
 // [[table-popup#The Pivot view]]
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   buildPivotModel, detailCellText, emptyText, filterPivotBody, groupKey, liveDetailKeys, totalsModes, valueCaption,
   type GrandMode, type PivotBodyRow, type PivotEmpty, type PivotForm, type PivotLayout, type PivotTotals, type PivotViewOptions, type SubtotalMode,
@@ -184,6 +184,13 @@ function PivotDetails({ layout, item, indent }: { layout: PivotLayout; item: num
   );
 }
 
+/** A joined list, which wraps between its names and never inside one (`S-012` breaks at its hyphen otherwise). */
+function JoinedText({ text }: { text: string }) {
+  return <span className="pivot-view__joined">{text.split(", ").map((name, i, all) => (
+    <Fragment key={i}><span className="pivot-view__name">{name}{i < all.length - 1 ? "," : ""}</span>{" "}</Fragment>
+  ))}</span>;
+}
+
 export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt, query, ribbon, menuHost, copyText, valueFormat, cellMark }: {
   layout: PivotLayout;
   /** A value cell's mark (a Bar or a Tint of its value field), by frame row and column: leaf cells only, never a total. */
@@ -321,7 +328,7 @@ export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt
                     colSpan={h.colSpan}
                     rowSpan={h.rowSpan}
                     scope={h.role === "field" || h.role === "corner" ? undefined : "col"}
-                    className={`pivot-view__head pivot-view__head--${h.role}${h.colSpan > 1 ? " pivot-view__head--span" : ""}${h.role === "corner" || h.role === "field" ? (compact ? " pivot-view__label--sticky" : "") : ""}`}
+                    className={`pivot-view__head pivot-view__head--${h.role}${h.colSpan > 1 ? " pivot-view__head--span" : ""}${h.role === "corner" || h.role === "field" ? (compact ? " pivot-view__label--sticky" : "") : ""}${h.role !== "caption" && layout.cols[h.col]?.text ? " pivot-view__text" : ""}`}
                     onContextMenu={onMenu(headTarget(h))}
                   >
                     {menuHost && (h.role === "field" || h.role === "caption") && (h.role === "caption" ? layout.colFields.length : layout.rowFields.length) > 0
@@ -369,12 +376,13 @@ export function PivotTableView({ layout, options, onOptions, cellText, isErrorAt
                       return (
                         <td
                           key={j}
-                          className={`pivot-view__value${col.kind !== "leaf" ? " pivot-view__value--total" : ""}${options.bandedCols && j % 2 === 1 ? " pivot-view__value--band" : ""}`}
+                          className={`pivot-view__value${col.kind !== "leaf" ? " pivot-view__value--total" : ""}${options.bandedCols && j % 2 === 1 ? " pivot-view__value--band" : ""}${col.text ? " pivot-view__text" : ""}`}
                           onContextMenu={onMenu({ kind: "value", value: col.value, text })}
                         >
                           {err ? <span className="sol-error-chip">{text}</span> : text === "" && row.src !== null ? empty : (() => {
                             const m = cellMark && row.src !== null && row.kind === "leaf" && col.kind === "leaf" ? cellMark(row.src, c) : null;
-                            return m ? <NumberMarkCell {...m}>{text}</NumberMarkCell> : text;
+                            if (m) return <NumberMarkCell {...m}>{text}</NumberMarkCell>;
+                            return layout.funcs[col.value] === "textjoin" ? <JoinedText text={text} /> : text;
                           })()}
                         </td>
                       );

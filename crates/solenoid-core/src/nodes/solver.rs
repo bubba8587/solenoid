@@ -15,7 +15,7 @@ use crate::eval::Eval;
 use crate::excel_criteria::{card_criterion, Op};
 use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
-use crate::lp::{solve, solve_scaled, Outcome, Program, Sign};
+use crate::lp::{solve, solve_scaled, tableau_cells, Outcome, Program, Sign};
 use serde_json::Value as Json;
 use std::rc::Rc;
 
@@ -398,15 +398,14 @@ fn curved(
             r[*z] = -room;
             rows.push((r, Sign::Le, 0.0));
         }
-        // The tableau's rows: these, and one for each variable with an upper bound (every piece and switch has one).
-        let tableau = rows.len() + vhi.iter().filter(|h| h.is_finite()).count();
-        if tableau.saturating_mul(width + 2 * tableau) > MAX_CELLS {
+        let program = Program { c, rows, lo: vlo, hi: vhi, whole };
+        if tableau_cells(&program) > MAX_CELLS {
             return Err(err(
                 ErrorCode::Domain,
                 "Too large for the Solver with a goal formula: fewer options or constraints",
             ));
         }
-        match solve_scaled(&Program { c, rows, lo: vlo, hi: vhi, whole }, Some(&vscale)) {
+        match solve_scaled(&program, Some(&vscale)) {
             Outcome::Best { x, duals, stopped, .. } => {
                 // Only the points around this answer are kept for the next round, so a round's work stays the same.
                 for (i, nr) in near.iter_mut().enumerate() {
@@ -915,14 +914,6 @@ fn solver(c: &mut Call) -> Answer {
         phi.extend([f64::INFINITY, f64::INFINITY]);
         pwhole.extend([false, false]);
     }
-    // The dense tableau: a row per limit and per bounded variable, a column per variable and per row.
-    let tableau_rows = prog_rows.len() + phi.iter().filter(|h| h.is_finite()).count();
-    if tableau_rows.saturating_mul(width + 2 * tableau_rows) > MAX_CELLS {
-        return fail(
-            c,
-            err(ErrorCode::Domain, "Too large for the Solver: fewer options, fewer constraints, or fewer upper bounds"),
-        );
-    }
     // Each switch is whole only when what it lets through is negligible, its reach being its scale.
     let mut scale = vec![1.0; width];
     for (k, &r) in reach.iter().enumerate() {
@@ -934,6 +925,17 @@ fn solver(c: &mut Call) -> Answer {
         scale[ne_base + k] = (high - under).max(over - low).max(1.0);
     }
     let program = Program { c: cvec, rows: prog_rows, lo: plo, hi: phi, whole: pwhole };
+    if tableau_cells(&program) > MAX_CELLS {
+        return fail(
+            c,
+            err(
+                ErrorCode::Domain,
+                format!(
+                    "{rows} options are too many under these constraints: filter some out first, or drop a constraint"
+                ),
+            ),
+        );
+    }
     let mut sampled = false;
     let mut searched: Option<usize> = None;
     let (x, total, duals, stopped) = match &formula {

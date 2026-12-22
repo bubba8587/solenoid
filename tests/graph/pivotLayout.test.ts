@@ -35,6 +35,15 @@ describe("the pivot layout rides beside the frame", () => {
     expect(Object.keys(f)).toEqual(["__frame", "columns"]);
   });
 
+  it("a listed value's extra rows leave the group's label on the first, unless labels repeat", () => {
+    const l = pivotLayoutOf(pivotFrame(sales, { rowFields: ["Region"], colFields: ["Q"], values: ["Rep"], funcs: ["each"], rowTotalDepth: 1 }))!;
+    expect(l.rows.map((r) => r.nth ?? 0)).toEqual([0, 1, 0, 1]);
+    expect(l.cols.every((c) => c.text)).toBe(true);
+    const labels = (o: Partial<PivotViewOptions>) => labelsOf(buildPivotModel(l, view(o), text, text).body);
+    expect(labels({})).toEqual(["leaf:N", "leaf:", "leaf:S", "leaf:"]);
+    expect(labels({ repeatLabels: true })).toEqual(["leaf:N", "leaf:N", "leaf:S", "leaf:S"]);
+  });
+
   it("follows a format stamp's copy, and no other frame", () => {
     const f = pivotFrame(sales, spec(1));
     const stamped = { ...f, columns: f.columns.map((c) => ({ ...c })) };

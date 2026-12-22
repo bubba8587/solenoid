@@ -935,8 +935,11 @@ pub(crate) fn derive_column(s: &SourceColumn, order: crate::excel_criteria::Date
 
 // ─── Record ─────────────────────────────────────────────────────────────────────
 
-/// How many records Gallery, Cards, Board and List draw (`RECORD_CARD_CAP`).
+/// How many records Gallery, Cards and List draw, and each lane of a Board, where the `show` option names no number.
 const RECORD_CARD_CAP: usize = 60;
+/// What a Board draws over all its lanes where `show` names no number: its lanes and its records.
+const BOARD_LANE_CAP: usize = 200;
+const BOARD_CARD_CAP: usize = 1000;
 
 /// The 0-based rows the picks name, in their order, 1-based with a negative counting from the end; no
 /// picks is every row.
@@ -1373,7 +1376,14 @@ fn record(c: &mut Call, op: &str) -> Answer {
         }
     };
     let ncols = placed.iter().map(|p| p.col + p.col_span - 1).max().unwrap_or(1);
-    let drawn = &order[..order.len().min(RECORD_CARD_CAP)];
+    // `show=200` or `show=all`: how many records to draw, a Board's to a lane.
+    let show = opt_str.as_deref().and_then(|o| option_text(o, "show")).and_then(|t| {
+        if t.eq_ignore_ascii_case("all") {
+            return Some(usize::MAX);
+        }
+        t.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 1.0).map(|n| n as usize)
+    });
+    let drawn = &order[..order.len().min(show.unwrap_or(RECORD_CARD_CAP))];
     let mut cards: Vec<Json> = Vec::new();
     let mut lanes: Option<Vec<Json>> = None;
     let mut more = 0;
@@ -1394,8 +1404,20 @@ fn record(c: &mut Call, op: &str) -> Answer {
         }
         _ => {
             if let Some(by) = by_col {
-                let mut list_: Vec<(String, serde_json::Map<String, Json>, Vec<usize>)> = Vec::new();
-                for &r in drawn {
+                // Every record is counted in its lane, drawn or not.
+                struct Lane {
+                    key: String,
+                    head: serde_json::Map<String, Json>,
+                    cards: Vec<usize>,
+                    count: usize,
+                }
+                let (per_lane, lane_cap, card_cap) = match show {
+                    Some(n) => (n, usize::MAX, usize::MAX),
+                    None => (RECORD_CARD_CAP, BOARD_LANE_CAP, BOARD_CARD_CAP),
+                };
+                let mut list_: Vec<Lane> = Vec::new();
+                let mut lane_at: HashMap<String, usize> = HashMap::new();
+                for &r in &order {
                     let cell = record_cell(by, r);
                     let (key, lane) = match &cell {
                         V::Num(n) => {
@@ -1415,27 +1437,35 @@ fn record(c: &mut Call, op: &str) -> Answer {
                             (format!("${label}"), o)
                         }
                     };
-                    let li = match list_.iter().position(|(k, ..)| *k == key) {
-                        Some(li) => li,
+                    let li = match lane_at.get(&key) {
+                        Some(&li) => li,
+                        None if list_.len() >= lane_cap => {
+                            more += 1;
+                            continue;
+                        }
                         None => {
-                            list_.push((key, lane, Vec::new()));
+                            lane_at.insert(key.clone(), list_.len());
+                            list_.push(Lane { key, head: lane, cards: Vec::new(), count: 0 });
                             list_.len() - 1
                         }
                     };
-                    list_[li].2.push(cards.len());
-                    cards.push(card_at(Some(r)));
+                    list_[li].count += 1;
+                    if list_[li].cards.len() < per_lane && cards.len() < card_cap {
+                        list_[li].cards.push(cards.len());
+                        cards.push(card_at(Some(r)));
+                    }
                 }
                 if !lane_names.is_empty() {
                     // A lane's name as its heading reads: a number lane by its digits, any other by its text.
                     let named = |k: &str| k[1..].to_string();
                     let mut ordered = Vec::with_capacity(list_.len() + lane_names.len());
                     for name in &lane_names {
-                        match list_.iter().position(|(k, ..)| named(k) == *name) {
+                        match list_.iter().position(|l| named(&l.key) == *name) {
                             Some(at) => ordered.push(list_.remove(at)),
                             None => {
                                 let mut o = serde_json::Map::new();
                                 o.insert("label".into(), Json::String(name.clone()));
-                                ordered.push((format!("${name}"), o, Vec::new()));
+                                ordered.push(Lane { key: format!("${name}"), head: o, cards: Vec::new(), count: 0 });
                             }
                         }
                     }
@@ -1445,13 +1475,16 @@ fn record(c: &mut Call, op: &str) -> Answer {
                 lanes = Some(
                     list_
                         .into_iter()
-                        .map(|(_, mut o, members)| {
-                            o.insert("cards".into(), Json::Array(members.into_iter().map(Json::from).collect()));
+                        .map(|l| {
+                            let mut o = l.head;
+                            if l.count > l.cards.len() {
+                                o.insert("more".into(), (l.count - l.cards.len()).into());
+                            }
+                            o.insert("cards".into(), Json::Array(l.cards.into_iter().map(Json::from).collect()));
                             Json::Object(o)
                         })
                         .collect(),
                 );
-                more = total - drawn.len();
             }
         }
     }

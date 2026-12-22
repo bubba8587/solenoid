@@ -114,7 +114,7 @@ export type ChartBuilderKey =
   | "curve" | "connect_nulls" | "bar_radius" | "inner_radius" | "start_angle" | "end_angle" | "pad_angle" | "reversed" | "tick_angle" | "xscale" | "legend_pos" | "sync_id"
   | "layout" | "tiers" | "fit" | "critical" | "baseline" | "arrows" | "today" | "weekends" | "labels" | "histogram" | "minutes" | "window" | "columns"
   | "collapse" | "week" | "fiscal_start" | "status" | "group_by"
-  | "cardsize" | "cardstyle" | "clamp" | "lanes" | "wrap" | "facet"
+  | "cardsize" | "cardstyle" | "clamp" | "show" | "lanes" | "wrap" | "facet"
   | "x" | "y" | "s" | "c" | "annotate" | "by" | "linestyle" | "aspect" | "xmin" | "xmax"
   | "ymin" | "ymax" | "linewidth" | "markersize" | "alpha" | "fontsize"
   | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period"
@@ -151,7 +151,7 @@ const GANTT_TIMELINE_KEYS: readonly ChartBuilderKey[] =
 const GANTT_CALENDAR_KEYS: readonly ChartBuilderKey[] =
   ["title", "fontsize", "layout", "critical", "minutes", "window", "week"];
 const RECORD_KEYS: readonly ChartBuilderKey[] =
-  ["title", "c", "fontsize", "cardsize", "cardstyle", "clamp", "lanes", "wrap"];
+  ["title", "c", "fontsize", "cardsize", "cardstyle", "clamp", "show", "lanes", "wrap"];
 const CALHEAT_KEYS: readonly ChartBuilderKey[] = ["title", "period", "cmap", "center", "vmin", "vmax", "cbar", "fontsize"];
 const CONTOUR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "cbar", "fontsize"];
 const FIELD_KEYS: readonly ChartBuilderKey[] = ["title", "cmap", "fontsize"];

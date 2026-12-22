@@ -360,6 +360,42 @@ describe("pivotFrame — Excel PIVOTBY parity", () => {
     expect((col(s, "StdDevp of qty") as number[])[1]).toBeCloseTo(0.5); // pop stdev of 7,8
   });
 
+  const visits: FrameValue = { __frame: true, columns: [
+    { name: "Operator", type: "string", values: ["Ana", "Ben", "Ana", "Ana", "Cy"] },
+    { name: "Store", type: "string", values: ["Oak", "Elm", null, "Ash", null] },
+    { name: "Opened", type: "date", values: [46000, 46001, 46002, 46000, 46003] },
+    { name: "Miles", type: "number", values: [5, 6, 7, 8, 9] },
+  ] };
+
+  it("TEXTJOIN lists a group's values, blanks left out, as text", () => {
+    const g = groupByFrame(visits, ["Operator"], [
+      { column: "Store", op: "textjoin", as: "Stores" }, { column: "Opened", op: "textjoin", as: "Dates" },
+    ]);
+    expect(col(g, "Stores")).toEqual(["Oak, Ash", "Elm", null]);
+    expect(col(g, "Dates")?.[0]).toBe("09-Dec-2025, 11-Dec-2025, 09-Dec-2025");
+    expect(g.columns.map((c) => c.type)).toEqual(["string", "string", "string"]);
+    const p = pivotFrame(visits, { rowFields: ["Operator"], colFields: [], values: ["Store"], funcs: ["textjoin"] });
+    expect(col(p, "List of Store")).toEqual(["Oak, Ash", "Elm", null]);
+  });
+
+  it("All values lists each column's values down its own rows, with no total", () => {
+    const stores = pivotFrame(visits, { rowFields: [], colFields: ["Operator"], values: ["Store"], funcs: ["each"], rowTotalDepth: 1, colTotalDepth: 1 });
+    expect(stores.columns.map((c) => [c.name, c.values])).toEqual([
+      ["Ana", ["Oak", null, "Ash"]], ["Ben", ["Elm", null, null]], ["Cy", [null, null, null]],
+    ]);
+    const dates = pivotFrame(visits, { rowFields: [], colFields: ["Operator"], values: ["Opened"], funcs: ["each"] });
+    expect(dates.columns.map((c) => c.type)).toEqual(["date", "date", "date"]);
+  });
+
+  it("beside All values, a summary stands on its group's first row and keeps its totals", () => {
+    const out = pivotFrame(visits, { rowFields: ["Operator"], colFields: [], values: ["Store", "Miles"], funcs: ["each", "sum"], rowTotalDepth: 1 });
+    expect(out.columns.map((c) => [c.name, c.values])).toEqual([
+      ["Operator", ["Ana", "Ana", "Ana", "Ben", "Cy", "Grand Total"]],
+      ["Store", ["Oak", null, "Ash", "Elm", null, null]],
+      ["Sum of Miles", [20, null, null, 6, 9, 35]],
+    ]);
+  });
+
   it("multi-level column headers flatten to composite names", () => {
     const out = pivotFrame(sales, { rowFields: ["region"], colFields: ["product"], values: ["qty", "price"], funcs: ["sum", "sum"] });
     // colGroup × value → "A | Sum of qty", "A | Sum of price", "B | Sum of qty", "B | Sum of price"

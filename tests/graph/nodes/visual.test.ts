@@ -813,6 +813,30 @@ describe("Record node", () => {
     expect(((await n.data({ frame: [f], by: [null as unknown as string] })).chart.payload as RecordPayload).cards).toEqual([]);
   });
 
+  it("a board counts every record in its lane, draws 60 a lane, and draws them all with show=all", async () => {
+    // 36, 23 and 70 stores: the first two lanes alone used to fill a cap of 60 over the whole board.
+    const ops = [...Array(36).fill("OP-01"), ...Array(23).fill("OP-02"), ...Array(70).fill("OP-03")];
+    const f = frame([
+      { name: "Store", type: "string", values: ops.map((_, i) => `S${i}`) },
+      { name: "Operator", type: "string", values: ops },
+    ]);
+    const payload = async (op: "board" | "gallery" | "list", options: string) => {
+      const n = new RecordNode({ op });
+      n.stringLiterals.by = "Operator";
+      n.stringLiterals.options = options;
+      return (await n.data({ frame: [f] })).chart.payload as RecordPayload;
+    };
+    const lanes = (p: RecordPayload) => p.lanes!.map((l) => [l.label, l.cards.length, l.more]);
+    const p = await payload("board", "");
+    expect(lanes(p)).toEqual([["OP-01", 36, undefined], ["OP-02", 23, undefined], ["OP-03", 60, 10]]);
+    expect(p.more).toBeUndefined();
+    expect(lanes(await payload("board", "show=All"))[2]).toEqual(["OP-03", 70, undefined]);
+    expect(lanes(await payload("board", "show=5"))).toEqual([["OP-01", 5, 31], ["OP-02", 5, 18], ["OP-03", 5, 65]]);
+    expect((await payload("gallery", "")).more).toBe(69);
+    expect((await payload("gallery", "show=all")).cards).toHaveLength(129);
+    expect((await payload("list", "show=100")).more).toBe(29);
+  });
+
   it("board lanes follow a named order, keep an empty named lane, and wrap to a grid", async () => {
     const n = new RecordNode({ op: "board" });
     n.stringLiterals.by = "Status";

@@ -89,6 +89,21 @@ describe("a lazy verb plans over refs", () => {
     expect(planOf(out.frame)).toEqual(["distinct", "drop"]);
   });
 
+  it("Distinct keeps the first row of each value in the columns it names, whatever the others say", async () => {
+    const bases = { __frame: true, columns: [
+      { name: "Home Base", type: "string", values: ["Montgomery, AL", "Mobile, AL", "Montgomery, AL"] },
+      { name: "Base Lat", type: "number", values: [32.37, 30.69, 32.38] },
+    ] } as unknown as FrameValue;
+    const distinct = async (columns: string) => {
+      const n = card(new DistinctNode());
+      n.stringLiterals.columns = columns;
+      return (await readFrame((await n.data({ frame: [bases] })).frame)) as FrameValue;
+    };
+    expect((await distinct("")).columns[1].values).toEqual([32.37, 30.69, 32.38]);
+    expect((await distinct("Home Base")).columns.map((c) => c.values)).toEqual([["Montgomery, AL", "Mobile, AL"], [32.37, 30.69]]);
+    expect(await distinct("home base")).toMatchObject({ code: "#REF!" });
+  });
+
   it("extends a ref's plan", async () => {
     const first = (await card(new DistinctNode()).data({ frame: [sales] })).frame as FrameRef;
     const n = card(new HeadNode());
@@ -161,7 +176,7 @@ type Spec = {
 };
 
 const SPECS: Record<string, Spec> = {
-  Distinct: { make: () => new DistinctNode(), cubes: true },
+  Distinct: { make: () => new DistinctNode(), cubes: true, lists: ["columns"] },
   Head: { make: () => new HeadNode(), cubes: true, fields: { op: Object.keys(HEAD_OP_META) }, nums: ["rows", "to"] },
   Sort: { make: () => new SortFrameNode(), cubes: true, fields: { dir: ["asc", "desc"] }, strs: ["column"] },
   Filter: { make: () => new FilterFrameNode(), cubes: true, fields: { combine: ["and", "or"] }, pairs: true },

@@ -136,19 +136,29 @@ export class FrameInputNode extends GraphNode {
 // ─── DISTINCT ────────────────────────────────────────────────────────────────
 
 export class DistinctNode extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    columns: "The columns that make a row a repeat. With \"Home Base\" here, each home base keeps its first row, whatever its other columns say.",
+  };
+
   label: string;
   cachedResult: FrameValue | CubeValue | SolError | null = null;
   noWidenInputs: ReadonlySet<string> = new Set(["frame"]);
-  width = 180; height = 120;
+  stringLiterals: Record<string, string> = { columns: "" };
+  width = 190; height = 150;
 
   constructor(init?: { label?: string }) {
     super("Distinct");
     this.label = init?.label ?? "Distinct";
     this.addInput("frame", cubeAdoptIn("Table / Cube"));
+    this.addInput("columns", strListIn("Columns"));
     this.addOutput("frame", tableAdoptOut("Unique"));
   }
 
   passthrough(): PassthroughSpec[] { return [{ output: "frame", inputs: ["frame"], combine: "single" }]; }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [{ key: "columns", frameInput: "frame" }];
+  }
 
   data(inputs: Inputs) {
     return nodeOnCore(this, inputs) as { frame: FrameOut };
@@ -428,7 +438,9 @@ export const AGG_OP_META: Record<AggOp, { label: string; pivotOnly?: boolean }> 
   stdevp: { label: "STDEV.P" },
   var: { label: "VAR.S" },
   varp: { label: "VAR.P" },
+  textjoin: { label: "TEXTJOIN" },
   percentof: { label: "PERCENTOF", pivotOnly: true },
+  each: { label: "All values", pivotOnly: true },
 };
 
 export class GroupByFrameNode extends GraphNode {

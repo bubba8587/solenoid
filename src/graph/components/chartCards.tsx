@@ -228,6 +228,11 @@ const RECORD_TILE_MIN: Record<RecordSize, number> = { s: 110, m: 150, l: 200 };
 const RECORD_LANE_MIN: Record<RecordSize, number> = { s: 140, m: 180, l: 240 };
 const RECORD_LIST_MIN: Record<RecordSize, number> = { s: 160, m: 220, l: 300 };
 
+/** The records a view holds back, and the option that draws them. */
+function MoreLine({ n }: { n?: number }) {
+  return n ? <div className="sol-record__more" title={'Add "show=all" to "Options" to draw every record.'}>+{n} more</div> : null;
+}
+
 export function RecordCardView({ payload, width, fscale, title, onStep, colorBy }: {
   payload: RecordPayload; width?: number; fscale?: number; title?: string; onStep?: (delta: number) => void;
   /** Cards only: the column whose cell colors each card (the options' `c`). */
@@ -244,7 +249,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
   } as React.CSSProperties;
   const figClass = payload.clamp ? "sol-record-fig sol-record-fig--clamp" : "sol-record-fig";
   const titleLine = title ? <div className="sol-record-figtitle">{title}</div> : null;
-  const moreLine = payload.more ? <div className="sol-record__more">+{payload.more} more</div> : null;
+  const moreLine = <MoreLine n={payload.more} />;
   if (payload.view === "cards") {
     return (
       <div className={figClass} style={outer}>
@@ -282,10 +287,11 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
             <div key={li} className="sol-record-lane">
               <div className="sol-record-lane__label">
                 <span className="sol-record-lane__name">{recordLaneText(lane)}</span>
-                <span className="sol-record-lane__count">{lane.cards.length}</span>
+                <span className="sol-record-lane__count">{lane.cards.length + (lane.more ?? 0)}</span>
               </div>
-              {lane.cards.length === 0 && <div className="sol-record-lane__none">None</div>}
+              {lane.cards.length === 0 && !lane.more && <div className="sol-record-lane__none">None</div>}
               {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} style={payload.style} />)}
+              <MoreLine n={lane.more} />
             </div>
           ))}
         </div>

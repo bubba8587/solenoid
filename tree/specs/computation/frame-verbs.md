@@ -116,7 +116,7 @@ Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[fra
 - **Op:** `{ kind: "distinct", columns? }` deduplicates rows.
 - **Rows:** The verb keeps the first occurrence of each distinct row in input order, keying on `cell_key` across the listed columns (or across all columns when omitted) and returning whole rows.
 - **Edges:** Any unknown listed column fails with `#REF!`. Unlike list UNIQUE, Frame Distinct merges error cells sharing the same error code ([[C24]] arraySemantics), while `+∞`, `−∞`, `NaN`, and `null` remain four distinct keys.
-- **Distinct node:** The Distinct node omits `columns` to perform whole-row deduplication.
+- **Distinct node:** **Columns** (`columns`, a list; Behavior: every column) names what makes a row a repeat: naming Home Base keeps the first row of each home base, whatever its other columns say, a blank counting as one more value. Empty, whole rows are compared.
 - **Tests:** `frameVerbs.test.ts` verifies that `+∞`, `−∞`, `NaN`, and `null` form distinct keys.
 
 ### head
@@ -189,11 +189,12 @@ Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[fra
 | `mode` | Most frequent value, breaking ties by first occurrence | null | number | yes |
 | `stdev`, `var` | Sample (`n − 1`); `null` when fewer than two points | null | number | `stdev` keeps it; `var` squares it |
 | `stdevp`, `varp` | Population (`n`); `0` for one point | null | number | `stdevp` keeps it; `varp` squares it |
+| `textjoin` | The group's values in row order as one text, split by `, ` (`TEXTJOIN(", ", TRUE, …)`): blanks left out, repeats kept, a date in the default format | null | text | no |
 | `percentof` | `null` (requires a total set; computed only by Pivot) | null | number | no |
 
 - **Cell evaluation order inside a group:**
   1. **Errors:** Except for `count`, any error cell in the group returns the first error in row order.
-  2. **Text refusal:** Every op except `count` operates on numeric cells (treating logicals as `1`/`0`). Non-empty text in a group returns the same error and message as the corresponding spreadsheet formula (`text_refused`, sharing `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl): `#VALUE!` for `sum`, `avg`, `product`, and spreads; `#TYPE!` for `min`, `max`, and `median`. `mode` ignores text (matching `MODE.SNGL`), as does Pivot's `percentof` (`sum_group`).
+  2. **Text refusal:** Every op except `count` and `textjoin` operates on numeric cells (treating logicals as `1`/`0`). Non-empty text in a group returns the same error and message as the corresponding spreadsheet formula (`text_refused`, sharing `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl): `#VALUE!` for `sum`, `avg`, `product`, and spreads; `#TYPE!` for `min`, `max`, and `median`. `mode` ignores text (matching `MODE.SNGL`), as does Pivot's `percentof` (`sum_group`).
   3. **Text columns for `min`/`max`:** On a string column ([[C24]] arraySemantics), `min` and `max` compare text by code point ([[C59]] byteStringOrder), matching Sort—case-sensitive with numeric strings compared lexicographically (`"10"` before `"9"`). Mixed number/text columns are already string columns (`typedColumn`) and follow this rule. Blanks and empty strings are skipped, returning blank if none remain. Callers pass the column type explicitly because cell values alone cannot distinguish a string column from a number column containing a stray string.
   4. **Non-finite guard:** Any `NaN` input fails the group with `#DOMAIN!` before reduction so results never depend on order. A `NaN` result becomes `#DOMAIN!`, an infinite result from all-finite inputs becomes `#OVERFLOW!`, and an infinite result from an infinite input stays infinite. Placing this guard inside `aggregate_group` automatically covers Pivot's re-aggregated totals as well.
   5. **Unknown op:** Any unrecognized op name fails the entire verb with `#NAME?` (`Unknown aggregation "<op>"`) when the core first aggregates a group with numeric cells.
@@ -254,6 +255,11 @@ The `pivot` verb (`{ kind: "pivot", rowFields, colFields, values, funcs, rowTota
 - **Cell calculation:**
   - Each cell for value `v` aggregates the raw source cells across all covered row and column leaves with `v`'s function, so totals always re-aggregate source rows (a grand average is the mean of all source rows, not the mean of group averages). Combinations with no source rows are blank.
   - `percentof` evaluates `SUM(cell) / SUM(total set)`, where `relativeTo` selects the denominator: `0` column total, `1` row total, `2` grand total, `3` parent column group (leaves sharing all but the last column field), and `4` parent row group. A zero denominator yields blank, and errors propagate.
+- **All values (`each`, PIVOTBY only):** The pivot lists a value instead of summarizing it, as Power Query's Don't Aggregate does: Operator in Columns and Store in Values heads a column per operator with its stores beneath.
+  - A leaf's row repeats to the length of its longest listed cell, the k-th row holding each cell's k-th value in source order. Blanks keep their place, so two listed values from one source row stay side by side.
+  - A summarized value or calculated field beside a listed one stands on its leaf's first row, so a sum downstream counts it once.
+  - A listed value has no totals, takes no total column, and heads its columns with its own name. Where every value is listed, both total depths are ignored. A sort by it goes by how many values each row or column holds.
+  - Its columns keep the source column's type, unit and format. Repeated rows carry `nth` in the layout, and Row Totals keeps the first of each.
 - **Output schema and headers:**
   - Output columns contain one key column per row field (normalized via `makeHeaders`), followed by one body column per column slot and value.
   - Leaf key cells hold the row tuple; subtotal rows hold the prefix, `Total` in the next field, and blanks after; grand total rows place `Grand Total` in the first key column. Any key column receiving `Total` or `Grand Total` becomes a string column with other cells formatted via `formatFrameCell` (dates as `DD-MMM-YYYY`, logicals as `TRUE`/`FALSE`).
@@ -410,7 +416,7 @@ These verbs execute eagerly in `frame_fns.rs` over collected values rather than 
 - **Cube row verbs (`sort_cube`, `distinct_cube`, Head's slice, and `filter_cube` in `nodes/verbs.rs`):** These implement row verbs on a Cube input:
   - Row ordering reuses the Frame index kernels over a scalar view of the target column (using its declared type if present, else `inferColumn`, so a declared text column sorts as text; any nested list or table cell fails with `#SHAPE!`), guaranteeing identical sort, distinct, slice, and filter behavior between Frames and Cubes.
   - Every column, including nested cells, carries along by reference.
-  - `distinct_cube` keys across every column, encoding nested cells structurally.
+  - `distinct_cube` keys across the columns Distinct names, or every column, encoding nested cells structurally.
   - `filter_cube` adds the four list-cell ops: scalar cells act as single-item lists, blanks act as empty lists, membership folds case unless `matchCase` is set, and `listContainsAny`/`listContainsAll` split criteria on commas. Applying a scalar op to a list column fails with `#SHAPE!`.
 - **Computed and added columns:** The Computed Column and Add Column nodes also output a Cube when given a Cube input ([[computed-columns]]).
 - **Tests:** `cubeRowVerbs.test.ts` covers sort, distinct, head, and filter on Cubes versus Frames, whole-row retention, list-cell ops and `#SHAPE!`, Computed Column and Add Column on Cubes, and declared column types.

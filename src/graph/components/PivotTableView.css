@@ -118,6 +118,10 @@
   white-space: nowrap;
   color: var(--text);
 }
+.pivot-view .pivot-view__text.pivot-view__text { text-align: left; }
+/* A joined list wraps between names; a column of single values keeps its one line. */
+.pivot-view .pivot-view__joined { display: block; width: max-content; max-width: 640px; white-space: normal; }
+.pivot-view .pivot-view__name { display: inline-block; overflow-wrap: anywhere; max-width: 100%; }
 .pivot-view .pivot-view__note {
   padding: 4px 8px;
   font-size: 11px;

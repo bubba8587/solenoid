@@ -15,13 +15,13 @@ const SAMPLE: Record<ChartBuilderKey, string> = {
   zoom: "week", layout: "calendar", tiers: "1", fit: "page", critical: "off", baseline: "off", arrows: "off",
   today: "off", status: "off", weekends: "off", labels: "off", histogram: "on", minutes: "on",
   window: "2026-01-01,2026-02-01", columns: "name", collapse: "0", week: "us", fiscal_start: "4", group_by: "off",
-  cardsize: "l", cardstyle: "line", clamp: "on", lanes: "Jan,Feb", wrap: "3", facet: "g",
+  cardsize: "l", cardstyle: "line", clamp: "on", show: "all", lanes: "Jan,Feb", wrap: "3", facet: "g",
   x: "t", y: "a,b", s: "n", c: "k", annotate: "name", by: "group", linestyle: "--", aspect: "equal", yscale: "log", maxgap: "0.5", xmin: "0", xmax: "5",
   cmap: "viridis", vmin: "0", vmax: "1", center: "0", annot: "on", fmt: ".2f", cbar: "off", origin: "lower", period: "week",
   curve: "monotone", connect_nulls: "on", bar_radius: "4", inner_radius: "50", start_angle: "180", end_angle: "0", pad_angle: "2", reversed: "on", tick_angle: "-30", xscale: "log", legend_pos: "top", sync_id: "sales",
   lat: "la", lon: "lo", symbol: "kind", hover: "a,b", size_min: "4", size_max: "20", cluster: "on", geodesic: "on", ring: "300", to_lat: "la2", to_lon: "lo2", region: "k",
 };
-const RECORD_ONLY = new Set<ChartBuilderKey>(["cardsize", "cardstyle", "clamp", "lanes"]);
+const RECORD_ONLY = new Set<ChartBuilderKey>(["cardsize", "cardstyle", "clamp", "show", "lanes"]);
 
 describe("chart titles", () => {
   it("every Chart Builder target that offers a title has a renderer that draws it", () => {

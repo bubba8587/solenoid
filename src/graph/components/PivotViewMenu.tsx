@@ -30,7 +30,7 @@ export interface PivotMenuHost {
 }
 
 /** Excel's short list; the rest are in Configure Fields, and a field already on one of them lists it too. */
-const SUMMARIZE: AggOp[] = ["sum", "count", "avg", "max", "min", "median"];
+const SUMMARIZE: AggOp[] = ["sum", "count", "avg", "max", "min", "median", "textjoin", "each"];
 const SHOW_AS: { label: string; relativeTo: number }[] = [
   { label: "% of Grand Total", relativeTo: 2 }, { label: "% of Column Total", relativeTo: 0 }, { label: "% of Row Total", relativeTo: 1 },
   { label: "% of Parent Row Total", relativeTo: 4 }, { label: "% of Parent Column Total", relativeTo: 3 },
@@ -161,7 +161,7 @@ export function pivotMenuSections({ target, layout, host, options, onOptions, co
     const share = own === "percentof";
     const ops = SUMMARIZE.includes(own) || share ? SUMMARIZE : [...SUMMARIZE, own];
     sections.push({ heading: `Summarize ${name} By`, items: ops.map((op) => ({
-      label: FUNC_CAPTION[op], checked: own === op, onClick: () => edit((c) => { c.funcs[name] = op; }),
+      label: op === "textjoin" ? "TEXTJOIN" : FUNC_CAPTION[op], checked: own === op, onClick: () => edit((c) => { c.funcs[name] = op; }),
     })) });
     sections.push({ heading: "Show Values As", items: [
       { label: "No Calculation", checked: !share, onClick: () => edit((c) => { if (share) c.funcs[name] = "sum"; }) },

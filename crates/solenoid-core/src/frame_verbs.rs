@@ -57,6 +57,9 @@ spelled! {
         StdevP = "stdevp",
         Var = "var",
         VarP = "varp",
+        TextJoin = "textjoin",
+        /// Every value on a row of its own, in the pivot alone.
+        Each = "each",
         PercentOf = "percentof",
     }
 }
@@ -76,7 +79,18 @@ fn agg_caption(op: AggOp) -> &'static str {
         AggOp::StdevP => "StdDevp",
         AggOp::Var => "Var",
         AggOp::VarP => "Varp",
+        AggOp::TextJoin => "List",
+        AggOp::Each => "All",
         AggOp::PercentOf => "Share",
+    }
+}
+
+/// A value field's header: `Sum of Cost`, or `Store` where the pivot lists its values as they are.
+fn value_header(op: AggOp, name: &str) -> String {
+    if op == AggOp::Each {
+        name.to_string()
+    } else {
+        format!("{} of {name}", agg_caption(op))
     }
 }
 
@@ -879,8 +893,11 @@ pub fn aggregate_group(values: &[FrameCell], op: AggOp, ty: Option<FrameColType>
     if op == AggOp::Count {
         return FrameCell::Num(values.iter().filter(|v| !v.is_null()).count() as f64);
     }
-    if op == AggOp::PercentOf {
+    if matches!(op, AggOp::PercentOf | AggOp::Each) {
         return FrameCell::Null;
+    }
+    if op == AggOp::TextJoin {
+        return text_joined(values, ty.unwrap_or(FrameColType::String));
     }
     if ty == Some(FrameColType::String) && matches!(op, AggOp::Min | AggOp::Max) {
         return text_extreme(values, op);
@@ -926,7 +943,7 @@ fn text_refused(values: &[FrameCell], op: AggOp) -> Option<FrameCell> {
         AggOp::StdevP => "STDEV.P",
         AggOp::Var => "VAR.S",
         AggOp::VarP => "VAR.P",
-        AggOp::Mode | AggOp::Count | AggOp::PercentOf => return None,
+        AggOp::Mode | AggOp::Count | AggOp::TextJoin | AggOp::Each | AggOp::PercentOf => return None,
     };
     if !values.iter().any(|v| matches!(v, FrameCell::Str(s) if !s.is_empty())) {
         return None;
@@ -935,6 +952,25 @@ fn text_refused(values: &[FrameCell], op: AggOp) -> Option<FrameCell> {
     match crate::excel_functions::text_refusal(name, &[cells])? {
         crate::excel_functions::V::Err(e) => Some(FrameCell::Err(e)),
         _ => None,
+    }
+}
+
+/// `TEXTJOIN(", ", TRUE, cells)`: a group's values in row order as one text, blanks left out.
+fn text_joined(values: &[FrameCell], ty: FrameColType) -> FrameCell {
+    let mut texts: Vec<String> = Vec::with_capacity(values.len());
+    for v in values {
+        if v.is_err() {
+            return v.clone();
+        }
+        if !v.is_null() {
+            texts.push(format_frame_cell(ty, v));
+        }
+    }
+    texts.retain(|t| !t.is_empty());
+    if texts.is_empty() {
+        FrameCell::Null
+    } else {
+        FrameCell::str(&texts.join(", "))
     }
 }
 
@@ -977,7 +1013,7 @@ fn guard_agg(r: Option<f64>, inputs: &[f64]) -> FrameCell {
     }
 }
 
-/// The aggregate over non-empty numbers; `None` is the null an undefined variance answers (and count and percent-of,
+/// The aggregate over non-empty numbers; `None` is the null an undefined variance answers (and count, text join and percent-of,
 /// which `aggregate_group` answers before).
 fn raw_aggregate(nums: &[f64], op: AggOp) -> Option<f64> {
     match op {
@@ -997,7 +1033,7 @@ fn raw_aggregate(nums: &[f64], op: AggOp) -> Option<f64> {
         AggOp::StdevP => variance_of(nums, false).map(f64::sqrt),
         AggOp::Var => variance_of(nums, true),
         AggOp::VarP => variance_of(nums, false),
-        AggOp::Count | AggOp::PercentOf => None,
+        AggOp::Count | AggOp::TextJoin | AggOp::Each | AggOp::PercentOf => None,
     }
 }
 
@@ -1104,7 +1140,8 @@ fn plan_unit(unit: Option<&Rc<ColumnUnit>>, refused: bool, delta: Option<u8>, ke
 
 /// The unit an aggregate's column takes over a column in `unit`.
 pub(crate) fn agg_unit(op: AggOp, unit: Option<&Rc<ColumnUnit>>) -> Option<Rc<ColumnUnit>> {
-    let keeps = matches!(op, AggOp::Sum | AggOp::Avg | AggOp::Min | AggOp::Max | AggOp::Median | AggOp::Mode);
+    let keeps =
+        matches!(op, AggOp::Sum | AggOp::Avg | AggOp::Min | AggOp::Max | AggOp::Median | AggOp::Mode | AggOp::Each);
     plan_unit(unit, agg_readings_refused(op).is_some(), agg_readings_delta(op), keeps)
 }
 
@@ -1138,7 +1175,9 @@ pub fn group_by_frame(f: &FrameValue, keys: &[String], aggs: &[AggSpec]) -> Res<
         out.push(
             FrameColumn::new(
                 spec.as_.clone(),
-                if preserves || (col.ty == FrameColType::Date && op.keeps_dates()) {
+                if op == AggOp::TextJoin {
+                    FrameColType::String
+                } else if preserves || (col.ty == FrameColType::Date && op.keeps_dates()) {
                     col.ty
                 } else {
                     FrameColType::Number
@@ -1756,13 +1795,21 @@ pub struct AxisOut {
     pub span: Rc<Vec<usize>>,
     pub tuple: Tuple,
     pub fill: usize,
+    /// A leaf row's place among the rows its leaf takes, past 0 only where a value lists every value (`AggOp::Each`).
+    pub nth: usize,
 }
 
 fn expand_axis(leaves: &[Tuple], depth: f64, n_fields: usize) -> Vec<AxisOut> {
     let out: Vec<AxisOut> = leaves
         .iter()
         .enumerate()
-        .map(|(i, t)| AxisOut { kind: AxisKind::Leaf, span: Rc::new(vec![i]), tuple: t.clone(), fill: n_fields })
+        .map(|(i, t)| AxisOut {
+            kind: AxisKind::Leaf,
+            span: Rc::new(vec![i]),
+            tuple: t.clone(),
+            fill: n_fields,
+            nth: 0,
+        })
         .collect();
     if depth == 0.0 || n_fields == 0 {
         return out;
@@ -1784,6 +1831,7 @@ fn expand_axis(leaves: &[Tuple], depth: f64, n_fields: usize) -> Vec<AxisOut> {
                     span: Rc::new(span),
                     tuple,
                     fill: p,
+                    nth: 0,
                 });
                 start = i;
             }
@@ -1809,7 +1857,8 @@ fn expand_axis(leaves: &[Tuple], depth: f64, n_fields: usize) -> Vec<AxisOut> {
             with_subs.extend(here);
         }
     }
-    let grand = AxisOut { kind: AxisKind::Grand, span: Rc::new((0..out.len()).collect()), tuple: vec![], fill: 0 };
+    let grand =
+        AxisOut { kind: AxisKind::Grand, span: Rc::new((0..out.len()).collect()), tuple: vec![], fill: 0, nth: 0 };
     if top {
         with_subs.insert(0, grand);
     } else {
@@ -1937,7 +1986,11 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
     }
 
     let sort_key = |list: &[FrameCell], v: usize| -> Score {
-        let op = if funcs[v] == AggOp::PercentOf { AggOp::Sum } else { funcs[v] };
+        let op = match funcs[v] {
+            AggOp::PercentOf => AggOp::Sum,
+            AggOp::Each => AggOp::Count,
+            op => op,
+        };
         match aggregate_group(list, op, Some(val_cols[v].ty)) {
             FrameCell::Num(n) if !n.is_nan() => Score::N(n),
             FrameCell::Str(s) => Score::S(s.to_string()),
@@ -2058,7 +2111,22 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
     let col_siblings = if relative_to == 3.0 { siblings_of(&col_leaves, &all_cols) } else { Vec::new() };
     let mut denominators: Vec<FxHashMap<(usize, usize, usize, usize), FrameCell>> = vec![FxHashMap::default(); v_n];
 
-    let row_out = expand_axis(&row_leaves, spec.row_total_depth.unwrap_or(0.0), row_cols.len());
+    // A listed value has no total. A leaf's row repeats to the length of its longest listed cell, and what summarizes
+    // the cell stands on the first of those rows alone, so a sum downstream counts it once.
+    let listed: Vec<usize> = (0..v_n).filter(|&v| funcs[v] == AggOp::Each).collect();
+    let nothing_totals = calcs.is_empty() && listed.len() == v_n;
+    let total_depth = |d: Option<f64>| if nothing_totals { 0.0 } else { d.unwrap_or(0.0) };
+    let mut row_out = expand_axis(&row_leaves, total_depth(spec.row_total_depth), row_cols.len());
+    if !listed.is_empty() {
+        row_out = row_out
+            .into_iter()
+            .flat_map(|ro| {
+                let longest = |r: usize| listed.iter().flat_map(|&v| cells[v][r].iter().map(Vec::len)).max();
+                let tall = if ro.kind == AxisKind::Leaf { longest(ro.span[0]).unwrap_or(1).max(1) } else { 1 };
+                (0..tall).map(move |nth| AxisOut { nth, ..ro.clone() })
+            })
+            .collect();
+    }
     let details = if row_cols.is_empty() { Vec::new() } else { keep(spec.details.as_deref().unwrap_or(&[])) };
     for n in &details {
         require_column(f, n)?;
@@ -2069,7 +2137,7 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
             leaf_sources.entry(row_cols.iter().map(|c| cell_key(c.cell_at(i))).collect()).or_default().push(i);
         }
     }
-    let col_out = expand_axis(&col_leaves, spec.col_total_depth.unwrap_or(0.0), col_cols.len());
+    let col_out = expand_axis(&col_leaves, total_depth(spec.col_total_depth), col_cols.len());
 
     let mut cell_value = |v: usize, rset: &Rc<Vec<usize>>, cset: &Rc<Vec<usize>>| -> FrameCell {
         let here = collect(v, rset, cset);
@@ -2165,9 +2233,7 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
     // A summarized value column is headed by its caption, `Sum of Cost`, as the Pivot view heads it: a group's total
     // is not one row's Cost, and a count of years is not a year. A calculated field keeps the name it was given.
     let header_names: Vec<String> = (0..all_values.len())
-        .map(
-            |v| if v < v_n { format!("{} of {}", agg_caption(funcs[v]), all_values[v]) } else { all_values[v].clone() },
-        )
+        .map(|v| if v < v_n { value_header(funcs[v], &all_values[v]) } else { all_values[v].clone() })
         .collect();
     let multi_val = all_values.len() > 1;
     let col_header = |co: &AxisOut, v: usize| -> String {
@@ -2203,6 +2269,9 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
     let mut body_specs: Vec<(&AxisOut, usize)> = Vec::new();
     for co in &col_out {
         for &v in &slots {
+            if co.kind != AxisKind::Leaf && listed.contains(&v) {
+                continue;
+            }
             raw_headers.push(col_header(co, v));
             body_specs.push((co, v));
         }
@@ -2219,6 +2288,9 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
             let values: Vec<FrameCell> = row_out
                 .iter()
                 .map(|ro| {
+                    if ro.nth > 0 {
+                        return FrameCell::Null;
+                    }
                     let mut at: Vec<usize> = ro
                         .span
                         .iter()
@@ -2247,7 +2319,24 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
             out_cols.push(FrameColumn::new(body_names[bi].clone(), ty, values));
             continue;
         }
-        let ty = if val_cols[*v].ty == FrameColType::String && matches!(funcs[*v], AggOp::Min | AggOp::Max) {
+        if listed.contains(v) {
+            let source = val_cols[*v];
+            let values = row_out
+                .iter()
+                .map(|ro| match ro.kind {
+                    AxisKind::Leaf => cells[*v][ro.span[0]][co.span[0]].get(ro.nth).cloned().unwrap_or(FrameCell::Null),
+                    _ => FrameCell::Null,
+                })
+                .collect();
+            let mut col = FrameColumn::new(body_names[bi].clone(), source.ty, values)
+                .with_unit(agg_unit(AggOp::Each, source.unit.as_ref()));
+            col.format = source.format.clone();
+            out_cols.push(col);
+            continue;
+        }
+        let ty = if funcs[*v] == AggOp::TextJoin
+            || (val_cols[*v].ty == FrameColType::String && matches!(funcs[*v], AggOp::Min | AggOp::Max))
+        {
             FrameColType::String
         } else if val_cols[*v].ty == FrameColType::Date && funcs[*v].keeps_dates() {
             FrameColType::Date
@@ -2256,7 +2345,7 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
         };
         let mut values = Vec::with_capacity(row_out.len());
         for ro in &row_out {
-            values.push(plans[*v].cell(cell_value(*v, &ro.span, &co.span)));
+            values.push(if ro.nth > 0 { FrameCell::Null } else { plans[*v].cell(cell_value(*v, &ro.span, &co.span)) });
         }
         out_cols.push(
             FrameColumn::new(body_names[bi].clone(), ty, values)
@@ -2289,14 +2378,29 @@ pub fn pivot_frame_calc(f: &FrameValue, spec: &PivotSpec, calcs: &[PivotCalc]) -
             .iter()
             .map(|ro| {
                 let mut r = json!({ "kind": ro.kind.tag(), "tuple": tuple_json(&ro.tuple), "fill": ro.fill });
-                if !details.is_empty() && ro.kind == AxisKind::Leaf {
+                if ro.nth > 0 {
+                    r["nth"] = json!(ro.nth);
+                } else if !details.is_empty() && ro.kind == AxisKind::Leaf {
                     r["sources"] = json!(leaf_sources.get(&tuple_key(&ro.tuple)).cloned().unwrap_or_default());
                 }
                 r
             })
             .collect::<Vec<_>>(),
         // A column's value is its place in `values` above, which a calculated field placed among them reorders.
-        "cols": body_specs.iter().map(|(co, v)| json!({ "kind": co.kind.tag(), "tuple": tuple_json(&co.tuple), "fill": co.fill, "value": slots.iter().position(|s| s == v).unwrap_or(*v) })).collect::<Vec<_>>(),
+        "cols": body_specs
+            .iter()
+            .map(|(co, v)| {
+                let place = slots.iter().position(|s| s == v).unwrap_or(*v);
+                let mut c = json!({ "kind": co.kind.tag(), "tuple": tuple_json(&co.tuple), "fill": co.fill, "value": place });
+                let text = funcs.get(*v).is_some_and(|op| {
+                    *op == AggOp::TextJoin || (*op == AggOp::Each && val_cols[*v].ty == FrameColType::String)
+                });
+                if text {
+                    c["text"] = json!(true);
+                }
+                c
+            })
+            .collect::<Vec<_>>(),
     });
     if !detail_json.is_empty() {
         layout["details"] = Json::Array(detail_json);
@@ -2372,8 +2476,14 @@ pub fn split_pivot_totals(src: &FrameValue, full: &FrameValue, layout: &Json) ->
             })
         }).collect::<Vec<_>>(),
     });
+    // One row per leaf: a leaf whose values are listed takes several, its totals on the first.
+    let firsts: Vec<usize> = (0..leaf_rows.len()).filter(|&k| rows[leaf_rows[k]]["nth"].is_null()).collect();
+    let first_rows: Vec<usize> = firsts.iter().map(|&k| leaf_rows[k]).collect();
     let row_totals = FrameValue {
-        columns: key_cols().chain(total_cols.iter().map(|&j| pick(&full.columns[j], &leaf_rows))).collect(),
+        columns: key_cols()
+            .map(|c| pick(&c, &firsts))
+            .chain(total_cols.iter().map(|&j| pick(&full.columns[j], &first_rows)))
+            .collect(),
     };
 
     // Column Totals: the leaf column items as rows. A key column per column field, as its column types it; the value's
@@ -2404,7 +2514,7 @@ pub fn split_pivot_totals(src: &FrameValue, full: &FrameValue, layout: &Json) ->
                 // Captioned as the value's own columns are; a calculated field by its name.
                 let func = layout["funcs"].get(v).and_then(|f| serde_json::from_value::<AggOp>(f.clone()).ok());
                 values.get(v).map_or(FrameCell::Null, |n| match func {
-                    Some(op) => FrameCell::str(&format!("{} of {n}", agg_caption(op))),
+                    Some(op) => FrameCell::str(&value_header(op, n)),
                     None => FrameCell::str(n),
                 })
             })

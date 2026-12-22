@@ -91,6 +91,24 @@ describe("Road Routes", () => {
     expect(urls).toHaveLength(0);
   });
 
+  it("routes a name's every copy, and says which names repeat and how to keep one of each", async () => {
+    routeServer();
+    const n = make();
+    const twice = frame([
+      { name: "Home Base", type: "string", values: ["Mobile, AL", "Austin", "Mobile, AL"] },
+      { name: "Lat", type: "number", values: [30.69, 30.27, 30.7] },
+      { name: "Lon", type: "number", values: [-88.04, -97.74, -88.05] },
+    ]);
+    await n.data({ from: [twice], to: [stops] });
+    await whenConnectionsSettled([n.id]);
+    expect(col((await n.data({ from: [twice], to: [stops] })).routes, "Stop").values).toHaveLength(9);
+    expect(n.repeats).toEqual([
+      'Repeated in "From": Mobile, AL. Each copy gets its own routes. To keep one of each, run "From" through "Distinct" first, with "Home Base" as its "Columns".',
+    ]);
+    await n.data({ from: [depots], to: [stops] });
+    expect(n.repeats).toEqual([]);
+  });
+
   it("refuses a table larger than the free server's fair use", async () => {
     routeServer();
     const many = (k: number) => frame([

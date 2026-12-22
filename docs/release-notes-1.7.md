@@ -69,6 +69,11 @@ Tables and records
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render
   as chips on cards, with Boxed, Plain, and One-line card styles.
+- A Record Board counts every record in its lane and draws the first 60 of each; `show=all` in Options draws every record, in every
+  Record and Cards view.
+- PIVOTBY can list a value under each column instead of summarizing it (All values), such as the stores each operator covers.
+- GROUPBY, PIVOTBY, and Cube Rollup can list a group's names in one cell with TEXTJOIN, such as every store an operator covers.
+- Distinct can keep one row per value of the columns you name, such as one row per customer.
 - Every field that references an incoming column now offers a column picker.
 - Pivot totals render in dedicated total rows.
 

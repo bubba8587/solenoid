@@ -572,7 +572,7 @@ function pivotSummary(data: PivotNodeType): string {
   const parts: string[] = [];
   if (rows.length) parts.push(`Rows: ${rows.join(", ")}`);
   if (cols.length) parts.push(`Cols: ${cols.join(", ")}`);
-  if (vals.length) parts.push(`Σ ${vals.map((v) => `${v} (${(data.funcs?.[v] ?? data.agg).toUpperCase()})`).join(", ")}`);
+  if (vals.length) parts.push(`Σ ${vals.map((v) => `${v} (${AGG_OP_META[data.funcs?.[v] ?? data.agg].label})`).join(", ")}`);
   // A field dragged out of the values is off the pivot, so off its summary.
   const calcs = data.valuePairKeys()
     .map(([name], i) => (calcIsOff(data.calcPlace, name.slice(8)) ? "" : calcFieldName(data, name.slice(8), i)))

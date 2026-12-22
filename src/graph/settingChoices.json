@@ -481,6 +481,7 @@
   "agg": [
    "avg",
    "count",
+   "each",
    "max",
    "median",
    "min",
@@ -490,6 +491,7 @@
    "stdev",
    "stdevp",
    "sum",
+   "textjoin",
    "var",
    "varp"
   ]
@@ -937,6 +939,7 @@
   "agg": [
    "avg",
    "count",
+   "each",
    "max",
    "median",
    "min",
@@ -946,6 +949,7 @@
    "stdev",
    "stdevp",
    "sum",
+   "textjoin",
    "var",
    "varp"
   ]
@@ -1317,6 +1321,7 @@
   "agg": [
    "avg",
    "count",
+   "each",
    "max",
    "median",
    "min",
@@ -1326,6 +1331,7 @@
    "stdev",
    "stdevp",
    "sum",
+   "textjoin",
    "var",
    "varp"
   ]
