@@ -3,10 +3,12 @@
 //! reads it (`tree/specs/computation/frame-model.md` § The Cube value).
 
 use super::list::{frame_cell_of, infer_column, list_item_of};
-use super::{list, Column, Cube, CubeColumn, Cv, Frame};
+use super::{err, list, Column, Cube, CubeColumn, Cv, Frame};
+use crate::error_value::ErrorCode;
 use crate::excel_functions::{value_text, V};
 use crate::frame::{make_headers, FrameColType};
 use crate::jsnum::{number_to_string, trim_space};
+use crate::value_kinds::Census;
 use serde_json::{Map, Value as Json};
 use std::rc::Rc;
 
@@ -300,6 +302,33 @@ fn frame_from_records(records: &[Record], picks: &[(String, FrameColType)]) -> F
     Frame { columns, total_rows: None, approx: None, source: None, layout: None }
 }
 
+fn census(c: &Cv) -> Census {
+    match c {
+        Cv::V(v) => Census::of(v),
+        Cv::Cells(items) => items.iter().fold(Census::default(), |k, x| k.join(census(x))),
+        _ => Census::default(),
+    }
+}
+
+/// A list holds one kind ([[value-semantics#The kinds]]), and which one a mix was meant as is never guessed.
+fn one_kind_list(c: Cv) -> Cv {
+    let k = match &c {
+        Cv::V(V::List(_)) | Cv::Cells(_) => census(&c),
+        _ => return c,
+    };
+    let held: Vec<&str> = [(k.numbers, "numbers"), (k.text, "text"), (k.logicals, "logicals")]
+        .into_iter()
+        .filter_map(|(has, kind)| has.then_some(kind))
+        .collect();
+    if held.len() < 2 {
+        return c;
+    }
+    Cv::V(err(
+        ErrorCode::Type,
+        format!("This list has {} beside {}, and a list holds one kind. Set its column's type", held[0], held[1]),
+    ))
+}
+
 /// `recordsToCube`: `picks` types the columns, and each table nested in a cell takes what `nested` declares for its
 /// path under `base`. A column of values with no pick takes the type its cells read as, the cells as typed.
 fn records_to_cube(records: &[Record], picks: &[(String, FrameColType)], nested: &[Nested], base: &[Step]) -> Cube {
@@ -323,7 +352,7 @@ fn records_to_cube(records: &[Record], picks: &[(String, FrameColType)], nested:
                     let ty = infer_column(&name, &values_of(&cells)).ty;
                     (cells, Some(ty))
                 }
-                None => (cells, None),
+                None => (cells.into_iter().map(one_kind_list).collect(), None),
                 Some(ty) if flat => (cells.iter().map(|c| picked_cell(ty, c)).collect(), Some(ty)),
                 Some(ty) => (cells.iter().map(|c| typed_cube_cell(ty, c)).collect(), Some(ty)),
             };

@@ -117,13 +117,14 @@ describe("Cube Input typed and formula columns", () => {
   const col = (c: CubeValue, name: string) => c.columns.find((x) => x.name === name)!;
   const rows = [{ name: "A", h: [1, "2", 3] }, { name: "B", h: [4, "x"] }];
 
-  it("a typed list column reads every item as a Frame cell would; what it can't read is NaN; untyped keeps the items", () => {
+  it("a typed list column reads every item as a Frame cell would; what it can't read is NaN; untyped, two kinds in one list are #TYPE!", () => {
     const typed = cube({ columns: [{ name: "name" }, { name: "h", type: "number" }], rows });
     expect(col(typed, "h").cells).toEqual([[1, 2, 3], [4, NaN]]);
     expect(col(typed, "h").type).toBe("number");
-    expect(col(cube({ columns: [{ name: "name" }, { name: "h" }], rows }), "h").cells).toEqual([[1, "2", 3], [4, "x"]]);
+    expect(col(cube({ columns: [{ name: "name" }, { name: "h" }], rows }), "h").cells).toEqual([
+      expect.objectContaining({ code: "#TYPE!" }), expect.objectContaining({ code: "#TYPE!" }),
+    ]);
   });
-
 
   it("each nested table types its own columns, per cell and at any depth, beside its column's own type", () => {
     const c = cube({

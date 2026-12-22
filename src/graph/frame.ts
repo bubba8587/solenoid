@@ -409,6 +409,16 @@ export function typedCubeCell(type: FrameColType, c: CubeCell): CubeCell {
   return isUnitCell(c) ? c : pickedCell(type, c);
 }
 
+/** A list holds one kind ([[value-semantics#The kinds]]), and which one a mix was meant as is never guessed. */
+function oneKindList(c: CubeCell): CubeCell {
+  if (!Array.isArray(c)) return c;
+  const kinds = new Set<string>();
+  const note = (x: unknown): void => { if (Array.isArray(x)) x.forEach(note); else kinds.add(typeof x); };
+  note(c);
+  const held = ([["number", "numbers"], ["string", "text"], ["boolean", "logicals"]] as const).flatMap(([k, name]) => (kinds.has(k) ? [name] : []));
+  return held.length < 2 ? c : solError("#TYPE!", `This list has ${held[0]} beside ${held[1]}, and a list holds one kind. Set its column's type`);
+}
+
 /** Records to a Cube: `picks` types the top level's columns, and each table nested in a cell takes what `nested` declares for its own records path, under `base`: a Frame or a Cube, and its columns' types ([[frame-model#The Cube value]]). */
 export function recordsToCube(
   records: ReadonlyArray<Record<string, unknown>>,
@@ -441,7 +451,7 @@ export function recordsToCube(
     const type = guessedType.get(j);
     if (type) return { name: names[j], cells, type };
     if (pick && cells.every((c) => c == null || typeof c !== "object")) return { name: names[j], cells: cells.map((c) => pickedCell(pick, c)), type: pick };
-    return pick ? { name: names[j], cells: cells.map((c) => typedCubeCell(pick, c)), type: pick } : { name: names[j], cells };
+    return pick ? { name: names[j], cells: cells.map((c) => typedCubeCell(pick, c)), type: pick } : { name: names[j], cells: cells.map(oneKindList) };
   }));
 }
 
