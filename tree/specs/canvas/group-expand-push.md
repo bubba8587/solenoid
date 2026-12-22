@@ -172,7 +172,7 @@ The underlying graph model remains strictly in absolute world coordinates so sav
 - `handlers.moveNode` rebases every member whenever a group moves so a Tidy moving members before their group ends in a consistent state.
 - `onNodesChange` applies React Flow drag changes back to the model, processing groups before members.
 
-Any membership change triggers a node re-projection via the `groupMembershipStore` subscription. During a group drag, `moveGroupMembers` updates member model positions by the group's per-frame delta (including for collapsed groups). Interactive drag callers pass `skipSelected` because React Flow already moves selected members as part of the multi-selection and moving them again would make them outrun their group; programmatic pushes leave `skipSelected` off.
+Any membership change triggers a node re-projection via the `groupMembershipStore` subscription. During a group drag, `moveGroupMembers` updates member model positions by the group's per-frame delta (including for collapsed groups). A drag passes the ids React Flow is dragging, so a member it moves itself isn't moved twice. That list, and not the selection, decides: React Flow leaves out a selected member whose group it is also dragging (a pasted group arrives with its members selected), and skipping one by its selection left its model position at the old place, where the next re-projection put it. A programmatic push passes no ids.
 
 Tests:
 

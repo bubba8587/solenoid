@@ -132,7 +132,7 @@ flowchart LR
 `SolenoidNode.position` holds each node's absolute canvas position. The model layer stamps it when the node is added (no node class declares it, and it is optional on the type only for the instant before stamping). Code must mutate it only through `View.moveNode` or `flowModel.moveNode`.
 
 - A membership rebuild re-projects nodes while preserving object identity so only re-parented cards re-render.
-- During a group drag, member model positions advance by the group's per-frame delta—even for collapsed groups, because RF tows hidden children too. Selected members are skipped because RF already moves them as part of the selection.
+- During a group drag, member model positions advance by the group's per-frame delta—even for collapsed groups, because RF tows hidden children too. A member in RF's own dragged list is skipped because RF moves it; a selected member whose group is dragged too isn't in that list, so it moves with the group.
 - Nodes created live (via the Add menu or paste) inside an expanded group's bounds join that group once the card finishes rendering and measuring. The pipe handling this attaches per mount (`removePipe` on unmount) and stands down during rebuilds.
 
 Using RF sub-flows gives towing and parent-child stacking automatically while keeping a single coordinate conversion seam so saves, Tidy, standoffs, lasso selection, and docking all read absolute coordinates directly. **Reopen if:** React Flow drops sub-flows or the graph model switches to parent-relative coordinates. Full group expansion and push rules live in [[group-expand-push]].

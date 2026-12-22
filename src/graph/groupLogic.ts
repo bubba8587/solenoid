@@ -110,7 +110,7 @@ type GroupGeom = { x: number; y: number; width: number; height: number };
 
 /** Fits the group's box to its members; `growOnly` keeps every edge the members haven't passed. */
 export async function autofitGroupBox(
-  editor: Editor, view: View, group: GroupNode, opts: { growOnly?: boolean } = {},
+  view: View, group: GroupNode, opts: { growOnly?: boolean } = {},
 ): Promise<{ before: GroupGeom; after: GroupGeom } | null> {
   const gv = view.position(group.id);
   if (!gv) return null;
@@ -139,7 +139,7 @@ export async function autofitGroupBox(
   if (keep && after.x === before.x && after.y === before.y && after.width === before.width && after.height === before.height) return null;
   if (group.lockedPosition) {
     // [[group-expand-push#LayoutFx]]: the lock holds the corner, so the members come to it.
-    moveGroupMembers(editor, view, group, gv.x - after.x, gv.y - after.y);
+    moveGroupMembers(view, group, gv.x - after.x, gv.y - after.y);
     after.x = gv.x;
     after.y = gv.y;
   }
@@ -172,12 +172,12 @@ export async function settleMemberOverlaps(editor: Editor, view: View, placed: R
         if (fp) await view.moveNode(fc.id, { x: fp.x + d.dx, y: fp.y + d.dy });
       }
     }
-    if (disp.size) await autofitGroupBox(editor, view, g, { growOnly: true });
+    if (disp.size) await autofitGroupBox(view, g, { growOnly: true });
   }
 }
 
 export async function autofitGroupWithHistory(editor: Editor, view: View, group: GroupNode): Promise<void> {
-  const res = await autofitGroupBox(editor, view, group);
+  const res = await autofitGroupBox(view, group);
   if (!res) return;
   rebuildGroupMembership(editor);
   syncGroupCollapse(editor, view);
@@ -187,13 +187,13 @@ export async function autofitGroupWithHistory(editor: Editor, view: View, group:
 }
 
 export function moveGroupMembers(
-  editor: Editor, view: View, group: GroupNode, dx: number, dy: number,
-  // Drag callers pass `skipSelected`, because RF already moves selected members; a programmatic push leaves it off.
-  skipSelected = false,
+  view: View, group: GroupNode, dx: number, dy: number,
+  // The cards a drag already moves on their own (React Flow's list, which leaves out a member whose group it is dragging).
+  moving?: ReadonlySet<string>,
 ): void {
   if (dx === 0 && dy === 0) return;
   for (const id of group.members) {
-    if (skipSelected && (editor.getNode(id) as { selected?: boolean } | undefined)?.selected) continue;
+    if (moving?.has(id)) continue;
     const p = view.position(id);
     if (!p) continue;
     void view.moveNode(id, { x: p.x + dx, y: p.y + dy });

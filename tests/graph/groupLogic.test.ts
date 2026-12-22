@@ -9,44 +9,29 @@ import type { Schemes } from "../../src/graph/schemes";
 
 type Editor = GraphEditor<Schemes>;
 
-function harness(selected: Set<string>) {
-  const start: Record<string, { x: number; y: number }> = {
-    a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, c: { x: 200, y: 0 },
-  };
-  const final = new Map<string, { x: number; y: number }>();
-  const nodeViews = new Map<string, { position: { x: number; y: number } }>();
-  for (const [id, p] of Object.entries(start)) { nodeViews.set(id, { position: { ...p } }); final.set(id, { ...p }); }
-  const translated: string[] = [];
-  const editor = { getNode: (id: string) => ({ selected: selected.has(id) }) } as unknown as Editor;
+function harness() {
+  const at = new Map([["a", { x: 0, y: 0 }], ["b", { x: 100, y: 0 }], ["c", { x: 200, y: 0 }]]);
   const view = {
-    position: (id: string) => nodeViews.get(id)?.position,
-    hasNode: (id: string) => nodeViews.has(id),
-    moveNode: (id: string, pos: { x: number; y: number }) => { translated.push(id); final.set(id, pos); return Promise.resolve(true); },
+    position: (id: string) => at.get(id),
+    moveNode: (id: string, pos: { x: number; y: number }) => { at.set(id, pos); return Promise.resolve(true); },
   } as unknown as View;
-  const group = { members: ["a", "b", "c"] } as unknown as GroupNode;
-  return { editor, view, group, translated, final };
+  return { view, group: { members: ["a", "b", "c"] } as unknown as GroupNode, at };
 }
 
-describe("moveGroupMembers — skipSelected guards the double-move", () => {
-  it("moves every member when skipSelected is off (a programmatic push)", () => {
-    const h = harness(new Set());
-    moveGroupMembers(h.editor, h.view, h.group, 10, 5);
-    expect([...h.translated].sort()).toEqual(["a", "b", "c"]);
-    expect(h.final.get("b")).toEqual({ x: 110, y: 5 });
+describe("moveGroupMembers: a card moves once, by its group or by the drag", () => {
+  it("moves every member for a push, and for a drag that lists the group alone", () => {
+    // React Flow drags a pasted group, its members selected with it, as the group alone.
+    for (const moving of [undefined, new Set(["g"])]) {
+      const h = harness();
+      moveGroupMembers(h.view, h.group, 10, 5, moving);
+      expect([...h.at.values()]).toEqual([{ x: 10, y: 5 }, { x: 110, y: 5 }, { x: 210, y: 5 }]);
+    }
   });
 
-  it("skips a SELECTED member when skipSelected is on (the selector already moved it)", () => {
-    const h = harness(new Set(["b"]));
-    moveGroupMembers(h.editor, h.view, h.group, 10, 5, true);
-    expect([...h.translated].sort()).toEqual(["a", "c"]);      // b not moved again
-    expect(h.final.get("b")).toEqual({ x: 100, y: 0 });        // untouched
-    expect(h.final.get("a")).toEqual({ x: 10, y: 5 });
-  });
-
-  it("no-op on a zero delta", () => {
-    const h = harness(new Set());
-    moveGroupMembers(h.editor, h.view, h.group, 0, 0, true);
-    expect(h.translated).toEqual([]);
+  it("leaves a member the drag lists itself", () => {
+    const h = harness();
+    moveGroupMembers(h.view, h.group, 10, 5, new Set(["g", "b"]));
+    expect([...h.at.values()]).toEqual([{ x: 10, y: 5 }, { x: 100, y: 0 }, { x: 210, y: 5 }]);
   });
 });
 

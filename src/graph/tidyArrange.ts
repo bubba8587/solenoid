@@ -532,7 +532,7 @@ export function makeCleanupFn(
     const groups = groupsNow().filter((g) => !g.lockedPosition);
     for (const g of groups) await arrangeFn({ groupId: g.id, skipPush: true });
     await nextFrame(); await nextFrame();
-    for (const g of groups) await autofitGroupBox(editor, view, g);
+    for (const g of groups) await autofitGroupBox(view, g);
 
     const toCollapse = groups.filter((g) => !g.collapsed);
     if (toCollapse.length) {

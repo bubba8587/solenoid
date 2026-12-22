@@ -69,7 +69,7 @@ function translatePushed(editor: Editor, view: View, id: string, dx: number, dy:
   const node = editor.getNode(id);
   // A group's members move with it, and so does every FC docked to one that isn't a member itself.
   const riders = node instanceof GroupNode ? node.members : [id];
-  if (node instanceof GroupNode) moveGroupMembers(editor, view, node, dx, dy);
+  if (node instanceof GroupNode) moveGroupMembers(view, node, dx, dy);
   const moved = new Set(riders);
   for (const host of riders) {
     for (const d of dockedNodeStore.getDockedTo(host)) {

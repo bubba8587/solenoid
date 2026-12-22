@@ -682,6 +682,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
   const standoffRaf = useRef(0);
   const onNodeDrag: OnNodeDrag<SolFlowNode> = useCallback(
     (_e, _node, dragged) => {
+      const moving = new Set(dragged.map((n) => n.id));
       for (const n of dragged) {
         const model = s.editor.getNode(n.id);
         // Collapsed groups too: RF tows the hidden member children either way, so the model must follow.
@@ -690,7 +691,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
         if (!last) continue;
         const dx = n.position.x - last.x;
         const dy = n.position.y - last.y;
-        if (dx !== 0 || dy !== 0) void moveGroupMembers(s.editor, s.view, model, dx, dy, true);
+        if (dx !== 0 || dy !== 0) moveGroupMembers(s.view, model, dx, dy, moving);
       }
       for (const n of dragged) dragLastPos.current.set(n.id, { ...n.position });
       const tied = standoffStore.participants();
