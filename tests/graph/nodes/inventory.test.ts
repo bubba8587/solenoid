@@ -35,11 +35,11 @@ describe("Inventory Simulator", () => {
 
   it("shows each period: what came in, went out, was short and is still coming", () => {
     const { col } = card([10, 10, 10, 10], { lead: 2, amount: 30, point: 10, start: 20 });
-    expect(col("You Ordered").values).toEqual([0, 30, 0, 0]);
-    expect(col("You Received").values).toEqual([0, 0, 0, 30]);
+    expect(col("Units Ordered").values).toEqual([0, 30, 0, 0]);
+    expect(col("Units Received").values).toEqual([0, 0, 0, 30]);
     expect(col("Stock Left").values).toEqual([10, 0, -10, 10]);
-    expect(col("Ran Short By").values).toEqual([0, 0, 10, 0]);
-    expect(col("On the Way").values).toEqual([0, 30, 30, 0]);
+    expect(col("Shortage").values).toEqual([0, 0, 10, 0]);
+    expect(col("Stock on the Way").values).toEqual([0, 30, 30, 0]);
     const lost = card([10, 10, 10, 10], { lead: 2, amount: 30, point: 10, start: 20 }, { how: "lost" });
     expect(lost.col("Stock Left").values).toEqual([10, 0, 0, 20]);
     expect(lost.out.filled).toBe(0.75);
@@ -47,21 +47,21 @@ describe("Inventory Simulator", () => {
 
   it("fills to a level, and orders only on the periods it checks", () => {
     const { col } = card(Array(9).fill(5), { lead: 1, amount: 50, point: 50, review: 4 }, { mode: "upto" });
-    expect(col("You Ordered").values).toEqual([0, 0, 0, 0, 20, 0, 0, 0, 20]);
+    expect(col("Units Ordered").values).toEqual([0, 0, 0, 0, 20, 0, 0, 0, 20]);
   });
 
   it("takes a list of past lead times in turn", () => {
     const { col } = card(Array(12).fill(10), { amount: 20, point: 20, start: 20 }, {}, { lead: [1, 3] });
     const at = (name: string) => col(name).values.flatMap((v, i) => (v ? [i] : []));
-    expect(at("You Ordered").slice(0, 2)).toEqual([0, 2]);
-    expect(at("You Received").slice(0, 2)).toEqual([1, 5]);
+    expect(at("Units Ordered").slice(0, 2)).toEqual([0, 2]);
+    expect(at("Units Received").slice(0, 2)).toEqual([1, 5]);
   });
 
   it("adds up the costs, and leaves the total blank until one is set", () => {
     expect(card(steady, { lead: 7, amount: 100, point: 70 }).out.cost).toBeNull();
     const { out, col } = card(steady, { lead: 7, amount: 100, point: 50, order_cost: 25, holding: 0.5, shortage: 3 });
     const sum = (name: string, f = (x: number) => x) => (col(name).values as number[]).reduce((a, v) => a + f(v), 0);
-    expect(out.cost).toBeCloseTo(25 * (sum("You Ordered") / 100) + 0.5 * sum("Stock Left", (v) => Math.max(0, v)) + 3 * sum("Ran Short By"), 9);
+    expect(out.cost).toBeCloseTo(25 * (sum("Units Ordered") / 100) + 0.5 * sum("Stock Left", (v) => Math.max(0, v)) + 3 * sum("Shortage"), 9);
   });
 
   it("carries demand's unit and the costs' money, and refuses a mismatch", () => {
@@ -78,7 +78,7 @@ describe("Inventory Simulator", () => {
   });
 
   it("says why it can't answer", () => {
-    expect(why(card([5, null, 5], { lead: 1, amount: 10 }).out.days)).toContain("Number 2 in \"Units sold per day\" is blank");
+    expect(why(card([5, null, 5], { lead: 1, amount: 10 }).out.days)).toContain("Number 2 in \"Daily demand\" is blank");
     expect(code(card([5, -1], { lead: 1, amount: 10 }).out.days)).toBe("#DOMAIN!");
     expect(code(card([solDate(45000)], { lead: 1, amount: 10 }).out.days)).toBe("#VALUE!");
     expect(code(card(steady, { lead: 1, amount: 0 }).out.days)).toBe("#DOMAIN!");
@@ -104,14 +104,14 @@ describe("Inventory Simulator", () => {
     const back = new InventorySimulatorNode(extractInit(n) as never);
     expect([back.mode, back.how, back.goal, back.salesPer, back.inputs.amount!.label]).toEqual(["upto", "lost", "cycles", "week", "Max stock"]);
     expect(["demand", "lead", "holding", "shortage", "review"].map((k) => back.inputs[k]!.label)).toEqual([
-      "Units sold per week", "Delivery time (weeks)", "Cost to store a unit per week", "Cost per unit you're short", "Check stock every (weeks)"]);
-    expect(back.outputs.days!.label).toBe("Stock week by week");
+      "Weekly demand", "Lead time (weeks)", "Weekly storage cost per unit", "Shortage cost", "Check stock every [X] weeks"]);
+    expect(back.outputs.days!.label).toBe("Weekly stock");
     const { days } = Object.assign(back, { literals: { lead: 1, amount: 40 } }).data({ demand: [steady] });
     expect((days as unknown as { columns: { name: string }[] }).columns.map((c) => c.name)).toEqual(back.frameShape("days")!.columns.map((c) => c.name));
     n.literals.amount = 900;
     n.literals.target = 0.99;
     const said = (wired: string[] = []) => inventoryRuleSteps(n, new Set(wired)).map((s) => `${s.name}: ${s.value}`);
-    expect(said()).toEqual(["Order size: fill up to 900", "Stock checks: every week", "When you run out: customers leave", "How often to be in stock: 99% of deliveries"]);
+    expect(said()).toEqual(["Order size: refill to 900", "Stock check interval: 1 week", "Out-of-stock outcome: lost sale", "Target in-stock rate: 99% on-time restocks"]);
     expect(said(["point"])).toHaveLength(3);
   });
 });

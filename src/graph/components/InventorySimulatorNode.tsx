@@ -35,7 +35,7 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={["demand", "lead", "amount", "point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
       {given && (
-        <CardSection label="Used only to find a reorder point">
+        <CardSection label="Reorder point search only">
           <div style={{ opacity: 0.45 }}><InlineInputs node={data} emit={emit} keys={["target"]} fullWiredKeys={WHOLE} /></div>
         </CardSection>
       )}

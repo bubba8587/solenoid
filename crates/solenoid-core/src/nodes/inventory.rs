@@ -370,12 +370,12 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
                 let lift = match (start.is_some(), up_to) {
                     (true, _) => "Raise \"Starting stock\"",
                     (false, true) => "Raise \"Max stock\"",
-                    (false, false) => "A faster delivery would help",
+                    (false, false) => "A shorter lead time would help",
                 };
                 let reach = (score(&t) * 1000.0).floor() / 10.0;
                 err(
                     ErrorCode::Solve,
-                    format!("No reorder point keeps you in stock that often. The best one gets to {reach}%. {lift}"),
+                    format!("No reorder point reaches your target. The best one gets to {reach}%. {lift}"),
                 )
             })?
         }
@@ -421,12 +421,12 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
             },
             (1..=demand.len()).map(|i| V::Num(i as f64)).collect(),
         ),
-        column("You Received", &days.received),
-        column("You Ordered", &days.ordered),
-        column("Customers Wanted", &demand),
-        column("Ran Short By", &days.short),
+        column("Units Received", &days.received),
+        column("Units Ordered", &days.ordered),
+        column("Demand", &demand),
+        column("Shortage", &days.short),
         column("Stock Left", &days.stock),
-        column("On the Way", &days.on_order),
+        column("Stock on the Way", &days.on_order),
     ]);
     let cost = costs[0] * t.orders + costs[1] * t.held + costs[2] * t.short;
     let value = |x: f64| Cv::from(unit.value(unit.base(x)));

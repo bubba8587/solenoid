@@ -485,7 +485,7 @@ fn inventory(name: &str, a: &[V]) -> V {
         "ONETIMEORDER" => {
             let [demand, sd, price, cost, salvage] = x;
             if demand < 0.0 || sd < 0.0 {
-                return domain("ONETIMEORDER takes expected units sold and a standard deviation of 0 or more");
+                return domain("ONETIMEORDER takes an expected demand and a standard deviation of 0 or more");
             }
             if !(salvage < cost && cost < price) {
                 return domain("The cost has to be less than the price and more than the leftover value");

@@ -284,7 +284,7 @@ fn inventory_dim(f: &str, args: &[DimResult]) -> Option<DimResult> {
         }
     } else if rest.iter().any(|a| matches!(a, DimResult::Dim(d) if !is_dimensionless(d))) {
         return Some(DimResult::Err(unit_error(&format!(
-            "{f} takes the delivery time as a plain number, such as 7 for 7 days."
+            "{f} takes the lead time as a plain number, such as 7 for 7 days."
         ))));
     }
     Some(require_same(args.get(..2).unwrap_or(args), f))

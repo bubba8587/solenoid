@@ -53,8 +53,8 @@ describe("the Inventory pack's formulas", () => {
   });
 
   it("each card answers as its function does", () => {
-    const at = { average_units_sold: 14, units_sold_stdev: 6, delivery_time: 5, in_stock_rate: 0.95, delivery_stdev: 0 };
+    const at = { average_demand: 14, demand_stdev: 6, lead_time: 5, in_stock_rate: 0.95, lead_time_stdev: 0 };
     expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-reorder-point"), at)).toBe(num("REORDERPOINT(14, 6, 5, 0.95)"));
-    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-order-quantity"), { units_sold: 900, order_cost: 30, storage_cost: 4 })).toBe(num("ORDERQUANTITY(900, 30, 4)"));
+    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-order-quantity"), { demand: 900, order_cost: 30, storage_cost: 4 })).toBe(num("ORDERQUANTITY(900, 30, 4)"));
   });
 });

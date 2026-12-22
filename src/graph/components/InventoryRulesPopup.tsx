@@ -23,13 +23,13 @@ export function inventoryRuleSteps(node: InventorySimulatorNode, wired: Set<stri
   const every = typed("review") ?? 1;
   const per = node.salesPer;
   const steps = [
-    { name: "Order size", value: node.mode === "upto" ? `fill up to ${size ?? "max stock"}` : `${size ? `${size} units` : "same amount"} every time` },
-    { name: "Stock checks", value: wired.has("review") ? "on a set schedule" : every === 1 ? `every ${per}` : `every ${formatScalar(every)} ${per}s` },
-    { name: "When you run out", value: node.how === "lost" ? "customers leave" : "customers wait" },
+    { name: "Order size", value: node.mode === "upto" ? `refill to ${size ?? "max stock"}` : size ? `${size} units` : "fixed quantity" },
+    { name: "Stock check interval", value: wired.has("review") ? "from a cable" : `${formatScalar(every)} ${per}${every === 1 ? "" : "s"}` },
+    { name: "Out-of-stock outcome", value: node.how === "lost" ? "lost sale" : "late sale" },
   ];
   if (!pointGiven(node, wired)) {
-    const of = node.goal === "cycles" ? "deliveries" : "sales";
-    steps.push({ name: "How often to be in stock", value: wired.has("target") ? `counted by ${of}` : `${formatScalar(Number(((node.literals.target ?? 0.95) * 100).toPrecision(12)))}% of ${of}` });
+    const measure = node.goal === "cycles" ? "on-time restocks" : "demand met";
+    steps.push({ name: "Target in-stock rate", value: wired.has("target") ? measure : `${formatScalar(Number(((node.literals.target ?? 0.95) * 100).toPrecision(12)))}% ${measure}` });
   }
   return steps;
 }
@@ -52,25 +52,25 @@ export function InventoryRulesPopup() {
   }
   const given = pointGiven(node, wired);
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={() => inventoryRules.close()} note="Set quantities, costs, and delivery time on the card.">
-      <RulesSection title="Your sales">
-        <RulesRow label="Each sales number covers" help="Delivery time, stock checks, and storage cost use this too. Your numbers stay as you typed them.">
-          <RulesSeg label="Each sales number covers" value={node.salesPer} options={SALES_PER_OPTIONS} onChange={(v) => set({ salesPer: v })} />
+    <RulesPopup title={state.title} accent={state.accent} onClose={() => inventoryRules.close()} note="Set quantities, costs, and lead time on the card.">
+      <RulesSection title="Sales">
+        <RulesRow label="Sales period length" help="Lead time, stock checks, and storage cost use this too. Your numbers stay as you typed them.">
+          <RulesSeg label="Sales period length" value={node.salesPer} options={SALES_PER_OPTIONS} onChange={(v) => set({ salesPer: v })} />
         </RulesRow>
       </RulesSection>
-      <RulesSection title="Ordering and running out">
-        <RulesRow label="How much to order" help={<>“Fill up to max stock” orders the difference between your max and what you have, counting what&apos;s already on the way.</>}>
-          <RulesSeg label="How much to order" value={node.mode} options={ORDER_POLICY_OPTIONS} onChange={(v) => set({ mode: v })} />
+      <RulesSection title="Orders and shortages">
+        <RulesRow label="Order size" help={<>“Refill to max stock” orders the difference between your max and what you have, counting what&apos;s already on the way.</>}>
+          <RulesSeg label="Order size" value={node.mode} options={ORDER_POLICY_OPTIONS} onChange={(v) => set({ mode: v })} />
         </RulesRow>
-        <RulesRow label="When you run out" help="“Customers wait” gives them the next delivery first. “Customers leave” loses you the sale.">
-          <RulesSeg label="When you run out" value={node.how} options={STOCKOUT_OPTIONS} onChange={(v) => set({ how: v })} />
+        <RulesRow label="Out-of-stock outcome" help="“Late sale” means the customer waits for the next delivery. “Lost sale” means they leave.">
+          <RulesSeg label="Out-of-stock outcome" value={node.how} options={STOCKOUT_OPTIONS} onChange={(v) => set({ how: v })} />
         </RulesRow>
       </RulesSection>
-      <RulesSection title="Finding a reorder point">
-        <RulesRow label="What counts as being in stock" idle={given} help={given
+      <RulesSection title="Reorder point search">
+        <RulesRow label="In-stock rate measure" idle={given} help={given
           ? "You already set a “Reorder point”. Leave it blank to find one instead."
-          : <>“Sales you had stock for” counts units. If people wanted 100 and you had 95, that&apos;s 95%.<br />“Restocked before running out” counts deliveries. If 19 out of 20 arrived before you ran out, that&apos;s 95%.</>}>
-          <RulesSeg label="What counts as being in stock" value={node.goal} options={SERVICE_GOAL_OPTIONS} onChange={(v) => set({ goal: v })} />
+          : <>“Demand met” counts units. If people wanted 100 and you had 95, that&apos;s 95%.<br />“On-time restocks” counts deliveries. If 19 out of 20 arrived before you ran out, that&apos;s 95%.</>}>
+          <RulesSeg label="In-stock rate measure" value={node.goal} options={SERVICE_GOAL_OPTIONS} onChange={(v) => set({ goal: v })} />
         </RulesRow>
       </RulesSection>
     </RulesPopup>

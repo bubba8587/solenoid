@@ -41,7 +41,7 @@ Highlights
   - Staffing (Erlang C): calculates staffing levels for a queue, along with wait probability and service-level percentages.
 - Inventory pack (off by default, turn it on under Packs):
   - Inventory Simulator plays back your past sales to show when you'd have run out, how much stock you'd have kept, and what it
-    would have cost. Leave Reorder point blank and it finds the lowest one that keeps you in stock as often as you want.
+    would have cost. Leave Reorder point blank and it finds the lowest one that reaches your target in-stock rate.
   - Safety Stock, Reorder Point, Best Order Quantity, and One-Time Order cards, also as formulas (`REORDERPOINT`, `ORDERQUANTITY`, ...) that cover a
     whole product table from one computed column.
 - US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns. Pins can carry

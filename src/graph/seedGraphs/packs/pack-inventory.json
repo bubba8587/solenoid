@@ -15,7 +15,7 @@
         "collapsed": false,
         "width": 560,
         "height": 150,
-        "body": "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has a year of daily sales and three questions.",
+        "body": "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has a year of daily sales and three things to figure out.",
         "fieldTypes": {}
       }
     },
@@ -25,19 +25,19 @@
       "y": 268,
       "type": "NoteNode",
       "init": {
-        "label": "How today's order is worked out",
+        "label": "Daily order method",
         "color": "amber",
         "collapsed": false,
         "width": 340,
-        "height": 190,
-        "body": "Each product gets a \"Reorder Point\": when stock drops that low, it's time to order more. Rosa wants 95% of deliveries to arrive before she runs out. She checks once a day, so the formula adds half a day to each delivery.\n\n**Today's order** lists the products that are already that low, and how many to buy.",
+        "height": 220,
+        "body": "What should Rosa order today?\n\nEach product gets a \"Reorder Point\": when stock drops that low, it's time to order more. Rosa wants 95% of deliveries to arrive before she runs out. She checks once a day, so the formula adds half a day to the lead time.\n\n**Today's order** lists the products that are already that low, and how many to buy.",
         "fieldTypes": {}
       }
     },
     {
       "id": "sales",
       "x": 24,
-      "y": 730,
+      "y": 760,
       "type": "FrameInputNode",
       "init": {
         "label": "Last year's daily sales",
@@ -55,11 +55,11 @@
     {
       "id": "items",
       "x": 353,
-      "y": 541,
+      "y": 571,
       "type": "FrameInputNode",
       "init": {
         "label": "Rosa's products",
-        "frameText": "[{\"name\":\"Product\",\"type\":\"string\",\"cells\":[\"Inner Tubes\",\"Brake Pads\",\"Helmets\"]},{\"name\":\"Days to Deliver\",\"type\":\"number\",\"cells\":[\"7\",\"5\",\"10\"]},{\"name\":\"Cost per Order\",\"type\":\"number\",\"cells\":[\"20\",\"20\",\"20\"]},{\"name\":\"Yearly Storage Cost per Unit\",\"type\":\"number\",\"cells\":[\"2\",\"3\",\"30\"]},{\"name\":\"In Stock\",\"type\":\"number\",\"cells\":[\"180\",\"85\",\"22\"]}]",
+        "frameText": "[{\"name\":\"Product\",\"type\":\"string\",\"cells\":[\"Inner Tubes\",\"Brake Pads\",\"Helmets\"]},{\"name\":\"Lead Time (days)\",\"type\":\"number\",\"cells\":[\"7\",\"5\",\"10\"]},{\"name\":\"Cost per Order\",\"type\":\"number\",\"cells\":[\"20\",\"20\",\"20\"]},{\"name\":\"Yearly Storage Cost per Unit\",\"type\":\"number\",\"cells\":[\"2\",\"3\",\"30\"]},{\"name\":\"Current Stock\",\"type\":\"number\",\"cells\":[\"180\",\"85\",\"22\"]}]",
         "lambdaKeys": [],
         "width": 240,
         "height": 280,
@@ -73,7 +73,7 @@
     {
       "id": "stats",
       "x": 353,
-      "y": 789,
+      "y": 819,
       "type": "DescribeNode",
       "init": {
         "label": "Average sales per product",
@@ -84,10 +84,10 @@
     {
       "id": "join",
       "x": 690,
-      "y": 666,
+      "y": 696,
       "type": "JoinNode",
       "init": {
-        "label": "Products with their average sales",
+        "label": "Products and average sales",
         "how": "left",
         "asofDirection": "backward",
         "width": 210,
@@ -102,10 +102,10 @@
     {
       "id": "service",
       "x": 750,
-      "y": 478,
+      "y": 508,
       "type": "ValueInputNode",
       "init": {
-        "label": "How often to be in stock",
+        "label": "Target in-stock rate",
         "op": "number",
         "value": "0.95",
         "format": "auto",
@@ -133,11 +133,11 @@
     {
       "id": "point",
       "x": 1030,
-      "y": 611,
+      "y": 641,
       "type": "ComputedColumnNode",
       "init": {
         "label": "Reorder Point",
-        "expr": "ROUNDUP(REORDERPOINT(@mean, @std, @[Days to Deliver] + 0.5, in_stock_rate), 0)",
+        "expr": "ROUNDUP(REORDERPOINT(@mean, @std, @[Lead Time (days)] + 0.5, in_stock_rate), 0)",
         "addAs": "auto",
         "sideVars": [
           "in_stock_rate"
@@ -154,7 +154,7 @@
     {
       "id": "size",
       "x": 1359,
-      "y": 797,
+      "y": 827,
       "type": "ComputedColumnNode",
       "init": {
         "label": "Order Quantity",
@@ -173,11 +173,11 @@
     {
       "id": "now",
       "x": 1688,
-      "y": 944,
+      "y": 974,
       "type": "ComputedColumnNode",
       "init": {
-        "label": "Order Now",
-        "expr": "@[In Stock] <= @[Reorder Point]",
+        "label": "Low Stock",
+        "expr": "@[Current Stock] <= @[Reorder Point]",
         "addAs": "auto",
         "sideVars": [],
         "width": 235,
@@ -185,17 +185,17 @@
       },
       "literals": {},
       "stringLiterals": {
-        "name": "Order Now",
+        "name": "Low Stock",
         "after": "Product"
       }
     },
     {
       "id": "low",
       "x": 2017,
-      "y": 1076,
+      "y": 1106,
       "type": "FilterFrameNode",
       "init": {
-        "label": "Products to order now",
+        "label": "Low-stock products",
         "combine": "and",
         "width": 210,
         "height": 240,
@@ -211,14 +211,14 @@
         ]
       },
       "stringLiterals": {
-        "column0": "Order Now",
+        "column0": "Low Stock",
         "value0": "TRUE"
       }
     },
     {
       "id": "today",
       "x": 2346,
-      "y": 1167,
+      "y": 1197,
       "type": "PickColumnsNode",
       "init": {
         "label": "Today's order",
@@ -236,7 +236,7 @@
       "y": 210,
       "type": "GroupNode",
       "init": {
-        "label": "1. What should Rosa order today?",
+        "label": "1. Rosa's order for today",
         "members": [
           "n1",
           "sales",
@@ -253,7 +253,7 @@
         "color": "blue",
         "collapsed": false,
         "width": 2614,
-        "height": 1202,
+        "height": 1232,
         "lockedPosition": false
       }
     },
@@ -263,22 +263,22 @@
       "y": 268,
       "type": "NoteNode",
       "init": {
-        "label": "How the reorder point is tested",
+        "label": "Reorder point test method",
         "color": "amber",
         "collapsed": false,
         "width": 340,
-        "height": 260,
-        "body": "Riding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nOne simulator plays last year back with the formula's reorder point. The other finds the lowest reorder point where 95% of deliveries really did arrive before Rosa ran out. If they're far apart, go with the simulator's. \"Average stock\" shows how many more she'd be storing.\n\nType Inner Tubes or Brake Pads into **Product to test** to test those instead.",
+        "height": 280,
+        "body": "Can Rosa trust the formula's reorder point?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nOne simulator plays last year back with the formula's reorder point. The other finds the lowest reorder point where 95% of deliveries really did arrive before Rosa ran out. If they're far apart, go with the simulator's. \"Average stock\" shows how many more she'd be storing.\n\nType Inner Tubes or Brake Pads into **Test product** to test those instead.",
         "fieldTypes": {}
       }
     },
     {
       "id": "item",
       "x": 3073,
-      "y": 804,
+      "y": 781,
       "type": "ValueInputNode",
       "init": {
-        "label": "Product to test",
+        "label": "Test product",
         "op": "string",
         "value": "Helmets",
         "format": "auto",
@@ -305,11 +305,11 @@
     },
     {
       "id": "history",
-      "x": 3402,
+      "x": 3401,
       "y": 268,
       "type": "GetColumnNode",
       "init": {
-        "label": "Tested product: daily sales",
+        "label": "Test product daily sales",
         "readAs": "auto",
         "width": 200,
         "height": 205,
@@ -322,11 +322,11 @@
     },
     {
       "id": "lead",
-      "x": 3402,
-      "y": 520,
+      "x": 3401,
+      "y": 507,
       "type": "XLookupNode",
       "init": {
-        "label": "Tested product: delivery days",
+        "label": "Test product lead time",
         "matchMode": "eq",
         "searchMode": "first",
         "width": 200,
@@ -337,17 +337,17 @@
       "stringLiterals": {
         "lookup": "",
         "inColumn": "Product",
-        "returnColumn": "Days to Deliver",
+        "returnColumn": "Lead Time (days)",
         "ifNotFound": ""
       }
     },
     {
       "id": "qty",
-      "x": 3402,
-      "y": 1255,
+      "x": 3401,
+      "y": 1219,
       "type": "XLookupNode",
       "init": {
-        "label": "Tested product: order quantity",
+        "label": "Test product order quantity",
         "matchMode": "eq",
         "searchMode": "first",
         "width": 200,
@@ -364,11 +364,11 @@
     },
     {
       "id": "rop",
-      "x": 3402,
-      "y": 1591,
+      "x": 3401,
+      "y": 1555,
       "type": "XLookupNode",
       "init": {
-        "label": "Tested product: reorder point",
+        "label": "Test product reorder point",
         "matchMode": "eq",
         "searchMode": "first",
         "width": 200,
@@ -385,11 +385,11 @@
     },
     {
       "id": "textbook",
-      "x": 3805,
-      "y": 1227,
+      "x": 3802,
+      "y": 1201,
       "type": "InventorySimulatorNode",
       "init": {
-        "label": "Last year, using the formula's reorder point",
+        "label": "Simulation with formula reorder point",
         "how": "wait",
         "mode": "fixed",
         "width": 340,
@@ -401,11 +401,11 @@
     },
     {
       "id": "found",
-      "x": 3805,
-      "y": 523,
+      "x": 3802,
+      "y": 510,
       "type": "InventorySimulatorNode",
       "init": {
-        "label": "Last year, using the lowest reorder point that works",
+        "label": "Simulation with lowest reorder point",
         "how": "wait",
         "mode": "fixed",
         "width": 340,
@@ -421,7 +421,7 @@
       "y": 210,
       "type": "GroupNode",
       "init": {
-        "label": "2. Can Rosa trust the helmet reorder point?",
+        "label": "2. Rosa's helmet reorder point test",
         "members": [
           "n2",
           "item",
@@ -434,33 +434,33 @@
         ],
         "color": "teal",
         "collapsed": false,
-        "width": 1499,
-        "height": 1709,
+        "width": 1496,
+        "height": 1670,
         "lockedPosition": false
       }
     },
     {
       "id": "n3",
       "x": 24,
-      "y": 1530,
+      "y": 1560,
       "type": "NoteNode",
       "init": {
-        "label": "How the glove order is worked out",
+        "label": "Glove order method",
         "color": "amber",
         "collapsed": false,
         "width": 340,
-        "height": 200,
-        "body": "Rosa pays $45 for a pair of gloves, sells it for $80, and can only order once, before winter. If she buys too few, she loses sales. If she buys too many, the extras go for $20 in spring.\n\nThe forecast guesses next winter from the last eight, and the last card picks the number that makes the most money on average.",
+        "height": 220,
+        "body": "How many winter gloves should Rosa buy?\n\nRosa pays $45 for a pair of gloves, sells it for $80, and can only order once, before winter. If she buys too few, she loses sales. If she buys too many, the extras go for $20 in spring.\n\nThe forecast guesses next winter from the last eight, and the last card picks the number that makes the most money on average.",
         "fieldTypes": {}
       }
     },
     {
       "id": "winters",
       "x": 39,
-      "y": 1753,
+      "y": 1803,
       "type": "ListInputNode",
       "init": {
-        "label": "Pairs of gloves sold each winter",
+        "label": "Winter glove sales (pairs)",
         "dataType": "number",
         "width": 180,
         "height": 200,
@@ -475,10 +475,10 @@
     {
       "id": "next",
       "x": 308,
-      "y": 1794,
+      "y": 1834,
       "type": "EtsForecastNode",
       "init": {
-        "label": "Next winter's forecast",
+        "label": "Next winter's glove forecast",
         "width": 200,
         "height": 205
       },
@@ -490,10 +490,10 @@
     {
       "id": "mid",
       "x": 974,
-      "y": 1750,
+      "y": 1800,
       "type": "GetColumnNode",
       "init": {
-        "label": "Pairs of gloves likely to sell next winter",
+        "label": "Expected glove sales (pairs)",
         "readAs": "auto",
         "width": 200,
         "height": 205,
@@ -507,10 +507,10 @@
     {
       "id": "band",
       "x": 645,
-      "y": 1965,
+      "y": 2015,
       "type": "GetColumnNode",
       "init": {
-        "label": "Most the glove forecast should be off by",
+        "label": "Glove forecast margin of error",
         "readAs": "auto",
         "width": 200,
         "height": 205,
@@ -524,11 +524,11 @@
     {
       "id": "sd",
       "x": 974,
-      "y": 2002,
+      "y": 2052,
       "type": "ExpressionNode",
       "init": {
-        "label": "How far off the glove forecast usually is",
-        "expr": "most_off_by / NORM.S.INV(0.975)",
+        "label": "Glove forecast standard deviation",
+        "expr": "margin_of_error / NORM.S.INV(0.975)",
         "locked": false,
         "castTo": "none",
         "width": 220,
@@ -539,11 +539,11 @@
     {
       "id": "buy",
       "x": 1311,
-      "y": 1872,
+      "y": 1923,
       "type": "ExpressionNode",
       "init": {
-        "label": "Pairs of gloves to buy for next winter",
-        "expr": "ROUND(ONETIMEORDER(expected_units_sold, units_sold_stdev, price, cost, leftover_value), 0)",
+        "label": "Glove order quantity (pairs)",
+        "expr": "ROUND(ONETIMEORDER(expected_demand, demand_stdev, price, cost, leftover_value), 0)",
         "locked": false,
         "castTo": "none",
         "width": 220,
@@ -558,10 +558,10 @@
     {
       "id": "g3",
       "x": 0,
-      "y": 1472,
+      "y": 1502,
       "type": "GroupNode",
       "init": {
-        "label": "3. How many winter gloves should Rosa buy?",
+        "label": "3. Rosa's winter glove order",
         "members": [
           "n3",
           "winters",
@@ -574,7 +574,7 @@
         "color": "pink",
         "collapsed": false,
         "width": 1579,
-        "height": 796,
+        "height": 817,
         "lockedPosition": false
       }
     }
@@ -752,19 +752,19 @@
       "source": "band",
       "sourceOutput": "summary",
       "target": "sd",
-      "targetInput": "most_off_by"
+      "targetInput": "margin_of_error"
     },
     {
       "source": "mid",
       "sourceOutput": "summary",
       "target": "buy",
-      "targetInput": "expected_units_sold"
+      "targetInput": "expected_demand"
     },
     {
       "source": "sd",
       "sourceOutput": "result",
       "target": "buy",
-      "targetInput": "units_sold_stdev"
+      "targetInput": "demand_stdev"
     }
   ]
 }
