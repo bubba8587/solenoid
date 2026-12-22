@@ -8,7 +8,7 @@
       "id": "data",
       "type": "FrameInputNode",
       "x": 629,
-      "y": 0,
+      "y": -27,
       "init": {
         "label": "Bookings ledger",
         "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"values\":[\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"values\":[12,19,14,23,18,27]}]"
@@ -18,7 +18,7 @@
       "id": "col",
       "type": "GetColumnNode",
       "x": 958,
-      "y": 69,
+      "y": 34,
       "init": {
         "label": "Get Column → Bookings",
         "readAs": "number",
@@ -31,8 +31,8 @@
     {
       "id": "chart",
       "type": "ChartNode",
-      "x": 1297,
-      "y": -110,
+      "x": 1287,
+      "y": 3,
       "init": {
         "label": "Bookings by month",
         "op": "column"
@@ -44,8 +44,8 @@
     {
       "id": "model",
       "type": "LambdaNode",
-      "x": 1308,
-      "y": 458,
+      "x": 1398,
+      "y": 379,
       "init": {
         "label": "Forecast model",
         "params": "t",
@@ -59,8 +59,8 @@
     {
       "id": "flow",
       "type": "MermaidNode",
-      "x": 1308,
-      "y": 711,
+      "x": 1398,
+      "y": 632,
       "init": {
         "label": "Reporting pipeline"
       },
@@ -72,8 +72,8 @@
       "id": "method",
       "type": "NoteNode",
       "name": "Methodology",
-      "x": 1230,
-      "y": 1299,
+      "x": 1320,
+      "y": 1217,
       "init": {
         "label": "Methodology",
         "body": "## Methodology\nFigures are **unaudited** monthly bookings, net of refunds. Month 3 excludes the pilot region.",
@@ -85,8 +85,8 @@
     {
       "id": "report",
       "type": "ReportNode",
-      "x": 1715,
-      "y": 38,
+      "x": 1799,
+      "y": 40,
       "init": {
         "label": "Quarterly review",
         "body": "# Quarterly review\n\nTotal bookings came to **{{ total }}** units across the six-month period, drawn from the source ledger:\n\n{{ table }}\n\nPlotted month over month:\n\n{{ fig }}\n\nThe top three months, sorted and sliced from the same frame:\n\n{{ table | sort:(\"Bookings\",\"desc\") | slice:0,3 | map:x => x.Month | list:\"numbered\" }}\n\nThe whole ledger, best month first, and it sums to {{ table | sum:\"Bookings\" }} either way:\n\n{% for r in table | sort:(\"Bookings\",\"desc\") %}- {{ r.Month }}: {{ r.Bookings }} bookings\n{% endfor %}\n\nBookings climbed steadily, with a soft patch in month 3.\n\n## Forecast\n\nWe project month *t* forward from the latest run-rate using compound growth:\n\n{{ model }}\n\n## How the numbers flow\n\n{{ flow }}\n\n{{ Methodology }}\n\n*Draft: figures subject to revision.*"
@@ -96,7 +96,7 @@
       "id": "regions",
       "type": "FrameInputNode",
       "x": -20,
-      "y": 78,
+      "y": 161,
       "init": {
         "label": "Regional ledger",
         "frameText": "[{\"name\":\"Region\",\"type\":\"string\",\"values\":[\"North\",\"South\",\"West\"]},{\"name\":\"Owner\",\"type\":\"string\",\"values\":[\"Ada\",\"Ben\",\"Cy\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"values\":[54,39,20]}]"
@@ -106,7 +106,7 @@
       "id": "letter",
       "type": "NoteNode",
       "x": -96,
-      "y": -110,
+      "y": -27,
       "init": {
         "label": "Per-region note",
         "body": "Hi {{ record.Owner }},\n\n**{{ record.Region }}** booked **{{ record.Bookings }}** this quarter{% if record.Bookings > 40 %}, top of the pack!{% endif %}\n\nThanks for the great work.",
@@ -119,7 +119,7 @@
       "id": "merge",
       "type": "ReportNode",
       "x": 317,
-      "y": 15,
+      "y": 98,
       "init": {
         "label": "Regional letters",
         "body": "",
@@ -132,7 +132,7 @@
       "id": "grp-figures",
       "type": "GroupNode",
       "x": 605,
-      "y": -168,
+      "y": -85,
       "init": {
         "label": "Bookings figures",
         "members": [
@@ -142,15 +142,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 960,
-        "height": 588
+        "width": 1050,
+        "height": 426
       }
     },
     {
       "id": "grp-merge",
       "type": "GroupNode",
       "x": -120,
-      "y": -168,
+      "y": -85,
       "init": {
         "label": "Regional mail merge",
         "members": [

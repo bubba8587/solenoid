@@ -51,7 +51,7 @@
       "id": "planDisplay",
       "type": "DisplayNode",
       "x": 1422,
-      "y": 1583,
+      "y": 1576,
       "init": {
         "label": "The plan"
       }
@@ -79,7 +79,7 @@
         "color": "amber",
         "collapsed": false,
         "width": 292,
-        "height": 478
+        "height": 475
       }
     },
     {
@@ -95,8 +95,8 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 941,
-        "height": 489
+        "width": 906,
+        "height": 477
       }
     },
     {
@@ -112,14 +112,14 @@
         "color": "slate",
         "collapsed": false,
         "width": 292,
-        "height": 503
+        "height": 528
       }
     },
     {
       "id": "notes",
       "type": "VaultFolderNode",
       "x": -16,
-      "y": 1951,
+      "y": 1976,
       "init": {
         "label": "Notes",
         "folder": "Notes"
@@ -129,7 +129,7 @@
       "id": "bookFilter",
       "type": "FilterFrameNode",
       "x": 313,
-      "y": 2073,
+      "y": 2109,
       "init": {
         "label": "tags contains book",
         "condConfig": {
@@ -152,7 +152,7 @@
       "id": "bookSort",
       "type": "SortFrameNode",
       "x": 642,
-      "y": 2178,
+      "y": 2219,
       "init": {
         "label": "by rating",
         "dir": "desc"
@@ -165,7 +165,7 @@
       "id": "bookDisplay",
       "type": "DisplayNode",
       "x": 971,
-      "y": 2241,
+      "y": 2282,
       "init": {
         "label": "Book notes"
       }
@@ -174,7 +174,7 @@
       "id": "grp-read",
       "type": "GroupNode",
       "x": -40,
-      "y": 1893,
+      "y": 1918,
       "init": {
         "label": "A folder is a table",
         "members": [
@@ -184,7 +184,7 @@
           "bookDisplay"
         ],
         "width": 1599,
-        "height": 540,
+        "height": 556,
         "color": "violet"
       }
     },
@@ -192,7 +192,7 @@
       "id": "dh-vault",
       "type": "VaultFolderNode",
       "x": -16,
-      "y": 2511,
+      "y": 2552,
       "init": {
         "label": "Vault Folder",
         "folder": "Daily",
@@ -203,7 +203,7 @@
       "id": "dh-sort",
       "type": "SortFrameNode",
       "x": 313,
-      "y": 2645,
+      "y": 2727,
       "init": {
         "label": "by date",
         "dir": "asc"
@@ -216,7 +216,7 @@
       "id": "dh-window",
       "type": "WindowNode",
       "x": 642,
-      "y": 2683,
+      "y": 2767,
       "init": {
         "label": "7-day rolling average",
         "agg": "rolling_avg"
@@ -234,7 +234,7 @@
       "id": "dh-columns",
       "type": "PickColumnsNode",
       "x": 971,
-      "y": 2820,
+      "y": 2904,
       "init": {
         "label": "Keep sleep + trend"
       },
@@ -246,7 +246,7 @@
       "id": "dh-chart",
       "type": "ChartNode",
       "x": 1300,
-      "y": 2825,
+      "y": 2909,
       "init": {
         "label": "Sleep, smoothed",
         "op": "line"
@@ -259,7 +259,7 @@
       "id": "dh-grp",
       "type": "GroupNode",
       "x": -40,
-      "y": 2453,
+      "y": 2494,
       "init": {
         "label": "Daily notes as a time series",
         "members": [
@@ -269,8 +269,8 @@
           "dh-columns",
           "dh-chart"
         ],
-        "width": 1608,
-        "height": 713,
+        "width": 1708,
+        "height": 753,
         "color": "violet"
       }
     }

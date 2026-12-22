@@ -41,6 +41,7 @@ Pinch binds in the capture phase on the canvas wrapper using touch events rather
 ## Zoom steps
 
 - Discrete zoom actions (wheel notches, the zoom pill, keyboard shortcuts) snap to 10% increments so the zoom readout stays clean and steps stay repeatable.
+- Every fit frames the part of the canvas the app's bars leave clear (`visibleInsets` for Fit all, `chromeOver` in `zoomAt.ts` for the load fit and framing a card), so an opened document's top row is never under the toolbar.
 - Fit actions (Fit all, load fit, framing a card) use the exact zoom needed to fit without snapping to the grid, because rounding a fit down to a step would waste up to a third of the screen at 30% and half at 20%.
 - Pinch zooms smoothly without snapping while the fingers move, and the next discrete zoom action after a pinch or fit rounds back onto the step grid ([[touch-gestures#Standing rules]]).
 - Both `MIN_ZOOM` and `MAX_ZOOM` lie on the step grid. **Reopen if:** The step size should scale with the zoom level.

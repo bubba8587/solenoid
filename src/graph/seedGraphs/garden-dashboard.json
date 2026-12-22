@@ -8,7 +8,7 @@
       "id": "geocode",
       "type": "GeocodeNode",
       "x": 49,
-      "y": 214,
+      "y": 222,
       "init": {
         "label": "Boise"
       },
@@ -46,7 +46,7 @@
       "id": "today",
       "type": "TodayNowNode",
       "x": 725,
-      "y": 462,
+      "y": 457,
       "init": {
         "label": "Today",
         "op": "today"
@@ -55,7 +55,7 @@
     {
       "id": "filterPast",
       "type": "FilterFrameNode",
-      "x": 1037,
+      "x": 1038,
       "y": 204,
       "init": {
         "label": "Days behind",
@@ -77,8 +77,8 @@
     {
       "id": "colPast",
       "type": "GetColumnNode",
-      "x": 1366,
-      "y": 335,
+      "x": 1367,
+      "y": 332,
       "init": {
         "label": "Rain (behind)",
         "readAs": "number"
@@ -90,8 +90,8 @@
     {
       "id": "aggPast",
       "type": "AggregateNode",
-      "x": 1695,
-      "y": 368,
+      "x": 1696,
+      "y": 371,
       "init": {
         "label": "Rain last 14 days",
         "op": "sum"
@@ -100,8 +100,8 @@
     {
       "id": "filterFuture",
       "type": "FilterFrameNode",
-      "x": 1037,
-      "y": 574,
+      "x": 1038,
+      "y": 580,
       "init": {
         "label": "Days ahead",
         "condConfig": {
@@ -122,8 +122,8 @@
     {
       "id": "colFuture",
       "type": "GetColumnNode",
-      "x": 1366,
-      "y": 705,
+      "x": 1367,
+      "y": 708,
       "init": {
         "label": "Rain (ahead)",
         "readAs": "number"
@@ -135,8 +135,8 @@
     {
       "id": "aggFuture",
       "type": "AggregateNode",
-      "x": 1695,
-      "y": 738,
+      "x": 1696,
+      "y": 747,
       "init": {
         "label": "Rain next 7 days",
         "op": "sum"
@@ -159,11 +159,11 @@
     {
       "id": "note-c",
       "type": "NoteNode",
-      "x": 2201,
+      "x": 2202,
       "y": 34,
       "init": {
         "label": "The dashboard",
-        "body": "A docked Report reads the two totals; the Alert watches the coming week's rain. Leave the document open and Weather's refresh keeps it live.",
+        "body": "A docked Report reads the two totals; the Alert watches the coming week's rain. Weather's refresh button brings in the newest forecast.",
         "color": "green",
         "width": 345,
         "height": 150,
@@ -173,8 +173,8 @@
     {
       "id": "report",
       "type": "ReportNode",
-      "x": 1982,
-      "y": 274,
+      "x": 1983,
+      "y": 271,
       "init": {
         "label": "Watering call",
         "width": 300,
@@ -185,7 +185,7 @@
     {
       "id": "alert",
       "type": "AlertNode",
-      "x": 1982,
+      "x": 1983,
       "y": 34,
       "init": {
         "label": "Water the garden?"
@@ -212,7 +212,7 @@
         "color": "sky",
         "collapsed": false,
         "width": 636,
-        "height": 682
+        "height": 737
       }
     },
     {
@@ -234,14 +234,14 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 1202,
-        "height": 954
+        "width": 1203,
+        "height": 966
       }
     },
     {
       "id": "grp-dash",
       "type": "GroupNode",
-      "x": 1958,
+      "x": 1959,
       "y": -24,
       "init": {
         "label": "The dashboard",
@@ -253,7 +253,7 @@
         "color": "green",
         "collapsed": false,
         "width": 612,
-        "height": 548
+        "height": 545
       }
     }
   ],

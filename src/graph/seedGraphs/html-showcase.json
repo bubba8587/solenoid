@@ -12,8 +12,8 @@
         "value": "Northwind Supply",
         "op": "string"
       },
-      "x": 0,
-      "y": 0
+      "x": 4377,
+      "y": -428
     },
     {
       "id": "q_quarter",
@@ -23,8 +23,8 @@
         "value": "Q3 2026",
         "op": "string"
       },
-      "x": 0,
-      "y": 170
+      "x": 4377,
+      "y": -253
     },
     {
       "id": "q_ledger",
@@ -33,8 +33,8 @@
         "label": "Bookings ledger",
         "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"cells\":[\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"cells\":[\"210\",\"245\",\"238\",\"262\",\"281\",\"296\"]}]"
       },
-      "x": 360,
-      "y": 0
+      "x": 3504,
+      "y": 440
     },
     {
       "id": "q_col",
@@ -47,8 +47,8 @@
       "stringLiterals": {
         "name": "Bookings"
       },
-      "x": 720,
-      "y": 0
+      "x": 3932,
+      "y": -175
     },
     {
       "id": "q_growth",
@@ -57,8 +57,8 @@
         "label": "Growth",
         "expr": "TEXT(total / 1350 - 1, \"0.0%\")"
       },
-      "x": 1400,
-      "y": 0
+      "x": 4317,
+      "y": -95
     },
     {
       "id": "q_chart",
@@ -70,8 +70,8 @@
       "stringLiterals": {
         "options": ""
       },
-      "x": 1060,
-      "y": 250
+      "x": 3882,
+      "y": 397
     },
     {
       "id": "q_regions",
@@ -80,8 +80,8 @@
         "label": "Regions",
         "frameText": "[{\"name\":\"Region\",\"type\":\"string\",\"cells\":[\"North\",\"South\",\"West\"]},{\"name\":\"Owner\",\"type\":\"string\",\"cells\":[\"Ana\",\"Ben\",\"Chidi\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"cells\":[\"412\",\"388\",\"732\"]}]"
       },
-      "x": 0,
-      "y": 510
+      "x": 4317,
+      "y": 337
     },
     {
       "id": "q_best",
@@ -91,8 +91,8 @@
         "value": "West",
         "op": "string"
       },
-      "x": 0,
-      "y": 340
+      "x": 4377,
+      "y": 162
     },
     {
       "id": "q_page",
@@ -112,8 +112,8 @@
           "ledger"
         ]
       },
-      "x": 1760,
-      "y": 0
+      "x": 4682,
+      "y": -78
     },
     {
       "id": "p_project",
@@ -123,8 +123,8 @@
         "value": "Warehouse move",
         "op": "string"
       },
-      "x": 0,
-      "y": 1050
+      "x": 7639,
+      "y": -428
     },
     {
       "id": "p_status",
@@ -134,8 +134,8 @@
         "value": "At risk",
         "op": "string"
       },
-      "x": 0,
-      "y": 1220
+      "x": 7639,
+      "y": -253
     },
     {
       "id": "p_summary",
@@ -145,8 +145,8 @@
         "value": "Racking arrives two weeks late; the go-live date holds if the forklift training moves up.",
         "op": "string"
       },
-      "x": 0,
-      "y": 1390
+      "x": 7639,
+      "y": -78
     },
     {
       "id": "p_budget",
@@ -155,8 +155,8 @@
         "label": "Budget",
         "value": "250000"
       },
-      "x": 0,
-      "y": 1620
+      "x": 7290,
+      "y": 55
     },
     {
       "id": "p_spend",
@@ -165,8 +165,8 @@
         "label": "Spend by month",
         "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"cells\":[\"Jul\",\"Aug\",\"Sep\",\"Oct\",\"Nov\",\"Dec\"]},{\"name\":\"Plan\",\"type\":\"number\",\"cells\":[\"30000\",\"45000\",\"50000\",\"45000\",\"40000\",\"40000\"]},{\"name\":\"Actual\",\"type\":\"number\",\"cells\":[\"28000\",\"51000\",\"58000\",\"\",\"\",\"\"]}]"
       },
-      "x": 360,
-      "y": 1050
+      "x": 6782,
+      "y": 421
     },
     {
       "id": "p_actual",
@@ -179,8 +179,8 @@
       "stringLiterals": {
         "name": "Actual"
       },
-      "x": 720,
-      "y": 1050
+      "x": 7180,
+      "y": 230
     },
     {
       "id": "p_left",
@@ -189,8 +189,8 @@
         "label": "Left",
         "expr": "budget - spent"
       },
-      "x": 1400,
-      "y": 1050
+      "x": 7579,
+      "y": 317
     },
     {
       "id": "p_burn",
@@ -199,8 +199,8 @@
         "label": "Spend against plan",
         "op": "line"
       },
-      "x": 720,
-      "y": 1300
+      "x": 7130,
+      "y": 671
     },
     {
       "id": "p_milestones",
@@ -209,8 +209,8 @@
         "label": "Milestones",
         "frameText": "[{\"name\":\"Milestone\",\"type\":\"string\",\"cells\":[\"Lease signed\",\"Racking ordered\",\"Racking installed\",\"Forklift training\",\"Go-live\"]},{\"name\":\"Due\",\"type\":\"date\",\"cells\":[\"2026-07-01\",\"2026-08-15\",\"2026-10-20\",\"2026-11-10\",\"2026-12-01\"]},{\"name\":\"Done\",\"type\":\"logical\",\"cells\":[\"TRUE\",\"TRUE\",\"FALSE\",\"FALSE\",\"FALSE\"]}]"
       },
-      "x": 0,
-      "y": 1800
+      "x": 7579,
+      "y": 596
     },
     {
       "id": "p_page",
@@ -230,8 +230,8 @@
           "burn"
         ]
       },
-      "x": 1760,
-      "y": 1050
+      "x": 7949,
+      "y": -37
     },
     {
       "id": "t_crew",
@@ -240,8 +240,8 @@
         "label": "Crew",
         "fileName": "crew.csv"
       },
-      "x": 0,
-      "y": 2250
+      "x": 4994,
+      "y": 66
     },
     {
       "id": "t_sales",
@@ -254,8 +254,8 @@
       "stringLiterals": {
         "name": "Sales YTD"
       },
-      "x": 0,
-      "y": 2630
+      "x": 6121,
+      "y": 151
     },
     {
       "id": "t_prog",
@@ -267,22 +267,22 @@
       "stringLiterals": {
         "name": "Progress"
       },
-      "x": 360,
-      "y": 2250
+      "x": 5363,
+      "y": -428
     },
     {
       "id": "t_stars",
       "type": "ComputedColumnNode",
       "init": {
         "label": "Rating as stars",
-        "expr": "REPT(\"\u2605\", ROUND(@Rating, 0)) & REPT(\"\u2606\", 5 - ROUND(@Rating, 0))",
+        "expr": "REPT(\"★\", ROUND(@Rating, 0)) & REPT(\"☆\", 5 - ROUND(@Rating, 0))",
         "addAs": "text"
       },
       "stringLiterals": {
         "name": "Stars"
       },
-      "x": 720,
-      "y": 2250
+      "x": 5742,
+      "y": -301
     },
     {
       "id": "t_sorted",
@@ -294,8 +294,8 @@
       "stringLiterals": {
         "column": "Sales YTD"
       },
-      "x": 1060,
-      "y": 2250
+      "x": 6121,
+      "y": -141
     },
     {
       "id": "t_byteam",
@@ -308,8 +308,8 @@
         "keys": "Team",
         "column": "Sales YTD"
       },
-      "x": 360,
-      "y": 2630
+      "x": 5363,
+      "y": 239
     },
     {
       "id": "t_chart",
@@ -318,8 +318,8 @@
         "label": "Sales by team",
         "op": "bar"
       },
-      "x": 720,
-      "y": 2630
+      "x": 5692,
+      "y": 290
     },
     {
       "id": "t_page",
@@ -334,8 +334,8 @@
           "by_team"
         ]
       },
-      "x": 1760,
-      "y": 2250
+      "x": 6470,
+      "y": 165
     },
     {
       "id": "s_products",
@@ -344,22 +344,22 @@
         "label": "Products",
         "fileName": "products.csv"
       },
-      "x": 0,
-      "y": 3450
+      "x": 635,
+      "y": -279
     },
     {
       "id": "s_stars",
       "type": "ComputedColumnNode",
       "init": {
         "label": "Rating as stars",
-        "expr": "REPT(\"\u2605\", ROUND(@Rating, 0)) & REPT(\"\u2606\", 5 - ROUND(@Rating, 0))",
+        "expr": "REPT(\"★\", ROUND(@Rating, 0)) & REPT(\"☆\", 5 - ROUND(@Rating, 0))",
         "addAs": "text"
       },
       "stringLiterals": {
         "name": "Stars"
       },
-      "x": 360,
-      "y": 3450
+      "x": 1357,
+      "y": -428
     },
     {
       "id": "s_pick",
@@ -370,8 +370,8 @@
       "stringLiterals": {
         "columns": "Price, Rating"
       },
-      "x": 360,
-      "y": 3830
+      "x": 978,
+      "y": -24
     },
     {
       "id": "s_chart",
@@ -380,8 +380,8 @@
         "label": "Price against rating",
         "op": "scatter"
       },
-      "x": 720,
-      "y": 3830
+      "x": 1307,
+      "y": -16
     },
     {
       "id": "s_page",
@@ -395,8 +395,8 @@
           "value_map"
         ]
       },
-      "x": 1760,
-      "y": 3450
+      "x": 1747,
+      "y": -161
     },
     {
       "id": "i_orders",
@@ -405,8 +405,8 @@
         "label": "Orders",
         "fileName": "orders.csv"
       },
-      "x": 0,
-      "y": 4250
+      "x": 1680,
+      "y": 1652
     },
     {
       "id": "i_customer",
@@ -416,8 +416,8 @@
         "value": "Tyrell",
         "op": "string"
       },
-      "x": 0,
-      "y": 4530
+      "x": 1740,
+      "y": 1475
     },
     {
       "id": "i_number",
@@ -427,8 +427,8 @@
         "value": "KC-2026-0412",
         "op": "string"
       },
-      "x": 0,
-      "y": 4700
+      "x": 3165,
+      "y": 1245
     },
     {
       "id": "i_issued",
@@ -438,8 +438,8 @@
         "value": "2026-11-18",
         "op": "string"
       },
-      "x": 0,
-      "y": 4870
+      "x": 3165,
+      "y": 1420
     },
     {
       "id": "i_mine",
@@ -460,8 +460,8 @@
       "stringLiterals": {
         "column0": "Customer"
       },
-      "x": 360,
-      "y": 4250
+      "x": 2031,
+      "y": 1706
     },
     {
       "id": "i_paid",
@@ -474,8 +474,8 @@
       "stringLiterals": {
         "name": "Paid"
       },
-      "x": 1060,
-      "y": 4250
+      "x": 2754,
+      "y": 1087
     },
     {
       "id": "i_products",
@@ -484,8 +484,8 @@
         "label": "Products",
         "fileName": "products.csv"
       },
-      "x": 360,
-      "y": 4630
+      "x": 2031,
+      "y": 2082
     },
     {
       "id": "i_lines",
@@ -497,8 +497,8 @@
       "stringLiterals": {
         "leftKey": "SKU"
       },
-      "x": 720,
-      "y": 4250
+      "x": 2414,
+      "y": 1754
     },
     {
       "id": "i_total",
@@ -511,8 +511,8 @@
       "stringLiterals": {
         "name": "Total"
       },
-      "x": 720,
-      "y": 4630
+      "x": 2414,
+      "y": 2155
     },
     {
       "id": "i_tax",
@@ -521,8 +521,8 @@
         "label": "Sales tax",
         "expr": "ROUND(subtotal * 0.0825, 2)"
       },
-      "x": 1400,
-      "y": 4630
+      "x": 2754,
+      "y": 2315
     },
     {
       "id": "i_due",
@@ -531,8 +531,8 @@
         "label": "Total due",
         "expr": "subtotal + tax"
       },
-      "x": 1400,
-      "y": 4870
+      "x": 3105,
+      "y": 2267
     },
     {
       "id": "i_page",
@@ -552,8 +552,8 @@
           "due"
         ]
       },
-      "x": 1760,
-      "y": 4250
+      "x": 3482,
+      "y": 1465
     },
     {
       "id": "m_tx",
@@ -562,8 +562,8 @@
         "label": "Transactions",
         "fileName": "transactions.csv"
       },
-      "x": 0,
-      "y": 5200
+      "x": -6,
+      "y": 3551
     },
     {
       "id": "m_amt",
@@ -576,8 +576,8 @@
       "stringLiterals": {
         "name": "Amount"
       },
-      "x": 0,
-      "y": 5900
+      "x": 364,
+      "y": 3351
     },
     {
       "id": "m_cat",
@@ -589,8 +589,8 @@
       "stringLiterals": {
         "name": "Category"
       },
-      "x": 0,
-      "y": 6150
+      "x": 364,
+      "y": 3590
     },
     {
       "id": "m_income",
@@ -599,8 +599,8 @@
         "label": "Income",
         "expr": "SUMIFS(amount, category, \"Income\")"
       },
-      "x": 360,
-      "y": 5900
+      "x": 713,
+      "y": 3469
     },
     {
       "id": "m_budgets",
@@ -609,8 +609,8 @@
         "label": "Budgets",
         "fileName": "budgets.csv"
       },
-      "x": 0,
-      "y": 5530
+      "x": 364,
+      "y": 3829
     },
     {
       "id": "m_bycat",
@@ -623,8 +623,8 @@
         "keys": "Category",
         "column": "Amount"
       },
-      "x": 360,
-      "y": 5200
+      "x": 364,
+      "y": 4170
     },
     {
       "id": "m_join",
@@ -636,8 +636,8 @@
       "stringLiterals": {
         "leftKey": "Category"
       },
-      "x": 720,
-      "y": 5200
+      "x": 713,
+      "y": 4107
     },
     {
       "id": "m_spent",
@@ -649,8 +649,8 @@
       "stringLiterals": {
         "name": "Spent"
       },
-      "x": 1060,
-      "y": 5200
+      "x": 1042,
+      "y": 4243
     },
     {
       "id": "m_used",
@@ -662,8 +662,8 @@
       "stringLiterals": {
         "name": "Used"
       },
-      "x": 1060,
-      "y": 5530
+      "x": 1371,
+      "y": 4368
     },
     {
       "id": "m_over",
@@ -676,8 +676,8 @@
       "stringLiterals": {
         "name": "Over"
       },
-      "x": 1400,
-      "y": 5200
+      "x": 1700,
+      "y": 4500
     },
     {
       "id": "m_bar",
@@ -689,8 +689,8 @@
       "stringLiterals": {
         "name": "Bar"
       },
-      "x": 1400,
-      "y": 5530
+      "x": 2029,
+      "y": 4627
     },
     {
       "id": "m_pick",
@@ -701,8 +701,8 @@
       "stringLiterals": {
         "columns": "Category, Spent"
       },
-      "x": 720,
-      "y": 5580
+      "x": 2366,
+      "y": 4771
     },
     {
       "id": "m_pie",
@@ -711,8 +711,8 @@
         "label": "Where it went",
         "op": "pie"
       },
-      "x": 720,
-      "y": 5860
+      "x": 2695,
+      "y": 4782
     },
     {
       "id": "m_page",
@@ -728,8 +728,8 @@
           "split"
         ]
       },
-      "x": 1760,
-      "y": 5200
+      "x": 3168,
+      "y": 4120
     },
     {
       "id": "w_greeting",
@@ -739,8 +739,8 @@
         "value": "Hello from the graph",
         "op": "string"
       },
-      "x": 0,
-      "y": 6900
+      "x": 2895,
+      "y": -428
     },
     {
       "id": "w_price",
@@ -749,8 +749,8 @@
         "label": "Price",
         "value": "1249.5"
       },
-      "x": 0,
-      "y": 7070
+      "x": 2895,
+      "y": -234
     },
     {
       "id": "w_progress",
@@ -759,8 +759,8 @@
         "label": "Progress",
         "value": "62"
       },
-      "x": 0,
-      "y": 7240
+      "x": 2895,
+      "y": -59
     },
     {
       "id": "w_planets",
@@ -769,8 +769,8 @@
         "label": "Planets",
         "frameText": "[{\"name\":\"Planet\",\"type\":\"string\",\"cells\":[\"Mercury\",\"Venus\",\"Earth\",\"Mars\",\"Jupiter\",\"Saturn\",\"Uranus\",\"Neptune\"]},{\"name\":\"Moons\",\"type\":\"number\",\"cells\":[\"0\",\"0\",\"1\",\"2\",\"95\",\"146\",\"28\",\"16\"]},{\"name\":\"AU\",\"type\":\"number\",\"cells\":[\"0.39\",\"0.72\",\"1\",\"1.52\",\"5.2\",\"9.54\",\"19.2\",\"30.1\"]}]"
       },
-      "x": 360,
-      "y": 6900
+      "x": 2059,
+      "y": 57
     },
     {
       "id": "w_mooncol",
@@ -783,8 +783,8 @@
       "stringLiterals": {
         "name": "Moons"
       },
-      "x": 720,
-      "y": 7280
+      "x": 2406,
+      "y": 99
     },
     {
       "id": "w_pick",
@@ -795,8 +795,8 @@
       "stringLiterals": {
         "columns": "Planet, Moons"
       },
-      "x": 720,
-      "y": 6900
+      "x": 2406,
+      "y": 338
     },
     {
       "id": "w_chart",
@@ -805,8 +805,8 @@
         "label": "Moons by planet",
         "op": "column"
       },
-      "x": 1060,
-      "y": 6900
+      "x": 2735,
+      "y": 346
     },
     {
       "id": "w_page",
@@ -824,8 +824,8 @@
           "moons"
         ]
       },
-      "x": 1760,
-      "y": 6900
+      "x": 3192,
+      "y": -140
     },
     {
       "id": "r_stops",
@@ -834,8 +834,8 @@
         "label": "Stops",
         "frameText": "[{\"name\":\"Stop\",\"type\":\"string\",\"cells\":[\"New York\",\"Philadelphia\",\"Washington\",\"Asheville\",\"Nashville\",\"Memphis\",\"Austin\",\"Marfa\",\"Santa Fe\",\"Grand Canyon\",\"Las Vegas\",\"Los Angeles\"]},{\"name\":\"State\",\"type\":\"string\",\"cells\":[\"NY\",\"PA\",\"DC\",\"NC\",\"TN\",\"TN\",\"TX\",\"TX\",\"NM\",\"AZ\",\"NV\",\"CA\"]},{\"name\":\"Lat\",\"type\":\"number\",\"cells\":[\"40.71\",\"39.95\",\"38.91\",\"35.6\",\"36.16\",\"35.15\",\"30.27\",\"30.31\",\"35.69\",\"36.06\",\"36.17\",\"34.05\"]},{\"name\":\"Lon\",\"type\":\"number\",\"cells\":[\"-74.01\",\"-75.17\",\"-77.04\",\"-82.55\",\"-86.78\",\"-90.05\",\"-97.74\",\"-104.02\",\"-105.94\",\"-112.14\",\"-115.14\",\"-118.24\"]},{\"name\":\"Kind\",\"type\":\"string\",\"cells\":[\"City\",\"City\",\"City\",\"Nature\",\"Music\",\"Music\",\"Music\",\"Nature\",\"City\",\"Nature\",\"City\",\"City\"]},{\"name\":\"Day\",\"type\":\"number\",\"cells\":[\"1\",\"3\",\"4\",\"6\",\"8\",\"10\",\"11\",\"13\",\"14\",\"16\",\"17\",\"18\"]},{\"name\":\"Nights\",\"type\":\"number\",\"cells\":[\"2\",\"1\",\"2\",\"2\",\"2\",\"1\",\"2\",\"1\",\"2\",\"1\",\"1\",\"2\"]},{\"name\":\"Miles\",\"type\":\"number\",\"cells\":[\"0\",\"95\",\"140\",\"475\",\"295\",\"212\",\"715\",\"410\",\"520\",\"480\",\"275\",\"270\"]},{\"name\":\"Note\",\"type\":\"string\",\"cells\":[\"Two days of walking: the High Line, a slice on Bleecker, the ferry past the statue at dusk.\",\"Reading Terminal for lunch, then the murals of the Mural Arts trail.\",\"The Mall's museums are free; save an evening for the memorials lit up.\",\"The Blue Ridge Parkway south in the morning; the river arts district after.\",\"The Ryman for a show, then the honky-tonks on Broadway until they close.\",\"Sun Studio, Stax, and ribs on Beale Street.\",\"The longest day on the road, so two nights: Barton Springs, then live music on South Congress.\",\"The Chinati Foundation by day and the Marfa lights, maybe, by night.\",\"Canyon Road's galleries, green chile everything, Meow Wolf if it rains.\",\"Sunset from Hopi Point, sunrise from Mather Point, and as much of the rim trail as the legs allow.\",\"One night is plenty. Drive in after dark for the lights.\",\"Griffith Observatory, tacos in Boyle Heights, and the Pacific at Santa Monica to finish.\"]}]"
       },
-      "x": 0,
-      "y": 7700
+      "x": -6,
+      "y": 1359
     },
     {
       "id": "r_milecol",
@@ -848,8 +848,8 @@
       "stringLiterals": {
         "name": "Miles"
       },
-      "x": 720,
-      "y": 7700
+      "x": 476,
+      "y": 1433
     },
     {
       "id": "r_nightcol",
@@ -862,8 +862,8 @@
       "stringLiterals": {
         "name": "Nights"
       },
-      "x": 720,
-      "y": 7950
+      "x": 915,
+      "y": 1087
     },
     {
       "id": "r_longest",
@@ -872,8 +872,8 @@
         "label": "Longest day",
         "op": "max"
       },
-      "x": 1060,
-      "y": 7950
+      "x": 945,
+      "y": 1586
     },
     {
       "id": "r_mpg",
@@ -882,8 +882,8 @@
         "label": "Miles per gallon",
         "value": "28"
       },
-      "x": 0,
-      "y": 8220
+      "x": 569,
+      "y": 1802
     },
     {
       "id": "r_gas",
@@ -892,8 +892,8 @@
         "label": "Gas, a gallon",
         "value": "3.40"
       },
-      "x": 0,
-      "y": 8390
+      "x": 569,
+      "y": 1977
     },
     {
       "id": "r_hours",
@@ -902,8 +902,8 @@
         "label": "Hours driving",
         "expr": "ROUND(miles / 55, 0)"
       },
-      "x": 1400,
-      "y": 7700
+      "x": 915,
+      "y": 1335
     },
     {
       "id": "r_fuel",
@@ -912,8 +912,8 @@
         "label": "Fuel cost",
         "expr": "ROUND(miles / mpg * gas, 0)"
       },
-      "x": 1400,
-      "y": 7950
+      "x": 890,
+      "y": 1833
     },
     {
       "id": "r_map",
@@ -925,8 +925,8 @@
       "stringLiterals": {
         "options": "c=Kind; annotate=Stop; markersize=49"
       },
-      "x": 360,
-      "y": 8220
+      "x": 409,
+      "y": 2152
     },
     {
       "id": "r_pick",
@@ -937,8 +937,8 @@
       "stringLiterals": {
         "columns": "Stop, Miles"
       },
-      "x": 1060,
-      "y": 8450
+      "x": 459,
+      "y": 2579
     },
     {
       "id": "r_chart",
@@ -947,8 +947,8 @@
         "label": "Miles each leg",
         "op": "column"
       },
-      "x": 1400,
-      "y": 8220
+      "x": 865,
+      "y": 2587
     },
     {
       "id": "r_page",
@@ -968,8 +968,8 @@
           "by_leg"
         ]
       },
-      "x": 1760,
-      "y": 7700
+      "x": 1368,
+      "y": 1428
     },
     {
       "id": "n_org",
@@ -979,8 +979,8 @@
         "value": "Open Book Project",
         "op": "string"
       },
-      "x": 0,
-      "y": 8800
+      "x": 7402,
+      "y": 1087
     },
     {
       "id": "n_year",
@@ -990,8 +990,8 @@
         "value": "2026",
         "op": "string"
       },
-      "x": 0,
-      "y": 8970
+      "x": 7402,
+      "y": 1262
     },
     {
       "id": "n_flows",
@@ -1000,8 +1000,8 @@
         "label": "Money flows",
         "frameText": "[{\"name\":\"From\",\"type\":\"string\",\"cells\":[\"Individual gifts\",\"Foundations\",\"Events\",\"Earned income\",\"General fund\",\"General fund\",\"General fund\",\"General fund\",\"General fund\"]},{\"name\":\"To\",\"type\":\"string\",\"cells\":[\"General fund\",\"General fund\",\"General fund\",\"General fund\",\"Literacy tutoring\",\"Summer camp\",\"Book bank\",\"Administration\",\"Fundraising\"]},{\"name\":\"Value\",\"type\":\"number\",\"cells\":[\"412000\",\"286000\",\"94000\",\"58000\",\"368000\",\"214000\",\"121000\",\"78000\",\"51000\"]}]"
       },
-      "x": 0,
-      "y": 9140
+      "x": 5675,
+      "y": 1659
     },
     {
       "id": "n_from",
@@ -1013,8 +1013,8 @@
       "stringLiterals": {
         "name": "From"
       },
-      "x": 360,
-      "y": 8800
+      "x": 6040,
+      "y": 1859
     },
     {
       "id": "n_to",
@@ -1026,8 +1026,8 @@
       "stringLiterals": {
         "name": "To"
       },
-      "x": 360,
-      "y": 9050
+      "x": 6040,
+      "y": 1620
     },
     {
       "id": "n_val",
@@ -1039,8 +1039,8 @@
       "stringLiterals": {
         "name": "Value"
       },
-      "x": 360,
-      "y": 9300
+      "x": 6040,
+      "y": 1337
     },
     {
       "id": "n_income",
@@ -1049,8 +1049,8 @@
         "label": "Raised",
         "expr": "SUMIFS(amount, to, \"General fund\")"
       },
-      "x": 720,
-      "y": 8800
+      "x": 6439,
+      "y": 1235
     },
     {
       "id": "n_spent",
@@ -1059,8 +1059,8 @@
         "label": "Spent this year",
         "expr": "SUMIFS(amount, from, \"General fund\")"
       },
-      "x": 720,
-      "y": 9050
+      "x": 6439,
+      "y": 1554
     },
     {
       "id": "n_overhead",
@@ -1069,8 +1069,8 @@
         "label": "Overhead",
         "expr": "SUMIFS(amount, to, \"Administration\") + SUMIFS(amount, to, \"Fundraising\")"
       },
-      "x": 720,
-      "y": 9300
+      "x": 6439,
+      "y": 1839
     },
     {
       "id": "n_share",
@@ -1079,8 +1079,8 @@
         "label": "Program share",
         "expr": "(spent - overhead) / spent"
       },
-      "x": 1060,
-      "y": 9050
+      "x": 6857,
+      "y": 1900
     },
     {
       "id": "n_pct",
@@ -1089,8 +1089,8 @@
         "label": "Program share, %",
         "expr": "ROUND(share * 100, 1)"
       },
-      "x": 1400,
-      "y": 9050
+      "x": 7292,
+      "y": 1727
     },
     {
       "id": "n_net",
@@ -1099,8 +1099,8 @@
         "label": "Left over",
         "expr": "raised - spent"
       },
-      "x": 1060,
-      "y": 8800
+      "x": 6857,
+      "y": 1599
     },
     {
       "id": "n_sankey",
@@ -1108,8 +1108,8 @@
       "init": {
         "label": "Flows"
       },
-      "x": 360,
-      "y": 9600
+      "x": 6406,
+      "y": 2187
     },
     {
       "id": "n_cash",
@@ -1118,8 +1118,8 @@
         "label": "The year's cash",
         "frameText": "[{\"name\":\"Label\",\"type\":\"string\",\"cells\":[\"Start of year\",\"Individual gifts\",\"Foundations\",\"Events\",\"Earned income\",\"Programs\",\"Administration\",\"Fundraising\"]},{\"name\":\"Delta\",\"type\":\"number\",\"cells\":[\"140000\",\"412000\",\"286000\",\"94000\",\"58000\",\"-703000\",\"-78000\",\"-51000\"]}]"
       },
-      "x": 0,
-      "y": 9600
+      "x": 6857,
+      "y": 2360
     },
     {
       "id": "n_water",
@@ -1130,8 +1130,8 @@
       "stringLiterals": {
         "options": "total=true"
       },
-      "x": 720,
-      "y": 9600
+      "x": 7242,
+      "y": 2397
     },
     {
       "id": "n_gauge",
@@ -1139,8 +1139,8 @@
       "init": {
         "label": "Share to programs"
       },
-      "x": 1400,
-      "y": 9300
+      "x": 7322,
+      "y": 2731
     },
     {
       "id": "n_impact",
@@ -1149,8 +1149,8 @@
         "label": "Impact",
         "frameText": "[{\"name\":\"Measure\",\"type\":\"string\",\"cells\":[\"Children tutored\",\"Tutoring hours\",\"Campers\",\"Books given away\",\"Volunteers\",\"Schools served\"]},{\"name\":\"Value\",\"type\":\"number\",\"cells\":[\"1240\",\"18600\",\"312\",\"27400\",\"410\",\"23\"]},{\"name\":\"Program\",\"type\":\"string\",\"cells\":[\"Literacy tutoring\",\"Literacy tutoring\",\"Summer camp\",\"Book bank\",\"All programs\",\"All programs\"]}]"
       },
-      "x": 0,
-      "y": 10050
+      "x": 7342,
+      "y": 3024
     },
     {
       "id": "n_page",
@@ -1171,8 +1171,8 @@
           "impact"
         ]
       },
-      "x": 1760,
-      "y": 8800
+      "x": 7749,
+      "y": 1758
     },
     {
       "id": "y_year",
@@ -1182,8 +1182,8 @@
         "value": "2026",
         "op": "string"
       },
-      "x": 0,
-      "y": 10450
+      "x": 5097,
+      "y": 1095
     },
     {
       "id": "y_runs",
@@ -1192,8 +1192,8 @@
         "label": "Runs",
         "fileName": "runs-2026.csv"
       },
-      "x": 0,
-      "y": 10620
+      "x": 3794,
+      "y": 1529
     },
     {
       "id": "y_km",
@@ -1206,8 +1206,8 @@
       "stringLiterals": {
         "name": "Km"
       },
-      "x": 360,
-      "y": 10450
+      "x": 4196,
+      "y": 1427
     },
     {
       "id": "y_kind",
@@ -1219,8 +1219,8 @@
       "stringLiterals": {
         "name": "Kind"
       },
-      "x": 360,
-      "y": 10700
+      "x": 4585,
+      "y": 2618
     },
     {
       "id": "y_total",
@@ -1229,8 +1229,8 @@
         "label": "Kilometers",
         "expr": "ROUND(SUM(km), 0)"
       },
-      "x": 720,
-      "y": 10450
+      "x": 4585,
+      "y": 1402
     },
     {
       "id": "y_count",
@@ -1239,8 +1239,8 @@
         "label": "Runs this year",
         "op": "count"
       },
-      "x": 720,
-      "y": 10700
+      "x": 4615,
+      "y": 1100
     },
     {
       "id": "y_avg",
@@ -1249,8 +1249,8 @@
         "label": "Average run",
         "expr": "ROUND(AVERAGE(km), 1)"
       },
-      "x": 1060,
-      "y": 10450
+      "x": 4585,
+      "y": 2273
     },
     {
       "id": "y_races",
@@ -1259,8 +1259,8 @@
         "label": "Races",
         "expr": "COUNTIF(kind, \"Race\")"
       },
-      "x": 1060,
-      "y": 10700
+      "x": 4987,
+      "y": 2496
     },
     {
       "id": "y_longs",
@@ -1269,8 +1269,8 @@
         "label": "Long runs",
         "expr": "COUNTIF(kind, \"Long\")"
       },
-      "x": 1060,
-      "y": 10950
+      "x": 4987,
+      "y": 2747
     },
     {
       "id": "y_pick",
@@ -1281,8 +1281,8 @@
       "stringLiterals": {
         "columns": "Date, Km"
       },
-      "x": 360,
-      "y": 11200
+      "x": 4196,
+      "y": 1087
     },
     {
       "id": "y_cal",
@@ -1290,8 +1290,8 @@
       "init": {
         "label": "Every day"
       },
-      "x": 720,
-      "y": 11200
+      "x": 4937,
+      "y": 1264
     },
     {
       "id": "y_month",
@@ -1304,8 +1304,8 @@
       "stringLiterals": {
         "name": "Month"
       },
-      "x": 360,
-      "y": 11550
+      "x": 4196,
+      "y": 1979
     },
     {
       "id": "y_bymonth",
@@ -1318,8 +1318,8 @@
         "keys": "Month",
         "column": "Km"
       },
-      "x": 720,
-      "y": 11550
+      "x": 4585,
+      "y": 1886
     },
     {
       "id": "y_monchart",
@@ -1328,8 +1328,8 @@
         "label": "By month",
         "op": "column"
       },
-      "x": 1060,
-      "y": 11550
+      "x": 4937,
+      "y": 1938
     },
     {
       "id": "y_last",
@@ -1338,8 +1338,8 @@
         "label": "Last year's km",
         "value": "1840"
       },
-      "x": 0,
-      "y": 10970
+      "x": 4645,
+      "y": 1699
     },
     {
       "id": "y_kpi",
@@ -1350,8 +1350,8 @@
       "stringLiterals": {
         "unit": "km"
       },
-      "x": 1400,
-      "y": 10450
+      "x": 4990,
+      "y": 1597
     },
     {
       "id": "y_page",
@@ -1373,18 +1373,18 @@
           "longs"
         ]
       },
-      "x": 1760,
-      "y": 10450
+      "x": 5423,
+      "y": 1803
     },
     {
       "id": "x_pages",
       "type": "FrameInputNode",
       "init": {
         "label": "The pages",
-        "frameText": "[{\"name\":\"Title\",\"type\":\"string\",\"cells\":[\"Writing a page\",\"Quarterly one-pager\",\"Project brief\",\"Team directory\",\"Shop catalog\",\"Invoice\",\"Money letter\",\"Coast to coast\",\"Annual report\",\"A year of running\"]},{\"name\":\"File\",\"type\":\"string\",\"cells\":[\"guide.html\",\"quarterly.html\",\"project-brief.html\",\"team.html\",\"shop.html\",\"invoice.html\",\"money.html\",\"roadtrip.html\",\"annual.html\",\"running.html\"]},{\"name\":\"About\",\"type\":\"string\",\"cells\":[\"How a page is made, written as one: tags, loops, figures, style and files.\",\"A quarter's bookings for a board pack: the total, the growth and the best region.\",\"Status, budget and milestones for one project, with its burn chart.\",\"Everyone on the crew as a card, best sellers first, with each person's goal.\",\"A plant and lamp shop by aisle, with stock, ratings and a price map.\",\"One customer's orders joined to the product list, taxed, totalled and stamped.\",\"A quarter's spending against budget, written as a letter.\",\"A twelve-stop road trip, day by day, with the drive between each.\",\"A small nonprofit's year from one table of money flows.\",\"A runner's 2026 from a watch export, marathon and injury included.\"]},{\"name\":\"Shows\",\"type\":\"string\",\"cells\":[\"Column chart \u00b7 a bar sized by a value \u00b7 both themes\",\"Column chart \u00b7 a ledger table\",\"Area chart \u00b7 status badges\",\"Bar chart \u00b7 cards from a CSV\",\"Scatter chart \u00b7 in-page aisle links\",\"A paid stamp from a card \u00b7 print-ready\",\"Pie chart \u00b7 budget bars\",\"US Map \u00b7 column chart\",\"Sankey \u00b7 Waterfall \u00b7 Gauge\",\"Calendar Heatmap \u00b7 KPI \u00b7 column chart\"]},{\"name\":\"Cover\",\"type\":\"string\",\"cells\":[\"images/thumbs/guide.webp\",\"images/thumbs/quarterly.webp\",\"images/thumbs/project-brief.webp\",\"images/thumbs/team.webp\",\"images/thumbs/shop.webp\",\"images/thumbs/invoice.webp\",\"images/thumbs/money.webp\",\"images/thumbs/roadtrip.webp\",\"images/thumbs/annual.webp\",\"images/thumbs/running.webp\"]}]"
+        "frameText": "[{\"name\":\"Title\",\"type\":\"string\",\"cells\":[\"Writing a page\",\"Quarterly one-pager\",\"Project brief\",\"Team directory\",\"Shop catalog\",\"Invoice\",\"Money letter\",\"Coast to coast\",\"Annual report\",\"A year of running\"]},{\"name\":\"File\",\"type\":\"string\",\"cells\":[\"guide.html\",\"quarterly.html\",\"project-brief.html\",\"team.html\",\"shop.html\",\"invoice.html\",\"money.html\",\"roadtrip.html\",\"annual.html\",\"running.html\"]},{\"name\":\"About\",\"type\":\"string\",\"cells\":[\"How a page is made, written as one: tags, loops, figures, style and files.\",\"A quarter's bookings for a board pack: the total, the growth and the best region.\",\"Status, budget and milestones for one project, with its burn chart.\",\"Everyone on the crew as a card, best sellers first, with each person's goal.\",\"A plant and lamp shop by aisle, with stock, ratings and a price map.\",\"One customer's orders joined to the product list, taxed, totalled and stamped.\",\"A quarter's spending against budget, written as a letter.\",\"A twelve-stop road trip, day by day, with the drive between each.\",\"A small nonprofit's year from one table of money flows.\",\"A runner's 2026 from a watch export, marathon and injury included.\"]},{\"name\":\"Shows\",\"type\":\"string\",\"cells\":[\"Column chart · a bar sized by a value · both themes\",\"Column chart · a ledger table\",\"Area chart · status badges\",\"Bar chart · cards from a CSV\",\"Scatter chart · in-page aisle links\",\"A paid stamp from a card · print-ready\",\"Pie chart · budget bars\",\"US Map · column chart\",\"Sankey · Waterfall · Gauge\",\"Calendar Heatmap · KPI · column chart\"]},{\"name\":\"Cover\",\"type\":\"string\",\"cells\":[\"images/thumbs/guide.webp\",\"images/thumbs/quarterly.webp\",\"images/thumbs/project-brief.webp\",\"images/thumbs/team.webp\",\"images/thumbs/shop.webp\",\"images/thumbs/invoice.webp\",\"images/thumbs/money.webp\",\"images/thumbs/roadtrip.webp\",\"images/thumbs/annual.webp\",\"images/thumbs/running.webp\"]}]"
       },
-      "x": 0,
-      "y": -700
+      "x": -6,
+      "y": -428
     },
     {
       "id": "x_page",
@@ -1397,8 +1397,8 @@
           "pages"
         ]
       },
-      "x": 1760,
-      "y": -700
+      "x": 323,
+      "y": -420
     },
     {
       "id": "g_x",
@@ -1411,11 +1411,11 @@
         ],
         "color": "gray",
         "collapsed": false,
-        "width": 2120,
-        "height": 390
+        "width": 621,
+        "height": 307
       },
       "x": -30,
-      "y": -760
+      "y": -486
     },
     {
       "id": "g_q",
@@ -1435,11 +1435,11 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 2120,
-        "height": 900
+        "width": 1470,
+        "height": 1221
       },
-      "x": -30,
-      "y": -60
+      "x": 3480,
+      "y": -486
     },
     {
       "id": "g_p",
@@ -1460,11 +1460,11 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 2120,
-        "height": 1140
+        "width": 1459,
+        "height": 1495
       },
-      "x": -30,
-      "y": 990
+      "x": 6758,
+      "y": -486
     },
     {
       "id": "g_t",
@@ -1483,11 +1483,11 @@
         ],
         "color": "violet",
         "collapsed": false,
-        "width": 2120,
-        "height": 1020
+        "width": 1768,
+        "height": 1114
       },
-      "x": -30,
-      "y": 2190
+      "x": 4970,
+      "y": -486
     },
     {
       "id": "g_s",
@@ -1503,11 +1503,11 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 2120,
-        "height": 770
+        "width": 1404,
+        "height": 808
       },
-      "x": -30,
-      "y": 3390
+      "x": 611,
+      "y": -486
     },
     {
       "id": "g_i",
@@ -1530,11 +1530,11 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 2120,
-        "height": 1010
+        "width": 2094,
+        "height": 1529
       },
-      "x": -30,
-      "y": 4190
+      "x": 1656,
+      "y": 1029
     },
     {
       "id": "g_m",
@@ -1559,11 +1559,11 @@
         ],
         "color": "teal",
         "collapsed": false,
-        "width": 2120,
-        "height": 1340
+        "width": 3466,
+        "height": 1799
       },
       "x": -30,
-      "y": 5140
+      "y": 3293
     },
     {
       "id": "g_w",
@@ -1582,11 +1582,11 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 2120,
-        "height": 770
+        "width": 1425,
+        "height": 1170
       },
-      "x": -30,
-      "y": 6840
+      "x": 2035,
+      "y": -486
     },
     {
       "id": "g_r",
@@ -1609,11 +1609,11 @@
         ],
         "color": "vermilion",
         "collapsed": false,
-        "width": 2120,
-        "height": 1140
+        "width": 1666,
+        "height": 1896
       },
       "x": -30,
-      "y": 7640
+      "y": 1029
     },
     {
       "id": "g_n",
@@ -1642,11 +1642,11 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 2120,
-        "height": 1640
+        "width": 2366,
+        "height": 2244
       },
-      "x": -30,
-      "y": 8740
+      "x": 5651,
+      "y": 1029
     },
     {
       "id": "g_y",
@@ -1674,11 +1674,11 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 2120,
-        "height": 1490
+        "width": 1861,
+        "height": 1955
       },
-      "x": -30,
-      "y": 10390
+      "x": 3770,
+      "y": 1029
     }
   ],
   "connections": [

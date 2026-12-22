@@ -21,6 +21,15 @@ export function frameSize(surface: Pick<ZoomView, "measured" | "nodeElement">, n
   return { width: node.width ?? 0, height: node.height ?? 0 };
 }
 
+/** How much of the canvas the app's bars cover at that edge: the main canvas runs under them, a scene's or a popup's
+ *  doesn't. */
+function chromeOver(el: HTMLElement, edge: "top" | "bottom"): number {
+  if (typeof el.getBoundingClientRect !== "function" || typeof document === "undefined") return 0;
+  const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--chrome-${edge}-px`)) || 0;
+  const rect = el.getBoundingClientRect();
+  return Math.max(0, bar - (edge === "top" ? rect.top : window.innerHeight - rect.bottom));
+}
+
 export async function zoomAt(
   surface: ZoomView,
   nodes: ReadonlyArray<NodeLike>,
@@ -38,7 +47,8 @@ export async function zoomAt(
   if (lites.length === 0) return;
   const bounds = getNodesBounds(lites);
   const w = surface.container.clientWidth;
-  const h = surface.container.clientHeight;
+  const top = chromeOver(surface.container, "top");
+  const h = surface.container.clientHeight - top - chromeOver(surface.container, "bottom");
   const k = boundZoom(getViewportForBounds(bounds, w, h, MIN_ZOOM, 1, params?.padding ?? FRAME_PADDING).zoom);
-  await surface.setCamera({ x: w / 2 - (bounds.x + bounds.width / 2) * k, y: h / 2 - (bounds.y + bounds.height / 2) * k, k });
+  await surface.setCamera({ x: w / 2 - (bounds.x + bounds.width / 2) * k, y: top + h / 2 - (bounds.y + bounds.height / 2) * k, k });
 }

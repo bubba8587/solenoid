@@ -7,8 +7,8 @@
     {
       "id": "cats",
       "type": "ListInputNode",
-      "x": -5038,
-      "y": -584,
+      "x": -3753,
+      "y": -1491,
       "init": {
         "label": "Categories",
         "valueKeys": [
@@ -22,8 +22,8 @@
     {
       "id": "pie",
       "type": "ChartNode",
-      "x": -4733,
-      "y": -370,
+      "x": -3449,
+      "y": -1360,
       "init": {
         "label": "Share (pie)",
         "op": "pie"
@@ -32,8 +32,8 @@
     {
       "id": "radar",
       "type": "ChartNode",
-      "x": -4733,
-      "y": -43,
+      "x": -3449,
+      "y": -1036,
       "init": {
         "label": "Profile (radar)",
         "op": "radar"
@@ -42,8 +42,8 @@
     {
       "id": "radial",
       "type": "ChartNode",
-      "x": -4733,
-      "y": -1024,
+      "x": -3449,
+      "y": -2008,
       "init": {
         "label": "Levels (radial)",
         "op": "radialbar"
@@ -52,8 +52,8 @@
     {
       "id": "funnel",
       "type": "ChartNode",
-      "x": -4733,
-      "y": -697,
+      "x": -3449,
+      "y": -1684,
       "init": {
         "label": "Stages (funnel)",
         "op": "funnel"
@@ -62,8 +62,8 @@
     {
       "id": "scores",
       "type": "ListInputNode",
-      "x": -4694,
-      "y": -1886,
+      "x": -4991,
+      "y": -2356,
       "init": {
         "label": "Samples",
         "valueKeys": [
@@ -77,8 +77,8 @@
     {
       "id": "hist",
       "type": "HistogramNode",
-      "x": -4425,
-      "y": -1787,
+      "x": -4722,
+      "y": -2446,
       "init": {
         "label": "Distribution"
       },
@@ -90,7 +90,7 @@
       "id": "kpi",
       "type": "KpiNode",
       "x": -5985,
-      "y": -2363,
+      "y": -2504,
       "init": {
         "label": "Revenue"
       },
@@ -104,7 +104,7 @@
       "id": "bullet",
       "type": "GaugeNode",
       "x": -5753,
-      "y": -2363,
+      "y": -2504,
       "init": {
         "label": "To target",
         "mode": "bar"
@@ -118,8 +118,8 @@
     {
       "id": "tm_frame",
       "type": "FrameInputNode",
-      "x": -5335,
-      "y": -1886,
+      "x": -4494,
+      "y": -2008,
       "init": {
         "label": "Spending table",
         "frameText": "[{\"name\":\"Category\",\"type\":\"string\",\"values\":[\"Rent\",\"Food\",\"Travel\",\"Fun\"]},{\"name\":\"Amount\",\"type\":\"number\",\"values\":[1200,650,400,300]}]"
@@ -128,8 +128,8 @@
     {
       "id": "treemap",
       "type": "ProportionNode",
-      "x": -5006,
-      "y": -1869,
+      "x": -4165,
+      "y": -1991,
       "init": {
         "label": "Spending (treemap)"
       }
@@ -138,7 +138,7 @@
       "id": "sk_frame",
       "type": "FrameInputNode",
       "x": -5976,
-      "y": -1886,
+      "y": -2008,
       "init": {
         "label": "Budget flows",
         "frameText": "[{\"name\":\"From\",\"type\":\"string\",\"values\":[\"Salary\",\"Salary\",\"Salary\",\"Bonus\"]},{\"name\":\"To\",\"type\":\"string\",\"values\":[\"Housing\",\"Food\",\"Savings\",\"Savings\"]},{\"name\":\"Value\",\"type\":\"number\",\"values\":[2000,800,700,500]}]"
@@ -148,7 +148,7 @@
       "id": "sankey",
       "type": "SankeyNode",
       "x": -5647,
-      "y": -1849,
+      "y": -1971,
       "init": {
         "label": "Budget flow (sankey)"
       }
@@ -156,8 +156,8 @@
     {
       "id": "matrix",
       "type": "FrameInputNode",
-      "x": -4350,
-      "y": -2289,
+      "x": -4310,
+      "y": -2433,
       "init": {
         "label": "Series frame",
         "frameText": "[{\"name\": \"Step\", \"type\": \"string\", \"values\": [\"1\", \"2\", \"3\", \"4\", \"5\"]}, {\"name\": \"A\", \"type\": \"number\", \"values\": [12, 19, 7, 23, 15]}, {\"name\": \"B\", \"type\": \"number\", \"values\": [8, 11, 5, 14, 9]}]"
@@ -166,8 +166,8 @@
     {
       "id": "bubble",
       "type": "ChartNode",
-      "x": -4021,
-      "y": -2305,
+      "x": -3981,
+      "y": -2446,
       "init": {
         "label": "Points (bubble)",
         "op": "bubble"
@@ -176,8 +176,8 @@
     {
       "id": "ls_x",
       "type": "SeriesNode",
-      "x": -5976,
-      "y": -1024,
+      "x": -4928,
+      "y": -648,
       "init": {
         "label": "Angles 0–2π",
         "op": "linspace"
@@ -191,8 +191,8 @@
     {
       "id": "sin",
       "type": "MathFXNode",
-      "x": -5677,
-      "y": -972,
+      "x": -4629,
+      "y": -596,
       "init": {
         "label": "sin",
         "op": "sin"
@@ -201,8 +201,8 @@
     {
       "id": "spark_wave",
       "type": "SparklineNode",
-      "x": -5350,
-      "y": -933,
+      "x": -4288,
+      "y": -560,
       "init": {
         "label": "Wave (line)",
         "op": "line"
@@ -211,8 +211,8 @@
     {
       "id": "data",
       "type": "ListInputNode",
-      "x": -3784,
-      "y": -1886,
+      "x": -5647,
+      "y": -648,
       "init": {
         "label": "Weekly sales",
         "valueKeys": [
@@ -226,8 +226,8 @@
     {
       "id": "spark_data",
       "type": "SparklineNode",
-      "x": -3491,
-      "y": -1725,
+      "x": -5340,
+      "y": -613,
       "init": {
         "label": "Sales (column)",
         "op": "column"
@@ -237,7 +237,7 @@
       "id": "slider",
       "type": "SliderInputNode",
       "x": -5512,
-      "y": -2305,
+      "y": -2446,
       "init": {
         "label": "Reading",
         "value": 0.72
@@ -252,7 +252,7 @@
       "id": "gauge",
       "type": "GaugeNode",
       "x": -5243,
-      "y": -2291,
+      "y": -2435,
       "init": {},
       "literals": {
         "value": 0
@@ -261,8 +261,8 @@
     {
       "id": "grid",
       "type": "TableInputNode",
-      "x": -4991,
-      "y": -2305,
+      "x": -5235,
+      "y": -2008,
       "init": {
         "label": "Correlation-ish grid",
         "tableText": "1, 4, 9, 16\n2, 6, 12, 20\n4, 9, 15, 22\n8, 13, 19, 25"
@@ -271,8 +271,8 @@
     {
       "id": "heat",
       "type": "HeatmapNode",
-      "x": -4662,
-      "y": -2266,
+      "x": -4906,
+      "y": -1978,
       "init": {
         "label": "Heatmap"
       }
@@ -280,8 +280,8 @@
     {
       "id": "color_a",
       "type": "ColorPickerNode",
-      "x": -5976,
-      "y": -690,
+      "x": -4928,
+      "y": -234,
       "init": {
         "label": "Line color",
         "mode": "hsv",
@@ -296,8 +296,8 @@
     {
       "id": "cb_a",
       "type": "ChartBuilderNode",
-      "x": -5707,
-      "y": -758,
+      "x": -4659,
+      "y": -385,
       "init": {
         "label": "Style: sine",
         "target": "line"
@@ -317,8 +317,8 @@
     {
       "id": "chart_a",
       "type": "ChartNode",
-      "x": -5350,
-      "y": -617,
+      "x": -4288,
+      "y": -54,
       "init": {
         "label": "Sine (styled line)",
         "op": "line"
@@ -327,8 +327,8 @@
     {
       "id": "color_b",
       "type": "ColorPickerNode",
-      "x": -4113,
-      "y": -1488,
+      "x": -5976,
+      "y": -285,
       "init": {
         "label": "Bar color",
         "mode": "rgb",
@@ -343,8 +343,8 @@
     {
       "id": "cb_b",
       "type": "ChartBuilderNode",
-      "x": -3844,
-      "y": -1509,
+      "x": -5707,
+      "y": -439,
       "init": {
         "label": "Style: sales"
       },
@@ -361,8 +361,8 @@
     {
       "id": "chart_b",
       "type": "ChartNode",
-      "x": -3491,
-      "y": -1467,
+      "x": -5340,
+      "y": -154,
       "init": {
         "label": "Sales (styled column)",
         "op": "column"
@@ -371,8 +371,8 @@
     {
       "id": "xy_frame",
       "type": "FrameInputNode",
-      "x": -3709,
-      "y": -2289,
+      "x": -3569,
+      "y": -2433,
       "init": {
         "label": "Curve points (t, x, y)",
         "frameText": "[{\"name\": \"t\", \"type\": \"number\", \"values\": [0.0, 0.1571, 0.3142, 0.4712, 0.6283, 0.7854, 0.9425, 1.0996, 1.2566, 1.4137, 1.5708, 1.7279, 1.885, 2.042, 2.1991, 2.3562, 2.5133, 2.6704, 2.8274, 2.9845, 3.1416, 3.2987, 3.4558, 3.6128, 3.7699, 3.927, 4.0841, 4.2412, 4.3982, 4.5553, 4.7124, 4.8695, 5.0265, 5.1836, 5.3407, 5.4978, 5.6549, 5.8119, 5.969, 6.1261, 6.2832]}, {\"name\": \"x\", \"type\": \"number\", \"values\": [0.0, 0.454, 0.8091, 0.9877, 0.9511, 0.7071, 0.309, -0.1566, -0.5877, -0.891, -1.0, -0.891, -0.5877, -0.1565, 0.309, 0.7071, 0.9511, 0.9877, 0.8091, 0.454, -0.0, -0.4541, -0.8091, -0.9877, -0.9511, -0.7071, -0.3089, 0.1566, 0.5877, 0.891, 1.0, 0.891, 0.5879, 0.1565, -0.309, -0.7071, -0.9511, -0.9877, -0.8091, -0.454, 0.0]}, {\"name\": \"y\", \"type\": \"number\", \"values\": [0.0, 0.3091, 0.5879, 0.809, 0.951, 1.0, 0.951, 0.809, 0.5878, 0.309, -0.0, -0.3091, -0.5879, -0.809, -0.951, -1.0, -0.951, -0.809, -0.5878, -0.309, 0.0, 0.3091, 0.5879, 0.809, 0.951, 1.0, 0.951, 0.809, 0.5878, 0.309, -0.0, -0.3091, -0.5877, -0.809, -0.9511, -1.0, -0.951, -0.8091, -0.5878, -0.309, 0.0]}]"
@@ -381,8 +381,8 @@
     {
       "id": "xyline",
       "type": "ChartNode",
-      "x": -3380,
-      "y": -2305,
+      "x": -3240,
+      "y": -2446,
       "init": {
         "label": "Lissajous (XY line)",
         "op": "xyline"
@@ -394,8 +394,8 @@
     {
       "id": "grp-shares",
       "type": "GroupNode",
-      "x": -5062,
-      "y": -1082,
+      "x": -3777,
+      "y": -2066,
       "init": {
         "label": "Shares & profiles",
         "members": [
@@ -407,15 +407,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 597,
-        "height": 1352
+        "width": 696,
+        "height": 1340
       }
     },
     {
       "id": "grp-dist",
       "type": "GroupNode",
-      "x": -4718,
-      "y": -1944,
+      "x": -5015,
+      "y": -2504,
       "init": {
         "label": "Distribution",
         "members": [
@@ -424,15 +424,15 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 561,
-        "height": 517
+        "width": 661,
+        "height": 418
       }
     },
     {
       "id": "grp-treemap",
       "type": "GroupNode",
-      "x": -5359,
-      "y": -1944,
+      "x": -4518,
+      "y": -2066,
       "init": {
         "label": "Treemap",
         "members": [
@@ -441,7 +441,7 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 621,
+        "width": 721,
         "height": 423
       }
     },
@@ -449,7 +449,7 @@
       "id": "grp-sankey",
       "type": "GroupNode",
       "x": -6000,
-      "y": -1944,
+      "y": -2066,
       "init": {
         "label": "Sankey",
         "members": [
@@ -458,15 +458,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 621,
+        "width": 721,
         "height": 419
       }
     },
     {
       "id": "grp-series",
       "type": "GroupNode",
-      "x": -4374,
-      "y": -2363,
+      "x": -4334,
+      "y": -2504,
       "init": {
         "label": "Series frame",
         "members": [
@@ -475,15 +475,15 @@
         ],
         "color": "lime",
         "collapsed": false,
-        "width": 621,
-        "height": 399
+        "width": 721,
+        "height": 396
       }
     },
     {
       "id": "grp-gauge",
       "type": "GroupNode",
       "x": -5536,
-      "y": -2363,
+      "y": -2504,
       "init": {
         "label": "Gauge",
         "members": [
@@ -493,14 +493,14 @@
         "color": "purple",
         "collapsed": false,
         "width": 501,
-        "height": 310
+        "height": 335
       }
     },
     {
       "id": "grp-heat",
       "type": "GroupNode",
-      "x": -5015,
-      "y": -2363,
+      "x": -5259,
+      "y": -2066,
       "init": {
         "label": "Heatmap",
         "members": [
@@ -509,15 +509,15 @@
         ],
         "color": "vermilion",
         "collapsed": false,
-        "width": 621,
-        "height": 397
+        "width": 721,
+        "height": 420
       }
     },
     {
       "id": "grp-sine",
       "type": "GroupNode",
-      "x": -6000,
-      "y": -1082,
+      "x": -4952,
+      "y": -706,
       "init": {
         "label": "Sine wave",
         "members": [
@@ -530,15 +530,15 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 918,
-        "height": 864
+        "width": 1032,
+        "height": 1112
       }
     },
     {
       "id": "grp-sales",
       "type": "GroupNode",
-      "x": -4137,
-      "y": -1944,
+      "x": -6000,
+      "y": -706,
       "init": {
         "label": "Weekly sales",
         "members": [
@@ -550,15 +550,15 @@
         ],
         "color": "teal",
         "collapsed": false,
-        "width": 914,
-        "height": 842
+        "width": 1028,
+        "height": 995
       }
     },
     {
       "id": "grp-xy",
       "type": "GroupNode",
-      "x": -3733,
-      "y": -2363,
+      "x": -3593,
+      "y": -2504,
       "init": {
         "label": "XY line",
         "members": [
@@ -567,8 +567,8 @@
         ],
         "color": "pink",
         "collapsed": false,
-        "width": 621,
-        "height": 399
+        "width": 721,
+        "height": 396
       }
     }
   ],

@@ -20,7 +20,7 @@
       "id": "intro",
       "type": "NoteNode",
       "x": 0,
-      "y": 1236,
+      "y": 1250,
       "init": {
         "label": "A tour of everyday features",
         "body": "# A tour of everyday features\n\nOne group per feature. Hover any **output socket** for a live peek of its value: the frames, cubes and charts below all show one. Press **D** to draw a cable of your own.\n\nThe vault and task readers use the bundled sample until you set a vault folder or a TaskNotes URL in Settings."
@@ -30,7 +30,7 @@
       "id": "vault",
       "type": "VaultFolderNode",
       "x": 24,
-      "y": 2236,
+      "y": 2306,
       "init": {
         "label": "Notes",
         "folder": "Notes"
@@ -40,7 +40,7 @@
       "id": "byRating",
       "type": "SortFrameNode",
       "x": 353,
-      "y": 2370,
+      "y": 2453,
       "init": {
         "label": "by rating",
         "dir": "desc"
@@ -53,7 +53,7 @@
       "id": "vaultDisplay",
       "type": "DisplayNode",
       "x": 682,
-      "y": 2401,
+      "y": 2484,
       "init": {
         "label": "Your notes"
       }
@@ -62,7 +62,7 @@
       "id": "grp-vault",
       "type": "GroupNode",
       "x": 0,
-      "y": 2178,
+      "y": 2248,
       "init": {
         "label": "Your Obsidian vault is a table",
         "members": [
@@ -71,15 +71,15 @@
           "vaultDisplay"
         ],
         "width": 1270,
-        "height": 503,
+        "height": 528,
         "color": "violet"
       }
     },
     {
       "id": "tasknotes",
       "type": "TaskNotesNode",
-      "x": 1622,
-      "y": 1294,
+      "x": 1616,
+      "y": 1325,
       "init": {
         "label": "TaskNotes",
         "provider": "tasks"
@@ -88,8 +88,8 @@
     {
       "id": "tasksDisplay",
       "type": "DisplayNode",
-      "x": 1951,
-      "y": 1296,
+      "x": 1945,
+      "y": 1308,
       "init": {
         "label": "Your tasks"
       }
@@ -97,8 +97,8 @@
     {
       "id": "grp-tasks",
       "type": "GroupNode",
-      "x": 1598,
-      "y": 1236,
+      "x": 1592,
+      "y": 1250,
       "init": {
         "label": "TaskNotes, live",
         "members": [
@@ -106,14 +106,14 @@
           "tasksDisplay"
         ],
         "width": 941,
-        "height": 390
+        "height": 388
       }
     },
     {
       "id": "rain",
       "type": "SliderInputNode",
       "x": 404,
-      "y": 1296,
+      "y": 1310,
       "init": {
         "label": "Rain this week (mm)",
         "value": 12
@@ -128,7 +128,7 @@
       "id": "report",
       "type": "ReportNode",
       "x": 673,
-      "y": 1294,
+      "y": 1308,
       "init": {
         "label": "Watering call",
         "width": 300,
@@ -143,7 +143,7 @@
       "id": "grp-report",
       "type": "GroupNode",
       "x": 380,
-      "y": 1236,
+      "y": 1250,
       "init": {
         "label": "Reports are templates",
         "members": [
@@ -158,7 +158,7 @@
       "id": "plan",
       "type": "CubeInputNode",
       "x": 1314,
-      "y": 2236,
+      "y": 2306,
       "init": {
         "label": "Plan",
         "cubeText": "[\n  {\"task\": \"Design\", \"days\": 4, \"after\": []},\n  {\"task\": \"Build\", \"days\": 6, \"after\": [\"Design\"]},\n  {\"task\": \"Write the docs\", \"days\": 3, \"after\": [\"Design\"]},\n  {\"task\": \"Test\", \"days\": 3, \"after\": [\"Build\", \"Write the docs\"]},\n  {\"task\": \"Launch\", \"days\": 0, \"after\": [\"Test\"], \"deadline\": \"2026-10-16\"}\n]"
@@ -168,7 +168,7 @@
       "id": "start",
       "type": "ValueInputNode",
       "x": 1344,
-      "y": 2436,
+      "y": 2506,
       "init": {
         "label": "Project start",
         "op": "date",
@@ -183,7 +183,7 @@
       "id": "schedule",
       "type": "ScheduleNode",
       "x": 1649,
-      "y": 2289,
+      "y": 2347,
       "init": {
         "label": "Schedule",
         "mode": "working"
@@ -193,7 +193,7 @@
       "id": "gantt",
       "type": "GanttNode",
       "x": 1978,
-      "y": 2436,
+      "y": 2494,
       "init": {
         "label": "Gantt"
       }
@@ -202,14 +202,14 @@
       "id": "ganttDisplay",
       "type": "DisplayNode",
       "x": 2307,
-      "y": 2502,
+      "y": 2560,
       "init": {}
     },
     {
       "id": "grp-gantt",
       "type": "GroupNode",
       "x": 1290,
-      "y": 2178,
+      "y": 2248,
       "init": {
         "label": "Schedules and Gantt charts",
         "members": [
@@ -220,7 +220,7 @@
           "ganttDisplay"
         ],
         "width": 1275,
-        "height": 570,
+        "height": 558,
         "color": "violet"
       }
     },
@@ -228,7 +228,7 @@
       "id": "geocode",
       "type": "GeocodeNode",
       "x": 24,
-      "y": 1714,
+      "y": 1716,
       "init": {
         "label": "Boise"
       },
@@ -240,7 +240,7 @@
       "id": "weather",
       "type": "WeatherNode",
       "x": 353,
-      "y": 1704,
+      "y": 1717,
       "init": {
         "label": "Boise weather",
         "unit": "C",
@@ -252,7 +252,7 @@
       "id": "weatherDisplay",
       "type": "DisplayNode",
       "x": 682,
-      "y": 1897,
+      "y": 1883,
       "init": {
         "label": "Daily"
       }
@@ -261,7 +261,7 @@
       "id": "grp-sources",
       "type": "GroupNode",
       "x": 0,
-      "y": 1646,
+      "y": 1658,
       "init": {
         "label": "Everyday sources",
         "members": [
@@ -269,16 +269,16 @@
           "weather",
           "weatherDisplay"
         ],
-        "width": 950,
-        "height": 512,
+        "width": 1271,
+        "height": 570,
         "color": "amber"
       }
     },
     {
       "id": "debts",
       "type": "FrameInputNode",
-      "x": 994,
-      "y": 1704,
+      "x": 1315,
+      "y": 1716,
       "init": {
         "label": "Debts",
         "frameText": "[{\"name\": \"Debt\", \"type\": \"string\", \"values\": [\"Credit card\", \"Car loan\", \"Store card\"]}, {\"name\": \"Balance\", \"type\": \"number\", \"unit\": \"usd\", \"values\": [3200, 8500, 650]}, {\"name\": \"APR\", \"type\": \"number\", \"values\": [0.24, 0.06, 0.19]}, {\"name\": \"Min\", \"type\": \"number\", \"unit\": \"usd\", \"values\": [95, 260, 30]}]"
@@ -287,8 +287,8 @@
     {
       "id": "extra",
       "type": "ValueInputNode",
-      "x": 1054,
-      "y": 1952,
+      "x": 1375,
+      "y": 1964,
       "init": {
         "label": "Extra per month",
         "op": "number",
@@ -302,7 +302,7 @@
     {
       "id": "payoff",
       "type": "PayoffPlannerNode",
-      "x": 1331,
+      "x": 1651,
       "y": 1830,
       "init": {
         "label": "Avalanche",
@@ -313,7 +313,7 @@
     {
       "id": "payoffDisplay",
       "type": "DisplayNode",
-      "x": 1660,
+      "x": 1980,
       "y": 1937,
       "init": {
         "label": "Months to clear"
@@ -322,8 +322,8 @@
     {
       "id": "grp-planners",
       "type": "GroupNode",
-      "x": 970,
-      "y": 1646,
+      "x": 1291,
+      "y": 1658,
       "init": {
         "label": "Planners",
         "members": [
@@ -332,8 +332,8 @@
           "payoff",
           "payoffDisplay"
         ],
-        "width": 1120,
-        "height": 501,
+        "width": 1093,
+        "height": 489,
         "color": "violet"
       }
     },
@@ -341,7 +341,7 @@
       "id": "chipFrame",
       "type": "FrameInputNode",
       "x": 985,
-      "y": 1294,
+      "y": 1308,
       "init": {
         "label": "Orders",
         "frameText": "[{\"name\": \"Order\", \"type\": \"string\", \"values\": [\"A-1041\", \"A-1042\", \"A-1043\", \"A-1044\", \"A-1045\"]}, {\"name\": \"Status\", \"type\": \"string\", \"values\": [\"shipped\", \"packing\", \"shipped\", \"on hold\", \"packing\"]}, {\"name\": \"Total\", \"type\": \"number\", \"unit\": \"usd\", \"values\": [120, 85, 40, 260, 15]}]"
@@ -351,7 +351,7 @@
       "id": "chipDisplay",
       "type": "DisplayNode",
       "x": 1314,
-      "y": 1320,
+      "y": 1334,
       "init": {
         "label": "Status as chips"
       }
@@ -360,14 +360,14 @@
       "id": "grp-chips",
       "type": "GroupNode",
       "x": 961,
-      "y": 1236,
+      "y": 1250,
       "init": {
         "label": "Categorical columns",
         "members": [
           "chipFrame",
           "chipDisplay"
         ],
-        "width": 617,
+        "width": 611,
         "height": 311
       }
     }
