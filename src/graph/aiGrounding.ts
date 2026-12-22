@@ -48,11 +48,14 @@ interface ClassInfo {
   hidden: boolean;
 }
 
-/** What each item of a list a card builds holds, since a fresh card's empty list shows none. */
-const LIST_SHAPES: Record<string, string> = {
+/** What a setting a card builds holds, since a fresh card's is empty and shows none. */
+const SHAPES: Record<string, string> = {
   controlList: "a list of `{id, kind, style, column, label, multi, picked, query, from, to}`: `kind` `filter` (narrows `data` by `column`) or `pick` (a choice: its options wired into `options{id}`, the one chosen out of `pick{id}`); `style` `pills` | `dropdown` | `search` | `range`; `picked` the values chosen, `query` a search's text, `from`/`to` a range's ends (a date as its serial)",
   limitList: "a list of `{of, measure, by, where, is, sign, limit, limitColumn}`: `sign` `le` | `ge` | `eq` | `lt` | `gt` | `ne` | `semi`",
-  board: "a tree of groups: the board is `{dir:\"col\", items}`; an item is a box `{box}` (`box` the input it draws) or a group `{dir, snap, items}` laying its items side by side (`row`) or stacked (`col`), `snap` true when they share edges (a snapped row's items one height, a snapped column's one width). An item may carry `w` (in a row, its width as a weight; in a loose column, its share of the width) and `h` (its height in px): `{\"dir\":\"col\",\"items\":[{\"dir\":\"row\",\"snap\":true,\"items\":[{\"box\":\"Sales\",\"w\":2},{\"dir\":\"col\",\"snap\":true,\"items\":[{\"box\":\"Total\"},{\"box\":\"Count\"}]}]}]}`",
+  board: "a tree of groups: the board is `{dir:\"col\", items}`; an item is a box `{box}` (`box` the input it draws) or a group `{dir, snap, items}` laying its items side by side (`row`) or stacked (`col`), `snap` true when they share edges (a snapped row's items one height, a snapped column's one width). An item may carry `w` (in a row, its width as a weight; in a loose column, its share of the width) and `h` (its height in px): `{\"dir\":\"col\",\"items\":[{\"dir\":\"row\",\"snap\":true,\"items\":[{\"box\":\"Sales\",\"w\":2},{\"dir\":\"col\",\"snap\":true,\"items\":[{\"box\":\"Total\"},{\"box\":\"Count\"}]}]}]}`. Each box is an input of its own name, once on the board",
+  boxColors: "a box's tint by its name, a palette color: `{\"Sales\":\"teal\"}`",
+  boxViews: "`{\"Sales\":\"cards\"}` shows that box's table as cards",
+  boxStyles: "a box's look by its name: `{\"Total\":{\"label\":false,\"frame\":false,\"align\":\"left\"}}` hides its label, drops its frame and sets a lone value left; each part may be left out",
 };
 
 export function buildGroundingSpec(): string {
@@ -79,9 +82,9 @@ export function buildGroundingSpec(): string {
         if (!info) {
           // A default instance names exactly the fields the class persists; width and height are geometry, not authoring.
           const roundTrip = Object.keys(extractInit(inst)).filter((k) => k !== "width" && k !== "height");
-          // A list a card builds (Controls' controlList, Solver's limitList) saves only once it holds something, so a
+          // What a card builds (Controls' controlList, a Dashboard's board) saves only once it holds something, so a
           // fresh card's snapshot leaves it out: name it all the same, since it is how the card is configured.
-          for (const k of INIT_EXTRA_FIELD_ORDER) if (Array.isArray(anyInst[k]) && !roundTrip.includes(k)) roundTrip.push(k);
+          for (const k of INIT_EXTRA_FIELD_ORDER) if ((Array.isArray(anyInst[k]) || (k in SHAPES && k in anyInst)) && !roundTrip.includes(k)) roundTrip.push(k);
           const hasLits = typeof anyInst.literals === "object" && anyInst.literals !== null;
           const hasStrs = typeof anyInst.stringLiterals === "object" && anyInst.stringLiterals !== null;
           const lits = hasLits ? Object.keys(anyInst.literals as object) : [];
@@ -251,7 +254,7 @@ export function buildGroundingSpec(): string {
       w(`- out: ${first.outputs || "—"}`);
     }
     if (info.initKeys.length > 0) w(`- init: ${info.initKeys.join(", ")}`);
-    for (const k of info.initKeys) if (LIST_SHAPES[k]) w(`- ${k}: ${LIST_SHAPES[k]}`);
+    for (const k of info.initKeys) if (SHAPES[k]) w(`- ${k}: ${SHAPES[k]}`);
     // The settings that take one of a fixed set of words; `op` and an aggregator are listed with their labels below.
     const choices = (settingChoices as Record<string, Record<string, string[]>>)[ctorName] ?? {};
     for (const k of info.initKeys) {

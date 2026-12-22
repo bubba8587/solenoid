@@ -344,3 +344,17 @@ describe("seed sweep", () => {
     });
   }
 });
+
+describe("a cable into an input the card doesn't have", () => {
+  const into = (card: string) => validateText(`A: ValueInputNode value="3"\nB: ${card} Total<-A.value\n---\n{}`).issues.filter((i) => /no input "Total"/.test(i.message));
+
+  it("is reported on a card with no inputs at all, saying where its inputs come from", () => {
+    expect(into("DashboardNode")[0]?.message).toMatch(/It has no inputs\. Its inputs are the boxes in its board/);
+    expect(into("NoteNode")[0]?.message).toMatch(/tags in its body/);
+    expect(into("ValueInputNode")).toHaveLength(1);
+  });
+  it("passes once the board draws that box", () => {
+    expect(into('DashboardNode board={"dir":"col","items":[{"box":"Total"}]}')).toEqual([]);
+    expect(into('DashboardNode board={"dir":"col","items":[{"box":"Totals"}]}')[0]?.message).toMatch(/nearest: `Totals`/);
+  });
+});

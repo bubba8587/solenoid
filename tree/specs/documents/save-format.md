@@ -423,7 +423,7 @@ Tests: `fcDockReload.test.ts` verifies step 10's ordering; `fcSeedFormat.test.ts
 | a `lit:` or `str:` key on a class that does not declare that map, or a value of the wrong JSON type; when the key matches a node setting, the message explains how to write it as an `init` field with the expected type | error |
 | a `lit:` or `str:` key that matches no input of the node and is not initialized by the constructor on a node that has inputs (otherwise the loader retains the unused key, so `str:column` instead of Get Column's `name` would compute from blank); the message lists valid inputs | error |
 | a `lit:` or `str:` key targeting an input that has no inline field; the message advises wiring a Value Input | error |
-| a connection to or from an unknown node, to a missing input, or from a missing output (skipped when the instance has no sockets on that side) | error |
+| a connection to or from an unknown node, to a missing input (on a card with none, the message says where its inputs come from: a Dashboard's boxes, a Note's tags), or from a missing output (skipped when the instance has no outputs) | error |
 | a connection refused by `canConnect`, phrased as the fix (the loader would drop it silently) | error |
 | a single-cable input wired more than once | error |
 | issues inside a Composite's `internal` subgraph, prefixed with "inside the composite" (skipping the user-name check for internal ids and checking `v` only on the outer graph) | inherited |

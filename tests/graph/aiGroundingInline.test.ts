@@ -32,3 +32,11 @@ describe("the card reference's inline keys", () => {
     expect(refused).toEqual([]);
   });
 });
+
+describe("the card reference's settings a card builds", () => {
+  it("names a Dashboard's board and its boxes' looks, which a fresh card's save leaves out", () => {
+    const card = buildGroundingSpec().split(/\n(?=#### )/).find((c) => c.startsWith("#### `DashboardNode`"))!;
+    expect(/^- init: (.*)$/m.exec(card)?.[1].split(", ")).toEqual(expect.arrayContaining(["board", "boxColors", "boxViews", "boxStyles"]));
+    expect(card).toMatch(/^- board: a tree of groups/m);
+  });
+});

@@ -110,6 +110,14 @@ function refusalReason(outT: SocketDataType, inT: SocketDataType): string {
 }
 
 
+/** Where a card with no fixed inputs gets them, for a cable to one it lacks. */
+const INPUTS_FROM: Record<string, string> = {
+  DashboardNode: 'Its inputs are the boxes in its board: add {"box":"…"} there.',
+  HtmlPageNode: "Its inputs are the variables its page reads, listed in sideVars.",
+  ReportNode: "Its inputs are the {{ name }} tags in its body.",
+  NoteNode: "Its inputs are the {{ name }} tags in its body.",
+};
+
 const INIT_KEY_SET = new Set<string>([...INIT_FIELD_ORDER, ...INIT_EXTRA_FIELD_ORDER]);
 
 /** A card of each type as it is born, to read what kind of value each setting holds. */
@@ -317,10 +325,13 @@ export function validateGraph(
     const srcInfo = instances.get(src.id);
 
     let inPort: PortMap[string] | undefined;
-    if (tgtInfo && Object.keys(tgtInfo.inputs).length > 0) {
+    if (tgtInfo) {
       inPort = tgtInfo.inputs[c.targetInput];
+      const keys = Object.keys(tgtInfo.inputs);
+      // A card whose inputs come from a setting drops a cable to one the setting doesn't name.
+      const from = INPUTS_FROM[tgt.type ?? ""];
       if (!inPort) {
-        issues.push({ line: at(tgtName), node: tgtName, message: `no input "${c.targetInput}" on ${tgt.type}${nearest(c.targetInput, Object.keys(tgtInfo.inputs))}. Inputs: ${keyList(Object.keys(tgtInfo.inputs))}.` });
+        issues.push({ line: at(tgtName), node: tgtName, message: `no input "${c.targetInput}" on ${tgt.type}${nearest(c.targetInput, keys)}. ${keys.length > 0 ? `Inputs: ${keyList(keys)}.` : "It has no inputs."}${from ? ` ${from}` : ""}` });
       }
     }
     let outPort: PortMap[string] | undefined;
