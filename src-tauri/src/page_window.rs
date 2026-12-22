@@ -21,6 +21,11 @@ pub fn csp(net: bool) -> String {
     )
 }
 
+/// Run in every frame before a page's own scripts: no content policy covers WebRTC, whose STUN requests carry data out,
+/// and a blank `<iframe>` made by the page would hand back a fresh one, so each frame loses it.
+#[cfg(desktop)]
+const NO_WEBRTC: &str = "delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;";
+
 /// Whether a `solpage` request asks for the network (`page.html?net=1`).
 fn wants_net(query: Option<&str>) -> bool {
     query.is_some_and(|q| q.split('&').any(|p| p == "net=1"))
@@ -44,7 +49,7 @@ fn servable(path: &str) -> bool {
 mod desktop {
     use super::*;
     use serde::Serialize;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::sync::Mutex;
     use tauri::http::{header, Request, Response, StatusCode};
     use tauri::webview::{NewWindowResponse, PageLoadEvent};
@@ -53,9 +58,17 @@ mod desktop {
         WebviewUrl, WebviewWindowBuilder,
     };
 
-    /// The last values each window was sent, sent again when its page (re)loads.
+    /// The last values each window was sent, sent again when its page (re)loads, and the windows whose document may
+    /// reach the network: a page's own script can load `?net=1`, so the address alone never grants it.
     #[derive(Default)]
-    pub struct Pages(Mutex<HashMap<String, String>>);
+    pub struct Pages(Mutex<HashMap<String, String>>, Mutex<HashSet<String>>);
+
+    fn granted<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+        app.state::<Pages>()
+            .1
+            .lock()
+            .is_ok_and(|s| s.contains(label))
+    }
 
     #[derive(Clone, Serialize)]
     struct Nav {
@@ -81,7 +94,8 @@ mod desktop {
         } else {
             path
         };
-        let policy = csp(wants_net(req.uri().query()));
+        let net = wants_net(req.uri().query()) && granted(ctx.app_handle(), ctx.webview_label());
+        let policy = csp(net);
         if !servable(&path) {
             return responder.respond(missing());
         }
@@ -172,6 +186,13 @@ mod desktop {
         if !valid_label(label) {
             return Err(format!("Not a page window: {label}"));
         }
+        if let Ok(mut s) = app.state::<Pages>().1.lock() {
+            if net {
+                s.insert(label.to_string());
+            } else {
+                s.remove(label);
+            }
+        }
         if let Some(w) = app.get_webview_window(label) {
             let _ = w.set_title(title);
             // A grant given or taken since it opened: the page loads again under the policy it now has.
@@ -191,6 +212,7 @@ mod desktop {
             .title(title)
             .inner_size(1100.0, 820.0)
             .min_inner_size(360.0, 280.0)
+            .initialization_script_for_all_frames(NO_WEBRTC)
             .on_navigation(move |url| {
                 if is_entry(url, &nav_home) {
                     return true;
@@ -269,6 +291,9 @@ mod desktop {
         } else if label.starts_with(PREFIX) {
             if let Ok(mut m) = app.state::<Pages>().0.lock() {
                 m.remove(label);
+            }
+            if let Ok(mut s) = app.state::<Pages>().1.lock() {
+                s.remove(label);
             }
             let _ = app.emit_to(
                 "main",
