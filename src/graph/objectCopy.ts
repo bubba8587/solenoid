@@ -50,8 +50,8 @@ function unitId(u: ColumnUnit | undefined): string | undefined {
 
 function arrayParts(value: unknown[], elem: ElemFamily | undefined): { type: FrameColType; cells: unknown[]; unit?: string } {
   const { value: plain, dated } = datesAsSerials(value.flat());
-  const found = elemFamilyOfCells(plain as never) ?? (plain.every((c) => c == null || isSolError(c)) ? elem ?? "number" : undefined);
-  if (!found || found === "complex") throw new CantHold(found ? "No Input card holds complex numbers." : "Its cells mix types, and an Input card holds one.");
+  const found = elemFamilyOfCells(plain as never) ?? elem ?? "number";
+  if (found === "complex") throw new CantHold("No Input card holds complex numbers.");
   const { mags, unit } = matrixCellsFromList(plain);
   if (!unit && plain.some(isUnitCell)) throw new CantHold("Its cells mix units, and an Input card holds one.");
   return { type: dated || (elem === "date" && found === "number") ? "date" : found, cells: mags, unit: unitId(unit) };

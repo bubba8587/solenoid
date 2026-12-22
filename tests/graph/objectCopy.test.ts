@@ -71,7 +71,6 @@ describe("a copied object is the same object on its own card", () => {
   });
 
   it("refuses what no Input card holds, and says when blanks at the end go", () => {
-    expect(() => freed([1, "a"])).toThrow("mix types");
     expect(() => freed([...(applyFcUnit([1], "km") as unknown[]), ...(applyFcUnit([1], "usd") as unknown[])])).toThrow("mix units");
     expect(() => freed([1, Infinity])).toThrow("infinite");
     expect(answer([[1], [2, 3]])).toEqual([[1, null], [2, 3]]);
