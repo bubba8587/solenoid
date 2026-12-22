@@ -24,32 +24,28 @@ export function is2D(v: ArrayValue): v is Cell[][] {
 function to2D(v: ArrayValue): Cell[][] {
   return is2D(v) ? v : [v];
 }
-/** A list of one kind shows as that kind; a mixed list has nothing to render as, so it shows its items as they are. */
+/** An array shows as its kind; cells of no scalar kind show as they are. */
 function cellTypeOf(v: ArrayValue, family?: ElemFamily): "number" | "string" | "date" | "logical" {
   if (family) return family === "complex" ? "string" : family;
   const present = (is2D(v) ? (v as Cell[][]).flat() : v).some((c) => c !== null && c !== undefined && !isSolError(c));
   return present ? "string" : "number";
 }
 
+/** An array holds one kind ([[value-semantics#The kinds]]), so its first present cell names it. */
 export function elemFamilyOfCells(v: ArrayValue): ElemFamily | undefined {
-  let fam: ElemFamily | undefined;
   for (const cell of cellsOf(v)) {
     if (cell === null || cell === undefined || isSolError(cell)) continue;
-    const f: ElemFamily | undefined =
-      typeof cell === "number" ? "number"
+    return typeof cell === "number" ? "number"
       : typeof cell === "string" ? "string"
       : typeof cell === "boolean" ? "logical"
       : isCx(cell) ? "complex"
       : isUnitCell(cell) ? "number"
       : undefined;
-    if (!f) return undefined;
-    if (fam && fam !== f) return undefined;
-    fam = f;
   }
-  return fam;
+  return undefined;
 }
 
-/** The chip tint's modifier: a list of one kind wears that kind's color, a mixed list the neutral "any" gray, and an empty one the default. */
+/** The chip tint's modifier: an array wears its kind's color, one whose cells are no scalar kind the neutral "any" gray, and an empty one the default. */
 export function elemChipClass(v: ArrayValue, table: boolean, family = elemFamilyOfCells(v)): string {
   if (family) return family === "number" ? "" : ` solenoid-array-chip--elem-${family}${table ? "-table" : ""}`;
   for (const c of cellsOf(v)) {

@@ -140,6 +140,12 @@ code does. Biggest first.
      type ([[C58]] tableInputRawText). One that runs past the last column or onto a formula column is refused with the
      reason. Today a 3×2 block lands whole in one cell, tabs and all, and nothing says so. No copying out of a grid, ranges,
      fill handle or cut-and-move.
+- [ ] **A Cube Input list can still hold two kinds** (2026-12-22): `[5, 7, "seven"]` typed in a cell of a column with no
+  declared type stays as typed, and Index hands it on, though a list holds one kind ([[value-semantics#The kinds]]). It is the
+  one way in found: a column of plain cells settles on text, notes read such a list as text, and Script and formulas refuse
+  it. Reading the list as text, as its column of plain cells does, closes it (`records_to_cube` in `cube_source.rs`,
+  `recordsToCube` in `frame.ts`; `cubeListCast.test.ts` pins today's answer). No example graph holds one; an author's saved
+  graph that does would change its answer.
 - [ ] **A typed list with a space before a quoted item splits it** (2026-12-22): `"a, b", "c, d"` reads as `a, b`, `"c`, `d"`,
   since a quote opens an item only right after the comma. Reading past the space is what everyone means, but it moves an
   answer a saved graph gives.

@@ -91,7 +91,7 @@ function cell(c: string, cellType: CellType): string {
   if (cellType === "string") return c;
   return c.trim();
 }
-// Every column type is guarded: a mixed list typed by its first cell, or a unit cell's `-5 km`, is text in a numeric column.
+// Every column type is guarded: a unit cell's `-5 km` is text in a numeric column.
 function csvField(c: string, cellType: CellType, escapeFormulas = false): string {
   return csvText(cell(c, cellType), escapeFormulas);
 }
