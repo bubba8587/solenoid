@@ -47,7 +47,7 @@ Tests: `coerceInputs.test.ts` constructs every catalog entry and fails if any no
   - `number`: numeric input backed by `literals`.
   - `logical`: `TRUE`/`FALSE` checkbox used by Value Input's Boolean mode, backed by `literals` as `1` or `0`.
   - `text`: raw text input backed by `stringLiterals`.
-  - `csv`: comma-separated list input backed by `stringLiterals`.
+  - `csv`: comma-separated list input backed by `stringLiterals`. Cells copied from a spreadsheet paste as its items, quoted where one holds a comma (`pasteIntoListLiteral`, `clipboardCells`): a browser field alone would run the lines together. One plain line pastes as typed. `listCopy.test.ts` covers both, and that a copied list reads back as itself.
   - `keyed`: wildcard slot holding raw text plus an explicit kind ([[#Wildcard slots]]).
   - `bound`: range bound that uses a numeric field on a number rung and date text on a date rung, storing each kind separately so switching between number and date preserves both values ([[date-values#Cards]]).
   - `none`: wire-only input with no inline field.

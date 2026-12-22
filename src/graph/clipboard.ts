@@ -22,3 +22,23 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+const QUOTED = /"([^"]*(?:""[^"]*)*)"(?=[\t\n]|$)/y, PLAIN = /[^\t\n]*/y;
+
+/** Cells copied from a spreadsheet: a line per row, a tab between cells. A cell holding a tab, line break or quote comes quoted; a comma splits nothing. */
+export function clipboardCells(text: string): string[][] {
+  const t = text.replace(/\r\n?/g, "\n");
+  const rows: string[][] = [[]];
+  let i = 0;
+  while (i <= t.length) {
+    // A quote opens a cell only when its closing quote ends one; else it is the cell's own text.
+    QUOTED.lastIndex = PLAIN.lastIndex = i;
+    const quoted = t[i] === '"' ? QUOTED.exec(t) : null;
+    const plain = quoted ? null : PLAIN.exec(t)![0];
+    rows[rows.length - 1].push(quoted ? quoted[1].replace(/""/g, '"') : plain!);
+    i += quoted ? quoted[0].length : plain!.length;
+    if (t[i] === "\n") { if (i + 1 >= t.length) break; rows.push([]); }
+    i++;
+  }
+  return rows;
+}

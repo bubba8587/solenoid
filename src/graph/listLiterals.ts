@@ -6,6 +6,7 @@ import { solDate } from "./dateValue";
 import { coerceFrameCell, type FrameColType } from "./frame";
 import { parseCsvLine } from "./csv";
 import { csvField } from "./csvSafety";
+import { clipboardCells } from "./clipboard";
 
 /** A list literal's items as typed: split like CSV, trimmed, blanks dropped. */
 export function listLiteralItems(csv: string): string[] {
@@ -15,6 +16,21 @@ export function listLiteralItems(csv: string): string[] {
 /** The literal `listLiteralItems` reads back as `items`: an item holding a comma or quote is quoted (`csvField`), and items join on a bare comma, since a quote after a space doesn't open a quoted field. */
 export function listLiteralText(items: readonly string[]): string {
   return items.map((s) => csvField(s, false)).join(",");
+}
+
+/** A list as copied: `a, b, c`, or a literal with its quotes when an item holds a comma, so pasting it gives the same items. */
+export function listCopyText(items: readonly string[]): string {
+  const literal = listLiteralText(items);
+  return literal.includes('"') ? literal : items.join(", ");
+}
+
+/** A list field's text with cells copied from a grid put in over `[start, end)`: a cell is an item, whatever commas it
+ *  holds. Null for a single line with no tab, which pastes as typed. */
+export function pasteIntoListLiteral(draft: string, start: number, end: number, pasted: string): string | null {
+  if (!/[\t\r\n]/.test(pasted.replace(/\r?\n$/, ""))) return null;
+  const items = clipboardCells(pasted).flat().map((c) => c.trim().replace(/\s*[\r\n]+\s*/g, " "));
+  const before = draft.slice(0, start).trim().replace(/,$/, ""), after = draft.slice(end).trim().replace(/^,/, "");
+  return [before, listLiteralText(items), after].filter((s) => s !== "").join(",");
 }
 
 const LITERAL_READ: Partial<Record<SocketDataType, FrameColType>> = { numlist: "number", list: "number", datelist: "date", logicallist: "logical" };

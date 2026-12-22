@@ -3,6 +3,7 @@ import { datesAsSerials, type SolDate } from "../dateValue";
 import { marked } from "marked";
 import { sanitizeNoteHtml, useNetworkGrant } from "../noteHtml";
 import { copyText } from "../clipboard";
+import { listCopyText } from "../listLiterals";
 import { commentStore, commentsPanelUi } from "../commentStore";
 import { settingsStore } from "../settingsStore";
 import type { GraphNode, GraphSocket } from "../graphModel";
@@ -602,12 +603,12 @@ export function ValueDisplay({
     if (isEmpty) return "";
     if (isString) return cased(value as string);
     if (isLogical) return applyLogicalStyle(value as boolean, ann?.logicalStyle);
-    if (listIsString) return (value as (string | null | SolError)[]).map((v) => (v === null ? "null" : isSolError(v) ? v.code : cased(v))).join(", ");
+    if (listIsString) return listCopyText((value as (string | null | SolError)[]).map((v) => (v === null ? "" : isSolError(v) ? v.code : cased(v))));
     // With no format picked, a number copies exactly; the display may round it or put it in scientific form.
     const exact = (v: number) => (toClipboard ? toClipboard(v) : String(v));
-    if (isList) return (value as (number | null | SolError)[]).map((v) =>
-      (!ann && typeof v === "number") ? exact(v) : formatListCell(v, fmtScalar, ann)
-    ).join(", ");
+    if (isList) return listCopyText((value as (number | null | SolError)[]).map((v) =>
+      v === null ? "" : (!ann && typeof v === "number") ? exact(v) : formatListCell(v, fmtScalar, ann)
+    ));
     return !ann ? exact(value as number) : fmtScalar(value as number);
   }
 

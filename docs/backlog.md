@@ -132,6 +132,20 @@ code does. Biggest first.
 - [ ] **Untyped list output wired into a typed table input** (`tree/specs/values/socket-lattice.md`): an untyped list output (before upstream wiring gives it a type) connects to Frame and untyped table inputs, but is refused by typed table inputs (e.g. a number table), even though untyped scalar and combo outputs connect and check types at runtime. Choice: allow the connection with runtime type checking to match other wildcards, or keep it refused and document why.
 
 ### Tables, notes and cubes
+- [ ] **Pasting cells into a grid, and copying them out** (author 2026-12-22, wary of "spreadsheet" capabilities). Tried: a
+  3×2 block pasted into a Frame Input cell lands whole in that one cell, tabs and all, and nothing says so; the CSV view
+  splits on commas alone, so cells from Excel arrive as one column; and Copy CSV pastes into Excel as one column.
+  Proposed: a paste of more than one cell fills down and right from the focused cell, in Input grids alone, adding rows but
+  never columns; each column keeps its type and reads the text as if typed ([[C58]] tableInputRawText), with a notice
+  counting what it couldn't read; formula columns are stepped over; a blank Frame takes the block whole, names and types
+  with it. Selected rows and columns copy with Ctrl+C as tab-separated text, read-only grids too. No free ranges, fill
+  handle or cut-and-move.
+- [ ] **Paste as Values** (from the author's "independent List", 2026-12-22): nothing turns an answer into an Input card.
+  Proposed: copy a card, then Ctrl+Shift+V pastes its answer as the Input card of that kind (List, Table, Frame, Cube or
+  Value), unwired, types and units kept.
+- [ ] **A typed list with a space before a quoted item splits it** (2026-12-22): `"a, b", "c, d"` reads as `a, b`, `"c`, `d"`,
+  since a quote opens an item only right after the comma. Reading past the space is what everyone means, but it moves an
+  answer a saved graph gives.
 - [ ] **A pivot's blank column item heads its column `null`** (a pivot whose column field has blanks: `js_string` of a null key in `col_header`, `frame_verbs.rs`); Excel heads it `(blank)`, as the Pivot view's labels already read. Renaming moves the output's column names, which a saved graph reads, so it waits (2026-11-11).
 - [ ] **A flat Cube has no way to become a Frame** (found 2026-11-10 building the Tasks and tables from notes example; the author's call, it touches [[C10]] socketLattice): a note's list of records (`q3` in the sample vault's Q3 review) unnests to a Cube whose columns are all plain, and Append, Join's partner side and the other Frame-only inputs refuse it, in the editor at the cable and in the engine with "the input isn't a frame". The only cards that take it down to a Frame today are the ones that also aggregate (GROUPBY, PIVOTBY, Cube Rollup). C10 says a smaller shape takes a node that picks what to keep, and no node does that here. Options: Unnest answers a Frame whenever what it leaves is flat (its output is already `trueany`, and a nested Frame already flattens to one); or Columns set to Keep answers a Frame when every kept column is flat.
 - [ ] **A note's own `date` property never reaches Vault Folder's Cube** (found 2026-11-09 writing `tree/specs/integrations/vault-read.md`; the author's call, since it moves an answer): a frontmatter key named like a file column (`date`, `name`, `path`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`) is skipped with no notice, and the file column keeps its own value. So a note with `date: 2026-03-04` shows a blank `date` unless its file name spells one, and `created: 2024-01-01` is lost to the file system's time. `date` and `created` are common Obsidian properties. Options: the property wins over the file column when present; or the property fills the file column only where it is blank; or the property lands in a second column (`date (property)`). Also `created` and `modified` read as UTC where TaskNotes' dates read as the local wall clock ([[C44]] dateSerials).

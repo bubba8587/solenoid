@@ -14,6 +14,7 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **Open with** ([[workspace-tree#Files opened from the system]]): a table opens as a Local File card, which may now read a file outside the data folder once the user has picked it ([[live-connections#A file outside the data folder]]).
 - **Updates** (`../tree/specs/platform/desktop-updates.md`): Main and Preview tracks; the workflow names a build before making it. The first build that can update itself is the first one published after this.
 - **Group drags** move the members React Flow doesn't list as dragged, whatever is selected ([[group-expand-push#Groups are React Flow sub-flows]]); a pasted group's members kept their old model positions.
+- **A copied list keeps its items** (`listCopyText`), and spreadsheet cells paste into a list field as items; grids and Paste as Values wait on the author (`backlog.md` § Tables, notes and cubes).
 
 ### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
 Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.

@@ -10,6 +10,7 @@ import { tablePopup, getRecordCardsAction, getPivotHostAction, getProfileView, t
 import { appThemeStore } from "../appTheme";
 import { formatScalar } from "./format";
 import { parseCsvRows, joinCsvRows } from "../csv";
+import { listCopyText } from "../listLiterals";
 import { isSolError, ERROR_EXPLANATIONS } from "../errorValue";
 import { formatDateSerial, parseDateToSerial, serialToJsDate, DEFAULT_DATE_FORMAT, FIRST_SERIAL, END_SERIAL } from "../nodes/dateSerial";
 import { coerceFrameCell, formatFrameCell, columnTypesAfterCsvEdit, makeHeaders, type FrameSourceColumn } from "../frame";
@@ -98,7 +99,7 @@ function toCSV(grid: string[][], cellType: CellType, columnTypes?: CellType[], e
   return joinCsvRows(grid.map((row) => row.map((c, j) => csvField(c, typeAt(j, cellType, columnTypes), escapeFormulas))));
 }
 function listToText(grid: string[][], cellType: CellType, escapeFormulas = false): string {
-  return grid.flat().map((c) => (escapeFormulas ? neutralizeFormulaCell(cell(c, cellType)) : cell(c, cellType))).join(", ");
+  return listCopyText(grid.flat().map((c) => (escapeFormulas ? neutralizeFormulaCell(cell(c, cellType)) : cell(c, cellType))));
 }
 function mdCell(s: string): string {
   return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");

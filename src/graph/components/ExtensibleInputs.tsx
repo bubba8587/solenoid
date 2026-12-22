@@ -152,7 +152,7 @@ export function ExtensibleInputs({
             ) : field === "number" ? (
               <InlineNumberField value={literals[key]} onChange={(v) => setLiteral(key, v)} />
             ) : (
-              <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} />
+              <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} list={field === "csv"} />
             )}
             {/* A fixed row holds the remove button's place, so its field lines up with the rows that have one. */}
             {!collapsed && fixedKeys.includes(key) && removable > minRows && (

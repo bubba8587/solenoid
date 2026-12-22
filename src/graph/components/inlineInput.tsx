@@ -16,6 +16,7 @@ import { ColumnPickerField, ColumnListField } from "./ColumnPickerField";
 import { columnPickersOf } from "../nodes/columnPickerHook";
 import { stopDragStart } from "../coarse";
 import { usePendingDraft } from "../draftFlush";
+import { pasteIntoListLiteral } from "../listLiterals";
 import { emptyFieldShown } from "../emptySlots";
 import { cardName } from "../sourceNames";
 import { rolesOf } from "../nodes/shared";
@@ -109,6 +110,15 @@ export function useDraftCommit<T>(
 // The title swallows the pointer (the caret needs it); the rest of the header stays the drag handle.
 const stopTitle = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
+/** A list field takes cells copied from a grid as its items; an <input> would run their lines together. */
+const pasteCells = (setDraft: (v: string) => void) => (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const el = e.currentTarget;
+  const next = pasteIntoListLiteral(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, e.clipboardData.getData("text/plain"));
+  if (next === null) return;
+  e.preventDefault();
+  setDraft(next);
+};
+
 /** Spread `inputProps` onto the editing <input> and `displayProps` onto the display; Group drives `begin()` itself. */
 export function useEditableLabel(node: { label: string; edited?: () => void }, onCommit?: () => void) {
   const [editing, setEditing] = useState(false);
@@ -190,14 +200,16 @@ export function QuotedTextInput(props: {
   resizable?: boolean;
   /** A `<datalist>` id for type-ahead suggestions (the caller renders the list). */
   listId?: string;
+  /** The text is a list, so copied cells paste as its items. */
+  list?: boolean;
 }) {
   // Multi-line textarea: a single-line <input> silently strips newlines on paste.
   return props.variant === "value"
     ? <QuotedValueTextarea value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} resizable={props.resizable} />
-    : <QuotedInlineInput value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} placeholder={props.placeholder} listId={props.listId} />;
+    : <QuotedInlineInput value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} placeholder={props.placeholder} listId={props.listId} list={props.list} />;
 }
 
-function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; listId?: string }) {
+function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId, list }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; listId?: string; list?: boolean }) {
   const field = useDraftCommit(value, (v) => v, (t) => t, onChange);
   return (
     <span className="solenoid-node__quoted solenoid-node__quoted--inline">
@@ -209,6 +221,7 @@ function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId }: 
           value={field.draft}
           placeholder={placeholder}
           list={listId}
+          onPaste={list ? pasteCells(field.setDraft) : undefined}
           onChange={(e) => field.setDraft(e.target.value)}
           onBlur={field.onBlur}
           onKeyDown={field.onKeyDown}
@@ -273,13 +286,15 @@ export function InlineTextField({
   onChange,
   placeholder,
   listId,
+  list,
 }: {
   value: string | undefined;
   onChange: (v: string) => void;
   placeholder?: string;
   listId?: string;
+  list?: boolean;
 }) {
-  return <QuotedTextInput value={value ?? ""} onChange={onChange} placeholder={placeholder} listId={listId} />;
+  return <QuotedTextInput value={value ?? ""} onChange={onChange} placeholder={placeholder} listId={listId} list={list} />;
 }
 
 /** A wildcard slot's keyed literal: the text as keyed, and the type button beside it that says which kind the core reads
@@ -384,6 +399,7 @@ export function InlineCsvField({
       value={field.draft}
       placeholder={placeholder ?? "a, b, c"}
       list={listId}
+      onPaste={pasteCells(field.setDraft)}
       onChange={(e: ChangeEvent<HTMLInputElement>) => field.setDraft(e.target.value)}
       onBlur={field.onBlur}
       onKeyDown={field.onKeyDown}
