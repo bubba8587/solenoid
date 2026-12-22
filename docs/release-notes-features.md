@@ -12,6 +12,20 @@ headlined. Every sentence has to pass "would anyone care?", so internals, fixes 
 Left out on purpose: the Choice Ladder, Gantt, Schedule and Earned Value (hidden for 1.6), Isolate (switched
 off), the Android build (not in 1.6) and the headless CLI (unpublished).
 
+## 1.7 (draft, for the author to rewrite)
+
+1.7 starts a fresh deck. Eight candidates, hardest sell first; none is in `whatsNewSlides.ts` until the author picks. The
+changelog is `release-notes-1.7.md`.
+
+- **[slide] HTML Page.** Bring your own HTML and CSS, put `{{ sales }}` where the number goes, and the page is live. See the HTML showcase example.
+- **[slide] Dashboards, arranged by hand.** Drop a tile beside another to share a row, or under it to stack. Everything snaps, and it holds up on a phone.
+- **[slide] Controls and Timeline.** Pills, dropdowns, search and date ranges that filter the canvas, a Dashboard, a Report or a page, all from one card.
+- **[slide] Solver.** Excel's Solver as a card: say what to maximize and what the limits are. It shows what each limit is costing you, too.
+- **[slide] Routes, queues and crews.** Greedy Queue builds a plan, Local Search improves it, and Assignment, Shortest Path and Staffing cover the rest. See the Service territory example.
+- **[slide] US Map.** Give it a list of place names through Geocode and get pins, rings, regions and routes, with real drive times from Road Routes.
+- **[slide] Small multiples.** Split a chart into a panel per group with one setting.
+- **[slide] Bars and tints in tables.** Number columns can wear data bars or a color scale, in tables, pivots and Dashboards.
+
 ## 1.6.2
 
 The deck shows 1.6.2's slides first, titled "What's new in 1.6, 1.6.1 and 1.6.2". The changelog is `release-notes-1.6.2.md`.

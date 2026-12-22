@@ -1,12 +1,12 @@
 Solenoid 1.7
 
-> **DRAFT (2026-12-02), for the author to edit before the release.** Built from the `NEXT_RELEASE` cards in
+> **DRAFT (brought up to 2026-12-22), for the author to edit before the release.** Built from the `NEXT_RELEASE` cards in
 > `nodeCatalog.ts` and the commits on `develop` since v1.6.2. Omitted, as in 1.6: Choice Ladder,
 > Gantt, Schedule, and Earned Value (hidden), Isolate (disabled), and the headless CLI (unpublished). Anything
 > merged after this draft still needs to be added; see `git log v1.6.2..develop`.
 
-Live-arranged Dashboards, a Controls card for interactive filtering, custom HTML pages, small multiples, an optimization suite
-(Solver, routing, assignment, staffing), and a US Map. Runs free in the browser at solenoid-ngc.com; Windows `.exe` and
+Live-arranged Dashboards, Controls and Timeline cards for interactive filtering, custom HTML pages, small multiples, an
+optimization suite (Solver, routing, assignment, staffing), a US Map, and road distances. Runs free in the browser at solenoid-ngc.com; Windows `.exe` and
 Linux `.deb` builds are attached below.
 
 Highlights
@@ -17,25 +17,32 @@ Highlights
 - Controls: a panel of filters and choices configured in Edit Controls.
   - Filters narrow a table by column using pills, dropdowns, search boxes, and From/To ranges. Clear Filters
     resets all filters at once.
+  - One Controls card can narrow several tables at once: a filter applies to every table that has its column.
   - A choice control forwards one of its connected options to another card's input, such as a Top N count or sort key.
   - Controls embedded in a Dashboard, Report, or HTML Page drive the graph the same way they do on the canvas.
   - Filter values use their column's display format and unit: a month column formatted `MMM YYYY` lists `Mar 2026`, and a currency
     column's range displays `$1,435,954`.
+- Timeline: filter a table by dragging across days, months, quarters, or years. It also outputs a Mask, so one Timeline can
+  drive several pivots.
 - HTML Page: render a full-screen custom page from an HTML file and CSS file in the data folder.
   - Each `{{ name }}` placeholder becomes an input socket: numbers and text interpolate inline, while charts, tables, and diagrams
     render as embedded boxes. Knap `{% for %}` and `{% if %}` blocks are also supported.
   - A Controls card embedded in an HTML Page filters the page through the graph with no JavaScript.
   - Images and fonts load from the data folder, links to another page file navigate to that page, and Ctrl+P prints cleanly.
+  - On desktop, a page can open in a window of its own where its scripts may run, sealed off from the app and your files.
 - Optimization:
   - Solver: Simplex LP optimization (matching Excel's Solver) to find the best mix of options within constraints, such as product
-    mix, diet, or staffing models.
+    mix, diet, or staffing models. Goals can also be a formula, including setup fees and price breaks. It solves when you
+    press Recalculate, and lists each constraint's slack and shadow price.
   - Greedy Queue builds a plan one pick at a time; Local Search improves a plan with incremental moves and swaps.
   - Assignment pairs each person with one job at minimum total cost or maximum score.
   - Shortest Path finds the lowest-cost route through a table of edges.
   - Pareto Front keeps only the options not dominated on every objective.
   - Staffing (Erlang C): calculates staffing levels for a queue, along with wait probability and service-level percentages.
-- US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns. Geocode resolves
-  place names to coordinates.
+- US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns. Pins can carry
+  rings, clusters, shaded regions, and lines to a second place.
+- Road Routes: road distance and drive time between every pair of places in two tables, from OpenStreetMap data.
+- Geocode takes a whole list of place names at once and returns a table that Weather, Road Routes, and US Map read directly.
 
 Charts
 
@@ -45,17 +52,37 @@ Charts
 - Secondary right-hand Y axis (`secondary_y`) for named series on Column, Line, and Area charts.
 - Range slider (`brush`) under Column, Line, and Area charts for zooming and panning.
 - Marker shapes selectable by matplotlib code or by name.
+- Histogram bins are labeled with their ranges.
 - Units now display on KPI cards, chart axes, and table grids (for example, a currency column total shows its currency symbol).
 
 Tables and records
 
 - Column marks: number columns can display inline data bars or value-tinted color scales across tables, Dashboards, and Pivot views.
 - Head returns the Top N or Bottom N rows ordered by a column.
+- Get Column has a Summary: a total, average, or other statistic of the column, in its own unit.
+- Tables open on their first rows, so a very long table opens quickly.
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render
   as chips on cards, with Boxed, Plain, and One-line card styles.
 - Every field that references an incoming column now offers a column picker.
 - Pivot totals render in dedicated total rows.
+
+Connections
+
+- Auto-refresh sets when a connection updates: above 0, it holds changes from upstream until the next refresh or a manual one, and
+  the status dot turns to a hollow ring while a change waits. At 0, it updates as soon as something upstream changes.
+
+Look
+
+- Retuned tints across every palette, a warmer amber, and accent text that stays readable in light mode.
+- Hold a type button to pick from a list instead of cycling through.
+
+Answers that change
+
+- Functions were checked against tens of thousands of answers from Excel itself, and the ones that differed by mistake now match.
+  The Function Reference's Excel Coverage tab lists each difference that remains and why.
+- A formula that would answer two kinds of value in one list is `#TYPE!` instead of a mixed list. The common case is an `IF` with no
+  third argument, as in `AVERAGE(IF(xs>1, xs))`: use `FILTER`, or give the `IF` its last argument.
 
 Fixes
 
