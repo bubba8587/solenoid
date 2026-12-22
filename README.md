@@ -30,7 +30,7 @@ The Expression (one-way) and Equation (two-way) nodes accept formulas in standar
 
 ## Data Operations
 
-Solenoid includes relational table nodes (Filter, Sort, Join, GROUPBY, PIVOTBY, Append, Unpivot, and more) for workflows that normally require Power Query. These nodes operate on Frames and Cubes directly on the canvas rather than inside formula expressions.
+Solenoid includes relational table nodes (Filter, Sort, Join, GROUPBY, PIVOTBY, Append, Unpivot, and more) for workflows that normally require Power Query. These nodes operate on Frames and Cubes directly on the canvas rather than inside formula expressions. A set of optimization nodes (Solver, Assignment, Shortest Path, Staffing) covers problems that normally need Excel's Solver add-in.
 
 ![An Orders table grouped by rep, sorted and charted as a leaderboard, and pivoted into a region by product table](docs/assets/table-verbs.png)
 
@@ -45,6 +45,8 @@ The Frame Input node supports custom form layouts for entering and browsing reco
 - The Note node is a free-floating Markdown card on the canvas. Add a YAML frontmatter block at the top to expose each key as a typed output socket.
 - The Report node renders a Markdown document using Knap, Obsidian's template language. Each `{{ name }}` tag creates an input socket and embeds the wired value (a number, list, table, or chart) inline. Wire a table into the Records input to generate one page per row.
 - On the desktop app, point Solenoid at an Obsidian vault folder to import and write notes directly, read a folder of notes as one table, and pull tasks from the TaskNotes plugin. The web version includes a demo vault so you can try these nodes without a local vault.
+- The Dashboard node arranges charts, tables, and figures on a board. The Controls and Timeline nodes add filters and choices that work both there and on the canvas.
+- The HTML Page node fills your own HTML and CSS file with values, charts, and tables from the graph.
 - Solenoid supports [interoperability](https://interoperable.md/).
 
 ![A Report's Knap template beside its rendered page, with the ledger table and the bookings chart inline](docs/assets/report.png)
@@ -60,7 +62,7 @@ The Frame Input node supports custom form layouts for entering and browsing reco
 ## Unsupported Features
 
 - Accounts, cloud sync, multiplayer editing
-- Conditional Formatting in tables
+- Conditional Formatting rules in tables (data bars and color scales are supported)
 
 ## Desktop
 

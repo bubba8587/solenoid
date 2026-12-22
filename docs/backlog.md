@@ -43,6 +43,9 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
 - [ ] **Solver reads a blank in the goal column as 0** (found 2026-12-22): when minimizing cost, an option with no cost
   typed is free and wins. By [[D86]] blankRoles a number nobody gave should point at itself. Lean: an error naming the
   row, as Shortest Path gives for a blank cost.
+- [ ] **A row whose value is blank vanishes from a one-series Line, Area, Column or Bar chart** (found 2026-12-22): March with no
+  sale isn't on the axis at all, so February sits beside April, while the same table with a second series keeps it as a gap.
+  Lean: keep the label and draw the gap. That moves saved charts, and the axis of a Line over months the most.
 - [ ] **Assignment takes a number column first as a job, never as the names** (found 2026-12-22, as its spec says): a table
   whose first column is crew numbers 1, 2, 3 assigns people to "Crew". Options: a Names column setting, or leave it.
 - [ ] **A Computed Column on Auto reads text as numbers when it looks numeric** (found 2026-12-16, store/stand IDs):
@@ -212,6 +215,10 @@ code does. Biggest first.
 
 ## Charts
 
+- [ ] **A chart option nobody reads is dropped in silence** (found 2026-12-22): `colr=red`, or a color that isn't one, draws the
+  default with no word, where [[B28]] wysiwygValues would have the card say so. Wants one notice on the card naming the option.
+- [ ] **A 100% stacked Area with negative values** draws its shares over the signed sum, so a band can pass 100% (found
+  2026-12-22). Stacked bars by share of the absolute sum is one answer; refusing the mix is the other.
 - [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log axis reads `100000000` where 10⁸ or 100M would, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
 - [ ] **A Spectrum (FFT) table charts its phase as noise**: its `[frequency, magnitude, phase]` rows have no headers (by spec, `tree/specs/computation/shared-kernels.md`), so a Chart reads `Col1`–`Col3` and plots phase beside magnitude; the poster graph names `x=Col1;y=Col2` by hand (`scripts/site-shots/posters/signals.txt`).
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.

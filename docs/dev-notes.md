@@ -6,6 +6,15 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-22: the review before 1.7; cloud session)
+Every surface was opened and driven, and the 1.7 cards checked against independent answers. Open findings are backlog lines.
+- **Solver** never calls a plan that breaks a rule Optimal (rows are scaled and the final plan is checked, `lp.rs`); price breaks, Local Search's unlisted groups, Shortest Path's blank cost and Staffing past 200 rows fixed. A used cell's own error is the card's answer (`unusable` in `solver.rs`, [[E10]] pickVsAggregateErrors).
+- **Held connection cards** ask at once when a cable is swapped (`askKey` compares `cablesInto`). A document that loses a cable on load names it in a notice (`persistence.ts`). Page windows close when another document opens.
+- **Charts**: every option Chart Builder offers draws, held by `chartOptionsRead.test.ts`; facets on Waterfall and the right-hand axis; an edit over a 100k-row table is about 70 ms where it was 780.
+- **Timeline** picks whole periods and lists both outputs. The Obsidian page waits for the engine where a slow phone used to crash.
+- **Opening a document** frames the canvas the bars leave clear (`chromeOver` in `zoomAt.ts`). 16 seeds re-tuned: their cards had grown past their groups. The tuner measures a live card before its data lands, so What's New's Everyday sources group is sized by hand.
+- **Leaves changed**: [[C23]] calcModes (the auto-refresh hold is an exception), [[C25]] firstClassUnits (an Unenforced note); neither is ratified.
+
 ### SESSION DIGEST (2026-12-21: Geocode takes a list; a cadence holds wired changes; cloud session)
 - **Geocode** takes a list on its Place input (now the text-or-list socket): a row per name plus `Searched`, each different name asked once and paced to the free limit. No formula version; the live-connections spec says why.
 - **Auto-refresh above 0 holds wired changes** until the next refresh, on every connection card with both (`connectionStore.askKey`; live-connections § A cadence holds wired changes). FX converts in the pair its rate is for, where a new pair used to borrow the old rate until its own landed.

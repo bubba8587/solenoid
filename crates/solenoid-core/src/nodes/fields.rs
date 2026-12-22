@@ -161,7 +161,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("ChartBuilderNode", "vmax", Empty::Behavior("auto")),
     ("ChartBuilderNode", "vmin", Empty::Behavior("auto")),
     ("ChartBuilderNode", "window", Empty::Fallback(Fill::Text(""))),
-    ("ChartBuilderNode", "wrap", Empty::Behavior("one row")),
+    ("ChartBuilderNode", "wrap", Empty::Behavior("auto")),
     ("ChartBuilderNode", "x", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "xlabel", Empty::Fallback(Fill::Text(""))),
     ("ChartBuilderNode", "xmax", Empty::Behavior("auto")),
