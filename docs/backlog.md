@@ -132,15 +132,11 @@ code does. Biggest first.
 - [ ] **Untyped list output wired into a typed table input** (`tree/specs/values/socket-lattice.md`): an untyped list output (before upstream wiring gives it a type) connects to Frame and untyped table inputs, but is refused by typed table inputs (e.g. a number table), even though untyped scalar and combo outputs connect and check types at runtime. Choice: allow the connection with runtime type checking to match other wildcards, or keep it refused and document why.
 
 ### Tables, notes and cubes
-- [ ] **Moving data at setup: copy an object, paste it as an Input card** (author 2026-12-22: "the bare minimum", for picking
-  apart and recombining data while a graph is set up; the grid is never to be a primary surface). Proposed, in order:
-  1. **Copy List / Frame / Table / Cube** on an object's right-click menu, which today shows the card's own menu. It puts the
-     text on the clipboard (a line per item, a tab between cells) and an unwired Input card, types and units kept, on the
-     canvas clipboard, so Ctrl+V on the canvas gives the independent copy and Ctrl+V anywhere else gives the text. No
-     Paste as Values command. `frameColumnsToInputText` drops units today.
-  2. **Cells copied from a spreadsheet, pasted on the canvas,** make a Frame Input, or a List Input for one column. The canvas
+- [ ] **Moving data at setup** (author 2026-12-22: "the bare minimum", for picking apart and recombining data while a graph
+  is set up; the grid is never to be a primary surface). Copying an object landed. Proposed, in order:
+  1. **Cells copied from a spreadsheet, pasted on the canvas,** make a Frame Input, or a List Input for one column. The canvas
      reads only its own in-memory clipboard today (`copyPaste.ts`), so the newer of the two copies has to win.
-  3. **Into a grid:** a block pasted in an Input grid fills from the focused cell, adding rows alone, each column keeping its
+  2. **Into a grid:** a block pasted in an Input grid fills from the focused cell, adding rows alone, each column keeping its
      type ([[C58]] tableInputRawText). One that runs past the last column or onto a formula column is refused with the
      reason. Today a 3×2 block lands whole in one cell, tabs and all, and nothing says so. No copying out of a grid, ranges,
      fill handle or cut-and-move.

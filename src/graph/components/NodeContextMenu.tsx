@@ -34,6 +34,14 @@ const CommentSvg = () => (
   </svg>
 );
 
+// Lucide "copy" — copy the object under the pointer. https://lucide.dev/icons/copy
+const CopySvg = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+    <rect x="8" y="8" width="14" height="14" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </svg>
+);
+
 // Lucide "pencil" — Edit composite contents. https://lucide.dev/icons/pencil
 const EditSvg = () => (
   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
@@ -88,6 +96,8 @@ export type NodeContextTarget = {
   isFlippable?: boolean;
   flipped?: boolean;
   standoff?: { aId: string; bId: string };
+  /** The object under the pointer: a list, table, Frame or Cube the card shows. */
+  object?: { kind: string; copy: () => Promise<void> };
   /** A locked canvas: the items that edit the graph or its layout stay out. */
   viewOnly?: boolean;
 };
@@ -175,6 +185,8 @@ export function NodeContextMenu({ target, onIsolate, onIsolateChain, onWhereUsed
           <path d="M12 8h.01" />
         </svg>
       </button>
+      {target.object && item(<CopySvg />, `Copy ${target.object.kind}`, () => void target.object!.copy(),
+        "Pastes on the canvas as its own Input card, and anywhere else as text")}
       {target.isComposite && onEditComposite &&
         item(<EditSvg />, "Edit contents", () => onEditComposite!(target.nodeId))}
       {target.isComposite && !target.viewOnly && onUnpackComposite &&

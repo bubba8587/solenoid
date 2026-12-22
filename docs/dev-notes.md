@@ -15,7 +15,7 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **Updates** (`../tree/specs/platform/desktop-updates.md`): Main and Preview tracks; the workflow names a build before making it. The first build that can update itself is the first one published after this.
 - **Group drags** move the members React Flow doesn't list as dragged, whatever is selected ([[group-expand-push#Groups are React Flow sub-flows]]); a pasted group's members kept their old model positions.
 - **List Input's Text rows take an item per line** (`ItemLinesField`; [[literal-input-editors#List Input is not one of them]]); what a card saves is unchanged, so no saved answer moved.
-- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; copying an object and pasting into a grid wait on the author (`backlog.md` § Tables, notes and cubes).
+- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas or into a grid wait on the author (`backlog.md` § Tables, notes and cubes).
 
 ### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
 Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.

@@ -11,6 +11,7 @@ import { isFlippableNode } from "./flippableNodes";
 import { socketFlipStore } from "./socketFlipStore";
 import { unselectAllNodes as unselectAllNodesFromProcess } from "./canvasCommands";
 import { canAttachFc } from "./canvasActions";
+import { objectAt } from "./objectCopy";
 type Point = { clientX: number; clientY: number; target: EventTarget | null };
 
 export function keepsNativeMenu(e: Point): boolean {
@@ -114,5 +115,5 @@ export function nodeTargetFor(editor: GraphEditor<Schemes>, clickedId: string, e
   const lockedPosition = isGroup ? clickedNode.lockedPosition : undefined;
   const isFlippable = isFlippableNode(clickedNode);
   const flipped = isFlippable ? socketFlipStore.get(clickedId) : undefined;
-  return { nodeId: clickedId, seedIds, screenX: e.clientX, screenY: e.clientY, canPin, isComposite, isGroup, lockedPosition, isFlippable, flipped, standoff, viewOnly: locked };
+  return { nodeId: clickedId, seedIds, screenX: e.clientX, screenY: e.clientY, canPin, isComposite, isGroup, lockedPosition, isFlippable, flipped, standoff, object: objectAt(e.target) ?? undefined, viewOnly: locked };
 }

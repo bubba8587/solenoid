@@ -37,9 +37,12 @@ export function clipboardCells(text: string): string[][] {
   return rows;
 }
 
+/** A cell as spreadsheets put it on the clipboard: quoted when it holds a tab or line break, or opens with a quote. */
+export const clipboardCell = (s: string): string => (/^"|[\t\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
 /** A list as copied: a line per item, the one form a comma inside an item can't split, whether it lands in a list field, a grid or a spreadsheet. */
 export function listCopyText(items: readonly string[]): string {
-  return items.map((s) => (/^"|[\t\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)).join("\n");
+  return items.map(clipboardCell).join("\n");
 }
 
 const oneLine = (s: string) => s.trim().replace(/\s*[\r\n]+\s*/g, " ");

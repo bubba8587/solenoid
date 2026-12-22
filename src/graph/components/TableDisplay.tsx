@@ -72,7 +72,7 @@ export function TableDisplay({ table, label, full, kind, elem, ann: annProp, pop
         <div className="solenoid-node__display-value solenoid-table-display" style={{ padding: "4px 8px", userSelect: "text" }}>
           <div style={{ color: "var(--text-muted)", fontSize: 11, fontStyle: "italic" }}>empty</div>
           <div className="solenoid-table-display__chip">
-            <ArrayChip value={[[0]]} label={label} size="sm" elem={elem} popupOverrides={popupOverrides} />
+            <ArrayChip value={[[0]]} object={null} label={label} size="sm" elem={elem} popupOverrides={popupOverrides} />
           </div>
         </div>
       );

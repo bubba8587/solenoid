@@ -3,6 +3,7 @@ import { useHostNodeId } from "./nodeContext";
 import { readChipPopupStyle } from "./chipStyle";
 import { openCubePopup } from "../valuePopup";
 import type { CubeEditBinding } from "../cubePopupStore";
+import { objectRef } from "../shownObject";
 import "./ArrayChip.css";
 import { stopDragStart } from "../coarse";
 
@@ -23,6 +24,7 @@ export function CubeChip({ value, label, size = "md", accent, pinNodeId, edit }:
 
   return (
     <button
+      ref={objectRef(value)}
       type="button"
       className={`solenoid-array-chip solenoid-array-chip--cube${size === "sm" ? " solenoid-array-chip--sm" : ""}`}
       title={`${rows}×${cols}×${depth} cube (rows × cols × depth).${depth > 1 ? ` Nests ${depth} levels deep.` : ""} ${edit ? "Edit" : "View"}.`}

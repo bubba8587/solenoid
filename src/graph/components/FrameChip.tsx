@@ -7,6 +7,7 @@ import { collectPreview, type FrameRef } from "../frameBackend";
 import { useHostNodeId } from "./nodeContext";
 import { readChipPopupStyle } from "./chipStyle";
 import { openFramePopup } from "../valuePopup";
+import { objectRef } from "../shownObject";
 import "./ArrayChip.css";
 import { stopDragStart } from "../coarse";
 
@@ -103,6 +104,7 @@ export function FrameChip({ value, label, size = "md", accent, source, onSaveSou
 
   return (
     <button
+      ref={objectRef(cols > 0 ? value : null)}
       type="button"
       className={`solenoid-array-chip solenoid-array-chip--frame${size === "sm" ? " solenoid-array-chip--sm" : ""}`}
       title={`${approx ? "≈ " : ""}${totalRows}×${cols} frame${approx ? ", extrapolated from a sketch-mode sample" : ""}${computedCols ? `, ${computedCols} computed column${computedCols === 1 ? "" : "s"}` : ""}. ${onSaveSource ? "Edit" : "View"}.`}

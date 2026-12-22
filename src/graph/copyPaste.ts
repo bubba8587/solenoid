@@ -47,6 +47,8 @@ interface ClipboardEntry {
   sockets?: { inputs: string[]; outputs: string[] };
   x: number;
   y: number;
+  /** A docked card that was on no canvas: it pastes unselected, since docking leaves a selected card where it is. */
+  unplaced?: true;
 }
 
 interface ClipboardData {
@@ -126,6 +128,18 @@ export function copySelected() {
   };
 }
 
+/** Puts cards that are on no canvas on the clipboard: a card, and a Format Controller docked on its output if it has one. */
+export function copyCards(cards: readonly GraphNode[]): void {
+  const at = (id: string) => cards.findIndex((n) => n.id === id);
+  _clipboard = {
+    entries: cards.map((n, i) => ({ ...snapshotEntry(n, 0, 0), ...(i > 0 ? { unplaced: true as const } : {}) })),
+    side: {},
+    connections: cards.flatMap((n, i) => {
+      const { hostNodeId, socketKey } = n as unknown as { hostNodeId?: string; socketKey?: string };
+      return hostNodeId && socketKey ? [{ srcIdx: at(hostNodeId), srcOutput: socketKey, tgtIdx: i, tgtInput: "in" }] : [];
+    }),
+  };
+}
 
 function cloneEntry(e: ClipboardEntry): GraphNode | null {
   if (e.sockets) return placeholderFor({ ...e.body, init: structuredClone(e.body.init) }, e.sockets);
@@ -176,14 +190,14 @@ export async function pasteClipboard(canvasX: number, canvasY: number) {
     }
   }
 
-  const toAdd: Array<{ clone: SolenoidNode; type: string; x: number; y: number }> = [];
+  const toAdd: Array<{ clone: SolenoidNode; type: string; x: number; y: number; unplaced?: true }> = [];
   for (let i = 0; i < clones.length; i++) {
     const clone = clones[i];
     if (!clone) continue;
     restoreNodeState(clone.id, clip.entries[i].body);
     const fresh = (clone as unknown as { assignFreshSeq?: () => void }).assignFreshSeq;
     if (typeof fresh === "function") fresh.call(clone);
-    toAdd.push({ clone: clone as SolenoidNode, type: clip.entries[i].body.type, x: originX + clip.entries[i].x, y: originY + clip.entries[i].y });
+    toAdd.push({ clone: clone as SolenoidNode, type: clip.entries[i].body.type, x: originX + clip.entries[i].x, y: originY + clip.entries[i].y, unplaced: clip.entries[i].unplaced });
   }
 
   unselectAllNodes();
@@ -201,7 +215,7 @@ export async function pasteClipboard(canvasX: number, canvasY: number) {
     }
     for (const { clone } of toAdd) { const mark = foreignCardStore.get(clone.id); if (mark) markInner(clone, mark); }
     restoreSideTables(clip.side, (id) => oldToNew.get(id));
-    toAdd.forEach(({ clone }, idx) => selectNode(clone.id, idx > 0));
+    toAdd.filter((b) => !b.unplaced).forEach(({ clone }, idx) => selectNode(clone.id, idx > 0));
     for (const conn of clip.connections) {
       const src = clones[conn.srcIdx];
       const tgt = clones[conn.tgtIdx];

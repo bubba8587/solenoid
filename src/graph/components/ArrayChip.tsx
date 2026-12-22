@@ -3,6 +3,7 @@ import { type Cell, type TablePopupState } from "../tablePopupStore";
 import { useHostNodeId } from "./nodeContext";
 import { readChipPopupStyle } from "./chipStyle";
 import { openArrayPopup, isArrayValue, is2D, elemFamilyOfCells, elemChipClass, type ElemFamily } from "../valuePopup";
+import { objectRef } from "../shownObject";
 import "./ArrayChip.css";
 import { stopDragStart } from "../coarse";
 import { listLength, tableWidth, fullList } from "../listPreview";
@@ -23,8 +24,10 @@ export function arrayAccentFor(family: ElemFamily | undefined, twoD: boolean): s
   }
 }
 
-export function ArrayChip({ value, label, size = "md", accent, pinNodeId, elem, popupOverrides, twoD }: {
+export function ArrayChip({ value, object = value, label, size = "md", accent, pinNodeId, elem, popupOverrides, twoD }: {
   value: ArrayValue;
+  /** The value itself, where `value` is its text as formatted; null where there is none to copy. */
+  object?: unknown;
   label?: string;
   size?: "sm" | "md";
   /** Pass it when the chip itself is recolored, so the popup still gets a type accent. */
@@ -54,6 +57,7 @@ export function ArrayChip({ value, label, size = "md", accent, pinNodeId, elem, 
 
   return (
     <button
+      ref={objectRef(object, elem)}
       type="button"
       className={`solenoid-array-chip solenoid-array-chip--array${famClass}${size === "sm" ? " solenoid-array-chip--sm" : ""}`}
       title={titleText}

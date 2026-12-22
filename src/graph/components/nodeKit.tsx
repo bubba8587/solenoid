@@ -38,6 +38,7 @@ import { categoryColorIndex } from "../categoryColor";
 import { formatAnnotationStore, formatNumberWithAnnotation, applyTextCase, applyLogicalStyle, annotationRendersNegativeRed, formatCxWithAnnotation, type FormatStyle } from "../formatAnnotationStore";
 import { nodeOutputElemFamily, dateFormatDisplay, shouldRenderListInline, formatListCell, unwrapUnitCells, formatRowValue, resolveDisplayAnnotation, annotationForValue, cardStyleAnnotation, type DisplayValue } from "./valueDisplayFormat";
 import { fullList } from "../listPreview";
+import { objectRef } from "../shownObject";
 import { IS_COARSE, stopDragStart } from "../coarse";
 import { NodeFormatContext } from "./nodeContext";
 import { describeValueKind } from "../valueKindLabel";
@@ -626,6 +627,7 @@ export function ValueDisplay({
 
   return (
     <div
+      ref={objectRef(givenValue, elemFam)}
       className={
         isEmpty
           ? "solenoid-node__display-value solenoid-node__display-value--empty"
@@ -674,8 +676,8 @@ export function ValueDisplay({
             ann?.chip ? <ChipList items={value as (string | null | SolError)[]} cased={cased} />
             : listInline ? (value as (string | null | SolError)[]).map((v) => (v === null ? "null" : isSolError(v) ? v.code : cased(v))).join(", ")
             // dateFormatDisplay turned a date list's serials into strings, so without `elem` the chip would read "text".
-            : <ArrayChip value={value as string[]} elem={elemFam} popupOverrides={popupOverrides} />)
-        : isList ? (listInline ? (value as (number | null | SolError)[]).map((v) => formatListCell(v, fmtScalar, ann)).join(", ") : <ArrayChip value={value as number[] | number[][]} elem={elemFam} popupOverrides={popupOverrides} />)
+            : <ArrayChip value={value as string[]} object={givenValue} elem={elemFam} popupOverrides={popupOverrides} />)
+        : isList ? (listInline ? (value as (number | null | SolError)[]).map((v) => formatListCell(v, fmtScalar, ann)).join(", ") : <ArrayChip value={value as number[] | number[][]} object={givenValue} elem={elemFam} popupOverrides={popupOverrides} />)
         : typeof value === "number" && Number.isNaN(value) ? (
             <span className="solenoid-node__nan" title="Not a number: an undefined value in the data">NaN</span>
           )
