@@ -975,7 +975,6 @@ fn picks(v: V) -> V {
     }
 }
 
-/// `(?:^|;)\s*key\s*=\s*` followed by one of `values` and a word boundary, caseless: the value matched.
 /// A Record option's text as written, up to its `;`: `lanes=Jan,Feb,Mar`.
 fn option_text<'a>(opts: &'a str, key: &str) -> Option<&'a str> {
     opts.split(';').find_map(|seg| {
@@ -986,6 +985,7 @@ fn option_text<'a>(opts: &'a str, key: &str) -> Option<&'a str> {
     })
 }
 
+/// `(?:^|;)\s*key\s*=\s*` followed by one of `values` and a word boundary, caseless: the value matched.
 fn option_word<'a>(opts: &str, key: &str, values: &[&'a str]) -> Option<&'a str> {
     opts.split(';').find_map(|seg| {
         let seg = seg.trim_start_matches(crate::jsnum::is_space_char);
@@ -1179,7 +1179,6 @@ struct At {
     title: bool,
 }
 
-/// A `RecordField`: the label, the cell as shown, and where it sits.
 /// Each Chip-styled text column's values by first appearance, so a record's chip takes the color the table gives it
 /// (`categoryColorIndex`).
 fn chip_indexes(cols: &[Column]) -> HashMap<String, HashMap<String, usize>> {

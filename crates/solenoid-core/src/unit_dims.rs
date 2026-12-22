@@ -566,6 +566,14 @@ fn op_eval(node: &Ast, env: &Dim2, codes: &Codes) -> OpResult {
                 let vals: Vec<OpResult> = args.iter().map(|a| op_eval(a, env, codes)).collect();
                 return finance_dim(&up, &sig, &vals);
             }
+            // A quotient is a division: two currencies are refused as `$10/€3` is.
+            if up == "QUOTIENT"
+                && let [a, b, ..] = &args[..]
+                && let (Ok(Some(a)), Ok(Some(b))) = (op_eval(a, env, codes), op_eval(b, env, codes))
+                && let Some(e) = clash(&a, &b)
+            {
+                return Err(e);
+            }
             let dims: Vec<DimResult> = args
                 .iter()
                 .map(|a| match op_eval(a, env, codes) {

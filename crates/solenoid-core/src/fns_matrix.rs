@@ -1063,7 +1063,6 @@ fn linear_fit(xs: &[V], ys: &[V], with_r2: bool) -> Option<(f64, f64, f64)> {
     Some((slope, y_mean - slope * x_mean, r2))
 }
 
-/// (m, b).
 /// One X's least-squares line and the statistics Excel's LINEST lays out under it.
 struct Fit {
     m: f64,

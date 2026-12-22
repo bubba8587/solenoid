@@ -338,9 +338,9 @@ fn curved(
         }
         // A switch only at a kink (a setup fee, a price break): there piece k must be full before piece k+1 starts,
         // which the LP won't do by itself since k+1 pays better. Between kinks the slopes fall, so the LP fills those
-        // pieces in order unprompted. Switch k on: piece k full; off: every piece after k empty (any of them may pay
+        // pieces in order unprompted. Switch k on: pieces 0 to k all full (piece k alone would let the plan skip dearer ones before it); off: every piece after k empty (any of them may pay
         // better than k, so gating only k+1 would let the plan skip past the kink).
-        let mut switches: Vec<(usize, usize, f64, Vec<usize>, f64)> = Vec::new();
+        let mut switches: Vec<(usize, Vec<usize>, f64, Vec<usize>, f64)> = Vec::new();
         for (_, list, kinks) in &pieces {
             for &k in kinks {
                 let z = c.len();
@@ -350,8 +350,10 @@ fn curved(
                 whole.push(true);
                 let later: Vec<usize> = list[k + 1..].iter().map(|&(v, _)| v).collect();
                 let room: f64 = list[k + 1..].iter().map(|&(_, w)| w).sum();
-                vscale.push(list[k].1.max(room));
-                switches.push((z, list[k].0, list[k].1, later, room));
+                let filled: Vec<usize> = list[..=k].iter().map(|&(v, _)| v).collect();
+                let wide: f64 = list[..=k].iter().map(|&(_, w)| w).sum();
+                vscale.push(wide.max(room));
+                switches.push((z, filled, wide, later, room));
             }
         }
         let width = c.len();
@@ -371,9 +373,11 @@ fn curved(
             }
             rows.push((r, Sign::Eq, lo[*i]));
         }
-        for (z, this, w, later, room) in &switches {
+        for (z, filled, w, later, room) in &switches {
             let mut r = vec![0.0; width];
-            r[*this] = -1.0;
+            for &j in filled {
+                r[j] = -1.0;
+            }
             r[*z] = *w;
             rows.push((r, Sign::Le, 0.0));
             let mut r = vec![0.0; width];
@@ -1727,7 +1731,10 @@ fn shortest_path(c: &mut Call) -> Answer {
         }
         let w = match cc.map(|j| cell(&f, j, r)) {
             None => 1.0,
-            Some(v) if blank(v) => 1.0,
+            // A blank read as 1, or as free, would win the route: say so instead, as Transitions does.
+            Some(v) if blank(v) => {
+                return fail(c, err(ErrorCode::Value, format!("{cost_name} in link row {} is blank", r + 1)))
+            }
             Some(v) => match num(v) {
                 Some(x) if x >= 0.0 => x,
                 _ => {
@@ -1974,12 +1981,14 @@ fn staffing(c: &mut Call) -> Answer {
         let wait_chance = cf * b / (cf - load * (1.0 - b));
         let mean_wait = wait_chance * mins / (cf - load);
         let within = 1.0 - wait_chance * libm::exp(-(cf - load) * target / mins);
-        rows.push([cf, load / cf, wait_chance, mean_wait, within]);
+        if rows.len() < 200 {
+            rows.push([cf, load / cf, wait_chance, mean_wait, within]);
+        }
         if needed.is_none() && within >= share {
             needed = Some(cf);
         }
         // Three rows past the answer, so the table shows what one more server buys.
-        if needed.is_some_and(|n| cf >= n + 3.0) || rows.len() > 200 {
+        if needed.is_some_and(|n| cf >= n + 3.0) || k > first + 20_000 {
             break;
         }
         k += 1;

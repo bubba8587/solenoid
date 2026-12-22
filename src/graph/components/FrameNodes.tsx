@@ -1448,7 +1448,10 @@ const QUEUE_WHOLE = new Set(["items", "orderColumn", "order", "costColumn", "cos
 // LAMBDA cards on the canvas, as on Greedy Queue, so the plan it feeds in and the rule both stay in view.
 export function LocalSearchComponent({ data, emit }: NodeProps<LocalSearchNodeType>) {
   const history = previewed(() => data.cachedHistory);
-  const moves = history && isFrameValue(history) ? Math.max(0, frameRowCount(history) - 1) : null;
+  const steps = history && isFrameValue(history) ? history : null;
+  const moves = steps ? Math.max(0, frameRowCount(steps) - 1) : null;
+  const lastOf = (name: string) => steps?.columns.find((c) => c.name === name)?.values[frameRowCount(steps) - 1];
+  const refused = Number(lastOf("Not Allowed") ?? 0);
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={QUEUE_TABLES} fullWiredKeys={SEARCH_WHOLE} />
@@ -1461,9 +1464,15 @@ export function LocalSearchComponent({ data, emit }: NodeProps<LocalSearchNodeTy
         <span className="solenoid-node__io-label">Total</span>
         <ValueDisplay value={data.cachedTotal} />
       </MeasuredSocketRow>
+      {refused > 0 && (
+        <div className="solenoid-node__io-row" title="Items the plan leaves where Allowed if refuses them. No move found fits them all.">
+          <span className="solenoid-node__io-label">Not allowed</span>
+          <span className="solenoid-node__io-wired">{refused}</span>
+        </div>
+      )}
       <MeasuredSocketRow side="output" socketKey="history" nodeId={data.id} emit={emit} payload={data.outputs.history!.socket}>
         <span className="solenoid-node__io-label">Changes</span>
-        {moves !== null && <span className="solenoid-node__io-wired">{moves}</span>}
+        {moves !== null && <span className="solenoid-node__io-wired">{lastOf("Kind") === "time limit" ? `${moves - 1}, time limit` : moves}</span>}
       </MeasuredSocketRow>
     </NodeShell>
   );

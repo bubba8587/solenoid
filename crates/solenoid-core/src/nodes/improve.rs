@@ -90,6 +90,9 @@ struct Model<'a> {
     start: Option<&'a Frame>,
     start_cols: Vec<Option<usize>>,
     start_row: Vec<Option<usize>>,
+    /// Whether each group may be given an item: one named only among the items, with Groups wired, has no start row, so
+    /// its first trip would cost nothing and every item would go there.
+    takes: Vec<bool>,
     cost: Option<Body>,
     penalty: Option<Body>,
     allow: Option<Body>,
@@ -250,7 +253,7 @@ impl Model<'_> {
             );
             let without: Vec<usize> = s[..i].iter().chain(&s[i + len..]).copied().collect();
             for b in 0..seqs.len() {
-                if !across && b != a {
+                if b != a && !(across && self.takes[b]) {
                     continue;
                 }
                 let inner = if b == a {
@@ -279,7 +282,7 @@ impl Model<'_> {
         }
         // Trading places: the links on both sides of each item, the pair's own link once when they are neighbors.
         for b in 0..seqs.len() {
-            if !across && b != a {
+            if b != a && !(across && self.takes[a] && self.takes[b]) {
                 continue;
             }
             let q = &seqs[b];
@@ -343,7 +346,7 @@ impl Model<'_> {
         let n = seqs[a].len();
         let mut moves: Vec<Move> = Vec::new();
         for b in 0..seqs.len() {
-            if !across && b != a {
+            if b != a && !(across && self.takes[b]) {
                 continue;
             }
             if b == a {
@@ -356,7 +359,9 @@ impl Model<'_> {
                 for len in 1..=MAX_RUN.min(n - i) {
                     moves.extend((0..=seqs[b].len()).map(|j| Move::Relocate(b, j, len)));
                 }
-                moves.extend((0..seqs[b].len()).map(|j| Move::Swap(b, j)));
+                if self.takes[a] {
+                    moves.extend((0..seqs[b].len()).map(|j| Move::Swap(b, j)));
+                }
             }
         }
         let mut best: Option<(Delta, Move)> = None;
@@ -734,6 +739,7 @@ fn local_search(c: &mut Call) -> Answer {
         items: &f,
         start: start.as_deref(),
         start_cols: f.columns.iter().map(|col| start.as_deref().and_then(|s| position(s, &col.name))).collect(),
+        takes: start_row.iter().map(|r| start_group.is_none() || r.is_some()).collect(),
         start_row,
         moving: [moves(&cost), moves(&penalty), moves(&allow)],
         cost,

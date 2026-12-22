@@ -430,10 +430,15 @@ pub fn one_kind(name: &str, v: V) -> V {
     if kinds.len() < 2 {
         return v;
     }
+    let fix = if name == "IF" && c.logicals {
+        "An IF with no third argument answers FALSE where its test fails: give it one, or keep the passing values with FILTER"
+    } else {
+        "Give every part the same kind, or Cast one"
+    };
     V::err(sol_error(
         ErrorCode::Type,
         format!(
-            "{name} would answer {} beside {} together, and a list or table holds one kind. Give every part the same kind, or Cast one",
+            "{name} would answer {} beside {} together, and a list or table holds one kind. {fix}",
             kinds[0], kinds[1]
         ),
     ))

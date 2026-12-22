@@ -25,6 +25,17 @@ const DIST = "IF(ISBLANK(last_X), 0, ABS(X - last_X) + ABS(Y - last_Y))";
 const dist = lambda("X, Y, last_X, last_Y", DIST);
 
 describe("Local Search", () => {
+  it("moves nothing onto a group Groups doesn't list", () => {
+    // A mistyped truck has no depot, so its first trip would be free and every stop would go to it.
+    const items = frame([{ Truck: "T1", X: 5, Y: 0 }, { Truck: "T2", X: 10, Y: 0 }, { Truck: "T1", X: 20, Y: 0 }]);
+    const start = frame([{ Truck: "T1", X: 0, Y: 0 }]);
+    const at = (reach: "across" | "within", cost: unknown) => rows(run(new LocalSearchNode({ reach }), { items, start, group: "Truck", cost }).plan);
+    expect(at("across", dist).filter((r) => r.Truck === "T2").length).toBeLessThanOrEqual(1);
+    // The same where the rule reads the running cost, which scores moves by walking.
+    const walked = lambda("X, Y, last_X, last_Y, before", `${DIST} + 0*before`);
+    expect(at("across", walked).filter((r) => r.Truck === "T2").length).toBeLessThanOrEqual(1);
+  });
+
   it("orders jobs by one-way changeovers, matching a chosen column and reading a chosen number", () => {
     // A paint line from clean white: going darker takes 10 minutes a shade, lighter 45. Light to dark is best: 30.
     const shades = ["White", "Yellow", "Red", "Black"];

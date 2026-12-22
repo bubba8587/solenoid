@@ -200,7 +200,7 @@ fn tag_result(v: &V) -> V {
         V::Err(_) | V::Str(_) | V::Bool(_) | V::Cx(..) => v.clone(),
         V::Fx(m) => V::err(fx_error_to_sol(*m)),
         V::Num(n) if n.is_nan() => V::err(sol_error(ErrorCode::Domain, "The result is undefined: not a number")),
-        V::Num(_) => v.clone(),
+        V::Num(_) | V::Date(_) => v.clone(),
         _ => V::Null,
     }
 }

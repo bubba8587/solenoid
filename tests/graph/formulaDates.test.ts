@@ -119,3 +119,21 @@ describe("the Formula card on Auto takes the family its formula computed", () =>
     expect(await formula("MAX(x)", "number")).toBe("number");
   });
 });
+
+describe("a date answered beside inputs that carry units stays a date", () => {
+  const usd = (value: number) => ({ __unitCell: true, value, dim: { currency: 1 }, display: "usd" });
+  const answer = (expr: string, inputs: Record<string, unknown>) =>
+    new ExpressionNode({ expr }).data(Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, [v]]))).result;
+  it.each([
+    ["EDATE(DATE(2026,1,1), NPER(0.01, -pay, loan))", { pay: usd(100), loan: usd(1000) }],
+    ["IF(x > 5, DATE(2026,1,1), DATE(2026,2,1))", { x: usd(10) }],
+  ])("%s", (expr, inputs) => {
+    const plain = answer(expr, Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, (v as { value: number }).value])));
+    expect(plain).toBeTruthy();
+    expect(answer(expr, inputs)).toEqual(plain);
+  });
+  it("two currencies in QUOTIENT are refused, as in the division it is", () => {
+    const q = answer("QUOTIENT(a, b)", { a: usd(10), b: { ...usd(3), display: "eur" } });
+    expect(isSolError(q) && q.code).toBe("#UNIT!");
+  });
+});

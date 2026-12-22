@@ -153,9 +153,45 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
 }
 
 fn solve_scaled_uncached(p: &Program, scale: Option<&[f64]>) -> Outcome {
-    match presolved(p, scale) {
+    let out = match presolved(p, scale) {
         Some(out) => out,
         None => solve_whole(p, scale),
+    };
+    match &out {
+        // Rounding can only spoil a plan a little; one that misses a row is no answer, however it came about.
+        Outcome::Best { x, .. } if !fits(p, x, 1e-5) => Outcome::Unfinished,
+        _ => out,
+    }
+}
+
+/// Whether a plan meets every row, to `tol` of the row's own size (its largest term or its limit).
+fn fits(p: &Program, x: &[f64], tol: f64) -> bool {
+    p.rows.iter().all(|(a, s, b)| {
+        let (mut sum, mut size) = (0.0, b.abs());
+        for (&k, &v) in a.iter().zip(x) {
+            sum += k * v;
+            size = f64::max(size, (k * v).abs());
+        }
+        let over = sum - b;
+        match s {
+            Sign::Le => over <= tol * size,
+            Sign::Ge => over >= -tol * size,
+            Sign::Eq => over.abs() <= tol * size,
+        }
+    })
+}
+
+/// A relaxation's plan with its whole variables rounded onto their whole numbers. Where the rounding alone breaks a row
+/// (1e-6 of a whole number times a cost in the millions), the rest of the plan is solved again around them.
+fn rounded(p: &Program, x: &[f64]) -> Option<Vec<f64>> {
+    let near: Vec<f64> = x.iter().enumerate().map(|(j, &v)| if p.whole[j] { v.round() } else { v }).collect();
+    if fits(p, &near, 1e-9) {
+        return Some(near);
+    }
+    let bound = |side: &[f64]| (0..x.len()).map(|j| if p.whole[j] { near[j] } else { side[j] }).collect::<Vec<f64>>();
+    match simplex(p, &bound(&p.lo), &bound(&p.hi)) {
+        Outcome::Best { x, .. } => Some(x),
+        _ => None,
     }
 }
 
@@ -239,9 +275,12 @@ fn solve_whole(p: &Program, scale: Option<&[f64]>) -> Outcome {
             .max_by(|a, b| a.1.total_cmp(&b.1));
         match frac {
             None => {
-                let x: Vec<f64> = x.iter().enumerate().map(|(j, &v)| if p.whole[j] { v.round() } else { v }).collect();
-                let total = x.iter().zip(&p.c).map(|(a, b)| a * b).sum();
-                best = Some((x, total));
+                if let Some(x) = rounded(p, &x) {
+                    let total = x.iter().zip(&p.c).map(|(a, b)| a * b).sum();
+                    if best.as_ref().is_none_or(|b| total > b.1) {
+                        best = Some((x, total));
+                    }
+                }
             }
             Some((j, _)) => {
                 let (down, up) = (x[j].floor(), x[j].ceil());
@@ -295,7 +334,7 @@ fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>, started: u64) -> Optio
             .filter(|&j| p.whole[j] && fractional(&x, j))
             .max_by(|&a, &b| (x[a] - x[a].round()).abs().total_cmp(&(x[b] - x[b].round()).abs()));
         let Some(j) = pick else {
-            let x: Vec<f64> = x.iter().enumerate().map(|(j, &v)| if p.whole[j] { v.round() } else { v }).collect();
+            let x = rounded(p, &x)?;
             let total = x.iter().zip(&p.c).map(|(a, b)| a * b).sum();
             return Some((x, total));
         };
@@ -321,7 +360,8 @@ fn dive(p: &Program, root: &[f64], scale: Option<&[f64]>, started: u64) -> Optio
 
 /// The relaxation: variables shifted to start at their `lo`, each finite `hi` a row of its own, every row's limit made
 /// non-negative; slacks for ≤, surplus and artificials for ≥, artificials for =. Phase one drives the artificials out,
-/// phase two maximizes. Dantzig's rule, falling back to Bland's after a run of degenerate pivots so it can't cycle.
+/// phase two maximizes. Each row is divided by its largest coefficient (its dual scaled back), so a budget in the
+/// millions leaves the row beside it the same tolerance as ever. Dantzig's rule, falling back to Bland's after a run of degenerate pivots so it can't cycle.
 fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
     enum Row<'a> {
         Dense(&'a [f64]),
@@ -332,9 +372,13 @@ fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
         return Outcome::Infeasible;
     }
     let mut rows: Vec<(Row<'_>, Sign, f64, Option<usize>)> = Vec::with_capacity(p.rows.len() + n);
+    let mut size: Vec<f64> = Vec::with_capacity(p.rows.len());
     for (i, (a, s, b)) in p.rows.iter().enumerate() {
         let shift: f64 = a.iter().zip(lo).map(|(x, l)| x * l).sum();
-        rows.push((Row::Dense(a), *s, b - shift, Some(i)));
+        let big = a.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+        let k = if big > 0.0 { 1.0 / big } else { 1.0 };
+        size.push(k);
+        rows.push((Row::Dense(a), *s, (b - shift) * k, Some(i)));
     }
     for j in 0..n {
         if hi[j].is_finite() {
@@ -384,12 +428,9 @@ fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
     for (i, r) in rows.iter().enumerate() {
         match r.0 {
             Row::Dense(a) => {
-                if flipped[i] {
-                    for (dst, &v) in t[i][..n].iter_mut().zip(a) {
-                        *dst = -v;
-                    }
-                } else {
-                    t[i][..n].copy_from_slice(a);
+                let k = if flipped[i] { -size[i] } else { size[i] };
+                for (dst, &v) in t[i][..n].iter_mut().zip(a) {
+                    *dst = v * k;
                 }
             }
             Row::Upper(j) => {
@@ -426,7 +467,9 @@ fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
         if !run(&mut t, &mut basis, width, &|_| true, &mut nz) {
             return Outcome::Unbounded;
         }
-        if t[m][width] < -1e-7 * (1.0 + rows.iter().map(|r| r.2.abs()).fold(0.0, f64::max)) {
+        // An artificial left above zero is a row not met, judged by that row's own limit.
+        let row_of = |j: usize| art_of.iter().position(|a| *a == Some(j)).expect("an artificial's row");
+        if (0..m).any(|i| is_art(basis[i]) && t[i][width] > 1e-7 * (1.0 + rows[row_of(basis[i])].2)) {
             return Outcome::Infeasible;
         }
         // An artificial still basic at zero is pivoted out on any non-artificial column it touches.
@@ -479,8 +522,8 @@ fn simplex(p: &Program, lo: &[f64], hi: &[f64]) -> Outcome {
             (_, _, Some(a)) => t[m][a],
             _ => 0.0,
         };
-        let y = if flipped[i] { -y } else { y };
-        duals[orig] = if y.abs() < EPS { 0.0 } else { y };
+        let y = if flipped[i] { -y } else { y } * size[orig];
+        duals[orig] = if y.abs() < EPS * size[orig].min(1.0) { 0.0 } else { y };
     }
     Outcome::Best { x, total, duals: Some(duals), stopped: false }
 }
@@ -796,6 +839,48 @@ mod brute_force {
                     }
                 }
                 (a, b) => assert_eq!(a, b, "case {case}"),
+            }
+        }
+    }
+
+    /// A yes-or-no choice of projects under a budget, a headcount and a least number to pick, at every cost scale: a
+    /// budget in the millions must not loosen the rows beside it.
+    #[test]
+    fn a_budget_in_the_millions_leaves_the_other_rows_as_tight() {
+        for scale in [1.0, 1e3, 1e6, 1e7, 1e8, 1e9] {
+            let mut r = Lcg(5);
+            for case in 0..200 {
+                let n = 3 + (r.next() % 5) as usize;
+                let c: Vec<f64> = (0..n).map(|_| r.int(1, 40)).collect();
+                let cost: Vec<f64> = (0..n).map(|_| r.int(2, 60) * scale).collect();
+                let staff: Vec<f64> = (0..n).map(|_| r.int(1, 9)).collect();
+                let rows = vec![
+                    (cost, Sign::Le, r.int(20, 110) * scale),
+                    (staff, Sign::Le, r.int(5, 20)),
+                    (vec![1.0; n], Sign::Ge, r.int(1, 3)),
+                ];
+                let p = Program {
+                    c: c.clone(),
+                    rows: rows.clone(),
+                    lo: vec![0.0; n],
+                    hi: vec![1.0; n],
+                    whole: vec![true; n],
+                };
+                let mut best: Option<f64> = None;
+                for code in 0..1usize << n {
+                    let on = |j: usize| f64::from(u8::from(code >> j & 1 == 1));
+                    let of = |a: &[f64]| (0..n).map(|j| a[j] * on(j)).sum::<f64>();
+                    if of(&rows[0].0) <= rows[0].2 && of(&rows[1].0) <= rows[1].2 && of(&rows[2].0) >= rows[2].2 {
+                        best = Some(best.map_or(of(&c), |b: f64| b.max(of(&c))));
+                    }
+                }
+                match (solve(&p), best) {
+                    (Outcome::Best { total, stopped: false, .. }, Some(b)) => {
+                        assert!((total - b).abs() < 1e-6, "scale {scale} case {case}: {total} vs {b}")
+                    }
+                    (Outcome::Infeasible, None) => {}
+                    (o, b) => panic!("scale {scale} case {case}: {o:?} vs {b:?}"),
+                }
             }
         }
     }

@@ -716,8 +716,8 @@ fn greedy_queue(c: &mut Call) -> Answer {
                 let it = &open[q][j];
                 let args = |i| scope.var(i, it.row, &crew.last, home, step - it.opens, step, crew.used);
                 let spend = if by_cost { key[0] } else { spend_of(it.row, &crew.last, &args)? };
-                // A group's first pick of the step always fits, so an item costing more than a step can't wait forever.
-                if budget.is_none_or(|b| crew.picks == 0 || crew.used + spend <= b) {
+                // The slack is rounding's: 1.1 and 2.2 fit a budget of 3.3. A group's first pick of the step always fits, so an item costing more than a step can't wait forever.
+                if budget.is_none_or(|b| crew.picks == 0 || crew.used + spend <= b + 1e-9 * b.max(1.0)) {
                     return Ok(Some((key, q, j, spend)));
                 }
                 if !skip {

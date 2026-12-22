@@ -280,9 +280,6 @@ fn slicer_uniques(values: &[V]) -> Vec<V> {
     out
 }
 
-/// The picks that are one of the column's filled values, as the text the filter compares by the column's type: a
-/// pick matches a cell only when it is that very value, as the card's pressed buttons show, on a value and a ref
-/// alike.
 /// The picks the column still holds, as themselves: a date or number pick reaches the filter as its number, never as its
 /// text, which a Date column would read as typed date text.
 fn slicer_picks(picked: &[V], values: &[V]) -> Vec<V> {

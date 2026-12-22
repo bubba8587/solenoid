@@ -40,6 +40,35 @@ const atLeast = (column: string): SolverLimit => ({ measure: "each", of: "", sig
 const zeroOrAtLeast = (column: string): SolverLimit => ({ measure: "each", of: "", sign: "semi", limit: null, limitColumn: column });
 
 describe("Solver", () => {
+  it("a budget in the millions leaves the other constraints as strict", () => {
+    // Six yes-or-no projects: $1.86M, ten staff, at least two picked. Trying all 64 plans, the best is 19 (P1 is out on
+    // staff with any partner worth more), where one project at 32 or more would break "at least two".
+    const projects = [["P0", 38, 960000, 6], ["P1", 1, 1020000, 8], ["P2", 5, 480000, 9], ["P3", 10, 720000, 9], ["P4", 16, 780000, 5], ["P5", 14, 1200000, 1]] as const;
+    const options = frame(projects.map(([Project, Value, Cost, Staff]) => ({ Project, Value, Cost, Staff })));
+    const limits: SolverLimit[] = [
+      { of: "Cost", sign: "le", limit: 1860000 }, { of: "Staff", sign: "le", limit: 10 }, { of: "", sign: "ge", limit: 2 },
+    ];
+    let best: number | null = null;
+    for (let code = 0; code < 64; code++) {
+      const on = projects.filter((_, i) => code >> i & 1);
+      const sum = (k: 1 | 2 | 3) => on.reduce((a, p) => a + p[k], 0);
+      if (on.length >= 2 && sum(2) <= 1860000 && sum(3) <= 10) best = Math.max(best ?? -Infinity, sum(1));
+    }
+    const { out } = solve(options, limits, "Value", "max", undefined, "boolean");
+    expect(out.best).toBeCloseTo(best!, 6);
+    expect(rows(out.limits).every((r) => (r.Slack as number) >= 0)).toBe(true);
+  });
+
+  it("a price break counts the dear units before it", () => {
+    // Exactly 20 units: A costs 12 each, or 5 each from 20; B a $20 fee and 12 each, or 5 from 15. All from A is 100.
+    const options = frame([{ From: "A", Fee: 0, Break: 20 }, { From: "B", Fee: 20, Break: 15 }]);
+    const limits: SolverLimit[] = [
+      { of: "", sign: "eq", limit: 20 }, { measure: "each", of: "", sign: "le", limit: 30 },
+    ];
+    const cost = lambda("Amount, Fee, Break", "IF(Amount=0, 0, Fee + Amount*IF(Amount>=Break, 5, 12))");
+    expect(solve(options, limits, "Fee", "min", cost, "integer").out.best).toBeCloseTo(100, 6);
+  });
+
   it("finds a product mix and each constraint's slack and shadow price", () => {
     // Hillier & Lieberman's Wyndor: 3 doors, 5 windows a batch; plant hours 4, 12, 18.
     const options = frame([{ Product: "Doors", Profit: 3, P1: 1, P2: 0, P3: 3 }, { Product: "Windows", Profit: 5, P1: 0, P2: 2, P3: 2 }]);

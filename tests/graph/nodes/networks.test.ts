@@ -42,6 +42,12 @@ describe("Shortest Path", () => {
     n.stringLiterals = { cost, from, to };
     return call<{ path: unknown; total: unknown }>(n, { links });
   };
+  it("refuses a blank cost, which read as a number would win the route", () => {
+    const gap = frame([{ From: "A", To: "B", Km: 40 }, { From: "B", To: "C", Km: null }, { From: "A", To: "C", Km: 45 }]);
+    const n = new ShortestPathNode();
+    n.stringLiterals = { cost: "Km", from: "A", to: "C" };
+    expect(JSON.stringify(call<{ total: unknown }>(n, { links: gap }).total)).toMatch(/link row 2 is blank/);
+  });
   it("walks the cheapest way step by step, both ways or one way", () => {
     const out = path(new ShortestPathNode(), "depot", "C");
     expect(rows(out.path).map((r) => [r.Place, r.Leg, r["So Far"]])).toEqual([["Depot", 0, 0], ["A", 4, 4], ["B", 3, 7], ["C", 2, 9]]);
@@ -97,5 +103,13 @@ describe("Staffing (Erlang C)", () => {
   it("answers nothing until both rates are set, and refuses a share of 1 or more", () => {
     expect(call<{ needed: unknown }>(new StaffingNode(), { arrivals: 100 }).needed).toBe(null);
     expect(isSolError(call<{ needed: unknown }>(new StaffingNode(), { arrivals: 100, minutes: 3, share: 1 }).needed)).toBe(true);
+  });
+});
+
+describe("Staffing past the table's length", () => {
+  it("still answers Staff needed", () => {
+    const out = call<{ needed: unknown; options: unknown }>(new StaffingNode(), { arrivals: 60000, minutes: 10, target: 0, share: 0.9999 });
+    expect(out.needed).toBeGreaterThan(10200);
+    expect(rows(out.options)).toHaveLength(200);
   });
 });

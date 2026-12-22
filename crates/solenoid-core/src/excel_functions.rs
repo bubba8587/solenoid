@@ -953,7 +953,6 @@ fn flat_all(a: &[V]) -> Vec<V> {
     out
 }
 
-/// `CEILING.MATH` / `FLOOR.MATH` once their arguments are parsed.
 /// How many significances fit in `n`, read at Excel's 15 digits where the binary quotient lands a hair off a whole
 /// number: `7.1 / 0.1` is 70.99999999999999, which floors to 70 where Excel's FLOOR.MATH(7.1, 0.1) is 7.1.
 fn multiples(n: f64, sig: f64) -> f64 {
@@ -966,6 +965,7 @@ fn multiples(n: f64, sig: f64) -> f64 {
     }
 }
 
+/// `CEILING.MATH` / `FLOOR.MATH` once their arguments are parsed.
 fn ceiling_floor_math(ceiling: bool, n: V, sig: V, mode: V) -> V {
     let (n, sig, mode) = match (n, sig, mode) {
         (V::Num(n), V::Num(s), V::Num(m)) => (n, s, m),
@@ -5118,6 +5118,12 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             } else {
                 let num = pmt * (1.0 + rate * ty) - fv * rate;
                 let den = pv * rate + pmt * (1.0 + rate * ty);
+                if num / den <= 0.0 {
+                    return V::err(sol_error(
+                        ErrorCode::Domain,
+                        "No number of payments gets there: the payment doesn't cover the interest, or it has the same sign as the amount it pays off",
+                    ));
+                }
                 libm::log(num / den) / libm::log(1.0 + rate)
             })
         }
