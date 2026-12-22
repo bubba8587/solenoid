@@ -259,7 +259,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   };
   const [dLo, dHi] = [options.size_min ?? SIZE_D[0], options.size_max ?? Math.max(SIZE_D[1], options.size_min ?? 0)];
   const radius = (i: number): number => {
-    const base = (options.markersize ? Math.sqrt(options.markersize) : PIN_R);
+    const base = options.markersize ?? PIN_R;
     const s = payload.s?.[i];
     if (s == null || !payload.sRange) return base;
     const [lo, hi] = payload.sRange;
@@ -417,7 +417,8 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
             : shownPins.map(drawPin)}
         </g>
       </svg>
-      <div style={{ position: "absolute", right: 2, top: topH + 2, display: "flex", gap: 3, alignItems: "center" }}>
+      {/* Clear of the card's Expand button, which holds the corner. */}
+      <div style={{ position: "absolute", right: 26, top: topH + 2, display: "flex", gap: 3, alignItems: "center" }}>
         {filter && (
           <button type="button" className="nodrag" title="Show everything" style={chip}
             onClick={(e) => { e.stopPropagation(); setFilter(null); fitTo.current = true; }}>

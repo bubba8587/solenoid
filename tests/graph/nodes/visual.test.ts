@@ -102,6 +102,38 @@ describe("visual nodes", () => {
     expect(gone).toMatchObject({ __solError: true, code: "#REF!" });
   });
 
+  it("facet panels share a right axis too, for the series the option names in any case", () => {
+    const f: FrameValue = { __frame: true, columns: [
+      { name: "Region", type: "string", values: ["E", "E", "W", "W"] },
+      { name: "Month", type: "string", values: ["Jan", "Feb", "Jan", "Feb"] },
+      { name: "Revenue", type: "number", values: [120, -30, 200, null] },
+      { name: "Rate", type: "number", values: [0.1, 0.4, 0.2, 0.3] },
+    ] };
+    const out = draw(new ChartNode({ op: "line" }), { values: [f], options: ["facet=Region;secondary_y=rate"] }).chart;
+    expect(out.options.secondary_y).toEqual(["Rate"]);
+    expect(out.payload).toMatchObject({ range: [-30, 200], range2: [0, 0.4] });
+    // Every series on the right leaves one axis.
+    const all = draw(new ChartNode({ op: "line" }), { values: [f], options: ["facet=Region;secondary_y=Revenue,Rate"] }).chart;
+    expect(all.payload).toMatchObject({ range: [-30, 200] });
+    expect(all.payload).not.toHaveProperty("range2");
+  });
+
+  it("a facet column with more than 60 values is refused by name", () => {
+    const f = (n: number): FrameValue => ({ __frame: true, columns: [
+      { name: "ID", type: "string", values: Array.from({ length: n }, (_, i) => `id ${i}`) },
+      { name: "Cost", type: "number", values: Array.from({ length: n }, (_, i) => i) },
+    ] });
+    const at = (n: number) => draw(new ChartNode({ op: "column" }), { values: [f(n)], options: ["facet=ID"] }).chart as unknown;
+    expect(at(60)).toHaveProperty("payload.panels.length", 60);
+    expect(at(61)).toMatchObject({ __solError: true, code: "#VALUE!", message: expect.stringMatching(/"ID".*60/) });
+  });
+
+  it("a later secondary_y=False undoes an earlier True", () => {
+    const ch = new ChartNode();
+    draw(ch, { values: [[1, 2]], options: ["secondary_y=True;secondary_y=False"] });
+    expect(ch.chartOptions).toEqual({});
+  });
+
   it("a pie with more than one series is an error, and facet draws a pie for each", () => {
     const costs: FrameValue = { __frame: true, columns: [
       { name: "ID", type: "string", values: ["TB-1", "TB-2"] },
@@ -1003,5 +1035,9 @@ describe("a Waterfall in small multiples", () => {
     expect(p.panels.map((q) => q.title)).toEqual(["A", "B"]);
     expect(p.panels[1].payload).toMatchObject({ names: ["Build", "Credit"], values: [30, -1] });
     expect(p.range).toEqual([0, 30]);
+    // The card shows the error it sends on.
+    const bad = n.data({ frame: [frame], options: ["facet=Projects"] } as never).chart as unknown;
+    expect(bad).toMatchObject({ __solError: true, code: "#REF!" });
+    expect(n.cachedChart).toMatchObject({ code: "#REF!" });
   });
 });

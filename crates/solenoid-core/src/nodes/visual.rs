@@ -424,7 +424,9 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
                 "true" => {
                     o.insert(key, Json::Bool(true));
                 }
-                "false" => {}
+                "false" => {
+                    o.remove(&key);
+                }
                 _ => {
                     let names: Vec<Json> = val
                         .split(',')
@@ -1000,7 +1002,7 @@ fn right_axis_names(op: &str, opts: &mut Obj, series: &[&str]) -> Option<V> {
     None
 }
 
-/// The figures that split by a column into small multiples (`facet`); the XY plane and the payload figures don't yet.
+/// The series figures that split by a column into small multiples (`facet`); XY plots and Waterfall split on their own.
 const FACET_OPS: [&str; 8] = ["column", "bar", "line", "area", "pie", "radar", "radialbar", "funnel"];
 
 /// A series chart read from a Frame's columns: its labels, its named series (two or more), its first series' values,
@@ -1083,10 +1085,9 @@ fn frame_series(op: &str, cols: &[Column], opts: &mut Obj) -> (Option<Vec<V>>, O
     (labels, series, v, refused_names)
 }
 
-/// Small multiples: the Frame split by `by` in first-seen order, each group read as the whole chart reads a Frame,
-/// less the facet column, under one shared value range so the panels compare. The first panel's reading stands for
-/// the figure's own values.
-#[allow(clippy::type_complexity)]
+/// The most panels a chart draws.
+const FACET_CAP: usize = 60;
+
 /// The facet column's place and its groups: each shown value, in first-seen order, with the rows holding it.
 type FacetGroups = (usize, Vec<(String, Vec<usize>)>);
 fn facet_groups(cols: &[Column], by: &str) -> Result<FacetGroups, V> {
@@ -1099,8 +1100,16 @@ fn facet_groups(cols: &[Column], by: &str) -> Result<FacetGroups, V> {
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for r in 0..rows {
         let key = shown_text(key_col, r, key_col.format.as_ref()).unwrap_or_else(|| "—".to_string());
-        match groups.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, rs)) => rs.push(r),
+        match groups.iter().position(|(k, _)| *k == key) {
+            Some(g) => groups[g].1.push(r),
+            None if groups.len() == FACET_CAP => {
+                return Err(err(
+                    ErrorCode::Value,
+                    format!(
+                        "The facet column \"{by}\" has more than {FACET_CAP} different values, and a chart draws at most {FACET_CAP} panels. Pick a column with fewer, or filter the table first"
+                    ),
+                ));
+            }
             None => groups.push((key, vec![r])),
         }
     }
@@ -1184,12 +1193,51 @@ fn xy_facet(op: &str, f: &Frame, by: &str, opts: &Obj) -> Result<(Obj, Option<Ob
 /// A panel's labels, series and values, as `frame_series` reads them.
 type PanelRead = (Option<Vec<V>>, Option<Json>, V);
 
-fn facet_panels(op: &str, cols: &[Column], by: &str, opts: &Obj) -> Result<(Obj, PanelRead), V> {
+/// The value range panels share: each value, or with stacking each category's piled sums, and zero.
+#[derive(Default)]
+struct SharedRange {
+    lo: f64,
+    hi: f64,
+}
+
+impl SharedRange {
+    fn take(&mut self, lists: &[&Vec<Option<f64>>], stacked: bool) {
+        if !stacked {
+            for x in lists.iter().flat_map(|l| l.iter().flatten()) {
+                self.hi = self.hi.max(*x);
+                self.lo = self.lo.min(*x);
+            }
+            return;
+        }
+        for i in 0..lists.iter().map(|l| l.len()).max().unwrap_or(0) {
+            let (up, down) = lists.iter().filter_map(|l| *l.get(i)?).fold((0.0f64, 0.0f64), |(up, down), x| {
+                if x > 0.0 {
+                    (up + x, down)
+                } else {
+                    (up, down + x)
+                }
+            });
+            self.hi = self.hi.max(up);
+            self.lo = self.lo.min(down);
+        }
+    }
+
+    fn json(&self) -> Option<Json> {
+        (self.hi > self.lo).then(|| json!([jn(self.lo), jn(self.hi)]))
+    }
+}
+
+/// Small multiples: the Frame split by `by` in first-seen order, each group read as the whole chart reads a Frame,
+/// less the facet column, under one shared value range (`range`, and `range2` for the series on a right axis) so the
+/// panels compare. The first panel's reading stands for the figure's own values, and `opts` takes its spelling of the
+/// right axis's series.
+fn facet_panels(op: &str, cols: &[Column], by: &str, opts: &mut Obj) -> Result<(Obj, PanelRead), V> {
     let (fi, groups) = facet_groups(cols, by)?;
     // The facet column leaves the panels: within one it holds a single value, which the panel's title says.
     let rest: Vec<&Column> = cols.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, k)| k).collect();
     let stacked = opts.get("stacked").and_then(Json::as_str).is_some();
-    let (mut lo, mut hi) = (0.0f64, 0.0f64);
+    let (mut left, mut right) = (SharedRange::default(), SharedRange::default());
+    let mut axes = None;
     let mut panels = Vec::with_capacity(groups.len());
     let mut first = None;
     for (key, rs) in &groups {
@@ -1202,40 +1250,32 @@ fn facet_panels(op: &str, cols: &[Column], by: &str, opts: &Obj) -> Result<(Obj,
         if let Some(e) = refused {
             return Err(e);
         }
-        // The range every panel shares: each value, or with stacking each category's piled sums, and zero.
-        let lists: Vec<Vec<f64>> = match &s {
+        let lists: Vec<(Option<&str>, Vec<Option<f64>>)> = match &s {
             Some(Json::Array(ss)) => ss
                 .iter()
                 .map(|x| {
-                    x["values"].as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
+                    let vs = x["values"].as_array().map(|a| a.iter().map(Json::as_f64).collect()).unwrap_or_default();
+                    (x["name"].as_str(), vs)
                 })
                 .collect(),
             _ => match &val {
                 V::List(xs) => {
-                    vec![xs.iter().filter_map(|x| if let V::Num(n) = x { Some(*n) } else { None }).collect()]
+                    vec![(None, xs.iter().map(|x| if let V::Num(n) = x { Some(*n) } else { None }).collect())]
                 }
                 _ => Vec::new(),
             },
         };
-        if stacked {
-            let n = lists.iter().map(Vec::len).max().unwrap_or(0);
-            for i in 0..n {
-                let (p, q): (f64, f64) = lists.iter().filter_map(|l| l.get(i)).fold((0.0, 0.0), |(p, q), &x| {
-                    if x > 0.0 {
-                        (p + x, q)
-                    } else {
-                        (p, q + x)
-                    }
-                });
-                hi = hi.max(p);
-                lo = lo.min(q);
-            }
-        } else {
-            for x in lists.iter().flatten() {
-                hi = hi.max(*x);
-                lo = lo.min(*x);
-            }
-        }
+        // Every series on the right leaves one axis, which `range` covers.
+        let named: Vec<&str> =
+            o.get("secondary_y").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str).collect();
+        let on_right = |n: Option<&str>| n.is_some_and(|n| named.contains(&n));
+        let dual = !lists.iter().all(|(n, _)| on_right(*n));
+        let side = |r: bool| -> Vec<&Vec<Option<f64>>> {
+            lists.iter().filter(|(n, _)| (dual && on_right(*n)) == r).map(|(_, l)| l).collect()
+        };
+        left.take(&side(false), stacked);
+        right.take(&side(true), stacked);
+        axes.get_or_insert_with(|| o.get("secondary_y").cloned());
         let mut panel = Obj::new();
         panel.insert("title".into(), Json::String(key.clone()));
         panel.insert("values".into(), jv(&val));
@@ -1252,9 +1292,16 @@ fn facet_panels(op: &str, cols: &[Column], by: &str, opts: &Obj) -> Result<(Obj,
     facet.insert("kind".into(), Json::String("facet".into()));
     facet.insert("by".into(), Json::String(by.to_string()));
     facet.insert("panels".into(), Json::Array(panels));
-    if hi > lo {
-        facet.insert("range".into(), json!([jn(lo), jn(hi)]));
+    if let Some(r) = left.json() {
+        facet.insert("range".into(), r);
     }
+    if let Some(r) = right.json() {
+        facet.insert("range2".into(), r);
+    }
+    match axes.flatten() {
+        Some(a) => opts.insert("secondary_y".into(), a),
+        None => opts.remove("secondary_y"),
+    };
     Ok((facet, first.unwrap_or((None, None, V::Null))))
 }
 
@@ -1361,7 +1408,7 @@ fn chart(c: &mut Call) -> Answer {
         value_unit = shared_unit(&f.columns);
         value_axis_format = if value_unit.is_none() { shared_axis_format(&f.columns) } else { None };
         match opts.get("facet").and_then(Json::as_str).map(str::to_string) {
-            Some(by) if FACET_OPS.contains(&op.as_str()) => match facet_panels(&op, &f.columns, &by, &opts) {
+            Some(by) if FACET_OPS.contains(&op.as_str()) => match facet_panels(&op, &f.columns, &by, &mut opts) {
                 Ok((facet, first)) => {
                     (labels, series, v) = (first.0, first.1, first.2);
                     payload = Some(facet);
@@ -1625,6 +1672,15 @@ fn merge_plots(c: &mut Call) -> Answer {
                 err(
                     ErrorCode::Type,
                     format!("Plot {} is a {} chart, which has no x/y plane to overlay", i + 1, json_text(op)),
+                )
+            });
+            continue;
+        }
+        if field(&cv, "payload").and_then(|p| p.get("kind")) == Some(&json!("facet")) {
+            refusal.get_or_insert_with(|| {
+                err(
+                    ErrorCode::Type,
+                    format!("Plot {} is split into panels by facet, which has no one x/y plane to overlay", i + 1),
                 )
             });
             continue;
@@ -2476,6 +2532,7 @@ fn waterfall(c: &mut Call) -> Answer {
             Ok((facet, values)) => figure(c, "waterfall", values, Json::Object(facet), opts, "Waterfall"),
             Err(e) => {
                 c.show("chartOptions", whole(Json::Object(opts)));
+                c.show("cachedChart", e.clone());
                 Ok(vec![("chart".into(), Cv::from(e))])
             }
         };

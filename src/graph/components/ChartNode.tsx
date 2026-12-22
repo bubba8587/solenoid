@@ -6,6 +6,7 @@ import { NodeShell, OpSelect, ArgSelect, type NodeProps, type OpOption } from ".
 import { NodeSocket } from "./NodeSocket";
 import { InlineInputs } from "./inlineInput";
 import { ChartFigure, toSeries, type ChartShape } from "./chartView";
+import { facetCardHeight } from "./chartCore";
 import { ChartExpandButton } from "./ChartExpandButton";
 import { ChartChip } from "./ChartChip";
 import { ErrorChip } from "./ErrorChip";
@@ -58,6 +59,7 @@ export function ChartComponent({ data, emit }: NodeProps<ChartNodeType>) {
     ...(data.cachedAxisFormat === "percent" ? { axisFormat: "percent" as const } : {}),
   }), [op, data.cachedResult, data.cachedSeries, data.cachedLabels, data.cachedPayload, data.cachedRefs, data.cachedUnit, data.cachedAxisFormat, opts, title]);
 
+  const figH = facetCardHeight(cv, W, H);
   const chartRef = useRef<HTMLDivElement>(null);
   const [valuesTop, setValuesTop] = useState<number | undefined>(undefined);
   useLayoutEffect(() => {
@@ -81,14 +83,14 @@ export function ChartComponent({ data, emit }: NodeProps<ChartNodeType>) {
         <ArgSelect value={family} onChange={setFamily} options={FAMILY_OPTS} />
         <OpSelect value={op} onChange={setOp} options={typeOpts} />
       </div>
-      <div ref={chartRef} className="solenoid-node__figure" style={{ position: "relative", marginTop: 4, height: H }}>
+      <div ref={chartRef} className="solenoid-node__figure" style={{ position: "relative", marginTop: 4, height: figH }}>
         {err ? (
           <div className="solenoid-node__display-value solenoid-node__display-value--chip"><ErrorChip err={err} /></div>
         ) : !hasData ? (
           <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>
         ) : !collapsed && (
           <>
-            <ChartFigure value={cv} width={W} height={H} fontScale={fontScale} />
+            <ChartFigure value={cv} width={W} height={figH} fontScale={fontScale} />
             <ChartExpandButton title={opts.title || nodeDisplayName(data)} op={op as ChartShape} axes series={series} opts={opts} labels={data.cachedLabels ?? undefined} value={cv} />
           </>
         )}

@@ -48,6 +48,12 @@ describe("Merge Plots node", () => {
 
 
 
+  it("refuses a chart split into panels, saying which plot", () => {
+    const panels = { kind: "facet", by: "g", panels: [{ title: "u", values: [1, 2] }] } as unknown as ChartValue["payload"];
+    const out = new MergePlotsNode().data({ p0: [chart("line", [1, 2])], p1: [chart("line", [1, 2], { payload: panels })] }).chart;
+    expect(out).toMatchObject({ __solError: true, code: "#TYPE!", message: expect.stringMatching(/Plot 2.*facet/) });
+  });
+
   it("adds and removes plot rows, keeping keys unique across removals", () => {
     const n = new MergePlotsNode();
     const k = n.addValueInput();

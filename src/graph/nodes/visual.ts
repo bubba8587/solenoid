@@ -704,7 +704,7 @@ export class WaterfallNode extends GraphNode {
   label: string;
   stringLiterals: Record<string, string> = {};
   chartOptions: ChartOptions = {};
-  cachedChart: ChartValue | null = null;
+  cachedChart: ChartValue | SolError | null = null;
   width = 300;
   height = 220;
 

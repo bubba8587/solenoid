@@ -5,6 +5,7 @@ import { chartPopup } from "../chartPopupStore";
 import { appThemeStore } from "../appTheme";
 import { formatAnnotationStore } from "../formatAnnotationStore";
 import { ChartView, ChartFigure } from "./chartView";
+import { facetHeight } from "./chartCore";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { clamp } from "../nodes/mathUtils";
@@ -28,6 +29,8 @@ function chartSize(maxH = MAX_H) {
   const h = clamp(window.innerHeight - CHROME_Y, 140, maxH);
   return { w, h };
 }
+/** A facet panel's height in the popup, which scrolls through more rows than it holds. */
+const FACET_PANEL_H = 130;
 const FIG_PAD = 16;    // the figure region's inline padding, each side
 const CARD_CHROME = 40; // header height + the card's own top/bottom border
 
@@ -161,7 +164,8 @@ export function ChartPopup() {
     : undefined;
 
   // A stack scrolls from its top, where centering would push its first rows out of reach.
-  const stacked = stacksRecords(figValue);
+  const facetH = facetHeight(figValue, w, FACET_PANEL_H);
+  const stacked = stacksRecords(figValue) || (facetH !== null && facetH > h);
   return (
     <PopupShell
       title={state.title}
@@ -185,7 +189,7 @@ export function ChartPopup() {
           <ChartFigure
             value={drawn}
             width={w}
-            height={h}
+            height={Math.max(h, facetH ?? 0)}
             fontScale={fontScale}
             recordNav={recordStep}
             ladderAction={ladderAct}

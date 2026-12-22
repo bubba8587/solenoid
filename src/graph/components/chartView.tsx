@@ -1,7 +1,7 @@
 // [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChartShape } from "./chartCore";
-import { tickUnit, niceBounds, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
+import { tickUnit, niceBounds, facetGrid, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { TornadoBar } from "./chartRender";
 import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, FacetPayload } from "../chartValue";
@@ -96,7 +96,7 @@ function XYView(props: { payload: XYPayload; width: number; height: number; opts
 function MultiSeriesView(props: {
   op: ChartShape; series: { name: string; values: (number | null)[] }[];
   labels?: (string | number)[]; width: number; height: number; axes: boolean;
-  opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[]; unit?: string; axisFormat?: "percent";
+  opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[]; unit?: string; axisFormat?: "percent"; range2?: [number, number];
 }) {
   return (
     <Suspense fallback={box(props.width, props.height)}>
@@ -266,7 +266,7 @@ const EMPTY_FIGURE = <div className="solenoid-node__display-value solenoid-node_
 function renderSeries(value: ChartValue, op: ChartShape, width: number, height: number, axes: boolean, fontScale?: number) {
   if (value.series && value.series.length >= 2 && MULTI_SERIES_OPS.has(op)) {
     if (!value.series.some((s) => toSeries(s.values).length > 0)) return EMPTY_FIGURE;
-    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} unit={tickUnit(value.unit)} axisFormat={value.axisFormat} />;
+    return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} unit={tickUnit(value.unit)} axisFormat={value.axisFormat} range2={value.range2} />;
   }
   const series = partSlices(op, toSeries(value.values));
   if (series.length === 0) return EMPTY_FIGURE;
@@ -312,17 +312,18 @@ export function TornadoBars(props: { data: TornadoBar[]; grid: string; axis: str
 
 /** Value-axis figures pin every panel to the shared range; the others (a pie, a funnel) have no axis to pin. */
 const FACET_AXED = new Set<string>(["column", "bar", "line", "area", "scatter", "xyline", "bubble"]);
-const FACET_GAP = 10;
 
 /** Small multiples: a grid of panels, `wrap` to a row or as near square as fits, each the same figure on its group's
- *  data, titled by the group and on one value range unless the options set the axis. */
-function FacetView({ value, payload, width, height, axes, fontScale }: { value: ChartValue; payload: FacetPayload; width: number; height: number; axes: boolean; fontScale?: number }) {
+ *  data, titled by the group and on one value range unless the options set the axis. Panels past the ones that fit are
+ *  counted, and the popup shows them all. */
+function FacetView({ value, payload, width, height: figH, axes, fontScale }: { value: ChartValue; payload: FacetPayload; width: number; height: number; axes: boolean; fontScale?: number }) {
   const n = payload.panels.length;
   if (n === 0) return EMPTY_FIGURE;
-  const cols = Math.max(1, Math.min(n, value.options?.wrap ?? Math.ceil(Math.sqrt(n))));
-  const rows = Math.ceil(n / cols);
-  const pw = Math.max(60, (width - FACET_GAP * (cols - 1)) / cols);
-  const ph = Math.max(60, (height - FACET_GAP * (rows - 1)) / rows);
+  // A Waterfall's title strip is already drawn over the figure.
+  const title = UNTITLED_FIGURES.has(value.op) ? undefined : value.options?.title?.trim();
+  const fs = (fontScale ?? 1) * ((value.options?.fontsize ?? 10) / 10);
+  const height = figH - (title ? titleHeight(fs) : 0);
+  const { cols, shown, panelW: pw, panelH: ph } = facetGrid(n, width, height, value.options?.wrap);
   const pin = FACET_AXED.has(value.op) && payload.range;
   // An XY plot's shared ranges are its points' own, so a twentieth of the span each side keeps an edge marker whole.
   const xyPad = (r: [number, number]): [number, number] => { const d = (r[1] - r[0]) / 20; return [r[0] - d, r[1] + d]; };
@@ -331,9 +332,9 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
   const xy = payload.panels.some((p) => p.payload?.kind === "xy");
   const yr = payload.range && nice(xy ? xyPad(payload.range) : payload.range);
   const xr = payload.xrange ? nice(xyPad(payload.xrange)) : undefined;
-  return (
-    <div className="sol-facet" style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${pw}px)`, gap: FACET_GAP, width }}>
-      {payload.panels.map((p, i) => (
+  const grid = (
+    <div className="sol-facet" style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${pw}px)`, gap: 10, width }}>
+      {payload.panels.slice(0, shown).map((p, i) => (
         <ChartFigure
           key={i}
           width={pw}
@@ -347,6 +348,7 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
             values: p.values ?? null,
             labels: p.labels,
             series: p.series,
+            range2: payload.range2 && nice(payload.range2),
             options: {
               ...value.options,
               facet: undefined,
@@ -359,6 +361,14 @@ function FacetView({ value, payload, width, height, axes, fontScale }: { value: 
           }}
         />
       ))}
+    </div>
+  );
+  if (!title && shown === n) return grid;
+  return (
+    <div style={{ width }}>
+      {title && <ChartTitle text={title} fs={fs} />}
+      {grid}
+      {shown < n && <div className="sol-record__more" style={{ marginTop: 0, lineHeight: "14px" }}>+{n - shown} more</div>}
     </div>
   );
 }

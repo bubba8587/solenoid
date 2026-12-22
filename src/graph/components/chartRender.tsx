@@ -1,10 +1,10 @@
 // [[C100]] chartIsAValue
 import { formatNumberSpec } from "../numberSpec";
-import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
+import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, getNiceTickValues, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
 import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -88,9 +88,34 @@ export function sanitizeChartLabel(raw: string, cap = 16): string {
   return cps.length > cap ? `${cps.slice(0, cap - 1).join("").trimEnd()}…` : clean;
 }
 
+type AxisDomain = [number | string, number | string];
+
 /** The value axis' bounds: a bound left unset stays where the axis puts it with neither set, the floor at 0. */
-function yDomainOf(opts: ChartOptions | undefined): [number | string, number | string] | undefined {
+function yDomainOf(opts: ChartOptions | undefined): AxisDomain | undefined {
   return opts?.ymin !== undefined || opts?.ymax !== undefined ? [opts?.ymin ?? 0, opts?.ymax ?? "auto"] : undefined;
+}
+
+/** Where a value axis over `values` ticks, so its gutter is measured on the labels it draws: Recharts' own round ticks
+ *  while an end is open, and `endTicks`, which the axis takes as `given`, once both are set. */
+function valueTicks(values: Iterable<unknown>, domain: AxisDomain | undefined): { ticks: number[]; given?: number[] } {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (hi < lo) return { ticks: [] };
+  const [from, to] = domain ?? [0, "auto"];
+  if (typeof from === "number") lo = Math.min(lo, from);
+  if (typeof to === "number") hi = Math.max(hi, to);
+  if (typeof from === "number" && typeof to === "number") {
+    const given = endTicks(lo, hi);
+    return { ticks: given, given };
+  }
+  return { ticks: getNiceTickValues([lo, hi], 5) };
+}
+
+/** `tick_angle` on a category axis: what the axis takes, and the plot margins the slanted labels need at its two ends. */
+function slantAxis(angle: number, labels: readonly string[], plotW: number, fs: number, maxH: number, band: number) {
+  const s = slantedLabels(labels, angle, plotW, fs, maxH);
+  const over = Math.max(0, s.reach - band / 2);
+  return { height: s.height, interval: s.interval, chars: s.chars, left: angle < 0 ? over : 0, right: angle > 0 ? over : 0, tick: { angle, textAnchor: angle < 0 ? "end" as const : "start" as const } };
 }
 
 /** `annot` on a Column or Bar chart: each bar's value past its end (before a negative one), in `fmt` when set, else
@@ -176,7 +201,7 @@ export function ChartView({
     return idx >= 0 ? String(idx + 1) : "";
   };
 
-  const color = opts?.color || viz;
+  const color = markColor(opts?.color, viz);
   const lw = opts?.linewidth ?? 1.5;
   const showGrid = axes && (opts?.grid ?? true);
   const showMarkers = opts?.marker ?? axes;
@@ -194,36 +219,45 @@ export function ChartView({
   const title = opts?.title;
   const titleH = title ? titleHeight(fs) : 0;
   const chartH = height - titleH - (brushOn ? BRUSH_H : 0);
-  const yFmt = valueTickFormat([...series.map((d) => d.v), opts?.ymin, opts?.ymax], undefined, unit, axisFormat);
+  const yAxis = valueTicks(series.map((d) => d.v), yDomain);
+  const yFmt = valueTickFormat([], yAxis.ticks, unit, axisFormat);
   const annot = opts?.annot === true;
   const annotText = (v: number) =>
     (opts?.fmt ? formatNumberSpec(v, opts.fmt) : null)
     ?? (!unit && axisFormat === "percent" ? `${compactTick(v * 100)}%` : tickWithUnit(compactTick(v), unit));
-  const yAxisW = axes ? valueAxisWidth([...series.map((d) => d.v), opts?.ymin, opts?.ymax], fs, !!yLabel, yFmt) : 0;
+  const yAxisW = axes ? valueAxisWidth(yAxis.ticks, fs, !!yLabel, yFmt) : 0;
   const bottomM = axes ? (xLabel ? 18 : 4) : 2;
-  // A line or area puts its last point on the plot's right edge, its label centered there.
-  const lineEdge = op === "line" || op === "area" ? edgeRoom(tickFmt(series[series.length - 1]?.i ?? 0), fs) : 8;
+  // `reversed` runs the categories from the far end: the first label on the right.
+  const reversed = opts?.reversed === true;
+  const edgeLabel = (end: "left" | "right") => tickFmt(series[(end === "left") !== reversed ? 0 : series.length - 1]?.i ?? 0);
+  const curved = op === "line" || op === "area";
+  const slant = axes && opts?.tick_angle && op !== "bar"
+    ? slantAxis(opts.tick_angle, series.map((d) => tickFmt(d.i)), width - yAxisW, fs, chartH * 0.45, curved ? 0 : (width - yAxisW) / Math.max(1, series.length))
+    : null;
+  // A line or area puts its last point on the plot's right edge, its label centered there; a Bar its last value tick.
+  const lineEdge = slant ? Math.max(8, slant.right) : curved ? edgeRoom(edgeLabel("right"), fs)
+    : op === "bar" && yAxis.ticks.length ? edgeRoom(yFmt(yAxis.ticks[yAxis.ticks.length - 1]), fs) : 8;
   const rightM = flip ? Math.max(4, lineEdge - yAxisW) : lineEdge;
-  // With its axis moved right, a line's first label sits on the plot's open left edge.
-  const leftM = flip && (op === "line" || op === "area") ? edgeRoom(tickFmt(series[0]?.i ?? 0), fs) : 0;
+  // A line's first label sits on the plot's left edge, over the axis there, or the open edge once its axis moved right.
+  const leftM = slant ? Math.max(0, slant.left - (flip ? 0 : yAxisW)) : curved ? Math.max(0, edgeRoom(edgeLabel("left"), fs) - (flip ? 0 : yAxisW)) : 0;
   const margin = axes ? { top: PLOT_TOP, right: rightM, bottom: bottomM, left: leftM } : { top: 2, right: 2, bottom: 2, left: 2 };
   const catInterval = series.length <= ALL_TICKS_UPTO ? 0 : undefined;
-  const xInterval = series.length <= ALL_TICKS_UPTO
+  const xInterval = slant ? slant.interval : series.length <= ALL_TICKS_UPTO
     ? categoryInterval(series.map((d) => tickFmt(d.i)), width - yAxisW - margin.right - margin.left, fs)
     : undefined;
   const refCtx = brushOn
-    ? { axis, fs, xLo: rangeLo, xHi: Math.max(rangeLo + 1, rangeHi), pw: width - yAxisW - margin.right - leftM }
-    : { axis, fs, xLo: 0, xHi: Math.max(1, (labels?.length ?? series.length) - 1), pw: width - yAxisW - margin.right - leftM };
+    ? { axis, fs, reversed, xLo: rangeLo, xHi: Math.max(rangeLo + 1, rangeHi), pw: width - yAxisW - margin.right - leftM }
+    : { axis, fs, reversed, xLo: 0, xHi: Math.max(1, (labels?.length ?? series.length) - 1), pw: width - yAxisW - margin.right - leftM };
   const refAt = snapAt(categoryAt(labels), series === given ? null : series.map((d) => d.i));
   const refEls = refMarks(refs, refAt, refCtx);
   const refElsSwap = refMarks(refs, refAt, { ...refCtx, swap: true });
 
   const curve = opts?.curve ?? "linear";
   const connectNulls = opts?.connect_nulls === true;
-  const reversed = opts?.reversed === true;
-  const tickAngle = opts?.tick_angle;
-  const xTickProps = tickAngle ? { ...AXIS, angle: tickAngle, textAnchor: (tickAngle < 0 ? "end" : "start") as "end" | "start" } : AXIS;
-  const xAxisH = xLabel ? 28 : tickAngle ? 36 : undefined;
+  const xTickProps = slant ? { ...AXIS, ...slant.tick } : AXIS;
+  const xTickFmt = slant ? (i: number | string) => clipText(tickFmt(i), slant.chars) : tickFmt;
+  const xAxisH = slant ? slant.height : xLabel ? 28 : undefined;
+  const yShown = fitTicks(yAxis.given, chartH - margin.top - margin.bottom - (xAxisH ?? 30), fs);
   const syncId = opts?.sync_id || undefined;
   const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
   const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
@@ -233,8 +267,8 @@ export function ChartView({
     chart = (
       <LineChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={xTickFmt} interval={xInterval} label={xLabel} height={xAxisH} reversed={reversed} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={yShown} label={yLabel} />}
         {axes && refEls}
         {TIP}
         <Line type={curve} connectNulls={connectNulls} dataKey="v" stroke={color} strokeOpacity={opts?.alpha ?? 1} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, opts?.alpha ?? 1, opts?.marker) : false} />
@@ -244,8 +278,8 @@ export function ChartView({
     chart = (
       <AreaChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={xTickFmt} interval={xInterval} label={xLabel} height={xAxisH} reversed={reversed} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={yShown} label={yLabel} />}
         {axes && refEls}
         {TIP}
         <Area type={curve} connectNulls={connectNulls} dataKey="v" stroke={color} fill={color} fillOpacity={fillAlpha} strokeWidth={lw} isAnimationActive={false} dot={showMarkers ? lineDot(color, dotR, 1, opts?.marker) : false} />
@@ -256,8 +290,8 @@ export function ChartView({
     chart = (
       <BarChart width={width} height={chartH} data={series} layout="vertical" margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} reversed={reversed} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, true) : undefined} />}
-        {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} ticks={yAxis.given} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, true) : undefined} />}
+        {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} reversed={reversed} label={yLabel} />}
         {axes && refElsSwap}
         {TIP}
         <Bar dataKey="v" fill={color} fillOpacity={fillAlpha < 1 && opts?.alpha !== undefined ? fillAlpha : 1} radius={barRadius} isAnimationActive={false}>
@@ -273,7 +307,7 @@ export function ChartView({
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
-    const endAngle = opts?.end_angle ?? 360;
+    const endAngle = opts?.end_angle ?? startAngle + 360;
     const padAngle = opts?.pad_angle ?? 0;
     const cap = width < 260 ? 10 : 16;
     const stub = 7;
@@ -377,8 +411,8 @@ export function ChartView({
     chart = (
       <BarChart width={width} height={chartH} data={series} margin={margin} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
-        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} label={xLabel} height={xAxisH} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, false) : undefined} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={xTickFmt} interval={slant?.interval} label={xLabel} height={xAxisH} reversed={reversed} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={yShown} label={yLabel} padding={annot ? barLabelPad(series.map((d) => d.v), annotText, fs, false) : undefined} />}
         {axes && refEls}
         {TIP}
         <Bar dataKey="v" fill={color} fillOpacity={opts?.alpha !== undefined ? fillAlpha : 1} radius={colRadius} isAnimationActive={false}>
@@ -445,23 +479,28 @@ const MULTI_LEGEND_H = 18;
 // A legend takes at most a quarter of its figure's height, so a card-sized chart keeps its plot.
 const legendCap = (height: number) => Math.max(1, Math.floor(height / 4 / MULTI_LEGEND_H));
 
-function SeriesLegend({ series, paint, dim, onPick, fs, color, insetLeft, insetRight, isLine, rows = 1 }: {
+function SeriesLegend({ series, paint, dim, onPick, fs, color, insetLeft, insetRight, isLine, rows = 1, aside }: {
   series: { name: string }[];
   paint: (j: number) => string;
   dim: (j: number) => number;
   onPick: (j: number) => void;
   fs: number; color: string; insetLeft: number; insetRight: number; isLine: (j: number) => boolean;
   rows?: number;
+  /** A legend beside the plot: one name to a line in this box. */
+  aside?: { width: number; height: number };
 }) {
+  const text = { fontSize: 9 * fs, color, lineHeight: 1, overflow: "hidden", cursor: "pointer", userSelect: "none" } as const;
   return (
     <div
       className="sol-chart-legend nodrag"
-      style={{ height: rows * MULTI_LEGEND_H, paddingLeft: insetLeft, paddingRight: insetRight, display: "flex", flexWrap: "wrap", alignItems: "center", alignContent: "flex-start", justifyContent: "center", columnGap: 10, rowGap: 0, fontSize: 9 * fs, color, lineHeight: 1, overflow: "hidden", cursor: "pointer", userSelect: "none" }}
+      style={aside
+        ? { ...text, ...aside, boxSizing: "border-box", padding: "0 4px", display: "flex", flexDirection: "column", justifyContent: series.length * MULTI_LEGEND_H > aside.height ? "flex-start" : "center" }
+        : { ...text, height: rows * MULTI_LEGEND_H, paddingLeft: insetLeft, paddingRight: insetRight, display: "flex", flexWrap: "wrap", alignItems: "center", alignContent: "flex-start", justifyContent: "center", columnGap: 10, rowGap: 0 }}
     >
       {series.map((s, j) => (
-        <span key={j} onClick={() => onPick(j)} style={{ display: "inline-flex", alignItems: "center", gap: 4, height: MULTI_LEGEND_H, whiteSpace: "nowrap", opacity: dim(j) }}>
+        <span key={j} onClick={() => onPick(j)} style={{ display: "inline-flex", alignItems: "center", gap: 4, height: MULTI_LEGEND_H, whiteSpace: "nowrap", opacity: dim(j), ...(aside ? { flex: "none", maxWidth: "100%" } : null) }}>
           <span aria-hidden="true" style={{ width: 8, height: isLine(j) ? 2 : 8, borderRadius: isLine(j) ? 1 : 2, background: paint(j), flex: "none" }} />
-          {s.name}
+          {aside ? <span style={{ overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.4 }}>{s.name}</span> : s.name}
         </span>
       ))}
     </div>
@@ -534,7 +573,7 @@ function axisSides(right: readonly boolean[]): { dual: boolean; flip: boolean } 
 }
 
 export function MultiSeriesView({
-  op, series, labels, width, height, axes, opts, fontScale, refs, unit, axisFormat,
+  op, series, labels, width: figW, height, axes, opts, fontScale, refs, unit, axisFormat, range2,
 }: {
   op: ChartShape;
   series: { name: string; values: (number | null)[] }[];
@@ -544,6 +583,8 @@ export function MultiSeriesView({
   /** The unit every series shares (`ChartValue.unit`): both value axes wear it. */
   unit?: string;
   axisFormat?: "percent";
+  /** The span the right axis takes instead of its own series', so a facet's panels share it. */
+  range2?: [number, number];
 }) {
   const { grid, axis } = useChartColors();
   const colors = useSeriesColors();
@@ -556,6 +597,14 @@ export function MultiSeriesView({
     : undefined;
   const right = op === "column" || op === "line" || op === "area" ? rightSeries(opts, series) : series.map(() => false);
   const { dual, flip } = axisSides(right);
+  const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
+  // A legend at the side is a column of names beside the plot, a third of the figure at most.
+  const legendPos = opts?.legend_pos ?? "bottom";
+  const legendAside = legendPos === "left" || legendPos === "right";
+  const legendW = legendAside
+    ? Math.min(Math.round(figW / 3), series.reduce((m, _, j) => Math.max(m, 20 + Math.ceil(legendName(j).length * 5.4 * fs)), 0))
+    : 0;
+  const width = figW - legendW;
   // The primary axis (`ymin`, `ymax`, `ylabel`) holds every series not moved to a second one; all moved, it moves right.
   const onPrimary = (j: number) => !dual || !right[j];
   const yLabel = axes && opts?.ylabel
@@ -570,33 +619,39 @@ export function MultiSeriesView({
   const [rangeLo, rangeHi, setRange] = useRowRange(n);
   const vLo = brushOn ? rangeLo : 0;
   const vHi = brushOn ? rangeHi : n - 1;
-  // Stacked, the value axis spans each category's piles (positives up, negatives down); 100% stacked spans 0 to 1.
+  // Stacked, the value axis spans each category's piles: bars pile positives up and negatives down, areas add up in
+  // series order. 100% stacked spans 0 to 1.
   const stack = op === "column" || op === "bar" || op === "area" ? opts?.stacked : undefined;
   const pilesOf = (primary: boolean) => stack === "stacked"
-    ? Array.from({ length: vHi - vLo + 1 }, (_, k) => vLo + k).map((i) => cols.reduce<[number, number]>(([up, down], c, j) => {
-      const v = onPrimary(j) === primary ? c[i] ?? 0 : 0;
-      return v > 0 ? [up + v, down] : [up, down + v];
-    }, [0, 0])).flat()
+    ? Array.from({ length: vHi - vLo + 1 }, (_, k) => vLo + k).flatMap((i) => {
+      const own = cols.flatMap((c, j) => (onPrimary(j) === primary ? [c[i] ?? 0] : []));
+      let up = 0, down = 0, sum = 0;
+      return op === "area" ? own.map((v) => (sum += v)) : own.flatMap((v) => (v > 0 ? [up += v] : [down += v]));
+    })
     : [];
   const share = (v: number) => `${Math.round(v * 100)}%`;
   const sideValues = (primary: boolean) => cols.filter((_, j) => onPrimary(j) === primary).flatMap((c) => c.slice(vLo, vHi + 1));
-  const axisValues = stack === "percent" ? [0, 1] : [...sideValues(true), ...pilesOf(true), opts?.ymin, opts?.ymax];
-  const yFmt = stack === "percent" ? share : valueTickFormat(axisValues, undefined, unit, axisFormat);
+  const axisValues = (primary: boolean) => stack === "percent" ? [0, 1] : stack ? pilesOf(primary) : sideValues(primary);
+  const yDomain: AxisDomain | undefined = stack === "percent" ? [0, 1] : yDomainOf(opts);
+  const y2Domain: AxisDomain | undefined = stack === "percent" ? [0, 1] : range2;
+  const yAxis = valueTicks(axisValues(true), yDomain);
+  const yFmt = stack === "percent" ? share : valueTickFormat([], yAxis.ticks, unit, axisFormat);
   // `annot` labels each bar's end; a stacked bar's slices are left unlabeled, a value per slice being clutter.
   const annot = opts?.annot === true && !stack;
   const annotText = (v: number) =>
     (opts?.fmt ? formatNumberSpec(v, opts.fmt) : null)
     ?? (!unit && axisFormat === "percent" ? `${compactTick(v * 100)}%` : tickWithUnit(compactTick(v), unit));
-  const yAxisW = valueAxisWidth(axisValues, fs, !!yLabel, yFmt);
-  const axis2Values = !dual ? [] : stack === "percent" ? [0, 1] : [...sideValues(false), ...pilesOf(false)];
-  const y2Fmt = stack === "percent" ? share : valueTickFormat(axis2Values, undefined, unit, axisFormat);
-  const y2AxisW = dual && axes ? valueAxisWidth(axis2Values, fs, false, y2Fmt) : 0;
+  // One padding on both axes, so their zero lines stay level.
+  const labelPad = annot ? barLabelPad(cols.flat(), annotText, fs, false) : undefined;
+  const yAxisW = valueAxisWidth(yAxis.ticks, fs, !!yLabel, yFmt);
+  const y2Axis = dual ? valueTicks(axisValues(false), y2Domain) : { ticks: [] };
+  const y2Fmt = stack === "percent" ? share : valueTickFormat([], y2Axis.ticks, unit, axisFormat);
+  const y2AxisW = dual && axes ? valueAxisWidth(y2Axis.ticks, fs, false, y2Fmt) : 0;
   // The width the value axes take on each side of the plot.
   const leftW = flip ? 0 : yAxisW;
   const rightW = flip ? (axes ? yAxisW : 0) : y2AxisW;
   const stackId = (j: number) => (!stack ? undefined : onPrimary(j) ? "stack" : "stack-right");
   const yAxisId = (j: number) => (onPrimary(j) ? 0 : "right");
-  const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
   const stackOffset = stack === "percent" ? "expand" as const : stack && op !== "area" ? "sign" as const : undefined;
   const shown = Array.from({ length: vHi - vLo + 1 }, (_, k) => vLo + k);
   const thin = op === "line" || op === "area"
@@ -621,23 +676,29 @@ export function MultiSeriesView({
   // Stacked areas never cover one another, so they fill nearly solid.
   const fillAlpha = opts?.alpha ?? (stack && op === "area" ? 0.6 : op === "area" && series.length >= 2 ? 0.18 : 0.25);
   const markAlpha = opts?.alpha ?? 1;
-  const yDomain: ReturnType<typeof yDomainOf> = stack === "percent" ? [0, 1] : yDomainOf(opts);
-  const y2Domain: ReturnType<typeof yDomainOf> = stack === "percent" ? [0, 1] : undefined;
   const title = opts?.title;
   const titleH = title ? titleHeight(fs) : 0;
+  // `reversed` runs the categories from the far end: the first label on the right.
+  const reversed = opts?.reversed === true;
+  const curved = op === "line" || op === "area";
+  const plotW = width - leftW - rightW;
+  const slant = axes && opts?.tick_angle && (curved || op === "column")
+    ? slantAxis(opts.tick_angle, data.map((d) => tickFmt(d.i as number)), plotW, fs, height * 0.35, curved ? 0 : plotW / Math.max(1, data.length))
+    : null;
   // A right axis has room under it for the last category's label to run into.
-  const lineEdge = axes && (op === "line" || op === "area") ? edgeRoom(tickFmt(vHi), fs) : 8;
-  const leftEdge = axes && flip && (op === "line" || op === "area") ? edgeRoom(tickFmt(vLo), fs) : 0;
+  const lineEdge = slant ? Math.max(8, slant.right) : axes && curved ? edgeRoom(tickFmt(reversed ? vLo : vHi), fs)
+    : axes && op === "bar" && yAxis.ticks.length ? edgeRoom(yFmt(yAxis.ticks[yAxis.ticks.length - 1]), fs) : 8;
+  const leftEdge = slant ? Math.max(0, slant.left - leftW) : axes && curved ? Math.max(0, edgeRoom(tickFmt(reversed ? vHi : vLo), fs) - leftW) : 0;
   const margin = { top: axes ? PLOT_TOP : 6, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: axes ? 4 : 2, left: leftEdge };
   const catInterval = vHi - vLo + 1 <= ALL_TICKS_UPTO ? 0 : undefined;
-  const xInterval = vHi - vLo + 1 <= ALL_TICKS_UPTO
+  const xInterval = slant ? slant.interval : vHi - vLo + 1 <= ALL_TICKS_UPTO
     ? categoryInterval(data.map((d) => tickFmt(d.i as number)), width - leftW - rightW - margin.right - margin.left, fs)
     : undefined;
   const catW = op === "bar" ? categoryAxisWidth(data.map((d) => tickFmt(d.i as number)), width, fs, !!yLabel) : 0;
   const legendInsetLeft = op === "radar" ? 0 : op === "bar" ? catW : leftW + margin.left;
   const legendInsetRight = op === "radar" ? 0 : margin.right + rightW;
-  const legendN = legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendInsetRight, fs, legendCap(height));
-  const refCtx = { axis, fs, xLo: vLo, xHi: Math.max(vLo + 1, vHi), pw: width - legendInsetLeft - legendInsetRight };
+  const legendN = legendAside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendInsetRight, fs, legendCap(height));
+  const refCtx = { axis, fs, reversed, xLo: vLo, xHi: Math.max(vLo + 1, vHi), pw: width - legendInsetLeft - legendInsetRight };
   const refAt = snapAt(categoryAt(labels), kept);
   const refEls = refMarks(refs, refAt, refCtx);
   const refElsSwap = refMarks(refs, refAt, { ...refCtx, swap: true });
@@ -645,6 +706,7 @@ export function MultiSeriesView({
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
+      aside={legendAside ? { width: legendW, height: chartH } : undefined}
       insetLeft={legendInsetLeft} insetRight={legendInsetRight}
       isLine={() => op === "line"}
       onPick={pick}
@@ -654,14 +716,13 @@ export function MultiSeriesView({
 
   const curve = opts?.curve ?? "linear";
   const connectNulls = opts?.connect_nulls === true;
-  const reversed = opts?.reversed === true;
-  const tickAngle = opts?.tick_angle;
-  const xTickProps = tickAngle ? { ...AXIS, angle: tickAngle, textAnchor: (tickAngle < 0 ? "end" : "start") as "end" | "start" } : AXIS;
-  const xAxisH = xLabel ? 28 : tickAngle ? 36 : undefined;
+  const xTickProps = slant ? { ...AXIS, ...slant.tick } : AXIS;
+  const xTickFmt = slant ? (i: number | string) => clipText(tickFmt(i), slant.chars) : tickFmt;
+  const xAxisH = slant ? slant.height : xLabel ? 28 : undefined;
+  const plotH = chartH - margin.top - margin.bottom - (xAxisH ?? 30);
   const syncId = opts?.sync_id || undefined;
   const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
   const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
-  const legendPos = opts?.legend_pos ?? "bottom";
 
   let chart;
   if (op === "line" || op === "area") {
@@ -669,9 +730,9 @@ export function MultiSeriesView({
     chart = (
       <Container width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} />}
-        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, false) : undefined} />}
-        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} reversed={reversed} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={xTickFmt} interval={xInterval} label={xLabel} height={xAxisH} reversed={reversed} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={fitTicks(yAxis.given, plotH, fs)} label={yLabel} />}
+        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} ticks={fitTicks(y2Axis.given, plotH, fs)} />}
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
         {tip}
@@ -684,8 +745,8 @@ export function MultiSeriesView({
     chart = (
       <BarChart width={width} height={chartH} data={data} layout="vertical" margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} horizontal={false} />}
-        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} reversed={reversed} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, true) : undefined} />}
-        {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} label={yLabel} />}
+        {axes && <XAxis type="number" tick={AXIS} tickLine={false} tickFormatter={yFmt} domain={yDomain} ticks={yAxis.given} label={xLabel} height={xLabel ? 28 : undefined} padding={annot ? barLabelPad(series.flatMap((x) => x.values), annotText, fs, true) : undefined} />}
+        {axes && <YAxis type="category" dataKey="i" tick={AXIS} tickLine={false} width={catW} tickFormatter={tickFmt} interval={catInterval} reversed={reversed} label={yLabel} />}
         {axes && refElsSwap}
         {tip}
         {series.map((s, j) => <Bar key={j} dataKey={`s${j}`} name={s.name} stackId={stackId(j)} fill={paint(j)} fillOpacity={markAlpha * dim(j)} radius={barRadius} isAnimationActive={false}>{annot && barValueLabels(true, fs, axis, annotText)}</Bar>)}
@@ -715,9 +776,9 @@ export function MultiSeriesView({
     chart = (
       <BarChart width={width} height={chartH} data={data} margin={margin} stackOffset={stackOffset} syncId={syncId}>
         {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
-        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={tickFmt} interval={xInterval} label={xLabel} height={xAxisH} />}
-        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} reversed={reversed} label={yLabel} />}
-        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} reversed={reversed} />}
+        {axes && <XAxis dataKey="i" tick={xTickProps} tickLine={false} tickFormatter={xTickFmt} interval={xInterval} label={xLabel} height={xAxisH} reversed={reversed} />}
+        {axes && <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={fitTicks(yAxis.given, plotH, fs)} label={yLabel} padding={labelPad} />}
+        {axes && dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} domain={y2Domain} ticks={fitTicks(y2Axis.given, plotH, fs)} padding={labelPad} />}
         {!axes && dual && <YAxis yAxisId="right" hide domain={y2Domain} />}
         {axes && refEls}
         {tip}
@@ -727,17 +788,19 @@ export function MultiSeriesView({
   }
 
   return (
-    <div style={{ width, height }} onPointerDown={chartControlPress} onMouseDown={chartControlPress}>
+    <div style={{ width: figW, height }} onPointerDown={chartControlPress} onMouseDown={chartControlPress}>
       {title && <ChartTitle text={title} fs={fs} />}
       {legendPos === "top" && legend}
-      {chart}
+      {legendAside
+        ? <div style={{ display: "flex", flexDirection: legendPos === "left" ? "row-reverse" : "row" }}><div style={{ width }}>{chart}</div>{legend}</div>
+        : chart}
       {brushOn && (
-        <RangeSlider
+        <div style={{ width, marginLeft: legendPos === "left" ? legendW : 0 }}><RangeSlider
           cols={cols} n={n} width={width} insetLeft={legendInsetLeft} insetRight={legendInsetRight}
           lo={vLo} hi={vHi} onRange={setRange} tickFmt={tickFmt} stroke={grid} paint={paint}
-        />
+        /></div>
       )}
-      {legendPos !== "top" && legend}
+      {legendPos === "bottom" && legend}
     </div>
   );
 }
@@ -780,18 +843,19 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const xLabel = opts?.xlabel ? { value: opts.xlabel, position: "insideBottom" as const, offset: -3, fontSize: 10 * fs, fill: axis } : undefined;
   const yLabel = opts?.ylabel ? { value: opts.ylabel, angle: flip ? 90 : -90, position: flip ? "insideRight" as const : "insideLeft" as const, fontSize: 10 * fs, fill: axis } : undefined;
   const sideValues = (primary: boolean) => series.filter((_, j) => onPrimary(j) === primary).flatMap((s) => s.values);
-  const yValues = [...sideValues(true), opts?.ymin, opts?.ymax];
-  const yFmt = valueTickFormat(yValues);
-  const yAxisW = valueAxisWidth(yValues, fs, !!yLabel, yFmt);
-  const y2Fmt = valueTickFormat(sideValues(false));
-  const y2AxisW = dual ? valueAxisWidth(sideValues(false), fs, false, y2Fmt) : 0;
+  const yAxis = valueTicks(sideValues(true), yDomain);
+  const yFmt = valueTickFormat([], yAxis.ticks);
+  const yAxisW = valueAxisWidth(yAxis.ticks, fs, !!yLabel, yFmt);
+  const y2Ticks = dual ? valueTicks(sideValues(false), undefined).ticks : [];
+  const y2Fmt = valueTickFormat([], y2Ticks);
+  const y2AxisW = dual ? valueAxisWidth(y2Ticks, fs, false, y2Fmt) : 0;
   const leftW = flip ? 0 : yAxisW;
   const rightW = flip ? yAxisW : y2AxisW;
   const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
   // Lines and areas end on the plot's edge; a column or bar keeps its label inside its band.
   const banded = series.some((s) => s.kind === "column" || s.kind === "bar");
   const lineEdge = banded ? 8 : edgeRoom(tickFmt((payload.labels?.length ?? n) - 1), fs);
-  const margin = { top: PLOT_TOP, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: xLabel ? 18 : 4, left: flip && !banded ? edgeRoom(tickFmt(0), fs) : 0 };
+  const margin = { top: PLOT_TOP, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: xLabel ? 18 : 4, left: banded ? 0 : Math.max(0, edgeRoom(tickFmt(0), fs) - leftW) };
   const legendN = legendRows(series.map((_, j) => legendName(j)), width - leftW - rightW - margin.right, fs, legendCap(height));
   const refEls = refMarks(refs, snapAt(categoryAt(payload.labels), kept), { axis, fs, xLo: 0, xHi: Math.max(1, (payload.labels?.length ?? 1) - 1), pw: width - leftW - rightW - margin.right - margin.left });
   const chartH = height - titleH - legendN * MULTI_LEGEND_H;
@@ -809,7 +873,7 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
     <ComposedChart width={width} height={chartH} data={data} margin={margin}>
       {showGrid && <CartesianGrid stroke={grid} vertical={false} />}
       <XAxis dataKey="i" tick={AXIS} tickLine={false} tickFormatter={tickFmt} allowDuplicatedCategory={false} label={xLabel} height={xLabel ? 28 : undefined} />
-      <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} label={yLabel} />
+      <YAxis orientation={flip ? "right" : "left"} tick={AXIS} tickLine={false} tickFormatter={yFmt} width={yAxisW} domain={yDomain} ticks={yAxis.given} label={yLabel} />
       {dual && <YAxis yAxisId="right" orientation="right" tick={AXIS} tickLine={false} tickFormatter={y2Fmt} width={y2AxisW} />}
       {refEls}
       {tip}
@@ -1029,7 +1093,9 @@ const VSPAN_ALPHA = 0.16;
 /** An annotation color: a palette slot name follows the theme, anything else is taken as CSS. */
 function markColor(c: string | undefined, fallback: string): string {
   if (!c) return fallback;
-  return c in PALETTE ? resolveColor(c) : c;
+  if (c in PALETTE) return resolveColor(c);
+  // Text no browser reads as a color would draw black.
+  return typeof CSS === "undefined" || CSS.supports("color", c) ? c : fallback;
 }
 
 type VLinePlace = { row: number; flip: boolean };
@@ -1095,7 +1161,7 @@ function snapAt(at: (v: number | string) => number | null, kept: readonly number
  *  the axis's own value, or null when it isn't on the axis (the row draws nothing). On a horizontal Bar (`swap`) the
  *  categories run down the y axis. */
 function refMarks(refs: readonly ChartRef[] | undefined, at: (v: number | string) => number | null,
-  ctx: { axis: string; fs: number; xLo: number; xHi: number; pw: number; swap?: boolean }): ReactElement[] {
+  ctx: { axis: string; fs: number; xLo: number; xHi: number; pw: number; swap?: boolean; reversed?: boolean }): ReactElement[] {
   if (!refs?.length) return [];
   const { axis, fs, swap } = ctx;
   const areas: ReactElement[] = [], lines: ReactElement[] = [], dots: ReactElement[] = [];
@@ -1107,7 +1173,8 @@ function refMarks(refs: readonly ChartRef[] | undefined, at: (v: number | string
     const color = markColor(r.color, axis);
     const shape = refShape(r);
     if (shape === "area") {
-      const [xa, xb] = ordered(x, x2);
+      let [xa, xb] = ordered(x, x2);
+      if (ctx.reversed && (xa === undefined) !== (xb === undefined)) [xa, xb] = [xb, xa];
       let [ya, yb] = ordered(r.y, r.y2);
       // Recharts runs a missing end to the screen's first pixel (y1) or last (y2), and a value y axis grows upward.
       if (!swap && (ya === undefined) !== (yb === undefined)) [ya, yb] = [yb, ya];
@@ -1123,7 +1190,7 @@ function refMarks(refs: readonly ChartRef[] | undefined, at: (v: number | string
         label={r.label ? { value: r.label, position: swap ? "insideTopRight" : "insideTopLeft", fill: color, fontSize: 9 * fs } : undefined} />);
     }
   });
-  const places = vlinePlaces(vlines.map(({ r, x }) => ({ x, label: r.label })), ctx.xLo, ctx.xHi, ctx.pw, fs);
+  const places = vlinePlaces(vlines.map(({ r, x }) => ({ x: ctx.reversed ? ctx.xLo + ctx.xHi - x : x, label: r.label })), ctx.xLo, ctx.xHi, ctx.pw, fs);
   vlines.forEach(({ r, x }, k) => {
     const color = markColor(r.color, axis);
     lines.push(<ReferenceLine key={`rx${k}`} {...(swap ? { y: x } : { x })} stroke={color} strokeDasharray="4 3" strokeWidth={1} ifOverflow="hidden"
@@ -1186,7 +1253,9 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   const title = opts?.title;
   const margin = { top: PLOT_TOP, right: 12, bottom: xLabel ? 18 : 4, left: 0 };
   const yVals = [...pts.map((p) => p.y), opts?.ymin, opts?.ymax];
-  const yAxisW = valueAxisWidth(yVals, fs, !!yLabel, valueTickFormat(yVals));
+  // The axis's own ticks, and the round ones a given bound or an equal aspect draws, whose step waits on this width.
+  const yGuess = valueTicks(yVals, ["auto", "auto"]).ticks;
+  const yAxisW = valueAxisWidth(yGuess.length > 1 ? [...yGuess, ...niceTicks(yGuess[0], yGuess[yGuess.length - 1], 4)] : yGuess, fs, !!yLabel, valueTickFormat(yVals));
   const legendW = width - yAxisW - margin.right;
   const seriesRows = multi ? legendRows(series.map((s) => s.name), legendW, fs, legendCap(height)) : catLegend ? legendRows(cats!, legendW, fs, legendCap(height)) : 0;
   const chartH = height - (title ? titleHeight(fs) : 0) - (seriesRows + (cRange ? 1 : 0)) * MULTI_LEGEND_H;
@@ -1255,8 +1324,9 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     if (xDate) return formatDateSerial(n, byYear ? "YYYY" : "MMM YYYY");
     return axisTick(n);
   };
-  // The last x tick sits on the plot's right edge, its label centered there.
-  if (xTicks?.length) margin.right = edgeRoom(xFmt(xTicks[xTicks.length - 1]), fs, margin.right);
+  // `reversed` runs x from the right. The x tick on the plot's right edge has its label centered there.
+  const reversed = opts?.reversed === true;
+  if (xTicks?.length) margin.right = edgeRoom(xFmt(xTicks[reversed ? 0 : xTicks.length - 1]), fs, margin.right);
 
   const runs: { j: number; rows: XYRow[]; dots?: XYRow[] }[] = [];
   series.forEach((s, j) => {
@@ -1289,20 +1359,21 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     run.rows = thinXY(run.rows, px, py, mode === "markers" ? "line" : mode);
   }
   const anyText = pts.some((p) => p.text);
+  const curve = opts?.curve ?? "linear";
   const refAt = (v: number | string) => xcats ? (typeof v === "string" && xcats.includes(v) ? xcats.indexOf(v) : null) : typeof v === "number" ? v : null;
   const refX = (refs ?? []).flatMap((r) => [r.x, r.x2]).map((v) => (v === undefined ? null : refAt(v))).filter((v): v is number => v !== null);
   const xExt = ext([...pts.map((p) => p.x), ...refX], opts?.xmin, opts?.xmax);
-  const refEls = refMarks(refs, refAt, { axis, fs, xLo: xExt[0], xHi: xExt[1], pw });
+  const refEls = refMarks(refs, refAt, { axis, fs, reversed, xLo: xExt[0], xHi: xExt[1], pw });
 
   const chart = (
     <ScatterChart width={width} height={chartH} margin={margin}>
       {(opts?.grid ?? true) && <CartesianGrid stroke={grid} />}
       <XAxis type="number" dataKey="x" tick={AXIS} tickLine={false} tickFormatter={xFmt}
         scale={logX ? "log" : undefined} domain={xcats ? [0, Math.max(0, xcats.length - 1)] : xDomain} ticks={xTicks} allowDecimals={xcats ? false : undefined}
-        padding={xcats ? { left: 8, right: 8 } : undefined} allowDataOverflow={opts?.xmin !== undefined || opts?.xmax !== undefined}
+        padding={xcats ? { left: 8, right: 8 } : undefined} allowDataOverflow={opts?.xmin !== undefined || opts?.xmax !== undefined} reversed={reversed}
         label={xLabel} height={xAxisH} />
       <YAxis type="number" dataKey="y" tick={AXIS} tickLine={false} tickFormatter={valueTickFormat(yVals, yTicks)} width={yAxisW}
-        scale={logY ? "log" : undefined} domain={yDomain} ticks={yTicks} reversed={opts?.reversed === true} allowDataOverflow={opts?.ymin !== undefined || opts?.ymax !== undefined} label={yLabel} />
+        scale={logY ? "log" : undefined} domain={yDomain} ticks={yTicks} allowDataOverflow={opts?.ymin !== undefined || opts?.ymax !== undefined} label={yLabel} />
       {under}
       {refEls}
       <Tooltip isAnimationActive={false} cursor={{ strokeDasharray: "3 3", stroke: "rgba(128,128,128,0.5)" }}
@@ -1324,11 +1395,11 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
           return <MarkerSymbol shape={typeof s.marker === "string" ? s.marker : "circle"} cx={p.cx} cy={p.cy} r={pointR(d, j)} fill={pointFill(d, j)} opacity={alpha * o} />;
         };
         if (dots) return [
-          <Scatter key={`${k}l`} name={s.name} data={rows} line={line as ComponentProps<typeof Scatter>["line"]} lineType="joint" shape={NO_SHAPE} isAnimationActive={false} />,
+          <Scatter key={`${k}l`} name={s.name} data={rows} line={line as ComponentProps<typeof Scatter>["line"]} lineType="joint" lineJointType={curve} shape={NO_SHAPE} isAnimationActive={false} />,
           <Scatter key={`${k}d`} name={s.name} data={dots} shape={shape as ComponentProps<typeof Scatter>["shape"]} isAnimationActive={false} />,
         ];
         return (
-          <Scatter key={k} name={s.name} data={rows} line={line as ComponentProps<typeof Scatter>["line"]} lineType="joint" shape={shape as ComponentProps<typeof Scatter>["shape"]} isAnimationActive={false}>
+          <Scatter key={k} name={s.name} data={rows} line={line as ComponentProps<typeof Scatter>["line"]} lineType="joint" lineJointType={curve} shape={shape as ComponentProps<typeof Scatter>["shape"]} isAnimationActive={false}>
             {anyText && <LabelList dataKey="label" position="right" fill={axis} fontSize={8.5 * fs} />}
           </Scatter>
         );

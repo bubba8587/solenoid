@@ -231,6 +231,32 @@ export function niceTicks(lo: number, hi: number, count = 5): number[] {
   return out;
 }
 
+/** Ticks for an axis whose two ends are given: the round step that lands on both ends and splits the span nearest to
+ *  four ways, so the ticks take in zero wherever the span crosses it; with no such step, the round values inside. */
+export function endTicks(lo: number, hi: number): number[] {
+  const span = hi - lo;
+  if (!(span > 0) || !Number.isFinite(span)) return [lo];
+  const whole = (x: number) => Math.abs(x - Math.round(x)) < 1e-6;
+  const top = 10 ** Math.floor(Math.log10(span));
+  let best = 0;
+  for (const mag of [top, top / 10]) for (const m of [5, 2.5, 2, 1]) {
+    const step = m * mag, parts = span / step;
+    if (parts < 2 || parts > 8 || !whole(lo / step) || !whole(hi / step)) continue;
+    if (!best || Math.abs(parts - 4) < Math.abs(span / best - 4)) best = step;
+  }
+  if (!best) return niceTicks(lo, hi, 5);
+  return Array.from({ length: Math.round(span / best) + 1 }, (_, i) => Number((lo + i * best).toPrecision(12)));
+}
+
+/** The ticks a `px`-tall axis has room for: all of them, or every k-th counted from zero, so zero is one that stays.
+ *  Recharts drops labels nearer than about 17 px by its own count, which can lose the zero. */
+export function fitTicks(ticks: readonly number[] | undefined, px: number, fs: number): number[] | undefined {
+  if (!ticks || ticks.length < 3) return ticks?.slice();
+  const step = ticks[1] - ticks[0];
+  const k = Math.max(1, Math.ceil(((ticks.length - 1) * 18 * fs) / Math.max(1, px)));
+  return ticks.filter((t) => Math.round(t / step) % k === 0);
+}
+
 /** A range rounded out to the round step `niceTicks` would draw it at, so a pinned axis ends on a tick of its own
  *  (63.8K pinned reads 80K, not an odd top label). */
 export function niceBounds(lo: number, hi: number, count = 5): [number, number] {
@@ -241,10 +267,6 @@ export function niceBounds(lo: number, hi: number, count = 5): [number, number] 
   return [Number((Math.floor(lo / step + 1e-9) * step).toPrecision(12)), Number((Math.ceil(hi / step - 1e-9) * step).toPrecision(12))];
 }
 
-/** A value axis's gutter in px: its widest compact tick at 5.8 · fs a character (never under three), measured over
- *  the data's extremes rounded to two figures (recharts' nice ends) and the round ticks between them, since a 0–1
- *  axis's 0.25 is wider than either end, and over the round ticks of the data's own range, read by the axis's `fmt`.
- *  Plus recharts' 8 px of tick spacing and 14 for an axis title. */
 /** The right margin a plot needs so the x label centered on its right edge isn't cut off: half that label's width (at
  *  the axes' 9px type, 5.8px a character as `valueAxisWidth` reads it), never under the usual 8. */
 export function edgeRoom(lastLabel: string, fs: number, base = 8): number {
@@ -259,25 +281,41 @@ export function categoryInterval(labels: readonly string[], plotW: number, fs: n
   return per >= widest ? 0 : Math.ceil(widest / per) - 1;
 }
 
-export function valueAxisWidth(values: Iterable<unknown>, fs: number, titled = false, fmt: (n: number) => string = compactTick): number {
-  let lo = 0, hi = 0, min = Infinity, max = -Infinity;
-  for (const v of values) {
-    if (typeof v !== "number" || !Number.isFinite(v)) continue;
-    if (v < lo) lo = v;
-    if (v > hi) hi = v;
-    min = Math.min(min, v); max = Math.max(max, v);
-  }
-  const ends = [lo, hi].map((n) => Number(n.toPrecision(2)));
-  const ticks = [...ends, ...niceTicks(ends[0], ends[1], 4), ...(max > min ? niceTicks(min, max, 5) : [])];
-  return Math.ceil(Math.max(3, ...ticks.map((n) => fmt(n).length)) * 5.8 * fs + 8) + (titled ? 14 : 0);
+/** A value axis's gutter in px: its widest tick at 5.8 · fs a character (never under three) as the axis writes it, plus
+ *  recharts' 8 px of tick spacing and 14 for an axis title. */
+export function valueAxisWidth(ticks: Iterable<number>, fs: number, titled = false, fmt: (n: number) => string = compactTick): number {
+  let widest = 3;
+  for (const t of ticks) widest = Math.max(widest, fmt(t).length);
+  return Math.ceil(widest * 5.8 * fs + 8) + (titled ? 14 : 0);
 }
 
-/** A horizontal Bar's category gutter in px: its widest tick at 5.2 · fs a character plus 8, at least 18, at most a
+/** A category axis's labels turned by `angle` degrees: the axis height their slant needs, at most `maxH`; the most
+ *  characters that height holds, a longer label ending in an ellipsis; the `interval` that keeps slanted neighbors
+ *  apart; and how far the longest one reaches sideways. */
+export function slantedLabels(labels: readonly string[], angle: number, plotW: number, fs: number, maxH: number): { height: number; chars: number; interval: number; reach: number } {
+  const rad = (Math.abs(angle) * Math.PI) / 180;
+  const sin = Math.sin(rad), cos = Math.cos(rad);
+  const longest = labels.reduce((m, l) => Math.max(m, l.length), 1);
+  const CH = 5.4 * fs, line = 11 * fs;
+  const rest = line * cos + 10;
+  const height = Math.min(maxH, longest * CH * sin + rest);
+  const chars = sin > 0.05 ? Math.max(3, Math.min(longest, Math.floor((height - rest) / (CH * sin) + 1e-6))) : longest;
+  const per = plotW / Math.max(1, labels.length);
+  const need = Math.min(line / Math.max(sin, 0.01), chars * CH * cos + 6);
+  return { height: Math.ceil(height), chars, interval: per >= need ? 0 : Math.ceil(need / per) - 1, reach: Math.ceil(chars * CH * cos) };
+}
+
+/** A string cut to `chars` characters, the last an ellipsis. */
+export function clipText(s: string, chars: number): string {
+  return s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
+}
+
+/** A horizontal Bar's category gutter in px: its widest tick at 5.2 · fs a character plus 12, at least 18, at most a
  *  third of the width, and at least 32 under an axis title. */
 export function categoryAxisWidth(ticks: Iterable<string>, width: number, fs: number, titled = false): number {
   let longest = 0;
   for (const t of ticks) longest = Math.max(longest, t.length);
-  const w = Math.min(Math.round(width / 3), Math.max(18, 8 + Math.ceil(longest * 5.2 * fs)));
+  const w = Math.min(Math.round(width / 3), Math.max(18, 12 + Math.ceil(longest * 5.2 * fs)));
   return titled ? Math.max(32, w) : w;
 }
 
@@ -335,6 +373,43 @@ export function envelopeRows(series: readonly (readonly (number | null)[])[], n:
     for (const r of [...set].sort((a, b2) => a - b2)) out.push(r);
   }
   return out;
+}
+
+const FACET_GAP = 10;
+/** The smallest panel that still shows a plot under its title. */
+const FACET_MIN_W = 60;
+const FACET_MIN_H = 80;
+const FACET_MORE_H = 14;
+
+/** A facet figure's grid in a `width` by `height` box: `wrap` panels to a row, or as near square as fits, each panel at
+ *  least big enough to read, and the count that has room; past it a line names how many more there are. */
+export function facetGrid(panels: number, width: number, height: number, wrap?: number): { cols: number; shown: number; panelW: number; panelH: number } {
+  const fit = (room: number, min: number) => Math.max(1, Math.floor((room + FACET_GAP) / (min + FACET_GAP)));
+  const cols = Math.min(panels, wrap ?? Math.ceil(Math.sqrt(panels)), fit(width, FACET_MIN_W));
+  const all = Math.ceil(panels / cols) <= fit(height, FACET_MIN_H);
+  const room = all ? height : height - FACET_MORE_H;
+  const rows = all ? Math.ceil(panels / cols) : fit(room, FACET_MIN_H);
+  return {
+    cols, shown: Math.min(panels, rows * cols),
+    panelW: (width - FACET_GAP * (cols - 1)) / cols,
+    panelH: Math.max(FACET_MIN_H, (room - FACET_GAP * (rows - 1)) / rows),
+  };
+}
+
+/** The height a facet figure wants at `panelH` a panel; null for any other figure. */
+export function facetHeight(value: ChartValue | null | undefined, width: number, panelH: number): number | null {
+  if (value?.payload?.kind !== "facet") return null;
+  const n = value.payload.panels.length;
+  if (n === 0) return null;
+  const rows = Math.ceil(n / facetGrid(n, width, Infinity, value.options?.wrap).cols);
+  return rows * (panelH + FACET_GAP) - FACET_GAP;
+}
+
+/** A card's height for a facet figure: enough for its rows of panels, from `base` up to 320 px. */
+export function facetCardHeight(value: ChartValue | null | undefined, width: number, base: number): number {
+  // Panels of several series each draw a legend under the plot.
+  const legends = value?.payload?.kind === "facet" && value.payload.panels.some((p) => (p.series?.length ?? 0) > 1);
+  return Math.max(base, Math.min(320, facetHeight(value, width, legends ? 130 : 100) ?? 0));
 }
 
 /** How a run of XY points thins: a markerless line by its pixel columns, a line with markers by its consecutive

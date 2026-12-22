@@ -303,6 +303,8 @@ export interface FacetPayload {
   panels: { title: string; values?: number | number[] | null; labels?: (string | number)[]; series?: { name: string; values: (number | null)[] }[]; payload?: XYPayload | WaterfallPayload }[];
   /** The value range every panel shares, zero included on a category chart; on an XY plot, the y range of every point. */
   range?: [number, number];
+  /** The range the panels' right axes share (`secondary_y`), zero included. */
+  range2?: [number, number];
   /** An XY plot's x range every panel shares; absent on a categorical x. */
   xrange?: [number, number];
 }
@@ -378,6 +380,8 @@ export interface ChartValue {
   unit?: string;
   /** Sensible shared column display format for the value axis (currently `"percent"` only). */
   axisFormat?: "percent";
+  /** On a facet's panel, the span its right axis takes, shared by every panel. */
+  range2?: [number, number];
 }
 
 export function isChartValue(v: unknown): v is ChartValue {

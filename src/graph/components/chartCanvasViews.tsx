@@ -51,13 +51,22 @@ function themeInk(canvas: HTMLCanvasElement) {
 
 const tickFont = (fs: number, within?: unknown) => canvasFont(500, 8.5 * fs, "sans", within);
 
+const Y_TICKS = 3;
+
+/** The gutter `drawYAxis`'s labels take: its widest one and 3 px off the plot, at least 30 px. */
+function yGutter(ctx: Ctx, lo: number, hi: number, fs: number, unit?: string): number {
+  ctx.font = tickFont(fs, ctx.canvas);
+  let w = 0;
+  for (let i = 0; i <= Y_TICKS; i++) w = Math.max(w, ctx.measureText(tickWithUnit(compactTick(lo + ((hi - lo) * i) / Y_TICKS), unit)).width);
+  return Math.max(Math.round(30 * fs), Math.ceil(w) + 5);
+}
+
 function drawYAxis(ctx: Ctx, ink: ReturnType<typeof themeInk>, lo: number, hi: number, sy: (v: number) => number, x0: number, x1: number, fs: number, unit?: string) {
   ctx.font = tickFont(fs, ctx.canvas);
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  const ticks = 3;
-  for (let i = 0; i <= ticks; i++) {
-    const v = lo + ((hi - lo) * i) / ticks;
+  for (let i = 0; i <= Y_TICKS; i++) {
+    const v = lo + ((hi - lo) * i) / Y_TICKS;
     const y = sy(v);
     ctx.strokeStyle = ink.border;
     ctx.globalAlpha = 0.35;
@@ -105,7 +114,7 @@ function drawWaterfall(canvas: HTMLCanvasElement, p: WaterfallPayload, W: number
   let lo = p.range?.[0] ?? 0, hi = p.range?.[1] ?? 0;
   for (const b of bars) { if (b.kind !== "gap") { lo = Math.min(lo, b.a, b.b); hi = Math.max(hi, b.a, b.b); } }
   [lo, hi] = span(lo, hi);
-  const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
+  const padL = yGutter(ctx, lo, hi, fs, p.unit), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
   const sy = (v: number) => padT + ((hi - v) / (hi - lo)) * (H - padT - padB);
   drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs, p.unit);
 
@@ -163,7 +172,7 @@ function drawCandle(canvas: HTMLCanvasElement, p: CandlePayload, W: number, H: n
   for (let i = 0; i < n; i++) { const k = candle(i); if (k) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.h); } }
   if (!Number.isFinite(lo)) return;
   [lo, hi] = span(lo, hi);
-  const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(13 * fs);
+  const padL = yGutter(ctx, lo, hi, fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(13 * fs);
   const sy = (v: number) => padT + ((hi - v) / (hi - lo)) * (H - padT - padB);
   drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs);
 
@@ -205,7 +214,7 @@ function drawBoxplot(canvas: HTMLCanvasElement, p: BoxplotPayload, W: number, H:
     hi = Math.max(hi, b.hi, ...b.outliers);
   }
   [lo, hi] = span(lo, hi);
-  const padL = Math.round(30 * fs), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
+  const padL = yGutter(ctx, lo, hi, fs, p.unit), padR = 4, padT = Math.max(4, Math.round(4.25 * fs)), padB = Math.round(14 * fs);
   const sy = (v: number) => padT + ((hi - v) / (hi - lo)) * (H - padT - padB);
   drawYAxis(ctx, ink, lo, hi, sy, padL, W - padR, fs, p.unit);
 

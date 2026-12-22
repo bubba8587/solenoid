@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull, [[C24]]
 import { describe, it, expect } from "vitest";
-import { axisTick, niceBounds, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks } from "../../../src/graph/components/chartCore";
+import { axisTick, niceBounds, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks, endTicks, fitTicks, slantedLabels, facetGrid } from "../../../src/graph/components/chartCore";
 import { solError } from "../../../src/graph/errorValue";
 
 describe("axisTick", () => {
@@ -53,22 +53,54 @@ describe("compactTick", () => {
 });
 
 describe("valueAxisWidth", () => {
-  it("keeps the 26 px gutter (40 with an axis title) while the ticks stay short", () => {
-    expect(valueAxisWidth([1, 5, 80], 1)).toBe(26);
-    expect(valueAxisWidth([1, 5, 80], 1, true)).toBe(40);
+  it("fits the widest tick as the axis writes it, at least three characters, plus an axis title", () => {
+    expect(valueAxisWidth([0, 1, 2], 1)).toBe(26);
+    expect(valueAxisWidth([0, 1, 2], 1, true)).toBe(40);
     expect(valueAxisWidth([], 1)).toBe(26);
+    expect(valueAxisWidth([-4.5e6, 0], 1, false, () => "-$4.5M")).toBe(43);
   });
-  it("measures the round ticks between the ends too: a 0–1 axis has 0.25", () => {
-    expect(valueAxisWidth([0, 1], 1)).toBe(32);
-  });
-  it("grows to the widest end tick, rounded the way the axis rounds its ends", () => {
-    expect(valueAxisWidth([120000, 176319], 1)).toBe(32); // ends at 180K
-    expect(valueAxisWidth([-1234, 50], 1)).toBe(37); // starts at -1.2K
-    expect(valueAxisWidth([1, 2, null, "x", NaN], 2)).toBe(43); // scales with the font
-  });
-  it("measures with the axis's formatter, so a narrow range's longer ticks fit", () => {
+  it("scales with the font, and a narrow range's longer ticks fit", () => {
+    expect(valueAxisWidth([0, 1, 2], 2)).toBeGreaterThan(valueAxisWidth([0, 1, 2], 1));
     const v = [100000, 100480];
     expect(valueAxisWidth(v, 1, false, valueTickFormat(v))).toBeGreaterThan(valueAxisWidth(v, 1));
+  });
+});
+
+describe("a pinned value axis's ticks", () => {
+  it("ends on the bounds and steps through zero", () => {
+    expect(endTicks(0, 100)).toEqual([0, 25, 50, 75, 100]);
+    expect(endTicks(-50000, 200000)).toEqual([-50000, 0, 50000, 100000, 150000, 200000]);
+  });
+  it("a short axis thins to every k-th tick and keeps zero", () => {
+    const ticks = [-50, 0, 50, 100, 150, 200];
+    expect(fitTicks(ticks, 200, 1)).toEqual(ticks);
+    expect(fitTicks(ticks, 50, 1)).toEqual([0, 100, 200]);
+    expect(fitTicks(undefined, 40, 1)).toBeUndefined();
+  });
+});
+
+describe("slantedLabels", () => {
+  it("takes the height its text needs, and cuts the text at the height allowed", () => {
+    const free = slantedLabels(["East Industrial Park"], -90, 400, 1, 1000);
+    expect(free).toMatchObject({ chars: 20, interval: 0 });
+    const tight = slantedLabels(["East Industrial Park"], -90, 400, 1, 60);
+    expect(tight.height).toBe(60);
+    expect(tight.chars).toBeLessThan(20);
+  });
+  it("skips labels that would touch", () => {
+    expect(slantedLabels(Array.from({ length: 100 }, () => "Name"), -45, 300, 1, 100).interval).toBeGreaterThan(0);
+  });
+});
+
+describe("facetGrid", () => {
+  it("shows every panel where they fit, and only the rows with room in a short box", () => {
+    expect(facetGrid(4, 300, 200)).toMatchObject({ cols: 2, shown: 4 });
+    const small = facetGrid(50, 300, 150);
+    expect(small.shown).toBeLessThan(50);
+    expect(small.shown % small.cols).toBe(0);
+  });
+  it("a set wrap decides the columns", () => {
+    expect(facetGrid(6, 600, 400, 3).cols).toBe(3);
   });
 });
 
@@ -119,7 +151,7 @@ describe("spotlightIndex", () => {
 describe("categoryAxisWidth", () => {
   it("fits the widest label, at least 18, at most a third of the width", () => {
     expect(categoryAxisWidth(["1", "2"], 300, 1)).toBe(18);
-    expect(categoryAxisWidth(["North America", "EU"], 300, 1)).toBe(8 + Math.ceil(13 * 5.2));
+    expect(categoryAxisWidth(["North America", "EU"], 300, 1)).toBe(12 + Math.ceil(13 * 5.2));
     expect(categoryAxisWidth(["x".repeat(80)], 300, 1)).toBe(100);
   });
   it("keeps room for an axis title", () => {

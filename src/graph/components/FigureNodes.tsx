@@ -11,6 +11,7 @@ import { isSolError, type SolError } from "../errorValue";
 import { NodeShell, type NodeProps } from "./nodeKit";
 import { InlineInputs } from "./inlineInput";
 import { ChartFigure } from "./chartView";
+import { facetCardHeight } from "./chartCore";
 import { calendarHeight, periodHeight } from "./heatmapLayout";
 import { legendLines } from "../geo/usMapLegend";
 import { ChartChip } from "./ChartChip";
@@ -67,8 +68,8 @@ function makeFigureComponent<N extends FigureNode>(
 }
 
 export const WaterfallComponent = makeFigureComponent<WaterfallNode>(
-  170,
-  (p) => p?.kind === "waterfall" && p.values.length > 0,
+  (cv, w) => facetCardHeight(cv, w, 170),
+  (p) => (p?.kind === "waterfall" && p.values.length > 0) || (p?.kind === "facet" && p.panels.length > 0),
 );
 
 export const CandlestickComponent = makeFigureComponent<CandlestickNode>(
