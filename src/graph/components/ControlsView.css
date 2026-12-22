@@ -32,6 +32,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  /* A column of hundreds of values scrolls inside its own control, as a Slicer's does; the cut falls through a row, so
+     there is plainly more. The padding keeps a focused pill's outline whole. */
+  max-height: calc(212px * var(--chart-fscale, 1));
+  overflow-y: auto;
+  padding: 4px;
+  margin: -4px;
 }
 .sol-controls__pill {
   flex: 0 1 auto;
@@ -60,6 +66,12 @@
   background: var(--ctl-accent);
   border-color: var(--ctl-accent);
   color: var(--ctl-ink);
+}
+/* A pick the column no longer holds: still on, so outlined, but not one of the choices. */
+.sol-controls__pill--missing {
+  background: none;
+  border: 1px dashed var(--ctl-accent);
+  color: var(--text-dim);
 }
 
 /* Fields: a search, a dropdown and a range's ends, the pills' height and a softer round. */
@@ -91,6 +103,7 @@
   -moz-appearance: none;
   appearance: none;
 }
+.sol-controls__select--missing { border-style: dashed; border-color: var(--ctl-accent); color: var(--text-dim); }
 .sol-controls__search::placeholder { color: var(--text-muted); }
 .sol-controls__search:hover,
 .sol-controls__select:hover { border-color: var(--border-strong); }

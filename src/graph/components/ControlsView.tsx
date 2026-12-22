@@ -14,9 +14,14 @@ import "./ControlsView.css";
 /** A click on a control: its new picks, its new search text, or a range's new ends (null an open end). */
 export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null]; clear?: true }
 
+/** Everything a control has picked, the values its column no longer holds first. */
+const picks = (r: ControlRow): SlicerCell[] => [...(r.missing ?? []), ...(r.picked ?? [])];
+
+const NOT_IN_DATA = "not in the data";
+
 /** Whether any filter narrows the data: a pick, a search's text or a range's end. */
 function filtering(rows: ControlRow[]): boolean {
-  return rows.some((r) => r.kind === "filter" && ((r.picked?.length ?? 0) > 0 || !!r.query?.trim() || r.from != null || r.to != null));
+  return rows.some((r) => r.kind === "filter" && (picks(r).length > 0 || !!r.query?.trim() || r.from != null || r.to != null));
 }
 
 /** A filter's value as its column writes it: the column's format and unit, as a table cell or a chart label. */
@@ -31,20 +36,26 @@ function Pills({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
   const options = row.options ?? [];
   const picked = row.picked ?? [];
   const type = (row.type ?? "string") as FrameColType;
+  const missing = row.missing ?? [];
+  const none = picks(row).length === 0;
   const isOn = (v: SlicerCell) => picked.some((p) => same(p, v));
   const toggle = (v: SlicerCell) => {
     if (row.kind === "pick") return act({ id: row.id, picked: [v] });
     if (!row.multi) return act({ id: row.id, picked: isOn(v) ? [] : [v] });
     const next = isOn(v) ? picked.filter((p) => !same(p, v)) : [...picked, v];
     // Every value picked is the same as none: the filter keeps every row either way, and All says so.
-    act({ id: row.id, picked: next.length === options.length ? [] : next });
+    act({ id: row.id, picked: next.length === options.length ? [] : [...missing, ...next] });
   };
   return (
     <div className="sol-controls__pills">
       {row.kind === "filter" && (
-        <button type="button" aria-pressed={picked.length === 0} className={`sol-controls__pill${picked.length === 0 ? " sol-controls__pill--on" : ""}`}
+        <button type="button" aria-pressed={none} className={`sol-controls__pill${none ? " sol-controls__pill--on" : ""}`}
           onClick={() => act({ id: row.id, picked: [] })}>All</button>
       )}
+      {missing.map((v, i) => (
+        <button key={`missing-${i}`} type="button" aria-pressed className="sol-controls__pill sol-controls__pill--missing" title="Drop this pick"
+          onClick={() => act({ id: row.id, picked: picks(row).filter((p) => !same(p, v)) })}>{cellText(v, row, type)}, {NOT_IN_DATA}</button>
+      ))}
       {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Connect a list of options</span>}
       {options.map((v, i) => {
         const text = row.labels?.[i] ?? cellText(v, row, type);
@@ -61,10 +72,12 @@ function Dropdown({ row, act }: { row: ControlRow; act: (a: ControlAction) => vo
   const options = row.options ?? [];
   const type = (row.type ?? "string") as FrameColType;
   const at = options.findIndex((v) => (row.picked ?? []).some((p) => same(p, v)));
+  const gone = at < 0 ? row.missing?.[0] : undefined;
   return (
-    <select className="sol-controls__select" value={at < 0 ? "" : String(at)}
+    <select className={`sol-controls__select${gone !== undefined ? " sol-controls__select--missing" : ""}`} value={at >= 0 ? String(at) : gone !== undefined ? "missing" : ""}
       onChange={(e) => act({ id: row.id, picked: e.target.value === "" ? [] : [options[Number(e.target.value)]] })}>
       {row.kind === "filter" && <option value="">All</option>}
+      {gone !== undefined && <option value="missing" disabled>{cellText(gone, row, type)}, {NOT_IN_DATA}</option>}
       {options.map((v, i) => <option key={i} value={String(i)}>{row.labels?.[i] ?? cellText(v, row, type)}</option>)}
     </select>
   );

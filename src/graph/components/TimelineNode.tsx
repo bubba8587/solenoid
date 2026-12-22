@@ -9,20 +9,10 @@ import { previewed } from "../listPreview";
 import { collapseStore } from "../collapseStore";
 import { processGraph } from "../process";
 import { scheduleAutosave } from "../persistence";
-import { serialToJsDate, jsDateToSerial, formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/date";
+import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/date";
+import { buildTiles, type PeriodTile } from "../timelineTiles";
 import { stopDragStart } from "../coarse";
 import "./TimelineNode.css";
-
-interface PeriodTile {
-  key: string;
-  label: string;
-  group: string;
-  start: number;
-  end: number;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MAX_DAY_TILES = 730;
 
 const GRANULARITY_OPTS: { value: TimelineGranularity; label: string }[] = [
   { value: "day", label: "Day" },
@@ -30,88 +20,6 @@ const GRANULARITY_OPTS: { value: TimelineGranularity; label: string }[] = [
   { value: "quarter", label: "Quarter" },
   { value: "year", label: "Year" },
 ];
-
-function utcSerial(year: number, month: number, day: number): number {
-  return Math.floor(jsDateToSerial(new Date(Date.UTC(year, month, day))));
-}
-
-function buildTiles(minSerial: number, maxSerial: number, granularity: TimelineGranularity): { tiles: PeriodTile[]; tooManyDays: boolean } {
-  const minD = serialToJsDate(Math.floor(minSerial));
-  const maxD = serialToJsDate(Math.floor(maxSerial));
-  const y0 = minD.getUTCFullYear();
-  const m0 = minD.getUTCMonth();
-  const y1 = maxD.getUTCFullYear();
-  const m1 = maxD.getUTCMonth();
-  const tiles: PeriodTile[] = [];
-
-  if (granularity === "year") {
-    for (let y = y0; y <= y1; y++) {
-      tiles.push({
-        key: `${y}`,
-        label: String(y),
-        group: "",
-        start: utcSerial(y, 0, 1),
-        end: utcSerial(y, 11, 31) + 0.99999,
-      });
-    }
-    return { tiles, tooManyDays: false };
-  }
-
-  if (granularity === "quarter") {
-    let y = y0;
-    let q = Math.floor(m0 / 3);
-    const endQ = Math.floor(m1 / 3);
-    while (y < y1 || (y === y1 && q <= endQ)) {
-      const startM = q * 3;
-      const lastDay = new Date(Date.UTC(y, startM + 3, 0)).getUTCDate();
-      tiles.push({
-        key: `${y}-Q${q + 1}`,
-        label: `Q${q + 1}`,
-        group: String(y),
-        start: utcSerial(y, startM, 1),
-        end: utcSerial(y, startM + 2, lastDay) + 0.99999,
-      });
-      q += 1;
-      if (q > 3) { q = 0; y += 1; }
-    }
-    return { tiles, tooManyDays: false };
-  }
-
-  if (granularity === "month") {
-    let y = y0;
-    let m = m0;
-    while (y < y1 || (y === y1 && m <= m1)) {
-      const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-      tiles.push({
-        key: `${y}-${m}`,
-        label: MONTHS[m],
-        group: String(y),
-        start: utcSerial(y, m, 1),
-        end: utcSerial(y, m, lastDay) + 0.99999,
-      });
-      m += 1;
-      if (m > 11) { m = 0; y += 1; }
-    }
-    return { tiles, tooManyDays: false };
-  }
-
-  const s0 = Math.floor(minSerial);
-  const s1 = Math.floor(maxSerial);
-  if (s1 - s0 + 1 > MAX_DAY_TILES) {
-    return { tiles: [], tooManyDays: true };
-  }
-  for (let s = s0; s <= s1; s++) {
-    const d = serialToJsDate(s);
-    tiles.push({
-      key: `${s}`,
-      label: String(d.getUTCDate()),
-      group: `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
-      start: s,
-      end: s + 0.99999,
-    });
-  }
-  return { tiles, tooManyDays: false };
-}
 
 function rangeLabel(start: number | null, end: number | null): string {
   if (start == null && end == null) return "All dates";
@@ -135,8 +43,8 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
   const maxDate = data.cachedMaxDate;
   const hasRange = minDate != null && maxDate != null && Number.isFinite(minDate) && Number.isFinite(maxDate);
 
-  const { tiles, tooManyDays } = useMemo(
-    () => (hasRange ? buildTiles(minDate, maxDate, granularity) : { tiles: [], tooManyDays: false }),
+  const { tiles, refusal } = useMemo(
+    () => (hasRange ? buildTiles(minDate, maxDate, granularity) : { tiles: [], refusal: undefined }),
     [hasRange, minDate, maxDate, granularity],
   );
 
@@ -273,8 +181,8 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
           >
             {!hasRange ? (
               <span className="timeline-node__empty">Column has no dates</span>
-            ) : tooManyDays ? (
-              <span className="timeline-node__empty">Switch to Month, Quarter, or Year for ranges over 2 years</span>
+            ) : refusal ? (
+              <span className="timeline-node__empty">{refusal}</span>
             ) : (
               tiles.map((t, i) => {
                 const showGroup = t.group !== "" && (i === 0 || tiles[i - 1].group !== t.group);

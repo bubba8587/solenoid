@@ -198,6 +198,34 @@ describe("Controls", () => {
     expect(cols(none.data)?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
   });
 
+  it.each([false, true])("a range with an end on a text column is refused, naming the column and what it holds (lazy %s)", async (isLazy) => {
+    const src = isLazy ? await lazy(sales) : sales;
+    const r = await run(src, [{ id: 0, kind: "filter", style: "range", column: "Rep", to: 5 }]);
+    expect(r.data).toMatchObject({ __solError: true, code: "#TYPE!" });
+    expect(String((r.data as { message?: string }).message)).toMatch(/"Rep" holds text/);
+    const open = await run(src, [{ id: 0, kind: "filter", style: "range", column: "Rep" }]);
+    expect(cols(open.data)?.Rep).toEqual(["Ada", "Bo", "Ada", "Cy"]);
+  });
+
+  it.each([false, true])("a range over a logical column reads it as 0 and 1 (lazy %s)", async (isLazy) => {
+    const f: FrameValue = { __frame: true, columns: [
+      { name: "Site", type: "string", values: ["a", "b", "c"] },
+      { name: "Open", type: "logical", values: [true, false, true] },
+    ] };
+    const r = await run(isLazy ? await lazy(f) : f, [{ id: 0, kind: "filter", style: "range", column: "Open", from: 1 }]);
+    expect(cols(r.data)?.Site).toEqual(["a", "c"]);
+  });
+
+  it.each([false, true])("a pick its column no longer holds still narrows, and the panel is told of it (lazy %s)", async (isLazy) => {
+    const src = isLazy ? await lazy(sales) : sales;
+    const only = await run(src, [{ id: 0, kind: "filter", style: "pills", column: "Region", picked: ["Central"] }]);
+    expect(cols(only.data)?.Rep).toEqual([]);
+    expect(only.rows[0]).toMatchObject({ picked: [], missing: ["Central"] });
+    const both = await run(src, [{ id: 0, kind: "filter", style: "pills", column: "Rep", multi: true, picked: ["Zed", "Bo"] }]);
+    expect(cols(both.data)?.Rep).toEqual(["Bo"]);
+    expect(both.rows[0]).toMatchObject({ picked: ["Bo"], missing: ["Zed"] });
+  });
+
   it("a date range compares dates", async () => {
     const days: FrameValue = { __frame: true, columns: [
       { name: "Site", type: "string", values: ["a", "b", "c"] },

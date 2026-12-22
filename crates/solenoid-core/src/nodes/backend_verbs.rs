@@ -730,6 +730,20 @@ fn controls(c: &mut Call) -> Answer {
             if conditions.is_empty() {
                 continue;
             }
+            // Text compares with a number in no order anyone means, so an end on such a column is refused.
+            // A logical is 0 or 1, so a range over one stands ([[C133]] logicalIsZeroOrOne).
+            if cols.iter().flatten().any(|k| k.ty == FrameColType::String && filled(k)) {
+                failed.get_or_insert_with(|| {
+                    err(
+                        ErrorCode::Type,
+                        format!(
+                            "The {shown} control is a range, and \"{}\" holds text. Pick a number or date column, or cast it first.",
+                            spec.column
+                        ),
+                    )
+                });
+                continue;
+            }
             for (t, own) in tables.iter_mut().zip(&cols) {
                 if let (Some(k), Some(_)) = (&t.kept, own) {
                     t.kept =
@@ -740,13 +754,19 @@ fn controls(c: &mut Call) -> Answer {
         }
         row["options"] = Json::Array(slicer_uniques(&values).iter().map(super::frames::to_json).collect());
         let picks = slicer_picks(&spec.picked, &values);
-        row["picked"] = Json::Array(
-            spec.picked
+        row["picked"] = Json::Array(picks.iter().map(super::frames::to_json).collect());
+        // A pick the data no longer holds still narrows it, to nothing when it is the only one, so the panel shows it.
+        if col.is_some() {
+            let missing: Vec<Json> = spec
+                .picked
                 .iter()
-                .filter(|p| values.iter().any(|v| !nullish(v) && same_value_zero(p, v)))
+                .filter(|p| !picks.iter().any(|q| same_value_zero(p, q)))
                 .map(super::frames::to_json)
-                .collect(),
-        );
+                .collect();
+            if !missing.is_empty() {
+                row["missing"] = Json::Array(missing);
+            }
+        }
         rows.push(row);
         if spec.picked.is_empty() {
             continue;
@@ -787,6 +807,11 @@ fn controls(c: &mut Call) -> Answer {
     answer.push(("controls".to_string(), chart));
     answer.extend(outs);
     Ok(answer)
+}
+
+/// Whether a column holds anything: one with no values yet reads as text for want of any other type.
+fn filled(k: &Column) -> bool {
+    k.values.iter().any(|v| !nullish(v) && !matches!(v, V::Str(s) if s.is_empty()))
 }
 
 /// A table the Controls narrow: its socket, its planned source and schema, and what its filters have kept so far.

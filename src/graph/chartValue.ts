@@ -326,6 +326,8 @@ export interface ControlRow {
   /** A pick's options as it shows them, when a table's first column names them. */
   labels?: string[];
   picked?: (number | string | boolean)[];
+  /** A filter's picks its column no longer holds: they still narrow, to no rows when nothing else is picked. */
+  missing?: (number | string | boolean)[];
   query?: string;
   /** A range's ends (a date's as its serial; null open) and its column's own span. */
   from?: number | null;

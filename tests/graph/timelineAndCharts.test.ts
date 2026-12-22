@@ -1,6 +1,7 @@
 // [[C96]] chartOptionsAreMatplotlib, [[C100]] chartIsAValue, [[chart-figures]], [[frame-verbs]]
 import { describe, it, expect } from "vitest";
 import { TimelineNode } from "../../src/graph/nodes/control";
+import { buildTiles, MAX_TILES } from "../../src/graph/timelineTiles";
 import { ChartBuilderNode, ChartNode } from "../../src/graph/nodes/visual";
 import { PivotNode } from "../../src/graph/nodes/frame";
 import { jsDateToSerial } from "../../src/graph/nodes/date";
@@ -17,6 +18,34 @@ async function asFrame(v: unknown): Promise<FrameValue> {
 function dateSerial(y: number, m: number, d: number): number {
   return Math.floor(jsDateToSerial(new Date(Date.UTC(y, m - 1, d))));
 }
+
+describe("the Timeline's tiles", () => {
+  const strip = (from: number, to: number, g: Parameters<typeof buildTiles>[2]) => buildTiles(from, to, g);
+  it("draws one per period from the first date's to the last's, each covering its own days whole", () => {
+    const from = dateSerial(2023, 11, 20), to = dateSerial(2024, 2, 3) + 0.6;
+    const months = strip(from, to, "month").tiles;
+    expect(months.map((t) => `${t.label} ${t.group}`)).toEqual(["Nov 2023", "Dec 2023", "Jan 2024", "Feb 2024"]);
+    expect([months[3].start, Math.floor(months[3].end)]).toEqual([dateSerial(2024, 2, 1), dateSerial(2024, 2, 29)]);
+    const quarters = strip(from, to, "quarter").tiles;
+    expect(quarters.map((t) => `${t.label} ${t.group}`)).toEqual(["Q4 2023", "Q1 2024"]);
+    expect([quarters[1].start, Math.floor(quarters[1].end)]).toEqual([dateSerial(2024, 1, 1), dateSerial(2024, 3, 31)]);
+    const years = strip(from, to, "year").tiles;
+    expect(years.map((t) => t.label)).toEqual(["2023", "2024"]);
+    expect([years[1].start, Math.floor(years[1].end)]).toEqual([dateSerial(2024, 1, 1), dateSerial(2024, 12, 31)]);
+    const days = strip(from, to, "day").tiles;
+    expect(days).toHaveLength(76);
+    expect(days[0]).toMatchObject({ label: "20", group: "Nov 2023", start: from });
+  });
+  it("draws no more than its cap at any period, naming the ones that fit, or the stray date when none does", () => {
+    const from = dateSerial(2020, 1, 1);
+    expect(strip(from, from + MAX_TILES - 1, "day").tiles).toHaveLength(MAX_TILES);
+    expect(strip(from, from + MAX_TILES, "day")).toEqual({ tiles: [], refusal: "Too many days to show. Switch to Month, Quarter or Year" });
+    expect(strip(dateSerial(1900, 1, 1), from, "month").refusal).toBe("Too many months to show. Switch to Quarter or Year");
+    for (const g of ["day", "month", "quarter", "year"] as const) {
+      expect(strip(from, dateSerial(9999, 12, 31), g)).toEqual({ tiles: [], refusal: "The dates run from 01-Jan-2020 to 31-Dec-9999, too long to show. Check the column for a stray date" });
+    }
+  });
+});
 
 describe("TimelineNode", () => {
   const sampleFrame: FrameValue = {
