@@ -53,6 +53,10 @@ export const FORMULA_CARD_HOMES: Record<string, FormulaHome> = {
   TRAPZ: { type: "list-trapz" },
   ZSCORE: { type: "list-normalize", via: "z-score" },
   // Pack functions behind a pack card.
+  SAFETYSTOCK: { type: "inv-safety-stock" },
+  REORDERPOINT: { type: "inv-reorder-point" },
+  EOQ: { type: "inv-eoq" },
+  NEWSVENDOR: { type: "inv-newsvendor" },
   ESERIESVALUE: { type: "elec-eseries" },
   HEARTRATEZONES: { type: "hf-zones" },
   COLEBROOK: { type: "fl-colebrook" },

@@ -47,6 +47,7 @@ Greedy Queue, Local Search, Solver, Assignment, Shortest Path, and Staffing read
 - **Assignment:** Every job column meets the others (plain columns adopt the shared unit), each cell converts into that unit, and Cost and Total carry it: a grid mixing hours and minutes totals in hours, while a grid mixing hours and km returns `#UNIT!`.
 - **Shortest Path:** Leg, So Far, Distance, and Total carry the cost column's unit, whereas counted links remain plain numbers.
 - **Staffing:** A time with a unit converts to minutes (`3 min`, `20 s`) and a rate with a unit converts to per-hour (`100 /h`), while a plain number is interpreted in the unit named by its socket description (Arrival rate per hour, Job time and Target wait in minutes; socket labels carry no units, [[add-menu]]). Any other dimension returns `#UNIT!`. Mean Wait is output in minutes. Staffing is `unitAware`.
+- **Inventory Simulator:** Quantities share demand's unit, periods and shares are plain numbers, and costs are money or money per unit ([[inventory-pack#Units]]).
 
 Tests: `optimizeUnits.test.ts`.
 

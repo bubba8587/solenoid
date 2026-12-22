@@ -19,6 +19,12 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **No mixed columns, anywhere** (author: "There's none! We don't allow them!"; "our rules explicitly forbid guessing at types"): a list of two kinds in an undeclared Cube column is `#TYPE!` ([[frame-model#The Cube value]]), and the table popup lost its mixed-list handling.
 - **Join takes several keys** ([[frame-verbs#join]]): Left keys and Right keys are lists, paired by place, and a row matches where every pair does. In an as-of join the last pair is the nearest one. A graph with one key answers as before. Nest Join and Reconcile still take one key.
 
+### SESSION DIGEST (2026-12-22: the Inventory pack; cloud session)
+- **Off by default** (`../tree/specs/computation/inventory-pack.md`): Inventory Simulator, four stock formulas and a seed (`pack-inventory`). The card holds the numbers and the answers; its three choices are in Edit Rules, which the author asked for once a card gets cramped.
+- **Copy is written the way it would be said in chat** (author), now a rule in DESIGN.md §7; the pack's spec has the word choices.
+- **A switched-off pack's function no longer shows in typo red** (`formulaSyntax.ts`): it answers either way, so every pack example looked broken until its pack was on.
+- **What the seed shows**: a 95% textbook reorder point doesn't restock in time 95% of the time when stock is checked once a day, since the day's demand overshoots the level first. Over 2,000 simulated days (lead 7, order 14 days' worth) a steady item got about 76%, and 93% with half a day added to the lead time, which the formula's lead time help now says. An item that sells in bursts got about 90% (lead 10).
+
 ### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
 Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.
 - **`src-tauri/Cargo.toml`** optimizes the crates that compress `dist` inside `generate_context!` (the app crate alone, 84 s to 59) and builds the rlib alone, so the app crate starts at `solenoid-core`'s metadata rather than its finished code. `android-prep.mjs` adds the cdylib Android loads.

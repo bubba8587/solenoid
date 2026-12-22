@@ -769,7 +769,7 @@ Tests: `excelFormula.test.ts` verifies `formulaToLatex` (math forms, Greek bases
 | `fx-str` | A string literal; an unterminated string highlights through to the end of the input. |
 | `fx-var` | A non-constant bare name, an `@name` reference, or a bracket reference (`[…]` or `@[…]`, tokenized as one span through its matching `]` with nesting counted, or to the end if unclosed). |
 | `fx-const` | A bare constant name (case-insensitive). |
-| `fx-fn` | A name in call position (next non-space character is `(`) present in `advertisedFunctionNames()`. |
+| `fx-fn` | A name in call position (next non-space character is `(`) that is a function (`formulaFunctionNames()`), one of a switched-off pack included, since it still answers. |
 | `fx-frame` | A name in call position that is a Frame verb or node-only verb, highlighted in violet rather than typo red to show it is recognized on the wrong surface. |
 | `fx-unknown` | Any other name in call position. |
 | `fx-op`, `fx-paren`, `fx-comma` | Operators (`<>`, `<=`, `>=` matched first), parentheses, and commas. |

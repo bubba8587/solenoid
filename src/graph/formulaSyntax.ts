@@ -1,16 +1,17 @@
 // [[C51]] formulaNaming
 import { FORMULA_CONSTANTS } from "./excelFormula";
-import { FRAME_SURFACE_NAMES, NODE_SURFACE_NAMES } from "./excelFunctions";
+import { formulaFunctionNames, FRAME_SURFACE_NAMES, NODE_SURFACE_NAMES } from "./excelFunctions";
 import { advertisedFunctionNames } from "./formulaExtensions";
 import { signatureFor } from "./formulaSignatures";
 import { fuzzyScore } from "./fuzzy";
 import { emptySlotReading, maxArguments, needsArgument } from "./emptySlots";
 
-// Not a module-level constant: packs register after load, and switching a pack off shrinks the advertised set.
+// Every function that answers, a switched-off pack's included ([[C79]] packActivationIsPresentation): red means no such function.
+// Not a module-level constant, since the names come from the core, which loads later.
 let _fnSet = new Set<string>();
 let _fnSetSource: string[] | null = null;
 function fnSet(): Set<string> {
-  const names = advertisedFunctionNames();
+  const names = formulaFunctionNames();
   if (names !== _fnSetSource) { _fnSet = new Set(names); _fnSetSource = names; }
   return _fnSet;
 }

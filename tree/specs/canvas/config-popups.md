@@ -8,7 +8,7 @@ tags: [spec, canvas]
 
 Serves [[A6]] divergeByDesign (cards show their work directly on the graph) and [[B19]] spreadsheetHabits (matching Excel's PivotTable field pane and Solver dialog). This spec defines when a card uses a configuration popup, what summary and sockets must remain visible on the card face, and how configuration popups are structured for consistency across cards.
 
-- **Files:** The shared kit is in `RulesPopup.tsx` and `RulesPopup.css`; specific popups are `PivotEditorPopup.tsx` (the first, using a custom drag-zone layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, and `ControlsPopup.tsx` ([[controls]]); transient open-popup stores are `pivotEditorStore.ts`, `solverLimitsStore.ts`, `controlsEditorStore.ts`, and `queueRulesStore.ts`.
+- **Files:** The shared kit is in `RulesPopup.tsx` and `RulesPopup.css`; specific popups are `PivotEditorPopup.tsx` (the first, using a custom drag-zone layout), `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, `InventoryRulesPopup.tsx` ([[inventory-pack]]), and `ControlsPopup.tsx` ([[controls]]); transient open-popup stores are `pivotEditorStore.ts`, `solverLimitsStore.ts`, `controlsEditorStore.ts`, `queueRulesStore.ts`, and `inventoryRulesStore.ts`.
 
 ## When a card gets one
 

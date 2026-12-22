@@ -261,6 +261,35 @@ fn require_same(args: &[DimResult], what: &str) -> DimResult {
     DimResult::Dim(acc.cloned().unwrap_or_default())
 }
 
+/// The Inventory pack's formulas: a stock quantity comes back in demand's unit, `EOQ` in √(demand × order cost ÷
+/// holding cost)'s, which is demand's when the holding cost is money per unit.
+fn inventory_dim(f: &str, args: &[DimResult]) -> Option<DimResult> {
+    if !matches!(f, "SAFETYSTOCK" | "REORDERPOINT" | "NEWSVENDOR" | "EOQ") {
+        return None;
+    }
+    if let Some(stop) = args.iter().find(|a| !matches!(a, DimResult::Dim(_))) {
+        return Some(stop.clone());
+    }
+    let dim = |i: usize| match args.get(i) {
+        Some(DimResult::Dim(d)) => d.clone(),
+        _ => dimless(),
+    };
+    if f == "EOQ" {
+        return Some(DimResult::Dim(dim_pow(&dim_div(&dim_mul(&dim(0), &dim(1)), &dim(2)), 0.5)));
+    }
+    let rest = args.get(2..).unwrap_or(&[]);
+    if f == "NEWSVENDOR" {
+        if let e @ DimResult::Err(_) = require_same(rest, f) {
+            return Some(e);
+        }
+    } else if rest.iter().any(|a| matches!(a, DimResult::Dim(d) if !is_dimensionless(d))) {
+        return Some(DimResult::Err(unit_error(&format!(
+            "{f} takes the lead time as a plain number, such as 7 for a week of daily demand."
+        ))));
+    }
+    Some(require_same(args.get(..2).unwrap_or(args), f))
+}
+
 fn call_dim(name: &str, args: &[DimResult]) -> DimResult {
     let fn_ = name.to_uppercase();
     let f = fn_.as_str();
@@ -315,6 +344,9 @@ fn call_dim(name: &str, args: &[DimResult]) -> DimResult {
             (DimResult::Null, _) | (_, DimResult::Null) => DimResult::Null,
             (DimResult::Dim(a), DimResult::Dim(b)) => DimResult::Dim(dim_div(&a, &b)),
         };
+    }
+    if let Some(d) = inventory_dim(f, args) {
+        return d;
     }
     if f == "SQRT" {
         return match arg_or_dimless(args, 0) {

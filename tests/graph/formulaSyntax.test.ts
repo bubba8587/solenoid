@@ -1,6 +1,8 @@
 // [[C51]] formulaNaming, [[formula-language#Editor support]]
 import { describe, it, expect } from "vitest";
 import { highlightFormula, tokenAtCaret, suggestFor, enclosingCall } from "../../src/graph/formulaSyntax";
+import { initPackFormulas } from "../../src/graph/formulaExtensions";
+import { INVENTORY_PACK } from "../../src/graph/packs/inventory";
 
 const stripTags = (html: string) =>
   html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -16,6 +18,12 @@ describe("highlightFormula", () => {
     expect(html).toContain('<span class="fx-unknown">myFn</span>'); // call to a non-function
     expect(html).toContain('<span class="fx-var">price</span>');
     expect(html).toContain('<span class="fx-const">pi</span>');
+  });
+  it("a switched-off pack's function is known, since it still answers", () => {
+    initPackFormulas();
+    expect(INVENTORY_PACK.defaultActive).toBe(false);
+    expect(highlightFormula("EOQ(d, k, h)")).toContain('<span class="fx-fn">EOQ</span>');
+    expect(suggestFor("EO").map((s) => s.name)).not.toContain("EOQ");
   });
   it("a dotted function name is one token", () => {
     expect(highlightFormula("NORM.S.DIST(z, TRUE)")).toContain('<span class="fx-fn">NORM.S.DIST</span>');

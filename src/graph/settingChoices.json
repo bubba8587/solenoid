@@ -1026,6 +1026,20 @@
    "points"
   ]
  },
+ "InventorySimulatorNode": {
+  "goal": [
+   "cycles",
+   "filled"
+  ],
+  "how": [
+   "lost",
+   "wait"
+  ],
+  "mode": [
+   "fixed",
+   "upto"
+  ]
+ },
  "IRRNode": {
   "op": [
    "dates",

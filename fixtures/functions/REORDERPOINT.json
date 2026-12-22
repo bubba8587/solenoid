@@ -1,0 +1,7 @@
+[
+{"formula":"REORDERPOINT(100, 20, 9, 0.95)","env":[],"excel":"","ours":"num:998.6912176170883","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, 20, 9, 0.95, 2)","env":[],"excel":"","ours":"num:1243.4555205533318","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(40, 0, 7, 0.95)","env":[],"excel":"","ours":"num:280","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, -1, 9, 0.95)","env":[],"excel":"","ours":"err:#DOMAIN! \"REORDERPOINT takes numbers of 0 or more\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, \"20\", 9, 0.95)","env":[],"excel":"","ours":"err:#VALUE! \"REORDERPOINT needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
+]

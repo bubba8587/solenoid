@@ -24,6 +24,7 @@ pub(crate) use formula::unit_label;
 pub mod frames;
 pub(crate) mod geometry;
 mod improve;
+mod inventory;
 mod kit;
 mod lambda;
 mod list;
@@ -403,6 +404,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         .or_else(|| matrix::run(kind, c))
         .or_else(|| packs::run(kind, c))
         .or_else(|| probability::run(kind, c))
+        .or_else(|| inventory::run(kind, c))
         .or_else(|| geometry::run(kind, c))
         .or_else(|| visual::run(kind, c))
         .or_else(|| widgets::run(kind, c))
@@ -567,6 +569,7 @@ pub const DIRECT: &[&str] = &[
     "IfsNode",
     "InterleaveNode",
     "InterpolateNode",
+    "InventorySimulatorNode",
     "IsCloseNode",
     "IsEvenOddNode",
     "IsInNode",
