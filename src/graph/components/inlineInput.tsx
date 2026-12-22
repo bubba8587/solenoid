@@ -16,7 +16,7 @@ import { ColumnPickerField, ColumnListField } from "./ColumnPickerField";
 import { columnPickersOf } from "../nodes/columnPickerHook";
 import { stopDragStart } from "../coarse";
 import { usePendingDraft } from "../draftFlush";
-import { pasteIntoListLiteral } from "../listLiterals";
+import { clipboardLines, linesToListLiteral, listLiteralLines, pasteIntoListLiteral } from "../listLiterals";
 import { emptyFieldShown } from "../emptySlots";
 import { cardName } from "../sourceNames";
 import { rolesOf } from "../nodes/shared";
@@ -200,16 +200,14 @@ export function QuotedTextInput(props: {
   resizable?: boolean;
   /** A `<datalist>` id for type-ahead suggestions (the caller renders the list). */
   listId?: string;
-  /** The text is a list, so copied cells paste as its items. */
-  list?: boolean;
 }) {
   // Multi-line textarea: a single-line <input> silently strips newlines on paste.
   return props.variant === "value"
     ? <QuotedValueTextarea value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} resizable={props.resizable} />
-    : <QuotedInlineInput value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} placeholder={props.placeholder} listId={props.listId} list={props.list} />;
+    : <QuotedInlineInput value={props.value} onChange={props.onChange} autoFocus={props.autoFocus} placeholder={props.placeholder} listId={props.listId} />;
 }
 
-function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId, list }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; listId?: string; list?: boolean }) {
+function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; listId?: string }) {
   const field = useDraftCommit(value, (v) => v, (t) => t, onChange);
   return (
     <span className="solenoid-node__quoted solenoid-node__quoted--inline">
@@ -221,7 +219,6 @@ function QuotedInlineInput({ value, onChange, autoFocus, placeholder, listId, li
           value={field.draft}
           placeholder={placeholder}
           list={listId}
-          onPaste={list ? pasteCells(field.setDraft) : undefined}
           onChange={(e) => field.setDraft(e.target.value)}
           onBlur={field.onBlur}
           onKeyDown={field.onKeyDown}
@@ -286,15 +283,13 @@ export function InlineTextField({
   onChange,
   placeholder,
   listId,
-  list,
 }: {
   value: string | undefined;
   onChange: (v: string) => void;
   placeholder?: string;
   listId?: string;
-  list?: boolean;
 }) {
-  return <QuotedTextInput value={value ?? ""} onChange={onChange} placeholder={placeholder} listId={listId} list={list} />;
+  return <QuotedTextInput value={value ?? ""} onChange={onChange} placeholder={placeholder} listId={listId} />;
 }
 
 /** A wildcard slot's keyed literal: the text as keyed, and the type button beside it that says which kind the core reads
@@ -410,6 +405,43 @@ export function InlineCsvField({
   );
 }
 
+const ITEM_LINES_MAX = 112;
+
+/** A text list's items, a line each, so a comma is part of an item. The card keeps them as the comma-separated text every list field does. */
+export function ItemLinesField({ value, onChange }: { value: string | undefined; onChange: (v: string) => void }) {
+  const committed = value ?? "";
+  // Text left as shown commits nothing: writing it back would respell the literal.
+  const field = useDraftCommit(committed, listLiteralLines, (t) => (t === listLiteralLines(committed) ? committed : linesToListLiteral(t)), onChange);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, ITEM_LINES_MAX)}px`;
+  }, [field.draft]);
+  return (
+    <textarea
+      ref={ref}
+      className="solenoid-node__inline-input solenoid-node__inline-input--list solenoid-node__item-lines nowheel"
+      title="One item per line"
+      value={field.draft}
+      rows={1}
+      onPaste={(e) => {
+        const lines = clipboardLines(e.clipboardData.getData("text/plain"));
+        if (lines === null) return;
+        e.preventDefault();
+        const el = e.currentTarget;
+        field.setDraft(el.value.slice(0, el.selectionStart) + lines + el.value.slice(el.selectionEnd));
+      }}
+      onChange={(e) => field.setDraft(e.target.value)}
+      onBlur={field.onBlur}
+      onKeyDown={(e) => { if (e.key === "Escape") field.onKeyDown(e); }}
+      onPointerDown={stopDragStart}
+      onMouseDown={(e) => e.stopPropagation()}
+      spellCheck={false}
+    />
+  );
+}
 
 type InputPort = { socket: GraphSocket; label?: string };
 export type InlineNode = {

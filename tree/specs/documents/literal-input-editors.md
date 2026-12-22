@@ -42,9 +42,10 @@ Tests: `computedColumn.test.ts` ("wired λ") verifies that a wired LAMBDA binds 
 
 - Following [[C28]] literalsIffEditable, the List Input node edits its rows directly on the card and has no popup editor.
 - All row entries concatenate into one flat list in row order. Empty gaps between commas (`1,,3`) produce blank items that preserve their positions like wired blanks ([[C24]] arraySemantics), a trailing comma adds nothing, and a row containing only commas produces an empty row (`list_row_items`).
+- A Text row shows one item per line (`ItemLinesField`), so a comma is part of the item: `Dallas, TX` is one, and Enter starts the next. Its card still keeps the comma-separated text every list field does, quoting an item that needs it (`listLiteralLines`, `linesToListLiteral`), so a graph saved before the field changed reads the same and shows its items on lines. A long line never wraps. Leaving the field without a change writes nothing. Number, Date and Boolean rows take commas between values, and no row wears the quote marks a single text value does.
 - The List Input card renders no chip of its own: its value box displays the list, and the value box's chip opens the standard list popup in read-only mode.
 - The read-only list popup omits any save callback while retaining the shell's resize grip, Row / Column switcher, and copy button. Its Source view displays the keyed items supplied by the card ([[C58]] tableInputRawText).
 
 **Reopen if:** the list popup gains a save callback for List Input.
 
-Tests: `listInputChip.test.ts` verifies flat concatenation in row order, the absence of a card-owned chip, passing only keyed text to the popup, preserving per-item source text beside evaluated values, and parsing keyed text inside the engine.
+Tests: `listInputChip.test.ts` verifies flat concatenation in row order, the absence of a card-owned chip, passing only keyed text to the popup, preserving per-item source text beside evaluated values, and parsing keyed text inside the engine. `listCopy.test.ts` checks that a line is an item whatever it holds, that saved text shows as the items it reads as, and that a copied list pastes back whole.

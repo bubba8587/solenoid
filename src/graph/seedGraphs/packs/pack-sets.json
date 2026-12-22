@@ -40,7 +40,7 @@
     {
       "id": "lb",
       "x": 0,
-      "y": 420,
+      "y": 452,
       "type": "ListInputNode",
       "init": {
         "label": "List B",

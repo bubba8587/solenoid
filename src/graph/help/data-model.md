@@ -10,7 +10,7 @@ Connecting into a wider socket reshapes the value at the receiving input without
 - **Blanks** stay `null` (missing, distinct from `0`). Aggregates skip nulls, **Filter** drops them (or keeps them with **is blank**), and **Fill** replaces them.
 - **Errors** (`#DIV/0!`, `#N/A`, `#UNIT!`, etc.) propagate unchanged through every socket so you can trace any red readout back to its origin.
 
-Disconnected Text, Date, and Boolean List inputs accept comma-separated entries directly; unparseable entries become `null` while keeping their positions. **List Input**, **Table Input**, and **Frame Input** keep your raw source text editable while coercing blanks to `null` and unparseable numbers to `NaN`.
+Disconnected Text, Date, and Boolean List inputs accept comma-separated entries directly, with double quotes around an entry that holds a comma (`"Dallas, TX","Austin, TX"`). A **List Input** set to Text takes one entry per line instead. Unparseable entries become `null` while keeping their positions. **List Input**, **Table Input**, and **Frame Input** keep your raw source text editable while coercing blanks to `null` and unparseable numbers to `NaN`.
 
 ## Type adoption
 

@@ -37,17 +37,33 @@ export function clipboardCells(text: string): string[][] {
   return rows;
 }
 
-/** A list as copied: `a, b, c`, or a literal with its quotes when an item holds a comma, so pasting it gives the same items. */
+/** A list as copied: a line per item, the one form a comma inside an item can't split, whether it lands in a list field, a grid or a spreadsheet. */
 export function listCopyText(items: readonly string[]): string {
-  const literal = listLiteralText(items);
-  return literal.includes('"') ? literal : items.join(", ");
+  return items.map((s) => (/^"|[\t\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)).join("\n");
+}
+
+const oneLine = (s: string) => s.trim().replace(/\s*[\r\n]+\s*/g, " ");
+
+/** A list literal as its field shows it, a line per item. A blank between items keeps its line; trailing ones go, as the card reads them (`list_row_items`). */
+export function listLiteralLines(csv: string): string {
+  return parseCsvLine(csv).map(oneLine).join("\n").replace(/\n+$/, "");
+}
+
+/** The literal whose items are the text's lines, commas and all. */
+export function linesToListLiteral(text: string): string {
+  return listLiteralText(text.split("\n").map(oneLine)).replace(/,+$/, "");
+}
+
+/** Copied cells as a line per item; null when the text is already plain lines. */
+export function clipboardLines(pasted: string): string | null {
+  return /[\t"]/.test(pasted) ? clipboardCells(pasted).flat().map(oneLine).join("\n") : null;
 }
 
 /** A list field's text with cells copied from a grid put in over `[start, end)`: a cell is an item, whatever commas it
  *  holds. Null for a single line with no tab, which pastes as typed. */
 export function pasteIntoListLiteral(draft: string, start: number, end: number, pasted: string): string | null {
   if (!/[\t\r\n]/.test(pasted.replace(/\r?\n$/, ""))) return null;
-  const items = clipboardCells(pasted).flat().map((c) => c.trim().replace(/\s*[\r\n]+\s*/g, " "));
+  const items = clipboardCells(pasted).flat().map(oneLine);
   const before = draft.slice(0, start).trim().replace(/,$/, ""), after = draft.slice(end).trim().replace(/^,/, "");
   return [before, listLiteralText(items), after].filter((s) => s !== "").join(",");
 }

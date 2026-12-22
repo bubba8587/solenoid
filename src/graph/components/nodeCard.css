@@ -1053,6 +1053,15 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 .solenoid-node__inline-input--list {
   text-align: left;
 }
+/* An item per line and never a wrapped one, so a line end always means a new item; a long one scrolls with the caret. */
+.solenoid-node__item-lines {
+  display: block;
+  box-sizing: border-box;
+  resize: none;
+  white-space: pre;
+  overflow: hidden auto;
+  line-height: 1.4;
+}
 .solenoid-node__quoted {
   --quote-hang: 7px; /* a quote mark and the gap after it */
   position: relative;
