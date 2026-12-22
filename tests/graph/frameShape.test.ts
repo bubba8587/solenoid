@@ -167,14 +167,14 @@ describe("shapeOfJoin", () => {
   const right = frame([col("Fk", "number", [1, 1]), col("Name", "string", ["x", "y"])]);
 
   it("left columns + right non-key columns, deduped", () => {
-    const opts = { leftKey: "Id", rightKey: "Fk", how: "inner" as const };
+    const opts = { leftKeys: ["Id"], rightKeys: ["Fk"], how: "inner" as const };
     const declared = shapeOfJoin(actualShape(left), actualShape(right), opts);
     expect(declared).toEqual(actualShape(joinFrames(left, right, opts)));
     expect(declared.columns.map((c) => c.name)).toEqual(["Id", "Qty", "Name"]);
   });
 
   it("throws #REF! for a missing key column", () => {
-    const opts = { leftKey: "Nope", rightKey: "Fk", how: "inner" as const };
+    const opts = { leftKeys: ["Nope"], rightKeys: ["Fk"], how: "inner" as const };
     let code: string | undefined;
     try { shapeOfJoin(actualShape(left), actualShape(right), opts); } catch (e) { code = isSolError(e) ? e.code : undefined; }
     expect(code).toBe("#REF!");

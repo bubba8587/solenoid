@@ -27,6 +27,7 @@ export const LABELS = {
     frame_aggregates_refuse_text: "table GroupBy and Pivot refuse text, as the formulas do",
     fuzz_formulas: "random formulas never crash or hang",
     grid_filters: "smoothing and grid filters answer as SciPy does",
+    join_keys: "joins on several key columns",
     join_whole_rows: "joins keep whole rows",
     logic_refuses_text: "AND, OR and the other logic functions refuse text",
     logicals_in_aggregates: "how the aggregates count TRUE and FALSE",

@@ -301,12 +301,12 @@ describe("a wired config socket makes the shape unknown", () => {
   });
 
   it("Join reads the typed keys, and goes unknown once a key is wired", async () => {
-    const build = async (wireKey?: string) => {
+    const build = async (wireKey?: string, leftKey = "Id") => {
       const editor = new GraphEditor<Schemes>();
       const left = await source(editor, "Id, Qty\n1, 2");
-      const right = await source(editor, "Id, Note\n1, ok");
+      const right = await source(editor, "Id, Qty, Note\n1, 2, ok");
       const j = new JoinNode() as unknown as Schemes["Node"];
-      (j as unknown as JoinNode).stringLiterals.leftKey = "Id";
+      (j as unknown as JoinNode).stringLiterals.leftKey = leftKey;
       await editor.addNode(j);
       await editor.addConnection(new GraphConnection(left, "frame", j, "left") as Schemes["Connection"]);
       await editor.addConnection(new GraphConnection(right, "frame", j, "right") as Schemes["Connection"]);
@@ -317,7 +317,8 @@ describe("a wired config socket makes the shape unknown", () => {
       }
       return makeFrameShapeResolver(editor as never).outShape(j.id, "frame");
     };
-    expect(cols(await build())).toEqual(["Id:number", "Qty:number", "Note:string"]);
+    expect(cols(await build())).toEqual(["Id:number", "Qty:number", "Qty2:number", "Note:string"]);
+    expect(cols(await build(undefined, "Id, Qty"))).toEqual(["Id:number", "Qty:number", "Note:string"]);
     expect(await build("leftKey")).toBeNull();
     expect(await build("rightKey")).toBeNull();
   });

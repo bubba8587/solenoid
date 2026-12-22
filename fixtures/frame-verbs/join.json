@@ -53,8 +53,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "cust",
+    "leftKeys": ["id"],
+    "rightKeys": ["cust"],
     "how": "inner"
    },
    "expect": {
@@ -141,8 +141,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "cust",
+    "leftKeys": ["id"],
+    "rightKeys": ["cust"],
     "how": "left"
    },
    "expect": {
@@ -232,8 +232,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "cust",
+    "leftKeys": ["id"],
+    "rightKeys": ["cust"],
     "how": "right"
    },
    "expect": {
@@ -323,8 +323,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "cust",
+    "leftKeys": ["id"],
+    "rightKeys": ["cust"],
     "how": "outer"
    },
    "expect": {
@@ -413,8 +413,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "fk",
+    "leftKeys": ["id"],
+    "rightKeys": ["fk"],
     "how": "semi"
    },
    "expect": {
@@ -484,8 +484,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "fk",
+    "leftKeys": ["id"],
+    "rightKeys": ["fk"],
     "how": "anti"
    },
    "expect": {
@@ -555,8 +555,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "id",
+    "leftKeys": ["id"],
+    "rightKeys": ["id"],
     "how": "inner"
    },
    "expect": {
@@ -631,8 +631,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "id",
+    "leftKeys": ["id"],
+    "rightKeys": ["id"],
     "how": "left"
    },
    "expect": {
@@ -710,8 +710,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "cust",
+    "leftKeys": ["id"],
+    "rightKeys": ["cust"],
     "how": "inner"
    },
    "expect": {
@@ -792,8 +792,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "k",
+    "leftKeys": ["k"],
+    "rightKeys": ["k"],
     "how": "left"
    },
    "expect": {
@@ -884,8 +884,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "backward"
    },
@@ -963,8 +963,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "forward"
    },
@@ -1042,8 +1042,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "nearest"
    },
@@ -1121,8 +1121,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "backward",
     "asofTolerance": 1
@@ -1198,8 +1198,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "backward"
    },
@@ -1259,8 +1259,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "id",
+    "leftKeys": ["id"],
+    "rightKeys": ["id"],
     "how": "inner"
    },
    "expectError": "#TYPE!"
@@ -1307,8 +1307,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "k",
+    "leftKeys": ["k"],
+    "rightKeys": ["k"],
     "how": "left"
    },
    "expect": {
@@ -1380,8 +1380,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "flag",
-    "rightKey": "k",
+    "leftKeys": ["flag"],
+    "rightKeys": ["k"],
     "how": "right"
    },
    "expect": {
@@ -1474,8 +1474,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "k",
+    "leftKeys": ["k"],
+    "rightKeys": ["k"],
     "how": "inner"
    },
    "expect": {
@@ -1540,8 +1540,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "t",
-    "rightKey": "t",
+    "leftKeys": ["t"],
+    "rightKeys": ["t"],
     "how": "asof",
     "asofDirection": "backward"
    },
@@ -1599,8 +1599,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "k",
+    "leftKeys": ["k"],
+    "rightKeys": ["k"],
     "how": "asof"
    },
    "expectError": "#VALUE!"
@@ -1648,8 +1648,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "j",
+    "leftKeys": ["k"],
+    "rightKeys": ["j"],
     "how": "outer"
    },
    "expect": {
@@ -1729,8 +1729,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "",
-    "rightKey": "",
+    "leftKeys": [],
+    "rightKeys": [],
     "how": "cross"
    },
    "expect": {
@@ -1813,8 +1813,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "",
-    "rightKey": "",
+    "leftKeys": [],
+    "rightKeys": [],
     "how": "cross"
    },
    "expect": {
@@ -1860,8 +1860,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "k",
+    "leftKeys": ["k"],
+    "rightKeys": ["k"],
     "how": "sideways"
    },
    "expectError": "#VALUE!"
@@ -1924,8 +1924,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "dist",
-    "rightKey": "km",
+    "leftKeys": ["dist"],
+    "rightKeys": ["km"],
     "how": "left"
    },
    "expect": {
@@ -2011,8 +2011,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "k",
-    "rightKey": "c",
+    "leftKeys": ["k"],
+    "rightKeys": ["c"],
     "how": "inner"
    },
    "expect": {
@@ -2108,8 +2108,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "dist",
+    "leftKeys": ["d"],
+    "rightKeys": ["dist"],
     "how": "inner"
    },
    "expect": {
@@ -2213,8 +2213,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "dist",
+    "leftKeys": ["d"],
+    "rightKeys": ["dist"],
     "how": "right"
    },
    "expect": {
@@ -2323,8 +2323,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "dist",
+    "leftKeys": ["d"],
+    "rightKeys": ["dist"],
     "how": "outer"
    },
    "expect": {
@@ -2435,8 +2435,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "dist",
+    "leftKeys": ["d"],
+    "rightKeys": ["dist"],
     "how": "outer"
    },
    "expect": {
@@ -2542,8 +2542,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "dist",
+    "leftKeys": ["d"],
+    "rightKeys": ["dist"],
     "how": "asof",
     "asofDirection": "nearest",
     "asofTolerance": 0.5
@@ -2660,8 +2660,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "id",
-    "rightKey": "id",
+    "leftKeys": ["id"],
+    "rightKeys": ["id"],
     "how": "inner"
    },
    "expect": {
@@ -2761,8 +2761,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "d",
+    "leftKeys": ["d"],
+    "rightKeys": ["d"],
     "how": "semi"
    },
    "expect": {
@@ -2836,8 +2836,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "d",
+    "leftKeys": ["d"],
+    "rightKeys": ["d"],
     "how": "anti"
    },
    "expect": {
@@ -2910,8 +2910,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "",
-    "rightKey": "",
+    "leftKeys": [],
+    "rightKeys": [],
     "how": "cross"
    },
    "expect": {
@@ -2991,8 +2991,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "d",
+    "leftKeys": ["d"],
+    "rightKeys": ["d"],
     "how": "inner"
    },
    "expectError": "#UNIT!"
@@ -3037,8 +3037,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "p",
-    "rightKey": "p",
+    "leftKeys": ["p"],
+    "rightKeys": ["p"],
     "how": "inner"
    },
    "expectError": "#UNIT!"
@@ -3084,8 +3084,8 @@
    },
    "op": {
     "kind": "join",
-    "leftKey": "d",
-    "rightKey": "d",
+    "leftKeys": ["d"],
+    "rightKeys": ["d"],
     "how": "left"
    },
    "expect": {

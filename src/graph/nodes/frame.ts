@@ -319,10 +319,10 @@ export class FilterFrameNode extends GraphNode {
 
 export class JoinNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    leftKey: "With both keys blank, rows match whole: on every column both frames share by name, in any order, a blank matching a blank. With a key, a blank or error key never matches any row, and the two key columns must share one type.",
-    rightKey: "An empty name reuses the left key's name for the right frame; a right key alone is #VALUE!.",
+    leftKey: "With both keys blank, rows match whole: on every column both frames share by name, in any order, a blank matching a blank. With several keys, a row matches when every one does. A blank or error key never matches any row, and the two columns of a pair must share one type. In an as-of join the last key is the nearest one, and any before it must match exactly.",
+    rightKey: "Each name pairs with the left key in the same place. Left empty, the right frame uses the left names; right keys alone are #VALUE!.",
     tolerance: "Only the as-of join reads this, as the widest key distance a match may span. An empty value allows any distance.",
-    frame: "The right frame's non-key columns follow the left columns, and the key appears once, filled from whichever side has the row.",
+    frame: "The right frame's non-key columns follow the left columns, and each key appears once, filled from whichever side has the row.",
   };
 
   label: string;
@@ -340,8 +340,8 @@ export class JoinNode extends GraphNode {
     this.asofDirection = init?.asofDirection ?? "backward";
     this.addInput("left", cubeAdoptIn("Left"));
     this.addInput("right", cubeAdoptIn("Right"));
-    this.addInput("leftKey", strIn("Left key"));
-    this.addInput("rightKey", strIn("Right key"));
+    this.addInput("leftKey", strListIn("Left keys"));
+    this.addInput("rightKey", strListIn("Right keys"));
     this.addInput("tolerance", numIn("Tolerance"));
     this.addOutput("frame", tableAdoptOut("Joined"));
   }
@@ -350,10 +350,10 @@ export class JoinNode extends GraphNode {
     const left = ctx.inputShape("left");
     const right = ctx.inputShape("right");
     if (!left || !right || ctx.wired("leftKey") || ctx.wired("rightKey")) return null;
-    const lk = (this.stringLiterals.leftKey ?? "").trim();
-    const rk = (this.stringLiterals.rightKey ?? "").trim() || lk;
-    if (lk === "") return null;
-    return shapeOfJoin(left, right, { leftKey: lk, rightKey: rk, how: this.how });
+    const leftKeys = csvList(this.stringLiterals.leftKey);
+    const rightKeys = csvList(this.stringLiterals.rightKey);
+    if (!leftKeys.length) return null;
+    return shapeOfJoin(left, right, { leftKeys, rightKeys: rightKeys.length ? rightKeys : leftKeys, how: this.how });
   }
 
   columnPickers(): ColumnPickerSpec[] {

@@ -41,9 +41,9 @@ describe("verbs on an empty frame (0 rows) — never throw, keep schema", () => 
 
 describe("join with an empty side", () => {
   it("inner with empty right is empty; left keeps all left rows with null right", () => {
-    const inner = joinFrames(one, empty, { leftKey: "a", rightKey: "a", how: "inner" });
+    const inner = joinFrames(one, empty, { leftKeys: ["a"], rightKeys: ["a"], how: "inner" });
     expect(frameRowCount(inner)).toBe(0);
-    const left = joinFrames(one, empty, { leftKey: "a", rightKey: "a", how: "left" });
+    const left = joinFrames(one, empty, { leftKeys: ["a"], rightKeys: ["a"], how: "left" });
     expect(left.columns[0].values).toEqual([7]);
     expect(left.columns[1].values).toEqual(["q"]); // left.b
     expect(left.columns[2].values).toEqual([null]); // empty.b, unmatched

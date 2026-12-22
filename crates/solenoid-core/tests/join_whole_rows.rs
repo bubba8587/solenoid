@@ -20,7 +20,7 @@ fn table(columns: Vec<FrameColumn>) -> FrameValue {
 }
 
 fn join(left: &FrameValue, right: &FrameValue, how: &str) -> Result<FrameValue, String> {
-    let opts: JoinOpts = serde_json::from_value(json!({ "leftKey": "", "rightKey": "", "how": how })).unwrap();
+    let opts: JoinOpts = serde_json::from_value(json!({ "how": how })).unwrap();
     join_frames(left, right, &opts).map_err(|e| format!("{} {}", e.code.as_str(), e.message))
 }
 

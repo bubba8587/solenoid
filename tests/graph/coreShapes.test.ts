@@ -73,9 +73,9 @@ describe("a verb's static output shape holds to its frozen answers", () => {
     const out: Case[] = [];
     for (const input of [A, B, E]) for (const op of ops()) out.push({ kind: "op", input, op });
     for (const how of ["inner", "left", "outer", "semi", "anti", "cross"] as const) {
-      out.push({ kind: "join", left: A, right: B, opts: { leftKey: "id", rightKey: "id", how } });
-      out.push({ kind: "join", left: A, right: C, opts: { leftKey: "name", rightKey: "id", how } });
-      out.push({ kind: "join", left: B, right: A, opts: { leftKey: "nope", rightKey: "id", how } });
+      out.push({ kind: "join", left: A, right: B, opts: { leftKeys: ["id"], rightKeys: ["id"], how } });
+      out.push({ kind: "join", left: A, right: C, opts: { leftKeys: ["name"], rightKeys: ["id"], how } });
+      out.push({ kind: "join", left: B, right: A, opts: { leftKeys: ["nope"], rightKeys: ["id"], how } });
     }
     out.push({ kind: "append", shapes: [A, B] }, { kind: "append", shapes: [B, C] }, { kind: "append", shapes: [A] }, { kind: "append", shapes: [E, B] });
     return out;

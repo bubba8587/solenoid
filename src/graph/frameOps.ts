@@ -95,7 +95,8 @@ void _frameOpKindsExhaustive;
 export type JoinHow = "inner" | "left" | "right" | "outer" | "semi" | "anti" | "asof" | "cross";
 export type AsofDirection = "backward" | "forward" | "nearest";
 export interface JoinOpts {
-  leftKey: string; rightKey: string; how: JoinHow;
+  /** Each left key column matches the right one in its place; both empty match whole rows. */
+  leftKeys: readonly string[]; rightKeys: readonly string[]; how: JoinHow;
   asofDirection?: AsofDirection;
   asofTolerance?: number;
 }

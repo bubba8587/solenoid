@@ -24,7 +24,7 @@ describe("verb pipeline through the backend", () => {
     const hc = await be.source(customers);
     const ho = await be.source(orders);
 
-    const joined = await be.join(hc, ho, { leftKey: "id", rightKey: "cust", how: "inner" });
+    const joined = await be.join(hc, ho, { leftKeys: ["id"], rightKeys: ["cust"], how: "inner" });
     const grouped = await be.apply(joined, {
       kind: "groupBy", keys: ["name"],
       aggs: [{ column: "amt", op: "sum", as: "total" }, { column: "amt", op: "count", as: "orders" }],

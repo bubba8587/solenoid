@@ -8,6 +8,7 @@ import { JoinNode, AppendNode, BindColumnsNode, PivotNode } from "../../src/grap
 import { TableInfoNode } from "../../src/graph/nodes/matrix";
 import { SlicerNode, ControlsNode, type ControlSpec } from "../../src/graph/nodes/control";
 import { extractInit } from "../../src/graph/nodeInit";
+import { parseListLiteral } from "../../src/graph/listLiterals";
 import type { ControlsPayload } from "../../src/graph/chartValue";
 import { makeCube, type FrameValue } from "../../src/graph/frame";
 import { pivotLayoutOf } from "../../src/graph/pivotLayout";
@@ -46,7 +47,9 @@ describe("Join", () => {
   const join = async (init: ConstructorParameters<typeof JoinNode>[0], keys: Record<string, string>, inputs: Record<string, unknown[]>) => {
     const n = new JoinNode(init);
     Object.assign(n.stringLiterals, keys);
-    return (await n.data(inputs)).frame;
+    // Typed names reach the body as a list, as the pass hands them over.
+    const typed = Object.entries(keys).filter(([k]) => !(k in inputs)).map(([k, text]) => [k, [parseListLiteral(text, "strlist")]]);
+    return (await n.data({ ...Object.fromEntries(typed), ...inputs })).frame;
   };
 
   it.each(["inner", "left", "right", "outer", "semi", "anti"] as const)("%s on values and refs", async (how) => {
@@ -94,6 +97,24 @@ describe("Join", () => {
     expect((out as { code?: string }).code).toBe("#REF!");
     const typed = await join({}, { leftKey: "Rep", rightKey: "Amount" }, { left: [reps], right: [sales] });
     expect((typed as { code?: string }).code).toBe("#TYPE!");
+  });
+
+  it("several keys match a row where every one does, typed or wired", async () => {
+    const plan: FrameValue = {
+      __frame: true,
+      columns: [
+        { name: "Region", type: "string", values: ["N", "S", "N"] },
+        { name: "Who", type: "string", values: ["Ada", "Bo", "Zed"] },
+        { name: "Goal", type: "number", values: [7, 8, 9] },
+      ],
+    };
+    const typed = await shown(await join({ how: "left" }, { leftKey: "Rep, Region", rightKey: "Who, Region" }, { left: [sales], right: [plan] }));
+    expect(cols(typed)).toMatchObject({ Rep: ["Ada", "Bo", "Ada", "Cy"], Goal: [7, 8, 7, null] });
+    expect(Object.keys(cols(typed)!)).toEqual(["Rep", "Region", "Amount", "Goal"]);
+    const wired = await join({ how: "left" }, {}, { left: [sales], right: [plan], leftKey: [["Rep", "Region"]], rightKey: [["Who", "Region"]] });
+    expect(cols(await shown(wired))).toEqual(cols(typed));
+    const short = await join({}, { leftKey: "Rep, Region", rightKey: "Who" }, { left: [sales], right: [plan] });
+    expect((short as { code?: string }).code).toBe("#VALUE!");
   });
 
   it("a key that isn't text fails the card", async () => {

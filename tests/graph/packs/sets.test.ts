@@ -51,7 +51,7 @@ describe("semi / anti join", () => {
     __frame: true,
     columns: Object.entries(cols).map(([name, values]) => inferColumn(name, values)),
   });
-  const opts = (how: JoinOpts["how"]): JoinOpts => ({ leftKey: "id", rightKey: "fk", how });
+  const opts = (how: JoinOpts["how"]): JoinOpts => ({ leftKeys: ["id"], rightKeys: ["fk"], how });
 
   const left = f({ id: [1, 2, 3], a: ["p", "q", "r"] });
   const right = f({ fk: [2, 2], v: ["x", "y"] });
@@ -86,9 +86,9 @@ describe("semi / anti join", () => {
   });
 
   it("missing key column still #REF!s", () => {
-    expect(() => joinFrames(left, right, { leftKey: "nope", rightKey: "fk", how: "anti" })).toThrowError();
+    expect(() => joinFrames(left, right, { leftKeys: ["nope"], rightKeys: ["fk"], how: "anti" })).toThrowError();
     try {
-      joinFrames(left, right, { leftKey: "nope", rightKey: "fk", how: "anti" });
+      joinFrames(left, right, { leftKeys: ["nope"], rightKeys: ["fk"], how: "anti" });
     } catch (e) {
       expect(isSolError(e)).toBe(true);
     }

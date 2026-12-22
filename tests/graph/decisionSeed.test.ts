@@ -29,7 +29,7 @@ const screenNote = new NoteNode({ body: byId("noteScreen").init!.body as string 
 const screenFrame = screenNote.fieldValues().screen as FrameValue;
 const joinLits = byId("join").stringLiterals!;
 const scores: FrameValue = joinFrames(frameOf("scores"), screenFrame, {
-  leftKey: joinLits.leftKey, rightKey: joinLits.rightKey,
+  leftKeys: [joinLits.leftKey], rightKeys: [joinLits.rightKey],
   how: byId("join").init!.how as "left",
 });
 const scenarios = frameOf("scenarios");

@@ -88,7 +88,7 @@ describe.skipIf(!process.env.BENCH)("frame engine timing", () => {
       rows.push([name, rs.toFixed(1)]);
     }
     {
-      const opts = { leftKey: "key", rightKey: "key", how: "left" as const };
+      const opts = { leftKeys: ["key"], rightKeys: ["key"], how: "left" as const };
       const rs = await timeAsync(async () => { const out = await be.join(h, r, opts); await be.preview(out, 100); be.drop(out); });
       rows.push(["left join a 1000-row lookup", rs.toFixed(1)]);
     }

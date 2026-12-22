@@ -6,13 +6,14 @@ import { JoinNode, AppendNode } from "../../src/graph/nodes/frame";
 import { calcModeStore } from "../../src/graph/calcModeStore";
 import { ReplaceValuesNode } from "../../src/graph/nodes/frame";
 import { literalFieldOf } from "../../src/graph/literalFields";
+import { listLiteralText } from "../../src/graph/listLiterals";
 import { type FrameOp, type JoinOpts } from "../../src/graph/frameOps";
 import { selectColumns, dropColumns, renameColumns, sortByColumn, distinctRows, headRows, filterRows, groupByFrame, pivotFrame, unpivotFrame, joinFrames, appendFrames } from "./coreVerbs";
 
 const u = async (op: FrameOp) => readFrame(planned(sample, op));
 const runFrameJoin = (left: FrameValue, right: FrameValue, opts: JoinOpts) => {
   const n = new JoinNode({ how: opts.how });
-  Object.assign(n.stringLiterals, { leftKey: opts.leftKey, rightKey: opts.rightKey });
+  Object.assign(n.stringLiterals, { leftKey: listLiteralText(opts.leftKeys), rightKey: listLiteralText(opts.rightKeys) });
   return n.data({ left: [left], right: [right] }).frame;
 };
 const runFrameAppend = (frames: FrameValue[]) => new AppendNode().data({ f0: [frames[0]], f1: [frames[1]] }).frame;
@@ -86,7 +87,7 @@ describe("Join / Append — parity", () => {
   };
 
   it("join (inner)", async () => {
-    const opts: JoinOpts = { leftKey: "id", rightKey: "id", how: "inner" as const };
+    const opts: JoinOpts = { leftKeys: ["id"], rightKeys: ["id"], how: "inner" as const };
     expect(await readFrame(await runFrameJoin(left, right, opts))).toEqual(joinFrames(left, right, opts));
   });
 

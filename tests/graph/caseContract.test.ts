@@ -60,7 +60,7 @@ describe("identity ops are case-sensitive (keys are identity)", () => {
         { name: "v", type: "number", values: [1] },
       ],
     };
-    const out = joinFrames(f, right, { leftKey: "k", rightKey: "k", how: "inner" });
+    const out = joinFrames(f, right, { leftKeys: ["k"], rightKeys: ["k"], how: "inner" });
     expect(out.columns[0].values).toEqual(["US"]);
   });
 });

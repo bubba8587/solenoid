@@ -134,19 +134,40 @@ fn answered(r: Result<FrameValue, crate::error_value::SolError>) -> Cv {
 
 // ─── Join, Append, Bind Columns ─────────────────────────────────────────────────
 
+/// A key field's column names; `None` where a wired one is blank.
+fn key_names(c: &Call, key: &str, label: &str) -> Result<Option<Vec<String>>, V> {
+    let read = c.read_input(key, list(Vec::new()));
+    if matches!(read, V::Null) {
+        return Ok(None);
+    }
+    let cells = if let V::List(l) = &read { l.as_slice() } else { std::slice::from_ref(&read) };
+    let mut names = Vec::new();
+    for v in cells {
+        if matches!(v, V::Null) {
+            return Ok(None);
+        }
+        names.push(trimmed(v, label)?);
+    }
+    if names.iter().all(String::is_empty) {
+        return Ok(Some(Vec::new()));
+    }
+    if names.iter().any(String::is_empty) {
+        return Err(V::err(sol_error(ErrorCode::Value, format!("{label} has a blank among its names"))));
+    }
+    Ok(Some(names))
+}
+
 fn join(c: &mut Call) -> Answer {
     let left = first(c, "left");
     let right = first(c, "right");
-    let lk = str_input(c, "leftKey", "");
-    let rk = str_input(c, "rightKey", "");
+    let lk = key_names(c, "leftKey", "The left key")?;
+    let rk = key_names(c, "rightKey", "The right key")?;
     let how = c.field_str("how", "inner").to_string();
     // Only the as-of join reads `tolerance`, so a wired blank must not blank the other joins.
     let tolerance = if how == "asof" { c.read("tolerance") } else { V::Undef };
-    if [&lk, &rk, &tolerance].iter().any(|v| matches!(v, V::Null)) {
+    let (Some(lk), Some(rk), false) = (lk, rk, matches!(tolerance, V::Null)) else {
         return one("frame", V::Null);
-    }
-    let lk = trimmed(&lk, "The left key")?;
-    let rk = trimmed(&rk, "The right key")?;
+    };
     // An as-of join reads a sorted key, so it waits for one; every join waits for both tables.
     if left.is_nullish() || right.is_nullish() || (lk.is_empty() && how == "asof") {
         return one("frame", V::Null);
@@ -160,7 +181,7 @@ fn join(c: &mut Call) -> Answer {
     }
     let rk = if rk.is_empty() { lk.clone() } else { rk };
     let direction = c.field_str("asofDirection", "backward").to_string();
-    let mut opts = json!({ "leftKey": lk, "rightKey": rk, "how": how, "asofDirection": direction });
+    let mut opts = json!({ "leftKeys": lk, "rightKeys": rk, "how": how, "asofDirection": direction });
     match &tolerance {
         V::Num(n) if n.is_finite() => opts["asofTolerance"] = json_num(*n),
         V::Num(_) | V::Undef => {}

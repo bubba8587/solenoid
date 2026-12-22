@@ -17,6 +17,7 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **List Input's Text rows take an item per line** (`ItemLinesField`; [[literal-input-editors#List Input is not one of them]]); what a card saves is unchanged, so no saved answer moved.
 - **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas or into a grid wait on the author (`backlog.md` § Tables, notes and cubes).
 - **No mixed columns, anywhere** (author: "There's none! We don't allow them!"; "our rules explicitly forbid guessing at types"): a list of two kinds in an undeclared Cube column is `#TYPE!` ([[frame-model#The Cube value]]), and the table popup lost its mixed-list handling.
+- **Join takes several keys** ([[frame-verbs#join]]): Left keys and Right keys are lists, paired by place, and a row matches where every pair does. In an as-of join the last pair is the nearest one. A graph with one key answers as before. Nest Join and Reconcile still take one key.
 
 ### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
 Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.

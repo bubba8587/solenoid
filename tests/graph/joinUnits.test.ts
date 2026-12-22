@@ -13,7 +13,7 @@ describe("join keys with units", () => {
   it("a km key matches an m key", () => {
     const left = frame({ name: "d", type: "number", values: [5000, 6000], unit: unit("m") }, { name: "tag", type: "string", values: ["a", "b"] });
     const right = frame({ name: "d", type: "number", values: [5, 7], unit: unit("km") }, { name: "v", type: "number", values: [1, 2] });
-    const out = joinFrames(left, right, { leftKey: "d", rightKey: "d", how: "left" });
+    const out = joinFrames(left, right, { leftKeys: ["d"], rightKeys: ["d"], how: "left" });
     expect(out.columns.find((c) => c.name === "v")!.values).toEqual([1, null]);
     expect(out.columns[0].unit?.display).toBe("m");
   });
@@ -21,23 +21,23 @@ describe("join keys with units", () => {
   it("an outer join's right-only key arrives in the left unit", () => {
     const left = frame({ name: "d", type: "number", values: [5000], unit: unit("m") });
     const right = frame({ name: "d", type: "number", values: [5, 7], unit: unit("km") }, { name: "v", type: "number", values: [1, 2] });
-    const out = joinFrames(left, right, { leftKey: "d", rightKey: "d", how: "outer" });
+    const out = joinFrames(left, right, { leftKeys: ["d"], rightKeys: ["d"], how: "outer" });
     expect(out.columns[0].values).toEqual([5000, 7000]);
   });
 
   it("conversion noise doesn't block a match: °F reads as °C, m as ft", () => {
     const c = frame({ name: "t", type: "number", values: [20, 100, 0, -40], unit: unit("degC") });
     const f = frame({ name: "t", type: "number", values: [68, 212, 32, -40], unit: unit("degF") }, { name: "v", type: "number", values: [1, 2, 3, 4] });
-    expect(joinFrames(c, f, { leftKey: "t", rightKey: "t", how: "left" }).columns[1].values).toEqual([1, 2, 3, 4]);
+    expect(joinFrames(c, f, { leftKeys: ["t"], rightKeys: ["t"], how: "left" }).columns[1].values).toEqual([1, 2, 3, 4]);
     const ft = frame({ name: "d", type: "number", values: [1, 10], unit: unit("ft") });
     const m = frame({ name: "d", type: "number", values: [0.3048, 3.048], unit: unit("m") }, { name: "v", type: "number", values: [1, 2] });
-    expect(joinFrames(ft, m, { leftKey: "d", rightKey: "d", how: "left" }).columns[1].values).toEqual([1, 2]);
+    expect(joinFrames(ft, m, { leftKeys: ["d"], rightKeys: ["d"], how: "left" }).columns[1].values).toEqual([1, 2]);
   });
 
   it("keys measuring different things are #UNIT!", () => {
     const left = frame({ name: "d", type: "number", values: [5], unit: unit("km") });
     const right = frame({ name: "d", type: "number", values: [5], unit: unit("kg") });
-    const e = thrown(() => joinFrames(left, right, { leftKey: "d", rightKey: "d", how: "inner" }));
+    const e = thrown(() => joinFrames(left, right, { leftKeys: ["d"], rightKeys: ["d"], how: "inner" }));
     expect(isSolError(e) && e.code).toBe("#UNIT!");
   });
 
@@ -45,7 +45,7 @@ describe("join keys with units", () => {
     const e = thrown(() => joinFrames(
       frame({ name: "p", type: "number", values: [1], unit: unit("$") }),
       frame({ name: "p", type: "number", values: [1], unit: unit("€") }),
-      { leftKey: "p", rightKey: "p", how: "inner" },
+      { leftKeys: ["p"], rightKeys: ["p"], how: "inner" },
     ));
     expect(isSolError(e) && e.code).toBe("#UNIT!");
   });
@@ -53,20 +53,20 @@ describe("join keys with units", () => {
   it("a unit on one side only reads the keys as they are", () => {
     const km = frame({ name: "d", type: "number", values: [5], unit: unit("km") });
     const bare = frame({ name: "d", type: "number", values: [5] }, { name: "v", type: "number", values: [1] });
-    expect(joinFrames(km, bare, { leftKey: "d", rightKey: "d", how: "left" }).columns[1].values).toEqual([1]);
+    expect(joinFrames(km, bare, { leftKeys: ["d"], rightKeys: ["d"], how: "left" }).columns[1].values).toEqual([1]);
   });
 
   it("a temperature key carries an offset: 0 °C matches 273.15 K", () => {
     const k = frame({ name: "t", type: "number", values: [273.15, 300], unit: unit("K") });
     const c = frame({ name: "t", type: "number", values: [0], unit: unit("degC") }, { name: "v", type: "string", values: ["freeze"] });
-    expect(joinFrames(k, c, { leftKey: "t", rightKey: "t", how: "left" }).columns[1].values).toEqual(["freeze", null]);
+    expect(joinFrames(k, c, { leftKeys: ["t"], rightKeys: ["t"], how: "left" }).columns[1].values).toEqual(["freeze", null]);
   });
 
   it("a semi or anti join keeps the left columns' units", () => {
     const left = frame({ name: "d", type: "number", values: [5, 6], unit: unit("km") });
     const right = frame({ name: "d", type: "number", values: [5000], unit: unit("m") });
     for (const how of ["semi", "anti"] as const) {
-      expect(joinFrames(left, right, { leftKey: "d", rightKey: "d", how }).columns[0].unit?.display).toBe("km");
+      expect(joinFrames(left, right, { leftKeys: ["d"], rightKeys: ["d"], how }).columns[0].unit?.display).toBe("km");
     }
   });
 });
@@ -95,7 +95,7 @@ describe("a join keeps its columns' units and formats", () => {
   it("non-key columns from both sides keep their units", () => {
     const left = frame({ name: "id", type: "number", values: [1] }, { name: "w", type: "number", values: [3], unit: unit("kg") });
     const right = frame({ name: "id", type: "number", values: [1] }, { name: "len", type: "number", values: [2], unit: unit("km") });
-    const out = joinFrames(left, right, { leftKey: "id", rightKey: "id", how: "inner" });
+    const out = joinFrames(left, right, { leftKeys: ["id"], rightKeys: ["id"], how: "inner" });
     expect(out.columns.map((c) => c.unit?.display)).toEqual([undefined, "kg", "km"]);
   });
 });
@@ -105,7 +105,7 @@ describe("cross join and bind columns keep each column's unit and format", () =>
   const left = frame({ name: "d", type: "number", values: [1, 2], unit: unit("km"), format: fmt });
   const right = frame({ name: "d", type: "number", values: [3], unit: unit("s") });
   it("cross join", () => {
-    const out = joinFrames(left, right, { leftKey: "", rightKey: "", how: "cross" });
+    const out = joinFrames(left, right, { leftKeys: [], rightKeys: [], how: "cross" });
     expect(out.columns.map((c) => c.unit?.display)).toEqual(["km", "s"]);
     expect(out.columns[0].format).toEqual(fmt);
     expect(out.columns.map((c) => c.name)).toEqual(["d", "d2"]);

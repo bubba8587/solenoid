@@ -1180,10 +1180,11 @@ pub fn rename_columns(f: &FrameValue, map: &HashMap<String, String>) -> FrameVal
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct JoinOpts {
-    #[serde(rename = "leftKey", default)]
-    pub left_key: String,
-    #[serde(rename = "rightKey", default)]
-    pub right_key: String,
+    /// The key columns, each left one matched to the right one in its place; both empty match whole rows.
+    #[serde(rename = "leftKeys", default)]
+    pub left_keys: Vec<String>,
+    #[serde(rename = "rightKeys", default)]
+    pub right_keys: Vec<String>,
     pub how: Wire<JoinHow>,
     #[serde(rename = "asofDirection", default)]
     pub asof_direction: Option<AsofDirection>,
@@ -1231,6 +1232,13 @@ pub(crate) fn unmatchable_key(cell: &FrameCell) -> bool {
 /// Each row's join key over one key column: `None` for a key that never matches (blank, error, non-finite).
 fn column_keys(col: &FrameColumn, n: usize) -> Vec<Option<CellKey<'_>>> {
     (0..n).map(|i| col.cell_at(i)).map(|c| (!unmatchable_key(c)).then(|| cell_key(c))).collect()
+}
+
+/// Each row's join key over several key columns: `None` where any of them never matches.
+fn joined_keys<'a>(cols: &[&'a FrameColumn], n: usize) -> Vec<Option<Vec<CellKey<'a>>>> {
+    (0..n)
+        .map(|i| cols.iter().map(|c| c.cell_at(i)).map(|c| (!unmatchable_key(c)).then(|| cell_key(c))).collect())
+        .collect()
 }
 
 /// Each row's identity over several columns, every cell by `cell_key` as Distinct reads it: a blank matches a blank
@@ -1399,29 +1407,34 @@ fn asof_key(cell: &FrameCell) -> Option<f64> {
     n.is_finite().then_some(n)
 }
 
+/// The as-of join's pairs: the last key column is the nearest one, and the ones before it match exactly.
 fn asof_pairs(
-    left: &FrameValue,
-    lk: &FrameColumn,
-    right: &FrameValue,
-    rk: &FrameColumn,
+    (lcols, ln): (&[&FrameColumn], usize),
+    (rcols, rn): (&[&FrameColumn], usize),
     opts: &JoinOpts,
 ) -> Res<Vec<Pair>> {
+    let (Some((lk, lexact)), Some((rk, rexact))) = (lcols.split_last(), rcols.split_last()) else {
+        return Err(sol_error(ErrorCode::Value, "An as-of join needs a key column"));
+    };
     if !is_orderable_key(lk.ty) || !is_orderable_key(rk.ty) {
         return Err(sol_error(ErrorCode::Value, "As-of join requires a numeric or date key"));
     }
-    let mut sorted_right: Vec<Keyed> = Vec::new();
-    for j in 0..frame_row_count(right) {
-        if let Some(key) = asof_key(rk.cell_at(j)) {
-            sorted_right.push(Keyed { key, idx: j });
+    let (lgroups, rgroups) = (joined_keys(lexact, ln), joined_keys(rexact, rn));
+    let mut sorted_right: FxHashMap<&Vec<CellKey<'_>>, Vec<Keyed>> = FxHashMap::default();
+    for (j, group) in rgroups.iter().enumerate() {
+        if let (Some(group), Some(key)) = (group, asof_key(rk.cell_at(j))) {
+            sorted_right.entry(group).or_default().push(Keyed { key, idx: j });
         }
     }
-    stable_sort_by(&mut sorted_right, |a, b| {
-        a.key.partial_cmp(&b.key).unwrap_or(Ordering::Equal).then(a.idx.cmp(&b.idx))
-    });
+    for rows in sorted_right.values_mut() {
+        stable_sort_by(rows, |a, b| a.key.partial_cmp(&b.key).unwrap_or(Ordering::Equal).then(a.idx.cmp(&b.idx)));
+    }
     let direction = opts.asof_direction.unwrap_or(AsofDirection::Backward);
-    Ok(Vec::from_fn(frame_row_count(left), |i| match asof_key(lk.cell_at(i)) {
-        None => (Some(i), None),
-        Some(key) => (Some(i), asof_nearest(&sorted_right, key, direction, opts.asof_tolerance)),
+    Ok(Vec::from_fn(ln, |i| {
+        let rows = lgroups[i].as_ref().and_then(|g| sorted_right.get(g));
+        let nearest =
+            rows.zip(asof_key(lk.cell_at(i))).and_then(|(r, key)| asof_nearest(r, key, direction, opts.asof_tolerance));
+        (Some(i), nearest)
     }))
 }
 
@@ -1457,38 +1470,73 @@ pub fn join_frames(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Re
     if how == JoinHow::Cross {
         return Ok(cross_join_frames(left, right));
     }
-    if opts.left_key.trim().is_empty() && opts.right_key.trim().is_empty() {
+    if opts.left_keys.is_empty() && opts.right_keys.is_empty() {
         return join_whole_rows(left, right, how);
     }
-    let lk = require_column(left, &opts.left_key)?;
-    let rk0 = require_column(right, &opts.right_key)?;
-    if lk.ty != rk0.ty {
+    let (nl, nr) = (opts.left_keys.len(), opts.right_keys.len());
+    if nl != nr {
         return Err(sol_error(
-            ErrorCode::Type,
-            format!("Join keys must share a type (\"{}\" vs \"{}\")", lk.ty.as_str(), rk0.ty.as_str()),
+            ErrorCode::Value,
+            format!("Each left key matches the right key in its place, and there are {nl} left and {nr} right"),
         ));
     }
-    let scaled_right;
-    let right = match right_key_in_left_unit(lk, rk0)? {
-        Some(clean) => {
-            scaled_right = with_columns_replaced(right, vec![clean]);
-            &scaled_right
+    for (side, names) in [("left", &opts.left_keys), ("right", &opts.right_keys)] {
+        if let Some(name) = names.iter().enumerate().find(|(i, n)| names[..*i].contains(n)).map(|(_, n)| n) {
+            return Err(sol_error(ErrorCode::Value, format!("\"{name}\" is named twice in the {side} keys")));
         }
-        None => right,
-    };
-    let rk = require_column(right, &opts.right_key)?;
-    let ln = frame_row_count(left);
-    let rn = frame_row_count(right);
-
-    if matches!(how, JoinHow::Semi | JoinHow::Anti) {
-        return Ok(reorder_rows(left, &semi_rows(how == JoinHow::Semi, &column_keys(lk, ln), &column_keys(rk, rn))));
     }
-    let pairs = if how == JoinHow::Asof {
-        asof_pairs(left, lk, right, rk, opts)?
+    let named: Vec<(&str, &str)> =
+        opts.left_keys.iter().map(String::as_str).zip(opts.right_keys.iter().map(String::as_str)).collect();
+    let lcols: Vec<&FrameColumn> = named.iter().map(|(l, _)| require_column(left, l)).collect::<Res<_>>()?;
+    let mut converted: Vec<FrameColumn> = Vec::new();
+    for (lk, (_, r)) in lcols.iter().zip(&named) {
+        let rk = require_column(right, r)?;
+        if lk.ty != rk.ty {
+            return Err(sol_error(
+                ErrorCode::Type,
+                format!(
+                    "Join keys must share a type (\"{}\" is {}, \"{}\" is {})",
+                    lk.name,
+                    lk.ty.as_str(),
+                    rk.name,
+                    rk.ty.as_str()
+                ),
+            ));
+        }
+        converted.extend(right_key_in_left_unit(lk, rk)?);
+    }
+    let scaled_right;
+    let right = if converted.is_empty() {
+        right
     } else {
-        equality_pairs(how, &column_keys(lk, ln), &column_keys(rk, rn))
+        scaled_right = with_columns_replaced(right, converted);
+        &scaled_right
     };
-    assemble_join_output(left, right, &[(&opts.left_key, &opts.right_key)], &pairs)
+    let rcols: Vec<&FrameColumn> = named.iter().map(|(_, r)| require_column(right, r)).collect::<Res<_>>()?;
+    let (ln, rn) = (frame_row_count(left), frame_row_count(right));
+    if how == JoinHow::Asof {
+        return assemble_join_output(left, right, &named, &asof_pairs((&lcols, ln), (&rcols, rn), opts)?);
+    }
+    // One key needs no list built per row.
+    if let ([lk], [rk]) = (lcols.as_slice(), rcols.as_slice()) {
+        return equality_join(left, right, how, &named, &column_keys(lk, ln), &column_keys(rk, rn));
+    }
+    equality_join(left, right, how, &named, &joined_keys(&lcols, ln), &joined_keys(&rcols, rn))
+}
+
+/// Every join but the as-of and the cross, once each side's rows have their keys.
+fn equality_join<K: std::hash::Hash + Eq>(
+    left: &FrameValue,
+    right: &FrameValue,
+    how: JoinHow,
+    named: &[(&str, &str)],
+    lkeys: &[Option<K>],
+    rkeys: &[Option<K>],
+) -> Res<FrameValue> {
+    if matches!(how, JoinHow::Semi | JoinHow::Anti) {
+        return Ok(reorder_rows(left, &semi_rows(how == JoinHow::Semi, lkeys, rkeys)));
+    }
+    assemble_join_output(left, right, named, &equality_pairs(how, lkeys, rkeys))
 }
 
 /// A join with no key matches whole rows: on every column the two frames share by name, so column order never matters,
@@ -1531,11 +1579,8 @@ fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow) -> Res<F
     let rcols: Vec<&FrameColumn> = names.iter().map(|n| require_column(right, n)).collect::<Res<_>>()?;
     let lkeys = row_keys(&lcols, frame_row_count(left));
     let rkeys = row_keys(&rcols, frame_row_count(right));
-    if matches!(how, JoinHow::Semi | JoinHow::Anti) {
-        return Ok(reorder_rows(left, &semi_rows(how == JoinHow::Semi, &lkeys, &rkeys)));
-    }
     let keys: Vec<(&str, &str)> = names.iter().map(|n| (*n, *n)).collect();
-    assemble_join_output(left, right, &keys, &equality_pairs(how, &lkeys, &rkeys))
+    equality_join(left, right, how, &keys, &lkeys, &rkeys)
 }
 
 // ─── Reshape ────────────────────────────────────────────────────────────────────
