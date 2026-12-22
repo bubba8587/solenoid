@@ -707,7 +707,7 @@
         "label": "Today"
       },
       "stringLiterals": {
-        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Kind, Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours, Capacity; region=Operator; to_lat=Base Lat; to_lon=Base Lon; symbol=Kind; markersize=49"
+        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site today; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Kind, Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours, Capacity; region=Operator; to_lat=Base Lat; to_lon=Base Lon; symbol=Kind; markersize=7"
       },
       "x": 5713,
       "y": 3866
@@ -719,7 +719,7 @@
         "label": "Optimized"
       },
       "stringLiterals": {
-        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Kind, Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours, Capacity; region=Operator; to_lat=Base Lat; to_lon=Base Lon; symbol=Kind; markersize=49"
+        "options": "c=Operator; s=Incidents per Yr; annotate=Site; title=Who covers each site, optimized; order=OP-01,OP-02,OP-03,OP-04,OP-05,OP-06,OP-07,OP-08,OP-09,OP-10; hover=Kind, Operator, Area, State, Incidents per Yr, Road Miles, Drive Hours, Capacity; region=Operator; to_lat=Base Lat; to_lon=Base Lon; symbol=Kind; markersize=7"
       },
       "x": 6107,
       "y": 3866

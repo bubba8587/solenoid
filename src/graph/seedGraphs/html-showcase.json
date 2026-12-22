@@ -923,7 +923,7 @@
         "width": 620
       },
       "stringLiterals": {
-        "options": "c=Kind; annotate=Stop; markersize=49"
+        "options": "c=Kind; annotate=Stop; markersize=7"
       },
       "x": 409,
       "y": 2152
