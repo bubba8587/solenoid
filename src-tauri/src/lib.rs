@@ -3,12 +3,17 @@ use tauri::Manager;
 #[cfg(all(desktop, not(target_os = "linux")))]
 use tauri_plugin_decorum::WebviewWindowExt;
 
+mod docs;
 mod ipc;
 #[cfg(target_os = "linux")]
 mod linux_webview;
 mod net;
+#[cfg(all(windows, not(debug_assertions)))]
+mod open_with;
 mod page_window;
 mod saf;
+#[cfg(desktop)]
+mod update;
 
 /// Needs the `tauri` crate's `devtools` feature (always on in debug, explicit for release).
 /// Desktop only: on Android the webview is inspected from a computer's chrome://inspect.
@@ -60,10 +65,27 @@ fn toggle_fullscreen(window: tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First, as the plugin asks, so a second launch hands over and stops before anything else starts. A debug build
+    // runs beside the installed app.
+    #[cfg(all(desktop, not(debug_assertions)))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+        use tauri::Emitter;
+        if docs::receive(app, &args, std::path::Path::new(&cwd)) {
+            let _ = app.emit_to("main", "solenoid://opened-files", ());
+        }
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    }));
+    let builder = builder
+        .manage(docs::Opened::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
+        // After fs, whose grants it keeps: a file or folder picked outside the home folder stays writable next launch.
+        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(saf::init());
     // The window frame is a desktop thing; a phone shows the app edge to edge (docs/android.md).
     #[cfg(desktop)]
@@ -84,7 +106,17 @@ pub fn run() {
             toggle_fullscreen,
             ipc::read_parquet,
             ipc::net_fetch,
+            docs::move_folder,
+            docs::take_opened_files,
             saf::saf,
+            #[cfg(desktop)]
+            update::built_as,
+            #[cfg(desktop)]
+            update::update_check,
+            #[cfg(desktop)]
+            update::update_install,
+            #[cfg(desktop)]
+            update::update_restart,
             page_window::page_window_open,
             page_window::page_window_push,
             page_window::page_window_close,
@@ -92,7 +124,21 @@ pub fn run() {
     builder
         .setup(|app| {
             #[cfg(desktop)]
-            desktop_window(app)?;
+            {
+                desktop_window(app)?;
+                let args: Vec<String> = std::env::args_os()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect();
+                docs::receive(
+                    app.handle(),
+                    &args,
+                    &std::env::current_dir().unwrap_or_default(),
+                );
+            }
+            #[cfg(desktop)]
+            update::tidy();
+            #[cfg(all(windows, not(debug_assertions)))]
+            open_with::register();
             #[cfg(mobile)]
             let _ = app;
             Ok(())

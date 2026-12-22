@@ -5,7 +5,8 @@ on:
     # One build per release. A merge to main builds both platforms, which also keeps the Rust and apt caches warm on
     # main, the only branch a tag's run can read caches from. A version tag (e.g. v0.1.1-alpha) is the release: it
     # publishes the files main's run built for the same commit, waiting for that run if it is still going, and builds
-    # them itself only when main has no build of that commit. A tag with a hyphen (v1.7-preview.2) is a pre-release.
+    # them itself only when main has no build of that commit. A tag with a hyphen (v1.7-preview.2) is a pre-release,
+    # always built by its own run.
     branches: [main]
     tags:
       - "v*"
@@ -23,10 +24,49 @@ permissions:
   contents: write
   actions: read
 
+# One preview at a time, so two never take the same number.
+concurrency:
+  group: ${{ inputs.preview && 'desktop-preview' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  # On a tag: the run id of main's successful build of this commit, or empty when there is none.
+  # Before the builds, because each carries what it is released as: the app's updater compares that with the releases
+  # (src-tauri/src/update.rs, SOLENOID_RELEASE). A build that isn't a release or main's carries nothing.
+  name:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.name.outputs.tag }}
+      release: ${{ steps.name.outputs.release }}
+    steps:
+      - id: name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          file() { gh api "repos/$GH_REPO/contents/$1?ref=$GITHUB_SHA" --jq .content | base64 -d; }
+          tag= release=
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            release="${tag#v}"
+          elif [ "$PREVIEW" = true ]; then
+            next=$(file src/graph/release.ts | sed -nE 's/.*NEXT_RELEASE: Release = "([^"]+)".*/\1/p')
+            [ -n "$next" ] || { echo "::error::No NEXT_RELEASE in src/graph/release.ts"; exit 1; }
+            n=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$next-preview" --jq length)
+            tag="v$next-preview.$((n + 1))"
+            release="${tag#v}"
+          elif [ "$GITHUB_REF_NAME" = main ]; then
+            # What the tag on this commit will publish.
+            release=$(file src-tauri/tauri.conf.json | jq -r .version)
+          fi
+          echo "Tag: ${tag:-none}; built as: ${release:-nothing}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  # On a release tag: the run id of main's successful build of this commit, or empty when there is none. Not for a
+  # preview's tag: main's build says it is the full release.
   find-build:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -47,8 +87,8 @@ jobs:
           fi
 
   windows:
-    needs: find-build
-    if: ${{ !cancelled() && needs.find-build.outputs.run_id == '' }}
+    needs: [name, find-build]
+    if: ${{ !cancelled() && needs.name.result == 'success' && needs.find-build.outputs.run_id == '' }}
     runs-on: windows-latest
     # A cold build is about 15 minutes, a cached one 5; anything past this is a hang, not a build.
     timeout-minutes: 30
@@ -70,6 +110,8 @@ jobs:
         run: npm ci
 
       - name: Build Tauri binary (no installer)
+        env:
+          SOLENOID_RELEASE: ${{ needs.name.outputs.release }}
         run: npm run tauri build -- --no-bundle
 
       # Always: upload the raw build as an artifact, so any commit's binary
@@ -83,8 +125,8 @@ jobs:
           retention-days: 30
 
   linux:
-    needs: find-build
-    if: ${{ !cancelled() && needs.find-build.outputs.run_id == '' }}
+    needs: [name, find-build]
+    if: ${{ !cancelled() && needs.name.result == 'success' && needs.find-build.outputs.run_id == '' }}
     # The oldest supported runner: a .deb built against a newer glibc will not start on an older distro.
     runs-on: ubuntu-22.04
     timeout-minutes: 40
@@ -138,6 +180,8 @@ jobs:
       # The .deb installs it with a launcher on Debian, Ubuntu and Mint. No AppImage until someone asks (author
       # 2026-11-11): it carries its own WebKitGTK, 92 MB to the .deb's 18, and the longest bundling step.
       - name: Build the .deb
+        env:
+          SOLENOID_RELEASE: ${{ needs.name.outputs.release }}
         run: npm run tauri build -- --bundles deb
 
       - name: Upload the .deb
@@ -150,34 +194,25 @@ jobs:
 
   # ── Runs on a v* tag push or a preview dispatch, with both platforms' files from main's run or this one ──────
   release:
-    needs: [find-build, windows, linux]
+    needs: [name, find-build, windows, linux]
     # The builds either ran here and passed, or were skipped because main's run had them.
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure')
-      && ((github.ref_type == 'tag' && needs.find-build.result == 'success') || inputs.preview) }}
+      && needs.name.outputs.tag != '' }}
     runs-on: ubuntu-latest
     steps:
-      # The tag, and the stable release the notes count from: a preview's notes cover everything since the last
-      # stable release, not since the previous preview.
-      - name: Name the release
-        id: name
+      # The stable release the notes count from: a preview's notes cover everything since the last stable release, not
+      # since the previous preview.
+      - name: Find the last release
+        id: last
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          tag: ${{ needs.name.outputs.tag }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tag="$GITHUB_REF_NAME"
-          else
-            next=$(gh api "repos/$GH_REPO/contents/src/graph/release.ts?ref=$GITHUB_SHA" --jq .content | base64 -d \
-              | sed -nE 's/.*NEXT_RELEASE: Release = "([^"]+)".*/\1/p')
-            [ -n "$next" ] || { echo "::error::No NEXT_RELEASE in src/graph/release.ts"; exit 1; }
-            n=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$next-preview" --jq length)
-            tag="v$next-preview.$((n + 1))"
-          fi
           prev=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq "[.[] | select(.draft or .prerelease | not)
             | select(.tag_name | contains(\"-\") | not) | select(.tag_name != \"$tag\")][0].tag_name // empty")
           echo "Releasing $tag; notes since ${prev:-the start}"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
 
       - name: Download main's build
@@ -197,7 +232,7 @@ jobs:
       # Versioned, user-friendly asset names (tag v1.7-preview.2 → solenoid-1.7-preview.2-windows-x64.exe).
       - name: Prepare release assets
         env:
-          TAG: ${{ steps.name.outputs.tag }}
+          TAG: ${{ needs.name.outputs.tag }}
         run: |
           v="${TAG#v}"
           cp "$(find built -name 'solenoid.exe' | head -1)" "solenoid-$v-windows-x64.exe"
@@ -207,7 +242,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.name.outputs.tag }}
+          tag_name: ${{ needs.name.outputs.tag }}
           # Creates the tag on a preview dispatch; a pushed tag already points here.
           target_commitish: ${{ github.sha }}
           files: |
@@ -216,9 +251,9 @@ jobs:
           fail_on_unmatched_files: true
           # A tag with a hyphen (v1.7-preview.2) is a pre-release and never "latest", so the site's download link
           # (src/graph/landing/siteNav.tsx, /releases/latest) stays on the stable build; a clean tag is both.
-          prerelease: ${{ contains(steps.name.outputs.tag, '-') }}
-          make_latest: ${{ contains(steps.name.outputs.tag, '-') && 'false' || 'true' }}
-          previous_tag: ${{ steps.name.outputs.prev }}
+          prerelease: ${{ contains(needs.name.outputs.tag, '-') }}
+          make_latest: ${{ contains(needs.name.outputs.tag, '-') && 'false' || 'true' }}
+          previous_tag: ${{ steps.last.outputs.prev }}
           # The body starts as the auto-generated changelog (commits since the last
           # tag). The author replaces it with the release notes written from
           # docs/release-notes-features.md; a release carries notes, not install steps.

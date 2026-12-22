@@ -6,6 +6,15 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-22: files on the desktop, Open with, updates; cloud session)
+Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows only through a cross-target clippy and Wine.
+- **A file changed outside the app** comes in, or asks when both sides have edits ([[workspace-tree#A file changed outside the app]]). It was written over within a second before, because the only copy the app trusted was its own.
+- **A load no longer counts as an edit** (`userInput.ts`): cards measuring themselves moved `updatedAt`, so opening a document rewrote its file and an untouched example asked to be kept.
+- **Remove, not Delete**, wherever a file stays; renames and moves change the disk first ([[D103]] folderOnDisk).
+- **Open with** ([[workspace-tree#Files opened from the system]]): a table opens as a Local File card, which may now read a file outside the data folder once the user has picked it ([[live-connections#A file outside the data folder]]).
+- **Updates** (`../tree/specs/platform/desktop-updates.md`): Main and Preview tracks; the workflow names a build before making it. The first build that can update itself is the first one published after this.
+- **Group drags** move the members React Flow doesn't list as dragged, whatever is selected ([[group-expand-push#Groups are React Flow sub-flows]]); a pasted group's members kept their old model positions.
+
 ### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
 Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.
 - **`src-tauri/Cargo.toml`** optimizes the crates that compress `dist` inside `generate_context!` (the app crate alone, 84 s to 59) and builds the rlib alone, so the app crate starts at `solenoid-core`'s metadata rather than its finished code. `android-prep.mjs` adds the cdylib Android loads.

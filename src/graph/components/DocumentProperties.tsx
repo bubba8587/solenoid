@@ -4,6 +4,8 @@ import { useDraftCommit } from "./inlineInput";
 import { useEscapeToClose } from "./useEscapeToClose";
 import { CloseIcon } from "./CloseIcon";
 import { documentStore } from "../documentStore";
+import { diskBacked, renameDocument } from "../desktopDocs";
+import { openInFileManager } from "../fileBridge";
 import { docMetaStore, docPropertiesPanel } from "../docMetaStore";
 import { paletteStore } from "../palette";
 import "../Settings.css";
@@ -51,6 +53,7 @@ export function DocumentProperties() {
   const title = documentStore.currentName();
   const author = docMetaStore.author();
   const tags = docMetaStore.tags().join(", ");
+  const filePath = diskBacked() ? documentStore.currentFilePath() : null;
   const docBase = paletteStore.docPalette()?.base ?? "";
 
   const capture = () => documentStore.captureCurrent();
@@ -80,9 +83,20 @@ export function DocumentProperties() {
         <div className="solenoid-settings__body">
           <div className="solenoid-settings__section">
             <div className="solenoid-settings__section-title">Details</div>
-            <TextRow label="Title" value={title} onCommit={(v) => { const t = v.trim(); if (t) documentStore.renameCurrent(t); }} />
+            <TextRow label="Title" value={title} onCommit={(v) => { const id = documentStore.currentId(); if (id) void renameDocument(id, v); }} />
             <TextRow label="Author" value={author} onCommit={(v) => { docMetaStore.setAuthor(v.trim()); capture(); }} />
             <TextRow label="Tags" value={tags} placeholder="comma, separated" onCommit={(v) => { docMetaStore.setTags(splitTags(v)); capture(); }} />
+            {filePath && (
+              <div className="solenoid-settings__row solenoid-settings__row--folder">
+                <span className="solenoid-settings__row-text">
+                  <span className="solenoid-settings__row-label">File</span>
+                  <span className="solenoid-settings__path" title={filePath}>{filePath}</span>
+                </span>
+                <span className="solenoid-settings__folder-actions">
+                  <button type="button" className="solenoid-settings__store-btn" onClick={() => void openInFileManager(filePath)}>Show in Folder</button>
+                </span>
+              </div>
+            )}
           </div>
           <div className="solenoid-settings__section">
             <div className="solenoid-settings__section-title">Appearance</div>

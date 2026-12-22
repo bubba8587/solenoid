@@ -30,6 +30,7 @@ tauri = { version = "2", features = ["devtools"] }
 tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-persisted-scope = "2"
 # The webview's fetches (`net.rs`): no browser CORS wall, and the resolved address checked before it connects.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "charset"] }
 tokio = { version = "1", features = ["net"] }
@@ -51,6 +52,10 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-util", "ne
 # Desktop only: a phone has no window frame (docs/android.md).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-decorum = "1"
+# A file opened with Solenoid while it runs goes to the running window.
+tauri-plugin-single-instance = "2"
+# The updater checks a download against its release's checksum (update.rs).
+sha2 = "0.11"
 
 # linux_webview.rs; already in the dep tree via wry.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -58,9 +63,9 @@ webkit2gtk = "3"
 
 # Windows 11 DWM: set the window's border color (DWMWA_BORDER_COLOR) to the app
 # accent so the focused-window frame matches the theme. Already in the dep tree via
-# tauri; the Dwm + Foundation features expose the one call we need.
+# tauri; the Dwm + Foundation features expose the one call we need. Registry and Shell: open_with.rs.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_UI_Shell"] }
 
 # generate_context! compresses all of dist (40 MB) while this crate compiles, and Cargo builds what a macro runs
 # unoptimized.

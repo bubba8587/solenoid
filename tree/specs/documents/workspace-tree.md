@@ -53,30 +53,61 @@ flowchart TD
   - Every non-example document without an existing file receives one immediately at `<root>/<its folder>/<its name>.json`. The root uses the Documents folder setting (`docsFolder`), defaulting to `Documents/Solenoid` under the home directory (and saving that default into the setting). Name collisions append a numeric suffix (`Untitled 2.json`).
   - New Document, Duplicate, Save on an example, and pre-existing library documents each receive a file and bind it to `filePath`.
   - Autosave writes through to disk: whenever a bound document's `updatedAt` exceeds its `fileSavedAt`, the app debounces and rewrites the file through a temporary file. Manual Save therefore adds only the confirmation notice, and relaunching after an interrupted write catches up automatically.
-  - Renaming, moving, or deleting entries in the pane currently leaves disk files untouched until the disk-backed tree lands. A failed disk write leaves the document marked unsaved and displays one error notice.
-- **Disk-backed desktop tree (planned):** The desktop tree will read the filesystem directly while keeping `documentStore` as an autosave buffer. Each library entry binds to its `filePath`, and an unbound file receives a library entry when first opened. Renaming or moving an item in the pane performs the filesystem operation first and updates the library binding only after the disk call succeeds.
+  - A failed disk write leaves the document marked unsaved and displays one error notice.
+  - A file or folder the user picks outside the home folder stays readable and writable after a restart (`tauri-plugin-persisted-scope`, `src-tauri/src/lib.rs`).
+- **Renames and moves on disk** *(built)*: `desktopDocs.ts` changes the disk first and the library only once that succeeds; a refusal leaves the row as it was, with a notice saying why.
+  - A document's file takes the new name or folder, numbered past a taken name. Images it names (`assetPath`) are copied along and the originals stay, since another document may show them; a different image already at that place stops the move.
+  - A folder moves whole (`move_folder`, `src-tauri/src/docs.rs`): inside the Documents folder only, never onto another folder, into itself, or through a hidden name or `..`.
+  - A file opened from outside the Documents folder keeps its own name and place; only the row changes.
+  - Every write, move and read-back runs through one queue (`withFiles`), so an autosave never recreates a file mid-move.
+- **Disk-backed desktop tree (planned):** The desktop tree will also list the files in the Documents folder that no library entry holds yet; one gets its entry when first opened.
 - **Path normalization:** Folder segments are trimmed and empty segments are removed; slashes keyed into a folder name cannot create hidden nested levels. New folder names must be unique among siblings, and renaming onto an existing sibling name appends a numeric suffix. Assigning a folder to a document creates any missing ancestor folders.
 - **Moves and removals** *(built)*: Moving a document to its current folder is a no-op, and duplicating a document places the copy in the source document's folder. Renaming or moving a folder carries all descendant subfolders and documents along with it, and a folder can never be moved into itself or its own descendant. Removing a folder deletes all subfolders and documents inside it.
-- **External filesystem changes:** External edits arrive through the file watcher (bundle 21 Stage 0). When an open document has no unsaved edits, an external change reloads the document and shows a notice; when unsaved edits exist, the app prompts with Keep mine, Take theirs, or Save mine as a copy. Deleting a file externally converts its library entry into an unsaved document with a row indicator.
 
 ```mermaid
 flowchart LR
     pane["a rename or move<br>in the pane"] --> disk["rename or move<br>on disk"]
     disk -->|"succeeds"| bind["update the library<br>entry's file binding"]
     disk -.->|"fails"| keep["the row stays put;<br>an error notice"]
-    watch["the file watcher"] --> clean{"open copy<br>has edits?"}
+    watch["a file changed<br>outside the app"] --> clean{"open copy<br>has edits?"}
     clean -->|"no"| reload["reload, with a notice"]
-    clean -->|"yes"| ask["Keep mine, Take theirs,<br>or Save mine as a copy"]
+    clean -->|"yes"| ask["Use the File, Keep Both,<br>or Keep Mine"]
 ```
 
-Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDocument`, `renameFolder`, `moveFolder`, `removeFolder`, and library validation preserving folders. `desktopDocs.test.ts` verifies that kept documents create `<root>/<folder>/<name>.json` (creating folders, numbering collisions, persisting the default root), that edits write through once while up-to-date documents are skipped, that failed writes leave entries unbound and release the filename, that examples stay unbacked, and that `fileStem` produces cross-platform safe names.
+Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDocument`, `renameFolder`, `moveFolder`, `removeFolder`, and library validation preserving folders. `desktopDocs.test.ts` verifies that kept documents create `<root>/<folder>/<name>.json` (creating folders, numbering collisions, persisting the default root), that edits write through once while up-to-date documents are skipped, that failed writes leave entries unbound and release the filename, that examples stay unbacked, that `fileStem` produces cross-platform safe names, and the renames, moves and refusals above. `docs.rs` tests `move_folder`'s guards.
+
+## A file changed outside the app
+
+*(built; desktop; `desktopDocs.ts`)* The file is the user's to change with anything. Solenoid never writes over a change it hasn't read.
+
+- **Telling a change:** each document keeps a stamp of its file as this app last wrote or read it (`fileStamp`: its time, a hash of its text, a fingerprint of the graph). A different time makes the app read the file; the same text only updates the stamp, so a sync tool touching a file is no change.
+- **When it looks:** before every write, autosave and Ctrl+S alike; every two seconds at the open document's file while the window shows; and at every document's file at startup and when the window gets the focus back.
+- **No edits here:** the document takes the file's version, on the canvas too when it is open, with a notice.
+- **Edits on both sides:** a dialog asks for Use the File, Keep Both (the edits here become a second document, "Budget (my edits)") or Keep Mine. Escape and a press outside keep both, so no way of closing it loses anything. Nothing is written to that file until it is answered; other documents save on.
+- **A file that isn't a graph now:** left alone, since a program may be halfway through writing it. If the next look finds the same text, one notice says nothing is being saved there and offers Overwrite.
+- **A deleted file** is written again at the next edit.
+- **Trust:** what comes in is a document someone else may have written, as an opened file is, so it asks again before it uses the network or runs a script ([[B18]] safeToShare).
+- **A library from before stamps** takes a file as changed only when it is over a minute newer than the last save and differs.
+
+Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, Escape, a touched file and a half-written one.
+
+## Files opened from the system
+
+*(built; desktop)* A file opened with Solenoid from the file manager, or named on its command line, opens in the app (`docs.rs` `receive`, `startOpenedFiles` in `fileSession.ts`).
+
+- **A `.json`** opens as Open… does: a document the library already holds comes to the front, a new one is bound to its file, and one that isn't a Solenoid graph is refused with a notice.
+- **A table** (`.xlsx`, `.xlsm`, `.csv`, `.parquet`) opens as a new document holding one Local File card on that file (`openData.ts`), so it stays linked and is never copied ([[live-connections#A file outside the data folder]]).
+- **One window:** a second launch hands its file to the running app and stops (`tauri-plugin-single-instance`), which also keeps two copies of the app from writing over each other's library.
+- **Windows' Open with menu:** the app ships with no installer, so it registers itself at each start (`open_with.rs`), for this user only. It adds Solenoid as a choice (`OpenWithProgids`) and never becomes the default: a `.json` is far more often something else.
+
+Tests: `openData.test.ts`; `docs.rs` tests which arguments count as files. The registry entries were read back under Wine.
 
 ## Acting on rows
 
 - **Opening** *(built for documents)*: Opening a document calls `documentStore.open(id)`, preserving outgoing capture and the rebuild guard ([[per-doc-autosave-persistence#Swapping documents]]). Switching pages is a view change within the open document (bundle 20) and never triggers a graph rebuild.
 - **Renaming** *(built for documents)*: Users can trigger inline rename with F2, by double-clicking the name, or from the row menu. Double-clicking an inactive document opens it on the first click so the rename applies to the active document. Inline rename commits on Enter or click-away and cancels on Escape ([[B19]] spreadsheetHabits); empty names are ignored, and duplicate names within the same folder receive the library's ` 2`, ` 3` suffix.
-- **Row menu:** The row context menu opens from a ⋯ button (shown on mouse hover and always visible on touch), a right-click, or a 500 ms long-press (canceled by pointer movement beyond 8px, suppressing both the trailing click-to-open and the browser context menu while active). Planned document actions are Open, Rename, Duplicate, Move to…, Delete, plus desktop-only Reveal in file manager and Copy path *(built: Open, Rename, Duplicate, Move to…, and Delete for documents; New Document, New Folder, Rename, and Delete for folders)*.
-- **Deleting** *(built)*: Deleting a document prompts for confirmation, matching the Documents menu. Deleting a non-empty folder prompts with its document count, whereas an empty folder deletes immediately without prompting. Deleting the last remaining document creates a fresh blank document, matching `documentStore.remove`.
+- **Row menu:** The row context menu opens from a ⋯ button (shown on mouse hover and always visible on touch), a right-click, or a 500 ms long-press (canceled by pointer movement beyond 8px, suppressing both the trailing click-to-open and the browser context menu while active). A document has Open, Rename, Duplicate, Move to… and Remove or Delete, and on desktop Show in Folder and Copy Path; a folder has New Document, New Folder, Rename and Remove or Delete, and on desktop Show in Folder *(built)*.
+- **Remove, or Delete** *(built; `removeDocuments.ts`)*: On desktop every document is a file and leaving the library never touches it, so the action reads Remove from Solenoid and its dialog says where the file stays; edits the file doesn't have yet are written first, and if they can't be, the app asks again. In the browser the library is the only copy, so the action reads Delete and its dialog says it can't be undone. Either prompts for confirmation. Deleting a non-empty folder prompts with its document count, whereas an empty folder deletes immediately without prompting. Deleting the last remaining document creates a fresh blank document, matching `documentStore.remove`.
 - **The + menu** *(built except New Page)*: Located in the pane header, this menu offers New Document, New Folder, New Page, and New from Example… (grouped by category). New rows are created inside the most recently selected folder in the tree (defaulting to the open document's folder), and newly created documents or folders open immediately in inline rename mode.
 - **Drag and drop** *(built for mouse; touch uses Move to…)*: Dragging moves documents and folders between folders, with the empty area below the list acting as the workspace root; folders cannot be dropped into themselves or their own descendants. Dragging also moves pages between page folders, and dropping outline rows onto a page row moves those nodes to that page. Dropping onto another document is rejected because cross-document wiring is not supported ([[C132]] workspaceTree).
 

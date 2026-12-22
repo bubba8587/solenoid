@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { confirmStore, answerConfirm } from "../confirmStore";
+import { confirmStore, answerConfirm, dismissConfirm } from "../confirmStore";
 import { useFocusTrap } from "./useFocusTrap";
 import "./confirmDialog.css";
 import { isEnter } from "../enterKey";
@@ -13,7 +13,7 @@ export function ConfirmDialog() {
   useEffect(() => {
     if (!pending) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); answerConfirm(false); }
+      if (e.key === "Escape") { e.preventDefault(); dismissConfirm(); }
       // A focused button answers for itself, so Enter on Cancel cancels.
       if (isEnter(e) && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); answerConfirm(true); }
     }
@@ -25,7 +25,7 @@ export function ConfirmDialog() {
   if (!pending) return null;
 
   return (
-    <div className="solenoid-confirm__overlay" onPointerDown={() => answerConfirm(false)}>
+    <div className="solenoid-confirm__overlay" onPointerDown={() => dismissConfirm()}>
       <div ref={dialogRef} className="solenoid-confirm__dialog" role="dialog" aria-modal="true" onPointerDown={(e) => e.stopPropagation()}>
         <div className="solenoid-confirm__message">{pending.message}</div>
         <div className="solenoid-confirm__buttons">

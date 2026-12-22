@@ -9,6 +9,8 @@ import { AI_PROVIDER, AI_ENABLED } from "./aiKey";
 import { isMobile } from "./coarse";
 import { frStore } from "./frStore";
 import { packsStore, allPacks, type Pack, loadCustomPacks, customPacksFolder, PACK_GROUP_ORDER } from "./packs";
+import { diskBacked } from "./desktopDocs";
+import { checkForUpdates, updates } from "./updates";
 import { isDesktop, isAndroidApp, pickFolderDialog, openInFileManager, folderLabel } from "./fileBridge";
 import { paletteStore, paletteEditorPanel, type PaletteChoice } from "./palette";
 import { appThemeStore } from "./appTheme";
@@ -161,7 +163,7 @@ function FolderRow({ field }: { field: SettingField }) {
   const value = settingsStore.get(field.key) as string;
   const desktop = isDesktop();
   async function choose() {
-    const picked = await pickFolderDialog();
+    const picked = await pickFolderDialog(`Choose the ${field.label.toLowerCase()}`);
     if (picked) settingsStore.set(field.key, picked);
   }
   return (
@@ -208,6 +210,35 @@ function AndroidFilesRow() {
         <span className="solenoid-settings__row-label">Files on this phone</span>
         <span className="solenoid-settings__row-help">Solenoid sees only the folders you choose below. Android asks once for each and remembers it.</span>
       </span>
+    </div>
+  );
+}
+
+/** Desktop only: a browser always has the newest, and Android updates from its own APK. */
+function UpdatesSection() {
+  useSyncExternalStore(settingsStore.subscribe, settingsStore.version);
+  const builtAs = useSyncExternalStore(updates.subscribe, updates.builtAs);
+  const busy = useSyncExternalStore(updates.subscribe, updates.busy);
+  if (!diskBacked()) return null;
+  return (
+    <div className="solenoid-settings__section">
+      <div className="solenoid-settings__section-title">Updates</div>
+      <div className="solenoid-settings__row solenoid-settings__row--folder">
+        <span className="solenoid-settings__row-text">
+          <span className="solenoid-settings__row-label">Version</span>
+          <span className="solenoid-settings__row-help">{builtAs ? `Solenoid ${builtAs}` : "A build made outside a release. It doesn't update itself."}</span>
+        </span>
+        <span className="solenoid-settings__folder-actions">
+          <button type="button" className="solenoid-settings__store-btn" disabled={busy || !builtAs} onClick={() => void checkForUpdates()}>Check for Updates</button>
+        </span>
+      </div>
+      <SegmentRow field={{
+        key: "updateTrack",
+        label: "Track",
+        help: "Main gets finished releases. Preview also gets the builds in between, which are newer and less tested.",
+        options: [{ value: "main", label: "Main" }, { value: "preview", label: "Preview" }],
+      }} />
+      <Toggle field={{ key: "updateCheck", label: "Check automatically", help: "Asks GitHub for the list of releases at each start and every six hours." }} />
     </div>
   );
 }
@@ -488,6 +519,7 @@ function SearchResults({ query }: { query: string }) {
     matches(query, "renderer html canvas gpu") && <RendererSection key="renderer" />,
     AI_ENABLED && matches(query, "ai anthropic api key assistant") && <AiSection key="ai" />,
     matches(query, "data connection api keys fred alpha vantage") && <ApiKeysSection key="keys" />,
+    diskBacked() && matches(query, "updates version release track main preview check automatically") && <UpdatesSection key="updates" />,
   ].filter(Boolean);
   if (sections.length === 0 && packs.length === 0 && fixed.length === 0) {
     return <div className="solenoid-settings__note">No setting matches “{query}”.</div>;
@@ -536,7 +568,7 @@ export function Settings() {
         </div>
         {/* Section order: Appearance, Canvas, View, Data, Obsidian (the schema, in
             array order), Renderer, Packs — then the credential sections (AI, API
-            keys) trail at the bottom. */}
+            keys) and the desktop's Updates trail at the bottom. */}
         <div className="solenoid-settings__body">
           {q ? <SearchResults query={q} /> : (
             <>
@@ -554,6 +586,7 @@ export function Settings() {
               <PacksSection />
               {AI_ENABLED && <AiSection />}
               <ApiKeysSection />
+              <UpdatesSection />
             </>
           )}
         </div>

@@ -7,6 +7,7 @@ import { loadRevealStore } from "./loadReveal";
 import { chooseWriteSlot, chooseReadSlot, CURRENT_SAVE_VERSION } from "./persistenceCore";
 import { pushNotice, dismissNotice } from "./noticeStore";
 import { requestChoice } from "./confirmStore";
+import { lastUserInput } from "./userInput";
 import { saveTimeStore } from "./saveTimeStore";
 import { SEEDS, DEFAULT_SEED_ID, type SeedId } from "./seeds";
 import {
@@ -18,6 +19,9 @@ import {
   setCurrent,
   setDocPath,
   setDocFileSaved,
+  setDocFromFile,
+  rebaseFilePaths,
+  samePath,
   updateCurrentGraph,
   adoptLoadedGraph,
   removeDocument,
@@ -36,6 +40,7 @@ import {
   seedEdited,
   graphFingerprint,
   type DocLibrary,
+  type FileStamp,
   type SolDoc,
 } from "./documentStoreCore";
 
@@ -254,9 +259,17 @@ function dropExample(id: string | undefined): void {
   notify();
 }
 
+/** When the document on the canvas loaded; until the user acts after it, what the canvas changes is its own settling. */
+let _loadedAt: number | null = null;
+const settling = (): boolean => _loadedAt !== null && lastUserInput() < _loadedAt;
+
+/** The document as it reads in from a file: not the user's own words, so it asks before it fetches or runs a script. */
+const asForeign = (graph: SavedGraph): SavedGraph => ({ ...graph, meta: { ...graph.meta, foreign: true, networkAllowed: undefined, scriptsAllowed: undefined } });
+
 /** Loads the current document and adopts the loaded form, so a load's normalizing never reads as an edit. */
 async function loadCurrent(graph: SavedGraph): Promise<boolean> {
   if (!(await loadGraph(graph))) return false;
+  if (typeof window !== "undefined") _loadedAt = performance.now();
   let loaded: SavedGraph | null = null;
   try { loaded = serializeGraph(); } catch { /* the next autosave reports it */ }
   if (loaded) { _lib = adoptLoadedGraph(_lib, loaded); persist(); }
@@ -284,13 +297,7 @@ async function showCurrentSafe(revertTo?: string | null): Promise<void> {
 }
 
 /** `unsaved`: bound to a file and edited since its last file save. */
-export interface DocMeta { id: string; name: string; updatedAt: number; current: boolean; folder: string; unsaved: boolean }
-
-/** One file whichever way its path is spelled: Windows paths compare without case or slash kind. */
-function samePath(a: string, b: string): boolean {
-  const norm = (p: string) => (/^[a-z]:[\\/]/i.test(p) || p.includes("\\") ? p.replace(/\\/g, "/").toLowerCase() : p);
-  return norm(a) === norm(b);
-}
+export interface DocMeta { id: string; name: string; updatedAt: number; current: boolean; folder: string; unsaved: boolean; filePath?: string }
 
 export const documentStore = {
   subscribe,
@@ -305,6 +312,7 @@ export const documentStore = {
       current: d.id === _lib.currentId,
       folder: d.folder ?? "",
       unsaved: !!d.filePath && d.updatedAt > (d.fileSavedAt ?? 0),
+      filePath: d.filePath,
     }));
   },
 
@@ -314,12 +322,17 @@ export const documentStore = {
   /** Each kept document's file state, for the desktop's one-file-per-document rule (`desktopDocs.ts`). */
   fileWork: () => _lib.documents.filter((d) => !d.seed).map((d) => ({
     id: d.id, name: d.name, folder: d.folder ?? "", graph: d.graph,
-    filePath: d.filePath, updatedAt: d.updatedAt, fileSavedAt: d.fileSavedAt,
+    filePath: d.filePath, updatedAt: d.updatedAt, fileSavedAt: d.fileSavedAt, fileStamp: d.fileStamp,
   })),
 
   /** Every folder path, sorted; a document's folder and its ancestors included. */
   folders: (): string[] => allFolders(_lib),
-  documentsIn: (path: string): number => documentsIn(_lib, path).length,
+  documentsIn: (path: string): string[] => documentsIn(_lib, path).map((d) => d.id),
+  /** The path a folder would have once renamed or moved; the library stays as it is. */
+  folderRenamed: (path: string, name: string): string => renameFolder(_lib, path, name).path,
+  folderMoved: (path: string, parent: string): string => moveFolder(_lib, path, parent).path,
+  /** The document a file belongs to, by its path. */
+  documentAt: (filePath: string): { id: string; name: string } | undefined => _lib.documents.find((d) => d.filePath && samePath(d.filePath, filePath)),
 
   newFolder(parent: string, name = "New folder"): string {
     const r = addFolder(_lib, parent, name);
@@ -355,7 +368,7 @@ export const documentStore = {
     notify();
   },
 
-  /** Deletes the folder and every document under it; the open one among them hands the screen to another document. */
+  /** Takes the folder and every document under it out of the library; the open one among them hands the screen to another document. */
   async removeFolder(path: string): Promise<void> {
     if (isGraphRebuilding()) return;
     const wasCurrent = documentsIn(_lib, path).some((d) => d.id === _lib.currentId);
@@ -396,10 +409,41 @@ export const documentStore = {
     notify();
   },
 
-  markFileSaved(id: string, at: number = Date.now()): void {
-    _lib = setDocFileSaved(_lib, id, at);
+  /** After a folder of files moved on disk. */
+  rebaseFiles(from: string, to: string): void {
+    _lib = rebaseFilePaths(_lib, from, to);
     persist();
     notify();
+  },
+
+  markFileSaved(id: string, at: number = Date.now(), stamp?: FileStamp): void {
+    _lib = setDocFileSaved(_lib, id, at, stamp);
+    persist();
+    notify();
+  },
+
+  /** Puts what a document's file holds now in its place, on the canvas too when it is open. False while a load runs;
+   *  the caller decides beforehand what becomes of the edits here. */
+  async takeFile(id: string, graph: SavedGraph, stamp: FileStamp): Promise<boolean> {
+    if (isGraphRebuilding() || loadRefusal(graph)) return false;
+    const theirs = asForeign(graph);
+    const at = typeof graph.savedAt === "number" ? Math.min(graph.savedAt, Date.now()) : Date.now();
+    _lib = setDocFromFile(_lib, id, theirs, stamp, at);
+    persist();
+    notify();
+    if (id === _lib.currentId) await loadCurrent(theirs);
+    return true;
+  },
+
+  /** A second document holding `id`'s graph as it is here, beside it in the tree and with no file yet. */
+  keepCopy(id: string): string | null {
+    const src = _lib.documents.find((d) => d.id === id);
+    if (!src) return null;
+    const name = uniqueName(_lib, `${src.name} (my edits)`);
+    _lib = { ..._lib, documents: [..._lib.documents, { id: newId(), name, graph: src.graph, updatedAt: Date.now(), ...(src.folder ? { folder: src.folder } : {}) }] };
+    persist();
+    notify();
+    return name;
   },
 
   async restore(): Promise<boolean> {
@@ -437,7 +481,7 @@ export const documentStore = {
     }
     if (_captureFailNoticeId !== null) { dismissNotice(_captureFailNoticeId); _captureFailNoticeId = null; }
     if (!g) return true;
-    _lib = updateCurrentGraph(_lib, g, Date.now());
+    _lib = settling() ? adoptLoadedGraph(_lib, g) : updateCurrentGraph(_lib, g, Date.now());
     persist();
     notify();
     mirrorToDevServer(g);
@@ -486,6 +530,20 @@ export const documentStore = {
         persist();
       }
     }
+  },
+
+  /** Opens a new document holding `graph`, the user's own. */
+  async newFromGraph(graph: SavedGraph, name: string): Promise<void> {
+    if (isGraphRebuilding()) return;
+    if (!this.captureCurrent()) return;
+    const leave = await leaveExample();
+    if (!leave.go) return;
+    const prevId = _lib.currentId;
+    _lib = addDocument(_lib, makeDoc(uniqueName(_lib, name), graph));
+    dropExample(leave.drop);
+    persist();
+    notify();
+    await showCurrentSafe(prevId);
   },
 
   async open(id: string): Promise<void> {
@@ -554,7 +612,7 @@ export const documentStore = {
     if (wasCurrent) await showCurrentSafe();
   },
 
-  async importAsDocument(graph: SavedGraph, name: string, filePath?: string): Promise<void> {
+  async importAsDocument(graph: SavedGraph, name: string, filePath?: string, folder?: string, stamp?: FileStamp): Promise<void> {
     if (isGraphRebuilding()) return;
     // A file the load gates refuse could never open, so it never becomes a library entry.
     const refusal = loadRefusal(graph);
@@ -564,14 +622,15 @@ export const documentStore = {
     }
     if (!this.captureCurrent()) return;
     // A file a document already keeps opens that document: a second copy bound to it would overwrite the first.
-    const bound = filePath ? _lib.documents.find((d) => d.filePath && samePath(d.filePath, filePath)) : undefined;
+    const bound = filePath ? this.documentAt(filePath) : undefined;
     if (bound) { await this.open(bound.id); return; }
     const leave = await leaveExample();
     if (!leave.go) return;
     const prevId = _lib.currentId;
-    graph.meta = { ...graph.meta, foreign: true, networkAllowed: undefined, scriptsAllowed: undefined };
-    const doc = makeDoc(name, graph);
+    graph = asForeign(graph);
+    const doc = makeDoc(name, graph, folder);
     if (filePath) doc.filePath = filePath;
+    if (stamp) doc.fileStamp = stamp;
     if (typeof graph.savedAt === "number") {
       // Another machine's clock, or a file's claim: never later than now, or edits until then would read as saved.
       const at = Math.min(graph.savedAt, Date.now());

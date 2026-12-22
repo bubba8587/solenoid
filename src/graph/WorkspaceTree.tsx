@@ -3,7 +3,10 @@ import { Fragment, memo, useEffect, useRef, useState, useSyncExternalStore, type
 import { createPortal } from "react-dom";
 import { onTreeRename } from "./treeRename";
 import { documentStore } from "./documentStore";
-import { requestConfirm } from "./confirmStore";
+import { diskBacked, docsRoot, moveDocument, moveFolder, renameDocument, renameFolder } from "./desktopDocs";
+import { openInFileManager, joinPath } from "./fileBridge";
+import { removeDocument, removeFolder, removeKeepsFiles, removeLabel } from "./removeDocuments";
+import { copyText } from "./clipboard";
 import { IS_COARSE } from "./coarse";
 import { useMenuClamp } from "./components/menuClamp";
 import { PREVIEW_WORKSPACE, isNavPreview } from "./workspacePreview";
@@ -158,18 +161,18 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
   // A ref as well as state: Escape and then the input's blur both fire, and only the first may act.
   const renamingRef = useRef<Renaming>(null);
   const startRename = (r: Renaming, label: string) => { renamingRef.current = r; setRenaming(r); setDraft(label); };
-  const commitRename = () => {
+  const commitRename = async () => {
     const r = renamingRef.current;
     renamingRef.current = null;
     setRenaming(null);
     if (!r) return;
     const v = draft.trim();
     if (r.kind === "doc") {
-      if (v) documentStore.rename(r.id, v);
       moveFocus(docKey(r.id));
+      if (v) await renameDocument(r.id, v);
       return;
     }
-    const to = v ? documentStore.renameFolder(r.path, v) : r.path;
+    const to = v ? await renameFolder(r.path, v) : r.path;
     if (to !== r.path) { setExpanded((prev) => rekeyExpanded(prev, r.path, to)); retarget(r.path, to); }
     moveFocus(folderKey(to));
   };
@@ -206,12 +209,12 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
     setMenu({
       at,
       items: [
-        { label: "Top level", onClick: () => documentStore.moveToFolder(id, ""), disabled: here === "" },
+        { label: "Top level", onClick: () => void moveDocument(id, ""), disabled: here === "" },
         ...folders.map((f) => ({
           label: f.slice(f.lastIndexOf("/") + 1),
           indent: f.split("/").length,
           disabled: f === here,
-          onClick: () => { documentStore.moveToFolder(id, f); setExpanded((prev) => new Set([...prev, ...revealKeys(f)])); },
+          onClick: () => { void moveDocument(id, f); setExpanded((prev) => new Set([...prev, ...revealKeys(f)])); },
         })),
       ],
     });
@@ -222,29 +225,27 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
     { label: "Rename", onClick: () => startRename({ kind: "doc", id }, name) },
     { label: "Duplicate", onClick: () => void documentStore.duplicate(id) },
     { label: "Move to…", onClick: () => setTimeout(() => moveMenu(id, at), 0), disabled: folders.length === 0 },
-    { label: "Delete", danger: true, divider: true, onClick: () => void deleteDoc(id, name) },
+    ...(diskBacked() ? fileItems(docs.find((d) => d.id === id)?.filePath) : []),
+    { label: removeLabel([id]), danger: !removeKeepsFiles([id]), divider: true, onClick: () => void removeDocument(id) },
+  ];
+  const fileItems = (path: string | undefined): MenuItem[] => [
+    { label: "Show in Folder", divider: true, disabled: !path, onClick: () => { if (path) void openInFileManager(path); } },
+    { label: "Copy Path", disabled: !path, onClick: () => { if (path) void copyText(path); } },
   ];
 
-  const deleteDoc = async (id: string, name: string) => {
-    const ok = await requestConfirm({ message: `Delete "${name}"? Unsaved changes will be lost.`, confirmLabel: "Delete" });
-    if (ok) void documentStore.remove(id);
-  };
-  const deleteFolder = async (path: string, name: string) => {
-    const n = documentStore.documentsIn(path);
-    if (n > 0) {
-      const what = n === 1 ? "its document" : `its ${n} documents`;
-      const ok = await requestConfirm({ message: `Delete "${name}" and ${what}? Unsaved changes will be lost.`, confirmLabel: "Delete" });
-      if (!ok) return;
-    }
+  const dropFolder = async (path: string) => {
+    if (!(await removeFolder(path))) return;
     if (target.folder === path || target.folder.startsWith(`${path}/`)) target.folder = "";
-    void documentStore.removeFolder(path);
   };
 
   const folderMenu = (path: string, name: string): MenuItem[] => [
     { label: "New Document", onClick: () => void newDocumentIn(path) },
     { label: "New Folder", onClick: () => newFolderIn(path) },
     { label: "Rename", onClick: () => startRename({ kind: "folder", path }, name), divider: true },
-    { label: "Delete", danger: true, divider: true, onClick: () => void deleteFolder(path, name) },
+    ...(diskBacked() && documentStore.documentsIn(path).length > 0
+      ? [{ label: "Show in Folder", divider: true, onClick: () => void (async () => openInFileManager(await joinPath(await docsRoot(), ...path.split("/"))))() }]
+      : []),
+    { label: removeLabel(documentStore.documentsIn(path)), danger: !removeKeepsFiles(documentStore.documentsIn(path)), divider: true, onClick: () => void dropFolder(path) },
   ];
 
   const menuFor = (r: TreeRow, at: { x: number; y: number }): MenuItem[] | null => {
@@ -297,8 +298,8 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
     if (e.key === "F2") { take(); startRename(r.kind === "doc" ? { kind: "doc", id: r.docId! } : { kind: "folder", path: r.folderPath! }, r.label); return; }
     if (e.key === "Delete" || e.key === "Backspace") {
       take();
-      if (r.docId) void deleteDoc(r.docId, r.label);
-      else if (r.folderPath) void deleteFolder(r.folderPath, r.label);
+      if (r.docId) void removeDocument(r.docId);
+      else if (r.folderPath) void dropFolder(r.folderPath);
       return;
     }
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== " ") {
@@ -339,11 +340,10 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
     drag.current = null;
     if (!d || !ok || to === null) return;
     e.preventDefault();
-    if (d.kind === "doc") documentStore.moveToFolder(d.id, to);
-    else {
-      const moved = documentStore.moveFolder(d.path, to);
+    if (d.kind === "doc") void moveDocument(d.id, to);
+    else void moveFolder(d.path, to).then((moved) => {
       if (moved !== d.path) { setExpanded((prev) => rekeyExpanded(prev, d.path, moved)); retarget(d.path, moved); }
-    }
+    });
     if (to) setExpanded((prev) => new Set([...prev, ...revealKeys(to)]));
   };
 
@@ -440,10 +440,10 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
                   onChange={(e) => setDraft(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
-                    if (isEnter(e)) { e.preventDefault(); commitRename(); }
+                    if (isEnter(e)) { e.preventDefault(); void commitRename(); }
                     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelRename(); }
                   }}
-                  onBlur={commitRename}
+                  onBlur={() => void commitRename()}
                 />
               ) : (
                 <span className="solenoid-outline__label">{r.label}</span>

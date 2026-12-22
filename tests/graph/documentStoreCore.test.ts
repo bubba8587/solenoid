@@ -232,7 +232,9 @@ describe("[[save-format#A save loses nothing quietly]] — every transform retur
       ["renameDocument", () => renameDocument(lib, "a", "A2")],
       ["setCurrent", () => setCurrent(lib, "a")],
       ["setDocPath", () => setDocPath(lib, "a", "/tmp/x.json", "X")],
-      ["setDocFileSaved", () => setDocFileSaved(lib, "a", 5)],
+      ["setDocFileSaved", () => setDocFileSaved(lib, "a", 5, { mtime: 1, hash: "h", print: "p" })],
+      ["setDocFromFile", () => core.setDocFromFile(lib, "a", graph(), { mtime: 1, hash: "h", print: "p" }, 5)],
+      ["rebaseFilePaths", () => core.rebaseFilePaths(setDocPath(lib, "a", "/d/F/x.json", "X"), "/d/F", "/d/G")],
       ["updateCurrentGraph", () => updateCurrentGraph(lib, graph(), 1)],
       ["adoptLoadedGraph", () => adoptLoadedGraph(lib, { ...graph(), nodes: [{ id: "n", type: "ConstantNode", x: 0, y: 0, init: {} }] } as SavedGraph)],
       ["removeDocument", () => removeDocument(lib, "a")],
@@ -249,7 +251,7 @@ describe("[[save-format#A save loses nothing quietly]] — every transform retur
     }
     // The walk stays complete: a NEW exported transform must be added above.
     const fns = Object.entries(core).filter(([, v]) => typeof v === "function").map(([k]) => k);
-    const covered = new Set([...calls.map(([n]) => n), "graphFingerprint", "seedEdited", "emptyLibrary", "getCurrent", "uniqueName", "validateDoc", "validateLibrary", "normalizeFolder", "parentFolder", "allFolders", "documentsIn"]);
+    const covered = new Set([...calls.map(([n]) => n), "graphFingerprint", "seedEdited", "emptyLibrary", "getCurrent", "uniqueName", "validateDoc", "validateLibrary", "normalizeFolder", "parentFolder", "allFolders", "documentsIn", "samePath", "pathUnder", "textHash"]);
     const missing = fns.filter((f) => !covered.has(f));
     expect(missing, `new documentStoreCore export(s) not covered by the immutableDocStore freeze walk: ${missing.join(", ")}`).toEqual([]);
   });

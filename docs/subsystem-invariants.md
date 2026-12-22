@@ -60,6 +60,12 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 | `../tree/specs/values/input-roles.md` | what a blank means per input role (data, setting, picks) and the one declaration cards and formulas read | `inputRoles.ts`, `readRole`, every `data()` |
 | `../tree/specs/values/format-model.md` | the Format Controller's render pipeline, per-family controls and precision | `formatModel.ts`, `formatAnnotationStore.ts` |
 
+## Platform
+
+| Spec | Subsystem | Main code |
+|---|---|---|
+| `../tree/specs/platform/desktop-updates.md` | the desktop app updating itself: tracks, finding a release, swapping the exe | `src-tauri/src/update.rs`, `updates.ts` |
+
 ## Documents
 
 | Spec | Subsystem | Main code |
@@ -70,7 +76,7 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 | `../tree/specs/documents/dashboards-and-html-pages.md` | Dashboards (layout, board, boxes, filters, edit mode) and data-bound HTML Page nodes | `nodes/dashboard.ts`, `DashboardOverlay.tsx`, `dashboardLayout.ts`, `HtmlPageNode.tsx`, `HtmlPageOverlay.tsx` |
 | `../tree/specs/documents/addressable-model.md` | node names and name-addressed references | `nodeNameStore.ts`, `nodeNaming.ts` |
 | `../tree/specs/documents/per-doc-autosave-persistence.md` | per-document autosave slots | `documentStore.ts` |
-| `../tree/specs/documents/workspace-tree.md` | the Navigator's tree of folders, documents and pages (planned; prototyped in the pane) | `WorkspaceTree.tsx` |
+| `../tree/specs/documents/workspace-tree.md` | the Navigator's tree of folders and documents, their files on disk, changes made outside the app, files opened from the system | `WorkspaceTree.tsx`, `desktopDocs.ts`, `src-tauri/src/docs.rs` |
 | `../tree/specs/documents/inline-literal-maps.md` | values edited on a card, and which classes restore them | node classes, `persistence.ts` |
 | `../tree/specs/documents/literal-input-editors.md` | the table popup as the editor for literal sources | `TablePopup.tsx`, `columnHeadControls.tsx` |
 | `../tree/specs/documents/graph-load-teardown-performance.md` | building and tearing down a large graph | `persistence.ts` `rebuildGraph`, `flow/FlowCanvas.tsx` |

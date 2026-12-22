@@ -12,12 +12,17 @@ export interface SolDoc {
   updatedAt: number;
   filePath?: string;
   fileSavedAt?: number;
+  /** The file as this app last wrote or read it, to tell a change made outside it. */
+  fileStamp?: FileStamp;
   /** The folder path, `"Finance/2026"`; absent at the root. */
   folder?: string;
   /** An example opened from the seed menus and not yet kept: which seed, and its graph's fingerprint as it loaded
    *  (`graphFingerprint`), so a different one means the user changed it. The file tree leaves it out until kept. */
   seed?: { id: string; fingerprint: string };
 }
+
+/** `mtime` of the file, `hash` of its text, `print` the fingerprint of the graph in it. */
+export interface FileStamp { mtime: number | null; hash: string; print: string }
 
 export interface DocLibrary {
   v: number;
@@ -71,10 +76,27 @@ export function setDocPath(lib: DocLibrary, id: string, filePath: string, name?:
   };
 }
 
-export function setDocFileSaved(lib: DocLibrary, id: string, at: number): DocLibrary {
+/** Points every file under the folder `from` at the same place under `to`, after that folder moved on disk. */
+export function rebaseFilePaths(lib: DocLibrary, from: string, to: string): DocLibrary {
+  const documents = lib.documents.map((d) => {
+    const rel = d.filePath ? pathUnder(from, d.filePath) : null;
+    return rel ? { ...d, filePath: `${to}${from.includes("\\") ? "\\" : "/"}${rel}` } : d;
+  });
+  return { ...lib, documents };
+}
+
+export function setDocFileSaved(lib: DocLibrary, id: string, at: number, stamp?: FileStamp): DocLibrary {
   return {
     ...lib,
-    documents: lib.documents.map((d) => (d.id === id ? { ...d, fileSavedAt: at } : d)),
+    documents: lib.documents.map((d) => (d.id === id ? { ...d, fileSavedAt: at, ...(stamp ? { fileStamp: stamp } : {}) } : d)),
+  };
+}
+
+/** The document holding what its file holds now, saved as of `at`. */
+export function setDocFromFile(lib: DocLibrary, id: string, graph: SavedGraph, stamp: FileStamp, at: number): DocLibrary {
+  return {
+    ...lib,
+    documents: lib.documents.map((d) => (d.id === id ? { ...d, graph, updatedAt: at, fileSavedAt: at, fileStamp: stamp } : d)),
   };
 }
 
@@ -103,12 +125,13 @@ export function updateCurrentGraph(lib: DocLibrary, graph: SavedGraph, now: numb
   return { ...lib, documents: [updated, ...rest] };
 }
 
-/** The current document's graph as the load left it (a load may normalize a file's graph), keeping its time: a
- *  load is not an edit, so the first autosave after it moves the time only for a real change. */
+/** The current document's graph as the load left it (a load may normalize a file's graph, and its cards measure
+ *  themselves), keeping its time: a load is not an edit. An example's fingerprint follows, so it isn't one there either. */
 export function adoptLoadedGraph(lib: DocLibrary, graph: SavedGraph): DocLibrary {
   const cur = getCurrent(lib);
   if (!cur || sameGraph(cur.graph, graph)) return lib;
-  return { ...lib, documents: lib.documents.map((d) => (d.id === cur.id ? { ...d, graph } : d)) };
+  const seed = cur.seed && !seedEdited(cur) ? { ...cur.seed, fingerprint: graphFingerprint(graph) } : cur.seed;
+  return { ...lib, documents: lib.documents.map((d) => (d.id === cur.id ? { ...d, graph, ...(seed ? { seed } : {}) } : d)) };
 }
 
 export function removeDocument(lib: DocLibrary, id: string): DocLibrary {
@@ -123,6 +146,16 @@ export function duplicateDocument(lib: DocLibrary, id: string, newId: string, ne
   if (!src) return lib;
   const copy: SolDoc = { id: newId, name: newName, graph: src.graph, updatedAt: src.updatedAt, ...(src.folder ? { folder: src.folder } : {}) };
   return addDocument(lib, copy);
+}
+
+/** One file whichever way its path is spelled: Windows paths compare without case or slash kind. */
+const comparable = (p: string) => (/^[a-z]:[\\/]/i.test(p) || p.includes("\\") ? p.replace(/\\/g, "/").toLowerCase() : p);
+export const samePath = (a: string, b: string): boolean => comparable(a) === comparable(b);
+
+/** `path` as written below the folder `dir`, or null when it isn't in it. */
+export function pathUnder(dir: string, path: string): string | null {
+  const root = dir.replace(/[\\/]+$/, "");
+  return root && comparable(path).startsWith(`${comparable(root)}/`) ? path.slice(root.length + 1) : null;
 }
 
 // ── Folders ([[C132]] workspaceTree; tree/specs/documents/workspace-tree.md § Where the tree comes from) ──
@@ -240,9 +273,16 @@ export function validateDoc(data: unknown): SolDoc | null {
     updatedAt: typeof dd.updatedAt === "number" ? dd.updatedAt : 0,
     ...(typeof dd.filePath === "string" ? { filePath: dd.filePath } : {}),
     ...(typeof dd.fileSavedAt === "number" ? { fileSavedAt: dd.fileSavedAt } : {}),
+    ...(fileStamp(dd.fileStamp) ? { fileStamp: fileStamp(dd.fileStamp)! } : {}),
     ...(typeof dd.folder === "string" && normalizeFolder(dd.folder) ? { folder: normalizeFolder(dd.folder) } : {}),
     ...(seedTag(dd.seed) ? { seed: seedTag(dd.seed)! } : {}),
   };
+}
+
+function fileStamp(v: unknown): FileStamp | null {
+  const t = v as Partial<FileStamp> | null;
+  if (!t || typeof t.hash !== "string" || typeof t.print !== "string") return null;
+  return { mtime: typeof t.mtime === "number" ? t.mtime : null, hash: t.hash, print: t.print };
 }
 
 function seedTag(v: unknown): SolDoc["seed"] | null {
@@ -259,9 +299,12 @@ export function graphFingerprint(g: SavedGraph): string {
     const { width: _w, height: _h, ...rest } = init;
     return { ...n, init: rest };
   });
-  const json = JSON.stringify({ ...g, savedAt: undefined, nodes });
+  return textHash(JSON.stringify({ ...g, savedAt: undefined, nodes }));
+}
+
+export function textHash(text: string): string {
   let h = 0x811c9dc5;
-  for (let i = 0; i < json.length; i++) h = Math.imul(h ^ json.charCodeAt(i), 0x01000193);
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16);
 }
 

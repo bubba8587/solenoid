@@ -26,6 +26,8 @@
   line-height: 1.45;
   margin-bottom: 16px;
   text-wrap-style: balance;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .solenoid-confirm__buttons {

@@ -17,7 +17,7 @@ Each document is stored in its own pair of rotating `localStorage` slots, and on
 | Key | Holds |
 |---|---|
 | `solenoid.docs.index.a` / `.b` | `{ seq, currentId, docs: [{ id, name, updatedAt, filePath?, folder? }], folders? }`, metadata only, no graphs |
-| `solenoid.docs.doc.<id>.a` / `.b` | `{ seq, doc }`, one full document (`id`, `name`, `graph`, `updatedAt`, `filePath?`, `fileSavedAt?`, `folder?`) |
+| `solenoid.docs.doc.<id>.a` / `.b` | `{ seq, doc }`, one full document (`id`, `name`, `graph`, `updatedAt`, `filePath?`, `fileSavedAt?`, `fileStamp?`, `folder?`) |
 
 - `folder` records each document's folder path, and `folders` lists user-created folders so empty folders persist across reloads ([[workspace-tree#Where the tree comes from]]).
 - `seq` is always serialized as the first key of every slot payload ([[#Two slots per pair]]).
@@ -131,6 +131,10 @@ Tests:
 
 - `documentStoreCore.test.ts`: verifies each transform and runs every exported transform against a deep-frozen library so any in-place mutation throws immediately without maintaining a manual list.
 - `documentStorePersist.test.ts` ("the save clock"): verifies that file timestamps apply only to the target document, that imports seed both clocks, that unchanged captures preserve the timestamp, and that real edits advance it.
+
+## Settling after a load
+
+A load is not an edit. Its cards measure themselves and a Tidy may nudge them, and those changes reach autosave as any other, seconds after the load. Until the user acts (a press, a key, a paste, a drop: `userInput.ts`), a capture adopts the graph without moving `updatedAt` (`adoptLoadedGraph`). So opening a document never rewrites its file, an example opened and left asks nothing, and a file changed outside the app isn't met by edits nobody made ([[workspace-tree#A file changed outside the app]]).
 
 ## Restore
 

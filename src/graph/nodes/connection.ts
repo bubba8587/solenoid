@@ -19,7 +19,8 @@ import { isUnitCell, magnitudeOf, unitError } from "../unitValue";
 import { dimEqual, isDimensionless } from "../dimension";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
 import { connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
-import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault } from "../fileBridge";
+import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
+import { isFullPath, isPickedFile } from "../pickedFiles";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
 import { placesOf, routeBlocks, routeUrl, readRouteReply, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
@@ -384,7 +385,7 @@ function workbookFrame(book: ReturnType<typeof readWorkbookTable>): FrameValue |
 // ─── LOCAL FILE (a file in the Settings target folder) ──────────────────────────
 export class LocalFileNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    frame: "Reads the named file from the folder chosen in Settings. Rows are never saved into the project file. Empty for a Project XML, GanttProject or Primavera file, which reads as a Plan.",
+    frame: "Reads the named file. Rows are never saved into the project file. Empty for a Project XML, GanttProject or Primavera file, which reads as a Plan.",
     plan: "A project plan: Project XML, GanttProject, Primavera XER, or a CSV with Predecessors like 3FS+2d. Tasks nest as the outline. Empty otherwise.",
     files: "With a pattern, the files one by one: a row per file, its name and its table. A Composite set to By row runs once per file; Unnest stacks them. Empty for a single file.",
   };
@@ -468,15 +469,19 @@ export class LocalFileNode extends GraphNode {
     };
     // A CSV reads wherever files do (the desktop app, the demo vault, the headless runner's folder); Parquet needs
     // the desktop's reader.
-    if (parquet ? !isDesktop() : (!hasFs() && !isDemoVaultPath(folder))) {
+    if (parquet || isFullPath(name) ? !isDesktop() : (!hasFs() && !isDemoVaultPath(folder))) {
       return fail("Desktop app only");
     }
-    if (folder === "") return fail("Set a target folder in Settings", "idle");
+    // A file the user picked outside the data folder ([[live-connections#A file outside the data folder]]).
+    const away = isFullPath(name);
+    if (away && !isPickedFile(name)) return fail("This file is outside your data folder. Pick it again to let Solenoid read it.");
+    if (folder === "" && !away) return fail("Set a target folder in Settings", "idle");
     if (name === "") return fail("Pick a file", "idle");
+    if (away) { folder = await dirOfPath(name); name = fileNameFromPath(name); }
     if (!isInsideVault(name)) return fail("The file must be inside the data folder");
     connectionStore.setState(this.id, { status: "loading" });
     try {
-      if (isFilePattern(name)) {
+      if (isFilePattern(name) && !away) {
         const files = await listLocalFilesMatching(folder, name);
         if (stale()) return superseded;
         if (files.length === 0) return fail(`No CSV, Parquet or Excel file matches ${name}`);

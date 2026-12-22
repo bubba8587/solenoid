@@ -411,9 +411,9 @@ Schedule. Each comes back once its review is done.
   Also on the phone: a pinch whose leftover finger lifts on a card no longer selects it (fixed by reading, untested headless).
 
 ### Workspace tree (`v2.0/26-navigator-tree.md`, [[C132]] workspaceTree)
-- [ ] Desktop: every document is written to `<Documents>/<folder>/<name>.json` since 2026-11-06 (`desktopDocs.ts`), but the tree still lists the library, not the disk ([[D103]] folderOnDisk): rename and move don't touch the file, there is no watcher (bundle 21 Stage 0), and the row menu has no Reveal in file manager or Copy path (only the breadcrumb's Show in Files). Graph files stay `.json` (the author, 2026-11-06).
+- [ ] Desktop: the tree lists the library, so a file put in the Documents folder by hand doesn't show until it is opened ([[D103]] folderOnDisk). Renames, moves and changes made outside the app are on disk since 2026-12-22.
 - [ ] Pages and page folders as rows once bundle 20's model lands; drop outline rows on a page row; This page search scope; drop the `?navpreview=1` mock (`workspacePreview.ts`).
-- [ ] Row status beyond unsaved: changed on disk, a Problems count (needs problems kept per document).
+- [ ] Row status beyond unsaved: a Problems count (needs problems kept per document).
 - [ ] Drag on touch (long-press to lift); today touch moves through Move to….
 
 ## Performance
@@ -464,9 +464,9 @@ Schedule. Each comes back once its review is done.
 - [ ] **A page's own `.js` and `.mjs` files can't be read on desktop** (static review 2026-12-10): `pageScripts()` accepts them and `HtmlPageNode.scripts()` reads them through `readFileText`, but `fs:allow-read-text-file` in `src-tauri/capabilities/default.json` lists no `$HOME/**/*.js` or `*.mjs`, so the read is refused outside tests and the bundled demo vault. Add both, read-only.
 - [ ] **A page window's reload can show the previous payload** (static review 2026-12-10): `page_window::desktop::push()` evals the push before storing the payload in `Pages`; when the body or scripts change, `window.__solenoidPush` (`src/page/main.tsx`) reloads, and `on_page_load(Finished)` re-pushes whatever `Pages` holds. Store first, then eval.
 - [ ] **`../` links from a nested page land a folder too deep** (static review 2026-12-10): the window loads at `solpage://localhost/page.html`, so the browser resolves `<a href="../b.html">` in `pages/sub/a.html` to `/b.html` before `on_navigation` sees it, and `followed()` looks up `pages/sub/b.html` instead of `pages/b.html`. Needs the window to load at the page's own path, or the link's raw href.
-- [ ] **"Open with" Solenoid for a graph's `.json` on Windows**: Solenoid listed in Explorer's Open with menu for `.json`, opening that file. Today graphs save as `.json` (`JSON_FILTER`, `fileBridge.ts`), the bundle registers no file associations (`tauri.conf.json`) and nothing reads a path the app is launched with. Needs: a `bundle.fileAssociations` entry for `.json` that adds Solenoid to Open with without taking the default handler (every `.json` on the machine is not a graph); reading the path from the launch arguments and opening it as Open… does, refusing a `.json` that isn't a graph with a message; and the single-instance plugin so a second open goes to the running window. It goes through the same import as Open… (`documentStore.ts`): a file a library document already keeps (saved from the app, in its file tree) reopens that document as the user's own, and only a file the app has never kept comes in foreign, its connection cards waiting for the network gate ([[engineering#Untrusted content]]). macOS and Linux take the same association later.
-- [ ] **Save As opens in the launch directory**, not the Documents folder (seen verifying the Linux build, 2026-11-06).
-- [ ] **The Windows build is untested** since the 1.6 desktop changes.
+- [ ] **The Windows build is untested** since the 1.6 desktop changes, and of 2026-12-22's file handling only the registry entries and the exe swap were tried, under Wine. To try on Windows: Open with on a `.json` and an `.xlsx`, with the app closed and open; an update from one preview to the next; a folder rename in the tree.
+- [ ] **File Link's Open is refused on desktop** (read in the opener plugin's source 2026-12-22, not seen failing): `opener:allow-open-path` has no path scope, which the plugin reads as nothing allowed, and the refusal is swallowed. Needs the author's call: a scope wide enough to open any file also lets the page launch a program.
+- [ ] **Updates carry no signature of our own** (`../tree/specs/platform/desktop-updates.md` § Putting it in place): a signing key once the app has users beyond the author.
 
 ### Android (`android.md`)
 - [ ] **First build, by a local agent on the author's machine** (prepared 2026-11-04): `android.md` § Plan for the local agent, phases 1 to 7. A Play Store release would need the Storage Access Framework in place of All files access.

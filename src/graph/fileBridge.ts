@@ -168,11 +168,12 @@ function fs(): FsProvider { return fsDispatch; }
 
 function canReadRoot(root: string): boolean { return hasFs() || isDemoVaultPath(root); }
 
-export async function pickFolderDialog(): Promise<string | null> {
+/** `title` heads the system's own dialog. */
+export async function pickFolderDialog(title = "Choose a folder"): Promise<string | null> {
   if (!isDesktop()) return null;
   // Android grants an app the folders the user picks in its own folder picker, and nothing else (docs/android.md).
   if (isAndroidApp()) return pickTreeFolder();
-  const res = await open({ directory: true, multiple: false, title: "Choose a data folder" });
+  const res = await open({ directory: true, multiple: false, recursive: true, title });
   return typeof res === "string" ? res : null;
 }
 
@@ -363,6 +364,21 @@ export async function pathExists(path: string): Promise<boolean> {
   try { return await fs().exists(path); } catch { return false; }
 }
 
+/** When a file was last written, by anyone; null when it is gone or the platform won't say. */
+export async function fileTime(path: string): Promise<number | null> {
+  try { return (await fs().stat(path)).mtimeMs; } catch { return null; }
+}
+
+export async function renamePath(from: string, to: string): Promise<void> {
+  await fs().rename(from, to);
+}
+
+/** Moves a folder inside `root` with everything in it (`src-tauri/src/docs.rs`); both are given below `root`. */
+export async function moveFolderOnDisk(root: string, from: string, to: string): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("move_folder", { root, from, to });
+}
+
 export async function ensureDir(path: string): Promise<void> {
   if (!(await pathExists(path))) await fs().mkdir(path, true);
 }
@@ -435,9 +451,10 @@ function downloadHtml(name: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
-export async function openTextFileDialog(): Promise<{ path: string | null; content: string } | null> {
+/** `startIn`: the folder the desktop's dialog opens on. */
+export async function openTextFileDialog(startIn?: string): Promise<{ path: string | null; content: string } | null> {
   if (isDesktop()) {
-    const res = isAndroidApp() ? await androidOpenFile("Open a document", ["json"]) : await open({ multiple: false, directory: false, filters: JSON_FILTER });
+    const res = isAndroidApp() ? await androidOpenFile("Open a document", ["json"]) : await open({ multiple: false, directory: false, title: "Open a document", filters: JSON_FILTER, ...(startIn ? { defaultPath: startIn } : {}) });
     const path = typeof res === "string" ? res : null;
     if (!path) return null;
     return { path, content: await fs().readTextFile(path) };
@@ -503,6 +520,8 @@ export async function openInFileManager(path: string): Promise<void> {
     const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
     await revealItemInDir(path);
   } catch {
+    const { pushNotice } = await import("./noticeStore");
+    pushNotice(`Couldn't show ${path}. It may have been moved or deleted.`, "warn");
   }
 }
 

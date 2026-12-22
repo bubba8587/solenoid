@@ -8,6 +8,9 @@ type ConfirmOptions = {
   cancelLabel?: string;
   /** A third answer between the two (Discard, beside Keep and Cancel); `requestChoice` reads it. */
   altLabel?: string;
+  /** What Escape and a press outside answer, `cancel` unless given: a question whose cancel overwrites something names
+   *  the answer that loses nothing. */
+  dismissAs?: ConfirmChoice;
 };
 
 type ConfirmChoice = "confirm" | "alt" | "cancel";
@@ -21,10 +24,10 @@ export function requestConfirm(opts: ConfirmOptions | string): Promise<boolean> 
   return requestChoice({ ...options, altLabel: undefined }).then((c) => c === "confirm");
 }
 
-/** A dialog with a third button (`altLabel`): which of the three the user answered; Escape and the overlay cancel. */
+/** A dialog with a third button (`altLabel`): which of the three the user answered. */
 export function requestChoice(options: ConfirmOptions): Promise<ConfirmChoice> {
   return new Promise<ConfirmChoice>((resolve) => {
-    _pending?.resolve("cancel");
+    _pending?.resolve(_pending.dismissAs ?? "cancel");
     _pending = { ...options, resolve };
     notify();
   });
@@ -35,6 +38,11 @@ export function answerConfirm(answer: boolean | ConfirmChoice) {
   _pending = null;
   notify();
   p?.resolve(answer === true ? "confirm" : answer === false ? "cancel" : answer);
+}
+
+/** Escape, or a press outside the dialog. */
+export function dismissConfirm() {
+  answerConfirm(_pending?.dismissAs ?? "cancel");
 }
 
 export const confirmStore = {

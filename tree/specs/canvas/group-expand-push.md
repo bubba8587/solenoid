@@ -177,7 +177,7 @@ Any membership change triggers a node re-projection via the `groupMembershipStor
 Tests:
 
 - `flow/flowModel.test.ts` verifies that members project relative to their group and that groups precede their members in the output array.
-- `groupLogic.test.ts` verifies that `moveGroupMembers` moves all members when `skipSelected` is off, skips selected members when `skipSelected` is on, and performs no work on a zero delta.
+- `groupLogic.test.ts` verifies that `moveGroupMembers` moves every member for a push and for a drag that lists the group alone, and leaves a member the drag lists itself.
 
 ## Creating and fitting a group
 

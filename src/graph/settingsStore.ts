@@ -43,6 +43,10 @@ export interface Settings {
   relativeDates: boolean;
   /** How many decimal places a number with no format shows; a string so the segment control stores it directly. */
   numberDecimals: number;
+  /** Which releases the desktop app updates to; unset until its first start, which picks the kind it came from. */
+  updateTrack: "" | "main" | "preview";
+  /** Look for a newer release on its own. */
+  updateCheck: boolean;
   /** The power of ten at which an unformatted number turns scientific; "off" never does. */
   sciAbove: "3" | "6" | "9" | "12" | "off";
 }
@@ -73,6 +77,8 @@ export const DEFAULT_SETTINGS: Settings = {
   relativeDates: false,
   numberDecimals: 4,
   sciAbove: "9",
+  updateTrack: "",
+  updateCheck: true,
 };
 
 export interface SettingField {
@@ -233,7 +239,7 @@ export const SETTINGS_SCHEMA: SettingsSection[] = [
       {
         key: "docsFolder",
         label: "Documents folder",
-        help: "",
+        help: "Where new documents are saved. Files already saved stay where they are.",
         type: "folder",
       },
       {

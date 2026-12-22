@@ -22,6 +22,8 @@ const ISOLATED = [
   "tests/graph/pageWindowDocument.test.ts",
   "tests/graph/documentExamples.test.ts",
   "tests/graph/desktopDocs.test.ts",
+  "tests/graph/openData.test.ts",
+  "tests/graph/updates.test.ts",
   "tests/graph/fileSession.test.ts",
   "tests/graph/flow/flowHistory.test.ts",
   "tests/graph/autosaveReuse.test.ts",

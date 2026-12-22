@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { documentStore } from "../documentStore";
+import { renameDocument } from "../desktopDocs";
 import { recentDocsStore, recentDocs } from "../recentDocsStore";
 import { navigatorFiles } from "../outlineStore";
 import { SEEDS, useSeedGroups } from "../seeds";
@@ -61,13 +62,13 @@ export function DocumentTitle() {
 
   function commitRename() {
     const v = draft.trim();
-    if (v && v !== name) documentStore.renameCurrent(v);
+    if (v && v !== name && currentId) void renameDocument(currentId, v);
     setRenaming(false);
   }
 
   function commitRowRename(id: string, original: string) {
     const v = rowDraft.trim();
-    if (v && v !== original) documentStore.rename(id, v);
+    if (v && v !== original) void renameDocument(id, v);
     setRenamingId(null);
   }
 

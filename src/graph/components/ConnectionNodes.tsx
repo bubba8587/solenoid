@@ -25,6 +25,7 @@ import { connectionStore, refreshConnection, type ConnectionState } from "../con
 import { settingsStore } from "../settingsStore";
 import { hasFs, isDesktop, listLocalFiles, listVaultFolders, listVaultMarkdownFiles, openExternal, readFileHead } from "../fileBridge";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
+import { isFullPath } from "../pickedFiles";
 import { obsidianOpenUrl } from "../obsidianLinks";
 import { apiKeyStore } from "../apiKeyStore";
 import { PROVIDER_LIST, getProvider, type ProviderId } from "../dataProviders";
@@ -417,19 +418,20 @@ export function LocalFileComponent({ data, emit }: NodeProps<LocalFileNodeType>)
       <div className="sol-conn">
         {!desktop && !isDemoVaultPath(folder) ? (
           <div className="sol-conn__note">Local files are available in the desktop app only. Turn on the demo vault in Settings ▸ Data to try the sample files.</div>
-        ) : !folder ? (
+        ) : !folder && !isFullPath(name) ? (
           <div className="sol-conn__note">No target folder set. Open Settings ▸ Data to choose one.</div>
         ) : (
           <PickField
             value={name}
             placeholder="Pick a file…"
             example
-            missing={name !== "" && !isFilePattern(name) && !files.includes(name)}
-            title={name ? `${name}: choose another file` : "Choose a CSV, Parquet or Excel file in the data folder"}
+            missing={name !== "" && !isFullPath(name) && !isFilePattern(name) && !files.includes(name)}
+            title={name ? `${name}: choose another file` : "Choose a CSV, Parquet or Excel file"}
             onPick={(from) => void chooseFile({
                 from,
               title: "Choose a file",
               root: folder,
+              anywhere: true,
               extensions: ["csv", "parquet", "xlsx", "xlsm"],
               current: name || undefined,
               list: () => listLocalFiles(folder),

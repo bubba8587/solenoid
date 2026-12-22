@@ -16,8 +16,10 @@ import { documentStore } from "./documentStore";
 import { inspectorStore } from "./inspectorStore";
 import { addMenuRequest } from "./addMenuStore";
 import { connectionDialog } from "./connectionDialogStore";
-import { settingsPanel, settingsStore } from "./settingsStore";
-import { pickFolderDialog, openInFileManager, openExternal, isDesktop, isAndroidApp } from "./fileBridge";
+import { settingsPanel } from "./settingsStore";
+import { ensureDir, openInFileManager, openExternal, isDesktop } from "./fileBridge";
+import { diskBacked, docsRoot } from "./desktopDocs";
+import { checkForUpdates } from "./updates";
 import { docPropertiesPanel } from "./docMetaStore";
 import { helpDialogStore } from "./helpDialogStore";
 import { gridSnapStore } from "./gridSnapStore";
@@ -73,17 +75,16 @@ export function buildMenus(): Menu[] {
         { sep: true },
         { label: "Reload document", icon: "refresh", short: "Reload", inHeading: true, shortcut: "Ctrl+Shift+L", onClick: () => void documentStore.reloadCurrent() },
         // A phone has no file manager to show a folder in.
-        ...(isDesktop() && !isAndroidApp() ? ([{ sep: true }, {
+        ...(diskBacked() ? ([{ sep: true }, {
+          label: "Show in folder",
+          disabled: !documentStore.currentFilePath(),
+          onClick: () => { const path = documentStore.currentFilePath(); if (path) void openInFileManager(path); },
+        }, {
           label: "Open documents folder",
           onClick: () => void (async () => {
-            let folder = settingsStore.get("docsFolder");
-            if (!folder) {
-              const picked = await pickFolderDialog();
-              if (!picked) return;
-              settingsStore.set("docsFolder", picked);
-              folder = picked;
-            }
-            void openInFileManager(folder);
+            const folder = await docsRoot();
+            await ensureDir(folder);
+            await openInFileManager(folder);
           })(),
         }] as MenuItem[]) : []),
       ],
@@ -199,6 +200,7 @@ export function buildMenus(): Menu[] {
         { sep: true },
         { label: "Solenoid website", icon: "external", onClick: openWebsite },
         { label: "What's new…", onClick: () => helpDialogStore.openWhatsNew() },
+        ...(diskBacked() ? [{ label: "Check for updates", onClick: () => void checkForUpdates() }] : []),
         { label: "About Solenoid", onClick: () => helpDialogStore.openAbout() },
       ],
     },

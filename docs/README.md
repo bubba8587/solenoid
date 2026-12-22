@@ -192,6 +192,9 @@ results get retried and settled rulings relapse.
 | `RulesPopup.tsx`, `RulesPopup.css`, `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, `solverLimitsStore.ts`, `queueRulesStore.ts` | `tree/specs/canvas/config-popups.md` |
 | `WindowControls.tsx`, `desktopFrame.css`, the window setup in `src-tauri/src/lib.rs` | `tree/specs/canvas/layout-chrome.md` § Desktop window frame |
 | `isAndroidApp`, `src-tauri/capabilities/android.json`, `scripts/android-prep.mjs` | `android.md` |
+| `desktopDocs.ts`, `removeDocuments.ts`, `openData.ts`, `src-tauri/src/docs.rs`, `src-tauri/src/open_with.rs` | [[D103]] folderOnDisk; `../tree/specs/documents/workspace-tree.md` |
+| `pickedFiles.ts` | `../tree/specs/computation/live-connections.md` § A file outside the data folder |
+| `updates.ts`, `src-tauri/src/update.rs`, `.github/workflows/desktop-build.yml` | `../tree/specs/platform/desktop-updates.md` |
 | `obsidianWrite.ts`, `frontmatterPatch.ts`, `obsidianTypes.ts`, `pluginColumnTypes.ts` | `../tree/specs/integrations/vault-bridge.md` (VaultBridge Nodes and VaultBridgeFx: which spec governs each), under [[B1]] obsidianBet |
 | `vaultCube.ts`, `noteBody.ts`, `dailyNotesConfig.ts`, the Vault Folder node in `nodes/connection.ts` | `../tree/specs/integrations/vault-read.md` (which notes are read, the file columns, how a property column gets its shape and type, and the body as data: tasks, tables and inline fields), under [[B1]] obsidianBet |
 | `taskNotesApi.ts`, `nodes/taskNotes.ts` | `../tree/specs/integrations/tasknotes.md` (the TaskNotes node's three reads and their columns, Write Tasks' plan, Preview and Run), under [[B1]] obsidianBet |

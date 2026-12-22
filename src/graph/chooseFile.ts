@@ -5,6 +5,7 @@ import { isDesktop, isAndroidApp } from "./fileBridge";
 import { isDemoVaultPath } from "./demoVault";
 import { filePicker } from "./filePickerStore";
 import { pushNotice } from "./noticeStore";
+import { allowPickedFile, isFullPath } from "./pickedFiles";
 import { readChipPopupStyle } from "./components/chipStyle";
 
 interface ChooseOptions {
@@ -14,6 +15,8 @@ interface ChooseOptions {
   kind?: "file" | "folder";
   /** File mode: the extensions offered, without dots. */
   extensions?: string[];
+  /** Desktop: a file outside the root is an answer too, its full path, and the user's pick lets it be read. */
+  anywhere?: boolean;
   /** The current answer, relative to the root. */
   current?: string;
   /** The app's list, relative paths: what the web and the demo vault pick from. */
@@ -45,16 +48,18 @@ export function relativeTo(root: string, path: string): string | null {
 export async function chooseFile(o: ChooseOptions): Promise<string | null> {
   const kind = o.kind ?? "file";
   // On Android the system picker answers with a content:// address the file calls can't read, so the app lists.
-  if (isDesktop() && !isAndroidApp() && o.root.trim() && !isDemoVaultPath(o.root) && !o.blocked) {
+  const away = o.anywhere && o.current && isFullPath(o.current) ? o.current : null;
+  if (isDesktop() && !isAndroidApp() && ((o.root.trim() && !isDemoVaultPath(o.root) && !o.blocked) || away)) {
     const res = await open({
       title: o.title,
       directory: kind === "folder",
       multiple: false,
-      defaultPath: o.current ? `${slashed(o.root)}/${o.current}` : o.root,
+      defaultPath: away ?? (o.current ? `${slashed(o.root)}/${o.current}` : o.root),
       ...(kind === "file" && o.extensions?.length ? { filters: [{ name: o.extensions.join(", "), extensions: o.extensions }] } : {}),
     });
     if (typeof res !== "string") return null;
     const rel = relativeTo(o.root, res);
+    if (rel === null && o.anywhere) { allowPickedFile(res); return res; }
     if (rel === null) pushNotice(`Pick a ${kind} inside ${o.root}`, "warn");
     return rel;
   }
