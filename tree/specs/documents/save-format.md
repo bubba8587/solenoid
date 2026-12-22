@@ -339,7 +339,7 @@ flowchart TD
 2. **Version gate:** `loadGraph` rejects any `v` other than `CURRENT_SAVE_VERSION` as described above.
 3. **Rollback snapshot:** `loadGraph` captures the current live graph with `serializeGraph()` before teardown.
 4. **Rebuild mode:** `loadGraph` suspends autosave and calls `beginGraphRebuild()`, which sets `isGraphRebuilding()` to true and suppresses interactive creation behaviors such as group absorb.
-5. **Rebuild:** `loadGraph` runs `rebuildGraph` (below). If any unknown types load as Placeholders, `loadGraph` posts a warning listing the count and distinct missing type names.
+5. **Rebuild:** `loadGraph` runs `rebuildGraph` (below). If any unknown types load as Placeholders, `loadGraph` posts a warning listing the count and distinct missing type names. A cable whose socket a card no longer has, or whose types no longer fit, can't be kept; a second warning, which stays until dismissed, counts and names those cables (`Geocode to Weather`), since the next autosave writes the file without them ([[#A save loses nothing quietly]]). There is no migration ([[B7]] preAlphaBreakFreely).
 6. **Error recovery:** If `rebuildGraph` throws, `loadGraph` rebuilds the rollback snapshot and notifies "That graph couldn't be loaded, so your previous work was restored." If the rollback itself throws, `loadGraph` suspends autosave an extra time without a matching resume—preventing corrupted state from overwriting the saved copy—and prompts the user to reload.
 7. **Cleanup (always):** `loadGraph` finishes the load reveal, calls `endGraphRebuild()`, resumes autosave, and clears undo history so the load itself cannot be undone.
 

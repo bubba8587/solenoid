@@ -124,7 +124,7 @@ function ConnectionStatusRow({ nodeId, onRefresh }: { nodeId: string; onRefresh:
     <div className="sol-conn__status">
       <StatusDot
         state={s.held ? "stale" : s.status === "error" ? "failed" : s.status}
-        title={s.status === "gated" ? "Waiting for permission. Allow this document to connect in Settings ▸ Data." : s.status === "error" ? "Failed" : undefined}
+        title={s.held ? "Inputs changed. Refresh to use them." : s.status === "gated" ? "Waiting for permission. Allow this document to connect in Settings ▸ Data." : s.status === "error" ? "Failed" : undefined}
       />
       <span className="sol-conn__status-text" title={s.status === "error" ? s.message : undefined}>
         {statusText(s)}

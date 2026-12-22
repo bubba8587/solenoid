@@ -29,6 +29,7 @@ import { pinStore } from "./pinStore";
 import { loadRevealStore } from "./loadReveal";
 import { zoomAt } from "./zoomAt";
 import { restoreLiterals } from "./literalFields";
+import { displayNameOf } from "./nodeNamer";
 
 
 const SWITCH_CURTAIN_MIN_WORK = 300;
@@ -141,7 +142,7 @@ export async function loadGraph(g: SavedGraph, opts?: { curtain?: boolean }): Pr
   suspendAutosave();
   beginGraphRebuild();
   try {
-    const { placeholdered } = await rebuildGraph(g, editor, view, opts?.curtain ?? true);
+    const { placeholdered, unplugged } = await rebuildGraph(g, editor, view, opts?.curtain ?? true);
     if (placeholdered.length > 0) {
       const types = [...new Set(placeholdered)].join(", ");
       pushNotice(
@@ -149,6 +150,7 @@ export async function loadGraph(g: SavedGraph, opts?: { curtain?: boolean }): Pr
         "warn",
       );
     }
+    if (unplugged.length > 0) pushNotice(unpluggedText(unplugged), "warn", 0);
     return true;
   } catch (err) {
     console.error("[solenoid] graph load failed; rolling back to the previous graph", err);
@@ -178,12 +180,20 @@ export async function loadGraph(g: SavedGraph, opts?: { curtain?: boolean }): Pr
   }
 }
 
+/** The cables a load had to leave out, each as "Geocode to Weather": the next autosave writes the file without them. */
+function unpluggedText(cables: string[]): string {
+  const shown = [...new Set(cables)];
+  const more = shown.length > 4 ? `, and ${shown.length - 4} more` : "";
+  const one = cables.length === 1;
+  return `${cables.length} ${one ? "cable" : "cables"} couldn't be reconnected, since a card no longer has that socket or takes that type: ${shown.slice(0, 4).join("; ")}${more}. Rewire ${one ? "it" : "them"} to get the old answers back.`;
+}
+
 async function rebuildGraph(
   g: SavedGraph,
   editor: NonNullable<ReturnType<typeof getEditor>>,
   view: NonNullable<ReturnType<typeof getView>>,
   allowCurtain = true,
-): Promise<{ placeholdered: string[] }> {
+): Promise<{ placeholdered: string[]; unplugged: string[] }> {
   const oldWork = editor.getNodes().length + editor.getConnections().length;
   const newWork = (g.nodes?.length ?? 0) + (g.connections?.length ?? 0);
   const curtain = allowCurtain && oldWork + newWork > SWITCH_CURTAIN_MIN_WORK;
@@ -218,6 +228,7 @@ async function rebuildGraph(
   _lastLoadIdMap = idMap;
   const created: GraphNode[] = [];
   const placeholdered: string[] = [];
+  const unplugged: string[] = [];
 
   const unknownIds = new Set(g.nodes.filter((sn) => !reg.has(sn.type)).map((sn) => sn.id));
   const phSockets = deriveMissingNodeSockets(unknownIds, g.connections ?? []);
@@ -266,6 +277,8 @@ async function rebuildGraph(
         new GraphConnection(src, sc.sourceOutput, tgt, sc.targetInput) as SolenoidConnection,
       );
     } catch {
+      const twice = editor.connectionsInto(t).some((c) => c.source === s && c.sourceOutput === sc.sourceOutput && c.targetInput === sc.targetInput);
+      if (!twice) unplugged.push(`${displayNameOf(src)} to ${displayNameOf(tgt)}`);
     }
     bump();
   }
@@ -302,7 +315,7 @@ async function rebuildGraph(
     for (const h of hosts) repositionDockedNodes(h);
   }));
 
-  return { placeholdered };
+  return { placeholdered, unplugged };
 }
 
 

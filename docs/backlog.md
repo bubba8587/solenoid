@@ -18,10 +18,33 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
   palette the app saved. Open for the author: the site's light/dark toggle (`siteNav.tsx`) writes the app's own saved mode,
   so switching the site switches the app; the leaf says "the page's light / dark mode", so ask whether the site keeps its own.
 - [ ] **C25 firstClassUnits** (a temperature difference stays a difference): subtracting two °C or °F readings, and a spread over readings (STDEV, GROUPBY's), should give Δ°C or Δ°F. Today it gives K, and converting that to °C shows −263.15 °C. Needs Δ°C and Δ°F units that convert by scale and add back to a reading.
+- [ ] **C25 firstClassUnits and C17 shareImpl** (a formula and its card agree about units; found 2026-12-22 in the 1.7
+  review, in an Expression with united inputs; each fix moves an answer, so the author's word first):
+  - `SIN(a)` with `a` = 30° answers −0.988, the sine of 30 radians, where the Trig card and a computed column answer 0.5.
+    COS and TAN alike. And `SIN(RADIANS(a))`, the way around it, is `#UNIT!`. Lean: an angle converts to radians first.
+  - A unit conflict in the condition of an IF, IFS or SWITCH (`IF(length > time, …)`) is dropped, and a branch answers.
+  - A result whose unit can't be worked out (`PI()*POWER(w,2)*h`, an IF whose branches are ft and kg) comes out as a bare
+    number in base units, meters for feet. Lean: `#UNIT!` naming what conflicts, and POWER carries its unit.
+  - `MOD` of dollars by euros answers a number. QUOTIENT refuses it, as `/` does. Lean: MOD refuses it too.
+  - Whatever is chosen, add the test that would have caught them: the same formula with united inputs through an
+    Expression, a computed column and the card.
 - [ ] **C100 chartIsAValue** (a Display carries a chart's own controls): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
 
 ## Needs the author's call
 
+- [ ] **A composite run over many inputs gives every row the last fetch's answer** (found 2026-12-22, the same in 1.6.2):
+  Currency inside a By-Row composite with rows EUR, GBP and JPY answers the JPY rate three times, since the card holds one
+  answer and its fetches land after the run. Solve then marks the card stale; By-Row set to run live asks again on every
+  landing, about 800 requests a second in the test, which could get someone blocked by a free service. Try it with
+  Scenarios and Data Table too. Lean: an error saying a live card can't run once per row (small), now, and later settle
+  each row before the next (medium), which gives right answers at one request a row.
+- [ ] **`TRUNC(4.35, 2)` is 4.34 where `ROUNDDOWN(4.35, 2)` is 4.35** (found 2026-12-22): TRUNC cuts the raw binary number,
+  ROUNDDOWN the 15 digits a person sees. Excel's recorded answers don't cover this input. Lean: TRUNC reads as ROUNDDOWN.
+- [ ] **Solver reads a blank in the goal column as 0** (found 2026-12-22): when minimizing cost, an option with no cost
+  typed is free and wins. By [[D86]] blankRoles a number nobody gave should point at itself. Lean: an error naming the
+  row, as Shortest Path gives for a blank cost.
+- [ ] **Assignment takes a number column first as a job, never as the names** (found 2026-12-22, as its spec says): a table
+  whose first column is crew numbers 1, 2, 3 assigns people to "Crew". Options: a Names column setting, or leave it.
 - [ ] **A Computed Column on Auto reads text as numbers when it looks numeric** (found 2026-12-16, store/stand IDs):
   `@Store` alone, a text column of `007`, `0420`, comes out a Number column, by the rule in
   `tree/specs/computation/computed-columns.md` (Auto infers from the cells' text, `infer_cells` in `nodes/list.rs`, as a

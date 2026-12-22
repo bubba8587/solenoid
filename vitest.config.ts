@@ -18,6 +18,7 @@ const ISOLATED = [
   "tests/graph/fileBridgeDispatch.test.ts",
   "tests/graph/httpBridge.test.ts",
   "tests/graph/documentStorePersist.test.ts",
+  "tests/graph/pageWindowDocument.test.ts",
   "tests/graph/documentExamples.test.ts",
   "tests/graph/desktopDocs.test.ts",
   "tests/graph/fileSession.test.ts",

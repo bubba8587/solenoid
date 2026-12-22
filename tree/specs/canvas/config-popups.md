@@ -58,7 +58,6 @@ All configuration popups except PIVOTBY (which needs custom drag zones) are buil
 - **Immediate live editing:** Every change saves and recalculates immediately through `processEdited` (including type reconciliation) and integrates directly into undo history, with no Apply button. Column selectors read available columns from input shape (`useFeedShape`) so dropdowns populate even before the first compute pass.
 - **Phone and touch responsiveness:**
   - Below 640px width, the popup spans viewport width minus 20px, and every row stacks its control below its label uniformly (preventing ragged mixes of side-by-side and wrapped rows).
-  - Sentences of fields wrap only at an explicit `RulesBreak` marker (separating what is measured from its rule) rather than breaking arbitrarily, with the item number and remove `×` aligned to the first row of fields.
   - On coarse touch pointers, controls reuse established touch dimensions from existing popups rather than introducing custom sizes: segments, selects, inputs, and **Add Condition** match the table popup's 30px pill height with desktop font sizing, remove `×` buttons match Pivot chips (24px), and **Done** matches the Pivot editor (13px text, 9px by 16px padding).
 
 ## A new one

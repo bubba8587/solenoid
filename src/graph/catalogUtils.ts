@@ -293,11 +293,6 @@ export function nodeDisplayName(node: object): string {
 setNodeNamer(nodeDisplayName);
 export { nodeTypeName };
 
-export async function addNodeByCatalogType(catalogType: string): Promise<boolean> {
-  const entry = FLAT_CATALOG.get(catalogType);
-  return entry ? addNodeFrom(entry.create, entry.companions) : false;
-}
-
 /** Drops a card built by `create` at the view's center, with its companions, and selects it. */
 export async function addNodeFrom(create: () => unknown, companions?: () => Companion[]): Promise<boolean> {
   const editor = getActiveEditor();

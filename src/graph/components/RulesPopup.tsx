@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escapeLayers";
 import { PopupShell, popupCardVars } from "./PopupShell";
-import { useDraftCommit, INVALID_DRAFT } from "./inlineInput";
+import { useDraftCommit } from "./inlineInput";
 import { CloseIcon } from "./CloseIcon";
 import "./RulesPopup.css";
 
@@ -128,36 +128,6 @@ export function RulesChoice<T extends string>({ value, options, onChange, label 
   );
 }
 
-/** A number, committed on Enter or blur, commas allowed; blank commits none. `percent`: a fraction typed and shown as a percent. */
-/** A number, or a percent typed and shown as one. Empty, it shows `placeholder`, else nothing: a required number
- *  ([[D96]] emptySlotShowsItsValue). */
-export function RulesNumber({ value, onChange, percent = false, placeholder, label }: {
-  value: number | null;
-  onChange: (n: number | null) => void;
-  percent?: boolean;
-  placeholder?: string;
-  label: string;
-}) {
-  const pct = (n: number) => `${Math.round(n * 1e6) / 1e4}%`;
-  const field = useDraftCommit<number | null>(
-    value,
-    (v) => (v == null ? "" : percent ? pct(v) : String(v)),
-    (t) => {
-      const s = t.replace(/,/g, "").trim();
-      if (s === "") return null;
-      const n = Number(s.replace(/%$/, ""));
-      if (!Number.isFinite(n)) return INVALID_DRAFT;
-      return percent ? n / 100 : n;
-    },
-    onChange,
-  );
-  return (
-    <input className="sol-rules__input sol-rules__input--num" aria-label={label} value={field.draft} inputMode="decimal"
-      placeholder={placeholder}
-      onChange={(e) => field.setDraft(e.target.value)} onBlur={field.onBlur} onKeyDown={field.onKeyDown} onPointerDown={stop} />
-  );
-}
-
 export function RulesText({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
   const field = useDraftCommit(value, (t) => t, (t) => t, onChange);
   return (
@@ -260,12 +230,6 @@ function RemoveButton({ onClick, label }: { onClick: () => void; label: string }
       <CloseIcon size={10} />
     </button>
   );
-}
-
-/** Where a sentence of fields breaks on a narrow screen (what is measured, then its rule), so it wraps there and only
- *  there; on a wide one the sentence stays on one line. */
-export function RulesBreak() {
-  return <span className="sol-rules__break" aria-hidden="true" />;
 }
 
 export function RulesWord({ children }: { children: ReactNode }) {

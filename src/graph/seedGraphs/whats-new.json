@@ -245,8 +245,7 @@
         "label": "Boise weather",
         "unit": "C",
         "pastDays": 3,
-        "forecastDays": 5,
-        "refreshMinutes": 360
+        "forecastDays": 5
       }
     },
     {

@@ -983,12 +983,14 @@ function isoDaysFromNow(days: number): string {
 }
 
 /** The amount in the To currency, #UNIT! when it carries another currency than From ([[C25]] firstClassUnits), an error passed on ([[C24]] arraySemantics); null waits for the rate. */
-function convertAmount(amount: unknown, from: string, to: string, rate: number | null): unknown {
+function convertAmount(amount: unknown, from: string, to: string, rate: number | null, held: boolean): unknown {
   if (amount == null || amount === "") return null;
   if (isSolError(amount)) return amount;
   if (isUnitCell(amount) && !isDimensionless(amount.dim)) {
     if (!dimEqual(amount.dim, { currency: 1 })) return unitError("The amount must be money or a plain number.");
-    if (amount.display && amount.display !== from) return unitError(`The amount is in ${amount.display.toUpperCase()}, but From is ${from.toUpperCase() || "blank"}.`);
+    if (amount.display && amount.display !== from) return unitError(held
+      ? `The amount is in ${amount.display.toUpperCase()}, but this rate is from ${from.toUpperCase()}. Refresh to get the new one.`
+      : `The amount is in ${amount.display.toUpperCase()}, but From is ${from.toUpperCase() || "blank"}.`);
   }
   const n = magnitudeOf(amount);
   if (!Number.isFinite(n)) return null;
@@ -1104,9 +1106,10 @@ export class FxNode extends GraphNode {
     // A list of amounts converts item by item at the one rate.
     // In the currencies the rate is for: another pair's waits for its fetch, or for the next refresh.
     const [rateFrom, rateTo] = (rate !== null && this._ratePair ? this._ratePair : [from, to]).map((c) => c.toLowerCase());
+    const held = connectionStore.isHeld(this.id);
     const converted = Array.isArray(amount)
-      ? amount.map((a) => convertAmount(a, rateFrom, rateTo, rate))
-      : convertAmount(amount, rateFrom, rateTo, rate);
+      ? amount.map((a) => convertAmount(a, rateFrom, rateTo, rate, held))
+      : convertAmount(amount, rateFrom, rateTo, rate, held);
     const asof = this.cached && Number.isFinite(this.cached.serial) ? this.cached.serial : null;
     return { converted, rate, asof };
   }

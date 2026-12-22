@@ -2,7 +2,7 @@
 import { isTrustedSource } from "./deploymentConfig";
 import { createNotifier } from "./storeKit";
 import { processGraph, processChanged, graphSettled, graphBusy } from "./process";
-import { allTopEditors } from "./activeGraph";
+import { allTopEditors, getOwningEditor } from "./activeGraph";
 import type { GraphEditor } from "./graphEditor";
 import type { Schemes } from "./schemes";
 import { registerNodeForget, registerNodeForgetAll } from "./nodeStoreRegistry";
@@ -33,7 +33,7 @@ const _states = new Map<string, ConnectionState>();
 const _live = new Set<string>();
 const _landed = new Map<string, number>();
 /** What each card with wired inputs last asked for: the refresh it asked under, its own settings, what was wired in. */
-const _asked = new Map<string, { stamp: string; own: string; wired: string; key: string }>();
+const _asked = new Map<string, { stamp: string; own: string; cables: string; wired: string; key: string }>();
 /** Cards that asked anew and hold nothing until every load has settled, since what feeds them may still be landing. */
 const _settling = new Set<string>();
 const _neverHeld = new Map<string, number>();
@@ -50,18 +50,19 @@ export const connectionStore = {
 
   /** The key of a card whose reference is partly wired in ([[live-connections#A cadence holds wired changes]]): with a
    *  cadence (`minutes`), a change in `wired` alone keeps the key of the answer standing, and the state says `held`.
-   *  `own` is the card's own settings and which inputs are wired, whose edits ask at once. */
+   *  `own` is the card's own settings, whose edits ask at once, as a cable connected, dropped or swapped does. */
   askKey(id: string, minutes: number, own: string, wired: string, standing = connectionStore.getState(id).status === "ok"): string {
     const stamp = `${_gen}:${_tokens.get(id) ?? 0}`;
     const key = connectionStore.key(id, JSON.stringify([own, wired]));
     const last = _asked.get(id);
-    const held = minutes > 0 && standing && !!last && last.stamp === stamp && last.own === own && last.wired !== wired
+    const cables = cablesInto(id);
+    const held = minutes > 0 && standing && !!last && last.stamp === stamp && last.own === own && last.cables === cables && last.wired !== wired
       && !_settling.has(id) && !_neverHeld.has(id);
     const state = connectionStore.getState(id);
     if ((state.held ?? false) !== held) connectionStore.setState(id, { ...state, held });
     if (held) return last.key;
     if (last?.stamp !== stamp) settleBeforeHolding(id);
-    _asked.set(id, { stamp, own, wired, key });
+    _asked.set(id, { stamp, own, cables, wired, key });
     return key;
   },
 
@@ -129,6 +130,12 @@ export const connectionStore = {
   subscribe,
   version,
 };
+
+/** Where each of a card's cables comes from. */
+function cablesInto(id: string): string {
+  const cables = getOwningEditor(id)?.connectionsInto(id) ?? [];
+  return JSON.stringify(cables.map((c) => [c.targetInput, c.source, c.sourceOutput]).sort());
+}
 
 /** A card's reference split for `askKey`: its settings with the fields typed on it, and what its cables carry. */
 export function ownAndWired(settings: string, fields: [cable: readonly unknown[] | undefined, value: string][]): [own: string, wired: string] {

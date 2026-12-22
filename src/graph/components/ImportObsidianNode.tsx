@@ -281,7 +281,7 @@ export function ImportObsidianComponent({ data, emit }: NodeProps<ImportObsidian
           <div className="solenoid-note__field-row">
             <NodeSocket side="input" socketKey="path" nodeId={data.id} emit={emit} payload={data.inputs.path.socket} />
             <span className="solenoid-note__field-key" title="Source note path">path</span>
-            {connectionStore.isHeld(data.id) && <StatusDot state="stale" />}
+            {connectionStore.isHeld(data.id) && <StatusDot state="stale" title="The wired path changed. Refresh to read it." />}
             <span className="solenoid-note__field-val" title={data.fileName || undefined}>{data.fileName ? baseName(data.fileName) : "—"}</span>
             <NodeSocket side="output" socketKey="path" nodeId={data.id} emit={emit} payload={data.outputs.path.socket} />
           </div>

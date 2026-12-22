@@ -186,11 +186,10 @@ async function listFilesByExt(folder: string, extensions: string | string[]): Pr
     .sort((a, b) => a.localeCompare(b));
 }
 
-/** Every CSV and Parquet file under the data folder, its subfolders included, relative to it: what Local File can
- *  pick, so a file a folder down lists as there. */
 const DATA_FILES = ["csv", "parquet", "xlsx", "xlsm"];
 
-/** The files under the data folder with one of `extensions` (by default the tables Local File reads), relative to it. */
+/** The files under the data folder, its subfolders included, with one of `extensions` (by default the tables Local File
+ *  reads), relative to it. */
 export function listLocalFiles(folder: string, extensions: readonly string[] = DATA_FILES): Promise<string[]> {
   return listLocalFilesMatching(folder, "**/*", extensions);
 }

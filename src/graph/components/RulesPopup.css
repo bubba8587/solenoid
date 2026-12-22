@@ -259,15 +259,13 @@
 }
 .sol-rules__done:hover { filter: brightness(1.06); }
 
-.sol-rules__break { display: none; }
 /* A phone: every setting's control sits under its label, the same in every row (wrapping only where the width ran out
-   left some beside and some below), and a sentence of fields breaks at its one break (what is
-   measured, then its rule) rather than wherever the width runs out; the popup takes the screen's width. */
+   left some beside and some below), and the popup takes the
+   screen's width. */
 @media (max-width: 640px) {
   .sol-rules { width: calc(100vw - 20px); max-width: none; }
   .sol-rules__body { padding: 2px 12px; }
   .sol-rules__row { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .sol-rules__break { display: block; flex-basis: 100%; height: 0; }
   .sol-rules__item { grid-template-columns: 14px 1fr auto; column-gap: 6px; }
 }
 /* Touch: the sizes the other popups take on a coarse pointer, not new ones. Segments, selects, fields and the Add

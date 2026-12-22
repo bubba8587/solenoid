@@ -48,6 +48,14 @@ fn num(v: Option<&V>) -> Option<f64> {
     }
 }
 
+/// What a cell that isn't a number answers with: its own error where it holds one ([[E10]] pickVsAggregateErrors), else `#VALUE!`.
+fn unusable(v: Option<&V>, message: String) -> V {
+    match v {
+        Some(e @ V::Err(_)) => e.clone(),
+        _ => err(ErrorCode::Value, message),
+    }
+}
+
 fn blank(v: Option<&V>) -> bool {
     match v {
         None | Some(V::Null | V::Undef) => true,
@@ -240,6 +248,9 @@ const CURVE_ROUNDS: usize = 14;
 /// An option's pieces of the curve: the option, each piece's variable and width, and the kinks (below).
 type Pieces = (usize, Vec<(usize, f64)>, Vec<usize>);
 
+/// A kink's switch: its variable, the pieces it fills and their width, the pieces it opens and their width.
+type Switch = (usize, Vec<usize>, f64, Vec<usize>, f64);
+
 struct Curved {
     x: Vec<f64>,
     duals: Option<Vec<f64>>,
@@ -340,7 +351,7 @@ fn curved(
         // which the LP won't do by itself since k+1 pays better. Between kinks the slopes fall, so the LP fills those
         // pieces in order unprompted. Switch k on: pieces 0 to k all full (piece k alone would let the plan skip dearer ones before it); off: every piece after k empty (any of them may pay
         // better than k, so gating only k+1 would let the plan skip past the kink).
-        let mut switches: Vec<(usize, Vec<usize>, f64, Vec<usize>, f64)> = Vec::new();
+        let mut switches: Vec<Switch> = Vec::new();
         for (_, list, kinks) in &pieces {
             for &k in kinks {
                 let z = c.len();
@@ -598,7 +609,7 @@ fn solver(c: &mut Call) -> Answer {
             .map(|r| match cell(&f, j, r) {
                 v if blank(v) => Ok(0.0),
                 v => num(v).ok_or_else(|| {
-                    err(ErrorCode::Value, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1))
+                    unusable(v, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1))
                 }),
             })
             .collect()
@@ -1500,9 +1511,8 @@ fn bound_of(
         if blank(v) {
             continue;
         }
-        let n = num(v).ok_or_else(|| {
-            err(ErrorCode::Value, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1))
-        })?;
+        let n = num(v)
+            .ok_or_else(|| unusable(v, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1)))?;
         match seen {
             Some(p) if (p - n).abs() > 1e-9 * (1.0 + p.abs()) => {
                 return Err(err(
@@ -1618,10 +1628,7 @@ fn assignment(c: &mut Call) -> Answer {
                         Some(if jm.plain() { x } else { cell_m.shown(jm.base(x)) })
                     }
                     None => {
-                        return fail(
-                            c,
-                            err(ErrorCode::Value, format!("{} in row {} isn't a number", f.columns[j].name, r + 1)),
-                        )
+                        return fail(c, unusable(v, format!("{} in row {} isn't a number", f.columns[j].name, r + 1)))
                     }
                 },
             });
@@ -1729,6 +1736,10 @@ fn shortest_path(c: &mut Call) -> Answer {
         if blank(a) || blank(b) {
             continue;
         }
+        if let Some(e) = [a, b].into_iter().flatten().find(|v| v.is_sol_error()) {
+            let e = e.clone();
+            return fail(c, e);
+        }
         let w = match cc.map(|j| cell(&f, j, r)) {
             None => 1.0,
             // A blank read as 1, or as free, would win the route: say so instead, as Transitions does.
@@ -1740,7 +1751,7 @@ fn shortest_path(c: &mut Call) -> Answer {
                 _ => {
                     return fail(
                         c,
-                        err(ErrorCode::Value, format!("{cost_name} in link row {} isn't a number of 0 or more", r + 1)),
+                        unusable(v, format!("{cost_name} in link row {} isn't a number of 0 or more", r + 1)),
                     )
                 }
             },
@@ -1872,7 +1883,10 @@ fn pareto(c: &mut Call) -> Answer {
                 None => {
                     return fail(
                         c,
-                        err(ErrorCode::Value, format!("{} in option row {} isn't a number", f.columns[j].name, r + 1)),
+                        unusable(
+                            cell(&f, j, r),
+                            format!("{} in option row {} isn't a number", f.columns[j].name, r + 1),
+                        ),
                     )
                 }
             };

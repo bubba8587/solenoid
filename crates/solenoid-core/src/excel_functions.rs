@@ -5118,7 +5118,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             } else {
                 let num = pmt * (1.0 + rate * ty) - fv * rate;
                 let den = pv * rate + pmt * (1.0 + rate * ty);
-                if num / den <= 0.0 {
+                if (num / den).is_finite() && num / den <= 0.0 {
                     return V::err(sol_error(
                         ErrorCode::Domain,
                         "No number of payments gets there: the payment doesn't cover the interest, or it has the same sign as the amount it pays off",

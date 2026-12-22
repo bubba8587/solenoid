@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { AssignmentNode, ShortestPathNode, ParetoNode, StaffingNode } from "../../../src/graph/nodes/optimize";
 import { extractInit } from "../../../src/graph/nodeInit";
-import { isSolError } from "../../../src/graph/errorValue";
+import { isSolError, solError } from "../../../src/graph/errorValue";
 
 type Row = Record<string, unknown>;
 const frame = (rows: Row[]) => {
@@ -111,5 +111,21 @@ describe("Staffing past the table's length", () => {
     const out = call<{ needed: unknown; options: unknown }>(new StaffingNode(), { arrivals: 60000, minutes: 10, target: 0, share: 0.9999 });
     expect(out.needed).toBeGreaterThan(10200);
     expect(rows(out.options)).toHaveLength(200);
+  });
+});
+
+describe("an error in a cell these cards use", () => {
+  // [[E10]] pickVsAggregateErrors: the answer is that error, so what went wrong upstream stays readable.
+  const why = (v: unknown) => (isSolError(v) ? v.code : v);
+  it("is what they answer", () => {
+    const byKm = new ShortestPathNode();
+    byKm.stringLiterals = { cost: "Km", from: "A", to: "B" };
+    const path = (n: ShortestPathNode, inputs: Record<string, unknown>) => call<{ total: unknown }>(n, inputs);
+    const e = solError("#REF!", "gone");
+    const f = (cols: Record<string, unknown[]>) => ({ __frame: true, columns: Object.entries(cols).map(([name, values]) => ({
+      name, type: values.some((v) => typeof v === "number") ? "number" : "string", values })) });
+    expect(why(call<{ total: unknown }>(new AssignmentNode(), { costs: f({ Crew: ["Ana", "Bo"], J1: [1, e], J2: [2, 3] }) }).total)).toBe("#REF!");
+    expect(why(path(byKm, { links: f({ From: ["A"], To: ["B"], Km: [e] }) }).total)).toBe("#REF!");
+    expect(why(path(byKm, { links: f({ From: ["A", "A"], To: ["B", e], Km: [1, 2] }) }).total)).toBe("#REF!");
   });
 });

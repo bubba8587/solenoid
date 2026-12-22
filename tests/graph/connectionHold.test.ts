@@ -3,6 +3,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { FxNode, RoadRoutesNode, WeatherNode } from "../../src/graph/nodes/connection";
 import { connectionStore, refreshConnection, refreshAllConnections, whenConnectionsSettled } from "../../src/graph/connectionStore";
 
+import { ValueInputNode } from "../../src/graph/nodes/control";
+import { GraphEditor } from "../../src/graph/graphEditor";
+import { DataflowEngine } from "../../src/graph/dataflowEngine";
+import { GraphConnection } from "../../src/graph/graphModel";
+import { setEditorRefs } from "../../src/graph/process";
+import type { Schemes } from "../../src/graph/schemes";
+
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
@@ -71,6 +78,31 @@ describe("a connection card with an auto-refresh cadence", () => {
     fx.refreshMinutes = 0;
     fx.data(to("EUR"));
     expect(urls).toHaveLength(3);
+  });
+
+  it("asks at once when a cable is swapped for another, as an undo does in one pass", async () => {
+    const urls = rates();
+    const fx = fxCard(60);
+    const [a, b] = [new ValueInputNode({}), new ValueInputNode({})];
+    const editor = new GraphEditor<Schemes>();
+    const engine = new DataflowEngine<Schemes>();
+    editor.use(engine);
+    setEditorRefs(editor, engine, { rerenderNode: async () => {} } as never);
+    for (const n of [fx, a, b]) await editor.addNode(n as never);
+    const wire = async (from: ValueInputNode) => {
+      for (const c of [...editor.connectionsInto(fx.id)]) await editor.removeConnection(c.id);
+      await editor.addConnection(new GraphConnection(from, "value", fx, "to") as never);
+    };
+    await wire(a);
+    fx.data(to("EUR"));
+    await settle();
+    await wire(b);
+    fx.data(to("GBP"));
+    expect(connectionStore.isHeld(fx.id)).toBe(false);
+    expect(urls).toHaveLength(2);
+    await settle();
+    connectionStore.forget(fx.id);
+    await editor.removeNode(fx.id);
   });
 
   it("asks at once for an edit to the card itself", async () => {

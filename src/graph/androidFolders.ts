@@ -34,14 +34,6 @@ export async function pickTreeFolder(): Promise<string | null> {
   return r.uri ?? null;
 }
 
-/** Whether the app still holds the grant this path lives under (the user can revoke it in Android's settings). */
-export async function stillGranted(p: string): Promise<boolean> {
-  const m = TREE.exec(p);
-  if (!m) return false;
-  const { uris } = await call<{ uris: string[] }>("grants");
-  return uris.includes(m[1]);
-}
-
 function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

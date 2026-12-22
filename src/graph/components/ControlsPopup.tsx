@@ -19,14 +19,6 @@ const PICK_STYLES: { value: ControlStyle; label: string }[] = [
 ];
 const MULTI = [{ value: "one", label: "one at a time" }, { value: "many", label: "several at once" }];
 
-/** A control as the card's step list names it: "Pills of Company", "Search in Project", "Pills choice: Show". */
-export function controlSummary(c: ControlSpec): string {
-  const style = (c.kind === "pick" ? PICK_STYLES : FILTER_STYLES).find((s) => s.value === c.style)?.label ?? "Pills";
-  if (c.kind === "pick") return `${style} choice${c.label?.trim() ? `: ${c.label.trim()}` : ""}`;
-  if (c.style === "search") return `Search in ${c.column?.trim() || "every text column"}`;
-  return `${style} of ${c.column?.trim() || "?"}`;
-}
-
 export function ControlsPopup() {
   const state = useSyncExternalStore(controlsEditor.subscribe, controlsEditor.get);
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);

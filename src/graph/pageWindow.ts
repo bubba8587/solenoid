@@ -21,6 +21,7 @@ import { sanitizeNoteHtml } from "./noteHtml";
 import { dirOf, pageLink, withoutScripts } from "./htmlPageText";
 import { resolveRefAnnotation } from "./components/inlineRefDisplay";
 import { registerNodeForget, registerNodeForgetAll } from "./nodeStoreRegistry";
+import { documentStore } from "./documentStore";
 import { isGraphRebuilding } from "./process";
 import { pushNotice } from "./noticeStore";
 import { buildPagePayload, encodePayload } from "./pageWindowPayload";
@@ -34,6 +35,8 @@ interface Shown { id: string; name: string | undefined; sent: string; anchor?: s
 const _windows = new Map<string, Shown>();
 let _labels = 0;
 let _wired = false;
+/** The document the open windows belong to. */
+let _doc: string | null = null;
 let _timer: ReturnType<typeof setTimeout> | undefined;
 
 const idOf = (s: Shown): string => (s.name ? nodeNameStore.byName(s.name) : undefined) ?? s.id;
@@ -160,6 +163,7 @@ export async function openPageWindow(nodeId: string): Promise<void> {
   const node = pageNode(nodeId);
   if (!node || !pageWindowsAvailable()) return;
   wire();
+  _doc = documentStore.currentId();
   const label = [..._windows].find(([, s]) => idOf(s) === nodeId)?.[0] ?? `page-${++_labels}`;
   try {
     await invoke("page_window_open", { label, title: node.label?.trim() || "HTML Page", net: networkAllowed(nodeId), focus: true });
@@ -173,12 +177,13 @@ export async function openPageWindow(nodeId: string): Promise<void> {
   schedule();
 }
 
-/** A card gone takes its window; an undo's reload keeps it, its name finding the page again. */
+/** A card gone takes its window; an undo's reload keeps it, its name finding the page again. Another document closes
+ *  them all, even one with a page of the same name. */
 registerNodeForget((id) => {
   if (isGraphRebuilding()) return;
   for (const [label, s] of [..._windows]) if (idOf(s) === id) close(label);
 });
 registerNodeForgetAll(() => {
-  if (isGraphRebuilding()) return;
+  if (isGraphRebuilding() && documentStore.currentId() === _doc) return;
   for (const label of [..._windows.keys()]) close(label);
 });
