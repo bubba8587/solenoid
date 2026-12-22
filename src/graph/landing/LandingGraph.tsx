@@ -309,7 +309,7 @@ const LANDING_SCENES: LiveScene[] = [
   },
   {
     label: "Nested Cubes",
-    hint: "Live graph: each neighborhood row holds its own table of apartments. Open the Cube chip to drill in, or edit the $2,400 rent cap in Weights.",
+    hint: "Live graph: each neighborhood row holds its own table of apartments. Open the Cube to drill in, or edit the $2,400 rent cap in Weights.",
     build: buildCubesGraph,
   },
   {

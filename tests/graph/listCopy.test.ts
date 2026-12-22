@@ -1,7 +1,6 @@
 // [[C58]] tableInputRawText, [[table-popup#Copy and export]]
 import { describe, expect, it } from "vitest";
-import { clipboardCells } from "../../src/graph/clipboard";
-import { listCopyText, listLiteralItems, pasteIntoListLiteral } from "../../src/graph/listLiterals";
+import { clipboardCells, listCopyText, listLiteralItems, pasteIntoListLiteral } from "../../src/graph/listLiterals";
 
 const ADDRESSES = ["12 Main St, Denver, CO", "45 Elm Ave, Tulsa, OK"];
 

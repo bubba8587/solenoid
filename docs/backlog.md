@@ -132,17 +132,18 @@ code does. Biggest first.
 - [ ] **Untyped list output wired into a typed table input** (`tree/specs/values/socket-lattice.md`): an untyped list output (before upstream wiring gives it a type) connects to Frame and untyped table inputs, but is refused by typed table inputs (e.g. a number table), even though untyped scalar and combo outputs connect and check types at runtime. Choice: allow the connection with runtime type checking to match other wildcards, or keep it refused and document why.
 
 ### Tables, notes and cubes
-- [ ] **Pasting cells into a grid, and copying them out** (author 2026-12-22, wary of "spreadsheet" capabilities). Tried: a
-  3×2 block pasted into a Frame Input cell lands whole in that one cell, tabs and all, and nothing says so; the CSV view
-  splits on commas alone, so cells from Excel arrive as one column; and Copy CSV pastes into Excel as one column.
-  Proposed: a paste of more than one cell fills down and right from the focused cell, in Input grids alone, adding rows but
-  never columns; each column keeps its type and reads the text as if typed ([[C58]] tableInputRawText), with a notice
-  counting what it couldn't read; formula columns are stepped over; a blank Frame takes the block whole, names and types
-  with it. Selected rows and columns copy with Ctrl+C as tab-separated text, read-only grids too. No free ranges, fill
-  handle or cut-and-move.
-- [ ] **Paste as Values** (from the author's "independent List", 2026-12-22): nothing turns an answer into an Input card.
-  Proposed: copy a card, then Ctrl+Shift+V pastes its answer as the Input card of that kind (List, Table, Frame, Cube or
-  Value), unwired, types and units kept.
+- [ ] **Moving data at setup: copy an object, paste it as an Input card** (author 2026-12-22: "the bare minimum", for picking
+  apart and recombining data while a graph is set up; the grid is never to be a primary surface). Proposed, in order:
+  1. **Copy List / Frame / Table / Cube** on an object's right-click menu, which today shows the card's own menu. It puts the
+     text on the clipboard (a line per item, a tab between cells) and an unwired Input card, types and units kept, on the
+     canvas clipboard, so Ctrl+V on the canvas gives the independent copy and Ctrl+V anywhere else gives the text. No
+     Paste as Values command. `frameColumnsToInputText` drops units today.
+  2. **Cells copied from a spreadsheet, pasted on the canvas,** make a Frame Input, or a List Input for one column. The canvas
+     reads only its own in-memory clipboard today (`copyPaste.ts`), so the newer of the two copies has to win.
+  3. **Into a grid:** a block pasted in an Input grid fills from the focused cell, adding rows alone, each column keeping its
+     type ([[C58]] tableInputRawText). One that runs past the last column or onto a formula column is refused with the
+     reason. Today a 3×2 block lands whole in one cell, tabs and all, and nothing says so. No copying out of a grid, ranges,
+     fill handle or cut-and-move.
 - [ ] **A typed list with a space before a quoted item splits it** (2026-12-22): `"a, b", "c, d"` reads as `a, b`, `"c`, `d"`,
   since a quote opens an item only right after the comma. Reading past the space is what everyone means, but it moves an
   answer a saved graph gives.

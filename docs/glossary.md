@@ -300,7 +300,7 @@ Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; thi
 - **Cable inspector**: selected-cable panel. `CableInspector.tsx`.
 - **Conduit popup**: floating toolbar on a Conduit. `ConduitComponent.tsx` ·
   `.solenoid-conduit-toolbar`.
-- **Chips**: compact value previews in a value box. `ArrayChip.tsx` variants (frame/cube/chart);
+- **Chips**: compact value previews in a value box. Our word for the design alone: shown text names the object (the List, the Frame, the Cube), never a "chip" (`DESIGN.md` §7). `ArrayChip.tsx` variants (frame/cube/chart);
   one chip registry `ValueChip.tsx` `valueChipFor`; errors → `ErrorChip`.
 - **Popups**: the floating full-size viewers/editors, opened from a value **chip** or the
   **Display** node (never from the source node's own component — don't start a popup search
