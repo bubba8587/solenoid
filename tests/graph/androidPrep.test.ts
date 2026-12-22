@@ -1,7 +1,7 @@
 // [[B2]] webTryDesktopFull: the Android shell's manifest patch (docs/android.md).
 import { describe, it, expect } from "vitest";
 // @ts-expect-error a plain .mjs script, no types
-import { patchManifest } from "../../scripts/android-prep.mjs";
+import { patchManifest, patchCrateType } from "../../scripts/android-prep.mjs";
 
 const TEMPLATE = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -30,6 +30,23 @@ describe("android-prep patchManifest", () => {
   it("is idempotent", () => {
     const once = patchManifest(TEMPLATE) as string;
     expect(patchManifest(once)).toBe(once);
+  });
+});
+
+describe("android-prep patchCrateType", async () => {
+  const { readFileSync } = await import("node:fs");
+  const toml = readFileSync("src-tauri/Cargo.toml", "utf8");
+  it("is committed for desktop, the rlib alone (`git restore src-tauri/Cargo.toml` after an Android build)", () => {
+    expect(toml).toMatch(/^crate-type = \["rlib"\]$/m);
+  });
+  it("adds the cdylib Android loads, once, and changes nothing else", () => {
+    const desktop = toml.replace(/^crate-type = .*$/m, 'crate-type = ["rlib"]');
+    const once = patchCrateType(desktop) as string;
+    expect(once).toBe(desktop.replace('crate-type = ["rlib"]', 'crate-type = ["cdylib", "rlib"]'));
+    expect(patchCrateType(once)).toBe(once);
+  });
+  it("refuses a manifest with no crate-type line", () => {
+    expect(() => patchCrateType("[lib]\n")).toThrow(/crate-type/);
   });
 });
 

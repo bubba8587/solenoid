@@ -15,7 +15,9 @@ publish = false
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "solenoid_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Desktop links the rlib alone: a cdylib beside it is linked too, and holds this crate until solenoid-core is fully built.
+# Android loads a cdylib, which scripts/android-prep.mjs adds.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -59,6 +61,15 @@ webkit2gtk = "3"
 # tauri; the Dwm + Foundation features expose the one call we need.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
+# generate_context! compresses all of dist (40 MB) while this crate compiles, and Cargo builds what a macro runs
+# unoptimized.
+[profile.release.package]
+brotli = { opt-level = 3 }
+brotli-decompressor = { opt-level = 3 }
+alloc-no-stdlib = { opt-level = 3 }
+alloc-stdlib = { opt-level = 3 }
+tauri-codegen = { opt-level = 3 }
 
 # NOTE — stripping build paths from the shipped binary: Rust bakes source paths into
 # panic locations, and for registry deps those sit under the builder's home

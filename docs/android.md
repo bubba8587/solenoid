@@ -27,6 +27,7 @@ differently (pickers, storage permission) is handled.
 | Leaving the app saves (Android can end a backgrounded app without a `pagehide`) | `persistence.ts` |
 | Settings, Data says Solenoid sees only the folders chosen there; a granted folder shows by its name on the phone | `Settings.tsx` (`AndroidFilesRow`, `folderLabel`) |
 | The project patch: copies the folder plugin into the app's package, allows plain http in release too, asks for no storage permission; idempotent, run by the npm scripts | `scripts/android-prep.mjs`, `tests/graph/androidPrep.test.ts` |
+| The cdylib Android loads: `src-tauri/Cargo.toml` is committed with the rlib alone, since the extra library makes every desktop build slower, and the same script adds the cdylib before an Android build. That edit stays local: `git restore src-tauri/Cargo.toml` afterwards (a test fails if it is committed) | `scripts/android-prep.mjs` (`patchCrateType`), `tests/graph/androidPrep.test.ts` |
 | A debug APK built on GitHub's runners (their Android SDK and NDK) on each push touching the shell: checks the Android compile with no local toolchain | `.github/workflows/android-build.yml` |
 | Edge-to-edge checked in Chromium 153 with a 40 px status bar and a 28 px gesture bar faked through `env(safe-area-inset-*)` (2026-11-04): the top bar, the bottom toolbar, the menu sheet, Settings, a table popup and the notices all clear them. Rerun with `node scripts/shot-graph.mjs <graph> --size 390x844 --insets 40,28` | `scripts/shot-graph.mjs` `--insets` |
 
@@ -110,13 +111,14 @@ Done when `npx tauri info` shows the Android section with no missing pieces.
    manifest; the script says "patched").
 2. Android icons: `npx tauri icon src-tauri/icons/icon.png -o "$(mktemp -d)"`. The desktop set (and an iOS folder)
    go to the throwaway folder, so `src-tauri/icons` stays as it is; the Android mipmaps land in
-   `gen/android/app/src/main/res/`. `git status` then shows changes under `gen/android` only.
+   `gen/android/app/src/main/res/`. `git status` then shows changes under `gen/android`, and the
+   cdylib line in `src-tauri/Cargo.toml`, which isn't committed.
 3. Read the generated `.gitignore` files (they leave out `build`, `local.properties`, `keystore.properties`, the copied
    config and the `.so` libraries), then commit `src-tauri/gen/android`.
 
 ### Phase 3: first build
 
-1. `npx tauri android build --apk --debug --target aarch64` (one ABI: the phone's, and the fastest build).
+1. `node scripts/android-prep.mjs`, then `npx tauri android build --apk --debug --target aarch64` (one ABI: the phone's, and the fastest build).
 2. A compile error in `src-tauri` is the agent's to fix, behind `#[cfg(desktop)]` or `#[cfg(mobile)]` and never by
    removing a desktop feature. The likely ones: a desktop-only Tauri API left ungated in `lib.rs`; a plugin call that
    doesn't exist on mobile. Check the desktop shell still builds after the fix (`cargo check` in `src-tauri`).

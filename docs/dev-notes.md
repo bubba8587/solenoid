@@ -6,6 +6,12 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-22: faster desktop builds; cloud session)
+Measured on a 4-core Linux container as CI's cache hit runs it (dependencies built, our five crates not): 175 s to 123 s. Windows unmeasured.
+- **`src-tauri/Cargo.toml`** optimizes the crates that compress `dist` inside `generate_context!` (the app crate alone, 84 s to 59) and builds the rlib alone, so the app crate starts at `solenoid-core`'s metadata rather than its finished code. `android-prep.mjs` adds the cdylib Android loads.
+- **Tried and dropped**: the app crate at `opt-level = 1` (slower, 162 s, and 5 MB larger); `solenoid-core` at 1 (4 s).
+- **Still open**: `solenoid-core` is about 90 s of native build for the few types the Parquet reader uses (`binary`, `frame`, `error_value`); a small crate for those would drop it. A changed lockfile restores the old CI cache yet recompiled 429 crates on Linux (run 51086513782), cause not found.
+
 ### SESSION DIGEST (2026-12-22: the review before 1.7; cloud session)
 Every surface was opened and driven, and the 1.7 cards checked against independent answers. Open findings are backlog lines.
 - **Solver** never calls a plan that breaks a rule Optimal (rows are scaled and the final plan is checked, `lp.rs`); price breaks, Local Search's unlisted groups, Shortest Path's blank cost and Staffing past 200 rows fixed. A used cell's own error is the card's answer (`unusable` in `solver.rs`, [[E10]] pickVsAggregateErrors).
