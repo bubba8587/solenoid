@@ -6,11 +6,12 @@ import { docMetaStore } from "./docMetaStore";
 import { settingsStore } from "./settingsStore";
 import { foreignCardStore } from "./foreignCardStore";
 import { askNetwork, networkAllowed } from "./connectionStore";
-import { CSS_FETCH, isWebUrl, srcsetReachesWeb } from "./webUrl";
+import { isWebUrl, srcsetReachesWeb } from "./webUrl";
+import { attributeWithoutFetches } from "./cssFetch";
 
 const HELD_TITLE = "This image loads once the document is allowed to fetch.";
-// SVG elements whose href is a picture the browser fetches; an <a>'s href is a link, which waits for a click.
-const HREF_FETCHES = new Set(["image", "use", "feimage"]);
+// The elements whose href is a link, which waits for a click; any other's (an SVG image, use, pattern) loads as it draws.
+const LINKS = new Set(["a", "area"]);
 
 let _holding = false;
 let _held = 0;
@@ -34,7 +35,7 @@ function install(): void {
       const v = node.getAttribute(attr);
       if (v !== null && (attr === "srcset" ? srcsetReachesWeb(v) : isWebUrl(v))) hold(node, attr, v);
     }
-    if (HREF_FETCHES.has(node.tagName.toLowerCase())) {
+    if (!LINKS.has(node.tagName.toLowerCase())) {
       for (const attr of ["href", "xlink:href"]) {
         const v = node.getAttribute(attr);
         if (v !== null && isWebUrl(v)) hold(node, attr, v);
@@ -44,13 +45,9 @@ function install(): void {
       node.setAttribute("title", HELD_TITLE);
       node.classList.add("sol-md__held-img");
     }
-    const style = node.getAttribute("style");
-    if (style && CSS_FETCH.test(style)) { node.removeAttribute("style"); _held++; }
-  });
-  DOMPurify.addHook("afterSanitizeElements", (node) => {
-    if (_holding && isElement(node) && node.tagName === "STYLE" && CSS_FETCH.test(node.textContent ?? "")) {
-      node.textContent = "";
-      _held++;
+    for (const { name, value } of [...node.attributes]) {
+      const safe = attributeWithoutFetches(name, value);
+      if (safe !== value) { node.setAttribute(name, safe); _held++; }
     }
   });
 }
@@ -62,8 +59,9 @@ export function sanitizeNoteHtml(html: string, nodeId?: string): string {
   _holding = !networkAllowed(nodeId);
   _held = 0;
   try {
-    // A form would submit to its action and move the app's own page: its fields stay, the form goes.
-    return DOMPurify.sanitize(html, { FORBID_TAGS: ["form"] });
+    // A form would submit to its action and move the app's own page: its fields stay, the form goes. A <style> would
+    // restyle the whole app, its prompts included.
+    return DOMPurify.sanitize(html, { FORBID_TAGS: ["form", "style"] });
   } finally {
     if (_holding && _held > 0) askNetwork("note-images");
     _holding = false;

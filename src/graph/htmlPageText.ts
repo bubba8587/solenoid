@@ -1,6 +1,7 @@
 // [[C68]] knapIsTheDocumentSyntax, [[dashboards-and-html-pages#HTML pages]], [[engineering#Untrusted content]]
 // An HTML Page's text, before and after its Knap render: the page split from a whole document, its CSS scoped to the
 // page and kept from fetching, a bare tag turned into the slot a value draws in. Pure: no DOM, so the tests run headless.
+import { withoutFetches } from "./cssFetch";
 
 /** The class every page rule is scoped under, on the element the page draws in. */
 export const PAGE_SCOPE = "sol-htmlpage__doc";
@@ -58,7 +59,7 @@ export function withoutScripts(html: string): string {
 
 /** Text as HTML text: a value printed into the page reads as what it says, never as markup. */
 export function escapeHtmlText(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/`/g, "&#96;");
 }
 
 /** The render's bare-tag spans (`` `=name` ``, `embedBareVariables`) as slots: an element the page's value draws in. */
@@ -123,13 +124,10 @@ const HOLDS_DECLARATIONS = /^@(-[a-z]+-)?(font-face|keyframes|page|property|coun
 const SCHEME_RE = /\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/i;
 
 /** The page's CSS with every rule scoped to the page, so it styles nothing else on screen, and nothing that fetches:
- *  `@import` goes, and a `url()` that isn't an inline image or font (a local file the card read is inline by now).
+ *  see `withoutFetches` (a local file the card read is inline by now).
  *  `prefers-color-scheme` follows the app's light or dark, not the system's: the page sits in the app. */
 export function scopeCss(css: string): string {
-  const src = css
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/@import[^;]*;?/gi, "")
-    .replace(/url\((?!\s*['"]?\s*data:(?:image|font)\/)\s*(['"]?)[^)]*\1\s*\)/gi, "none");
+  const src = withoutFetches(css.replace(/\/\*[\s\S]*?\*\//g, ""));
   let out = "";
   let i = 0;
   let theme = "";
@@ -192,7 +190,8 @@ export function scopeCss(css: string): string {
     return src.length - 1;
   };
   block(0);
-  return out.trim();
+  // Again on what is drawn, since scoping moved the text around.
+  return withoutFetches(out.trim());
 }
 
 /** The files a page may draw from the data folder, by extension: pictures and fonts, nothing that runs. */

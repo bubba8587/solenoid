@@ -34,6 +34,10 @@ describe("SVG Picker intake sanitizer", () => {
     expect(out).toMatch(/<use href="#roof"\/>/);
     expect(out).toMatch(/id="door"/);
   });
+  it("drops an attribute that loads a picture from the web, however it is spelled, and keeps a gradient of its own", () => {
+    const out = scrubSvgText('<svg><rect id="a" fill="url(https://x/f#g)" mask=\'\\75 rl(//x/m)\' style="fill:&#117;rl(https://x/s)" stroke="url(#grad)" width="4"/></svg>');
+    expect(out).toBe('<svg><rect id="a" stroke="url(#grad)" width="4"/></svg>');
+  });
   it("sanitizeSvg runs headless (the text pass alone) without throwing", () => {
     expect(sanitizeSvg("<svg><rect id='a'/></svg>")).toMatch(/id='a'/);
   });

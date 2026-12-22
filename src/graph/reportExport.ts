@@ -95,7 +95,7 @@ export function exportFileName(label: string | undefined): string {
 }
 
 function renderMarkdown(md: string): string {
-  return DOMPurify.sanitize(renderNoteMarkdown(md, { math: "mathml" }));
+  return DOMPurify.sanitize(renderNoteMarkdown(md, { math: "mathml" }), { FORBID_TAGS: ["style"] });
 }
 
 /** A document value splits the body and renders as its own block, its spans resolved from its own refs as on screen. */

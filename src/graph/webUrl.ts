@@ -18,6 +18,3 @@ export function isWebUrl(address: string): boolean {
 export function srcsetReachesWeb(srcset: string): boolean {
   return srcset.split(",").some((c) => { const url = c.trim().split(/\s+/)[0]; return !!url && isWebUrl(url); });
 }
-
-/** CSS that can fetch: a `url(…)` that isn't inline (`data:` never reaches the network), `image-set(…)` or `@import`. */
-export const CSS_FETCH = /url\s*\((?!\s*['"]?\s*data:)|image-set\s*\(|@import/i;

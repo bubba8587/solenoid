@@ -38,7 +38,7 @@ export function sourceHasLayer(source: string, name: string): boolean {
 
 const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, dec, hex, named) => {
     if (named) return NAMED_ENTITIES[named.toLowerCase()] ?? m;
     const code = dec ? Number(dec) : parseInt(hex, 16);

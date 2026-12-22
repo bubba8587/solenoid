@@ -63,6 +63,8 @@ describe("an HTML Page's CSS", () => {
     // Quoted, as the card writes a local file it inlined; a quote mustn't let a fetch past either.
     expect(scopeCss('@font-face { src: url("data:font/woff2;base64,AA") }')).toContain('url("data:font/woff2;base64,AA")');
     expect(scopeCss('.a { background: url("https://x.test/c.png") }')).toContain("background: none");
+    for (const css of ['.a { background: \\75 rl(https://x.test/a) }', '.a { background: image-set("https://x.test/a" 1x) }', '@\\69mport "https://x.test/a"; .a { color: red }',
+      '@font-face { font-family: f; src: u\\72l(https://x.test/a) }', '[value^="4"] { background: \\75rl(https://x.test/a) }']) expect(scopeCss(css), css).not.toContain("x.test");
   });
 });
 
@@ -131,6 +133,12 @@ describe("the HTML Page card", () => {
     expect(body).toContain(`<span ${SLOT_ATTR}="sales"></span>`);
     expect(body).toContain(`<p>Total <span ${SLOT_ATTR}="total"></span></p>`);
     expect(node.refValue("sales")).toBe(sales);
+  });
+
+  it("prints a value that spells a slot as the text it is", async () => {
+    const f: FrameValue = { __frame: true, columns: [{ name: "Region", type: "string", values: ["`=total`"] }] } as FrameValue;
+    const node = await page({ title: ["x"], total: [240], sales: [f] });
+    expect(node.render!.body).toContain("<li>&#96;=total&#96;: ");
   });
 
   it("prints a bare tag inside an attribute as text, since no value draws there", async () => {

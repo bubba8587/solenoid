@@ -129,7 +129,7 @@ mindmap
 | `opVocab.ts` | Per-class `op=` vocabulary (NODE_OPS + catalog leaves + hiddenOps + the dropdown-only aggregate families); shared by the validator and the grounding spec |
 | `aiGrounding.ts` | The model-facing authoring spec, GENERATED from the catalog + live classes (grammar, socket lattice, per-class init/inline/ops); cached per session as the AI system prompt |
 | `draftFlush.ts` | Commits every open draft before a document switch, a file save or the page closing ([[B19]] spreadsheetHabits) |
-| `externalLinks.ts`, `csvSafety.ts`, `svgSanitize.ts` | The untrusted-content seams ([[engineering#Untrusted content]]): where a link may open, a CSV cell a spreadsheet would run as a formula, SVG scrubbed of script |
+| `externalLinks.ts`, `csvSafety.ts`, `svgSanitize.ts`, `cssFetch.ts` | The untrusted-content seams ([[engineering#Untrusted content]]): where a link may open, a CSV cell a spreadsheet would run as a formula, SVG scrubbed of script, CSS and SVG attributes that would fetch |
 | `aiService.ts` (+`aiKey.ts`, `apiKeyStore.ts`, `aiDemo.ts`, `aiReveal.ts`) | The AI palette's loop: prompt + current text form → `claude-opus-5` (SDK, browser opt-in, user's key) → prose answer or fenced full rewrite, validator-gated with repair rounds; canonicalized for the diff; `aiDemo.ts` fakes the transport for the keyless demo, `aiReveal.ts` animates AI-added nodes, `apiKeyStore.ts` holds the device-local keys |
 | `textDiff.ts` | Pure LCS line diff for the AI apply-approval view |
 | `nodeNameStore.ts`, `nodeNaming.ts`, `nodeNames.ts` | The addressable model's other half: every node's stable, user-editable, unique `name` (separate from the regenerated-on-load `id`); `nodeNames.ts` derives live display names + endpoints for the connection dialog |
