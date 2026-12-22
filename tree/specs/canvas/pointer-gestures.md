@@ -188,6 +188,8 @@ Tests: `surfaceReviewPins.test.ts` checks that a non-scrollable `.nowheel` body 
 
 `stopDragStart` decides whether a single-finger drag starting on an inner element belongs to that element or pans the canvas: on desktop it stops `pointerdown` propagation so a click cannot start a node drag, while on mobile (`IS_MOBILE`) it lets `pointerdown` bubble so touch panning can start over the element. Read-only node chrome and single-line inputs use `stopDragStart`.
 
+Every card also stops presses on its own controls in the capture phase (`NodeCard`, by `cardStopsPress` in `nodePress.ts`), since the node drag listener is native and would run first. A field stops both `pointerdown` and `mousedown`. A button stops only `mousedown`, which is where the drag starts, and hears its own `pointerdown`: a hold on a type button and a sweep across Timeline's tiles start on it. The chevron stops neither. Tests: `nodePress.test.ts`.
+
 Three categories of controls keep an unconditional `stopPropagation` instead:
 
 - Dragged controls that own the pointer (sliders, dials, the Conduit, group bodies, resize handles).

@@ -6,6 +6,7 @@ import { getOwningEditor, getOwningView } from "../activeGraph";
 import { connectionVersionStore } from "../graphSignals";
 import { nodeAccent, nodeResizable, nodeWide, nodeXWide, nodeMedium } from "../nodeClasses";
 import { nodeSizeStore } from "../nodeSizeStore";
+import { cardStopsPress } from "../nodePress";
 import { collapseStore } from "../collapseStore";
 import { groupMembershipStore } from "../groupMembership";
 import { appThemeStore } from "../appTheme";
@@ -120,7 +121,7 @@ type Props = {
   children: ReactNode;
 };
 
-/** Capture phase: the node drag listener is native and fires before React's synthetic handlers, so a form field must stop it here. */
+/** Capture phase: the node drag listener is native and fires before React's synthetic handlers, so a control must stop it here (`cardStopsPress`). */
 export function NodeCard({ selected, node, className, accentOverride, collapsible = true, squareCollapse = false, frameless = false, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const collapsed = useSyncExternalStore(
@@ -136,21 +137,8 @@ export function NodeCard({ selected, node, className, accentOverride, collapsibl
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    function isFormTarget(t: EventTarget | null): boolean {
-      const target = t as HTMLElement | null;
-      if (!target) return false;
-      const tag = target.tagName;
-      return (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        target.isContentEditable ||
-        // Any button, except the chevron: its pointerdown must reach the header drag.
-        !!target.closest("button:not(.solenoid-node__chevron)")
-      );
-    }
     function stop(e: Event) {
-      if (isFormTarget(e.target)) e.stopPropagation();
+      if (cardStopsPress(e.type as "pointerdown" | "mousedown", e.target as Element | null)) e.stopPropagation();
     }
     el.addEventListener("pointerdown", stop, true);
     el.addEventListener("mousedown", stop, true);

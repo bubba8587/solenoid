@@ -27,8 +27,11 @@ const SRC = path.resolve(__dirname, "../../src/graph");
 // (NoteNode.css) — one dot per row, the same non-stacking guarantee.
 // FigureCard (the geometry figure cards' shell, GeometryCards.tsx) renders InlineInputs, EquationOutRow and
 // FrameOutRow, and FrameOutRow (GeometryFigure.tsx) measures their own row's `top` as EquationOutRow does.
-const ROW_RENDERERS =
-  /InlineInputs|InlineOutputRows|MeasuredSocketRow|CollapsedInputPill|ExtensibleInputs|PairedExtensibleInputs|EquationVarRow|EquationOutRow|ReportRefRow|FieldRow|FigureCard|FrameOutRow/;
+const ROW_RENDERERS = {
+  inputs: /InlineInputs|side="input"|CollapsedInputPill|ExtensibleInputs|EquationVarRow|ReportRefRow|FieldRow|FigureCard/,
+  outputs: /InlineOutputRows|side="output"|pairedOutput|EquationOutRow|FieldRow|FigureCard|FrameOutRow/,
+};
+type Side = keyof typeof ROW_RENDERERS;
 
 /** Cards that place their own dots and own the geometry, with the reason. */
 const SANCTIONED: Record<string, string> = {
@@ -82,14 +85,14 @@ function registryPairs(): Map<string, string> {
 
 /** Does this component (or a component it DELEGATES its card to — Tvm hands its whole
  *  body to Equation) render per-row sockets? */
-function rendersRows(name: string, bodies: Map<string, { file: string; body: string }>, seen = new Set<string>()): boolean {
+function rendersRows(name: string, side: Side, bodies: Map<string, { file: string; body: string }>, seen = new Set<string>()): boolean {
   if (seen.has(name)) return false;
   seen.add(name);
   const entry = bodies.get(name);
   if (!entry) return false;
-  if (ROW_RENDERERS.test(entry.body)) return true;
+  if (ROW_RENDERERS[side].test(entry.body)) return true;
   for (const m of entry.body.matchAll(/<(\w+Component)\b/g)) {
-    if (rendersRows(m[1], bodies, seen)) return true;
+    if (rendersRows(m[1], side, bodies, seen)) return true;
   }
   return false;
 }
@@ -108,7 +111,7 @@ describe("[[A1]] visualGraphCalculator — a side with more than one socket rend
       const cls = inst.constructor.name;
       if (seen.has(cls)) continue;
       seen.add(cls);
-      const n = (side: "inputs" | "outputs") =>
+      const n = (side: Side) =>
         Object.keys((inst as Record<string, object>)[side] ?? {}).length;
       if (n("inputs") < 2 && n("outputs") < 2) continue;
       const compName = pairs.get(cls);
@@ -116,8 +119,9 @@ describe("[[A1]] visualGraphCalculator — a side with more than one socket rend
       const comp = bodies.get(compName);
       if (!comp) continue; // not an `export function` (a memo/const wrapper)
       if (compName in SANCTIONED) { sanctionedSeen.add(compName); continue; }
-      if (rendersRows(compName, bodies)) continue;
-      offenders.push(`${type} (${cls} → ${compName}, ${comp.file}) — ${n("inputs")} in, ${n("outputs")} out`);
+      const stacked = (["inputs", "outputs"] as const).filter((side) => n(side) > 1 && !rendersRows(compName, side, bodies));
+      if (stacked.length === 0) continue;
+      offenders.push(`${type} (${cls} → ${compName}, ${comp.file}) — its ${stacked.join(" and ")}`);
     }
 
     expect(

@@ -79,6 +79,7 @@ The **Timeline** card (`TimelineNode` in `nodes/control.ts`, Rust body `timeline
 - **Outputs:** **Filtered** (`result`) keeps the rows whose date falls in the span, `raw` remapped to the surviving rows; **Mask** (`mask`) is one logical per input row, ready for PIVOTBY's Filter input, so one Timeline drives several pivots. With no span picked, Filtered is the input unchanged and every mask entry is TRUE. A blank or non-date cell is outside any span.
 - **The span:** `startDate` and `endDate` are date serials saved on the card. `startDate` is inclusive; `endDate` names the last day kept, whole, so a datetime anywhere in that day stays (the Rust body compares against the next day's start). Either bound may be missing, leaving that side open.
 - **The column:** `selectedColumn` picks among the input's Date columns, falling back to the first one. With no Date column the card says "No date column" and passes its input through; `granularity` (`day`, `month`, `quarter`, `year`) only changes the tiles drawn.
+- **Picking:** a press on a tile and a sweep across others picks the span, and the picked tile pressed again clears it, as Clear does. The span reads on a line of its own, as tall with Clear as without, so the tiles stay still under the sweep. A touch that turns into scrolling the strip picks nothing. Each output has its own row: Filtered with its preview, then Mask.
 - **Lazy input:** `TimelineNode` is in `LAZY_FRAME_NODES`; the body collects a lazy ref before filtering.
 - **Tests:** `timelineAndCharts.test.ts`.
 

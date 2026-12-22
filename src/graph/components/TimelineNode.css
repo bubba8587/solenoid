@@ -26,7 +26,6 @@
   min-width: 0;
 }
 
-.timeline-node__status,
 .timeline-node__range {
   font-size: 10px;
   color: var(--text-muted);
@@ -51,10 +50,17 @@
 
 .timeline-node__granularity {
   display: flex;
+  padding: 2px 10px 0;
+}
+
+/* A line of its own, as tall as Clear, so the tiles never move under a drag. */
+.timeline-node__rangebar {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 2px 10px 6px;
+  height: 18px;
+  padding: 4px 10px 6px;
 }
 
 .timeline-node__seg {
@@ -142,7 +148,7 @@
 }
 
 .timeline-node__empty {
-  color: var(--border-strong);
+  color: var(--text-muted);
   font-size: 11px;
   font-style: italic;
   padding: 4px 2px;

@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { TimelineNode, type TimelineGranularity } from "../nodes/control";
 import { NodeShell, ArgSelect, type NodeProps } from "./nodeKit";
 import { InlineInputs } from "./inlineInput";
+import { MeasuredSocketRow } from "./NodeSocket";
+import { nodeDisplayName } from "../catalogUtils";
+import { FrameDisplay } from "./FrameDisplay";
+import { previewed } from "../listPreview";
 import { collapseStore } from "../collapseStore";
 import { processGraph } from "../process";
+import { scheduleAutosave } from "../persistence";
 import { serialToJsDate, jsDateToSerial, formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/date";
 import { stopDragStart } from "../coarse";
 import "./TimelineNode.css";
@@ -167,11 +172,17 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
         commitRange(nextStart, nextEnd);
       }
     };
+    // A touch that turns into scrolling the strip cancels the press, and picks nothing.
+    const cancel = () => {
+      dragStateRef.current = null;
+      setDragAnchor(null);
+      setDragHover(null);
+    };
     window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+    window.addEventListener("pointercancel", cancel);
     return () => {
       window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("pointercancel", cancel);
     };
   }, [dragAnchor, tiles, startDate, endDate, commitRange]);
 
@@ -188,6 +199,7 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
     (next: TimelineGranularity) => {
       setGranularity(next);
       data.granularity = next;
+      scheduleAutosave();
     },
     [data],
   );
@@ -207,34 +219,20 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
   const summary = !dateCols.length ? "No date column" : rangeLabel(startDate, endDate);
 
   return (
-    <NodeShell node={data} emit={emit} className="solenoid-node--timeline">
+    <NodeShell node={data} emit={emit} className="solenoid-node--timeline" hideOutputSockets>
       <InlineInputs node={data} emit={emit} />
       <div className="solenoid-node__collapsed-only timeline-node__summary">
         {summary}
       </div>
-      {!collapsed && (
+      {!collapsed && !dateCols.length && <div className="timeline-node__empty">No date column</div>}
+      {!collapsed && dateCols.length > 0 && (
         <div className="timeline-node">
           <div className="timeline-node__toolbar">
-            {dateCols.length > 0 ? (
-              <ArgSelect
-                value={activeColumn}
-                onChange={changeColumn}
-                options={dateCols.map((c) => ({ value: c, label: c }))}
-              />
-            ) : (
-              <span className="timeline-node__status">No date column</span>
-            )}
-            {(startDate != null || endDate != null) && (
-              <button
-                className="timeline-node__clear"
-                onClick={() => commitRange(null, null)}
-                onPointerDown={stopDragStart}
-                onMouseDown={(e) => e.stopPropagation()}
-                title="Clear date filter"
-              >
-                Clear
-              </button>
-            )}
+            <ArgSelect
+              value={activeColumn}
+              onChange={changeColumn}
+              options={dateCols.map((c) => ({ value: c, label: c }))}
+            />
           </div>
           <div className="timeline-node__granularity">
             <div
@@ -253,16 +251,27 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="timeline-node__rangebar">
             <span className="timeline-node__range">{rangeLabel(activeStart, activeEnd)}</span>
+            {(startDate != null || endDate != null) && (
+              <button
+                className="timeline-node__clear"
+                onClick={() => commitRange(null, null)}
+                onPointerDown={stopDragStart}
+                onMouseDown={(e) => e.stopPropagation()}
+                title="Clear date filter"
+              >
+                Clear
+              </button>
+            )}
           </div>
           <div
             className="timeline-node__strip nodrag nowheel"
             onPointerDown={stopDragStart}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            {!dateCols.length ? (
-              <span className="timeline-node__empty">No date column in input</span>
-            ) : !hasRange ? (
+            {!hasRange ? (
               <span className="timeline-node__empty">Column has no dates</span>
             ) : tooManyDays ? (
               <span className="timeline-node__empty">Switch to Month, Quarter, or Year for ranges over 2 years</span>
@@ -280,9 +289,14 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
                       title={t.group ? `${t.label} ${t.group}` : t.label}
                       onPointerDown={(e) => {
                         e.stopPropagation();
+                        if (e.button !== 0) return;
                         dragStateRef.current = { anchor: i, hover: i };
                         setDragAnchor(i);
                         setDragHover(i);
+                      }}
+                      onClick={(e) => {
+                        // A keyboard press (Enter, Space) has no pointer behind it.
+                        if (e.detail === 0) commitRange(t.start, t.end);
                       }}
                       onPointerEnter={() => {
                         if (dragStateRef.current) {
@@ -300,6 +314,12 @@ export function TimelineComponent({ data, emit }: NodeProps<TimelineNode>) {
           </div>
         </div>
       )}
+      <MeasuredSocketRow side="output" socketKey="result" nodeId={data.id} emit={emit} payload={data.outputs.result!.socket} hero>
+        <FrameDisplay frame={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
+      </MeasuredSocketRow>
+      <MeasuredSocketRow side="output" socketKey="mask" nodeId={data.id} emit={emit} payload={data.outputs.mask!.socket}>
+        <span className="solenoid-node__io-label">Mask</span>
+      </MeasuredSocketRow>
     </NodeShell>
   );
 }

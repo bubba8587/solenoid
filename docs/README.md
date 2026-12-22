@@ -126,7 +126,7 @@ results get retried and settled rulings relapse.
 | `nodes/probability.ts`, `packs/probability.ts`, `crates/solenoid-core/src/nodes/probability.rs`, `components/ProbabilityBetweenNode.tsx`, `AbTestNode.tsx`, `BootstrapNode.tsx`, `probabilityPlot.tsx` | `../tree/specs/computation/probability-pack.md`; [[B15]] leanCore |
 | `semanticZoomStore.ts` | [[A1]] visualGraphCalculator; `../tree/specs/canvas/react-flow-surface-contract.md` § Semantic zoom |
 | `htmlCanvasRenderer.ts`, `rasterAtlas.ts`, `zoomSettle.ts`, `HtmlCanvasLayer.tsx`, `hic*.ts` | [[html-in-canvas]]; `../tree/specs/canvas/html-in-canvas.md`; [[A1]] visualGraphCalculator |
-| `pointerGesture.ts`, `flow/flowPinch.ts`, `flow/flowTouchPan.ts` | [[touch-gestures#Standing rules]]; `../tree/specs/canvas/pointer-gestures.md` |
+| `pointerGesture.ts`, `nodePress.ts`, `flow/flowPinch.ts`, `flow/flowTouchPan.ts` | [[touch-gestures#Standing rules]]; `../tree/specs/canvas/pointer-gestures.md` |
 | `flow/FlowSurface.tsx`, `flow/FlowCanvas.tsx`, `flow/flowModel.ts`, `flow/flowView.ts`, `view.ts`, `canvasCommands.ts` | [[B3]] sameNodeEverywhere; `../tree/specs/canvas/react-flow-surface-contract.md`, `../tree/specs/canvas/canvas-interactions.md`; [[A1]] visualGraphCalculator |
 | `flow/selectionMirror.ts`, `isolate.ts`, `isolateStore.ts`, `canvasActions.ts`, `canvasContextMenu.ts` | [[C52]] visibleSelection; `../tree/specs/canvas/canvas-interactions.md`; [[A1]] visualGraphCalculator |
 | `flow/flowHistory.ts`, `flow/flowHistoryDigest.ts`, `graphDelta.ts` | [[A1]] visualGraphCalculator, [[save-format#A save loses nothing quietly]]; `../tree/specs/canvas/canvas-interactions.md` § Undo history |
