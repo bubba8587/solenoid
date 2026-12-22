@@ -42,6 +42,14 @@ describe("the rounding family reads the scaled value at 15 digits, as Excel does
       expect(node(op, v, d)).toBe(want);
     }
   });
+  it("TRUNC reads a number as ROUNDDOWN does, never a digit short of what is typed", () => {
+    for (const [v, d, want] of [[4.35, 2, 4.35], [0.29, 2, 0.29], [-0.29, 2, -0.29], [10.04, 2, 10.04], [1.75, 1, 1.7], [31415.92654, -2, 31400]]) {
+      expect(ev(`TRUNC(${v}, ${d})`)).toBe(want);
+      expect(ev(`ROUNDDOWN(${v}, ${d})`)).toBe(want);
+    }
+    expect(ev("TRUNC(21.624/24 + 0.009, 2)")).toBe(0.91);
+    expect(ev("TRUNC((188.13 - 188) * 100)")).toBe(12); // Excel: 12, short of 13 within the 15 digits
+  });
   it("fractional digits truncate toward zero", () => {
     expect(ev("ROUND(1.26, 1.7)")).toBe(1.3);
     expect(node("round", 1.26, 1.7)).toBe(1.3);

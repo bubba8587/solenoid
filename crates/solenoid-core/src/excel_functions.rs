@@ -4083,24 +4083,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             let (n, d) = (parse_number(arg(a, 0)), parse_number(arg(a, 1)));
             match (n, d) {
                 (e @ V::Fx(_), _) | (_, e @ V::Fx(_)) => e,
-                (V::Num(n), V::Num(d)) => {
-                    // The digit count truncates, as Excel's does (0.5 is 0); past a double's 17 digits nothing is cut,
-                    // and far enough left everything is.
-                    let d = d.trunc();
-                    if d > 308.0 || !n.is_finite() {
-                        return V::Num(n);
-                    }
-                    if d < -308.0 {
-                        return V::Num(0.0);
-                    }
-                    let sign = if n > 0.0 { 1.0 } else { -1.0 };
-                    let p = libm::pow(10.0, d);
-                    let scaled = n.abs() * p;
-                    if !scaled.is_finite() {
-                        return V::Num(n);
-                    }
-                    V::Num((sign * scaled.floor()) / p)
-                }
+                (V::Num(n), V::Num(d)) => V::Num(round_digits(n, d, "rounddown")),
                 _ => V::Fx(FxError::Value),
             }
         }

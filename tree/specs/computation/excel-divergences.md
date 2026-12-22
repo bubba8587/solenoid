@@ -89,7 +89,7 @@ These functions match the Math node's own computation:
 
 - **MOD:** MOD takes the sign of the divisor, matching Excel (`MOD(10, -3)` is -2, whereas Formula.js returned -1). A zero or blank divisor returns `#DIV/0!` because a blank evaluates as 0.
 - **QUOTIENT:** Dividing by zero in QUOTIENT returns `#DIV/0!`, whereas Formula.js returned null.
-- **ROUNDUP and ROUNDDOWN:** Formula.js scaled and rounded raw binary floating-point values, producing 0.4 for `ROUNDUP(0.1+0.2, 1)` where Excel returns 0.3. All three rounding functions—and the ROUND node—call `round_digits` (`excel_functions.rs`), which evaluates the scaled value at 15 significant digits and truncates fractional digit counts.
+- **ROUNDUP, ROUNDDOWN and TRUNC:** Formula.js scaled and rounded raw binary floating-point values, producing 0.4 for `ROUNDUP(0.1+0.2, 1)` where Excel returns 0.3. ROUND, ROUNDUP, ROUNDDOWN, TRUNC (`TRUNC(4.35, 2)` is 4.35, where the raw binary cut gives 4.34) and the ROUND node call `round_digits` (`excel_functions.rs`), which evaluates the scaled value at 15 significant digits and truncates fractional digit counts.
 - **SUM:** SUM adds exactly where the terms allow (`SUM(1E+15, 0.3, -1E+15)` is 0.3), where Excel rounds its running total to 15 digits and answers 0.
 - **POWER(0, 0):** `POWER(0, 0)` returns 1, matching `^` and the Arithmetic node ([[B16]] oneFormulaSurface), whereas Formula.js returned `#NUM!`.
 - **ATAN2:** Excel's `ATAN2(x, y)` takes x first and computes `atan2(y, x)`, whereas Formula.js computed `atan2(x, y)`.

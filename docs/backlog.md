@@ -38,8 +38,10 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
   landing, about 800 requests a second in the test, which could get someone blocked by a free service. Try it with
   Scenarios and Data Table too. Lean: an error saying a live card can't run once per row (small), now, and later settle
   each row before the next (medium), which gives right answers at one request a row.
-- [ ] **`TRUNC(4.35, 2)` is 4.34 where `ROUNDDOWN(4.35, 2)` is 4.35** (found 2026-12-22): TRUNC cuts the raw binary number,
-  ROUNDDOWN the 15 digits a person sees. Excel's recorded answers don't cover this input. Lean: TRUNC reads as ROUNDDOWN.
+- [ ] **INT cuts the raw binary number** where TRUNC and the rounding functions read 15 digits (found 2026-12-22):
+  `INT(123456789 - 0.0000004)` is 123456788 here, and 123456789 in Excel 2003 and 2007 by three users' reports
+  (Google Groups, "INT defect", 2009). Excel's recorded answers hold no INT case that tells the two apart; try it in
+  Excel, with MOD, which is built on INT.
 - [ ] **Solver reads a blank in the goal column as 0** (found 2026-12-22): when minimizing cost, an option with no cost
   typed is free and wins. By [[D86]] blankRoles a number nobody gave should point at itself. Lean: an error naming the
   row, as Shortest Path gives for a blank cost.
