@@ -3701,8 +3701,8 @@ const REFUSED: &[(&str, Refused)] = &[
     ("TRIANGLESOLVER", every()),
     ("SAFETYSTOCK", every()),
     ("REORDERPOINT", every()),
-    ("EOQ", every()),
-    ("NEWSVENDOR", every()),
+    ("ORDERQUANTITY", every()),
+    ("ONETIMEORDER", every()),
 ];
 
 /// The `#VALUE!` a call answers for text where `REFUSED` names a number or a logical, before its body runs.

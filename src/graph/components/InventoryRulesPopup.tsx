@@ -6,7 +6,7 @@ import { processEdited } from "../process";
 import { getOwningEditor, getOwningView } from "../activeGraph";
 import { reconcileTypesAfterEdit } from "../fcReconcile";
 import { appThemeStore } from "../appTheme";
-import { ORDER_POLICY_OPTIONS, SERVICE_GOAL_OPTIONS, STOCKOUT_OPTIONS, type InventorySimulatorNode } from "../nodes/inventory";
+import { ORDER_POLICY_OPTIONS, SALES_PER_OPTIONS, SERVICE_GOAL_OPTIONS, STOCKOUT_OPTIONS, type InventorySimulatorNode } from "../nodes/inventory";
 import { formatScalar } from "./format";
 import { useConnectedInputs } from "./inlineInput";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg } from "./RulesPopup";
@@ -21,14 +21,15 @@ export function inventoryRuleSteps(node: InventorySimulatorNode, wired: Set<stri
   const amount = typed("amount");
   const size = amount === undefined ? undefined : formatScalar(amount);
   const every = typed("review") ?? 1;
+  const per = node.salesPer;
   const steps = [
-    { name: "Order", value: node.mode === "upto" ? `top up to ${size ?? "a max"}` : `${size ?? "same"} every time` },
-    { name: "Check stock", value: wired.has("review") ? "on a schedule" : every === 1 ? "every period" : `every ${formatScalar(every)} periods` },
+    { name: "Order size", value: node.mode === "upto" ? `fill up to ${size ?? "max stock"}` : `${size ? `${size} units` : "same amount"} every time` },
+    { name: "Stock checks", value: wired.has("review") ? "on a set schedule" : every === 1 ? `every ${per}` : `every ${formatScalar(every)} ${per}s` },
     { name: "When you run out", value: node.how === "lost" ? "customers leave" : "customers wait" },
   ];
   if (!pointGiven(node, wired)) {
-    const share = wired.has("target") ? "" : `${formatScalar(Number(((node.literals.target ?? 0.95) * 100).toPrecision(12)))}% `;
-    steps.push({ name: "Aim for", value: `${share}${node.goal === "cycles" ? "restocked in time" : "demand met"}` });
+    const of = node.goal === "cycles" ? "deliveries" : "sales";
+    steps.push({ name: "How often to be in stock", value: wired.has("target") ? `counted by ${of}` : `${formatScalar(Number(((node.literals.target ?? 0.95) * 100).toPrecision(12)))}% of ${of}` });
   }
   return steps;
 }
@@ -41,8 +42,8 @@ export function InventoryRulesPopup() {
   const node = state.node;
 
   // A setting saves and recalculates as a card's own edit does, then the card and this popup draw again.
-  function set(apply: () => void) {
-    apply();
+  function set(rules: Parameters<InventorySimulatorNode["setRules"]>[0]) {
+    node.setRules(rules);
     const ed = getOwningEditor(node.id);
     const ar = getOwningView(node.id);
     void processEdited(node.id, ed && ar ? reconcileTypesAfterEdit(ed, ar) : []);
@@ -51,20 +52,25 @@ export function InventoryRulesPopup() {
   }
   const given = pointGiven(node, wired);
   return (
-    <RulesPopup title={state.title} accent={state.accent} onClose={() => inventoryRules.close()} note="Set quantities, costs, and timing on the card.">
-      <RulesSection title="Ordering">
-        <RulesRow label="How much to order" help="Topping up orders whatever gets you back to your max, counting what's already on the way.">
-          <RulesSeg label="How much to order" value={node.mode} options={ORDER_POLICY_OPTIONS} onChange={(v) => set(() => node.setPolicy(v))} />
+    <RulesPopup title={state.title} accent={state.accent} onClose={() => inventoryRules.close()} note="Set quantities, costs, and delivery time on the card.">
+      <RulesSection title="Your sales">
+        <RulesRow label="Each sales number covers" help="Delivery time, stock checks, and storage cost use this too. Your numbers stay as you typed them.">
+          <RulesSeg label="Each sales number covers" value={node.salesPer} options={SALES_PER_OPTIONS} onChange={(v) => set({ salesPer: v })} />
         </RulesRow>
-        <RulesRow label="When you run out" help="If they wait, the next delivery goes to them first. If they leave, you lose the sale.">
-          <RulesSeg label="When you run out" value={node.how} options={STOCKOUT_OPTIONS} onChange={(v) => set(() => { node.how = v; })} />
+      </RulesSection>
+      <RulesSection title="Ordering and running out">
+        <RulesRow label="How much to order" help={<>“Fill up to max stock” orders the difference between your max and what you have, counting what&apos;s already on the way.</>}>
+          <RulesSeg label="How much to order" value={node.mode} options={ORDER_POLICY_OPTIONS} onChange={(v) => set({ mode: v })} />
+        </RulesRow>
+        <RulesRow label="When you run out" help="“Customers wait” gives them the next delivery first. “Customers leave” loses you the sale.">
+          <RulesSeg label="When you run out" value={node.how} options={STOCKOUT_OPTIONS} onChange={(v) => set({ how: v })} />
         </RulesRow>
       </RulesSection>
       <RulesSection title="Finding a reorder point">
-        <RulesRow label="What to aim for" idle={given} help={given
-          ? "You already set a reorder point. Leave it blank to find one instead."
-          : "Demand met is the share of units you had when people wanted them. Restocked in time is the share of deliveries that came before you ran out, so even one unit short is a miss."}>
-          <RulesSeg label="What to aim for" value={node.goal} options={SERVICE_GOAL_OPTIONS} onChange={(v) => set(() => { node.goal = v; })} />
+        <RulesRow label="What counts as being in stock" idle={given} help={given
+          ? "You already set a “Reorder point”. Leave it blank to find one instead."
+          : <>“Sales you had stock for” counts units. If people wanted 100 and you had 95, that&apos;s 95%.<br />“Restocked before running out” counts deliveries. If 19 out of 20 arrived before you ran out, that&apos;s 95%.</>}>
+          <RulesSeg label="What counts as being in stock" value={node.goal} options={SERVICE_GOAL_OPTIONS} onChange={(v) => set({ goal: v })} />
         </RulesRow>
       </RulesSection>
     </RulesPopup>

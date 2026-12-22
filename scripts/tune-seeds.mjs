@@ -39,10 +39,12 @@ const main = async () => {
   const logs = [];
   // A seed's id is its file's name, so every browser can open at once.
   const all = fs.readdirSync(seedsDir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  // A pack's example is written by gen-pack-seeds.test.ts, so it's tuned only when named (`packs/pack-inventory`).
+  const packs = fs.readdirSync(path.join(seedsDir, "packs")).filter((f) => f.endsWith(".json")).map((f) => `packs/${f.slice(0, -5)}`);
   const colorsOnly = process.argv.includes("--colors");
   const wanted = process.argv.slice(2).filter((a) => a !== "--colors");
   const ids = wanted.length ? wanted : all;
-  for (const id of wanted) if (!all.includes(id)) throw new Error(`unknown seed "${id}" (have: ${all.join(", ")})`);
+  for (const id of wanted) if (!all.includes(id) && !packs.includes(id)) throw new Error(`unknown seed "${id}" (have: ${all.join(", ")})`);
   const tuners = await Promise.all(Array.from({ length: Math.min(WORKERS, ids.length) }, () => openTuner(logs)));
   try {
 
@@ -53,7 +55,7 @@ const main = async () => {
     const queue = [...ids].sort((a, b) => weight(b) - weight(a));
     await Promise.all(tuners.map(async ({ page }) => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        results.set(id, await page.evaluate((sid) => window.__solenoidTuneSeed(sid.id, { colorsOnly: sid.colorsOnly }), { id, colorsOnly }));
+        results.set(id, await page.evaluate((sid) => window.__solenoidTuneSeed(sid.id, { colorsOnly: sid.colorsOnly }), { id: id.replace(/^packs\//, ""), colorsOnly }));
         console.log(`tuned ${id}`);
       }
     }));

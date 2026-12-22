@@ -317,7 +317,7 @@ export function nodeResizable(node: GraphNode): boolean {
 }
 
 /** The widest tier, 340px: cards that draw a chart or a deck of records in the card, where width is the figure's room,
- *  and Edit Frame, whose list of edits names each row's key and value. */
+ *  Edit Frame, whose list of edits names each row's key and value, and Inventory Simulator, whose labels are whole phrases. */
 export function nodeXWide(node: GraphNode): boolean {
   return node instanceof ChartNode || node instanceof MergePlotsNode || node instanceof ConditionalRegionsNode ||
     node instanceof HistogramNode || node instanceof SankeyNode || node instanceof ProportionNode ||
@@ -325,7 +325,8 @@ export function nodeXWide(node: GraphNode): boolean {
     node instanceof CalendarHeatmapNode || node instanceof HeatmapNode || node instanceof QuiverNode || node instanceof UsMapNode ||
     node instanceof RecordNode || node instanceof CardsNode || node instanceof TriangleSolverNode || node instanceof UnitCircleNode ||
     node instanceof CircleSolverNode || node instanceof RegularPolygonNode || node instanceof TwoPointsNode ||
-    node instanceof PolygonPointsNode || node instanceof SolidNode || node instanceof ElementNode || node instanceof EditFrameNode;
+    node instanceof PolygonPointsNode || node instanceof SolidNode || node instanceof ElementNode || node instanceof EditFrameNode ||
+    node instanceof InventorySimulatorNode;
 }
 
 export function nodeWide(node: GraphNode): boolean {

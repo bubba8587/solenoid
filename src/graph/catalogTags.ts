@@ -171,7 +171,7 @@ export const CARD_TAGS: Record<string, readonly string[]> = {
   bootstrap: ["confidence interval", "margin of error"],
   "inventory-simulator": ["inventory", "supply chain", "stockout"],
   "inv-reorder-point": ["min stock", "par level"],
-  "inv-eoq": ["wilson formula", "lot size"],
+  "inv-order-quantity": ["wilson formula", "lot size"],
 };
 
 /** A card's tags, lowercased. */

@@ -68,11 +68,15 @@ const around = (mean: number, sd: number) => (r: () => number): number => {
 };
 const bursts = (r: () => number): number => { const x = Math.floor(r() * 14); return x < 11 ? 0 : [4, 6, 12][x - 11]!; };
 
-/** A computed column beside Item, where the card's preview shows it: its name, its formula, and the side variables wired in. */
+/** A group box around the cards named; `node scripts/tune-seeds.mjs packs/<seed>` fits it and lays its cards out. */
+const group = (id: string, at: [number, number], label: string, color: string, members: string[], width: number, height: number): Spec =>
+  ({ id, at, cls: "GroupNode", init: { label, members, color, width, height } });
+
+/** A computed column beside Product, where the card's preview shows it: its name, its formula, and the side variables wired in. */
 const column = (id: string, at: [number, number], name: string, e: string, sideVars: string[] = []): Spec =>
-  ({ id, at, cls: "ComputedColumnNode", init: { label: name, expr: e, sideVars }, str: { name, after: "Item" } });
-const lookup = (id: string, at: [number, number], returnColumn: string): Spec =>
-  ({ id, at, cls: "XLookupNode", init: { label: returnColumn }, str: { inColumn: "Item", returnColumn } });
+  ({ id, at, cls: "ComputedColumnNode", init: { label: name, expr: e, sideVars }, str: { name, after: "Product" } });
+const lookup = (id: string, at: [number, number], label: string, returnColumn: string): Spec =>
+  ({ id, at, cls: "XLookupNode", init: { label }, str: { inColumn: "Product", returnColumn } });
 
 const RECIPES: Recipe[] = [
   {
@@ -389,58 +393,64 @@ const RECIPES: Recipe[] = [
   },
   {
     pack: "inventory",
-    label: "Inventory: when to reorder, and how much",
+    label: "Inventory: a bike shop's stockroom",
     nodes: [
-      note("head", [0, 0], "When to reorder", "**1. Set the reorder points.** Here's a year of daily sales for three items. Reorder Point works out how low each one can get before you need more, and Order Quantity works out how much to buy. One formula covers every row."),
-      card("sales", [c(0), 220], "FrameInputNode", { label: "Daily sales" }, {
+      note("head", [0, 0], "Rosa's bike shop", "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has a year of daily sales and three questions.", 560, 150),
+
+      note("n1", [c(0), 300], "How today's order is worked out", "Each product gets a \"Reorder Point\": when stock drops that low, it's time to order more. Rosa wants 95% of deliveries to arrive before she runs out. She checks once a day, so the formula adds half a day to each delivery.\n\n**Today's order** lists the products that are already that low, and how many to buy.", 340, 190),
+      card("sales", [c(0), 560], "FrameInputNode", { label: "Last year's daily sales" }, {
         frame: [
           { name: "Day", cells: Array.from({ length: YEAR }, (_, i) => i + 1) },
-          { name: "Screws", cells: yearOf(11, around(40, 9)) },
-          { name: "Filters", cells: yearOf(23, around(14, 6)) },
-          { name: "Pumps", cells: yearOf(5, bursts) },
+          { name: "Inner Tubes", cells: yearOf(11, around(24, 6)) },
+          { name: "Brake Pads", cells: yearOf(23, around(9, 3.5)) },
+          { name: "Helmets", cells: yearOf(5, bursts) },
         ],
       }),
-      card("stats", [c(1), 220], "DescribeNode", { label: "Average and spread" }),
-      card("items", [c(0), 500], "FrameInputNode", { label: "Items" }, {
+      card("items", [c(0), 860], "FrameInputNode", { label: "Rosa's products" }, {
         frame: [
-          { name: "Item", cells: ["Screws", "Filters", "Pumps"] }, { name: "Lead Time", cells: [7, 5, 10] },
-          { name: "Order Cost", cells: [40, 40, 120] }, { name: "Holding Cost", cells: [3.8, 5.2, 170] },
-          { name: "On Hand", cells: [290, 130, 18] },
+          { name: "Product", cells: ["Inner Tubes", "Brake Pads", "Helmets"] }, { name: "Days to Deliver", cells: [7, 5, 10] },
+          { name: "Cost per Order", cells: [20, 20, 20] }, { name: "Yearly Storage Cost per Unit", cells: [2, 3, 30] },
+          { name: "In Stock", cells: [180, 85, 22] },
         ],
       }),
-      card("join", [c(2), 220], "JoinNode", { label: "Items with their sales", how: "left" }, { str: { leftKey: "Item", rightKey: "column" } }),
-      value("service", [c(2), 620], "Service level", 0.95),
-      column("point", [c(3), 220], "Reorder Point", "ROUNDUP(REORDERPOINT(@mean, @std, @[Lead Time], service), 0)", ["service"]),
-      column("size", [c(4), 220], "Order Quantity", "ROUND(EOQ(@mean * 365, @[Order Cost], @[Holding Cost]), 0)"),
-      column("now", [c(5), 220], "Order Now", "@[On Hand] <= @[Reorder Point]"),
-      card("plan", [c(6), 220], "PickColumnsNode", { label: "Reorder table" }, { str: { columns: "Item, Order Now, Reorder Point, Order Quantity, On Hand, Lead Time" } }),
+      card("stats", [c(1), 560], "DescribeNode", { label: "Average sales per product" }),
+      card("join", [c(2), 560], "JoinNode", { label: "Products with their average sales", how: "left" }, { str: { leftKey: "Product", rightKey: "column" } }),
+      value("service", [c(2), 960], "How often to be in stock", 0.95),
+      column("point", [c(3), 560], "Reorder Point", "ROUNDUP(REORDERPOINT(@mean, @std, @[Days to Deliver] + 0.5, in_stock_rate), 0)", ["in_stock_rate"]),
+      column("size", [c(4), 560], "Order Quantity", "ROUND(ORDERQUANTITY(@mean * 365, @[Cost per Order], @[Yearly Storage Cost per Unit]), 0)"),
+      column("now", [c(5), 560], "Order Now", "@[In Stock] <= @[Reorder Point]"),
+      card("low", [c(6), 560], "FilterFrameNode", { label: "Products to order now", condConfig: { 0: { op: "eq" } }, valueKeys: ["frame", "column0", "value0"] }, { str: { column0: "Order Now", value0: "TRUE" } }),
+      card("today", [c(7), 560], "PickColumnsNode", { label: "Today's order" }, { str: { columns: "Product, Order Quantity" } }),
+      group("g1", [-40, 240], "1. What should Rosa order today?", "blue", ["n1", "sales", "items", "stats", "join", "service", "point", "size", "now", "low", "today"], 3500, 900),
 
-      note("head2", [0, 860], "Does it hold up?", "**2. Try them on real sales.** The first simulator plays the year back with the reorder point from the table. The second finds its own: the lowest one where 95% of restocks arrive before you run out. Type Screws or Filters into **Item to check** to see how they do."),
-      value("item", [c(0), 1080], "Item to check", "Pumps", "string"),
-      card("history", [c(1), 1080], "GetColumnNode", { label: "Its daily sales" }),
-      lookup("lead", [c(1), 1400], "Lead Time"),
-      lookup("qty", [c(2), 1080], "Order Quantity"),
-      lookup("rop", [c(2), 1400], "Reorder Point"),
-      card("textbook", [c(3), 1080], "InventorySimulatorNode", { label: "With the table's reorder point", goal: "cycles" }),
-      card("found", [c(4), 1080], "InventorySimulatorNode", { label: "With the one it finds", goal: "cycles" }),
+      note("n2", [c(0), 1400], "How the reorder point is tested", "Riding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nOne simulator plays last year back with the formula's reorder point. The other finds the lowest reorder point where 95% of deliveries really did arrive before Rosa ran out. If they're far apart, go with the simulator's. \"Average stock\" shows how many more she'd be storing.\n\nType Inner Tubes or Brake Pads into **Product to test** to test those instead.", 340, 260),
+      value("item", [c(0), 1720], "Product to test", "Helmets", "string"),
+      card("history", [c(1), 1400], "GetColumnNode", { label: "Tested product: daily sales" }),
+      lookup("lead", [c(1), 1740], "Tested product: delivery days", "Days to Deliver"),
+      lookup("qty", [c(2), 1400], "Tested product: order quantity", "Order Quantity"),
+      lookup("rop", [c(2), 1740], "Tested product: reorder point", "Reorder Point"),
+      card("textbook", [c(3), 1400], "InventorySimulatorNode", { label: "Last year, using the formula's reorder point", goal: "cycles" }),
+      card("found", [c(4), 1400], "InventorySimulatorNode", { label: "Last year, using the lowest reorder point that works", goal: "cycles" }),
+      group("g2", [-40, 1340], "2. Can Rosa trust the helmet reorder point?", "teal", ["n2", "item", "history", "lead", "qty", "rop", "textbook", "found"], 2200, 900),
 
-      note("head3", [0, 1900], "One shot to buy", "**3. Buy for the season.** You only buy heaters once, before winter. The forecast says how many you'll probably sell and how far off that could be, and the last card weighs running out against getting stuck with leftovers."),
-      list("winters", [c(0), 2120], "Heaters sold each winter", "210, 236, 228, 251, 262, 259, 281, 290"),
-      card("next", [c(1), 2120], "EtsForecastNode", { label: "Next winter" }, { lit: { horizon: 1, season: 0 } }),
-      card("mid", [c(2), 2120], "GetColumnNode", { label: "Expected sales" }, { str: { name: "Forecast" } }),
-      card("band", [c(2), 2440], "GetColumnNode", { label: "Could be off by" }, { str: { name: "Interval" } }),
-      expr("sd", [c(3), 2440], "Standard deviation", "band / NORM.S.INV(0.975)"),
-      preset("buy", [c(4), 2120], "inv-newsvendor", { price: 80, cost: 45, salvage: 20 }),
+      note("n3", [c(0), 2600], "How the glove order is worked out", "Rosa pays $45 for a pair of gloves, sells it for $80, and can only order once, before winter. If she buys too few, she loses sales. If she buys too many, the extras go for $20 in spring.\n\nThe forecast guesses next winter from the last eight, and the last card picks the number that makes the most money on average.", 340, 200),
+      list("winters", [c(0), 2880], "Pairs of gloves sold each winter", "210, 236, 228, 251, 262, 259, 281, 290"),
+      card("next", [c(1), 2600], "EtsForecastNode", { label: "Next winter's forecast" }, { lit: { horizon: 1, season: 0 } }),
+      card("mid", [c(2), 2600], "GetColumnNode", { label: "Pairs of gloves likely to sell next winter" }, { str: { name: "Forecast" } }),
+      card("band", [c(2), 2920], "GetColumnNode", { label: "Most the glove forecast should be off by" }, { str: { name: "Interval" } }),
+      expr("sd", [c(3), 2920], "How far off the glove forecast usually is", "most_off_by / NORM.S.INV(0.975)"),
+      { ...expr("buy", [c(4), 2600], "Pairs of gloves to buy for next winter", "ROUND(ONETIMEORDER(expected_units_sold, units_sold_stdev, price, cost, leftover_value), 0)"), lit: { price: 80, cost: 45, leftover_value: 20 } },
+      group("g3", [-40, 2540], "3. How many winter gloves should Rosa buy?", "pink", ["n3", "winters", "next", "mid", "band", "sd", "buy"], 2200, 800),
     ],
     cables: [
-      "sales.frame -> stats.frame", "items.frame -> join.left", "stats.frame -> join.right", "join.frame -> point.frame", "service.value -> point.service",
-      "point.frame -> size.frame", "size.frame -> now.frame", "now.frame -> plan.frame",
+      "sales.frame -> stats.frame", "items.frame -> join.left", "stats.frame -> join.right", "join.frame -> point.frame", "service.value -> point.in_stock_rate",
+      "point.frame -> size.frame", "size.frame -> now.frame", "now.frame -> low.frame", "low.frame -> today.frame",
       "sales.frame -> history.frame", "item.value -> history.name",
-      "plan.frame -> lead.frame", "plan.frame -> qty.frame", "plan.frame -> rop.frame", "item.value -> lead.lookup", "item.value -> qty.lookup", "item.value -> rop.lookup",
+      "now.frame -> lead.frame", "now.frame -> qty.frame", "now.frame -> rop.frame", "item.value -> lead.lookup", "item.value -> qty.lookup", "item.value -> rop.lookup",
       "history.values -> textbook.demand", "lead.value -> textbook.lead", "qty.value -> textbook.amount", "rop.value -> textbook.point",
       "history.values -> found.demand", "lead.value -> found.lead", "qty.value -> found.amount", "service.value -> found.target",
-      "winters.list -> next.values", "next.forecast -> mid.frame", "next.forecast -> band.frame", "band.summary -> sd.band",
-      "mid.summary -> buy.demand", "sd.result -> buy.demand_sd",
+      "winters.list -> next.values", "next.forecast -> mid.frame", "next.forecast -> band.frame", "band.summary -> sd.most_off_by",
+      "mid.summary -> buy.expected_units_sold", "sd.result -> buy.units_sold_stdev",
     ],
   },
 ];

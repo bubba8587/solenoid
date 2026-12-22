@@ -55,8 +55,8 @@ export const FORMULA_CARD_HOMES: Record<string, FormulaHome> = {
   // Pack functions behind a pack card.
   SAFETYSTOCK: { type: "inv-safety-stock" },
   REORDERPOINT: { type: "inv-reorder-point" },
-  EOQ: { type: "inv-eoq" },
-  NEWSVENDOR: { type: "inv-newsvendor" },
+  ORDERQUANTITY: { type: "inv-order-quantity" },
+  ONETIMEORDER: { type: "inv-one-time-order" },
   ESERIESVALUE: { type: "elec-eseries" },
   HEARTRATEZONES: { type: "hf-zones" },
   COLEBROOK: { type: "fl-colebrook" },

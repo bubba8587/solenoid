@@ -22,8 +22,8 @@ describe("highlightFormula", () => {
   it("a switched-off pack's function is known, since it still answers", () => {
     initPackFormulas();
     expect(INVENTORY_PACK.defaultActive).toBe(false);
-    expect(highlightFormula("EOQ(d, k, h)")).toContain('<span class="fx-fn">EOQ</span>');
-    expect(suggestFor("EO").map((s) => s.name)).not.toContain("EOQ");
+    expect(highlightFormula("ORDERQUANTITY(d, k, h)")).toContain('<span class="fx-fn">ORDERQUANTITY</span>');
+    expect(suggestFor("ORDERQ").map((s) => s.name)).not.toContain("ORDERQUANTITY");
   });
   it("a dotted function name is one token", () => {
     expect(highlightFormula("NORM.S.DIST(z, TRUE)")).toContain('<span class="fx-fn">NORM.S.DIST</span>');

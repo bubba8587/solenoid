@@ -35,14 +35,14 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={["demand", "lead", "amount", "point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
       {given && (
-        <CardSection label="Only for finding a reorder point">
+        <CardSection label="Used only to find a reorder point">
           <div style={{ opacity: 0.45 }}><InlineInputs node={data} emit={emit} keys={["target"]} fullWiredKeys={WHOLE} /></div>
         </CardSection>
       )}
       <CardSection label="Costs" collapsible defaultOpen={costsUsed} sockets={{ node: data, emit, keys: COSTS }}>
         <InlineInputs node={data} emit={emit} keys={COSTS} fullWiredKeys={WHOLE} />
       </CardSection>
-      <CardSection label="Timing" collapsible defaultOpen={timingUsed} sockets={{ node: data, emit, keys: TIMING }}>
+      <CardSection label="Stock checks and starting stock" collapsible defaultOpen={timingUsed} sockets={{ node: data, emit, keys: TIMING }}>
         <InlineInputs node={data} emit={emit} keys={TIMING} fullWiredKeys={WHOLE} />
       </CardSection>
       <CardOpenButton label="Edit Rules" onOpen={(el) => inventoryRules.open({ node: data, title: `${nodeDisplayName(data)}: Rules`, accent: readChipPopupStyle(el).accent })} />
@@ -52,12 +52,12 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
             <div key={st.name} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={`${st.name}: ${st.value}`}>
               <span className="solenoid-pipeline__num">{i + 1}</span>
               <span className="solenoid-pipeline__name">{st.name}</span>
-              <span className="solenoid-edit-frame__value">{st.value}</span>
+              <span className="solenoid-edit-frame__value" style={{ maxWidth: "none", flexShrink: 0 }}>{st.value}</span>
             </div>
           ))}
         </div>
       </div>
-      <StockStrip stock={data.plotStock} short={data.plotShort} point={data.plotPoint} />
+      <StockStrip per={data.salesPer} stock={data.plotStock} short={data.plotShort} point={data.plotPoint} />
       <MeasuredSocketRow side="output" socketKey="days" nodeId={data.id} emit={emit} payload={data.outputs.days!.socket}>
         <span className="solenoid-node__io-label">{data.outputs.days!.label}</span>
         {isFrameValue(days) ? <FrameChip value={days} label={nodeDisplayName(data)} />

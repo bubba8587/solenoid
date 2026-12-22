@@ -239,7 +239,7 @@ fn quantity(c: &Call, key: &str) -> Result<Option<(f64, Measure)>, V> {
     }
     match Measure::of_value(&v).filter(|(n, _)| n.is_finite() && !matches!(v, V::Date(_))) {
         Some(q) => Ok(Some(q)),
-        None => Err(err(ErrorCode::Value, format!("{} takes a number", c.label(key)))),
+        None => Err(err(ErrorCode::Value, format!("\"{}\" takes a number", c.label(key)))),
     }
 }
 
@@ -248,7 +248,7 @@ fn plain(c: &Call, key: &str, what: &str) -> Result<Option<f64>, V> {
     match quantity(c, key)? {
         None => Ok(None),
         Some((n, m)) if m.plain() => Ok(Some(n)),
-        Some((_, m)) => Err(err(ErrorCode::Unit, format!("{} takes {what}, not {}", c.label(key), m.name()))),
+        Some((_, m)) => Err(err(ErrorCode::Unit, format!("\"{}\" takes {what}, not {}", c.label(key), m.name()))),
     }
 }
 
@@ -264,8 +264,6 @@ fn items(v: V) -> Result<Vec<V>, V> {
     }
 }
 
-const LEAD_UNIT: &str = "a plain number, such as 7 for a week of daily demand";
-
 fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     // Demand, in the one unit every quantity on the card shares.
     let mut unit = Measure::none();
@@ -274,13 +272,13 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
         let read = Measure::of_value(v).filter(|(n, _)| n.is_finite() && !matches!(v, V::Date(_) | V::Bool(_)));
         let Some((n, m)) = read else {
             let why =
-                if matches!(v, V::Null | V::Undef) { "is blank. Use 0 if there was none" } else { "isn't a number" };
-            return Err(err(ErrorCode::Value, format!("Item {} in Demand {why}", i + 1)));
+                if matches!(v, V::Null | V::Undef) { "is blank. Use 0 if nobody wanted any" } else { "isn't a number" };
+            return Err(err(ErrorCode::Value, format!("Number {} in \"{}\" {why}", i + 1, c.label("demand"))));
         };
         if n < 0.0 {
-            return Err(err(ErrorCode::Domain, format!("Item {} in Demand is below 0", i + 1)));
+            return Err(err(ErrorCode::Domain, format!("Number {} in \"{}\" is below 0", i + 1, c.label("demand"))));
         }
-        unit = meet(&unit, &m, "Demand")?;
+        unit = meet(&unit, &m, &c.label("demand"))?;
         raw.push((n, m));
     }
     let leads = items(c.read("lead"))?;
@@ -289,19 +287,26 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
         return Ok(None);
     };
     if raw.len() > MAX_PERIODS {
-        return Err(err(ErrorCode::Domain, format!("Demand takes at most {MAX_PERIODS} items")));
+        return Err(err(ErrorCode::Domain, format!("\"{}\" takes at most {MAX_PERIODS} numbers", c.label("demand"))));
     }
     let mut waits = Vec::with_capacity(leads.len());
     for v in &leads {
         let label = c.label("lead");
         let Some((n, m)) = Measure::of_value(v).filter(|_| matches!(v, V::Num(_) | V::Unit(_))) else {
-            return Err(err(ErrorCode::Value, format!("{label} takes numbers")));
+            return Err(err(ErrorCode::Value, format!("\"{label}\" takes numbers")));
         };
         if !m.plain() {
-            return Err(err(ErrorCode::Unit, format!("{label} takes {LEAD_UNIT}, not {}", m.name())));
+            return Err(err(
+                ErrorCode::Unit,
+                format!(
+                    "\"{label}\" takes a plain number, such as 7 for 7 {}s, not {}",
+                    c.field_str("salesPer", "day"),
+                    m.name()
+                ),
+            ));
         }
         if !(0.0..=MAX_PERIODS as f64).contains(&n) {
-            return Err(err(ErrorCode::Domain, format!("{label} takes numbers of 0 or more")));
+            return Err(err(ErrorCode::Domain, format!("\"{label}\" takes numbers of 0 or more")));
         }
         // Part of a period: on the shelf when the next one opens.
         waits.push(n.ceil() as usize);
@@ -321,20 +326,23 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     let point = point.map(|(n, m)| shown(n, &m));
     let start = start.map(|(n, m)| shown(n, &m));
     if amount <= 0.0 {
-        return Err(err(ErrorCode::Domain, format!("{} takes a number above 0", c.label("amount"))));
+        return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number above 0", c.label("amount"))));
     }
     for (key, v) in [("point", point), ("start", start)] {
         if v.is_some_and(|v| v < 0.0) {
-            return Err(err(ErrorCode::Domain, format!("{} takes a number of 0 or more", c.label(key))));
+            return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number of 0 or more", c.label(key))));
         }
     }
     let up_to = c.field_str("mode", "fixed") == "upto";
     if up_to && point.is_some_and(|p| p > amount) {
-        return Err(err(ErrorCode::Domain, format!("{} can't be above {}", c.label("point"), c.label("amount"))));
+        return Err(err(
+            ErrorCode::Domain,
+            format!("\"{}\" can't be above \"{}\"", c.label("point"), c.label("amount")),
+        ));
     }
     let review = plain(c, "review", "a plain number")?.unwrap_or(1.0);
     if review < 1.0 || review != review.trunc() {
-        return Err(err(ErrorCode::Domain, format!("{} takes a whole number, 1 or more", c.label("review"))));
+        return Err(err(ErrorCode::Domain, format!("\"{}\" takes a whole number, 1 or more", c.label("review"))));
     }
     let rule = Rule {
         demand: &demand,
@@ -353,21 +361,21 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
             if !(target > 0.0 && target <= 1.0) {
                 return Err(err(
                     ErrorCode::Domain,
-                    format!("{} takes a fraction up to 1, such as 0.95", c.label("target")),
+                    format!("\"{}\" takes a fraction up to 1, such as 0.95 for 95%", c.label("target")),
                 ));
             }
             let by_cycle = c.field_str("goal", "filled") == "cycles";
             let score = move |t: &Tally| if by_cycle { t.cycles } else { t.filled.unwrap_or(1.0) };
             rule.find(&|t| score(t) >= target - EPS).map_err(|t| {
                 let lift = match (start.is_some(), up_to) {
-                    (true, _) => "Start with more stock",
-                    (false, true) => "Raise Max stock",
-                    (false, false) => "Try a shorter Lead time",
+                    (true, _) => "Raise \"Starting stock\"",
+                    (false, true) => "Raise \"Max stock\"",
+                    (false, false) => "A faster delivery would help",
                 };
                 let reach = (score(&t) * 1000.0).floor() / 10.0;
                 err(
                     ErrorCode::Solve,
-                    format!("No reorder point hits the target. The best one gets to {reach}%. {lift}"),
+                    format!("No reorder point keeps you in stock that often. The best one gets to {reach}%. {lift}"),
                 )
             })?
         }
@@ -381,7 +389,7 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     for (i, key) in ["order_cost", "holding", "shortage"].into_iter().enumerate() {
         let Some((n, m)) = quantity(c, key)? else { continue };
         if n < 0.0 {
-            return Err(err(ErrorCode::Domain, format!("{} takes a number of 0 or more", c.label(key))));
+            return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number of 0 or more", c.label(key))));
         }
         priced |= c.wired(key).is_some_and(|w| !w.is_empty()) || n != 0.0;
         let each = i > 0 && !unit.plain() && !m.plain() && m.dim.keys().any(|k| unit.dim.contains_key(k));
@@ -405,13 +413,20 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     c.show("plotPoint", V::Num(level));
     let column = |name: &str, xs: &[f64]| unit.column(name, xs.iter().map(|&x| Some(unit.base(x))));
     let table = frame_v(vec![
-        num_column("Period", (1..=demand.len()).map(|i| V::Num(i as f64)).collect()),
-        column("Received", &days.received),
-        column("Ordered", &days.ordered),
-        column("Demand", &demand),
-        column("Short", &days.short),
-        column("Stock", &days.stock),
-        column("On Order", &days.on_order),
+        num_column(
+            match c.field_str("salesPer", "day") {
+                "week" => "Week",
+                "month" => "Month",
+                _ => "Day",
+            },
+            (1..=demand.len()).map(|i| V::Num(i as f64)).collect(),
+        ),
+        column("You Received", &days.received),
+        column("You Ordered", &days.ordered),
+        column("Customers Wanted", &demand),
+        column("Ran Short By", &days.short),
+        column("Stock Left", &days.stock),
+        column("On the Way", &days.on_order),
     ]);
     let cost = costs[0] * t.orders + costs[1] * t.held + costs[2] * t.short;
     let value = |x: f64| Cv::from(unit.value(unit.base(x)));

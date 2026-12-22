@@ -49,6 +49,7 @@ export const INIT_FIELD_ORDER = [
   "granularity", "startDate", "endDate",
   "runScripts",
   "stat",
+  "salesPer",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [

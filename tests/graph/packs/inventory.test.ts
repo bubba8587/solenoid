@@ -27,17 +27,17 @@ describe("the Inventory pack's formulas", () => {
   });
 
   it("the order quantity balances ordering against holding", () => {
-    expect(num("EOQ(1200, 50, 2)")).toBeCloseTo(244.949, 3);
+    expect(num("ORDERQUANTITY(1200, 50, 2)")).toBeCloseTo(244.949, 3);
     // At the best quantity the year's ordering and holding costs are equal.
-    const q = num("EOQ(1200, 50, 2)");
+    const q = num("ORDERQUANTITY(1200, 50, 2)");
     expect((1200 / q) * 50).toBeCloseTo((q / 2) * 2, 9);
   });
 
   it("a one-time order stocks to the share a missed sale outweighs a leftover", () => {
     // (10 − 4) ÷ (10 − 2) = 0.75, z = 0.67449.
-    expect(num("NEWSVENDOR(100, 20, 10, 4, 2)")).toBeCloseTo(113.4898, 4);
-    expect(num("NEWSVENDOR(100, 20, 10, 5)")).toBeCloseTo(100, 9);
-    expect(num("NEWSVENDOR(1, 100, 10, 9)")).toBe(0);
+    expect(num("ONETIMEORDER(100, 20, 10, 4, 2)")).toBeCloseTo(113.4898, 4);
+    expect(num("ONETIMEORDER(100, 20, 10, 5)")).toBeCloseTo(100, 9);
+    expect(num("ONETIMEORDER(1, 100, 10, 9)")).toBe(0);
   });
 
   it("answers a list one item at a time, and blanks as blanks", () => {
@@ -47,14 +47,14 @@ describe("the Inventory pack's formulas", () => {
   it("refuses what it can't answer, saying why", () => {
     expect(code("SAFETYSTOCK(100, 20, 9, 95)")).toBe("#DOMAIN!");
     expect(code("REORDERPOINT(100, -1, 9, 0.95)")).toBe("#DOMAIN!");
-    expect(code("EOQ(1200, 50, 0)")).toBe("#DIV/0!");
-    expect(code("NEWSVENDOR(100, 20, 10, 12)")).toBe("#DOMAIN!");
-    expect(code('EOQ("many", 50, 2)')).toBe("#VALUE!");
+    expect(code("ORDERQUANTITY(1200, 50, 0)")).toBe("#DIV/0!");
+    expect(code("ONETIMEORDER(100, 20, 10, 12)")).toBe("#DOMAIN!");
+    expect(code('ORDERQUANTITY("many", 50, 2)')).toBe("#VALUE!");
   });
 
   it("each card answers as its function does", () => {
-    const at = { demand: 14, demand_sd: 6, lead_time: 5, service_level: 0.95, lead_time_sd: 0 };
+    const at = { average_units_sold: 14, units_sold_stdev: 6, delivery_time: 5, in_stock_rate: 0.95, delivery_stdev: 0 };
     expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-reorder-point"), at)).toBe(num("REORDERPOINT(14, 6, 5, 0.95)"));
-    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-eoq"), { demand: 900, order_cost: 30, holding_cost: 4 })).toBe(num("EOQ(900, 30, 4)"));
+    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-order-quantity"), { units_sold: 900, order_cost: 30, storage_cost: 4 })).toBe(num("ORDERQUANTITY(900, 30, 4)"));
   });
 });

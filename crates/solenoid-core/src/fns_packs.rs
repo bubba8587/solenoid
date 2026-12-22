@@ -50,8 +50,8 @@ pub const NAMES: &[&str] = &[
     "SETDISJOINT",
     "SAFETYSTOCK",
     "REORDERPOINT",
-    "EOQ",
-    "NEWSVENDOR",
+    "ORDERQUANTITY",
+    "ONETIMEORDER",
 ];
 
 /// What a pack function answers in ([[C25]] firstClassUnits): a plain number or text, a quantity in a unit, or a
@@ -182,8 +182,8 @@ const NUMBER_ARGS: &[(&str, &[usize])] = &[
     ("TRIANGLESOLVER", &[0, 1, 2, 3, 4, 5, 6, 7]),
     ("SAFETYSTOCK", &[0, 1, 2, 3, 4]),
     ("REORDERPOINT", &[0, 1, 2, 3, 4]),
-    ("EOQ", &[0, 1, 2]),
-    ("NEWSVENDOR", &[0, 1, 2, 3, 4]),
+    ("ORDERQUANTITY", &[0, 1, 2]),
+    ("ONETIMEORDER", &[0, 1, 2, 3, 4]),
 ];
 
 pub fn call(name: &str, a: &[V]) -> V {
@@ -450,7 +450,7 @@ pub fn call(name: &str, a: &[V]) -> V {
             }
             V::List(Rc::new(geometry::solve_given_parts(&given, size(6), size(7), None).values.to_vec()))
         }
-        "SAFETYSTOCK" | "REORDERPOINT" | "EOQ" | "NEWSVENDOR" => inventory(name, a),
+        "SAFETYSTOCK" | "REORDERPOINT" | "ORDERQUANTITY" | "ONETIMEORDER" => inventory(name, a),
         _ => err(ErrorCode::Name, format!("Unknown function {name}")),
     }
 }
@@ -458,7 +458,7 @@ pub fn call(name: &str, a: &[V]) -> V {
 /// The Inventory pack's formulas (`tree/specs/computation/inventory-pack.md` § The formulas); the last argument of
 /// the five-argument ones is optional and reads 0.
 fn inventory(name: &str, a: &[V]) -> V {
-    let given = if name == "EOQ" { 3 } else { 4 };
+    let given = if name == "ORDERQUANTITY" { 3 } else { 4 };
     let mut x = [0.0; 5];
     for (i, slot) in x.iter_mut().enumerate().take(given.max(a.len()).min(5)) {
         match arg(a, i) {
@@ -472,23 +472,23 @@ fn inventory(name: &str, a: &[V]) -> V {
     }
     let domain = |m: &str| err(ErrorCode::Domain, m);
     match name {
-        "EOQ" => {
+        "ORDERQUANTITY" => {
             let [demand, order_cost, holding, ..] = x;
             if demand < 0.0 || order_cost < 0.0 || holding < 0.0 {
-                return domain("EOQ takes numbers of 0 or more");
+                return domain("ORDERQUANTITY takes numbers of 0 or more");
             }
             if holding == 0.0 {
-                return err(ErrorCode::DivZero, "With a holding cost of 0, no order size is too big");
+                return err(ErrorCode::DivZero, "With a storage cost of 0, no order is too big");
             }
             V::Num((2.0 * demand * order_cost / holding).sqrt())
         }
-        "NEWSVENDOR" => {
+        "ONETIMEORDER" => {
             let [demand, sd, price, cost, salvage] = x;
             if demand < 0.0 || sd < 0.0 {
-                return domain("NEWSVENDOR takes a demand and standard deviation of 0 or more");
+                return domain("ONETIMEORDER takes expected units sold and a standard deviation of 0 or more");
             }
             if !(salvage < cost && cost < price) {
-                return domain("The cost has to be above salvage and below the price");
+                return domain("The cost has to be less than the price and more than the leftover value");
             }
             let share = (price - cost) / (price - salvage);
             V::Num((demand + sd * crate::dists::norm_s_inv(share)).max(0.0))
@@ -499,7 +499,7 @@ fn inventory(name: &str, a: &[V]) -> V {
                 return domain(&format!("{name} takes numbers of 0 or more"));
             }
             if !(service > 0.0 && service < 1.0) {
-                return domain("The service level is a fraction between 0 and 1, such as 0.95");
+                return domain("The in-stock rate is a fraction between 0 and 1, such as 0.95 for 95%");
             }
             let spread = (lead * sd * sd + demand * demand * lead_sd * lead_sd).sqrt();
             let safety = crate::dists::norm_s_inv(service) * spread;

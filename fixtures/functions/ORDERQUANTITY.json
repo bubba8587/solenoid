@@ -1,0 +1,6 @@
+[
+{"formula":"ORDERQUANTITY(1200, 50, 2)","env":[],"excel":"","ours":"num:244.94897427831782","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ORDERQUANTITY(0, 50, 2)","env":[],"excel":"","ours":"num:0","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ORDERQUANTITY(1200, 50, 0)","env":[],"excel":"","ours":"err:#DIV/0! \"With a storage cost of 0, no order is too big\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ORDERQUANTITY(\"1200\", 50, 2)","env":[],"excel":"","ours":"err:#VALUE! \"ORDERQUANTITY needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
+]

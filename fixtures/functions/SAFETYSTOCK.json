@@ -2,6 +2,6 @@
 {"formula":"SAFETYSTOCK(100, 20, 9, 0.95)","env":[],"excel":"","ours":"num:98.69121761708836","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
 {"formula":"SAFETYSTOCK(100, 20, 9, 0.95, 2)","env":[],"excel":"","ours":"num:343.4555205533317","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
 {"formula":"SAFETYSTOCK(100, 20, 9, 0.5)","env":[],"excel":"","ours":"num:0","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
-{"formula":"SAFETYSTOCK(100, 20, 9, 95)","env":[],"excel":"","ours":"err:#DOMAIN! \"The service level is a fraction between 0 and 1, such as 0.95\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"SAFETYSTOCK(100, 20, 9, 95)","env":[],"excel":"","ours":"err:#DOMAIN! \"The in-stock rate is a fraction between 0 and 1, such as 0.95 for 95%\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
 {"formula":"SAFETYSTOCK(\"100\", 20, 9, 0.95)","env":[],"excel":"","ours":"err:#VALUE! \"SAFETYSTOCK needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

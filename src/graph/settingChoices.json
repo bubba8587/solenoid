@@ -1038,6 +1038,11 @@
   "mode": [
    "fixed",
    "upto"
+  ],
+  "salesPer": [
+   "day",
+   "month",
+   "week"
   ]
  },
  "IRRNode": {

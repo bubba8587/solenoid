@@ -1,0 +1,7 @@
+[
+{"formula":"ONETIMEORDER(100, 20, 10, 4)","env":[],"excel":"","ours":"num:105.066942062716","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ONETIMEORDER(100, 20, 10, 4, 2)","env":[],"excel":"","ours":"num:113.48979500392164","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ONETIMEORDER(1, 100, 10, 9)","env":[],"excel":"","ours":"num:0","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ONETIMEORDER(100, 20, 10, 12)","env":[],"excel":"","ours":"err:#DOMAIN! \"The cost has to be less than the price and more than the leftover value\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"ONETIMEORDER(100, 20, \"10\", 4)","env":[],"excel":"","ours":"err:#VALUE! \"ONETIMEORDER needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
+]

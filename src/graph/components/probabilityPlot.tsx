@@ -101,15 +101,16 @@ export function PeakTag({ x, y, color, children }: { x: number; y: number; color
   );
 }
 
-export function Strip({ children, overlay, divRef, style, ...rest }: {
+export function Strip({ children, overlay, divRef, style, width = PLOT_W, ...rest }: {
   children: ReactNode;
   overlay?: ReactNode;
   divRef?: Ref<HTMLDivElement>;
   style?: CSSProperties;
+  width?: number;
 } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div ref={divRef} style={{ ...stripStyle, ...style }} {...rest}>
-      <svg width={PLOT_W} height={PLOT_H} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
+    <div ref={divRef} style={{ ...stripStyle, width, ...style }} {...rest}>
+      <svg width={width} height={PLOT_H} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
         {children}
       </svg>
       {overlay}
