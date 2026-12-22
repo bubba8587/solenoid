@@ -24,7 +24,7 @@ import { isGraphRebuilding } from "../process";
 import { session } from "../passSession";
 import { restateAlert } from "../alertStore";
 import { compositeStaleStore } from "../compositeStaleStore";
-import { connectionStore, whenConnectionsSettled } from "../connectionStore";
+import { connectionStore, isManyQuestions, whenConnectionsSettled } from "../connectionStore";
 import { formatScalar } from "../components/format";
 import type { NodeCtor } from "../nodeCtorRegistry";
 import { PlaceholderNode, placeholderFor } from "./placeholder";
@@ -1072,11 +1072,12 @@ export class CompositeNode extends GraphNode {
     if (this.runMode !== "by-row") this.clearByRowCap();
     // A configured multi-run (every heavy mode but Manual refresh, which is one pass) runs its inside many times.
     const multi = this.runsMany();
+    const ids = multi || this.isHeavyMode() ? nestedNodeIds(this.internalEditor) : [];
     const run = () => multi
-      ? this.withInner("aroundMultiRun", () => this.runModePasses(inputs))
+      ? this.withInner("aroundMultiRun", () => connectionStore.oneQuestion(ids, () => this.runModePasses(inputs)))
       : this.runModePasses(inputs);
-    const outputs = multi || this.isHeavyMode()
-      ? await connectionStore.withoutHolding(nestedNodeIds(this.internalEditor), run)
+    const outputs = ids.length > 0
+      ? await connectionStore.withoutHolding(ids, run)
       : await run();
     if (this.aroundMultiRun === 0) {
       await this.computeTheRest();
@@ -1213,8 +1214,8 @@ export class CompositeNode extends GraphNode {
 
     const outputs: Record<string, unknown> = {};
     for (const port of this.outputPorts) {
-      const nums = rows.map((r) => toNumber(r[port.id]));
-      const summary = summarizeSamples(nums);
+      const values = rows.map((r) => r[port.id]);
+      const summary = values.find(isManyQuestions) ?? summarizeSamples(values.map(toNumber));
       outputs[port.id] = summary;
       const marker = this.internalEditor.getNode(port.internalNodeId);
       if (marker instanceof CompositeOutputNode) marker.cachedResult = summary;
@@ -1245,10 +1246,12 @@ export class CompositeNode extends GraphNode {
       boundsHi: gs.boundsHi,
     });
     if (solvedRaw === null) {
-      const err = solError("#CONV!", `Goal seek couldn't drive "${gs.inputPortId}" to make "${gs.outputPortId}" reach ${gs.target}`);
+      const row = await this.runPass(inputs);
+      const reached = row[gs.outputPortId];
+      const err = isManyQuestions(reached) ? reached
+        : solError("#CONV!", `Goal seek couldn't drive "${gs.inputPortId}" to make "${gs.outputPortId}" reach ${gs.target}`);
       this.goalSeekResult = err;
       if (driverMarker) driverMarker.solvedValue = err;
-      const row = await this.runPass(inputs);
       row[gs.outputPortId] = err;
       return row;
     }

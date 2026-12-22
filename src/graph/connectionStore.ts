@@ -10,6 +10,7 @@ import { docMetaStore } from "./docMetaStore";
 import { settingsStore } from "./settingsStore";
 import { pushNotice, dismissNotice } from "./noticeStore";
 import { foreignCardStore } from "./foreignCardStore";
+import { isSolError, solError, throwSol, type SolError } from "./errorValue";
 
 type ConnectionStatus = "idle" | "loading" | "ok" | "error" | "gated";
 
@@ -40,11 +41,35 @@ const _neverHeld = new Map<string, number>();
 const _timers = new Map<string, { minutes: number; handle: ReturnType<typeof setInterval> }>();
 const { notify, subscribe, version } = createNotifier();
 
+/** A composite's many runs under way: what each card first asked, those that then asked something else, and those that
+ *  did in an earlier try at the same runs. */
+interface ManyRuns { ids: ReadonlySet<string>; asked: Map<string, string>; differed: Set<string>; refused: ReadonlySet<string> }
+const _manyRuns = new Set<ManyRuns>();
+const MANY_RUNS_TRIES = 4;
+const MANY_QUESTIONS = "This card keeps one answer at a time, and each run of the Composite asks it for something different. Do the lookups outside the Composite and wire the answers in.";
+
+/** The error a card gives when a composite's runs ask it different things. */
+export function isManyQuestions(v: unknown): v is SolError {
+  return isSolError(v) && v.message === MANY_QUESTIONS;
+}
+
+/** Throws where a run asks card `id` something other than its first run did. */
+function holdToOneQuestion(id: string, reference: string): void {
+  for (const runs of _manyRuns) {
+    if (!runs.ids.has(id)) continue;
+    const first = runs.asked.get(id);
+    if (first === undefined) runs.asked.set(id, reference);
+    else if (first !== reference) runs.differed.add(id);
+    if (runs.refused.has(id) || runs.differed.has(id)) throwSol(solError("#DOMAIN!", MANY_QUESTIONS));
+  }
+}
+
 export const connectionStore = {
   gen: () => _gen,
   token: (id: string) => _tokens.get(id) ?? 0,
   key(id: string, reference: string): string {
     _live.add(id);
+    holdToOneQuestion(id, reference);
     return `${_gen}:${_tokens.get(id) ?? 0}:${reference}`;
   },
 
@@ -78,6 +103,24 @@ export const connectionStore = {
         const n = (_neverHeld.get(id) ?? 1) - 1;
         if (n > 0) _neverHeld.set(id, n); else _neverHeld.delete(id);
       }
+    }
+  },
+
+  /** Runs `fn`, a composite's many runs over these cards, where a card the runs ask different things answers an error
+   *  in all of them ([[live-connections#One question per run]]). */
+  async oneQuestion<T>(ids: Iterable<string>, fn: () => Promise<T>): Promise<T> {
+    const all = new Set(ids), refused = new Set<string>();
+    for (let tries = 1; ; tries++) {
+      const runs: ManyRuns = { ids: all, asked: new Map(), differed: new Set(), refused };
+      const landed = connectionStore.landedCount(all);
+      _manyRuns.add(runs);
+      let out: T;
+      try { out = await fn(); } finally { _manyRuns.delete(runs); }
+      const fresh = [...runs.differed].filter((id) => !refused.has(id));
+      if (fresh.length === 0) return out;
+      // An answer that landed between two runs can itself change what the card it feeds asks.
+      if (tries < MANY_RUNS_TRIES && connectionStore.landedCount(all) !== landed) continue;
+      for (const id of fresh) refused.add(id);
     }
   },
 

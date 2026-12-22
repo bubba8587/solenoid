@@ -596,7 +596,7 @@ export class GeocodeNode extends GraphNode {
     this._isList = Array.isArray(raw);
     const asked = (Array.isArray(raw) ? raw.flat() : [raw]).map((v) => (typeof v === "string" ? v.trim() : isSolError(v) ? v : ""));
     const names = [...new Set(asked.filter((v): v is string => typeof v === "string" && v !== ""))];
-    const stamp = connectionStore.key(this.id, "");
+    const stamp = `${connectionStore.gen()}:${connectionStore.token(this.id)}`;
     const key = connectionStore.key(this.id, JSON.stringify(names));
     if (names.length === 0 || names.length > MAX_LOOKUPS) {
       this._lastFetchKey = key;
@@ -706,6 +706,7 @@ export class WeatherNode extends GraphNode {
     const frame = await readFrame(inputs.place?.[0]);
     // An error answers for the card: a fetch still out is dropped, and the last place's chart goes with it.
     const failed = (err: SolError) => {
+      connectionStore.key(this.id, "");
       this._lastKey = undefined;
       this.cachedChart = null;
       connectionStore.setState(this.id, { status: "idle" });
@@ -806,6 +807,7 @@ export class RoadRoutesNode extends GraphNode {
     const answer = (routes: FrameValue | SolError | null) => { this.cachedResult = routes; return { routes }; };
     // Nothing to route, or an error: a fetch still out is dropped, so it can't land as "ok" under this answer.
     const settled = (routes: SolError | null) => {
+      connectionStore.key(this.id, "");
       this._lastKey = undefined;
       connectionStore.setState(this.id, { status: "idle" });
       return answer(routes);

@@ -83,6 +83,8 @@ Answers that change
   The Function Reference's Excel Coverage tab lists each difference that remains and why.
 - A formula that would answer two kinds of value in one list is `#TYPE!` instead of a mixed list. The common case is an `IF` with no
   third argument, as in `AVERAGE(IF(xs>1, xs))`: use `FILTER`, or give the `IF` its last argument.
+- A live card (Currency, Weather, Road Routes and the like) inside a Composite gives an error when the Composite's runs ask it for
+  different things. Every row used to show the last answer to arrive.
 - `TRUNC` keeps the digits you see, as `ROUNDDOWN` does: `TRUNC(4.35, 2)` is 4.35, where it was 4.34.
 
 Fixes

@@ -14,6 +14,7 @@ Every surface was opened and driven, and the 1.7 cards checked against independe
 - **Timeline** picks whole periods and lists both outputs. The Obsidian page waits for the engine where a slow phone used to crash.
 - **Opening a document** frames the canvas the bars leave clear (`chromeOver` in `zoomAt.ts`). 16 seeds re-tuned: their cards had grown past their groups. The tuner measures a live card before its data lands, so What's New's Everyday sources group is sized by hand.
 - **Untrusted content**: one allowlist decides what CSS may load (`cssFetch.ts`), for notes, page CSS and SVGs; a `<style>` in a note or report is always dropped. A page window's network grant lives with the window, so its own script can't take it, and WebRTC is removed in every frame. The desktop side was only compiled by CI.
+- **Two of the calls answered**: a live card a Composite's runs ask different things gives an error (`connectionStore.oneQuestion`), and `TRUNC` reads 15 digits as `ROUNDDOWN` does. `INT` still cuts the raw number, which waits for a try in Excel.
 - **Boards**: a Controls pick the data lost shows as "not in the data"; a range on a text column is `#TYPE!`; the Timeline draws at most 730 tiles; Escape ends a Dashboard drag.
 - **Leaves changed**: [[C23]] calcModes (the auto-refresh hold is an exception), [[C25]] firstClassUnits (an Unenforced note); neither is ratified.
 

@@ -29,15 +29,12 @@ Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*
   - Whatever is chosen, add the test that would have caught them: the same formula with united inputs through an
     Expression, a computed column and the card.
 - [ ] **C100 chartIsAValue** (a Display carries a chart's own controls): a Display carries every control that belongs to a rendered chart object (`../tree/specs/computation/chart-figures.md` § Display), but the 3-D Surface's rotate and Home buttons live only on `SurfaceNode.tsx`. Give the Display the same buttons for a surface chart, writing `yaw` and `pitch` back to the upstream Surface node the way `recordNav` steps the upstream Record node. Then delete the spec's exception sentence. Also check the chart popup and Report embeds for other in-figure controls they drop.
+- [ ] **A live card that answers each run of a Composite:** today a card the runs ask different things gives an error
+  (`../tree/specs/computation/live-connections.md` § One question per run). Settling each run's fetches before the next
+  would answer them all, at one request a run.
 
 ## Needs the author's call
 
-- [ ] **A composite run over many inputs gives every row the last fetch's answer** (found 2026-12-22, the same in 1.6.2):
-  Currency inside a By-Row composite with rows EUR, GBP and JPY answers the JPY rate three times, since the card holds one
-  answer and its fetches land after the run. Solve then marks the card stale; By-Row set to run live asks again on every
-  landing, about 800 requests a second in the test, which could get someone blocked by a free service. Try it with
-  Scenarios and Data Table too. Lean: an error saying a live card can't run once per row (small), now, and later settle
-  each row before the next (medium), which gives right answers at one request a row.
 - [ ] **INT cuts the raw binary number** where TRUNC and the rounding functions read 15 digits (found 2026-12-22):
   `INT(123456789 - 0.0000004)` is 123456788 here, and 123456789 in Excel 2003 and 2007 by three users' reports
   (Google Groups, "INT defect", 2009). Excel's recorded answers hold no INT case that tells the two apart; try it in

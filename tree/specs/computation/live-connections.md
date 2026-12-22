@@ -59,10 +59,21 @@ A card with **Auto-refresh** above 0 keeps its answer until the next refresh whe
 - **What asks anyway:** the card's Refresh, its timer, Refresh all connections, and an edit to the card itself: a setting, a typed field, or connecting, disconnecting or swapping a cable (an undo's swap too: `askKey` compares where the card's cables come from). `ownAndWired` splits typed fields from wired ones. Setting the cadence to 0 releases a held change at once.
 - **What is never held:** only a landed answer is worth keeping, so a card whose last fetch failed, or that has none, asks. A blank or error input answers for the card at once.
 - **Chains still land:** a card that asks anew (first open, or a refresh) holds nothing until every load and its recompute have settled, so Refresh all connections brings a Web Source's new rows through Road Routes instead of holding them for a cadence.
-- **Composites:** a Solve is itself a request for fresh answers, and a run of many passes (By-Row, live or held) gives a card a different input each pass, so neither holds (`withoutHolding`). A run of many passes still doesn't answer right when the wired input differs by pass: the card has one answer at a time and its fetches land after the run, so every row gets the last one to land (open, `docs/backlog.md` § Needs the author's call).
+- **Composites:** a Solve is itself a request for fresh answers, and a run of many passes (By-Row, live or held) gives a card a different input each pass, so neither holds (`withoutHolding`). What such a run may ask is § One question per run.
 - **It shows it:** the status row's dot turns to the hollow gold ring a Composite or Solver waiting on its button shows (`StatusDot`, `held` on the connection state), with no text (author 2026-12-21; its tooltip says to refresh): the row keeps the time of the answer shown. Import Obsidian Note, which has no status row, shows the ring beside its wired path. The answer shown is wholly the old one: Road Routes keeps its last table rather than joining new places to old distances, and FX converts in the currencies its rate is for; an amount that has since changed currency is `#UNIT!` saying to refresh.
 
 **Tests:** `connectionHold.test.ts` verifies the hold, each way out of it, chains on a refresh, failed fetches, and composite runs.
+
+## One question per run
+
+A live card keeps one answer, and its fetch lands after the pass that asked. So when a Composite runs its inside many times (By-Row, Scenarios, Data Table, Goal Seek, Monte Carlo, Simulation) and the runs ask a card inside for different things, the card can't answer each run (author 2026-12-22): it gives `#DOMAIN!` in every run, saying to do the lookups outside and wire the answers in. Before, every row showed the last answer to land, and By-Row set to run live asked the service again without end.
+
+- **What counts:** the reference a card passes to `connectionStore.key`, not its cables. Runs that ask the same thing answer as they would outside, so a Currency card whose amount differs by row at one rate is right in every row, and so is a run of one scenario or one row. A blank or error input is a question of its own, since the card drops its answer for one: Weather and Road Routes ask for `""` there.
+- **How:** `connectionStore.oneQuestion(ids, fn)` wraps the runs. `key` throws the error on the first run that asks something else, before the card fetches, so the service hears the first question alone. The runs then go again with that card refused from the start, and the engine's guard carries the error to every output it feeds, and no other.
+- **Chains:** an answer landing between two runs can change what the card it feeds asks. Where one landed, the runs start over (four tries) before a card is refused.
+- **Modes that sum up their runs:** Monte Carlo and Goal Seek answer with this error itself (`isManyQuestions`), not a spread of nothing or `#CONV!`.
+
+**Tests:** `connectionHold.test.ts` ("a live card in a composite's many runs") verifies each mode, the single request, runs that ask the same thing, a nested composite, and a landing mid-run.
 
 ## Fetching in the background
 
