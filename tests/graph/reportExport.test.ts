@@ -33,6 +33,17 @@ describe("exportBodyHtml freezes spans after the markdown render", () => {
     expect(out).not.toContain("<dt>Name</dt>");
   });
 
+  it("writes a card's cell as the table writes it, its column's unit and format included", () => {
+    const frame = { __frame: true, columns: [
+      { name: "Name", type: "string", values: ["Ada"] },
+      { name: "Trip", type: "number", values: [1234.5], unit: { dim: { length: 1 }, display: "km" } },
+      { name: "Share", type: "number", values: [0.25], format: { format: "percent" } },
+    ] };
+    const cards = exportBodyHtml("`=f`", ["f"], () => frame, () => undefined, md, (k) => k === "f");
+    expect(cards).toContain("<dt>Trip</dt><dd>1234.5 km</dd>");
+    expect(cards).toContain("<dt>Share</dt><dd>25.00%</dd>");
+  });
+
   it("heads an exported card with the image the Cards view shows, and says when a carded Frame has no rows", () => {
     const pic = "data:image/png;base64,iVBORw0KGgo=";
     const frame = { __frame: true, columns: [

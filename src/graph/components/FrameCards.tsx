@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { TableCards } from "./TableCards";
 import type { ColumnSort } from "./columnSort";
-import { formatFrameCell, type FrameValue, type FrameColumn } from "../frame";
-import { formatNumberWithAnnotation } from "../formatAnnotationStore";
-import { formatScalar } from "./format";
+import type { FrameValue, FrameColumn } from "../frame";
+import { fmtCell, cellUnitOf } from "./FrameDisplay";
 import { fullList } from "../listPreview";
 
 /** A Frame as the Table popup's Cards view, read-only: a Dashboard box's or a Report embed's alternative to the grid. */
@@ -33,8 +32,8 @@ export function FrameCards({ frame: given, query = "" }: { frame: FrameValue; qu
 }
 const NO_COLS: ReadonlySet<number> = new Set();
 
-/** A cell as a card shows it, under the column's format. The webpage export's cards read the same. */
+/** A cell as a card shows it: as the table's own grid writes it, format and unit included. The webpage export's cards
+ *  read the same. */
 export function frameCardText(c: FrameColumn, r: number): string {
-  const v = formatFrameCell(c.type, c.values[r] ?? null, c.format);
-  return typeof v === "number" ? (c.format ? formatNumberWithAnnotation(v, c.format) : formatScalar(v)) : v ?? "";
+  return fmtCell(c.values[r] ?? null, c.type, c.format, cellUnitOf(c));
 }

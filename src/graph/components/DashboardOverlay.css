@@ -192,7 +192,6 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   line-height: 1.05;
 }
 .dashboard-box__value > .solenoid-ref-inline,
-.dashboard-box__error > .solenoid-ref-inline,
 .dashboard-box .sol-kpi__value {
   font-family: var(--font-sans);
   font-size: clamp(20px, min(40cqh, 13cqw), 84px);
@@ -209,9 +208,22 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   letter-spacing: -0.01em;
 }
 .dashboard-box__hint { color: var(--text-muted); font-weight: 400 !important; }
-.dashboard-box__error { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 90%; text-align: center; }
+/* An error's code is a label for its message, never the box's figure, so the message and its way to the cause fit. */
+.dashboard-box__error > .solenoid-ref-inline {
+  font-family: var(--font-sans);
+  font-size: clamp(16px, min(18cqh, 9cqw), 32px);
+  font-weight: 750;
+  line-height: 1.2;
+}
+.dashboard-box__error { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 90%; text-align: center; }
 .dashboard-box__errmsg { color: var(--text-dim); font-size: 12px; line-height: 1.4; text-wrap-style: balance; }
+/* The whole message is the box's tooltip. */
+@container (max-height: 170px) {
+  .dashboard-box__errmsg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; flex-shrink: 0; }
+}
 .dashboard-box__errlink {
+  flex-shrink: 0;
+  max-width: 100%;
   padding: 2px 8px;
   background: transparent;
   border: 1px solid var(--border);

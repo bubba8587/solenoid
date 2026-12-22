@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue: moving and resizing a Dashboard's boxes in place, on the live board
 // ([[dashboards-and-html-pages#Dashboards]] § Arranging the board).
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   boardNames, heightOwner, isSnapped, locate, moveBox, nodeAt, setHeight, setShare, setWeights, MIN_BOX_H,
   type BoardDrop, type BoardLayout, type BoardPath,
@@ -65,7 +65,7 @@ export function dropAt(board: BoardLayout, grid: HTMLElement, x: number, y: numb
 
 /** The board's arranging: a box dragged by its grip, the gap between items of a row, an item's right edge in a loose
  *  column, a box's bottom edge. Each change shows live as a draft and lands as one commit when the pointer lets go, if
- *  it changed anything; Escape drops it. */
+ *  it changed anything; Escape drops it and ends the drag, the button still down. */
 export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>, board: BoardLayout, commit: (next: BoardLayout) => void) {
   const [draft, setDraft] = useState<BoardLayout | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -117,22 +117,18 @@ export function useBoardEditing(gridRef: React.RefObject<HTMLDivElement | null>,
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
       document.body.classList.remove(...classes);
     };
     const up = () => { off(); done(); };
     const cancel = () => { off(); clear(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); cancel(); } };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
     document.body.classList.add(...classes);
   };
-
-  useEffect(() => {
-    if (!drag && !draft) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); clear(); } };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [drag, draft]);
 
   const begin = (e: ReactPointerEvent) => {
     if (e.button !== 0) return false;

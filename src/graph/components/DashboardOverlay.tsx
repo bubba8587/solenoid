@@ -45,6 +45,7 @@ import "./ReportOverlay.css";
 import "./DashboardOverlay.css";
 import { isEnter } from "../enterKey";
 import { SearchField } from "./SearchField";
+import { pushNotice } from "../noticeStore";
 import { boxFilterKind, boxFilterCount } from "./boxFilter";
 import { recordFilterTarget, setRecordQuery } from "./recordNav";
 
@@ -282,7 +283,8 @@ export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
     setRenaming(null);
     const to = raw.trim();
     if (!node || !to || to === from) return;
-    if (names.some((n) => n !== from && n.toLowerCase() === to.toLowerCase())) return;
+    const taken = names.find((n) => n !== from && n.toLowerCase() === to.toLowerCase());
+    if (taken !== undefined) { pushNotice(`This dashboard already has a box named ${taken}`); return; }
     await commitDashboardLayout(node, withRename(board, from, to), new Map([[to, from]]));
   }
 
