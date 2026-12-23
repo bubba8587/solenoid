@@ -171,6 +171,9 @@ export const CARD_TAGS: Record<string, readonly string[]> = {
   bootstrap: ["confidence interval", "margin of error"],
   "inventory-simulator": ["inventory", "supply chain", "stockout"],
   "inv-reorder-planner": ["purchase order", "replenishment", "retail"],
+  "dist-plan": ["distribution", "allocation", "logistics", "rollout"],
+  "dist-board": ["status board", "readiness"],
+  "dist-location-needs": ["kitting", "bill of materials", "bom"],
   "inv-reorder-point": ["buffer stock", "min stock", "par level"],
   "inv-order-quantity": ["wilson formula", "lot size"],
 };

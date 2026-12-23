@@ -57,6 +57,7 @@ import { ReconcileNode } from "./frame";
 import { SlicerNode, TimelineNode, ControlsNode, CableSwitchNode, DelayedPassNode, ValueInputNode, XYPadNode, PointPlotterNode, CurveNode, GridPainterNode } from "./control";
 import { ProbabilityBetweenNode, AbTestNode, BootstrapNode } from "./probability";
 import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPlannerNode, ReorderPointNode } from "./inventory";
+import { DistributionPlanNode, LocationBoardNode, LocationNeedsNode } from "./distributionPlan";
 import { SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode, ProportionNode, SankeyNode, HistogramNode, SurfaceNode, WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, QuiverNode, RecordNode, CardsNode, KpiNode, UsMapNode } from "./visual";
 import { GanttNode } from "./gantt";
 import { NoteNode, ImageNode, FileLinkNode, SvgPickerNode } from "./annotation";
@@ -99,7 +100,7 @@ export function explicitKindOf(node: GraphNode): NodeKind | null {
   if (node instanceof ReportNode || node instanceof DashboardNode || node instanceof HtmlPageNode) return "document";
   if (node instanceof ValueInputNode || node instanceof ConstantNode || node instanceof PhysicsConstantNode || node instanceof ElementNode || node instanceof SliderInputNode || node instanceof RandBetweenNode || node instanceof WebSourceNode || node instanceof LocalFileNode || node instanceof ImportHtmlNode || node instanceof ImportXmlNode || node instanceof DataFeedNode || node instanceof TaskNotesNode || node instanceof XYPadNode || node instanceof ColorPickerNode || node instanceof SvgPickerNode || node instanceof PointPlotterNode || node instanceof CurveNode || node instanceof GridPainterNode || node instanceof GeocodeNode || node instanceof WeatherNode || node instanceof RoadRoutesNode || node instanceof HolidaysNode || node instanceof FxNode) return "input";
   if (node instanceof SparklineNode || node instanceof ChartNode || node instanceof MergePlotsNode || node instanceof ConditionalRegionsNode || node instanceof GaugeNode || node instanceof HeatmapNode || node instanceof TornadoNode || node instanceof SurfaceNode) return "chart";
-  if (node instanceof WaterfallNode || node instanceof CandlestickNode || node instanceof BoxplotNode || node instanceof CalendarHeatmapNode || node instanceof ProportionNode || node instanceof QuiverNode || node instanceof HistogramNode || node instanceof SankeyNode || node instanceof UsMapNode) return "chart";
+  if (node instanceof WaterfallNode || node instanceof CandlestickNode || node instanceof BoxplotNode || node instanceof CalendarHeatmapNode || node instanceof ProportionNode || node instanceof QuiverNode || node instanceof HistogramNode || node instanceof SankeyNode || node instanceof UsMapNode || node instanceof LocationBoardNode) return "chart";
   if (node instanceof QrCodeNode || node instanceof KpiNode || node instanceof GanttNode || node instanceof ChartBuilderNode || node instanceof MermaidNode || node instanceof RecordNode || node instanceof CardsNode) return "chart";
   if (node instanceof ConvertNode || node instanceof CastNode) return "convert";
   if (
@@ -223,7 +224,7 @@ export function explicitKindOf(node: GraphNode): NodeKind | null {
     node instanceof HeadersNode ||
     node instanceof DropBlankRowsNode ||
     node instanceof EditFrameNode ||
-    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode ||
+    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode || node instanceof DistributionPlanNode || node instanceof LocationNeedsNode || node instanceof ReorderPlannerNode ||
     node instanceof DecisionMatrixNode ||
     node instanceof DecisionSensitivityNode ||
     node instanceof ChoiceLadderNode ||
@@ -326,7 +327,8 @@ export function nodeXWide(node: GraphNode): boolean {
     node instanceof RecordNode || node instanceof CardsNode || node instanceof TriangleSolverNode || node instanceof UnitCircleNode ||
     node instanceof CircleSolverNode || node instanceof RegularPolygonNode || node instanceof TwoPointsNode ||
     node instanceof PolygonPointsNode || node instanceof SolidNode || node instanceof ElementNode || node instanceof EditFrameNode ||
-    node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode;
+    node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode ||
+    node instanceof DistributionPlanNode || node instanceof LocationBoardNode;
 }
 
 export function nodeWide(node: GraphNode): boolean {

@@ -14,6 +14,7 @@ mod complex;
 mod control;
 mod cube_source;
 mod date;
+mod distribution_plan;
 mod docs;
 mod edit_frame;
 pub(crate) mod elements;
@@ -421,6 +422,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         .or_else(|| qr::run(kind, c))
         .or_else(|| queue::run(kind, c))
         .or_else(|| reorder::run(kind, c))
+        .or_else(|| distribution_plan::run(kind, c))
         .or_else(|| improve::run(kind, c))
         .or_else(|| solver::run(kind, c))
 }
@@ -516,6 +518,7 @@ pub const DIRECT: &[&str] = &[
     "DiscountSecurityNode",
     "DisplayNode",
     "DistinctNode",
+    "DistributionPlanNode",
     "DistributionsNode",
     "DollarNode",
     "DropBlankRowsNode",
@@ -587,6 +590,8 @@ pub const DIRECT: &[&str] = &[
     "ListInputNode",
     "ListLengthNode",
     "LocalSearchNode",
+    "LocationBoardNode",
+    "LocationNeedsNode",
     "LogisticNode",
     "MRoundNode",
     "MakeArrayNode",

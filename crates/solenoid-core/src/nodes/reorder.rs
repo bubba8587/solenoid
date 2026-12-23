@@ -25,7 +25,7 @@ const EPS: f64 = 1e-9;
 const MAX_DAYS: f64 = 20_000.0;
 const DRAWN: usize = 10;
 /// The last day a date names, 31-Dec-9999.
-const LAST_DAY: f64 = 2_958_465.0;
+pub(super) const LAST_DAY: f64 = 2_958_465.0;
 /// The columns the order list adds after the products' own, replacing a column of the same name.
 const ADDED: [&str; 8] = [
     "Status",
@@ -77,7 +77,7 @@ struct Line {
 }
 
 /// A table's column named in the card's field `key`: an empty optional field is `None`, a name the table lacks an error.
-fn column(c: &Call, f: &Frame, table: &str, key: &str) -> Result<Option<usize>, V> {
+pub(super) fn column(c: &Call, f: &Frame, table: &str, key: &str) -> Result<Option<usize>, V> {
     let name = trimmed(&str_input(c, key, ""), &c.label(key))?;
     if name.is_empty() {
         return Ok(None);
@@ -88,12 +88,12 @@ fn column(c: &Call, f: &Frame, table: &str, key: &str) -> Result<Option<usize>, 
     })
 }
 
-fn needed(at: Option<usize>, c: &Call, key: &str) -> Result<usize, V> {
+pub(super) fn needed(at: Option<usize>, c: &Call, key: &str) -> Result<usize, V> {
     at.ok_or_else(|| err(ErrorCode::Syntax, format!("\"{}\" is empty, and it has no default", c.label(key))))
 }
 
 /// A cell's number, blank as `None`; anything else is an error naming the column and `who`'s row.
-fn cell(f: &Frame, col: usize, row: usize, who: &str) -> Result<Option<f64>, V> {
+pub(super) fn cell(f: &Frame, col: usize, row: usize, who: &str) -> Result<Option<f64>, V> {
     match f.columns[col].values.get(row) {
         None | Some(V::Null | V::Undef) => Ok(None),
         Some(V::Num(n)) if n.is_finite() => Ok(Some(*n)),

@@ -23,6 +23,8 @@ type Spec = {
   lit?: Record<string, number>;
   str?: Record<string, string>;
   frame?: { name: string; type?: "date"; cells: (string | number)[] }[];
+  /** A resizable card's size. */
+  size?: [number, number];
 };
 type Recipe = { pack: string; label: string; nodes: Spec[]; cables: string[] };
 
@@ -83,6 +85,38 @@ const SHOP: { name: string; from: string; stock: number; coming: number; lead: n
 const TILL = Array.from({ length: YEAR }, (_, i) => SHOP.filter((p) => p.sales[i]! > 0).map((p) => ({
   day: new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), name: p.name, sold: p.sales[i]!,
 }))).flat();
+
+/** Maya's openings: each restaurant, its opening, its kind and its place on the map. */
+const OPENINGS: [string, string, string, number, number][] = [
+  ["Austin", "2026-03-09", "Counter", 30.27, -97.74],
+  ["Denver", "2026-03-20", "Dining room", 39.74, -104.99],
+  ["Nashville", "2026-03-22", "Counter", 36.16, -86.78],
+  ["Phoenix", "2026-04-24", "Dining room", 33.45, -112.07],
+  ["Portland", "2026-05-15", "Counter", 45.52, -122.68],
+  ["Atlanta", "2026-06-12", "Dining room", 33.75, -84.39],
+  ["Chicago", "2026-08-07", "Dining room", 41.88, -87.63],
+  ["Boston", "2026-10-02", "Counter", 42.36, -71.06],
+];
+/** What a restaurant gets, and who gets it where it isn't everyone; then the warehouse: supplier, stock, on order, days to get more. */
+const KIT: [string, number, string, string, number, number, number][] = [
+  ["Forks", 200, "", "Table & Co", 420, 0, 5],
+  ["Knives", 200, "", "Table & Co", 260, 400, 5],
+  ["Plates", 160, "", "Table & Co", 500, 0, 5],
+  ["Glasses", 180, "", "Table & Co", 300, 0, 5],
+  ["Aprons", 24, "", "Stitch House", 60, 0, 10],
+  ["Tablets", 3, "", "Northstar Tech", 4, 6, 14],
+  ["Fryers", 2, "", "Kitchen Depot", 1, 0, 21],
+  ["Signs", 1, "", "Bright Signs", 0, 2, 28],
+  ["Tables", 18, "Dining room", "Oak & Iron", 10, 0, 21],
+  ["Chairs", 72, "Dining room", "Oak & Iron", 80, 0, 21],
+];
+/** What has gone out by 2-Mar-2026, with the day it arrived or is due. */
+const SENT: [string, string, number, string][] = [
+  ...KIT.filter(([, , who]) => !who).map(([item, n]): [string, string, number, string] => ["Austin", item, n, "2026-02-20"]),
+  ...(["Forks", "Knives", "Plates", "Glasses"] as const).map((item): [string, string, number, string] => ["Denver", item, KIT.find((k) => k[0] === item)![1], "2026-02-26"]),
+  ["Denver", "Tables", 18, "2026-03-06"], ["Denver", "Chairs", 40, "2026-02-27"], ["Denver", "Tablets", 3, "2026-03-05"], ["Denver", "Signs", 1, "2026-02-27"],
+  ["Nashville", "Forks", 200, "2026-02-27"], ["Nashville", "Fryers", 2, "2026-03-10"],
+];
 
 /** A group box around the cards named. */
 const group = (id: string, at: [number, number], label: string, color: string, members: string[], width: number, height: number): Spec =>
@@ -480,6 +514,72 @@ const RECIPES: Recipe[] = [
       "buy.result -> buyWhole.value",
     ],
   },
+  {
+    pack: "distribution",
+    label: "Distribution Planning: a year of restaurant openings",
+    // Placed by hand in reading order, so the seed needs no tune afterwards.
+    nodes: [
+      note("head", [0, 0], "Maya's restaurant openings", "Maya runs new openings for a restaurant chain. She knows what every restaurant needs, so nothing here is a forecast. Her job is getting all of it there in time, because a restaurant with no forks can't open. Today is March 2, 2026.", 560, 130),
+
+      note("n1", [24, 258], "Location needs method", "What does every restaurant need?\n\nEach one gets the same standard kit, and the ones with a dining room get tables and chairs too. **Location Needs** puts the two tables together.\n\nWhen another opening gets approved, Maya adds a row to \"Restaurants\" and everything else on this page catches up.", 620, 150),
+      card("places", [24, 432], "FrameInputNode", { label: "Restaurants" }, {
+        frame: [
+          { name: "Location", cells: OPENINGS.map((o) => o[0]) },
+          { name: "Need By", type: "date", cells: OPENINGS.map((o) => o[1]) },
+          { name: "Type", cells: OPENINGS.map((o) => o[2]) },
+          { name: "Latitude", cells: OPENINGS.map((o) => o[3]) },
+          { name: "Longitude", cells: OPENINGS.map((o) => o[4]) },
+        ],
+      }),
+      card("kit", [24, 732], "FrameInputNode", { label: "Restaurant kit" }, {
+        frame: [
+          { name: "Item", cells: KIT.map((k) => k[0]) },
+          { name: "Quantity", cells: KIT.map((k) => k[1]) },
+          { name: "Goes To", cells: KIT.map((k) => k[2]) },
+        ],
+      }),
+      card("needs", [404, 432], "LocationNeedsNode", {}, { str: { type: "Type", goesTo: "Goes To" } }),
+      group("g1", [0, 200], "1. Restaurant needs", "gold", ["n1", "places", "kit", "needs"], 668, 812),
+
+      note("n2", [728, 258], "Distribution plan method", "Does every restaurant have what it needs?\n\n**Distribution Plan** checks the needs against Maya's warehouse and everything she's sent. **Location Board** draws the answer: a row per restaurant, soonest first. A check means it's all there, and a number is how many are missing.\n\nShe wants everything on site 14 days early, because being late costs a lot more than storing things. Nashville is already into those 14 days, so it's \"At risk\", but it can still make it if she acts now. Denver is \"Late\": it's 2 fryers short with only 1 in the warehouse, and a new one takes 21 days to come in.", 1100, 180),
+      card("warehouse", [728, 740], "FrameInputNode", { label: "Maya's warehouse" }, {
+        frame: [
+          { name: "Item", cells: KIT.map((k) => k[0]) },
+          { name: "Supplier", cells: KIT.map((k) => k[3]) },
+          { name: "In Stock", cells: KIT.map((k) => k[4]) },
+          { name: "On Order", cells: KIT.map((k) => k[5]) },
+          { name: "Lead Time", cells: KIT.map((k) => k[6]) },
+        ],
+      }),
+      card("sent", [728, 1040], "FrameInputNode", { label: "Shipments so far" }, {
+        frame: [
+          { name: "Location", cells: SENT.map((x) => x[0]) },
+          { name: "Item", cells: SENT.map((x) => x[1]) },
+          { name: "Quantity", cells: SENT.map((x) => x[2]) },
+          { name: "Arrived", type: "date", cells: SENT.map((x) => x[3]) },
+        ],
+      }),
+      value("today", [728, 470], "Plan date", "2026-03-02", "date"),
+      card("plan", [1108, 470], "DistributionPlanNode", {}, { str: { onOrder: "On Order", lead: "Lead Time", arrived: "Arrived" } }),
+      card("board", [1488, 470], "LocationBoardNode"),
+      card("big", [1868, 470], "DisplayNode", { label: "Restaurant board" }, { size: [724, 370] }),
+      card("joined", [1868, 1090], "JoinNode", { label: "Restaurant status and place", how: "inner" }, { str: { leftKey: "Location", rightKey: "Location" } }),
+      card("map", [2252, 1090], "UsMapNode", { label: "Restaurant map" }, { str: { options: "c=Share On Site; annotate=Location; markersize=9; hover=Location, Need By, Status, Items, On Site" } }),
+      group("g2", [704, 200], "2. Restaurant board", "blue", ["n2", "warehouse", "sent", "today", "plan", "board", "big", "joined", "map"], 1912, 1300),
+
+      note("n3", [2676, 258], "Shipping list method", "What should Maya do today?\n\nThe first list is what's in her warehouse, ready to go, with the soonest \"Send By\" at the top. The second is what she needs to buy, added up over every restaurant, with the soonest \"Order By\" at the top. A date that's already passed is one to do right now.", 340, 200),
+      card("tosend", [2676, 640], "FilterFrameNode", { label: "Items to send", condConfig: { 0: { op: "gt" } }, valueKeys: ["value0"] }, { str: { column0: "To Send", value0: "0" } }),
+      card("sendlist", [3046, 640], "PickColumnsNode", { label: "Shipping list" }, { str: { columns: "Send By, Location, Item, To Send" } }),
+      card("buylist", [3046, 970], "PickColumnsNode", { label: "Purchase list" }, { str: { columns: "Order By, Supplier, Item, Order Quantity, Locations" } }),
+      group("g3", [2652, 200], "3. Shipping and purchase lists", "teal", ["n3", "tosend", "sendlist", "buylist"], 634, 1080),
+    ],
+    cables: [
+      "places.frame -> needs.locations", "kit.frame -> needs.kit", "needs.needs -> plan.needs", "warehouse.frame -> plan.stock",
+      "sent.frame -> plan.shipments", "today.value -> plan.today", "plan.plan -> board.plan", "board.chart -> big.in",
+      "plan.locations -> joined.left", "places.frame -> joined.right", "joined.frame -> map.frame",
+      "plan.plan -> tosend.frame", "tosend.frame -> sendlist.frame", "plan.orders -> buylist.frame",
+    ],
+  },
 ];
 
 function make(spec: Spec): Nodes.GraphNode {
@@ -511,7 +611,7 @@ it.skipIf(!process.env.GEN_PACK_SEEDS)("writes every pack's example seed", () =>
   RECIPES.forEach((r, i) => {
     const pack = BUILTIN_PACKS.find((p) => p.id === r.pack);
     if (!pack) throw new Error(`no pack ${r.pack}`);
-    const nodes = r.nodes.map((s) => ({ id: s.id, x: s.at[0], y: s.at[1], ...savedNodeBody(make(s)) }));
+    const nodes = r.nodes.map((s) => ({ id: s.id, x: s.at[0], y: s.at[1], ...savedNodeBody(make(s)), ...(s.size ? { size: { w: s.size[0], h: s.size[1] } } : {}) }));
     const connections = r.cables.map((cable) => {
       const m = /^(\S+)\.(\S+) -> (\S+)\.(\S+)$/.exec(cable);
       if (!m) throw new Error(`bad cable ${cable}`);

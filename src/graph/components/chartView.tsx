@@ -14,6 +14,7 @@ import { useSeriesColors } from "./seriesColors";
 import { ganttSvg, type GanttPayload } from "@solenoid/gantt-layout";
 import { LadderView } from "./ladderView";
 import { ForecastView } from "./forecastView";
+import { LocationBoardView } from "./locationBoardView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { ControlsView, type ControlAction } from "./ControlsView";
 import { registerChartSvgProvider } from "../canvasCapture";
@@ -255,6 +256,8 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
     return <ControlsView payload={value.payload} onAction={controlAction} fscale={fscale} />;
   if (value.op === "forecast" && value.payload?.kind === "forecast")
     return <ForecastView payload={value.payload} width={width} height={height} fscale={fscale} />;
+  if (value.op === "locboard" && value.payload?.kind === "locboard")
+    return <LocationBoardView payload={value.payload} width={width} height={height} fscale={fscale} />;
   if (value.op === "usmap" && value.payload?.kind === "usmap")
     return <UsMapView payload={value.payload} options={value.options} width={width} height={height} fscale={fscale} />;
   if (value.op === "scatter" || value.op === "xyline" || value.op === "bubble") return EMPTY_FIGURE;

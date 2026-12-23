@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { GraphNode } from "../graphModel";
 import type {
   WaterfallNode, CandlestickNode, BoxplotNode,
-  CalendarHeatmapNode, HeatmapNode, ProportionNode, ProportionLayout, QuiverNode, UsMapNode, UsMapScope,
+  CalendarHeatmapNode, HeatmapNode, ProportionNode, ProportionLayout, QuiverNode, UsMapNode, UsMapScope, LocationBoardNode,
 } from "../nodeClasses";
 import { PROPORTION_LAYOUT_OPTIONS, US_MAP_SCOPE_OPTIONS } from "../nodeClasses";
 import type { ChartValue, ChartPayload } from "../chartValue";
@@ -13,6 +13,7 @@ import { InlineInputs } from "./inlineInput";
 import { ChartFigure } from "./chartView";
 import { facetCardHeight } from "./chartCore";
 import { calendarHeight, periodHeight } from "./heatmapLayout";
+import { boardCardHeight } from "./locationBoardLayout";
 import { legendLines } from "../geo/usMapLegend";
 import { ChartChip } from "./ChartChip";
 import { ChartExpandButton } from "./ChartExpandButton";
@@ -129,6 +130,11 @@ export const ProportionComponent = makeFigureComponent<ProportionNode>(
   170,
   (p) => p?.kind === "proportion" && p.values.some((v) => v > 0),
   (data) => <ProportionControls data={data} />,
+);
+
+export const LocationBoardComponent = makeFigureComponent<LocationBoardNode>(
+  (cv, w) => (cv.payload?.kind === "locboard" ? boardCardHeight(cv.payload.locations.length, cv.payload.items, w) + (cv.options.title ? 16 : 0) : 170),
+  (p) => p?.kind === "locboard" && p.locations.length > 0,
 );
 
 export const QuiverComponent = makeFigureComponent<QuiverNode>(

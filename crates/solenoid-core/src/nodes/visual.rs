@@ -148,7 +148,7 @@ fn title(opts: &Obj, c: &Call, dflt: &str) -> String {
 }
 
 /// The options input, parsed: wired, anything but text or a blank is the crash `input.split` throws.
-fn read_options(c: &Call) -> Result<Obj, V> {
+pub(super) fn read_options(c: &Call) -> Result<Obj, V> {
     let lit = match c.unwired("options") {
         V::Undef => V::Null,
         v => v,
@@ -2262,7 +2262,7 @@ fn kpi_units(value: &V, prev: &V) -> Result<(V, V, Option<String>), V> {
 // ─── The frame-fed figures ──────────────────────────────────────────────────────
 
 /// A figure's chart, shown on the card and answered.
-fn figure(c: &mut Call, op: &str, values: Json, payload: Json, opts: Obj, dflt: &str) -> Answer {
+pub(super) fn figure(c: &mut Call, op: &str, values: Json, payload: Json, opts: Obj, dflt: &str) -> Answer {
     let chart = json!({ "__chart": true, "op": op, "values": values, "payload": payload, "options": opts, "title": title(&opts, c, dflt) });
     c.show("chartOptions", whole(Json::Object(opts)));
     let chart = whole(chart);

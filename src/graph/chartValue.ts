@@ -256,6 +256,20 @@ export interface ForecastPayload {
   unit: "C" | "F";
   today: number;
 }
+/** Where every item of every location is, locations soonest first. Rows are locations, columns items; null is an item the
+ *  location doesn't need. `status` numbers `SUPPLY_STATUSES`, the furthest from done first. */
+export interface LocationBoardPayload {
+  kind: "locboard";
+  locations: string[];
+  due: (number | null)[];
+  items: string[];
+  status: (number | null)[][];
+  need: (number | null)[][];
+  have: (number | null)[][];
+  /** Set when the board was cut to 400 of either. */
+  totalLocations?: number;
+  totalItems?: number;
+}
 /** Pins in row order; `c` is a number, or an index into `cCats` when the color column is text. */
 export interface UsMapPayload {
   kind: "usmap";
@@ -343,11 +357,11 @@ export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload
   | ContourPayload | WaterfallPayload | CandlePayload | BoxplotPayload
   | CalHeatPayload | HeatmapPayload | QuiverPayload | RecordPayload | OverlayPayload
-  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | ControlsPayload | FacetPayload;
+  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | LocationBoardPayload | ControlsPayload | FacetPayload;
 
 const CHART_SPECIAL_OPS = [
   "kpi", "scale", "proportion", "sankey", "surface", "contour", "waterfall",
-  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "controls",
+  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "locboard", "controls",
 ] as const;
 
 export type ChartValueOp = ChartOp | (typeof CHART_SPECIAL_OPS)[number];

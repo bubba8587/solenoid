@@ -16,6 +16,7 @@ import { SIGNALS_PACK } from "./packs/signals";
 import { DATA_SCIENCE_PACK } from "./packs/datascience";
 import { PROBABILITY_PACK } from "./packs/probability";
 import { INVENTORY_PACK } from "./packs/inventory";
+import { DISTRIBUTION_PACK } from "./packs/distribution";
 import type { Pack, PackPlacement } from "./packs/packShared";
 
 export type { Pack, PackPlacement, FormulaPackEntry } from "./packs/packShared";
@@ -30,6 +31,7 @@ export const BUILTIN_PACKS: Pack[] = [
   DATA_SCIENCE_PACK,
   PROBABILITY_PACK,
   INVENTORY_PACK,
+  DISTRIBUTION_PACK,
   ELECTRICITY_PACK,
   ELECTROMAGNETISM_PACK,
   HEALTH_PACK,

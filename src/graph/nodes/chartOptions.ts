@@ -125,7 +125,7 @@ export type ChartTargetId =
   | "pie" | "radar" | "radialbar" | "funnel"
   | "bubble" | "overlay"
   | "histogram" | "histogram2d" | "kpi" | "scale" | "proportion" | "sankey"
-  | "waterfall" | "candle" | "boxplot" | "calheat" | "heatmap" | "contour" | "surface" | "quiver" | "gantt" | "record" | "usmap";
+  | "waterfall" | "candle" | "boxplot" | "calheat" | "heatmap" | "contour" | "surface" | "quiver" | "gantt" | "record" | "usmap" | "locboard";
 
 const XY_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "ymin", "ymax", "reversed", "alpha", "fontsize"];
@@ -191,6 +191,7 @@ export const CHART_BUILDER_TARGETS: Record<ChartTargetId, { label: string; group
   gantt:     { label: "Gantt",            group: "Figures",      op: "gantt", keys: GANTT_TIMELINE_KEYS, hidden: true },
   record:    { label: "Record",           group: "Figures",      op: "record", keys: RECORD_KEYS },
   usmap:     { label: "US Map",           group: "Figures",      op: "usmap", keys: USMAP_KEYS },
+  locboard:  { label: "Location Board",   group: "Figures",      op: "locboard", keys: STAT_KEYS },
 };
 
 export const CHART_TARGET_LIST = (Object.keys(CHART_BUILDER_TARGETS) as ChartTargetId[])

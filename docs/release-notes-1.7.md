@@ -39,6 +39,11 @@ Highlights
   - Shortest Path finds the lowest-cost route through a table of edges.
   - Pareto Front keeps only the options not dominated on every objective.
   - Staffing (Erlang C): calculates staffing levels for a queue, along with wait probability and service-level percentages.
+- Distribution Planning pack (off by default, turn it on under Packs), for getting a known list of things to a known list of places on time:
+  - Distribution Plan says where every item for every location is (on site, on the way, ready to send, still to order), when to send
+    and order the rest, and what's at risk while you can still do something about it.
+  - Location Board draws all of it as one grid, a row per location. A check means it's all there.
+  - Location Needs works out what every location gets from a standard kit.
 - Inventory pack (off by default, turn it on under Packs):
   - Reorder Planner reads your products and your sales export and lists what to order today: how many, what it'll cost, and what's
     about to run out. It learns each product's reorder point from its own sales, so bulk buyers and slow sellers are both handled.

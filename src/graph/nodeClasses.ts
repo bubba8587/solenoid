@@ -59,5 +59,6 @@ export * from "./nodes/tornado";
 export * from "./nodes/composite";
 export * from "./nodes/probability";
 export * from "./nodes/inventory";
+export * from "./nodes/distributionPlan";
 export * from "./nodes/queue";
 export * from "./nodes/optimize";

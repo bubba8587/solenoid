@@ -177,6 +177,7 @@ export { ProbabilityBetweenComponent } from "./ProbabilityBetweenNode";
 export { AbTestComponent } from "./AbTestNode";
 export { BootstrapComponent } from "./BootstrapNode";
 export { ReorderPlannerComponent } from "./ReorderPlannerNode";
+export { DistributionPlanComponent, LocationNeedsComponent } from "./DistributionNodes";
 export { InventorySimulatorComponent } from "./InventorySimulatorNode";
 export { ReorderPointComponent, OrderQuantityComponent, OneTimeOrderComponent } from "./InventoryNodes";
 
@@ -233,7 +234,7 @@ export { SankeyComponent } from "./SankeyNode";
 export { SurfaceComponent } from "./SurfaceNode";
 export {
   WaterfallComponent, CandlestickComponent, BoxplotComponent,
-  CalendarHeatmapComponent, HeatmapComponent, UsMapComponent, ProportionComponent, QuiverComponent,
+  CalendarHeatmapComponent, HeatmapComponent, UsMapComponent, LocationBoardComponent, ProportionComponent, QuiverComponent,
 } from "./FigureNodes";
 export { RecordComponent, CardsComponent } from "./RecordNode";
 export { GanttComponent } from "./GanttNode";

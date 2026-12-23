@@ -205,6 +205,7 @@
    "histogram2d",
    "kpi",
    "line",
+   "locboard",
    "overlay",
    "pie",
    "proportion",

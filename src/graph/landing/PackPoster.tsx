@@ -26,6 +26,7 @@ export const POSTERS: Record<string, { slot: PaletteSlot; picture?: { kind: Pict
   datascience: { slot: "sky", picture: { kind: "chart", caption: "K-Means" } },
   probability: { slot: "lime", picture: { kind: "card", caption: "A/B Tests" } },
   inventory: { slot: "pink" },
+  distribution: { slot: "gold" },
   electricity: { slot: "vermilion", picture: { kind: "card", caption: "Resistor Color Codes" } },
   electromagnetism: { slot: "blue" },
   fluids: { slot: "teal", picture: { kind: "chart", caption: "Moody Chart" } },

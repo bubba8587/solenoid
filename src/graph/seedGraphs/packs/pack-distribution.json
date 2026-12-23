@@ -1,0 +1,471 @@
+{
+  "v": 2,
+  "order": 5150,
+  "label": "Distribution Planning: a year of restaurant openings",
+  "group": "Packs",
+  "nodes": [
+    {
+      "id": "head",
+      "x": 0,
+      "y": 0,
+      "type": "NoteNode",
+      "init": {
+        "label": "Maya's restaurant openings",
+        "color": "amber",
+        "collapsed": false,
+        "width": 560,
+        "height": 130,
+        "body": "Maya runs new openings for a restaurant chain. She knows what every restaurant needs, so nothing here is a forecast. Her job is getting all of it there in time, because a restaurant with no forks can't open. Today is March 2, 2026.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "n1",
+      "x": 24,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "Location needs method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 620,
+        "height": 150,
+        "body": "What does every restaurant need?\n\nEach one gets the same standard kit, and the ones with a dining room get tables and chairs too. **Location Needs** puts the two tables together.\n\nWhen another opening gets approved, Maya adds a row to \"Restaurants\" and everything else on this page catches up.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "places",
+      "x": 24,
+      "y": 432,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Restaurants",
+        "frameText": "[{\"name\":\"Location\",\"type\":\"string\",\"cells\":[\"Austin\",\"Denver\",\"Nashville\",\"Phoenix\",\"Portland\",\"Atlanta\",\"Chicago\",\"Boston\"]},{\"name\":\"Need By\",\"type\":\"date\",\"cells\":[\"2026-03-09\",\"2026-03-20\",\"2026-03-22\",\"2026-04-24\",\"2026-05-15\",\"2026-06-12\",\"2026-08-07\",\"2026-10-02\"]},{\"name\":\"Type\",\"type\":\"string\",\"cells\":[\"Counter\",\"Dining room\",\"Counter\",\"Dining room\",\"Counter\",\"Dining room\",\"Dining room\",\"Counter\"]},{\"name\":\"Latitude\",\"type\":\"number\",\"cells\":[\"30.27\",\"39.74\",\"36.16\",\"33.45\",\"45.52\",\"33.75\",\"41.88\",\"42.36\"]},{\"name\":\"Longitude\",\"type\":\"number\",\"cells\":[\"-97.74\",\"-104.99\",\"-86.78\",\"-112.07\",\"-122.68\",\"-84.39\",\"-87.63\",\"-71.06\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "kit",
+      "x": 24,
+      "y": 732,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Restaurant kit",
+        "frameText": "[{\"name\":\"Item\",\"type\":\"string\",\"cells\":[\"Forks\",\"Knives\",\"Plates\",\"Glasses\",\"Aprons\",\"Tablets\",\"Fryers\",\"Signs\",\"Tables\",\"Chairs\"]},{\"name\":\"Quantity\",\"type\":\"number\",\"cells\":[\"200\",\"200\",\"160\",\"180\",\"24\",\"3\",\"2\",\"1\",\"18\",\"72\"]},{\"name\":\"Goes To\",\"type\":\"string\",\"cells\":[\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"Dining room\",\"Dining room\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "needs",
+      "x": 404,
+      "y": 432,
+      "type": "LocationNeedsNode",
+      "init": {
+        "label": "Location Needs",
+        "width": 240,
+        "height": 340
+      },
+      "stringLiterals": {
+        "type": "Type",
+        "goesTo": "Goes To"
+      }
+    },
+    {
+      "id": "g1",
+      "x": 0,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "1. Restaurant needs",
+        "members": [
+          "n1",
+          "places",
+          "kit",
+          "needs"
+        ],
+        "color": "gold",
+        "collapsed": false,
+        "width": 668,
+        "height": 812,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n2",
+      "x": 728,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "Distribution plan method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 1100,
+        "height": 180,
+        "body": "Does every restaurant have what it needs?\n\n**Distribution Plan** checks the needs against Maya's warehouse and everything she's sent. **Location Board** draws the answer: a row per restaurant, soonest first. A check means it's all there, and a number is how many are missing.\n\nShe wants everything on site 14 days early, because being late costs a lot more than storing things. Nashville is already into those 14 days, so it's \"At risk\", but it can still make it if she acts now. Denver is \"Late\": it's 2 fryers short with only 1 in the warehouse, and a new one takes 21 days to come in.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "warehouse",
+      "x": 728,
+      "y": 740,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Maya's warehouse",
+        "frameText": "[{\"name\":\"Item\",\"type\":\"string\",\"cells\":[\"Forks\",\"Knives\",\"Plates\",\"Glasses\",\"Aprons\",\"Tablets\",\"Fryers\",\"Signs\",\"Tables\",\"Chairs\"]},{\"name\":\"Supplier\",\"type\":\"string\",\"cells\":[\"Table & Co\",\"Table & Co\",\"Table & Co\",\"Table & Co\",\"Stitch House\",\"Northstar Tech\",\"Kitchen Depot\",\"Bright Signs\",\"Oak & Iron\",\"Oak & Iron\"]},{\"name\":\"In Stock\",\"type\":\"number\",\"cells\":[\"420\",\"260\",\"500\",\"300\",\"60\",\"4\",\"1\",\"0\",\"10\",\"80\"]},{\"name\":\"On Order\",\"type\":\"number\",\"cells\":[\"0\",\"400\",\"0\",\"0\",\"0\",\"6\",\"0\",\"2\",\"0\",\"0\"]},{\"name\":\"Lead Time\",\"type\":\"number\",\"cells\":[\"5\",\"5\",\"5\",\"5\",\"10\",\"14\",\"21\",\"28\",\"21\",\"21\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "sent",
+      "x": 728,
+      "y": 1040,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Shipments so far",
+        "frameText": "[{\"name\":\"Location\",\"type\":\"string\",\"cells\":[\"Austin\",\"Austin\",\"Austin\",\"Austin\",\"Austin\",\"Austin\",\"Austin\",\"Austin\",\"Denver\",\"Denver\",\"Denver\",\"Denver\",\"Denver\",\"Denver\",\"Denver\",\"Denver\",\"Nashville\",\"Nashville\"]},{\"name\":\"Item\",\"type\":\"string\",\"cells\":[\"Forks\",\"Knives\",\"Plates\",\"Glasses\",\"Aprons\",\"Tablets\",\"Fryers\",\"Signs\",\"Forks\",\"Knives\",\"Plates\",\"Glasses\",\"Tables\",\"Chairs\",\"Tablets\",\"Signs\",\"Forks\",\"Fryers\"]},{\"name\":\"Quantity\",\"type\":\"number\",\"cells\":[\"200\",\"200\",\"160\",\"180\",\"24\",\"3\",\"2\",\"1\",\"200\",\"200\",\"160\",\"180\",\"18\",\"40\",\"3\",\"1\",\"200\",\"2\"]},{\"name\":\"Arrived\",\"type\":\"date\",\"cells\":[\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-20\",\"2026-02-26\",\"2026-02-26\",\"2026-02-26\",\"2026-02-26\",\"2026-03-06\",\"2026-02-27\",\"2026-03-05\",\"2026-02-27\",\"2026-02-27\",\"2026-03-10\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "today",
+      "x": 728,
+      "y": 470,
+      "type": "ValueInputNode",
+      "init": {
+        "label": "Plan date",
+        "op": "date",
+        "value": "2026-03-02",
+        "format": "auto",
+        "customPattern": "0.00",
+        "decimalDigits": 2,
+        "decimalMode": "places",
+        "unit": "none",
+        "customUnit": "",
+        "textCase": "none",
+        "bold": false,
+        "italic": false,
+        "textScale": 14,
+        "textAlign": "right",
+        "textMarkdown": false,
+        "textMono": false,
+        "logicalStyle": "truefalse",
+        "grouping": true,
+        "negativeStyle": "minus",
+        "scaleMode": "none",
+        "width": 180,
+        "height": 140,
+        "chip": false
+      }
+    },
+    {
+      "id": "plan",
+      "x": 1108,
+      "y": 470,
+      "type": "DistributionPlanNode",
+      "init": {
+        "label": "Distribution Plan",
+        "width": 340,
+        "height": 520
+      },
+      "literals": {},
+      "stringLiterals": {
+        "onOrder": "On Order",
+        "lead": "Lead Time",
+        "arrived": "Arrived"
+      }
+    },
+    {
+      "id": "board",
+      "x": 1488,
+      "y": 470,
+      "type": "LocationBoardNode",
+      "init": {
+        "label": "Location Board",
+        "width": 340,
+        "height": 420
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "big",
+      "x": 1868,
+      "y": 470,
+      "type": "DisplayNode",
+      "init": {
+        "label": "Restaurant board",
+        "unitSuffix": "none",
+        "width": 220,
+        "height": 150
+      },
+      "size": {
+        "w": 724,
+        "h": 370
+      }
+    },
+    {
+      "id": "joined",
+      "x": 1868,
+      "y": 1090,
+      "type": "JoinNode",
+      "init": {
+        "label": "Restaurant status and place",
+        "how": "inner",
+        "asofDirection": "backward",
+        "width": 210,
+        "height": 290
+      },
+      "literals": {},
+      "stringLiterals": {
+        "leftKey": "Location",
+        "rightKey": "Location"
+      }
+    },
+    {
+      "id": "map",
+      "x": 2252,
+      "y": 1090,
+      "type": "UsMapNode",
+      "init": {
+        "label": "Restaurant map",
+        "width": 340,
+        "height": 260,
+        "scope": "lower48"
+      },
+      "stringLiterals": {
+        "options": "c=Share On Site; annotate=Location; markersize=9; hover=Location, Need By, Status, Items, On Site"
+      }
+    },
+    {
+      "id": "g2",
+      "x": 704,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "2. Restaurant board",
+        "members": [
+          "n2",
+          "warehouse",
+          "sent",
+          "today",
+          "plan",
+          "board",
+          "big",
+          "joined",
+          "map"
+        ],
+        "color": "blue",
+        "collapsed": false,
+        "width": 1912,
+        "height": 1300,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n3",
+      "x": 2676,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "Shipping list method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 200,
+        "body": "What should Maya do today?\n\nThe first list is what's in her warehouse, ready to go, with the soonest \"Send By\" at the top. The second is what she needs to buy, added up over every restaurant, with the soonest \"Order By\" at the top. A date that's already passed is one to do right now.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "tosend",
+      "x": 2676,
+      "y": 640,
+      "type": "FilterFrameNode",
+      "init": {
+        "label": "Items to send",
+        "combine": "and",
+        "width": 210,
+        "height": 240,
+        "condConfig": {
+          "0": {
+            "op": "gt"
+          }
+        },
+        "valueKeys": [
+          "frame",
+          "column0",
+          "value0"
+        ]
+      },
+      "stringLiterals": {
+        "column0": "To Send",
+        "value0": "0"
+      }
+    },
+    {
+      "id": "sendlist",
+      "x": 3046,
+      "y": 640,
+      "type": "PickColumnsNode",
+      "init": {
+        "label": "Shipping list",
+        "op": "keep",
+        "width": 190,
+        "height": 150
+      },
+      "stringLiterals": {
+        "columns": "Send By, Location, Item, To Send"
+      }
+    },
+    {
+      "id": "buylist",
+      "x": 3046,
+      "y": 970,
+      "type": "PickColumnsNode",
+      "init": {
+        "label": "Purchase list",
+        "op": "keep",
+        "width": 190,
+        "height": 150
+      },
+      "stringLiterals": {
+        "columns": "Order By, Supplier, Item, Order Quantity, Locations"
+      }
+    },
+    {
+      "id": "g3",
+      "x": 2652,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "3. Shipping and purchase lists",
+        "members": [
+          "n3",
+          "tosend",
+          "sendlist",
+          "buylist"
+        ],
+        "color": "teal",
+        "collapsed": false,
+        "width": 634,
+        "height": 1080,
+        "lockedPosition": false
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "places",
+      "sourceOutput": "frame",
+      "target": "needs",
+      "targetInput": "locations"
+    },
+    {
+      "source": "kit",
+      "sourceOutput": "frame",
+      "target": "needs",
+      "targetInput": "kit"
+    },
+    {
+      "source": "needs",
+      "sourceOutput": "needs",
+      "target": "plan",
+      "targetInput": "needs"
+    },
+    {
+      "source": "warehouse",
+      "sourceOutput": "frame",
+      "target": "plan",
+      "targetInput": "stock"
+    },
+    {
+      "source": "sent",
+      "sourceOutput": "frame",
+      "target": "plan",
+      "targetInput": "shipments"
+    },
+    {
+      "source": "today",
+      "sourceOutput": "value",
+      "target": "plan",
+      "targetInput": "today"
+    },
+    {
+      "source": "plan",
+      "sourceOutput": "plan",
+      "target": "board",
+      "targetInput": "plan"
+    },
+    {
+      "source": "board",
+      "sourceOutput": "chart",
+      "target": "big",
+      "targetInput": "in"
+    },
+    {
+      "source": "plan",
+      "sourceOutput": "locations",
+      "target": "joined",
+      "targetInput": "left"
+    },
+    {
+      "source": "places",
+      "sourceOutput": "frame",
+      "target": "joined",
+      "targetInput": "right"
+    },
+    {
+      "source": "joined",
+      "sourceOutput": "frame",
+      "target": "map",
+      "targetInput": "frame"
+    },
+    {
+      "source": "plan",
+      "sourceOutput": "plan",
+      "target": "tosend",
+      "targetInput": "frame"
+    },
+    {
+      "source": "tosend",
+      "sourceOutput": "frame",
+      "target": "sendlist",
+      "targetInput": "frame"
+    },
+    {
+      "source": "plan",
+      "sourceOutput": "orders",
+      "target": "buylist",
+      "targetInput": "frame"
+    }
+  ]
+}

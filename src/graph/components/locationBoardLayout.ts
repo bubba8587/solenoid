@@ -1,0 +1,75 @@
+// [[C100]] chartIsAValue; tree/specs/computation/distribution-pack.md § Location Board: the grid's geometry at any size.
+
+export interface BoardLayout {
+  fs: number;
+  nameW: number; dateW: number; totalW: number;
+  headerH: number; legendH: number; legendRows: number[][];
+  x0: number; cellW: number; rowH: number;
+  /** How many locations fit; the rest are counted in a line under the grid. */
+  rows: number;
+  /** The item names run at a slant, since they're wider than their columns. */
+  slant: boolean;
+  /** Too many items for a cell each: a bar per location, split by status. */
+  bars: boolean;
+}
+
+/** Widths at font scale 1: a character, the narrowest cell, the widest cell. */
+const CHAR = 5.7;
+const MIN_CELL = 13;
+const MAX_CELL = 60;
+const MIN_ROW = 15;
+const MAX_ROW = 34;
+const LEGEND_ROW = 15;
+
+const longest = (names: readonly string[]) => names.reduce((m, s) => Math.max(m, s.length), 0);
+
+export const clip = (s: string, width: number, fs: number): string => {
+  const fits = Math.max(1, Math.floor(width / (CHAR * fs)));
+  return s.length <= fits ? s : `${s.slice(0, Math.max(1, fits - 1))}…`;
+};
+
+export function boardLayout(a: {
+  locations: readonly string[]; items: readonly string[]; years: boolean; legend: readonly string[];
+  W: number; H: number; fscale: number;
+}): BoardLayout {
+  const { W, H } = a;
+  // A big box (a Dashboard tile, the popup) grows the type with it.
+  const fs = a.fscale * Math.max(1, Math.min(1.35, W / 640, H / 380));
+  const nameW = Math.min(longest(a.locations) * CHAR * fs + 6, W * 0.3);
+  const dateW = (a.years ? 62 : 38) * fs;
+  const totalW = 34 * fs;
+  const x0 = nameW + dateW;
+  const room = Math.max(1, W - x0 - totalW);
+  const n = Math.max(1, a.items.length);
+  const cellW = Math.min(room / n, MAX_CELL * fs);
+  const bars = cellW < MIN_CELL * fs;
+  const label = longest(a.items) * CHAR * fs;
+  const slant = !bars && label > cellW - 4;
+  const headerH = bars ? 0 : slant ? Math.min(label * 0.71, H * 0.28) + 10 * fs : 16 * fs;
+
+  const legendRows: number[][] = [[]];
+  let x = 0;
+  a.legend.forEach((name, i) => {
+    const w = name.length * CHAR * fs + 24 * fs;
+    if (x + w > W && legendRows[legendRows.length - 1]!.length) { legendRows.push([]); x = 0; }
+    legendRows[legendRows.length - 1]!.push(i);
+    x += w;
+  });
+  const legendH = legendRows.length * LEGEND_ROW * fs + 6;
+  const tall = Math.max(1, H - headerH - legendH);
+  const count = Math.max(1, a.locations.length);
+  let rows = count, rowH = Math.min(MAX_ROW * fs, tall / count);
+  if (rowH < MIN_ROW * fs) {
+    // One row's room goes to the line that counts the rest.
+    rows = Math.max(1, Math.floor(tall / (MIN_ROW * fs)) - 1);
+    rowH = Math.min(MAX_ROW * fs, tall / (rows + 1));
+  }
+  return { fs, nameW, dateW, totalW, headerH, legendH, legendRows, x0, cellW: bars ? room : cellW, rowH, rows: Math.min(rows, count), slant, bars };
+}
+
+/** The height a card's board needs to show every location, up to a tall card's. */
+export function boardCardHeight(locations: number, items: readonly string[], W: number): number {
+  const label = longest(items) * CHAR;
+  const header = label > W * 0.5 / Math.max(1, items.length) ? Math.min(label * 0.71, 110) + 10 : 16;
+  return Math.round(Math.max(110, Math.min(460, header + locations * 24 + LEGEND_ROW * 2 + 6)));
+}
