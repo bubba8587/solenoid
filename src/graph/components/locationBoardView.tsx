@@ -3,13 +3,10 @@ import { useState, useSyncExternalStore } from "react";
 import type { LocationBoardPayload } from "../chartValue";
 import { appThemeStore } from "../appTheme";
 import { boardLayout, clip } from "./locationBoardLayout";
-import { LATE, ON_SITE, SUPPLY_STATUSES, shortDay, spansYears, supplyFill } from "./supplyStatus";
+import { LATE, LATE_EDGE, ON_SITE, SUPPLY_STATUSES, shortDay, spansYears, supplyFill } from "./supplyStatus";
 
 const whole = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-US") : String(Math.round(n * 100) / 100));
 const short = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : whole(n));
-
-/** An outline too, so late never rests on telling red from gold. */
-const LATE_EDGE = "color-mix(in srgb, var(--sol-error) 55%, var(--text))";
 
 export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 }: {
   payload: LocationBoardPayload; width: number; height: number; fscale?: number;

@@ -7,6 +7,8 @@ import { resolveColor, themeAccent } from "../palette";
 export const SUPPLY_STATUSES = ["Late", "At risk", "To order", "On order", "To send", "On the way", "On site"] as const;
 export const LATE = 0;
 export const ON_SITE = 6;
+/** An outline too, so late never rests on telling red from gold. */
+export const LATE_EDGE = "color-mix(in srgb, var(--sol-error) 55%, var(--text))";
 
 export function supplyFill(status: number, mode: "dark" | "light"): string {
   const wash = (color: string, share: number) => `color-mix(in srgb, ${color} ${share}%, var(--surface))`;

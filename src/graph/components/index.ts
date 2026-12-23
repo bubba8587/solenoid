@@ -177,7 +177,7 @@ export { ProbabilityBetweenComponent } from "./ProbabilityBetweenNode";
 export { AbTestComponent } from "./AbTestNode";
 export { BootstrapComponent } from "./BootstrapNode";
 export { ReorderPlannerComponent } from "./ReorderPlannerNode";
-export { DistributionPlanComponent, LocationNeedsComponent } from "./DistributionNodes";
+export { DistributionPlanComponent, PlanChangesComponent } from "./DistributionNodes";
 export { InventorySimulatorComponent } from "./InventorySimulatorNode";
 export { ReorderPointComponent, OrderQuantityComponent, OneTimeOrderComponent } from "./InventoryNodes";
 

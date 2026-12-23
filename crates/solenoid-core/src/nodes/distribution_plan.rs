@@ -8,6 +8,7 @@ use super::measure::{meet, Measure};
 use super::queue::{key, position, taken, text};
 use super::reorder::{cell, column, needed, LAST_DAY};
 use super::scalar::{read_role, Role};
+use super::verbs::column_list;
 use super::visual::{figure, read_options};
 use super::{err, list, Answer, Call, Column, Cv, Frame};
 use crate::error_value::ErrorCode;
@@ -19,8 +20,8 @@ use std::rc::Rc;
 
 pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
     match kind {
-        "LocationNeedsNode" => Some(location_needs(c)),
         "DistributionPlanNode" => Some(distribution_plan(c)),
+        "PlanChangesNode" => Some(plan_changes(c)),
         "LocationBoardNode" => Some(location_board(c)),
         _ => None,
     }
@@ -104,100 +105,6 @@ fn day_cell(f: &Frame, col: usize, row: usize, who: &str) -> Result<Option<f64>,
     }
 }
 
-// ─── Location Needs ─────────────────────────────────────────────────────────────
-
-fn location_needs(c: &mut Call) -> Answer {
-    let (needs, unmatched) = match kits(c) {
-        Ok(Some((f, n))) => (f, V::Num(n as f64)),
-        Ok(None) => (Cv::V(V::Null), V::Null),
-        Err(e) => (Cv::V(e), V::Null),
-    };
-    c.show("cachedResult", needs.clone());
-    c.show("cachedUnmatched", unmatched);
-    Ok(vec![("needs".into(), needs)])
-}
-
-/// Every location's items, and how many kit rows name a location or type that isn't there.
-fn kits(c: &Call) -> Result<Option<(Cv, usize)>, V> {
-    let (Some(places), Some(kit)) = (table(c, "locations")?, table(c, "kit")?) else { return Ok(None) };
-    let name_col = needed(column(c, &places, "locations", "location")?, c, "location")?;
-    let type_col = column(c, &places, "locations", "type")?;
-    let of = |k: &str| column(c, &kit, "kit", k);
-    let item_col = needed(of("item")?, c, "item")?;
-    let qty_col = needed(of("quantity")?, c, "quantity")?;
-    let goes_col = of("goesTo")?;
-
-    let mut lines: Vec<(usize, String, f64, String)> = Vec::new();
-    for row in 0..rows(&kit) {
-        let item = text(kit.columns[item_col].values.get(row));
-        let Some(n) = cell(&kit, qty_col, row, &item)? else {
-            if item.trim().is_empty() {
-                continue;
-            }
-            let why = format!("{item} has no {} in \"{}\"", kit.columns[qty_col].name, c.label("kit"));
-            return Err(err(ErrorCode::Value, why));
-        };
-        let item = named(&kit, item_col, row)?;
-        lines.push((
-            row,
-            key(&item),
-            n,
-            goes_col.map_or(String::new(), |g| key(&text(kit.columns[g].values.get(row)))),
-        ));
-    }
-
-    let mut seen = HashSet::new();
-    let mut matched = vec![false; lines.len()];
-    let (mut from_place, mut from_kit, mut amounts) = (Vec::new(), Vec::new(), Vec::new());
-    for row in 0..rows(&places) {
-        let name = text(places.columns[name_col].values.get(row));
-        if name.trim().is_empty() {
-            continue;
-        }
-        if !seen.insert(key(&name)) {
-            let why = format!("{name} is in \"{}\" twice. Give each location one row", c.label("locations"));
-            return Err(err(ErrorCode::Value, why));
-        }
-        let kind = type_col.map_or(String::new(), |t| key(&text(places.columns[t].values.get(row))));
-        // The kit's own order, an item's rows added together at its first.
-        let mut own: Vec<(usize, f64)> = Vec::new();
-        let mut at: HashMap<&str, usize> = HashMap::new();
-        for (i, (kit_row, item, n, goes)) in lines.iter().enumerate() {
-            if !(goes.is_empty() || *goes == kind || *goes == key(&name)) {
-                continue;
-            }
-            matched[i] = true;
-            match at.get(item.as_str()) {
-                Some(&j) => own[j].1 += n,
-                None => {
-                    at.insert(item, own.len());
-                    own.push((*kit_row, *n));
-                }
-            }
-        }
-        for (kit_row, n) in own.into_iter().filter(|(_, n)| *n > EPS) {
-            from_place.push(row);
-            from_kit.push(kit_row);
-            amounts.push(V::Num(n));
-        }
-    }
-
-    let mut columns = taken(&places, &from_place);
-    for (i, mut col) in taken(&kit, &from_kit).into_iter().enumerate() {
-        if Some(i) == goes_col {
-            continue;
-        }
-        if i == qty_col {
-            col.values = std::mem::take(&mut amounts);
-        }
-        while columns.iter().any(|o| key(&o.name) == key(&col.name)) {
-            col.name = format!("{} (kit)", col.name);
-        }
-        columns.push(col);
-    }
-    Ok(Some((frame_v(columns), matched.iter().filter(|m| !**m).count())))
-}
-
 // ─── Distribution Plan ──────────────────────────────────────────────────────────
 
 /// One item one location needs, and where its pieces are.
@@ -207,6 +114,8 @@ struct Line {
     item: String,
     due: Option<f64>,
     needed: f64,
+    /// Days from the warehouse to the location.
+    ship: f64,
     site: f64,
     way: f64,
     send: f64,
@@ -214,11 +123,21 @@ struct Line {
     order: f64,
     send_by: Option<f64>,
     order_by: Option<f64>,
+    /// The soonest the last of it can be there, acting today.
+    ready: Option<f64>,
     status: Status,
 }
 
-/// What's on the way: the day each part is expected, and how many.
-type Trucks = Vec<(Option<f64>, f64)>;
+/// What's coming: the day each part is expected, and how many.
+type Arrivals = Vec<(Option<f64>, f64)>;
+
+/// An item in the warehouse.
+struct Shelf {
+    row: usize,
+    have: f64,
+    spare: f64,
+    lead: f64,
+}
 
 struct Place {
     name: String,
@@ -236,15 +155,38 @@ struct Plan {
     drawn: Vec<(String, Option<f64>, [usize; STATUSES.len()])>,
     strangers: usize,
     unstocked: usize,
+    empty: usize,
+    overdue: usize,
+    undated: usize,
 }
 
 /// The columns the plan and the order list add, replacing a column of the same name.
-const PLAN_ADDED: [&str; 8] =
-    ["Status", "On Site", "On the Way", "To Send", "On Order", "To Order", "Send By", "Order By"];
+const PLAN_ADDED: [&str; 11] = [
+    "Item",
+    "Quantity",
+    "Status",
+    "On Site",
+    "On the Way",
+    "To Send",
+    "On Order",
+    "To Order",
+    "Send By",
+    "Order By",
+    "Earliest Arrival",
+];
 const ORDER_ADDED: [&str; 3] = ["Order Quantity", "Order By", "Locations"];
 
 fn distribution_plan(c: &mut Call) -> Answer {
-    let shown = ["plotNames", "plotDates", "plotCounts", "cachedUnmatched", "cachedUnstocked"];
+    let shown = [
+        "plotNames",
+        "plotDates",
+        "plotCounts",
+        "cachedUnmatched",
+        "cachedUnstocked",
+        "cachedEmpty",
+        "cachedOverdue",
+        "cachedUndated",
+    ];
     let answers = match plan(c) {
         Ok(Some(p)) => {
             c.show("plotNames", list(p.drawn.iter().map(|(n, ..)| V::str(n)).collect()));
@@ -255,6 +197,9 @@ fn distribution_plan(c: &mut Call) -> Answer {
             );
             c.show("cachedUnmatched", V::Num(p.strangers as f64));
             c.show("cachedUnstocked", V::Num(p.unstocked as f64));
+            c.show("cachedEmpty", V::Num(p.empty as f64));
+            c.show("cachedOverdue", V::Num(p.overdue as f64));
+            c.show("cachedUndated", V::Num(p.undated as f64));
             let count = |n: usize| Cv::V(V::Num(n as f64));
             [p.plan, p.locations, p.orders, count(p.complete), count(p.at_risk), count(p.late)]
         }
@@ -285,6 +230,25 @@ fn earliest(days: impl Iterator<Item = Option<f64>>) -> Option<f64> {
     days.flatten().min_by(f64::total_cmp)
 }
 
+fn latest(days: impl Iterator<Item = Option<f64>>) -> Option<f64> {
+    days.flatten().max_by(f64::total_cmp)
+}
+
+/// The items holding a location at its status, the first few by name: "Fryers, Signs and 2 more".
+fn waiting<'a>(status: Status, items: impl Iterator<Item = (Status, &'a str)>) -> String {
+    const NAMED: usize = 3;
+    if status == Status::OnSite {
+        return String::new();
+    }
+    let names: Vec<&str> = items.filter(|(s, _)| *s == status).map(|(_, name)| name).collect();
+    match names.len() {
+        0 => String::new(),
+        1 => names[0].to_string(),
+        n if n <= NAMED => format!("{} and {}", names[..n - 1].join(", "), names[n - 1]),
+        n => format!("{} and {} more", names[..NAMED].join(", "), n - NAMED),
+    }
+}
+
 /// Soonest first, a blank date last.
 fn by_date(a: Option<f64>, b: Option<f64>) -> std::cmp::Ordering {
     a.unwrap_or(f64::INFINITY).total_cmp(&b.unwrap_or(f64::INFINITY))
@@ -292,7 +256,7 @@ fn by_date(a: Option<f64>, b: Option<f64>) -> std::cmp::Ordering {
 
 fn plan(c: &Call) -> Result<Option<Plan>, V> {
     let Some(needs) = table(c, "needs")? else { return Ok(None) };
-    let (stock, shipments) = (table(c, "stock")?, table(c, "shipments")?);
+    let (stock, purchases, shipments) = (table(c, "stock")?, table(c, "purchases")?, table(c, "shipments")?);
     let days = |key: &str, given: Option<(f64, Measure)>, usual: f64| match given {
         Some((n, m)) => match Period::day().count(n, &m, &c.label(key))? {
             n if n < 0.0 => Err(err(ErrorCode::Domain, format!("\"{}\" takes a number of 0 or more", c.label(key)))),
@@ -312,7 +276,7 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
     };
 
     let of = |k: &str| column(c, &needs, "needs", k).and_then(|at| needed(at, c, k));
-    let (loc_col, due_col, item_col, qty_col) = (of("location")?, of("needBy")?, of("item")?, of("quantity")?);
+    let (loc_col, due_col) = (of("location")?, of("needBy")?);
     let pick = |f: &Option<Rc<Frame>>, t: &str, k: &str| match f {
         Some(f) => column(c, f, t, k),
         None => Ok(None),
@@ -322,17 +286,59 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         None => Ok(None),
     };
     let (stock_item, in_stock) = (must(&stock, "stock", "stockItem")?, must(&stock, "stock", "inStock")?);
-    let (on_order, lead) = (pick(&stock, "stock", "onOrder")?, pick(&stock, "stock", "lead")?);
+    let (spare, lead) = (pick(&stock, "stock", "safety")?, pick(&stock, "stock", "lead")?);
+    let buy_item = must(&purchases, "purchases", "purchaseItem")?;
+    let buy_qty = must(&purchases, "purchases", "purchaseQuantity")?;
+    let buy_day = pick(&purchases, "purchases", "purchaseDay")?;
     let (ship_loc, ship_item) = (must(&shipments, "shipments", "shipTo")?, must(&shipments, "shipments", "shipItem")?);
     let ship_qty = must(&shipments, "shipments", "shipQuantity")?;
     let arrived = pick(&shipments, "shipments", "arrived")?;
 
+    // The needs are a grid: a row per location, a column per item. A text column named for an item is one too, so its
+    // stray text is an error and not a missing item.
+    let mut known = HashSet::new();
+    for (f, col) in [(&stock, stock_item), (&purchases, buy_item), (&shipments, ship_item)] {
+        if let (Some(f), Some(col)) = (f, col) {
+            known.extend(f.columns[col].values.iter().map(|v| key(&text(Some(v)))));
+        }
+    }
+    let ship_days = column(c, &needs, "needs", "shipDays")?;
+    let mut skipped = vec![loc_col, due_col];
+    skipped.extend(ship_days);
+    for name in column_list(c, "notItems")?.unwrap_or_default() {
+        if name.trim().is_empty() {
+            continue;
+        }
+        let Some(at) = position(&needs, &name) else {
+            let why = format!("\"{}\" has no \"{}\" column", c.label("needs"), name.trim());
+            return Err(err(ErrorCode::Ref, why));
+        };
+        skipped.push(at);
+    }
+    let is_item = |(i, col): &(usize, &Column)| {
+        !skipped.contains(i) && (col.ty == FrameColType::Number || known.contains(&key(&col.name)))
+    };
+    let item_cols: Vec<usize> = needs.columns.iter().enumerate().filter(is_item).map(|(i, _)| i).collect();
+
     // One unit for every quantity.
     let measure = |f: &Frame, col: usize| Measure::of_column(&f.columns[col]);
-    let mut unit = measure(&needs, qty_col);
-    for (f, col, k) in
-        [(&stock, in_stock, "inStock"), (&stock, on_order, "onOrder"), (&shipments, ship_qty, "shipQuantity")]
-    {
+    let mut unit = item_cols.first().map_or_else(Measure::none, |&col| measure(&needs, col));
+    for &col in item_cols.iter().skip(1) {
+        let (m, name) = (measure(&needs, col), &needs.columns[col].name);
+        // Forks and litres of paint share the plan's quantity column, so one can't take the other's unit.
+        if m.plain() != unit.plain() {
+            let first = &needs.columns[item_cols[0]].name;
+            let why = format!("{first} and {name} aren't in the same unit. Put the unit in the item's name instead");
+            return Err(err(ErrorCode::Unit, why));
+        }
+        unit = meet(&unit, &m, name)?;
+    }
+    for (f, col, k) in [
+        (&stock, in_stock, "inStock"),
+        (&stock, spare, "safety"),
+        (&purchases, buy_qty, "purchaseQuantity"),
+        (&shipments, ship_qty, "shipQuantity"),
+    ] {
         if let (Some(f), Some(col)) = (f, col) {
             unit = meet(&unit, &measure(f, col), &c.label(k))?;
         }
@@ -342,40 +348,67 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         Ok(cell(f, col, row, who)?.map(|n| if m.plain() { n } else { unit.shown(m.base(n)) }))
     };
 
-    // What each location needs. A blank or 0 quantity is an item it doesn't need.
+    // A cell's number of days, whole days up.
+    let span = |f: &Frame, col: usize, row: usize, who: &str| -> Result<Option<f64>, V> {
+        let name = &f.columns[col].name;
+        match cell(f, col, row, who)? {
+            Some(n) if n < 0.0 => Err(err(ErrorCode::Domain, format!("{name} for {who} is below 0"))),
+            Some(n) => {
+                let m = measure(f, col);
+                Ok(Some(Period::day().count(m.base(n), &m, name)?.ceil()))
+            }
+            None => Ok(None),
+        }
+    };
+
+    // What each location needs. A blank or 0 is an item it doesn't need.
     let mut lines: Vec<Line> = Vec::new();
     let mut places: Vec<Place> = Vec::new();
     let mut place_at: HashMap<String, usize> = HashMap::new();
     let mut wanted: HashSet<(usize, String)> = HashSet::new();
+    let (mut seen, mut empty) = (HashSet::new(), 0);
     for row in 0..rows(&needs) {
-        let who = text(needs.columns[item_col].values.get(row));
-        let Some(n) = amount(&needs, qty_col, row, &who)?.filter(|n| n.abs() > EPS) else { continue };
-        let (name, item) = (named(&needs, loc_col, row)?, named(&needs, item_col, row)?);
-        if n < 0.0 {
-            let why = format!("{} for {item} at {name} is below 0", needs.columns[qty_col].name);
-            return Err(err(ErrorCode::Domain, why));
+        let name = text(needs.columns[loc_col].values.get(row)).trim().to_string();
+        if !name.is_empty() && !seen.insert(key(&name)) {
+            let why = format!(
+                "{name} is in \"{}\" twice. Give each location one row, with a column for each item",
+                c.label("needs")
+            );
+            return Err(err(ErrorCode::Value, why));
         }
-        let due = day_cell(&needs, due_col, row, &name)?;
-        let place = *place_at.entry(key(&name)).or_insert_with(|| {
-            places.push(Place { name: name.trim().to_string(), due: None, lines: Vec::new() });
-            places.len() - 1
-        });
-        wanted.insert((place, key(&item)));
-        lines.push(Line {
-            row,
-            place,
-            item: item.trim().to_string(),
-            due,
-            needed: n,
-            site: 0.0,
-            way: 0.0,
-            send: 0.0,
-            ordered: 0.0,
-            order: 0.0,
-            send_by: None,
-            order_by: None,
-            status: Status::OnSite,
-        });
+        let before = lines.len();
+        let ship = ship_days.map_or(Ok(None), |col| span(&needs, col, row, &name))?.unwrap_or(shipping);
+        for &col in &item_cols {
+            let item = needs.columns[col].name.trim();
+            let Some(n) = amount(&needs, col, row, &name)?.filter(|n| n.abs() > EPS) else { continue };
+            named(&needs, loc_col, row)?;
+            if n < 0.0 {
+                return Err(err(ErrorCode::Domain, format!("{item} for {name} is below 0")));
+            }
+            let place = *place_at.entry(key(&name)).or_insert_with(|| {
+                places.push(Place { name: name.clone(), due: None, lines: Vec::new() });
+                places.len() - 1
+            });
+            wanted.insert((place, key(item)));
+            lines.push(Line {
+                row,
+                place,
+                item: item.to_string(),
+                due: day_cell(&needs, due_col, row, &name)?,
+                needed: n,
+                ship,
+                site: 0.0,
+                way: 0.0,
+                send: 0.0,
+                ordered: 0.0,
+                order: 0.0,
+                send_by: None,
+                order_by: None,
+                ready: None,
+                status: Status::OnSite,
+            });
+        }
+        empty += usize::from(!name.is_empty() && lines.len() == before);
     }
     lines.sort_by(|a, b| by_date(a.due, b.due));
     for (i, l) in lines.iter().enumerate() {
@@ -385,8 +418,8 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         p.due = earliest(p.lines.iter().map(|&i| lines[i].due));
     }
 
-    // The warehouse, each item once: in stock, on order, days to get more. A blank is none.
-    let mut shelf: HashMap<String, (usize, f64, f64, f64)> = HashMap::new();
+    // The warehouse, each item once: in stock, how many to keep spare, days to get more. A blank is none.
+    let mut shelf: HashMap<String, Shelf> = HashMap::new();
     if let (Some(f), Some(item), Some(have)) = (&stock, stock_item, in_stock) {
         for row in 0..rows(f) {
             let name = text(f.columns[item].values.get(row));
@@ -397,30 +430,39 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
                 Some(col) => Ok::<f64, V>(amount(f, col, row, &name)?.unwrap_or(0.0).max(0.0)),
                 None => Ok(0.0),
             };
-            let wait = match lead {
-                Some(col) => match cell(f, col, row, &name)? {
-                    Some(n) if n < 0.0 => {
-                        let why = format!("{} for {name} is below 0", f.columns[col].name);
-                        return Err(err(ErrorCode::Domain, why));
-                    }
-                    Some(n) => {
-                        let m = measure(f, col);
-                        Period::day().count(m.base(n), &m, &f.columns[col].name)?
-                    }
-                    None => 0.0,
-                },
-                None => 0.0,
-            };
-            if shelf.insert(key(&name), (row, count(Some(have))?, count(on_order)?, wait.ceil())).is_some() {
+            let wait = lead.map_or(Ok(None), |col| span(f, col, row, &name))?.unwrap_or(0.0);
+            let item = Shelf { row, have: count(Some(have))?, spare: count(spare)?, lead: wait };
+            if shelf.insert(key(&name), item).is_some() {
                 let why = format!("{name} is in \"{}\" twice. Give each item one row", c.label("stock"));
                 return Err(err(ErrorCode::Value, why));
             }
         }
     }
 
+    // What suppliers still owe, soonest first. One past its day hasn't come in, or it would be in stock.
+    let mut coming: HashMap<String, Arrivals> = HashMap::new();
+    let (mut overdue, mut undated) = (0, 0);
+    if let (Some(f), Some(item), Some(qty)) = (&purchases, buy_item, buy_qty) {
+        for row in 0..rows(f) {
+            let who = text(f.columns[item].values.get(row));
+            let Some(n) = amount(f, qty, row, &who)?.filter(|n| n.abs() > EPS) else { continue };
+            let what = named(f, item, row)?;
+            let on = match buy_day {
+                Some(col) => day_cell(f, col, row, &what)?,
+                None => None,
+            };
+            overdue += usize::from(on.is_some_and(|d| d < today));
+            undated += usize::from(on.is_none());
+            coming.entry(key(&what)).or_default().push((on.map(|d| d.max(today)), n));
+        }
+    }
+    for orders in coming.values_mut() {
+        orders.sort_by(|a, b| by_date(a.0, b.0));
+    }
+
     // What has been sent: arrived, or on the way with the day it's expected.
     let mut landed: HashMap<(usize, String), f64> = HashMap::new();
-    let mut moving: HashMap<(usize, String), Trucks> = HashMap::new();
+    let mut moving: HashMap<(usize, String), Arrivals> = HashMap::new();
     let mut strangers = 0;
     if let (Some(f), Some(to), Some(item), Some(qty)) = (&shipments, ship_loc, ship_item, ship_qty) {
         for row in 0..rows(f) {
@@ -455,39 +497,51 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
             l.site = take(pile, left);
             left -= l.site;
         }
-        let (mut late, mut arrive_by) = (false, None);
+        // The soonest each part can be there. A truck's own day inside the cushion is what the cushion is for, so it's
+        // only ever late, where anything still to do is at risk.
+        let (mut ready, mut open) = (None::<f64>, None::<f64>);
+        let last = |a: Option<f64>, day: f64| Some(a.map_or(day, |a| a.max(day)));
         for (on, pile) in moving.get_mut(&at).into_iter().flatten() {
             let got = take(pile, left);
             if got > EPS {
                 l.way += got;
                 left -= got;
-                match on {
-                    // Arriving inside the cushion is what the cushion is for.
-                    Some(on) => late |= l.due.is_some_and(|due| *on > due),
-                    None => arrive_by = l.due.map(|d| d - cushion),
+                ready = last(ready, on.unwrap_or(today));
+                if on.is_none() {
+                    open = last(open, today);
                 }
             }
         }
-        let mut wait = 0.0;
-        if let Some((_, have, coming, days)) = shelf.get_mut(&at.1) {
-            wait = *days;
-            l.send = take(have, left);
+        if let Some(item) = shelf.get_mut(&at.1) {
+            l.send = take(&mut item.have, left);
             left -= l.send;
-            l.ordered = take(coming, left);
-            left -= l.ordered;
+            if l.send > EPS {
+                open = last(open, today + l.ship);
+            }
         }
+        for (on, pile) in coming.get_mut(&at.1).into_iter().flatten() {
+            let got = take(pile, left);
+            if got > EPS {
+                l.ordered += got;
+                left -= got;
+                open = last(open, on.unwrap_or(today) + l.ship);
+            }
+        }
+        let wait = shelf.get(&at.1).map_or(0.0, |item| item.lead);
         l.order = if left > EPS { left } else { 0.0 };
-        let send_by = l.due.map(|d| d - cushion - shipping);
+        if l.order > 0.0 {
+            open = last(open, today + wait + l.ship);
+        }
+        l.ready = open.map_or(ready, |day| last(ready, day));
+        let send_by = l.due.map(|d| d - cushion - l.ship);
         if l.send + l.ordered + l.order > EPS {
             l.send_by = send_by;
         }
         if l.order > 0.0 {
             l.order_by = send_by.map(|d| d - wait);
         }
-        // Past one of its dates it's into the cushion, and past the cushion it can't get there in time.
-        let past = |spare: f64| [arrive_by, l.send_by, l.order_by].into_iter().flatten().any(|d| d + spare < today);
-        late |= past(cushion);
-        let at_risk = past(0.0);
+        let after = |day: Option<f64>, by: f64| matches!((day, l.due), (Some(day), Some(due)) if day > due - by);
+        let (late, at_risk) = (after(l.ready, 0.0), after(open, cushion));
         l.status = match () {
             _ if late => Status::Late,
             _ if at_risk => Status::AtRisk,
@@ -507,7 +561,11 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
     let own = |f: &Frame, order: &[usize], added: &[&str]| -> Vec<Column> {
         taken(f, order).into_iter().filter(|col| !added.iter().any(|a| key(a) == key(&col.name))).collect()
     };
-    let mut plan = own(&needs, &lines.iter().map(|l| l.row).collect::<Vec<_>>(), &PLAN_ADDED);
+    let about = needs.columns.iter().enumerate().filter(|(i, _)| !item_cols.contains(i));
+    let about = Frame { columns: about.map(|(_, col)| col.clone()).collect(), ..Default::default() };
+    let mut plan = own(&about, &lines.iter().map(|l| l.row).collect::<Vec<_>>(), &PLAN_ADDED);
+    plan.push(plain("Item", FrameColType::String, lines.iter().map(|l| V::str(&l.item)).collect()));
+    plan.push(quantity("Quantity", &|l| l.needed));
     plan.push(statuses(&mut lines.iter().map(|l| l.status)));
     plan.push(quantity("On Site", &|l| l.site));
     plan.push(quantity("On the Way", &|l| l.way));
@@ -516,6 +574,7 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
     plan.push(quantity("To Order", &|l| l.order));
     plan.push(date_column("Send By", lines.iter().map(|l| l.send_by)));
     plan.push(date_column("Order By", lines.iter().map(|l| l.order_by)));
+    plan.push(date_column("Earliest Arrival", lines.iter().map(|l| l.ready)));
 
     // A location takes its worst item's status. Its counts are of items, since a box of screws and a fridge don't add up.
     places.sort_by(|a, b| by_date(a.due, b.due));
@@ -530,10 +589,15 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
     let first = |f: &dyn Fn(&Line) -> Option<f64>| -> Vec<Option<f64>> {
         places.iter().map(|p| earliest(p.lines.iter().map(|&i| f(&lines[i])))).collect()
     };
+    let waits = (places.iter().zip(&counts))
+        .map(|(p, n)| V::str(&waiting(worst(n), p.lines.iter().map(|&i| (lines[i].status, lines[i].item.as_str())))))
+        .collect();
     let locations = vec![
         plain(&needs.columns[loc_col].name, FrameColType::String, places.iter().map(|p| V::str(&p.name)).collect()),
         date_column(&needs.columns[due_col].name, places.iter().map(|p| p.due)),
         statuses(&mut counts.iter().map(worst)),
+        date_column("Earliest Ready", places.iter().map(|p| latest(p.lines.iter().map(|&i| lines[i].ready)))),
+        plain("Waiting On", FrameColType::String, waits),
         Column { format: Some(percent), ..num_column("Share On Site", (0..places.len()).map(share).collect()) },
         items("Items", &|i| places[i].lines.len()),
         items("On Site", &|i| counts[i][DONE]),
@@ -559,12 +623,30 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         buys[i].2 = earliest([buys[i].2, l.order_by].into_iter());
         buys[i].3.insert(l.place);
     }
+    // Spares are bought today: they're for the location nobody has told you about yet.
+    if let (Some(f), Some(item)) = (&stock, stock_item) {
+        let mut kept: Vec<(&String, &Shelf)> = shelf.iter().filter(|(_, x)| x.spare > EPS).collect();
+        kept.sort_by_key(|(_, x)| x.row);
+        for (id, x) in kept {
+            let left = x.have + coming.get(id).map_or(0.0, |of| of.iter().map(|(_, n)| n.max(0.0)).sum());
+            if x.spare - left <= EPS {
+                continue;
+            }
+            let i = *buy_at.entry(id.clone()).or_insert_with(|| {
+                let name = text(f.columns[item].values.get(x.row)).trim().to_string();
+                buys.push((name, 0.0, None, HashSet::new()));
+                buys.len() - 1
+            });
+            buys[i].1 += x.spare - left;
+            buys[i].2 = earliest([buys[i].2, Some(today)].into_iter());
+        }
+    }
     buys.sort_by(|a, b| by_date(a.2, b.2));
     let names = || buys.iter().map(|b| V::str(&b.0)).collect::<Vec<_>>();
     let mut orders = match (&stock, stock_item) {
         (Some(f), Some(item)) => {
             // A row past the table's end reads blank, for an item the stock table doesn't list.
-            let order: Vec<usize> = buys.iter().map(|b| shelf.get(&key(&b.0)).map_or(usize::MAX, |s| s.0)).collect();
+            let order: Vec<usize> = buys.iter().map(|b| shelf.get(&key(&b.0)).map_or(usize::MAX, |s| s.row)).collect();
             let mut own_cols = own(f, &order, &ORDER_ADDED);
             if let Some(i) = position(&Frame { columns: own_cols.clone(), ..Default::default() }, &f.columns[item].name)
             {
@@ -572,7 +654,7 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
             }
             own_cols
         }
-        _ => vec![plain(&needs.columns[item_col].name, FrameColType::String, names())],
+        _ => vec![plain("Item", FrameColType::String, names())],
     };
     orders.push(unit.column("Order Quantity", buys.iter().map(|b| Some(unit.base(b.1)))));
     orders.push(date_column("Order By", buys.iter().map(|b| b.2)));
@@ -596,7 +678,223 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         drawn,
         strangers,
         unstocked,
+        empty,
+        overdue,
+        undated,
     }))
+}
+
+// ─── Plan Changes ───────────────────────────────────────────────────────────────
+
+/// A location as one plan has it.
+struct Side {
+    name: String,
+    due: Option<f64>,
+    items: Vec<(String, f64, Status)>,
+    ready: Option<f64>,
+}
+
+impl Side {
+    fn worst(&self) -> Status {
+        self.items.iter().map(|x| x.2).min().unwrap_or(Status::OnSite)
+    }
+
+    fn waiting(&self) -> String {
+        waiting(self.worst(), self.items.iter().map(|x| (x.2, x.0.as_str())))
+    }
+
+    fn amounts(&self) -> HashMap<String, f64> {
+        self.items.iter().map(|x| (key(&x.0), x.1)).collect()
+    }
+}
+
+/// One plan's locations in its own order, and each one's place by name.
+type Sides = (Vec<Side>, HashMap<String, usize>);
+
+fn side(c: &Call, k: &str) -> Result<Option<Sides>, V> {
+    let Some(f) = table(c, k)? else { return Ok(None) };
+    let of = |field: &str| column(c, &f, k, field).and_then(|at| needed(at, c, field));
+    let (loc_col, due_col) = (of("location")?, of("needBy")?);
+    let made = |name: &str| {
+        position(&f, name).ok_or_else(|| {
+            let why = format!("\"{}\" has no \"{name}\" column. It takes a Distribution Plan's \"Plan\"", c.label(k));
+            err(ErrorCode::Ref, why)
+        })
+    };
+    let (item_col, qty_col, status_col) = (made("Item")?, made("Quantity")?, made("Status")?);
+    let ready_col = made("Earliest Arrival")?;
+    let (mut sides, mut at): Sides = Default::default();
+    for row in 0..rows(&f) {
+        let item = text(f.columns[item_col].values.get(row)).trim().to_string();
+        let Some(n) = cell(&f, qty_col, row, &item)?.filter(|n| *n > EPS) else { continue };
+        let name = named(&f, loc_col, row)?.trim().to_string();
+        let status = status_cell(&f, status_col, row, &item, &name)?;
+        let i = *at.entry(key(&name)).or_insert_with(|| {
+            sides.push(Side { name: name.clone(), due: None, items: Vec::new(), ready: None });
+            sides.len() - 1
+        });
+        sides[i].due = earliest([sides[i].due, day_cell(&f, due_col, row, &name)?].into_iter());
+        sides[i].ready = latest([sides[i].ready, day_cell(&f, ready_col, row, &name)?].into_iter());
+        sides[i].items.push((item, n, status));
+    }
+    Ok(Some((sides, at)))
+}
+
+fn status_cell(f: &Frame, col: usize, row: usize, item: &str, place: &str) -> Result<Status, V> {
+    let said = text(f.columns[col].values.get(row));
+    STATUSES.into_iter().find(|s| key(s.name()) == key(&said)).ok_or_else(|| {
+        let names = STATUSES.map(|s| format!("\"{}\"", s.name())).join(", ");
+        let why = format!("{} for {item} at {place} is \"{said}\". It takes {names}", f.columns[col].name);
+        err(ErrorCode::Value, why)
+    })
+}
+
+fn days(n: f64) -> String {
+    if n == 1.0 {
+        "1 day".into()
+    } else {
+        format!("{n} days")
+    }
+}
+
+fn on_day(d: f64) -> String {
+    crate::date_serial::format_date_serial(d, crate::date_serial::DEFAULT_DATE_FORMAT)
+}
+
+/// A location the two plans don't agree on.
+struct Change {
+    change: String,
+    line: String,
+    before: Option<(Option<f64>, Status)>,
+    after: Option<(Option<f64>, Status)>,
+    ready: Option<f64>,
+    waiting: String,
+    name: String,
+}
+
+/// How a status reads at the end of a sentence about a location.
+fn outlook(s: &Side) -> String {
+    let on = match s.waiting() {
+        w if w.is_empty() => w,
+        w => format!(", waiting on {w}"),
+    };
+    match (s.worst(), s.ready, s.due) {
+        (Status::Late, Some(ready), Some(due)) => {
+            let over = days(ready - due);
+            format!("can't make it. The earliest it can have everything is {}, {over} late{on}", on_day(ready))
+        }
+        (Status::Late, ..) => format!("can't make it{on}"),
+        (Status::AtRisk, ..) => format!("is at risk{on}"),
+        (Status::OnSite, ..) => "has everything".into(),
+        _ => "is on track".into(),
+    }
+}
+
+fn changed(old: Option<&Side>, new: Option<&Side>) -> Option<Change> {
+    let seen = |s: Option<&Side>| s.map(|s| (s.due, s.worst()));
+    let (change, line) = match (old, new) {
+        (None, None) => return None,
+        (Some(o), None) => ("Removed".to_string(), format!("{} is off the plan.", o.name)),
+        (None, Some(n)) => {
+            let due = n.due.map_or(String::new(), |d| format!(", needed by {}", on_day(d)));
+            ("New location".to_string(), format!("{} is new{due}, and {}.", n.name, outlook(n)))
+        }
+        (Some(o), Some(n)) => {
+            let amounts = o.amounts() != n.amounts();
+            let moved = match (o.due, n.due) {
+                (Some(a), Some(b)) if b < a => Some((format!("Moved up {}", days(a - b)), "moves up", a - b)),
+                (Some(a), Some(b)) if b > a => Some((format!("Moved back {}", days(b - a)), "moves back", b - a)),
+                (a, b) if a != b => Some(("New date".to_string(), "has a new date", 0.0)),
+                _ => None,
+            };
+            let late = |s: &Side| s.worst() == Status::Late;
+            match (moved, amounts) {
+                (Some((tag, verb, by)), _) => {
+                    let more = if amounts { ", new amounts" } else { "" };
+                    let by = if by > 0.0 { format!(" {}", days(by)) } else { String::new() };
+                    let to = n.due.map_or(String::new(), |d| format!(" to {}", on_day(d)));
+                    (format!("{tag}{more}"), format!("{} {verb}{by}{to}, and {}.", n.name, outlook(n)))
+                }
+                (None, true) => {
+                    ("New amounts".to_string(), format!("{} needs different amounts, and {}.", n.name, outlook(n)))
+                }
+                (None, false) if o.worst() != n.worst() || (late(n) && o.ready != n.ready) => {
+                    let was = match o.worst() {
+                        Status::Late => "couldn't make it before",
+                        Status::AtRisk => "was at risk",
+                        _ => "was on track",
+                    };
+                    // From one kind of on track to another, such as to send and to order, is nothing to tell anyone.
+                    if o.worst() > Status::AtRisk && n.worst() > Status::AtRisk {
+                        return None;
+                    }
+                    ("Side effect".to_string(), format!("{} {was}, and now {}.", n.name, outlook(n)))
+                }
+                _ => return None,
+            }
+        }
+    };
+    Some(Change {
+        change,
+        line,
+        before: seen(old),
+        after: seen(new),
+        ready: new.and_then(|n| n.ready),
+        waiting: new.map_or(String::new(), Side::waiting),
+        name: new.or(old)?.name.clone(),
+    })
+}
+
+fn plan_changes(c: &mut Call) -> Answer {
+    let (before, after) = (side(c, "before"), side(c, "after"));
+    let (old, new) = match (before, after) {
+        (Err(e), _) | (_, Err(e)) => return changes_out(c, Cv::V(e.clone()), Cv::V(e), &[]),
+        (Ok(Some(old)), Ok(Some(new))) => (old, new),
+        _ => return changes_out(c, Cv::V(V::Null), Cv::V(V::Null), &[]),
+    };
+    let gone = old.0.iter().filter(|o| !new.1.contains_key(&key(&o.name))).map(|o| (Some(o), None));
+    let here = new.0.iter().map(|n| (old.1.get(&key(&n.name)).map(|&i| &old.0[i]), Some(n)));
+    let mut found: Vec<Change> = here.chain(gone).filter_map(|(o, n)| changed(o, n)).collect();
+    // The worst news first, then the soonest.
+    let rank = |x: &Change| x.after.map_or((Status::OnSite, None), |(due, s)| (s, due));
+    found.sort_by(|a, b| rank(a).0.cmp(&rank(b).0).then(by_date(rank(a).1, rank(b).1)));
+
+    let day_col = |name: &str, f: &dyn Fn(&Change) -> Option<f64>| date_column(name, found.iter().map(f));
+    let text_col =
+        |name: &str, f: &dyn Fn(&Change) -> V| plain(name, FrameColType::String, found.iter().map(f).collect());
+    let status = |s: Option<(Option<f64>, Status)>| s.map_or(V::Null, |(_, s)| V::str(s.name()));
+    let table = frame_v(vec![
+        text_col("Location", &|x| V::str(&x.name)),
+        text_col("Change", &|x| V::str(&x.change)),
+        day_col("Old Need By", &|x| x.before.and_then(|b| b.0)),
+        day_col("New Need By", &|x| x.after.and_then(|a| a.0)),
+        text_col("Old Status", &|x| status(x.before)),
+        text_col("New Status", &|x| status(x.after)),
+        day_col("Earliest Ready", &|x| x.ready),
+        text_col("Waiting On", &|x| V::str(&x.waiting)),
+    ]);
+    let count = |f: &dyn Fn(Status) -> bool| new.0.iter().filter(|n| f(n.worst())).count();
+    let (late, risk) = (count(&|s| s == Status::Late), count(&|s| s == Status::AtRisk));
+    let total = new.0.len();
+    let mut lines: Vec<String> = found.iter().map(|x| x.line.clone()).collect();
+    if lines.is_empty() {
+        lines.push("Nothing changed for any location.".into());
+    }
+    let places = if total == 1 { "location" } else { "locations" };
+    lines.push(format!("Of {total} {places}, {} on track, {risk} at risk and {late} late.", total - risk - late));
+    changes_out(c, table, Cv::V(V::str(&lines.join("\n"))), &found)
+}
+
+fn changes_out(c: &mut Call, table: Cv, summary: Cv, found: &[Change]) -> Answer {
+    let place = |s: Option<(Option<f64>, Status)>| {
+        s.and_then(|(_, s)| STATUSES.iter().position(|x| *x == s)).map_or(V::Null, |i| V::Num(i as f64))
+    };
+    c.show("cachedResult", table.clone());
+    c.show("cachedSummary", summary.clone());
+    c.show("cachedLines", list(found.iter().map(|x| V::str(&x.line)).collect()));
+    c.show("cachedOld", list(found.iter().map(|x| place(x.before)).collect()));
+    c.show("cachedNew", list(found.iter().map(|x| place(x.after)).collect()));
+    Ok(vec![("changes".into(), table), ("summary".into(), summary)])
 }
 
 // ─── Location Board ─────────────────────────────────────────────────────────────
@@ -629,12 +927,7 @@ fn board(c: &Call) -> Result<Json, V> {
         let who = text(f.columns[item_col].values.get(row));
         let Some(n) = cell(&f, qty_col, row, &who)?.filter(|n| *n > EPS) else { continue };
         let (name, item) = (named(&f, loc_col, row)?, named(&f, item_col, row)?);
-        let said = text(f.columns[status_col].values.get(row));
-        let Some(status) = STATUSES.into_iter().find(|s| key(s.name()) == key(&said)) else {
-            let names = STATUSES.map(|s| format!("\"{}\"", s.name())).join(", ");
-            let why = format!("{} for {item} at {name} is \"{said}\". It takes {names}", f.columns[status_col].name);
-            return Err(err(ErrorCode::Value, why));
-        };
+        let status = status_cell(&f, status_col, row, &item, &name)?;
         let due = day_cell(&f, due_col, row, &name)?;
         let have = cell(&f, site_col, row, &item)?.unwrap_or(0.0).clamp(0.0, n);
         let p = *place_at.entry(key(&name)).or_insert_with(|| {
