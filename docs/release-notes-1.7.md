@@ -75,6 +75,8 @@ Tables and records
 - Get Column has a Summary: a total, average, or other statistic of the column, in its own unit.
 - Rows copied from a spreadsheet paste into a Table, Frame or Cube Input: they fill from the cell you're in, add the rows they
   need, and keep each column's type. A line says what landed and what a column couldn't read, with an Undo.
+- A date needs a four-digit year on every card, whichever order you pick for day and month. If a file writes 3/15/27, turn on
+  Two-digit years on its Local File or Web Source and they read as Excel reads them.
 - Tables open on their first rows, so a very long table opens quickly.
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render

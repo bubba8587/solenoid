@@ -36,7 +36,7 @@ export const INIT_FIELD_ORDER = [
   "margin", "direction",
   "diagonal",
   "byRowLive", "includeTasks", "includeTables", "includeFields", "includeBacklinks",
-  "dateOrder",
+  "dateOrder", "shortYears",
   "columnTypes",
   "exportTotals",
   "tableName",

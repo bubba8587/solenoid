@@ -274,14 +274,16 @@ pub(crate) fn numbers_alone(t: &str) -> bool {
 }
 
 /// Text read as a date wherever text becomes one outside a formula (Cast to Date, a Date column, Get Column read as
-/// Date, a typed date): the shared reader, which needs a four-digit year ([[C44]] dateSerials). Under an order, a date
-/// of numbers alone takes that order (`1/2/26` as MDY is 2 January 2026), a two-digit year read as DATEVALUE reads it
-/// (author 2026-11-10: naming the order is naming the file's convention), keeping a time of day; one that doesn't fit
-/// it (`13/2/26` as MDY) is no date, never another order's reading.
+/// Date, a typed date): the shared reader, which needs a four-digit year under any order ([[C44]] dateSerials). Under
+/// an order, a date of numbers alone takes that order (`1/2/2026` as MDY is 2 January 2026), keeping a time of day; one
+/// that doesn't fit it (`13/2/2026` as MDY) is no date, never another order's reading.
 pub(crate) fn read_date_text(t: &str, order: DateOrder) -> DateReading {
     let t = trim_space(t);
     if order == DateOrder::Auto || !numbers_alone(t) {
         return parse_date(t);
+    }
+    if !four_digit_year(t) {
+        return DateReading::NotADate;
     }
     match crate::excel_functions::excel_datevalue(t, order) {
         Some(Ok(d)) => match crate::excel_functions::time_after_date(t) {
@@ -291,6 +293,46 @@ pub(crate) fn read_date_text(t: &str, order: DateOrder) -> DateReading {
         Some(Err(e)) => DateReading::Ambiguous(e),
         _ => DateReading::NotADate,
     }
+}
+
+/// Whether a date of numbers alone is three numbers whose first or last is a year of four digits.
+fn four_digit_year(t: &str) -> bool {
+    let date = t.split_whitespace().next().unwrap_or("");
+    let parts: Vec<&str> = date.split(['/', '-', '.']).filter(|p| !p.is_empty()).collect();
+    parts.len() == 3 && (parts[0].len() == 4 || parts[2].len() == 4)
+}
+
+/// Date text with its two-digit year written out as Excel reads it, 00 to 29 as 2000 to 2029 and the rest as 1930 to
+/// 1999, for a file import told to: `3/15/27` as `3/15/2027`, `15-Mar-27` as `15-Mar-2027`, `27/3/15` under YMD as
+/// `2027/3/15`. None when the text has no day, month and two-digit year.
+pub(crate) fn with_full_year(t: &str, order: DateOrder) -> Option<String> {
+    let t = trim_space(t);
+    let b = t.as_bytes();
+    let mut parts = [(0usize, 0usize); 3];
+    let mut i = 0;
+    for part in &mut parts {
+        while i < b.len() && matches!(b[i], b'/' | b'-' | b'.' | b',' | b' ') {
+            i += 1;
+        }
+        let start = i;
+        while i < b.len() && b[i].is_ascii_alphanumeric() {
+            i += 1;
+        }
+        if start == i {
+            return None;
+        }
+        *part = (start, i);
+    }
+    let digits = |(s, e): (usize, usize)| ascii_digits(&b[s..e]);
+    let year = if order == DateOrder::Ymd && parts.iter().all(|p| digits(*p)) { 0 } else { 2 };
+    let (s, e) = parts[year];
+    let others_short = parts.iter().all(|&(s, e)| !ascii_digits(&b[s..e]) || e - s <= 2);
+    // `15 Mar 10:30` ends in a time, not a year.
+    if e - s != 2 || !digits(parts[year]) || !others_short || !matches!(b.get(i), None | Some(b' ' | b',')) {
+        return None;
+    }
+    let century = if &t[s..e] < "30" { "20" } else { "19" };
+    Some(format!("{}{century}{}", &t[..s], &t[s..]))
 }
 
 fn ascii_digits(s: &[u8]) -> bool {

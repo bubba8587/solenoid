@@ -394,17 +394,19 @@ fn popup_command(command: &str, args: &Json) -> Result<Option<Json>, SolError> {
             let now = args.get("now").and_then(Json::as_f64).unwrap_or_else(crate::excel_functions::clock_instant);
             Ok(serde_json::json!({ "relative": crate::relative_date::relative_date(&text, now) }))
         }
-        "engine_parse_date" => Ok(
-            match crate::excel_criteria::read_date_text(
-                &parse::<String>(args, "text")?,
-                crate::excel_criteria::DateOrder::parse(args.get("order").and_then(Json::as_str).unwrap_or(""))
-                    .unwrap_or_default(),
-            ) {
-                crate::excel_criteria::DateReading::Serial(d) => Json::from(d),
-                crate::excel_criteria::DateReading::NotADate => Json::Null,
-                crate::excel_criteria::DateReading::Ambiguous(e) => serde_json::json!({ "ambiguous": e.message }),
-            },
-        ),
+        "engine_parse_date" => {
+            use crate::excel_criteria::{read_date_text, with_full_year, DateOrder, DateReading};
+            let text = parse::<String>(args, "text")?;
+            let order = DateOrder::parse(args.get("order").and_then(Json::as_str).unwrap_or("")).unwrap_or_default();
+            // `shortYears`: a two-digit year is Excel's, as a file import was told.
+            let short_years = args.get("shortYears").and_then(Json::as_bool) == Some(true);
+            let full = if short_years { with_full_year(&text, order) } else { None };
+            Ok(match read_date_text(full.as_deref().unwrap_or(&text), order) {
+                DateReading::Serial(d) => Json::from(d),
+                DateReading::NotADate => Json::Null,
+                DateReading::Ambiguous(e) => serde_json::json!({ "ambiguous": e.message }),
+            })
+        }
         // The Cards view's plan for a table's columns (or, given `units`, the layout suggested from it), and a Record layout's placements ([[C114]] cardsView), as the
         // Table popup draws them (`card_helpers.rs`).
         "engine_plan_cards" => {

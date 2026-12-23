@@ -81,9 +81,10 @@ describe("what the line says", () => {
     expect(said(p, 2, "")).toBe(`Pasted 3 rows. 2 dates in "Due" are #AMBIGUOUS!, either month first or day first.${pick}`);
     expect(said(p, 2)).toBe('Pasted 3 rows. 2 dates in "Due" are #AMBIGUOUS!, either month first or day first.');
     expect(said(p, 2, "MDY")).toBe("Pasted 3 rows.");
-    // A two-digit year reads only under an order.
+    // A two-digit year is no date under any order, so the line says what it lacks.
     const short = ok(plan("3/15/27\nTBD", { col: 2 }));
-    expect(said(short, 2, "")).toBe(`Pasted 2 rows. 2 cells in "Due" can't be read as dates.${pick}`);
+    expect(said(short, 2, "")).toBe(`Pasted 2 rows. 2 cells in "Due" can't be read as dates. A date's year needs four digits.`);
+    expect(said(short, 2, "MDY")).toBe(said(short, 2, ""));
     expect(said(ok(plan("TBD\nsoon", { col: 2 })), 2, "")).toBe('Pasted 2 rows. 2 cells in "Due" can\'t be read as dates.');
   });
 });

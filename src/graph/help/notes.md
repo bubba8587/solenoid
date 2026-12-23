@@ -35,7 +35,7 @@ Solenoid matches Excel's function names and answers except where consistency acr
 - **Totals of nothing return identities or blank.** Over empty inputs: `SUM` and `COUNT` return `0`; `PRODUCT` returns `1`; `GCD` returns `0`; `LCM` returns `1`; `MAX`, `MIN`, `AVERAGE`, and `MEDIAN` return blank. `0^0` is `1`.
 - **Sparse sample stats return blank** instead of `#DIV/0!`: `SKEW` under 3 values, `KURT` under 4, `SEM` and `CV` under 2. `STDEV.S` and `VAR.S` of one value still return `#DIV/0!`.
 - **Split `#NUM!` errors.** Excel's `#NUM!` splits into `#DOMAIN!`, `#OVERFLOW!`, and `#CONV!` (`ERROR.TYPE` still reports all three as `6`).
-- **Literal years.** `DATE(26, 1, 1)` is year 26 AD, never 1926. Two-digit year expansion (`00–29` → 2000s, `30–99` → 1900s) applies only in `DATEVALUE` and explicit date-order parsers (`MDY`/`DMY`/`YMD`).
+- **Literal years.** `DATE(26, 1, 1)` is year 26 AD, never 1926. Two-digit year expansion (`00–29` → 2000s, `30–99` → 1900s) applies only in `DATEVALUE` and in a Local File or Web Source with **Two-digit years** on; everywhere else a date needs a four-digit year.
 - **Empty arrays and padding.** `SEQUENCE` and `RANDARRAY` with zero rows return an empty list (not `#CALC!`). `EXPAND` pads with blank instead of `#N/A`. `CHAR` and `CODE` cover full Unicode.
 
 ## Evaluation rules and limits

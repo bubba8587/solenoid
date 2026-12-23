@@ -108,6 +108,21 @@ function RefreshIntervalField({ node }: { node: { id: string; refreshMinutes: nu
 
 /** A connection card's Options fold: the refinements the read works without, ending on Auto-refresh. It opens when any
  *  of them is set (`set`) or the card refreshes on a timer (DESIGN.md § Card sections). */
+/** Whether a file's two-digit years are Excel's, beside its Dates order. */
+function ShortYearsField<N extends { id: string; edited(): void; shortYears: boolean }>({ node }: { node: N }) {
+  const [on, setOn] = useNodeField(node, "shortYears");
+  return (
+    <label className="sol-conn__field" title="Reads years written with two digits the way Excel does: 15-Mar-27 is 2027 and 15-Mar-85 is 1985. For dates in numbers alone, such as 3/4/27, pick MDY or DMY too.">
+      <input
+        type="checkbox" checked={on}
+        onChange={(e) => setOn(e.target.checked as N["shortYears"])}
+        onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}
+      />
+      Two-digit years
+    </label>
+  );
+}
+
 function ConnOptions({ node, set = false, children }: { node: { id: string; refreshMinutes: number }; set?: boolean; children?: ReactNode }) {
   return (
     <CardSection label="Options" collapsible defaultOpen={set || node.refreshMinutes > 0}>
@@ -227,11 +242,12 @@ export function WebSourceComponent({ data, emit }: NodeProps<WebSourceNodeType>)
         />
         <WorkbookTablePick node={data} />
         <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
-        <ConnOptions node={data} set={data.dateOrder !== ""}>
-          <div className="sol-conn__field" title="How the source writes dates in numbers alone, such as 1/2/26. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
+        <ConnOptions node={data} set={data.dateOrder !== "" || data.shortYears}>
+          <div className="sol-conn__field" title="How the source writes dates in numbers alone, such as 1/2/2026. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
             <span className="sol-conn__label">Dates</span>
             <DateOrderToggle node={data} />
           </div>
+          <ShortYearsField node={data} />
         </ConnOptions>
         <FrameDisplay frame={previewed(() => data.cachedResult)} label={nodeDisplayName(data)}
           popupOverrides={{ onRetypeColumn: (col, t) => void retypeAndReopen(data, col, t) }} />
@@ -446,7 +462,7 @@ export function LocalFileComponent({ data, emit }: NodeProps<LocalFileNodeType>)
         <WorkbookTablePick node={data} />
         <ConnectionStatusRow nodeId={data.id} onRefresh={refresh} />
         {folder && (desktop || isDemoVaultPath(folder)) && (
-          <CardSection label="Options" collapsible defaultOpen={pattern !== "" || data.dateOrder !== "" || data.refreshMinutes > 0}>
+          <CardSection label="Options" collapsible defaultOpen={pattern !== "" || data.dateOrder !== "" || data.shortYears || data.refreshMinutes > 0}>
           <label className="sol-conn__field" title="Reads every file whose name matches, stacked as one table with a File column. * stands for anything, **/ for any subfolder.">
             <span className="sol-conn__label">All matching</span>
             <input
@@ -458,10 +474,11 @@ export function LocalFileComponent({ data, emit }: NodeProps<LocalFileNodeType>)
               onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}
             />
           </label>
-          <div className="sol-conn__field" title="How the file writes dates in numbers alone, such as 1/2/26. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
+          <div className="sol-conn__field" title="How the file writes dates in numbers alone, such as 1/2/2026. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
             <span className="sol-conn__label">Dates</span>
             <DateOrderToggle node={data} />
           </div>
+          <ShortYearsField node={data} />
           {desktop && <RefreshIntervalField node={data} />}
           </CardSection>
         )}

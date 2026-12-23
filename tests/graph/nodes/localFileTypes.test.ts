@@ -15,10 +15,10 @@ describe("a Local File's column types picked in its popup", () => {
     expect(zip).toMatchObject({ type: "string", values: ["02134", "10001"], raw: ["02134", "10001"] });
   });
 
-  it("a Date pick reads in the card's order; Auto keeps the four-digit-year rule", () => {
+  it("a Date pick reads in the card's order, and a two-digit year only when the file is said to write them", () => {
     const f = csvToFrame(csv);
-    expect(retypeColumns(f, { when: "date" }, "MDY").columns[1].values).toEqual([46024, 46096]);
-    expect(retypeColumns(f, { when: "date" }).columns[1].values.every((v) => Number.isNaN(v))).toBe(true);
+    expect(retypeColumns(f, { when: "date" }, "MDY", true).columns[1].values).toEqual([46024, 46096]);
+    expect(retypeColumns(f, { when: "date" }, "MDY").columns[1].values.every((v) => Number.isNaN(v))).toBe(true);
   });
 
   it("no picks, or a pick of the type it read as, leaves the frame as read", () => {

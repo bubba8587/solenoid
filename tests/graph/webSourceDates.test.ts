@@ -9,8 +9,8 @@ const csv = "When,Zip,Amt\n1/2/2026,02134,5\n3/4/2026,10001,7\n";
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-async function read(init: ConstructorParameters<typeof WebSourceNode>[0]): Promise<{ node: WebSourceNode; frame: FrameValue }> {
-  globalThis.fetch = (async () => ({ ok: true, status: 200, statusText: "OK", headers: { get: () => "text/csv" }, text: async () => csv })) as unknown as typeof fetch;
+async function read(init: ConstructorParameters<typeof WebSourceNode>[0], body = csv): Promise<{ node: WebSourceNode; frame: FrameValue }> {
+  globalThis.fetch = (async () => ({ ok: true, status: 200, statusText: "OK", headers: { get: () => "text/csv" }, text: async () => body })) as unknown as typeof fetch;
   const node = new WebSourceNode({ url: "https://example.com/data.csv", ...init });
   (node as unknown as { inflightKey: string }).inflightKey = "k";
   const out = await (node as unknown as { fetchFrame(ref: string, key: string): Promise<{ frame: FrameValue }> }).fetchFrame(node.url, "k");
@@ -26,6 +26,22 @@ describe("Web Source's dates and column types", () => {
     expect([mdy.type, dmy.type]).toEqual(["date", "date"]);
     expect(mdy.values[0]).toBe(Date.UTC(2026, 0, 2) / 86400000 + 25569);
     expect(dmy.values[0]).toBe(Date.UTC(2026, 1, 1) / 86400000 + 25569);
+  });
+
+  it("a two-digit year reads only with Two-digit years on, in a picked Date column too, and the setting saves", async () => {
+    const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 86400000 + 25569;
+    const short = "When,Made,Amt\n1/2/26,15-Mar-85,5\n3/4/26,2-Jan-27,7\n";
+    const off = (await read({ dateOrder: "MDY" }, short)).frame;
+    expect([col(off, "When").type, col(off, "Made").type]).toEqual(["string", "string"]);
+    const { node, frame } = await read({ dateOrder: "MDY", shortYears: true }, short);
+    expect(col(frame, "When").values).toEqual([day(2026, 1, 2), day(2026, 3, 4)]);
+    expect(col(frame, "Made").values).toEqual([day(1985, 3, 15), day(2027, 1, 2)]);
+    expect(extractInit(node)).toMatchObject({ dateOrder: "MDY", shortYears: true });
+    // With no order picked, the numeric column waits as text, and is #AMBIGUOUS! once told it is dates.
+    const auto = (await read({ shortYears: true }, short)).frame;
+    expect([col(auto, "When").type, col(auto, "Made").type]).toEqual(["string", "date"]);
+    const told = (await read({ shortYears: true, columnTypes: { When: "date" } }, short)).frame;
+    expect(col(told, "When").values.map((v) => (v as { code: string }).code)).toEqual(["#AMBIGUOUS!", "#AMBIGUOUS!"]);
   });
 
   it("a picked column type reads the column again from its text, and both settings save", async () => {

@@ -110,8 +110,8 @@ export function pasteSummary(plan: PastePlan, col: number, opts: {
   const parts = [`Pasted ${count(plan.cells.length, noun)}${plan.added ? `, ${plan.added.toLocaleString(APP_LOCALE)} of them new` : ""}.`];
   if (plan.heading) parts.push("The heading row was left out.");
   const width = widthOf(plan.cells);
-  // The card's own date order would read some of them, a two-digit year (3/15/27) included.
-  let orderReads = false;
+  // The card's own date order would read some of them; others only want for the rest of their year (3/15/27).
+  let orderReads = false, shortYear = false;
   for (let j = 0; j < width; j++) {
     const type = opts.typeOf(col + j);
     if (!type || type === "string") continue;
@@ -122,11 +122,14 @@ export function pasteSummary(plan: PastePlan, col: number, opts: {
       if (!unread(v)) continue;
       if (isSolError(v) && v.code === "#AMBIGUOUS!") ambiguous++;
       else bad++;
-      orderReads ||= type === "date" && opts.dateOrder === "" && ["MDY", "DMY"].some((order) => !unread(coerceFrameCell(type, text, order)));
+      if (type !== "date") continue;
+      orderReads ||= opts.dateOrder === "" && ["MDY", "DMY"].some((order) => !unread(coerceFrameCell(type, text, order)));
+      shortYear ||= ["MDY", "DMY"].some((order) => !unread(coerceFrameCell(type, text, order, true)) && unread(coerceFrameCell(type, text, order)));
     }
     if (ambiguous) parts.push(`${count(ambiguous, "date")} in "${opts.labelOf(col + j)}" ${ambiguous === 1 ? "is" : "are"} #AMBIGUOUS!, either month first or day first.`);
     if (bad) parts.push(`${count(bad, "cell")} in "${opts.labelOf(col + j)}" can't be read as ${READ_AS[type]}.`);
   }
+  if (shortYear) parts.push("A date's year needs four digits.");
   if (orderReads) parts.push('To set which comes first, save, then pick "MDY" or "DMY" under "Advanced" on the card.');
   return parts.join(" ");
 }

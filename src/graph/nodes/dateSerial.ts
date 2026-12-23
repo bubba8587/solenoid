@@ -31,6 +31,8 @@ interface ParseDateOptions {
   now?: Date;
   /** Which number is the month in a date of numbers alone; blank is Auto (`DateOrder`). */
   order?: string;
+  /** A two-digit year is Excel's (3/15/27 is 2027), as a file import can be told; otherwise a year needs four digits. */
+  shortYears?: boolean;
 }
 
 type CoreDate = number | null | { ambiguous: string } | { relative: number | null };
@@ -44,6 +46,7 @@ export function readDate(s: string, opts?: ParseDateOptions): { value: number | 
     text: t,
     ...(opts?.relative ? { relative: true, now: (opts.now ?? new Date()).getTime() } : {}),
     ...(opts?.order ? { order: opts.order } : {}),
+    ...(opts?.shortYears ? { shortYears: true } : {}),
   });
   if (r !== null && typeof r === "object" && "relative" in r) {
     return { value: typeof r.relative === "number" ? r.relative : NaN, relative: true };

@@ -173,21 +173,22 @@ export interface FrameSourceColumn {
 }
 export type FrameSource = FrameSourceColumn[];
 
-/** `order` reads a date of numbers alone (`1/2/26`), as a card's date order does; blank is Auto. */
-export function coerceFrameCell(type: FrameColType, raw: string, order = ""): FrameCell {
+/** `order` reads a date of numbers alone (`1/2/2026`), as a card's date order does; blank is Auto. `shortYears` reads a
+ *  two-digit year as Excel does, which only a file import turns on. */
+export function coerceFrameCell(type: FrameColType, raw: string, order = "", shortYears = false): FrameCell {
   if (type === "string") return raw === "" ? null : raw;
   const s = raw.trim();
   if (s === "") return null;
   if (type === "logical") return coerceLogical(s);
   const n = cellToNumber(s);
   if (n !== null) return n;
-  if (type === "date") { const r = parseDate(s, { order }); if (isSolError(r)) return r; return Number.isFinite(r) ? r : NaN; }
+  if (type === "date") { const r = parseDate(s, { order, shortYears }); if (isSolError(r)) return r; return Number.isFinite(r) ? r : NaN; }
   return NaN;
 }
 
 /** The frame with each named column read again from its source text as the type `types` gives it (a Local File's
  *  overrides): a column with no source text reads its values' text. `raw` stays, so Text gives back `02134`. */
-export function retypeColumns(frame: FrameValue, types: Record<string, FrameColType>, order = ""): FrameValue {
+export function retypeColumns(frame: FrameValue, types: Record<string, FrameColType>, order = "", shortYears = false): FrameValue {
   if (!Object.keys(types).length) return frame;
   return {
     ...frame,
@@ -197,7 +198,7 @@ export function retypeColumns(frame: FrameValue, types: Record<string, FrameColT
       const raw = c.raw ?? c.values.map((v) => (v == null || isSolError(v) ? "" : textOf(v)));
       // An error with no text behind it (a workbook's #DIV/0!, a formula it never calculated) stays the error under
       // any type; one the type made (text in a Number column) reads again from its text.
-      const values = raw.map((t, i) => (!t && isSolError(c.values[i]) ? c.values[i] : coerceFrameCell(type, t, order)));
+      const values = raw.map((t, i) => (!t && isSolError(c.values[i]) ? c.values[i] : coerceFrameCell(type, t, order, shortYears)));
       return { ...c, type, values, raw, unit: type === "number" ? c.unit : undefined };
     }),
   };

@@ -223,17 +223,38 @@ fn a_number_column_reads_its_stray_cells_as_nan() {
     assert_eq!(cols.schema[1]["raw"], true, "the source text rides beside the column");
 }
 
-/// An import told its file's date order types a column of numbers-alone dates Date (author 2026-11-10); in Auto the
-/// same column stays text, since a slash date needs a four-digit year ([[C44]] dateSerials).
+/// [[C44]] dateSerials: an import told how its file writes dates types those columns Date. Every year needs four digits unless it was told
+/// two-digit years are Excel's (author 2026-12-23), and a column with a date that could be either order stays text.
 #[test]
-fn an_import_reads_slash_dates_under_its_order() {
+fn an_import_reads_dates_as_its_file_writes_them() {
+    use solenoid_core::csv::FileDates;
     use solenoid_core::excel_criteria::DateOrder;
-    let text = "when,n\n1/2/26,1\n3/15/26,2\n12/1/25,3\n";
-    let ty = |order| frame_columnar(text, order).0.schema[0]["type"].as_str().unwrap().to_string();
-    assert_eq!(ty(DateOrder::Auto), "string");
-    assert_eq!(ty(DateOrder::Mdy), "date");
-    let (cols, _) = frame_columnar(text, DateOrder::Mdy);
-    assert_eq!(cols.nums[..3], [46024.0, 46096.0, 45992.0]);
-    // DMY can't read 3/15/26 (no 15th month): the column keeps its text.
-    assert_eq!(ty(DateOrder::Dmy), "string");
+    let read = |cells: &str, order, short_years| {
+        let (cols, rows) = frame_columnar(&format!("when\n{cells}\n"), FileDates { order, short_years });
+        (cols.schema[0]["type"] == "date").then(|| cols.nums[..rows].to_vec())
+    };
+    let (auto, mdy, dmy, ymd) = (DateOrder::Auto, DateOrder::Mdy, DateOrder::Dmy, DateOrder::Ymd);
+    let days = Some(vec![46024.0, 46096.0, 45992.0]);
+    let full = "1/2/2026\n3/15/2026\n12/1/2025";
+    assert_eq!(read(full, auto, false), None);
+    assert_eq!(read(full, mdy, false), days);
+    // DMY can't read 3/15/2026 (no 15th month): the column keeps its text.
+    assert_eq!(read(full, dmy, false), None);
+    let short = "1/2/26\n3/15/26\n12/1/25";
+    assert_eq!(read(short, mdy, false), None);
+    assert_eq!(read(short, mdy, true), days);
+    assert_eq!(read(short, dmy, true), None);
+    // 1/2/26 could be either, so the column waits for an order; month names don't need one.
+    assert_eq!(read(short, auto, true), None);
+    assert_eq!(read("02-Jan-26\n15-Mar-26\n1 Dec 25", auto, true), days);
+    assert_eq!(read("02-Jan-26\n15-Mar-26\n1 Dec 25", auto, false), None);
+    assert_eq!(read("26/1/2\n26-03-15\n25.12.1", ymd, true), days);
+    // Excel's split: 29 is 2029 and 30 is 1930. A time of day stays.
+    assert_eq!(read("1/1/29\n1/1/30\n1/2/26 12:00", mdy, true), Some(vec![47119.0, 10959.0, 46024.5]));
+    // No year, or three digits of one, is never a date.
+    assert_eq!(read("3/15\n3/16", mdy, true), None);
+    assert_eq!(read("3/15/927\n3/16/927", mdy, true), None);
+    assert_eq!(read("15 Mar 10:30\n16 Mar 10:30", auto, true), None);
+    // ISO dates read the same whatever the file was told.
+    assert_eq!(read("2026-01-02\n2026-03-15\n2025-12-01", mdy, true), days);
 }

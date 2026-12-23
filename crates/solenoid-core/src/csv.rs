@@ -252,19 +252,25 @@ pub(crate) fn iso_date_text(t: &str) -> bool {
     }
 }
 
-/// ISO date text as its serial.
-/// `date_text_serial`, and under a date order a date of numbers alone read in that order (`1/2/26` as MDY): an import
-/// told its file's convention types such a column Date, where Auto declines to guess ([[C44]] dateSerials).
-fn date_text_serial_ordered(s: &str, order: DateOrder) -> Option<f64> {
-    if order != DateOrder::Auto && crate::excel_criteria::numbers_alone(trim_space(s)) {
-        return match crate::excel_criteria::read_date_text(s, order) {
-            DateReading::Serial(r) if r.is_finite() => Some(r),
-            _ => None,
-        };
-    }
-    date_text_serial(s)
+/// How a file writes its dates, as its import was told ([[C44]] dateSerials): which number is the month, and whether a
+/// two-digit year is Excel's.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FileDates {
+    pub order: DateOrder,
+    pub short_years: bool,
 }
 
+/// `date_text_serial`, and what the file's import was told of its dates: under an order, a date of numbers alone in that
+/// order (`1/2/2026` as MDY), and with `short_years` one whose year is two digits (`15-Mar-27`).
+fn file_date(s: &str, dates: FileDates) -> DateReading {
+    let full = if dates.short_years { crate::excel_criteria::with_full_year(s, dates.order) } else { None };
+    if full.is_some() || (dates.order != DateOrder::Auto && crate::excel_criteria::numbers_alone(trim_space(s))) {
+        return crate::excel_criteria::read_date_text(full.as_deref().unwrap_or(s), dates.order);
+    }
+    date_text_serial(s).map_or(DateReading::NotADate, DateReading::Serial)
+}
+
+/// ISO date text as its serial.
 pub(crate) fn date_text_serial(s: &str) -> Option<f64> {
     let t = trim_space(s);
     if let Some(serial) = plain_date_serial(t) {
@@ -342,11 +348,12 @@ fn missing_marker(s: &str) -> bool {
 /// (`N/A`, `-`, `#DIV/0!`) and up to a tenth of the filled cells of any other text, each read as NaN, its text kept
 /// as the column's `raw`.
 pub fn infer_text_column<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clone) -> Typed {
-    infer_text_column_ordered(cells, DateOrder::Auto)
+    infer_file_column(cells, FileDates::default())
 }
 
-/// `infer_text_column` with dates of numbers alone read under `order`.
-pub fn infer_text_column_ordered<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clone, order: DateOrder) -> Typed {
+/// `infer_text_column` with dates read as the file writes them. A column with a date that could be either order stays
+/// text: a stray cell is lost to NaN, and this one only waits for an order.
+pub fn infer_file_column<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clone, dates: FileDates) -> Typed {
     let blank = |c: Option<&str>| c.is_none_or(|s| trim_space(s).is_empty());
     let filled = cells.clone().filter(|c| !blank(*c)).count();
     if filled == 0 {
@@ -383,7 +390,16 @@ pub fn infer_text_column_ordered<'s>(cells: impl Iterator<Item = Option<&'s str>
     if let Some(v) = logical {
         return Typed::Logical(v);
     }
-    if let Some(v) = read_most(&|s: &str| date_text_serial_ordered(s, order)) {
+    let ambiguous = std::cell::Cell::new(false);
+    let date = |s: &str| match file_date(s, dates) {
+        DateReading::Serial(r) if r.is_finite() => Some(r),
+        DateReading::Ambiguous(_) => {
+            ambiguous.set(true);
+            None
+        }
+        _ => None,
+    };
+    if let Some(v) = read_most(&date).filter(|_| !ambiguous.get()) {
         return Typed::Date(v);
     }
     Typed::String
@@ -419,7 +435,7 @@ pub fn source_columns(text: &str) -> Vec<(String, FrameColType, Vec<String>)> {
 /// `csvToFrame` in the columnar hand-off: a file's text, its delimiter guessed, as typed columns. Each column's cells
 /// follow its schema entry; a column that isn't text is followed by its trimmed source text (`raw`), a schema entry
 /// marked `raw`. A text column's source is its cells, a blank as "".
-pub fn frame_columnar(text: &str, order: DateOrder) -> (Columnar, usize) {
+pub fn frame_columnar(text: &str, dates: FileDates) -> (Columnar, usize) {
     let normalized = normalize_newlines(text);
     let rows = rows_of(&normalized, CsvOptions { detect_delimiter: true, keep_blank_lines: false });
     let mut out = Columnar::default();
@@ -432,7 +448,7 @@ pub fn frame_columnar(text: &str, order: DateOrder) -> (Columnar, usize) {
     out.nums.reserve(names.len() * body);
     for (j, name) in names.into_iter().enumerate() {
         let cells = (1..rows.len()).map(|i| rows.get(i, j));
-        let typed = infer_text_column_ordered(cells.clone(), order);
+        let typed = infer_file_column(cells.clone(), dates);
         out.schema.push(json!({ "name": name, "type": typed.ty().as_str(), "len": body }));
         let push = |out: &mut Columnar, tag: u8, n: f64| {
             out.tags.push(tag);
