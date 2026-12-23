@@ -4,6 +4,7 @@ Package {
     src: "."
     entry: "sol.bl_sum"
     caps: []
+    deps: [Dep { name: "csv", source: .Blood }]
     test_deps: [Dep { name: "verify", source: .Blood }]
     test_caps: []
     ffi: Ffi { symbols: ["bl_*"] }

@@ -15,6 +15,9 @@ path = "src/main.rs"
 [dependencies]
 solenoid-core = { path = "../../../crates/solenoid-core" }
 libm = "0.2"
+ryu-js = "1"
+itoa = "1"
+rustc-hash = "2"
 
 [workspace]
 

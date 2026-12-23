@@ -12,6 +12,10 @@ unsafe extern "C" {
     fn bl_smooth(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, out: *mut f64, out_n: usize);
     fn bl_dates(p: *const f64, n: usize, pat: *const u8, pat_n: usize, out: *mut u8, out_n: usize) -> u64;
     fn bl_dates_tuned(p: *const f64, n: usize, pat: *const u8, pat_n: usize, out: *mut u8, out_n: usize) -> u64;
+    fn bl_num_text(p: *const f64, n: usize, out: *mut u8, out_n: usize) -> u64;
+    fn bl_text_num(t: *const u8, t_n: usize, e: *const u32, e_n: usize, out: *mut f64, out_n: usize);
+    fn bl_csv(p: *const u8, n: usize, out: *mut u8, out_n: usize) -> u64;
+    fn bl_totals(t: *const u8, t_n: usize, e: *const u32, e_n: usize, v: *const f64, v_n: usize, out: *mut f64, out_n: usize) -> u64;
     fn bl_xirr(v: *const f64, n: usize, d: *const f64, d_n: usize, per: u64, std_pow: u64, out: *mut f64, out_n: usize);
 }
 
@@ -70,6 +74,40 @@ fn dates(blood: bool, tuned: bool, xs: &[f64], pat: &str) -> Vec<u8> {
 fn rates(blood: bool, v: &[f64], d: &[f64], per: u64, std_pow: u64) -> Vec<f64> {
     let mut out = vec![0.0; v.len() / per as usize];
     unsafe { (if blood { bl_xirr } else { rs_xirr })(v.as_ptr(), v.len(), d.as_ptr(), d.len(), per, std_pow, out.as_mut_ptr(), out.len()) };
+    out
+}
+
+/// `how` 0 is the core's function, 1 a Rust one that writes to one buffer as Blood's does.
+fn num_text(blood: bool, how: u64, xs: &[f64]) -> Vec<u8> {
+    let mut out = vec![0; xs.len() * 26];
+    let n = unsafe { if blood { bl_num_text(xs.as_ptr(), xs.len(), out.as_mut_ptr(), out.len()) } else { rs_num_text(xs.as_ptr(), xs.len(), how, out.as_mut_ptr(), out.len()) } };
+    out.truncate(n as usize);
+    out
+}
+struct Texts { text: Vec<u8>, ends: Vec<u32> }
+fn texts<T: AsRef<str>>(all: &[T]) -> Texts {
+    let mut t = Texts { text: vec![], ends: vec![] };
+    for s in all {
+        t.text.extend_from_slice(s.as_ref().as_bytes());
+        t.ends.push(t.text.len() as u32);
+    }
+    t
+}
+fn text_num(blood: bool, how: u64, t: &Texts) -> Vec<f64> {
+    let mut out = vec![0.0; t.ends.len()];
+    let (text, ends, room) = (&t.text, &t.ends, out.len());
+    unsafe { if blood { bl_text_num(text.as_ptr(), text.len(), ends.as_ptr(), ends.len(), out.as_mut_ptr(), room) } else { rs_text_num(text.as_ptr(), text.len(), ends.as_ptr(), ends.len(), how, out.as_mut_ptr(), room) } };
+    out
+}
+fn csv(blood: bool, data: &[u8], room: usize) -> (u64, Vec<u8>) {
+    let mut out = vec![0; room];
+    let n = unsafe { (if blood { bl_csv } else { rs_csv })(data.as_ptr(), data.len(), out.as_mut_ptr(), out.len()) };
+    (n, out)
+}
+fn totals(blood: bool, t: &Texts, v: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; v.len()];
+    let n = unsafe { (if blood { bl_totals } else { rs_totals })(t.text.as_ptr(), t.text.len(), t.ends.as_ptr(), t.ends.len(), v.as_ptr(), v.len(), out.as_mut_ptr(), out.len()) };
+    out.truncate(n as usize);
     out
 }
 
@@ -162,6 +200,51 @@ fn main() {
     same("XIRR, no rate to find (first 50)", &rates(false, &none[..1200], &days[..1200], 24, 0), &rates(true, &none[..1200], &days[..1200], 24, 0));
     same("XIRR, Blood's pow", &rates(false, &flows, &days, 24, 0), &rates(true, &flows, &days, 24, 1));
 
+    let prices: Vec<f64> = (0..200_000).map(|i| if i % 4 == 0 { (r.f() * 1e5).floor() } else { (r.f() * 1e6).round() / 100.0 }).collect();
+    let ratios: Vec<f64> = (0..200_000).map(|_| r.f() / 3.0).collect();
+    let edges = [1e15, 1e16, 1.5e16, 123456789012345680.0, 1e20, 1e21, 1.2e21, 9007199254740993.0, 1e-4, 1.5e-5, 1e-6, 1e-7, 1.25e-7, f64::MAX, f64::MIN_POSITIVE, 4e-324];
+    let bits = (0..200_000).map(|_| f64::from_bits(((r.f() * 4294967296.0) as u64) << 32 | (r.f() * 4294967296.0) as u64));
+    let every: Vec<f64> = bits.chain(odd).chain(edges.iter().flat_map(|x| [*x, -x])).chain(wild.iter().copied()).collect();
+    for (name, xs) in [("prices", &prices), ("ratios", &ratios), ("any bits, edges", &every)] {
+        let want = num_text(false, 0, xs);
+        assert!(num_text(false, 1, xs) == want, "lean {name}");
+        println!("{:<44} {}", format!("number to text, {name}"), if num_text(true, 0, xs) == want { "same bytes" } else { "DIFFERS" });
+    }
+    let shown = |xs: &[f64]| texts(&String::from_utf8(num_text(false, 0, xs)).unwrap().lines().collect::<Vec<_>>());
+    let (price_text, ratio_text) = (shown(&prices), shown(&ratios));
+    let mut typed: Vec<String> = ["", " ", "+", "-", ".", "5.", ".5", " 12 ", "+1", "--1", "1e5", "1e", "1e+", "1E-3", "inf", "nan", "NaN", "Infinity", "0x10", "1_000", "1,234", "1,234.5", "-1,234,567.", "12,34", "1234,567", ",123", "1,,234", "1,234e5", "1 2", "$5", "1.2.3", "9007199254740993", "1e400", "-0"].map(String::from).to_vec();
+    for _ in 0..200_000 {
+        typed.push((0..(r.f() * 9.0) as usize).map(|_| b"0123456789..,,+-eE "[(r.f() * 19.0) as usize] as char).collect());
+    }
+    for (name, t) in [("prices", &price_text), ("ratios", &ratio_text), ("any bits", &shown(&every)), ("200,034 odd typings", &texts(&typed))] {
+        same(&format!("text to number, {name}"), &text_num(false, 0, t), &text_num(true, 0, t));
+        assert_eq!(differ(&text_num(false, 0, t), &text_num(false, 1, t)).0, 0, "one look, {name}");
+    }
+    let mut table = String::from("id,name,city,amount,note\n");
+    let cities = ["Oslo", "Lima", "São Paulo", "New York, NY", "Côte d'Ivoire"];
+    for i in 0..100_000 {
+        use std::fmt::Write;
+        let city = cities[(r.f() * 5.0) as usize];
+        let city = if city.contains(',') { format!("\"{city}\"") } else { city.into() };
+        writeln!(table, "{i},customer {},{city},{},{}", (r.f() * 5000.0) as u32, (r.f() * 1e6).round() / 100.0, if i % 10 == 0 { "\"said \"\"hi\"\"\"" } else { "" }).unwrap();
+    }
+    let csv_same = |t: &str| csv(false, t.as_bytes(), t.len() * 2 + 64) == csv(true, t.as_bytes(), t.len() * 2 + 64);
+    println!("{:<44} {}", "CSV, 100,001 rows", if csv_same(&table) { "same fields" } else { "DIFFERS" });
+    let (mut off, mut refused) = (vec![], 0);
+    for _ in 0..100_000 {
+        let t: String = (0..(r.f() * 14.0) as usize).map(|_| b"ab1,,\"\"\n "[(r.f() * 9.0) as usize] as char).collect();
+        if csv_same(&t) { continue }
+        if t.matches('"').count() % 2 == 1 { refused += 1 } else { off.push(t) }
+    }
+    off.sort_by_key(String::len);
+    println!("{:<44} {refused} with an odd quote, {} others of 100,000 differ {:?}", "CSV, random scraps", off.len(), &off[..off.len().min(8)]);
+    let few: Vec<String> = (0..500_000).map(|_| format!("region {}", (r.f() * 50.0) as u32)).collect();
+    let many: Vec<String> = (0..500_000).map(|_| format!("customer number {}", (r.f() * 100_000.0) as u32)).collect();
+    let (few, many) = (texts(&few), texts(&many));
+    let amounts = &money[..500_000];
+    same("total per key, 50 keys", &totals(false, &few, amounts), &totals(true, &few, amounts));
+    same("total per key, 100,000 keys", &totals(false, &many, amounts), &totals(true, &many, amounts));
+
     println!("\ntimes, the median of 20 runs each");
     time("SUM 800,000", |b| drop(sum(b, &money)));
     time("SORT 800,000", |b| drop(sort(b, &money)));
@@ -175,4 +258,15 @@ fn main() {
     time("date text 100,000, both tuned", |b| drop(dates(b, true, &serials, "DD-MMM-YYYY")));
     time("XIRR 2,000 x 24, libm's pow", |b| drop(rates(b, &flows, &days, 24, 0)));
     time("XIRR 2,000 x 24, Blood's pow", |b| drop(rates(b, &flows, &days, 24, 1)));
+    for (name, xs) in [("prices", &prices), ("ratios", &ratios)] {
+        time(&format!("number to text, {name}"), |b| drop(num_text(b, 0, xs)));
+        time("  Rust into one buffer", |b| drop(num_text(b, 1, xs)));
+    }
+    time("text to number, prices", |b| drop(text_num(b, 0, &price_text)));
+    time("  Rust, one look at each", |b| drop(text_num(b, 1, &price_text)));
+    time("text to number, ratios", |b| drop(text_num(b, 0, &ratio_text)));
+    time("  Rust, one look at each", |b| drop(text_num(b, 1, &ratio_text)));
+    time("CSV, 100,001 rows", |b| drop(csv(b, table.as_bytes(), 0)));
+    time("total per key, 50 keys", |b| drop(totals(b, &few, amounts)));
+    time("total per key, 100,000 keys", |b| drop(totals(b, &many, amounts)));
 }

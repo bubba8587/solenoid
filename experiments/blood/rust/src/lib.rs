@@ -9,6 +9,8 @@ use std::hint::black_box;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 
 mod fast;
+mod tables;
+pub use tables::*;
 mod tuned;
 
 #[unsafe(no_mangle)]

@@ -1,0 +1,66 @@
+namespace sol
+
+struct Column { text: str, ends: Vec<u32>, values: Vec<f64> }
+
+fn a_column(mut t: std.Tape) -> Column {
+    let c = Column { text: "", ends: [], values: [] }
+    let words: [str; 6] = ["", "a", "b", "ab", "ba", "a longer key than one register"]
+    for _ in 0..t.uint_span(0, 40) {
+        c.text.push(words[t.pick(6)])
+        c.ends.push(c.text.len().to_u32())
+        c.values.push(t.int_span(-9, 9).to_f64())
+    }
+    c
+}
+
+fn key(c: Column, i: u64) -> str { c.text[(if i == 0 { 0 } else { c.ends[i - 1].to_u64() })..c.ends[i].to_u64()].clone() }
+
+/// The total as a person would work it out: for each key's first row, add every row that has it.
+fn plain_totals(c: Column) -> Vec<f64> {
+    let sums: Vec<f64> = []
+    for i in 0..c.ends.len() {
+        let first: bool = for j in 0..i { if key(c, j) == key(c, i) { break false } } else { true }
+        if first {
+            let sum: f64 = 0.0
+            for j in 0..c.ends.len() { if key(c, j) == key(c, i) { sum += c.values[j] } }
+            sums.push(sum)
+        }
+    }
+    sums
+}
+
+test "a total per key is what adding by hand gives" {
+    verify.property(seed: 11, trials: 500) { mut t =>
+        let c = a_column(mut t)
+        totals(c.text, c.ends, c.values) == plain_totals(c)
+    }
+}
+
+/// `totals` as it goes wrong when a key's place is read before its text is known to be new.
+fn wrong_totals(c: Column) -> Vec<f64> {
+    let sums: Vec<f64> = []
+    for i in 0..c.ends.len() {
+        if i > 0 && key(c, i) == key(c, i - 1) { sums[sums.len() - 1] += c.values[i] } else { sums.push(c.values[i]) }
+    }
+    sums
+}
+
+test "a planted bug, joining only neighbours, is caught" {
+    let proof = verify.check(seed: 11, trials: 500) { mut t =>
+        let c = a_column(mut t)
+        wrong_totals(c) == plain_totals(c)
+    }
+    verify.breaks("neighbours only", proof, .{}).assert_caught()
+}
+
+test "a number reads back as itself" {
+    verify.property(seed: 13, trials: 3000) { mut t =>
+        let x: f64 = std.f64.from_bits(t.draw<u64>())
+        let out = std.bytes.Bytes.with_capacity(32)
+        let spare: str = ""
+        push_js_number(mut out, mut spare, x)
+        !x.is_finite() || decimal_from_text(out) == x
+    }
+}
+
+test "a table without rows of one kind" { assert totals("", [], []) == [] }

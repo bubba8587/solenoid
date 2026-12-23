@@ -57,6 +57,30 @@ const cases = {
   "XIRR 2,000 x 24, libm's pow": (s) => rateCase(s, 0n),
   "XIRR 2,000 x 24, Blood's pow": (s) => rateCase(s, 1n),
 };
+for (const [name, xs] of [["prices", from(200_000, (i) => (i % 4 ? Math.round(rnd() * 1e6) / 100 : Math.floor(rnd() * 1e5)))], ["ratios", from(200_000, () => rnd() / 3)]]) {
+  const numText = (how) => (s) => { const x = put(s, xs), o = put(s, new Uint8Array(xs.length * 26)); return [() => s.fn("num_text")(...x, ...s.how(how), ...o), () => read(s, o, 1)]; };
+  cases[`number to text, ${name}`] = numText(0n);
+  cases["  Rust into one buffer, " + name] = numText(1n);
+  const t = texts(Array.from(xs, String));
+  const textNum = (how) => (s) => { const x = put(s, t.text), e = put(s, t.ends), o = put(s, f64s(xs.length)); return [() => s.fn("text_num")(...x, ...e, ...s.how(how), ...o), () => read(s, o, 8)]; };
+  cases[`text to number, ${name}`] = textNum(0n);
+  cases["  Rust, one look at each, " + name] = textNum(1n);
+}
+const cities = ["Oslo", "Lima", "São Paulo", '"New York, NY"', "Côte d'Ivoire"];
+const table = new TextEncoder().encode("id,name,city,amount,note\n" + Array.from({ length: 100_000 }, (_, i) =>
+  `${i},customer ${Math.floor(rnd() * 5000)},${cities[Math.floor(rnd() * 5)]},${Math.round(rnd() * 1e6) / 100},${i % 10 ? "" : '"said ""hi"""'}\n`).join(""));
+cases["CSV, 100,001 rows"] = (s) => { const x = put(s, table), none = put(s, new Uint8Array(8))[0], o = put(s, new Uint8Array(table.length * 2)); return [() => s.fn("csv")(...x, none, 0), () => (s.fn("csv")(...x, ...o), read(s, o, 1))]; };
+for (const [n, word] of [[50, "region"], [100_000, "customer number"]]) {
+  const t = texts(Array.from({ length: 500_000 }, () => `${word} ${Math.floor(rnd() * n)}`));
+  cases[`total per key, ${n.toLocaleString("en-US")} keys`] = (s) => { const x = put(s, t.text), e = put(s, t.ends), v = put(s, money.subarray(0, 500_000)), o = put(s, f64s(500_000)); return [() => s.fn("totals")(...x, ...e, ...v, ...o), () => read(s, o, 8)]; };
+}
+function texts(all) {
+  let at = 0;
+  const parts = all.map((s) => new TextEncoder().encode(s));
+  const ends = Uint32Array.from(parts, (p) => (at += p.length)), text = new Uint8Array(at);
+  parts.forEach((p, i) => text.set(p, i ? ends[i - 1] : 0));
+  return { text, ends };
+}
 function read(s, [at, n], width) { return new Uint8Array(s.mem.buffer, at, n * width).slice(); }
 function dateCase(s, name) {
   const x = put(s, serials), p = put(s, pattern), o = put(s, new Uint8Array(1_600_000));

@@ -1,0 +1,183 @@
+/// The jobs a table is made of, on Blood's own library: numbers to text and back, CSV rows, and a total per text key.
+namespace sol
+
+/// `n` as JavaScript prints it. Blood's shortest digits are the same; past 16 digits and under 1e-4 its layout isn't.
+pub fn push_js_number(mut out: std.bytes.Bytes, mut spare: str, x: f64) {
+    if x == 0.0 {
+        out.push_byte('0')
+        return
+    }
+    if x.abs() < 9_007_199_254_740_992.0 && x.trunc() == x {
+        let n: i64 = x.to_i64()
+        if n < 0 { out.push_byte('-') }
+        out.push_u64(n.abs().to_u64())
+        return
+    }
+    spare.clear()
+    spare.push_f64_shortest_compact(x)
+    if x.abs() >= 1e-4 && x.abs() < 1e16 {
+        out.push_str(spare)
+        return
+    }
+    push_js_wide(mut out, std.bytes.of_str(spare), x)
+}
+
+@cold
+priv fn push_js_wide(mut out: std.bytes.Bytes, text: [u8], x: f64) {
+    if x.is_nan() {
+        out.push_str("NaN")
+        return
+    }
+    if x < 0.0 { out.push_byte('-') }
+    if !x.is_finite() {
+        out.push_str("Infinity")
+        return
+    }
+    let digits = std.bytes.Bytes.with_capacity(24)
+    let point: i64 = -1
+    let power: i64 = 0
+    let below: bool = false
+    let in_power: bool = false
+    for c in text {
+        if c == 'e' { in_power = true }
+        else if c == '-' { if in_power { below = true } }
+        else if c == '.' { point = digits.len().to_i64() }
+        else if c >= '0' && c <= '9' {
+            if in_power { power = power * 10 + (c - '0').to_i64() } else { digits.push_byte(c) }
+        }
+    }
+    if point < 0 { point = digits.len().to_i64() }
+    let lead: u64 = 0
+    while lead + 1 < digits.len() && digits.view_of()[lead] == '0' { lead += 1 }
+    let d: [u8] = digits.view_of()[lead..]
+    // `x` is 0.d × 10^`at`.
+    let at: i64 = point - lead.to_i64() + (if below { -power } else { power })
+    if at > 21 || at < -5 {
+        out.push_bytes(d[0..1])
+        if d.len() > 1 {
+            out.push_byte('.')
+            out.push_bytes(d[1..])
+        }
+        out.push_str(if at > 21 { "e+" } else { "e-" })
+        out.push_u64((at - 1).abs().to_u64())
+    } else if at <= 0 {
+        out.push_str("0.")
+        for _ in at..0 { out.push_byte('0') }
+        out.push_bytes(d)
+    } else {
+        out.push_bytes(d)
+        for _ in d.len().to_i64()..at { out.push_byte('0') }
+    }
+}
+
+priv fn digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+/// Whether `b` is `(\d+\.?\d*|\.\d+)(e[+-]?\d+)?`: Blood reads `inf` and `nan` too, and typed text never means those.
+priv fn is_decimal(b: [u8]) -> bool {
+    let i: u64 = 0
+    while i < b.len() && digit(b[i]) { i += 1 }
+    let whole: u64 = i
+    if i < b.len() && b[i] == '.' {
+        i += 1
+        let from: u64 = i
+        while i < b.len() && digit(b[i]) { i += 1 }
+        if whole == 0 && i == from { return false }
+    } else if whole == 0 { return false }
+    if i == b.len() { return true }
+    if b[i] != 'e' && b[i] != 'E' { return false }
+    i += 1
+    if i < b.len() && (b[i] == '+' || b[i] == '-') { i += 1 }
+    let from: u64 = i
+    while i < b.len() && digit(b[i]) { i += 1 }
+    i == b.len() && i > from
+}
+
+/// `1,234,567.5` without its sign: one to three digits, then threes.
+priv fn is_grouped(b: [u8]) -> bool {
+    let dot: u64 = b.find_byte(0, b.len(), '.')
+    if dot < b.len() { for c in b[dot + 1..] { if !digit(c) { return false } } }
+    let run: u64 = 0
+    let commas: u64 = 0
+    for c in b[0..dot] {
+        if c == ',' {
+            if run == 0 || run > 3 || (commas > 0 && run != 3) { return false }
+            commas += 1
+            run = 0
+        } else if digit(c) { run += 1 } else { return false }
+    }
+    commas > 0 && run == 3
+}
+
+pub fn decimal_from_text(text: [u8]) -> f64 {
+    let from: u64 = 0
+    let to: u64 = text.len()
+    while from < to && text[from] <= ' ' { from += 1 }
+    while to > from && text[to - 1] <= ' ' { to -= 1 }
+    let t: [u8] = text[from..to]
+    if t.len() == 0 { return std.f64.NAN }
+    let body: [u8] = if t[0] == '+' || t[0] == '-' { t[1..] } else { t }
+    if is_decimal(body) { return std.num.parse_f64_bytes(t) ?? std.f64.NAN }
+    if !is_grouped(body) { return std.f64.NAN }
+    let plain = std.bytes.Bytes.with_capacity(t.len())
+    for c in t { if c != ',' { plain.push_byte(c) } }
+    std.num.parse_f64_bytes(plain.view_of()) ?? std.f64.NAN
+}
+
+/// Every row's fields end to end, as `csv.rs`'s `Rows` holds them.
+pub struct Rows {
+    text: std.bytes.Bytes
+    ends: Vec<u32>
+    rows: Vec<u64>
+    any: bool
+}
+impl csv.FieldSink for Rows {
+    @inline
+    fn unescape(_s: Self) -> bool { true }
+    @inline
+    fn on_field(mut s: Self, field: [u8], _o: csv.Options, _at: csv.FieldSpan) {
+        s.text.push_bytes(field)
+        s.ends.push(s.text.len().to_u32())
+        if !s.any { for c in field { if c > ' ' { s.any = true; break } } }
+    }
+    /// A row of blank fields is dropped, as the core drops it.
+    @inline
+    fn on_row(mut s: Self, _r: csv.Row) {
+        if s.any { s.rows.push(s.ends.len()) } else {
+            let keep: u64 = if s.rows.len() == 0 { 0 } else { s.rows[s.rows.len() - 1] }
+            s.ends.truncate(keep)
+            s.text.truncate(if keep == 0 { 0 } else { s.ends[keep - 1].to_u64() })
+        }
+        s.any = false
+    }
+}
+
+pub fn read_rows(data: [u8]) -> Rows fails { csv.Error } {
+    let rows = Rows { text: std.bytes.Bytes.with_capacity(data.len()), ends: [], rows: [], any: false }
+    let _ = csv.scan_all(data[csv.bom_len(data)..], csv.Options { track_lines: false }, mut rows)?
+    rows
+}
+
+/// A total per key, in the order the keys first come: key `i` is `text[ends[i - 1]..ends[i]]`.
+pub fn totals(text: str, ends: [u32], values: [f64]) -> Vec<f64> requires ends.len() == values.len() {
+    let seen: Map<str, u8> = Map.new()
+    let sums: Vec<f64> = []
+    let from: u64 = 0
+    for i in 0..ends.len() {
+        let to: u64 = ends[i].to_u64()
+        let key: view str = text[from..to]
+        let group: u64 = seen.ensure_str(key, 0)
+        if group == sums.len() { sums.push(values[i]) } else { sums[group] += values[i] }
+        from = to
+    }
+    sums
+}
+
+/// The rule lets the compiler drop the bounds check on `out[i]` (`blood profile sol.read_numbers --prove`).
+pub fn read_numbers(text: [u8], ends: [u32], mut out: [f64]) requires out.len() == ends.len() {
+    let from: u64 = 0
+    for i in 0..ends.len() {
+        let to: u64 = ends[i].to_u64()
+        out[i] = decimal_from_text(text[from..to])
+        from = to
+    }
+}

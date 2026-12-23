@@ -92,3 +92,48 @@ pub fn bl_xirr(values: [f64], dates: [f64], per: u64, std_pow: u64, mut out: [f6
         out[i] = xirr(values[a..a + per], dates[a..a + per], std_pow == 1) ?? std.f64.NAN
     }
 }
+
+@export("bl_num_text")
+pub fn bl_num_text(xs: [f64], mut out: [u8]) -> u64 {
+    let text = std.bytes.Bytes.with_capacity(out.len())
+    let spare: str = ""
+    for x in xs {
+        push_js_number(mut text, mut spare, x)
+        text.push_byte('\n')
+    }
+    let _ = std.slice.copy_bytes(mut out, text.view_of())
+    text.len()
+}
+
+@export("bl_text_num")
+pub fn bl_text_num(text: [u8], ends: [u32], mut out: [f64]) { read_numbers(text, ends, mut out) }
+
+/// How many rows; the fields, each with a unit separator and each row with a line feed, go to `out` if it has room.
+@export("bl_csv")
+pub fn bl_csv(data: [u8], mut out: [u8]) -> u64 {
+    let rows: Rows = read_rows(data) catch { csv.Error.UnclosedQuote { .. } | csv.Error.BareQuote { .. } | csv.Error.TrailingAfterQuote { .. } | csv.Error.FieldTooLarge { .. } | csv.Error.TooManyFields { .. } => return 0 }
+    if out.len() > 0 {
+        let shown = std.bytes.Bytes.with_capacity(out.len())
+        let k: u64 = 0
+        let from: u64 = 0
+        for end in rows.rows {
+            while k < end {
+                let to: u64 = rows.ends[k].to_u64()
+                shown.push_bytes(rows.text.view_range(from, to))
+                shown.push_byte(31)
+                from = to
+                k += 1
+            }
+            shown.push_byte('\n')
+        }
+        let _ = std.slice.copy_bytes(mut out, shown.view_of())
+    }
+    rows.rows.len()
+}
+
+@export("bl_totals")
+pub fn bl_totals(text: [u8], ends: [u32], values: [f64], mut out: [f64]) -> u64 {
+    let sums: Vec<f64> = totals(std.text.from_utf8_slice(text) ?? "", ends, values)
+    let _ = std.slice.copy_from(mut out[0..sums.len()], sums)
+    sums.len()
+}
