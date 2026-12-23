@@ -42,7 +42,7 @@ From the author's live service-territory graph: candidate cities appended to ope
 - **A Frame Input's MDY/DMY choice reached the table only through Edit Frame**; opened from the card's preview, the same
   dates showed `#AMBIGUOUS!`. Both ways pass it now.
 - **A date needs a four-digit year on every card, under any order** (author, [[C44]] dateSerials); Local File and Web Source
-  got **Two-digit years** for files that write them as Excel does. A card with an order picked also read `3/15` as this
+  got **Two-digit years as 1930–2029** for files that write them as Excel does. A card with an order picked also read `3/15` as this
   year's and `3/4/927` as the year 927; neither is a date now. Pasting short years still has no way in but DATEVALUE.
 
 ### SESSION DIGEST (2026-12-23: the instructions brought up to date; cloud session)

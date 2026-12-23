@@ -112,13 +112,13 @@ function RefreshIntervalField({ node }: { node: { id: string; refreshMinutes: nu
 function ShortYearsField<N extends { id: string; edited(): void; shortYears: boolean }>({ node }: { node: N }) {
   const [on, setOn] = useNodeField(node, "shortYears");
   return (
-    <label className="sol-conn__field" title="Reads years written with two digits the way Excel does: 15-Mar-27 is 2027 and 15-Mar-85 is 1985. For dates in numbers alone, such as 3/4/27, pick MDY or DMY too.">
+    <label className="sol-conn__field" title="Reads two-digit years the way Excel does: 00 to 29 are 2000 to 2029, and 30 to 99 are 1930 to 1999. For dates in numbers alone, such as 3/4/27, pick MDY or DMY too.">
       <input
         type="checkbox" checked={on}
         onChange={(e) => setOn(e.target.checked as N["shortYears"])}
         onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}
       />
-      Two-digit years
+      Two-digit years as 1930–2029
     </label>
   );
 }
