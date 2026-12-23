@@ -1,0 +1,9 @@
+/// SORT and GAUSSIANSMOOTH over threads, on the kernels in `../blood`.
+Package {
+    name: "solenoid-blood-threads"
+    src: "."
+    entry: "solt.bl_sort_threads"
+    deps: [Dep { name: "solenoid-blood", source: .Path { path: "../blood" }, allow_ffi: true }]
+    caps: [.Scheduler]
+    ffi: Ffi { symbols: ["bl_*"] }
+}

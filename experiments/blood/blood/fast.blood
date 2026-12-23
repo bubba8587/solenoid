@@ -1,0 +1,107 @@
+/// SORT and GAUSSIANSMOOTH with everything Blood offers: its radix sort and `simd<f64, 4>`; `../threads` adds a task pool. The answers
+/// are the line-for-line ports' to the bit: every cell still adds its neighbors in the same order.
+namespace sol
+
+/// Sorts in place, NaN last, ties in the order given, as `num_order` has it: Blood's own radix sort.
+pub fn sort_fast(mut xs: [f64]) { std.slice.sort_f64_stable(mut xs) }
+
+/// `dst[j]` is the sum over the taps, in order, of `k[o] * src[rows[o] + j]`, 16 cells at a time.
+priv fn blend(src: [f64], starts: [u64], k: [f64], mut dst: [f64]) {
+    let n: u64 = dst.len()
+    let j: u64 = 0
+    while j + 16 <= n {
+        let zero: simd<f64, 4> = std.simd.f64x4.splat(0.0)
+        let a: simd<f64, 4> = zero
+        let b: simd<f64, 4> = zero
+        let c: simd<f64, 4> = zero
+        let d: simd<f64, 4> = zero
+        for o in 0..k.len() {
+            let w: simd<f64, 4> = std.simd.f64x4.splat(k[o])
+            let near: [f64] = src[starts[o] + j..starts[o] + j + 16]
+            a = a + w * std.simd.f64x4.load_slice(near, 0)
+            b = b + w * std.simd.f64x4.load_slice(near, 4)
+            c = c + w * std.simd.f64x4.load_slice(near, 8)
+            d = d + w * std.simd.f64x4.load_slice(near, 12)
+        }
+        std.simd.f64x4.store_slice(a, mut dst, j)
+        std.simd.f64x4.store_slice(b, mut dst, j + 4)
+        std.simd.f64x4.store_slice(c, mut dst, j + 8)
+        std.simd.f64x4.store_slice(d, mut dst, j + 12)
+        j += 16
+    }
+    while j < n {
+        let s: f64 = 0.0
+        for o in 0..k.len() { s += k[o] * src[starts[o] + j] }
+        dst[j] = s
+        j += 1
+    }
+}
+
+/// Rows from `first` on, blended along themselves: each row of `out` is its sums, then its weights.
+pub fn across(g: Grid, k: [f64], first: u64, mut out: [f64]) {
+    let cols: u64 = g.cols
+    let r: u64 = k.len() / 2
+    let pad: u64 = cols + 2 * r
+    let near: Vec<f64> = Vec.with_capacity(2 * pad)
+    let at: Vec<u64> = Vec.with_capacity(pad)
+    for j in 0..pad { at.push(reflect(j.to_i64() - r.to_i64(), cols)) }
+    let sums: Vec<u64> = [o for o in 0..k.len()]
+    let weights: Vec<u64> = [pad + o for o in 0..k.len()]
+    for i in 0..out.len() / (2 * cols) {
+        let row: [Cell] = g.cells[(first + i) * cols..(first + i + 1) * cols]
+        near.clear()
+        for j in at { near.push(finite(row[j]) ?? 0.0) }
+        for j in at { near.push(if finite(row[j]) is .Some(_) { 1.0 } else { 0.0 }) }
+        blend(near, sums, k, mut out[2 * i * cols..(2 * i + 1) * cols])
+        blend(near, weights, k, mut out[(2 * i + 1) * cols..(2 * i + 2) * cols])
+    }
+}
+
+/// Rows from `first` on, blended down the columns.
+pub fn down(src: [f64], k: [f64], rows: u64, wide: u64, first: u64, mut out: [f64]) {
+    let r: i64 = (k.len() / 2).to_i64()
+    let starts: Vec<u64> = Vec.with_capacity(k.len())
+    for i in 0..out.len() / wide {
+        starts.clear()
+        for o in -r..=r { starts.push(reflect((first + i).to_i64() + o, rows) * wide) }
+        blend(src, starts, k, mut out[i * wide..(i + 1) * wide])
+    }
+}
+
+pub fn taps_for(sigma: f64) -> Vec<f64> {
+    let ri: i64 = (4.0 * sigma).ceil().to_i64()
+    let k: Vec<f64> = []
+    for d in -ri..=ri { k.push(libm_exp(-((d * d).to_f64()) / (2.0 * sigma * sigma))) }
+    k
+}
+
+pub fn gaussian_fast(g: Grid, sigma: f64) -> Cell requires sigma > 0.0 {
+    let k: Vec<f64> = taps_for(sigma)
+    let wide: u64 = 2 * g.cols
+    let one: Vec<f64> = Vec.filled(g.rows * wide, 0.0)
+    across(g, k, 0, mut one.view_of_mut())
+    if g.rows == 1 { return shaped(g, one) }
+    let two: Vec<f64> = Vec.filled(g.rows * wide, 0.0)
+    down(one, k, g.rows, wide, 0, mut two.view_of_mut())
+    shaped(g, two)
+}
+
+/// The cells of the answer, a blank where the input is one.
+pub fn shaped(g: Grid, sums: [f64]) -> Cell {
+    let wide: u64 = 2 * g.cols
+    let rows: Vec<Cell> = Vec.with_capacity(g.rows)
+    for i in 0..g.rows {
+        let row: Vec<Cell> = Vec.with_capacity(g.cols)
+        for j in 0..g.cols {
+            let den: f64 = sums[i * wide + g.cols + j]
+            row.push(match g.cells[i * g.cols + j] {
+                .Err(e) => Cell.Err(e.clone()),
+                .Num(x) if x.is_finite() => if den > 0.0 { Cell.Num(sums[i * wide + j] / den) } else { Cell.Null },
+                _ => Cell.Null,
+            })
+        }
+        if !g.is_grid { return Cell.List(move row) }
+        rows.push(Cell.List(move row))
+    }
+    Cell.List(move rows)
+}

@@ -8,6 +8,7 @@ use solenoid_core::sort::{num_order, stable_sort_by};
 use std::hint::black_box;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 
+mod fast;
 mod tuned;
 
 #[unsafe(no_mangle)]
@@ -24,14 +25,24 @@ pub unsafe extern "C" fn rs_sort(p: *const f64, n: usize, out: *mut f64, out_n: 
     unsafe { from_raw_parts_mut(out, out_n) }.copy_from_slice(&v);
 }
 
+/// `parts` 0 is Rust's own `sort_by`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rs_smooth(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, out: *mut f64, out_n: usize) {
+pub unsafe extern "C" fn rs_sort_fast(p: *const f64, n: usize, parts: u64, out: *mut f64, out_n: usize) {
+    let out = unsafe { from_raw_parts_mut(out, out_n) };
+    out.copy_from_slice(unsafe { from_raw_parts(p, n) });
+    if parts == 0 { out.sort_by(|a, b| num_order(*a, *b)) } else { fast::sort_fast(out, parts as usize) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_smooth(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, parts: u64, out: *mut f64, out_n: usize) {
     let (xs, out) = unsafe { (from_raw_parts(p, n), from_raw_parts_mut(out, out_n)) };
     let cols = cols as usize;
     let cells = xs.iter().map(|&x| if x.is_nan() { V::Null } else { V::Num(x) }).collect();
     let g = Grid { rows: n / cols, cols, cells, is_grid: true };
     for _ in 0..iters {
-        let V::List(rows) = gaussian(black_box(&g), sigma) else { return };
+        let g = black_box(&g);
+        let answer = if parts == 0 { gaussian(g, sigma) } else { fast::gaussian_fast(g, sigma, parts as usize) };
+        let V::List(rows) = answer else { return };
         let cells = rows.iter().flat_map(|r| if let V::List(cells) = r { &cells[..] } else { &[] });
         for (o, c) in out.iter_mut().zip(cells) {
             *o = if let V::Num(x) = c { *x } else { f64::NAN };

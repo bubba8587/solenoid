@@ -11,9 +11,10 @@ const load = (path) => {
   return e;
 };
 const B = load(bloodPath), R = load(rustPath);
+// Rust's kernels take how to run (0 the core's own code, 1 the fast one); Blood's have a name each.
 const sides = [
-  { fn: (k) => R[`rs_${k}`], mem: R.memory, alloc: (n) => R.rs_alloc(n) >>> 0 },
-  { fn: (k) => B[`bl_${k}`], mem: B.memory, alloc: (n) => B.blood_alloc(n, 16) >>> 0 },
+  { how: (n) => [n], fast: "smooth", fn: (k) => R[`rs_${k}`], mem: R.memory, alloc: (n) => R.rs_alloc(n) >>> 0 },
+  { how: () => [], fast: "smooth_fast", fn: (k) => B[`bl_${k}`], mem: B.memory, alloc: (n) => B.blood_alloc(n, 16) >>> 0 },
 ];
 /** A buffer on one side, read back through a fresh view, since the memory may have grown. */
 const put = (s, data) => {
@@ -47,7 +48,10 @@ const f64s = (n) => new Float64Array(n);
 const cases = {
   "SUM 800,000": (s) => { const x = put(s, money); let v; return [() => { v = s.fn("sum")(...x); }, () => new Uint8Array(Float64Array.of(v).buffer)]; },
   "SORT 800,000": (s) => { const x = put(s, money), o = put(s, f64s(money.length)); return [() => s.fn("sort")(...x, ...o), () => read(s, o, 8)]; },
-  "GAUSSIANSMOOTH 512x512 (x3)": (s) => { const x = put(s, grid), o = put(s, f64s(grid.length)); return [() => s.fn("smooth")(...x, 512n, 2, 3n, ...o), () => read(s, o, 8)]; },
+  "GAUSSIANSMOOTH 512x512 (x3)": (s) => { const x = put(s, grid), o = put(s, f64s(grid.length)); return [() => s.fn("smooth")(...x, 512n, 2, 3n, ...s.how(0n), ...o), () => read(s, o, 8)]; },
+  "  fast": (s) => { const x = put(s, grid), o = put(s, f64s(grid.length)); return [() => s.fn(s.fast)(...x, 512n, 2, 3n, ...s.how(1n), ...o), () => read(s, o, 8)]; },
+  "  fast (radix)": (s) => { const x = put(s, money), o = put(s, f64s(money.length)); return [() => s.fn("sort_fast")(...x, ...s.how(1n), ...o), () => read(s, o, 8)]; },
+  "  Rust's sort_by, Blood's radix": (s) => { const x = put(s, money), o = put(s, f64s(money.length)); return [() => s.fn("sort_fast")(...x, ...s.how(0n), ...o), () => read(s, o, 8)]; },
   "date text 100,000": (s) => dateCase(s, "dates"),
   "date text 100,000, both tuned": (s) => dateCase(s, "dates_tuned"),
   "XIRR 2,000 x 24, libm's pow": (s) => rateCase(s, 0n),

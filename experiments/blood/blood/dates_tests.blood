@@ -1,0 +1,94 @@
+namespace sol
+
+/// The calendar as a person counts it: one day after another, no arithmetic on day numbers.
+@derive(Copy, Eq, Hash, Show)
+struct Today { day: i64, y: i64, m: i64, d: i64 }
+@derive(Copy, Eq, Hash, Show)
+enum Tick { Next }
+
+fn leap(y: i64) -> bool { y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) }
+
+fn days_in(y: i64, m: i64) -> i64 {
+    match m {
+        2 => if leap(y) { 29 } else { 28 },
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// One 400-year cycle from 1 March 2000, after which the calendar repeats. `bug` counts 2100 as a leap year.
+struct Calendar { bug: bool }
+impl verify.Named<Tick> for Calendar { fn action_name(_m: Self, _a: Tick) -> str { "next day" } }
+impl verify.Model<Today, Tick> for Calendar {
+    fn init(_m: Self, mut out: Vec<Today>) { out.push(Today { day: 11_017, y: 2000, m: 3, d: 1 }) }
+    fn actions(_m: Self, s: Today, mut out: Vec<Tick>) { if s.day < 11_017 + 146_097 { out.push(.Next) } }
+    fn step(m: Self, s: Today, _a: Tick) -> Option<Today> {
+        let day: i64 = s.day + 1
+        let last: i64 = if m.bug && s.y == 2100 && s.m == 2 { 29 } else { days_in(s.y, s.m) }
+        .Some(if s.d < last { Today { day, y: s.y, m: s.m, d: s.d + 1 } }
+        else if s.m < 12 { Today { day, y: s.y, m: s.m + 1, d: 1 } }
+        else { Today { day, y: s.y + 1, m: 1, d: 1 } })
+    }
+    fn check(_m: Self, s: Today, mut broken: Vec<verify.FailureId>) {
+        if civil_from_days(s.day) != (s.y, s.m, s.d) { broken.push(verify.FailureId.invariant("civil_from_days", .Custom("the calendar"))) }
+    }
+}
+
+test "every day of a 400-year cycle is the one a calendar counts to" {
+    let sp = verify.spec<Calendar, Today, Tick>(Calendar { bug: false })
+    let seen = sp.try_explore(.{ name: "calendar" })
+    seen.verdict.assert_proved()
+    assert seen.verdict is .Proved { stats: .Graph { states: n, .. } } && n == 146_098
+}
+
+test "a wrong leap year is caught" {
+    let sp = verify.spec<Calendar, Today, Tick>(Calendar { bug: true })
+    verify.breaks("2100 as a leap year", sp.try_explore(.{ name: "calendar" }).verdict, .{}).assert_caught()
+}
+
+fn cycles_agree(day: i64, cycles: i64) -> bool {
+    let (y, m, d) = civil_from_days(day)
+    civil_from_days(day + cycles * 146_097) == (y + cycles * 400, m, d)
+}
+
+test "the calendar repeats every 400 years over all the dates a serial reaches" {
+    verify.property(seed: 7, trials: 2000) { mut t => cycles_agree(t.int_span(0, 146_096), t.int_span(-650, 650)) }
+}
+
+fn a_pattern(mut t: std.Tape) -> str {
+    let parts: [str; 22] = ["MMMM", "MMM", "MM", "M", "DDDD", "DDD", "DD", "D", "YYYY", "YY", "Y", "HH", "hh", "h", "mm", "ss", "A", "a", "-", " ", "é", "s"]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 8) { out.push(parts[t.pick(22)]) }
+    out
+}
+
+fn tuned(serial: f64, pattern: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(64)
+    push_date_serial(mut out, serial, std.bytes.of_str(pattern))
+    std.text.from_utf8_lossy(out)
+}
+
+test "the quick formatter writes what the plain one writes" {
+    verify.compare<(f64, str), str>(
+        .{ name: "date text", seed: 11, trials: 2000, shrink_replays: 512 },
+        { mut t: std.Tape => (t.int_span(-20_000_000, 60_000_000).to_f64() / 24.0, a_pattern(mut t)) },
+        { c: (f64, str) => tuned(c.0, c.1) },
+        { c: (f64, str) => format_date_serial(c.0, c.1) },
+    )
+}
+
+/// The mistake to make here: two digits of a year read off its end, so 2009 answers `9`.
+fn short_year(serial: f64, pattern: str) -> str {
+    let (y, _, _) = civil_from_days(serial.to_i64() - 25_569)
+    if pattern == "YY" { "${y % 100}" } else { format_date_serial(serial, pattern) }
+}
+
+test "a planted year bug is found and shrunk" {
+    let found = verify.check_compare<(f64, str), str>(
+        .{ name: "short year", seed: 3, trials: 4000, shrink_replays: 2000 },
+        { mut t: std.Tape => (t.int_span(20_000, 60_000).to_f64(), a_pattern(mut t)) },
+        { c: (f64, str) => short_year(c.0, c.1) },
+        { c: (f64, str) => format_date_serial(c.0, c.1) },
+    )
+    verify.breaks("short year", found, .{}).assert_caught()
+}

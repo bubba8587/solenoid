@@ -1,0 +1,20 @@
+namespace sol
+
+fn a_number(mut t: std.Tape) -> f64 {
+    let odd: [f64; 6] = [0.0, -0.0, std.f64.NAN, 1e300, -1e300, 0.5]
+    if t.bool() { odd[t.pick(6)] } else { t.int_span(-50, 50).to_f64() }
+}
+
+test "the fast sort answers what the plain one does" {
+    verify.property(seed: 5, trials: 300) { mut t =>
+        let plain: Vec<f64> = []
+        for _ in 0..t.uint_span(0, 600) { plain.push(a_number(mut t)) }
+        let fast: Vec<f64> = plain.clone()
+        bl_sort_fast(plain, mut fast.view_of_mut())
+        let want: Vec<f64> = plain.clone()
+        bl_sort(plain, mut want.view_of_mut())
+        let same: bool = true
+        for i in 0..want.len() { if want[i].to_bits() != fast[i].to_bits() { same = false } }
+        same
+    }
+}

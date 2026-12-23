@@ -5,6 +5,10 @@ use std::time::Instant;
 unsafe extern "C" {
     fn bl_sum(p: *const f64, n: usize) -> f64;
     fn bl_sort(p: *const f64, n: usize, out: *mut f64, out_n: usize);
+    fn bl_sort_fast(p: *const f64, n: usize, out: *mut f64, out_n: usize);
+    fn bl_sort_threads(p: *const f64, n: usize, out: *mut f64, out_n: usize);
+    fn bl_smooth_fast(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, out: *mut f64, out_n: usize);
+    fn bl_smooth_threads(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, parts: u64, out: *mut f64, out_n: usize);
     fn bl_smooth(p: *const f64, n: usize, cols: u64, sigma: f64, iters: u64, out: *mut f64, out_n: usize);
     fn bl_dates(p: *const f64, n: usize, pat: *const u8, pat_n: usize, out: *mut u8, out_n: usize) -> u64;
     fn bl_dates_tuned(p: *const f64, n: usize, pat: *const u8, pat_n: usize, out: *mut u8, out_n: usize) -> u64;
@@ -30,9 +34,31 @@ fn sort(blood: bool, xs: &[f64]) -> Vec<f64> {
     unsafe { (if blood { bl_sort } else { rs_sort })(xs.as_ptr(), xs.len(), out.as_mut_ptr(), out.len()) };
     out
 }
-fn smooth(blood: bool, xs: &[f64], cols: u64, sigma: f64, iters: u64) -> Vec<f64> {
+/// `parts` 0 is Rust's own `sort_by`, or Blood's own radix sort.
+fn sort_fast(blood: bool, xs: &[f64], parts: u64) -> Vec<f64> {
     let mut out = vec![0.0; xs.len()];
-    unsafe { (if blood { bl_smooth } else { rs_smooth })(xs.as_ptr(), xs.len(), cols, sigma, iters, out.as_mut_ptr(), out.len()) };
+    let (p, n, o, on) = (xs.as_ptr(), xs.len(), out.as_mut_ptr(), out.len());
+    unsafe {
+        match (blood, parts) {
+            (false, _) => rs_sort_fast(p, n, parts, o, on),
+            (true, 0 | 1) => bl_sort_fast(p, n, o, on),
+            (true, _) => bl_sort_threads(p, n, o, on),
+        }
+    }
+    out
+}
+/// `parts` 0 is the core's own code, or the line-for-line port.
+fn smooth(blood: bool, xs: &[f64], cols: u64, sigma: f64, iters: u64, parts: u64) -> Vec<f64> {
+    let mut out = vec![0.0; xs.len()];
+    let (p, n, o, on) = (xs.as_ptr(), xs.len(), out.as_mut_ptr(), out.len());
+    unsafe {
+        match (blood, parts) {
+            (false, _) => rs_smooth(p, n, cols, sigma, iters, parts, o, on),
+            (true, 0) => bl_smooth(p, n, cols, sigma, iters, o, on),
+            (true, 1) => bl_smooth_fast(p, n, cols, sigma, iters, o, on),
+            (true, _) => bl_smooth_threads(p, n, cols, sigma, iters, parts, o, on),
+        }
+    }
     out
 }
 fn dates(blood: bool, tuned: bool, xs: &[f64], pat: &str) -> Vec<u8> {
@@ -105,8 +131,22 @@ fn main() {
     same("SORT, money", &sort(false, &money), &sort(true, &money));
     same("SORT, NaN, infinities, both zeros, ties", &sort(false, &salted), &sort(true, &salted));
     for sigma in [0.3, 1.0, 2.0, 7.7] {
-        same(&format!("GAUSSIANSMOOTH, sigma {sigma}"), &smooth(false, &grid, 512, sigma, 1), &smooth(true, &grid, 512, sigma, 1));
+        same(&format!("GAUSSIANSMOOTH, sigma {sigma}"), &smooth(false, &grid, 512, sigma, 1, 0), &smooth(true, &grid, 512, sigma, 1, 0));
+        for (cols, parts) in [(512, 1), (512, 4), (8, 4), (262_144, 4)] {
+            let want = smooth(false, &grid, cols, sigma, 1, 0);
+            for blood in [false, true] {
+                assert_eq!(differ(&want, &smooth(blood, &grid, cols, sigma, 1, parts)).0, 0, "fast {blood} {cols} {parts}");
+            }
+        }
     }
+    println!("GAUSSIANSMOOTH, fast, both, 1 and 4 threads  same bits");
+    for xs in [&money, &wild, &salted] {
+        let want = sort(false, xs);
+        for (blood, parts) in [(false, 0), (false, 1), (false, 4), (true, 1), (true, 4)] {
+            assert_eq!(differ(&want, &sort_fast(blood, xs, parts)).0, 0, "fast sort {blood} {parts}");
+        }
+    }
+    println!("SORT, fast, both, 1 and 4 threads            same bits");
     let far: Vec<f64> = (0..20_000).map(|_| (r.f() - 0.3) * 4e6).chain([1e9, -1e12, 1.0, 0.0, -693_593.0]).collect();
     for (xs, pat) in [(&serials, "DD-MMM-YYYY"), (&serials, "YYYY-MM-DD HH:mm"), (&far, "DDDD D MMMM YY, h:mm:ss a é日 hh A M/DDD")] {
         let want = dates(false, false, xs, pat);
@@ -125,7 +165,12 @@ fn main() {
     println!("\ntimes, the median of 20 runs each");
     time("SUM 800,000", |b| drop(sum(b, &money)));
     time("SORT 800,000", |b| drop(sort(b, &money)));
-    time("GAUSSIANSMOOTH 512x512 (x3)", |b| drop(smooth(b, &grid, 512, 2.0, 3)));
+    time("  Rust's sort_by, Blood's radix", |b| drop(sort_fast(b, &money, 0)));
+    time("  fast (radix), 1 thread", |b| drop(sort_fast(b, &money, 1)));
+    time("  fast (radix), 4 threads", |b| drop(sort_fast(b, &money, 4)));
+    time("GAUSSIANSMOOTH 512x512 (x3)", |b| drop(smooth(b, &grid, 512, 2.0, 3, 0)));
+    time("  fast, 1 thread", |b| drop(smooth(b, &grid, 512, 2.0, 3, 1)));
+    time("  fast, 4 threads", |b| drop(smooth(b, &grid, 512, 2.0, 3, 4)));
     time("date text 100,000", |b| drop(dates(b, false, &serials, "DD-MMM-YYYY")));
     time("date text 100,000, both tuned", |b| drop(dates(b, true, &serials, "DD-MMM-YYYY")));
     time("XIRR 2,000 x 24, libm's pow", |b| drop(rates(b, &flows, &days, 24, 0)));

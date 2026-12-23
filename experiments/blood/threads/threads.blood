@@ -1,0 +1,69 @@
+/// The fast kernels over a task pool, native only: a package holding a `PoolTasks` export doesn't build for
+/// WebAssembly in Blood 0.0.19, marked `@target` or not.
+namespace solt
+
+/// Four pieces sorted on their own threads, then merged.
+pub fn sort_threads(mut xs: [f64]) needs { std.tasks.Tasks } {
+    if xs.len() < 4096 {
+        sol.sort_fast(mut xs)
+        return
+    }
+    let n: u64 = xs.len()
+    let piece: u64 = (n + 3) / 4
+    let half: Vec<f64> = xs.to_vec()
+    std.tasks.par_for_chunks_mut(mut half.view_of_mut(), piece) { _, mut c => sol.sort_fast(mut c) }
+    let quarters: [f64] = half.view_of()
+    let wide: Vec<f64> = xs.to_vec()
+    std.tasks.par_for_chunks_mut(mut wide.view_of_mut(), 2 * piece) { i, mut c =>
+        let from: u64 = i * 2 * piece
+        let mid: u64 = std.num.min(from + piece, n)
+        merge(quarters[from..mid], quarters[mid..from + c.len()], mut c)
+    }
+    let halves: [f64] = wide.view_of()
+    let mid: u64 = std.num.min(2 * piece, n)
+    merge(halves[0..mid], halves[mid..n], mut xs)
+}
+
+priv fn merge(a: [f64], b: [f64], mut out: [f64]) {
+    let i: u64 = 0
+    let j: u64 = 0
+    for at in 0..out.len() {
+        if i < a.len() && (j >= b.len() || !(sol.num_order(b[j], a[i]) is .Less)) {
+            out[at] = a[i]
+            i += 1
+        } else {
+            out[at] = b[j]
+            j += 1
+        }
+    }
+}
+
+pub fn gaussian_threads(g: sol.Grid, sigma: f64, parts: u64) -> sol.Cell needs { std.tasks.Tasks } requires sigma > 0.0 && parts > 0 {
+    let k: Vec<f64> = sol.taps_for(sigma)
+    let taps: [f64] = k.view_of()
+    let wide: u64 = 2 * g.cols
+    let each: u64 = (g.rows + parts - 1) / parts
+    let one: Vec<f64> = Vec.filled(g.rows * wide, 0.0)
+    std.tasks.par_for_chunks_mut(mut one.view_of_mut(), each * wide) { i, mut c => sol.across(g, taps, i * each, mut c) }
+    if g.rows == 1 { return sol.shaped(g, one) }
+    let src: [f64] = one.view_of()
+    let two: Vec<f64> = Vec.filled(g.rows * wide, 0.0)
+    std.tasks.par_for_chunks_mut(mut two.view_of_mut(), each * wide) { i, mut c =>
+        sol.down(src, taps, g.rows, wide, i * each, mut c)
+    }
+    sol.shaped(g, two)
+}
+
+@export("bl_sort_threads")
+pub fn bl_sort_threads(xs: [f64], mut out: [f64]) {
+    let _ = std.slice.copy_from(mut out, xs)
+    provide { std.tasks.PoolTasks } { sort_threads(mut out) }
+}
+
+@export("bl_smooth_threads")
+pub fn bl_smooth_threads(xs: [f64], cols: u64, sigma: f64, iters: u64, parts: u64, mut out: [f64]) {
+    let g = sol.grid_of(xs, cols)
+    provide { std.tasks.PoolTasks } {
+        for _ in 0..iters { sol.write_cells(gaussian_threads(g, sigma, parts), mut out) }
+    }
+}

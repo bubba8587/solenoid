@@ -15,26 +15,44 @@ pub fn bl_sort(xs: [f64], mut out: [f64]) {
     for i in 0..out.len() { out[i] = v[i] }
 }
 
-/// `xs` is the grid row by row, NaN for a blank cell. Runs `iters` times over one grid of cells.
-@export("bl_smooth")
-pub fn bl_smooth(xs: [f64], cols: u64, sigma: f64, iters: u64, mut out: [f64]) {
+@export("bl_sort_fast")
+pub fn bl_sort_fast(xs: [f64], mut out: [f64]) {
+    let _ = std.slice.copy_from(mut out, xs)
+    sort_fast(mut out)
+}
+
+/// The grid row by row, NaN for a blank cell.
+pub fn grid_of(xs: [f64], cols: u64) -> Grid {
     let cells: Vec<Cell> = Vec.with_capacity(xs.len())
     for x in xs { cells.push(if x.is_nan() { Cell.Null } else { Cell.Num(x) }) }
-    let g = Grid { rows: xs.len() / cols, cols, cells: move cells, is_grid: true }
-    for _ in 0..iters {
-        let answer: Cell = gaussian(g, sigma)
-        let at: u64 = 0
-        if answer is .List(rows) {
-            for row in rows {
-                if row is .List(items) {
-                    for c in items {
-                        out[at] = if c is .Num(n) { n } else { std.f64.NAN }
-                        at += 1
-                    }
+    Grid { rows: xs.len() / cols, cols, cells: move cells, is_grid: true }
+}
+
+pub fn write_cells(answer: Cell, mut out: [f64]) {
+    let at: u64 = 0
+    if answer is .List(rows) {
+        for row in rows {
+            if row is .List(items) {
+                for c in items {
+                    out[at] = if c is .Num(n) { n } else { std.f64.NAN }
+                    at += 1
                 }
             }
         }
     }
+}
+
+/// Runs `iters` times over one grid of cells.
+@export("bl_smooth")
+pub fn bl_smooth(xs: [f64], cols: u64, sigma: f64, iters: u64, mut out: [f64]) {
+    let g = grid_of(xs, cols)
+    for _ in 0..iters { write_cells(gaussian(g, sigma), mut out) }
+}
+
+@export("bl_smooth_fast")
+pub fn bl_smooth_fast(xs: [f64], cols: u64, sigma: f64, iters: u64, mut out: [f64]) {
+    let g = grid_of(xs, cols)
+    for _ in 0..iters { write_cells(gaussian_fast(g, sigma), mut out) }
 }
 
 /// Every serial written one after another into `out`; answers the bytes written.
