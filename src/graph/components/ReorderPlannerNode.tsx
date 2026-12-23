@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { PRODUCT_COLUMNS, SALES_COLUMNS, type ReorderPlannerNode as Node } from "../nodes/inventory";
 import { InlineInputs } from "./inlineInput";
 import { InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
-import { CardSection, useRowsInUse } from "./CardSection";
+import { CardSection } from "./CardSection";
+import { TableColumns } from "./TableColumnsPopup";
 import { FrameChip } from "./FrameChip";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { collapseStore } from "../collapseStore";
@@ -18,22 +19,15 @@ const WHOLE = new Set([...TABLES, ...PRODUCT_COLUMNS, ...SALES_COLUMNS, ...RULES
 
 export function ReorderPlannerComponent({ data, emit }: NodeProps<Node>) {
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
-  const productsSet = useRowsInUse(data, PRODUCT_COLUMNS);
-  const salesSet = useRowsInUse(data, SALES_COLUMNS);
   const orders = previewed(() => data.cachedResult);
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : TABLES} fullWiredKeys={WHOLE} />
       {!collapsed && <>
-        <CardSection label="Product columns" collapsible defaultOpen={productsSet} sockets={{ node: data, emit, keys: PRODUCT_COLUMNS }}>
-          <InlineInputs node={data} emit={emit} keys={PRODUCT_COLUMNS} fullWiredKeys={WHOLE} />
-        </CardSection>
-        <CardSection label="Sales columns" collapsible defaultOpen={salesSet} sockets={{ node: data, emit, keys: SALES_COLUMNS }}>
-          <InlineInputs node={data} emit={emit} keys={SALES_COLUMNS} fullWiredKeys={WHOLE} />
-        </CardSection>
         <CardSection label="Order rules">
           <InlineInputs node={data} emit={emit} keys={RULES} fullWiredKeys={WHOLE} />
         </CardSection>
+        <TableColumns node={data} emit={emit} wiredWhole={WHOLE} />
       </>}
       <CoverageBars names={data.plotNames} left={data.plotLeft} lead={data.plotLead} status={data.plotStatus} />
       <MeasuredSocketRow side="output" socketKey="orders" nodeId={data.id} emit={emit} payload={data.outputs.orders!.socket}>

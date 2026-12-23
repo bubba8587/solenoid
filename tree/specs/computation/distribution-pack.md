@@ -10,7 +10,7 @@ Serves [[B15]] leanCore. This spec covers supplying a known set of locations on 
 
 - **The cost that shapes it** (author, 2026-12-23): being late costs far more than storing things early, since a restaurant without utensils makes no money. So the plan aims for everything to be on site well before the need-by date, warns while there is still time to act, and calls a location ready only when every item is there.
 - **Files:** The pack is registered in `packs/distribution.ts` (disabled by default, group Analysis). It is named Distribution Planning because the Distributions node is about probability. The node classes are in `nodes/distributionPlan.ts` and their Rust bodies in `crates/solenoid-core/src/nodes/distribution_plan.rs` ([[node-bodies]]). Distribution Plan and Plan Changes draw in `components/DistributionNodes.tsx` with `LocationBars.tsx`. Location Board is a figure ([[chart-figures]]) drawn by `locationBoardView.tsx` over the pure `locationBoardLayout.ts`, and `supplyStatus.ts` holds the status names and colors the pictures share.
-- **Columns:** every column the nodes read from a person's table is named in a field, with a usual name as its fallback ([[node-classes]] § Reading inputs, No column name is reserved). A column the table doesn't have is `#REF!` naming the field.
+- **Columns:** every column the nodes read from a person's table is named in a field, with a usual name as its fallback ([[node-classes]] § Reading inputs, No column name is reserved). A column the table doesn't have is `#REF!` naming the field. Distribution Plan's are picked in the columns popup ([[config-popups]] § The columns popup).
 
 ## Distribution Plan
 

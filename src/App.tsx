@@ -28,6 +28,7 @@ import { SolverLimitsPopup } from "./graph/components/SolverLimitsPopup";
 import { ControlsPopup } from "./graph/components/ControlsPopup";
 import { QueueRulesPopup } from "./graph/components/QueueRulesPopup";
 import { InventoryRulesPopup } from "./graph/components/InventoryRulesPopup";
+import { TableColumnsPopup } from "./graph/components/TableColumnsPopup";
 import { CategorizePopup } from "./graph/components/CategorizePopup";
 import { ShortcutsOverlay } from "./graph/ShortcutsOverlay";
 import { Settings } from "./graph/Settings";
@@ -152,6 +153,7 @@ function MainApp() {
       <ControlsPopup />
       <QueueRulesPopup />
       <InventoryRulesPopup />
+      <TableColumnsPopup />
       <CategorizePopup />
       <ShortcutsOverlay />
       <HelpDialogs />

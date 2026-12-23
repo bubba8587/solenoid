@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { NEED_COLUMNS, PURCHASE_COLUMNS, SHIPMENT_COLUMNS, STOCK_COLUMNS, type DistributionPlanNode, type PlanChangesNode } from "../nodes/distributionPlan";
 import { InlineInputs } from "./inlineInput";
 import { InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
-import { CardSection, useRowsInUse } from "./CardSection";
+import { CardSection } from "./CardSection";
+import { TableColumns } from "./TableColumnsPopup";
 import { FrameChip } from "./FrameChip";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { collapseStore } from "../collapseStore";
@@ -17,7 +18,6 @@ import { stripStyle } from "./probabilityPlot";
 import { LATE, LATE_EDGE, SUPPLY_STATUSES, supplyFill } from "./supplyStatus";
 
 type Emit = NodeProps<DistributionPlanNode>["emit"];
-
 
 function TableOutput({ node, emit, socketKey, value }: { node: DistributionPlanNode | PlanChangesNode; emit: Emit; socketKey: string; value: FrameValue | SolError | null }) {
   const out = node.outputs[socketKey]!;
@@ -47,27 +47,15 @@ const PLAN_WHOLE = new Set([...TABLES, ...NEED_COLUMNS, ...STOCK_COLUMNS, ...PUR
 
 export function DistributionPlanComponent({ data, emit }: NodeProps<DistributionPlanNode>) {
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
-  const needSet = useRowsInUse(data, NEED_COLUMNS);
-  const stockSet = useRowsInUse(data, STOCK_COLUMNS);
-  const buySet = useRowsInUse(data, PURCHASE_COLUMNS);
-  const shipSet = useRowsInUse(data, SHIPMENT_COLUMNS);
   const tables = previewed(() => ({ plan: data.cachedResult, locations: data.cachedLocations, orders: data.cachedOrders }));
-  const columns = (label: string, open: boolean, keys: string[]) => (
-    <CardSection label={label} collapsible defaultOpen={open} sockets={{ node: data, emit, keys }}>
-      <InlineInputs node={data} emit={emit} keys={keys} fullWiredKeys={PLAN_WHOLE} />
-    </CardSection>
-  );
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : TABLES} fullWiredKeys={PLAN_WHOLE} />
       {!collapsed && <>
-        {columns("Location needs columns", needSet, NEED_COLUMNS)}
-        {columns("Warehouse stock columns", stockSet, STOCK_COLUMNS)}
-        {columns("Supplier orders columns", buySet, PURCHASE_COLUMNS)}
-        {columns("Shipments columns", shipSet, SHIPMENT_COLUMNS)}
         <CardSection label="Timing">
           <InlineInputs node={data} emit={emit} keys={RULES} fullWiredKeys={PLAN_WHOLE} />
         </CardSection>
+        <TableColumns node={data} emit={emit} wiredWhole={PLAN_WHOLE} />
       </>}
       <LocationBars names={data.plotNames} dates={data.plotDates} counts={data.plotCounts} />
       {(["plan", "locations", "orders"] as const).map((k) => <TableOutput key={k} node={data} emit={emit} socketKey={k} value={tables[k]} />)}

@@ -18,6 +18,7 @@ import { SolverLimitsPopup } from "../components/SolverLimitsPopup";
 import { ControlsPopup } from "../components/ControlsPopup";
 import { QueueRulesPopup } from "../components/QueueRulesPopup";
 import { InventoryRulesPopup } from "../components/InventoryRulesPopup";
+import { TableColumnsPopup } from "../components/TableColumnsPopup";
 import "./NodeShowcase.css";
 
 
@@ -176,6 +177,7 @@ function LoadedShowcase({ initialType }: { initialType: string }) {
       <ControlsPopup />
       <QueueRulesPopup />
       <InventoryRulesPopup />
+      <TableColumnsPopup />
     </div>
   );
 }

@@ -48,11 +48,11 @@ export class DistributionPlanNode extends GraphNode {
     stock: "What's in your warehouse, one row per item. Leave out what you've already sent. Without this table, everything not shipped yet counts as still to order.",
     shipments: "What you've sent to each location so far, one row per item per shipment.",
     needBy: "The day the location has to have everything.",
-    shipDays: "How many days shipping takes to that location, for ones far away or getting rush shipping. A blank one takes the \"Shipping time (days)\" below.",
+    shipDays: "How many days shipping takes to that location, for ones far away or getting rush shipping. A blank one takes the usual \"Shipping time (days)\".",
     notItems: "Number columns that aren't items, such as Latitude or Seats. Every other number column is an item.",
     safety: "How many to always keep in the warehouse for surprises, on top of what your locations need. When it runs low, the \"Order list\" buys it back.",
     purchases: "What you've ordered that hasn't come in yet, one row per item per order. When an order comes in, delete its row and add it to \"Warehouse Stock\".",
-    purchaseDay: "The day the supplier says it'll reach your warehouse. If they push it back, change it here and the plan catches up.",
+    purchaseDay: "The day the supplier says it'll reach your warehouse. If they push it back, change it in that table and the plan catches up.",
     lead: "How many days it takes to get more. A blank one counts as 0.",
     arrived: "The day it got there, or the day you expect it to. A blank one is still on the way. Without this column, everything shipped counts as arrived.",
     shipping: "How many days it takes to get from your warehouse to a location. If it's different for some of them, give those their own number with a \"Shipping days\" column.",
@@ -149,7 +149,7 @@ export class DistributionPlanNode extends GraphNode {
 
   columnPickers(): ColumnPickerSpec[] {
     return [
-      ...NEED_COLUMNS.map((key) => ({ key, frameInput: "needs" })),
+      ...NEED_COLUMNS.map((key): ColumnPickerSpec => ({ key, frameInput: "needs", ...(key === "notItems" && { only: "number" }) })),
       ...STOCK_COLUMNS.map((key) => ({ key, frameInput: "stock" })),
       ...PURCHASE_COLUMNS.map((key) => ({ key, frameInput: "purchases" })),
       ...SHIPMENT_COLUMNS.map((key) => ({ key, frameInput: "shipments" })),

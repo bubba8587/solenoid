@@ -59,6 +59,7 @@
   padding: 7px 0;
 }
 .sol-rules__row--top { align-items: flex-start; }
+.sol-rules__row--stacked { flex-direction: column; align-items: stretch; gap: 7px; }
 .sol-rules__text {
   display: flex;
   flex-direction: column;
@@ -108,6 +109,24 @@
   background: var(--node-accent, var(--accent));
   color: var(--node-accent-ink, var(--accent-ink));
 }
+
+/* Any number of columns, each a switch that wraps. */
+.sol-rules__picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.sol-rules__pick {
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-dim);
+  background: var(--btn-bg, var(--surface-sunken));
+  border: 1px solid var(--btn-border, var(--border));
+  border-radius: 5px;
+  cursor: pointer;
+}
+.sol-rules__pick:hover:not(.sol-rules__pick--on) { color: var(--text); border-color: var(--border-strong); }
+.sol-rules__pick--on { background: var(--node-accent, var(--accent)); border-color: var(--node-accent, var(--accent)); color: var(--node-accent-ink, var(--accent-ink)); }
+.sol-rules__pick:focus-visible { outline: 1px solid var(--node-accent, var(--accent)); outline-offset: 1px; }
 
 /* Fields: recessed boxes, the card's accent on focus. */
 .sol-rules__select,
@@ -272,7 +291,7 @@
    condition button the table popup's pill height (30px), their type as on desktop (Settings, whose sizes these are,
    keeps its own on touch); a remove × as a Pivot chip's (24px); Done as the Pivot editor's. */
 @media (pointer: coarse) {
-  .sol-rules__segbtn { height: 30px; }
+  .sol-rules__segbtn, .sol-rules__pick { height: 30px; }
   .sol-rules__select, .sol-rules__input, .sol-rules__add { height: 30px; }
   .sol-rules__remove { width: 24px; height: 24px; }
   .sol-rules__num { line-height: 30px; }

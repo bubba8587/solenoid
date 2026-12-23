@@ -31,6 +31,7 @@ From the author's live service-territory graph: candidate cities appended to ope
 - **Late costs far more than storage** (author: "if there's no utensils, no money is made"). That is why everything aims to arrive 14 days early, why `At risk` comes before `Late`, and why a location takes its worst item's status. The spec has what 7, 14 and 21 days buy.
 - **Needs are one grid** (author: "maybe the input should just be a Frame that allows varying amounts by location"), so the Location Needs node and its standard kit are gone.
 - **Three years were played a day at a time** (`distributionYears.test.ts`), at the author's ask, as the person at the desk whom others hand the changes. Playing it found what the plan couldn't say: a supplier's delay (now a table with days), the soonest a location can be ready, spares for late wins (safety stock), rush shipping, and what a moved date does to the others (Plan Changes). Moving items between locations was tried and adds nothing.
+- **Column names of several tables go in a shared popup** (`TableColumnsPopup.tsx`), at the author's ask to evaluate one for Distribution Plan. Reorder Planner takes it too.
 
 ### SESSION DIGEST (2026-12-22: the Inventory pack; cloud session)
 - **Off by default** (`../tree/specs/computation/inventory-pack.md`): Reorder Planner, Inventory Simulator, three direct cards over four functions, and a seed (`pack-inventory`). The card holds the numbers and the answers; its four choices are in Edit Rules, which the author asked for once a card gets cramped.

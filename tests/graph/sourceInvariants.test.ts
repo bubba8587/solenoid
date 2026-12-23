@@ -755,6 +755,7 @@ describe("[[A1]] visualGraphCalculator — every node-keyed store registers with
     "controlsEditorStore.ts": "ONE transient open-popup card, not a per-node map",
     "queueRulesStore.ts": "ONE transient open-popup card, not a per-node map",
     "inventoryRulesStore.ts": "ONE transient open-popup card, not a per-node map",
+    "tableColumnsStore.ts": "ONE transient open-popup card, not a per-node map",
     "categorizeEditorStore.ts": "ONE transient open sorter, not a per-node map",
     "elementPickerStore.ts": "ONE transient open-picker id, not a per-node map",
     "filePickerStore.ts": "ONE transient open file picker, not a per-node map",

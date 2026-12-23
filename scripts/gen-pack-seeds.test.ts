@@ -582,7 +582,7 @@ const RECIPES: Recipe[] = [
       card("plan2", [828, 1990], "DistributionPlanNode", { label: "New distribution plan" }, { str: PLAN_COLUMNS }),
       card("changes", [1208, 1990], "PlanChangesNode"),
       card("board2", [1588, 1990], "LocationBoardNode", { label: "New location board" }),
-      group("g4", [424, 1700], "4. New dates", "purple", ["n4", "moves", "plan2", "changes", "board2"], 1544, 1500),
+      group("g4", [424, 1700], "4. New dates", "purple", ["n4", "moves", "plan2", "changes", "board2"], 1544, 1090),
     ],
     cables: [
       "places.frame -> plan.needs", "places.frame -> moves.frame", "moves.frame -> plan2.needs",
