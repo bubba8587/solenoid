@@ -1,9 +1,10 @@
 // [[C24]] arraySemantics, [[C44]] dateSerials
 import { describe, it, expect } from "vitest";
+import { getColumn } from "./frameKit";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { parseCsvRows } from "../../src/graph/csv";
-import { frameFromCells, getColumn } from "../../src/graph/frame";
+import { frameFromCells } from "../../src/graph/frame";
 import committedSeed from "../../src/graph/seedGraphs/personal-finance.json";
 
 // Throwaway runtime check for the Personal Finance seed data: confirms the CSVs

@@ -210,7 +210,7 @@ Tests:
 
 The only remaining deliberate null-on-failure sentinels are the discrete-distribution pmf and cdf helpers (`binom_pmf`, `binom_cdf`, `hypgeom_pmf` in `crates/solenoid-core/src/dists.rs`), where an argument outside the distribution's support is blank by design rather than a failed computation. A `broadcast` or `.map` over a list preserves per-item `null`s, while only a scalar result becomes a `SolError`. `Displayable` (`standardNode.tsx`) includes `SolError`, so any producer built with `makeNodeComponent((n) => n.cachedResult)` renders the error badge automatically.
 
-Tests: `errorValue.test.ts` ("error producers") verifies scalar division by zero, domain misses, XLOOKUP and XMATCH misses, Filter, Expression, the finance solvers, MIRR, Combinatorics, INDEX, and Convert, pairing each failure case with a succeeding case.
+Tests: `errorValue.test.ts` ("error producers") verifies scalar division by zero, domain misses, XLOOKUP and XMATCH misses, and Expression, pairing each failure case with a succeeding case; Filter, the finance solvers, MIRR, Combinatorics, INDEX, and Convert are frozen in `fixtures/core/nodes/`.
 
 ## Detect and recover: one notion of error
 

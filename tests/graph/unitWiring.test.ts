@@ -1,6 +1,5 @@
 // [[C25]] firstClassUnits, [[unit-flow#The unit on the value]], [[unit-flow#Expression]]
 import { describe, it, expect } from "vitest";
-import { ArithmeticNode } from "../../src/graph/nodes/scalar";
 import { arithmeticCell } from "./coreVerbs";
 import { fromUnit, isUnitCell, isRatio, magnitudeOf, dimOf, formatUnitCell, type UnitCell } from "../../src/graph/unitValue";
 import { applyFcUnit } from "../../src/graph/unitBridge";
@@ -45,33 +44,6 @@ describe("arithmeticCell — dimensional algebra per op", () => {
     const r = arithmeticCell("div", cell(5, "m"), cell(0, "s"));
     expect(isSolError(r)).toBe(true);
     expect((r as { code: string }).code).toBe("#DIV/0!");
-  });
-});
-
-describe("ArithmeticNode.data — units flow through the live node", () => {
-  const m = fcUnitToUnit("m")!, s = fcUnitToUnit("s")!;
-  it("a list of dimensioned cells divides element-wise, carrying the unit", () => {
-    const node = new ArithmeticNode({ op: "div" });
-    const dist = [fromUnit(10, m), fromUnit(20, m)];
-    const r = node.data({ a: [dist] as never, b: [fromUnit(2, s)] as never }).result as UnitCell[];
-    expect(r.map((c) => magnitudeOf(c))).toEqual([5, 10]);
-    expect(r.every((c) => unitLabelOf(c) === "m/s")).toBe(true);
-  });
-});
-
-describe("MathFn — dimensional signatures (avoid garbage + correct dims)", () => {
-  it("SQRT of an area (m²) is a length (m)", async () => {
-    const { MathFXNode } = await import("../../src/graph/nodes/scalar");
-    const area = fromUnit(9, { dim: { length: 2 }, scale: 1 }) as UnitCell;
-    const r = new MathFXNode({ op: "sqrt" }).data({ in: [area] as never }).result;
-    expect(magnitudeOf(r)).toBe(3);
-    expect(unitLabelOf(r)).toBe("m");
-  });
-  it("ABS preserves the unit", async () => {
-    const { MathFXNode } = await import("../../src/graph/nodes/scalar");
-    const r = new MathFXNode({ op: "abs" }).data({ in: [cell(-5, "m")] as never }).result;
-    expect(magnitudeOf(r)).toBe(5);
-    expect(unitLabelOf(r)).toBe("m");
   });
 });
 

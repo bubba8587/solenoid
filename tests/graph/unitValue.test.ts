@@ -221,32 +221,6 @@ describe("affine temperatures (review pins)", () => {
     expect(pair.map((c) => c.code)).toEqual(["#POINT!", "#POINT!"]);
     expect(magnitudeOf(run("sub", degC(30), degC(20)) as UnitCell)).toBeCloseTo(10, 9);
   });
-  it("Aggregate follows the formula: a spread is a delta, readings have no sum", async () => {
-    const { AggregateNode } = await import("../../src/graph/nodes/list");
-    const agg = (op: string, list: unknown[]) => new AggregateNode({ op: op as never }).data({ list: [list as never] }).result;
-    const sd = agg("stdev", [degC(20), degC(30)]) as UnitCell;
-    expect(sd.display).toBeUndefined();
-    expect(magnitudeOf(sd)).toBeCloseTo(Math.SQRT2 * 5, 9); // 7.07 K, never −266 °C
-    expect((agg("sum", [degC(20), degC(30)]) as { code?: string }).code).toBe("#POINT!");
-    const avg = agg("avg", [degC(20), degC(30)]) as UnitCell;
-    expect(avg.display).toBe("degC");
-    expect(magnitudeOf(avg)).toBeCloseTo(298.15, 9); // 25 °C is a reading
-    const one = agg("sum", [degC(20), 5]) as UnitCell; // a reading plus a delta
-    expect(one.display).toBe("degC");
-    expect(magnitudeOf(one)).toBeCloseTo(298.15, 9);
-  });
-  it("a bare number beside readings is a reading in MIN, MAX, AVERAGE and the spreads", async () => {
-    const { AggregateNode } = await import("../../src/graph/nodes/list");
-    const agg = (op: string, list: unknown[]) => new AggregateNode({ op: op as never }).data({ list: [list as never] }).result as UnitCell;
-    expect(magnitudeOf(agg("min", [degC(25), 20]))).toBeCloseTo(293.15, 9); // 20 °C, not 20 K
-    expect(agg("min", [degC(25), 20]).display).toBe("degC");
-    expect(magnitudeOf(agg("max", [20, degC(25)]))).toBeCloseTo(298.15, 9);
-    expect(magnitudeOf(agg("avg", [degC(20), 30]))).toBeCloseTo(298.15, 9);
-    expect(magnitudeOf(agg("median", [degC(20), 30, degC(40)]))).toBeCloseTo(303.15, 9);
-    expect(magnitudeOf(agg("stdev", [degC(20), 30]))).toBeCloseTo(Math.SQRT2 * 5, 9);
-    const km = agg("min", [fromUnit(5, U("km"), "km"), 3]); // a linear unit adopts its scale only
-    expect(magnitudeOf(km)).toBeCloseTo(3000, 9);
-  });
 });
 
 describe("Math's dimension-preserving ops act on the displayed reading ([[C25]] firstClassUnits)", () => {

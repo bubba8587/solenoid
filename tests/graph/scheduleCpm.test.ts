@@ -4,7 +4,7 @@ import { scheduleTasks } from "./scheduleOnCard";
 import { parseDateToSerial, formatDateSerial } from "../../src/graph/nodes/dateSerial";
 import { isSolError } from "../../src/graph/errorValue";
 import { solDate } from "../../src/graph/dateValue";
-import { cubeFromColumns, isFrameValue, flatCubeToFrame, type CubeValue, type CubeCell, type FrameValue } from "../../src/graph/frame";
+import { cubeFromColumns, isFrameValue, frameFromCells, type CubeValue, type CubeCell } from "../../src/graph/frame";
 import { unnestCube } from "./coreVerbs";
 
 
@@ -354,7 +354,7 @@ describe("a Predecessors column is one kind", () => {
     expect(col(r1.cube, "Predecessors").every((cell) => !Array.isArray(cell))).toBe(true);
     const links = unnestCube(r1.cube, "Predecessors") as CubeValue;
     const r2 = scheduleTasks(cubeFromColumns([{ name: "Task", cells: ["A", "B", "C"] }, { name: "Duration", cells: [2, 1, 1] }]),
-      { start: MON, workingDays: true, links: flatCubeToFrame(links) as FrameValue });
+      { start: MON, workingDays: true, links: frameFromCells(links.columns.map((c) => c.name), links.columns[0].cells.map((_, i) => links.columns.map((c) => c.cells[i]))) });
     expect(col(r2.cube, "Start").map(iso)).toEqual(col(r1.cube, "Start").map(iso));
   });
 });

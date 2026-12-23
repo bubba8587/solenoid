@@ -66,17 +66,17 @@ mindmap
 
 - **Header normalization (`makeHeaders(names, ncols)`):** Every builder and verb that produces new column names runs them through `makeHeaders(names, ncols)` (mirrored in Rust by `make_headers`). It always returns exactly `ncols` names: each input name is trimmed, blank names become `Col{i+1}` (1-based position), and duplicates receive the smallest unused integer suffix starting at `2` (for example, `Date, Name, Date` becomes `Date, Name, Date2`). Processing runs left to right, so the later colliding column is renamed.
 - **Strict lookup (`require_column`):** Every relational verb that references a column looks it up with an exact, case-sensitive match. A missing column fails with `#REF!` and the message `column "<name>" not found`.
-- **Loose lookup (`getColumn`):** `getColumn` (used by SUMIFS and the `column` backend call, mirrored by `engine_column`) trims the name, tries an exact case-sensitive match first, and otherwise accepts a bare integer string as a 1-based column index. A blank name, missing name, or out-of-range index returns `null`.
+- **Loose lookup (`get_column`, `crates/solenoid-core/src/frame.rs`):** `get_column` (used by `refs::column` and the core's frame functions) trims the name, tries an exact case-sensitive match first, and otherwise accepts a bare integer string as a 1-based column index. A blank name, missing name, or out-of-range index returns `null`.
 - **Get Column node lookup:** The Get Column node matches column names only and never interprets an integer string as a column position, preventing ambiguity when a column is named `"2"`. A blank column name on Get Column returns blank, while an unmatched name returns `#REF!` listing the available columns (`no_such_column` in `nodes/verbs.rs`), matching the relational verbs rather than feeding a blank into downstream aggregates like SUM.
 - **Adding columns (`addColumn(f, name, values, type = "number")`):** `addColumn` appends a new column or replaces an existing column with the same name in place. A trailing `Name (unit)` suffix is stripped first and applied as the unit on number columns. Appended names are deduplicated via `makeHeaders`, and replacing an existing column drops its `raw` array. The Add Column node pads any input list shorter than the Frame's row count with blanks.
-- **Tests:** `frame.test.ts` covers `makeHeaders`, `addColumn`, and Add Column padding a short list.
+- **Tests:** `frame.test.ts` covers `makeHeaders` and `addColumn`; Add Column padding a short list is frozen in `fixtures/core/nodes/`.
 
 ### Building a Frame
 
 | Builder | Input | Rule |
 |---|---|---|
 | `buildFrame(matrix, names?)` | Numeric row-major matrix | Every column is typed as number; missing cells (including ragged rows) become `null`; `Name (unit)` headers lock column units; column count comes solely from the matrix. |
-| Build Frame node (core body) | Matrix of any cell values | Each column is typed by `typedColumn`: an adopted matrix socket's element family applies to every column, while an unadopted socket infers each column independently. A numeric matrix produces the exact same Frame as `buildFrame`. |
+| Build Frame node (core body) | Matrix of any cell values | Each column is typed by `typed_column`: an adopted matrix socket's element family applies to every column, while an unadopted socket infers each column independently. A numeric matrix produces the exact same Frame as `buildFrame`. |
 | `frameFromCells(headers, rows)` | Row-major cells (HTML tables, tests) | Each column runs through `inferColumn`; width is the maximum of the header length and the widest row. |
 | `csvToFrame(text)` (`frameBackend.ts`) | CSV text | Parsed on the Rust core ([[#Reading CSV text]]): the first row supplies column headers, each column is typed as `inferColumn` types text, and width follows `frameFromCells`. |
 | `frameFromRecords(records)` | JSON array of objects | Columns are the union of keys in first-seen order; missing keys in any record become `null`. |
@@ -107,10 +107,10 @@ Four distinct entry paths infer or coerce Frame column types, each with its own 
   - CSV text (`infer_text_column`) additionally tolerates stray non-matching cells in a number or date column ([[C58]] tableInputRawText): missing markers (`N/A`, `NaN`, `null`, `-`, or error codes such as `#DIV/0!`) and up to 10% of filled cells containing other text parse as `NaN` while retaining the original text in `raw`. A column containing only missing markers stays `string`. Value-based `inferColumn` does not apply this tolerance.
   - The `raw` array stores each cell's trimmed text (and an error's code for error cells).
   - Inference executes on the Rust core (`nodes::infer_cells` via `engine_infer_bin`): cells transfer in columnar binary form, the core returns column types plus parsed numbers, logicals, and dates, and text remains on the TypeScript side because text cells and `raw` arrays already hold the trimmed strings. List or object cells cross as their string representation, so a single-element numeric list parses as that number.
-- **`typedColumn(name, cells, length, knownType)`:**
+- **`typed_column(name, cells, length, known)` (`frame_fns.rs`):**
   - This path serves Build Frame (from a matrix or lists) and flat Cube-to-Frame conversion.
-  - When `knownType` is supplied from a socket, it always wins; this is the only way Build Frame recovers a `date` column.
-  - Without `knownType`, inference inspects runtime types without parsing text: all numbers (including unit cells) infer as `number`, all booleans infer as `logical`, and any other mix infers as `string` (so `"1"` stays text).
+  - When `known` is supplied from a socket, it always wins; this is the only way Build Frame recovers a `date` column.
+  - Without `known`, inference inspects runtime types without parsing text: all numbers (including unit cells) infer as `number`, all booleans infer as `logical`, and any other mix infers as `string` (so `"1"` stays text).
   - Cells are then coerced to the chosen type: string columns stringify values, logical columns treat non-booleans as true only for the text `true`, and unparseable number or date cells become `NaN`. Blanks and errors pass through unchanged, and columns shorter than `length` pad with blanks.
 - **`coerceFrameCell(type, raw)` via `deriveFrame`:**
   - This path serves Frame Input, whose column types are explicitly declared rather than inferred.
@@ -228,14 +228,14 @@ A number column receives a fixed unit either from its header when the Frame is b
 
 ### Frames and Cubes
 
-A Cube never enters a Frame socket ([[C10]] socketLattice). A verb node that accepts a Cube declares a cube-adoptive input via `noWidenInputs` (including Window, GROUPBY, and Chart) and either executes its dedicated Cube branch (see Eager verbs outside the seam) or converts the Cube via `flatCubeToFrame(cube, only?)`. A bare list or matrix wired to a cube-adoptive input still widens to a Frame just as it does on a Frame socket.
+A Cube never enters a Frame socket ([[C10]] socketLattice). A verb node that accepts a Cube declares a cube-adoptive input via `noWidenInputs` (including Window, GROUPBY, and Chart) and either executes its dedicated Cube branch (see Eager verbs outside the seam) or converts the Cube via `flat_cube_frame(cube, only)`. A bare list or matrix wired to a cube-adoptive input still widens to a Frame just as it does on a Frame socket.
 
-- **`flatCubeToFrame(cube, only?)`:**
-  - Each selected column runs through `typedColumn` using the Cube column's carried type and retains its display format.
-  - A column of `UnitCell` objects extracts their shared unit via `matrixCellsFromList` (matching `inferColumn`) and tags the resulting Frame column; cells with conflicting units convert to bare base-SI numbers with no unit.
-  - The `only` parameter chooses which columns to extract: all columns, a list of named columns (failing with `#REF!` on any missing name), or `"scalar"` (every column that contains no nested cells).
-  - Any list, Frame, or Cube cell inside a selected column fails with `#SHAPE!` (`Column "<name>" holds nested cells; this reads flat rows`).
-  - GROUPBY extracts only its key and value columns (or its `"scalar"` columns when unconfigured); PIVOTBY, SUMIFS, and Chart request `"scalar"`, so list columns are simply omitted from their fields.
+- **`flat_cube_frame(cube, only)` (`nodes/verbs.rs`):**
+  - Each selected column is typed using the Cube column's carried type and retains its display format.
+  - A column of `UnitCell` objects extracts their shared unit (`flat_column`, matching `inferColumn`) and tags the resulting Frame column; cells with conflicting units convert to bare base-SI numbers with no unit.
+  - The `only` parameter chooses which columns to extract: a list of named columns (failing with `#REF!` on any missing name), or with none named the scalar columns (every column that contains no nested cells).
+  - Any list, Frame, or Cube cell inside a named column fails with `#SHAPE!` (`Column "<name>" holds nested cells; this reads flat rows`).
+  - GROUPBY extracts only its key and value columns (or its scalar columns when unconfigured); PIVOTBY, SUMIFS, and Chart read the scalar columns, so list columns are simply omitted from their fields.
 - **`frameToCube`:** `frameToCube` converts in the opposite direction, producing a depth-1 Cube that preserves column element types and formats while tagging unit-locked cells.
 - **Tests:** `cubeAdoptiveVerbs.test.ts` tests cube-adoptive inputs, GROUPBY column selection and its `#SHAPE!`, and list/matrix widening.
 
@@ -342,7 +342,7 @@ flowchart LR
 | Whole Frame | `refs::collect` (JS: `readFrame`, `frameRefRead`) | The full Frame, cached on the ref so fan-out across multiple readers collects only once. |
 | Card preview | `refs::preview(r, 5)` (JS: `collectPreview`, `frameRefPreview`) | Preview for a card's body: Frames of 5 or fewer rows return whole, while longer Frames return their first 5 rows with `total_rows` holding the full count and `source` (JS: `__ref`) pointing to the ref. |
 | Schema | `refs::schema` | Column names, column types, and row count without materializing row data (used by Table Size and Pivot). |
-| One column | `refs::column` | Single column resolved by `getColumn` rules (used by Get Column, SUMIFS, Pivot, and Slicer). |
+| One column | `refs::column` | Single column resolved by `get_column` rules (used by Get Column, SUMIFS, Pivot, and Slicer). |
 
 - Every reader applies the aggregate guard (below) via `Flushed::finish`.
 - A failing plan evaluates to its error value on normal reads and throws that error on previews.

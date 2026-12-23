@@ -4,7 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { ComputedColumnNode, GetColumnNode, PivotNode } from "../../../src/graph/nodes/frame";
 import { LambdaNode } from "../../../src/graph/nodes/lambda";
-import { caseTwin, columnNotFound, type FrameValue } from "../../../src/graph/frame";
+import { caseTwin, type FrameValue } from "../../../src/graph/frame";
 import { isSolError } from "../../../src/graph/errorValue";
 
 const log: FrameValue = {
@@ -22,7 +22,6 @@ describe("a column name off only by letter case", () => {
     expect(caseTwin("Date", ["date", "Qty"])).toBe("date");
     expect(caseTwin("Dates", ["date"])).toBeUndefined();
     expect(caseTwin("date", ["date"])).toBeUndefined();
-    expect(columnNotFound("Dates", ["date"])).toBe('column "Dates" not found');
   });
 
   it("Get Column says so", () => {

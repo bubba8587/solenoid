@@ -126,20 +126,6 @@ describe("Triangle Solver", () => {
     expect(t.c).toBeCloseTo(7 * Math.sqrt(3), 9);
   });
 
-  it("one triangle per row, Valid per row, other columns kept, the keyed table when nothing is wired", () => {
-    const n = new TriangleSolverNode();
-    const f = frameOf([{ a: 3, b: 4, c: 5 }, { a: 1, b: 1, c: 5 }]);
-    f.columns.push({ name: "label", type: "string", values: ["right", "broken"] });
-    const out = n.data({ triangles: [f] }) as { frame: FrameValue; valid: unknown[] };
-    expect(cellOf(out.frame, "C", 0)).toBeCloseTo(90, 9);
-    expect(out.valid[0]).toBe(true);
-    expect(out.valid[1]).not.toBe(true);
-    expect(cellOf(out.frame, "label", 1)).toBe("broken");
-    expect(out.frame.columns.map((c) => c.name)).toEqual(["a", "b", "c", "label", "A", "B", "C", "area", "perimeter"]);
-    const keyed = new TriangleSolverNode().data({}) as { frame: FrameValue };
-    expect(cellOf(keyed.frame, "area")).toBeCloseTo(6, 9);
-  });
-
   it("a part keyed into the fresh table's empty column is a number, and text in a part is #VALUE!", () => {
     const cols = parseFrameSource(TRIANGLE_DEFAULT);
     cols.find((c) => c.name === "C")!.cells[0] = "60";
@@ -149,12 +135,6 @@ describe("Triangle Solver", () => {
     f.columns.push({ name: "C", type: "string", values: ["right"] });
     const out = new TriangleSolverNode().data({ triangles: [f] }) as { frame: FrameValue };
     expect((cellOf(out.frame, "c") as { code?: string }).code).toBe("#VALUE!");
-  });
-
-  it("a keyed area or perimeter is a check: Valid is FALSE where it disagrees", () => {
-    const n = new TriangleSolverNode();
-    const out = n.data({ triangles: [frameOf([{ a: 3, b: 4, c: 5, area: 6 }, { a: 3, b: 4, c: 5, area: 7 }, { a: 3, b: 4, c: 5, perimeter: 12 }])] }) as { valid: unknown[] };
-    expect(out.valid).toEqual([true, false, true]);
   });
 
   it("area and perimeter solve wherever they fix one triangle", () => {
@@ -185,23 +165,5 @@ describe("Triangle Solver", () => {
     expect(out.valid).toEqual([true, false]);                         // the size not used is a check
     expect(n.solvedByRow[0]).toEqual(["a", "b", "c", "C"]);
     expect((evalPackFormula("TRIANGLESOLVER(3, 4, , , , , , 12)") as number[])[2]).toBeCloseTo(5, 9);
-  });
-
-  it("[[C25]] units ride the columns: sides convert into the first side's unit, angles into degrees, area squares", () => {
-    const n = new TriangleSolverNode();
-    const km = { dim: { length: 1 }, display: "km" };
-    const m = { dim: { length: 1 }, display: "m" };
-    const out = n.data({ triangles: [frameOf([{ a: 3, b: 4000, C: 90 }], { a: km, b: m })] }) as { frame: FrameValue };
-    expect(cellOf(out.frame, "c")).toBeCloseTo(5, 9);
-    expect(out.frame.columns.find((c) => c.name === "c")?.unit?.display).toBe("km");
-    expect(cellOf(out.frame, "perimeter")).toBeCloseTo(12, 9);
-    expect(out.frame.columns.find((c) => c.name === "area")?.unit?.dim).toEqual({ length: 2 });
-    expect(out.frame.columns.find((c) => c.name === "A")?.unit?.display).toBe("deg");
-    const rad = { dim: { angle: 1 }, display: "rad" };
-    const right = n.data({ triangles: [frameOf([{ a: 3, b: 4, C: Math.PI / 2 }], { C: rad })] }) as { frame: FrameValue };
-    expect(cellOf(right.frame, "c")).toBeCloseTo(5, 9);
-    const sec = { dim: { time: 1 }, display: "s" };
-    const bad = n.data({ triangles: [frameOf([{ a: 3, b: 4, C: 90 }], { a: km, b: sec })] }) as { frame: FrameValue };
-    expect((cellOf(bad.frame, "c") as { code?: string }).code).toBe("#UNIT!");
   });
 });

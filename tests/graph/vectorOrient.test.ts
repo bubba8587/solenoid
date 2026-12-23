@@ -1,12 +1,13 @@
 // [[D85]] columnsStayColumns, [[formula-language#Whole-list natives]], [[formula-language#Lists, columns and tables]]
 import { describe, it, expect } from "vitest";
+import { getColumn } from "./frameKit";
 import { compileEvaluator } from "../../src/graph/excelFormula";
 import { FUNCTION_ARITY } from "../../src/graph/excelFunctions";
 import { callTraits } from "./callTraits";
 import { initPackFormulas } from "../../src/graph/formulaExtensions";
 import { isSolError } from "../../src/graph/errorValue";
 import { ComputedColumnNode } from "../../src/graph/nodes/frame";
-import { getColumn, type FrameValue } from "../../src/graph/frame";
+import { type FrameValue } from "../../src/graph/frame";
 
 const flat = (v: unknown): string => (isSolError(v) ? `ERR ${v.code}` : JSON.stringify(Array.isArray(v) ? v.flat(3) : v));
 const VOLATILE = /^(RAND|SHUFFLE|UUID|SAMPLE|NOW|TODAY)/;

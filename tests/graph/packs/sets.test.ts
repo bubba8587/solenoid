@@ -1,12 +1,13 @@
 // [[C24]] arraySemantics
 import { SolenoidSocket } from "../../../src/graph/sockets";
 import { describe, it, expect } from "vitest";
+import { getColumn } from "../frameKit";
 import { evalPackFormula } from "../../../src/graph/packs/formulaTestKit";
 import { IsInNode, AggregateNode } from "../../../src/graph/nodeClasses";
 import { type JoinOpts } from "../../../src/graph/frameOps";
 import { joinFrames } from "../coreVerbs";
 import { shapeOfJoin } from "../../../src/graph/frameShape";
-import { inferColumn, getColumn, type FrameValue } from "../../../src/graph/frame";
+import { inferColumn, type FrameValue } from "../../../src/graph/frame";
 import { solError, isSolError } from "../../../src/graph/errorValue";
 
 describe("IsInNode", () => {

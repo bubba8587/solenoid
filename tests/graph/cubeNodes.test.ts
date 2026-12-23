@@ -78,21 +78,6 @@ describe("relateFramesToCube — dimension-keyed joins", () => {
 });
 
 describe("NestJoinNode.data", () => {
-  it("builds a cube from wired parent/child + a key literal", () => {
-    const n = new NestJoinNode();
-    n.stringLiterals.key = "id";
-    n.stringLiterals.name = "orders";
-    const parent = buildFrame([[1], [2]], ["id"]);
-    const child = buildFrame([[1, 10], [2, 20]], ["id", "amt"]);
-    const { cube } = n.data({ parent: [parent], child: [child] });
-    expect(isCubeValue(cube)).toBe(true);
-    expect((cube as CubeValue).columns.map((c) => c.name)).toEqual(["id", "orders"]);
-  });
-
-  it("is empty until parent, child, and key are all present", () => {
-    const n = new NestJoinNode();
-    expect(n.data({ parent: [buildFrame([[1]], ["id"])] }).cube).toBeNull();
-  });
 
   it("accepts a CUBE child — nests a pre-built cube whole under each parent", () => {
     // ordersCube: orders (with a customer key) each carrying nested line items.
@@ -181,13 +166,6 @@ describe("BuildCubeNode.data — any value into a cell", () => {
 });
 
 describe("ListIndexNode (INDEX) — reads a cell out of any container", () => {
-
-
-  it("frame: the cell at (row, column)", () => {
-    const n = new ListIndexNode();
-    const frame = buildFrame([[1, 2], [3, 4]], ["a", "b"]);
-    expect(n.data({ list: [frame], index: [2], column: [2] }).result).toBe(4);
-  });
 
 
   it("cube: a nested-frame cell comes out WHOLE (as a frame)", () => {

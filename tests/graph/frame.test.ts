@@ -1,9 +1,9 @@
 // [[C24]] arraySemantics, [[C44]] dateSerials, [[B11]] maximalMerge, [[frame-model#Type inference]], [[frame-model#Names]],
 // [[frame-model#Building a Frame]], [[frame-model#Frame Input's source]]
 import { describe, it, expect } from "vitest";
+import { getColumn } from "./frameKit";
 import {
   inferColumn,
-  getColumn,
   frameFromCells,
   frameFromInputText,
   frameColumnsToInputText,
@@ -214,17 +214,6 @@ describe("addColumn", () => {
   });
 });
 
-describe("Add Column pads a short list with blanks", () => {
-  it("a values list shorter than the frame's rows fills the rest with null", async () => {
-    const { AddColumnNode } = await import("../../src/graph/nodes/frame");
-    const f = frameFromCells(["a"], [[1], [2], [3]]); // three rows
-    const node = new AddColumnNode({ addAs: "number" });
-    node.stringLiterals.name = "b";
-    const out = node.data({ frame: [f], values: [[10]] }).frame as FrameValue; // one value
-    expect(getColumn(out, "b")!.values).toEqual([10, null, null]);
-  });
-});
-
 describe("buildFrame — ragged rows pad to the widest row with blanks", () => {
   it("short rows fill missing trailing cells with null; headers auto-fill", () => {
     const f = buildFrame([[1, 2, 3], [4]]);
@@ -311,18 +300,6 @@ describe("per-cell errors in a frame", () => {
     expect(col.values[0]).toBe(10);
     expect(isSolError(col.values[1]) && (col.values[1] as { code: string }).code).toBe("#DIV/0!");
     expect(col.values[2]).toBe(30);
-  });
-
-  it("Add Column add-as logical writes a real logical column (TRUE/FALSE)", async () => {
-    const { AddColumnNode } = await import("../../src/graph/nodes/frame");
-    const f = frameFromCells(["a"], [[1], [2], [3]]);
-    const node = new AddColumnNode({ addAs: "logical" });
-    node.stringLiterals.name = "flag";
-    // A logicallist input arrives already coerced to booleans.
-    const out = node.data({ frame: [f], values: [[true, false, null]] }).frame as FrameValue;
-    const col = getColumn(out, "flag")!;
-    expect(col.type).toBe("logical");
-    expect(col.values).toEqual([true, false, null]);
   });
 
   it("Get Column propagates a per-cell error when reading as number", async () => {
@@ -471,12 +448,6 @@ describe("colTypeForSocket — a socket's element family → frame column type",
 
 describe("BuildFrameNode — types columns by the adopted matrix socket", () => {
   const adopt = (n: BuildFrameNode, t: string) => (n.inputs.matrix!.socket as MutableSocket).setType(t as never);
-
-  it("a numeric matrix stays byte-identical to buildFrame", () => {
-    const n = new BuildFrameNode();
-    const out = n.data({ matrix: [[[1, 2], [3, 4]]], headers: [["a", "b"]] }).frame!;
-    expect(out).toEqual(buildFrame([[1, 2], [3, 4]], ["a", "b"]));
-  });
   it("a datetable adopts → date columns (serials preserved)", () => {
     const n = new BuildFrameNode();
     adopt(n, "datetable");

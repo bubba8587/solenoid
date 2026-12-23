@@ -195,7 +195,7 @@ Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[fra
 - **Cell evaluation order inside a group:**
   1. **Errors:** Except for `count`, any error cell in the group returns the first error in row order.
   2. **Text refusal:** Every op except `count` and `textjoin` operates on numeric cells (treating logicals as `1`/`0`). Non-empty text in a group returns the same error and message as the corresponding spreadsheet formula (`text_refused`, sharing `text_refusal`; [[D109]] aggregatesRefuseText, [[C17]] shareImpl): `#VALUE!` for `sum`, `avg`, `product`, and spreads; `#TYPE!` for `min`, `max`, and `median`. `mode` ignores text (matching `MODE.SNGL`), as does Pivot's `percentof` (`sum_group`).
-  3. **Text columns for `min`/`max`:** On a string column ([[C24]] arraySemantics), `min` and `max` compare text by code point ([[C59]] byteStringOrder), matching Sort—case-sensitive with numeric strings compared lexicographically (`"10"` before `"9"`). Mixed number/text columns are already string columns (`typedColumn`) and follow this rule. Blanks and empty strings are skipped, returning blank if none remain. Callers pass the column type explicitly because cell values alone cannot distinguish a string column from a number column containing a stray string.
+  3. **Text columns for `min`/`max`:** On a string column ([[C24]] arraySemantics), `min` and `max` compare text by code point ([[C59]] byteStringOrder), matching Sort—case-sensitive with numeric strings compared lexicographically (`"10"` before `"9"`). Mixed number/text columns are already string columns (`typed_column`) and follow this rule. Blanks and empty strings are skipped, returning blank if none remain. Callers pass the column type explicitly because cell values alone cannot distinguish a string column from a number column containing a stray string.
   4. **Non-finite guard:** Any `NaN` input fails the group with `#DOMAIN!` before reduction so results never depend on order. A `NaN` result becomes `#DOMAIN!`, an infinite result from all-finite inputs becomes `#OVERFLOW!`, and an infinite result from an infinite input stays infinite. Placing this guard inside `aggregate_group` automatically covers Pivot's re-aggregated totals as well.
   5. **Unknown op:** Any unrecognized op name fails the entire verb with `#NAME?` (`Unknown aggregation "<op>"`) when the core first aggregates a group with numeric cells.
 - **Numerical methods:** Variance uses the two-pass sequential algorithm (sum, mean, sum of squared deviations), and median averages the middle pair `(lo + hi) / 2` for even counts.
@@ -215,7 +215,7 @@ Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[fra
 - **GROUPBY node:**
   - The GROUPBY node runs one aggregate on its Aggregate column with `as` equal to that column's name.
   - When totals depth is non-zero, it collects its input and delegates to `pivot` with that single value field and no column fields so totals re-aggregate the source rows.
-  - Cube inputs flatten through `flatCubeToFrame`, and missing keys or aggregate column pass the input through unchanged.
+  - Cube inputs flatten through `flat_cube_frame`, and missing keys or aggregate column pass the input through unchanged.
   - Both GROUPBY and PIVOTBY derive their aggregate selectors from `AGG_OP_META` ([[engineering#One declaration per fact]]), omitting `pivotOnly` ops from GROUPBY.
 - **Tests:**
   - `frameVerbs.test.ts` covers error cells in `sum`/`avg`/`count`, text `min`/`max` in GROUPBY and PIVOTBY, and key/aggregate unit preservation.

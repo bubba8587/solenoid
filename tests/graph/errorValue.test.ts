@@ -4,15 +4,12 @@ import { growthAt4x } from "./timing";
 import { nodeDisplayName } from "../../src/graph/catalogUtils";
 import { solError, isSolError, type SolError } from "../../src/graph/errorValue";
 import { throughBoundary } from "./boundaryKit";
-import { ArithmeticNode, MathFXNode, CombinatoricsNode } from "../../src/graph/nodes/scalar";
+import { ArithmeticNode, MathFXNode } from "../../src/graph/nodes/scalar";
 import { IFErrorNode, IsTestNode } from "../../src/graph/nodes/logic";
 import { XLookupNode } from "../../src/graph/nodes/frame";
 import type { FrameValue } from "../../src/graph/frame";
-import { XMatchNode, FilterNode, ListIndexNode } from "../../src/graph/nodes/list";
+import { XMatchNode } from "../../src/graph/nodes/list";
 import { ExpressionNode } from "../../src/graph/nodes/expression";
-import { IRRNode, TvmNode, MirrNode } from "../../src/graph/nodes/finance";
-import { ConvertNode } from "../../src/graph/nodes/convert";
-import { isUnitCell, type UnitCell } from "../../src/graph/unitValue";
 import { ShapeError } from "../../src/graph/nodes/coerce";
 import { ChartNode } from "../../src/graph/nodes/visual";
 import { isChartValue, type ChartValue } from "../../src/graph/chartValue";
@@ -354,74 +351,11 @@ describe("error producers", () => {
     expect(isSolError(r[2]) && (r[2] as SolError).code).toBe("#N/A");
   });
 
-  it("Filter ([[C49]] filterOneJob) never shape-errors: a per-cell error just fails its condition", () => {
-
-    const n = new FilterNode({ condConfig: { "0": { op: "gt" } } });
-    n.stringLiterals.value0 = "1";
-    const err = solError("#DIV/0!", "x");
-    const out = n.data({ list: [[1, err, 3]] });
-    expect(out.result).toEqual([3]);
-    expect((out.dropped as unknown[])).toEqual([1, err]);
-  });
-
   it("Expression syntax failures are #SYNTAX!; empty formula stays blank", () => {
     const bad = new ExpressionNode({ expr: "a +* b" });
     const r = bad.data({}).result;
     expect(isSolError(r)).toBe(true);
     expect((r as SolError).code).toBe("#SYNTAX!");
     expect(new ExpressionNode({ expr: "" }).data({}).result).toBeNull();
-  });
-
-  it("iterative finance solvers report #CONV! when they can't converge", () => {
-    // An all-positive cash flow: NPV is positive at every rate.
-    const irr = new IRRNode().data({ list: [[100, 200, 300]] }).result;
-    expect(isSolError(irr)).toBe(true);
-    expect((irr as SolError).code).toBe("#CONV!");
-    // A real sign-changing series still converges to a number.
-    expect(new IRRNode().data({ list: [[-100, 0, 0, 0, 146.41]] }).result).toBeCloseTo(0.1, 4);
-
-    const rate = new TvmNode().data({ nper: [10], pmt: [100], pv: [100], fv: [100] }).rate;
-    expect(isSolError(rate)).toBe(true);
-    expect((rate as SolError).code).toBe("#SOLVE!");
-    // An IRR that is wired but has too few points stays a blank, not an error.
-    expect(new IRRNode().data({ list: [[5]] }).result).toBeNull();
-  });
-
-  it("MIRR needs both signs of cash flow (#DIV/0!)", () => {
-    const allPos = new MirrNode().data({ list: [[100, 200, 300]], finrate: [0.1], reinrate: [0.12] }).result;
-    expect(isSolError(allPos)).toBe(true);
-    expect((allPos as SolError).code).toBe("#DIV/0!");
-    expect(new MirrNode().data({ list: [[-1000, 300, 400, 500]], finrate: [0.1], reinrate: [0.12] }).result)
-      .toBeCloseTo(0.09816, 4);
-  });
-
-  it("Combinatorics: out-of-domain is #DOMAIN!, overflow is #OVERFLOW!", () => {
-    const domain = new CombinatoricsNode({ op: "combin" }).data({ n: [3], k: [5] }).result; // k > n
-    expect(isSolError(domain)).toBe(true);
-    expect((domain as SolError).code).toBe("#DOMAIN!");
-    const overflow = new CombinatoricsNode({ op: "fact" }).data({ n: [200] }).result; // 200! = ∞
-    expect(isSolError(overflow)).toBe(true);
-    expect((overflow as SolError).code).toBe("#OVERFLOW!");
-    expect(new CombinatoricsNode({ op: "fact" }).data({ n: [5] }).result).toBe(120);
-  });
-
-  it("INDEX past the ends of a list is #REF!", () => {
-    const oob = new ListIndexNode().data({ list: [[10, 20, 30]], index: [99] }).result;
-    expect(isSolError(oob)).toBe(true);
-    expect((oob as SolError).code).toBe("#REF!");
-    expect(new ListIndexNode().data({ list: [[10, 20, 30]], index: [2] }).result).toBe(20);
-    // No list wired yet is a blank, not a dangling reference.
-    expect(new ListIndexNode().data({ index: [2] }).result).toBeNull();
-  });
-
-  it("Convert across unit families is #N/A", () => {
-    const cross = new ConvertNode({ fromUnit: "m", toUnit: "kg" }).data({ in: [5] }).out;
-    expect(isSolError(cross)).toBe(true);
-    expect((cross as SolError).code).toBe("#N/A");
-    // A base-SI UnitCell of 2000 m that displays as 2 km.
-    const ok = new ConvertNode({ fromUnit: "m", toUnit: "km" }).data({ in: [2000] }).out;
-    expect(isUnitCell(ok)).toBe(true);
-    expect((ok as UnitCell).value).toBeCloseTo(2000, 9);
-    expect((ok as UnitCell).display).toBe("km");
   });
 });

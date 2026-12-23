@@ -165,7 +165,7 @@ The governing principle: keep types separate (a Cast crosses element families, a
 - Their value inputs are adoptive sockets (`adoptiveTableIn` / `adoptiveListIn`: an `AdoptiveSocket` with an `anytable` / `anylist` base instead of `trueany`). They accept any element family and adopt the wired cable's concrete type through `settleWildcardTypes`, so a `datetable` / `datelist` gives date columns.
 - This is the only way `date` survives, because a serial is indistinguishable from a number at the value level.
   - `colTypeForSocket` maps the adopted socket to a `FrameColType`. It returns `null` for a not-yet-adopted `anytable` / `anylist` or for `complex`, which falls back to value inference.
-  - The cards' bodies on the core do the typing, column by column as `typedColumn` types it.
+  - The cards' bodies on the core do the typing, column by column as `typed_column` types it.
   - There is no `columnFromCells`, and Frame from Lists does not deliver dates as numbers to retype downstream.
 - Headless (`run-graph.ts`, no settle pass) degrades to value inference (date to number).
 

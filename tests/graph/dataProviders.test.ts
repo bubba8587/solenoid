@@ -1,7 +1,7 @@
 // [[C24]] arraySemantics, [[C44]] dateSerials
 import { describe, it, expect } from "vitest";
+import { getColumn } from "./frameKit";
 import { PROVIDERS, getProvider, parseFredCsv } from "../../src/graph/dataProviders";
-import { getColumn } from "../../src/graph/frame";
 
 describe("dataProviders", () => {
   it("FRED keyless CSV → date/value frame with the series-named value column; '.' gaps missing", () => {

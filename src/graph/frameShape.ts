@@ -16,10 +16,6 @@ export interface Shape {
   dynamic?: boolean;
 }
 
-export function columnNamesOf(shape: Shape | null | undefined): string[] {
-  return shape ? shape.columns.map((c) => c.name) : [];
-}
-
 export function shapeOfFrameValue(f: FrameValue): Shape {
   return { columns: f.columns.map((c) => ({ name: c.name, type: c.type })) };
 }

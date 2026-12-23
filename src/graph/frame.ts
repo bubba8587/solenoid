@@ -1,8 +1,7 @@
 // [[C24]] arraySemantics, [[C44]] dateSerials, [[C25]] firstClassUnits
-import { isSolDate, dateSerialOf } from "./dateValue";
 import { wasmInvokeSync, wasmInferBin } from "./engineWasm";
 import { encodeBinary, decodeBinary } from "./binaryCells";
-import { parseDate, formatDateSerial, DEFAULT_DATE_FORMAT } from "./nodes/dateSerial";
+import { parseDate } from "./nodes/dateSerial";
 import { isSolError, solError, type SolError } from "./errorValue";
 import { coerceLogical, decimalFromText } from "./valueKinds";
 import { type ColumnUnit, type UnitCell, isUnitCell } from "./unitValue";
@@ -80,31 +79,6 @@ export function buildFrame(matrix: number[][], names?: ReadonlyArray<string>): F
   return { __frame: true, columns };
 }
 
-export function typedColumn(
-  name: string,
-  cells: ReadonlyArray<unknown>,
-  length: number,
-  knownType?: FrameColType | null,
-): FrameColumn {
-  const present = cells.filter((c) => c !== null && c !== undefined && !isSolError(c));
-  // A column of date values is a Date column, its cells their serials ([[D114]] dateIsAKind).
-  const type: FrameColType = knownType
-    ?? (present.length > 0 && present.every(isSolDate) ? "date"
-      : present.length > 0 && present.every((c) => typeof c === "number") ? "number"
-      : present.length > 0 && present.every((c) => typeof c === "boolean") ? "logical"
-      : "string");
-  const values: FrameCell[] = [];
-  for (let i = 0; i < length; i++) {
-    const c = dateSerialOf(cells[i]);
-    if (c === null || c === undefined) { values.push(null); continue; }
-    if (isSolError(c)) { values.push(c); continue; }
-    if (type === "string") { values.push(typeof c === "string" ? c : isSolDate(cells[i]) ? formatDateSerial(c as number, DEFAULT_DATE_FORMAT) : textOf(c)); continue; }
-    if (type === "logical") { values.push(typeof c === "boolean" ? c : cellToBool(c)); continue; }
-    values.push(typeof c === "number" ? c : (cellToNumber(c) ?? NaN));
-  }
-  return { name, type, values };
-}
-
 export function colTypeForSocket(dataType: string | undefined): FrameColType | null {
   switch (elementFamilyOf(dataType as SocketDataType)) {
     case "number": return "number";
@@ -124,18 +98,7 @@ export function formatFrameCell(type: FrameColType, v: FrameCell, format?: Forma
   return v;
 }
 
-// ─── Column access ────────────────────────────────────────────────────────────
-
-export function getColumn(f: FrameValue, name: string): FrameColumn | null {
-  const key = name.trim();
-  const byName = f.columns.find((c) => c.name === key);
-  if (byName) return byName;
-  if (/^\d+$/.test(key)) {
-    const idx = parseInt(key, 10) - 1;
-    if (idx >= 0 && idx < f.columns.length) return f.columns[idx];
-  }
-  return null;
-}
+// ─── Adding a column ──────────────────────────────────────────────────────────
 
 export function addColumn(
   f: FrameValue,
@@ -290,11 +253,6 @@ function cellToNumber(v: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
-}
-
-function cellToBool(v: unknown): boolean {
-  if (typeof v === "boolean") return v;
-  return String(v).trim().toLowerCase() === "true";
 }
 
 /** A note frame column's type from its YAML cells: one family throughout, else text ([[B17]] typedValueModel). The app and the Obsidian plugin guess with this one. */
@@ -536,39 +494,6 @@ export function cubeFromColumns(cols: ReadonlyArray<{ name?: string; cells: Cube
 export function caseTwin(name: string, has: readonly string[]): string | undefined {
   const want = name.toLowerCase();
   return has.find((h) => h !== name && h.toLowerCase() === want);
-}
-
-/** `column "Date" not found`, with a word on case where a column differs from it only in that (as the core says it). */
-export function columnNotFound(name: string, has: readonly string[]): string {
-  const twin = caseTwin(name, has);
-  return twin ? `column "${name}" not found. Column names are case sensitive: the table has "${twin}"` : `column "${name}" not found`;
-}
-
-export function flatCubeToFrame(c: CubeValue, only?: readonly string[] | "scalar"): FrameValue | SolError {
-  const nested = (col: CubeColumn) => col.cells.some((v) => isCubeValue(v) || isFrameValue(v) || Array.isArray(v));
-  let cols: CubeColumn[];
-  if (only === "scalar") cols = c.columns.filter((col) => !nested(col));
-  else if (only) {
-    cols = [];
-    for (const name of only) {
-      const col = c.columns.find((cc) => cc.name === name);
-      if (!col) return solError("#REF!", columnNotFound(name, c.columns.map((cc) => cc.name)));
-      if (!cols.includes(col)) cols.push(col);
-    }
-  } else cols = c.columns;
-  for (const col of cols) {
-    if (nested(col)) return solError("#SHAPE!", `Column "${col.name}" holds nested cells; this reads flat rows`);
-  }
-  const rows = cubeRowCount(c);
-  return {
-    __frame: true,
-    columns: cols.map((col) => {
-      // Cells in one unit read in it; cells that disagree read as base SI with no unit.
-      const { mags, unit } = col.cells.some(isUnitCell) ? matrixCellsFromList(col.cells) : { mags: col.cells, unit: undefined };
-      const typed = typedColumn(col.name, unit ? mags : col.cells.map((v) => (isUnitCell(v) ? v.value : v)), rows, col.type ?? null);
-      return { ...typed, ...(unit && typed.type === "number" ? { unit } : {}), ...(col.format ? { format: col.format } : {}) };
-    }),
-  };
 }
 
 export function toCube(v: unknown): CubeValue {

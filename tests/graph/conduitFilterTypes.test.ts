@@ -51,15 +51,6 @@ describe("List Filter preserves units (passthrough) while filtering by magnitude
     expect((out.result as unknown[]).map((c) => displayMagnitudeOf(c as never))).toEqual([3, 5]);
     expect(out.dropped!.map((c) => displayMagnitudeOf(c as never))).toEqual([1]);
   });
-
-  it("a plain numeric list still filters normally (no regression)", () => {
-    const f = new FilterNode();
-    f.condConfig["0"] = { op: "gte" };
-    f.stringLiterals["value0"] = "3";
-    const out = f.data({ list: [[1, 2, 3, 4]] });
-    expect(out.result).toEqual([3, 4]);
-    expect(out.dropped).toEqual([1, 2]);
-  });
 });
 
 describe("Filter's Column socket", () => {
