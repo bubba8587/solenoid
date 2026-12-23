@@ -52,7 +52,6 @@ function onTime(world: World, seed: number): number {
   events.sort((a, b) => a.day - b.day);
 
   const node = new DistributionPlanNode();
-  Object.assign(node.stringLiterals, { safety: "Safety", lead: "Lead", purchaseDay: "Arrival", arrived: "Arrived" });
   Object.assign(node.literals, { cushion: world.early, shipping: SHIPPING });
   const stock = ITEMS.map(() => 0);
   let orders: { item: number; n: number; day: number }[] = [];
@@ -77,7 +76,7 @@ function onTime(world: World, seed: number): number {
     const out = node.data({
       today: [solDate(today)],
       needs: [frame([["Location", "string", live.map((x) => x.name)], ["Need By", "date", live.map((x) => x.due)], ...ITEMS.map(([name], i): [string, string, unknown[]] => [name, "number", live.map((x) => x.need[i])])])],
-      stock: [frame([["Item", "string", ITEMS.map((x) => x[0])], ["In Stock", "number", [...stock]], ["Safety", "number", ITEMS.map((x) => Math.ceil(world.spareKits * x[1] * 1.2))], ["Lead", "number", ITEMS.map((x) => x[2])]])],
+      stock: [frame([["Item", "string", ITEMS.map((x) => x[0])], ["In Stock", "number", [...stock]], ["Lead", "number", ITEMS.map((x) => x[2])], ["Safety", "number", ITEMS.map((x) => Math.ceil(world.spareKits * x[1] * 1.2))]])],
       purchases: [frame([["Item", "string", orders.map((o) => item(o.item))], ["Quantity", "number", orders.map((o) => o.n)], ["Arrival", "date", orders.map((o) => o.day)]])],
       shipments: [frame([["Location", "string", trucks.map((t) => t.site.name)], ["Item", "string", trucks.map((t) => item(t.item))], ["Quantity", "number", trucks.map((t) => t.n)], ["Arrived", "date", trucks.map((t) => t.says)]])],
     });

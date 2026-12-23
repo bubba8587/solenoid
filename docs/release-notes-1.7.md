@@ -42,6 +42,7 @@ Highlights
 - Distribution Planning pack (off by default, turn it on under Packs), for getting a known list of things to a known list of places on time:
   - Distribution Plan takes a table with a row per location and a column per item. It says where every item is (on site, on the way,
     ready to send, still to order), when to send and order the rest, the soonest each location can be ready and what it's waiting on.
+    It also makes your shipping list and your order list, soonest first, with orders for the same item grouped together.
   - Location Board draws all of it as one grid, a row per location. A check means it's all there.
   - Plan Changes compares two plans, such as before and after a date moves, and says what it does to every location in sentences you can send.
 - Inventory pack (off by default, turn it on under Packs):
@@ -51,7 +52,7 @@ Highlights
     would have cost. Leave Reorder point blank and it finds the lowest one that reaches your target in-stock rate.
   - Reorder Point (with its safety stock), Order Quantity, and One-Time Order cards work out when to order and how much. Each one is a
     formula too (`REORDERPOINT`, `SAFETYSTOCK`, `ORDERQUANTITY`, `ONETIMEORDER`).
-- US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns. Pins can carry
+- US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns, and a color of your choosing for each category. Pins can carry
   rings, clusters, shaded regions, and lines to a second place.
 - Road Routes: road distance and drive time between every pair of places in two tables, from OpenStreetMap data.
 - Geocode takes a whole list of place names at once and returns a table that Weather, Road Routes, and US Map read directly.

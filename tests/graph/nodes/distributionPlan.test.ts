@@ -4,7 +4,7 @@ import { DistributionPlanNode, LocationBoardNode, PlanChangesNode } from "../../
 import { isSolError, type SolError } from "../../../src/graph/errorValue";
 import type { FrameColType, FrameValue } from "../../../src/graph/frame";
 import type { LocationBoardPayload, ChartValue } from "../../../src/graph/chartValue";
-import { isSolDate, solDate } from "../../../src/graph/dateValue";
+import { solDate } from "../../../src/graph/dateValue";
 import { hasVolatileDates } from "../../../src/graph/volatileDates";
 
 type Cells = unknown[];
@@ -31,12 +31,11 @@ const ordered = (...rows: [string, number, number | null][]) => from(["Item", "Q
 const shipped = (...rows: [string, string, number, number | null][]) => from(["Location", "Item", "Quantity", "Arrived"], rows);
 
 /** Runs a plan with 3 days' shipping and 10 days' cushion, so a send by date is 13 days before the need. */
-function plan(needs: FrameValue, set: { stock?: FrameValue; purchases?: FrameValue; shipments?: FrameValue; str?: Record<string, string>; lit?: Record<string, number>; today?: number; notItems?: string[] } = {}) {
-  const node = new DistributionPlanNode();
+function plan(needs: FrameValue, set: { stock?: FrameValue; purchases?: FrameValue; shipments?: FrameValue; times?: FrameValue; lit?: Record<string, number>; today?: number; counted?: "before" } = {}) {
+  const node = new DistributionPlanNode({ counted: set.counted });
   Object.assign(node.literals, { shipping: 3, cushion: 10 }, set.lit);
-  Object.assign(node.stringLiterals, set.stock ? { safety: "Safety", lead: "Lead" } : {}, set.purchases ? { purchaseDay: "Arrival" } : {}, set.shipments ? { arrived: "Arrived" } : {}, set.str);
   const out = node.data({
-    needs: [needs], today: [solDate(set.today ?? TODAY)], ...(set.notItems ? { notItems: [set.notItems] } : {}),
+    needs: [needs], today: [solDate(set.today ?? TODAY)], ...(set.times ? { shipTimes: [set.times] } : {}),
     ...(set.stock ? { stock: [set.stock] } : {}), ...(set.purchases ? { purchases: [set.purchases] } : {}), ...(set.shipments ? { shipments: [set.shipments] } : {}),
   });
   return { node, ...out };
@@ -47,7 +46,8 @@ function rows(v: unknown): Record<string, unknown>[] {
   const f = v as FrameValue;
   return (f.columns[0]?.values ?? []).map((_, i) => Object.fromEntries(f.columns.map((c) => {
     const x = c.values[i] as unknown;
-    return [c.name, c.type === "date" && x !== null ? (isSolDate(x) ? x.__date : Number(x)) - TODAY : x];
+    // A date column's cells are plain day numbers; a table drawn from anything else reads "[object Object]".
+    return [c.name, c.type === "date" && x !== null ? (x as number) - TODAY : x];
   })));
 }
 const why = (v: unknown) => (isSolError(v) ? `${v.code} ${(v as SolError).message}` : `no error: ${JSON.stringify(v)?.slice(0, 200)}`);
@@ -59,8 +59,8 @@ describe("Distribution Plan", () => {
       stock: stockOf(["Chair", 4, 12]), purchases: ordered(["Chair", 5, TODAY + 6]), shipments: shipped(["Oak", "Chair", 6, TODAY - 1], ["Oak", "Chair", 3, TODAY + 2]),
     });
     expect(rows(p)).toEqual([{
-      Location: "Oak", "Need By": 100, Item: "Chair", Quantity: 20, Status: "To order",
-      "On Site": 6, "On the Way": 3, "To Send": 4, "On Order": 5, "To Order": 2, "Send By": 87, "Order By": 75, "Earliest Arrival": 15,
+      Location: "Oak", "Need By": 100, Item: "Chair", Quantity: 20, Status: "To order", "Earliest Arrival": 15,
+      "On Site": 6, "On the Way": 3, "To Send": 4, "On Order": 5, "To Order": 2, "Send By": 87, "Order By": 75,
     }]);
   });
 
@@ -69,7 +69,10 @@ describe("Distribution Plan", () => {
       stock: stockOf(["Fork", 60, 5]),
     });
     expect(rows(p).map((r) => [r.Location, r["To Send"], r["To Order"]])).toEqual([["Soon St", 50, 0], ["Late Lane", 10, 40], ["Undated", 0, 10]]);
-    expect(rows(orders)).toEqual([{ Item: "Fork", "In Stock": 60, Lead: 5, Safety: null, "Order Quantity": 50, "Order By": 72, Locations: 2 }]);
+    expect(rows(orders)).toEqual([
+      { Item: "Fork", "Order Quantity": 40, Arrival: 77, "Order By": 72, "Needed For": "Late Lane" },
+      { Item: "Fork", "Order Quantity": 10, Arrival: null, "Order By": null, "Needed For": "Undated" },
+    ]);
   });
 
   it("is at risk once it's into the cushion, and late once it can't arrive in time", () => {
@@ -110,10 +113,10 @@ describe("Distribution Plan", () => {
 
   it("counts every shipment as arrived without an arrival date column, and plans from needs alone", () => {
     const needs = needsOf(["Oak", far, "Fork", 2]);
-    expect(rows(plan(needs, { shipments: shipped(["Oak", "Fork", 2, null]), str: { arrived: "" } }).plan)[0]!.Status).toBe("On site");
+    expect(rows(plan(needs, { shipments: from(["Location", "Item", "Quantity"], [["Oak", "Fork", 2]]) }).plan)[0]!.Status).toBe("On site");
     const { orders } = plan(needs);
-    expect(rows(orders)).toEqual([{ Item: "Fork", "Order Quantity": 2, "Order By": 87, Locations: 1 }]);
-    expect(new DistributionPlanNode().data({})).toEqual({ plan: null, locations: null, orders: null, complete: null, atRisk: null, late: null });
+    expect(rows(orders)).toEqual([{ Item: "Fork", "Order Quantity": 2, Arrival: 87, "Order By": 87, "Needed For": "Oak" }]);
+    expect(new DistributionPlanNode().data({})).toEqual({ plan: null, locations: null, sends: null, orders: null, complete: null, atRisk: null, late: null });
   });
 
   it("refuses what it can't read, naming it", () => {
@@ -122,20 +125,56 @@ describe("Distribution Plan", () => {
     expect(why(plan(needsOf(["", far, "Fork", 2])).plan)).toMatch(/#VALUE! Row 1 has a quantity but no Location/);
     expect(why(plan(needsOf(["Oak", far, "Fork", -2])).plan)).toMatch(/#DOMAIN! Fork for Oak is below 0/);
     expect(why(plan(needs, { lit: { cushion: -1 } }).plan)).toMatch(/#DOMAIN! "Early arrival \(days\)"/);
-    expect(why(plan(needs, { str: { needBy: "Open" } }).plan)).toMatch(/#REF! "Location Needs" has no "Open" column/);
+    expect(why(plan(from(["Location", "Fork"], [["Oak", 2]])).plan)).toMatch(/#SHAPE! "Location Needs" takes a location, the day it needs everything, then a column of numbers for each item, in that order/);
+    expect(why(plan(needs, { shipments: from(["Location", "Quantity"], [["Oak", 2]]) }).plan)).toMatch(/#SHAPE! "Shipments" takes a location, an item, a quantity and the day it arrives, in that order/);
   });
 
-  it("reads a column per item, leaves out the columns named, and never drops a location or an item quietly", () => {
-    const grid = from(["Location", "Need By", "Region", "Seats", "Fork", "Oven"], [["Oak", far, "East", 90, 220, 1], ["Elm", far, "West", 60, 200, null], ["New Site", far, null, 80, null, null]]);
-    const { plan: p, node } = plan(grid, { notItems: ["Seats"] });
-    expect(rows(p).map((r) => [r.Location, r.Region, r.Seats, r.Item, r.Quantity])).toEqual([["Oak", "East", 90, "Fork", 220], ["Oak", "East", 90, "Oven", 1], ["Elm", "West", 60, "Fork", 200]]);
+  it("reads every column after the location and its day as an item, and never drops a location quietly", () => {
+    const grid = from(["Store", "Arrival", "Fork", "Oven"], [["Oak", far, 220, 1], ["Elm", far, 200, null], ["New Site", far, null, null]]);
+    const { plan: p, node } = plan(grid);
+    expect(rows(p).map((r) => [r.Location, r["Need By"], r.Item, r.Quantity])).toEqual([["Oak", 100, "Fork", 220], ["Oak", 100, "Oven", 1], ["Elm", 100, "Fork", 200]]);
     expect(node.cachedEmpty).toBe(1);
-    expect(why(plan(grid, { notItems: ["Seat"] }).plan)).toMatch(/#REF! "Location Needs" has no "Seat" column/);
-    // One stray word makes the whole column text, and the stock table still says it's an item.
-    const typo = from(["Location", "Need By", "Fork"], [["Oak", far, "220"], ["Elm", far, "tbd"]]);
-    expect(why(plan(typo, { stock: stockOf(["Fork", 1, 0]) }).plan)).toMatch(/#VALUE! Fork for Oak is .*not a number/);
     const long = from(["Location", "Need By", "Item", "Quantity"], [["Oak", far, "Fork", 2], ["Oak", far, "Oven", 1]]);
-    expect(why(plan(long).plan)).toMatch(/#VALUE! Oak is in "Location Needs" twice. Give each location one row, with a column for each item/);
+    expect(why(plan(long).plan)).toMatch(/#VALUE! Every column after the second in "Location Needs" is an item\. Column 3, Item, should be numbers, but it has "Fork" in it/);
+    expect(why(plan(from(["Location", "Need By", "Fork"], [["Oak", far, 2], ["oak", far, 1]])).plan)).toMatch(/#VALUE! oak is in "Location Needs" twice\. Give each location one row, with a column for each item/);
+  });
+
+  it("reads its tables by position whatever their headers, and says what belongs where", () => {
+    const needs = needsOf(["Oak", far, "Fork", 5]);
+    const shelf = from(["Part", "On Hand", "Wait", "Keep", "Item", "Price"], [["Fork", 0, 7, 2, "F-1", 3], ["Oven", 9, 30, 0, "O-9", 400]]);
+    // A column past the ones it reads goes along, under its own name or a numbered one.
+    expect(rows(plan(needs, { stock: shelf, lit: { window: 30 } }).orders)).toEqual([
+      { Item: "Fork", "Order Quantity": 2, Arrival: 7, "Order By": 0, "Needed For": "Safety stock", Item2: "F-1", Price: 3 },
+      { Item: "Fork", "Order Quantity": 5, Arrival: 87, "Order By": 80, "Needed For": "Oak", Item2: "F-1", Price: 3 },
+    ]);
+    const supplier = from(["Item", "Supplier", "In Stock"], [["Fork", "Acme", 12]]);
+    expect(why(plan(needs, { stock: supplier }).plan)).toMatch(/#VALUE! "Warehouse Stock" takes an item, how many are in stock, its lead time in days and its safety stock, in that order\. Column 2, Supplier, should be numbers, but it has "Acme" in it/);
+    const typo = from(["Item", "In Stock"], [["Fork", "12"], ["Oven", "tbd"]]);
+    expect(why(plan(needs, { stock: typo }).plan)).toMatch(/Column 2, In Stock, should be numbers, but it has "tbd" in it/);
+    const slashes = from(["Location", "Needed", "Fork"], [["Oak", "3/20/2026", 2]]);
+    expect(why(plan(slashes).plan)).toMatch(/Column 2, Needed, should be dates, but it has "3\/20\/2026" in it/);
+    // A column with nothing in it yet has no type to be wrong.
+    const empty = from(["Location", "Item", "Quantity", "Landed"], [["Oak", "Fork", 5, null]]);
+    expect(rows(plan(needs, { shipments: empty }).plan)[0]!.Status).toBe("On the way");
+  });
+
+  it("orders what's due close together at once, and leaves the rest for later", () => {
+    const needs = needsOf(["Oak", TODAY + 60, "Fork", 5], ["Elm", TODAY + 75, "Fork", 6], ["Ash", TODAY + 300, "Fork", 7]);
+    const buy = (window: number, keep = 0) => rows(plan(needs, { stock: stockOf(["Fork", 0, 7, keep]), lit: { window } }).orders)
+      .map((r) => [r["Order Quantity"], r["Order By"], r.Arrival, r["Needed For"]]);
+    // 3 days' shipping, a 10-day cushion and a 7-day lead time: 20 days before.
+    expect(buy(30)).toEqual([[11, 40, 47, "Oak and Elm"], [7, 280, 287, "Ash"]]);
+    expect(buy(0)).toEqual([[5, 40, 47, "Oak"], [6, 55, 62, "Elm"], [7, 280, 287, "Ash"]]);
+    expect(buy(400)).toEqual([[18, 40, 47, "Oak, Elm and Ash"]]);
+    // Safety stock is due today, and no longer pulls the whole year's order to today with it.
+    expect(buy(30, 4)).toEqual([[4, 0, 7, "Safety stock"], [11, 40, 47, "Oak and Elm"], [7, 280, 287, "Ash"]]);
+  });
+
+  it("lists what's ready to send in the columns Shipments takes", () => {
+    const { sends } = plan(needsOf(["Oak", far, "Fork", 5], ["Elm", TODAY + 40, "Fork", 3]), { stock: stockOf(["Fork", 6, 0]) });
+    expect(rows(sends)).toEqual([
+      { Location: "Elm", Item: "Fork", Quantity: 3, Arrival: 30, "Send By": 27, "Need By": 40 }, { Location: "Oak", Item: "Fork", Quantity: 3, Arrival: 90, "Send By": 87, "Need By": 100 },
+    ]);
   });
 
   it("plans from today until a date is set, and recomputes at midnight", () => {
@@ -154,18 +193,44 @@ describe("Distribution Plan", () => {
 
   it("buys back the safety stock today, on top of what the locations need", () => {
     const needs = needsOf(["Oak", far, "Fork", 50]);
-    const buy = (have: number, coming: number) => rows(plan(needs, { stock: stockOf(["Fork", have, 5, 20], ["Sign", 1, 9, 1]), ...(coming ? { purchases: ordered(["Fork", coming, TODAY + 5]) } : {}) }).orders)
-      .map((r) => [r.Item, r["Order Quantity"], r["Order By"], r.Locations]);
+    const buy = (have: number, coming: number) => rows(plan(needs, { stock: stockOf(["Fork", have, 5, 20], ["Sign", 1, 9, 1]), lit: { window: 365 }, ...(coming ? { purchases: ordered(["Fork", coming, TODAY + 5]) } : {}) }).orders)
+      .map((r) => [r.Item, r["Order Quantity"], r["Order By"], r["Needed For"]]);
     expect(buy(70, 0)).toEqual([]);
-    expect(buy(60, 0)).toEqual([["Fork", 10, 0, 0]]);
-    expect(buy(30, 5)).toEqual([["Fork", 35, 0, 1]]);
+    expect(buy(60, 0)).toEqual([["Fork", 10, 0, "Safety stock"]]);
+    expect(buy(30, 5)).toEqual([["Fork", 35, 0, "Safety stock and Oak"]]);
+  });
+
+  it("takes the shipments off a stock count from before them, whoever they went to", () => {
+    const needs = needsOf(["Oak", far, "Fork", 5]);
+    const at = (have: number, counted?: "before") => plan(needs, { counted, stock: stockOf(["Fork", have, 0]), shipments: shipped(["Oak", "Fork", 2, TODAY - 1], ["Closed", "Fork", 6, TODAY - 9]) });
+    const split = (r: ReturnType<typeof at>) => ["On Site", "To Send", "To Order"].map((k) => rows(r.plan)[0]![k]);
+    expect([split(at(10)), split(at(10, "before")), split(at(7, "before"))]).toEqual([[2, 3, 0], [2, 2, 1], [2, 0, 3]]);
+    expect([at(10, "before"), at(7, "before"), at(7)].map((r) => r.node.cachedOversent)).toEqual([0, 1, 0]);
+  });
+
+  it("lists rows that go straight into the shipments and supplier orders once they're done", () => {
+    const needs = needsOf(["Oak", TODAY + 5, "Fork", 5], ["Elm", TODAY + 60, "Fork", 40]);
+    const stock = stockOf(["Fork", 9, 6]);
+    const first = plan(needs, { counted: "before", stock });
+    const top = (v: unknown, n: number): FrameValue => ({ __frame: true, columns: (v as FrameValue).columns.map((c) => ({ ...c, values: c.values.slice(0, n) })) }) as FrameValue;
+    const next = plan(needs, { counted: "before", stock, shipments: top(first.sends, 1), purchases: top(first.orders, 1) });
+    expect(rows(next.plan).map((r) => [r.Location, r.Status, r["Earliest Arrival"], r["To Order"]])).toEqual([["Oak", "On the way", 3, 0], ["Elm", "On order", 50, 0]]);
+    expect([rows(next.sends).length, rows(next.orders).length]).toEqual([1, 0]);
+  });
+
+  it("counts a supplier order nothing else knows the item of, since it's most likely misspelled", () => {
+    const order = (item: string) => plan(needsOf(["Oak", far, "Fork", 5]), { stock: stockOf(["Spoon", 0, 0]), purchases: ordered([item, 5, TODAY]) });
+    expect(["Frok", "fork", "Spoon"].map((item) => order(item).node.cachedUnasked)).toEqual([1, 0, 0]);
+    expect(rows(order("Frok").plan)[0]!["To Order"]).toBe(5);
   });
 
   it("ships to a location in its own number of days, and only that one", () => {
-    const grid = from(["Location", "Need By", "Ship Days", "Fork"], [["Oak", TODAY + 2, 1, 5], ["Elm", TODAY + 2, null, 5]]);
-    const { plan: p, locations } = plan(grid, { stock: stockOf(["Fork", 10, 0]), str: { shipDays: "Ship Days" } });
+    const { plan: p, locations, node } = plan(needsOf(["Oak", TODAY + 2, "Fork", 5], ["Elm", TODAY + 2, "Fork", 5]), { stock: stockOf(["Fork", 10, 0]), times: from(["Location", "Days"], [["Oak", 1], ["Utah", 9]]) });
+    expect(node.cachedUntimed).toBe(1);
     expect(rows(p).map((r) => [r.Location, r.Item, r.Status, r["Earliest Arrival"]])).toEqual([["Oak", "Fork", "At risk", 1], ["Elm", "Fork", "Late", 3]]);
     expect(rows(locations).map((r) => r["Earliest Ready"])).toEqual([1, 3]);
+    const twice = plan(needsOf(["Oak", far, "Fork", 5]), { times: from(["Location", "Days"], [["Oak", 1], ["oak ", 9]]) });
+    expect(twice.plan).toMatchObject({ code: "#VALUE!", message: 'oak is in "Shipping Times" twice. Give each location one row' });
   });
 });
 
@@ -202,14 +267,13 @@ describe("Plan Changes", () => {
   it("waits for both plans, and refuses a table that isn't one", () => {
     expect(new PlanChangesNode().data({})).toEqual({ changes: null, summary: null });
     const needs = needsOf(["Oak", far, "Fork", 5]);
-    expect(why(new PlanChangesNode().data({ before: [needs], after: [needs] }).changes)).toMatch(/#REF! "Old Plan" has no "Item" column. It takes a Distribution Plan's "Plan"/);
+    expect(why(new PlanChangesNode().data({ before: [needs], after: [needs] }).changes)).toMatch(/#SHAPE! "Old Plan" takes the "Plan" from "Distribution Plan", with its columns in the same order/);
   });
 });
 
 describe("Location Board", () => {
-  const board = (p: unknown, str: Record<string, string> = {}) => {
+  const board = (p: unknown) => {
     const node = new LocationBoardNode();
-    Object.assign(node.stringLiterals, str);
     return node.data({ plan: [p] }).chart;
   };
 
@@ -224,7 +288,7 @@ describe("Location Board", () => {
   });
 
   it("names a status it doesn't know", () => {
-    const f = from(["Location", "Need By", "Item", "Quantity", "Status", "On Site"], [["Oak", far, "Fork", 1, "Done", 0]]);
+    const f = from(["Location", "Need By", "Item", "Quantity", "Status", "Earliest Ready", "On Site"], [["Oak", far, "Fork", 1, "Done", far, 0]]);
     expect(why(board(f))).toMatch(/#VALUE! Status for Fork at Oak is "Done"\. It takes "Late", "At risk"/);
   });
 });

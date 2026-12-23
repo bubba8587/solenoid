@@ -9,7 +9,6 @@ import { appThemeStore } from "../appTheme";
 import { columnPickersOf, type ColumnPickerSpec } from "../nodes/columnPickerHook";
 import type { GraphNode } from "../graphModel";
 import { emptyFieldShown } from "../emptySlots";
-import { listLiteralItems, listLiteralText } from "../listLiterals";
 import { nodeDisplayName } from "../catalogUtils";
 import { useFeedShape } from "./ColumnPickerField";
 import { InlineInputs, useConnectedInputs } from "./inlineInput";
@@ -17,7 +16,7 @@ import type { Emit } from "./nodeKit";
 import { CardSection } from "./CardSection";
 import { CardOpenButton } from "./CardOpenButton";
 import { readChipPopupStyle } from "./chipStyle";
-import { RulesColumn, RulesPicks, RulesPopup, RulesRow, RulesSection, RulesText, RulesWord } from "./RulesPopup";
+import { RulesColumn, RulesPopup, RulesRow, RulesSection, RulesWord } from "./RulesPopup";
 
 export type TableColumnsCard = GraphNode & { stringLiterals: Record<string, string> };
 
@@ -31,7 +30,7 @@ export function TableColumns({ node, emit, wiredWhole }: { node: TableColumnsCar
   const wired = useConnectedInputs(node.id);
   const keys = columnPickersOf(node).map((p) => p.key);
   const named = keys.flatMap((key) => {
-    const value = wired.has(key) ? "wired" : listLiteralItems(node.stringLiterals[key] ?? "").join(", ");
+    const value = wired.has(key) ? "wired" : (node.stringLiterals[key] ?? "").trim();
     return value ? [{ key, name: labelOf(node, key), value }] : [];
   });
   return (
@@ -65,33 +64,20 @@ function TableSection({ node, table, pickers, wired, set }: {
   wired: Set<string>;
   set: (key: string, value: string) => void;
 }) {
-  const shape = useFeedShape(node.id, table);
-  const names = shape.map((c) => c.name);
+  const names = useFeedShape(node.id, table).map((c) => c.name);
   const connected = wired.has(table);
   const tableName = labelOf(node, table);
   const docs = (node.constructor as { socketDocs?: Record<string, string> }).socketDocs ?? {};
   return (
     <RulesSection title={tableName}>
       {!connected && <div className="sol-rules__empty">{`Connect "${tableName}" on the card to pick from its columns.`}</div>}
-      {pickers.map(({ key, only }) => {
+      {pickers.map(({ key }) => {
         const label = labelOf(node, key);
         const value = node.stringLiterals[key] ?? "";
         const empty = emptyFieldShown(node.constructor.name, key, undefined);
         const usual = empty?.kind === "fallback" ? empty.shown ?? "" : "";
         if (wired.has(key)) {
           return <RulesRow key={key} label={label} help={docs[key]}><RulesWord>wired</RulesWord></RulesRow>;
-        }
-        if (only) {
-          const picked = listLiteralItems(value);
-          const offers = shape.filter((c) => c.type === only).map((c) => c.name);
-          const options = [...offers, ...picked.filter((p) => !offers.some((o) => same(o, p)))];
-          return (
-            <RulesRow key={key} label={label} help={docs[key]} stacked={options.length > 0} idle={!connected}>
-              {options.length > 0
-                ? <RulesPicks label={label} options={options} picked={options.filter((o) => picked.some((p) => same(o, p)))} onChange={(v) => set(key, listLiteralText(v))} />
-                : <RulesText label={label} value={value} placeholder="none" onChange={(v) => set(key, v)} />}
-            </RulesRow>
-          );
         }
         const reads = value.trim() || usual;
         const missing = names.length > 0 && reads !== "" && !names.some((n) => same(n, reads));

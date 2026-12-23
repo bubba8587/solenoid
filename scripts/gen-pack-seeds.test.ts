@@ -97,7 +97,7 @@ const OPENINGS: [string, string, number, number, (number | "")[]][] = [
   ["Chicago", "2026-08-07", 41.88, -87.63, [240, 240, 190, 220, 28, 4, 2, 1, 20, 80]],
   ["Boston", "2026-10-02", 42.36, -71.06, [180, 180, 150, 160, 20, 3, 2, 1, "", ""]],
 ];
-/** Her warehouse: supplier, stock, how many to keep for surprises, days to get more. */
+/** Her warehouse: supplier, stock left, how many to keep for surprises, days to get more. */
 const ITEMS: [string, string, number, number, number][] = [
   ["Forks", "Table & Co", 420, 0, 5],
   ["Knives", "Table & Co", 260, 0, 5],
@@ -113,8 +113,6 @@ const ITEMS: [string, string, number, number, number][] = [
 /** What suppliers owe her, and the day each says it'll come. */
 const COMING: [string, number, string][] = [["Knives", 400, "2026-03-12"], ["Tablets", 6, "2026-03-20"], ["Signs", 1, "2026-03-08"], ["Signs", 1, "2026-03-24"]];
 const gets = (place: string, item: string) => OPENINGS.find((o) => o[0] === place)![4][ITEMS.findIndex((i) => i[0] === item)] as number;
-/** The columns both of Maya's plans read. */
-const PLAN_COLUMNS = { notItems: "Latitude, Longitude", safety: "Safety Stock", lead: "Lead Time", purchaseDay: "Arrival", arrived: "Arrived" };
 /** What has gone out by 2-Mar-2026, with the day it arrived or is due. */
 const SENT: [string, string, number, string][] = [
   ...ITEMS.slice(0, 8).map(([item]): [string, string, number, string] => ["Austin", item, gets("Austin", item), "2026-02-20"]),
@@ -532,20 +530,18 @@ const RECIPES: Recipe[] = [
           { name: "Location", cells: OPENINGS.map((o) => o[0]) },
           { name: "Need By", type: "date", cells: OPENINGS.map((o) => o[1]) },
           ...ITEMS.map(([item], i) => ({ name: item, cells: OPENINGS.map((o) => o[4][i]!) })),
-          { name: "Latitude", cells: OPENINGS.map((o) => o[2]) },
-          { name: "Longitude", cells: OPENINGS.map((o) => o[3]) },
         ],
       }),
       group("g1", [0, 200], "1. Restaurant needs", "gold", ["n1", "places"], 388, 620),
 
-      note("n2", [448, 258], "Distribution plan method", "Does every restaurant have what it needs?\n\n**Distribution Plan** checks the needs against Maya's warehouse and everything she's sent. **Location Board** draws the answer: a row per restaurant, soonest first. A check means it's all there, and a number is how many are missing.\n\nShe wants everything on site 14 days early, because being late costs a lot more than storing things. Nashville is already into those 14 days, so it's \"At risk\", but it can still make it if she acts now. Denver is \"Late\": it's 2 fryers short with only 1 in the warehouse, and a new one takes 21 days to come in.", 1100, 180),
+      note("n2", [448, 258], "Distribution plan method", "Does every restaurant have what it needs?\n\n**Distribution Plan** checks the needs against Maya's warehouse and everything she's sent. Her stock is counted from before the shipments, so the plan takes those off. **Location Board** draws the answer: a row per restaurant, soonest first. A check means it's all there, and a number is how many are missing.\n\nShe wants everything on site 14 days early, because being late costs a lot more than storing things. Nashville is already into those 14 days, so it's \"At risk\", but it can still make it if she acts now. Denver is \"Late\": it's 2 fryers short with only 1 left in the warehouse, and a new one takes 21 days to come in.", 1100, 180),
       card("warehouse", [448, 740], "FrameInputNode", { label: "Maya's warehouse" }, {
         frame: [
           { name: "Item", cells: ITEMS.map((k) => k[0]) },
-          { name: "Supplier", cells: ITEMS.map((k) => k[1]) },
-          { name: "In Stock", cells: ITEMS.map((k) => k[2]) },
-          { name: "Safety Stock", cells: ITEMS.map((k) => k[3]) },
+          { name: "In Stock", cells: ITEMS.map((k) => k[2] + SENT.filter((x) => x[1] === k[0]).reduce((n, x) => n + x[2], 0)) },
           { name: "Lead Time", cells: ITEMS.map((k) => k[4]) },
+          { name: "Safety Stock", cells: ITEMS.map((k) => k[3]) },
+          { name: "Supplier", cells: ITEMS.map((k) => k[1]) },
         ],
       }),
       card("coming", [448, 1040], "FrameInputNode", { label: "Supplier orders" }, {
@@ -564,33 +560,39 @@ const RECIPES: Recipe[] = [
         ],
       }),
       value("today", [448, 470], "Plan date", "2026-03-02", "date"),
-      card("plan", [828, 470], "DistributionPlanNode", {}, { str: PLAN_COLUMNS }),
+      card("plan", [828, 470], "DistributionPlanNode", { counted: "before" }),
       card("board", [1208, 470], "LocationBoardNode"),
       card("big", [1588, 470], "DisplayNode", { label: "Restaurant board" }, { size: [724, 370] }),
-      card("joined", [1588, 1090], "JoinNode", { label: "Restaurant status and place", how: "inner" }, { str: { leftKey: "Location", rightKey: "Location" } }),
-      card("map", [1972, 1090], "UsMapNode", { label: "Restaurant map" }, { str: { options: "c=Share On Site; annotate=Location; markersize=9; hover=Location, Need By, Status, Items, On Site" } }),
-      group("g2", [424, 200], "2. Restaurant board", "blue", ["n2", "warehouse", "coming", "sent", "today", "plan", "board", "big", "joined", "map"], 1912, 1440),
+      card("sites", [1208, 1090], "FrameInputNode", { label: "Restaurant places" }, {
+        frame: [
+          { name: "Location", cells: OPENINGS.map((o) => o[0]) },
+          { name: "Latitude", cells: OPENINGS.map((o) => o[2]) },
+          { name: "Longitude", cells: OPENINGS.map((o) => o[3]) },
+        ],
+      }),
+      card("joined", [1208, 1325], "JoinNode", { label: "Restaurant status and place", how: "inner" }, { str: { leftKey: "Location", rightKey: "Location" } }),
+      card("map", [1588, 1090], "UsMapNode", { label: "Restaurant map" }, { size: [724, 580], str: { options: "c=Status; palette=Late:vermilion, At risk:amber, To order:gold, On order:gold, To send:blue, On the way:sky, On site:green; annotate=Location; markersize=9; hover=Location, Need By, Status, Earliest Ready, Waiting On" } }),
+      group("g2", [424, 200], "2. Restaurant board", "blue", ["n2", "warehouse", "coming", "sent", "today", "plan", "board", "big", "sites", "joined", "map"], 1912, 1540),
 
-      note("n3", [2396, 258], "Shipping list method", "What should Maya do today?\n\nThe first list is what's in her warehouse, ready to go, with the soonest \"Send By\" at the top. The second is what she needs to buy, added up over every restaurant, with the soonest \"Order By\" at the top. A date that's already passed is one to do right now.", 340, 200),
-      card("tosend", [2396, 640], "FilterFrameNode", { label: "Items to send", condConfig: { 0: { op: "gt" } }, valueKeys: ["value0"] }, { str: { column0: "To Send", value0: "0" } }),
-      card("sendlist", [2766, 640], "PickColumnsNode", { label: "Shipping list" }, { str: { columns: "Send By, Location, Item, To Send" } }),
-      card("buylist", [2766, 970], "PickColumnsNode", { label: "Purchase list" }, { str: { columns: "Order By, Supplier, Item, Order Quantity, Locations" } }),
-      group("g3", [2372, 200], "3. Shipping and purchase lists", "teal", ["n3", "tosend", "sendlist", "buylist"], 634, 1080),
+      note("n3", [2396, 258], "Shipping list method", "What should Maya do today?\n\nSend and order anything whose date has come up or already passed. The **Shipping list** is what's in her warehouse, ready to go. The **Order list** is what to buy, by when, and who it's for, with orders for the same item within 90 days of each other put together.\n\nOnce something goes out, she adds it to \"Shipments so far\" and the plan takes it off her stock. Once she orders something, she adds it to \"Supplier orders\".", 780, 180),
+      card("sendlist", [2396, 490], "DisplayNode", { label: "Shipping list" }, { size: [780, 420] }),
+      card("buylist", [2396, 1020], "DisplayNode", { label: "Order list" }, { size: [780, 600] }),
+      group("g3", [2372, 200], "3. Shipping and order lists", "teal", ["n3", "sendlist", "buylist"], 828, 1540),
 
-      note("n4", [1208, 1758], "New dates method", "What if a date changes?\n\nChicago's lease comes through early, and Maya's boss wants it open by March 27 instead of August 7. She puts that in **Edit Frame**, so her real table stays the way it is, and a second **Distribution Plan** works it out.\n\n**Plan Changes** compares the two and has her answer: Chicago can't be ready before March 31, and doing it puts Phoenix at risk too. If her boss still wants it, she changes the date in her real table.", 724, 200),
-      card("moves", [448, 1990], "EditFrameNode", { label: "New dates", cellEdits: [{ row: "Chicago", column: "Need By", value: "2026-03-27" }] }, { str: { key: "Location" } }),
-      card("plan2", [828, 1990], "DistributionPlanNode", { label: "New distribution plan" }, { str: PLAN_COLUMNS }),
-      card("changes", [1208, 1990], "PlanChangesNode"),
-      card("board2", [1588, 1990], "LocationBoardNode", { label: "New location board" }),
-      group("g4", [424, 1700], "4. New dates", "purple", ["n4", "moves", "plan2", "changes", "board2"], 1544, 1090),
+      note("n4", [1208, 1858], "New dates method", "What if a date changes?\n\nChicago's lease comes through early, and Maya's boss wants it open by March 27 instead of August 7. She puts that in **Edit Frame**, so her real table stays the way it is, and a second **Distribution Plan** works it out.\n\n**Plan Changes** compares the two and has her answer: Chicago can't be ready before March 31, and doing it puts Phoenix at risk too. If her boss still wants it, she changes the date in her real table.", 724, 200),
+      card("moves", [448, 2090], "EditFrameNode", { label: "New dates", cellEdits: [{ row: "Chicago", column: "Need By", value: "2026-03-27" }] }, { str: { key: "Location" } }),
+      card("plan2", [828, 2090], "DistributionPlanNode", { label: "New distribution plan", counted: "before" }),
+      card("changes", [1208, 2090], "PlanChangesNode"),
+      card("board2", [1588, 2090], "LocationBoardNode", { label: "New location board" }),
+      group("g4", [424, 1800], "4. New dates", "purple", ["n4", "moves", "plan2", "changes", "board2"], 1544, 1090),
     ],
     cables: [
       "places.frame -> plan.needs", "places.frame -> moves.frame", "moves.frame -> plan2.needs",
       ...["plan", "plan2"].flatMap((p) => [`warehouse.frame -> ${p}.stock`, `coming.frame -> ${p}.purchases`, `sent.frame -> ${p}.shipments`, `today.value -> ${p}.today`]),
       "plan.plan -> changes.before", "plan2.plan -> changes.after", "plan2.plan -> board2.plan",
       "plan.plan -> board.plan", "board.chart -> big.in",
-      "plan.locations -> joined.left", "places.frame -> joined.right", "joined.frame -> map.frame",
-      "plan.plan -> tosend.frame", "tosend.frame -> sendlist.frame", "plan.orders -> buylist.frame",
+      "plan.locations -> joined.left", "sites.frame -> joined.right", "joined.frame -> map.frame",
+      "plan.sends -> sendlist.in", "plan.orders -> buylist.in",
     ],
   },
 ];

@@ -118,6 +118,11 @@ describe("US Map layers", () => {
     expect(isSolError(text) && text.code).toBe("#TYPE!");
   });
 
+  it("reads a color for each category, and skips a pair it can't read", () => {
+    const { options } = map(new UsMapNode(), PLACES, "c=Team; palette=Late:red, On Site : #0a0, nothing, :blue") as ChartValue;
+    expect(options.palette).toEqual({ late: "red", "on site": "#0a0" });
+  });
+
   it("draws a line from each pin to its row's second place, and wants both of its columns", () => {
     const f = frame([
       { name: "Lat", type: "number", values: [30.27, 34.75] },

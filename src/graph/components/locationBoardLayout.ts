@@ -45,7 +45,8 @@ export function boardLayout(a: {
   const bars = cellW < MIN_CELL * fs;
   const label = longest(a.items) * CHAR * fs;
   const slant = !bars && label > cellW - 4;
-  const headerH = bars ? 0 : slant ? Math.min(label * 0.71, H * 0.28) + 10 * fs : 16 * fs;
+  // Bars have no item names, but the corner still holds the expand button.
+  const headerH = !bars && slant ? Math.min(label * 0.71, H * 0.28) + 10 * fs : 16 * fs;
 
   const legendRows: number[][] = [[]];
   let x = 0;

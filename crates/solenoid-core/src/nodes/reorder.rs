@@ -389,7 +389,7 @@ fn plan(c: &Call) -> Result<Option<Plan>, V> {
         ty: FrameColType::Date,
         values: lines
             .iter()
-            .map(|(_, l)| ahead(l).map(|n| today + n).filter(|d| *d <= LAST_DAY).map_or(V::Null, V::Date))
+            .map(|(_, l)| ahead(l).map(|n| today + n).filter(|d| *d <= LAST_DAY).map_or(V::Null, V::Num))
             .collect(),
         unit: None,
         format: None,

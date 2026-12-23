@@ -476,7 +476,7 @@ export class UsMapNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     frame: "A pin per row, placed by its Latitude and Longitude columns (Lat, Lon and Lng also read). A row without both draws no pin.",
     lines: "A line through each row in row order: a name, a latitude and a longitude, read by position. A fourth column groups the rows, a line per group.",
-    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column, annotate the label and hover the columns the hover card shows; region a column that groups pins into shaded regions, ring a radius column (or one radius) in miles, to_lat and to_lon a second place each pin draws a line to; also title, color, marker, markersize, size_min, size_max, alpha, linewidth, cmap, cluster, geodesic, and order (c's categories in color order, so two maps color alike).",
+    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column, annotate the label and hover the columns the hover card shows; region a column that groups pins into shaded regions, ring a radius column (or one radius) in miles, to_lat and to_lon a second place each pin draws a line to; also title, color, marker, markersize, size_min, size_max, alpha, linewidth, cmap, cluster, geodesic, order (c's categories in color order, so two maps color alike), and palette (a color for each category, such as palette=Late:red, Done:green).",
   };
 
   label: string;

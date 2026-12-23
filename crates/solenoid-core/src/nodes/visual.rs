@@ -450,6 +450,18 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
                     o.insert(key, Json::Array(names));
                 }
             }
+            // seaborn's dict, written out: `palette=Late:red, On site:green`.
+            "palette" => {
+                let pairs = val.split(',').filter_map(|p| p.rsplit_once(':'));
+                let named: Obj = pairs
+                    .map(|(name, color)| (lower_text(trim_space(name)).into_owned(), trim_space(color)))
+                    .filter(|(name, color)| !name.is_empty() && !color.is_empty())
+                    .map(|(name, color)| (name, Json::String(color.to_string())))
+                    .collect();
+                if !named.is_empty() {
+                    o.insert(key, Json::Object(named));
+                }
+            }
             "cmap" => {
                 if let Some(m) = normalize_cmap(val) {
                     o.insert("cmap".into(), Json::String(m));

@@ -80,6 +80,8 @@ export interface ChartOptions {
   size_max?: number;
   cluster?: boolean;
   geodesic?: boolean;
+  /** The US Map's colors by category (seaborn's `palette` dict), the category in lower case. */
+  palette?: Record<string, string>;
   by?: string;
   cmap?: string;
   vmin?: number;

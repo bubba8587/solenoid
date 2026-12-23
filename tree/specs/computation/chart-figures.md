@@ -203,7 +203,7 @@ Any key a renderer does not consume is inert on that figure. Each Chart Builder 
 | Merge Plots (`overlay`) | `title`, `xlabel`, `ylabel`, `grid`, `aspect`, `xmin`/`xmax`, `ymin`/`ymax`, `yscale`, `maxgap`, `linewidth` (fallback for series without one), `fontsize`; each series retains its inherited `color`, `markersize`, `linewidth`, `alpha`, `marker`, and right-axis placement (`secondary_y` on Line/Area/Column merges; dropped on Bar and rejected on XY merges). |
 | KPI, Gauge (`scale`), Proportion, Sankey, Waterfall, Candlestick, Boxplot | `title`, `fontsize`; plus `facet` and `wrap` on Waterfall. |
 | Calendar Heatmap | `title`, `period`, `cmap`, `center`, `vmin`/`vmax`, `cbar`, `fontsize`. |
-| US Map | `title`, `fontsize`, `lat`, `lon`, `c`, `s`, `symbol`, `annotate`, `hover`, `color`, `marker`, `cmap`, `markersize`, `size_min`/`size_max`, `alpha`, `linewidth`, `cluster`, `geodesic`, `region`, `ring`, `to_lat`, `to_lon`, `order`. |
+| US Map | `title`, `fontsize`, `lat`, `lon`, `c`, `s`, `symbol`, `annotate`, `hover`, `color`, `marker`, `cmap`, `markersize`, `size_min`/`size_max`, `alpha`, `linewidth`, `cluster`, `geodesic`, `region`, `ring`, `to_lat`, `to_lon`, `order`, `palette`. |
 | Contour (Surface, Flat view) | `title`, `xlabel`, `ylabel`, `cmap`, `center`, `vmin`/`vmax`, `cbar`, `fontsize`. |
 | Surface (3-D view), Vector Field | `title`, `cmap`, `fontsize`. |
 | Heatmap, Histogram 2-D | `title`, `xlabel`, `ylabel`, `cmap`, `center`, `vmin`/`vmax`, `annot`, `fmt`, `cbar`, `aspect`, `origin`, `fontsize`. |

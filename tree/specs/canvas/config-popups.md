@@ -17,7 +17,7 @@ Whenever possible, a card keeps all of its controls directly on the card face. A
 - **Interdependent multi-rule configuration:** Many settings belong to one operation and only make sense together, such as Greedy Queue's ordering, cost, group, step, and fit rules, or a Solver's limits.
 - **Non-wired choices:** Settings are chosen interactively by the user rather than supplied as cabled objects.
 - **Drag-and-drop field arrangement:** Configuration relies on dragging fields across zones rather than wiring sockets, such as assigning PIVOTBY fields between Rows, Columns, and Values.
-- **Columns of several tables:** The card reads named columns of two or more tables, such as Distribution Plan's fifteen in four. Matching them to a person's tables is one job, done once, and a dropdown of the table's own columns does it better than a field. A card reading one table keeps its few fields on the face.
+- **Columns of several tables:** The card reads named columns of two or more tables, such as Reorder Planner's nine in two, where one table is an export whose columns come in any order. Matching them to a person's tables is one job, done once, and a dropdown of the table's own columns does it better than a field. A table a person keeps for the card reads by position instead ([[node-classes#Frame input labels]]), as Distribution Plan's five do. A card reading one table keeps its few fields on the face.
 
 Cards with a small number of settings, or settings that accept cables, keep them on the card face—folding secondary settings into collapsible sections (`CardSection`, DESIGN.md § Card sections). Popups are never used merely to shorten a tall card.
 
@@ -63,11 +63,10 @@ All configuration popups except PIVOTBY (which needs custom drag zones) are buil
 
 ## The columns popup
 
-The columns popup (author, 2026-12-23: "distribution plan card looks quite hefty. evaluate for use of pop-up UI") is shared by Distribution Plan and Reorder Planner. It is built from what the card already declares, so a card takes it by drawing `TableColumns` and nothing else.
+The columns popup is Reorder Planner's. It is built from what the card already declares, so a card takes it by drawing `TableColumns` and nothing else.
 
 - **On the card:** a folded Columns section holds the column-name sockets, closed even when some are set, since the list says so. Below it are the Edit Columns button and a line for each column that isn't the usual one, so a table with the usual names adds no lines.
 - **In the popup:** a section per table in the order of the card's `columnPickers`, titled with the table's socket label, and a row per column with its socket help. The control is a dropdown of the table's columns, its empty choice the usual name the field falls back to, or "None".
-- **Lists of columns:** a picker with `only` names a type, and its list shows every column of that type as a switch (Non-item columns: every number column).
 - **A missing column says so:** where the table has no column by the name the row reads, the help line asks for another. Until a table is connected its rows dim under a line saying to connect it.
 
 ## A new one

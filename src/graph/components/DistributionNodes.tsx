@@ -1,10 +1,11 @@
 // tree/specs/computation/distribution-pack.md: the Distribution Plan and Plan Changes cards.
-import { useSyncExternalStore } from "react";
-import { NEED_COLUMNS, PURCHASE_COLUMNS, SHIPMENT_COLUMNS, STOCK_COLUMNS, type DistributionPlanNode, type PlanChangesNode } from "../nodes/distributionPlan";
-import { InlineInputs } from "./inlineInput";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { STOCK_COUNT_OPTIONS, type DistributionPlanNode, type PlanChangesNode, type StockCount } from "../nodes/distributionPlan";
+import { SegToggle } from "./SegToggle";
+import { processEdited } from "../process";
+import { InlineInputs, useConnectedInputs } from "./inlineInput";
 import { InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
 import { CardSection } from "./CardSection";
-import { TableColumns } from "./TableColumnsPopup";
 import { FrameChip } from "./FrameChip";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { collapseStore } from "../collapseStore";
@@ -41,24 +42,32 @@ function LeftOut({ label, count, title }: { label: string; count: number | null;
   );
 }
 
-const TABLES = ["needs", "stock", "purchases", "shipments"];
-const RULES = ["shipping", "cushion", "today"];
-const PLAN_WHOLE = new Set([...TABLES, ...NEED_COLUMNS, ...STOCK_COLUMNS, ...PURCHASE_COLUMNS, ...SHIPMENT_COLUMNS, ...RULES]);
+const TABLES = ["needs", "stock", "purchases", "shipments", "shipTimes"];
+const RULES = ["shipping", "cushion", "window", "today"];
+const PLAN_WHOLE = new Set([...TABLES, ...RULES]);
 
 export function DistributionPlanComponent({ data, emit }: NodeProps<DistributionPlanNode>) {
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
-  const tables = previewed(() => ({ plan: data.cachedResult, locations: data.cachedLocations, orders: data.cachedOrders }));
+  const tables = previewed(() => ({ plan: data.cachedResult, locations: data.cachedLocations, sends: data.cachedSends, orders: data.cachedOrders }));
+  const wired = useConnectedInputs(data.id);
+  const [counted, setCounted] = useState(data.counted);
+  useEffect(() => setCounted(data.counted), [data.counted]);
+  async function count(next: StockCount) {
+    data.counted = next;
+    setCounted(next);
+    await processEdited(data.id);
+  }
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : TABLES} fullWiredKeys={PLAN_WHOLE} />
       {!collapsed && <>
+        {wired.has("stock") && wired.has("shipments") && <SegToggle value={counted} options={STOCK_COUNT_OPTIONS} onChange={(v) => void count(v)} />}
         <CardSection label="Timing">
           <InlineInputs node={data} emit={emit} keys={RULES} fullWiredKeys={PLAN_WHOLE} />
         </CardSection>
-        <TableColumns node={data} emit={emit} wiredWhole={PLAN_WHOLE} />
       </>}
       <LocationBars names={data.plotNames} dates={data.plotDates} counts={data.plotCounts} />
-      {(["plan", "locations", "orders"] as const).map((k) => <TableOutput key={k} node={data} emit={emit} socketKey={k} value={tables[k]} />)}
+      {(["plan", "locations", "sends", "orders"] as const).map((k) => <TableOutput key={k} node={data} emit={emit} socketKey={k} value={tables[k]} />)}
       <InlineOutputRows node={data} emit={emit} rows={[
         { key: "complete", label: "Complete locations", value: data.cachedComplete },
         { key: "atRisk", label: "At-risk locations", value: data.cachedAtRisk },
@@ -67,9 +76,15 @@ export function DistributionPlanComponent({ data, emit }: NodeProps<Distribution
       <LeftOut label="Locations without items" count={data.cachedEmpty}
         title={"Locations in \"Location Needs\" with no item amounts yet, so they aren't in the plan."} />
       <LeftOut label="Overdue supplier orders" count={data.cachedOverdue}
-        title={"Orders past their \"Supplier arrival day\". If one came in, delete its row and add it to \"Warehouse Stock\". If it's late, put in the new day."} />
+        title={"Orders past their arrival day. If one came in, delete its row and add it to \"Warehouse Stock\". If it's late, put in the new day."} />
       <LeftOut label="Supplier orders without a day" count={data.cachedUndated}
-        title={"Orders with no \"Supplier arrival day\". The plan can't tell if they'll make it, so it counts them as here today."} />
+        title={"Orders with no arrival day. The plan can't tell if they'll make it, so it counts them as here today."} />
+      <LeftOut label="Items with more sent than in stock" count={data.cachedOversent}
+        title={"More went out than \"Warehouse Stock\" says you had. If you got more in, add it to the count."} />
+      <LeftOut label="Unmatched supplier orders" count={data.cachedUnasked}
+        title={"Orders for an item that isn't in \"Location Needs\" or \"Warehouse Stock\". They aren't counted, so check the spelling."} />
+      <LeftOut label="Unmatched shipping times" count={data.cachedUntimed}
+        title={"Rows in \"Shipping Times\" for a location that isn't in \"Location Needs\". They don't do anything, so check the spelling."} />
       <LeftOut label="Unmatched shipments" count={data.cachedUnmatched}
         title={"Shipments of something that location doesn't need, or to a location that isn't in \"Location Needs\". They aren't counted, so check the spelling."} />
       <LeftOut label="Items not in stock table" count={data.cachedUnstocked}
@@ -78,7 +93,7 @@ export function DistributionPlanComponent({ data, emit }: NodeProps<Distribution
   );
 }
 
-const CHANGES_WHOLE = new Set(["before", "after", "location", "needBy"]);
+const CHANGES_WHOLE = new Set(["before", "after"]);
 /** The most changes the card lists; the table has them all. */
 const LISTED = 8;
 

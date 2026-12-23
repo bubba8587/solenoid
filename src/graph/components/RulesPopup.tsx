@@ -57,11 +57,10 @@ export function RulesGroup({ title, children }: { title?: string; children: Reac
   );
 }
 
-/** A setting: its label and help on the left, its control on the right. `idle`: the other rules leave it without effect.
- *  `stacked`: the control is wide, so it takes its own line below. */
-export function RulesRow({ label, help, idle, stacked, children }: { label: string; help?: ReactNode; idle?: boolean; stacked?: boolean; children: ReactNode }) {
+/** A setting: its label and help on the left, its control on the right. `idle`: the other rules leave it without effect. */
+export function RulesRow({ label, help, idle, children }: { label: string; help?: ReactNode; idle?: boolean; children: ReactNode }) {
   return (
-    <div className={`sol-rules__row${stacked ? " sol-rules__row--stacked" : ""}${help ? " sol-rules__row--top" : ""}${idle ? " sol-rules__row--idle" : ""}`}>
+    <div className={`sol-rules__row${help ? " sol-rules__row--top" : ""}${idle ? " sol-rules__row--idle" : ""}`}>
       <span className="sol-rules__text">
         <span className="sol-rules__label">{label}</span>
         {help && <span className="sol-rules__help">{help}</span>}
@@ -113,23 +112,6 @@ export function RulesColumn({ value, columns, blank, blankHint, prefix = "", onC
         </optgroup>
       )}
     </select>
-  );
-}
-
-/** Any number of a table's columns, each a switch, the picked ones in the card's accent. */
-export function RulesPicks({ options, picked, onChange, label }: { options: string[]; picked: string[]; onChange: (v: string[]) => void; label: string }) {
-  return (
-    <span className="sol-rules__picks" role="group" aria-label={label}>
-      {options.map((o) => {
-        const on = picked.includes(o);
-        return (
-          <button key={o} type="button" aria-pressed={on} className={`sol-rules__pick${on ? " sol-rules__pick--on" : ""}`}
-            onClick={() => onChange(on ? picked.filter((p) => p !== o) : options.filter((p) => p === o || picked.includes(p)))} onPointerDown={stop}>
-            {o}
-          </button>
-        );
-      })}
-    </span>
   );
 }
 

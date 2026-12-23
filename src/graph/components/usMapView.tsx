@@ -248,11 +248,16 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     fitTo.current = true;
   };
 
-  const colorOf = (cat: number | null | undefined): string =>
-    cat == null || cat < 0 ? viz : colors[cat % colors.length];
+  const named = (color: string): string => (color in PALETTE ? resolveColor(color) : color);
+  const groupNames = payload.cCats ?? payload.groups ?? [];
+  const colorOf = (cat: number | null | undefined): string => {
+    if (cat == null || cat < 0) return viz;
+    const own = options.palette?.[(groupNames[cat] ?? "").trim().toLowerCase()];
+    return own ? named(own) : colors[cat % colors.length];
+  };
   const fill = (i: number): string => {
     const c = payload.c?.[i];
-    if (c == null) return options.color ? (options.color in PALETTE ? resolveColor(options.color) : options.color) : viz;
+    if (c == null) return options.color ? named(options.color) : viz;
     if (payload.cCats) return colorOf(c);
     const [lo, hi] = payload.cRange ?? [0, 1];
     return ramp(hi > lo ? (c - lo) / (hi - lo) : 0.5, options.cmap);
