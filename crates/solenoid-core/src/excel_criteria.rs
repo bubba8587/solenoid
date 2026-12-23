@@ -302,8 +302,17 @@ fn four_digit_year(t: &str) -> bool {
     parts.len() == 3 && (parts[0].len() == 4 || parts[2].len() == 4)
 }
 
-/// Date text with its two-digit year written out as Excel reads it, 00 to 29 as 2000 to 2029 and the rest as 1930 to
-/// 1999, for a file import told to: `3/15/27` as `3/15/2027`, `15-Mar-27` as `15-Mar-2027`, `27/3/15` under YMD as
+/// A two-digit year as DATEVALUE and a file import read it: 1950 to 2049, the range Windows' Region setting shows
+/// ([[C44]] dateSerials, author 2026-12-23).
+pub(crate) fn full_year(yy: u32) -> u32 {
+    if yy < 50 {
+        2000 + yy
+    } else {
+        1900 + yy
+    }
+}
+
+/// Date text with its two-digit year written out ([`full_year`]), for a file import told to: `3/15/27` as `3/15/2027`, `15-Mar-27` as `15-Mar-2027`, `27/3/15` under YMD as
 /// `2027/3/15`. None when the text has no day, month and two-digit year.
 pub(crate) fn with_full_year(t: &str, order: DateOrder) -> Option<String> {
     let t = trim_space(t);
@@ -331,8 +340,8 @@ pub(crate) fn with_full_year(t: &str, order: DateOrder) -> Option<String> {
     if e - s != 2 || !digits(parts[year]) || !others_short || !matches!(b.get(i), None | Some(b' ' | b',')) {
         return None;
     }
-    let century = if &t[s..e] < "30" { "20" } else { "19" };
-    Some(format!("{}{century}{}", &t[..s], &t[s..]))
+    let yy = t[s..e].parse().ok()?;
+    Some(format!("{}{}{}", &t[..s], full_year(yy), &t[e..]))
 }
 
 fn ascii_digits(s: &[u8]) -> bool {

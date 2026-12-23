@@ -249,8 +249,8 @@ fn an_import_reads_dates_as_its_file_writes_them() {
     assert_eq!(read("02-Jan-26\n15-Mar-26\n1 Dec 25", auto, true), days);
     assert_eq!(read("02-Jan-26\n15-Mar-26\n1 Dec 25", auto, false), None);
     assert_eq!(read("26/1/2\n26-03-15\n25.12.1", ymd, true), days);
-    // Excel's split: 29 is 2029 and 30 is 1930. A time of day stays.
-    assert_eq!(read("1/1/29\n1/1/30\n1/2/26 12:00", mdy, true), Some(vec![47119.0, 10959.0, 46024.5]));
+    // 49 is 2049 and 50 is 1950. A time of day stays.
+    assert_eq!(read("1/1/49\n1/1/50\n1/2/26 12:00", mdy, true), Some(vec![54424.0, 18264.0, 46024.5]));
     // No year, or three digits of one, is never a date.
     assert_eq!(read("3/15\n3/16", mdy, true), None);
     assert_eq!(read("3/15/927\n3/16/927", mdy, true), None);

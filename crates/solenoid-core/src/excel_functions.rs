@@ -508,8 +508,8 @@ pub(crate) fn to_str(v: &V) -> String {
 
 /// DATEVALUE's own reading of Excel's date text (author 2026-11-01): numbers with slashes are day and month in either
 /// order, `#AMBIGUOUS!` when both could be the month (`3/5/24`), else the one past 12 is the day (`13/5/24`, `5/13`), `5-Mar-24` and `5 Mar 2024`, `Mar 5` (this year; two digits up to 31 are a day),
-/// `Mar 5, 2024`, and `March 2024` (the month's first day). A two-digit year 00 to 29 is 2000 to 2029, else
-/// 1930 to 1999. A time after the date is ignored. None for anything else, which the shared reader then tries.
+/// `Mar 5, 2024`, and `March 2024` (the month's first day). A two-digit year 00 to 49 is 2000 to 2049, else
+/// 1950 to 1999. A time after the date is ignored. None for anything else, which the shared reader then tries.
 /// With an `order` other than Auto, two or three numbers split by `/`, `-` or `.` take that order instead: MDY and DMY
 /// read the first two as month and day, YMD reads year, month, day, and a month or day out of range is not a date.
 pub(crate) fn excel_datevalue(t: &str, order: crate::excel_criteria::DateOrder) -> Option<Result<f64, SolError>> {
@@ -555,7 +555,7 @@ pub(crate) fn excel_datevalue(t: &str, order: crate::excel_criteria::DateOrder) 
     }
     let year_of = |n: u32, digits: usize| -> i64 {
         match digits {
-            1 | 2 => i64::from(if n < 30 { 2000 + n } else { 1900 + n }),
+            1 | 2 => i64::from(crate::excel_criteria::full_year(n)),
             _ => i64::from(n),
         }
     };

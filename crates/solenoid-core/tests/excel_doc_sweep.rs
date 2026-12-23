@@ -436,6 +436,8 @@ fn datevalue_order() {
         ("DATEVALUE(\"01-02-2026\", \"DMY\")", D(46054.0)),
         ("DATEVALUE(\"01.02.2026\", \"DMY\")", D(46054.0)),
         ("DATEVALUE(\"26/1/2\", \"YMD\")", D(46024.0)),
+        ("DATEVALUE(\"1-Jan-49\")", D(54424.0)),
+        ("DATEVALUE(\"1-Jan-50\")", D(18264.0)),
         ("DATEVALUE(\"3/15/26\", \"MDY\")", D(46096.0)),
         ("DATEVALUE(\"3/15/26\", \"DMY\")", E),
         ("DATEVALUE(\"13/2/26\", \"MDY\")", E),
