@@ -75,11 +75,16 @@ describe("what the line says", () => {
     expect(said(ok(plan("Item\tQty\tDue\np\t1,200\t2026-01-05\nq\ttwo\tsoon\nr\tthree\t\ns\t4\t", {})))).toBe(
       'Pasted 4 rows, 1 of them new. The heading row was left out. 2 cells in "Qty" can\'t be read as numbers. 1 cell in "Due" can\'t be read as dates.');
   });
-  it("says what to do about dates that read two ways", () => {
+  it("names #AMBIGUOUS! as the cells do, and points at the card's date order where one would read them", () => {
+    const pick = ' To set which comes first, save, then pick "MDY" or "DMY" under "Advanced" on the card.';
     const p = ok(plan("3/4/2027\n3/15/2027\n5/6/2027", { col: 2 }));
-    expect(said(p, 2, "")).toBe('Pasted 3 rows. 2 dates in "Due" could be month first or day first. Save, then pick "MDY" or "DMY" on the card.');
-    expect(said(p, 2)).toBe('Pasted 3 rows. 2 dates in "Due" could be month first or day first. Write the month as a name, like 3-Apr-2026.');
+    expect(said(p, 2, "")).toBe(`Pasted 3 rows. 2 dates in "Due" are #AMBIGUOUS!, either month first or day first.${pick}`);
+    expect(said(p, 2)).toBe('Pasted 3 rows. 2 dates in "Due" are #AMBIGUOUS!, either month first or day first.');
     expect(said(p, 2, "MDY")).toBe("Pasted 3 rows.");
+    // A two-digit year reads only under an order.
+    const short = ok(plan("3/15/27\nTBD", { col: 2 }));
+    expect(said(short, 2, "")).toBe(`Pasted 2 rows. 2 cells in "Due" can't be read as dates.${pick}`);
+    expect(said(ok(plan("TBD\nsoon", { col: 2 })), 2, "")).toBe('Pasted 2 rows. 2 cells in "Due" can\'t be read as dates.');
   });
 });
 

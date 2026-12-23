@@ -96,6 +96,8 @@ export function pasteIntoGrid(grid: readonly (readonly string[])[], plan: PasteP
 
 const READ_AS: Record<FrameColType, string> = { number: "numbers", date: "dates", logical: "TRUE or FALSE", string: "text" };
 
+const unread = (v: ReturnType<typeof coerceFrameCell>) => isSolError(v) || (typeof v === "number" && Number.isNaN(v));
+
 /** What landed, in a line: the rows, and any cells their column can't read. */
 export function pasteSummary(plan: PastePlan, col: number, opts: {
   typeOf: (c: number) => FrameColType | undefined;
@@ -108,20 +110,23 @@ export function pasteSummary(plan: PastePlan, col: number, opts: {
   const parts = [`Pasted ${count(plan.cells.length, noun)}${plan.added ? `, ${plan.added.toLocaleString(APP_LOCALE)} of them new` : ""}.`];
   if (plan.heading) parts.push("The heading row was left out.");
   const width = widthOf(plan.cells);
+  // The card's own date order would read some of them, a two-digit year (3/15/27) included.
+  let orderReads = false;
   for (let j = 0; j < width; j++) {
     const type = opts.typeOf(col + j);
     if (!type || type === "string") continue;
-    let bad = 0, eitherWay = 0;
+    let bad = 0, ambiguous = 0;
     for (const row of plan.cells) {
-      const v = coerceFrameCell(type, row[j] ?? "", opts.dateOrder);
-      if (isSolError(v) && v.code === "#AMBIGUOUS!") eitherWay++;
-      else if (isSolError(v) || (typeof v === "number" && Number.isNaN(v))) bad++;
+      const text = row[j] ?? "";
+      const v = coerceFrameCell(type, text, opts.dateOrder);
+      if (!unread(v)) continue;
+      if (isSolError(v) && v.code === "#AMBIGUOUS!") ambiguous++;
+      else bad++;
+      orderReads ||= type === "date" && opts.dateOrder === "" && ["MDY", "DMY"].some((order) => !unread(coerceFrameCell(type, text, order)));
     }
-    if (eitherWay) {
-      parts.push(`${count(eitherWay, "date")} in "${opts.labelOf(col + j)}" could be month first or day first. `
-        + (opts.dateOrder === "" ? 'Save, then pick "MDY" or "DMY" on the card.' : "Write the month as a name, like 3-Apr-2026."));
-    }
+    if (ambiguous) parts.push(`${count(ambiguous, "date")} in "${opts.labelOf(col + j)}" ${ambiguous === 1 ? "is" : "are"} #AMBIGUOUS!, either month first or day first.`);
     if (bad) parts.push(`${count(bad, "cell")} in "${opts.labelOf(col + j)}" can't be read as ${READ_AS[type]}.`);
   }
+  if (orderReads) parts.push('To set which comes first, save, then pick "MDY" or "DMY" under "Advanced" on the card.');
   return parts.join(" ");
 }
