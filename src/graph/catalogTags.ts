@@ -170,7 +170,7 @@ export const CARD_TAGS: Record<string, readonly string[]> = {
   "ab-test": ["split test", "experiment", "conversion rate"],
   bootstrap: ["confidence interval", "margin of error"],
   "inventory-simulator": ["inventory", "supply chain", "stockout"],
-  "inv-reorder-point": ["min stock", "par level"],
+  "inv-reorder-point": ["buffer stock", "min stock", "par level"],
   "inv-order-quantity": ["wilson formula", "lot size"],
 };
 

@@ -42,8 +42,8 @@ Highlights
 - Inventory pack (off by default, turn it on under Packs):
   - Inventory Simulator plays back your past sales to show when you'd have run out, how much stock you'd have kept, and what it
     would have cost. Leave Reorder point blank and it finds the lowest one that reaches your target in-stock rate.
-  - Safety Stock, Reorder Point, Best Order Quantity, and One-Time Order cards, also as formulas (`REORDERPOINT`, `ORDERQUANTITY`, ...) that cover a
-    whole product table from one computed column.
+  - Reorder Point (with its safety stock), Order Quantity, and One-Time Order cards work out when to order and how much. Each one is a
+    formula too (`REORDERPOINT`, `SAFETYSTOCK`, `ORDERQUANTITY`, `ONETIMEORDER`).
 - US Map: plots a pin per row across the Lower 48 or all 50 states, with color, size, and label driven by columns. Pins can carry
   rings, clusters, shaded regions, and lines to a second place.
 - Road Routes: road distance and drive time between every pair of places in two tables, from OpenStreetMap data.

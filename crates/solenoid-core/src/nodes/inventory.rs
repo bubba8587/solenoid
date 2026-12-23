@@ -1,8 +1,10 @@
-//! [[C130]] rustCore. The Inventory pack's simulator (`tree/specs/computation/inventory-pack.md`): a demand history
-//! replayed period by period against an ordering rule, and the lowest reorder point that holds a target.
+//! [[C130]] rustCore. The Inventory pack (`tree/specs/computation/inventory-pack.md`): a demand history replayed period by
+//! period against an ordering rule, the lowest reorder point that holds a target, and the stock formulas' cards.
 
+use super::formula::{function_value, read_in_declared_unit};
 use super::frames::{frame_v, num_column};
 use super::measure::{meet, Measure};
+use super::scalar::{read_role, Role};
 use super::{err, list, Answer, Call, Cv};
 use crate::error_value::ErrorCode;
 use crate::excel_functions::V;
@@ -10,6 +12,9 @@ use crate::excel_functions::V;
 pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
     Some(match kind {
         "InventorySimulatorNode" => simulator(c),
+        "ReorderPointNode" => reorder_point(c),
+        "OrderQuantityNode" => order_quantity(c),
+        "OneTimeOrderNode" => one_time_order(c),
         _ => return None,
     })
 }
@@ -230,7 +235,15 @@ fn simulator(c: &mut Call) -> Answer {
 
 /// A number and its unit, blank as `None`.
 fn quantity(c: &Call, key: &str) -> Result<Option<(f64, Measure)>, V> {
-    let v = c.read(key);
+    measured(c, key, c.read(key))
+}
+
+/// A setting's number and unit, `None` when it is left out and has no default.
+fn setting(c: &Call, key: &str, blank: V) -> Result<Option<(f64, Measure)>, V> {
+    measured(c, key, read_role(c, key, &Role::Setting(blank)))
+}
+
+fn measured(c: &Call, key: &str, v: V) -> Result<Option<(f64, Measure)>, V> {
     if matches!(v, V::Null | V::Undef) {
         return Ok(None);
     }
@@ -243,12 +256,34 @@ fn quantity(c: &Call, key: &str) -> Result<Option<(f64, Measure)>, V> {
     }
 }
 
-/// A count of periods, a share: a plain number.
-fn plain(c: &Call, key: &str, what: &str) -> Result<Option<f64>, V> {
-    match quantity(c, key)? {
-        None => Ok(None),
-        Some((n, m)) if m.plain() => Ok(Some(n)),
-        Some((_, m)) => Err(err(ErrorCode::Unit, format!("\"{}\" takes {what}, not {}", c.label(key), m.name()))),
+/// The sales period the card counts its times in. A month is a twelfth of a 365.25-day year.
+struct Period {
+    name: String,
+    seconds: f64,
+}
+
+impl Period {
+    fn of(c: &Call) -> Period {
+        let name = c.field_str("salesPer", "day").to_string();
+        let days = match name.as_str() {
+            "week" => 7.0,
+            "month" => 365.25 / 12.0,
+            _ => 1.0,
+        };
+        Period { name, seconds: days * 86_400.0 }
+    }
+
+    /// A time as a count of periods: a plain number is one already, and a time with a unit converts.
+    fn count(&self, n: f64, m: &Measure, label: &str) -> Result<f64, V> {
+        if m.plain() {
+            return Ok(n);
+        }
+        if !m.same(&Measure::named("day")) {
+            return Err(err(ErrorCode::Unit, format!("\"{label}\" takes a time, such as 7 day, not {}", m.name())));
+        }
+        // A whole count stays whole past the division's last digit.
+        let count = n / self.seconds;
+        Ok(if (count - count.round()).abs() < EPS { count.round() } else { count })
     }
 }
 
@@ -289,30 +324,22 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     if raw.len() > MAX_PERIODS {
         return Err(err(ErrorCode::Domain, format!("\"{}\" takes at most {MAX_PERIODS} numbers", c.label("demand"))));
     }
+    let period = Period::of(c);
     let mut waits = Vec::with_capacity(leads.len());
     for v in &leads {
         let label = c.label("lead");
         let Some((n, m)) = Measure::of_value(v).filter(|_| matches!(v, V::Num(_) | V::Unit(_))) else {
             return Err(err(ErrorCode::Value, format!("\"{label}\" takes numbers")));
         };
-        if !m.plain() {
-            return Err(err(
-                ErrorCode::Unit,
-                format!(
-                    "\"{label}\" takes a plain number, such as 7 for 7 {}s, not {}",
-                    c.field_str("salesPer", "day"),
-                    m.name()
-                ),
-            ));
-        }
+        let n = period.count(n, &m, &label)?;
         if !(0.0..=MAX_PERIODS as f64).contains(&n) {
             return Err(err(ErrorCode::Domain, format!("\"{label}\" takes numbers of 0 or more")));
         }
         // Part of a period: on the shelf when the next one opens.
         waits.push(n.ceil() as usize);
     }
-    let point = quantity(c, "point")?;
-    let start = quantity(c, "start")?;
+    let point = setting(c, "point", V::Undef)?;
+    let start = setting(c, "start", V::Undef)?;
     unit = meet(&unit, &amount_m, &c.label("amount"))?;
     for (key, q) in [("point", &point), ("start", &start)] {
         if let Some((_, m)) = q {
@@ -340,7 +367,10 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
             format!("\"{}\" can't be above \"{}\"", c.label("point"), c.label("amount")),
         ));
     }
-    let review = plain(c, "review", "a plain number")?.unwrap_or(1.0);
+    let review = match setting(c, "review", V::Num(1.0))? {
+        Some((n, m)) => period.count(n, &m, &c.label("review"))?,
+        None => 1.0,
+    };
     if review < 1.0 || review != review.trunc() {
         return Err(err(ErrorCode::Domain, format!("\"{}\" takes a whole number, 1 or more", c.label("review"))));
     }
@@ -357,7 +387,14 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     let level = match point {
         Some(p) => p,
         None => {
-            let target = plain(c, "target", "a fraction, such as 0.95")?.unwrap_or(0.95);
+            let target = match setting(c, "target", V::Num(0.95))? {
+                Some((n, m)) if m.plain() => n,
+                Some((_, m)) => {
+                    let why = format!("\"{}\" takes a fraction, such as 0.95, not {}", c.label("target"), m.name());
+                    return Err(err(ErrorCode::Unit, why));
+                }
+                None => 0.95,
+            };
             if !(target > 0.0 && target <= 1.0) {
                 return Err(err(
                     ErrorCode::Domain,
@@ -414,7 +451,7 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     let column = |name: &str, xs: &[f64]| unit.column(name, xs.iter().map(|&x| Some(unit.base(x))));
     let table = frame_v(vec![
         num_column(
-            match c.field_str("salesPer", "day") {
+            match period.name.as_str() {
                 "week" => "Week",
                 "month" => "Month",
                 _ => "Day",
@@ -438,6 +475,38 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
         value(t.average),
         if priced { Cv::from(money.value(cost)) } else { Cv::NULL },
     ]))
+}
+
+/// Reorder Point: `REORDERPOINT` and `SAFETYSTOCK` over the same inputs. A lead time with a unit reads in days.
+fn reorder_point(c: &mut Call) -> Answer {
+    let args = [
+        ("average_demand", c.read("average_demand")),
+        ("demand_stdev", c.read("demand_stdev")),
+        ("lead_time", read_in_declared_unit(&c.read("lead_time"), "day")),
+        ("in_stock_rate", read_role(c, "in_stock_rate", &Role::Setting(V::Num(0.95)))),
+        (
+            "lead_time_stdev",
+            read_in_declared_unit(&read_role(c, "lead_time_stdev", &Role::Setting(V::Num(0.0))), "day"),
+        ),
+    ];
+    let (reorder, safety) = (function_value("REORDERPOINT", &args), function_value("SAFETYSTOCK", &args));
+    c.show("cachedReorder", reorder.clone());
+    c.show("cachedSafety", safety.clone());
+    Ok(vec![("reorder".into(), Cv::from(reorder)), ("safety".into(), Cv::from(safety))])
+}
+
+fn order_quantity(c: &mut Call) -> Answer {
+    let v = function_value("ORDERQUANTITY", &["demand", "order_cost", "storage_cost"].map(|k| (k, c.read(k))));
+    c.show("cachedResult", v.clone());
+    Ok(vec![("result".into(), Cv::from(v))])
+}
+
+fn one_time_order(c: &mut Call) -> Answer {
+    let mut args = ["expected_demand", "demand_stdev", "price", "cost", "leftover_value"].map(|k| (k, c.read(k)));
+    args[4].1 = read_role(c, "leftover_value", &Role::Setting(V::Num(0.0)));
+    let v = function_value("ONETIMEORDER", &args);
+    c.show("cachedResult", v.clone());
+    Ok(vec![("result".into(), Cv::from(v))])
 }
 
 #[cfg(test)]

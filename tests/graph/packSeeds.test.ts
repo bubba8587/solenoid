@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { BUILTIN_PACKS, packsStore } from "../../src/graph/packs";
 import { SEEDS, seedGroups } from "../../src/graph/seeds";
+import { formulaHomes } from "../../src/graph/formulaCards";
 import { packMarksOf } from "./packContent";
 
 type Saved = { group?: string; nodes: { id: string; type: string; init?: Record<string, unknown> }[] };
@@ -34,13 +35,24 @@ describe("pack seeds", () => {
 
     it(`${pack.seed} uses the pack's own cards, never a formula calling a function that has one`, () => {
       const calls = (expr: unknown, name: string) => typeof expr === "string" && new RegExp(`\\b${name.replace(/\./g, "\\.")}\\s*\\(`, "i").test(expr);
-      const exprOf = (n: object) => (n as { expr?: unknown }).expr;
-      const presets = (pack.nodes ?? []).map((p) => exprOf(p.entry.create() as object));
-      const carded = (pack.formulas ?? []).map((f) => f.name).filter((name) => presets.some((e) => calls(e, name)));
+      const types = new Set((pack.nodes ?? []).map((p) => p.entry.type));
+      const carded = (pack.formulas ?? []).map((f) => f.name).filter((name) => types.has(formulaHomes().get(name)?.type ?? ""));
       const typed = g.nodes.filter((n) => !n.init?.locked && carded.some((name) => calls(n.init?.expr, name)));
       expect(typed.map((n) => `${n.id}: ${String(n.init?.expr)}`)).toEqual([]);
     });
   }
+});
+
+describe("pack cards", () => {
+  // A function's card is a direct card running it: a formula card whose whole text is one function call shows nothing.
+  // Ordinal Suffix is the one left (docs/backlog.md § Cards that only call a function).
+  it("no formula card is only a call to a function", () => {
+    const bare = BUILTIN_PACKS.flatMap((p) => p.nodes ?? []).filter(({ entry }) => {
+      const expr = (entry.create() as { expr?: unknown }).expr;
+      return typeof expr === "string" && /^[A-Z][A-Z0-9.]*\(\s*(\w+\s*(,\s*\w+\s*)*)?\)$/i.test(expr.trim());
+    });
+    expect(bare.map((n) => n.entry.type)).toEqual(["ts-ordinal"]);
+  });
 });
 
 describe("the seed menus", () => {

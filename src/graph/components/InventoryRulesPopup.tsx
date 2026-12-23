@@ -1,5 +1,5 @@
 // [[B19]] spreadsheetHabits: Inventory Simulator's rules popup (tree/specs/computation/inventory-pack.md § The card). The card
-// keeps its numbers and its answers; the three choices are asked here, each with what it means, and the card lists them.
+// keeps its numbers and its answers; the four choices are asked here, each with what it means, and the card lists them.
 import { useSyncExternalStore } from "react";
 import { inventoryRules } from "../inventoryRulesStore";
 import { processEdited } from "../process";
@@ -7,7 +7,6 @@ import { getOwningEditor, getOwningView } from "../activeGraph";
 import { reconcileTypesAfterEdit } from "../fcReconcile";
 import { appThemeStore } from "../appTheme";
 import { ORDER_POLICY_OPTIONS, SALES_PER_OPTIONS, SERVICE_GOAL_OPTIONS, STOCKOUT_OPTIONS, type InventorySimulatorNode } from "../nodes/inventory";
-import { formatScalar } from "./format";
 import { useConnectedInputs } from "./inlineInput";
 import { RulesPopup, RulesSection, RulesRow, RulesSeg } from "./RulesPopup";
 
@@ -15,23 +14,16 @@ import { RulesPopup, RulesSection, RulesRow, RulesSeg } from "./RulesPopup";
 export const pointGiven = (node: InventorySimulatorNode, wired: Set<string>): boolean =>
   wired.has("point") || node.literals.point !== undefined;
 
-/** The card's rules as a numbered list, each a name and its answer in plain words. */
-export function inventoryRuleSteps(node: InventorySimulatorNode, wired: Set<string>): { name: string; value: string }[] {
-  const typed = (key: string) => (wired.has(key) ? undefined : node.literals[key]);
-  const amount = typed("amount");
-  const size = amount === undefined ? undefined : formatScalar(amount);
-  const every = typed("review") ?? 1;
-  const per = node.salesPer;
-  const steps = [
-    { name: "Order size", value: node.mode === "upto" ? `refill to ${size ?? "max stock"}` : size ? `${size} units` : "fixed quantity" },
-    { name: "Stock check interval", value: wired.has("review") ? "from a cable" : `${formatScalar(every)} ${per}${every === 1 ? "" : "s"}` },
-    { name: "Out-of-stock outcome", value: node.how === "lost" ? "lost sale" : "late sale" },
+/** The rules the popup sets, as the card lists them, under the popup's own names; the numbers stay in their fields. */
+export function inventoryRuleSteps(node: InventorySimulatorNode, given: boolean): { name: string; value: string }[] {
+  const chosen = <T extends string>(options: { value: T; label: string }[], v: T) => options.find((o) => o.value === v)!.label.toLowerCase();
+  return [
+    { name: "Sales period length", value: chosen(SALES_PER_OPTIONS, node.salesPer) },
+    { name: "Order size", value: chosen(ORDER_POLICY_OPTIONS, node.mode) },
+    { name: "Out-of-stock outcome", value: chosen(STOCKOUT_OPTIONS, node.how) },
+    // With a reorder point given nothing is searched for, so the measure does nothing.
+    ...(given ? [] : [{ name: "In-stock rate measure", value: chosen(SERVICE_GOAL_OPTIONS, node.goal) }]),
   ];
-  if (!pointGiven(node, wired)) {
-    const measure = node.goal === "cycles" ? "on-time restocks" : "demand met";
-    steps.push({ name: "Target in-stock rate", value: wired.has("target") ? measure : `${formatScalar(Number(((node.literals.target ?? 0.95) * 100).toPrecision(12)))}% ${measure}` });
-  }
-  return steps;
 }
 
 export function InventoryRulesPopup() {
@@ -54,7 +46,7 @@ export function InventoryRulesPopup() {
   return (
     <RulesPopup title={state.title} accent={state.accent} onClose={() => inventoryRules.close()} note="Set quantities, costs, and lead time on the card.">
       <RulesSection title="Sales">
-        <RulesRow label="Sales period length" help="Lead time, stock checks, and storage cost use this too. Your numbers stay as you typed them.">
+        <RulesRow label="Sales period length" help="Lead time, stock checks, and storage cost use this too.">
           <RulesSeg label="Sales period length" value={node.salesPer} options={SALES_PER_OPTIONS} onChange={(v) => set({ salesPer: v })} />
         </RulesRow>
       </RulesSection>

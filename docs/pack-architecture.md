@@ -22,7 +22,10 @@ that can be switched on or off.
 Default to a pre-set formula ([[composite-nodes#Packs]]): author the formula text and its
 metadata (name, description, socket names and units, Excel mapping if any) as pack data, and
 reach for real node code only when the node needs a native library, root-finding or
-iteration, an embedded dataset to interpolate, or a custom widget. State, per node, which of
+iteration, an embedded dataset to interpolate, or a custom widget, or when it is the card of
+one of the pack's own formula functions. That card is a node class running the function in the
+core ([[C17]] shareImpl), never a formula card whose whole text is a call to it, which would
+show nothing (`packSeeds.test.ts`). State, per node, which of
 the two it is; the custom-logic nodes are the short list that gets the scrutiny (see
 [reference-packs.md](archive/reference-packs.md) for the library-bound
 cases). A simple node that grows into several internal nodes becomes a composite

@@ -30,7 +30,7 @@
         "collapsed": false,
         "width": 340,
         "height": 260,
-        "body": "How low can helmets get before Rosa orders more?\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** is the number to order at: what she'll sell while she waits, plus some extra. **Safety Stock** shows how much of it is the extra.\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.",
+        "body": "How low can helmets get before Rosa orders more?\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** gives the number to order at: what she'll sell while she waits, plus some extra. The extra is the \"Safety stock\".\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.",
         "fieldTypes": {}
       }
     },
@@ -172,54 +172,16 @@
       }
     },
     {
-      "id": "safety",
-      "x": 960,
-      "y": 665,
-      "type": "ExpressionNode",
-      "init": {
-        "label": "Safety Stock",
-        "expr": "SAFETYSTOCK(\n\taverage_demand,\n\tdemand_stdev,\n\tlead_time,\n\tin_stock_rate,\n\tlead_time_stdev\n)",
-        "locked": true,
-        "castTo": "none",
-        "width": 220,
-        "height": 210,
-        "varDescriptions": {
-          "average_demand": "How many units people want in an average day, week, or month",
-          "demand_stdev": "How much that varies from one day, week, or month to the next: the standard deviation",
-          "lead_time": "How many days, weeks, or months an order takes to reach you. Add 0.5 if you only check stock once a day, week, or month, since you'll often notice a little late",
-          "in_stock_rate": "How often you want a delivery to arrive before you run out, such as 0.95 for 95% (the service level)",
-          "lead_time_stdev": "How much the lead time varies: the standard deviation. 0 if it's always the same"
-        }
-      },
-      "literals": {
-        "in_stock_rate": 0.95,
-        "lead_time_stdev": 0
-      }
-    },
-    {
       "id": "point",
       "x": 960,
-      "y": 278,
-      "type": "ExpressionNode",
+      "y": 400,
+      "type": "ReorderPointNode",
       "init": {
         "label": "Reorder Point",
-        "expr": "REORDERPOINT(\n\taverage_demand,\n\tdemand_stdev,\n\tlead_time,\n\tin_stock_rate,\n\tlead_time_stdev\n)",
-        "locked": true,
-        "castTo": "none",
-        "width": 220,
-        "height": 210,
-        "varDescriptions": {
-          "average_demand": "How many units people want in an average day, week, or month",
-          "demand_stdev": "How much that varies from one day, week, or month to the next: the standard deviation",
-          "lead_time": "How many days, weeks, or months an order takes to reach you. Add 0.5 if you only check stock once a day, week, or month, since you'll often notice a little late",
-          "in_stock_rate": "How often you want a delivery to arrive before you run out, such as 0.95 for 95% (the service level)",
-          "lead_time_stdev": "How much the lead time varies: the standard deviation. 0 if it's always the same"
-        }
+        "width": 240,
+        "height": 260
       },
-      "literals": {
-        "in_stock_rate": 0.95,
-        "lead_time_stdev": 0
-      }
+      "literals": {}
     },
     {
       "id": "pointUp",
@@ -253,7 +215,6 @@
           "lead",
           "late",
           "service",
-          "safety",
           "point",
           "pointUp"
         ],
@@ -275,7 +236,7 @@
         "collapsed": false,
         "width": 640,
         "height": 130,
-        "body": "How many helmets should Rosa order at a time?\n\nShipping costs $20 per order, however many she buys. Keeping one helmet on the shelf costs $30 a year. **Best Order Quantity** is the number where those two add up to the least.",
+        "body": "How many helmets should Rosa order at a time?\n\nShipping costs $20 per order, however many she buys. Keeping one helmet on the shelf costs $30 a year. **Order Quantity** gives the number where those two add up to the least.",
         "fieldTypes": {}
       }
     },
@@ -283,19 +244,11 @@
       "id": "size",
       "x": 960,
       "y": 1187,
-      "type": "ExpressionNode",
+      "type": "OrderQuantityNode",
       "init": {
-        "label": "Best Order Quantity (EOQ)",
-        "expr": "ORDERQUANTITY(demand,order_cost,storage_cost)",
-        "locked": true,
-        "castTo": "none",
-        "width": 220,
-        "height": 210,
-        "varDescriptions": {
-          "demand": "How many units people want in a year, or any other stretch of time",
-          "order_cost": "What you pay each time you order, such as shipping. Leave out the price of the goods",
-          "storage_cost": "What it costs to keep one unit on the shelf for that same stretch of time"
-        }
+        "label": "Order Quantity (EOQ)",
+        "width": 240,
+        "height": 200
       },
       "literals": {
         "order_cost": 20,
@@ -348,7 +301,7 @@
         "collapsed": false,
         "width": 724,
         "height": 215,
-        "body": "Would that reorder point have worked last year?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nThe first **Inventory Simulator** plays last year back with the formula's reorder point. The second has its \"Reorder point\" left blank, so it finds the lowest one that would have kept 95% of restocks on time. Compare \"On-time restocks\" to see how far off the formula was, and \"Average stock\" to see how many more helmets the safer number keeps on the shelf.",
+        "body": "Would that reorder point have worked last year?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and **Reorder Point** expects steady sales, so it can't see that coming.\n\nThe first **Inventory Simulator** plays last year back with that reorder point. The second has its \"Reorder point\" left blank, so it finds the lowest one that would have kept 95% of restocks on time. Compare \"On-time restocks\" to see how far off it was, and \"Average stock\" to see how many more helmets the safer number keeps on the shelf.",
         "fieldTypes": {}
       }
     },
@@ -358,7 +311,7 @@
       "y": 520,
       "type": "InventorySimulatorNode",
       "init": {
-        "label": "Simulation with formula reorder point",
+        "label": "Simulation with calculated reorder point",
         "how": "wait",
         "mode": "fixed",
         "width": 340,
@@ -414,7 +367,7 @@
         "collapsed": false,
         "width": 720,
         "height": 140,
-        "body": "Should Rosa order helmets today?\n\nShe has 38. The formula would tell her to wait, but the simulator's reorder point is higher, so it's time. Type a different number into **Current helmet stock** to see the order change.",
+        "body": "Should Rosa order helmets today?\n\nShe has 38. The calculated reorder point says to wait, but the simulated one is higher, so it's time. Type a different number into **Current helmet stock** to see the order change.",
         "fieldTypes": {}
       }
     },
@@ -560,26 +513,16 @@
       "id": "buy",
       "x": 960,
       "y": 1603,
-      "type": "ExpressionNode",
+      "type": "OneTimeOrderNode",
       "init": {
         "label": "One-Time Order (Newsvendor)",
-        "expr": "ONETIMEORDER(\n\texpected_demand,\n\tdemand_stdev,\n\tprice,\n\tcost,\n\tleftover_value\n)",
-        "locked": true,
-        "castTo": "none",
-        "width": 220,
-        "height": 210,
-        "varDescriptions": {
-          "expected_demand": "How many units you expect people to want",
-          "demand_stdev": "How far off that usually is: the standard deviation",
-          "price": "What you sell one for",
-          "cost": "What you pay for one",
-          "leftover_value": "What you can still get for one you didn't sell. 0 if nothing"
-        }
+        "width": 240,
+        "height": 240
       },
       "literals": {
-        "leftover_value": 20,
         "price": 80,
-        "cost": 30
+        "cost": 30,
+        "leftover_value": 20
       }
     },
     {
@@ -649,30 +592,6 @@
     {
       "source": "mean",
       "sourceOutput": "result",
-      "target": "safety",
-      "targetInput": "average_demand"
-    },
-    {
-      "source": "sd",
-      "sourceOutput": "result",
-      "target": "safety",
-      "targetInput": "demand_stdev"
-    },
-    {
-      "source": "late",
-      "sourceOutput": "result",
-      "target": "safety",
-      "targetInput": "lead_time"
-    },
-    {
-      "source": "service",
-      "sourceOutput": "value",
-      "target": "safety",
-      "targetInput": "in_stock_rate"
-    },
-    {
-      "source": "mean",
-      "sourceOutput": "result",
       "target": "point",
       "targetInput": "average_demand"
     },
@@ -696,7 +615,7 @@
     },
     {
       "source": "point",
-      "sourceOutput": "result",
+      "sourceOutput": "reorder",
       "target": "pointUp",
       "targetInput": "value"
     },

@@ -1,9 +1,11 @@
 // [[B15]] leanCore; the Inventory pack's simulator, tree/specs/computation/inventory-pack.md.
 import { GraphNode } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
-import { frameOut, listIn, numIn, numListIn, numOut } from "./shared";
+import { frameOut, listIn, numIn, numListIn, numListOut, numOut, type Quantity } from "./shared";
+import { LEFT_OUT, rolesFrom, setting } from "../inputRoles";
 import type { FrameValue } from "../frame";
 import type { SolError } from "../errorValue";
+import type { UnitCell } from "../unitValue";
 import type { Shape } from "../frameShape";
 import type { FormatAnnotation } from "../formatAnnotationStore";
 
@@ -30,7 +32,7 @@ export const SERVICE_GOAL_OPTIONS: { value: ServiceGoal; label: string }[] = [
   { value: "cycles", label: "On-time restocks" },
 ];
 
-/** What one number in the demand list covers. It names the card's times; no answer changes. */
+/** What one number in the demand list covers. It names the card's times, and a time wired in with a unit converts to it. */
 export type SalesPer = "day" | "week" | "month";
 export const SALES_PER_OPTIONS: { value: SalesPer; label: string }[] = [
   { value: "day", label: "Day" },
@@ -51,23 +53,29 @@ interface SimulatorOut {
 export class InventorySimulatorNode extends GraphNode {
   /** Quantities share demand's unit and costs carry money ([[C25]] firstClassUnits). */
   unitAware = true;
+  static inputRoles = {
+    point: setting(LEFT_OUT, "lowest possible"),
+    target: setting(0.95),
+    review: setting(1),
+    start: setting(LEFT_OUT, "full stock"),
+  };
   static socketDocs: Record<string, string> = {
-    demand: "How many units people wanted each day, week, or month, oldest first: what you sold, plus any sales you missed because you'd run out. Use 0 for none. \"Edit Rules\" sets whether it's days, weeks, or months.",
-    lead: "How long an order takes to reach you. Part of a day, week, or month counts as a whole one. Give it a list of past lead times and each order uses the next one.",
-    point: "When what you have plus what's on the way drops to this number, it's time to order more. Leave it blank to find the lowest one that reaches your \"Target in-stock rate\".",
-    amount: "How many you order at a time, or with \"Refill to max stock\", the most you'd keep. If one order isn't enough to get back above the \"Reorder point\", it orders two or more.",
-    target: "The share of the time you want to have enough, such as 0.95 for 95%. Only used when \"Reorder point\" is blank. \"Edit Rules\" sets how it's measured.",
-    order_cost: "What you pay each time you order, such as shipping. Leave out the price of the goods.",
+    demand: "How many units people wanted each day, week, or month, oldest first, counting any sales you missed because you'd run out.",
+    lead: "How long an order takes to reach you, or a list of past lead times for the orders to use in turn.",
+    point: "When what you have plus what's on the way drops to this number, it's time to order more.",
+    amount: "How many you order at a time, or with \"Refill to max stock\", the most you'd keep.",
+    target: "The share of the time you want to have enough, such as 0.95 for 95%.",
+    order_cost: "What you pay each time you order, such as shipping, leaving out the price of the goods.",
     holding: "What it costs to keep one unit on the shelf for one day, week, or month.",
-    shortage: "What it costs you each time someone wants a unit and you don't have it. Counted once per unit, however long they wait.",
-    review: "How often you look at your stock to see if it's time to order. Type the X: with days, 1 is every day and 7 is once a week.",
-    start: "How many you have before the first sale. Leave it blank to start fully stocked: the \"Reorder point\" plus one order, or your \"Max stock\".",
-    days: "What you received and ordered, what customers wanted, and what was left. Stock below 0 is what you still owe customers who are waiting.",
-    reorder: "When what you have plus what's on the way drops to this number, it's time to order more. It's the one you set, or the lowest one that reached your \"Target in-stock rate\".",
+    shortage: "What it costs you each time someone wants a unit and you don't have it.",
+    review: "How often you look at your stock to see if it's time to order: with days, 1 is every day and 7 is once a week.",
+    start: "How many you have before the first sale.",
+    days: "What you received and ordered, what customers wanted, and what was left, where stock below 0 is what you still owe.",
+    reorder: "The reorder point you set, or the lowest one that reached your \"Target in-stock rate\".",
     filled: "Out of everything people wanted, the share you had in stock right then (the fill rate).",
     cycles: "Out of all your restocks, the share that arrived before you ran out (the service level).",
     average: "How many you had left at the end of a day, week, or month, on average.",
-    cost: "What you paid to order and store, plus what running out cost you. Leaves out the price of the goods. Blank until you fill in a cost.",
+    cost: "What you paid to order and store, plus what running out cost you.",
   };
 
   label: string;
@@ -148,5 +156,103 @@ export class InventorySimulatorNode extends GraphNode {
 
   data(inputs: Record<string, unknown[] | undefined> = {}): SimulatorOut {
     return nodeOnCore(this, inputs) as unknown as SimulatorOut;
+  }
+}
+
+// The stock formulas' cards: each runs its functions, so a card and a formula give one answer ([[C17]] shareImpl), and a
+// column of items answers an item at a time.
+
+type Answer = Quantity | (number | UnitCell | SolError | null)[];
+
+export class ReorderPointNode extends GraphNode {
+  unitAware = true;
+  static inputRoles = rolesFrom("REORDERPOINT", { in_stock_rate: 3, lead_time_stdev: 4 });
+  static socketDocs: Record<string, string> = {
+    demand_stdev: "How much demand varies from one day to the next.",
+    lead_time: "How many days an order takes to reach you, plus half a day if you only check your stock once a day.",
+    in_stock_rate: "The share of deliveries you want to arrive before you run out, such as 0.95 for 95% (the service level).",
+    lead_time_stdev: "How many days the lead time varies by, or 0 if it's always the same.",
+    reorder: "When what you have plus what's on the way drops to this number, it's time to order more.",
+    safety: "The extra in the reorder point, kept so a busy week or a late delivery doesn't leave you short.",
+  };
+
+  label: string;
+  literals: Record<string, number> = {};
+  cachedReorder: Answer = null;
+  cachedSafety: Answer = null;
+  width = 240;
+  height = 260;
+
+  constructor(init?: { label?: string }) {
+    super("ReorderPoint");
+    this.label = init?.label ?? "Reorder Point";
+    this.addInput("average_demand", numListIn("Average daily demand"));
+    this.addInput("demand_stdev", numListIn("Daily demand standard deviation"));
+    this.addInput("lead_time", numListIn("Lead time (days)"));
+    this.addInput("in_stock_rate", numListIn("Target in-stock rate"));
+    this.addInput("lead_time_stdev", numListIn("Lead time standard deviation"));
+    this.addOutput("reorder", numListOut("Reorder point"));
+    this.addOutput("safety", numListOut("Safety stock"));
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { reorder: Answer; safety: Answer } {
+    return nodeOnCore(this, inputs) as { reorder: Answer; safety: Answer };
+  }
+}
+
+export class OrderQuantityNode extends GraphNode {
+  unitAware = true;
+  static socketDocs: Record<string, string> = {
+    order_cost: "What you pay each time you order, such as shipping, leaving out the price of the goods.",
+    storage_cost: "What it costs to keep one unit on the shelf for a year.",
+  };
+
+  label: string;
+  literals: Record<string, number> = {};
+  cachedResult: Answer = null;
+  width = 240;
+  height = 200;
+
+  constructor(init?: { label?: string }) {
+    super("OrderQuantity");
+    this.label = init?.label ?? "Order Quantity (EOQ)";
+    this.addInput("demand", numListIn("Yearly demand"));
+    this.addInput("order_cost", numListIn("Cost per order"));
+    this.addInput("storage_cost", numListIn("Yearly storage cost per unit"));
+    this.addOutput("result", numListOut("Order quantity"));
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { result: Answer } {
+    return nodeOnCore(this, inputs) as { result: Answer };
+  }
+}
+
+export class OneTimeOrderNode extends GraphNode {
+  unitAware = true;
+  static inputRoles = rolesFrom("ONETIMEORDER", { leftover_value: 4 });
+  static socketDocs: Record<string, string> = {
+    demand_stdev: "How far off your expected demand usually is.",
+    leftover_value: "What you can still get for one you didn't sell.",
+  };
+
+  label: string;
+  literals: Record<string, number> = {};
+  cachedResult: Answer = null;
+  width = 240;
+  height = 240;
+
+  constructor(init?: { label?: string }) {
+    super("OneTimeOrder");
+    this.label = init?.label ?? "One-Time Order (Newsvendor)";
+    this.addInput("expected_demand", numListIn("Expected demand"));
+    this.addInput("demand_stdev", numListIn("Demand standard deviation"));
+    this.addInput("price", numListIn("Selling price"));
+    this.addInput("cost", numListIn("Purchase cost"));
+    this.addInput("leftover_value", numListIn("Leftover value"));
+    this.addOutput("result", numListOut("Order quantity"));
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { result: Answer } {
+    return nodeOnCore(this, inputs) as { result: Answer };
   }
 }

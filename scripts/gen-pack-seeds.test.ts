@@ -387,7 +387,7 @@ const RECIPES: Recipe[] = [
     nodes: [
       note("head", [0, 0], "Rosa's bike shop", "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has two things to order: helmets, which she sells all year, and winter gloves, which she can only buy once.", 560, 150),
 
-      note("n1", [24, 278], "Reorder point method", "How low can helmets get before Rosa orders more?\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** is the number to order at: what she'll sell while she waits, plus some extra. **Safety Stock** shows how much of it is the extra.\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.", 340, 260),
+      note("n1", [24, 278], "Reorder point method", "How low can helmets get before Rosa orders more?\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** gives the number to order at: what she'll sell while she waits, plus some extra. The extra is the \"Safety stock\".\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.", 340, 260),
       card("sales", [24, 562], "FrameInputNode", { label: "Last year's helmet sales" }, {
         frame: [
           { name: "Day", cells: Array.from({ length: YEAR }, (_, i) => i + 1) },
@@ -400,22 +400,21 @@ const RECIPES: Recipe[] = [
       value("lead", [404, 830], "Lead time (days)", 10),
       card("late", [680, 680], "ArithmeticNode", { label: "Lead time plus half a day", op: "add" }, { lit: { b: 0.5 } }),
       value("service", [680, 895], "Target in-stock rate", 0.95),
-      preset("safety", [960, 665], "inv-safety-stock"),
-      preset("point", [960, 278], "inv-reorder-point"),
+      card("point", [960, 400], "ReorderPointNode"),
       card("pointUp", [1250, 400], "RoundNNode", { label: "Whole-helmet reorder point", op: "roundup" }, { lit: { digits: 0 } }),
-      group("g1", [0, 220], "1. Helmet reorder point", "blue", ["n1", "sales", "daily", "mean", "sd", "lead", "late", "service", "safety", "point", "pointUp"], 1454, 849),
+      group("g1", [0, 220], "1. Helmet reorder point", "blue", ["n1", "sales", "daily", "mean", "sd", "lead", "late", "service", "point", "pointUp"], 1454, 849),
 
-      note("n2", [24, 1187], "Order quantity method", "How many helmets should Rosa order at a time?\n\nShipping costs $20 per order, however many she buys. Keeping one helmet on the shelf costs $30 a year. **Best Order Quantity** is the number where those two add up to the least.", 640, 130),
-      preset("size", [960, 1187], "inv-order-quantity", { order_cost: 20, storage_cost: 30 }),
+      note("n2", [24, 1187], "Order quantity method", "How many helmets should Rosa order at a time?\n\nShipping costs $20 per order, however many she buys. Keeping one helmet on the shelf costs $30 a year. **Order Quantity** gives the number where those two add up to the least.", 640, 130),
+      card("size", [960, 1187], "OrderQuantityNode", {}, { lit: { order_cost: 20, storage_cost: 30 } }),
       card("sizeWhole", [1250, 1230], "RoundNNode", { label: "Whole-helmet order quantity", op: "round" }, { lit: { digits: 0 } }),
       group("g2", [0, 1129], "2. Helmet order quantity", "violet", ["n2", "size", "sizeWhole"], 1454, 356),
 
-      note("n3", [1578, 278], "Reorder point test method", "Would that reorder point have worked last year?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nThe first **Inventory Simulator** plays last year back with the formula's reorder point. The second has its \"Reorder point\" left blank, so it finds the lowest one that would have kept 95% of restocks on time. Compare \"On-time restocks\" to see how far off the formula was, and \"Average stock\" to see how many more helmets the safer number keeps on the shelf.", 724, 215),
-      card("textbook", [1578, 520], "InventorySimulatorNode", { label: "Simulation with formula reorder point", goal: "cycles" }),
+      note("n3", [1578, 278], "Reorder point test method", "Would that reorder point have worked last year?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and **Reorder Point** expects steady sales, so it can't see that coming.\n\nThe first **Inventory Simulator** plays last year back with that reorder point. The second has its \"Reorder point\" left blank, so it finds the lowest one that would have kept 95% of restocks on time. Compare \"On-time restocks\" to see how far off it was, and \"Average stock\" to see how many more helmets the safer number keeps on the shelf.", 724, 215),
+      card("textbook", [1578, 520], "InventorySimulatorNode", { label: "Simulation with calculated reorder point", goal: "cycles" }),
       card("found", [1962, 520], "InventorySimulatorNode", { label: "Simulation with lowest reorder point", goal: "cycles" }),
       group("g3", [1554, 220], "3. Helmet reorder point test", "teal", ["n3", "textbook", "found"], 772, 1014),
 
-      note("n4", [2450, 278], "Today's order method", "Should Rosa order helmets today?\n\nShe has 38. The formula would tell her to wait, but the simulator's reorder point is higher, so it's time. Type a different number into **Current helmet stock** to see the order change.", 720, 140),
+      note("n4", [2450, 278], "Today's order method", "Should Rosa order helmets today?\n\nShe has 38. The calculated reorder point says to wait, but the simulated one is higher, so it's time. Type a different number into **Current helmet stock** to see the order change.", 720, 140),
       value("stock", [2450, 450], "Current helmet stock", 38),
       card("low", [2720, 450], "ComparisonNode", { label: "Low helmet stock", op: "lte" }),
       card("today", [2990, 450], "IfNode", { label: "Today's helmet order" }, { str: { else: "0" } }),
@@ -425,16 +424,14 @@ const RECIPES: Recipe[] = [
       list("winters", [404, 1680], "Winter glove sales (pairs)", "248, 195, 290, 231, 312, 214, 268, 242"),
       card("wmean", [680, 1603], "AggregateNode", { label: "Average winter glove sales", op: "avg" }),
       card("wsd", [680, 1798], "AggregateNode", { label: "Winter glove sales standard deviation", op: "stdev" }),
-      preset("buy", [960, 1603], "inv-one-time-order", { price: 80, cost: 30, leftover_value: 20 }),
+      card("buy", [960, 1603], "OneTimeOrderNode", {}, { lit: { price: 80, cost: 30, leftover_value: 20 } }),
       card("buyWhole", [1250, 1673], "RoundNNode", { label: "Glove order (pairs)", op: "round" }, { lit: { digits: 0 } }),
       group("g5", [0, 1545], "5. Winter glove order", "pink", ["n5", "winters", "wmean", "wsd", "buy", "buyWhole"], 1454, 450),
     ],
     cables: [
       "sales.frame -> daily.frame", "daily.values -> mean.list", "daily.values -> sd.list", "lead.value -> late.a",
-      ...["safety", "point"].flatMap((f) => [
-        `mean.result -> ${f}.average_demand`, `sd.result -> ${f}.demand_stdev`, `late.result -> ${f}.lead_time`, `service.value -> ${f}.in_stock_rate`,
-      ]),
-      "point.result -> pointUp.value",
+      "mean.result -> point.average_demand", "sd.result -> point.demand_stdev", "late.result -> point.lead_time", "service.value -> point.in_stock_rate",
+      "point.reorder -> pointUp.value",
       "daily.summary -> size.demand", "size.result -> sizeWhole.value",
       ...["textbook", "found"].flatMap((f) => [`daily.values -> ${f}.demand`, `lead.value -> ${f}.lead`, `sizeWhole.result -> ${f}.amount`]),
       "pointUp.result -> textbook.point", "service.value -> found.target",

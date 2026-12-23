@@ -1,15 +1,17 @@
-// [[B15]] leanCore, [[inventory-pack#The formulas]]
+// [[B15]] leanCore, [[inventory-pack#The stock nodes and their functions]]
 import { describe, it, expect } from "vitest";
-import { INVENTORY_PACK, INVENTORY_FORMULAS } from "../../../src/graph/packs/inventory";
-import { auditFormulaPack, entryByType, evalFormula, evalPackFormula } from "../../../src/graph/packs/formulaTestKit";
+import { INVENTORY_PACK } from "../../../src/graph/packs/inventory";
+import { auditPackNodes, evalPackFormula } from "../../../src/graph/packs/formulaTestKit";
 import { isSolError } from "../../../src/graph/errorValue";
+import { ExpressionNode } from "../../../src/graph/nodeClasses";
 
 const num = (src: string) => evalPackFormula(src) as number;
 const code = (src: string) => { const v = evalPackFormula(src); return isSolError(v) ? v.code : v; };
 
 describe("the Inventory pack's formulas", () => {
-  it("every formula card compiles and is well-formed", () => {
-    expect(auditFormulaPack(INVENTORY_FORMULAS)).toEqual([]);
+  it("every card is a direct card, placeable and off by default", () => {
+    expect(auditPackNodes(INVENTORY_PACK)).toEqual([]);
+    expect((INVENTORY_PACK.nodes ?? []).filter((n) => n.entry.create() instanceof ExpressionNode)).toEqual([]);
     expect(INVENTORY_PACK.defaultActive).toBe(false);
   });
 
@@ -50,11 +52,5 @@ describe("the Inventory pack's formulas", () => {
     expect(code("ORDERQUANTITY(1200, 50, 0)")).toBe("#DIV/0!");
     expect(code("ONETIMEORDER(100, 20, 10, 12)")).toBe("#DOMAIN!");
     expect(code('ORDERQUANTITY("many", 50, 2)')).toBe("#VALUE!");
-  });
-
-  it("each card answers as its function does", () => {
-    const at = { average_demand: 14, demand_stdev: 6, lead_time: 5, in_stock_rate: 0.95, lead_time_stdev: 0 };
-    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-reorder-point"), at)).toBe(num("REORDERPOINT(14, 6, 5, 0.95)"));
-    expect(evalFormula(entryByType(INVENTORY_FORMULAS, "inv-order-quantity"), { demand: 900, order_cost: 30, storage_cost: 4 })).toBe(num("ORDERQUANTITY(900, 30, 4)"));
   });
 });

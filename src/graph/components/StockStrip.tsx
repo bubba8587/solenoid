@@ -18,7 +18,7 @@ export function StockStrip({ per, stock, short, point }: { per: string; stock: P
   const zero = y(0).toFixed(1);
   return (
     <Strip width={W} title={`Stock left at the end of each ${per}. Red marks when you ran out. The dashed line is the reorder point, which also counts what's on the way.`} overlay={
-      <span style={{ position: "absolute", left: 6, top: 2, fontSize: 9.5, lineHeight: "12px", color: "var(--text-muted)", pointerEvents: "none" }}>Stock left</span>
+      <span style={{ position: "absolute", left: 6, top: 2, fontSize: 10, lineHeight: "12px", color: "var(--text-muted)", pointerEvents: "none" }}>Stock left</span>
     }>
       <path d={`${line}L${W},${zero} L0,${zero} Z`} fill={WASH} />
       {(short ?? []).map((s, i) => (s ? (

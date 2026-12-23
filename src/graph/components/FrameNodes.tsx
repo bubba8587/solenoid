@@ -1603,14 +1603,18 @@ export function ParetoComponent({ data, emit }: NodeProps<ParetoNodeType>) {
 const OPT_WHOLE = new Set(["costs", "links", "cost", "from", "to", "options", "lower", "higher", "arrivals", "minutes", "target", "share"]);
 
 export function StaffingComponent({ data, emit }: NodeProps<StaffingNodeType>) {
+  // Collapsed, one InlineInputs carries every input, so the card draws one pill.
+  const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
+      {collapsed ? <InlineInputs node={data} emit={emit} fullWiredKeys={OPT_WHOLE} /> : <>
       <CardSection label="Work">
         <InlineInputs node={data} emit={emit} keys={["arrivals", "minutes"]} fullWiredKeys={OPT_WHOLE} />
       </CardSection>
       <CardSection label="Target">
         <InlineInputs node={data} emit={emit} keys={["target", "share"]} fullWiredKeys={OPT_WHOLE} />
       </CardSection>
+      </>}
       <MeasuredSocketRow side="output" socketKey="options" nodeId={data.id} emit={emit} payload={data.outputs.options!.socket} hero>
         <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
       </MeasuredSocketRow>

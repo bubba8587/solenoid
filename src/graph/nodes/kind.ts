@@ -56,7 +56,7 @@ import { TornadoNode } from "./tornado";
 import { ReconcileNode } from "./frame";
 import { SlicerNode, TimelineNode, ControlsNode, CableSwitchNode, DelayedPassNode, ValueInputNode, XYPadNode, PointPlotterNode, CurveNode, GridPainterNode } from "./control";
 import { ProbabilityBetweenNode, AbTestNode, BootstrapNode } from "./probability";
-import { InventorySimulatorNode } from "./inventory";
+import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPointNode } from "./inventory";
 import { SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode, ProportionNode, SankeyNode, HistogramNode, SurfaceNode, WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, QuiverNode, RecordNode, CardsNode, KpiNode, UsMapNode } from "./visual";
 import { GanttNode } from "./gantt";
 import { NoteNode, ImageNode, FileLinkNode, SvgPickerNode } from "./annotation";
@@ -332,6 +332,8 @@ export function nodeXWide(node: GraphNode): boolean {
 export function nodeWide(node: GraphNode): boolean {
   if (node instanceof PointPlotterNode || node instanceof CurveNode || node instanceof PhysicsConstantNode) return true;
   if (node instanceof ProbabilityBetweenNode || node instanceof AbTestNode || node instanceof BootstrapNode) return true;
+  // Their labels are whole phrases, which 180px would cut.
+  if (node instanceof ReorderPointNode || node instanceof OrderQuantityNode || node instanceof OneTimeOrderNode) return true;
   if (node instanceof ExpressionNode || node instanceof ScriptNode || node instanceof EquationNode) return true;
   if (node instanceof SparklineNode || node instanceof ChartNode || node instanceof MergePlotsNode || node instanceof ConditionalRegionsNode || node instanceof MermaidNode || node instanceof TornadoNode) return true;
   if (node instanceof ProportionNode || node instanceof SankeyNode || node instanceof HistogramNode || node instanceof ChartBuilderNode) return true;

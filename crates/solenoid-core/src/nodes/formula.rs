@@ -226,22 +226,23 @@ fn expression(c: &mut Call) -> Answer {
         }
         env.insert(v.clone(), read);
     }
-    // A pack function answers in its card's unit with plain inputs too.
-    if names.iter().any(|v| has_unit_cell(&env[v])) || crate::unit_expression::calls_pack_units(&ast) {
-        return match crate::unit_expression::expression_units(&expr, &env, &names) {
-            Some(v) => expression_done(c, v, None, true),
-            _ => {
-                let e = err(ErrorCode::Value, "The formula failed to evaluate");
-                expression_done(c, e, Some("Evaluation error"), false)
-            }
-        };
+    match formula_value(&expr, &ast, env, &names) {
+        Some(v) => expression_done(c, v, None, true),
+        None => {
+            let e = err(ErrorCode::Value, "The formula failed to evaluate");
+            expression_done(c, e, Some("Evaluation error"), false)
+        }
     }
-    let raw = evaluate(&expr, env);
-    let Ok(raw) = raw else {
-        let e = err(ErrorCode::Value, "The formula failed to evaluate");
-        return expression_done(c, e, Some("Evaluation error"), false);
-    };
-    let result = match &raw {
+}
+
+/// A parsed formula's answer over its variables, in their units; `None` where it fails to run.
+fn formula_value(expr: &str, ast: &Ast, env: Env, names: &[String]) -> Option<V> {
+    // A pack function answers in its card's unit with plain inputs too.
+    if names.iter().any(|v| has_unit_cell(&env[v])) || crate::unit_expression::calls_pack_units(ast) {
+        return crate::unit_expression::expression_units(expr, &env, names);
+    }
+    let raw = evaluate(expr, env).ok()?;
+    Some(match &raw {
         V::List(items) => list(
             items
                 .iter()
@@ -249,8 +250,18 @@ fn expression(c: &mut Call) -> Answer {
                 .collect(),
         ),
         _ => tag_result(&raw),
-    };
-    expression_done(c, result, None, true)
+    })
+}
+
+/// A card's answer as its formula function gives it for the same inputs: units, lists and errors included ([[C17]]
+/// shareImpl).
+pub(super) fn function_value(name: &str, args: &[(&str, V)]) -> V {
+    let names: Vec<String> = args.iter().map(|(k, _)| (*k).to_string()).collect();
+    let src = format!("{name}({})", names.join(","));
+    let env: Env = args.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect();
+    parse_formula(&src)
+        .and_then(|ast| formula_value(&src, &ast, env, &names))
+        .unwrap_or_else(|| err(ErrorCode::Value, format!("{name} failed to evaluate")))
 }
 
 // ─── Equation ──────────────────────────────────────────────────────────────────────

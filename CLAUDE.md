@@ -71,7 +71,9 @@ push and fix what it finds.
   (`tree/specs/computation/rust-core.md`; `FREEZE_NATIVE=<suite>` for conformance).
 - **A new file that tests find by listing a folder** (a seed, a fixture) isn't seen until the runner's cache goes:
   `rm -rf node_modules/.vitest-cache`, or the suite passes here and fails in CI. A new seed also needs its thumbnails
-  (`node scripts/site-shots.mjs --thumbs <id>`) and the prerender below.
+  (`node scripts/site-shots.mjs --thumbs <id>`) and the prerender below. A seed added or changed, a pack's example included, refreezes
+  two suites that read every seed: `FREEZE_CORE=annotations,settle npx vitest run tests/graph/coreAnnotations.test.ts
+  tests/graph/coreSettle.test.ts`.
 - **Docs and tree:** `python3 tools/dte.py validate --as <ring>` after a tree or spec edit; `node scripts/prerender-site.mjs`
   after site copy (a landing page, a seed label, a pack description), committing `prerender/`.
 

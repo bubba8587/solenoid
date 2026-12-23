@@ -7,6 +7,7 @@ import { CardSection, useRowsInUse } from "./CardSection";
 import { CardOpenButton } from "./CardOpenButton";
 import { FrameChip } from "./FrameChip";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { collapseStore } from "../collapseStore";
 import { nodeDisplayName } from "../catalogUtils";
 import { previewed } from "../listPreview";
 import { isFrameValue } from "../frame";
@@ -27,13 +28,16 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
   const timingUsed = useRowsInUse(data, TIMING);
   // A given reorder point leaves the target with nothing to find; it stays, under a caption saying so (DESIGN.md § Card sections).
   const given = pointGiven(data, connected);
+  // Collapsed, one InlineInputs carries every input, so the card draws one pill.
+  const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
   const days = previewed(() => data.cachedResult);
   const shown = {
     reorder: data.cachedPoint, filled: data.cachedFilled, cycles: data.cachedCycles, average: data.cachedAverage, cost: data.cachedCost,
   };
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
-      <InlineInputs node={data} emit={emit} keys={["demand", "lead", "amount", "point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
+      <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : ["demand", "lead", "amount", "point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
+      {!collapsed && <>
       {given && (
         <CardSection label="Reorder point search only">
           <div style={{ opacity: 0.45 }}><InlineInputs node={data} emit={emit} keys={["target"]} fullWiredKeys={WHOLE} /></div>
@@ -45,14 +49,15 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
       <CardSection label="Stock checks and starting stock" collapsible defaultOpen={timingUsed} sockets={{ node: data, emit, keys: TIMING }}>
         <InlineInputs node={data} emit={emit} keys={TIMING} fullWiredKeys={WHOLE} />
       </CardSection>
+      </>}
       <CardOpenButton label="Edit Rules" onOpen={(el) => inventoryRules.open({ node: data, title: `${nodeDisplayName(data)}: Rules`, accent: readChipPopupStyle(el).accent })} />
       <div className="solenoid-pipeline">
         <div className="solenoid-pipeline__list nowheel">
-          {inventoryRuleSteps(data, connected).map((st, i) => (
+          {inventoryRuleSteps(data, given).map((st, i) => (
             <div key={st.name} className="solenoid-pipeline__step solenoid-edit-frame__edit" title={`${st.name}: ${st.value}`}>
               <span className="solenoid-pipeline__num">{i + 1}</span>
               <span className="solenoid-pipeline__name">{st.name}</span>
-              <span className="solenoid-edit-frame__value" style={{ maxWidth: "none", flexShrink: 0 }}>{st.value}</span>
+              <span className="solenoid-edit-frame__value">{st.value}</span>
             </div>
           ))}
         </div>

@@ -1,6 +1,6 @@
 // [[B15]] leanCore, [[inventory-pack#Inventory Simulator]]
 import { describe, it, expect } from "vitest";
-import { InventorySimulatorNode } from "../../../src/graph/nodes/inventory";
+import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPointNode } from "../../../src/graph/nodes/inventory";
 import { ExpressionNode } from "../../../src/graph/nodeClasses";
 import { inventoryRuleSteps } from "../../../src/graph/components/InventoryRulesPopup";
 import { isSolError } from "../../../src/graph/errorValue";
@@ -74,7 +74,25 @@ describe("Inventory Simulator", () => {
     // A tonne is a thousand of demand's kilograms.
     expect(card(kg, { lead: 7, point: 70 }, {}, { amount: qty(0.1, "t") }).col("Stock Left").values).toEqual(col("Stock Left").values);
     expect(code(card(kg, { lead: 7 }, {}, { amount: qty(100, "km") }).out.reorder)).toBe("#UNIT!");
-    expect(code(card(steady, { amount: 100 }, {}, { lead: qty(7, "day") }).out.reorder)).toBe("#UNIT!");
+  });
+
+  it("reads a time with a unit in the sales period", () => {
+    const at = (salesPer: string, wired: Record<string, unknown>) => card(steady, { amount: 100 }, { salesPer }, wired).out;
+    const same = (per: string, unit: unknown, plain: number) => expect(at(per, { lead: unit })).toEqual(at(per, { lead: plain }));
+    same("day", qty(7, "day"), 7);
+    same("day", qty(36, "h"), 2);
+    same("week", qty(21, "day"), 3);
+    same("month", qty(10, "day"), 1);
+    expect(at("week", { lead: 1, review: qty(14, "day") }).reorder).toBe(at("week", { lead: 1, review: 2 }).reorder);
+    expect(code(at("week", { lead: 1, review: qty(10, "day") }).reorder)).toBe("#DOMAIN!");
+    expect(why(at("day", { lead: qty(7, "kg") }).reorder)).toContain("takes a time, such as 7 day, not kg");
+  });
+
+  it("a blank wired into a setting is the setting left out", () => {
+    const typed = { lead: 7, amount: 100 };
+    const bare = card(steady, typed).out;
+    const blank = card(steady, { ...typed, point: 5, start: 5, review: 3, target: 0.2 }, {}, { point: null, start: null, review: null, target: null }).out;
+    expect(blank).toEqual(bare);
   });
 
   it("says why it can't answer", () => {
@@ -108,15 +126,13 @@ describe("Inventory Simulator", () => {
     expect(back.outputs.days!.label).toBe("Weekly stock");
     const { days } = Object.assign(back, { literals: { lead: 1, amount: 40 } }).data({ demand: [steady] });
     expect((days as unknown as { columns: { name: string }[] }).columns.map((c) => c.name)).toEqual(back.frameShape("days")!.columns.map((c) => c.name));
-    n.literals.amount = 900;
-    n.literals.target = 0.99;
-    const said = (wired: string[] = []) => inventoryRuleSteps(n, new Set(wired)).map((s) => `${s.name}: ${s.value}`);
-    expect(said()).toEqual(["Order size: refill to 900", "Stock check interval: 1 week", "Out-of-stock outcome: lost sale", "Target in-stock rate: 99% on-time restocks"]);
-    expect(said(["point"])).toHaveLength(3);
+    const said = (given: boolean) => inventoryRuleSteps(n, given).map((s) => `${s.name}: ${s.value}`);
+    expect(said(false)).toEqual(["Sales period length: week", "Order size: refill to max stock", "Out-of-stock outcome: lost sale", "In-stock rate measure: on-time restocks"]);
+    expect(said(true)).toHaveLength(3);
   });
 });
 
-describe("the Inventory formulas carry units", () => {
+describe("the Inventory formulas and cards carry units", () => {
   const run = (expr: string, inputs: Record<string, unknown>) =>
     (new ExpressionNode({ expr }) as unknown as { data: (i: Record<string, unknown[]>) => { result: unknown } })
       .data(Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, [v]]))).result;
@@ -131,5 +147,50 @@ describe("the Inventory formulas carry units", () => {
     expect(q.dim).toEqual((d as { dim: unknown }).dim);
     expect(code(run("SAFETYSTOCK(d, s, l, 0.95)", { d, s, l: qty(9, "day") }))).toBe("#UNIT!");
     expect(code(run("REORDERPOINT(d, s, 9, 0.95)", { d, s: qty(3, "km") }))).toBe("#UNIT!");
+  });
+
+  it("the cards carry them too, and read a lead time in days", () => {
+    const at = (inputs: Record<string, unknown>) => new ReorderPointNode().data(Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, [v]])));
+    const stock = { average_demand: qty(100, "kg"), demand_stdev: qty(20, "kg"), lead_time: qty(216, "h") };
+    const { reorder, safety } = at(stock) as unknown as Record<string, { value: number }>;
+    expect([display(reorder), Number(reorder!.value.toFixed(3))]).toEqual(["kg", 998.691]);
+    expect([display(safety), Number(safety!.value.toFixed(3))]).toEqual(["kg", 98.691]);
+    expect(code(at({ ...stock, lead_time: qty(9, "kg") }).safety)).toBe("#UNIT!");
+    expect(code(at({ ...stock, demand_stdev: qty(3, "km") }).reorder)).toBe("#UNIT!");
+  });
+});
+
+describe("the stock formulas' cards", () => {
+  const ask = (n: { literals: Record<string, number>; data: (i: Record<string, unknown[]>) => Record<string, unknown> }, typed: Record<string, number>, wired: Record<string, unknown> = {}) => {
+    Object.assign(n.literals, typed);
+    return n.data(Object.fromEntries(Object.entries(wired).map(([k, v]) => [k, [v]])));
+  };
+
+  it("Reorder Point answers with its safety stock, at 95% until told otherwise", () => {
+    const out = ask(new ReorderPointNode() as never, { average_demand: 100, demand_stdev: 20, lead_time: 9 }) as Record<string, number>;
+    expect(out.safety).toBeCloseTo(98.6912, 4);
+    expect(out.reorder).toBeCloseTo(998.6912, 4);
+    // z(0.95) × √(9 × 400 + 10000 × 4)
+    expect((ask(new ReorderPointNode() as never, { average_demand: 100, demand_stdev: 20, lead_time: 9, lead_time_stdev: 2 }) as Record<string, number>).safety).toBeCloseTo(343.4555, 3);
+  });
+
+  it("a column of items answers an item at a time, a blank one blank", () => {
+    const out = ask(new ReorderPointNode() as never, { demand_stdev: 0, in_stock_rate: 0.9 }, { average_demand: [10, 20, null], lead_time: [3, 4, 5] });
+    expect(out.reorder).toEqual([30, 80, null]);
+    expect(ask(new OrderQuantityNode() as never, { order_cost: 20, storage_cost: 30 }, { demand: [300, 1200] }).result).toEqual([20, 40]);
+  });
+
+  it("is blank until its numbers are in, and a blank setting is its default", () => {
+    expect(ask(new ReorderPointNode() as never, { average_demand: 10 })).toEqual({ reorder: null, safety: null });
+    expect(ask(new OrderQuantityNode() as never, {})).toEqual({ result: null });
+    expect(ask(new OneTimeOrderNode() as never, {})).toEqual({ result: null });
+    const typed = { average_demand: 100, demand_stdev: 20, lead_time: 9 };
+    expect(ask(new ReorderPointNode() as never, typed, { in_stock_rate: null, lead_time_stdev: null })).toEqual(ask(new ReorderPointNode() as never, typed));
+  });
+
+  it("One-Time Order weighs a missed sale against a leftover", () => {
+    // (10 − 4) ÷ (10 − 2) = 0.75
+    expect(ask(new OneTimeOrderNode() as never, { expected_demand: 100, demand_stdev: 20, price: 10, cost: 4, leftover_value: 2 }).result as number).toBeCloseTo(113.4898, 4);
+    expect(why(ask(new OneTimeOrderNode() as never, { expected_demand: 100, demand_stdev: 20, price: 10, cost: 12 }).result)).toContain("less than the price");
   });
 });

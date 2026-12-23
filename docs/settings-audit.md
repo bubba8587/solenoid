@@ -148,6 +148,7 @@ argument; a value is the typed blank it reads as.
 | ODDFYIELD | `frequency` → omitted; `basis` → omitted |
 | ODDLPRICE | `frequency` → omitted; `basis` → omitted |
 | ODDLYIELD | `frequency` → omitted; `basis` → omitted |
+| ONETIMEORDER | `leftover_value` → 0 |
 | PADLEFT | `length` → #SYNTAX! |
 | PADRIGHT | `length` → #SYNTAX! |
 | PADTEXT | `width` → #SYNTAX!; `side` → omitted; `fill` → omitted |
@@ -180,6 +181,7 @@ argument; a value is the typed blank it reads as.
 | RATE | `type` → omitted; `guess` → omitted |
 | RECEIVED | `basis` → omitted |
 | REGEXEXTRACT | `return_mode` → omitted; `case_sensitivity` → omitted |
+| REORDERPOINT | `in_stock_rate` → 0.95; `lead_time_stdev` → 0 |
 | REPEAT | `count` → #SYNTAX! |
 | REPLACE | `start` → #SYNTAX!; `count` → #SYNTAX! |
 | REPT | `count` → #SYNTAX! |
@@ -190,6 +192,7 @@ argument; a value is the typed blank it reads as.
 | ROUNDDOWN | `digits` → 0 |
 | ROUNDUP | `digits` → 0 |
 | RUNNING | `window` → omitted |
+| SAFETYSTOCK | `in_stock_rate` → 0.95; `lead_time_stdev` → 0 |
 | SAVGOL | `window` → #SYNTAX!; `order` → #SYNTAX! |
 | SEARCH | `start` → omitted |
 | SEQUENCE | `rows` → #SYNTAX!; `columns` → omitted; `start` → omitted; `step` → omitted |
