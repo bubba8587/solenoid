@@ -24,9 +24,6 @@ pub const FIRST_SERIAL: f64 = -693_593.0;
 /// The serial of 01-Jan-10000, the first day past the calendar.
 pub const END_SERIAL: f64 = 2_958_466.0;
 
-const TOKENS: [&str; 17] =
-    ["MMMM", "MMM", "MM", "M", "DDDD", "DDD", "DD", "D", "YYYY", "YY", "HH", "hh", "h", "mm", "ss", "A", "a"];
-
 /// Howard Hinnant's `civil_from_days`.
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -98,11 +95,23 @@ pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn pad(n: i64, width: usize) -> String {
-    if n < 0 {
-        format!("-{:0>width$}", -n, width = width)
-    } else {
-        format!("{n:0>width$}")
+/// Appends `n`'s digits, zero-padded to `width`.
+fn push_padded(out: &mut String, n: u64, width: u32) {
+    let digits = n.checked_ilog10().map_or(1, |d| d + 1);
+    for place in (0..digits.max(width)).rev() {
+        out.push(char::from(b'0' + (n / 10u64.pow(place) % 10) as u8));
+    }
+}
+
+/// The length of the longest token `rest` starts with; 0 for a plain character.
+fn token_len(rest: &[u8]) -> usize {
+    let run = rest.iter().take(4).take_while(|c| **c == rest[0]).count();
+    match (rest[0], run) {
+        (b'M' | b'D', _) | (b'Y', 4) => run,
+        (b'Y' | b'H' | b'm' | b's', 2..) => 2,
+        (b'h', _) => run.min(2),
+        (b'A' | b'a', _) => 1,
+        _ => 0,
     }
 }
 
@@ -144,37 +153,35 @@ pub fn format_date_serial(serial: f64, pattern: &str) -> String {
     let Some(UtcParts { year, month, day, hours, minutes, seconds, weekday }) = serial_to_utc_parts(serial) else {
         return "Invalid Date".to_string();
     };
-    let yyyy = pad(year, 4);
     let h12 = if hours % 12 == 0 { 12 } else { hours % 12 };
+    let (month_name, day_name) = (FORMAT_MONTHS[month as usize - 1], FORMAT_DAYS[weekday]);
     let mut out = String::with_capacity(pattern.len() + 8);
     let mut rest = pattern;
-    while !rest.is_empty() {
-        if let Some(tok) = TOKENS.iter().find(|t| rest.starts_with(**t)) {
-            out.push_str(&match *tok {
-                "MMMM" => FORMAT_MONTHS[month as usize - 1].to_string(),
-                "MMM" => FORMAT_MONTHS[month as usize - 1][..3].to_string(),
-                "MM" => pad(i64::from(month), 2),
-                "M" => month.to_string(),
-                "DDDD" => FORMAT_DAYS[weekday].to_string(),
-                "DDD" => FORMAT_DAYS[weekday][..3].to_string(),
-                "DD" => pad(i64::from(day), 2),
-                "D" => day.to_string(),
-                "YYYY" => yyyy.clone(),
-                "YY" => yyyy[yyyy.len() - 2..].to_string(),
-                "HH" => pad(hours, 2),
-                "hh" => pad(h12, 2),
-                "h" => h12.to_string(),
-                "mm" => pad(minutes, 2),
-                "ss" => pad(seconds, 2),
-                "A" => (if hours < 12 { "AM" } else { "PM" }).to_string(),
-                _ => (if hours < 12 { "am" } else { "pm" }).to_string(),
-            });
-            rest = &rest[tok.len()..];
-        } else {
-            let c = rest.chars().next().unwrap();
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
+    while let Some(c) = rest.chars().next() {
+        let len = token_len(rest.as_bytes());
+        match (c, len) {
+            (_, 0) => out.push(c),
+            ('M', 4) => out.push_str(month_name),
+            ('M', 3) => out.push_str(&month_name[..3]),
+            ('M', _) => push_padded(&mut out, u64::from(month), len as u32),
+            ('D', 4) => out.push_str(day_name),
+            ('D', 3) => out.push_str(&day_name[..3]),
+            ('D', _) => push_padded(&mut out, u64::from(day), len as u32),
+            ('Y', 4) => {
+                if year < 0 {
+                    out.push('-');
+                }
+                push_padded(&mut out, year.unsigned_abs(), 4);
+            }
+            ('Y', _) => push_padded(&mut out, year.unsigned_abs() % 100, 2),
+            ('H', _) => push_padded(&mut out, hours.unsigned_abs(), 2),
+            ('h', _) => push_padded(&mut out, h12.unsigned_abs(), len as u32),
+            ('m', _) => push_padded(&mut out, minutes.unsigned_abs(), 2),
+            ('s', _) => push_padded(&mut out, seconds.unsigned_abs(), 2),
+            ('A', _) => out.push_str(if hours < 12 { "AM" } else { "PM" }),
+            _ => out.push_str(if hours < 12 { "am" } else { "pm" }),
         }
+        rest = &rest[len.max(c.len_utf8())..];
     }
     out
 }
@@ -188,6 +195,12 @@ mod tests {
         assert_eq!(format_date_serial(45000.0, DEFAULT_DATE_FORMAT), "15-Mar-2023");
         assert_eq!(format_date_serial(25569.5, "YYYY-MM-DD HH:mm A DDDD"), "1970-01-01 12:00 PM Thursday");
         assert_eq!(format_date_serial(1.0, "D/M/YY"), "31/12/99");
+        assert_eq!(
+            format_date_serial(45000.75, "DDDDD MMMMM YYY h:mm:ss a é Hs"),
+            "Wednesday15 March3 23Y 6:00:00 pm é Hs"
+        );
+        assert_eq!(format_date_serial(-800_000.0, "YYYY YY"), "-0291 91");
+        assert_eq!(format_date_serial(1e8, "YYYY YY"), "275690 90");
     }
 }
 
