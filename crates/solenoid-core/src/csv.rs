@@ -308,20 +308,6 @@ fn logical_text(s: &str) -> Option<bool> {
     }
 }
 
-/// An integer of at most 15 digits, read without the float parser: exact either way.
-fn short_integer(s: &str) -> Option<f64> {
-    let t = trim_space(s);
-    let (neg, digits) = match t.strip_prefix('-') {
-        Some(d) => (true, d),
-        None => (false, t),
-    };
-    if digits.is_empty() || digits.len() > 15 {
-        return None;
-    }
-    let n = digits.bytes().try_fold(0u64, |n, c| c.is_ascii_digit().then(|| n * 10 + u64::from(c - b'0')))? as f64;
-    Some(if neg { -n } else { n })
-}
-
 /// A column's text cells read as one type (a missing cell is blank).
 pub enum Typed {
     Number(Vec<Option<f64>>),
@@ -368,31 +354,27 @@ pub fn infer_text_column_ordered<'s>(cells: impl Iterator<Item = Option<&'s str>
     }
     let read_most = |f: &dyn Fn(&str) -> Option<f64>| -> Option<Vec<Option<f64>>> {
         let (mut read, mut stray) = (0usize, 0usize);
-        let v: Vec<Option<f64>> = cells
-            .clone()
-            .map(|c| {
-                if blank(c) {
+        let mut v = Vec::new();
+        for c in cells.clone() {
+            if blank(c) {
+                v.push(None);
+                continue;
+            }
+            let t = c.unwrap_or("");
+            let n = f(t);
+            if n.is_some() {
+                read += 1;
+            } else if !missing_marker(t) {
+                stray += 1;
+                if stray * 10 > filled {
                     return None;
                 }
-                let t = c.unwrap_or("");
-                match f(t) {
-                    Some(n) => {
-                        read += 1;
-                        Some(n)
-                    }
-                    None => {
-                        if !missing_marker(t) {
-                            stray += 1;
-                        }
-                        Some(f64::NAN)
-                    }
-                }
-            })
-            .collect();
-        (read > 0 && stray * 10 <= filled).then_some(v)
+            }
+            v.push(Some(n.unwrap_or(f64::NAN)));
+        }
+        (read > 0).then_some(v)
     };
-    let number =
-        |s: &str| short_integer(s).or_else(|| Some(crate::value_kinds::decimal_from_text(s)).filter(|n| n.is_finite()));
+    let number = |s: &str| Some(crate::value_kinds::decimal_from_text(s)).filter(|n| n.is_finite());
     let logical: Option<Vec<Option<bool>>> =
         cells.clone().map(|c| if blank(c) { Some(None) } else { logical_text(c.unwrap_or("")).map(Some) }).collect();
     if let Some(v) = read_most(&number) {

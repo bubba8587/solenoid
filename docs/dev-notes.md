@@ -10,6 +10,8 @@ specific item.
 Found by porting a few core jobs to another language (branch `experiment/blood-lang`, with its own README); the methods came back, the language didn't.
 - **Numbers sort by their bytes** (`sort_by_bits`, `sort.rs`) from 512 items up, in SORT, a table's sort by a number, the median and the list statistics. `the_byte_sort_is_the_stable_sort` holds it to the stable sort, ties included.
 - **Smooth works sixteen cells at a time** (`blend`, `grid_filters.rs`), checked to the bit against one at a time.
+- **A CSV import stops reading a column as numbers** once over a tenth of its cells have failed, instead of at the end (`infer_text_column_ordered`); text and date columns were most of the time spent on types.
+- **A number becomes text in one look** where its shortest digits already are Excel's (`shortest_as_excel`), and plain typed numbers are read as they're checked (`plain_decimal`). `properties.rs` keeps the long way as the reference.
 - **`passBench` had timed a Sort that didn't sort** (it lacked `byCol`); it has shuffled numbers and a 512x512 grid now.
 
 ### SESSION DIGEST (2026-12-22: files on the desktop, Open with, updates; cloud session)

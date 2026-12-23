@@ -53,8 +53,39 @@ fn is_grouped_text(b: &str) -> bool {
     n > 0
 }
 
+/// Digits with at most one `.` and a leading `-`, the shape of nearly every number in a file, read as it is checked;
+/// None for any other text, a number or not.
+pub fn plain_decimal(t: &str) -> Option<f64> {
+    const TENS: [f64; 20] =
+        [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19];
+    let b = t.strip_prefix('-').unwrap_or(t).as_bytes();
+    let (mut whole, mut digits, mut dot) = (0u64, 0, None);
+    for (i, &c) in b.iter().enumerate() {
+        match c {
+            b'0'..=b'9' if digits < 19 => {
+                whole = whole * 10 + u64::from(c - b'0');
+                digits += 1;
+            }
+            b'.' if dot.is_none() => dot = Some(i),
+            _ => return None,
+        }
+    }
+    if digits == 0 {
+        return None;
+    }
+    if whole > 1 << 53 {
+        return t.parse().ok();
+    }
+    // Both sides are exact doubles, so the one division rounds to the nearest double, as a full parse does.
+    let x = whole as f64 / TENS[dot.map_or(0, |d| b.len() - 1 - d)];
+    Some(if b.len() < t.len() { -x } else { x })
+}
+
 pub fn decimal_from_text(text: &str) -> f64 {
     let t = trim_space(text);
+    if let Some(x) = plain_decimal(t) {
+        return x;
+    }
     let body = t.trim_prefix(['+', '-']);
     if is_decimal_text(body) {
         return t.parse::<f64>().unwrap_or(f64::NAN);

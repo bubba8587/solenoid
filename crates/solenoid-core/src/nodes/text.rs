@@ -593,6 +593,11 @@ fn parse_value_text(text: &str, decimal: &str, group: &str) -> f64 {
     if g == Some(d) {
         return f64::NAN;
     }
+    if (d, g) == (".", Some(","))
+        && let Some(n) = crate::value_kinds::plain_decimal(trim_space(text))
+    {
+        return n;
+    }
     let mut t = trim_space(text).to_string();
     let mut pct = 0;
     while let Some(rest) = t.strip_suffix('%') {
@@ -858,4 +863,20 @@ fn promo(c: &mut Call) -> Answer {
     let line = if at >= 0.0 && at < PROMO_LINES.len() as f64 { V::str(PROMO_LINES[at as usize]) } else { V::Undef };
     c.show("cachedText", line.clone());
     Ok(vec![("value".into(), Cv::from(line))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_number_reads_as_it_does_the_long_way() {
+        for t in ["5", "5.25", ".5", "5.", "007", "1234567890.125", "0.1", "9007199254740993", "1.2.3", ".", "12a"] {
+            // A `$` takes the long way and changes nothing else.
+            let (short, long) = (parse_value_text(t, "", ""), parse_value_text(&format!("${t}"), "", ""));
+            assert!(short == long || (short.is_nan() && long.is_nan()), "{t}: {short} and {long}");
+        }
+        assert!(parse_value_text("1.5", ",", "").is_nan() == parse_value_text("$1.5", ",", "").is_nan());
+        assert_eq!(parse_value_text("1.500", ",", "."), 1500.0);
+    }
 }

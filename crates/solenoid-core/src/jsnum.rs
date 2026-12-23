@@ -48,6 +48,9 @@ pub fn is_space_char(c: char) -> bool {
 }
 
 pub fn trim_space(s: &str) -> &str {
+    if let ([b'!'..=b'~', ..], [.., b'!'..=b'~']) = (s.as_bytes(), s.as_bytes()) {
+        return s;
+    }
     s.trim_matches(is_space_char)
 }
 

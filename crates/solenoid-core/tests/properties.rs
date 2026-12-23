@@ -1,12 +1,15 @@
 // [[C130]] rustCore, [[D99]] rustIsSpec, [[C139]] mathlibLaws, [[rust-core#The Rust is the spec]]
 //! The laws between the core's answers over seeded random cases.
 
+use solenoid_core::csv::{infer_text_column, Typed};
 use solenoid_core::date_serial::{civil_from_days, days_from_civil};
 use solenoid_core::eval::{formula, Env};
+use solenoid_core::excel_functions::number_to_text;
 use solenoid_core::excel_functions::V;
-use solenoid_core::jsnum::{compare_text, number_to_string, round_half_up};
+use solenoid_core::jsnum::{compare_text, number_to_string, round_half_up, trim_space};
 use solenoid_core::sort::stable_sort_by;
-use solenoid_core::value_kinds::decimal_from_text;
+use solenoid_core::unit_value::to_precision;
+use solenoid_core::value_kinds::{decimal_from_text, is_decimal_text};
 use std::cmp::Ordering;
 
 fn cases() -> u64 {
@@ -172,6 +175,157 @@ fn a_whole_number_prints_as_js_prints_it() {
             continue;
         }
         assert_eq!(number_to_string(x), ryu_js::Buffer::new().format(x), "{x:e}");
+    }
+}
+
+/// `number_to_text` worked out in full every time, with no look at whether the shortest digits already serve.
+fn number_to_text_in_full(x: f64) -> String {
+    if !x.is_finite() {
+        return number_to_string(x);
+    }
+    let v = to_precision(x, 15);
+    let mag = v.abs();
+    let shortest = format!("{v:e}");
+    let (m, e) = shortest.split_once('e').unwrap_or((&shortest, "0"));
+    let exp: i32 = e.parse().unwrap();
+    let digits: String = m.chars().filter(char::is_ascii_digit).collect();
+    let below_one = mag != 0.0 && mag < 1.0;
+    let small = below_one && (-exp - 1) as usize + digits.len() > 18;
+    if below_one && !small {
+        return format!("{}0.{}{digits}", if v < 0.0 { "-" } else { "" }, "0".repeat((-exp - 1) as usize));
+    }
+    if mag >= 1e20 || small {
+        let m = to_precision(m.parse().unwrap(), 15);
+        return format!("{}E{}{:02}", number_to_string(m), if exp < 0 { "-" } else { "+" }, exp.abs());
+    }
+    number_to_string(v)
+}
+
+#[test]
+fn a_number_as_text_takes_no_shortcut_that_shows() {
+    let mut r = rng();
+    let edges = [
+        0.0,
+        -0.0,
+        0.1 + 0.2,
+        1e-5,
+        1e-6,
+        9.99e-7,
+        1.5e-6,
+        0.000123456789012345,
+        0.00123456789012345,
+        0.000001234567890123,
+        1e14,
+        1e15,
+        1e16,
+        999999999999999.0,
+        999999999999999.9,
+        1e19,
+        1e20,
+        1e21,
+        1.5e19,
+        123456789012345.6,
+        12345678901234.5,
+        0.999999999999999,
+        0.9999999999999999,
+        1.0000000000000002,
+        f64::MAX,
+        f64::MIN_POSITIVE,
+        5e-324,
+    ];
+    let picks = (0..cases()).map(|i| match i % 3 {
+        0 => any_f64(&mut r),
+        1 => (r.f64() * 1e6).round() / libm::pow(10.0, f64::from(r.i32(0..12))),
+        _ => r.f64() * libm::pow(10.0, f64::from(r.i32(-8..22))),
+    });
+    for x in edges.into_iter().chain(picks).flat_map(|x| [x, -x]) {
+        assert_eq!(number_to_text(x), number_to_text_in_full(x), "{x:e}");
+    }
+}
+
+#[test]
+fn a_typed_number_reads_as_its_nearest_double() {
+    let mut r = rng();
+    let edges = [
+        "",
+        "-",
+        ".",
+        "-.",
+        "5.",
+        ".5",
+        "-.5",
+        "-0",
+        "0.0",
+        "--1",
+        "1.2.3",
+        "1-",
+        "+5",
+        " 7 ",
+        "\u{a0}7",
+        "007",
+        "1,234",
+        "1e5",
+        "9007199254740993",
+        "9007199254740992.5",
+        "1234567890123456789",
+        "12345678901234567890",
+        "0.1234567890123456789",
+        "0.0000000000000000001",
+        "0.00000000000000000001",
+        "९",
+        "inf",
+        "nan",
+        "1_000",
+        "0x10",
+        "NaN",
+    ];
+    let picks = (0..cases()).map(|i| {
+        if i % 2 == 0 {
+            return (0..r.usize(0..24))
+                .map(|_| char::from(b"0123456789012345678901234567890.-"[r.usize(0..33)]))
+                .collect();
+        }
+        format!("{:.*}", r.usize(0..20), any_f64(&mut r) % 1e6)
+    });
+    for t in edges.into_iter().map(String::from).chain(picks) {
+        let trimmed = trim_space(&t);
+        if trimmed.contains(',') {
+            assert_eq!(decimal_from_text(&t), 1234.0);
+            continue;
+        }
+        let body = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+        let want: f64 = if is_decimal_text(body) { trimmed.parse().unwrap() } else { f64::NAN };
+        let got = decimal_from_text(&t);
+        assert!(got.to_bits() == want.to_bits() || (got.is_nan() && want.is_nan()), "{t:?} read {got:e}, not {want:e}");
+    }
+}
+
+#[test]
+fn a_number_column_is_one_with_at_most_a_tenth_of_other_text() {
+    let mut r = rng();
+    for _ in 0..cases() / 10 {
+        let other = r.f64() * 0.2;
+        let cells: Vec<&str> = (0..r.usize(0..60))
+            .map(|_| {
+                if r.f64() < other {
+                    ["n/a", "", "word", "-", "12 kg"][r.usize(0..5)]
+                } else {
+                    ["1", "-2.5", "1,200", " 3 "][r.usize(0..4)]
+                }
+            })
+            .collect();
+        let filled = cells.iter().filter(|c| !c.is_empty()).count();
+        let stray = cells.iter().filter(|c| matches!(**c, "word" | "12 kg")).count();
+        let read = filled - cells.iter().filter(|c| matches!(**c, "n/a" | "-" | "word" | "12 kg")).count();
+        let typed = infer_text_column(cells.iter().map(|c| Some(*c)));
+        assert_eq!(matches!(typed, Typed::Number(_)), read > 0 && stray * 10 <= filled, "{cells:?}");
+        if let Typed::Number(v) = typed {
+            for (n, c) in v.iter().zip(&cells) {
+                let want = if c.is_empty() { None } else { Some(decimal_from_text(c)) };
+                assert!(*n == want || (n.is_some_and(f64::is_nan) && want.is_some_and(f64::is_nan)), "{c:?}");
+            }
+            assert_eq!(v.len(), cells.len());
+        }
     }
 }
 

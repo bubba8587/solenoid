@@ -64,6 +64,8 @@ describe.skipIf(!process.env.BENCH)("passes", () => {
       ["Series -> Sort", () => [series(), new SortNode({ order: "desc", byCol: true })]],
       ["Shuffled numbers", () => [new NumbersNode(shuffled)]],
       ["Shuffled numbers -> Sort", () => [new NumbersNode(shuffled), new SortNode({ byCol: true })]],
+      ["Shuffled numbers -> Cast (text)", () => [new NumbersNode(shuffled), new CastNode({ op: "text" })]],
+      ["Shuffled numbers -> Cast (text) -> Cast (number)", () => [new NumbersNode(shuffled), new CastNode({ op: "text" }), new CastNode({ op: "number" })]],
       ["Grid", () => [new NumbersNode(image)]],
       ["Grid -> Smooth (Gaussian)", () => [new NumbersNode(image), new SmoothNode({ mode: "grid" })]],
     ];

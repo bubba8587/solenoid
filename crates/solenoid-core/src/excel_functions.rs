@@ -352,11 +352,33 @@ pub fn solenoid_errors_with(v: V, read: &dyn Fn(FxError) -> SolError) -> V {
     }
 }
 
+/// `number_to_text` where the shortest digits already are Excel's text: 15 of them at most, written whole, and below 1
+/// at most 18 places.
+fn shortest_as_excel(x: f64) -> Option<String> {
+    if x.abs() < 1e15 && x.trunc() == x {
+        return Some(number_to_string(x));
+    }
+    if !(1e-6..1e20).contains(&x.abs()) {
+        return None;
+    }
+    let mut buffer = ryu_js::Buffer::new();
+    let s = buffer.format_finite(x);
+    let digits = s.trim_prefix('-').trim_start_matches(['0', '.']).bytes().filter(u8::is_ascii_digit).count();
+    let places = s.find('.').map_or(0, |dot| s.len() - dot - 1);
+    (digits <= 15 && (places <= 18 || x.abs() >= 1.0)).then(|| s.to_string())
+}
+
 pub fn number_to_text(x: f64) -> String {
     if !x.is_finite() {
         return number_to_string(x);
     }
+    if let Some(s) = shortest_as_excel(x) {
+        return s;
+    }
     let v = to_precision(x, 15);
+    if let Some(s) = shortest_as_excel(v) {
+        return s;
+    }
     let mag = v.abs();
     let shortest = format!("{v:e}");
     let (m, e) = shortest.split_once('e').unwrap_or((&shortest, "0"));

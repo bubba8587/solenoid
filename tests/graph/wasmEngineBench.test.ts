@@ -4,7 +4,7 @@ import type { FrameOp } from "../../src/graph/frameOps";
 import type { FrameValue } from "../../src/graph/frame";
 import { coreStore } from "./coreStore";
 import { wasmInvokeSync } from "../../src/graph/engineWasm";
-import { computeColumnOnEngine } from "../../src/graph/frameBackend";
+import { computeColumnOnEngine, csvToFrame } from "../../src/graph/frameBackend";
 
 const ROWS = Number(process.env.BENCH_ROWS ?? 200_000);
 
@@ -31,6 +31,18 @@ const lookup: FrameValue = {
     { name: "region", type: "string", values: Array.from({ length: 1000 }, (_, i) => `r${i % 7}`) },
   ],
 };
+
+/** A sales export: whole numbers, ISO dates, names, quoted text, money, long decimals, a mostly blank column. */
+function salesCsv(rows: number): string {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const upTo = (n: number) => Math.floor(rand() * n);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const cities = ["Oslo", "Lima", "São Paulo", "Rome", '"New York, NY"'];
+  const lines = Array.from({ length: rows }, (_, i) =>
+    `${i},2026-${two(1 + upTo(12))}-${two(1 + upTo(28))},customer ${upTo(5000)},${cities[upTo(5)]},${(rand() * 1e4).toFixed(2)},${rand()},${i % 10 ? "" : '"said ""hi"""'}`);
+  return `id,date,customer,city,amount,rate,note\n${lines.join("\n")}\n`;
+}
 
 const CASES: [string, FrameOp[]][] = [
   ["sort by a number", [{ kind: "sort", by: "value", dir: "desc" }]],
@@ -96,6 +108,8 @@ describe.skipIf(!process.env.BENCH)("frame engine timing", () => {
       const rs = time(() => (computeColumnOnEngine(f, expr, ROWS) as { cells: unknown[] }).cells);
       rows.push([`fx: ${expr}`, rs.toFixed(1)]);
     }
+    const csv = salesCsv(ROWS);
+    rows.push(["read a 7-column CSV", time(() => csvToFrame(csv)).toFixed(1)]);
     const width = Math.max(...rows.map((x) => x[0].length));
     const lines = [
       `${ROWS} rows × 5 columns; best of 3; Rust = the op plus a 100-row preview, the frame already in wasm; an fx row uploads its columns and downloads the answer`,
