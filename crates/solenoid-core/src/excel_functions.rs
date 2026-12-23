@@ -2877,7 +2877,7 @@ fn finite_v(r: f64, inputs: &[f64]) -> V {
 
 fn sorted_nums(arr: &[f64]) -> Vec<f64> {
     let mut s = arr.to_vec();
-    crate::sort::stable_sort_by(&mut s, |a, b| (a - b).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    crate::sort::sort_numbers(&mut s);
     s
 }
 

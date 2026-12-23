@@ -204,10 +204,6 @@ fn slice_bound(x: f64, len: usize) -> usize {
     r as usize
 }
 
-fn sort_nums(xs: &mut Vec<f64>) {
-    stable_sort_by(xs, |a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-}
-
 fn percentile_of(sorted: &[f64], p: f64) -> f64 {
     let n = sorted.len() as f64;
     let i = p * (n - 1.0);
@@ -869,9 +865,9 @@ fn ntile(arr: &[V], n: f64) -> V {
         return list(arr.iter().map(|v| if is_sol(v) { v.clone() } else { V::Null }).collect());
     }
     let mut sorted = ns;
-    sort_nums(&mut sorted);
+    crate::sort::sort_numbers(&mut sorted);
     let mut edges: Vec<f64> = (1..k as usize).map(|i| percentile_of(&sorted, i as f64 / k)).collect();
-    sort_nums(&mut edges);
+    crate::sort::sort_numbers(&mut edges);
     list(
         arr.iter()
             .map(|v| {
@@ -925,7 +921,7 @@ fn outlier_flags(arr: &[V], method: &str, threshold: f64) -> V {
         }
         "iqr" => {
             let mut s = ns.clone();
-            sort_nums(&mut s);
+            crate::sort::sort_numbers(&mut s);
             let (q1, q3) = (percentile_of(&s, 0.25), percentile_of(&s, 0.75));
             let iqr = q3 - q1;
             if iqr == 0.0 {
@@ -935,10 +931,10 @@ fn outlier_flags(arr: &[V], method: &str, threshold: f64) -> V {
         }
         _ => {
             let mut s = ns.clone();
-            sort_nums(&mut s);
+            crate::sort::sort_numbers(&mut s);
             let med = percentile_of(&s, 0.5);
             let mut dev: Vec<f64> = ns.iter().map(|v| (v - med).abs()).collect();
-            sort_nums(&mut dev);
+            crate::sort::sort_numbers(&mut dev);
             let mad = percentile_of(&dev, 0.5);
             if mad == 0.0 {
                 return no();
@@ -1014,7 +1010,7 @@ fn impute_stat(arr: &[V], op: &str) -> Option<f64> {
         "FILLMEAN" => Some(ns.iter().fold(0.0, |a, b| a + b) / ns.len() as f64),
         "FILLMEDIAN" => {
             let mut s = ns;
-            sort_nums(&mut s);
+            crate::sort::sort_numbers(&mut s);
             let m = s.len() / 2;
             Some(if s.len().is_multiple_of(2) { (s[m - 1] + s[m]) / 2.0 } else { s[m] })
         }
@@ -1402,7 +1398,7 @@ fn lowess(values: &[V], frac: f64, iterations: usize) -> Vec<V> {
         for k in 0..n {
             let x0 = xs[k];
             let mut dist: Vec<f64> = xs.iter().map(|x| (x - x0).abs()).collect();
-            sort_nums(&mut dist);
+            crate::sort::sort_numbers(&mut dist);
             let d = if r.is_nan() { f64::NAN } else { dist[r as usize - 1] };
             let hmax = if d == 0.0 || d.is_nan() { 1e-12 } else { d };
             let ws: Vec<f64> = xs
@@ -1426,7 +1422,7 @@ fn lowess(values: &[V], frac: f64, iterations: usize) -> Vec<V> {
         }
         let resid: Vec<f64> = ys.iter().zip(&fitted).map(|(y, f)| y - f).collect();
         let mut sorted: Vec<f64> = resid.iter().map(|e| e.abs()).collect();
-        sort_nums(&mut sorted);
+        crate::sort::sort_numbers(&mut sorted);
         let l = sorted.len();
         let mad = if l % 2 == 1 { sorted[(l - 1) >> 1] } else { (sorted[l / 2 - 1] + sorted[l / 2]) / 2.0 };
         if mad == 0.0 {
@@ -2246,7 +2242,7 @@ pub(crate) fn fit_distribution(data: &[f64], family: &str) -> Option<(Vec<f64>, 
     }
     let nf = n as f64;
     let mut sorted = x.clone();
-    sort_nums(&mut sorted);
+    crate::sort::sort_numbers(&mut sorted);
     let m = mean(&x);
     let two_pi_sqrt = (2.0 * std::f64::consts::PI).sqrt();
     match family {

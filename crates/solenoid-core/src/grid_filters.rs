@@ -114,47 +114,82 @@ fn kept(v: &V, filtered: impl FnOnce() -> V) -> V {
     }
 }
 
+/// `out[j]` is the sum over the taps, in order, of `k[o] * src[starts[o] + j]`: 16 cells at a time, each one's sum
+/// taken in the order a cell at a time takes it ([[engineering#Performance]]).
+fn blend(src: &[f64], starts: &[usize], k: &[f64], out: &mut [f64]) {
+    const LANES: usize = 16;
+    let mut j = 0;
+    let (blocks, rest) = out.as_chunks_mut::<LANES>();
+    for block in blocks {
+        let mut acc = [0.0; LANES];
+        for (at, w) in starts.iter().zip(k) {
+            for (a, x) in acc.iter_mut().zip(&src[at + j..at + j + LANES]) {
+                *a += w * x;
+            }
+        }
+        *block = acc;
+        j += LANES;
+    }
+    for cell in rest {
+        *cell = starts.iter().zip(k).fold(0.0, |s, (at, w)| s + w * src[at + j]);
+        j += 1;
+    }
+}
+
+/// A line blended along itself, its ends reflected, added to `out`.
+fn blend_line(line: &[f64], k: &[f64], out: &mut Vec<f64>) {
+    let (n, r) = (line.len(), k.len() / 2);
+    let near = |at: usize| line[reflect(at as i64 - r as i64, n)];
+    if r > n {
+        // A kernel wider than the line would pad it to many times its length.
+        out.extend((0..n).map(|j| k.iter().enumerate().fold(0.0, |s, (o, w)| s + w * near(j + o))));
+        return;
+    }
+    let padded: Vec<f64> = (0..n + 2 * r).map(near).collect();
+    let starts: Vec<usize> = (0..k.len()).collect();
+    let from = out.len();
+    out.resize(from + n, 0.0);
+    blend(&padded, &starts, k, &mut out[from..]);
+}
+
 /// A weighted average over each cell's neighborhood by a symmetric 1-D kernel along each axis, reflect padding;
 /// the blank, text and error neighbors are skipped and the weights renormalized over the numbers present.
 fn weighted(g: &Grid, k: &[f64]) -> V {
-    let r = (k.len() / 2) as i64;
+    if g.cells.is_empty() {
+        return g.shaped(Vec::new());
+    }
+    let r = k.len() / 2;
     let (rows, cols) = (g.rows, g.cols);
-    let mut num = vec![0.0; g.cells.len()];
-    let mut den = vec![0.0; g.cells.len()];
-    for i in 0..rows {
-        for j in 0..cols {
-            let (mut n, mut d) = (0.0, 0.0);
-            for o in -r..=r {
-                let Some(y) = finite(g.at(i, reflect(j as i64 + o, cols))) else { continue };
-                let w = k[(o + r) as usize];
-                n += w * y;
-                d += w;
-            }
-            num[i * cols + j] = n;
-            den[i * cols + j] = d;
+    // A missing cell adds 0 to both sums, which moves neither. A row holds its sums, then its weights.
+    let wide = 2 * cols;
+    let mut sums = Vec::with_capacity(rows * wide);
+    let mut line = Vec::with_capacity(cols);
+    for row in g.cells.chunks(cols) {
+        for read in [|v: &V| finite(v).unwrap_or(0.0), |v: &V| f64::from(u8::from(finite(v).is_some()))] {
+            line.clear();
+            line.extend(row.iter().map(read));
+            blend_line(&line, k, &mut sums);
         }
     }
     if rows > 1 {
-        let (num_x, den_x) = (num.clone(), den.clone());
-        for i in 0..rows {
-            for j in 0..cols {
-                let (mut n, mut d) = (0.0, 0.0);
-                for o in -r..=r {
-                    let at = reflect(i as i64 + o, rows) * cols + j;
-                    let w = k[(o + r) as usize];
-                    n += w * num_x[at];
-                    d += w * den_x[at];
-                }
-                num[i * cols + j] = n;
-                den[i * cols + j] = d;
+        let across = std::mem::replace(&mut sums, vec![0.0; rows * wide]);
+        let mut starts = vec![0; k.len()];
+        for (i, out) in sums.chunks_mut(wide).enumerate() {
+            for (o, at) in starts.iter_mut().enumerate() {
+                *at = reflect((i + o) as i64 - r as i64, rows) * wide;
             }
+            blend(&across, &starts, k, out);
         }
     }
     let out = g
         .cells
         .iter()
         .enumerate()
-        .map(|(at, v)| kept(v, || if den[at] > 0.0 { V::Num(num[at] / den[at]) } else { V::Null }))
+        .map(|(at, v)| {
+            let num = at / cols * wide + at % cols;
+            let den = sums[num + cols];
+            kept(v, || if den > 0.0 { V::Num(sums[num] / den) } else { V::Null })
+        })
         .collect();
     g.shaped(out)
 }
@@ -601,6 +636,59 @@ mod tests {
         for (g, w) in got.iter().flatten().zip(want.iter().flatten()) {
             assert!(g.is_nan() && w.is_nan() || (g - w).abs() < 1e-12, "{got:?} vs {want:?}");
         }
+    }
+
+    /// `weighted` a cell at a time: what it means, and what it must answer to the bit.
+    fn weighted_plainly(g: &Grid, k: &[f64]) -> Vec<Option<u64>> {
+        let r = (k.len() / 2) as i64;
+        let across = |i: usize, j: usize| {
+            (-r..=r).zip(k).fold((0.0, 0.0), |(n, d), (o, w)| match finite(g.at(i, reflect(j as i64 + o, g.cols))) {
+                Some(y) => (n + w * y, d + w),
+                None => (n, d),
+            })
+        };
+        let rows: Vec<Vec<(f64, f64)>> = Vec::from_fn(g.rows, |i| Vec::from_fn(g.cols, |j| across(i, j)));
+        let down = |i: usize, j: usize| {
+            if g.rows == 1 {
+                return rows[0][j];
+            }
+            (-r..=r).zip(k).fold((0.0, 0.0), |(n, d), (o, w)| {
+                let (x, y) = rows[reflect(i as i64 + o, g.rows)][j];
+                (n + w * x, d + w * y)
+            })
+        };
+        Vec::from_fn(g.cells.len(), |at| {
+            let (n, d) = down(at / g.cols, at % g.cols);
+            (finite(&g.cells[at]).is_some() && d > 0.0).then(|| (n / d).to_bits())
+        })
+    }
+
+    #[test]
+    fn sixteen_cells_at_a_time_answer_as_one_at_a_time() {
+        let mut rng = fastrand::Rng::with_seed(11);
+        for (rows, cols) in [(1, 1), (1, 5), (1, 16), (1, 200), (7, 1), (2, 3), (33, 47), (3, 100)] {
+            for taps in [1, 3, 9, 41, 501] {
+                let cells = Vec::from_fn(rows * cols, |_| match rng.usize(..12) {
+                    0 => V::Null,
+                    1 => V::str("x"),
+                    2 => V::Num([0.0, -0.0, 1e308, -1e308][rng.usize(..4)]),
+                    _ => V::Num(rng.f64() * 200.0 - 100.0),
+                });
+                let g = Grid { rows, cols, cells, is_grid: rows > 1 };
+                let k = Vec::from_fn(taps, |_| rng.f64());
+                let flat = |v: &V| -> Vec<Option<u64>> {
+                    let V::List(items) = v else { panic!() };
+                    let cells = items.iter().flat_map(|v| match v {
+                        V::List(row) => row.as_ref().clone(),
+                        v => vec![v.clone()],
+                    });
+                    cells.map(|v| if let V::Num(n) = v { Some(n.to_bits()) } else { None }).collect()
+                };
+                assert_eq!(flat(&weighted(&g, &k)), weighted_plainly(&g, &k), "{rows} x {cols}, {taps} taps");
+            }
+        }
+        let none = Grid { rows: 1, cols: 0, cells: Vec::new(), is_grid: false };
+        assert!(matches!(mean(&none, 3.0), V::List(v) if v.is_empty()));
     }
 
     /// The answers scipy 1.18 gives on the same grid: `ndimage.gaussian_filter` / `uniform_filter` / `median_filter`

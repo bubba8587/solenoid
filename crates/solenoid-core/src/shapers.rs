@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::error_value::{sol_error, ErrorCode};
 use crate::excel_functions::{if_test, num_blank_zero, to_num, Cond, V};
 use crate::jsnum::{number_to_string, round_half_up};
-use crate::sort::stable_sort_by;
+use crate::sort::{ordered_bits, sort_by_bits, stable_sort_by};
 use crate::string_order::compare_strings;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -136,23 +136,20 @@ fn compared_order(keys: &[(Vec<V>, bool)], n: usize) -> Vec<usize> {
     idx
 }
 
-/// `sorted_index_by_keys` for one key of numbers (and what sorts last), the order it gives, sorting plain pairs: each
-/// position's (sorts last, number, position) under a total order, -0 read as 0 as `a - b` reads it, ties by position
-/// as a stable sort keeps them ([[engineering#Performance]] linearWork). `None` where a key isn't a number.
+/// `sorted_index_by_keys` for one key of numbers (and what sorts last), the order it gives. `None` where a key isn't a
+/// number.
 fn numeric_order(vals: &[V], n: usize, desc: bool) -> Option<Vec<usize>> {
     let mut keyed = Vec::with_capacity(n);
+    let mut last = Vec::new();
     for i in 0..n {
-        let v = vals.get(i).unwrap_or(&V::Null);
-        keyed.push(match v {
-            _ if sorts_last(v) => (true, 0.0, i),
-            V::Num(x) => (false, if *x == 0.0 { 0.0 } else { *x }, i),
+        match vals.get(i).unwrap_or(&V::Null) {
+            v if sorts_last(v) => last.push(i),
+            V::Num(x) => keyed.push((if desc { !ordered_bits(*x) } else { ordered_bits(*x) }, i)),
             _ => return None,
-        });
+        }
     }
-    keyed.sort_unstable_by(|a, b| {
-        a.0.cmp(&b.0).then_with(|| if desc { b.1.total_cmp(&a.1) } else { a.1.total_cmp(&b.1) }).then(a.2.cmp(&b.2))
-    });
-    Some(keyed.into_iter().map(|k| k.2).collect())
+    sort_by_bits(&mut keyed, |k| k.0);
+    Some(keyed.into_iter().map(|k| k.1).chain(last).collect())
 }
 
 #[derive(Clone, Copy, PartialEq)]

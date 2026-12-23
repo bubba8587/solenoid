@@ -6,7 +6,7 @@ import { GraphConnection, GraphNode } from "../../src/graph/graphModel";
 import { DataflowEngine } from "../../src/graph/dataflowEngine";
 import type { Schemes } from "../../src/graph/schemes";
 import { TextTransformNode, TextLenNode } from "../../src/graph/nodes/text";
-import { SeriesNode, SortNode } from "../../src/graph/nodes/list";
+import { SeriesNode, SmoothNode, SortNode } from "../../src/graph/nodes/list";
 import { CastNode } from "../../src/graph/nodes/cast";
 import { listOut } from "../../src/graph/nodes/shared";
 import * as Nodes from "../../src/graph/nodeClasses";
@@ -19,6 +19,17 @@ const words = Array.from({ length: N }, (_, i) => `item ${i} straße`);
 class WordsNode extends GraphNode {
   constructor() { super("Words"); this.addOutput("list", listOut("List")); }
   data() { return { list: words }; }
+}
+
+let seed = 7;
+const cents = () => Math.round((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 * 2e6) / 100 - 1e4;
+const shuffled = Array.from({ length: N }, cents);
+const SIDE = 512;
+const image = Array.from({ length: SIDE }, () => Array.from({ length: SIDE }, cents));
+
+class NumbersNode extends GraphNode {
+  constructor(private readonly value: unknown) { super("Numbers"); this.addOutput("list", listOut("List")); }
+  data() { return { list: this.value }; }
 }
 
 async function build(chain: GraphNode[], into?: string[]) {
@@ -50,7 +61,11 @@ describe.skipIf(!process.env.BENCH)("passes", () => {
       ["Series -> Cast", () => [series(), new CastNode({ op: "text" })]],
       ["Series -> Cast -> UPPER", () => [series(), new CastNode({ op: "text" }), new TextTransformNode({ op: "upper" })]],
       ["Series -> Cast -> UPPER -> LOWER -> LEN", () => [series(), new CastNode({ op: "text" }), new TextTransformNode({ op: "upper" }), new TextTransformNode({ op: "lower" }), new TextLenNode()]],
-      ["Series -> Sort", () => [series(), new SortNode({ order: "desc" } as never)]],
+      ["Series -> Sort", () => [series(), new SortNode({ order: "desc", byCol: true })]],
+      ["Shuffled numbers", () => [new NumbersNode(shuffled)]],
+      ["Shuffled numbers -> Sort", () => [new NumbersNode(shuffled), new SortNode({ byCol: true })]],
+      ["Grid", () => [new NumbersNode(image)]],
+      ["Grid -> Smooth (Gaussian)", () => [new NumbersNode(image), new SmoothNode({ mode: "grid" })]],
     ];
     for (const [name, make] of cases) {
       const chain = make();
@@ -58,7 +73,7 @@ describe.skipIf(!process.env.BENCH)("passes", () => {
       line(`${name}: pass`, await time(() => engine.pass(undefined, undefined, true)));
       const last = chain[chain.length - 1];
       const key = Object.keys(last.outputs)[0];
-      line(`${name}: pass + read last to JS`, await time(async () => { await engine.pass(undefined, undefined, true); const v = engine.landed(last.id, key) as unknown[]; if (!Array.isArray(v) || v.length !== N) throw new Error(`bad ${String(v).slice(0, 80)}`); }));
+      line(`${name}: pass + read last to JS`, await time(async () => { await engine.pass(undefined, undefined, true); const v = engine.landed(last.id, key) as unknown[]; if (!Array.isArray(v) || v.length !== (name.startsWith("Grid") ? SIDE : N)) throw new Error(`bad ${String(v).slice(0, 80)}`); }));
     }
     // The engine-speed-test seed's composite, its cards wired as one chain at N rows: model passes as the app runs them.
     type Saved = { id: string; type: string; init?: Record<string, unknown>; stringLiterals?: Record<string, string> };

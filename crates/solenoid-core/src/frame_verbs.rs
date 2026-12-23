@@ -20,7 +20,7 @@ use crate::frame::{
 use crate::jsnum::{
     compare_text, js_string, lower_text, number_to_string, round_half_up, to_number, trim_space, trunc_count, truthy,
 };
-use crate::sort::stable_sort_by;
+use crate::sort::{ordered_bits, sort_by_bits, sort_numbers, stable_sort_by};
 use crate::spelled::{spelled, Wire};
 use crate::string_order::compare_strings;
 use crate::unit_catalog::fc_unit_to_unit;
@@ -428,16 +428,6 @@ fn picked_unit(ty: FrameColType, ann: &Json) -> Option<Rc<ColumnUnit>> {
     Some(Rc::new(ColumnUnit { dim: u.dim, display: Some(id.to_string()) }))
 }
 
-/// A number's bits as an unsigned key in the number's order, -0 with 0 (`compare_numbers` holds them equal).
-fn ordered_bits(n: f64) -> u64 {
-    let bits = (n + 0.0).to_bits();
-    if bits >> 63 == 1 {
-        !bits
-    } else {
-        bits | (1 << 63)
-    }
-}
-
 // Not `a - b`, which is NaN for two equal infinities and splits their tie.
 fn compare_numbers(a: f64, b: f64) -> Ordering {
     if a < b {
@@ -560,7 +550,7 @@ fn sorted_index_order<'a>(
                 (if desc { !k } else { k }, i)
             })
             .collect();
-        pairs.sort_unstable();
+        sort_by_bits(&mut pairs, |p| p.0);
         pairs.into_iter().map(|(_, i)| i).collect()
     };
     out.extend(tails);
@@ -1024,7 +1014,7 @@ fn raw_aggregate(nums: &[f64], op: AggOp) -> Option<f64> {
         AggOp::Product => Some(crate::excel_functions::product_of(nums)),
         AggOp::Median => {
             let mut s = nums.to_vec();
-            stable_sort_by(&mut s, |a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
+            sort_numbers(&mut s);
             let m = s.len() >> 1;
             Some(if s.len() % 2 == 1 { s[m] } else { (s[m - 1] + s[m]) / 2.0 })
         }
