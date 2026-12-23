@@ -1,0 +1,102 @@
+/// Port of `ExactSum` (`crates/solenoid-core/src/exact_sum.rs`), what SUM adds a column with: Shewchuk's partials,
+/// rounded once. `Written`, the decimal re-read that snaps a near-zero total to 0, is not ported.
+namespace sol
+
+/// 2^400, 2^-600 and 2^600.
+const BIG_FROM: f64 = std.f64.from_bits(0x58F0_0000_0000_0000)
+const BIG_DOWN: f64 = std.f64.from_bits(0x1A70_0000_0000_0000)
+const BIG_UP: f64 = std.f64.from_bits(0x6570_0000_0000_0000)
+
+pub struct ExactSum {
+    partials: Vec<f64>
+    big: Vec<f64>
+    up: u64 = 0
+    down: u64 = 0
+    nan: u64 = 0
+    abs: f64 = 0.0
+}
+
+pub fn ExactSum.new() -> ExactSum { ExactSum { partials: [], big: [] } }
+
+pub fn ExactSum.add(mut s: ExactSum, x: f64) {
+    if !x.is_finite() {
+        if x.is_nan() { s.nan += 1 } else if x > 0.0 { s.up += 1 } else { s.down += 1 }
+        return
+    }
+    s.abs += x.abs()
+    if x.abs() >= BIG_FROM {
+        let _ = grow(mut s.big, x * BIG_DOWN)
+    } else {
+        let _ = grow(mut s.partials, x)
+    }
+}
+
+/// The total, rounded once. An empty sum is +0; an infinity wins, and both kinds are NaN.
+pub fn ExactSum.value(s: ExactSum) -> f64 {
+    if s.nan > 0 || (s.up > 0 && s.down > 0) { return std.f64.NAN }
+    if s.up > 0 { return std.f64.INFINITY }
+    if s.down > 0 { return -std.f64.INFINITY }
+    if s.big.is_empty() { return rounded(s.partials) }
+    let all: Vec<f64> = Vec.with_capacity(s.big.len() + s.partials.len())
+    let i: u64 = s.big.len()
+    while i > 0 {
+        i -= 1
+        let back: f64 = s.big[i] * BIG_UP
+        if !back.is_finite() || !grow(mut all, back) {
+            return if s.big[s.big.len() - 1] < 0.0 { -std.f64.INFINITY } else { std.f64.INFINITY }
+        }
+    }
+    for p in s.partials {
+        if !grow(mut all, p) {
+            return if all[all.len() - 1] < 0.0 { -std.f64.INFINITY } else { std.f64.INFINITY }
+        }
+    }
+    rounded(all)
+}
+
+/// Adds `x` into non-overlapping partials; false where the sum passed the largest double.
+priv fn grow(mut partials: Vec<f64>, x0: f64) -> bool {
+    let x: f64 = x0
+    let i: u64 = 0
+    for k in 0..partials.len() {
+        let y: f64 = partials[k]
+        if x.abs() < y.abs() {
+            let t: f64 = x
+            x = y
+            y = t
+        }
+        let hi: f64 = x + y
+        if !hi.is_finite() { return false }
+        let lo: f64 = y - (hi - x)
+        if lo != 0.0 {
+            partials[i] = lo
+            i += 1
+        }
+        x = hi
+    }
+    partials.truncate(i)
+    partials.push(x)
+    true
+}
+
+/// Partials as one double, rounded once.
+priv fn rounded(p: [f64]) -> f64 {
+    if p.len() == 0 { return 0.0 }
+    let n: u64 = p.len() - 1
+    let hi: f64 = p[n]
+    let lo: f64 = 0.0
+    while n > 0 {
+        let x: f64 = hi
+        let y: f64 = p[n - 1]
+        n -= 1
+        hi = x + y
+        lo = y - (hi - x)
+        if lo != 0.0 { break }
+    }
+    if n > 0 && ((lo < 0.0 && p[n - 1] < 0.0) || (lo > 0.0 && p[n - 1] > 0.0)) {
+        let y: f64 = lo * 2.0
+        let x: f64 = hi + y
+        if y == x - hi { hi = x }
+    }
+    hi + 0.0
+}

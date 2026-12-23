@@ -1,0 +1,76 @@
+/// The C ABI the harnesses call: slices cross as a pointer and a length, answers land in `out`.
+namespace sol
+
+@export("bl_sum")
+pub fn bl_sum(xs: [f64]) -> f64 {
+    let s = ExactSum.new()
+    for x in xs { s.add(x) }
+    s.value()
+}
+
+@export("bl_sort")
+pub fn bl_sort(xs: [f64], mut out: [f64]) {
+    let v: Vec<f64> = xs.to_vec()
+    stable_sort_by(mut v, num_order)
+    for i in 0..out.len() { out[i] = v[i] }
+}
+
+/// `xs` is the grid row by row, NaN for a blank cell. Runs `iters` times over one grid of cells.
+@export("bl_smooth")
+pub fn bl_smooth(xs: [f64], cols: u64, sigma: f64, iters: u64, mut out: [f64]) {
+    let cells: Vec<Cell> = Vec.with_capacity(xs.len())
+    for x in xs { cells.push(if x.is_nan() { Cell.Null } else { Cell.Num(x) }) }
+    let g = Grid { rows: xs.len() / cols, cols, cells: move cells, is_grid: true }
+    for _ in 0..iters {
+        let answer: Cell = gaussian(g, sigma)
+        let at: u64 = 0
+        if answer is .List(rows) {
+            for row in rows {
+                if row is .List(items) {
+                    for c in items {
+                        out[at] = if c is .Num(n) { n } else { std.f64.NAN }
+                        at += 1
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Every serial written one after another into `out`; answers the bytes written.
+@export("bl_dates")
+pub fn bl_dates(serials: [f64], pattern: [u8], mut out: [u8]) -> u64 {
+    let p: str = std.text.from_utf8_slice(pattern) catch { _ => "" }
+    let at: u64 = 0
+    for s in serials {
+        let text: str = format_date_serial(s, p)
+        let b: [u8] = text
+        for i in 0..b.len() { out[at + i] = b[i] }
+        at += b.len()
+    }
+    at
+}
+
+/// `bl_dates` through the version written for speed.
+@export("bl_dates_tuned")
+pub fn bl_dates_tuned(serials: [f64], pattern: [u8], mut out: [u8]) -> u64 {
+    let text: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    for s in serials {
+        text.clear()
+        push_date_serial(mut text, s, pattern)
+        let b: [u8] = text.view_of()
+        for i in 0..b.len() { out[at + i] = b[i] }
+        at += text.len()
+    }
+    at
+}
+
+/// One rate per `per` cash flows, NaN where there is none.
+@export("bl_xirr")
+pub fn bl_xirr(values: [f64], dates: [f64], per: u64, std_pow: u64, mut out: [f64]) {
+    for i in 0..out.len() {
+        let a: u64 = i * per
+        out[i] = xirr(values[a..a + per], dates[a..a + per], std_pow == 1) ?? std.f64.NAN
+    }
+}

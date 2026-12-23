@@ -1,0 +1,122 @@
+/// Port of GAUSSIANSMOOTH over a list or a grid (`crates/solenoid-core/src/grid_filters.rs`), on cells that carry
+/// their kind as the core's `V` does. The size guards and their messages are not ported.
+namespace sol
+
+pub enum Cell {
+    Undef
+    Null
+    Num(f64)
+    Str(str)
+    Bool(bool)
+    Err(str)
+    List(Vec<Cell>)
+    Cx(f64, f64)
+    Date(f64)
+}
+
+pub struct Grid { rows: u64, cols: u64, cells: Vec<Cell>, is_grid: bool }
+
+@inline
+priv fn finite(c: Cell) -> Option<f64> {
+    match c {
+        .Num(n) if n.is_finite() => .Some(n),
+        _ => .None,
+    }
+}
+
+/// scipy's reflect padding: the in-range index for an offset one.
+@inline
+priv fn reflect(j: i64, n: u64) -> u64 {
+    let period: i64 = 2 * n.to_i64()
+    let t: i64 = ((j % period) + period) % period
+    if t >= n.to_i64() { t = period - 1 - t }
+    t.to_u64()
+}
+
+/// The `libm` crate's `exp` from -708 to 709, so the kernel's weights are the core's to the bit.
+pub fn libm_exp(x0: f64) -> f64 {
+    if !(x0.abs() < 708.0) { return std.f64.exp(x0) }
+    let k: i64 = 0
+    let hi: f64 = x0
+    let lo: f64 = 0.0
+    let hx: u64 = x0.abs().to_bits() >> 32
+    if hx > 0x3fd6_2e42 {
+        let sign: f64 = if x0 < 0.0 { -1.0 } else { 1.0 }
+        k = if hx >= 0x3ff0_a2b2 { (1.44269504088896338700e+00 * x0 + 0.5 * sign).trunc().to_i64() } else { sign.to_i64() }
+        hi = x0 - k.to_f64() * 6.93147180369123816490e-01
+        lo = k.to_f64() * 1.90821492927058770002e-10
+    } else if hx <= 0x3e30_0000 {
+        return 1.0 + x0
+    }
+    let x: f64 = hi - lo
+    let xx: f64 = x * x
+    let c: f64 = x - xx * (1.66666666666666019037e-01 + xx * (-2.77777777770155933842e-03
+        + xx * (6.61375632143793436117e-05 + xx * (-1.65339022054652515390e-06 + xx * 4.13813679705723846039e-08))))
+    let y: f64 = 1.0 + (x * c / (2.0 - c) - lo + hi)
+    y * std.f64.from_bits((k + 1023).to_u64() << 52)
+}
+
+priv fn weighted(g: Grid, k: [f64]) -> Cell {
+    let r: i64 = (k.len() / 2).to_i64()
+    let rows: u64 = g.rows
+    let cols: u64 = g.cols
+    let num: Vec<f64> = Vec.with_capacity(g.cells.len())
+    let den: Vec<f64> = Vec.with_capacity(g.cells.len())
+    for i in 0..rows {
+        for j in 0..cols {
+            let n: f64 = 0.0
+            let d: f64 = 0.0
+            for o in -r..=r {
+                if finite(g.cells[i * cols + reflect(j.to_i64() + o, cols)]) is .Some(y) {
+                    let w: f64 = k[(o + r).to_u64()]
+                    n += w * y
+                    d += w
+                }
+            }
+            num.push(n)
+            den.push(d)
+        }
+    }
+    if rows > 1 {
+        let num_x: Vec<f64> = num.clone()
+        let den_x: Vec<f64> = den.clone()
+        for i in 0..rows {
+            for j in 0..cols {
+                let n: f64 = 0.0
+                let d: f64 = 0.0
+                for o in -r..=r {
+                    let at: u64 = reflect(i.to_i64() + o, rows) * cols + j
+                    let w: f64 = k[(o + r).to_u64()]
+                    n += w * num_x[at]
+                    d += w * den_x[at]
+                }
+                num[i * cols + j] = n
+                den[i * cols + j] = d
+            }
+        }
+    }
+    let out: Vec<Cell> = Vec.with_capacity(g.cells.len())
+    for at in 0..g.cells.len() {
+        let c: Cell = match g.cells[at] {
+            .Err(e) => Cell.Err(e.clone()),
+            .Num(x) if x.is_finite() => if den[at] > 0.0 { Cell.Num(num[at] / den[at]) } else { Cell.Null },
+            _ => Cell.Null,
+        }
+        out.push(move c)
+    }
+    if !g.is_grid { return Cell.List(move out) }
+    let shaped: Vec<Cell> = Vec.with_capacity(rows)
+    for i in 0..rows {
+        let row: Vec<Cell> = Vec.with_capacity(cols)
+        for j in 0..cols { row.push(out[i * cols + j].clone()) }
+        shaped.push(Cell.List(move row))
+    }
+    Cell.List(move shaped)
+}
+
+pub fn gaussian(g: Grid, sigma: f64) -> Cell requires sigma > 0.0 {
+    let ri: i64 = (4.0 * sigma).ceil().to_i64()
+    let k: Vec<f64> = []
+    for d in -ri..=ri { k.push(libm_exp(-((d * d).to_f64()) / (2.0 * sigma * sigma))) }
+    weighted(g, k)
+}

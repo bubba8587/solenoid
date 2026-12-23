@@ -1,0 +1,74 @@
+/// `format_date_serial` written the way Blood's own performance guide asks, not line for line from the core: the
+/// pattern read as bytes, a token found by its letter and run length, digits pushed straight onto the output.
+namespace sol
+
+priv fn push_padded(mut out: std.bytes.Bytes, n: u64, width: u64) {
+    let place: u64 = 10
+    let digits: u64 = 1
+    while n >= place {
+        place *= 10
+        digits += 1
+    }
+    for _ in digits..std.num.max(width, digits) { out.push_byte('0') }
+    out.push_u64(n)
+}
+
+/// The longest token `TOKENS` holds that starts here, as its length; 0 for a plain character.
+priv fn token_len(p: [u8], at: u64) -> u64 {
+    let c: u8 = p[at]
+    let run: u64 = 1
+    while run < 4 && at + run < p.len() && p[at + run] == c { run += 1 }
+    match c {
+        'M' | 'D' => run,
+        'Y' => if run == 4 { 4 } else if run >= 2 { 2 } else { 0 },
+        'H' | 'm' | 's' => if run >= 2 { 2 } else { 0 },
+        'h' => if run >= 2 { 2 } else { 1 },
+        'A' | 'a' => 1,
+        _ => 0,
+    }
+}
+
+pub fn push_date_serial(mut out: std.bytes.Bytes, serial: f64, p: [u8]) {
+    let ms: f64 = round_half_up((serial - 25569.0) * 86_400_000.0)
+    if !ms.is_finite() || ms.abs() > 8.64e15 {
+        out.push_str("Invalid Date")
+        return
+    }
+    let t: i64 = ms.to_i64()
+    let days: i64 = div_euclid(t, 86_400_000)
+    let in_day: u64 = (t - days * 86_400_000).to_u64()
+    let (year, month, day) = civil_from_days(days)
+    let hours: u64 = in_day / 3_600_000
+    let h12: u64 = if hours % 12 == 0 { 12 } else { hours % 12 }
+    let wd: i64 = days + 4
+    let weekday: u64 = (wd - div_euclid(wd, 7) * 7).to_u64()
+    let at: u64 = 0
+    while at < p.len() {
+        let c: u8 = p[at]
+        let n: u64 = token_len(p, at)
+        if n == 0 {
+            out.push_byte(c)
+            at += 1
+            continue
+        }
+        match c {
+            'M' => if n == 4 { out.push_str(MONTHS[(month - 1).to_u64()]) } else if n == 3 {
+                out.push_str(MONTHS[(month - 1).to_u64()][0..3])
+            } else { push_padded(mut out, month.to_u64(), n) },
+            'D' => if n == 4 { out.push_str(DAYS[weekday]) } else if n == 3 {
+                out.push_str(DAYS[weekday][0..3])
+            } else { push_padded(mut out, day.to_u64(), n) },
+            'Y' => if n == 4 {
+                if year < 0 { out.push_byte('-') }
+                push_padded(mut out, year.abs().to_u64(), 4)
+            } else { push_padded(mut out, year.abs().to_u64() % 100, 2) },
+            'H' => push_padded(mut out, hours, 2),
+            'h' => push_padded(mut out, h12, n),
+            'm' => push_padded(mut out, in_day / 60_000 % 60, 2),
+            's' => push_padded(mut out, in_day / 1000 % 60, 2),
+            'A' => out.push_str(if hours < 12 { "AM" } else { "PM" }),
+            _ => out.push_str(if hours < 12 { "am" } else { "pm" }),
+        }
+        at += n
+    }
+}

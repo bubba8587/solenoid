@@ -1,0 +1,63 @@
+/// Port of `stable_sort_by` and `num_order` (`crates/solenoid-core/src/sort.rs`), what SORT orders a column with.
+namespace sol
+
+pub fn stable_sort_by(mut v: Vec<f64>, cmp: (f64, f64) -> Ordering) {
+    let n: u64 = v.len()
+    if n < 2 { return }
+    let start: u64 = 0
+    while start < n {
+        let end: u64 = std.num.min(start + 16, n)
+        for i in start + 1..end {
+            let j: u64 = i
+            while j > start && cmp(v[j], v[j - 1]) is .Less {
+                let t: f64 = v[j]
+                v[j] = v[j - 1]
+                v[j - 1] = t
+                j -= 1
+            }
+        }
+        start += 16
+    }
+    let out: Vec<f64> = Vec.with_capacity(n)
+    let width: u64 = 16
+    while width < n {
+        out.clear()
+        let lo: u64 = 0
+        while lo < n {
+            let mid: u64 = std.num.min(lo + width, n)
+            let hi: u64 = std.num.min(lo + 2 * width, n)
+            let i: u64 = lo
+            let j: u64 = mid
+            while i < mid && j < hi {
+                if cmp(v[j], v[i]) is .Less {
+                    out.push(v[j])
+                    j += 1
+                } else {
+                    out.push(v[i])
+                    i += 1
+                }
+            }
+            while i < mid {
+                out.push(v[i])
+                i += 1
+            }
+            while j < hi {
+                out.push(v[j])
+                j += 1
+            }
+            lo = hi
+        }
+        std.mem.swap(mut v, mut out)
+        width *= 2
+    }
+}
+
+/// Numbers in order, NaN last.
+@inline
+pub fn num_order(a: f64, b: f64) -> Ordering {
+    let an: bool = a.is_nan()
+    let bn: bool = b.is_nan()
+    if !an && !bn {
+        if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal }
+    } else if an && bn { Ordering.Equal } else if an { Ordering.Greater } else { Ordering.Less }
+}

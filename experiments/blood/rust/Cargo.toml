@@ -1,0 +1,25 @@
+[package]
+name = "sol-duel"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "duel"
+path = "src/main.rs"
+
+[dependencies]
+solenoid-core = { path = "../../../crates/solenoid-core" }
+
+[workspace]
+
+# The `ship` profile of crates/solenoid-graph, what the app's module is built with.
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"

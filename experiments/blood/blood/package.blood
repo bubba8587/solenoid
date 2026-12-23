@@ -1,0 +1,9 @@
+/// Solenoid's own kernels ported to Blood, to time against the Rust in `crates/solenoid-core`.
+Package {
+    name: "solenoid-blood"
+    src: "."
+    entry: "sol.bl_sum"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bl_*"] }
+}

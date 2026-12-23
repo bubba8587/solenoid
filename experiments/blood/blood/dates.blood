@@ -1,0 +1,102 @@
+/// Port of `format_date_serial` (`crates/solenoid-core/src/date_serial.rs`), how a date shows and what TEXT writes.
+namespace sol
+
+const MONTHS: [str; 12] = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+const DAYS: [str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const TOKENS: [str; 17] = [
+    "MMMM", "MMM", "MM", "M", "DDDD", "DDD", "DD", "D", "YYYY", "YY", "HH", "hh", "h", "mm", "ss", "A", "a",
+]
+
+@inline
+priv fn div_euclid(a: i64, b: i64) -> i64 {
+    let q: i64 = a / b
+    if a % b < 0 { q - 1 } else { q }
+}
+
+/// Howard Hinnant's `civil_from_days`: year, month, day.
+pub fn civil_from_days(z0: i64) -> (i64, i64, i64) {
+    let z: i64 = z0 + 719_468
+    let era: i64 = div_euclid(z, 146_097)
+    let doe: i64 = z - era * 146_097
+    let yoe: i64 = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+    let y: i64 = yoe + era * 400
+    let doy: i64 = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp: i64 = (5 * doy + 2) / 153
+    let d: i64 = doy - (153 * mp + 2) / 5 + 1
+    let m: i64 = if mp < 10 { mp + 3 } else { mp - 9 }
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+priv fn round_half_up(x: f64) -> f64 {
+    if !x.is_finite() || x == x.trunc() { return x }
+    let r: f64 = (x + 0.5).floor()
+    if r == 0.0 && x < 0.0 { -0.0 } else { r }
+}
+
+priv fn pad(n: i64, width: u64) -> str {
+    let digits: str = if n < 0 { "${-n}" } else { "$n" }
+    let out: str = if n < 0 { "-" } else { "" }
+    for _ in digits.len()..std.num.max(width, digits.len()) { out.push("0") }
+    out.push(digits)
+    out
+}
+
+/// A finite serial written by the pattern.
+pub fn format_date_serial(serial: f64, pattern: str) -> str {
+    let ms: f64 = round_half_up((serial - 25569.0) * 86_400_000.0)
+    if !ms.is_finite() || ms.abs() > 8.64e15 { return "Invalid Date" }
+    let t: i64 = ms.to_i64()
+    let days: i64 = div_euclid(t, 86_400_000)
+    let in_day: i64 = t - days * 86_400_000
+    let (year, month, day) = civil_from_days(days)
+    let hours: i64 = in_day / 3_600_000
+    let minutes: i64 = in_day / 60_000 % 60
+    let seconds: i64 = in_day / 1000 % 60
+    let wd: i64 = days + 4
+    let weekday: u64 = (wd - div_euclid(wd, 7) * 7).to_u64()
+    let yyyy: str = pad(year, 4)
+    let h12: i64 = if hours % 12 == 0 { 12 } else { hours % 12 }
+    let out: str = ""
+    let at: u64 = 0
+    while at < pattern.len() {
+        let hit: u64 = 17
+        for k in 0..17 {
+            if pattern[at..pattern.len()].starts_with(TOKENS[k]) {
+                hit = k
+                break
+            }
+        }
+        if hit == 17 {
+            let next: u64 = at + 1
+            while next < pattern.len() && !pattern.is_char_boundary(next) { next += 1 }
+            out.push(pattern[at..next])
+            at = next
+            continue
+        }
+        let name: str = MONTHS[(month - 1).to_u64()]
+        match hit {
+            0 => out.push(name),
+            1 => out.push(name[0..3]),
+            2 => out.push(pad(month, 2)),
+            3 => out.push("$month"),
+            4 => out.push(DAYS[weekday]),
+            5 => out.push(DAYS[weekday][0..3]),
+            6 => out.push(pad(day, 2)),
+            7 => out.push("$day"),
+            8 => out.push(yyyy),
+            9 => out.push(yyyy[yyyy.len() - 2..yyyy.len()]),
+            10 => out.push(pad(hours, 2)),
+            11 => out.push(pad(h12, 2)),
+            12 => out.push("$h12"),
+            13 => out.push(pad(minutes, 2)),
+            14 => out.push(pad(seconds, 2)),
+            15 => out.push(if hours < 12 { "AM" } else { "PM" }),
+            _ => out.push(if hours < 12 { "am" } else { "pm" }),
+        }
+        at += TOKENS[hit].len()
+    }
+    out
+}

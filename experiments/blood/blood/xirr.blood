@@ -1,0 +1,173 @@
+/// Port of XIRR's solver (`crates/solenoid-core/src/finance_ops.rs`): Newton, then a bracket and a bisection.
+/// `libm_pow` is the `libm` crate's `pow` for the bases XIRR uses (positive, finite, normal), so both languages do the
+/// same arithmetic; `std_pow` swaps in Blood's own.
+namespace sol
+
+const RATE_FLOOR: f64 = -0.9999
+
+@inline
+priv fn high(x: f64) -> i64 { (x.to_bits() >> 32).to_i64() }
+@inline
+priv fn low0(x: f64) -> f64 { std.f64.from_bits(x.to_bits() & 0xFFFF_FFFF_0000_0000) }
+@inline
+priv fn with_high(x: f64, h: i64) -> f64 {
+    std.f64.from_bits((x.to_bits() & 0xFFFF_FFFF) | (h.to_u64() << 32))
+}
+
+pub fn libm_pow(x: f64, y: f64) -> f64 {
+    let iy: i64 = high(y.abs())
+    let ix: i64 = high(x)
+    if y == 0.0 || x == 1.0 { return 1.0 }
+    if y == 1.0 { return x }
+    if y == -1.0 { return 1.0 / x }
+    if y == 2.0 { return x * x }
+    if y == 0.5 { return x.sqrt() }
+    // Past what a cash-flow date reaches: Blood's own answers it.
+    if !(x > 0.0) || !x.is_finite() || ix < 0x0010_0000 || iy > 0x41e0_0000 { return std.f64.pow(x, y) }
+    let n: i64 = (ix >> 20) - 0x3ff
+    let j: i64 = ix & 0x000f_ffff
+    ix = j | 0x3ff0_0000
+    let k: bool = false
+    if j <= 0x3988E {
+    } else if j < 0xBB67A {
+        k = true
+    } else {
+        n += 1
+        ix -= 0x0010_0000
+    }
+    let bp: f64 = if k { 1.5 } else { 1.0 }
+    let dp_h: f64 = if k { 5.84962487220764160156e-01 } else { 0.0 }
+    let dp_l: f64 = if k { 1.35003920212974897128e-08 } else { 0.0 }
+    let ax: f64 = with_high(x, ix)
+    let u: f64 = ax - bp
+    let v: f64 = 1.0 / (ax + bp)
+    let ss: f64 = u * v
+    let s_h: f64 = low0(ss)
+    let t_h: f64 = with_high(0.0, ((ix >> 1) | 0x2000_0000) + 0x0008_0000 + (if k { 0x4_0000 } else { 0 }))
+    let t_l: f64 = ax - (t_h - bp)
+    let s_l: f64 = v * ((u - s_h * t_h) - s_h * t_l)
+    let s2: f64 = ss * ss
+    let r: f64 = s2 * s2 * (5.99999999999994648725e-01 + s2 * (4.28571428578550184252e-01
+        + s2 * (3.33333329818377432918e-01 + s2 * (2.72728123808534006489e-01
+        + s2 * (2.30660745775561754067e-01 + s2 * 2.06975017800338417784e-01)))))
+    r += s_l * (s_h + ss)
+    s2 = s_h * s_h
+    t_h = low0(3.0 + s2 + r)
+    t_l = r - ((t_h - 3.0) - s2)
+    u = s_h * t_h
+    v = s_l * t_h + t_l * ss
+    let p_h: f64 = low0(u + v)
+    let p_l: f64 = v - (p_h - u)
+    let z_h: f64 = 9.61796700954437255859e-01 * p_h
+    let z_l: f64 = -7.02846165095275826516e-09 * p_h + p_l * 9.61796693925975554329e-01 + dp_l
+    let t: f64 = n.to_f64()
+    let t1: f64 = low0(((z_h + z_l) + dp_h) + t)
+    let t2: f64 = z_l - (((t1 - t) - dp_h) - z_h)
+
+    let y1: f64 = low0(y)
+    p_l = (y - y1) * t1 + y * t2
+    p_h = y1 * t1
+    let z: f64 = p_l + p_h
+    if z >= 1024.0 {
+        if z > 1024.0 || p_l + 8.0085662595372944372e-17 > z - p_h { return std.f64.INFINITY }
+    } else if z <= -1075.0 {
+        if z < -1075.0 || p_l <= z - p_h { return 0.0 }
+    }
+    let jz: i64 = high(z.abs())
+    let m: i64 = 0
+    if jz > 0x3fe0_0000 {
+        let kk: i64 = (jz >> 20) - 0x3ff
+        let q: i64 = jz + (0x0010_0000 >> (kk + 1))
+        kk = (q >> 20) - 0x3ff
+        let whole: f64 = with_high(0.0, q - (q & (0x000f_ffff >> kk)))
+        m = ((q & 0x000f_ffff) | 0x0010_0000) >> (20 - kk)
+        if z < 0.0 {
+            m = -m
+            whole = -whole
+        }
+        p_h -= whole
+    }
+    t = low0(p_l + p_h)
+    u = t * 6.93147182464599609375e-01
+    v = (p_l - (t - p_h)) * 6.93147180559945286227e-01 + t * -1.90465429995776804525e-09
+    z = u + v
+    let w: f64 = v - (z - u)
+    t = z * z
+    t1 = z - t * (1.66666666666666019037e-01 + t * (-2.77777777770155933842e-03
+        + t * (6.61375632143793436117e-05 + t * (-1.65339022054652515390e-06 + t * 4.13813679705723846039e-08))))
+    r = (z * t1) / (t1 - 2.0) - (w + z * w)
+    z = 1.0 - (r - z)
+    let top: i64 = high(z) + m * 0x0010_0000
+    if top < 0x0010_0000 { return std.f64.pow(x, y) }
+    with_high(z, top)
+}
+
+@inline
+priv fn raise(std_pow: bool, x: f64, y: f64) -> f64 { if std_pow { std.f64.pow(x, y) } else { libm_pow(x, y) } }
+
+priv fn newton(values: [f64], exps: [f64], std_pow: bool) -> Option<f64> {
+    let r: f64 = 0.1
+    for _ in 0..100 {
+        let f: f64 = 0.0
+        let df: f64 = 0.0
+        for k in 0..values.len() {
+            let e: f64 = exps[k]
+            let disc: f64 = raise(std_pow, 1.0 + r, e)
+            f += values[k] / disc
+            df -= (values[k] * e) / (disc * (1.0 + r))
+        }
+        if df.abs() < 1e-15 { return .None }
+        let raw: f64 = r - f / df
+        let next: f64 = if raw.is_nan() || raw > RATE_FLOOR { raw } else { RATE_FLOOR }
+        if next == raw && (next - r).abs() < 1e-12 * (1.0 + r.abs()) {
+            return if next.is_finite() { .Some(next) } else { .None }
+        }
+        r = next
+    }
+    .None
+}
+
+priv fn npv(values: [f64], exps: [f64], r: f64, std_pow: bool) -> f64 {
+    let f: f64 = 0.0
+    for k in 0..values.len() { f += values[k] / raise(std_pow, 1.0 + r, exps[k]) }
+    f
+}
+
+priv fn bracket(values: [f64], exps: [f64], std_pow: bool) -> Option<f64> {
+    let log_lo: f64 = std.f64.ln(1.0 + RATE_FLOOR)
+    let log_hi: f64 = std.f64.ln(1e7 + 1.0)
+    let prev_r: f64 = RATE_FLOOR
+    let prev_f: f64 = npv(values, exps, prev_r, std_pow)
+    for i in 1..=2000 {
+        let r: f64 = std.f64.exp(log_lo + (log_hi - log_lo) * (i.to_f64() / 2000.0)) - 1.0
+        let f: f64 = npv(values, exps, r, std_pow)
+        if prev_f.is_finite() && f.is_finite() && prev_f != 0.0 && (prev_f < 0.0) != (f < 0.0) {
+            let a: f64 = prev_r
+            let b: f64 = r
+            let fa: f64 = prev_f
+            for _ in 0..200 {
+                let m: f64 = (a + b) / 2.0
+                let fm: f64 = npv(values, exps, m, std_pow)
+                if fm == 0.0 || (b - a) < 1e-13 * (1.0 + m.abs()) { return .Some(m) }
+                if (fa < 0.0) == (fm < 0.0) {
+                    a = m
+                    fa = fm
+                } else {
+                    b = m
+                }
+            }
+            return .Some((a + b) / 2.0)
+        }
+        prev_r = r
+        prev_f = f
+    }
+    .None
+}
+
+/// The rate, or `.None` where the core answers its convergence error.
+pub fn xirr(values: [f64], dates: [f64], std_pow: bool) -> Option<f64> {
+    let exps: Vec<f64> = Vec.with_capacity(dates.len())
+    for d in dates { exps.push((d - dates[0]) / 365.0) }
+    if newton(values, exps, std_pow) is .Some(r) { return .Some(r) }
+    bracket(values, exps, std_pow)
+}
