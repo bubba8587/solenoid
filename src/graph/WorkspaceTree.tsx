@@ -40,7 +40,7 @@ function retarget(from: string, to: string) {
 }
 
 export function Glyph({ kind, open }: { kind: RowKind; open?: boolean }) {
-  const common = { viewBox: "0 0 16 16", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 1.3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  const common = { viewBox: "0 0 16 16", width: 14, height: 14, fill: "none", stroke: "currentColor", strokeWidth: 1.3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (kind) {
     case "folder":
       return open
@@ -102,9 +102,10 @@ function MoreGlyph() {
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
+/** The navigator's one fold mark: section heads, folders and groups. */
+export function Chevron({ open }: { open: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(90deg)" : "none" }} aria-hidden="true">
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(90deg)" : "none" }} aria-hidden="true">
       <path d="M6 4 L10 8 L6 12" />
     </svg>
   );

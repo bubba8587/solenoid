@@ -28,7 +28,7 @@ import "./OutlinePanel.css";
 import { CloseIcon } from "./components/CloseIcon";
 import { nodeDisplayName, nodeName } from "./catalogUtils";
 import { documentStore } from "./documentStore";
-import { WorkspaceTree, RowMenu, Glyph, filesAddMenu, type MenuItem } from "./WorkspaceTree";
+import { Chevron, WorkspaceTree, RowMenu, Glyph, filesAddMenu, type MenuItem } from "./WorkspaceTree";
 import { isNavPreview } from "./workspacePreview";
 import { useIsMobile } from "./useDeviceMode";
 import { searchLibrary, type SearchHit } from "./workspaceSearch";
@@ -711,13 +711,7 @@ export function OutlinePanel() {
                   style={r.composite ? { color: r.color } : undefined}
                   onClick={(e) => { e.stopPropagation(); toggleRow(r.id); }}
                 >
-                  <svg
-                    viewBox="0 0 16 16" width="16" height="16" fill="none"
-                    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
-                    style={{ transform: r.collapsed ? "none" : "rotate(90deg)" }}
-                  >
-                    <path d="M6 4 L10 8 L6 12" />
-                  </svg>
+                  <Chevron open={!r.collapsed} />
                 </button>
               ) : (
                 <span className="solenoid-outline__dot" style={{ background: r.color }} />
@@ -825,7 +819,7 @@ export function OutlinePanel() {
         setAddMenu({ x: r.left, y: r.bottom + 4 });
       }}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 3 V13 M3 8 H13" /></svg>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 4 V12 M4 8 H12" /></svg>
     </button>
   );
   const collapseAll = (
@@ -920,7 +914,7 @@ export function OutlinePanel() {
           <div className={`solenoid-nav-sec solenoid-nav-sec--files${sections.files ? " solenoid-nav-sec--open" : ""}`}>
             {!phoneSwitch && <div className="solenoid-nav-sec__head">
               <button className="solenoid-nav-sec__toggle" aria-expanded={sections.files} onClick={() => toggleSection("files")}>
-                <SectionChevron open={sections.files} />
+                <Chevron open={sections.files} />
                 <span className="solenoid-nav-sec__title">Files</span>
                 <span className="solenoid-nav-sec__count">{documentStore.list().length}</span>
               </button>
@@ -942,7 +936,7 @@ export function OutlinePanel() {
           <div className={`solenoid-nav-sec solenoid-nav-sec--outline${sections.outline ? " solenoid-nav-sec--open" : ""}`}>
             {!phoneSwitch && <div className="solenoid-nav-sec__head">
               <button className="solenoid-nav-sec__toggle solenoid-nav-sec__toggle--short" aria-expanded={sections.outline} onClick={() => toggleSection("outline")}>
-                <SectionChevron open={sections.outline} />
+                <Chevron open={sections.outline} />
                 <span className="solenoid-nav-sec__title">Outline</span>
                 <span className="solenoid-nav-sec__count">{cardCount}</span>
               </button>
@@ -968,13 +962,5 @@ export function OutlinePanel() {
         />
       )}
     </div>
-  );
-}
-
-function SectionChevron({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(90deg)" : "none" }} aria-hidden="true">
-      <path d="M6 4 L10 8 L6 12" />
-    </svg>
   );
 }

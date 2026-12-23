@@ -14,6 +14,8 @@
   color: var(--text-dim);
 }
 .solenoid-files__glyph svg { display: block; }
+.solenoid-files .solenoid-outline__chevron { color: var(--text-dim); }
+.solenoid-files .solenoid-outline__row--sel .solenoid-outline__chevron { color: inherit; }
 .solenoid-files__row--folder .solenoid-files__glyph,
 .solenoid-files__row--pagefolder .solenoid-files__glyph { color: var(--text-muted); }
 .solenoid-outline__row--sel .solenoid-files__glyph { color: inherit; }
