@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue; tree/specs/computation/distribution-pack.md § The colors: where an item is, as a color. Gold is buying and blue is
-// sending, strong while it waits on you and faint once it's moving; green is done, and red is late,
-// faint while it can still make it.
+// sending, filled while it waits on you and a border once it's moving; green is done, and red is late,
+// a border while it can still make it.
 import { resolveColor, themeAccent } from "../palette";
 
 /** As the core numbers them, the furthest from done first (`nodes/distribution_plan.rs`). */
@@ -8,19 +8,20 @@ export const SUPPLY_STATUSES = ["Late", "At risk", "To order", "On order", "To s
 export const LATE = 0;
 export const ON_SITE = 6;
 /** An outline too, so late never rests on telling red from gold. */
-export const LATE_EDGE = "color-mix(in srgb, var(--sol-error) 55%, var(--text))";
+const LATE_EDGE = "color-mix(in srgb, var(--sol-error) 55%, var(--text))";
 
-export function supplyFill(status: number, mode: "dark" | "light"): string {
+/** A status' fill, and its border where it has one. */
+export function supplyPaint(status: number, mode: "dark" | "light"): { fill: string; edge: string | null } {
   const wash = (color: string, share: number) => `color-mix(in srgb, ${color} ${share}%, var(--surface))`;
   const blue = themeAccent(resolveColor("blue"), mode);
   switch (status) {
-    case LATE: return wash("var(--sol-error)", 72);
-    case 1: return wash("var(--sol-error)", 40);
-    case 2: return wash("var(--sol-warn)", 68);
-    case 3: return wash("var(--sol-warn)", 30);
-    case 4: return wash(blue, 66);
-    case 5: return wash(blue, 34);
-    default: return wash("var(--sol-ok)", 50);
+    case LATE: return { fill: wash("var(--sol-error)", 72), edge: LATE_EDGE };
+    case 1: return { fill: wash("var(--sol-error)", 10), edge: wash("var(--sol-error)", 72) };
+    case 2: return { fill: wash("var(--sol-warn)", 68), edge: null };
+    case 3: return { fill: wash("var(--sol-warn)", 8), edge: wash("var(--sol-warn)", 68) };
+    case 4: return { fill: wash(blue, 66), edge: null };
+    case 5: return { fill: wash(blue, 10), edge: wash(blue, 66) };
+    default: return { fill: wash("var(--sol-ok)", 50), edge: null };
   }
 }
 

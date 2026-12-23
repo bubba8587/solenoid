@@ -16,7 +16,8 @@ import type { SolError } from "../errorValue";
 import { LocationBars } from "./LocationBars";
 import { appThemeStore } from "../appTheme";
 import { stripStyle } from "./probabilityPlot";
-import { LATE, LATE_EDGE, SUPPLY_STATUSES, supplyFill } from "./supplyStatus";
+import { SupplyBox } from "./SupplyBox";
+import { SUPPLY_STATUSES } from "./supplyStatus";
 
 type Emit = NodeProps<DistributionPlanNode>["emit"];
 
@@ -100,10 +101,12 @@ const LISTED = 8;
 /** A location's status in one plan as a swatch, an empty outline where it isn't in that plan. */
 function Swatch({ status, mode }: { status: number | null; mode: "dark" | "light" }) {
   return (
-    <span
-      title={status === null ? "Not in this plan" : SUPPLY_STATUSES[status]}
-      style={{ width: 10, height: 10, borderRadius: 2.5, flex: "none", border: `1px solid ${status === null ? "var(--border-strong)" : status === LATE ? LATE_EDGE : "transparent"}`, background: status === null ? "transparent" : supplyFill(status, mode), backgroundClip: "border-box", boxSizing: "border-box" }}
-    />
+    <svg width={10} height={10} style={{ flex: "none", display: "block" }}>
+      <title>{status === null ? "Not in this plan" : SUPPLY_STATUSES[status]}</title>
+      {status === null
+        ? <rect x={0.5} y={0.5} width={9} height={9} rx={2} fill="none" stroke="var(--border-strong)" />
+        : <SupplyBox status={status} mode={mode} x={0} y={0} width={10} height={10} rx={2.5} />}
+    </svg>
   );
 }
 

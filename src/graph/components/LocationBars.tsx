@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { appThemeStore } from "../appTheme";
 import { MUTED_WASH, stripStyle } from "./probabilityPlot";
-import { ON_SITE, SUPPLY_STATUSES, shortDay, supplyFill } from "./supplyStatus";
+import { SupplyBox } from "./SupplyBox";
+import { ON_SITE, SUPPLY_STATUSES, shortDay } from "./supplyStatus";
 
 const W = 312;
 const ROW = 17;
@@ -24,7 +25,7 @@ export function LocationBars({ names, dates, counts }: {
   return (
     <div
       style={{ ...stripStyle, width: W, height }}
-      title="The next locations still missing something. Each bar is that location's items: green is on site, blue is to send or on the way, gold is to order or on order, and red is late or at risk."
+      title="The next locations still missing something. Each bar is that location's items: green is on site, blue is to send, gold is to order and red is late. A border alone is one already moving: on the way, on order, or at risk of being late."
     >
       <svg width={W - 2} height={height - 2} style={{ display: "block" }}>
         {names.map((name, i) => {
@@ -40,7 +41,7 @@ export function LocationBars({ names, dates, counts }: {
               {[6, 5, 4, 3, 2, 1, 0].filter((s) => n[s]! > 0).map((s) => {
                 const w = (n[s]! / all) * BAR_W, at = x;
                 x += w;
-                return <rect key={s} x={at + 0.5} y={y + 3.5} width={Math.max(1, w - 1)} height={9} rx={2} fill={supplyFill(s, mode)} />;
+                return <SupplyBox key={s} status={s} mode={mode} x={at + 0.5} y={y + 3.5} width={Math.max(1, w - 1)} height={9} rx={2} edge={1.5} />;
               })}
               <text x={W - 8} y={y + 11.5} fontSize={10.5} textAnchor="end" fill="var(--text-muted)">{`${n[ON_SITE]}/${all}`}</text>
             </g>

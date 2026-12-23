@@ -99,6 +99,7 @@ The Plan Changes node takes the `Plan` of two Distribution Plans, the old and th
 The Location Board node draws a plan as a grid: a row per location, soonest first, and a column per item. It is a figure, so it goes on a Dashboard, in a Report or through a Display, and a filtered plan draws only what the filter keeps.
 
 - **A cell** is a check where everything is on site, otherwise how many are missing on the color of their status. A dot is an item the location doesn't need. Resting on a cell names the item, the location, how many are there and the date. The last column is items on site out of items needed.
+- **Spotlight** (author 2026-12-23): a click on a location, an item's name or a status in the legend keeps it and fades the rest to 0.18, as a chart's legend does (`useSeriesSpotlight`, [[chart-figures]]). A second click clears it and a click elsewhere on the board's names moves it. It is a way to look and never saved.
 - **Statuses** match without regard to case, and one it doesn't know is `#VALUE!` listing the ones it takes.
 - **Fitting:** item names slant when they're wider than their columns. A number too big for its cell is left to the hover. With too many items for a readable cell each, a row becomes one bar split by status. With too many locations for the height, the soonest are drawn and a line counts the rest. The payload keeps 400 of each.
 - **Payload** (`locboard`): `locations`, `due`, `items`, and three grids, `status` (an index into `SUPPLY_STATUSES`), `need` and `have`, `null` where the location doesn't need the item.
@@ -106,7 +107,7 @@ The Location Board node draws a plan as a grid: a row per location, soonest firs
 
 ### The colors
 
-Gold is buying and blue is sending: strong while it waits on someone to act (`To order`, `To send`), faint once it's moving (`On order`, `On the way`). Green is on site. Red is `Late`, faint for `At risk`. Late cells also have an outline, so they don't rest on telling red from gold. All of them come from the status tokens and the palette's blue, so they follow a theme.
+Gold is buying and blue is sending: a filled box while it waits on someone to act (`To order`, `To send`), a thick border alone once it's moving (`On order`, `On the way`; author 2026-12-23: a darker fill was harder to tell apart). Green is on site. Red is `Late`, a border alone for `At risk`. Late cells also have a pale outline, so they don't rest on telling red from gold. `SupplyBox.tsx` draws every one of them, in the board, the bars and the legends. All of them come from the status tokens and the palette's blue, so they follow a theme.
 
 ## The example
 

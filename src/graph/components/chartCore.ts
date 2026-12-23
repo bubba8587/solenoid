@@ -66,6 +66,7 @@ export function useSeriesSpotlight(names: readonly string[]) {
   const [focus, setFocus] = useState<SeriesSpotlight>(null);
   const on = spotlightIndex(focus, names);
   return {
+    on,
     dim: (j: number) => (on !== null && on !== j ? 0.18 : 1),
     pick: (j: number) => setFocus(on === j ? null : { index: j, name: names[j] ?? "" }),
   };
