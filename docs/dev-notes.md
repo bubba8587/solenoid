@@ -7,7 +7,7 @@ first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
 ### SESSION DIGEST (2026-12-23: faster sorting, smoothing and date text; cloud session)
-Found by porting a few core jobs to another language on `experiment/blood-lang` (`experiments/blood/README.md`); the methods came back, the language didn't.
+Found by porting a few core jobs to another language (branch `experiment/blood-lang`, with its own README); the methods came back, the language didn't.
 - **Numbers sort by their bytes** (`sort_by_bits`, `sort.rs`) from 512 items up, in SORT, a table's sort by a number, the median and the list statistics. `the_byte_sort_is_the_stable_sort` holds it to the stable sort, ties included.
 - **Smooth works sixteen cells at a time** (`blend`, `grid_filters.rs`), checked to the bit against one at a time.
 - **`passBench` had timed a Sort that didn't sort** (it lacked `byCol`); it has shuffled numbers and a 512x512 grid now.
