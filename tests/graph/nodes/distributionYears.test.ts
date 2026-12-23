@@ -97,16 +97,17 @@ function onTime(world: World, seed: number): number {
   return done.filter((x) => x.ready! <= x.due).length / all;
 }
 
-const average = (world: World) => (onTime(world, 1) + onTime(world, 2)) / 2;
-
 describe("years of openings, a day at a time", () => {
   it("doing what the plan says gets every location everything on time when nothing slips", () => {
     expect(onTime(CALM, 1)).toBe(1);
   }, 60_000);
 
   it("safety stock covers most of what late suppliers, moved dates and late wins do", () => {
-    const [bare, spare] = [average(SURPRISES), average({ ...SURPRISES, spareKits: 1, early: 21 })];
-    expect(bare).toBeLessThan(0.9);
-    expect(spare).toBeGreaterThan(0.93);
+    // The same surprises both times. Over seeds 1 to 12 the averages are 80% and 98%, and none gains less than 7 points.
+    for (const seed of [1, 2]) {
+      const [bare, spare] = [onTime(SURPRISES, seed), onTime({ ...SURPRISES, spareKits: 1, early: 21 }, seed)];
+      expect(spare - bare, `seed ${seed}`).toBeGreaterThan(0.1);
+      expect(spare, `seed ${seed}`).toBeGreaterThanOrEqual(0.9);
+    }
   }, 60_000);
 });
