@@ -20,6 +20,7 @@ def esc(s):
 
 def cell(ref, v):
     """A cell from a Python value: str is inline text, bool, int/float a number, ('date', serial) date-styled,
+    ('blank',) a styled cell holding nothing,
     ('f', formula, saved) a formula with a saved answer (None: never calculated), ('err', '#DIV/0!')."""
     if v is None:
         return ""
@@ -32,6 +33,8 @@ def cell(ref, v):
     kind = v[0]
     if kind == "date":
         return f'<c r="{ref}" s="1"><v>{v[1]}</v></c>'
+    if kind == "blank":
+        return f'<c r="{ref}" s="1"/>'
     if kind == "err":
         return f'<c r="{ref}" t="e"><v>{esc(v[1])}</v></c>'
     if kind == "f":
@@ -179,6 +182,26 @@ workbook(os.path.join(OUT, "edges.xlsx"), [
         ("Totals", "D1:E4", ["item", "cost"], ' totalsRowCount="1"'),
         ("NoHeader", "G1:H3", ["Column1", "Column2"], ' headerRowCount="0" totalsRowCount="1"'),
         ("HeaderOnly", "J1:K1", ["a", "b"]),
+    ]),
+])
+
+# Tables that claim far more rows than they fill, as a pasted whole column leaves them: one of 30 columns to the sheet's
+# last row (31 million cells) with a blank row inside it, then blanks of each kind below; one whose last filled cell is a
+# formula Excel never calculated; and one with nothing in it.
+WIDE = [f"c{k + 1}" for k in range(30)]
+workbook(os.path.join(OUT, "tail.xlsx"), [
+    ("Tail", [
+        (1, WIDE + [None, "w", None, "e"]),
+        (2, ["a", 1, None] + [None] * 28 + [5]),
+        (4, ["b", 2, ("f", '""', "")]),
+        (6, ["  ", ("f", '""', "")]),
+        (10, {"AF": ("f", "AF2*2", None)}),
+        (1000, [("blank",), ("blank",)]),
+        (1048576, [("blank",), None, ("f", '""', "")]),
+    ], [
+        ("Padded", "A1:AD1048576", WIDE),
+        ("Waiting", "AF1:AF900", ["w"]),
+        ("Empty", "AH1:AH900", ["e"]),
     ]),
 ])
 

@@ -53,7 +53,9 @@ export function planPaste(block: string[][], t: PasteTarget): PastePlan | { refu
   // A selection dragged past the data copies blank rows and columns: they never make the table bigger.
   const colsLeft = t.cols - t.col, rowsLeft = t.order.length - t.at;
   if (widthOf(cells) > colsLeft && cells.every((r) => isBlankRow(r.slice(colsLeft)))) cells = cells.map((r) => r.slice(0, colsLeft));
-  while (cells.length > rowsLeft && isBlankRow(cells[cells.length - 1])) cells = cells.slice(0, -1);
+  let end = cells.length;
+  while (end > rowsLeft && isBlankRow(cells[end - 1])) end--;
+  cells = cells.slice(0, end);
 
   const width = widthOf(cells);
   if (width > colsLeft) {

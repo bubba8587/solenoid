@@ -77,6 +77,7 @@ Tables and records
   need, and keep each column's type. A line says what landed and what a column couldn't read, with an Undo.
 - A date needs a four-digit year on every card, whichever order you pick for day and month. If a file writes 3/15/27, turn on
   Two-digit years as 1950–2049 on its Local File or Web Source. DATEVALUE uses the same range, so 3/15/30 is 2030 there now, not 1930.
+- An Excel Table stops at its last filled row, so one that thinks it has a million rows reads as the sixty it holds.
 - Tables open on their first rows, so a very long table opens quickly.
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render

@@ -69,6 +69,16 @@ describe("what is refused, whole", () => {
   });
 });
 
+describe("a whole column copied", () => {
+  it("drops a million blank rows below the data without stalling", () => {
+    const block = [["p", "1"], ["q", "2"], ...Array.from({ length: 1_000_000 }, () => ["", ""])];
+    const from = performance.now();
+    const p = ok(planPaste(block, { order: [0], at: 0, rowCount: 1, col: 0, cols: 2, nameOf: () => "", isFormula: () => false }));
+    expect(p.cells).toEqual([["p", "1"], ["q", "2"]]);
+    expect(performance.now() - from).toBeLessThan(5000);
+  });
+});
+
 describe("what the line says", () => {
   it("counts the rows, the new ones and the cells a column can't read", () => {
     expect(said(ok(plan("p\t1\nq\t2")))).toBe("Pasted 2 rows.");

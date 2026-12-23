@@ -3,6 +3,7 @@
 //! § Excel workbooks). Only a Table is read, never a sheet or a range: a Table has exact edges and a header row. Each
 //! cell is the answer Excel saved with the file; a formula with no saved answer is an error naming the cell.
 
+use std::collections::HashSet;
 use std::io::{BufReader, Cursor};
 use std::rc::Rc;
 
@@ -319,6 +320,40 @@ fn describe(c: &Cell) -> String {
     }
 }
 
+/// A Table's cells row by row, only as deep as its last filled one: a Table can claim a million rows and fill sixty.
+struct Grid {
+    width: usize,
+    cells: Vec<Cell>,
+}
+
+impl Grid {
+    fn put(&mut self, at: usize, cell: Cell, table: &str) -> Result<(), SolError> {
+        let size = (at / self.width + 1) * self.width;
+        if size > MAX_CELLS {
+            return Err(sol_error(
+                ErrorCode::Value,
+                format!("Table {table} has data past {MAX_CELLS} cells, the most a read takes"),
+            ));
+        }
+        if self.cells.len() < size {
+            self.cells.resize(size, Cell::Empty);
+        }
+        self.cells[at] = cell;
+        Ok(())
+    }
+
+    /// Drops the rows after the last one that holds something, text of spaces alone counted as blank.
+    fn drop_blank_tail(&mut self) {
+        let blank = |c: &Cell| match c {
+            Cell::Empty => true,
+            Cell::Text(s) => s.trim().is_empty(),
+            _ => false,
+        };
+        let filled = self.cells.iter().rposition(|c| !blank(c)).map_or(0, |at| at / self.width + 1);
+        self.cells.truncate(filled * self.width);
+    }
+}
+
 /// The Table `table` (matched ignoring case, as Excel does) as typed columns.
 pub fn read_table(bytes: &[u8], table: &str) -> Result<Vec<ReadColumn>, SolError> {
     let mut wb = open(bytes)?;
@@ -344,67 +379,66 @@ pub fn read_table(bytes: &[u8], table: &str) -> Result<Vec<ReadColumn>, SolError
         ));
     };
     let ((row0, height), (col0, width)) = (part.rows(), (part.first.1, part.width()));
-    // Refused on the Table's own stated size, before a cell is decoded.
-    if height.saturating_mul(width) > MAX_CELLS {
-        return Err(sol_error(
-            ErrorCode::Value,
-            format!("Table {name} has {} cells, over the {MAX_CELLS} a read takes", height.saturating_mul(width)),
-        ));
-    }
     let failed = |e: calamine::XlsxError| sol_error(ErrorCode::Value, format!("Table {name}: {e}"));
     // The slot a sheet cell fills, when it sits inside the Table's data rows. Only those cells are kept, so a stray
     // cell far down the sheet costs nothing.
     let slot = |(r, c): (u32, u32)| -> Option<usize> {
         let (i, j) = (r.checked_sub(row0)? as usize, c.checked_sub(col0)? as usize);
-        (i < height && j < width).then_some(j * height + i)
+        (i < height && j < width).then_some(i * width + j)
     };
-    let mut grid = vec![Cell::Empty; height * width];
-    // Whether the sheet saved an answer for the cell: one with none is blank, or a formula Excel never calculated.
-    let mut saved = vec![false; height * width];
+    let mut grid = Grid { width, cells: Vec::new() };
+    // Cells whose saved answer is empty text: blank, where a formula with no saved answer is one Excel never calculated.
+    let mut saved_blank = HashSet::new();
     {
         let mut cells = wb.worksheet_cells_reader(&sheet).map_err(failed)?;
         while let Some(cell) = cells.next_cell().map_err(failed)? {
             let (row, col) = cell.get_position();
             let Some(at) = slot((row, col)) else { continue };
-            saved[at] = !matches!(cell.get_value(), DataRef::Empty);
-            grid[at] = match cell.get_value() {
-                DataRef::Empty => Cell::Empty,
+            let read = match cell.get_value() {
+                DataRef::Empty => continue,
                 DataRef::Int(n) => Cell::Num(*n as f64),
                 DataRef::Float(n) => Cell::Num(*n),
                 DataRef::Bool(b) => Cell::Bool(*b),
-                DataRef::String(s) if s.is_empty() => Cell::Empty,
                 DataRef::String(s) => Cell::Text(s.clone()),
-                DataRef::SharedString("") => Cell::Empty,
                 DataRef::SharedString(s) => Cell::Text((*s).to_string()),
                 DataRef::DateTime(d) if d.is_duration() => Cell::Num(d.as_f64()),
                 DataRef::DateTime(d) => Cell::Date(excel_serial(d.as_f64(), is_1904)),
                 DataRef::DateTimeIso(s) | DataRef::DurationIso(s) => Cell::Text(s.clone()),
                 DataRef::Error(e) => Cell::Err(Rc::new(excel_error(e, &address(row, col)))),
             };
+            if matches!(&read, Cell::Text(s) if s.is_empty()) {
+                saved_blank.insert(at);
+            } else {
+                grid.put(at, read, &name)?;
+            }
         }
     }
-    if saved.iter().any(|s| !s) {
+    if grid.cells.len() < height * width || grid.cells.iter().any(|c| matches!(c, Cell::Empty)) {
         let mut cells = wb.worksheet_cells_reader(&sheet).map_err(failed)?;
         while let Some(cell) = cells.next_formula().map_err(failed)? {
             let (row, col) = cell.get_position();
             let f = cell.get_value();
-            if let Some(at) = slot((row, col)).filter(|&at| !saved[at] && !f.is_empty()) {
-                grid[at] = Cell::Err(Rc::new(sol_error(
-                    ErrorCode::Uncalc,
-                    format!(
-                        "{} holds a formula (={f}) Excel never calculated. Open the workbook in Excel and save it.",
-                        address(row, col)
-                    ),
-                )));
+            let Some(at) = slot((row, col)).filter(|at| !f.is_empty() && !saved_blank.contains(at)) else { continue };
+            if !matches!(grid.cells.get(at), None | Some(Cell::Empty)) {
+                continue;
             }
+            let uncalculated = sol_error(
+                ErrorCode::Uncalc,
+                format!(
+                    "{} holds a formula (={f}) Excel never calculated. Open the workbook in Excel and save it.",
+                    address(row, col)
+                ),
+            );
+            grid.put(at, Cell::Err(Rc::new(uncalculated)), &name)?;
         }
     }
+    grid.drop_blank_tail();
     let headers = make_headers(&part.columns, width);
-    let mut cells = grid.into_iter();
     let mut out = Vec::with_capacity(width);
     for (j, header) in headers.into_iter().enumerate() {
         let col = col0 + j as u32;
-        let column: Vec<Cell> = cells.by_ref().take(height).collect();
+        let column: Vec<Cell> =
+            grid.cells.iter_mut().skip(j).step_by(width).map(|c| std::mem::replace(c, Cell::Empty)).collect();
         out.push(settle(header, column, |i| address(row0 + i as u32, col)));
     }
     Ok(out)

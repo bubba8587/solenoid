@@ -169,3 +169,22 @@ fn a_table_that_is_its_header_row_alone_reads_as_its_columns_with_no_rows() {
     let (_, rows) = table_columnar(&book("edges.xlsx"), "HeaderOnly").unwrap();
     assert_eq!(rows, 0);
 }
+
+#[test]
+fn a_table_ends_at_its_last_filled_row_however_many_it_claims() {
+    let cols = read_table(&book("tail.xlsx"), "Padded").unwrap();
+    assert_eq!(cols.len(), 30);
+    assert!(cols.iter().all(|c| c.cells.len() == 3));
+    let (name, n) = (col(&cols, "c1"), col(&cols, "c2"));
+    assert!(matches!(&name.cells[2], FrameCell::Str(s) if &**s == "b"));
+    assert_eq!(n.ty, FrameColType::Number);
+    assert!(matches!(n.cells[1], FrameCell::Null), "a blank row between filled ones stays");
+    assert_eq!(n.raw.as_deref().unwrap(), ["1", "", "2"]);
+    // A formula with no saved answer isn't blank: the table reaches it, and it says so.
+    let waiting = read_table(&book("tail.xlsx"), "Waiting").unwrap();
+    assert_eq!(waiting[0].cells.len(), 9);
+    let (code, msg) = err_at(&waiting[0].cells[8]);
+    assert_eq!(code, ErrorCode::Uncalc);
+    assert!(msg.starts_with("AF10 holds a formula"), "{msg}");
+    assert_eq!(table_columnar(&book("tail.xlsx"), "Empty").unwrap().1, 0);
+}
