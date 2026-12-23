@@ -65,7 +65,7 @@ webkit2gtk = "3"
 # accent so the focused-window frame matches the theme. Already in the dep tree via
 # tauri; the Dwm + Foundation features expose the one call we need. Registry and Shell: open_with.rs.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_UI_Shell"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_UI_Shell"] }
 
 # generate_context! compresses all of dist (40 MB) while this crate compiles, and Cargo builds what a macro runs
 # unoptimized.
