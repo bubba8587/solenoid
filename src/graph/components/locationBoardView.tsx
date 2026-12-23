@@ -114,10 +114,11 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 
           ly += 15 * fs;
           return ids.map((id) => {
             const s = used[id]!, at = x, name = SUPPLY_STATUSES[s]!;
+            const inset = s === LATE ? 0.5 : 0; // the outline stays inside the swatch: at x = 0 its outer half would be cut off
             x += name.length * 5.7 * fs + 24 * fs;
             return (
               <g key={`${k}-${id}`}>
-                <rect x={at} y={y} width={10 * fs} height={10 * fs} rx={2.5} fill={supplyFill(s, mode)} stroke={s === LATE ? LATE_EDGE : "none"} />
+                <rect x={at + inset} y={y + inset} width={10 * fs - 2 * inset} height={10 * fs - 2 * inset} rx={2.5} fill={supplyFill(s, mode)} stroke={s === LATE ? LATE_EDGE : "none"} />
                 <text x={at + 14 * fs} y={y + 8.6 * fs} fontSize={text * 0.95} fill="var(--text-muted)">{name}</text>
               </g>
             );
