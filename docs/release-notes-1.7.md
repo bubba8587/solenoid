@@ -43,7 +43,8 @@ Highlights
   - Distribution Plan takes a table with a row per location and a column per item. It says where every item is (on site, on the way,
     ready to send, still to order), when to send and order the rest, the soonest each location can be ready and what it's waiting on.
     It also makes your shipping list and your order list, soonest first, with orders for the same item grouped together.
-  - Location Board draws all of it as one grid, a row per location. A check means it's all there.
+  - Location Board draws all of it as one grid, a row per location. A check means it's all there. A filled box is waiting on
+    you and a border alone is already moving. Click a location, an item or a status to fade everything else.
   - Plan Changes compares two plans, such as before and after a date moves, and says what it does to every location in sentences you can send.
 - Inventory pack (off by default, turn it on under Packs):
   - Reorder Planner reads your products and your sales export and lists what to order today: how many, what it'll cost, and what's
@@ -77,7 +78,7 @@ Tables and records
   need, and keep each column's type. A line says what landed and what a column couldn't read, with an Undo.
 - A date needs a four-digit year on every card, whichever order you pick for day and month. If a file writes 3/15/27, turn on
   Two-digit years as 1950–2049 on its Local File or Web Source. DATEVALUE uses the same range, so 3/15/30 is 2030 there now, not 1930.
-- An Excel Table stops at its last filled row, so one that thinks it has a million rows reads as the sixty it holds.
+- An Excel Table stops at its last filled row, so one that thinks it has a million rows reads as the sixty it holds, and quickly.
 - Tables open on their first rows, so a very long table opens quickly.
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render

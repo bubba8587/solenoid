@@ -4,10 +4,11 @@
 //! cell is the answer Excel saved with the file; a formula with no saved answer is an error naming the cell.
 
 use std::collections::HashSet;
-use std::io::{BufReader, Cursor};
+use std::io::{BufReader, Cursor, Read};
 use std::rc::Rc;
 
 use calamine::{CellErrorType, DataRef, Reader, Xlsx};
+use memchr::memmem;
 use quick_xml::events::Event;
 use serde_json::json;
 
@@ -53,6 +54,8 @@ fn open(bytes: &[u8]) -> Result<Xlsx<Cursor<&[u8]>>, SolError> {
 /// corners of its range, header and totals rows included. calamine keeps a Table's edges to itself and decodes the
 /// whole sheet to hand over its cells, so the part is read here and the cells are streamed (`read_table`).
 struct TablePart {
+    /// Where the part sits in the file: `xl/tables/table1.xml`.
+    entry: String,
     name: String,
     columns: Vec<String>,
     first: (u32, u32),
@@ -129,6 +132,7 @@ fn table_parts(bytes: &[u8]) -> Vec<TablePart> {
                     }
                     let count = |key: &str, unset: u32| attr(key).and_then(|v| v.parse().ok()).unwrap_or(unset);
                     part = Some(TablePart {
+                        entry: entry.clone(),
                         name,
                         columns: Vec::new(),
                         first,
@@ -354,6 +358,102 @@ impl Grid {
     }
 }
 
+/// The rows a sheet's cells can sit blank in a row before the reader asks where its data ends.
+const BLANK_RUN: u32 = 1000;
+
+/// How many of a sheet's rows reach its last cell that holds something, read off its XML as text, a small part of what
+/// parsing the cells costs. `table` is a Table part on that sheet. None when the XML is laid out some way this doesn't
+/// know: the reader then goes through every cell.
+fn filled_rows(bytes: &[u8], table: &str) -> Option<u32> {
+    const WINDOW: u64 = 1 << 18;
+    const LONGEST_CELL: usize = 1 << 22;
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
+    let sheet = sheet_entry(&mut zip, table)?;
+    let mut file = zip.by_name(&sheet).ok()?;
+    let last_cell = memmem::FinderRev::new(b"<c");
+    let cell_before = |text: &[u8]| {
+        let mut end = text.len();
+        while let Some(at) = last_cell.rfind(&text[..end]) {
+            // `<c r="A1">` and not `<cols>`.
+            if text.get(at + 2).is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'>' | b'/')) {
+                return Some(at);
+            }
+            end = at;
+        }
+        None
+    };
+    let (mut text, mut rows) = (Vec::new(), 0);
+    loop {
+        let read = file.by_ref().take(WINDOW).read_to_end(&mut text).ok()?;
+        let end = memmem::find(&text, b"</sheetData");
+        let Some(whole) = end.or_else(|| cell_before(&text)) else {
+            if read == 0 || text.len() > LONGEST_CELL {
+                return None;
+            }
+            continue;
+        };
+        let mut upto = whole;
+        while let Some(at) = cell_before(&text[..upto]) {
+            if !blank_cell(&text[at..upto]) {
+                rows = cell_row(&text[at..upto])? + 1;
+                break;
+            }
+            upto = at;
+        }
+        if end.is_some() {
+            return Some(rows);
+        }
+        if read == 0 || text.len() - whole > LONGEST_CELL {
+            return None;
+        }
+        text.drain(..whole);
+    }
+}
+
+/// The sheet whose relationships name the Table part `table`.
+fn sheet_entry(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, table: &str) -> Option<String> {
+    let file = table.rsplit('/').next()?;
+    let names: Vec<String> = zip.file_names().flatten().map(|n| n.into_owned()).collect();
+    names.iter().find_map(|name| {
+        let sheet = name.strip_suffix(".rels")?.replace("/_rels/", "/");
+        if !names.contains(&sheet) {
+            return None;
+        }
+        let mut text = String::new();
+        zip.by_name(name).ok()?.read_to_string(&mut text).ok()?;
+        text.contains(&format!("/{file}\"")).then_some(sheet)
+    })
+}
+
+/// Whether a cell's XML surely holds nothing: no value, or a formula whose saved answer is empty text. Anything else,
+/// a formula with no saved answer included, counts as filled.
+fn blank_cell(cell: &[u8]) -> bool {
+    let (mut formula, mut empty_value) = (false, false);
+    for at in memchr::memchr_iter(b'<', cell) {
+        let tag = &cell[at + 1..];
+        if tag.starts_with(b"v></v>") || tag.starts_with(b"v/>") {
+            empty_value = true;
+        } else if tag.starts_with(b"v") || tag.starts_with(b"is") {
+            return false;
+        } else if tag.starts_with(b"f") {
+            formula = true;
+        }
+    }
+    !formula || (empty_value && memmem::find(opening_tag(cell), b" t=\"str\"").is_some())
+}
+
+fn opening_tag(cell: &[u8]) -> &[u8] {
+    &cell[..memchr::memchr(b'>', cell).unwrap_or(cell.len())]
+}
+
+/// The zero-based row a cell says it is in.
+fn cell_row(cell: &[u8]) -> Option<u32> {
+    let tag = opening_tag(cell);
+    let from = &tag[memmem::find(tag, b" r=\"")? + 4..];
+    let at = std::str::from_utf8(&from[..memchr::memchr(b'"', from)?]).ok()?;
+    cell_ref(at).map(|(row, _)| row)
+}
+
 /// The Table `table` (matched ignoring case, as Excel does) as typed columns.
 pub fn read_table(bytes: &[u8], table: &str) -> Result<Vec<ReadColumn>, SolError> {
     let mut wb = open(bytes)?;
@@ -387,49 +487,65 @@ pub fn read_table(bytes: &[u8], table: &str) -> Result<Vec<ReadColumn>, SolError
         (i < height && j < width).then_some(i * width + j)
     };
     let mut grid = Grid { width, cells: Vec::new() };
-    // Cells whose saved answer is empty text: blank, where a formula with no saved answer is one Excel never calculated.
-    let mut saved_blank = HashSet::new();
+    // Formulas with no saved answer, which Excel never calculated. One that answered empty text is a blank cell.
+    let mut uncalculated = HashSet::new();
+    // Where to stop: asked once, when the cells have sat blank for a while, so a full sheet never pays for it.
+    let mut stop = u32::MAX;
     {
+        let (mut asked, mut blank_from) = (false, row0);
         let mut cells = wb.worksheet_cells_reader(&sheet).map_err(failed)?;
-        while let Some(cell) = cells.next_cell().map_err(failed)? {
-            let (row, col) = cell.get_position();
+        while let Some(cell) = cells.next_cell_with_formula_metadata().map_err(failed)? {
+            let (row, col) = cell.pos;
+            if !asked && row > blank_from.saturating_add(BLANK_RUN) {
+                asked = true;
+                stop = filled_rows(bytes, &part.entry).unwrap_or(u32::MAX);
+            }
+            if row >= stop {
+                break;
+            }
             let Some(at) = slot((row, col)) else { continue };
-            let read = match cell.get_value() {
-                DataRef::Empty => continue,
-                DataRef::Int(n) => Cell::Num(*n as f64),
-                DataRef::Float(n) => Cell::Num(*n),
-                DataRef::Bool(b) => Cell::Bool(*b),
-                DataRef::String(s) => Cell::Text(s.clone()),
-                DataRef::SharedString(s) => Cell::Text((*s).to_string()),
+            let read = match cell.value {
+                DataRef::Empty => {
+                    if cell.formula.is_some() {
+                        uncalculated.insert(at);
+                        blank_from = row;
+                    }
+                    continue;
+                }
+                DataRef::Int(n) => Cell::Num(n as f64),
+                DataRef::Float(n) => Cell::Num(n),
+                DataRef::Bool(b) => Cell::Bool(b),
+                DataRef::String(s) => Cell::Text(s),
+                DataRef::SharedString(s) => Cell::Text(s.to_string()),
                 DataRef::DateTime(d) if d.is_duration() => Cell::Num(d.as_f64()),
                 DataRef::DateTime(d) => Cell::Date(excel_serial(d.as_f64(), is_1904)),
-                DataRef::DateTimeIso(s) | DataRef::DurationIso(s) => Cell::Text(s.clone()),
-                DataRef::Error(e) => Cell::Err(Rc::new(excel_error(e, &address(row, col)))),
+                DataRef::DateTimeIso(s) | DataRef::DurationIso(s) => Cell::Text(s),
+                DataRef::Error(e) => Cell::Err(Rc::new(excel_error(&e, &address(row, col)))),
             };
-            if matches!(&read, Cell::Text(s) if s.is_empty()) {
-                saved_blank.insert(at);
-            } else {
+            if !matches!(&read, Cell::Text(s) if s.is_empty()) {
+                blank_from = row;
                 grid.put(at, read, &name)?;
             }
         }
     }
-    if grid.cells.len() < height * width || grid.cells.iter().any(|c| matches!(c, Cell::Empty)) {
+    // A shared formula's text is spelled out cell by cell only here, where an error has to quote it.
+    if !uncalculated.is_empty() {
         let mut cells = wb.worksheet_cells_reader(&sheet).map_err(failed)?;
         while let Some(cell) = cells.next_formula().map_err(failed)? {
             let (row, col) = cell.get_position();
-            let f = cell.get_value();
-            let Some(at) = slot((row, col)).filter(|at| !f.is_empty() && !saved_blank.contains(at)) else { continue };
-            if !matches!(grid.cells.get(at), None | Some(Cell::Empty)) {
-                continue;
+            if row >= stop {
+                break;
             }
-            let uncalculated = sol_error(
+            let f = cell.get_value();
+            let Some(at) = slot((row, col)).filter(|at| !f.is_empty() && uncalculated.contains(at)) else { continue };
+            let e = sol_error(
                 ErrorCode::Uncalc,
                 format!(
                     "{} holds a formula (={f}) Excel never calculated. Open the workbook in Excel and save it.",
                     address(row, col)
                 ),
             );
-            grid.put(at, Cell::Err(Rc::new(uncalculated)), &name)?;
+            grid.put(at, Cell::Err(Rc::new(e)), &name)?;
         }
     }
     grid.drop_blank_tail();
@@ -469,6 +585,61 @@ pub fn table_columnar(bytes: &[u8], table: &str) -> Result<(Columnar, usize), So
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cell_is_blank_only_when_its_xml_surely_holds_nothing() {
+        let blank = |s: &str| blank_cell(s.as_bytes());
+        for s in [
+            r#"<c r="A1" s="3"/></row><row r="2">"#,
+            r#"<c r="A1"></c>"#,
+            r#"<c r="A1"><v/></c>"#,
+            r#"<c r="A1" t="str"><f>IF(B1="","",B1)</f><v></v></c>"#,
+        ] {
+            assert!(blank(s), "{s}");
+        }
+        for s in [
+            r#"<c r="A1"><v>0</v></c>"#,
+            r#"<c r="A1" t="s"><v>4</v></c>"#,
+            r#"<c r="A1" t="inlineStr"><is><t>x</t></is></c>"#,
+            r#"<c r="A1"><v xml:space="preserve">x</v></c>"#,
+            r#"<c r="A1"><f>B1</f></c>"#,
+            r#"<c r="A1"><f>" t="str""</f><v></v></c>"#,
+            r#"<c r="A1"><f t="shared" si="0"/></c>"#,
+        ] {
+            assert!(!blank(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn filled_rows_reads_the_last_filled_cell_or_says_it_cant() {
+        use std::io::Write;
+        let book = |sheet: &str| {
+            let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+            for (name, text) in [
+                ("xl/worksheets/sheet1.xml", sheet),
+                ("xl/worksheets/_rels/sheet1.xml.rels", r#"<Relationship Target="../tables/table1.xml"/>"#),
+            ] {
+                z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(text.as_bytes()).unwrap();
+            }
+            z.finish().unwrap().into_inner()
+        };
+        let rows = |cells: &str| {
+            let sheet =
+                format!(r#"<worksheet><cols><col min="1"/></cols><sheetData>{cells}</sheetData><cfRule/></worksheet>"#);
+            filled_rows(&book(&sheet), "xl/tables/table1.xml")
+        };
+        let blanks = |from: u32, to: u32| -> String {
+            (from..to).map(|r| format!(r#"<row r="{r}"><c r="A{r}" s="1"/><c r="B{r}" s="1"/></row>"#)).collect()
+        };
+        assert_eq!(rows(&blanks(1, 9)), Some(0));
+        let one = r#"<row r="5000"><c r="A5000"><v>1</v></c></row>"#;
+        // Longer than a window of text on either side, so cells fall across its edges.
+        assert_eq!(rows(&format!("{}{one}{}", blanks(1, 5000), blanks(5001, 40000))), Some(5000));
+        assert_eq!(rows(r#"<row><c><v>1</v></c></row>"#), None, "a cell that doesn't say where it is");
+        assert_eq!(filled_rows(&book("<x:worksheet><x:sheetData/></x:worksheet>"), "xl/tables/table1.xml"), None);
+        assert_eq!(filled_rows(&book("<sheetData></sheetData>"), "xl/tables/table9.xml"), None);
+    }
 
     #[test]
     fn addresses_read_as_excel_writes_them() {

@@ -205,6 +205,16 @@ workbook(os.path.join(OUT, "tail.xlsx"), [
     ]),
 ])
 
+# Data after a long run of blank styled cells, in the Table and beside it, and an uncalculated shared formula past it.
+workbook(os.path.join(OUT, "tail-gap.xlsx"), [
+    ("Gap", [(1, ["n", "f", None, "side"]), (2, [1, ("f", "A2", 1)])]
+     + [(r, [("blank",), ("f", '""', "")]) for r in range(3, 3000)]
+     + [(3000, [7, ("shared", 0, "A3000+1", "B3000:B3001")]), (3001, [None, ("shared", 0, None, None)])]
+     + [(r, [("blank",), ("blank",)]) for r in range(3002, 9000)]
+     + [(9000, [None, None, None, "x"]), (9001, [("blank",)])],
+     [("Gap", "A1:B20000", ["n", "f"]), ("Side", "D1:D20000", ["side"])]),
+])
+
 # No Tables at all.
 workbook(os.path.join(OUT, "no-tables.xlsx"), [("Sheet1", [(1, ["a", "b"]), (2, [1, 2])], [])])
 

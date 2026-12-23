@@ -188,3 +188,16 @@ fn a_table_ends_at_its_last_filled_row_however_many_it_claims() {
     assert!(msg.starts_with("AF10 holds a formula"), "{msg}");
     assert_eq!(table_columnar(&book("tail.xlsx"), "Empty").unwrap().1, 0);
 }
+
+#[test]
+fn data_after_a_long_blank_run_is_still_read() {
+    let cols = read_table(&book("tail-gap.xlsx"), "Gap").unwrap();
+    assert_eq!(cols[0].cells.len(), 3000);
+    assert!(matches!(cols[0].cells[0], FrameCell::Num(n) if n == 1.0));
+    assert!(matches!(cols[0].cells[2998], FrameCell::Num(n) if n == 7.0));
+    let (code, msg) = err_at(&cols[1].cells[2999]);
+    assert_eq!(code, ErrorCode::Uncalc);
+    assert!(msg.starts_with("B3001 holds a formula (=A3001+1)"), "{msg}");
+    let side = read_table(&book("tail-gap.xlsx"), "Side").unwrap();
+    assert_eq!(side[0].cells.len(), 8999);
+}

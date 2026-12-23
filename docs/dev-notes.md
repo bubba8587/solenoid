@@ -45,6 +45,11 @@ From the author's live service-territory graph: candidate cities appended to ope
   got **Two-digit years as 1950–2049** for files that write short ones; DATEVALUE moved to that range with it. A card with an order picked also read `3/15` as this
   year's and `3/4/927` as the year 927; neither is a date now. Pasting short years still has no way in but DATEVALUE.
 
+- **An Excel Table ends at its last filled row** ([[live-connections#Excel workbooks]]; the author's sheet claimed a million
+  rows for sixty). `filled_rows` finds that row in the raw XML once 1,000 rows sit blank: 1.44 s to 0.14 s natively, a
+  full 300,000-row Table unchanged at 0.26 s.
+- **Location Board**: a border alone for what's already moving, and a click that spotlights a location, item or status.
+
 ### SESSION DIGEST (2026-12-23: the instructions brought up to date; cloud session)
 - **`CLAUDE.md` says how the author wants work judged** (§ Working with the author, from two days of corrections), and an
   agent now takes ring C without asking.

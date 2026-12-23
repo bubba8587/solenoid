@@ -753,6 +753,7 @@ dependencies = [
  "js-sys",
  "libm",
  "md-5",
+ "memchr",
  "qrcodegen",
  "quick-xml",
  "rustc-hash",
