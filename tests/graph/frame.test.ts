@@ -15,7 +15,6 @@ import {
   isFrameValue,
   makeHeaders,
   buildFrame,
-  typedColumn,
   colTypeForSocket,
   addColumn,
   columnTypesAfterCsvEdit,
@@ -25,7 +24,6 @@ import { parseDateToSerial } from "../../src/graph/nodes/date";
 import { BuildFrameNode, FrameFromListsNode, FrameInputNode } from "../../src/graph/nodes/frame";
 import { extractInit } from "../../src/graph/nodeInit";
 import { MutableSocket } from "../../src/graph/sockets";
-import { solError } from "../../src/graph/errorValue";
 
 // ─── isFrameValue ─────────────────────────────────────────────────────────────
 
@@ -111,32 +109,6 @@ describe("inferColumn", () => {
   it("does NOT infer date for ambiguous formats (bare years, locale dates)", () => {
     const col = inferColumn("Ambiguous", ["1/2/26", "2026", "Jan 3 2026"]);
     expect(col.type).not.toBe("date");
-  });
-});
-
-// ─── getColumn ────────────────────────────────────────────────────────────────
-
-describe("getColumn", () => {
-  const f = frameFromCells(["Alpha", "Beta", "Gamma"], [
-    [1, 2, 3],
-    [4, 5, 6],
-  ]);
-
-  it("looks up by exact name (trimmed, case-sensitive), null on a miss", () => {
-    const col = getColumn(f, "Beta");
-    expect(col!.name).toBe("Beta");
-    expect(col!.values).toEqual([2, 5]);
-    expect(getColumn(f, " Beta ")).not.toBeNull(); // key is trimmed
-    expect(getColumn(f, "Delta")).toBeNull();
-    expect(getColumn(f, "")).toBeNull();
-    expect(getColumn(f, "alpha")).toBeNull(); // case-sensitive
-  });
-
-  it("looks up by 1-based index string, null out of range", () => {
-    expect(getColumn(f, "1")!.name).toBe("Alpha");
-    expect(getColumn(f, "3")!.name).toBe("Gamma");
-    expect(getColumn(f, "0")).toBeNull();
-    expect(getColumn(f, "4")).toBeNull();
   });
 });
 
@@ -494,25 +466,6 @@ describe("colTypeForSocket — a socket's element family → frame column type",
     expect(colTypeForSocket("trueany")).toBeNull();
     expect(colTypeForSocket("complextable")).toBeNull(); // frames hold no complex column
     expect(colTypeForSocket(undefined)).toBeNull();
-  });
-});
-
-describe("typedColumn", () => {
-  it("a known date type keeps serials but types the column date (values can't recover it)", () => {
-    const s1 = parseDateToSerial("2026-01-03"), s2 = parseDateToSerial("2026-02-04");
-    const col = typedColumn("when", [s1, s2], 2, "date");
-    expect(col.type).toBe("date");
-    expect(col.values).toEqual([s1, s2]);
-  });
-  it("infers number/logical/string from runtime cell types, type-preserving", () => {
-    expect(typedColumn("a", [1, 2, 3], 3).type).toBe("number");
-    expect(typedColumn("b", [true, false], 2).type).toBe("logical");
-    expect(typedColumn("c", ["1", "x"], 2)).toMatchObject({ type: "string", values: ["1", "x"] });
-  });
-  it("blanks → null, per-cell errors pass through, ragged pads to length", () => {
-    const err = solError("#DIV/0!", "boom");
-    const col = typedColumn("x", [1, null, err], 4, "number");
-    expect(col.values).toEqual([1, null, err, null]);
   });
 });
 

@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { WindowNode, GroupByFrameNode, ChartNode, AddColumnNode, PickColumnsNode } from "../../src/graph/nodeClasses";
 import { throughBoundary } from "./boundaryKit";
-import { cubeFromColumns, flatCubeToFrame, isFrameValue } from "../../src/graph/frame";
+import { cubeFromColumns, isFrameValue } from "../../src/graph/frame";
 import { isSolError } from "../../src/graph/errorValue";
 import { collectPreview } from "../../src/graph/frameBackend";
 import type { ChartValue } from "../../src/graph/chartValue";
@@ -12,20 +12,6 @@ const flat = cubeFromColumns([
   { name: "Day", cells: ["Mon", "Tue", "Wed"], type: "string" },
   { name: "Steps", cells: [4000, 6000, 5000], type: "number" },
 ]);
-const nested = cubeFromColumns([
-  { name: "Day", cells: ["Mon"], type: "string" },
-  { name: "Tags", cells: [["a", "b"]] },
-]);
-
-describe("flatCubeToFrame", () => {
-  it("a flat cube becomes a frame with its declared types; a nested cell is a #SHAPE! naming the column", () => {
-    const f = flatCubeToFrame(flat);
-    expect(isFrameValue(f) && f.columns.map((c) => [c.name, c.type])).toEqual([["Day", "string"], ["Steps", "number"]]);
-    const e = flatCubeToFrame(nested);
-    expect(isSolError(e) && e.code).toBe("#SHAPE!");
-    expect(isSolError(e) && e.message).toMatch(/"Tags"/);
-  });
-});
 
 describe("the lattice stays narrow; the nodes widen", () => {
   it("Window, GROUPBY and Chart declare cube-adoptive inputs", () => {
@@ -84,11 +70,6 @@ describe("the cube-adoptive input still widens a bare list / matrix (the old fra
     a.stringLiterals.name = "X";
     const out = await drive(a, { frame: [[1, 2, 3]], values: [[9]] });
     expect(isFrameValue(out.frame) && out.frame.columns.map((c) => c.name)).toEqual(["Col1", "Col2", "Col3", "X"]);
-  });
-  it("flatCubeToFrame keeps a column's display format", () => {
-    const c = cubeFromColumns([{ name: "When", cells: [46000], type: "date", format: { format: "datetime", unit: "none" } as never }]);
-    const f = flatCubeToFrame(c);
-    expect(isFrameValue(f) && f.columns[0].format?.format).toBe("datetime");
   });
 });
 

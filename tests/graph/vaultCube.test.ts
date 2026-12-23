@@ -97,6 +97,7 @@ describe("Projects — mdbase typing (source #1)", () => {
 
   it("a list key is a list cell, a rows-of-objects key is a nested cube", () => {
     const r = rowOf(cube, "Kitchen remodel");
+    // The tags built-in: frontmatter [home, renovation] + body #home #renovation, deduped, order kept.
     expect(cellAt(cube, "tags", r)).toEqual(["home", "renovation"]);
     const ms = cellAt(cube, "milestones", r);
     expect(isCubeValue(ms)).toBe(true);
@@ -104,12 +105,6 @@ describe("Projects — mdbase typing (source #1)", () => {
       expect(ms.columns.map((c) => c.name)).toEqual(["name", "due", "done"]);
       expect(ms.columns.find((c) => c.name === "name")!.cells).toEqual(["Demolition", "Cabinets in", "Countertops"]);
     }
-  });
-
-  it("the tags built-in merges frontmatter tags with inline #tags, deduped", () => {
-    const r = rowOf(cube, "Kitchen remodel");
-    // frontmatter [home, renovation] + body #home #renovation → deduped, order kept
-    expect(cellAt(cube, "tags", r)).toEqual(["home", "renovation"]);
   });
 
   it("links built-in collects wikilinks from body + frontmatter", () => {

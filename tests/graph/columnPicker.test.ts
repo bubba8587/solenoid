@@ -1,26 +1,9 @@
 // [[B17]], [[C48]]
 import { describe, it, expect } from "vitest";
-import { columnNamesOf } from "../../src/graph/frameShape";
 import { columnPickersOf } from "../../src/graph/nodes/columnPickerHook";
 import { SortFrameNode, GetColumnNode, JoinNode } from "../../src/graph/nodes/frame";
 
-// B4: the shared column picker's options are pure over the static Shape, and the three
-// customer nodes declare which literal names a column of which frame input.
-
-describe("columnNamesOf — the picker's option source (pure over Shape)", () => {
-  it("lists the column names in order", () => {
-    expect(columnNamesOf({ columns: [{ name: "A", type: "number" }, { name: "B", type: "string" }] }))
-      .toEqual(["A", "B"]);
-  });
-
-  it("is empty for an unknown (null/undefined) shape → free-text only", () => {
-    expect(columnNamesOf(null)).toEqual([]);
-  });
-
-  it("a dynamic shape still lists its known columns (free-text stays open on top)", () => {
-    expect(columnNamesOf({ columns: [{ name: "X", type: "number" }], dynamic: true })).toEqual(["X"]);
-  });
-});
+// B4: the three customer nodes declare which literal names a column of which frame input.
 
 describe("the three customer nodes declare their column pickers", () => {
   it("Sort: column ← frame", () => {

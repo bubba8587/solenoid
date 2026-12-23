@@ -69,7 +69,7 @@ mindmap
 - **Loose lookup (`getColumn`):** `getColumn` (used by SUMIFS and the `column` backend call, mirrored by `engine_column`) trims the name, tries an exact case-sensitive match first, and otherwise accepts a bare integer string as a 1-based column index. A blank name, missing name, or out-of-range index returns `null`.
 - **Get Column node lookup:** The Get Column node matches column names only and never interprets an integer string as a column position, preventing ambiguity when a column is named `"2"`. A blank column name on Get Column returns blank, while an unmatched name returns `#REF!` listing the available columns (`no_such_column` in `nodes/verbs.rs`), matching the relational verbs rather than feeding a blank into downstream aggregates like SUM.
 - **Adding columns (`addColumn(f, name, values, type = "number")`):** `addColumn` appends a new column or replaces an existing column with the same name in place. A trailing `Name (unit)` suffix is stripped first and applied as the unit on number columns. Appended names are deduplicated via `makeHeaders`, and replacing an existing column drops its `raw` array. The Add Column node pads any input list shorter than the Frame's row count with blanks.
-- **Tests:** `frame.test.ts` covers `makeHeaders`, `getColumn` by name and index, `addColumn`, and Add Column padding a short list.
+- **Tests:** `frame.test.ts` covers `makeHeaders`, `addColumn`, and Add Column padding a short list.
 
 ### Building a Frame
 
@@ -141,7 +141,7 @@ Four distinct entry paths infer or coerce Frame column types, each with its own 
   - Explicit text-to-date parsing (Get Column read as Date, Cast to Date, Frame Input Date columns) uses `read_date_text`. A date needs a four-digit year under every setting (`1/2/26` yields `NaN`; [[C44]] dateSerials). In Auto mode `1/2/2026` yields `#AMBIGUOUS!` and `3/15/2026` parses as a date. When a card sets `dateOrder` (`MDY`, `DMY`, or `YMD`; Frame Input's setting applies to all its Date columns), numeric dates use that order (`1/2/2026` under MDY is 2 January 2026), while values violating the order (`13/2/2026` under MDY) yield `NaN`. Two-digit years are read only by DATEVALUE and by a file import told to ([[live-connections#Dates and column types of a file]]). Each relevant card exposes this selector via `DateOrderToggle`.
   - A single cell that is not an unambiguous ISO date keeps an inferred column as `string`: declining to guess is always safe, whereas guessing the wrong date silently corrupts data ([[C44]] dateSerials).
 - **Tests:**
-  - `frame.test.ts` covers `inferColumn` types, blanks, and `raw`, `typedColumn`, logical columns, per-cell errors, and Get Column logical reads.
+  - `frame.test.ts` covers `inferColumn` types, blanks, and `raw`, logical columns, per-cell errors, and Get Column logical reads.
   - `frameImport.test.ts` covers ISO-only date inference and fallback to text on one non-ISO cell.
   - `coreInferColumn.test.ts` snapshots core column inference (single and batched) in `fixtures/core/infer-column` (re-record with `FREEZE_CORE=infer-column`).
   - `valueKinds.test.ts` covers `coerceLogical` and `#TYPE!` propagation from `NaN`.
@@ -237,7 +237,7 @@ A Cube never enters a Frame socket ([[C10]] socketLattice). A verb node that acc
   - Any list, Frame, or Cube cell inside a selected column fails with `#SHAPE!` (`Column "<name>" holds nested cells; this reads flat rows`).
   - GROUPBY extracts only its key and value columns (or its `"scalar"` columns when unconfigured); PIVOTBY, SUMIFS, and Chart request `"scalar"`, so list columns are simply omitted from their fields.
 - **`frameToCube`:** `frameToCube` converts in the opposite direction, producing a depth-1 Cube that preserves column element types and formats while tagging unit-locked cells.
-- **Tests:** `cubeAdoptiveVerbs.test.ts` tests `flatCubeToFrame` types, `#SHAPE!`, format preservation, cube-adoptive inputs, GROUPBY column selection, and list/matrix widening.
+- **Tests:** `cubeAdoptiveVerbs.test.ts` tests cube-adoptive inputs, GROUPBY column selection and its `#SHAPE!`, and list/matrix widening.
 
 ### The Cube value
 
