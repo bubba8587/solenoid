@@ -6,9 +6,32 @@ tags: [spec, computation]
 
 # Spec: Inventory pack
 
-Serves [[B15]] leanCore. This spec defines when to reorder and how much: the **Reorder Point**, **Order Quantity (EOQ)** and **One-Time Order (Newsvendor)** nodes, the four functions they run, and the **Inventory Simulator** node. The first three give an answer from averages, and Inventory Simulator checks that answer against a real sales history.
+Serves [[B15]] leanCore. This spec defines when to reorder and how much. The **Reorder Planner** node answers for every product a business sells at once, from its products table and its sales export. The **Reorder Point**, **Order Quantity (EOQ)** and **One-Time Order (Newsvendor)** nodes, with the four functions they run, answer for one product from averages, and the **Inventory Simulator** node checks an answer against a real sales history.
 
-- **Files:** The pack is registered in `packs/inventory.ts` (disabled by default, group Analysis) and declares its functions in `packs/inventoryFormulas.ts`. The node classes are in `nodes/inventory.ts` and their Rust bodies in `crates/solenoid-core/src/nodes/inventory.rs` ([[node-bodies]]). The functions' bodies are in `fns_packs.rs` `inventory`. Inventory Simulator draws its card in `components/InventorySimulatorNode.tsx`, its popup in `components/InventoryRulesPopup.tsx` (opened through `inventoryRulesStore.ts`) and its picture in `components/StockStrip.tsx`; the other three cards are in `components/InventoryNodes.tsx`. The example is `seedGraphs/packs/pack-inventory.json`.
+- **Files:** The pack is registered in `packs/inventory.ts` (disabled by default, group Analysis) and declares its functions in `packs/inventoryFormulas.ts`. The node classes are in `nodes/inventory.ts` and their Rust bodies in `crates/solenoid-core/src/nodes/inventory.rs` and `reorder.rs` ([[node-bodies]]). The functions' bodies are in `fns_packs.rs` `inventory`. Inventory Simulator draws its card in `components/InventorySimulatorNode.tsx`, its popup in `components/InventoryRulesPopup.tsx` (opened through `inventoryRulesStore.ts`) and its picture in `components/StockStrip.tsx`; Reorder Planner draws in `components/ReorderPlannerNode.tsx` and `components/CoverageBars.tsx`, and the other three cards are in `components/InventoryNodes.tsx`. The example is `seedGraphs/packs/pack-inventory.json`.
+
+## Reorder Planner
+
+The Reorder Planner node takes a products table, one row per product, and a sales table, one row per sale, and answers the order list: what to order today, how many, what it costs, and when each other product is next due.
+
+- **Columns:** every column it reads is named in a field ([[node-classes]] § Reading inputs, No column name is reserved). `Product`, `In stock`, `Lead time (days)` and the three sales columns fall back to a common name shown in the field. `On the way`, `Unit cost` and `Case size` are off until named. A name the table doesn't have is `#REF!` naming the field.
+- **Reorder point:** the lowest level that covered demand in the target share of every run of `lead time + 1` days in a row in the product's own daily sales (`covering`). The extra day is the one that passes before a daily count shows the stock has dropped. It reads the sales as they were, so bulk buyers and quiet weeks count, where `REORDERPOINT` assumes a bell curve.
+  - *Why not Inventory Simulator's search:* a replay sees about one lead time per order, so a year of monthly orders gives it twelve to judge by, and its answer moves with the order size. The runs of days give it about 365.
+  - Learned from one year and replayed over 3,000 later days of steady, mixed, bulk and slow sales at 3, 10 and 21 days' wait, the points restocked on time 91% to 99.8% of the time for a target of 95%, where `REORDERPOINT` with the same lead time gave 55% to 98.9%. `reorderPlanner.test.ts` keeps a smaller version of that check.
+- **A product's history** runs from its first sale to the stock count date, days without a sale counting as 0, so a new product isn't averaged over months it didn't exist. `Sales history (days)` shortens it. A return (a negative quantity) takes its units off that day.
+- **Ordering:** a product is due when stock on hand plus stock on the way is at or below its reorder point. The order brings it back to the reorder point plus `Order coverage (days)` of average demand, rounded up to full cases, or to whole units where the stock and sales are whole.
+- **Status**, which also orders the list, the most pressing first:
+  - `Urgent order`: due, and the stock lasts fewer days than a delivery takes.
+  - `Order today`: due.
+  - `Enough stock`: `Order Date` is the day its average demand brings it down to the reorder point.
+  - `Short sales history`: fewer days of sales than one wait, so no reorder point is given.
+  - `Missing stock count` and `Missing lead time`: the cell is blank. Only that product goes without an answer.
+  - `No sales`: nothing sold in its history, or as much returned as sold.
+- **The order list** keeps the products' own columns, such as a supplier to group by, and adds `Status`, `Daily Demand`, `Days Left`, `Run-Out Date`, `Reorder Point`, `Order Date`, `Order Quantity` and `Order Cost`, replacing a column of the same name. `Days Left` counts stock on the way.
+- **The stock count date** is the last sale's day while empty, so a saved graph answers the same tomorrow. Later sales are left out.
+- **Refusals:** a product listed twice is `#VALUE!`, since both rows would claim the same sales. So is a cell that isn't a number or a date, naming the column and the product. A number below 0 in `On the way`, `Case size` or `Lead time (days)` is `#DOMAIN!`. Stock below 0 is units owed. Products in the sales but not in the products table are left off the list and counted on the card as `Unlisted products sold`.
+- **Units:** stock, sales, stock on the way and case size share one unit, which the list carries. A lead time column with a time unit converts to days, and so do the two day settings. A unit cost is money, or money per unit of stock.
+- **The picture:** a bar of days left for each of the ten most pressing products, with a tick at the lead time, red where the stock runs out before the tick and in the accent where an order is due. The bar is full at twice the longest lead time shown.
 
 ## The stock nodes and their functions
 
@@ -72,7 +95,7 @@ The labels are for someone who runs a shop and has never studied inventory or st
 
 Rosa runs a bike shop and does its ordering. Every node in the pack is on the canvas, with its numbers in its fields or wired in from ordinary cards. No Expression or Computed Column stands in for one (`packSeeds.test.ts` checks every pack's example).
 
-- Each group is one question, its note asks it, and its last card answers it: the reorder point for helmets, how many to order at a time, whether that reorder point holds up against last year's sales, whether to order today, and how many winter gloves to buy.
-- Helmets sell in bursts, so Reorder Point's answer (35) restocks on time 81% of the time where 95% was asked, and Inventory Simulator finds 42. Today's stock of 38 sits between the two, so the simulation changes the answer.
+- Each group is one question, its note asks it, and its last card answers it: what the whole shop needs to order today and what that costs with each supplier, the reorder point for helmets, how many to order at a time, whether that reorder point holds up against last year's sales, and how many winter gloves to buy.
+- Helmets sell in bursts, so Reorder Point's answer (35) restocks on time 81% of the time where 95% was asked, and Inventory Simulator finds 42. Reorder Planner finds 42 from the till's export on its own. Today's stock of 38 sits between 35 and 42, so the choice of card changes the answer.
 
 The recipe is in `scripts/gen-pack-seeds.test.ts`, with every card placed by hand there.

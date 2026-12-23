@@ -40,6 +40,8 @@ Highlights
   - Pareto Front keeps only the options not dominated on every objective.
   - Staffing (Erlang C): calculates staffing levels for a queue, along with wait probability and service-level percentages.
 - Inventory pack (off by default, turn it on under Packs):
+  - Reorder Planner reads your products and your sales export and lists what to order today: how many, what it'll cost, and what's
+    about to run out. It learns each product's reorder point from its own sales, so bulk buyers and slow sellers are both handled.
   - Inventory Simulator plays back your past sales to show when you'd have run out, how much stock you'd have kept, and what it
     would have cost. Leave Reorder point blank and it finds the lowest one that reaches your target in-stock rate.
   - Reorder Point (with its safety stock), Order Quantity, and One-Time Order cards work out when to order and how much. Each one is a

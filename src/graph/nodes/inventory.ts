@@ -1,12 +1,15 @@
 // [[B15]] leanCore; the Inventory pack's simulator, tree/specs/computation/inventory-pack.md.
 import { GraphNode } from "../graphModel";
 import { nodeOnCore } from "../nodeOnCore";
-import { frameOut, listIn, numIn, numListIn, numListOut, numOut, type Quantity } from "./shared";
+import { dateIn, frameIn, frameOut, listIn, numIn, numListIn, numListOut, numOut, strIn, type Quantity } from "./shared";
 import { LEFT_OUT, rolesFrom, setting } from "../inputRoles";
 import type { FrameValue } from "../frame";
 import type { SolError } from "../errorValue";
 import type { UnitCell } from "../unitValue";
 import type { Shape } from "../frameShape";
+import type { FrameHint } from "../frameHint";
+import type { FrameShapeContext } from "./frameShapeHook";
+import type { ColumnPickerSpec } from "./columnPickerHook";
 import type { FormatAnnotation } from "../formatAnnotationStore";
 
 const PERCENT: FormatAnnotation = { format: "percent", unit: "none" };
@@ -254,5 +257,110 @@ export class OneTimeOrderNode extends GraphNode {
 
   data(inputs: Record<string, unknown[] | undefined> = {}): { result: Answer } {
     return nodeOnCore(this, inputs) as { result: Answer };
+  }
+}
+
+/** The columns the order list adds after the products' own, as the core names them (`nodes/reorder.rs`). */
+const ORDER_COLUMNS: { name: string; type: "string" | "number" | "date" }[] = [
+  { name: "Status", type: "string" }, { name: "Daily Demand", type: "number" }, { name: "Days Left", type: "number" },
+  { name: "Run-Out Date", type: "date" }, { name: "Reorder Point", type: "number" }, { name: "Order Date", type: "date" },
+  { name: "Order Quantity", type: "number" }, { name: "Order Cost", type: "number" },
+];
+
+/** The sockets naming a column of each table, in the card's order. */
+export const PRODUCT_COLUMNS = ["product", "stock", "lead", "incoming", "cost", "case"];
+export const SALES_COLUMNS = ["soldProduct", "soldDate", "soldUnits"];
+
+export class ReorderPlannerNode extends GraphNode {
+  unitAware = true;
+  static inputRoles = {
+    target: setting(0.95),
+    cover: setting(30),
+    history: setting(LEFT_OUT, "all"),
+    today: setting(LEFT_OUT, "last sale"),
+  };
+  static socketDocs: Record<string, string> = {
+    products: "One row per product, with how many you have and how long a delivery takes.",
+    sales: "One row per sale, like the export from a till or an online shop. Use a negative quantity for a return.",
+    target: "How often you want a delivery to arrive before you run out, such as 0.95 for 95%.",
+    cover: "How many days of sales each order should last once it's used up what you have.",
+    history: "How many days back to look, such as 90 if sales have changed a lot since last year.",
+    today: "The day you counted your stock, or the day of the last sale if left empty. Later sales are left out.",
+    stock: "How many you have right now.",
+    lead: "How many days a delivery takes to reach you.",
+    incoming: "How many you've already ordered that haven't arrived.",
+    cost: "What you pay for one.",
+    case: "How many come in a case, so orders round up to full cases.",
+    orders: "Your products with what to order today and when to order next, most urgent first.",
+    count: "How many products to order today.",
+    total: "What today's orders cost.",
+  };
+  static frameHints: Record<string, FrameHint> = {
+    products: { columns: [
+      { name: "Product", type: "string", cells: ["Helmet", "Bell", "Lock"] },
+      { name: "In Stock", type: "number", cells: [38, 12, 60] },
+      { name: "Lead Time", type: "number", cells: [10, 5, 21] },
+    ] },
+    sales: { columns: [
+      { name: "Date", type: "date", cells: [46023, 46023, 46024] },
+      { name: "Product", type: "string", cells: ["Helmet", "Bell", "Helmet"] },
+      { name: "Quantity", type: "number", cells: [2, 1, 1] },
+    ] },
+  };
+
+  label: string;
+  literals: Record<string, number> = {};
+  stringLiterals: Record<string, string> = {};
+  cachedResult: FrameValue | SolError | null = null;
+  cachedCount: Num = null;
+  cachedTotal: Num = null;
+  /** Products sold that aren't in the products table, shown when there are any. */
+  cachedUnlisted: number | null = null;
+  plotNames: string[] | null = null;
+  plotLeft: Array<number | null> | null = null;
+  plotLead: Array<number | null> | null = null;
+  plotStatus: string[] | null = null;
+  width = 340;
+  height = 480;
+
+  constructor(init?: { label?: string }) {
+    super("ReorderPlanner");
+    this.label = init?.label ?? "Reorder Planner";
+    this.addInput("products", frameIn("Products"));
+    this.addInput("product", strIn("Product"));
+    this.addInput("stock", strIn("In stock"));
+    this.addInput("lead", strIn("Lead time (days)"));
+    this.addInput("incoming", strIn("On the way"));
+    this.addInput("cost", strIn("Unit cost"));
+    this.addInput("case", strIn("Case size"));
+    this.addInput("sales", frameIn("Sales"));
+    this.addInput("soldProduct", strIn("Product sold"));
+    this.addInput("soldDate", strIn("Day of sale"));
+    this.addInput("soldUnits", strIn("Quantity sold"));
+    this.addInput("target", numIn("Target in-stock rate"));
+    this.addInput("cover", numIn("Order coverage (days)"));
+    this.addInput("history", numIn("Sales history (days)"));
+    this.addInput("today", dateIn("Stock count date"));
+    this.addOutput("orders", frameOut("Order list"));
+    this.addOutput("count", numOut("Products to order"));
+    this.addOutput("total", numOut("Order total"));
+  }
+
+  columnPickers(): ColumnPickerSpec[] {
+    return [
+      ...PRODUCT_COLUMNS.map((key) => ({ key, frameInput: "products" })),
+      ...SALES_COLUMNS.map((key) => ({ key, frameInput: "sales" })),
+    ];
+  }
+
+  frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
+    const input = outKey === "orders" ? ctx.inputShape("products") : null;
+    if (!input) return null;
+    const added = new Set(ORDER_COLUMNS.map((c) => c.name.toLowerCase()));
+    return { ...input, columns: [...input.columns.filter((c) => !added.has(c.name.trim().toLowerCase())), ...ORDER_COLUMNS] };
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { orders: FrameValue | SolError | null; count: Num; total: Num } {
+    return nodeOnCore(this, inputs) as { orders: FrameValue | SolError | null; count: Num; total: Num };
   }
 }

@@ -1,5 +1,5 @@
 // [[B15]] leanCore, [[C79]] packActivationIsPresentation; tree/specs/computation/inventory-pack.md
-import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPointNode } from "../nodeClasses";
+import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPlannerNode, ReorderPointNode } from "../nodeClasses";
 import { NEXT_RELEASE } from "../release";
 import type { Pack } from "./packShared";
 import { INVENTORY_PACK_FORMULAS } from "./inventoryFormulas";
@@ -11,7 +11,7 @@ export const INVENTORY_PACK: Pack = {
   id: "inventory",
   seed: "pack-inventory",
   name: "Inventory",
-  description: "When to order more stock, and how much. Three cards work out the numbers, and \"Inventory Simulator\" tries your reorder point and order quantity on past sales.",
+  description: "What to order today, and how much. \"Reorder Planner\" reads your products and your sales and builds the whole order list, and \"Inventory Simulator\" plays past sales back to test it.",
   builtin: true,
   defaultActive: false,
   group: "Analysis",
@@ -21,6 +21,12 @@ export const INVENTORY_PACK: Pack = {
       description: "Plays back your past sales to show when you'd have run out, how much stock you'd have kept, and what it would have cost. If you don't know when to order more, it finds that for you.",
       create: () => new InventorySimulatorNode(), parity: false,
       keywords: "stock simulation replenishment min max s,q s,S policy backtest fill rate service level supply chain warehouse",
+    } },
+    { path: PATH, entry: {
+      type: "inv-reorder-planner", added: NEXT_RELEASE, label: "Reorder Planner",
+      description: "Works out what to order today for every product you sell: which ones, how many, and what it'll cost. Give it your products and your sales, and it learns from each product's own sales how low you can safely let it get.",
+      create: () => new ReorderPlannerNode(),
+      keywords: "purchase order buying list replenishment restock reorder what to order today inventory stock stockout run out supplier sku min max shop store warehouse",
     } },
     { path: PATH, entry: {
       type: "inv-reorder-point", added: NEXT_RELEASE, label: "Reorder Point",

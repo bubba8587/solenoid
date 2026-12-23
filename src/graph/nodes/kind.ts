@@ -56,7 +56,7 @@ import { TornadoNode } from "./tornado";
 import { ReconcileNode } from "./frame";
 import { SlicerNode, TimelineNode, ControlsNode, CableSwitchNode, DelayedPassNode, ValueInputNode, XYPadNode, PointPlotterNode, CurveNode, GridPainterNode } from "./control";
 import { ProbabilityBetweenNode, AbTestNode, BootstrapNode } from "./probability";
-import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPointNode } from "./inventory";
+import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPlannerNode, ReorderPointNode } from "./inventory";
 import { SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode, ProportionNode, SankeyNode, HistogramNode, SurfaceNode, WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, QuiverNode, RecordNode, CardsNode, KpiNode, UsMapNode } from "./visual";
 import { GanttNode } from "./gantt";
 import { NoteNode, ImageNode, FileLinkNode, SvgPickerNode } from "./annotation";
@@ -223,7 +223,7 @@ export function explicitKindOf(node: GraphNode): NodeKind | null {
     node instanceof HeadersNode ||
     node instanceof DropBlankRowsNode ||
     node instanceof EditFrameNode ||
-    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode ||
+    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode ||
     node instanceof DecisionMatrixNode ||
     node instanceof DecisionSensitivityNode ||
     node instanceof ChoiceLadderNode ||
@@ -326,7 +326,7 @@ export function nodeXWide(node: GraphNode): boolean {
     node instanceof RecordNode || node instanceof CardsNode || node instanceof TriangleSolverNode || node instanceof UnitCircleNode ||
     node instanceof CircleSolverNode || node instanceof RegularPolygonNode || node instanceof TwoPointsNode ||
     node instanceof PolygonPointsNode || node instanceof SolidNode || node instanceof ElementNode || node instanceof EditFrameNode ||
-    node instanceof InventorySimulatorNode;
+    node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode;
 }
 
 export function nodeWide(node: GraphNode): boolean {

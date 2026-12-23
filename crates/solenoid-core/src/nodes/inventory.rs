@@ -239,7 +239,7 @@ fn quantity(c: &Call, key: &str) -> Result<Option<(f64, Measure)>, V> {
 }
 
 /// A setting's number and unit, `None` when it is left out and has no default.
-fn setting(c: &Call, key: &str, blank: V) -> Result<Option<(f64, Measure)>, V> {
+pub(super) fn setting(c: &Call, key: &str, blank: V) -> Result<Option<(f64, Measure)>, V> {
     measured(c, key, read_role(c, key, &Role::Setting(blank)))
 }
 
@@ -257,12 +257,16 @@ fn measured(c: &Call, key: &str, v: V) -> Result<Option<(f64, Measure)>, V> {
 }
 
 /// The sales period the card counts its times in. A month is a twelfth of a 365.25-day year.
-struct Period {
+pub(super) struct Period {
     name: String,
     seconds: f64,
 }
 
 impl Period {
+    pub fn day() -> Period {
+        Period { name: "day".into(), seconds: 86_400.0 }
+    }
+
     fn of(c: &Call) -> Period {
         let name = c.field_str("salesPer", "day").to_string();
         let days = match name.as_str() {
@@ -274,7 +278,7 @@ impl Period {
     }
 
     /// A time as a count of periods: a plain number is one already, and a time with a unit converts.
-    fn count(&self, n: f64, m: &Measure, label: &str) -> Result<f64, V> {
+    pub fn count(&self, n: f64, m: &Measure, label: &str) -> Result<f64, V> {
         if m.plain() {
             return Ok(n);
         }

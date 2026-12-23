@@ -36,6 +36,7 @@ mod probability;
 pub mod qr;
 mod queue;
 pub mod refs;
+mod reorder;
 mod scalar;
 mod sched;
 mod solver;
@@ -419,6 +420,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         .or_else(|| lambda::run(kind, c))
         .or_else(|| qr::run(kind, c))
         .or_else(|| queue::run(kind, c))
+        .or_else(|| reorder::run(kind, c))
         .or_else(|| improve::run(kind, c))
         .or_else(|| solver::run(kind, c))
 }
@@ -642,6 +644,7 @@ pub const DIRECT: &[&str] = &[
     "RegexNode",
     "RegularPolygonNode",
     "RenameNode",
+    "ReorderPlannerNode",
     "ReorderPointNode",
     "ReplaceValuesNode",
     "ReptNode",
