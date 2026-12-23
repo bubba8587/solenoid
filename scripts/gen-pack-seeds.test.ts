@@ -53,30 +53,19 @@ const chart = (id: string, at: [number, number], label: string, op: string, opti
 const COL = 440;
 const c = (i: number) => i * COL;
 
-/** A year of daily sales for the Inventory seed, the same every run: two steady items and one that sells in bursts. */
+/** A year of daily sales for the Inventory seed, the same every run. */
 const YEAR = 365;
 const yearOf = (seed: number, day: (r: () => number) => number): number[] => {
   let s = seed;
   const r = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
   return Array.from({ length: YEAR }, () => day(r));
 };
-/** Twelve rolls summed: near enough a bell curve around `mean`. */
-const around = (mean: number, sd: number) => (r: () => number): number => {
-  let z = -6;
-  for (let i = 0; i < 12; i++) z += r();
-  return Math.max(0, Math.round(mean + z * sd));
-};
+/** Mostly nothing, then a club buying several at once. */
 const bursts = (r: () => number): number => { const x = Math.floor(r() * 14); return x < 11 ? 0 : [4, 6, 12][x - 11]!; };
 
-/** A group box around the cards named; `node scripts/tune-seeds.mjs packs/<seed>` fits it and lays its cards out. */
+/** A group box around the cards named. */
 const group = (id: string, at: [number, number], label: string, color: string, members: string[], width: number, height: number): Spec =>
   ({ id, at, cls: "GroupNode", init: { label, members, color, width, height } });
-
-/** A computed column beside Product, where the card's preview shows it: its name, its formula, and the side variables wired in. */
-const column = (id: string, at: [number, number], name: string, e: string, sideVars: string[] = []): Spec =>
-  ({ id, at, cls: "ComputedColumnNode", init: { label: name, expr: e, sideVars }, str: { name, after: "Product" } });
-const lookup = (id: string, at: [number, number], label: string, returnColumn: string): Spec =>
-  ({ id, at, cls: "XLookupNode", init: { label }, str: { inColumn: "Product", returnColumn } });
 
 const RECIPES: Recipe[] = [
   {
@@ -394,63 +383,64 @@ const RECIPES: Recipe[] = [
   {
     pack: "inventory",
     label: "Inventory: a bike shop's stockroom",
+    // Placed by hand in reading order, so the seed needs no tune afterwards.
     nodes: [
-      note("head", [0, 0], "Rosa's bike shop", "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has a year of daily sales and three things to figure out.", 560, 150),
+      note("head", [0, 0], "Rosa's bike shop", "Rosa runs a bike shop with a small stockroom, and she does the ordering herself. She doesn't want to run out, and she doesn't want boxes piling up either. She has two things to order: helmets, which she sells all year, and winter gloves, which she can only buy once.", 560, 150),
 
-      note("n1", [c(0), 300], "Daily order method", "What should Rosa order today?\n\nEach product gets a \"Reorder Point\": when stock drops that low, it's time to order more. Rosa wants 95% of deliveries to arrive before she runs out. She checks once a day, so the formula adds half a day to the lead time.\n\n**Today's order** lists the products that are already that low, and how many to buy.", 340, 220),
-      card("sales", [c(0), 560], "FrameInputNode", { label: "Last year's daily sales" }, {
+      note("n1", [24, 278], "Reorder point method", "How low can helmets get before Rosa orders more?\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** is the number to order at: what she'll sell while she waits, plus some extra. **Safety Stock** shows how much of it is the extra.\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.", 340, 260),
+      card("sales", [24, 562], "FrameInputNode", { label: "Last year's helmet sales" }, {
         frame: [
           { name: "Day", cells: Array.from({ length: YEAR }, (_, i) => i + 1) },
-          { name: "Inner Tubes", cells: yearOf(11, around(24, 6)) },
-          { name: "Brake Pads", cells: yearOf(23, around(9, 3.5)) },
           { name: "Helmets", cells: yearOf(5, bursts) },
         ],
       }),
-      card("items", [c(0), 860], "FrameInputNode", { label: "Rosa's products" }, {
-        frame: [
-          { name: "Product", cells: ["Inner Tubes", "Brake Pads", "Helmets"] }, { name: "Lead Time (days)", cells: [7, 5, 10] },
-          { name: "Cost per Order", cells: [20, 20, 20] }, { name: "Yearly Storage Cost per Unit", cells: [2, 3, 30] },
-          { name: "Current Stock", cells: [180, 85, 22] },
-        ],
-      }),
-      card("stats", [c(1), 560], "DescribeNode", { label: "Average sales per product" }),
-      card("join", [c(2), 560], "JoinNode", { label: "Products and average sales", how: "left" }, { str: { leftKey: "Product", rightKey: "column" } }),
-      value("service", [c(2), 960], "Target in-stock rate", 0.95),
-      column("point", [c(3), 560], "Reorder Point", "ROUNDUP(REORDERPOINT(@mean, @std, @[Lead Time (days)] + 0.5, in_stock_rate), 0)", ["in_stock_rate"]),
-      column("size", [c(4), 560], "Order Quantity", "ROUND(ORDERQUANTITY(@mean * 365, @[Cost per Order], @[Yearly Storage Cost per Unit]), 0)"),
-      column("now", [c(5), 560], "Low Stock", "@[Current Stock] <= @[Reorder Point]"),
-      card("low", [c(6), 560], "FilterFrameNode", { label: "Low-stock products", condConfig: { 0: { op: "eq" } }, valueKeys: ["frame", "column0", "value0"] }, { str: { column0: "Low Stock", value0: "TRUE" } }),
-      card("today", [c(7), 560], "PickColumnsNode", { label: "Today's order" }, { str: { columns: "Product, Order Quantity" } }),
-      group("g1", [-40, 240], "1. Rosa's order for today", "blue", ["n1", "sales", "items", "stats", "join", "service", "point", "size", "now", "low", "today"], 3500, 900),
+      card("daily", [404, 562], "GetColumnNode", { label: "Daily helmet sales", stat: "sum" }, { str: { name: "Helmets" } }),
+      card("mean", [680, 278], "AggregateNode", { label: "Average daily sales", op: "avg" }),
+      card("sd", [680, 470], "AggregateNode", { label: "Daily sales standard deviation", op: "stdev" }),
+      value("lead", [404, 830], "Lead time (days)", 10),
+      card("late", [680, 680], "ArithmeticNode", { label: "Lead time plus half a day", op: "add" }, { lit: { b: 0.5 } }),
+      value("service", [680, 895], "Target in-stock rate", 0.95),
+      preset("safety", [960, 665], "inv-safety-stock"),
+      preset("point", [960, 278], "inv-reorder-point"),
+      card("pointUp", [1250, 400], "RoundNNode", { label: "Whole-helmet reorder point", op: "roundup" }, { lit: { digits: 0 } }),
+      group("g1", [0, 220], "1. Helmet reorder point", "blue", ["n1", "sales", "daily", "mean", "sd", "lead", "late", "service", "safety", "point", "pointUp"], 1454, 849),
 
-      note("n2", [c(0), 1400], "Reorder point test method", "Can Rosa trust the formula's reorder point?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nOne simulator plays last year back with the formula's reorder point. The other finds the lowest reorder point where 95% of deliveries really did arrive before Rosa ran out. If they're far apart, go with the simulator's. \"Average stock\" shows how many more she'd be storing.\n\nType Inner Tubes or Brake Pads into **Test product** to test those instead.", 340, 280),
-      value("item", [c(0), 1720], "Test product", "Helmets", "string"),
-      card("history", [c(1), 1400], "GetColumnNode", { label: "Test product daily sales" }),
-      lookup("lead", [c(1), 1740], "Test product lead time", "Lead Time (days)"),
-      lookup("qty", [c(2), 1400], "Test product order quantity", "Order Quantity"),
-      lookup("rop", [c(2), 1740], "Test product reorder point", "Reorder Point"),
-      card("textbook", [c(3), 1400], "InventorySimulatorNode", { label: "Simulation with formula reorder point", goal: "cycles" }),
-      card("found", [c(4), 1400], "InventorySimulatorNode", { label: "Simulation with lowest reorder point", goal: "cycles" }),
-      group("g2", [-40, 1340], "2. Rosa's helmet reorder point test", "teal", ["n2", "item", "history", "lead", "qty", "rop", "textbook", "found"], 2200, 900),
+      note("n2", [24, 1187], "Order quantity method", "How many helmets should Rosa order at a time?\n\nShipping costs $20 per order, however many she buys. Keeping one helmet on the shelf costs $30 a year. **Best Order Quantity** is the number where those two add up to the least.", 640, 130),
+      preset("size", [960, 1187], "inv-order-quantity", { order_cost: 20, storage_cost: 30 }),
+      card("sizeWhole", [1250, 1230], "RoundNNode", { label: "Whole-helmet order quantity", op: "round" }, { lit: { digits: 0 } }),
+      group("g2", [0, 1129], "2. Helmet order quantity", "violet", ["n2", "size", "sizeWhole"], 1454, 356),
 
-      note("n3", [c(0), 2600], "Glove order method", "How many winter gloves should Rosa buy?\n\nRosa pays $45 for a pair of gloves, sells it for $80, and can only order once, before winter. If she buys too few, she loses sales. If she buys too many, the extras go for $20 in spring.\n\nThe forecast guesses next winter from the last eight, and the last card picks the number that makes the most money on average.", 340, 220),
-      list("winters", [c(0), 2880], "Winter glove sales (pairs)", "210, 236, 228, 251, 262, 259, 281, 290"),
-      card("next", [c(1), 2600], "EtsForecastNode", { label: "Next winter's glove forecast" }, { lit: { horizon: 1, season: 0 } }),
-      card("mid", [c(2), 2600], "GetColumnNode", { label: "Expected glove sales (pairs)" }, { str: { name: "Forecast" } }),
-      card("band", [c(2), 2920], "GetColumnNode", { label: "Glove forecast margin of error" }, { str: { name: "Interval" } }),
-      expr("sd", [c(3), 2920], "Glove forecast standard deviation", "margin_of_error / NORM.S.INV(0.975)"),
-      { ...expr("buy", [c(4), 2600], "Glove order quantity (pairs)", "ROUND(ONETIMEORDER(expected_demand, demand_stdev, price, cost, leftover_value), 0)"), lit: { price: 80, cost: 45, leftover_value: 20 } },
-      group("g3", [-40, 2540], "3. Rosa's winter glove order", "pink", ["n3", "winters", "next", "mid", "band", "sd", "buy"], 2200, 800),
+      note("n3", [1578, 278], "Reorder point test method", "Would that reorder point have worked last year?\n\nRiding clubs buy helmets 4, 6, or 12 at a time, and a formula that expects steady sales can't see that coming.\n\nThe first **Inventory Simulator** plays last year back with the formula's reorder point. The second has its \"Reorder point\" left blank, so it finds the lowest one that would have kept 95% of restocks on time. Compare \"On-time restocks\" to see how far off the formula was, and \"Average stock\" to see how many more helmets the safer number keeps on the shelf.", 724, 215),
+      card("textbook", [1578, 520], "InventorySimulatorNode", { label: "Simulation with formula reorder point", goal: "cycles" }),
+      card("found", [1962, 520], "InventorySimulatorNode", { label: "Simulation with lowest reorder point", goal: "cycles" }),
+      group("g3", [1554, 220], "3. Helmet reorder point test", "teal", ["n3", "textbook", "found"], 772, 1014),
+
+      note("n4", [2450, 278], "Today's order method", "Should Rosa order helmets today?\n\nShe has 38. The formula would tell her to wait, but the simulator's reorder point is higher, so it's time. Type a different number into **Current helmet stock** to see the order change.", 720, 140),
+      value("stock", [2450, 450], "Current helmet stock", 38),
+      card("low", [2720, 450], "ComparisonNode", { label: "Low helmet stock", op: "lte" }),
+      card("today", [2990, 450], "IfNode", { label: "Today's helmet order" }, { str: { else: "0" } }),
+      group("g4", [2426, 220], "4. Today's helmet order", "gold", ["n4", "stock", "low", "today"], 768, 460),
+
+      note("n5", [24, 1603], "Glove order method", "How many winter gloves should Rosa buy?\n\nShe can only order once, before winter. A pair costs her $30 and sells for $80, and leftovers go for $20 in spring.\n\nRunning out costs her $50 a pair, and a leftover costs her only $10. So **One-Time Order** tells her to buy more than she sells in an average winter.", 340, 240),
+      list("winters", [404, 1680], "Winter glove sales (pairs)", "248, 195, 290, 231, 312, 214, 268, 242"),
+      card("wmean", [680, 1603], "AggregateNode", { label: "Average winter glove sales", op: "avg" }),
+      card("wsd", [680, 1798], "AggregateNode", { label: "Winter glove sales standard deviation", op: "stdev" }),
+      preset("buy", [960, 1603], "inv-one-time-order", { price: 80, cost: 30, leftover_value: 20 }),
+      card("buyWhole", [1250, 1673], "RoundNNode", { label: "Glove order (pairs)", op: "round" }, { lit: { digits: 0 } }),
+      group("g5", [0, 1545], "5. Winter glove order", "pink", ["n5", "winters", "wmean", "wsd", "buy", "buyWhole"], 1454, 450),
     ],
     cables: [
-      "sales.frame -> stats.frame", "items.frame -> join.left", "stats.frame -> join.right", "join.frame -> point.frame", "service.value -> point.in_stock_rate",
-      "point.frame -> size.frame", "size.frame -> now.frame", "now.frame -> low.frame", "low.frame -> today.frame",
-      "sales.frame -> history.frame", "item.value -> history.name",
-      "now.frame -> lead.frame", "now.frame -> qty.frame", "now.frame -> rop.frame", "item.value -> lead.lookup", "item.value -> qty.lookup", "item.value -> rop.lookup",
-      "history.values -> textbook.demand", "lead.value -> textbook.lead", "qty.value -> textbook.amount", "rop.value -> textbook.point",
-      "history.values -> found.demand", "lead.value -> found.lead", "qty.value -> found.amount", "service.value -> found.target",
-      "winters.list -> next.values", "next.forecast -> mid.frame", "next.forecast -> band.frame", "band.summary -> sd.margin_of_error",
-      "mid.summary -> buy.expected_demand", "sd.result -> buy.demand_stdev",
+      "sales.frame -> daily.frame", "daily.values -> mean.list", "daily.values -> sd.list", "lead.value -> late.a",
+      ...["safety", "point"].flatMap((f) => [
+        `mean.result -> ${f}.average_demand`, `sd.result -> ${f}.demand_stdev`, `late.result -> ${f}.lead_time`, `service.value -> ${f}.in_stock_rate`,
+      ]),
+      "point.result -> pointUp.value",
+      "daily.summary -> size.demand", "size.result -> sizeWhole.value",
+      ...["textbook", "found"].flatMap((f) => [`daily.values -> ${f}.demand`, `lead.value -> ${f}.lead`, `sizeWhole.result -> ${f}.amount`]),
+      "pointUp.result -> textbook.point", "service.value -> found.target",
+      "stock.value -> low.a", "found.reorder -> low.b", "low.result -> today.cond", "sizeWhole.result -> today.then",
+      "winters.list -> wmean.list", "winters.list -> wsd.list", "wmean.result -> buy.expected_demand", "wsd.result -> buy.demand_stdev",
+      "buy.result -> buyWhole.value",
     ],
   },
 ];

@@ -58,7 +58,12 @@ The reader runs a shop and has never studied inventory or statistics.
 
 ## The example
 
-Rosa runs a bike shop and does its ordering. Each group is one of Rosa's orders, its note asks the question, and the last card has the answer: what to order today, whether the formula's reorder point holds up against last year's sales, and how many winter gloves to buy. The recipe is in `scripts/gen-pack-seeds.test.ts`; `node scripts/tune-seeds.mjs packs/pack-inventory` lays it out afterwards.
+Rosa runs a bike shop and does its ordering. Every formula in the pack is there as its own card, under the name the Add menu gives it, with its numbers in its fields or wired in from ordinary cards. No Expression or Computed Column stands in for one (`packSeeds.test.ts` checks every pack's example).
+
+- Each group is one question, its note asks it, and its last card answers it: the reorder point for helmets, how many to order at a time, whether that reorder point holds up against last year's sales, whether to order today, and how many winter gloves to buy.
+- Helmets sell in bursts, so the formula's reorder point (35) restocks on time 81% of the time where 95% was asked, and the simulator finds 42. Today's stock of 38 sits between the two, so the simulator changes the answer.
+
+The recipe is in `scripts/gen-pack-seeds.test.ts`, with every card placed by hand there.
 
 ## The formulas
 

@@ -156,6 +156,7 @@ packActivationIsPresentation).
 Every pack names one example graph in `seed` (`src/graph/seedGraphs/packs/<seed>.json`, group `Packs`). The seed menus
 offer it while the pack is on (`seedGroups`, `useSeedGroups` in `seeds.ts`); any seed loads by id regardless, and a
 pack card's Reference page lists its pack's example. A pack's seed shows at least three of its own cards or functions
-and nothing from another pack (one it `dependsOn` aside), since that pack may be off. `packSeeds.test.ts` holds it
+and nothing from another pack (one it `dependsOn` aside), since that pack may be off. A function with a card of its own appears as that card,
+never called from an Expression or a Computed Column. `packSeeds.test.ts` holds it
 through `tests/graph/packContent.ts`, which reads a pack's marks: the classes only it places, its formula presets, its
 formula functions and the core cards it claims. A default seed may use pack cards (the author 2026-11-06).

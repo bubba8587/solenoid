@@ -31,6 +31,15 @@ describe("pack seeds", () => {
       expect(foreign).toEqual([]);
       expect(g.group).toBe("Packs");
     });
+
+    it(`${pack.seed} uses the pack's own cards, never a formula calling a function that has one`, () => {
+      const calls = (expr: unknown, name: string) => typeof expr === "string" && new RegExp(`\\b${name.replace(/\./g, "\\.")}\\s*\\(`, "i").test(expr);
+      const exprOf = (n: object) => (n as { expr?: unknown }).expr;
+      const presets = (pack.nodes ?? []).map((p) => exprOf(p.entry.create() as object));
+      const carded = (pack.formulas ?? []).map((f) => f.name).filter((name) => presets.some((e) => calls(e, name)));
+      const typed = g.nodes.filter((n) => !n.init?.locked && carded.some((name) => calls(n.init?.expr, name)));
+      expect(typed.map((n) => `${n.id}: ${String(n.init?.expr)}`)).toEqual([]);
+    });
   }
 });
 
