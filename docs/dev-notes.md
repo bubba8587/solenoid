@@ -15,7 +15,7 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **Updates** (`../tree/specs/platform/desktop-updates.md`): Main and Preview tracks; the workflow names a build before making it. The first build that can update itself is the first one published after this.
 - **Group drags** move the members React Flow doesn't list as dragged, whatever is selected ([[group-expand-push#Groups are React Flow sub-flows]]); a pasted group's members kept their old model positions.
 - **List Input's Text rows take an item per line** (`ItemLinesField`; [[literal-input-editors#List Input is not one of them]]); what a card saves is unchanged, so no saved answer moved.
-- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas or into a grid wait on the author (`backlog.md` § Tables, notes and cubes).
+- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas wait on the author (`backlog.md` § Tables, notes and cubes).
 - **No mixed columns, anywhere** (author: "There's none! We don't allow them!"; "our rules explicitly forbid guessing at types"): a list of two kinds in an undeclared Cube column is `#TYPE!` ([[frame-model#The Cube value]]), and the table popup lost its mixed-list handling.
 - **Join takes several keys** ([[frame-verbs#join]]): Left keys and Right keys are lists, paired by place, and a row matches where every pair does. In an as-of join the last pair is the nearest one. A graph with one key answers as before. Nest Join and Reconcile still take one key.
 
@@ -25,6 +25,14 @@ From the author's live service-territory graph: candidate cities appended to ope
 - **Road Routes keeps every row**, against another agent's suggestion to drop repeated names: two places can share a name, and the first copy isn't known to be the right one. It says which names repeat, and Distinct takes **Columns**, which drops them where the person can see it.
 - **PIVOTBY lists values** ([[frame-verbs#pivot]], All values): the author wanted each operator's store names, "values-in-columns instead of aggregating them", and called concatenating "strictly inferior to a visual option". `TEXTJOIN` is there too, in GROUPBY, PIVOTBY and Cube Rollup.
 - **A Record Board drew the first 60 records of the whole table**, its lane counts included, so later lanes went missing. Counts are whole now, a lane draws 60, and `show=all` lifts it in every view.
+
+### SESSION DIGEST (2026-12-23: pasting spreadsheet rows into a grid; cloud session)
+- **A block of cells pastes into every Input grid** ([[table-popup#Pasting a block]]): it fills from the focused cell, adds
+  rows, and says in a line what landed and what a column couldn't read, with an Undo.
+- **Tried on a 40-row order list** with US dates and a formula column, which found what the tests had passed: a pasted row
+  showed the old row's formula answer, and a dozen dates were unreadable with no hint that the card's MDY/DMY settles them.
+- **A Frame Input's MDY/DMY choice reached the table only through Edit Frame**; opened from the card's preview, the same
+  dates showed `#AMBIGUOUS!`. Both ways pass it now.
 
 ### SESSION DIGEST (2026-12-23: the instructions brought up to date; cloud session)
 - **`CLAUDE.md` says how the author wants work judged** (§ Working with the author, from two days of corrections), and an
@@ -45,7 +53,7 @@ From the author's live service-territory graph: candidate cities appended to ope
 - **Three years were played a day at a time** (`distributionYears.test.ts`), at the author's ask, as the person at the desk whom others hand the changes. Playing it found what the plan couldn't say: a supplier's delay (now a table with days), the soonest a location can be ready, spares for late wins (safety stock), rush shipping, and what a moved date does to the others (Plan Changes). Moving items between locations was tried and adds nothing.
 - **Its tables read by position** (author: "we use structured frame inputs elsewhere in the UI"; "structured frames means reading by position"). Fifteen name fields became none. The same author said a UI for picking by name is fine, so Reorder Planner keeps the columns popup (`TableColumnsPopup.tsx`): a sales export's columns come in any order.
 - **The order list is split by date** (`Order window (days)`), after safety stock was found dragging a whole year's order to today. Date columns out of both planners were date objects where the app keeps day numbers, which Display showed as "[object Object]".
-- **Working a day by hand in the real cards** found that `Shipping list` and `Order list` had a different date where `Shipments` and `Supplier Orders` read the arrival day, so a row moved across counted as arrived. Both lists now lead with those tables' columns. `Stock before shipments` drops the second bookkeeping step. What still slows it down: a grid takes no pasted rows (`backlog.md` § Tables, notes and cubes, Moving data at setup).
+- **Working a day by hand in the real cards** found that `Shipping list` and `Order list` had a different date where `Shipments` and `Supplier Orders` read the arrival day, so a row moved across counted as arrived. Both lists now lead with those tables' columns. `Stock before shipments` drops the second bookkeeping step. What slowed it down most, retyping rows, is gone: a grid takes pasted ones ([[table-popup#Pasting a block]]).
 - **US Map takes `palette=`** (seaborn's dict), so pins colored by status don't draw "At risk" in green.
 
 ### SESSION DIGEST (2026-12-22: the Inventory pack; cloud session)

@@ -4,7 +4,10 @@ import type * as React from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { VirtualRows, useHeldColumnWidths, heldColumns } from "./VirtualRows";
 import { cubePopup, gridPosOf, type DrillView, type CellRef } from "../cubePopupStore";
-import { CubeEditCell, ListEditCell, GridEditCell, CubeEditChip, cubeEditAxes, CubeEditHeader } from "./cubeEditCell";
+import { CubeEditCell, ListEditCell, GridEditCell, CubeEditChip, cubeEditAxes, CubeEditHeader, pasteInCubeLevel, undoCubePaste } from "./cubeEditCell";
+import { pastedBlock } from "../gridPaste";
+import type { CubeSource } from "../literalEditors";
+import { PasteNote } from "./PasteNote";
 import { TableEditMenus, TableContextMenu, useEditShortcuts } from "./TableEditMenu";
 import { pickIndex, type AxisSelection } from "../tableEdit";
 import { appThemeStore } from "../appTheme";
@@ -142,6 +145,9 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
   const [sel, setSel] = useState<AxisSelection | null>(null);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  /** What the last paste did: it stands while the source is still `after`, and `before` is the source Undo puts back. */
+  const [pasteNote, setPasteNote] = useState<{ text: string; after: string; before?: CubeSource } | null>(null);
+  const [pasteCount, setPasteCount] = useState(0);
   const [layout, setLayout] = useState<"grid" | "cards">("grid");
   const [query, setQuery] = useState("");
   const [colStat, setColStat] = useState<Record<number, FooterStat>>({});
@@ -156,13 +162,13 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
   // A new level starts with nothing selected.
   const levelKey = state ? `${state.stack.length}:${JSON.stringify(state.stack[state.stack.length - 1]?.path ?? null)}` : "";
   const [seenLevel, setSeenLevel] = useState(levelKey);
-  if (levelKey !== seenLevel) { setSeenLevel(levelKey); setSel(null); setFocusCell(null); setCtxMenu(null); setQuery(""); setColStat({}); }
+  if (levelKey !== seenLevel) { setSeenLevel(levelKey); setSel(null); setFocusCell(null); setCtxMenu(null); setQuery(""); setColStat({}); setPasteNote(null); }
 
   const gridRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   // Column widths held while rows scroll in and out, as the table popup holds them: read again when the level changes.
   const heldWidths = useHeldColumnWidths(tableRef, state && painted && layout === "grid" ? [
-    state.pinNodeId, state.stack[0]?.label, levelKey, listVertical, sourceMode, table?.columns.map((c) => c.name).join("\u0001") ?? "",
+    state.pinNodeId, state.stack[0]?.label, levelKey, listVertical, sourceMode, table?.columns.map((c) => c.name).join("\u0001") ?? "", pasteCount,
   ].join("|") : null);
   const virtualRef = useRef<Virtualizer<HTMLDivElement, HTMLTableRowElement> | null>(null);
   const orderRef = useRef<readonly number[]>([]);
@@ -242,6 +248,25 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
     (document.activeElement as HTMLElement | null)?.blur?.();
   };
   const allCols = Array.from({ length: shownCols }, (_, c) => c);
+  const onGridPaste = (e: React.ClipboardEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
+    const block = el && pastedBlock(e.clipboardData.getData("text/plain"));
+    if (!el || !block || !editView || !state.edit) return;
+    e.preventDefault();
+    // Text half typed in the cell commits first, so the field can't write it over the block on blur.
+    const field = document.activeElement as HTMLElement | null;
+    field?.blur();
+    const done = pasteInCubeLevel(state.edit, editView, block, { r: Number(el.dataset.r), c: Number(el.dataset.c), order: visibleOrder, across: itemsAcross, filtering });
+    field?.focus();
+    setPasteNote({ ...done, after: JSON.stringify(state.edit.source()) });
+    if (done.before) setPasteCount((n) => n + 1);
+  };
+  const pasteShown = !cards && pasteNote && state.edit && JSON.stringify(state.edit.source()) === pasteNote.after ? pasteNote : null;
+  const undoPaste = pasteShown?.before && state.edit ? () => {
+    undoCubePaste(state.edit!, pasteShown.before!);
+    setPasteCount((n) => n + 1);
+    setPasteNote(null);
+  } : undefined;
 
   return (
     <PopupShell
@@ -370,6 +395,12 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
             </tr>
           </thead>
           <tbody
+            onPaste={editAxes ? onGridPaste : undefined}
+            onKeyDown={undoPaste ? (e) => {
+              if (e.code !== "KeyZ" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              undoPaste();
+            } : undefined}
             onFocus={editAxes ? (e) => {
               const el = (e.target as HTMLElement).closest<HTMLElement>("[data-r]");
               if (!el) return;
@@ -443,6 +474,7 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
       )}
 
       {ctxMenu && editAxes && <TableContextMenu at={ctxMenu} row={menuRow} col={menuCol} onClose={() => setCtxMenu(null)} />}
+      {pasteShown && <PasteNote text={pasteShown.text} onUndo={undoPaste} onDismiss={() => setPasteNote(null)} />}
       <div className="table-popup__footer">
         <div className="table-popup__tools">
         {table && (

@@ -544,6 +544,20 @@
   color: var(--sol-error);
 }
 
+/* What a paste did, over the footer it shares its side padding with (PasteNote.tsx). */
+.table-popup__pastenote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.table-popup__pastenote > span { flex: 0 1 auto; min-width: 0; }
+.table-popup__pastenote > button { flex-shrink: 0; }
+.table-popup__pastenote--refused { color: var(--sol-error); }
+
 .table-popup__form-box-fx {
   margin-right: 4px;
   color: var(--node-accent-text);

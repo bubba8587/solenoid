@@ -188,6 +188,7 @@ export function FrameInputComponent({ data, emit }: NodeProps<FrameInputNodeType
     scheduleAutosave();
   }
   const hasLayout = !!data.stringLiterals.layout;
+  const popupOverrides = { dateOrder: data.dateOrder };
 
   return (
     <NodeShell node={data} emit={emit}>
@@ -197,7 +198,7 @@ export function FrameInputComponent({ data, emit }: NodeProps<FrameInputNodeType
           value: isFrameValue(data.cachedResult) ? data.cachedResult : { __frame: true, columns: [] },
           label: nodeDisplayName(data), hostId: data.id, source, onSaveSource, onCommitSource,
           lambdaOptions: data.lambdaKeys.map(lambdaSocketName), formLayout: data.activeLayout, cardLayout: data.activeCardLayout,
-          popupOverrides: { dateOrder: data.dateOrder },
+          popupOverrides,
         })}
       />
       <CardSection
@@ -261,7 +262,7 @@ export function FrameInputComponent({ data, emit }: NodeProps<FrameInputNodeType
       <FrameDisplay
         frame={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} source={source}
         onSaveSource={onSaveSource} onCommitSource={onCommitSource} lambdaOptions={data.lambdaKeys.map(lambdaSocketName)}
-        formLayout={data.activeLayout} cardLayout={data.activeCardLayout}
+        formLayout={data.activeLayout} cardLayout={data.activeCardLayout} popupOverrides={popupOverrides}
       />
     </NodeShell>
   );

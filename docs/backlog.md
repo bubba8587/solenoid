@@ -136,13 +136,10 @@ code does. Biggest first.
 
 ### Tables, notes and cubes
 - [ ] **Moving data at setup** (author 2026-12-22: "the bare minimum", for picking apart and recombining data while a graph
-  is set up; the grid is never to be a primary surface). Copying an object landed. Proposed, in order:
-  1. **Cells copied from a spreadsheet, pasted on the canvas,** make a Frame Input, or a List Input for one column. The canvas
-     reads only its own in-memory clipboard today (`copyPaste.ts`), so the newer of the two copies has to win.
-  2. **Into a grid:** a block pasted in an Input grid fills from the focused cell, adding rows alone, each column keeping its
-     type ([[C58]] tableInputRawText). One that runs past the last column or onto a formula column is refused with the
-     reason. Today a 3×2 block lands whole in one cell, tabs and all, and nothing says so. No copying out of a grid, ranges,
-     fill handle or cut-and-move.
+  is set up; the grid is never to be a primary surface). Copying an object and pasting a block into a grid
+  ([[table-popup#Pasting a block]]) landed. Proposed next: **cells copied from a spreadsheet, pasted on the canvas,** make a
+  Frame Input, or a List Input for one column. The canvas reads only its own in-memory clipboard today (`copyPaste.ts`), so
+  the newer of the two copies has to win. No copying out of a grid, ranges, fill handle or cut-and-move.
 - [ ] **A typed list with a space before a quoted item splits it** (2026-12-22): `"a, b", "c, d"` reads as `a, b`, `"c`, `d"`,
   since a quote opens an item only right after the comma. Reading past the space is what everyone means, but it moves an
   answer a saved graph gives.

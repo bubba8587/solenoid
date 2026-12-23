@@ -11,6 +11,8 @@ import { appThemeStore } from "../appTheme";
 import { formatScalar } from "./format";
 import { parseCsvRows, joinCsvRows } from "../csv";
 import { listCopyText } from "../listLiterals";
+import { pastedBlock, planPaste, pasteIntoGrid, pasteSummary } from "../gridPaste";
+import { PasteNote } from "./PasteNote";
 import { isSolError, ERROR_EXPLANATIONS } from "../errorValue";
 import { formatDateSerial, parseDateToSerial, serialToJsDate, DEFAULT_DATE_FORMAT, FIRST_SERIAL, END_SERIAL } from "../nodes/dateSerial";
 import { coerceFrameCell, formatFrameCell, columnTypesAfterCsvEdit, makeHeaders, type FrameSourceColumn } from "../frame";
@@ -225,6 +227,9 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   const [focusCell, setFocusCell] = useState<{ r: number; c: number } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; form?: boolean } | null>(null);
   const [askClose, setAskClose] = useState(false);
+  /** What the last paste did: it stands until `grid` changes again, and `before` is what Undo puts back. */
+  const [pasteNote, setPasteNote] = useState<{ text: string; grid: string[][]; before?: { grid: string[][]; computed: CellValue[][] | null } } | null>(null);
+  const [pasteCount, setPasteCount] = useState(0);
   const [roFocus, setRoFocus] = useState<{ vi: number; c: number } | null>(null);
   const [pivotOpts, setPivotOpts] = useState<PivotViewOptions>(DEFAULT_PIVOT_VIEW);
   const pivotHost = useRef<PivotHost | null>(null);
@@ -295,7 +300,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   // Column widths held while rows scroll in and out: read again only when the columns themselves change.
   const heldWidths = useHeldColumnWidths(gridRef, [
     state?.pinNodeId, state?.title, view, displayMode, listVertical, grid.reduce((m, r) => Math.max(m, r.length), 0),
-    headerNames.join("\u0001"), columnTypes.join(","), colExprs.map((e) => (e === undefined ? 0 : 1)).join(""),
+    headerNames.join("\u0001"), columnTypes.join(","), colExprs.map((e) => (e === undefined ? 0 : 1)).join(""), pasteCount,
   ].join("|"));
   if (!state) return null;
   // Open at once: the shell and a skeleton paint first, and the grid renders the frame after (or once the data lands).
@@ -719,7 +724,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   }
 
   function setCell(r: number, c: number, v: string) {
-    setGrid((g) => g.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? v : cell)) : row)));
+    setGrid((g) => ((g[r]?.[c] ?? "") === v ? g : g.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? v : cell)) : row))));
   }
   function setHeaderName(c: number, v: string) {
     setHeaderNames((h) => {
@@ -1085,6 +1090,44 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     setFocusCell(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
   };
+  // ── Pasting a block of cells ([[table-popup#Pasting a block]]) ──
+  const onGridPaste = (e: React.ClipboardEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-vi]");
+    const block = el && pastedBlock(e.clipboardData.getData("text/plain"));
+    if (!el || !block) return;
+    e.preventDefault();
+    const at = Number(el.dataset.vi), c = Number(el.dataset.c), r = visibleOrder[at];
+    const plan = planPaste(block, {
+      order: visibleOrder, at, rowCount: rows, col: c, cols,
+      nameOf: (j) => headers?.[j] ?? "",
+      isFormula: isComputedCol,
+      filtering, fixedRows: state.fixedRows, fixedCols: state.fixedCols,
+    });
+    if ("refused" in plan) { setPasteNote({ text: plan.refused, grid }); return; }
+    const next = pasteIntoGrid(grid, plan, c, cols);
+    const text = pasteSummary(plan, c, { typeOf: colTypeAt, labelOf: (j) => (headers?.[j] ?? "").trim() || colLabel(j), dateOrder: state.dateOrder })
+      + (hasComputed ? " Formula columns fill in when you save." : "");
+    editDraft.current = next[r]?.[c] ?? "";
+    setGrid(next);
+    setPasteCount((n) => n + 1);
+    // A pasted row's formula cells answer for the old row until Save, so they blank as a new row's do.
+    if (computedVals) {
+      const pasted = new Set(plan.rows);
+      setLiveComputed(next.map((_, i) => (pasted.has(i) ? [] : computedVals[i] ?? [])));
+    }
+    setPasteNote({ text, grid: next, before: { grid, computed: liveComputed } });
+  };
+  const pasteShown = view === "grid" && pasteNote?.grid === grid ? pasteNote : null;
+  const undoPaste = pasteShown?.before && (() => {
+    const { grid: before, computed } = pasteShown.before!;
+    if (editCell) editDraft.current = before[editCell.r]?.[editCell.c] ?? "";
+    if (editCell && editCell.r >= before.length) setEditCell(null);
+    setFocusCell((f) => (f && f.r >= before.length ? null : f));
+    setGrid(before);
+    setLiveComputed(computed);
+    setPasteCount((n) => n + 1);
+    setPasteNote(null);
+  });
   const openMenuAt = (e: React.MouseEvent) => { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY }); };
 
   const focusGridCell = (target: { vi: number; c: number } | null) => {
@@ -1462,6 +1505,14 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
               </tr>
             </thead>
             <tbody
+              onPaste={editable ? onGridPaste : undefined}
+              onKeyDown={undoPaste ? (e) => {
+                if (e.code !== "KeyZ" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+                // Text typed since the paste undoes first, as the field does it.
+                if (editCell && editDraft.current !== (grid[editCell.r]?.[editCell.c] ?? "")) return;
+                e.preventDefault();
+                undoPaste();
+              } : undefined}
               onFocus={editsRows ? (e) => {
                 const el = (e.target as HTMLElement).closest<HTMLElement>("[data-vi]");
                 if (!el) return;
@@ -1805,6 +1856,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
       )}
 
       {ctxMenu && editsRows && <TableContextMenu at={ctxMenu} row={menuRow} col={menuCol} onClose={() => setCtxMenu(null)} />}
+      {pasteShown && <PasteNote text={pasteShown.text} onUndo={undoPaste} onDismiss={() => setPasteNote(null)} />}
       <div className="table-popup__footer">
         <div className="table-popup__tools">
         <FittingChoice

@@ -7,7 +7,8 @@ import { initPackFormulas, packFormulaNames } from "../../src/graph/formulaExten
 import { formulaHomes, FORMULA_CARD_HOMES } from "../../src/graph/formulaCards";
 import type { CatalogEntry } from "../../src/graph/AddNodeMenu";
 
-// Pack formulas register as in the app.
+// Pack formulas register as in the app. A lookup made before they do must not be the one that sticks.
+formulaHomes();
 initPackFormulas();
 
 function catalogTypes(): Set<string> {

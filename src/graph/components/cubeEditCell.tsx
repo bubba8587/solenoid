@@ -9,6 +9,7 @@ import {
 } from "../literalEditors";
 import { typesAt, isFrameAt, withFrame, withNestedType, renameNestedColumn, dropNestedColumn, dropNestedUnder, shiftNestedRows, type NestedTables } from "../cubeTypes";
 import { insertAt, removeAt, insertGridCols, removeGridCols } from "../tableEdit";
+import { planPaste, pasteSummary, type PastePlan, type PasteTarget } from "../gridPaste";
 import type { EditAxis } from "./TableEditMenu";
 import { stopDragStart } from "../coarse";
 import { elemChipClass } from "../valuePopup";
@@ -86,6 +87,8 @@ function InlineCell({ value, shown, onCommit }: { value: unknown; shown?: string
       onKeyDown={(e) => {
         if (isEnter(e)) e.currentTarget.blur();
         if (e.key === "Escape") { setDraft(cellTextOf(value)); e.currentTarget.blur(); e.stopPropagation(); }
+        // Text typed since a paste undoes first, as the field does it.
+        if (e.code === "KeyZ" && draft !== cellTextOf(value)) e.stopPropagation();
       }}
       onPointerDown={stopDragStart}
       onMouseDown={(e) => e.stopPropagation()}
@@ -413,4 +416,62 @@ export function cubeEditAxes(edit: CubeEditBinding, view: DrillView, target: { r
     },
   };
   return { row, col };
+}
+
+const HOLDS: Record<Exclude<CellKind, "value">, string> = { list: "a list", table: "a table", frame: "a Frame", cube: "a Cube" };
+
+/** A block pasted in a cell of the level on screen ([[table-popup#Pasting a block]]): what to say of it and, once it landed, the source to undo to. */
+export function pasteInCubeLevel(edit: CubeEditBinding, view: DrillView, block: string[][], at: { r: number; c: number; order: readonly number[]; across: boolean; filtering: boolean }): { text: string; before?: CubeSource } {
+  const path = view.path ?? [];
+  const src = edit.source();
+  const level = path.length ? getAtPath(src.rows, path) : src.rows;
+  const list: unknown[] = Array.isArray(level) ? level : [];
+  const nested = src.nested ?? {};
+  const isList = view.kind === "list", isGrid = view.kind === "grid";
+  const cols = rootColumns(edit, path);
+  const keys = isList || isGrid ? [] : cols ? cols.map((c) => c.name) : recordKeys(list);
+  const nameOf = (c: number) => keys[c] ?? "";
+  const cellPath = (r: number, c: number): CubePath => (isList ? [...path, r] : [...path, r, isGrid ? c : keys[c]]);
+  // A list takes the block's cells one after another, as its own field does.
+  const cells = isList ? block.flat().map((s) => [s]) : block;
+  const order = at.across ? list.map((_, i) => i) : at.order;
+  const target: PasteTarget = {
+    order, at: order.indexOf(at.across ? at.c : at.r), rowCount: list.length,
+    col: isList ? 0 : at.c,
+    cols: isList ? 1 : isGrid ? list.reduce<number>((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0) : keys.length,
+    nameOf,
+    isFormula: (c) => cols?.[c]?.expr !== undefined,
+    filtering: at.filtering,
+    held: (r, c) => {
+      const kind = cellKindOf(getAtPath(src.rows, cellPath(r, c)), isFrameAt(nested, cellPath(r, c)));
+      if (kind === "value") return null;
+      return `${isList ? `Item ${r + 1}` : isGrid ? `Row ${r + 1}` : `"${keys[c]}" in row ${r + 1}`} holds ${HOLDS[kind]}, so you can't paste over it.`;
+    },
+  };
+  const plan: PastePlan | { refused: string } = planPaste(cells, target);
+  if ("refused" in plan) return { text: plan.refused };
+  const next = [...list];
+  plan.rows.forEach((r, i) => {
+    const values = plan.cells[i].map(parseCellText);
+    if (isList) next[r] = values[0];
+    else if (isGrid) {
+      const row = Array.isArray(next[r]) ? [...(next[r] as unknown[])] : [];
+      while (row.length < target.cols) row.push(null);
+      values.forEach((v, j) => { row[target.col + j] = v; });
+      next[r] = row;
+    } else next[r] = { ...(next[r] as CubeRecord | undefined), ...Object.fromEntries(values.map((v, j) => [keys[target.col + j], v])) };
+  });
+  commitAt(edit, path, next);
+  return {
+    text: pasteSummary(plan, target.col, {
+      noun: isList ? "item" : "row",
+      typeOf: (c) => declaredTypeAt(edit, path, isList || isGrid ? undefined : keys[c]),
+      labelOf: (c) => (isList || isGrid ? view.label : keys[c]),
+    }),
+    before: src,
+  };
+}
+
+export function undoCubePaste(edit: CubeEditBinding, before: CubeSource) {
+  commitSource(edit, before);
 }

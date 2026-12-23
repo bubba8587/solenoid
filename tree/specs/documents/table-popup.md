@@ -133,6 +133,18 @@ Editable cells edit through a single draft (`editDraft` ref paired with `editCel
   - **Editable header names:** When popup state provides `columnNameOptions` (used only by the Obsidian plugin, [[obsidian-plugin]]), focused headers open `CellSuggest` (`"Column names"`) listing unused vault names; selecting a single-typed name also applies its type unless the column is a formula, while multi-typed names display each `TypeIcon` and leave column type unchanged.
 - **Tests:** `gridKeyboard.test.ts` tests grid key handling and `nextCell` traversal; `tablePopupSuggest.test.ts` tests suggestion scoping across lists and tables.
 
+### Pasting a block
+
+A block of cells copied from a spreadsheet (a tab or a line break in the clipboard's text, or one cell holding a line break) lands from the focused cell across and down. A single cell pastes into the field as text. `gridPaste.ts` plans the paste and writes its line for every Input grid: Table Input, Frame Input, Edit Frame, and each level of a Cube Input.
+
+- **Where it lands:** rows fill in the order shown, so a sorted or filtered grid takes the block down the rows on screen. The block adds the rows it needs at the end of the table and never adds a column. Every cell is kept as typed text and read by its own column's type ([[C58]] tableInputRawText), a line break inside one becoming a space. A blank cell blanks what it lands on, while the blank rows and columns of a selection dragged past its data never make the table bigger.
+- **Headings:** a first row that repeats the names of the columns it lands on is left out, and the line says so. A heading that differs is data, so in a typed column it counts among the cells that can't be read.
+- **Refused whole, with the reason:** a block wider than the columns left, one that covers a formula column, one that needs more rows than a filter shows or than Edit Frame has, and one that would cover a list, table, Frame or Cube held in a Cube cell. Nothing is dropped or moved to another column to make it fit.
+- **The line over the footer (`PasteNote.tsx`):** it gives the rows pasted, how many are new, and the cells each column can't read. Dates that could be month first or day first (`#AMBIGUOUS!`) are counted apart, since a Frame Input's own MDY/DMY choice settles them all at once. It stands until the table changes again, and so does its Undo paste, which Ctrl+Z also runs from a cell. Text typed in the cell since undoes first.
+- **Formula columns:** a pasted row's computed cells blank until Save, as a new row's do; the old row's answers would sit beside the new row's inputs.
+- **Cube levels:** a paste commits at once like any Cube edit, each value parsed as typing it would be (`parseCellText`). A list takes the block's cells one after another, as a list field does.
+- **Tests:** `gridPaste.test.ts` tests where a block lands, each refusal, the line's wording, and the Cube levels with Undo.
+
 ## Formatted and Source
 
 The Source checkbox appears on all literal-source editors and on read-only popups showing a Frame, dates, or a list (in both Table and Cube popups). Its tooltip reads `"Show and edit exactly what you typed, instead of formatted values like TRUE/FALSE and dates."` on editors and `"Show the source text instead of the formatted value."` on read-only viewers. Raw grid text remains the single source of truth for editing and saving in both modes:

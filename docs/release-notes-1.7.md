@@ -73,6 +73,8 @@ Tables and records
 - Column marks: number columns can display inline data bars or value-tinted color scales across tables, Dashboards, and Pivot views.
 - Head returns the Top N or Bottom N rows ordered by a column.
 - Get Column has a Summary: a total, average, or other statistic of the column, in its own unit.
+- Rows copied from a spreadsheet paste into a Table, Frame or Cube Input: they fill from the cell you're in, add the rows they
+  need, and keep each column's type. A line says what landed and what a column couldn't read, with an Undo.
 - Tables open on their first rows, so a very long table opens quickly.
 - TRANSPOSE rotates a table so its header row becomes the first column.
 - Record Board lanes support explicit ordering, retain empty lanes, and wrap into a grid of small multiples. Chip columns render
@@ -109,6 +111,7 @@ Fixes
 
 - Unmatched `@name` references in computed columns now return `#REF!` naming the missing column instead of evaluating as 0,
   preventing dropped columns from silently totaling to zero.
+- A Frame Input opened from its preview reads dates in the order picked on the card, as Edit Frame does.
 - Pack formulas and cards preserve their input units.
 - Get Column always matches columns by name; numeric strings are treated as names rather than column indices.
 - Alerts clear automatically when their source card's status changes, and right-clicking offers Clear All.

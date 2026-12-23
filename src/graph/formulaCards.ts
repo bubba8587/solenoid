@@ -68,11 +68,13 @@ export const FORMULA_CARD_HOMES: Record<string, FormulaHome> = {
 
 const FX_NAME = /^[A-Z][A-Z0-9.]*$/;
 
-let _homes: Map<string, FormulaHome> | null = null;
+/** Built once the packs have registered their formulas; a lookup before that is built again after. */
+let _homes: { map: Map<string, FormulaHome>; packs: number } | null = null;
 
 /** Every formula function's card, by function name (UPPERCASE). Pack catalogs included, active or not. */
 export function formulaHomes(): Map<string, FormulaHome> {
-  if (_homes) return _homes;
+  const packs = packFormulaNames().length;
+  if (_homes?.packs === packs) return _homes.map;
   const homes = new Map<string, FormulaHome>();
   const byLabel = new Map<string, string>();
   const walk = (es: CatalogEntry[]): void => {
@@ -102,7 +104,7 @@ export function formulaHomes(): Map<string, FormulaHome> {
     if (hand) homes.set(name, hand);
     else if (byLabel.has(name)) homes.set(name, { type: byLabel.get(name)! });
   }
-  _homes = homes;
+  _homes = { map: homes, packs };
   return homes;
 }
 

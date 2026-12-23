@@ -34,7 +34,7 @@ export const RULES = [
   ["documents", /(^|\/)(persistence\w*|loadDropsCables|pageWindowDocument|textForm\w*|coreTextForm|seeds\w*|packSeeds|documentExamples|desktopDocs|openData|updates|\w+Seed|seedsCompute|pfSeedCheck|document\w*|saveTimeStore|autosaveReuse|fileSession|historyDigest|copyPasteSnapshot|foreignPaste|recentDocs|workspace\w*|relocationKeepsStores|filterPersistence|activeGraph|graphStub|sketchExport|textDiff|draftFlush|listCopy|objectCopy|pageWindowPayload)\.test\./],
 
   // ── named exceptions, above the broad rules below that would claim them by prefix ──
-  ["ui", /(^|\/)(tableEdit|tableSortFilter|tablePopupSuggest|boxFilter|dashboardLayout)\.test\./],
+  ["ui", /(^|\/)(tableEdit|gridPaste|tableSortFilter|tablePopupSuggest|boxFilter|dashboardLayout)\.test\./],
   ["canvas", /(^|\/)(baseView|renderMode|liveCardUnmounted|isolate\w*|drillStackGate|cablePendingReconnect|deleteSelectionScope|presentSocketStore|socketFlip|fcDockReload|pushWorldDockedFc|tidyDisplayFcWidth|fcChainDelete)\.test\./],
 
   // ── frames: tables, cubes and their verbs ──

@@ -45,7 +45,7 @@ export function listCopyText(items: readonly string[]): string {
   return items.map(clipboardCell).join("\n");
 }
 
-const oneLine = (s: string) => s.trim().replace(/\s*[\r\n]+\s*/g, " ");
+export const oneLine = (s: string) => s.trim().replace(/\s*[\r\n]+\s*/g, " ");
 
 /** A list literal as its field shows it, a line per item. A blank between items keeps its line; trailing ones go, as the card reads them (`list_row_items`). */
 export function listLiteralLines(csv: string): string {
