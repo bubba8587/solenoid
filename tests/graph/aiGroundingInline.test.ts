@@ -1,4 +1,4 @@
-// [[A1]] visualGraphCalculator, [[save-format#A save loses nothing quietly]], [[save-format#The strict validator]], [[inline-literal-maps#One field per input]]
+// [[A1]] visualGraphCalculator, [[save-format#A save loses nothing quietly]], [[save-format#The strict validator]], [[inline-literal-maps#One field per input]], [[node-classes#Frame input labels]]
 import { describe, it, expect } from "vitest";
 import { buildGroundingSpec } from "../../src/graph/aiGrounding";
 import { validateText } from "../../src/graph/graphValidate";
@@ -38,5 +38,12 @@ describe("the card reference's settings a card builds", () => {
     const card = buildGroundingSpec().split(/\n(?=#### )/).find((c) => c.startsWith("#### `DashboardNode`"))!;
     expect(/^- init: (.*)$/m.exec(card)?.[1].split(", ")).toEqual(expect.arrayContaining(["board", "boxColors", "boxViews", "boxStyles"]));
     expect(card).toMatch(/^- board: a tree of groups/m);
+  });
+});
+
+describe("the card reference's table columns", () => {
+  it("lists a table input's example columns in the order the card reads them", () => {
+    const card = buildGroundingSpec().split(/\n(?=#### )/).find((c) => c.startsWith("#### `DistributionPlanNode`"))!;
+    expect(card).toContain("- table shipments: Location, Item, Quantity (number), Arrived (date)");
   });
 });

@@ -26,6 +26,8 @@ if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name)) {
 const Klass = `${name}Node`;
 const Comp = `${name}Component`;
 const upper = name.toUpperCase();
+/** The card's name as words: MovingAverage is "Moving Average". */
+const label = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
 
 const cachedField = template === "list" ? "cachedList" : "cachedResult";
 
@@ -43,68 +45,45 @@ if (existsSync(compPath)) {
 mkdirSync(dirname(compPath), { recursive: true });
 writeFileSync(compPath, componentSrc);
 
-const classByTemplate = {
-  element: `export class ${Klass} extends GraphNode {
-  label: string;
-  cachedResult: number | number[] | null = null;
-  literals: Record<string, number> = {};
-  width = 180;
-  height = 160;
-
-  constructor(init?: { label?: string }) {
-    super("${name}");
-    this.label = init?.label ?? "${upper}";
-    this.addInput("x", numListIn("X"));
-    this.addOutput("result", numListOut("Result"));
-  }
-
-  data(inputs: { x?: (number | number[])[] }) {
-    const x = readInput(inputs.x, this.literals.x ?? 0);
-    const result = broadcast((v) => v /* TODO: op */, x);
-    this.cachedResult = result;
-    return { result };
-  }
-}`,
-  list: `export class ${Klass} extends GraphNode {
-  label: string;
-  cachedList: number[] = [];
-  width = 180;
-  height = 120;
-
-  constructor(init?: { label?: string }) {
-    super("${name}");
-    this.label = init?.label ?? "${upper}";
-    this.addInput("list", listIn("List"));
-    this.addOutput("result", listOut("Result"));
-  }
-
-  data(inputs: { list?: number[][] }) {
-    const arr = inputs.list?.[0] ?? [];
-    const result = [...arr]; // TODO: transform
-    this.cachedList = result;
-    return { result };
-  }
-}`,
-  reduce: `export class ${Klass} extends GraphNode {
-  label: string;
-  cachedResult: number | null = null;
-  width = 180;
-  height = 120;
-
-  constructor(init?: { label?: string }) {
-    super("${name}");
-    this.label = init?.label ?? "${upper}";
-    this.addInput("list", listIn("List"));
-    this.addOutput("result", numOut("Result"));
-  }
-
-  data(inputs: { list?: number[][] }) {
-    const arr = inputs.list?.[0] ?? null;
-    this.cachedResult = arr ? arr.length /* TODO: aggregate */ : null;
-    return { result: this.cachedResult };
-  }
-}`,
+const SOCKETS = {
+  element: { field: "cachedResult", type: "number | (number | null)[] | null", input: ["x", "numListIn", "X"], output: "numListOut" },
+  list: { field: "cachedList", type: "(number | null)[] | null", input: ["list", "listIn", "List"], output: "listOut" },
+  reduce: { field: "cachedResult", type: "number | null", input: ["list", "listIn", "List"], output: "numOut" },
 };
+const t = SOCKETS[template] ?? SOCKETS.element;
+const [inKey, inFn, inLabel] = t.input;
+const snake = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
+const classSrc = `export class ${Klass} extends GraphNode {
+  static socketDocs: Record<string, string> = {
+    // One plain sentence, only for a socket its label doesn't explain.
+  };
+
+  label: string;
+  ${template === "element" ? "literals: Record<string, number> = {};\n  " : ""}${t.field}: ${t.type} | SolError = null;
+  width = 180;
+  height = 140;
+
+  constructor(init?: { label?: string }) {
+    super("${name}");
+    this.label = init?.label ?? "${label}";
+    this.addInput("${inKey}", ${inFn}("${inLabel}"));
+    this.addOutput("result", ${t.output}("Result"));
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { result: ${t.type} | SolError } {
+    return nodeOnCore(this, inputs) as { result: ${t.type} | SolError };
+  }
+}`;
+
+const rustSrc = `// in the family's run(): "${Klass}" => ${snake}(c),
+
+fn ${snake}(c: &mut Call) -> Answer {
+    // A card for a formula function runs that function, so the two can't disagree.
+    let v = function_value("${upper}", &[("${inKey}", c.read("${inKey}"))]);
+    c.show("${t.field}", v.clone());
+    Ok(vec![("result".into(), Cv::from(v))])
+}`;
 
 const accent = kind === "math" ? "" : `, accent: NODE_KIND_ACCENTS.${kind}`;
 
@@ -113,23 +92,30 @@ console.log(`
 
 Now wire it up (paste points):
 
-1) src/graph/nodes/<domain>.ts — add the class (scalar/list/stats/finance/logic/display/…):
+1) src/graph/nodes/<domain>.ts: the class, which holds sockets and saved fields and computes nothing.
 
-${classByTemplate[template] ?? classByTemplate.element}
+${classSrc}
 
    (nodeClasses.ts already re-exports each domain file, so no change needed there.)
 
-2) src/graph/nodes/kind.ts — add instanceof branch in nodeKindOf():
+1b) crates/solenoid-core/src/nodes/<family>.rs: the body.
+
+${rustSrc}
+
+   Then "${Klass}" in nodes::DIRECT (nodes/mod.rs, sorted), and a row in EMPTY (nodes/fields.rs) for each field that can
+   be empty. tree/specs/computation/node-bodies.md and the add-node skill say how a body reads a setting, a table or an error.
+
+2) src/graph/nodes/kind.ts: add the instanceof branch in nodeKindOf():
 
    if (node instanceof ${Klass}) return "${kind}";
 
-   (Skip this step if kind is "math" — that's the fallback.)
+   (Skip this step if kind is "math", that's the fallback.)
 
-3) src/graph/components/index.ts — add one barrel line:
+3) src/graph/components/index.ts: add one barrel line:
 
    export { ${Comp} } from "./${name}Node";
 
-4) src/graph/nodeRegistry.ts — registry row (two edits in this one file):
+4) src/graph/nodeRegistry.ts: the registry row (two edits in this one file):
 
    import { ${Klass} } from "./nodeClasses";      // add to the nodeClasses import block
    import { ${Comp} } from "./components";       // add to the components import block
@@ -137,11 +123,11 @@ ${classByTemplate[template] ?? classByTemplate.element}
    // in NODE_COMPONENTS:
    [${Klass}, comp(${Comp})],
 
-5) src/graph/nodeCatalog.ts — Add-menu catalog entry (pick a category):
+5) src/graph/nodeCatalog.ts: the Add-menu catalog entry (pick a category):
 
-   { type: "${name.toLowerCase()}", label: "${upper}", description: "TODO   (Excel: =…)"${accent}, create: () => new ${Klass}() },
+   { type: "${name.toLowerCase()}", added: NEXT_RELEASE, label: "${label}", description: "TODO"${accent}, create: () => new ${Klass}() },
 
-6) src/graph/nodeExcel.ts — IF this node is an Excel function, declare it (this is
+6) src/graph/nodeExcel.ts: IF this node is an Excel function, declare it (this is
    the ONLY place; EXCEL_TO_CATALOG / CATALOG_TO_EXCEL and the Function Reference
    all derive from it). Omit for a Solenoid-native node.
 
@@ -151,5 +137,5 @@ ${classByTemplate[template] ?? classByTemplate.element}
    (A pack node declares this inline as \`excel: [...]\` on its catalog entry
    instead. The dev catalog validator warns if metadata points at a missing node.)
 
-Then: npm run build   (the validator runs in dev; it will flag a missing mapping)
+Then: tests at tests/graph/nodes/<domain>.test.ts, and the add-node skill's Verify list.
 `);

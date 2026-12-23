@@ -10,8 +10,8 @@ needs the app open, and a whole round is a few seconds.
 
 1. **Find the cards you need.** `npm run -s ai-grounding -- --list` prints all of them, one line each (class, name, what
    it does): grep it. `npm run -s ai-grounding -- --card join sortframe` prints those cards' entries in full: sockets,
-   settings and each setting's choices, ops. The whole document (`npm run -s ai-grounding`, 130 KB) adds the socket
-   types and the text form's grammar; read its first 110 lines once, not the rest.
+   the columns each table input takes, settings and each setting's choices, ops. `npm run -s ai-grounding -- --guide`
+   prints the text form's grammar and the socket types: read it once. The whole document is over 150 KB.
 2. **Write the file** (`<scratch>/model.txt`):
 
    ```
@@ -51,11 +51,28 @@ needs the app open, and a whole round is a few seconds.
   `condConfig={"0":{"op":"gt"}}`.
 - **Cards are named three ways.** The text form's `Name:` is what cables, `--set` and `--out` use; `label` is the
   title on the card; the class name is the type.
-- **A name a formula doesn't know is an input.** `expr="@Amt * @Price"` on a table with no Price column makes `Price`
-  an input socket that reads 0 until something is wired or typed into it (`lit:Price=3`): a column name spelled wrong
-  computes quietly, so check the answer.
+- **A name a formula doesn't know is an input.** `expr="@Amt * Price"` on a table with no Price column makes `Price` an
+  input socket that reads 0 until something is wired or typed into it (`lit:Price=3`). Write a column as `@Price`: a
+  wrong one then answers `#REF!` instead of 0.
+- **A table input's columns go in the order the card's reference shows** (`- table shipments: Location, Item, …`): most
+  cards read them by position. Keep the headers too, since a few optimizer cards still match names, and Reorder Planner
+  and its kind take the names in settings.
 - **An error is an answer.** A card that can't compute prints `{"error": "#REF!", "message": …}` with the reason, and
   everything downstream of it prints the same error: read the first one.
+
+## A seed or a pack's example
+
+It's the first thing someone sees of the cards, so it's judged as a product, not as a test:
+
+- **Use the real cards**, under the names the Add menu gives them, with ordinary cards (AVERAGE, IF, ROUND) for the steps
+  between. An Expression calling the card's own function hides the thing being shown (author, 2026-12-23).
+- **Tell whose problem it is**: a named person, a named business, a Note that says what they need to know, and a Group per
+  question. Titles are nouns, values are believable, and the answer is interesting (something is late, something is short).
+- **A pack's example** is a recipe in `scripts/gen-pack-seeds.test.ts`; write it out with
+  `GEN_PACK_SEEDS=<pack> npx vitest run scripts/gen-pack-seeds.test.ts`. Any other seed is a JSON save in
+  `src/graph/seedGraphs/`.
+- **Shoot it, then read the picture**: overlaps, cut-off labels, crossing cables, a figure with nothing in it. Then the
+  thumbnail, refreezes and prerender in `CLAUDE.md` § Testing.
 
 Outside this repository the same loop is one file: `npm run build:cli` makes `dist-cli/solenoid.mjs` (plus the engine's
 wasm beside it), and `node solenoid.mjs guide | cards | validate | run` needs only Node.

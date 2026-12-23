@@ -114,7 +114,7 @@ Tests:
 
 Code: `tests/graph/wasmEngineBench.test.ts`.
 
-Running `BENCH=1 npx vitest run tests/graph/wasmEngineBench.test.ts` benchmarks frame verbs and formula columns in WASM over 200k rows × 5 columns (best of 3 runs; skipped in default test runs). Latest numbers live in `docs/dev-notes.md`.
+Running `BENCH=1 npx vitest run tests/graph/wasmEngineBench.test.ts` benchmarks frame verbs and formula columns in WASM over 200k rows × 5 columns (best of 3 runs; skipped in default test runs). The last recorded numbers (2026-10-23) are in `docs/archive/dev-notes-history.md`; search it for `wasmEngineBench`.
 
 - Verb timings measure the operation plus a 100-row preview on an already-resident Frame; formula-column (`fx`) timings include columnar upload and download (tens of milliseconds for 200k rows).
 - **Dispatch.** A name dispatches as text below `call_function`, and stays so: a cheap function answers in tens of nanoseconds natively, lookups included, and a body's own work is most of a slower function's time. Function names resolve once via `route` (`excel_functions.rs`) into a compiled dispatch arm (`F`) and precomputed per-name flags (`Traits.fast`), avoiding per-row string matching; card options parse into enums once per call ([[engineering#Performance]]).

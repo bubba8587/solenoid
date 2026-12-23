@@ -5,6 +5,7 @@ import { GraphNode } from "./graphModel";
 import { buildCatalog } from "./catalogUtils";
 import type { CatalogEntry, NodeCatalogEntry, CatalogCategory } from "./AddNodeMenu";
 import { SolenoidSocket, SOCKET_TYPE_LABELS, elementFamilyOf, latticeRank, type SocketDataType } from "./sockets";
+import { frameHintFor } from "./frameHint";
 import { INIT_FIELD_ORDER, INIT_EXTRA_FIELD_ORDER, extractInit } from "./nodeInit";
 import { NODE_OPS } from "./nodeOps";
 import { opVocabByCtor } from "./opVocab";
@@ -45,7 +46,18 @@ interface ClassInfo {
   litOpen: boolean;
   strOpen: boolean;
   initKeys: string[];
+  /** Each table input's example columns, in the order the card reads them. */
+  tables: string[];
   hidden: boolean;
+}
+
+/** `needs: Location, Item, Quantity (number)`: a table input's columns off its example preview, text left unsaid. */
+function tableColumns(inst: GraphNode): string[] {
+  return Object.keys(inst.inputs).flatMap((key) => {
+    const hint = frameHintFor(inst, key);
+    if (!hint) return [];
+    return [`${key}: ${hint.columns.map((c) => (c.type === "string" ? c.name : `${c.name} (${c.type})`)).join(", ")}`];
+  });
 }
 
 /** What a setting a card builds holds, since a fresh card's is empty and shows none. */
@@ -108,6 +120,7 @@ export function buildGroundingSpec(): string {
             litOpen: hasLits && (lits.length === 0 || (grows && litsBorn === 0)),
             strOpen: hasStrs && (strs.length === 0 || (grows && strsBorn === 0)),
             initKeys: roundTrip.filter((k) => !lits.includes(k) && !strs.includes(k)),
+            tables: tableColumns(inst),
             hidden: leaf.hidden === true,
           };
           classes.set(ctorName, info);
@@ -230,6 +243,8 @@ export function buildGroundingSpec(): string {
   w(`\`Type\` tokens for the text form. "inline:" lists the input keys that accept`);
   w(`\`lit:\`/\`str:\` values. Where one class hosts several ops, each variant line is`);
   w(`\`op="…" — label\`; sockets are shown per variant only when they differ.`);
+  w(`"table" is an example of the columns a table input takes. Keep them in that order (most cards read`);
+  w(`them by position), and keep the headers shown unless one of the card's settings names its columns.`);
 
   let lastTop = "";
   for (const ctorName of order) {
@@ -253,6 +268,7 @@ export function buildGroundingSpec(): string {
       w(`- in: ${first.inputs || "—"}`);
       w(`- out: ${first.outputs || "—"}`);
     }
+    for (const t of info.tables) w(`- table ${t}`);
     if (info.initKeys.length > 0) w(`- init: ${info.initKeys.join(", ")}`);
     for (const k of info.initKeys) if (SHAPES[k]) w(`- ${k}: ${SHAPES[k]}`);
     // The settings that take one of a fixed set of words; `op` and an aggregator are listed with their labels below.

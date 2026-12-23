@@ -72,8 +72,8 @@ is parked there.
 ## Work queue (forward-looking — verify against code; these rot)
 
 - **`backlog.md`** — OPEN items only; **the single source of truth for tasks.**
-  Landed items get DELETED (git + digests are the record). 1.6.2 shipped 2026-11-13; the 1.7
-  cut is proposed in `1.7-plan.md` and the 2.0 arcs are in `2.0-plan.md`. The author's open calls,
+  Landed items get DELETED (git + digests are the record). The next release's cut is in `1.7-plan.md`
+  and the 2.0 arcs are in `2.0-plan.md`. The author's open calls,
   the risks and the release tail live here.
 - **`canvas-frame-cost-findings.md`** — the 2026-10 canvas frame-cost report: what a pan/zoom
   frame costs, the source-verified Chromium mechanisms, what shipped (desktop pan layer, socket
@@ -93,7 +93,7 @@ is parked there.
 - **`v2.0/`** — the live plan bundles: 08 Excel transpiler, 10 decision sensitivity,
   12 uncertain/money, 20 pages, 21 collaboration, 22 canvas at scale, 23 conditional
   formatting, 24 Obsidian vault, 26 workspace tree, 27 live multiplayer; 25 Gantt is BUILT (2026-09-12) and stays live
-  as the engine + figure spec. 16 widget nodes is archived; the built bundles (05, 17, 18, 19)
+  as the engine + figure spec. 16 widget nodes is archived; the built bundles
   are deleted; see `v2.0/README.md`.
 - **`dev-notes.md`** — session DIGESTS + open problems only; per-item history in
   `archive/dev-notes-history.md`.
@@ -102,6 +102,9 @@ is parked there.
 
 ## Process
 
+- **`../CLAUDE.md`** — the standing orders for a model working here, and **`../.claude/skills/`** — how to do the
+  recurring jobs (add a card, build a graph, screenshot one, film). `docsPointers.test.ts` checks the files, scripts
+  and code names they cite.
 - **`agent-coordination.md`** — the live claim board for parallel sessions; the protocol is the leaf it cites.
 
 ---

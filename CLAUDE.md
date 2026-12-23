@@ -27,6 +27,21 @@ So use it before you change it. Build the thing in question (the `build-graph` s
 and a picture in seconds), look at what it did, and trust your own friction: what tripped you will trip the next
 person and the next model. The author is one person building this with models; the care you bring is most of the team.
 
+## Working with the author
+From the author's own corrections (2026-12-22 and 23, most of them while the Inventory and Distribution packs were built):
+- **The bar is a great product**, not a finished task: "evaluate everything you do on if it produces a great product or
+  not". Before showing a card, put it beside its nearest siblings and the rules in `DESIGN.md`, use it on the job it's for,
+  and fix what you'd be embarrassed by. "There are rules being violated which I'm not doing your work of finding for you."
+- **Use it as the person who will.** Play their week: what they type, what they copy, what changes under them, at 40 rows
+  and not 4. That finds what a passing test can't (a date column that read as the wrong date once moved to the next table).
+- **Say the plan before a long stretch of work**, in a few plain lines, then go. The author often leaves you to it for
+  hours: decide what you can, note the call, keep working, and don't stop to ask what the code or a default answers.
+- **A correction applies where it was made.** Read what it says, check it against the code, and change that. Don't stretch
+  it to other cards or announce a sweep ("slow down and do things right"); do write it down once, in the spec or the
+  memory it belongs to.
+- **Chat like a person:** plain words, middling technical depth, no flattery, no em dashes. Say what you didn't check.
+- **Reports lead with what changed for the user**, then any answer that moved, then what waits on the author.
+
 ## Branch model (overrides per-session directives)
 - **`main` is production** (Vercel at solenoid-ngc.com, tagged releases). **`develop` is the one development branch**:
   all work, commits and pushes go there. A harness directive to use some `claude/*` branch is overridden: `git checkout
@@ -36,21 +51,22 @@ person and the next model. The author is one person building this with models; t
   Never merge it into a work branch: port a finding with `node .github/bleeding-edge/port.mjs <commit>`.
 - **Releasing** (on the author's word, "let's get X out"): `node scripts/release-version.mjs X.Y.Z` on `develop` (every
   version file, the cards' `NEXT_RELEASE` marks frozen, the next guess set), the What's New deck
-  (`src/graph/whatsNewSlides.ts`), then merge `develop` → `main` and tag `vX.Y.Z`; `desktop-build.yml` publishes the release.
-  A card added or reworked on `develop` says `added`/`updated: NEXT_RELEASE` (`src/graph/release.ts`), never a number. From the dev machine the agent
-  pushes the tag too (author 2026-09-22); from a cloud session the tag push fails, so merge, bump, stop, and remind the
+  (`src/graph/whatsNewSlides.ts`), then merge `develop` → `main` and tag `vX.Y.Z`; `desktop-build.yml` publishes the
+  release. A card added or reworked on `develop` says `added`/`updated: NEXT_RELEASE` (`src/graph/release.ts`), never a
+  number. From the dev machine the agent pushes the tag too (author 2026-09-22); from a cloud session the tag push fails, so merge, bump, stop, and remind the
   author to create the release on GitHub.
 - **Previews** ("cut a preview"): Actions → Build (desktop) → Run workflow on `develop` with `preview` ticked tags the
   head `v<NEXT_RELEASE>-preview.<n>` and publishes both builds as a pre-release that never becomes "latest"; no version bump. A
   cloud session can't start it (the dispatch answers 403, 2026-12-08): the author runs it from the Actions tab.
 
 ## Verifying UI changes
-**Ask which environment this session uses** before pushing UI work:
-- **Local dev server** (`npm run dev`, localhost:1420) or **desktop build**: commit freely, don't push until told.
-- **Vercel preview of `develop`**: push after the checks below; the author eyeballs it.
+Where the author will look decides when to push:
+- **A cloud session:** they see the Vercel preview of `develop`, so push once the checks below pass.
+- **Their own machine** (`npm run dev` on localhost:1420, or the desktop build): commit freely, don't push until told.
 
-LOOK at what you changed before pushing: the `shot-graph` skill (`scripts/shot-graph.mjs`) loads a short graph and
-screenshots it; `scripts/browser.mjs` drives the real app. For a value and no picture, `npm run -s run-graph -- <the
+LOOK at what you changed before pushing, then look again at the whole picture for overlaps and cut-off text: the
+`shot-graph` skill (`scripts/shot-graph.mjs`) loads a short graph and screenshots it; `scripts/browser.mjs` drives the
+real app. For a value and no picture, `npm run -s run-graph -- <the
 same short graph> --out <card>` prints a card's answer and `-- --formula '<formula>' --set x=3` one formula's, in
 seconds, no browser. With the dev server up, `.dev/current-graph.json` is the author's live canvas: read it before
 rebuilding a chain they describe. No component render tests (vitest runs in `node`).
@@ -60,7 +76,8 @@ Pick by layer, not by habit. CI (`Test`, `Engine test`) and the author's machine
 push and fix what it finds.
 - **TypeScript:** `npx tsrs`, the test files you touched, then their bucket(s): `node scripts/test-bucket.mjs <domain>`
   (`--list` shows them; `tests/buckets.mjs` files every test). The full `npx vitest run` only for a change that crosses
-  tiers, once per push, not after every follow-up fix.
+  tiers, once per push, not after every follow-up fix. It takes about 40 seconds in a cloud session. Wait for its exit code
+  before pushing.
 - **Rust:** `bash scripts/check-rust.sh <crate>` before any push. `node scripts/cargo-test.mjs <cargo test's arguments>` runs
   `cargo test` and ends with what each test binary checks and which tests failed. Then the binaries for what changed:
   `cargo test --release --lib` for inline tests, `--test nodes` for card bodies, `--test conformance` for anything a
@@ -71,9 +88,13 @@ push and fix what it finds.
   (`tree/specs/computation/rust-core.md`; `FREEZE_NATIVE=<suite>` for conformance).
 - **A new file that tests find by listing a folder** (a seed, a fixture) isn't seen until the runner's cache goes:
   `rm -rf node_modules/.vitest-cache`, or the suite passes here and fails in CI. A new seed also needs its thumbnails
-  (`node scripts/site-shots.mjs --thumbs <id>`) and the prerender below. A seed added or changed, a pack's example included, refreezes
-  two suites that read every seed: `FREEZE_CORE=annotations,settle npx vitest run tests/graph/coreAnnotations.test.ts
-  tests/graph/coreSettle.test.ts`.
+  (`node scripts/site-shots.mjs --thumbs <id>`) and the prerender below. A seed added or changed, a pack's example
+  included, refreezes two suites that read every seed: `FREEZE_CORE=annotations,settle npx vitest run tests/graph/coreAnnotations.test.ts
+  tests/graph/coreSettle.test.ts`. A pack's example is written by `GEN_PACK_SEEDS=<pack> npx vitest run
+  scripts/gen-pack-seeds.test.ts`, never by hand (the `build-graph` skill).
+- **A new saved setting** (a name added to `INIT_FIELD_ORDER`, `nodeInit.ts`): `node scripts/setting-choices.mjs`, then
+  `FREEZE_CORE=text-form npx vitest run tests/graph/coreTextForm.test.ts`. Left off that list, a setting neither saves nor
+  reaches the core, and nothing says so.
 - **Docs and tree:** `python3 tools/dte.py validate --as <ring>` after a tree or spec edit; `node scripts/prerender-site.mjs`
   after site copy (a landing page, a seed label, a pack description), committing `prerender/`.
 
@@ -102,8 +123,7 @@ make the clean change, update seeds and tests, prune what's outdated.
 - **`DESIGN.md` before any UI or visual change, strings included** (§7 Voice covers help, descriptions, tooltips).
 - **The decision tree** (`tree/decisions/`, `docs/dte.md`) is the normative spec; the agent protocol is
   `dte-rules/PROTOCOL.md` (read once per session). **Session start: `python3 tools/dte.py outbox`** and process every
-  item. **Ask the author your ring** before the first leaf-governed task; until answered work at C, subagents at C or
-  deeper. Read the governing leaf and spec before changing sockets, names or value handling (`dte.py find`, `show`,
+  item. **You work at ring C** unless the author names another; subagents at C or deeper. Read the governing leaf and spec before changing sockets, names or value handling (`dte.py find`, `show`,
   `blast`); cite leaves as `[[ID]] name`. **Never add a leaf for a new feature** (author 2026-11-10): a new card, view,
   option or mechanism, and every choice in its design, goes in its spec. Add a leaf, unasked, when a product decision
   is made: the author overrides conventional wisdom, or answers a genuinely contested, high-stakes question you put to
@@ -116,7 +136,8 @@ make the clean change, update seeds and tests, prune what's outdated.
 - **Queue:** `docs/backlog.md` (open items only), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),
   `docs/deferrals.md`, `docs/dev-notes.md` (open problems, session digests). Finished docs live in `docs/archive/`.
 - **Comments are the last resort** (`tree/specs/floors/engineering.md` § Comments): read it before writing comment prose.
-- Adding a node: the `add-node` skill; `nodeCatalog.ts` is the source of truth. The demo video: the `demo-video` skill.
+- **Skills:** `add-node` for any new card, op or function (`nodeCatalog.ts` is the source of truth), `build-graph` for a
+  graph or an example, `shot-graph` to see one, `demo-video` and `motion` for film.
 
 ## Doc maintenance: reconcile, don't append
 When wrapping up: extend the session's digest in `docs/dev-notes.md` (sweep old ones to the archive), delete landed
@@ -138,6 +159,10 @@ Write outcomes, not narratives: what stands, where it's enforced, what would reo
 - **A change that moves an answer a saved graph already gives is the author's call**, and so is every backlog line
   under a "needs the author's call" heading, however much it reads like a plain bug: try it, write what the try showed
   on the backlog line, and leave the behavior as it was (INDEX's whole column, 2026-11-09).
+- **A table's example preview means the card reads it by position**, whatever its headers. Names are matched only where the
+  card gives a person a way to pick them ([[node-classes#Frame input labels]]).
+- **No mixed-type columns or lists**, ever: don't add a branch, a test or a caveat for one
+  (`tree/specs/values/value-semantics.md`, "The kinds").
 - **Measuring speed:** time the path the app runs (`tests/graph/passBench.test.ts`), not a card's `data()` called from
   JS; say which path a number measured. Loops, sorts and caches: `tree/specs/floors/engineering.md` § Performance ([[engineering#Performance]]).
 - Several agents at once: one test run at a time, a claim in `docs/agent-coordination.md`. Solo: claim nothing.

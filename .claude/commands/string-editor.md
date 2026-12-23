@@ -11,7 +11,8 @@ Steps:
    The script KILLS any editor already on port 5599, starts a FRESH server (so the
    latest code is always served — not idempotent, by design), waits until
    http://localhost:5599 answers, then opens a browser window to it. It exits once
-   the window is open. Stop it later with `pkill -f '[s]erver.mjs'`.
+   the window is open. Stop it later with
+   `lsof -ti tcp:5599 | xargs kill`, never `pkill -f`.
 
 3. The editor SCRAPES the running app, so the Solenoid dev server must be up on
    http://localhost:1420. If it isn't, run `/startup` first.

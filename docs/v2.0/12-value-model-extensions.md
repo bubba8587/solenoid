@@ -4,66 +4,10 @@
 
 ---
 
-## #22 — As-Of Join / As-Of Lookup (IN — build now, small, high value-per-effort)
+## #22: As-Of Join and As-Of Lookup (SHIPPED 2026-07-03)
 
-**BUILT 2026-07-03 — see `docs/archive/dev-notes-history.md` for the implementation summary.**
-Both halves shipped exactly as scoped below: no third node,
-`asof` as a fifth `JoinHow`, the Rust `asof_join` feature enabled, and `lookupFrameCell`'s
-approximate-match mode. #21 and #43 elsewhere in this bundle remain unbuilt.
-
-**No third node.**
-
-**Join side — exact current shape:** `JoinNode.how: JoinHow`
-(`src/graph/nodes/frame.ts:230`), `JoinHow = "inner" | "left" | "right" | "outer"`
-(`frameVerbs.ts:351`), `JoinOpts { leftKey; rightKey; how: JoinHow }`
-(`frameVerbs.ts:352`). JS oracle: `joinFrames(left, right, opts)`
-(`frameVerbs.ts:378-420`, hash-index join via `keyIndex`/`encodeCell`, pure equality, no
-ordering/tolerance concept). Dispatch: `JoinNode.data()` calls `runFrameJoin(left, right,
-{leftKey, rightKey, how})` (`frame.ts:252` → `frameBackend.ts:383-395`) → active
-backend's `.join()`. **Rust wire struct**, `src-tauri/src/engine.rs:425-431`:
-```rust
-pub struct WireJoinOpts {
-    #[serde(rename = "leftKey")] left_key: String,
-    #[serde(rename = "rightKey")] right_key: String,
-    how: String,
-}
-```
-**Rust match arm to extend** — `verb_join(left, right, opts: &WireJoinOpts)`
-(`engine.rs:891-935+`), `how` matched at lines 894-900 (`"inner"→JoinType::Inner`,
-`"left"→Left`, `"right"→Right`, `"outer"→Full`, else `#VALUE!`). Row-order/driving-side
-logic keyed off `is_right` (901-908).
-
-**Build:**
-1. Add `"asof"` to `JoinHow` (`frameVerbs.ts:351`) and a direction field to `JoinOpts`/
-   `WireJoinOpts` (e.g. `asofDirection: "backward"|"forward"|"nearest"`, optionally a
-   tolerance).
-2. Add the `"asof"` match arm in both `joinFrames` (JS, `frameVerbs.ts:378-420`) and
-   `verb_join`'s `how` match (`engine.rs:894-900`), using Polars'
-   `LazyFrame::join_asof`/`join_asof_by` on the Rust side.
-3. Enable the `asof_join` cargo feature — confirmed **not present at all** in
-   `src-tauri/Cargo.toml:37` (`polars = { version = "0.46", default-features = false,
-   features = ["lazy", "strings"] }`) — add `"asof_join"` to that features list.
-4. JS oracle: implement as a sorted binary search (an afternoon of work per the original
-   pitch) inside `joinFrames`'s new arm.
-5. Add a `how`/direction control to `JoinNode`'s UI (`nodes/frame.ts:228-254`).
-6. Parity test in `frameShape.test.ts`/`polarsBackend.test.ts`-style file + a
-   prices/trades seed.
-
-**Lookup side — exact current shape:** `FrameLookupNode`
-(`src/graph/nodes/frame.ts:1060-1109`). Doc comment verbatim (lines 1060-1069):
-> "Find the first row whose 'In column' cell equals the Lookup value, and return that
-> row's 'Return' cell... A miss falls back to If-not-found..., else #N/A. **Exact match
-> for v1; approximate match + a typed read-as output are the follow-ups.** (Verb:
-> lookupFrameCell. Materialization-boundary op, so it stays eager JS like Get Column.)"
-
-Verb: `lookupFrameCell` (`frameVerbs.ts:807-819`, own doc comment at 801-806 repeating
-"approximate/next-smaller-larger over a frame column is a follow-up"). Implementation is
-a linear scan (812-818) using `keyMatches(cell, lookup, key.type)` — **no
-sortedness/tolerance support exists today.**
-
-**Build:** add an approximate-match scan mode (nearest ≤/≥) to `lookupFrameCell`
-(`frameVerbs.ts:807-819`), following the same doc-comment-flagged follow-up already
-named — no new node class, extend `FrameLookupNode`'s options.
+Join's `how` takes `asof` with a direction and a tolerance, and XLOOKUP over a table has the approximate matches. Live
+truth: `tree/specs/computation/frame-verbs.md`, `docs/node-coverage.md`, `crates/solenoid-core/src/frame_verbs.rs`.
 
 ## #21 — Uncertain values: numbers with error bars that propagate (IN — VERY LATE)
 
@@ -108,30 +52,18 @@ in Number mode, switching the output to emit an `UncertainNumber` when nonzero).
 **NEEDS AUTHOR INPUT / scope check:** per-document mode, or per-unit (anything tagged
 `$`)?
 
-**Rounding-mode precedent to reuse — `src/graph/nodes/scalar.ts`:** `MRoundNode`
-(425-450) rounds to nearest multiple via `Math.round(v/m)*m` (445, JS-default half-
-rounding, no direction control). `RoundNNode` (454-492) is the reusable **round-direction
-pattern**: `export type RoundNOp = "round" | "roundup" | "rounddown"` (454), an `op:
-RoundNOp` field (458), a `switch (this.op)` inside `broadcast()` (478-486) implementing
-Excel-style round-half-away-from-zero (482, explicitly not JS `Math.round`), ceil/floor-
-away-from-zero for up (483), floor/ceil-toward-zero for down (484). **Money mode's
-rounding-policy setting should reuse this literal-string-union + switch pattern**,
-adding a `"bankers"`/half-even variant to a similar union rather than inventing a
-separate mechanism.
+**What to reuse:** ROUND, ROUNDUP and ROUNDDOWN are one card with an op (`round_n`, `crates/solenoid-core/src/nodes/scalar.rs`),
+rounding halves away from zero as Excel does. A rounding policy extends that set with half-even instead of adding a
+second mechanism.
 
 **Build (once scope confirmed):**
-1. Enable Polars' decimal dtype — same `Cargo.toml:37` features-list edit as
-   `asof_join`, add `"decimal"` (confirmed absent, not just disabled).
-2. Build a JS decimal arithmetic path for scalar money math (the real cost — no existing
-   decimal-math code found in the JS layer).
-3. Add a rounding-policy setting following `RoundNOp`'s pattern (`scalar.ts:454-486`).
+1. A decimal number in the core (`V` holds 64-bit floats today) with its arithmetic, which is the real cost: every
+   element-wise op, aggregate and table verb has to take it.
+2. How a decimal column crosses to the canvas and into a save without becoming a float on the way.
+3. The rounding-policy setting above.
 4. Scope honestly: money first, not general arbitrary-precision arithmetic.
 
 ## Exit criteria
 
-As-Of Join ships as a new `"asof"` `JoinHow` value + direction control on the existing
-`JoinNode`, with the `asof_join` cargo feature enabled and a parity test; As-Of Lookup
-ships as an approximate-match mode on `FrameLookupNode`/`lookupFrameCell` (no new node).
-Uncertain values and money mode are NOT required for this bundle's exit — only that
-their open design questions (representation; per-doc vs per-unit scope) are answered
-before code starts on them.
+As-Of has shipped. Uncertain values and money mode each wait on one answer from the author before any code: how an
+uncertain value is written, and whether money mode is per document or per unit.

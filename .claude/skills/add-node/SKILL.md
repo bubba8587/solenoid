@@ -1,242 +1,127 @@
 ---
 name: add-node
-description: Add a new computation node to Solenoid (the node-graph app). Use when the user asks to add a node, op, or Excel function to the graph editor — covers the class, the React component, registration, and the Add menu.
+description: Add or rework a card (node) in Solenoid, an op on an existing card, or a formula function with its card. Use when asked to add a node, op, Excel function or pack card. Covers deciding what shape it takes, the class, the Rust body, the component, registration, the Add menu, and how to judge the result.
 ---
 
-# Add a Solenoid node
+# Add a Solenoid card
 
-A node is a class + a component + three registration lines + a catalog entry.
-The component is usually boilerplate (the node kit carries it), so the real
-work is the Rust body, the field declarations, the tests, and the catalog copy.
+A card is a class (sockets and saved fields), a Rust body (the computation), a component (often one line), and a
+catalog entry. Those are quick. What makes a card good is deciding its shape first and judging it as its user after.
 
-**Worked example:** the Color Blend node (2026-07-20, commit history) touches
-every step compactly — class in `input.ts`, hand-written component, kind
-branch, registry, catalog, vitest file.
+## Decide the shape first
 
-## First decide: standalone node, op on an existing family, or pack content?
+1. **Find its siblings and read two of them** (`npm run -s ai-grounding -- --list` prints every card on a line). A new
+   card behaves as they do: how it takes inputs, names settings, shows an empty field, reports an error. Then read
+   `DESIGN.md` (§5 Components, §7 Voice) and `tree/specs/floors/node-classes.md`.
+2. **An op of an existing card isn't a new card** ([[B11]] maximalMerge). Add it to that family's op union, its Rust arm
+   and its `…_OP_META` table, the one place an op is named: the card's dropdown and the Add menu's search both read it,
+   and its `satisfies Record<XOp, …>` makes `tsc` say what's missing. The big families: `MathFnOp` and `ArithmeticOp`
+   (`scalar.ts`, `unitValue.ts`), `ComparisonOp` and `BooleanOp` (`logic.ts`), `ReduceOp` (`list.ts`).
+3. **A card for a formula function is a direct card**: its own class, labeled inputs, the answer, its body running the
+   function through `function_value`. Never an Expression or a preset whose formula only calls that function (author,
+   2026-12-23: "beyond the pale").
+4. **A relation people rearrange** (physics, chemistry, geometry) is one locked Equation preset in a pack, not a class
+   (`src/graph/packs/*.ts`, `docs/pack-architecture.md`).
+5. **Tables:** an input that shows an example preview (`static frameHints`) is read **by position**, whatever its
+   headers. Match by name only where the card gives a person a way to pick columns, such as the columns popup
+   (`tree/specs/canvas/config-popups.md`). When one card's output is meant to feed another's table, give both the same
+   leading columns in the same order. There are no mixed-type columns: don't handle one.
+6. **More than about six settings, or fields that repeat per column,** belong in a popup and not on the card.
 
-Solenoid bundles multi-op families behind one node with a dropdown. **Do not
-add a standalone node for something that's an op of an existing family** —
-add it to that family's op union + `data()` switch + `X_OP_META` table +
-catalog row instead. The meta table is the ONE place the op is named: the
-card's dropdown and the Add-menu search row both read it, and its
-`satisfies Record<XOp, …>` is what makes tsc tell you the op is missing.
-Never write a label anywhere else — a second copy is how ISBOOLEAN on the
-card shipped as ISLOGICAL in search (2026-07-28). The families:
-
-- unary math (abs/sqrt/sin/round…) → `MathFnOp` (`scalar.ts`)
-- two-input arithmetic (+−×÷ % ^) → `ArithmeticOp` (`scalar.ts`)
-- comparisons → `ComparisonOp` (`logic.ts`; flows to Filter via `compareOp`)
-- list aggregates (sum/avg/min/median…) → `ReduceOp` (the Aggregate node, `list.ts`)
-- boolean logic → `BooleanOp` (`logic.ts` — the old `LogicalNode`/`LogicalOp` is gone, split into BooleanOp/Not/If)
-
-**Domain formulas** (physics, chemistry, finance rearrangements…) are usually
-NOT node classes at all — they're formula/equation presets in a domain pack
-(`src/graph/packs/*.ts` on `packShared.ts`; a rearrangeable relation ships as
-ONE locked Equation preset). A pack can also ship custom-logic nodes; those
-declare Excel metadata inline as `excel: [...]` on their catalog entry.
-
-Make a **standalone** node only when its shape is genuinely its own (distinct
-inputs/outputs or UI): Convert, XLOOKUP, RANDBETWEEN, Color Blend.
-
-## Scaffold (optional)
+## Scaffold
 
 ```
 node scripts/new-node.mjs <PascalName> [--template element|list|reduce] [--kind math|list|logic|...]
 ```
 
-Writes `src/graph/components/<Name>Node.tsx` (a one-line `makeNodeComponent`
-factory call importing from `./standardNode`) and prints paste-point snippets
-for the other steps. Its printed guidance is current — trust it. Skip the
-script when the component needs hand-writing anyway (op select, custom render).
+It writes the component and prints the class, the Rust body and each registration line to paste. Skip it for a card with
+a hand-written component.
 
 ## The places
 
-1. **Class** → a domain file in `src/graph/nodes/` (~55 files — pick by
-   cohesion with the family it extends, e.g. color nodes live in `input.ts`
-   next to ColorPicker). Common homes: `scalar.ts` `list.ts` `stats.ts`
-   `logic.ts` `text.ts` `date.ts` `finance.ts` `frame.ts` `matrix.ts`
-   `cube.ts` `input.ts` (sources) `display.ts` (sinks) `control.ts` (widgets)
-   `visual.ts` (chart-socket content) `connection.ts`/`dataFeed.ts` (fetchers)
-   `convert.ts` `complex.ts`. `nodeClasses.ts` is the barrel — existing domain
-   files are already `export *`'d, so adding to one needs no barrel edit.
-   - **Ports**: use the factories in `nodes/shared.ts` — every socket family
-     has typed in/out helpers (`numIn`, `strIn`, `dateIn`, `logicalIn`,
-     `complexIn`, plus `list`/`combo`/`table` variants, `frameIn`, `cubeIn`,
-     `lambdaIn`, `chartIn`…). **An ELEMENT-WISE OPERAND takes the family's
-     COMBO, not its scalar** — `numListIn` / `strComboIn` / `dateComboIn` /
-     `logicalComboIn` / `complexComboIn`, and the matching `…Out`. All five
-     families were swept onto their combo rung (2026-07-25), so a new
-     element-wise node on `strIn`/`dateIn` is a regression, not a style
-     choice. Reserve the scalar rung for a MODE or a structural control param
-     (a window size, a separator, a return-type flag) — the full test is
-     node-coverage.md's input-dimensionality rule. Wildcards are a LADDER (see
-     CLAUDE.md "Socket lattice"): `anyIn` (adoptive element-agnostic scalar),
-     `adoptiveListIn`/`adoptiveTableIn` (1-D/2-D), `trueAnyIn/Out` (the
-     hollow-ring supremum). A new socket TYPE is a bigger, derived edit —
-     follow the `anylist` worked example in CLAUDE.md.
-   - **The body is Rust.** The class's `data()` is `return nodeOnCore(this, inputs)`;
-     the body lives in `crates/solenoid-core/src/nodes/<family>.rs`, reached by
-     `nodes::run` by class name, and a class whose `data()` is only that goes in
-     `nodes::DIRECT` (kept sorted) so the engine calls it in Rust
-     (`tree/specs/computation/node-bodies.md`). Element-wise bodies use the
-     family broadcasters in `nodes/kit.rs` (`broadcast_err` and kin), which share
-     the ragged-zip and per-cell error/blank contract. A body that answers the
-     same as a formula calls the formula's kernel or the function by name.
-   - **Errors**: the input boundary (`crates/solenoid-graph`) runs the error guard
-     around every call: an incoming error short-circuits to the outputs unless the
-     class is in `SEES_ERRORS`, and a throw becomes `#ERROR!`. For the node's OWN
-     failures the body answers an error value (`#VALUE!`, `#DOMAIN!`, `#SHAPE!`…);
-     never NaN as an error.
-   - **Units**: an algebra node sets `unitAware = true` and its body does the unit
-     math; everything else gets bare magnitudes from the boundary. Do NOT
-     hand-unwrap.
-   - **The formula twin**, when there is one, is its own set of declarations
-     (`call_traits.json`, `FUNCTION_ARITY`, `ARG_ROLES`, a unit class): the map of
-     everything a new function touches, and the spec governing each piece, is
+1. **Class** → a file in `src/graph/nodes/`, by cohesion with the family it extends (`nodeClasses.ts` already
+   re-exports them; a new file needs a line there). `data()` is `return nodeOnCore(this, inputs)` and nothing else.
+   - **Sockets** come from the factories in `nodes/shared.ts`. An element-wise operand takes its family's combo
+     (`numListIn`, `strComboIn`, `dateComboIn`, `logicalComboIn`, `complexComboIn`), so a list works wherever a value
+     does. The scalar rung is for a setting: a window size, a separator. Wildcards and new socket types:
+     `tree/specs/values/socket-lattice.md`.
+   - **`static socketDocs`**: one plain sentence for a socket its label doesn't explain. Most need none.
+   - **`static frameHints`**: an example table for each frame input, 3 to 5 full rows, columns in the label's order.
+2. **Body** → `crates/solenoid-core/src/nodes/<family>.rs`, reached from the family's `run()` by class name
+   (`tree/specs/computation/node-bodies.md`). A class whose `data()` is only `nodeOnCore` also goes in `nodes::DIRECT`,
+   kept sorted. `git add` a new Rust file before building the wasm.
+   - **Reading an input:** `c.read(key)` for a value, `read_role` for a setting. A wired blank does what the input's
+     role says (`tree/specs/values/value-semantics.md` § Reading an input).
+   - **Errors:** an incoming error short-circuits before the body runs unless the class is in `SEES_ERRORS`. For the
+     card's own failures answer `err(ErrorCode::…, "…")` with a message that says what to fix, naming the row or item.
+     Never a NaN, and never a quiet blank for a name that matched nothing: count it and show the count.
+   - **Units:** bare magnitudes arrive unless the class sets `unitAware = true`.
+   - **Dates** in a column are day serials (`V::Num`) in a column typed as dates.
+   - **A new function too** touches the call table, arity, argument roles and units: the whole map is
      `tree/specs/floors/node-classes.md` § A new function across the app.
-2. **Kind** → `src/graph/nodes/kind.ts`: an `instanceof` branch in
-   `nodeKindOf()` assigns the accent/category (`"input"`, `"string"`,
-   `"list"`, `"util"`…). The fallback is `"math"`, so math nodes skip this.
-3. **Component** → `src/graph/components/<Name>Node.tsx`. A standard
-   "inputs + one value box" node is one line:
-   `export const FooComponent = makeNodeComponent<FooNode>((n) => n.cachedResult);`
-   (from `./standardNode`; `makeExtensibleNodeComponent` for add/remove input
-   rows). Nodes needing an `OpSelect`, custom value render, or local state
-   hand-write against `NodeShell` — see `ArithmeticNode.tsx` (minimal) or
-   `ColorBlendNode.tsx` / `ColorPickerNode.tsx` (custom output row).
-4. **Barrel** → one line in `src/graph/components/index.ts`.
-5. **Registry** → `src/graph/nodeRegistry.ts`: add the class + component to
-   the import blocks, one `[FooNode, comp(FooComponent)],` row in
-   `NODE_COMPONENTS`. (This also feeds the ctor registry persistence uses.)
-6. **Catalog** → one entry in `src/graph/nodeCatalog.ts`, in the right
-   category. The `description` IS the node's Function Reference entry AND its
-   hover tooltip — carry the Excel equivalent where one exists, per the
-   zero-learning-curve rule. A `keywords` string boosts Add-menu search; the everyday words people mean the card by ("mean", "running total") go in `CARD_TAGS` (`src/graph/catalogTags.ts`), which rank first. A tag is never the card's label or a formula/Excel name.
-   No Captain-Obvious phrasing (CLAUDE.md).
-7. **Excel metadata** (only for Excel-function nodes) → `src/graph/nodeExcel.ts`:
-   `"foo": [{ excel: "FOO", syntax: "=FOO(x)" }]` (+ `parity: false` + `note`
-   if it differs). The Function Reference derives from this; the dev catalog
-   validator flags a mapping to a missing node. Omit for Solenoid-native
-   nodes; pack nodes declare it inline on the catalog entry instead.
-8. **Tests** → a vitest file at the class's MIRRORED tests/ path
-   (`tests/graph/nodes/foo.test.ts` for `src/graph/nodes/foo.ts`) pinning
-   `data()` behavior: happy paths, the error cases, and an `extractInit`
-   round-trip (see `colorBlend.test.ts` / `colorPicker.test.ts`). Every node
-   family has one; a node without tests is not done.
+3. **What an empty field is** ([[D96]] emptySlotShowsItsValue): every field is a Fallback, a Behavior, an Example or
+   Required, declared once: a setting through `static inputRoles`, anything else as a row in `EMPTY` or `EMPTY_BY_OP`
+   (`nodes/fields.rs`), and the body reads it only through `Call::unwired`. No hidden defaults. A field that appears
+   only after a mode switch isn't swept by the tests, so declare it by hand.
+4. **Kind and width** → `src/graph/nodes/kind.ts`: `nodeKindOf()` gives the accent; `nodeWide` and `nodeXWide` the
+   width tiers. A label that gets cut off means the next tier or a shorter label.
+5. **Component** → `src/graph/components/<Name>Node.tsx`, exported from `components/index.ts`. Inputs and one answer is
+   `makeNodeComponent<FooNode>((n) => n.cachedResult)`; addable rows use `makeExtensibleNodeComponent`; anything else is
+   written against `NodeShell`. Read a sibling's for `OpSelect`, `SegToggle`, `ValueDisplay`, `InlineOutputRows`,
+   `MeasuredSocketRow` and `useNodeField`, and `tree/specs/floors/components.md` for the rules: never call `node.data()`;
+   text commits on Enter or blur through `useDraftCommit`; a pick applies at once.
+6. **Registry** → `src/graph/nodeRegistry.ts`, one row in `NODE_COMPONENTS`.
+7. **Catalog** → `src/graph/nodeCatalog.ts` (a pack's card: its file in `src/graph/packs/`). Say `added: NEXT_RELEASE`,
+   or `updated: NEXT_RELEASE` on a reworked card. The description is the hover tooltip and the Function Reference entry.
+   Everyday words people would search go in `CARD_TAGS` (`catalogTags.ts`). An Excel function's names go in
+   `nodeExcel.ts`, or inline as `excel: [...]` on a pack card.
+8. **Tests** → `tests/graph/nodes/<file>.test.ts`, mirroring the class's file: the normal answers, each error, the empty
+   fields, and a save round trip. `scripts/test-bucket.mjs` needs a new test file listed in `tests/buckets.mjs`.
+9. **Spec** → the subsystem's spec says what the card does and why ([[C130]] rustCore puts the behavior in Rust; the
+   spec carries the reasons). A new card never gets a decision leaf.
 
-## Persistence — how node state survives save/copy/undo
+## Saved settings
 
-- `extractInit` (`nodeInit.ts`) snapshots constructor-arg fields listed in
-  **`INIT_FIELD_ORDER`** — `label`, `op`, `mode`, `format`, `value`, `width`…
-  **Reuse an existing field name when one fits** (e.g. call your dropdown
-  `mode` or `op`); a genuinely new field must be APPENDED to that list, which
-  is shared with `textForm.ts`'s byte-identical writer — extend, don't reorder.
-  The constructor must accept the same fields back (guard stale enum values
-  from old saves — fall back, don't crash).
-- **Reading an input** happens in the Rust body: `slot` / `read_role` /
-  `Call::unwired` (`nodes/list.rs`, `nodes/scalar.rs`), never a cable's value
-  with the card's literal patched in. What a wired blank DOES follows the
-  input's role (propagate / skip / fall back), per
-  `tree/specs/values/value-semantics.md` § Reading an input.
-- **Every field declares what it is when empty** ([[D96]] emptySlotShowsItsValue,
-  `tree/specs/documents/inline-literal-maps.md` § What an empty field is): a
-  **Fallback** (a value, shown muted upright, that the card computes with), a
-  **Behavior** (`[word]` in brackets, upright), an **Example** (a muted italic
-  hint; the card computes nothing from it) or **Required** (nothing shown; a
-  named error). No hidden defaults: a value the body computes from when the
-  field is empty is that field's Fallback, shown. Fallback over Example by
-  default, 0 / FALSE / "" usually, another value where it reads better. Where it
-  goes:
-  - a **setting** declares it through its role: `static inputRoles` with
-    `rolesFrom("FN", { key: argIndex })` when the card has a formula twin (the
-    role then lives once in `ARG_ROLES`, `inputRoles.ts`, and the call table),
-    else `setting(value)` or `setting(LEFT_OUT, "word")` (the word a value-like
-    one shows, e.g. `"5"`);
-  - any other field is a row in `EMPTY` (or `EMPTY_BY_OP` when it differs per
-    op) in `crates/solenoid-core/src/nodes/fields.rs`, and the body reads it only
-    through `Call::unwired`.
-  `emptyFieldKinds.test.ts` fails a card leaf with an undeclared field, and a
-  Fallback that disagrees with the formula twin's empty slot. A field that only
-  appears after a mode switch isn't swept: declare it all the same.
-- **A mode that swaps the input shape** (a list vs a table) follows INTERPOLATE:
-  a `mode: ShapeMode` field, `_rebuildSockets()` building each mode's full set
-  (the existing mode's sockets unchanged), and the component calling
-  `applyShapeMode` (`components/shapeMode.ts`), which drops every cable first.
-  A grid that reaches a body takes `matrixArgs` in the call table, and a
-  dynamic matrix socket goes in `matrixUnitPolicy.test.ts` by hand.
-- **`literals` / `stringLiterals`**: declare the map on the class IFF the card
-  edits those values inline — that declaration is the LOAD GATE (persistence
-  restores the maps only onto declaring classes, so a save can't hardcode a
-  value the user can't see). `literals` entries are spread into the init
-  snapshot; `stringLiterals` ride persistence's own channel. A typeable-list
-  input (strlist/datelist/logicallist) implies a `stringLiterals` declaration
-  (machine-checked in `coerceInputs.test.ts`).
-- Object-valued config (a per-row map, a ports array) needs its own deep-copy
-  block in `extractInit` — copy the object, and keep only LIVE rows' entries
-  (orphans from undo break the text form's second-write identity). Follow the
-  `condConfig`/`titles` examples there.
+- `extractInit` saves only the names in **`INIT_FIELD_ORDER`** (`nodeInit.ts`). Reuse a name that fits (`op`, `mode`);
+  append a new one, never reorder. **A setting left off the list neither saves nor reaches the Rust body, and nothing
+  says so.** After adding one: `node scripts/setting-choices.mjs`, then
+  `FREEZE_CORE=text-form npx vitest run tests/graph/coreTextForm.test.ts`.
+- Type a fixed choice as a union (`"after" | "before"`), never `string`: the validator and the AI grounding read it.
+- A field that isn't saved on purpose is classified in `persistenceSweep.test.ts`.
+- `literals` and `stringLiterals` are declared only on a class whose card edits those values, since the declaration is
+  what lets a save load them.
+- A config object (a per-row map) needs its own deep copy in `extractInit`, live rows only: follow `condConfig`.
+- A mode that swaps sockets rebuilds them in `_rebuildSockets()` and drops departing cables first
+  (`tree/specs/canvas/input-cable-pruning.md`); INTERPOLATE is the model for list against table.
 
-## Inspector declarations (both opt-in, both static on the CLASS)
+## The words
 
-- **`static socketDocs: Record<string, string>`** — one plain-English sentence
-  per socket KEY, shown under that socket's row in the Inspector. Only for
-  sockets whose behavior isn't obvious from label + type name (wired-blank
-  semantics, which duplicate wins, coercion quirks); most sockets need nothing.
-  Reader: `socketDocs.ts`; worked example: `SubsystemNode`. DESIGN.md §7 voice.
-- **`static frameHints`** (`frameHint.ts`) — a tiny example frame per frame
-  input; shows on socket hover AND with that socket in the Inspector.
+Say what the card does out loud, to someone who isn't an expert, and lift the wording from that. Then:
 
-## UX rules the component must follow
+- **Labels, choices, columns and titles are nouns** ("Order window (days)", "Stock after shipments"), never a clause
+  left open. Conversation goes in the help sentence.
+- **Each one has to make sense with nothing around it.** Keep the trade words a business owner uses.
+- Put a named thing in quotes in a help sentence. Never "chip", never the wiring, no em dashes.
+- Go over it twice, on the real card. The full rules are `DESIGN.md` §7.
 
-- **Typed fields commit on Enter/blur** via `useDraftCommit`
-  (`inlineInput.tsx`) — NEVER call `processGraph()` from a text field's
-  `onChange`. Discrete picks (dropdowns, checkboxes, slider drags) apply
-  immediately; `OpSelect` is already drag-safe (stopPropagation) — any other
-  popup-opening control needs `onPointerDown`/`onMouseDown` stopPropagation.
-- **`InlineInputs` renders literal fields for you**, keyed by socket type:
-  number *or* `numlist` → `InlineNumberField` (backed by `literals`), string
-  *or* `strcombo` → `InlineTextField` (backed by `stringLiterals`), typeable
-  lists → a CSV field. A combo edits as ONE value in place — it only becomes a
-  list when a cable brings one in. Wired inputs automatically show the
-  "↩ source" chip instead.
-- Multi-output values → `InlineOutputRows` (collapse-safe). Role-distinct
-  variadic inputs → `ExtensibleInputs`/`PairedExtensibleInputs`; interchangeable
-  elements → a single list socket (see `docs/node-coverage.md` design rules).
-- Custom result rows (a swatch, a glyph) sit inside a `MeasuredSocketRow`
-  (`NodeSocket.tsx`) with `hideOutputSockets` on `NodeShell` — the
-  ColorPicker/ColorBlend pattern — so the socket dot rides the row.
-- Anything visual: read `DESIGN.md` first. No Captain-Obvious strings.
+## Its example
 
-## Verify
+A pack's example (and any seed) uses **the real cards**, under the names the Add menu gives them, with ordinary cards for
+the steps between: never an Expression that calls the card's own function. Lay it out in Groups around a named person
+with a job to do, one question to a group. The `build-graph` skill has the commands.
 
-`npx tsrs --noEmit` clean; the Rust checks and binaries per `CLAUDE.md` §
-Testing (`bash scripts/check-rust.sh core`, `cargo test --release --lib`,
-`--test nodes`, `--test conformance`; a moved answer is refrozen and each moved
-case checked against the change); `npm run build:wasm` once; then the `nodes`
-bucket (`node scripts/test-bucket.mjs nodes`) plus the buckets of whatever else
-the change touched. A new card or function crosses tiers (catalog, formulas,
-saves), so run the full `npx vitest run` once before pushing: the sweeps
-(`socketConnect`, `coerceInputs`, `seeds`, `emptyFieldKinds`,
-`formulaNodeCoverage`, `settingsAudit`) are what catch a declaration gap. A
-pack description edit also needs `node scripts/prerender-site.mjs`. The node then
-appears in the Add menu and the Function Reference (both generated from the
-catalog). The author eyeballs UI on their own dev environment — do NOT build
-render/screenshot tests (vitest env is `node`, no jsdom).
+## Judge it, then verify it
 
-## nodeKit / component-kit reference
+**Look at it** in the app (the `shot-graph` skill), beside its siblings, light and dark, with real-sized data: 40 rows
+and long names, every field empty, one error. Then use it for the job for a while: change an input the way the week
+would, and follow what the person has to retype or copy. If something annoys you, fix it; that's the review.
 
-- `NodeShell` (`nodeKit.tsx`) — sockets + editable-label header + body.
-  Props: `leading` (bare input sockets), `labelPlaceholder` (sources),
-  `hideOutputSockets` (when you render your own `MeasuredSocketRow`).
-- `useNodeField(node, key)` — controlled state mirrored to `node[key]`,
-  recomputes on change. For op selects and any persisted node field.
-- `OpSelect` — drag-safe `<select>`; `options={[{value,label,group?}]}`.
-- `ValueDisplay` — renders `number | list | SolError | null` with chips;
-  `render`/`empty`/`full`/`socketKey` overrides.
-- `PortSockets` / `InlineOutputRows` / `MeasuredSocketRow` — socket plumbing.
-- `makeNodeComponent` / `makeExtensibleNodeComponent` (`standardNode.tsx`).
-- `InlineInputs`, `useDraftCommit`, `InlineNumberField`, `InlineTextField`
-  (`inlineInput.tsx`).
-- `SegToggle` — segmented toggle (mode switches, per ColorPicker/Table Input).
-- `ErrorChip` (`ErrorChip.tsx`) — render a `SolError` in a custom row.
+Then, per `CLAUDE.md` § Testing:
+
+1. `bash scripts/check-rust.sh core`, and `cargo test --release --lib --test nodes --test conformance` in the crate.
+   Check each moved answer against the change before refreezing it.
+2. `npm run build:wasm` once, then `npx tsrs`.
+3. The full `npx vitest run`: a card crosses tiers, and the sweeps (`emptyFieldKinds.test.ts`,
+   `formulaNodeCoverage.test.ts`, `persistenceSweep.test.ts`, `socketConnect.test.ts`, `uiCopy.test.ts`) are what catch
+   a missing declaration.
+4. `node scripts/prerender-site.mjs` after a pack description or a seed label.

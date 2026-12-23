@@ -49,7 +49,7 @@ When an AI API key is stored, a sparkle button switches the palette into AI mode
 - **Result surface styling:** The AI result container stays visually neutral; the accent color highlights only the input's rerouted Enter action, not the output area.
 - **Provider, grounding, and feature flag ([[B13]] aiInScope):**
   - The AI service targets Anthropic (`aiService.ts`).
-  - System grounding is generated dynamically from `nodeCatalog.ts` and live node classes in `aiGrounding.ts` rather than maintained by hand ([[engineering#One declaration per fact]]), and is built once per session so the system prompt remains byte-identical across turns for prompt caching.
+  - System grounding is generated dynamically from `nodeCatalog.ts` and live node classes in `aiGrounding.ts` rather than maintained by hand ([[engineering#One declaration per fact]]), down to each table input's example columns (`frameHints`), and is built once per session so the system prompt remains byte-identical across turns for prompt caching.
   - The entire AI feature is gated by `AI_ENABLED` in `aiKey.ts` (currently off). While off, the sparkle toggle, Settings section, and What's New slide are hidden even if a key is stored; enabling the flag restores all three surfaces. When enabled, `aiConnected` is true if and only if a provider key is stored, eliminating any separate toggle that could drift from key presence.
 - **Tests:**
   - `aiService.test.ts` exercises a fake transport against the real validator for missing keys, answers, canonicalized edits, repair rounds, exhausted repair budgets, refusals, and cycle warnings.

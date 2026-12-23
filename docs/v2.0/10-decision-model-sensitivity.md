@@ -14,7 +14,7 @@ pick, not a gate.
 `frame` (`frameOut("Ranking")`). `data()` resolves the weights frame against the detected
 criteria via `resolveDecisionWeights` (unwired or omitted criterion → 1, default normalize)
 then calls `decisionMatrix(f, weights, normalize, detail==="breakdown", normOverrides)`
-(verbs in `frameVerbs.ts`; mechanics in `node-coverage.md` § Decision support).
+(on the core; mechanics in `node-coverage.md` § Decision support).
 
 **Existing Sensitivity node — confirms it's Decision-Matrix-specific, not a generic
 sweep:** `DecisionSensitivityNode` (`nodes/frame.ts`), registers as

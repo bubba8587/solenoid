@@ -9,9 +9,6 @@ per-subsystem specs under `../../tree/specs/`). Residual open items from built b
 
 ## Live bundles
 
-**05 — Units by dimensionality (FC A4)** SHIPPED 2026-07-12/13 (live truth: `formatModel.ts`,
-`tree/specs/values/unit-flow.md`, [[C25]] firstClassUnits).
-
 | Bundle | What | Status / gate |
 |---|---|---|
 | [08](08-excel-transpiler.md) | The Excel `.xlsx` → graph transpiler | Not started; deliberately sequenced late |
@@ -26,9 +23,9 @@ per-subsystem specs under `../../tree/specs/`). Residual open items from built b
 | [24](24-obsidian-vault.md) | **Obsidian: the vault as a table** — Vault Folder → Frame (mdbase-typed), Write Properties back, managed blocks, `obsidian://` links, a TaskNotes API feed | Mostly BUILT: Vault Folder, Write to Obsidian, the plugin and the TaskNotes feed; § What stands today is the ledger, the rest is `../backlog.md` § Obsidian and TaskNotes (`../2.0-plan.md` Arc 9) |
 | [25](25-gantt.md) | **Gantt and project scheduling** — the landscape (libraries, engines, apps, benchmarks, data-first tools), Microsoft Project's semantics as the correctness bar, the user-pain sweep and keepers, the scope, and the plan: a pure function of a tasks Cube plus a read-only figure, built as publishable packages inside this repo | BUILT 2026-09-12 (phases 0–4; the § 10 calls taken as recommended). Stays live as the engine + figure spec; § 9 is the landed ledger and names what is not built |
 | 16 | **Everyday widget nodes** (Weather/Geocode/FX/Holidays/TZ/QR — the throwaway-workbook layer) | Scoped 2026-07-20, Tier 1 built in 1.4; archived to `../archive/16-widget-nodes.md` (the Tier 2 leftovers are a `../backlog.md` line) |
-| 17 | **Matrix formulas** — the Tier 4 / noFramesInFormulas decision packet (shape branding + broadcast table) | DECIDED 2026-07-28 as matricesInFormulas and BUILT; the bundle is deleted (live truth: matricesInFormulas, `../../tree/specs/computation/formula-language.md` § the broadcast table, `broadcastRules.test.ts`, `expressionMatrix.test.ts`) |
-| 18 | **Backend parity corpus** — one wire-format fixture set run by both vitest and cargo, replacing the hand-mirrored verb-test pairs | SHIPPED 2026-07-29 as oneVerbCorpus, the bundle is deleted (live truth: `fixtures/frame-verbs/`, `frameVerbCorpus.test.ts`, `corpus_cases` in engine/tests.rs) |
-| 19 | **The computed-column surface** — per-column Data / Formula / λ sources over one shared row-eval core | RATIFIED 2026-07-29, fully landed by 2026-07-31 (C4 closed); the bundle is deleted (live truth: tableRefSemantics/noPerCellFormulas, `computedColumnCore.ts`, `nodes/computedColumn.test.ts`; residual UX tail in `../deferrals.md`) |
+
+Bundles 05 (units), 17 (matrix formulas), 18 (the shared verb fixtures) and 19 (computed columns) shipped in July 2026 and
+their docs are deleted; the specs under `../../tree/specs/` hold what stands.
 
 ## Verdict pending — placed 2026-09-01 (`../2.0-plan.md` § Verdict pending → placed)
 

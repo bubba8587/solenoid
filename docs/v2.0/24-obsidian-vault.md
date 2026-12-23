@@ -16,7 +16,6 @@ states what stands.
 > is a single wireable `path` (string) + a Browse chooser; wire a formatted date in for what
 > `{{date}}` did. **I**'s Import Note gained a `path` in (loads the wired note) + `path` out (its
 > identity) + the note's title in the body. Vault Folder's `folder`/`glob` became wireable inputs.
-> The R1/R2/R (relative-date template) items below describe the removed grammar — kept for history.
 
 
 **Landed 2026-09-07** (the author promoted the bundle to the flagship track; each item's
@@ -289,15 +288,6 @@ Obsidian-triggered recompute real without a listener (a `tasknotes-workflows` st
 Commands hotkey), and lets `vaultCube.test.ts` run the real node over `fixtures/vault/`.
 
 **R. Relative dates, on top of the relative-date opt-in ([[C44]] dateSerials).** Nothing here stores a relative date.
-- **R1 One template grammar, Obsidian's:** `{{date}}`, `{{date:FORMAT}}` (moment tokens =
-  Solenoid's `formatDateSerial` set), offsets `{{date+7d}}` / `{{date-1w}}` /
-  `{{date+1m:YYYY-MM}}` (ours), `{{name}}`, `{{doc}}`; `{{today}}` is an alias of `{{date}}`.
-  Resolves against the writer's optional `date` input when wired (a date Value Input, `TODAY()+7`
-  from an Expression, a column in a by-row composite), else the wall clock at Run — a file
-  name is not a stored date and Run is explicit. Pure `nameTemplate.ts`.
-- **R2 `{{daily}}`** = the day's note path from the Daily notes settings (`folder`, `format`);
-  `{{daily+1d}}` tomorrow's; defaults vault root + `YYYY-MM-DD`. Periodic Notes (`{{weekly}}`,
-  `{{monthly}}`) is v2.
 - **R3 The date out of the file name:** A's `nameFormat` (defaults to the daily-notes format
   when `folder` is that folder) parses `name` into the `date` built-in (null on no match) —
   daily notes with `mood · sleep · weight · exercised` properties become a time series (Window,

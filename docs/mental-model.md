@@ -131,8 +131,7 @@ Display is a separate, read-side pipeline: the raw result, then type-default for
 Every node has a stable, user-editable `name`. Node `id`s are random and regenerated on
 load, so never save or compare ids across loads ([[B16]] oneFormulaSurface). The text form
 (written and read by the core, `text_form.rs` through `textForm.ts`: one node per line, name-addressed, in topological order, byte-stable
-writes) is the canonical projection, and the JSON save derives from it (`../tree/specs/documents/save-format.md` § Every save passes through the text form
-saveViaTextForm).
+writes) is the canonical projection, and the JSON save derives from it (`../tree/specs/documents/save-format.md` § Every save passes through the text form).
 
 Load (`rebuildGraph`) constructs the nodes, remaps ids, restores state, then runs the
 ordered tail: hydrate composites, dock FCs, then settle wildcard types and adapt FCs
@@ -160,9 +159,8 @@ the slot rotation is `../tree/specs/documents/per-doc-autosave-persistence.md` �
   connections (Web Source, CSV, Data Feed).
 - **Nodes:** current-Excel function parity up to matrices ([[C15]] matricesInFormulas);
   Equation (solves for any one variable); computed columns; composites (drill-in, with run
-  modes including Monte Carlo and by-row; Pipeline is a manual-mode preset of one chain, [[composite-nodes#Manual refresh and Pipeline]]
-  pipelineIsCompositePreset); charts; Note (a pure source), Report (a pure sink) and Mermaid;
-  14 built-in packs; and Placeholder for unknown types.
+  modes including Monte Carlo and by-row; Pipeline is a manual-mode preset of one chain, [[composite-nodes#Manual refresh and Pipeline]]); charts; Note (a pure source), Report (a pure sink) and Mermaid;
+  the built-in packs (`src/graph/packs/`); and Placeholder for unknown types.
 - **Desktop:** the Tauri shell (Windows portable exe; Linux .deb), local files
   (Parquet included), F12 devtools, the accent window border, and images bundled
   beside the document.

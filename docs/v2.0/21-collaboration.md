@@ -25,7 +25,7 @@ costs. This bundle keeps them as design constraints:
    plain files behind an API; a user can leave with everything.
 4. **The stages are each a coherent product.** The author can stop after any stage.
 
-`noBackCompat` still flips at Stage 1 (`../2.0-plan.md` P1); the out-of-scope doc as a
+[[B7]] preAlphaBreakFreely still flips at Stage 1 (`../2.0-plan.md` P1); the out-of-scope doc as a
 whole still awaits its ratification as a DRAFT.
 
 ## What it costs (the list the author is choosing to carry)

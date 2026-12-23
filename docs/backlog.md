@@ -110,6 +110,9 @@ code does. Biggest first.
 - [ ] **Rules living only in spec prose that may want leaves**: one name per node on every surface (`tree/specs/canvas/add-menu.md`,
   credited to B16), a name in capitals is a function you can type (`tree/specs/computation/formula-language.md`), text is always well-formed
   with a lone surrogate read as U+FFFD (`tree/specs/computation/rust-core.md`), and a pie draws one series (`tree/specs/computation/chart-figures.md`).
+- [ ] **[[B15]] leanCore and [[B18]] safeToShare, reworded by the 2026-12-02 copy sweep** (`d15cd46b3`). The next day's audit
+  found their meaning had drifted and restored 30 leaves, but left these two because they sit at ring B. Read each
+  beside its version before that commit and say which wording stands.
 
 ### Formulas and values
 - [ ] **The author's lean for the walk below (2026-11-04):** the formula surface reads a blank one way, functions and operators alike (today a blank answers blank, [[C24]] arraySemantics; Excel's 0 or "" is the inbox item operators-read-blank-as-zero); a card differs only in its defaults and placeholders ([[formula-language#Scalar operators]]).

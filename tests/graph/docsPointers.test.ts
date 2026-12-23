@@ -12,7 +12,8 @@ import * as path from "path";
 //  3. every archived doc is listed in docs/archive/README.md;
 //  4. every code file the README index cites exists in the repo;
 //  5. the routing table never sends live work into docs/archive.
-//  6. every code name a spec cites is a word somewhere in the code.
+//  6. every code name a spec, a skill or CLAUDE.md cites is a word somewhere in the code;
+//  7. every script and code file a skill, a command or CLAUDE.md cites exists, and none says to `pkill -f`.
 
 const ROOT = path.resolve(__dirname, "../..");
 const DOCS = path.join(ROOT, "docs");
@@ -23,11 +24,17 @@ const mdFiles = (dir: string) =>
   fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
 
 const liveDocs = mdFiles(DOCS).map((f) => path.join(DOCS, f));
+/** What an agent is told to follow: the standing orders, each skill and each command. */
+const instructions = [
+  path.join(ROOT, "CLAUDE.md"),
+  ...fs.readdirSync(path.join(ROOT, ".claude/skills")).map((d) => path.join(ROOT, ".claude/skills", d, "SKILL.md")),
+  ...mdFiles(path.join(ROOT, ".claude/commands")).map((f) => path.join(ROOT, ".claude/commands", f)),
+];
 const v2Docs = mdFiles(path.join(DOCS, "v2.0")).map((f) => path.join(DOCS, "v2.0", f));
 const scanned = [
   ...liveDocs,
   ...v2Docs,
-  path.join(ROOT, "CLAUDE.md"),
+  ...instructions,
   path.join(ROOT, "DESIGN.md"),
   path.join(ARCHIVE, "README.md"),
 ];
@@ -125,6 +132,40 @@ describe("README routing-table code citations exist", () => {
   }
   it.each([...cited])("%s exists in the repo", (base) => {
     expect(basenames.has(base)).toBe(true);
+  });
+});
+
+describe("the instructions name scripts and files that exist", () => {
+  // A skill is followed to the letter, so a script it names that has moved costs a session its first minutes.
+  /** Files a command writes, named where the skill says what it makes. */
+  const WRITTEN = new Set([".dev/current-graph.json", "dist-cli/solenoid.mjs", "solenoid.mjs", "model.json", "scene.json", "pieces.json"]);
+  const files = new Set<string>();
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (["node_modules", "target", "dist", "pkg"].includes(e.name) || (e.name.startsWith(".") && ![".github", ".claude"].includes(e.name))) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else files.add(path.relative(ROOT, p).split(path.sep).join("/"));
+    }
+  };
+  walk(ROOT);
+  const basenames = new Set([...files].map((f) => path.posix.basename(f)));
+  const npmScripts = Object.keys((JSON.parse(read(path.join(ROOT, "package.json"))) as { scripts: Record<string, string> }).scripts);
+  it.each(instructions.map((p) => [path.relative(ROOT, p), p] as const))("%s", (_rel, file) => {
+    const text = read(file);
+    const dead = [
+      // `foo.ts` alone may live anywhere; with a folder it is a path from the root or the end of one.
+      ...[...text.matchAll(/(?<![\w./~<>*-])([\w.-]+(?:\/[\w.-]+)*\.(?:tsx|ts|mjs|rs|py|sh|css|json))(?![\w*])/g)]
+        .map((m) => m[1])
+        .filter((t) => !WRITTEN.has(t) && !(t.includes("/") ? [...files].some((f) => f === t || f.endsWith(`/${t}`)) : basenames.has(t))),
+      ...[...text.matchAll(/npm run (?:-s )?([\w:-]+)/g)].map((m) => m[1]).filter((n) => !npmScripts.includes(n)).map((n) => `npm run ${n}`),
+    ];
+    expect([...new Set(dead)]).toEqual([]);
+  });
+
+  it("no command says to stop a program with pkill -f, which matches the shell running it", () => {
+    const told = instructions.filter((f) => /pkill -f ['"]/.test(read(f)));
+    expect(told.map((f) => path.relative(ROOT, f))).toEqual([]);
   });
 });
 
@@ -264,6 +305,7 @@ describe("the specs name code that exists", () => {
   walkMd(path.join(ROOT, "tree", "specs"));
   for (const f of ["glossary.md", "README.md", "architecture.md", "mental-model.md", "node-coverage.md", "subsystem-invariants.md"])
     specs.push(path.join(DOCS, f));
+  specs.push(...instructions);
 
   it("every code name a spec cites is in the code", () => {
     const dead = specs.flatMap((f) =>

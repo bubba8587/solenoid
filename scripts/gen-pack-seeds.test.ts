@@ -2,7 +2,8 @@
 // Writes every pack's example seed (src/graph/seedGraphs/packs/pack-<id>.json) from the recipes below. A card is
 // made the way the Add menu makes it (its catalog entry's create(), or its class) and saved the way the app saves it
 // (savedNodeBody), so a preset carries exactly what the app would write. Run:
-//   GEN_PACK_SEEDS=1 npx vitest run scripts/gen-pack-seeds.test.ts
+//   GEN_PACK_SEEDS=distribution npx vitest run scripts/gen-pack-seeds.test.ts
+// with the pack's id, or all for every one. All also rewrites seeds a tune has since moved, so read that diff.
 // then check them: npx vitest run tests/graph/seeds.test.ts tests/graph/packSeeds.test.ts
 import { it } from "vitest";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -621,9 +622,12 @@ function make(spec: Spec): Nodes.GraphNode {
   return node;
 }
 
-it.skipIf(!process.env.GEN_PACK_SEEDS)("writes every pack's example seed", () => {
+const ONLY = process.env.GEN_PACK_SEEDS;
+it.skipIf(!ONLY)("writes the example seed of the pack named, or of all of them", () => {
+  if (ONLY !== "all" && !RECIPES.some((r) => r.pack === ONLY)) throw new Error(`no recipe for "${ONLY}": ${RECIPES.map((r) => r.pack).join(", ")}, or all`);
   mkdirSync("src/graph/seedGraphs/packs", { recursive: true });
   RECIPES.forEach((r, i) => {
+    if (ONLY !== "all" && r.pack !== ONLY) return;
     const pack = BUILTIN_PACKS.find((p) => p.id === r.pack);
     if (!pack) throw new Error(`no pack ${r.pack}`);
     const nodes = r.nodes.map((s) => ({ id: s.id, x: s.at[0], y: s.at[1], ...savedNodeBody(make(s)), ...(s.size ? { size: { w: s.size[0], h: s.size[1] } } : {}) }));
