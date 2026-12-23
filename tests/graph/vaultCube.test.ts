@@ -45,6 +45,13 @@ describe("a matrix property", () => {
   });
 });
 
+describe("the tags column", () => {
+  it("holds the frontmatter's tags, then the body's own, each once", () => {
+    const notes = [{ path: "a.md", text: "---\ntags: [home, shared]\n---\nText #shared #garden\n" } as VaultNote];
+    expect(cellAt(notesToCube(notes, NO_TYPES), "tags", 0)).toEqual(["home", "shared", "garden"]);
+  });
+});
+
 describe("a date under a text type", () => {
   it("is the ISO text written, never its serial as text", () => {
     const notes = [{ path: "a.md", text: "---\nwhen: 2026-09-01\nalso: [2026-09-01]\n---\n" } as VaultNote];

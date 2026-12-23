@@ -10,7 +10,7 @@ specific item.
 - **Ten tests of TypeScript nothing in `src/` called** (`typedColumn`, `getColumn`, `flatCubeToFrame`, `columnNamesOf`) went, then the functions, with `columnNotFound` and `cellToBool`, which only they used. The core's `typed_column`, `get_column` and `flat_cube_frame` do the work, and the specs name them now. Tests read a Frame's column through `tests/graph/frameKit.ts`.
 - **25 card-answer tests** whose every call is a frozen case answering the same went too, by `answer-tests.mjs`'s checks run per test, each read first. Frame Append's stays: the fixture freezes `body()`, not the async shell around it.
 - **Looked at and kept:** `socketConnect`'s lattice laws (they catch a wrong refreeze), `httpBridge`'s two 404s (browser and desktop paths), `isolateActive` (parked with the feature), and the `buildModel` tests (they check live projections).
-- **Open:** no `vaultCube` test notices when frontmatter tags are dropped, because the sample note repeats the same tags in its body.
+- **One test added:** dropping frontmatter tags failed nothing in `vaultCube.test.ts`, because the sample note repeats its tags in its body; a note with different tags in each place now holds the merge.
 
 ### SESSION DIGEST (2026-12-23: faster sorting, smoothing and date text; cloud session)
 Found by porting a few core jobs to another language (branch `experiment/blood-lang`, with its own README); the methods came back, the language didn't.
