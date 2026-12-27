@@ -81,6 +81,8 @@ export class HexWorldNode extends GraphNode {
   cachedOff: number | null = null;
   /** Notes that say something about no river or landmass here, and why. */
   cachedRefused: string[] | null = null;
+  /** How many notes were read, and how many were about something else. */
+  cachedRead: string | null = null;
   width = 340;
   height = 460;
 
@@ -164,6 +166,8 @@ export class WorldHistoryNode extends GraphNode {
   cachedCounts: number[] | null = null;
   /** The events asked for that couldn't happen, and why. */
   cachedRefused: string[] | null = null;
+  /** How many notes were read, and how many were about something else. */
+  cachedRead: string | null = null;
   /** The author's names for realms and settlements, by the names they are made with. */
   renames: Record<string, string>;
   width = 240;
@@ -211,6 +215,28 @@ const LAYER_META = {
 } satisfies Record<HexMapLayer, { label: string }>;
 export const MAP_LAYER_OPTIONS = Object.entries(LAYER_META).map(([value, m]) => ({ value: value as HexMapLayer, label: m.label }));
 
+/** Something kept from a map: what it is, and its story as it was seen, which its note in the vault starts with. */
+export interface KeptThing {
+  kind: "realm" | "settlement" | "ruler" | "find" | "event" | "river" | "landmass" | "place" | "building";
+  name: string;
+  /** On the whole world's map. */
+  tile?: number;
+  year?: number;
+  /** The town a building is in, or the realm a ruler ruled or an event was in. */
+  of?: string;
+  /** What it was made as, which it is known by whatever it is called since (`keptAs`). */
+  made?: string;
+  /** What kind of event it is. */
+  event?: string;
+  text: string;
+}
+/** Which things World Map gives notes for. */
+export type NotesOf = "kept" | "all";
+export const NOTES_OF_OPTIONS: { value: NotesOf; label: string; title: string }[] = [
+  { value: "kept", label: "Kept", title: "What you kept on the map, and what has a note already" },
+  { value: "all", label: "Everything", title: "Every realm and settlement up to that year" },
+];
+
 export class WorldMapNode extends GraphNode {
   static inputRoles = { year: setting(LEFT_OUT, "last"), folder: setting("World") };
   static socketDocs: Record<string, string> = {
@@ -223,13 +249,16 @@ export class WorldMapNode extends GraphNode {
     tiles: "Every tile, with the realm that holds it that year.",
     realms: "The realms standing that year, with their tiles and people.",
     settlements: "The settlements standing that year, and whose they are.",
-    notes: "A row for every realm and settlement up to that year, with its note's path and properties. Connect it to Rows on \"Write to Obsidian\". Empty on the map of one place, which has only a piece of the counts.",
+    notes: "A row for each thing you kept on the map and each that has a note already, with its note's path, its properties and its story. Connect it to Rows on \"Write to Obsidian\". Empty on the map of one place, which has only a piece of the counts.",
   };
   static frameHints: Record<string, FrameHint> = {
     route: { columns: [{ name: "Tile", type: "number", cells: [4312, 4313, 4434] }] },
   };
   label: string;
   layer: HexMapLayer;
+  /** What was kept from the map, in the order it was. */
+  kept: KeptThing[];
+  notesOf: NotesOf;
   literals: Record<string, number> = {};
   stringLiterals: Record<string, string> = {};
   chartOptions: ChartOptions = {};
@@ -238,10 +267,12 @@ export class WorldMapNode extends GraphNode {
   width = 340;
   height = 480;
 
-  constructor(init?: { label?: string; layer?: HexMapLayer }) {
+  constructor(init?: { label?: string; layer?: HexMapLayer; kept?: KeptThing[]; notesOf?: NotesOf }) {
     super("WorldMap");
     this.label = init?.label ?? "World Map";
     this.layer = init?.layer && init.layer in LAYER_META ? init.layer : "realms";
+    this.kept = (init?.kept ?? []).map((k) => ({ ...k }));
+    this.notesOf = init?.notesOf === "all" ? "all" : "kept";
     this.addInput("world", cubeIn("World"));
     this.addInput("year", numIn("Year"));
     this.addInput("route", frameIn("Route"));

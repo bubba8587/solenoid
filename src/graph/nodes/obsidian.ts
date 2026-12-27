@@ -13,7 +13,7 @@ import { hasFs, readVaultFile, writeTextFilePath, joinPath, listMarkdownFiles, r
 import { settingsStore } from "../settingsStore";
 import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { connectionStore, trackInflight, scheduleConnectionRecalc } from "../connectionStore";
-import { planPropertyWrites, propertyPlanFrame, resolveKey, resolveKeyOrField, resolveBody, patchFrontmatter, setBody, writableKeys, holdsAdd, frontmatterTags, keepDateTime, displayValue, NOTE_BODY, type PlanRow } from "../frontmatterPatch";
+import { planPropertyWrites, propertyPlanFrame, resolveKey, resolveKeyOrField, resolveBody, patchFrontmatter, setBody, writableKeys, holdsAdd, frontmatterTags, keepDateTime, displayValue, NOTE_BODY, NOTE_START, type PlanRow } from "../frontmatterPatch";
 import { buildBaseView, baseRelPath } from "../baseView";
 import { nearestMdbaseSchema, validateAgainst, parseMdbaseCollection, type MdbaseCollection, type PropConstraint } from "../mdbaseTypes";
 import { isCubeValue, isFrameValue, type CubeValue, type FrameValue } from "../frame";
@@ -372,7 +372,7 @@ export class WriteObsidianNode extends GraphNode {
   private validateRows(rows: PlanRow[], sch: { constraints: Record<string, PropConstraint>; required: string[] } | null): void {
     if (!sch) return;
     for (const r of rows) {
-      if (r.action === "refused" || r.action === "unreadable" || r.key === NOTE_BODY) continue;
+      if (r.action === "refused" || r.action === "unreadable" || r.key === NOTE_BODY || r.key === NOTE_START || (r.onlyNew && r.action === "unchanged")) continue;
       if (sch.required.includes(r.key) && r.value === null) { r.action = "refused"; r.reason = "required, can't be blank"; continue; }
       const c = sch.constraints[r.key];
       if (c) { const reason = validateAgainst(r.value, c); if (reason) { r.action = "refused"; r.reason = `mdbase: ${reason}`; } }
@@ -392,6 +392,8 @@ export class WriteObsidianNode extends GraphNode {
         if (note.isNew) created++;
         for (const r of rows) {
           if (r.held) { r.action = "refused"; r.reason = r.held; continue; }
+          if (r.onlyNew && !note.isNew) { r.before = resolveKey(text, r.key, r.value).before; r.action = "unchanged"; r.reason = undefined; continue; }
+          if (r.key === NOTE_START) { r.before = ""; r.action = note.isNew ? "add" : "unchanged"; r.reason = undefined; continue; }
           if (r.key === NOTE_BODY) { const { action, before } = resolveBody(text, r.value as string); r.before = before; r.action = action; r.reason = undefined; continue; }
           r.value = keepDateTime(text, r.key, r.key === "tags" ? frontmatterTags(text, r.value) : r.value);
           r.after = displayValue(r.value);
@@ -415,7 +417,7 @@ export class WriteObsidianNode extends GraphNode {
     if (!this.planRows.length) { this.status = "error"; this.statusMessage = "Nothing to write. Connect rows."; return; }
     this.status = "writing";
     this._mdbaseCache.clear();
-    let wrote = 0, changed = 0, failed = 0, created = 0;
+    let wrote = 0, changed = 0, failed = 0, created = 0, left = 0;
     const failures: string[] = [];
     const newTypes = new Map<string, string>();
     const cube = isCubeValue(this.cachedCube) ? this.cachedCube : null;
@@ -424,12 +426,14 @@ export class WriteObsidianNode extends GraphNode {
         const note = await this.noteToPatch(vault, p);
         if (!note) { failed++; if (failures.length < 3) failures.push(`${p}: unreadable`); continue; }
         const { text } = note;
+        if (!note.isNew && rows.every((r) => r.onlyNew || r.key === NOTE_START)) { left++; continue; }
         const sch = await this.schemaFor(vault, p);
         const patch: Record<string, PlanRow["value"]> = {};
         let touched = 0;
         let newBody: string | null = null;
         for (const r of rows) {
-          if (r.held) continue;
+          if (r.held || (r.onlyNew && !note.isNew)) continue;
+          if (r.key === NOTE_START) { if (note.isNew) { newBody ??= r.value as string; touched++; } continue; }
           if (r.key === NOTE_BODY) { if (resolveBody(text, r.value as string).action === "update") { newBody = r.value as string; touched++; } continue; }
           const value = keepDateTime(text, r.key, r.key === "tags" ? frontmatterTags(text, r.value) : r.value);
           const { action } = resolveKeyOrField(text, r.key, value);
@@ -470,7 +474,7 @@ export class WriteObsidianNode extends GraphNode {
       }
       this.status = failed ? "error" : "ok";
       this.statusMessage = `${changed} change${changed === 1 ? "" : "s"} across ${wrote} note${wrote === 1 ? "" : "s"}${created ? `, ${created} of them new` : ""}` +
-        `${failed ? `, ${failed} failed: ${failures.join("; ")}` : ""}`;
+        `${left ? `. ${left === 1 ? "1 was" : `${left} were`} there already and left alone` : ""}${failed ? `, ${failed} failed: ${failures.join("; ")}` : ""}`;
     } catch (e) { this.status = "error"; this.statusMessage = e instanceof Error ? e.message : String(e); }
   }
 

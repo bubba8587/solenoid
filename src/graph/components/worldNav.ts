@@ -8,7 +8,9 @@ import type { Schemes } from "../schemes";
 import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { openExternal } from "../fileBridge";
 import { obsidianNewUrl, obsidianOpenUrl } from "../obsidianLinks";
-import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "../nodeClasses";
+import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode, WriteObsidianNode } from "../nodeClasses";
+import type { KeptThing } from "../nodes/world";
+import { keepThing, keptAs, keptName, type KeptKind } from "../worldKeep";
 import type { GraphNode } from "../graphModel";
 import type { HexMapPayload } from "../chartValue";
 import type { HexMapAction } from "./worldMap/HexMapView";
@@ -151,4 +153,57 @@ export async function giveHistory(world: HexWorldNode): Promise<void> {
   await editor.addConnection(new GraphConnection(past, "world", map, "world") as Schemes["Connection"]);
   await processGraph(past.id, undefined, { topology: true });
   worldSurfaceStore.open(map.id);
+}
+
+/** What was kept from a map, and keeping more: each is a row of the card's Vault Notes, with its story as it was seen. */
+export function worldKept(mapId: string, world: HexMapPayload) {
+  const map = getOwningEditor(mapId)?.getNode(mapId);
+  if (!(map instanceof WorldMapNode)) return undefined;
+  const writer = (): WriteObsidianNode | null => {
+    const editor = getOwningEditor(mapId);
+    const to = editor?.getConnections().find((c) => c.source === mapId && c.sourceOutput === "notes" && editor.getNode(c.target) instanceof WriteObsidianNode);
+    return to ? (editor!.getNode(to.target) as WriteObsidianNode) : null;
+  };
+  const is = (kind: KeptKind, name: string, of?: string) => {
+    const made = keptAs(kind, name, world, of);
+    return (k: KeptThing) => k.kind === kind && (k.made ?? k.name) === made;
+  };
+  return {
+    list: map.kept.map((k) => ({ ...k, name: keptName(k, world) })),
+    has: (kind: KeptKind, name: string, of?: string): boolean => map.kept.some(is(kind, name, of)),
+    async toggle(kind: KeptKind, name: string, year: number, here?: HexMapPayload, of?: string, tile?: number): Promise<void> {
+      const it = is(kind, name, of);
+      if (map.kept.some(it)) map.kept = map.kept.filter((k) => !it(k));
+      else {
+        const thing = keepThing(kind, name, world, year, here, of, tile);
+        if (!thing) return;
+        map.kept = [...map.kept, thing];
+      }
+      await processEdited(mapId);
+    },
+    /** Whether a Write to Obsidian takes the notes. */
+    writes: writer() !== null,
+    /** Writes the notes by the card connected, adding one where there is none; answers what came of it. */
+    async write(): Promise<string> {
+      const card = writer() ?? await addWriter(mapId);
+      if (!card) return "The notes couldn't be connected to a card that writes them";
+      if (!card.enabled) return `Arm "${card.label}" on the canvas first, as it writes to your vault`;
+      await card.run();
+      return card.statusMessage;
+    },
+  };
+}
+
+/** A Write to Obsidian beside a map, taking its notes and making those that aren't there; not armed. */
+async function addWriter(mapId: string): Promise<WriteObsidianNode | null> {
+  const editor = getOwningEditor(mapId), view = getOwningView(mapId), map = editor?.getNode(mapId);
+  if (!editor || !view || !(map instanceof WorldMapNode)) return null;
+  const card = new WriteObsidianNode({ label: "Write what I kept", target: "properties", createNotes: true });
+  const at = view.position(mapId) ?? { x: 0, y: 0 };
+  await editor.addNode(card);
+  nodeNameStore.ensure(card.id, card.constructor.name);
+  await view.moveNode(card.id, { x: at.x + map.width + 80, y: at.y });
+  await editor.addConnection(new GraphConnection(map, "notes", card, "rows") as Schemes["Connection"]);
+  await processGraph(card.id, undefined, { topology: true });
+  return card;
 }

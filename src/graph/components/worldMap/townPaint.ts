@@ -1,13 +1,14 @@
 // [[C100]] chartIsAValue, [[engineering#Performance]]: a town plan (`townPlan.ts`) drawn: its streets and bridges on one
-// sheet, its fields, houses and trees on a second, its walls and great buildings on a third. A year's step repaints the
-// second round the tiles that changed and nothing else.
+// sheet, its fields, houses and trees on a second, its walls and great buildings on a third. The second is kept up in
+// squares: a year's step marks the squares where something changed, and each frame repaints as many as it has time for,
+// the longest waiting first, so a town played or dragged through its years stays quick and is exact once it stops.
 import type { HexMapPayload } from "../../chartValue";
 import { clamp } from "../../nodes/mathUtils";
 import { LAKE, ROW, center, type Box, type HexWorld } from "./hexMapData";
 import { hash, loopsPath, sheet } from "./hexMapShapes";
 import { MAP_PALETTE, cssOf, mixRgb, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
-import { clip, type Cell, type Pt } from "./polygons";
-import { townPlan, type Landmark, type Lot, type Parcel, type TownPlan, type TownWall } from "./townPlan";
+import { clip, dist, type Cell, type Pt } from "./polygons";
+import { townMore, townSoFar, type Landmark, type Lot, type Parcel, type TownPlan, type TownWall } from "./townPlan";
 import { byWidth } from "./waterways";
 import { TreeMarks } from "./treeMarks";
 
@@ -16,16 +17,37 @@ type Sheet = NonNullable<ReturnType<typeof sheet>>;
 
 /** What the sheets hold, as the map's painter has it. */
 export interface Held { box: Box; scale: number; k: number }
+/** How much a frame may do for the houses: all of it, what fits between two years on the move, or what fits at rest. */
+export type Pace = "all" | "moving" | "resting" | "waiting";
+/** By weight, a house 1: a frame in motion is to stay under a few milliseconds. */
+const LOAD: Record<Pace, number> = { all: Infinity, moving: 100, resting: 1200, waiting: 0 };
+/** What a square costs however little is on it, and a field and a tree beside a house. */
+const SQUARE = 12, FIELD = 7, TREE = 0.5;
+
 export interface TownScene { year: number; mode: MapMode; /** Ground and yards too, or the buildings alone, over a layer of colors. */ whole: boolean; fields: boolean }
+
+/** How far anything on a tile reaches from its middle, in hex widths. */
+const REACH = 1.15;
+/** How long a frame spends laying a town out. */
+const LAY_MS = 9;
+/** The squares a sheet is repainted in: about as large as a tile's own reach, and never so small that there are too many. */
+const squares = (s: Sheet, { scale }: Pick<Held, "scale">): { side: number; across: number; down: number } => {
+  const side = Math.max(48, Math.round(1.6 * scale));
+  return { side, across: Math.ceil(s.canvas.width / side), down: Math.ceil(s.canvas.height / side) };
+};
 
 const add = (p: Path2D, shape: readonly Pt[], dx = 0, dy = 0) => { shape.forEach(([x, y], i) => { if (i === 0) p.moveTo(x + dx, y + dy); else p.lineTo(x + dx, y + dy); }); p.closePath(); };
 const trace = (p: Path2D, line: readonly Pt[]) => line.forEach(([x, y], i) => { if (i === 0) p.moveTo(x, y); else p.lineTo(x, y); });
 
-/** Many shapes to fill or stroke alike, a few hundred to a path: one path of thousands takes a canvas far longer. */
+/** Many shapes to fill or stroke alike, a few hundred to a path: one path of thousands takes a canvas far longer. Where
+ *  the color is see-through, `of` starts a path of its own for each tile or field: two lines that cross are then one or
+ *  two layers by what they are and not by what else was drawn, so a square comes out as the whole sheet does. */
 class Batch {
   private readonly paths: Path2D[] = [];
   private left = 0;
+  private whose = -1;
   get path(): Path2D { if (this.left-- <= 0) { this.paths.push(new Path2D()); this.left = 160; } return this.paths[this.paths.length - 1]; }
+  of(whose: number): this { if (whose !== this.whose) { this.whose = whose; this.left = 0; } return this; }
   add(shape: readonly Pt[], dx = 0, dy = 0): void { add(this.path, shape, dx, dy); }
   fill(ctx: Ctx): void { for (const p of this.paths) ctx.fill(p); }
   stroke(ctx: Ctx): void { for (const p of this.paths) ctx.stroke(p); }
@@ -47,30 +69,58 @@ export class TownPainter {
   private workKey = "";
   private topKey = "";
   private worked = { year: -1, fields: 0, up: "" };
-  /** How many tiles are built on, and the years anything but a house comes or goes. */
+  /** How many tiles are built on. */
   private built = 0;
-  private readonly eras: number[];
+  /** The years a street comes or goes, and those a wall or a great building does. */
+  private eras: { lanes: number[]; tops: number[] } = { lanes: [], tops: [] };
+  /** Whether a sheet but the houses' was left as it stood, for the next frame. */
+  private late = false;
+  /** Whether the last frame drew the streets. */
+  private paved = false;
+  private laidOut = false;
+  /** The squares to repaint, by number, the longest waiting first. */
+  private readonly due = new Set<number>();
+  /** Whether the houses have ever all been drawn: until then a frame doesn't wait for them. */
+  private drawn = false;
 
-  constructor(private readonly world: HexWorld, payload: HexMapPayload) {
-    this.plan = townPlan(payload);
+  constructor(private readonly world: HexWorld, private readonly payload: HexMapPayload) {
+    this.plan = townSoFar(payload);
+    this.dated();
+  }
+
+  private dated(): void {
     const { streets, walls, landmarks } = this.plan;
-    this.eras = [...new Set([...streets.flatMap((s) => [...s.from, s.to]), ...walls.map((w) => w.built), ...landmarks.flatMap((l) => [l.from, l.to])])].filter((y): y is number => y !== null).sort((a, b) => a - b);
+    this.laidOut = this.plan.whole;
+    this.laneKey = this.workKey = this.topKey = "";
+    const years = (list: (number | null)[]) => [...new Set(list)].filter((y): y is number => y !== null).sort((a, b) => a - b);
+    this.eras = { lanes: years(streets.flatMap((s) => [...s.from, s.to])), tops: years([...walls.map((w) => w.built), ...landmarks.flatMap((l) => [l.from, l.to])]) };
   }
 
   dispose(): void { for (const s of [this.lanes, this.works, this.tops]) if (s) s.canvas.width = s.canvas.height = 0; }
-  forget(): void { this.laneKey = this.workKey = this.topKey = ""; }
 
-  /** The sheets from the ground up, each brought to the year. */
-  sheets(held: Held, scene: TownScene, owner: Uint16Array, changed: readonly number[], open: (s: Sheet) => Ctx): HTMLCanvasElement[] {
-    const { lanes, works, tops, eras } = this;
+  /** Whether there is more to draw than the last frame had time for. */
+  get behind(): boolean { return !this.plan.whole || this.late || this.due.size > 0; }
+
+  /** The sheets from the ground up, each brought to the year, the houses as far as the pace allows. */
+  sheets(held: Held, scene: TownScene, owner: Uint16Array, changed: readonly number[], open: (s: Sheet) => Ctx, pace: Pace): HTMLCanvasElement[] {
+    const { lanes, works, tops } = this;
     if (!lanes || !works || !tops) return [];
+    // The first frame shows the land, the streets and the walls; the houses are laid out in the ones after it.
+    if (!this.plan.whole && (pace === "all" || this.laneKey !== "")) townMore(this.payload, pace === "all" ? Infinity : LAY_MS);
+    if (this.plan.whole && !this.laidOut) this.dated();
     const { box: b } = held, at = `${scene.mode}|${scene.whole}|${held.scale}|${b.x0}|${b.y0}|${b.x1}|${b.y1}`;
-    let era = 0;
-    while (era < eras.length && eras[era] <= scene.year) era++;
+    const era = (years: readonly number[]) => { let n = 0; while (n < years.length && years[n] <= scene.year) n++; return n; };
+    const laneKey = `${at}|${era(this.eras.lanes)}`, topKey = `${at}|${era(this.eras.tops)}`;
     this.trees.at(scene.mode, held.scale, MAP_PALETTE[scene.mode]);
-    if (this.laneKey !== `${at}|${era}`) { this.laneKey = `${at}|${era}`; this.paintLanes(open(lanes), held, scene); }
-    this.paintWorks(works, held, scene, owner, changed, `${at}|${scene.fields}`, open);
-    if (this.topKey !== `${at}|${era}`) { this.topKey = `${at}|${era}`; this.paintTops(open(tops), held, scene); }
+    // On the move a frame does one thing: walls and great buildings, else streets, else houses; and never streets twice
+    // running while houses wait, or a street a year would leave them no turn.
+    const old = { lanes: this.laneKey !== laneKey, tops: this.topKey !== topKey }, same = this.laneKey.startsWith(`${at}|`) && this.topKey.startsWith(`${at}|`), one = pace === "moving" && same;
+    const doTops = old.tops, doLanes = old.lanes && (!one || (!doTops && !(this.paved && this.due.size > 0)));
+    this.paved = doLanes;
+    if (doLanes) { this.laneKey = laneKey; this.paintLanes(open(lanes), held, scene); }
+    this.late = old.lanes && !doLanes;
+    this.paintWorks(works, held, scene, owner, changed, `${at}|${scene.fields}`, open, one && (doTops || doLanes) ? "waiting" : pace);
+    if (doTops) { this.topKey = topKey; this.paintTops(open(tops), held, scene); }
     return [lanes.canvas, works.canvas, tops.canvas];
   }
 
@@ -148,58 +198,63 @@ export class TownPainter {
 
   private standing(year: number): boolean[] { return this.plan.landmarks.map((l) => l.from <= year && (l.to === null || l.to > year)); }
 
-  private paintWorks(s: Sheet, held: Held, scene: TownScene, owner: Uint16Array, changed: readonly number[], key: string, open: (s: Sheet) => Ctx): void {
-    const { plan, world, worked } = this, afresh = key !== this.workKey, up = this.standing(scene.year);
-    if (!afresh && worked.year === scene.year && changed.length === 0) return;
+  private paintWorks(s: Sheet, held: Held, scene: TownScene, owner: Uint16Array, changed: readonly number[], key: string, open: (s: Sheet) => Ctx, pace: Pace): void {
+    const { plan, world, worked, due } = this, afresh = key !== this.workKey, up = this.standing(scene.year);
+    if (!plan.whole) return;
+    if (!afresh && worked.year === scene.year && changed.length === 0 && due.size === 0) return;
     if (worked.year < 0 || changed.length > 0) { this.built = 0; for (let t = 0; t < world.tiles; t++) if (owner[t] > 0) this.built++; }
     // Six at a time, so not every year clears a field.
     const fields = !scene.fields || this.built === 0 ? 0 : Math.min(plan.parcels.length, 6 * Math.round(1 + this.built * 0.1 + 0.8 * Math.sqrt(this.built)));
-    const mark = up.map(Number).join(""), before = { ...worked };
+    const mark = up.map(Number).join(""), show = { up, fields, owner }, before = worked;
     this.workKey = key;
     this.worked = { year: scene.year, fields, up: mark };
-    const show = { up, fields, owner };
-    let ctx = s.ctx;
-    if (!afresh) {
+    if (afresh) {
+      const ctx = open(s);
+      due.clear();
+      if (pace === "all" || this.drawn) { this.drawn = true; this.paintTiles(ctx, held, scene, show, this.tilesIn(held.box, 2), null); return; }
+      // From the middle of the town outward.
+      const { side, across, down } = squares(s, held), { extent: e } = plan, mx = ((e.x0 + e.x1) / 2 - held.box.x0) * held.scale / side, my = ((e.y0 + e.y1) / 2 - held.box.y0) * held.scale / side;
+      const all = Array.from({ length: across * down }, (_, i) => ({ i, d: Math.hypot((i % across) + 0.5 - mx, Math.floor(i / across) + 0.5 - my) }));
+      for (const { i } of all.sort((a, b) => a.d - b.d)) due.add(i);
+    } else {
       const dirty = new Set<number>(), touch = (p: Parcel) => { for (const t of p.tiles) dirty.add(t); };
       for (const t of changed) { dirty.add(t); for (const i of plan.parcelsAt.get(t) ?? []) touch(plan.parcels[i]); }
       for (let i = Math.min(fields, before.fields); i < Math.max(fields, before.fields); i++) touch(plan.parcels[i]);
       if (mark !== before.up) for (const l of plan.lots) if (l.under.some((i) => mark[i] !== before.up[i])) dirty.add(l.tile);
-      if (dirty.size === 0) return;
-      if (dirty.size < 500) { this.repaint(ctx, held, scene, show, dirty); return; }
+      this.mark(s, held, dirty);
     }
-    ctx = open(s);
-    this.paintTiles(ctx, held, scene, show, this.tilesIn(held.box, 2), held.box);
+    let load = LOAD[pace];
+    if (load > 0) for (const i of due) {
+      due.delete(i);
+      load -= this.repaint(s, held, scene, show, i);
+      if (load <= 0) break;
+    }
+    if (due.size === 0) this.drawn = true;
   }
 
-  /** Clears the ground round some tiles, on whole pixels so nothing shows where, and draws what lies there again: a box
-   *  for each place something changed, boxes that touch as one. */
-  private repaint(ctx: Ctx, held: Held, scene: TownScene, show: Show, dirty: Iterable<number>): void {
-    const { world } = this, { box: b, scale } = held;
-    let boxes: Box[] = [];
-    for (const t of dirty) {
-      const [x, y] = center(world, t);
-      let one: Box = { x0: x - 1.1, y0: y - 1.1, x1: x + 1.1, y1: y + 1.1 };
-      if (one.x0 > b.x1 || one.x1 < b.x0 || one.y0 > b.y1 || one.y1 < b.y0) continue;
-      for (;;) {
-        const near = boxes.filter((o) => o.x0 < one.x1 && o.x1 > one.x0 && o.y0 < one.y1 && o.y1 > one.y0);
-        if (near.length === 0) break;
-        boxes = boxes.filter((o) => !near.includes(o));
-        for (const o of near) one = { x0: Math.min(one.x0, o.x0), y0: Math.min(one.y0, o.y0), x1: Math.max(one.x1, o.x1), y1: Math.max(one.y1, o.y1) };
-      }
-      boxes.push(one);
+  /** Marks the squares that anything on these tiles reaches into. */
+  private mark(s: Sheet, { box: b, scale }: Held, tiles: Iterable<number>): void {
+    const { side, across, down } = squares(s, { scale }), reach = REACH * scale;
+    for (const t of tiles) {
+      const [cx, cy] = center(this.world, t), x = (cx - b.x0) * scale, y = (cy - b.y0) * scale;
+      for (let r = Math.max(0, Math.floor((y - reach) / side)); r <= Math.min(down - 1, Math.floor((y + reach) / side)); r++) for (let c = Math.max(0, Math.floor((x - reach) / side)); c <= Math.min(across - 1, Math.floor((x + reach) / side)); c++) this.due.add(r * across + c);
     }
-    for (const o of boxes) {
-      const x0 = Math.floor((o.x0 - b.x0) * scale), y0 = Math.floor((o.y0 - b.y0) * scale), w = Math.ceil((o.x1 - b.x0) * scale) - x0, h = Math.ceil((o.y1 - b.y0) * scale) - y0;
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.beginPath();
-      ctx.rect(x0, y0, w, h);
-      ctx.clip();
-      ctx.clearRect(x0, y0, w, h);
-      ctx.setTransform(scale, 0, 0, scale, -b.x0 * scale, -b.y0 * scale);
-      this.paintTiles(ctx, held, scene, show, this.tilesIn(o, 0.6), o);
-      ctx.restore();
-    }
+  }
+
+  /** Clears one square, on whole pixels so nothing shows where, and draws what lies there again; says what it cost. */
+  private repaint(s: Sheet, held: Held, scene: TownScene, show: Show, i: number): number {
+    const { ctx } = s, { box: b, scale } = held, { side, across } = squares(s, held), x = (i % across) * side, y = Math.floor(i / across) * side;
+    const part: Box = { x0: b.x0 + x / scale, y0: b.y0 + y / scale, x1: b.x0 + (x + side) / scale, y1: b.y0 + (y + side) / scale };
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(x, y, side, side);
+    ctx.clip();
+    ctx.clearRect(x, y, side, side);
+    ctx.setTransform(scale, 0, 0, scale, -b.x0 * scale, -b.y0 * scale);
+    const cost = this.paintTiles(ctx, held, scene, show, this.tilesIn(part, REACH), part);
+    ctx.restore();
+    return cost;
   }
 
   private tilesIn(b: Box, m: number): number[] {
@@ -208,21 +263,30 @@ export class TownPainter {
     return out;
   }
 
-  private paintTiles(ctx: Ctx, held: Held, { mode, whole }: TownScene, { up, fields, owner }: Show, tiles: Iterable<number>, within: Box): void {
+  private paintTiles(ctx: Ctx, held: Held, { mode, whole }: TownScene, { up, fields, owner }: Show, tiles: Iterable<number>, part: Box | null): number {
     const { plan } = this, pal = MAP_PALETTE[mode], parcels = new Set<number>(), lots: Lot[] = [], trees: number[] = [];
     const plowed = (i: number) => i < fields && plan.parcels[i].tiles.every((t) => owner[t] === 0);
+    const reaches = (shape: readonly Pt[], by: number): boolean => {
+      if (!part) return true;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of shape) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 + by > part.x0 && x0 - by < part.x1 && y1 + by > part.y0 && y0 - by < part.y1;
+    };
+    const { x, y, r, fir } = plan.trees;
     for (const t of tiles) {
-      if (whole) for (const i of plan.parcelsAt.get(t) ?? []) if (plowed(i)) parcels.add(i);
-      if (owner[t] > 0) for (const i of plan.lotsAt.get(t) ?? []) { const l = plan.lots[i]; if (!l.under.some((j) => up[j])) lots.push(l); }
-      if (whole && (owner[t] === 0 || plan.village)) for (const i of plan.treesAt.get(t) ?? []) if (plan.trees.parcel[i] < 0 || !plowed(plan.trees.parcel[i])) trees.push(i);
+      if (whole) for (const i of plan.parcelsAt.get(t) ?? []) if (!parcels.has(i) && plowed(i) && reaches(plan.parcels[i].shape, 0.1)) parcels.add(i);
+      if (owner[t] > 0) for (const i of plan.lotsAt.get(t) ?? []) { const l = plan.lots[i]; if (!l.under.some((j) => up[j]) && reaches(l.ground, 0.2)) lots.push(l); }
+      if (whole && (owner[t] === 0 || plan.village)) for (const i of plan.treesAt.get(t) ?? []) if ((plan.trees.parcel[i] < 0 || !plowed(plan.trees.parcel[i])) && reaches([[x[i], y[i]]], r[i] * 1.5)) trees.push(i);
     }
     ctx.lineJoin = "round";
-    drawParcels(ctx, [...parcels].sort((a, b) => a - b).map((i) => plan.parcels[i]), pal, mode, held.k);
-    if (whole) { this.drawGround(ctx, lots, pal, mode, held.k); this.cutWater(ctx, held, within); }
-    drawHouses(ctx, lots, pal, mode, held.k);
+    if (parcels.size > 0) drawParcels(ctx, [...parcels].sort((a, b) => a - b).map((i) => plan.parcels[i]), pal, mode, held.k);
+    if (lots.length > 0) {
+      if (whole) { this.drawGround(ctx, lots, pal, mode, held.k); this.cutWater(ctx, held, part ?? held.box); }
+      drawHouses(ctx, lots, pal, mode, held.k);
+    }
     trees.sort((a, b) => a - b);
-    const { x, y, r, fir } = plan.trees;
     for (const i of trees) this.trees.stamp(ctx, x[i], y[i], r[i], i, fir[i] === 1);
+    return SQUARE + lots.length + FIELD * parcels.size + TREE * trees.length;
   }
 
   /** Takes the river and the sea out of the ground just laid, which is drawn a little wider than it is. */
@@ -245,11 +309,11 @@ export class TownPainter {
     const earth = new Batch(), wide = new Batch(), yard = new Batch(), garden = new Batch(), rows = new Batch(), { village } = this.plan;
     for (const l of lots) {
       if (!village) (l.kind === "garden" ? earth : wide).add(l.ground);
-      if (l.kind === "yard") yard.add(l.ground);
+      if (l.kind === "yard") yard.of(l.tile).add(l.ground);
       if (l.kind !== "garden") continue;
-      garden.add(l.ground);
+      garden.of(l.tile).add(l.ground);
       if (k < 34 || (!village && l.tone < 0.6)) continue;
-      furrows(rows.path, l.ground, Math.atan2(l.ground[1][1] - l.ground[0][1], l.ground[1][0] - l.ground[0][0]), 0.045, 0.02);
+      furrows(rows.of(l.tile).path, l.ground, Math.atan2(l.ground[1][1] - l.ground[0][1], l.ground[1][0] - l.ground[0][0]), 0.045, 0.02);
     }
     // Drawn a street wider than they are, so the ground between two lots is trodden too.
     ctx.strokeStyle = ctx.fillStyle = cssOf(pal.street);
@@ -306,10 +370,10 @@ export function furrows(into: Path2D, shape: readonly Pt[], angle: number, step:
 /** Plowed ground, each field a color, its furrows and the hedge round it. `per` is a hex width in the shapes' own measure. */
 export function drawParcels(ctx: Ctx, parcels: readonly Pick<Parcel, "shape" | "angle" | "crop">[], pal: MapPalette, mode: MapMode, k: number, per = 1): void {
   const ground = new ByColor(), lines = new Batch(), edge = new Batch(), px = 1 / k;
-  for (const p of parcels) { ground.of(cssOf(pal.soil[p.crop % pal.soil.length], mode === "ink" ? 1 : 0.92)).add(p.shape); edge.add(p.shape); }
+  for (const [i, p] of parcels.entries()) { ground.of(cssOf(pal.soil[p.crop % pal.soil.length], mode === "ink" ? 1 : 0.92)).add(p.shape); edge.of(i).add(p.shape); }
   ground.fill(ctx);
   const step = Math.max(0.085 * per, 3.4 * px);
-  for (const p of parcels) if (p.crop !== 3 || mode === "ink") furrows(lines.path, p.shape, p.angle, step, 0.05 * per);
+  for (const [i, p] of parcels.entries()) if (p.crop !== 3 || mode === "ink") furrows(lines.of(i).path, p.shape, p.angle, step, 0.05 * per);
   ctx.lineCap = "round";
   ctx.strokeStyle = cssOf(mode === "ink" ? pal.ink : pal.shade, mode === "ink" ? 0.55 : 0.26);
   ctx.lineWidth = Math.min(0.03 * per, 0.9 * px);
@@ -330,22 +394,24 @@ function drawHouses(ctx: Ctx, lots: readonly Lot[], pal: MapPalette, mode: MapMo
     const pick = l.tone < 0.72 ? hash(Math.floor(l.tile / 2), 95) : hash(l.tile, Math.floor(l.tone * 200)), i = pick < 0.46 ? 0 : pick < 0.74 ? 1 : pick < 0.88 ? 2 : pick < 0.95 ? 4 : 3;
     return mixRgb(pal.roofs[i], pal.lit, ink || k < 16 ? 0 : Math.floor(l.tone * 3) * 0.05);
   };
-  for (const l of lots) {
-    if (!l.house) continue;
+  for (const l of lots) for (const part of l.wing ? [l.wing, l.house] : [l.house]) {
+    if (!part) continue;
     const roof = roofOf(l);
-    roofs.of(cssOf(roof)).add(l.house);
-    if (k >= 11) edges.add(l.house);
-    if (k >= 16 && !ink) shadow.add(l.house, 0.022, 0.028);
-    if (k < 24 || !l.ridge) continue;
-    const [a, b] = l.ridge, len = Math.max(1e-6, Math.hypot(b[0] - a[0], b[1] - a[1]));
+    roofs.of(cssOf(roof)).add(part);
+    if (k >= 11) edges.of(l.tile).add(part);
+    if (k >= 16 && !ink) shadow.of(l.tile).add(part, 0.022, 0.028);
+    if (k < 24) continue;
+    // Along its longer way, half way across.
+    const mid = (i: number): Pt => { const p = part[i], q = part[(i + 1) % 4]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }, first = dist(part[0], part[1]) >= dist(part[1], part[2]) ? 1 : 0;
+    const a = mid(first), b = mid(first + 2), len = Math.max(1e-6, dist(a, b));
     let nx = (b[1] - a[1]) / len, ny = (a[0] - b[0]) / len;
     if (nx * 0.64 + ny * 0.77 > 0) { nx = -nx; ny = -ny; }
     // The side away from the light.
-    const away: Cell | null = clip({ at: l.house, side: l.house.map(() => 0) }, nx, ny, nx * a[0] + ny * a[1], 0);
-    if (away) { if (ink) furrows(ridges.path, away.at, Math.atan2(ny, nx), 0.024, 0.004); else dark.of(cssOf(mixRgb(roof, pal.shade, 0.26))).add(away.at); }
+    const away: Cell | null = clip({ at: part, side: [0, 0, 0, 0] }, nx, ny, nx * a[0] + ny * a[1], 0);
+    if (away) { if (ink) furrows(ridges.of(l.tile).path, away.at, Math.atan2(ny, nx), 0.024, 0.004); else dark.of(cssOf(mixRgb(roof, pal.shade, 0.26))).add(away.at); }
     if (k < 44) continue;
-    trace(ridges.path, [a, b]);
-    if (!ink) furrows(ridges.path, l.house, Math.atan2(ny, nx), 0.05, 0.012);
+    trace(ridges.of(l.tile).path, [a, b]);
+    if (!ink) furrows(ridges.of(l.tile).path, part, Math.atan2(ny, nx), 0.05, 0.012);
   }
   ctx.fillStyle = cssOf(pal.shade, 0.3);
   shadow.fill(ctx);
@@ -500,6 +566,6 @@ function drawLandmark(ctx: Ctx, l: Landmark, pal: MapPalette, mode: MapMode, k: 
 /** Where a first look at a town goes: everything ever built and a margin round it. */
 export function townView(payload: HexMapPayload, width: number, height: number): { x: number; y: number; k: number } | null {
   if (!payload.town || width <= 0 || height <= 0) return null;
-  const { extent: e, village } = townPlan(payload), m = village ? 3.6 : 4.5;
+  const { extent: e, village } = townSoFar(payload), m = village ? 3.6 : 4.5;
   return { x: (e.x0 + e.x1) / 2, y: (e.y0 + e.y1) / 2, k: Math.min(width / (e.x1 - e.x0 + 2 * m), height / (e.y1 - e.y0 + 2 * m), 95) };
 }

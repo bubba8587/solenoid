@@ -2,17 +2,17 @@
 // river, its shore and its walls run, which tiles were ever built on and since when, and what stood there. The same map
 // always gives the same town, and a house keeps its place through the years: it stands while its tile is built on. Pure.
 import type { HexMapPayload } from "../../chartValue";
-import { LAKE, ROW, center, hexWorld, neighbor, tileAt, type HexWorld } from "./hexMapData";
+import { LAKE, ROW, center, hexWorld, neighbor, pastEdge, tileAt, type HexWorld } from "./hexMapData";
 import { contour, hash } from "./hexMapShapes";
-import { Lines, area, cells, clip, contains, crossing, dist, ease, fromSegment, inset, lerp, lie, meets, middle, parts, simplify, walk, type Cell, type Pt } from "./polygons";
+import { Lines, area, cells, contains, crossing, dist, ease, fromSegment, inset, lerp, lie, meets, middle, parts, simplify, slice, walk, type Cell, type Pt } from "./polygons";
 import { streamsOf, type Stream } from "./waterways";
 
 /** A lot, its house if it has one, and the tile whose people live there. */
 export interface Lot {
   ground: Pt[];
   house: Pt[] | null;
-  /** Where the house's roof is highest. */
-  ridge: readonly [Pt, Pt] | null;
+  /** Built on at the back of it, square to it as well. */
+  wing: Pt[] | null;
   tile: number;
   /** Trodden earth between houses, a garden, or a yard. */
   kind: "street" | "garden" | "yard";
@@ -50,6 +50,8 @@ export interface Bridge { at: Pt; angle: number; long: number; half: number; fro
 export interface Trees { x: Float32Array; y: Float32Array; r: Float32Array; tile: Uint32Array; /** The field a tree stands on while it isn't plowed, or -1. */ parcel: Int32Array; fir: Uint8Array; count: number }
 
 export interface TownPlan {
+  /** False while only its streets, walls and great buildings are laid out: no lots, fields or trees yet. */
+  whole: boolean;
   village: boolean;
   lots: Lot[];
   /** The nearest to the town first, as they are cleared. */
@@ -76,18 +78,36 @@ const VILLAGE = 43;
 const STREET = -2, FENCE = -3;
 const SIDES = [0, 1, 2, 3, 4, 5];
 
-const known = new WeakMap<HexMapPayload, TownPlan>();
-const byWorld = new WeakMap<HexWorld, { says: string; plan: TownPlan }>();
+interface Work { says: string; plan: TownPlan; left: Generator<TownPlan, void> | null }
+const known = new WeakMap<HexMapPayload, Work>();
+const byWorld = new WeakMap<HexWorld, Work>();
 
-/** The plan of a town's map, laid out once: a year or a layer moved is the same town. */
-export function townPlan(p: HexMapPayload): TownPlan {
+/** A town's map is laid out once: a year or a layer moved is the same town. */
+function workOn(p: HexMapPayload): Work {
   const before = known.get(p);
   if (before) return before;
-  const world = hexWorld(p), says = JSON.stringify([p.town, p.roads, p.places]), like = byWorld.get(world);
-  const plan = like?.says === says ? like.plan : lay(p, world);
-  byWorld.set(world, { says, plan });
-  known.set(p, plan);
-  return plan;
+  const world = hexWorld(p), says = JSON.stringify([p.town, p.roads, p.places]);
+  let work = byWorld.get(world);
+  if (work?.says !== says) { const left = lay(p, world); work = { says, plan: left.next().value as TownPlan, left }; }
+  byWorld.set(world, work);
+  known.set(p, work);
+  return work;
+}
+
+/** The plan as far as it is laid out: its streets, water, walls and great buildings at the least. */
+export const townSoFar = (p: HexMapPayload): TownPlan => workOn(p).plan;
+
+/** Lays out more of a town for about so many milliseconds; true once it is whole. */
+export function townMore(p: HexMapPayload, ms: number): boolean {
+  const work = workOn(p), until = performance.now() + ms;
+  while (work.left && performance.now() < until) if (work.left.next().done) work.left = null;
+  return !work.left;
+}
+
+/** The whole plan of a town's map. */
+export function townPlan(p: HexMapPayload): TownPlan {
+  townMore(p, Infinity);
+  return workOn(p).plan;
 }
 
 /** Throws that come out the same for the same seed. */
@@ -110,7 +130,8 @@ const box = (at: Pt, angle: number, u: number, v: number): Pt[] => {
   return ([[-u, -v], [u, -v], [u, v], [-u, v]] as const).map(([a, b]) => [at[0] + a * c - b * s, at[1] + a * s + b * c]);
 };
 
-function lay(p: HexMapPayload, world: HexWorld): TownPlan {
+/** Lays a town out: its bones first, then the rest a little at a time. */
+function* lay(p: HexMapPayload, world: HexWorld): Generator<TownPlan, void> {
   const { cols, tiles, biome } = world, wet = (t: number) => t < 0 || biome[t] <= LAKE;
   const at = (t: number): Pt => center(world, t);
   // What was ever built on, and first when.
@@ -136,7 +157,7 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
   }
 
   const streams = streamsOf(world), shore = contour(world, (t) => !wet(t), 4);
-  const onMap = (q: Pt) => q[0] > 0.05 && q[1] > -0.2 && q[0] < cols - 0.5 && q[1] < (world.rows - 1) * ROW + 0.2;
+  const onMap = (q: Pt) => q[0] > 0.05 && q[1] > -0.2 && q[0] < cols - 0.42 && q[1] < (world.rows - 1) * ROW + 0.2;
   const water = new Lines(2), coast = new Lines(2), roads = new Lines(2), stone = new Lines(2);
   streams.forEach((s) => water.add(s.line, (i) => Math.max(0.05, s.wide[i] / 2) + 0.06));
   const coasts = shore.flatMap((loop) => cutWhere([...loop, loop[0]], onMap));
@@ -152,6 +173,13 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
   const clear = (q: readonly Pt[], spare = 0) => [...q, middle(q), ...q.map((a, i) => lerp(a, q[(i + 1) % q.length], 0.5))].every((a) => dry(a, spare) && roads.room(a) > spare && stone.room(a) > spare);
   const landmarks = landmarksOf(p, world, { first, village, roads, clear, walls, coasts, dry });
   const grounds = landmarks.map((l, i) => ({ l, i })).filter(({ l }) => l.ground.length > 0);
+
+  const at0 = extentOf(first.keys(), at), none = new Map<number, number[]>();
+  const plan: TownPlan = {
+    whole: false, village, lots: [], parcels: [], streets, walls, landmarks, bridges: bridgesOf(streets, streams), streams, shore, coasts, extent: at0, lotsAt: none, parcelsAt: none, treesAt: none,
+    trees: { x: new Float32Array(), y: new Float32Array(), r: new Float32Array(), tile: new Uint32Array(), parcel: new Int32Array(), fir: new Uint8Array(), count: 0 },
+  };
+  yield plan;
 
   // The ground cut up by the streets, the water and the walls: points in pairs across each, so an edge runs along it.
   const seeds: Pt[] = [], faces: { line: number; half: number }[] = [];
@@ -175,8 +203,7 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
     faces.push({ line, half });
   };
   // Only as far out as there are fields.
-  const spread = village ? 13 : 7, extent = extentOf(first.keys(), at);
-  const x0 = extent.x0 - spread, x1 = extent.x1 + spread, y0 = extent.y0 - spread, y1 = extent.y1 + spread;
+  const spread = village ? 13 : 7, x0 = at0.x0 - spread, x1 = at0.x1 + spread, y0 = at0.y0 - spread, y1 = at0.y1 + spread;
   guides.forEach(({ line, half }, id) => {
     const posts = walk(line, every * 0.85);
     posts.forEach((q, i) => {
@@ -193,8 +220,11 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
     // Wider apart where there will only be fields.
     if (!crowded(q, every * (village || first.has(tileAt(world, q[0], q[1])) ? 0.86 : 1.25)) && all.room(q) > every * 0.25) sow(q, -1 - i, 0);
   }
+  yield plan;
   const patches = cells(seeds, every * 1.8), lane = village ? 0.05 : 0.07;
   const across = (i: number) => (side: number) => (side >= 0 && faces[side].line === faces[i].line ? faces[i].half : lane);
+
+  yield plan;
 
   const lots: Lot[] = [], big = peak > 900 ? 1.35 : 1, last = walls[walls.length - 1];
   const within = new Set(p.town?.walls[p.town.walls.length - 1]?.tiles);
@@ -211,22 +241,24 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
     if (under.some((i) => landmarks[i].kind === "market")) return;
     const tight = closeness(mid, tile), tone = d.next();
     const [front] = lot.side.map((s, i) => ({ i, len: s === FENCE ? 0 : dist(lot.at[i], lot.at[(i + 1) % lot.at.length]) })).sort((a, b) => b.len - a.len);
-    const house = front.len > 0 ? (d.one(0.35 + tight * 0.63) ? facing(lot, front.i, tight, d) : null) : tight > 0.9 && d.one(0.42) ? inset(lot, () => 0.02) : null;
-    const shape = house && area(house.at) > 0.012 && clear(house.at) ? house.at : null;
-    lots.push({ ground: lot.at, house: shape, ridge: shape && ridgeOf(shape), tile, kind: tight <= 0.85 ? "garden" : shape ? "street" : "yard", tone, under });
+    // Behind the street houses of a crowded block stand others, square to nothing but themselves.
+    const home = front.len > 0 ? (d.one(0.42 + tight * 0.58) ? facing(lot, front.i, tight, d) : null) : tight > 0.9 && d.one(0.6) ? standing(lot) : null;
+    const house = home && clear(home.house) ? home.house : null, wing = house && home?.wing && clear(home.wing) ? home.wing : null;
+    lots.push({ ground: lot.at, house, wing, tile, kind: tight <= 0.85 ? "garden" : house ? "street" : "yard", tone, under });
   };
   if (village) villageLots({ world, heart, first, streets, roads, clear, grounds, lots, pave });
-  else patches.forEach((patch, i) => {
+  else for (const [i, patch] of patches.entries()) {
+    if (i % 12 === 0) yield plan;
     const inner = patch && inset(patch, across(i));
-    if (!inner) return;
+    if (!inner) continue;
     const d = dice(i * 31 + 5);
-    for (const block of parts(inner, () => d.of(0.75, 1.35), () => d.of(0.4, 0.6), () => d.of(-0.12, 0.12), 0.1, STREET)) {
+    for (const block of parts(inner, () => d.of(0.75, 1.35), () => d.of(0.4, 0.6), () => d.of(-0.05, 0.05), 0.1, STREET, undefined, 0.42)) {
       const mid = middle(block.at);
       if (![mid, ...block.at].some((q) => first.has(tileAt(world, q[0], q[1])))) continue;
       const size = (closeness(mid, tileAt(world, mid[0], mid[1])) > 0.85 ? 0.05 : 0.085) * big;
-      for (const lot of parts(block, () => size * d.of(0.65, 1.6), () => d.of(0.38, 0.62), () => d.of(-0.09, 0.09), 0, FENCE)) lotOn(lot, d);
+      for (const lot of parts(block, () => size * d.of(0.65, 1.6), () => d.of(0.4, 0.6), () => d.of(-0.03, 0.03), 0, FENCE, alongLongest(block.at), 0.13)) lotOn(lot, d);
     }
-  });
+  }
   const lotsAt = byTile(lots, (l) => [l.tile]);
 
   // Ground the town has on most sides of it, its river's banks and its gaps, is no farmer's.
@@ -236,25 +268,29 @@ function lay(p: HexMapPayload, world: HexWorld): TownPlan {
   // Fields, where the ground takes a plow and nothing stands in the way.
   const parcels: Parcel[] = [];
   const lived = (shape: readonly Pt[], over: readonly number[]) => over.some((t) => [t, ...SIDES.map((s) => neighbor(world, t, s))].some((n) => (lotsAt.get(n) ?? []).some((i) => meets(lots[i].ground, shape))));
-  patches.forEach((patch, i) => {
+  for (const [i, patch] of patches.entries()) {
+    if (i % 12 === 0) yield plan;
     const inner = patch && inset(patch, (side) => across(i)(side) + 0.07);
-    if (!inner || area(inner.at) < 0.8) return;
+    if (!inner || area(inner.at) < 0.8) continue;
     const d = dice(i * 17 + 9), crop = Math.floor(d.next() * 5);
     for (const strip of parts(inner, () => d.of(2, village ? 5 : 4), () => d.of(0.35, 0.65), () => d.of(-0.08, 0.08), 0.12, FENCE)) {
       const mid = middle(strip.at), shape = [1, 0.86, 0.72].map((k) => strip.at.map((q) => lerp(mid, q, k))).find((s) => clear(s, 0.03) && [0.8, 0.55, 0.3].every((k) => clear(s.map((q) => lerp(mid, q, k)))) && clear(walk([...s, s[0]], 0.25), 0.03));
+      // The farthest out by turns nearer and farther, so the plowed land ends raggedly.
+      const outside = Math.max(at0.x0 - mid[0], mid[0] - at0.x1, at0.y0 - mid[1], mid[1] - at0.y1);
+      if (outside > spread * (0.35 + 0.6 * hills(mid, 5, 42))) continue;
       if (!shape || area(shape) < 0.5 || grounds.some(({ l }) => meets(l.ground, shape))) continue;
       const over = tilesUnder(world, shape);
       if (over.some((t) => wet(t) || UNPLOWED.has(biome[t]) || (enclosed.has(t) && !first.has(t))) || (village && lived(shape, over))) continue;
       parcels.push({ shape, angle: lie(shape).angle, crop: d.one(0.5) ? crop : Math.floor(d.next() * 5), tiles: over });
     }
-  });
+  }
   const from = at(heart), far = new Map(parcels.map((q) => [q, dist(middle(q.shape), from) * (0.8 + 0.4 * hash(q.tiles[0], 77))]));
   parcels.sort((a, b) => far.get(a)! - far.get(b)!);
   const parcelsAt = byTile(parcels, (q) => q.tiles);
 
-  const trees = treesOf(world, { village, first, lots, lotsAt, grounds: grounds.map(({ l }) => l.ground), parcels, parcelsAt, dry, roads, stone });
-  const treesAt = byTile(Array.from(trees.tile), (t) => [t]);
-  return { village, lots, parcels, streets, walls, landmarks, bridges: bridgesOf(streets, streams), trees, streams, shore, coasts, extent, lotsAt, parcelsAt, treesAt };
+  const trees = yield* treesOf(world, { village, first, lots, lotsAt, grounds: grounds.map(({ l }) => l.ground), parcels, parcelsAt, dry, roads, stone }, plan);
+  // All at once, for whoever draws it between two steps.
+  Object.assign(plan, { whole: true, lots, lotsAt, parcels, parcelsAt, trees, treesAt: byTile(Array.from(trees.tile), (t) => [t]), bridges: bridgesOf(streets, streams) } satisfies Partial<TownPlan>);
 }
 
 /** Ice, wetland and mountain, by biome number. */
@@ -288,19 +324,67 @@ function cutWhere(line: readonly Pt[], passes: (q: Pt) => boolean): Pt[][] {
   return out;
 }
 
-const ridgeOf = (house: readonly Pt[]): readonly [Pt, Pt] => {
-  const { angle, long, at } = lie(house), u = (long / 2) * Math.cos(angle), v = (long / 2) * Math.sin(angle);
-  return [[at[0] - u, at[1] - v], [at[0] + u, at[1] + v]];
-};
+/** The way a block's longest side runs. */
+function alongLongest(p: readonly Pt[]): number {
+  let long = 0, angle = 0;
+  p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = dist(a, b); if (l > long) { long = l; angle = Math.atan2(b[1] - a[1], b[0] - a[0]); } });
+  return angle;
+}
 
-/** A house along the front of its lot, as deep as a house is, the rest of the lot behind it. */
-function facing(lot: Cell, front: number, tight: number, d: Dice): Cell | null {
-  const a = lot.at[front], b = lot.at[(front + 1) % lot.at.length], len = dist(a, b), mid = middle(lot.at);
-  let nx = (b[1] - a[1]) / len, ny = (a[0] - b[0]) / len;
-  if (nx * (mid[0] - a[0]) + ny * (mid[1] - a[1]) < 0) { nx = -nx; ny = -ny; }
-  const cut = clip(lot, nx, ny, nx * a[0] + ny * a[1] + d.of(0.15, 0.24), FENCE);
-  const beside = tight > 0.85 ? (d.one(0.25) ? 0.02 : 0.004) : d.of(0.025, 0.06);
-  return cut && inset(cut, (side) => (side === FENCE ? beside : tight > 0.85 ? 0.006 : 0.03));
+/** The narrowest a house is built, and how far a party wall may lean from square: ten degrees. */
+const NARROW = 0.1, LEAN = Math.tan(Math.PI / 18);
+
+interface Home { house: Pt[]; wing: Pt[] | null }
+
+/** A house true to the street its lot faces, as deep as a house is and as wide as the lot lets it stand square: where the
+ *  lot narrows the house stops short, and the rest is yard. In a close row its side walls follow the lots', if those are
+ *  near enough to square. Some have a wing behind. */
+function facing(lot: Cell, front: number, tight: number, d: Dice): Home | null {
+  let a = lot.at[front], b = lot.at[(front + 1) % lot.at.length];
+  const mid = middle(lot.at);
+  // So the lot is on the side the frame counts up on.
+  if ((b[0] - a[0]) * (mid[1] - a[1]) - (b[1] - a[1]) * (mid[0] - a[0]) < 0) [a, b] = [b, a];
+  const angle = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(angle), s = Math.sin(angle), close = tight > 0.85;
+  const at = (u: number, v: number): Pt => [a[0] + u * c - v * s, a[1] + u * s + v * c], across = (v: number) => slice(lot.at, a, angle, v);
+  const v0 = close ? 0.006 : 0.03, beside = close ? (d.one(0.2) ? 0.02 : 0.003) : d.of(0.025, 0.06), deep = d.of(0.17, 0.25), lean = close ? LEAN : 0;
+  const near = across(v0 + 1e-4);
+  if (!near) return null;
+  let best: { l0: number; l1: number; r0: number; r1: number; v1: number } | null = null, most = 0;
+  for (const share of [1, 0.85, 0.7, 0.55]) {
+    const v1 = v0 + deep * share, far = across(v1);
+    if (!far || deep * share < NARROW) continue;
+    let [l0, r0] = [near[0] + beside, near[1] - beside], [l1, r1] = [far[0] + beside, far[1] - beside];
+    const may = lean * deep * share;
+    if (Math.abs(l1 - l0) > may) l0 = l1 = Math.max(l0, l1);
+    if (Math.abs(r1 - r0) > may) r0 = r1 = Math.min(r0, r1);
+    const wide = Math.min(r0 - l0, r1 - l1), size = wide * deep * share;
+    if (wide >= NARROW && size > most) { most = size; best = { l0, l1, r0, r1, v1 }; }
+  }
+  if (!best) return null;
+  const { l0, l1, r0, r1, v1 } = best, house = [at(l0, v0), at(r0, v0), at(r1, v1), at(l1, v1)];
+  if (!d.one(close ? 0.62 : 0.2)) return { house, wing: null };
+  const long = d.of(0.1, 0.2), wide = Math.min(d.of(0.1, 0.14), r1 - l1), left = d.one(0.5);
+  for (const share of [1, 0.6]) {
+    const v2 = v1 + long * share, back = across(v2 + beside);
+    if (!back) continue;
+    const u0 = left ? Math.max(l1, back[0] + beside) : Math.min(r1, back[1] - beside) - wide;
+    if (u0 >= Math.max(l1, back[0] + beside) - 1e-9 && u0 + wide <= Math.min(r1, back[1] - beside) + 1e-9) return { house, wing: [at(u0, v1), at(u0 + wide, v1), at(u0 + wide, v2), at(u0, v2)] };
+  }
+  return { house, wing: null };
+}
+
+/** The largest house that stands square on a lot no street touches. */
+function standing(lot: Cell): Home | null {
+  const { angle, broad, at: mid } = lie(lot.at), c = Math.cos(angle), s = Math.sin(angle), STEPS = 7, rows = Array.from({ length: STEPS }, (_, i) => (i / (STEPS - 1) - 0.5) * broad * 0.94);
+  const spans = rows.map((v) => slice(lot.at, mid, angle, v)), at = (u: number, v: number): Pt => [mid[0] + u * c - v * s, mid[1] + u * s + v * c];
+  let house: Pt[] | null = null, most = 0;
+  for (let i = 0; i < STEPS; i++) for (let j = i + 1; j < STEPS; j++) {
+    const [p, q] = [spans[i], spans[j]], deep = rows[j] - rows[i];
+    if (!p || !q || deep < NARROW || deep > 0.27) continue;
+    const u0 = Math.max(p[0], q[0]) + 0.02, u1 = Math.min(p[1], q[1]) - 0.02;
+    if (u1 - u0 >= NARROW && (u1 - u0) * deep > most) { most = (u1 - u0) * deep; house = [at(u0, rows[i]), at(u1, rows[i]), at(u1, rows[j]), at(u0, rows[j])]; }
+  }
+  return house && { house, wing: null };
 }
 
 // ─── Streets ───────────────────────────────────────────────────────────────────
@@ -341,25 +425,26 @@ function streetsOf(p: HexMapPayload, world: HexWorld, { heart, first, village, f
   // Where the roads there are leave the middle.
   const taken = p.roads.flatMap((r) => { const i = r.path.indexOf(heart); return i < 0 ? [] : [r.path[i - 5], r.path[i + 5]].filter((t) => t !== undefined).map(angleTo); });
   const many = Math.max(0, (village ? 3 : p.town?.walls.length ? 6 : 5) - taken.length), turn = hash(heart, 52) * 2 * Math.PI;
-  // A village's paths go on over the country; a town's streets end where it does.
-  const ends = village ? Array.from({ length: tiles }, (_, t) => t).filter((t) => { const c = t % cols, r = Math.floor(t / cols); return c === 0 || r === 0 || c === cols - 1 || r === rows - 1; }) : [...first.keys()];
+  // Out over the country to the map's edge; toward the sea, only as far as the town goes.
+  const edge = Array.from({ length: tiles }, (_, t) => t).filter((t) => { const c = t % cols, r = Math.floor(t / cols); return c === 0 || r === 0 || c === cols - 1 || r === rows - 1; });
   for (let n = 0, i = 0; n < many && i < 24; i++) {
     const a = turn + i * 2.399;
     if (taken.some((b) => apart(a, b) < (village ? 1.2 : 0.75))) continue;
     taken.push(a);
-    let best = -1, most = village ? -Infinity : 3;
-    for (const t of ends) {
-      const side = apart(angleTo(t), a);
-      if (side > 0.3 || spent[t] === Infinity) continue;
-      const good = village ? -side : dist(center(world, t), mid);
-      if (good > most) { most = good; best = t; }
+    let best = -1, most = -Infinity;
+    for (const t of edge) { const side = apart(angleTo(t), a); if (side <= 0.3 && spent[t] < Infinity && -side > most) { most = -side; best = t; } }
+    if (best < 0 && !village) {
+      most = 3;
+      for (const t of first.keys()) { const far = dist(center(world, t), mid); if (far > most && apart(angleTo(t), a) <= 0.3 && spent[t] < Infinity) { most = far; best = t; } }
     }
     if (best < 0) continue;
     n++;
-    for (let t = best; back[t] >= 0; t = back[t]) {
-      const built = Math.min(first.get(t) ?? Infinity, first.get(back[t]) ?? Infinity);
-      step(back[t], t, village ? founded : built === Infinity ? p.years + 1 : built, null, village);
-    }
+    // The first few were there before the town; another came, all of it at once, when houses had gone a third of the way out.
+    const way: number[] = [];
+    for (let t = best; t >= 0; t = back[t]) way.push(t);
+    way.reverse();
+    const lived = way.flatMap((t) => first.get(t) ?? []), from = village || taken.length <= 3 ? founded : Math.max(founded, ...lived.slice(0, Math.ceil(lived.length / 3)));
+    for (let j = 1; j < way.length; j++) step(way[j - 1], way[j], from, null, village);
   }
   // Runs of steps between one parting of the ways and the next.
   const beside = new Map<number, string[]>(), done = new Set<string>(), out: Street[] = [];
@@ -378,7 +463,8 @@ function streetsOf(p: HexMapPayload, world: HexWorld, { heart, first, village, f
       const on: string[] = beside.get(at)!;
       k = on.length === 2 && at !== heart ? on.find((x) => !done.has(x)) : undefined;
     }
-    const eased = onBank(ease(line.map((t): Pt => center(world, t)), 7), streams), fine = ease(walk(eased, 0.3), 3);
+    const over = [line[0], line[line.length - 1]].map((t) => pastEdge(world, t)), tiled = line.map((t): Pt => center(world, t));
+    const eased = onBank(ease([...(over[0] ? [over[0]] : []), ...tiled, ...(over[1] ? [over[1]] : [])], 7), streams), fine = ease(walk(eased, 0.3), 3);
     const when = fine.map((_, i) => from[Math.min(from.length - 1, Math.floor((i / Math.max(1, fine.length - 1)) * from.length))]);
     out.push({ line: fine, from: when, to, half: village ? 0.055 : 0.1, name: null, path });
   };
@@ -559,9 +645,9 @@ function villageLots({ world, heart, first, streets, clear, roads, grounds, lots
       if (!clear(house, 0.02) || !free(ground, at)) continue;
       solid.push(ground);
       homes.set(tile, (homes.get(tile) ?? 0) + 1);
-      lots.push({ ground, house, ridge: ridgeOf(house), tile, kind: "yard", tone: d.next(), under: [] });
+      lots.push({ ground, house, wing: null, tile, kind: "yard", tone: d.next(), under: [] });
       const deep = d.of(0.1, 0.19), g = out(back + v + 0.045 + deep), behind = box(g, angle, u + 0.02, deep);
-      if (d.one(0.62) && clear(behind, 0.03) && free(behind, g)) { solid.push(behind); gardens.push({ ground: behind, house: null, ridge: null, tile, kind: "garden", tone: d.next(), under: [] }); }
+      if (d.one(0.62) && clear(behind, 0.03) && free(behind, g)) { solid.push(behind); gardens.push({ ground: behind, house: null, wing: null, tile, kind: "garden", tone: d.next(), under: [] }); }
       wait = 2 * u + d.of(0.05, d.one(0.3) ? 0.4 : 0.14);
     }
   }
@@ -578,10 +664,11 @@ export const WOODED: readonly number[] = [0, 0, 0, 0, 0.03, 0.62, 0.14, 0.62, 0.
 export const firs = (biome: number): boolean => biome === 4 || biome === 5;
 
 /** Woods in clumps with clearings between, thinned about the houses, each tree where nothing else is. */
-function treesOf(world: HexWorld, { village, first, lots, lotsAt, grounds, parcels, parcelsAt, dry, roads, stone }: TreesAsk): Trees {
+function* treesOf(world: HexWorld, { village, first, lots, lotsAt, grounds, parcels, parcelsAt, dry, roads, stone }: TreesAsk, sofar: TownPlan): Generator<TownPlan, Trees> {
   const big = village ? 0.17 : 0.26, step = big * 1.25, wide = Math.floor(world.cols / step), high = Math.floor(((world.rows - 1) * ROW) / (step * 0.9));
   const kept: { q: Pt; r: number; t: number; parcel: number }[] = [];
   for (let r = 0; r <= high; r++) for (let c = 0; c <= wide; c++) {
+    if (c === 0) yield sofar;
     const id = r * (wide + 1) + c, q: Pt = [(c + (r & 1) * 0.5 + (hash(id, 81) - 0.5) * 0.7) * step, (r + (hash(id, 82) - 0.5) * 0.7) * step * 0.9], t = tileAt(world, q[0], q[1]);
     const wooded = t < 0 ? 0 : WOODED[world.biome[t]] ?? 0;
     if (wooded === 0) continue;

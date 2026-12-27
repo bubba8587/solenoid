@@ -108,7 +108,7 @@ The author, 2026-12-27: "it seems like there's an unlimited amount of drill down
 - **The level above leads.** Every tile of a finer map is part of one hex of the world, and takes its land, its sea, its river and its owner from it. Only the hex's edge is frayed, never as far as its middle: its shape shows through, no island is lost and no bay filled. A river can't be placed on a local map without knowing where it runs on the whole one, so none is made up, but for the streams that feed them.
 - **What is added is a function of where a tile is**, in kilometers from the whole world's first tile (`East (km)`, `South (km)`), never of which map is looking. A country and a province are both cut from the world, and a town from its province, so a place is in one spot by every way in.
 - **Villages** stand where the land feeds them, some years after it is first held. They are not in the world's own tables, and are named for the whole world at once so a name is one village's.
-- **A town** is built outward from its market over the easiest ground, along its roads, river and shore, a tile of houses to 47 people, so it grows, shrinks and is left as the history counted it. Its districts stand where a world's realms do, so everything that shows, scrubs and tables a world does so for a town. It walls itself at 4,000 people and again when it has outgrown them. A realm ruled from it has its palace there for those years. What stands on each tile is drawn, not kept: streets, blocks, lots and houses are worked out from the map (`worldMap/townPlan.ts`), the same every time, and come and go with their tile. The bar is Watabou's generators; the look is ours.
+- **A town** is built outward from its market over the easiest ground, along its roads, river and shore, a tile of houses to 47 people, so it grows, shrinks and is left as the history counted it. Its districts stand where a world's realms do, so everything that shows, scrubs and tables a world does so for a town. It walls itself at 4,000 people and again when it has outgrown them. A realm ruled from it has its palace there for those years. What stands on each tile is drawn, not kept: streets, blocks, lots and houses are worked out from the map (`worldMap/townPlan.ts`), the same every time, and come and go with their tile. The bar is Watabou's generators; the look is ours. But **people build square** (the author, 2026-12-27, of those: "the amount of triangular buildings. people don't build like that normally"): a house is a rectangle or a few of them, true to its street, and a wedge of ground is left as yard, not built to its point.
 - **A property's** rooms stand where realms do too, and its finds are its key: what each room is, what is dangerous, worth having or hidden. It is told from the year it is gone into (`Year`): a tomb of nine years has flowers on the step and one of six hundred has robbers' names, and nothing is said of what hasn't happened yet or is paid for by a realm already gone. Its size and rooms are the same in every year.
 - **A lock can always be opened.** Some doors in castles and dungeons are locked, sealed or barred, and the key, the word or the lever is in a room that can be reached first, told in both. The idea is the PCG wiki's ([puzzles and plot](https://pcg.wikidot.com/pcg-algorithm:procedural-puzzles-and-plot-generation)); a test opens every one from the way in.
 - **A piece of a world is marked so** (`Part of a World`): its counts are a piece's, realms that hold nothing on it are left out, and World Map has no Vault Notes for it, since those hold the whole world's.
@@ -151,24 +151,39 @@ Open World on Hex World or World Map opens the map over the whole window, as a D
 
 ## The vault and the map
 
-The author, 2026-12-27: "we want tight obsidian integration using the existing surfaces. ideal situation is a vault <-> hexmap thing". A world's notes are read with Vault Folder and written with Write to Obsidian; the pack adds an input, an output and two buttons.
+The author, 2026-12-27: "ideal situation is a vault <-> hexmap thing", and: "the target goal is to be able to world build somewhat in obsidian, come into solenoid, render and edit and generate more stuff, then go back to obsidian especially with the stuff you wanna keep / write down. this is vague on purpose". Two promises come of it:
 
-| Of a note | Whose | Goes |
-|---|---|---|
-| Its name, its text, an event's `year`, `event`, `realm`, `other` and `text`, a place's `column`, `row`, `from` and `to` | the author's | vault to map |
-| `type`, and `made`, the name the thing was made with | the map's, once | both ways |
-| `realm`, `capital`, `people`, `tiles`, `founded`, `ended`, and a settlement's `column` and `row` | the map's | map to vault |
+- **What you wrote is true.** A note about a thing makes the thing, however little it says; what it doesn't say is made up.
+- **What you keep stays.** A thing kept from the map is a note, and is there in every world made over it, whatever else changes.
 
-Nothing is written by both sides, so nothing has to be reconciled.
+Notes are read with Vault Folder and written with Write to Obsidian; the pack adds an input, an output and the surface's buttons (`nodes/world_notes.rs`, `worldKeep.ts`).
 
-- **Vault to map.** `Notes` on Hex World reads notes with `type: river` or `landmass`, and on World History `realm`, `settlement`, `event` and `place`. The properties are found by name, as Vault Folder and Write to Obsidian both do. A thing goes by its note's name, and `made` says which thing it is, so renaming the note in Obsidian renames the town. An event does what a row of `Your Events` does; its words are its `text`, or else the note's name. Notes of any other `type` are left alone.
-- **A note that can't be used** is listed on the card by its path with the reason, and the rest go on. A vault is always half written.
-- **A note is matched by `made`, never by the name it goes by**, so one renamed to what another thing is called can't be written over that thing's note. A name another note has is refused with a line; one only a made thing has makes that thing step aside ("II"), and it is still known by what it was made as.
-- **Two names that come to one file** (a file can't hold `: ? / "`, and many disks keep no case) get two files, the second numbered, and a name keeps the characters its file lost.
-- **A note wins over a name typed on the map**, and the map then refuses to rename that thing and says which note to rename.
-- **Known** in the Cube holds what has a name or a note of the author's, so World Map finds a note wherever in the vault it was moved to.
-- **Map to vault.** `Vault Notes` on World Map has a row per realm and settlement there has been up to that year, with `path` first: the note it has, or the one it would get in `Notes folder`. Realms and capitals are links, so Obsidian's graph draws the world. It goes into Rows on Write to Obsidian, which leaves the text alone and writes only on Run; its **Create notes** makes those that aren't there ([[reports-and-notes#Write to Obsidian]]).
-- **From the surface.** The Tile panel opens a thing's note, or has Obsidian make one (`obsidian://new`) with its `type`, `made` and place filled in. Solenoid writes no file there.
+### In: what you wrote is true
+
+`Notes` on Hex World reads rivers and landmasses, and on World History everything else.
+
+- **What a note is about** is its `type` (or `kind`, `category`) in any everyday word or a few: kingdom, "ruined city", island, dungeon, battle. Without one, a tag says it, or else the folder it is in, so `Kingdoms/Veymar.md` with nothing in it is a realm. Words that are about other things too (power, state, history) count in a `type` and not in a tag or a folder; a template, an index and a folder's own note are nothing. The card says how many notes were read and how many were about something else.
+- **Where** is a `column` and a `row`, `location: 45, 12`, or `near:` a town, a place or a find; a town may give its `realm`, a realm its `capital`. One that doesn't say goes somewhere that suits it, the same place every time. One written onto water stands on the shore beside it, and the card says so.
+- **When** is `founded` (or `since`, `year`), and `ended`.
+- **A name the world has already is that thing.** Someone opens a link in a kept story and starts writing: the note is about the town of that name, and nothing else moves. A river or landmass with no place and a new name is the greatest there is.
+- **A realm or town is pinned** (`world::Pin`): it is in the history under that name, at that tile, from that year. Where the history makes it so already, nothing else moves, so forty kept towns change nothing in the world they were kept from. A realm with a place and no year was there first, exactly as a row of `Starting Realms` is.
+- **What a place is called says what is inside it**: go into a castle and it is a castle, a tomb and it is a tomb (`property::inside_of`).
+- `made` is what a thing was made as, in the notes the map writes. A note is matched by it and never by the name it goes by, so a town's note renamed or moved in Obsidian renames the town, and one given another town's name can't be written over that town's. A name another note has is refused with a line; one only a made thing has makes that thing step aside ("II").
+- An event does what a row of `Your Events` does. One kept from a history (its `made` is the sentence) is never told twice, moves when its year is changed, and is a line of any other history. A find kept is there in any other history too, where it was, with a way in. A ruler is not: who rules is the history's to say, and the note stays a note.
+- **What can't be used** is listed on the card by the note's path with the reason, and the thing is made all the same with the rest of what it says. A vault is always half written, and nothing in it is passed by in silence.
+
+### Back: what you keep stays
+
+- **Keep**, on the World surface, on anything with a name: a realm, a town or village, a ruler, a find, an event, a river, a land, a place, a building with its key. It is saved on World Map (`kept`) with its story as it was seen.
+- **A kept thing is known by what it was made as** (`keptAs`), not by what it is called: a building with its town, since every town has a market square, and an event by its sentence.
+- **`Vault Notes`** on World Map has a row for each thing kept that has no note yet, and for each realm and town whose note the map made; `Everything` gives every realm and settlement up to that year. `path` is the note it has, or one in `Notes folder`.
+- **A note starts with its story** (`note-start`: its rulers, what happened, what it left, the names in it as links) when Write to Obsidian makes it, and that text is the author's from then on: written once, never over.
+- **A note the author wrote is never touched**, not a property. In one the map made, a realm's and a town's counts (`people`, `realm`, `ruler`, `column` ...) are brought up to date at each Run, by name (`note-keys`), so a property the author adds is safe; every other kind is written once. A note found at a path nobody read is left alone, and the answer says so.
+- **Writing changes nothing**: a vault read again after it is written makes the same world, to the letter (`obsidianCreatesNotes.test.ts`).
+- Nothing is written but by Run or by Put in Vault, which runs the same armed card.
+- Two names that come to one file (a file can't hold `: ? / "`, and many disks keep no case) get two files, the second numbered, and a name keeps the characters its file lost.
+- **A name typed on the map** gives way to a note's: the map then says which note to rename.
+- **Known** in the Cube holds what has a name or a note of the author's, so a note is found wherever in the vault it was moved to. A piece of a world writes no notes: they hold the whole world's places and counts.
 
 ## A gazetteer
 

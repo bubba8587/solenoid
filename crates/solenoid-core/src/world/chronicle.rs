@@ -306,7 +306,7 @@ impl Sim<'_> {
     }
 
     /// Lets a realm govern from a tile of its own that may lie apart from the rest.
-    fn hold(&mut self, r: u32, tile: u32) {
+    pub(super) fn hold(&mut self, r: u32, tile: u32) {
         let far = 0.5 * self.reach(r);
         if self.owner[tile as usize] == r {
             self.of(r).outposts.push(tile);
@@ -459,7 +459,7 @@ impl Sim<'_> {
                 })?
             }
         };
-        self.found_first(&Seed { tile, year, name });
+        self.found_first(&Seed { tile, year, name, pin: None, at: None, start: None });
         Ok(())
     }
 
@@ -634,7 +634,7 @@ fn no<T>(why: String) -> Result<T, Refusal> {
     Err(why.into())
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub fn same(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 

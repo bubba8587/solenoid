@@ -12,6 +12,7 @@ import { FigureScope } from "../seriesColors";
 import { themeColor } from "../themeColor";
 import { center, hexWorld, tileAt, tilesBetween, tilesWithin, type Box } from "./hexMapData";
 import { HexMapPainter, SHOWN, type MapShow, type MapView } from "./hexMapPaint";
+import type { KeptMark } from "./kept";
 import type { HexesAbove } from "./worldLevels";
 import { frameOf } from "./hexMapShapes";
 import { townView } from "./townPaint";
@@ -48,7 +49,7 @@ const REST_MS = 130;
 const NAMES_MS = 160;
 const LEAN_MS = 240;
 
-export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, show = SHOWN, above = null, country = 0, way = null, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
+export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, show = SHOWN, above = null, country = 0, way = null, kept, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
   payload: HexMapPayload;
   layer: HexMapLayer;
   year: number;
@@ -68,6 +69,8 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   country?: number;
   /** A way to somewhere. */
   way?: readonly number[] | null;
+  /** What wears a pin; one list, kept between renders. */
+  kept?: readonly KeptMark[];
   /** The view to open on; the whole map without it. */
   start?: MapView | null;
   /** Parts something else lies over, where no name may go. */
@@ -131,8 +134,9 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     // Read once a theme: reading a color asks the page for its styles, too much for every frame.
     if (ink.current?.theme !== theme || ink.current.el !== el) ink.current = { theme, el, mode: modeOn(el), accent: themeColor("--accent", "", el) };
     const { mode, accent } = ink.current;
-    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, show, above, country, way, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
-      { width, height, dpr, mode, accent, fscale, reserve, within: canvas }, { settled: settled.current, playing });
+    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, show, above, country, way, kept, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
+      { width, height, dpr, mode, accent, fscale, reserve, within: canvas }, { settled: settled.current, playing, patient: true });
+    if (p.unfinished) ask();
     canvasDrawn(canvas);
     window.clearTimeout(behind.current);
     if (late) behind.current = window.setTimeout(ask, NAMES_MS);
@@ -161,7 +165,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     return () => { painter.current = null; p.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
-  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, reserve, hover, theme, faces, scope]);
+  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, kept, reserve, hover, theme, faces, scope]);
   // In step with the unmount, or a last frame of a map just left would speak for the one that replaced it.
   useLayoutEffect(() => () => { cancelAnimationFrame(frameReq.current); cancelAnimationFrame(leaning.current); frameReq.current = 0; window.clearTimeout(rest.current); window.clearTimeout(behind.current); }, []);
   useLayoutEffect(() => {

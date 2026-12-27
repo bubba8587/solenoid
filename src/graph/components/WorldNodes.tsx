@@ -1,8 +1,8 @@
 // tree/specs/computation/worldbuilding-pack.md: the Hex World, World History, World Map and Journey cards.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, PLACE_SCALE_OPTIONS, SEA_TRAVEL_OPTIONS,
-  type HexWorldNode, type JourneyNode, type LandShape, type PlaceScale, type SeaTravel, type WorldHistoryNode, type WorldMapNode, type WorldPlaceNode,
+  LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, NOTES_OF_OPTIONS, PLACE_SCALE_OPTIONS, SEA_TRAVEL_OPTIONS,
+  type HexWorldNode, type JourneyNode, type LandShape, type NotesOf, type PlaceScale, type SeaTravel, type WorldHistoryNode, type WorldMapNode, type WorldPlaceNode,
 } from "../nodes/world";
 import { isChartValue, type ChartValue, type HexMapLayer } from "../chartValue";
 import { isSolError, type SolError } from "../errorValue";
@@ -65,12 +65,13 @@ function Tally({ label, count, title }: { label: string; count: number | null; t
 }
 
 /** What the author asked for that this world can't do, each with its reason. */
-function Refused({ lines }: { lines: string[] | null }) {
-  if (!lines) return null;
+/** How many notes were read, and what each that couldn't be used as it is says why. */
+function Refused({ read, lines }: { read: string | null; lines: string[] | null }) {
+  if (!lines && !read) return null;
   return (
-    <div className="world-refused">
-      <span>{lines.length === 1 ? "1 thing left out" : `${lines.length} things left out`}</span>
-      <ul className="nowheel">{lines.map((why) => <li key={why}>{why}</li>)}</ul>
+    <div className={lines ? "world-refused" : "world-refused world-refused--none"}>
+      <span>{[read, lines && (lines.length === 1 ? "1 to look at" : `${lines.length} to look at`)].filter(Boolean).join(". ")}</span>
+      {lines && <ul className="nowheel">{lines.map((why) => <li key={why}>{why}</li>)}</ul>}
     </div>
   );
 }
@@ -102,7 +103,7 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
       {!collapsed && <InlineInputs node={data} emit={emit} keys={NOTES} fullWiredKeys={WORLD_WHOLE} />}
       {!collapsed && <MapFigure chart={err ?? data.cachedChart} width={w} height={landHeight(data.cachedChart, w, 0)} />}
       <Tally label="Painted tiles" count={data.cachedPainted} title="Tiles painted by hand" />
-      <Refused lines={data.cachedRefused} />
+      <Refused read={data.cachedRead} lines={data.cachedRefused} />
       <Tally label="Painted tiles off the map" count={data.cachedOff} title="Painted when the map was bigger. They come back if it grows again, unless you paint again first." />
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
         <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
@@ -129,7 +130,7 @@ export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode
           <Tally label="Realms in all" count={ever ?? null} title="Every realm there has been" />
           <Tally label="Settlements at the end" count={towns ?? null} title="Settlements still standing in the last year" />
           <Tally label="Wars" count={wars ?? null} title="Wars fought" />
-          <Refused lines={data.cachedRefused} />
+          <Refused read={data.cachedRead} lines={data.cachedRefused} />
         </>
       )}
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
@@ -147,6 +148,7 @@ const MAP_WHOLE = new Set(["world", "route"]);
 export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
   const collapsed = useCollapsed(data.id);
   const [layer, setLayer] = usePick<"layer", HexMapLayer>(data, "layer");
+  const [notesOf, setNotesOf] = usePick<"notesOf", NotesOf>(data, "notesOf");
   const w = (data.width ?? 340) - 22;
   const lived = isChartValue(data.cachedChart) && data.cachedChart.payload?.kind === "hexmap" && data.cachedChart.payload.years > 0;
   return (
@@ -161,6 +163,11 @@ export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
       )}
       <InlineOutputRows node={data} emit={emit} rows={[{ key: "year", label: "Year", value: data.cachedYear }]} />
       {MAP_TABLES.map((k) => <OutputRow key={k} node={data} emit={emit} socketKey={k} />)}
+      {!collapsed && (
+        <CardSection label={data.kept.length ? `Notes, ${data.kept.length} kept` : "Notes"} collapsible defaultOpen={data.notesOf === "all"}>
+          <SegToggle value={notesOf} onChange={setNotesOf} options={NOTES_OF_OPTIONS} />
+        </CardSection>
+      )}
     </NodeShell>
   );
 }

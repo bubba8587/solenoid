@@ -348,3 +348,26 @@ going in takes a quarter of a second.
 | 24.6 | Buildings and dungeons told from the year entered, locks that can be opened (`property.rs` tests) | Three or four sentences a room, so many inns repeat |
 | 20.2, 25.2 | The example played from the map to the tomb and onto a session sheet; what annoyed fixed | One evening, by its maker |
 | 25.1 | Eleven defects found on 0a548fe, two of which damaged vault notes; all fixed, the vault's with tests | |
+
+# The fifth stretch (2026-12-27): there and back
+
+The author: "reminder that the target goal is to be able to world build somewhat in obsidian, come into solenoid, render and edit and
+generate more stuff, then go back to obsidian especially with the stuff you wanna keep / write down. this is vague on purpose".
+Held against that: a note could only rename what the generator had made, and what went back was every town or none.
+
+**The two promises**
+- **What you wrote is true.** A note about a thing makes the thing, however little it says; what it doesn't say is made up.
+- **What you keep stays.** A thing kept from the map is a note, and from then on it is there in every world made over it, whatever else changes.
+
+## Phase 26: written first
+- [ ] 26.1 A realm, town, river, land or place written in Obsidian exists: where it says, or where it says it is near, or somewhere that suits it.
+- [ ] 26.2 Loose notes read: `type` in any everyday word (kingdom, city, port, island, dungeon), or a tag, or the folder it is in; a place as `45, 12`, as a column and a row, or `near: Ashport`.
+- [ ] 26.3 Pins: a note that says where and since when holds, though the seed, the settings or another note has changed the history round it; where it agrees with the history already, nothing moves.
+## Phase 27: kept
+- [ ] 27.1 Keep, on everything the map can show: a realm, a town, a ruler, a find, an event, a building with its key.
+- [ ] 27.2 Its note starts as its story, with links, and is the author's from then on: written once, never over.
+- [ ] 27.3 Vault Notes are what is kept and what has a note already; everything, only when asked.
+- [ ] 27.4 One press from the map to the vault, by the Write to Obsidian card connected.
+## Phase 28: round
+- [ ] 28.1 The whole way there and back tested: notes first, a world round them, things kept, the world changed, and every note still true.
+- [ ] 28.2 The example starts from Ines's notes and ends in them.

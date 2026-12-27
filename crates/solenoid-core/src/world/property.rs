@@ -69,6 +69,22 @@ fn kind_of(asked: &str) -> &'static str {
     }
 }
 
+/// What is inside something people call by this word: a kind of building, or `None` where the word says nothing of it.
+pub fn inside_of(word: &str) -> Option<&'static str> {
+    let word = word.trim().to_lowercase();
+    Some(match word.as_str() {
+        "keep" | "fort" | "fortress" | "stronghold" | "tower" | "citadel" => "Castle",
+        "shrine" | "church" | "abbey" | "monastery" | "cathedral" => "Temple",
+        "cave" | "den" | "mine" => "Lair",
+        "dungeon" | "ruins" => "Ruin",
+        "crypt" | "barrow" | "burial" => "Tomb",
+        "tavern" | "pub" => "Inn",
+        "library" | "school" | "university" => "Academy",
+        "estate" => "Manor",
+        _ => return KINDS.iter().find(|k| k.to_lowercase() == word).copied(),
+    })
+}
+
 /// The floor a kind is come into by, among its `Plan::floors`.
 pub fn ground_floor(kind: &str) -> usize {
     match kind_of(kind) {
@@ -6555,7 +6571,7 @@ impl Draft<'_> {
         }
         out.events = self.chronicle(floor, &number, &told, now);
         let mut mark = |name: &str, tile: usize| {
-            out.places.push(Place { name: name.into(), tile: tile as u32, from: None, to: None });
+            out.places.push(Place { name: name.into(), tile: tile as u32, from: None, to: None, kind: String::new() });
         };
         if floor == self.ground {
             mark("Way in", self.way_in);

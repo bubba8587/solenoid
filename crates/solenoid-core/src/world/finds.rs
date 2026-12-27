@@ -40,9 +40,9 @@ struct Lead {
 }
 
 /// The history looked up by place: who held each tile when, and what stood there.
-struct Past<'a> {
-    w: &'a World,
-    h: &'a History,
+pub(super) struct Past<'a> {
+    pub(super) w: &'a World,
+    pub(super) h: &'a History,
     first: Vec<u32>,
     /// Each tile's changes together, in year order, from `first`.
     held: Vec<(u32, u32)>,
@@ -51,7 +51,7 @@ struct Past<'a> {
 }
 
 impl<'a> Past<'a> {
-    fn new(w: &'a World, h: &'a History) -> Past<'a> {
+    pub(super) fn new(w: &'a World, h: &'a History) -> Past<'a> {
         let mut first = vec![0u32; w.grid.len() + 1];
         for c in &h.territory {
             first[c.tile as usize + 1] += 1;
@@ -74,6 +74,24 @@ impl<'a> Past<'a> {
         &self.held[self.first[tile] as usize..self.first[tile + 1] as usize]
     }
 
+    /// Who holds a tile at the end of a year; 0 is nobody.
+    pub(super) fn holder(&self, tile: u32, year: u32) -> u32 {
+        let changes = self.changes(tile as usize);
+        changes[..changes.partition_point(|c| c.0 <= year)].last().map_or(0, |c| c.1)
+    }
+
+    pub(super) fn first_year_held(&self, tile: u32) -> Option<u32> {
+        self.changes(tile as usize).iter().find(|c| c.1 != 0).map(|c| c.0)
+    }
+
+    /// The first year from one to another in which a realm holds a tile.
+    pub(super) fn first_held(&self, tile: u32, r: u32, from: u32, to: u32) -> Option<u32> {
+        if self.holder(tile, from) == r {
+            return Some(from);
+        }
+        self.changes(tile as usize).iter().find(|c| c.1 == r && c.0 > from && c.0 <= to).map(|c| c.0)
+    }
+
     /// The last realm to hold a tile before a year was out.
     fn last_holder(&self, tile: u32, year: u32) -> u32 {
         let past = self.changes(tile as usize).iter().rev().skip_while(|c| c.0 > year);
@@ -81,7 +99,7 @@ impl<'a> Past<'a> {
     }
 
     /// The settlement on a tile that year, or the last one before it.
-    fn town(&self, tile: u32, year: u32) -> Option<&'a Settlement> {
+    pub(super) fn town(&self, tile: u32, year: u32) -> Option<&'a Settlement> {
         let after = self.stood.partition_point(|s| (s.0, s.1) <= (tile, year));
         let last = self.stood[..after].last().filter(|s| s.0 == tile)?;
         Some(&self.h.settlements[last.2])
@@ -612,7 +630,7 @@ const RUIN_BESIDE: [&str; 5] = [
     "{town} stood here until {year}, and when people came back they built {from} beside it instead.",
     "The children of {from} are told not to play here, in what is left of {town}, empty since {year}.",
     "{from} was built from the stones of {town}, which was given up in {year}, and this is what nobody wanted.",
-    "Before there was a {from} there was {town}, whose last people left in {year}.",
+    "Before {from} there was {town}, whose last people left in {year}.",
     "The old wells of {town}, abandoned in {year}, are still open here, and {from} drinks from new ones.",
 ];
 const RUIN_LARGE: [&str; 4] = [

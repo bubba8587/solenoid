@@ -56,6 +56,14 @@ describe("a payload's lists", () => {
   });
 });
 
+describe("a world in use", () => {
+  it("is known again from a new payload, however many other maps were drawn since", () => {
+    const open = { ...payload }, mine = hexWorld(open);
+    for (let i = 0; i < 12; i++) { hexWorld({ ...payload, temperature: b64(new Int8Array(TILES).fill(i)) }); hexWorld(open); }
+    expect(hexWorld({ ...payload, year: 7 })).toBe(mine);
+  });
+});
+
 describe("who holds what, by year", () => {
   const replay = (year: number) => {
     const owner = new Uint16Array(TILES);

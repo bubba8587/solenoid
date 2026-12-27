@@ -7,6 +7,10 @@ use super::measure::Measure;
 use super::scalar::{read_role, Role};
 use super::verbs::nullish;
 use super::visual::{figure, read_options};
+use super::world_notes::{
+    events_of, keep_events, keep_finds, known, moved, name_waters_and_lands, notes_in, notes_table, pins_of, places_of,
+    renames,
+};
 use super::{err, Answer, Call, Column, Cube, CubeColumn, Cv, Frame};
 use crate::error_value::ErrorCode;
 use crate::excel_functions::{value_text, V};
@@ -16,13 +20,12 @@ use crate::world::chance::Dice;
 use crate::world::finds::finds;
 use crate::world::hex::Grid;
 use crate::world::land::{make, number_lands, rounded, Making, Paint, Shape};
-use crate::world::names::{tell, Renames};
 use crate::world::property::{ground_floor, property, Site};
 use crate::world::region::{region, Window};
 use crate::world::town::town;
 use crate::world::{
-    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Place, Plan, Realm,
-    River, Road, Ruler, Settings, Settlement, Start, Trace, Wall, Wish, World, BIOMES, FLOORS, GOODS, NONE,
+    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Pinned, Place, Plan,
+    Realm, River, Road, Ruler, Settings, Settlement, Start, Trace, Wall, Wish, World, BIOMES, FLOORS, GOODS, NONE,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -44,10 +47,10 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
 
 /// The most tiles a world has: past this its tables are slow to open and its hexes too small to press.
 const MOST_TILES: usize = 60_000;
-const MOST_YEARS: f64 = 5000.0;
+pub(super) const MOST_YEARS: f64 = 5000.0;
 
 /// A number setting inside its bounds, or why it isn't.
-fn setting(c: &Call, key: &str, dflt: f64, lo: f64, hi: f64) -> Result<f64, V> {
+pub(super) fn setting(c: &Call, key: &str, dflt: f64, lo: f64, hi: f64) -> Result<f64, V> {
     match read_role(c, key, &Role::Setting(V::Num(dflt))) {
         V::Num(n) if n >= lo && n <= hi => Ok(n),
         e @ V::Err(_) => Err(e),
@@ -56,7 +59,7 @@ fn setting(c: &Call, key: &str, dflt: f64, lo: f64, hi: f64) -> Result<f64, V> {
     }
 }
 
-fn rounded_setting(c: &Call, key: &str, dflt: f64, lo: f64, hi: f64) -> Result<usize, V> {
+pub(super) fn rounded_setting(c: &Call, key: &str, dflt: f64, lo: f64, hi: f64) -> Result<usize, V> {
     setting(c, key, dflt, lo, hi).map(|n| n.round() as usize)
 }
 
@@ -71,11 +74,11 @@ fn seed(c: &Call) -> Result<u32, V> {
 
 // ─── The tables ─────────────────────────────────────────────────────────────────
 
-fn column(name: &str, ty: FrameColType, values: Vec<V>) -> Column {
+pub(super) fn column(name: &str, ty: FrameColType, values: Vec<V>) -> Column {
     Column { name: name.into(), ty, values, unit: None, format: None, raw: None }
 }
 
-fn numbers(name: &str, values: impl Iterator<Item = f64>) -> Column {
+pub(super) fn numbers(name: &str, values: impl Iterator<Item = f64>) -> Column {
     column(name, NUMBER, values.map(V::Num).collect())
 }
 
@@ -84,11 +87,11 @@ fn measured(name: &str, unit: &str, values: impl Iterator<Item = f64>) -> Column
     Column { unit: Measure::named(unit).column(name, std::iter::empty()).unit, ..numbers(name, values) }
 }
 
-fn texts(name: &str, values: impl Iterator<Item = V>) -> Column {
+pub(super) fn texts(name: &str, values: impl Iterator<Item = V>) -> Column {
     column(name, TEXT, values.collect())
 }
 
-fn frame(columns: Vec<Column>) -> Rc<Frame> {
+pub(super) fn frame(columns: Vec<Column>) -> Rc<Frame> {
     Rc::new(Frame { columns, ..Frame::default() })
 }
 
@@ -176,7 +179,7 @@ const HAPPENINGS: [(Happening, &str); 12] = [
     (Happening::Note, "Note"),
 ];
 
-fn happening_name(k: Happening) -> &'static str {
+pub(super) fn happening_name(k: Happening) -> &'static str {
     HAPPENINGS.iter().find(|(h, _)| *h == k).map_or("", |(_, n)| n)
 }
 
@@ -185,7 +188,7 @@ fn realm_names(h: &History) -> Vec<V> {
     std::iter::once(V::Null).chain(h.realms.iter().map(|r| V::str(&r.name))).collect()
 }
 
-fn blank_or(n: Option<u32>) -> V {
+pub(super) fn blank_or(n: Option<u32>) -> V {
     n.map_or(V::Null, |n| V::Num(f64::from(n)))
 }
 
@@ -215,7 +218,7 @@ fn settlements_table(w: &World, h: &History) -> Rc<Frame> {
 }
 
 /// A settlement's people at the last census by a year; blank where there has been none since it was founded.
-fn people_in(h: &History, s: &Settlement, year: u32) -> V {
+pub(super) fn people_in(h: &History, s: &Settlement, year: u32) -> V {
     let census = year / h.census_every.max(1);
     if s.founded > census * h.census_every.max(1) {
         return V::Null;
@@ -238,10 +241,11 @@ fn places_table(w: &World, h: &History) -> Rc<Frame> {
     columns.extend(place(w.grid, h.places.iter().map(|p| p.tile)));
     columns.push(column("From", NUMBER, h.places.iter().map(|p| blank_or(p.from)).collect()));
     columns.push(column("To", NUMBER, h.places.iter().map(|p| blank_or(p.to)).collect()));
+    columns.push(texts("Inside", h.places.iter().map(|p| if p.kind.is_empty() { V::Null } else { V::str(&p.kind) })));
     frame(columns)
 }
 
-const TRACES: [(Trace, &str); 12] = [
+pub(super) const TRACES: [(Trace, &str); 12] = [
     (Trace::Ruin, "Ruin"),
     (Trace::Battlefield, "Battlefield"),
     (Trace::Capital, "Old capital"),
@@ -256,7 +260,7 @@ const TRACES: [(Trace, &str); 12] = [
     (Trace::Secret, "Secret"),
 ];
 
-fn trace_name(k: Trace) -> &'static str {
+pub(super) fn trace_name(k: Trace) -> &'static str {
     TRACES.iter().find(|(x, _)| *x == k).map_or("", |(_, n)| n)
 }
 
@@ -309,6 +313,7 @@ fn known_table(w: &World) -> Rc<Frame> {
         col("Name", |k| &k.name),
         col("Made As", |k| &k.made),
         col("Note", |k| &k.path),
+        column("Yours", FrameColType::Logical, w.known.iter().map(|k| V::Bool(k.own)).collect()),
     ])
 }
 
@@ -770,8 +775,9 @@ fn read_world(k: &Cube) -> Result<Read, String> {
     }
     let t_known = Table::must(k, "Known")?;
     let [kinds, called, made, paths] = ["Kind", "Name", "Made As", "Note"].map(|n| t_known.words(n));
-    for (((kind, name), made), path) in kinds?.into_iter().zip(called?).zip(made?).zip(paths?) {
-        world.known.push(Known { kind, name, made, path });
+    let yours = t_known.cells("Yours")?.iter().map(|v| matches!(v, V::Bool(true)));
+    for ((((kind, name), made), path), own) in kinds?.into_iter().zip(called?).zip(made?).zip(paths?).zip(yours) {
+        world.known.push(Known { kind, name, made, path, own });
     }
     let history = if Table::of(k, "Territory").is_some() { Some(read_history(k, n)?) } else { None };
     Ok(Read { world, history, tiles: t.f.clone() })
@@ -909,7 +915,8 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
         .into_iter()
         .zip(p.places("Tile", tiles)?)
         .zip(spans)
-        .map(|((name, tile), (from, to))| Place { name, tile, from, to })
+        .zip(p.words("Inside")?)
+        .map(|(((name, tile), (from, to)), kind)| Place { name, tile, from, to, kind })
         .collect();
     let x = Table::must(k, "Finds")?;
     let names = x.words("Find")?;
@@ -937,6 +944,7 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
         roads,
         places,
         finds,
+        unmet: Vec::new(),
         refused: Vec::new(),
     })
 }
@@ -982,7 +990,7 @@ fn hex_world(c: &mut Call) -> Answer {
             ));
         }
         let (mut notes, mut lines) = notes_in(c, &["river", "landmass"])?;
-        let names = renames(c, &mut notes, &mut lines)?;
+        let mut names = renames(c, &mut notes, &mut lines)?;
         let making = Making {
             seed: seed(c)?,
             grid,
@@ -997,6 +1005,7 @@ fn hex_world(c: &mut Call) -> Answer {
         };
         let (paint, off) = paint_of(c.field_str("paint", ""), grid);
         let mut w = make(&making, &paint);
+        name_waters_and_lands(&mut w, &mut notes, &mut names, &mut lines);
         let there: HashSet<(&str, &str)> = (w.rivers.iter().map(|r| ("river", r.name.as_str())))
             .chain(w.lands.iter().map(|l| ("landmass", l.name.as_str())))
             .collect();
@@ -1119,7 +1128,7 @@ fn row_count(f: &Frame) -> usize {
 }
 
 /// `45, 12` as a tile, where the words are one; `Err` where they are and it is off the map.
-fn tile_of(text: &str, g: Grid) -> Option<Result<u32, String>> {
+pub(super) fn tile_of(text: &str, g: Grid) -> Option<Result<u32, String>> {
     let (a, b) = text.split_once(',')?;
     let (col, row) = (a.trim().parse::<i32>().ok()?, b.trim().parse::<i32>().ok()?);
     let off = || format!("Column {col}, row {row} is off a map of {} by {}", g.cols, g.rows);
@@ -1128,11 +1137,11 @@ fn tile_of(text: &str, g: Grid) -> Option<Result<u32, String>> {
 
 /// What the author wants to happen. A word no kind has is their own note, which needs words of its own; one a letter or two
 /// off a kind is taken for a slip and refused, since as a note it would do nothing and look as if it had.
-fn happening(word: &str) -> Option<Happening> {
+pub(super) fn happening(word: &str) -> Option<Happening> {
     HAPPENINGS.iter().find(|(k, n)| *k != Happening::Note && n.eq_ignore_ascii_case(word)).map(|(k, _)| *k)
 }
 
-fn wish(g: Grid, year: Option<f64>, [word, realm, other, text]: [String; 4]) -> Result<Wish, String> {
+pub(super) fn wish(g: Grid, year: Option<f64>, [word, realm, other, text]: [String; 4]) -> Result<Wish, String> {
     let bad = |why: String| why;
     let Some(year) = year.filter(|y| *y >= 0.0 && *y <= MOST_YEARS) else {
         return Err(bad(format!("it needs a year from 0 to {MOST_YEARS}")));
@@ -1180,119 +1189,6 @@ fn wishes(c: &Call, g: Grid) -> Result<Vec<(String, Wish)>, V> {
     Ok(out)
 }
 
-// ─── The author's vault ─────────────────────────────────────────────────────────
-
-/// A note about something in a world: Vault Folder's row, read by the names its properties have there.
-struct Note {
-    kind: String,
-    name: String,
-    path: String,
-    made: String,
-    says_made: bool,
-    cells: HashMap<String, Cv>,
-}
-
-impl Note {
-    /// A property's words; one written as a link gives what it links to.
-    fn words(&self, key: &str) -> String {
-        let text = match self.cells.get(key) {
-            Some(Cv::V(v)) if !nullish(v) && !matches!(v, V::Err(_)) => trim_space(&value_text(v)).to_string(),
-            _ => return String::new(),
-        };
-        let Some(link) = text.strip_prefix("[[").and_then(|t| t.strip_suffix("]]")) else { return text };
-        let to = link.split(['|', '#']).next().unwrap_or(link);
-        to.rsplit('/').next().unwrap_or(to).trim_end_matches(".md").to_string()
-    }
-
-    fn number(&self, key: &str) -> Option<f64> {
-        match self.cells.get(key) {
-            Some(Cv::V(V::Num(n))) if n.is_finite() => Some(*n),
-            // A property that is text in one note is text in the whole column.
-            Some(Cv::V(V::Str(s))) => s.trim().parse().ok().filter(|n: &f64| n.is_finite()),
-            _ => None,
-        }
-    }
-}
-
-/// The notes of these kinds, and a line for each that repeats another.
-fn notes_in(c: &Call, kinds: &[&str]) -> Result<(Vec<Note>, Vec<String>), V> {
-    let cube = match card(c, "notes") {
-        Cv::Cube(k) => k,
-        Cv::V(e @ V::Err(_)) => return Err(e),
-        v if v.is_nullish() => return Ok(Default::default()),
-        _ => return Err(not_notes(c)),
-    };
-    let at = |name: &str, i: usize| {
-        cube.columns.iter().find(|x| x.name == name).and_then(|x| x.cells.get(i)).cloned().unwrap_or(Cv::NULL)
-    };
-    if !["name", "path"].iter().all(|n| cube.columns.iter().any(|x| x.name == *n)) {
-        return Err(not_notes(c));
-    }
-    let (mut out, mut lines, mut seen) = (Vec::<Note>::new(), Vec::new(), HashSet::new());
-    for i in 0..cube.columns.iter().map(|x| x.cells.len()).max().unwrap_or(0) {
-        let keys =
-            ["name", "path", "type", "made", "year", "event", "realm", "other", "text", "column", "row", "from", "to"];
-        let cells = keys.iter().map(|k| (k.to_string(), at(k, i))).collect();
-        let mut note = Note {
-            kind: String::new(),
-            name: String::new(),
-            path: String::new(),
-            made: String::new(),
-            says_made: false,
-            cells,
-        };
-        note.kind = note.words("type").to_lowercase();
-        (note.name, note.path, note.made) = (note.words("name"), note.words("path"), note.words("made"));
-        if !kinds.contains(&note.kind.as_str()) || note.name.is_empty() {
-            continue;
-        }
-        note.says_made = !note.made.is_empty();
-        if note.made.is_empty() {
-            note.made = note.name.clone();
-        }
-        let same = if note.kind == "event" { note.path.clone() } else { note.made.clone() };
-        if seen.insert((note.kind.clone(), same)) {
-            out.push(note);
-        } else {
-            lines.push(format!("{}: another note is about the same {}", note.path, note.kind));
-        }
-    }
-    Ok((out, lines))
-}
-
-fn not_notes(c: &Call) -> V {
-    err(ErrorCode::Value, format!("\"{}\" takes the \"Cube\" from \"Vault Folder\"", c.label("notes")))
-}
-
-/// What the author knows things as, in the world as it was made; a note about nothing in it gets a line.
-fn known(notes: &[Note], names: &Renames, there: &HashSet<(&str, &str)>, lines: &mut Vec<String>) -> Vec<Known> {
-    let mut out: Vec<Known> = Vec::new();
-    for n in notes {
-        let name = tell(names, &n.made);
-        if there.contains(&(n.kind.as_str(), name.as_str())) {
-            out.push(Known { kind: n.kind.clone(), name, made: n.made.clone(), path: n.path.clone() });
-        } else {
-            lines.push(format!("{}: this world has no {} made as {}", n.path, n.kind, n.made));
-        }
-    }
-    // What is told by another name than it was made with, renamed or standing aside for one that was.
-    let mut others: Vec<(&str, &str, &str)> = Vec::new();
-    for (kind, name) in there {
-        if let Some((made, _)) = names.iter().find(|(_, n)| n.as_str() == *name) {
-            others.push((kind, name, made));
-        } else if let Some((made, _)) = name.rsplit_once(' ').filter(|(made, _)| tell(names, made) == **name) {
-            others.push((kind, name, made));
-        }
-    }
-    others.sort_unstable();
-    for (kind, name, made) in others {
-        if !out.iter().any(|k| k.made == made && k.kind == kind) {
-            out.push(Known { kind: kind.into(), name: name.into(), made: made.into(), path: String::new() });
-        }
-    }
-    out
-}
-
 fn show_refused(c: &mut Call, lines: Vec<String>) {
     let v = if lines.is_empty() { V::Null } else { super::list(lines.iter().map(|l| V::str(l)).collect()) };
     c.show("cachedRefused", v);
@@ -1325,71 +1221,9 @@ fn places(c: &Call, g: Grid) -> Result<Vec<Place>, V> {
         if from.zip(to).is_some_and(|(from, to)| from > to) {
             return Err(bad("is there from a year after the one it is there to".into()));
         }
-        out.push(Place { name, tile: tile as u32, from, to });
+        out.push(Place { name, tile: tile as u32, from, to, kind: String::new() });
     }
     Ok(out)
-}
-
-/// The names the author changed, by the names they were made with.
-/// A note's name wins over one typed on the map, and one already given to something else gets a line.
-fn renames(c: &Call, notes: &mut [Note], lines: &mut Vec<String>) -> Result<Renames, V> {
-    let mut out = saved_names(c)?;
-    let named = |n: &Note| NAMED.contains(&n.kind.as_str());
-    for n in notes.iter_mut().filter(|n| named(n) && !n.says_made) {
-        // One that doesn't say is about the thing that goes by its name on the map.
-        if let Some((made, _)) = out.iter().find(|(_, name)| same_file(name, &n.name)) {
-            n.made = made.clone();
-        }
-    }
-    for i in 0..notes.len() {
-        let n = &notes[i];
-        // A file can't hold every character a name can: its own name put into a file's is still its name.
-        if !named(n) || out.get(&n.made).is_some_and(|saved| same_file(saved, &n.name)) {
-            continue;
-        }
-        out.remove(&n.made);
-        if n.name == n.made {
-            continue;
-        }
-        let theirs = n.name.to_lowercase();
-        let clash = notes.iter().enumerate().any(|(j, o)| {
-            j != i && named(o) && (o.made.to_lowercase() == theirs || (j < i && o.name.to_lowercase() == theirs))
-        });
-        if clash || out.values().any(|v| v.to_lowercase() == theirs) {
-            lines.push(format!("{}: something else is already called {}", n.path, n.name));
-        } else {
-            out.insert(n.made.clone(), n.name.clone());
-        }
-    }
-    Ok(out)
-}
-
-/// A name as a file can be called.
-fn file_name(name: &str) -> String {
-    name.replace(['<', '>', ':', '"', '|', '?', '*', '/', '\\'], "-").trim_end_matches(['.', ' ']).to_string()
-}
-
-fn same_file(name: &str, file: &str) -> bool {
-    // "Name (2)" is where a second one that comes to the same file was put (`notes_table`).
-    let numbered = |f: &str| f.rsplit_once(" (").is_some_and(|(base, n)| base == file_name(name) && n.ends_with(')'));
-    name == file || file_name(name) == file || numbered(file)
-}
-
-/// The kinds of note whose name is the thing's own.
-const NAMED: [&str; 4] = ["realm", "settlement", "river", "landmass"];
-
-fn saved_names(c: &Call) -> Result<Renames, V> {
-    let Some(Json::Object(saved)) = c.field("renames") else { return Ok(Renames::new()) };
-    let text = |v: &Json| v.as_str().map(|s| trim_space(s).to_string()).filter(|s| !s.is_empty());
-    let out: Renames = saved.iter().filter_map(|(k, v)| Some((k.clone(), text(v)?))).collect();
-    let mut seen = HashSet::new();
-    match out.values().find(|v| !seen.insert(v.to_lowercase())) {
-        Some(twice) => Err(err(
-            ErrorCode::Value,
-            format!("Two names are changed to \"{twice}\", so nothing could tell them apart"),
-        )),
-        None => Ok(out),
-    }
 }
 
 const HISTORY_OUTS: [&str; 8] = ["world", "realms", "settlements", "rulers", "events", "finds", "census", "tiles"];
@@ -1397,41 +1231,24 @@ const HISTORY_OUTS: [&str; 8] = ["world", "realms", "settlements", "rulers", "ev
 fn world_history(c: &mut Call) -> Answer {
     let lived = (|| {
         let Some(read) = world_in(c)? else { return Ok(None) };
-        let starts = starts(c, read.world.grid)?;
+        let mut starts = starts(c, read.world.grid)?;
         let g = read.world.grid;
-        let (mut notes, mut lines) = notes_in(c, &["realm", "settlement", "place", "event"])?;
+        let (mut notes, mut lines) =
+            notes_in(c, &["realm", "settlement", "place", "event", "find", "ruler", "building"])?;
         let names = renames(c, &mut notes, &mut lines)?;
         let (mut wished, mut places) = (wishes(c, g)?, places(c, g)?);
-        for n in &notes {
-            if n.kind == "event" {
-                // Its words are its `text`, or else what the note is called, but for a kind nobody knows: that is a slip.
-                let (word, text) = (n.words("event"), n.words("text"));
-                let plain = word.is_empty() || word.eq_ignore_ascii_case("note") || happening(&word).is_some();
-                let text = if text.is_empty() && plain { n.name.clone() } else { text };
-                match wish(g, n.number("year"), [n.words("event"), n.words("realm"), n.words("other"), text]) {
-                    Ok(w) => wished.push((n.path.clone(), w)),
-                    Err(why) => lines.push(format!("{}: {why}", n.path)),
-                }
-            } else if n.kind == "place" {
-                let (col, row) = (n.number("column"), n.number("row"));
-                let tile = col.zip(row).and_then(|(col, row)| g.tile(col as i32 - 1, row as i32 - 1));
-                let year = |key: &str| n.number(key).map(|y| y.clamp(0.0, MOST_YEARS) as u32);
-                if year("from").zip(year("to")).is_some_and(|(from, to)| from > to) {
-                    lines.push(format!("{}: it is there from a year after the one it is there to", n.path));
-                    continue;
-                }
-                match tile {
-                    Some(t) => {
-                        places.push(Place { name: n.name.clone(), tile: t as u32, from: year("from"), to: year("to") })
-                    }
-                    None => {
-                        lines.push(format!("{}: it needs a column up to {} and a row up to {}", n.path, g.cols, g.rows))
-                    }
-                }
+        wished.extend(events_of(&notes, g, &mut lines));
+        let (called, wishes): (Vec<_>, Vec<_>) = wished.into_iter().unzip();
+        let (pinned, pins): (Vec<_>, Vec<_>) = pins_of(&notes, &names, &read.world, &mut lines).into_iter().unzip();
+        // A realm written with a place and no year is one that was there first, as a row of "Starts" is.
+        for p in pins.iter().filter(|p| p.kind == Pinned::Realm && p.made.is_none() && p.year.is_none()) {
+            let Some(tile) = p.tile.filter(|t| !read.world.is_water(*t as usize)) else { continue };
+            let twice = |s: &Start| s.tile == Some(tile) || s.name.to_lowercase() == p.name.to_lowercase();
+            if starts.len() < 60 && !starts.iter().any(twice) {
+                starts.push(Start { name: p.name.clone(), tile: Some(tile) });
             }
         }
-        let (called, wishes): (Vec<_>, Vec<_>) = wished.into_iter().unzip();
-        let author = Author { names, wishes };
+        let author = Author { names, wishes, pins };
         let settings = Settings {
             seed: seed(c)?,
             years: rounded_setting(c, "years", 1000.0, 0.0, MOST_YEARS)? as u32,
@@ -1440,14 +1257,22 @@ fn world_history(c: &mut Call) -> Answer {
         };
         let mut history = history::simulate(&read.world, &settings, &starts, &author);
         history.finds = finds(&read.world, &history);
+        keep_finds(&notes, &read.world, &mut history, &mut lines);
+        keep_events(&notes, g, &mut history, &mut lines);
+        // Where a place stands may be said by a town or a realm, so it is found once there are some.
+        places.extend(places_of(&notes, &read.world, &history, &mut lines));
         history.places = places;
         lines.extend(history.refused.iter().map(|(i, why)| format!("{}: {why}", called[*i])));
+        moved(&author.pins, &pinned, &read.world, &history, &mut lines);
+        lines.extend(history.unmet.iter().map(|(i, why)| format!("{}: {why}", pinned[*i])));
         let there: HashSet<(&str, &str)> = (history.realms.iter().map(|r| ("realm", r.name.as_str())))
             .chain(history.settlements.iter().map(|s| ("settlement", s.name.as_str())))
+            .chain(history.places.iter().map(|p| ("place", p.name.as_str())))
+            .chain(history.finds.iter().map(|x| ("find", x.name.as_str())))
+            .chain(history.realms.iter().flat_map(|r| &r.rulers).map(|r| ("ruler", r.name.as_str())))
             .collect();
-        let named: Vec<Note> = notes.into_iter().filter(|n| NAMED.contains(&n.kind.as_str())).collect();
         let mut world = read.world.clone();
-        world.known.extend(known(&named, &author.names, &there, &mut lines));
+        world.known.extend(known(&notes, &author.names, &there, &mut lines));
         Ok(Some((world, read.tiles.clone(), history, lines)))
     })();
     let fields = [
@@ -1647,88 +1472,6 @@ fn route_in(c: &Call, g: Grid) -> Result<Vec<u32>, V> {
 
 const MAP_TABLES: [&str; 4] = ["tiles", "realms", "settlements", "notes"];
 
-/// A row per realm and settlement there has been by a year, as the properties of its note: the one the author has, or the one
-/// it would get in `folder`. "Write to Obsidian" takes it as it is.
-fn notes_table(
-    w: &World,
-    h: &History,
-    year: u32,
-    folder: &str,
-    held: &[f64],
-    own: &[u32],
-    size: &dyn Fn(&Settlement) -> V,
-) -> Rc<Frame> {
-    let link = |name: &str| if name.is_empty() { V::Null } else { V::str(&format!("[[{name}]]")) };
-    let folder = folder.trim().trim_matches('/');
-    let at = |sub: &str, name: &str| {
-        let parts = [folder, sub, &file_name(name)];
-        format!("{}.md", parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("/"))
-    };
-    let known = |kind: &str, name: &str| w.known.iter().find(|k| k.kind == kind && k.name == name);
-    let ended = |y: Option<u32>| blank_or(y.filter(|y| *y <= year));
-    let mut taken: HashSet<String> = w.known.iter().map(|k| k.path.to_lowercase()).collect();
-    let mut rows: Vec<[V; 11]> = Vec::new();
-    let mut add = |kind: &str, sub: &str, name: &str, rest: [V; 8]| {
-        let k = known(kind, name);
-        // Two names can come to one file, on a disk that keeps no case more often.
-        let path = k.map(|k| k.path.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| {
-            let first = at(sub, name);
-            let more = (2..).map(|n| first.replace(".md", &format!(" ({n}).md")));
-            let mut all = std::iter::once(first.clone()).chain(more);
-            all.find(|p| !taken.contains(&p.to_lowercase())).unwrap_or(first.clone())
-        });
-        taken.insert(path.to_lowercase());
-        let [a, b, c, d, e, f, g, i] = rest;
-        rows.push([V::str(&path), V::str(kind), V::str(k.map_or(name, |k| &k.made)), a, b, c, d, e, f, g, i]);
-    };
-    for (i, r) in h.realms.iter().enumerate().filter(|(_, r)| r.founded <= year) {
-        let seat = r.seats.iter().rev().find(|(y, _)| *y <= year).map(|(_, t)| *t);
-        let town = seat.and_then(|t| h.settlements.iter().find(|s| s.tile == t && s.founded <= year));
-        let count = h.census.iter().rev().find(|x| x.realm == i as u32 + 1 && x.year <= year);
-        let gone = r.fallen.is_some_and(|y| y <= year);
-        let people = if gone { V::Num(0.0) } else { count.map_or(V::Null, |x| V::Num(x.people)) };
-        let capital = if gone { V::Null } else { town.map_or(V::Null, |s| link(&s.name)) };
-        let founded = V::Num(f64::from(r.founded));
-        add(
-            "realm",
-            "Realms",
-            &r.name,
-            [V::Null, capital, people, V::Num(held[i + 1]), founded, ended(r.fallen), V::Null, V::Null],
-        );
-    }
-    for s in h.settlements.iter().filter(|s| s.founded <= year) {
-        let gone = s.abandoned.is_some_and(|y| y <= year);
-        let realm = own[s.tile as usize] as usize;
-        let realm = if gone || realm == 0 { V::Null } else { link(&h.realms[realm - 1].name) };
-        let (col, row) = w.grid.at(s.tile as usize);
-        let people = if gone { V::Num(0.0) } else { size(s) };
-        let (col, row) = (V::Num(col as f64 + 1.0), V::Num(row as f64 + 1.0));
-        let founded = V::Num(f64::from(s.founded));
-        add(
-            "settlement",
-            "Settlements",
-            &s.name,
-            [realm, V::Null, people, V::Null, founded, ended(s.abandoned), col, row],
-        );
-    }
-    let spec = [
-        ("path", TEXT),
-        ("type", TEXT),
-        ("made", TEXT),
-        ("realm", TEXT),
-        ("capital", TEXT),
-        ("people", NUMBER),
-        ("tiles", NUMBER),
-        ("founded", NUMBER),
-        ("ended", NUMBER),
-        ("column", NUMBER),
-        ("row", NUMBER),
-    ];
-    frame(
-        spec.iter().enumerate().map(|(i, (n, t))| column(n, *t, rows.iter().map(|r| r[i].clone()).collect())).collect(),
-    )
-}
-
 /// The folder new notes go in.
 fn vault_folder(c: &Call) -> Result<String, V> {
     match read_role(c, "folder", &Role::Setting(V::str("World"))) {
@@ -1819,7 +1562,7 @@ fn world_map(c: &mut Call) -> Answer {
     columns.push(numbers("Founded", towns.iter().map(|s| f64::from(s.founded))));
     answer.push(("settlements".into(), Cv::Frame(frame(columns))));
     // Notes hold the whole world's places and counts, so a piece of one has none to write.
-    let notes = if w.part { Cv::NULL } else { Cv::Frame(notes_table(w, h, view.year, &folder, &held, &own, &size)) };
+    let notes = if w.part { Cv::NULL } else { Cv::Frame(notes_table(c, w, h, view.year, &folder, &held, &own, &size)) };
     answer.push(("notes".into(), notes));
     Ok(answer)
 }
@@ -2013,7 +1756,11 @@ fn site(w: &World, h: &History, tile: u32, called: &str, now: u32) -> Option<Sit
         // The realm its sentence is about.
         let realm = h.realms.iter().filter(|r| x.text.contains(&r.name)).max_by_key(|r| r.name.len());
         let realm = realm.map(|r| r.name.clone()).unwrap_or_default();
+        // Whose grave it is, its name says: in another history someone else ruled then.
+        let first = |name: &str| name.split(' ').next().map(String::from);
         let ruler = reign(&realm, x.since).unwrap_or_default();
+        let buried = x.name.strip_prefix("Grave of ").filter(|b| first(b) != first(&ruler)).map(String::from);
+        let ruler = buried.unwrap_or(ruler);
         let ended = h.realms.iter().find(|r| r.name == realm).and_then(|r| r.fallen).filter(|y| *y <= now);
         return Some(Site {
             kind: trace_name(x.kind).into(),
@@ -2044,6 +1791,7 @@ fn site(w: &World, h: &History, tile: u32, called: &str, now: u32) -> Option<Sit
                 }
             }
             n if n.starts_with("Plague Pits") => "Plague grave",
+            _ if !p.kind.is_empty() => p.kind.as_str(),
             _ if w.town.is_empty() => "Ruin",
             _ => "Manor",
         };

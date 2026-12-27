@@ -7,7 +7,7 @@ import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
 import { ROW, Room, center, dotPeople, oneOfEach, labelSpots, neighbor, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
 import { findMark, found } from "./findMarks";
-import { townPlan } from "./townPlan";
+import { townSoFar } from "./townPlan";
 import { dist, fromSegment, lerp, type Pt } from "./polygons";
 import { goodMark } from "./goodMarks";
 import { roundKm, lengthText } from "./mapScale";
@@ -16,7 +16,7 @@ import type { MapScene, MapSheet, MapView } from "./hexMapPaint";
 
 type Ctx = CanvasRenderingContext2D;
 
-type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "number"; n: number });
+type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "kept"; color: string } | { kind: "number"; n: number });
 interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number; /** Turned to run along something. */ angle?: number }
 
 /** Widths of names already measured, by font and letter spacing. */
@@ -89,6 +89,18 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
     ctx.fillStyle = ink; ctx.fill(d);
     return;
   }
+  if (m.kind === "kept") {
+    // A pin in the map, its head up and to the right of what it is in.
+    const hx = x + r * 1.5, hy = y - r * 2.1;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(hx, hy);
+    ctx.strokeStyle = ring; ctx.lineWidth = r * 0.5 + 2.4; ctx.stroke();
+    ctx.strokeStyle = ink; ctx.lineWidth = r * 0.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx, hy, r + 2.2, 0, 2 * Math.PI); ctx.fillStyle = ring; ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, r + 0.9, 0, 2 * Math.PI); ctx.fillStyle = ink; ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, r, 0, 2 * Math.PI); ctx.fillStyle = m.color; ctx.fill();
+    return;
+  }
   if (m.kind === "good") {
     const u = r / 5.6;
     disc(r + 0.9, cssOf(pal.mark, 0.75));
@@ -159,7 +171,7 @@ const STAND_MS = 450, GONE_MS = 120;
 /** A realm this much changed since its name was placed is looked at again; under it, a name would hardly move. */
 const DRIFT = 0.05;
 
-type NameScene = Pick<MapScene, "layer" | "year" | "show">;
+type NameScene = Pick<MapScene, "layer" | "year" | "show" | "kept">;
 
 export class MapNames {
   readonly canvas = document.createElement("canvas");
@@ -197,7 +209,7 @@ export class MapNames {
 
   /** Brings the sheet up to a view and a year. While the years run it may leave it a moment behind, and says so. */
   refresh(view: MapView, scene: NameScene, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
-    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.show.finds}|${scene.show.goods}|${scene.show.secrets}|${scene.show.scale}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
+    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.show.finds}|${scene.show.goods}|${scene.show.secrets}|${scene.show.scale}|${scene.kept?.map((m) => m.tile).join()}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
     const now = performance.now(), waited = now - this.set_.time;
     if (key === this.key) {
       if (scene.year === this.set_.year) return false;
@@ -283,12 +295,23 @@ export class MapNames {
       return true;
     };
 
+    for (const { tile, name } of scene.kept ?? []) {
+      if (tile >= world.tiles) continue;
+      const [cx, cy] = spotOf(tile), out = (small ? 2 : 4.5) * zoom, x = cx + out, y = cy - out, r = (small ? 2.4 : 3.2) * zoom * Math.sqrt(fscale);
+      if (!onSheet(x, y, 8)) continue;
+      const box: Box = { x0: x - 2, y0: y - r * 4.2, x1: x + r * 3.4, y1: y + 1 };
+      room.take(box);
+      marks.push({ kind: "kept", x, y, r, color: at.accent });
+      // On a layer of numbers the towns go without names, and a pin would say nothing.
+      if (data) beside(name, x, box, 10 * fscale, 550);
+    }
+
     // A town's landmarks are what it has to show; a world's places are the author's own.
     const town = !!payload.town, plan = !!payload.plan;
     if (town) for (const p of payload.places) {
       if (p.tile >= world.tiles || !placeStands(p, scene.year, payload.years)) continue;
       // A building that is drawn marks itself: only its name is wanted, under it.
-      const drawn = townPlan(payload).landmarks.find((l) => payload.places[l.place] === p), [x, y] = drawn ? [sx(drawn.at[0]), sy(drawn.at[1])] : spotOf(p.tile);
+      const drawn = townSoFar(payload).landmarks.find((l) => payload.places[l.place] === p), [x, y] = drawn ? [sx(drawn.at[0]), sy(drawn.at[1])] : spotOf(p.tile);
       if (!onSheet(x, y, 8)) continue;
       const r = 4.2 * zoom * Math.sqrt(fscale), reach = drawn ? 2 * k * Math.max(0.16, ...drawn.size.map((s) => s * 0.8)) : 0, box = boxOf(x, y, Math.max(reach, 2 * r + 3), Math.max(reach, 2 * r + 3));
       room.take(box);
@@ -381,7 +404,7 @@ export class MapNames {
     this.unnamed = unnamed;
 
     // A street's name along its straightest stretch on the drawing, once a street is wide enough to read one in.
-    if (town && !data && k >= STREETS_FROM) for (const s of townPlan(payload).streets) {
+    if (town && !data && k >= STREETS_FROM) for (const s of townSoFar(payload).streets) {
       if (!s.name) continue;
       const size = 8.5 * fscale, font = fontOf(500, size), w = widthOf(ctx, s.name, font, 0.4), line = s.line.map(([x, y]): Pt => [sx(x), sy(y)]);
       let best: { x: number; y: number; angle: number; boxes: Box[] } | null = null, bow = size * 0.5;
@@ -448,7 +471,8 @@ export class MapNames {
     }
 
     // The author's places over the towns, the names over everything.
-    marks.sort((a, b) => Number(a.kind === "place") - Number(b.kind === "place"));
+    const above = (m: Mark) => (m.kind === "kept" ? 2 : m.kind === "place" ? 1 : 0);
+    marks.sort((a, b) => above(a) - above(b));
     ctx.font = fontOf(700, 7.5 * 1.25 * Math.sqrt(fscale) * clamp(zoom, 0.9, 1.3));
     for (const m of marks) drawMark(ctx, m, pal);
     const ink = cssOf(pal.ink), halo = cssOf(pal.halo, 0.78);

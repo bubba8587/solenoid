@@ -411,10 +411,12 @@ Schedule. Each comes back once its review is done.
 
 ### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
 
-- [ ] **The vault loop in a real Obsidian**: written, renamed and read back on an in-memory vault only (`obsidianCreatesNotes.test.ts`). Wants the desktop app on a real folder, and Open Note and New Note pressed with Obsidian installed.
+- [ ] **The vault loop on the author's own machine**: written and read back in a real Obsidian on Linux through the video rig's file bridge (2026-12-27); not yet in the desktop app with its own file access, nor Open Note and New Note pressed there.
+- [ ] **A realm's own ruler**: `ruler` in a note the author wrote gets a line on the card and does nothing. It wants a year to rule from.
+- [ ] **A kept ruler, and a kept realm's borders**, don't carry to another history: the realm is there, its line of rulers is another.
 - [ ] **A rename in the vault waits for a refresh**: Vault Folder reads on Refresh or its Auto-refresh minutes, so the map answers then, not at once.
 - [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card.
-- [ ] **Playing the years on a large town** redraws its houses each step, 11 to 15 ms at 115,000 people; a province with its trees and plots 7 to 10.
+- [ ] **Zooming or panning a large town** repaints all of it when it comes to rest, and its houses take about a second to fill in the first time.
 - [ ] **Going in on a 300 by 200 world** takes about half a second the first time (a province 0.46 s, a large town 0.67 s): the tile Cube crossing to JavaScript is most of it, and only Open Row reads it.
 - [ ] **A world moves under a saved graph** when `land.rs` changes: paint, `made` names and the example's story all hang on what a seed makes. Free now, worth freezing before the pack is released.
 - [ ] **Coronations and usurpations** are only in the Rulers table, not events of the chronicle.

@@ -6,12 +6,16 @@
 // with the pack's id, or all for every one. All also rewrites seeds a tune has since moved, so read that diff.
 // then check them: npx vitest run tests/graph/seeds.test.ts tests/graph/packSeeds.test.ts
 import { it } from "vitest";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import * as Nodes from "../src/graph/nodeClasses";
 import { FLAT_CATALOG } from "../src/graph/catalogUtils";
 import { savedNodeBody } from "../src/graph/savedNodeBody";
 import { CURRENT_SAVE_VERSION } from "../src/graph/persistenceCore";
 import { BUILTIN_PACKS } from "../src/graph/packs";
+import type { ChartValue, HexMapPayload } from "../src/graph/chartValue";
+import type { KeptThing } from "../src/graph/nodes/world";
+import { notesToCube } from "../src/graph/vaultCube";
+import { keepThing } from "../src/graph/worldKeep";
 
 type Spec = {
   id: string;
@@ -123,7 +127,20 @@ const SENT: [string, string, number, string][] = [
 ];
 
 /** Ines's realms, and the column and row each starts at. */
-const REALMS: [string, number, number][] = [["Avenmoor", 32, 42], ["Tarsk", 64, 55], ["Veymar", 97, 44]];
+/** What Ines kept on the map before the game, told as it was in 620: a run of the example's own chain says it. */
+function inesKept(): KeptThing[] {
+  const list = (dir: string): string[] => readdirSync(`demo-vault/${dir}`, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+  const notes = notesToCube(list("Aurenne").sort().map((path) => ({ path, text: readFileSync(`demo-vault/${path}`, "utf8") })), { mdbaseFor: () => ({}), obsidian: {} } as never);
+  const land = new Nodes.HexWorldNode().data({ seed: [1] }).world;
+  const past = new Nodes.WorldHistoryNode().data({ world: [land], seed: [7], conflict: [50], notes: [notes] } as never).world;
+  const seen = (new Nodes.WorldMapNode().data({ world: [past], year: [620] }).chart as ChartValue).payload as HexMapPayload;
+  return ([["settlement", "Skarmaheim"], ["ruler", "Rogerd III of Lofafjord"], ["find", "Grave of Saldino the Mourner"], ["find", "Bell of Avenmoor"]] as const)
+    .map(([kind, name]) => {
+      const thing = keepThing(kind, name, seen, 620);
+      if (!thing) throw new Error(`Ines kept ${name}, and there is none`);
+      return thing;
+    });
+}
 
 /** The page Ines brings to the table: the plan, its key by room, and what the players shouldn't see. */
 const SHEET = `# Tonight
@@ -623,23 +640,17 @@ const RECIPES: Recipe[] = [
       card("land", [24, 460], "HexWorldNode", { label: "Aurenne" }, { lit: { seed: 1 } }),
       group("g1", [0, 200], "1. Land", "green", ["n1", "land"], 388, 870),
 
-      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. Veymar came apart in 161. Avenmoor followed in 610, when its army went unpaid and marched home. Tarsk still stands. Ines didn't plan any of it, and it's the best part.", 340, 170),
-      card("mine", [448, 460], "FrameInputNode", { label: "Ines's realms" }, {
-        frame: [
-          { name: "Realm", cells: REALMS.map((r) => r[0]) },
-          { name: "Column", cells: REALMS.map((r) => r[1]) },
-          { name: "Row", cells: REALMS.map((r) => r[2]) },
-        ],
-      }),
-      card("knobs", [448, 700], "ControlsNode", { label: "World settings", controlList: [
+      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\n**Ines's notes** reads her Aurenne folder in Obsidian: three realms, a port, a tower and a comet, a line or two each. **World History** takes all of it as true and makes up the rest. Veymar came apart in 161, and Avenmoor in 610, when its army went unpaid and marched home. Ines didn't plan either.", 620, 170),
+      card("vault", [448, 460], "VaultFolderNode", { label: "Ines's notes", folder: "Aurenne" }),
+      card("knobs", [448, 850], "ControlsNode", { label: "World settings", controlList: [
         { id: 0, kind: "number", style: "slider", label: "Conflict (%)", value: 50, min: 0, max: 100, step: 5 },
         { id: 1, kind: "number", style: "slider", label: "Pace (km a day)", value: 30, min: 10, max: 80, step: 5 },
       ] }),
       card("past", [828, 460], "WorldHistoryNode", { label: "History of Aurenne" }, { lit: { seed: 7 } }),
-      group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 960),
+      group("g2", [424, 200], "2. History", "purple", ["n2", "vault", "knobs", "past"], 668, 1040),
 
       note("n3", [1152, 258], "Map method", "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.", 700, 130),
-      card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne" }, { lit: { year: 620 }, str: { folder: "Aurenne" } }),
+      card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne", kept: inesKept() }, { lit: { year: 620 }, str: { folder: "Aurenne" } }),
       card("big", [1532, 430], "DisplayNode", { label: "Aurenne in 620" }, { size: [980, 740] }),
       group("g3", [1128, 200], "3. Map", "blue", ["n3", "map", "big"], 1420, 1060),
 
@@ -648,28 +659,28 @@ const RECIPES: Recipe[] = [
       card("way", [828, 1378], "DisplayNode", { label: "Day by day" }, { size: [660, 330] }),
       group("g4", [0, 1320], "4. Journey", "gold", ["n4", "trip", "way"], 1512, 480),
 
-      note("n6", [24, 1998], "Notes method", "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Belanza, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.", 340, 230),
-      card("vault", [448, 1998], "VaultFolderNode", { label: "Ines's notes", folder: "Aurenne" }),
-      card("gaz", [828, 1998], "WriteObsidianNode", { label: "Notes on Aurenne", target: "properties", createNotes: true }),
-      group("g6", [0, 1940], "6. Notes", "teal", ["n6", "vault", "gaz"], 1164, 660),
+      note("n6", [24, 1998], "Keeping method", "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell and the grave. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.", 360, 330),
+      card("gaz", [448, 1998], "WriteObsidianNode", { label: "Keep in Obsidian", target: "properties", createNotes: true }),
+      group("g6", [0, 1940], "6. Kept", "teal", ["n6", "gaz"], 860, 620),
 
-      note("n7", [1228, 2098], "The places method", "What is out there when they arrive?\n\n**World Place** opens one place in a world. **Round the grave** is the country there, nine times finer, with the villages the big map has no room for. **Skarmaheim** is the town they set out from, and **Inside the grave** is the floor plan for the night they go in. Any hex, town or find on a map opens the same way in Open World.", 340, 250),
-      card("near", [1608, 2098], "WorldPlaceNode", { label: "Round the grave" }, { str: { place: "Grave of Saldino the Mourner" } }),
-      card("city", [1988, 2098], "WorldPlaceNode", { label: "Skarmaheim", scale: "town" }, { str: { place: "Skarmaheim" } }),
-      card("grave", [2368, 2098], "WorldPlaceNode", { label: "Inside the grave", scale: "property" }, { str: { place: "Grave of Saldino the Mourner" }, lit: { year: 620 } }),
-      group("g7", [1204, 2040], "7. The places", "sky", ["n7", "near", "city", "grave"], 1528, 780),
+      note("n7", [1228, 2258], "The places method", "What is out there when they arrive?\n\n**World Place** opens one place in a world. **Round the grave** is the country there, nine times finer, with the villages the big map has no room for. **Skarmaheim** is the town they set out from, and **Inside the grave** is the floor plan for the night they go in. Any hex, town or find on a map opens the same way in Open World.", 340, 250),
+      card("near", [1608, 2258], "WorldPlaceNode", { label: "Round the grave" }, { str: { place: "Grave of Saldino the Mourner" } }),
+      card("city", [1988, 2258], "WorldPlaceNode", { label: "Skarmaheim", scale: "town" }, { str: { place: "Skarmaheim" } }),
+      card("grave", [2368, 2258], "WorldPlaceNode", { label: "Inside the grave", scale: "property" }, { str: { place: "Grave of Saldino the Mourner" }, lit: { year: 620 } }),
+      group("g7", [1204, 2200], "7. The places", "sky", ["n7", "near", "city", "grave"], 1528, 780),
 
-      note("n8", [24, 2938], "The sheet method", "What does she bring to the table?\n\nOne page. **Plan of the grave** draws the floor, and **Tonight** is a Report that sets it above its key: each room by its number, then what only she should know. Change where they go in **Inside the grave**, or set its Floor to 2 for the lower tomb, and the page is about that. **Put it in the vault** writes it as a note.", 340, 220),
-      card("plan", [448, 2938], "WorldMapNode", { label: "Plan of the grave" }),
-      card("sheet", [828, 2938], "ReportNode", { label: "Tonight", body: SHEET }, { size: [420, 560] }),
-      card("page", [1288, 2938], "WriteObsidianNode", { label: "Put it in the vault", target: "note", subfolder: "Aurenne/Sessions" }, { str: { path: "Tonight" } }),
-      group("g8", [0, 2880], "8. Tonight", "pink", ["n8", "plan", "sheet", "page"], 1600, 860),
+      note("n8", [24, 3098], "The sheet method", "What does she bring to the table?\n\nOne page. **Plan of the grave** draws the floor, and **Tonight** is a Report that sets it above its key: each room by its number, then what only she should know. Change where they go in **Inside the grave**, or set its Floor to 2 for the lower tomb, and the page is about that. **Put it in the vault** writes it as a note.", 340, 220),
+      card("plan", [448, 3098], "WorldMapNode", { label: "Plan of the grave" }),
+      card("sheet", [828, 3098], "ReportNode", { label: "Tonight", body: SHEET }, { size: [420, 560] }),
+      card("page", [1288, 3098], "WriteObsidianNode", { label: "Put it in the vault", target: "note", subfolder: "Aurenne/Sessions" }, { str: { path: "Tonight" } }),
+      group("g8", [0, 3040], "8. Tonight", "pink", ["n8", "plan", "sheet", "page"], 1600, 860),
 
-      note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost.", 340, 150),
-      card("hers", [1576, 1560], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
+      note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost. **Her realms** says where they began, so the example is the same with no vault to read.", 340, 150),
+      card("mine", [1576, 1560], "FrameInputNode", { label: "Her realms" }, { frame: [{ name: "Realm", cells: ["Avenmoor", "Tarsk", "Veymar"] }, { name: "Column", cells: [32, 64, 97] }, { name: "Row", cells: [42, 55, 44] }] }),
+      card("hers", [1576, 1800], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
       card("wide", [1956, 1560], "PivotNode", { label: "A column per realm", agg: "sum" }, { str: { rowFields: "Year", colFields: "Realm", values: "People" } }),
       chart("fate", [2216, 1378], "People of Ines's realms", "line", "xlabel=Year; ylabel=People"),
-      group("g5", [1552, 1320], "5. Rise and fall", "vermilion", ["n5", "hers", "wide", "fate"], 1060, 680),
+      group("g5", [1552, 1320], "5. Rise and fall", "vermilion", ["n5", "mine", "hers", "wide", "fate"], 1060, 860),
     ],
     cables: [
       "land.world -> past.world", "mine.frame -> past.starts", "vault.cube -> past.notes", "knobs.number0 -> past.conflict",

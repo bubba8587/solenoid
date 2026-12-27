@@ -6,7 +6,9 @@ import { Arms } from "./Arms";
 import { eventsBy, hexWorld, holdings, seatAt, stands, townStands, ROW } from "./hexMapData";
 import { realmColor, type MapMode } from "./hexMapPalette";
 import { FindGlyph, peopleText } from "./HexMapView";
-import { EditableName, NoteButton, type WorldNames, type WorldNotes } from "./EditableName";
+import { EditableName, type WorldNames, type WorldNotes } from "./EditableName";
+import { Marks, type Keeper } from "./Keep";
+import { eventName } from "../../worldKeep";
 import { MARKED, eventColor } from "./YearScrubber";
 import { Growth, Link, Row, WaysIn, rounded, type PanelWays } from "./WorldPanels";
 import type { WayIn } from "./worldLevels";
@@ -14,12 +16,12 @@ import { eventsOfRealm, eventsOfTown, findsOfRealm, rulerIn, townsOf, worldStory
 
 export type Page = { kind: "realm"; realm: number } | { kind: "town"; at: number };
 
-interface PageProps { payload: HexMapPayload; year: number; mode: MapMode; names?: WorldNames; notes?: WorldNotes; ways: readonly WayIn[]; refused: string | null; go: PanelWays; onEvent(e: HexMapEvent): void }
+interface PageProps { payload: HexMapPayload; year: number; mode: MapMode; names?: WorldNames; notes?: WorldNotes; keeper?: Keeper; ways: readonly WayIn[]; refused: string | null; go: PanelWays; onEvent(e: HexMapEvent): void }
 
 const TOWNS = 12, EVENTS = 12;
 
 /** The events that turned things, as many as fit, round the year on the map. */
-function Events({ payload, events, year, mode, onEvent, onAll }: { payload: HexMapPayload; events: readonly HexMapEvent[]; year: number; mode: MapMode; onEvent(e: HexMapEvent): void; onAll?(): void }) {
+function Events({ payload, events, year, mode, keeper, onEvent, onAll }: { payload: HexMapPayload; keeper?: Keeper; events: readonly HexMapEvent[]; year: number; mode: MapMode; onEvent(e: HexMapEvent): void; onAll?(): void }) {
   const big = events.filter((e) => e.own || e.kind === "Founding" || MARKED.some((m) => m.kind === e.kind));
   const pool = big.length >= 4 ? big : events, from = Math.max(0, Math.min(pool.length - EVENTS, eventsBy(pool, year) - EVENTS + 4));
   if (events.length === 0) return null;
@@ -28,12 +30,13 @@ function Events({ payload, events, year, mode, onEvent, onAll }: { payload: HexM
       <h4>Wars and events</h4>
       <ol>
         {pool.slice(from, from + EVENTS).map((e, i) => (
-          <li key={i}>
+          <li key={i} className="world-surface__row">
             <button type="button" className={`world-page__event${e.year > year ? " world-surface__event--ahead" : ""}`} onClick={() => onEvent(e)}>
               <span className="world-surface__when">{e.year}</span>
               <i style={{ background: eventColor(e.kind) ?? (payload.realms[e.realm - 1] ? realmColor(mode, payload.realms[e.realm - 1].color).band : "var(--border-strong)") }} title={e.kind} />
               <span>{e.text}</span>
             </button>
+            <Marks kind="event" name={eventName(e)} payload={payload} keeper={keeper} small />
           </li>
         ))}
       </ol>
@@ -44,7 +47,7 @@ function Events({ payload, events, year, mode, onEvent, onAll }: { payload: HexM
 
 const fact = (name: string, value: ReactNode) => value !== undefined && value !== false && value !== "" && <div><dt>{name}</dt><dd>{value}</dd></div>;
 
-export const RealmPage = memo(function RealmPage({ realm, onChronicle, payload, year, mode, names, notes, ways, refused, go, onEvent }: PageProps & { realm: number; onChronicle?(realm: number): void }) {
+export const RealmPage = memo(function RealmPage({ realm, onChronicle, payload, year, mode, names, notes, keeper, ways, refused, go, onEvent }: PageProps & { realm: number; onChronicle?(realm: number): void }) {
   const r = payload.realms[realm - 1], every = Math.max(1, payload.censusEvery);
   const story = worldStory(payload), c = Math.floor(Math.min(payload.years, year) / every);
   const towns = useMemo(() => townsOf(payload, realm, year), [payload, realm, year]);
@@ -62,7 +65,7 @@ export const RealmPage = memo(function RealmPage({ realm, onChronicle, payload, 
           <h3><EditableName key={realm} what="realm" name={r.name} names={names} /></h3>
           <p>{r.founded} to {r.fallen ?? "now"}{!alive && (year < r.founded ? ", not yet founded" : ", fallen")}</p>
         </div>
-        <NoteButton payload={payload} kind="realm" name={r.name} tile={seat ?? 0} notes={notes} />
+        <Marks payload={payload} kind="realm" name={r.name} tile={seat ?? 0} notes={notes} keeper={keeper} />
       </header>
       <WaysIn ways={ways} refused={refused} onIn={go.onIn} />
       <dl>
@@ -72,16 +75,16 @@ export const RealmPage = memo(function RealmPage({ realm, onChronicle, payload, 
         {fact("Land", alive && `${rounded(tiles[c] * ROW * payload.tileKm ** 2)} km²`)}
       </dl>
       <Growth of={peopled ? people : tiles} what={peopled ? "People" : "Land"} every={every} years={payload.years} year={year} />
-      <Rulers rulers={r.rulers} now={ruler} onYear={go.onYear} />
+      <Rulers payload={payload} keeper={keeper} rulers={r.rulers} now={ruler} onYear={go.onYear} />
       {towns.length > 0 && (
         <section>
           <h4>{towns.length === 1 ? "1 settlement" : `${towns.length} settlements`}</h4>
-          <ol>{towns.slice(0, TOWNS).map((s) => <Row key={s.tile} name={s.name} when={peopleText(s, payload, year) ?? ""} onClick={() => go.onTown(payload.settlements.indexOf(s))} />)}</ol>
+          <ol>{towns.slice(0, TOWNS).map((s) => <Row key={s.tile} aside={<Marks kind="settlement" name={s.name} payload={payload} keeper={keeper} small />} name={s.name} when={peopleText(s, payload, year) ?? ""} onClick={() => go.onTown(payload.settlements.indexOf(s))} />)}</ol>
           {towns.length > TOWNS && <p className="world-surface__none">And {towns.length - TOWNS} smaller</p>}
         </section>
       )}
-      <Events payload={payload} events={events} year={year} mode={mode} onEvent={onEvent} onAll={onChronicle && (() => onChronicle(realm))} />
-      {finds.length > 0 && <section><h4>Left to find</h4><ol>{finds.map((f, i) => <Row key={i} mark={<FindGlyph kind={f.kind} />} name={f.name} when={`${f.since}`} onClick={() => go.onTile(f.tile)} />)}</ol></section>}
+      <Events payload={payload} keeper={keeper} events={events} year={year} mode={mode} onEvent={onEvent} onAll={onChronicle && (() => onChronicle(realm))} />
+      {finds.length > 0 && <section><h4>Left to find</h4><ol>{finds.map((f, i) => <Row key={i} aside={<Marks kind="find" name={f.name} payload={payload} keeper={keeper} small />} mark={<FindGlyph kind={f.kind} />} name={f.name} when={`${f.since}`} onClick={() => go.onTile(f.tile)} />)}</ol></section>}
     </div>
   );
 });
@@ -89,20 +92,20 @@ export const RealmPage = memo(function RealmPage({ realm, onChronicle, payload, 
 const REIGNS = 7;
 
 /** Who ruled, one after another: those about the one on the throne, and the whole line when asked for. */
-function Rulers({ rulers, now, onYear }: { rulers: readonly HexMapRuler[]; now: HexMapRuler | undefined; onYear(year: number): void }) {
+function Rulers({ payload, keeper, rulers, now, onYear }: { payload: HexMapPayload; keeper?: Keeper; rulers: readonly HexMapRuler[]; now: HexMapRuler | undefined; onYear(year: number): void }) {
   const [all, setAll] = useState(false);
   const from = all ? 0 : Math.max(0, Math.min(rulers.length - REIGNS, (now ? rulers.indexOf(now) : rulers.length) - 3));
   if (rulers.length === 0) return null;
   return (
     <section>
       <h4>Rulers</h4>
-      <ol>{rulers.slice(from, all ? undefined : from + REIGNS).map((x) => <Row key={x.from} now={x === now} name={<>{x.name}{x.end && <small>{x.end}</small>}</>} when={`${x.from} to ${x.to ?? "now"}`} onClick={() => onYear(x.from)} />)}</ol>
+      <ol>{rulers.slice(from, all ? undefined : from + REIGNS).map((x) => <Row key={x.from} aside={<Marks kind="ruler" name={x.name} payload={payload} keeper={keeper} small />} now={x === now} name={<>{x.name}{x.end && <small>{x.end}</small>}</>} when={`${x.from} to ${x.to ?? "now"}`} onClick={() => onYear(x.from)} />)}</ol>
       {rulers.length > REIGNS && !all && <button type="button" className="world-note world-note--place" onClick={() => setAll(true)}>All {rulers.length} Rulers</button>}
     </section>
   );
 }
 
-export const TownPage = memo(function TownPage({ at, payload, year, mode, names, notes, ways, refused, go, onEvent }: PageProps & { at: number }) {
+export const TownPage = memo(function TownPage({ at, payload, year, mode, names, notes, keeper, ways, refused, go, onEvent }: PageProps & { at: number }) {
   const s = payload.settlements[at], world = hexWorld(payload);
   const held = useMemo(() => (s ? holdings(world, s.tile).filter((h) => (h.to ?? Infinity) > s.founded && h.from < (s.abandoned ?? Infinity)) : []), [world, s]);
   const events = useMemo(() => (s ? eventsOfTown(payload, s) : []), [payload, s]);
@@ -116,7 +119,7 @@ export const TownPage = memo(function TownPage({ at, payload, year, mode, names,
           <h3><EditableName key={at} what="settlement" name={s.name} names={names} /></h3>
           <p>{s.founded} to {s.abandoned ?? "now"}{!standing && (year < s.founded ? ", not yet founded" : ", empty")}</p>
         </div>
-        <NoteButton payload={payload} kind="settlement" name={s.name} tile={s.tile} notes={notes} />
+        <Marks payload={payload} kind="settlement" name={s.name} tile={s.tile} notes={notes} keeper={keeper} />
       </header>
       <WaysIn ways={ways} refused={refused} onIn={go.onIn} />
       <div className="world-panel__asides">
@@ -137,8 +140,8 @@ export const TownPage = memo(function TownPage({ at, payload, year, mode, names,
           <ol>{held.map((h) => { const r = payload.realms[h.realm - 1]; return r && <Row key={h.from} mark={<Arms name={r.name} color={r.color} size={16} />} name={r.name} when={`${h.from} to ${h.to ?? "now"}`} now={h.from <= year && (h.to === null || h.to > year)} onClick={() => go.onRealm(h.realm)} />; })}</ol>
         </section>
       )}
-      <Events payload={payload} events={events} year={year} mode={mode} onEvent={onEvent} />
-      {finds.length > 0 && <section><h4>Left to find</h4><ol>{finds.map((f, i) => <Row key={i} mark={<FindGlyph kind={f.kind} />} name={f.name} when={`${f.since}`} onClick={() => go.onTile(f.tile)} />)}</ol></section>}
+      <Events payload={payload} keeper={keeper} events={events} year={year} mode={mode} onEvent={onEvent} />
+      {finds.length > 0 && <section><h4>Left to find</h4><ol>{finds.map((f, i) => <Row key={i} aside={<Marks kind="find" name={f.name} payload={payload} keeper={keeper} small />} mark={<FindGlyph kind={f.kind} />} name={f.name} when={`${f.since}`} onClick={() => go.onTile(f.tile)} />)}</ol></section>}
     </div>
   );
 });

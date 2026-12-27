@@ -50,10 +50,8 @@
 .world-surface__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .world-surface__empty { margin: 24px 12px; color: var(--text-muted); text-align: center; }
 .world-surface__event {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   grid-template-columns: 4.5ch 6px 3px 1fr;
   gap: 6px;
@@ -375,12 +373,79 @@ html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
 .world-note:hover { color: var(--text); background: var(--btn-hover); border-color: var(--border-strong); }
 .world-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .world-note--place { margin: 10px 0 0; padding: 3px 10px; }
+
+/* Keeping (Keep.tsx): a pin beside a name, filled once it is in. */
+.world-marks { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.world-marks:empty { display: none; }
+.world-marks .world-note { margin-left: 0; }
+.world-keep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-dim);
+  font: 400 11px/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.world-keep--named { height: 22px; padding: 0 9px 0 7px; border-color: var(--border-strong); color: var(--text); }
+.world-keep:hover { color: var(--text); background: var(--btn-hover); }
+.world-keep:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.world-keep svg { transform: rotate(35deg); transition: transform 140ms ease-out; }
+.world-keep--noted svg { transform: none; }
+.world-keep[aria-pressed="true"] { color: var(--text); }
+.world-keep[aria-pressed="true"] svg { transform: none; fill: var(--accent); }
+.world-keep--named[aria-pressed="true"] { background: var(--surface-sunken); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .world-keep svg { transition: none; } }
+.world-noted { margin-left: 8px; color: var(--text-dim); font: 400 11px/1.4 var(--font-sans); white-space: nowrap; }
+/* In a list a pin waits until its line is pointed at, unless it is in. */
+.world-surface__row { display: flex; align-items: center; }
+.world-surface__row > :first-child { flex: 1 1 auto; min-width: 0; }
+.world-surface__told { position: absolute; top: 0; left: 0; display: flex; align-items: flex-start; width: 100%; padding-right: 4px; box-sizing: border-box; }
+.world-surface__told .world-marks { padding-top: 3px; }
+@media (hover: hover) {
+  :is(.world-surface__row, .world-surface__told) .world-keep:not([aria-pressed="true"], :focus-visible) { opacity: 0; }
+  :is(.world-surface__row, .world-surface__told):is(:hover, :focus-within) .world-keep { opacity: 1; }
+}
+
+/* What is kept. */
+.world-kept__none { margin: 4px 12px; color: var(--text-dim); line-height: 1.45; text-wrap-style: pretty; }
+.world-kept section:first-child h4 { margin-top: 4px; }
+.world-kept ul { margin: 0 -6px; padding: 0; list-style: none; }
+.world-kept__row { display: flex; align-items: center; gap: 2px; padding: 1px 4px 1px 0; border-radius: 4px; }
+.world-kept__row:hover { background: var(--btn-hover); }
+.world-kept__more { display: grid; place-items: center; flex: none; width: 24px; height: 26px; padding: 0; background: none; border: none; border-radius: 4px; color: var(--text-dim); cursor: pointer; }
+.world-kept__more[aria-expanded="true"] svg { transform: rotate(90deg); }
+.world-kept__name { flex: 1 1 auto; min-width: 0; padding: 4px 0; background: none; border: none; color: var(--text); font: 400 12.5px/1.35 var(--font-sans); text-align: left; cursor: pointer; }
+.world-kept__name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.world-kept__name small { display: block; color: var(--text-dim); font-size: 11px; }
+.world-kept :is(.world-kept__more, .world-kept__name):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.world-kept__foot { flex: none; padding: 10px 12px 12px; border-top: 1px solid var(--border); }
+.world-kept__foot .world-goin { margin: 0; }
+.world-kept__foot p { margin: 8px 0 0; color: var(--text-dim); line-height: 1.45; text-wrap-style: pretty; }
+.world-story { margin: 2px 6px 10px 24px; padding-left: 10px; border-left: 2px solid var(--border); }
+.world-story p { margin: 0 0 6px; line-height: 1.5; text-wrap-style: pretty; }
+.world-story .world-story__item { padding-left: 10px; text-indent: -10px; }
+.world-story__item::before { content: ""; display: inline-block; width: 4px; height: 4px; margin-right: 6px; border-radius: 50%; background: var(--text-dim); vertical-align: middle; }
+.world-story h5 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; }
+.world-story .world-link { display: inline; }
 .world-surface__tile :is(h3, h4) { display: flex; align-items: baseline; justify-content: space-between; }
 
 @media (pointer: coarse) {
   .world-surface__seg .solenoid-segbtn, .world-surface__select.world-surface__select { height: 34px; }
   .world-surface__zoom .report-close { width: 34px; height: 34px; }
   .world-note { padding: 6px 11px; }
+  .world-keep { min-width: 36px; height: 36px; }
+  .world-keep--named { height: 32px; padding: 0 12px 0 10px; }
+  .world-kept__more { width: 34px; height: 38px; }
+  .world-kept__name { padding: 8px 0; }
   .world-goin { height: 38px; }
   .world-tool, .world-find-box .sol-search { height: 34px; }
   .world-show__menu label, .world-find-box__list li { padding: 9px 8px; }

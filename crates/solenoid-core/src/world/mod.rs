@@ -17,6 +17,7 @@ pub mod history;
 pub mod journey;
 pub mod land;
 pub mod names;
+mod pins;
 pub mod property;
 pub mod region;
 mod roads;
@@ -223,6 +224,37 @@ pub struct Author {
     pub names: names::Renames,
     /// In any order.
     pub wishes: Vec<Wish>,
+    /// The realms and settlements they have written of, true in every history.
+    pub pins: Vec<Pin>,
+}
+
+/// What a pin holds in place.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pinned {
+    Realm,
+    #[default]
+    Settlement,
+}
+
+/// A realm or settlement the author has written down: what they wrote is so, and the rest is the history's to fill in.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pin {
+    pub kind: Pinned,
+    /// What the author calls it.
+    pub name: String,
+    /// The name it was made with, if it came from a history.
+    pub made: Option<String>,
+    pub tile: Option<u32>,
+    /// The year it was founded.
+    pub year: Option<u32>,
+    /// The realm a settlement belongs to, as the author calls it.
+    pub realm: Option<String>,
+    /// The settlement, or the realm whose first seat, a settlement is beside.
+    pub near: Option<String>,
+    /// The settlement a realm is first ruled from.
+    pub capital: Option<String>,
+    pub people: Option<usize>,
+    pub harbor: Option<bool>,
 }
 
 /// A way between two settlements, easier to travel than the ground it crosses.
@@ -326,6 +358,8 @@ pub struct Known {
     pub made: String,
     /// The note's path in the vault, blank with none.
     pub path: String,
+    /// Whether the author wrote the note, and not the map: what a world reads of it is theirs, and never written.
+    pub own: bool,
 }
 
 /// One reign.
@@ -385,6 +419,8 @@ pub struct Place {
     /// The years it is there, either end open.
     pub from: Option<u32>,
     pub to: Option<u32>,
+    /// What it is inside, one of `property::KINDS`, where someone said.
+    pub kind: String,
 }
 
 /// What happened, by change: replaying `territory` to any year gives that year's map.
@@ -406,4 +442,6 @@ pub struct History {
     pub places: Vec<Place>,
     /// The author's wishes that could not happen, by their place in `Author::wishes`, and why, as a sentence.
     pub refused: Vec<(usize, String)>,
+    /// The author's pins that could not be met, by their place in `Author::pins`, and why, as a sentence.
+    pub unmet: Vec<(usize, String)>,
 }

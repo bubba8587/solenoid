@@ -230,7 +230,13 @@ impl Plan {
         let to = s.abandoned;
         let every = h.census_every.max(1);
         let when = |least: f64| s.people.iter().position(|p| *p >= least).map(|c| (c as u32 * every).max(s.founded));
-        out.push(Place { name: "Market Square".into(), tile: self.middle, from: Some(s.founded), to });
+        out.push(Place {
+            name: "Market Square".into(),
+            tile: self.middle,
+            from: Some(s.founded),
+            to,
+            kind: String::new(),
+        });
         let mut put = |name: String,
                        from: u32,
                        to: Option<u32>,
@@ -241,7 +247,7 @@ impl Plan {
             let free = near.iter().copied().filter(|t| !taken.contains(t));
             if let Some(tile) = free.min_by(|a, b| best(*a).total_cmp(&best(*b))) {
                 taken.insert(tile);
-                out.push(Place { name, tile, from: Some(from), to });
+                out.push(Place { name, tile, from: Some(from), to, kind: String::new() });
             }
         };
         let far = |t: u32, steps: f64| (w.grid.distance(t as usize, self.middle as usize) as f64 - steps).abs();
@@ -283,6 +289,7 @@ impl Plan {
                 tile: self.order[edge],
                 from: Some(e.year),
                 to: None,
+                kind: String::new(),
             });
         }
         out
@@ -387,7 +394,7 @@ fn gates(w: &World, middle: u32, lived: &History) -> Vec<Place> {
             "North Gate"
         };
         if seen.insert(way) {
-            out.push(Place { name: way.into(), tile: gate, from: Some(wall.built), to: None });
+            out.push(Place { name: way.into(), tile: gate, from: Some(wall.built), to: None, kind: String::new() });
         }
     }
     out

@@ -77,34 +77,36 @@
         "label": "History method",
         "color": "amber",
         "collapsed": false,
-        "width": 340,
+        "width": 620,
         "height": 170,
-        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. Veymar came apart in 161. Avenmoor followed in 610, when its army went unpaid and marched home. Tarsk still stands. Ines didn't plan any of it, and it's the best part.",
+        "body": "Who lives there, and what happened to them?\n\n**Ines's notes** reads her Aurenne folder in Obsidian: three realms, a port, a tower and a comet, a line or two each. **World History** takes all of it as true and makes up the rest. Veymar came apart in 161, and Avenmoor in 610, when its army went unpaid and marched home. Ines didn't plan either.",
         "fieldTypes": {}
       }
     },
     {
-      "id": "mine",
+      "id": "vault",
       "x": 448,
       "y": 460,
-      "type": "FrameInputNode",
+      "type": "VaultFolderNode",
       "init": {
-        "label": "Ines's realms",
-        "frameText": "[{\"name\":\"Realm\",\"type\":\"string\",\"cells\":[\"Avenmoor\",\"Tarsk\",\"Veymar\"]},{\"name\":\"Column\",\"type\":\"number\",\"cells\":[\"32\",\"64\",\"97\"]},{\"name\":\"Row\",\"type\":\"number\",\"cells\":[\"42\",\"55\",\"44\"]}]",
-        "lambdaKeys": [],
-        "width": 240,
-        "height": 280,
-        "layoutHidden": false,
-        "cardLayoutHidden": false,
-        "dateOrder": "",
-        "valueKeys": []
-      },
-      "stringLiterals": {}
+        "label": "Ines's notes",
+        "refreshMinutes": 0,
+        "width": 260,
+        "height": 240,
+        "folder": "Aurenne",
+        "glob": "",
+        "nameFormat": "",
+        "includeBody": false,
+        "includeTasks": false,
+        "includeTables": false,
+        "includeFields": false,
+        "includeBacklinks": false
+      }
     },
     {
       "id": "knobs",
       "x": 448,
-      "y": 700,
+      "y": 850,
       "type": "ControlsNode",
       "init": {
         "label": "World settings",
@@ -161,14 +163,14 @@
         "label": "2. History",
         "members": [
           "n2",
-          "mine",
+          "vault",
           "knobs",
           "past"
         ],
         "color": "purple",
         "collapsed": false,
         "width": 668,
-        "height": 960,
+        "height": 1040,
         "lockedPosition": false
       }
     },
@@ -196,7 +198,42 @@
         "label": "Map of Aurenne",
         "width": 340,
         "height": 480,
-        "layer": "realms"
+        "layer": "realms",
+        "notesOf": "kept",
+        "kept": [
+          {
+            "kind": "settlement",
+            "name": "Skarmaheim",
+            "tile": 6543,
+            "year": 22,
+            "text": "Skarmaheim was founded in 22, and 23,379 people live there in 620. It has a harbor. It has been the seat of [[Tarsk]].\n\n## What happened\n\n- **22** The villages along the Tronelv joined under Vestvar at Skarmaheim, and [[Tarsk]] began.\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n",
+            "made": "Skarmaheim"
+          },
+          {
+            "kind": "ruler",
+            "name": "Rogerd III of Lofafjord",
+            "of": "Tarsk",
+            "year": 605,
+            "text": "Rogerd III of Lofafjord ruled [[Tarsk]] from 605, and rules it still in 620.\n\n## In those years\n\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n",
+            "made": "Rogerd III of Lofafjord"
+          },
+          {
+            "kind": "find",
+            "name": "Grave of Saldino the Mourner",
+            "tile": 4712,
+            "year": 611,
+            "text": "The stone over Saldino the Mourner says ruler of [[Avenmoor]], though that had not been true since 610. The rest of the story of [[Avenmoor]] is south of here, at [[Bell of Avenmoor]].\n",
+            "made": "Grave of Saldino the Mourner"
+          },
+          {
+            "kind": "find",
+            "name": "Bell of Avenmoor",
+            "tile": 5313,
+            "year": 610,
+            "text": "A steward of [[Avenmoor]] hid its bronze bell here in 610, the year the realm ended, and told nobody who lived. A marker stone of [[Avenmoor]] gives the distance to [[Salamare Field]], to the northeast.\n",
+            "made": "Bell of Avenmoor"
+          }
+        ]
       },
       "literals": {
         "year": 620
@@ -313,42 +350,22 @@
       "y": 1998,
       "type": "NoteNode",
       "init": {
-        "label": "Notes method",
+        "label": "Keeping method",
         "color": "amber",
         "collapsed": false,
-        "width": 340,
-        "height": 230,
-        "body": "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Belanza, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.",
+        "width": 360,
+        "height": 330,
+        "body": "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell and the grave. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.",
         "fieldTypes": {}
       }
     },
     {
-      "id": "vault",
-      "x": 448,
-      "y": 1998,
-      "type": "VaultFolderNode",
-      "init": {
-        "label": "Ines's notes",
-        "refreshMinutes": 0,
-        "width": 260,
-        "height": 240,
-        "folder": "Aurenne",
-        "glob": "",
-        "nameFormat": "",
-        "includeBody": false,
-        "includeTasks": false,
-        "includeTables": false,
-        "includeFields": false,
-        "includeBacklinks": false
-      }
-    },
-    {
       "id": "gaz",
-      "x": 828,
+      "x": 448,
       "y": 1998,
       "type": "WriteObsidianNode",
       "init": {
-        "label": "Notes on Aurenne",
+        "label": "Keep in Obsidian",
         "subfolder": "",
         "mode": "overwrite",
         "target": "properties",
@@ -370,23 +387,22 @@
       "y": 1940,
       "type": "GroupNode",
       "init": {
-        "label": "6. Notes",
+        "label": "6. Kept",
         "members": [
           "n6",
-          "vault",
           "gaz"
         ],
         "color": "teal",
         "collapsed": false,
-        "width": 1164,
-        "height": 660,
+        "width": 860,
+        "height": 620,
         "lockedPosition": false
       }
     },
     {
       "id": "n7",
       "x": 1228,
-      "y": 2098,
+      "y": 2258,
       "type": "NoteNode",
       "init": {
         "label": "The places method",
@@ -401,7 +417,7 @@
     {
       "id": "near",
       "x": 1608,
-      "y": 2098,
+      "y": 2258,
       "type": "WorldPlaceNode",
       "init": {
         "label": "Round the grave",
@@ -417,7 +433,7 @@
     {
       "id": "city",
       "x": 1988,
-      "y": 2098,
+      "y": 2258,
       "type": "WorldPlaceNode",
       "init": {
         "label": "Skarmaheim",
@@ -433,7 +449,7 @@
     {
       "id": "grave",
       "x": 2368,
-      "y": 2098,
+      "y": 2258,
       "type": "WorldPlaceNode",
       "init": {
         "label": "Inside the grave",
@@ -451,7 +467,7 @@
     {
       "id": "g7",
       "x": 1204,
-      "y": 2040,
+      "y": 2200,
       "type": "GroupNode",
       "init": {
         "label": "7. The places",
@@ -471,7 +487,7 @@
     {
       "id": "n8",
       "x": 24,
-      "y": 2938,
+      "y": 3098,
       "type": "NoteNode",
       "init": {
         "label": "The sheet method",
@@ -486,13 +502,14 @@
     {
       "id": "plan",
       "x": 448,
-      "y": 2938,
+      "y": 3098,
       "type": "WorldMapNode",
       "init": {
         "label": "Plan of the grave",
         "width": 340,
         "height": 480,
-        "layer": "realms"
+        "layer": "realms",
+        "notesOf": "kept"
       },
       "literals": {},
       "stringLiterals": {}
@@ -500,7 +517,7 @@
     {
       "id": "sheet",
       "x": 828,
-      "y": 2938,
+      "y": 3098,
       "type": "ReportNode",
       "init": {
         "label": "Tonight",
@@ -519,7 +536,7 @@
     {
       "id": "page",
       "x": 1288,
-      "y": 2938,
+      "y": 3098,
       "type": "WriteObsidianNode",
       "init": {
         "label": "Put it in the vault",
@@ -541,7 +558,7 @@
     {
       "id": "g8",
       "x": 0,
-      "y": 2880,
+      "y": 3040,
       "type": "GroupNode",
       "init": {
         "label": "8. Tonight",
@@ -569,14 +586,32 @@
         "collapsed": false,
         "width": 340,
         "height": 150,
-        "body": "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost.",
+        "body": "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost. **Her realms** says where they began, so the example is the same with no vault to read.",
         "fieldTypes": {}
       }
     },
     {
-      "id": "hers",
+      "id": "mine",
       "x": 1576,
       "y": 1560,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Her realms",
+        "frameText": "[{\"name\":\"Realm\",\"type\":\"string\",\"cells\":[\"Avenmoor\",\"Tarsk\",\"Veymar\"]},{\"name\":\"Column\",\"type\":\"number\",\"cells\":[\"32\",\"64\",\"97\"]},{\"name\":\"Row\",\"type\":\"number\",\"cells\":[\"42\",\"55\",\"44\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "hers",
+      "x": 1576,
+      "y": 1800,
       "type": "JoinNode",
       "init": {
         "label": "Census of Ines's realms",
@@ -647,6 +682,7 @@
         "label": "5. Rise and fall",
         "members": [
           "n5",
+          "mine",
           "hers",
           "wide",
           "fate"
@@ -654,7 +690,7 @@
         "color": "vermilion",
         "collapsed": false,
         "width": 1060,
-        "height": 680,
+        "height": 860,
         "lockedPosition": false
       }
     }

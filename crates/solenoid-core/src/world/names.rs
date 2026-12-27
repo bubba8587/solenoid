@@ -145,6 +145,8 @@ pub struct Namer {
     /// The names made so far, whatever the author calls them, so a rename never changes what comes after.
     used: HashSet<String>,
     renames: Renames,
+    /// The names the author gave, in lower case.
+    taken: HashSet<String>,
 }
 
 fn is_vowel(c: char) -> bool {
@@ -165,16 +167,20 @@ fn join(a: &str, b: &str) -> String {
 /// What a made name is told as: the author's name for it, or else its own, which steps aside with a numeral where the author
 /// has given it to something else. Two that differ only in case are one name, as they are one file.
 pub fn tell(renames: &Renames, made: &str) -> String {
+    tell_past(renames, &folded(renames), made)
+}
+
+fn folded(renames: &Renames) -> HashSet<String> {
+    renames.values().map(|v| v.to_lowercase()).collect()
+}
+
+fn tell_past(renames: &Renames, taken: &HashSet<String>, made: &str) -> String {
     if let Some(theirs) = renames.get(made) {
         return theirs.clone();
     }
-    let taken = |name: &str| {
-        let folded = name.to_lowercase();
-        renames.values().any(|v| v.to_lowercase() == folded)
-    };
     let mut told = made.to_string();
     let mut n = 2;
-    while taken(&told) {
+    while taken.contains(&told.to_lowercase()) {
         told = format!("{made} {}", roman(n));
         n += 1;
     }
@@ -183,18 +189,19 @@ pub fn tell(renames: &Renames, made: &str) -> String {
 
 impl Namer {
     pub fn new(seed: u32, part: &str) -> Namer {
-        Namer { dice: Dice::of(seed, part), used: HashSet::new(), renames: Renames::new() }
+        Namer { dice: Dice::of(seed, part), used: HashSet::new(), renames: Renames::new(), taken: HashSet::new() }
     }
 
     /// The same names as ever, those the author changed told their way.
     pub fn renaming(mut self, renames: &Renames) -> Namer {
         self.renames = renames.clone();
+        self.taken = folded(renames);
         self
     }
 
     /// What a name that was made, or given, is told as.
     pub fn told(&self, made: &str) -> String {
-        tell(&self.renames, made)
+        tell_past(&self.renames, &self.taken, made)
     }
 
     /// Takes a name out of the running, as one the author gave.
@@ -214,6 +221,12 @@ impl Namer {
     }
 
     pub fn name(&mut self, people: usize, kind: Kind) -> String {
+        let made = self.make(people, kind);
+        self.told(&made)
+    }
+
+    /// A new name as it is made, whatever the author calls it.
+    pub fn make(&mut self, people: usize, kind: Kind) -> String {
         let t = &TONGUES[people % TONGUES.len()];
         let close = match kind {
             Kind::Town => t.town,
@@ -236,7 +249,7 @@ impl Namer {
             last = format!("{plain} {}", roman(n));
             n += 1;
         }
-        self.told(&last)
+        last
     }
 }
 

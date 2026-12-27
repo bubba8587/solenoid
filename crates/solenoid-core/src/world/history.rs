@@ -6,7 +6,8 @@ use super::chronicle::*;
 use super::goods::{wealth, GEMS, GOLD, SILVER, WORTH};
 use super::ground::{farthest, is_harbor, Flood, Ground};
 use super::land::people_at;
-use super::names::{Kind, Namer};
+use super::names::Namer;
+use super::pins::{runs, Holds, Kept};
 use super::rulers::{Court, Fate, Heralds};
 use super::{Author, Change, Count, Happening, History, Realm, Settings, Settlement, Start, World, NONE};
 use std::cmp::Reverse;
@@ -15,7 +16,7 @@ use std::collections::BinaryHeap;
 /// Years between two steps of the people on the land, and between two looks a realm takes at its borders.
 const DECADE: u32 = 10;
 /// Years over which the first realms are founded.
-const DAWN: u32 = 36;
+pub(super) const DAWN: u32 = 36;
 /// A realm's color until its first year closes.
 const UNPAINTED: u8 = u8::MAX;
 
@@ -75,7 +76,9 @@ impl War {
 
 pub(super) struct Sim<'a> {
     pub(super) world: &'a World,
-    pub(super) ground: Ground,
+    pub(super) ground: &'a Ground,
+    pub(super) holds: &'a Holds,
+    pub(super) kept: Kept,
     pub(super) dice: Dice,
     /// What the author's wishes draw from, so that the years before one never feel it.
     pub(super) wish_dice: Dice,
@@ -123,26 +126,70 @@ pub(super) struct Sim<'a> {
 }
 
 pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &Author) -> History {
-    let every = census_every(settings.years);
-    let empty = History { years: settings.years, census_every: every, ..History::default() };
-    let pinned = pin(world, starts);
+    let mut holds = Holds::new(world, settings, starts, author);
+    let starts = holds.starts.clone();
+    let pinned = pin(world, &starts);
     let ground = Ground::new(world, settings.seed, &pinned.iter().flatten().copied().collect::<Vec<_>>());
     if ground.sites.is_empty() {
         let why = "No land in this world feeds anyone, so nothing can happen in it.";
-        return History { refused: (0..author.wishes.len()).map(|i| (i, why.to_string())).collect(), ..empty };
+        let all = |n: usize| (0..n).map(|i| (i, why.to_string())).collect();
+        let (refused, unmet) = (all(author.wishes.len()), all(author.pins.len()));
+        let (years, census_every) = (settings.years, census_every(settings.years));
+        return History { years, census_every, refused, unmet, ..History::default() };
     }
+    let again = |holds: &Holds| run(world, settings, author, &ground, &pinned, holds);
+    let (mut history, mut kept, seeds) = again(&holds);
+    if holds.is_empty() {
+        return history;
+    }
+    holds.share(&history, &mut kept);
+    for awake in [false, true] {
+        if awake {
+            if holds.kept_stands(world, &history, &kept) {
+                break;
+            }
+            holds.wake();
+        }
+        for _ in 1..runs() {
+            if !holds.settle(world, &ground, &history, &kept, seeds) {
+                break;
+            }
+            (history, kept, _) = again(&holds);
+            holds.share(&history, &mut kept);
+        }
+    }
+    holds.share(&history, &mut kept);
+    history.unmet = holds.unmet(world, &history, &kept);
+    holds.count_people(&mut history, &kept);
+    history
+}
+
+/// One run of a history from its first year to its last, with the pins as far as they are settled; and how many first
+/// realms there were before any was pinned.
+fn run(
+    world: &World,
+    settings: &Settings,
+    author: &Author,
+    ground: &Ground,
+    pinned: &[Option<u32>],
+    holds: &Holds,
+) -> (History, Kept, usize) {
+    let every = census_every(settings.years);
+    let empty = History { years: settings.years, census_every: every, ..History::default() };
     let n = world.grid.len();
     let mut dice = Dice::of(settings.seed, "history");
-    let plan = first_realms(world, &ground, settings, starts, &pinned, &mut dice);
-    let wanted = plan.len().max(1) as f64;
-    let mut namer = Namer::new(settings.seed, "history").renaming(&author.names);
+    let mut plan = first_realms(world, ground, settings, &holds.starts, pinned, &mut dice);
+    let seeds = plan.len();
+    let wanted = seeds.max(1) as f64;
+    holds.plan(&mut plan, settings.years);
+    let mut namer = Namer::new(settings.seed, "history").renaming(&holds.names);
     // A land is known here by the name it was made with, so that renaming one shifts no name made after it.
     let made = |name: &'_ str| {
         let known = world.known.iter().find(|k| k.kind == "landmass" && k.name == name && !k.made.is_empty());
         known.map_or(name, |k| k.made.as_str()).to_string()
     };
     let lands: Vec<String> = world.lands.iter().map(|l| made(&l.name)).collect();
-    for name in starts.iter().map(|s| s.name.trim()).chain(lands.iter().map(String::as_str)) {
+    for name in holds.starts.iter().map(|s| s.name.trim()).chain(lands.iter().map(String::as_str)) {
         namer.take(name);
     }
     let mut sim = Sim {
@@ -178,19 +225,24 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &A
         next_plague: 110 + dice.below(160) as u32,
         dice,
         ground,
+        holds,
+        kept: Kept::default(),
         out: empty,
     };
+    sim.begin_pins();
     let mut wishes: Vec<usize> = (0..author.wishes.len()).collect();
     wishes.sort_by_key(|i| author.wishes[*i].year);
     let mut wishes = wishes.into_iter().peekable();
     let mut refused = Vec::new();
     for year in 0..=settings.years {
         sim.live(year, &plan);
+        sim.keep_pins(false);
         while let Some(i) = wishes.next_if(|i| author.wishes[*i].year == year) {
             if let Err(why) = sim.grant(&author.wishes[i]) {
                 refused.push((i, why));
             }
         }
+        sim.keep_pins(true);
         sim.close_year();
         if year % every == 0 {
             sim.take_census((year / every) as usize);
@@ -203,7 +255,7 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &A
     let late = |i: usize| format!("The history ends in {}, before {}.", settings.years, author.wishes[i].year);
     sim.out.refused.extend(wishes.map(|i| (i, late(i))));
     sim.out.refused.sort_by_key(|r| r.0);
-    sim.out
+    (sim.out, sim.kept, seeds)
 }
 
 fn census_every(years: u32) -> u32 {
@@ -235,6 +287,10 @@ pub(super) struct Seed {
     pub(super) tile: u32,
     pub(super) year: u32,
     pub(super) name: Option<String>,
+    /// The pin it meets, its place in the plan, and in the author's table of starts.
+    pub(super) pin: Option<usize>,
+    pub(super) at: Option<usize>,
+    pub(super) start: Option<usize>,
 }
 
 fn first_realms(
@@ -271,7 +327,7 @@ fn first_realms(
         let Some(tile) = pinned.get(i).copied().flatten().or_else(|| rest.next()) else { continue };
         let year = if plan.is_empty() { 0 } else { dice.below(span as usize + 1) as u32 };
         let name = starts.get(i).map(|s| s.name.trim().to_string()).filter(|s| !s.is_empty());
-        plan.push(Seed { tile, year, name });
+        plan.push(Seed { tile, year, name, pin: None, at: None, start: (i < starts.len()).then_some(i) });
     }
     plan
 }
@@ -567,13 +623,16 @@ impl Sim<'_> {
     }
 
     pub(super) fn found_first(&mut self, seed: &Seed) {
+        if seed.pin.is_some() {
+            self.clear_seat(seed.tile);
+        }
         let (world, asked) = (self.world, seed.tile as usize);
         let free = |t: &usize| !world.is_water(*t) && !self.is_seat(*t);
         // A realm the author wished for may already rule from the tile this one was to begin at.
         let nearest = || (0..world.grid.len()).filter(free).min_by_key(|t| world.grid.distance(asked, *t));
         let Some(seat) = Some(asked).filter(free).or_else(nearest) else { return };
-        let name = seed.name.as_ref().map(|n| self.namer.told(n));
-        let r = self.found(name, seat as u32, 0);
+        (self.kept.next_realm, self.kept.next_seed) = (seed.pin, seed.at);
+        let r = self.found(seed.name.clone(), seat as u32, 0);
         for n in world.grid.around(seat) {
             if !world.is_water(n) && !self.is_seat(n) && !self.ground.barren[n] {
                 self.give(n as u32, r);
@@ -586,7 +645,7 @@ impl Sim<'_> {
     /// A new realm holding its seat alone. Taking the seat from another realm that rules from it is the caller's to avoid.
     fn found(&mut self, name: Option<String>, seat: u32, parent: u32) -> u32 {
         let people = people_at(self.world, seat as usize);
-        let name = name.unwrap_or_else(|| self.namer.name(people, Kind::Realm));
+        let name = self.name_realm(seat, people, name);
         if self.town_at[seat as usize] == NONE {
             self.build(seat, None);
         }
@@ -858,7 +917,7 @@ impl Sim<'_> {
     }
 
     /// A realm ends with nobody to follow it.
-    fn wither(&mut self, r: u32) {
+    pub(super) fn wither(&mut self, r: u32) {
         let seat = self.of(r).seat;
         self.scatter(r);
         self.end_reign(r, "Died with nobody to follow".to_string());
@@ -1272,7 +1331,7 @@ impl Sim<'_> {
     /// Builds a settlement on a tile with none.
     pub(super) fn build(&mut self, tile: u32, name: Option<String>) {
         let t = tile as usize;
-        let name = name.unwrap_or_else(|| self.namer.name(people_at(self.world, t), Kind::Town));
+        let (name, harbor) = self.name_town(tile, name);
         self.town_at[t] = self.out.settlements.len() as u32;
         self.towns.push((self.out.settlements.len(), 60.0 + self.dice.below(200) as f64));
         self.out.settlements.push(Settlement {
@@ -1280,7 +1339,7 @@ impl Sim<'_> {
             tile,
             founded: self.year,
             abandoned: None,
-            harbor: is_harbor(self.world, t),
+            harbor,
             people: Vec::new(),
         });
         self.unlinked.push(tile);
@@ -1292,6 +1351,9 @@ impl Sim<'_> {
             let (site, worth) = (self.ground.sites[i], self.ground.worth[i]);
             let r = self.owner[site as usize];
             if r == 0 || self.town_at[site as usize] != NONE || !self.dice.chance(0.03 + 0.09 * worth) {
+                continue;
+            }
+            if self.hushed(site) {
                 continue;
             }
             self.build(site, None);
@@ -1306,7 +1368,7 @@ impl Sim<'_> {
             let tile = self.out.settlements[self.towns[i].0].tile;
             let r = self.owner[tile as usize];
             let risk = if r == 0 { 0.004 } else { 0.0003 };
-            if self.dice.chance(risk) && (r == 0 || self.realm(r).seat != tile) {
+            if self.dice.chance(risk) && !self.kept.safe[self.towns[i].0] && (r == 0 || self.realm(r).seat != tile) {
                 left.push(tile);
             }
         }
@@ -1381,7 +1443,7 @@ impl Sim<'_> {
                 *size *= 1.0 - hit[i].2;
                 let (tile, by) = (hit[i].1, self.owner[hit[i].1 as usize]);
                 let seat = by != 0 && self.standing[by as usize - 1].seat == tile;
-                if !seat && *size < 1500.0 && self.dice.chance(0.06) {
+                if !seat && *size < 1500.0 && self.dice.chance(0.06) && !self.kept.safe[*t] {
                     emptied.push(tile);
                 }
             }
@@ -1419,13 +1481,13 @@ pub(super) fn kin_of(realms: &[Realm], child: u32, parent: u32) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::hex::Grid;
     use super::super::land::{make, Making, Shape};
     use super::super::{Event, Known, Wish};
     use super::*;
 
-    fn world(seed: u32, shape: Shape, cols: usize, rows: usize) -> World {
+    pub fn world(seed: u32, shape: Shape, cols: usize, rows: usize) -> World {
         let grid = Grid { cols, rows };
         let (land, north, south, warmth, wetness) = (0.35, 65.0, 5.0, 0.0, 1.0);
         make(
@@ -1445,12 +1507,12 @@ mod tests {
         )
     }
 
-    fn settings(seed: u32, years: u32, realms: usize, conflict: f64) -> Settings {
+    pub fn settings(seed: u32, years: u32, realms: usize, conflict: f64) -> Settings {
         Settings { seed, years, realms, conflict }
     }
 
     /// Everything a history promises of itself, replayed against its world.
-    fn check(w: &World, h: &History) {
+    pub fn check(w: &World, h: &History) {
         let number = |r: u32| (r as usize) <= h.realms.len();
         let mut owner = vec![0u32; w.grid.len()];
         let mut held = vec![0u32; h.realms.len() + 1];
@@ -1844,7 +1906,7 @@ mod tests {
         let plain = simulate(&w, &set, &start, &Author::default());
         let town = plain.settlements[3].name.clone();
         let names = [("Oldmark".to_string(), "Vale".to_string()), (town, "Harrow".to_string())].into();
-        let author = Author { names, wishes: vec![wish(100, Happening::Union, "Oldmark", "")] };
+        let author = Author { names, wishes: vec![wish(100, Happening::Union, "Oldmark", "")], ..Author::default() };
         let h = simulate(&w, &set, &start, &author);
         check(&w, &h);
         assert_eq!((h.realms[0].name.as_str(), h.settlements[3].name.as_str()), ("Vale", "Harrow"));
@@ -1860,7 +1922,7 @@ mod tests {
         let plain = simulate(&w, &set, &[], &Author::default());
         let town = plain.settlements[0].name.clone();
         let made = std::mem::replace(&mut w.lands[0].name, town.clone());
-        w.known.push(Known { kind: "landmass".into(), name: town.clone(), made, path: String::new() });
+        w.known.push(Known { kind: "landmass".into(), name: town.clone(), made, path: String::new(), own: false });
         let h = simulate(&w, &set, &[], &Author::default());
         assert_eq!(h.territory, plain.territory);
         let same = |a: &str, b: &str| a == b || (b == town && *a == format!("{town} II"));

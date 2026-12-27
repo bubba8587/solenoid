@@ -77,40 +77,61 @@ export function inset(c: Cell, by: (side: number) => number): Cell | null {
   return out;
 }
 
-/** The way a polygon lies: along the edge whose box round it is least, its length and breadth, and the box's middle. */
-export function lie(p: readonly Pt[]): { angle: number; long: number; broad: number; at: Pt } {
-  let best = { angle: 0, long: 1, broad: 1, at: middle(p) }, least = Infinity;
+interface Lie { angle: number; long: number; broad: number; at: Pt }
+
+/** A polygon's box at an angle: its length along whichever way is longer, its breadth, and the box's middle. */
+function boxAt(p: readonly Pt[], angle: number): Lie {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, y] of p) { const u = x * c + y * s, v = y * c - x * s; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const u = (u0 + u1) / 2, v = (v0 + v1) / 2, at: Pt = [u * c - v * s, u * s + v * c];
+  return u1 - u0 >= v1 - v0 ? { angle, long: u1 - u0, broad: v1 - v0, at } : { angle: angle + Math.PI / 2, long: v1 - v0, broad: u1 - u0, at };
+}
+
+/** The way a polygon lies: along the edge whose box round it is least. */
+export function lie(p: readonly Pt[]): Lie {
+  let best: Lie = { angle: 0, long: 1, broad: 1, at: middle(p) }, least = Infinity;
   for (let i = 0; i < p.length; i++) {
-    const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length], len = Math.hypot(x1 - x0, y1 - y0);
-    if (len < 1e-6) continue;
-    const c = (x1 - x0) / len, s = (y1 - y0) / len;
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const [x, y] of p) { const u = x * c + y * s, v = y * c - x * s; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-    const a = (u1 - u0) * (v1 - v0);
-    if (a >= least) continue;
-    least = a;
-    const u = (u0 + u1) / 2, v = (v0 + v1) / 2, at: Pt = [u * c - v * s, u * s + v * c];
-    best = u1 - u0 >= v1 - v0 ? { angle: Math.atan2(s, c), long: u1 - u0, broad: v1 - v0, at } : { angle: Math.atan2(s, c) + Math.PI / 2, long: v1 - v0, broad: u1 - u0, at };
+    const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length];
+    if (Math.hypot(x1 - x0, y1 - y0) < 1e-6) continue;
+    const box = boxAt(p, Math.atan2(y1 - y0, x1 - x0));
+    if (box.long * box.broad < least) { least = box.long * box.broad; best = box; }
   }
   return best;
 }
 
-/** Cuts a cell across its long way, `share` of the way along and a little askew, leaving `gap` between the halves. */
-export function halve(c: Cell, share: number, askew: number, gap: number, side: number): Cell[] {
-  const { angle, long, at } = lie(c.at), a = angle + askew, nx = Math.cos(a), ny = Math.sin(a), off = (share - 0.5) * long;
+/** Cuts a cell across its long way, `share` of the way along and a little askew, leaving `gap` between the halves. With
+ *  `square` its long way is taken along that angle or across it, whichever is longer. */
+export function halve(c: Cell, share: number, askew: number, gap: number, side: number, square?: number): Cell[] {
+  const { angle, long, at } = square === undefined ? lie(c.at) : boxAt(c.at, square), a = angle + askew, nx = Math.cos(a), ny = Math.sin(a), off = (share - 0.5) * long;
   const d = (at[0] + Math.cos(angle) * off) * nx + (at[1] + Math.sin(angle) * off) * ny;
   return [clip(c, nx, ny, d - gap / 2, side), clip(c, -nx, -ny, -d - gap / 2, side)].filter((x): x is Cell => x !== null);
 }
 
-/** A cell cut and cut again until every piece is as small as asked. */
-export function parts(c: Cell, small: () => number, share: () => number, askew: () => number, gap: number, side: number): Cell[] {
+/** A cell cut and cut again until every piece is as small as asked. A cut that would leave a piece narrower than `least`
+ *  isn't made, so a sliver stays with its neighbor. */
+export function parts(c: Cell, small: () => number, share: () => number, askew: () => number, gap: number, side: number, square?: number, least = 0): Cell[] {
   const out: Cell[] = [], left = [c];
   for (let c = left.pop(); c; c = left.pop()) {
     if (area(c.at) <= small()) { out.push(c); continue; }
-    const two = halve(c, share(), askew(), gap, side);
-    if (two.length < 2) out.push(c); else left.push(two[1], two[0]);
+    const two = halve(c, share(), askew(), gap, side, square);
+    if (two.length < 2 || (least > 0 && two.some((h) => lie(h.at).broad < least))) out.push(c); else left.push(two[1], two[0]);
   }
   return out;
+}
+
+/** Where a convex polygon begins and ends along a line `v` up from `from`, in the frame that lies at an angle. */
+export function slice(p: readonly Pt[], from: Pt, angle: number, v: number): readonly [number, number] | null {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [ax, ay] = [p[j][0] - from[0], p[j][1] - from[1]], [bx, by] = [p[i][0] - from[0], p[i][1] - from[1]], a = ay * c - ax * s - v, b = by * c - bx * s - v;
+    if (a > 0 === b > 0) continue;
+    const t = a / (a - b), u = (ax + (bx - ax) * t) * c + (ay + (by - ay) * t) * s;
+    lo = Math.min(lo, u);
+    hi = Math.max(hi, u);
+  }
+  return hi > lo ? [lo, hi] : null;
 }
 
 /** The ground nearer each point than any other, no wider than `reach`; an edge is marked with the point beyond it, or -1

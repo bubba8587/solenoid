@@ -24,19 +24,9 @@ export interface WorldNotes {
 }
 
 /** The note about a thing, if the vault has one: by its kind and its name, whatever the case, as the vault itself finds it. */
-export function notePath(payload: Pick<HexMapPayload, "notes">, kind: NotedKind, name: string): string | undefined {
+export function notePath(payload: Pick<HexMapPayload, "notes">, kind: string, name: string): string | undefined {
   const wanted = name.trim().toLowerCase();
   return payload.notes?.find((n) => n.kind === kind && n.name.trim().toLowerCase() === wanted)?.path;
-}
-
-/** Opens a thing's note, or starts one. */
-export function NoteButton({ payload, kind, name, tile, notes }: { payload: HexMapPayload; kind: NotedKind; name: string; tile: number; notes?: WorldNotes }) {
-  if (!notes) return null;
-  const path = notePath(payload, kind, name);
-  return (
-    <button type="button" className="world-note" title={path ?? `A note about ${name} in your vault`} aria-label={`${path ? "Open" : "New"} note: ${name}`}
-      onClick={() => (path ? notes.open(path) : notes.make(kind, name, tile))}>{path ? "Open Note" : "New Note"}</button>
-  );
 }
 
 const WORD = { land: "Landmass", river: "River", realm: "Realm", settlement: "Settlement" } as const;

@@ -3,3 +3,5 @@
 .world-refused span { font-weight: 600; }
 .world-refused ul { margin: 2px 0 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; color: var(--text-dim); text-wrap-style: pretty; }
 .world-refused li + li { margin-top: 4px; }
+.world-refused--none { color: var(--text-dim); }
+.world-refused--none span { font-weight: 400; }

@@ -220,6 +220,12 @@ const BUILTIN_READONLY = new Set([
 ]);
 
 export const NOTE_BODY = "note-body";
+/** The text a note that is made starts with. One that is there already is its author's and never gets it. */
+export const NOTE_START = "note-start";
+/** The properties a row may change in a note that is there already, by name; none where the cell is blank. A cube without
+ *  the column may change them all. */
+export const NOTE_KEYS = "note-keys";
+const RESERVED: ReadonlySet<string> = new Set(["path", NOTE_BODY, NOTE_START, NOTE_KEYS]);
 
 function splitFrontmatter(text: string): { fm: string; body: string } {
   const lines = text.split("\n");
@@ -263,6 +269,8 @@ export interface PlanRow {
   reason?: string;
   /** Why the value can't be written at all (an error in it): refused by every preview and skipped by Run. */
   held?: string;
+  /** Written into a note this makes, and left alone in one that is there: `note-keys` doesn't name it. */
+  onlyNew?: true;
 }
 
 /** Whether a planned "add" is held back: every add when Add missing is off, and a blank one unless its key is listed,
@@ -276,8 +284,8 @@ export function holdsAdd(addMissing: boolean, keysCsv: string, key: string, valu
 export function writableKeys(cube: CubeValue, keysCsv: string): string[] {
   const present = new Set(cube.columns.map((c) => c.name));
   const listed = listLiteralItems(keysCsv);
-  if (listed.length > 0) return listed.filter((k) => present.has(k) && k !== "path" && k !== NOTE_BODY);
-  return cube.columns.map((c) => c.name).filter((k) => k !== "path" && k !== NOTE_BODY && !BUILTIN_READONLY.has(k));
+  if (listed.length > 0) return listed.filter((k) => present.has(k) && !RESERVED.has(k));
+  return cube.columns.map((c) => c.name).filter((k) => !RESERVED.has(k) && !BUILTIN_READONLY.has(k));
 }
 
 const colType = (cube: CubeValue, name: string): FrameColType | undefined =>
@@ -308,9 +316,11 @@ export function planPropertyWrites(cube: CubeValue, keysCsv: string, noteNames: 
   const keys = writableKeys(cube, keysCsv);
   const cols = keys.map((k) => ({ key: k, cells: cube.columns.find((c) => c.name === k)!.cells, type: colType(cube, k) }));
   const rows: PlanRow[] = [];
+  const mayChange = cube.columns.find((c) => c.name === NOTE_KEYS)?.cells;
   for (let i = 0; i < pathCol.cells.length; i++) {
     const p = pathCol.cells[i];
     if (typeof p !== "string" || p.trim() === "") continue;
+    const named = mayChange && new Set(typeof mayChange[i] === "string" ? listLiteralItems(mayChange[i] as string) : []);
     for (const c of cols) {
       const err = cellError(c.cells[i]);
       if (err) {
@@ -318,18 +328,19 @@ export function planPropertyWrites(cube: CubeValue, keysCsv: string, noteNames: 
         continue;
       }
       const value = cellToYaml(c.cells[i] ?? null, c.type, noteNames);
-      rows.push({ path: p, key: c.key, value, after: displayValue(value), before: "", action: "pending" });
+      rows.push({ path: p, key: c.key, value, after: displayValue(value), before: "", action: "pending", ...(named && !named.has(c.key) ? { onlyNew: true as const } : {}) });
     }
   }
   const listed = listLiteralItems(keysCsv);
-  const bodyCol = cube.columns.find((c) => c.name === NOTE_BODY);
-  if (bodyCol && (listed.length === 0 || listed.includes(NOTE_BODY))) {
+  for (const key of [NOTE_BODY, NOTE_START]) {
+    const bodyCol = cube.columns.find((c) => c.name === key);
+    if (!bodyCol || (listed.length > 0 && !listed.includes(key))) continue;
     for (let i = 0; i < pathCol.cells.length; i++) {
       const p = pathCol.cells[i];
       if (typeof p !== "string" || p.trim() === "") continue;
       const cell = bodyCol.cells[i];
       if (typeof cell !== "string") continue;
-      rows.push({ path: p, key: NOTE_BODY, value: cell, after: bodySnippet(cell), before: "", action: "pending" });
+      rows.push({ path: p, key, value: cell, after: bodySnippet(cell), before: "", action: "pending" });
     }
   }
   return rows;

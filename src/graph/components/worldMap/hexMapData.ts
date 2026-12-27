@@ -49,13 +49,19 @@ const PACKED = ["elevation", "temperature", "rainfall", "biome", "feeds", "flow"
 
 const byPayload = new WeakMap<HexMapPayload, HexWorld>();
 const recent: { payload: HexMapPayload; world: HexWorld }[] = [];
-const RECENT = 4;
+const RECENT = 6;
 
 /** The payload's lists, unpacked once. A payload made again with the same land and history (its card only took a new
  *  year or layer) gives the same lists, so what a drawing worked out from them holds. */
 export function hexWorld(payload: HexMapPayload): HexWorld {
   const known = byPayload.get(payload);
-  if (known) return known;
+  if (known) {
+    // Still in use, so the last to be let go: a map open over a canvas of others has to be known again when its card answers.
+    const at = recent.findIndex((r) => r.world === known);
+    if (at > 0) recent.unshift(...recent.splice(at, 1));
+    else if (at < 0) { recent.unshift({ payload, world: known }); recent.length = Math.min(recent.length, RECENT); }
+    return known;
+  }
   const alike = recent.findIndex(({ payload: p }) => p.cols === payload.cols && p.rows === payload.rows && p.tileKm === payload.tileKm
     && p.years === payload.years && PACKED.every((k) => p[k] === payload[k]));
   const world = alike >= 0 ? recent[alike].world : decode(payload);
@@ -393,6 +399,14 @@ export function oneOfEach(lands: HexMapPayload["lands"]): HexMapPayload["lands"]
   const out = new Map<string, HexMapPayload["lands"][number]>();
   for (const l of lands) { const was = out.get(l.name); out.set(l.name, was ? { ...(l.tiles > was.tiles ? l : was), tiles: l.tiles + was.tiles } : l); }
   return [...out.values()].sort((a, b) => b.tiles - a.tiles);
+}
+
+/** A place past the map's edge, straight out from a tile on it, for a road or a river to run on to; null for any other tile. */
+export function pastEdge(g: HexGrid, tile: number): readonly [number, number] | null {
+  const r = Math.floor(tile / g.cols), c = tile - r * g.cols, dx = Number(c === g.cols - 1) - Number(c === 0), dy = Number(r === g.rows - 1) - Number(r === 0);
+  if (dx === 0 && dy === 0) return null;
+  const [x, y] = center(g, tile);
+  return [x + dx * 1.6, y + dy * 1.6];
 }
 
 /** How many tiles each realm holds at the end of a year, by its place counted from 1; 0 is what nobody does. */

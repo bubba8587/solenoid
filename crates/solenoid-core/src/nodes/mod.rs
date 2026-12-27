@@ -50,6 +50,7 @@ mod verbs;
 mod visual;
 mod widgets;
 mod world;
+mod world_notes;
 
 pub use docs::{column_unit_parts, tag_fc_unit, TableUnit};
 #[cfg(target_arch = "wasm32")]

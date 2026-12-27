@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue: a map's rivers as lines that wander instead of stepping from hex to hex, each with a width by the
 // water it carries. Pure.
-import { LAKE, NONE, center, type HexWorld } from "./hexMapData";
+import { LAKE, NONE, center, pastEdge, type HexWorld } from "./hexMapData";
 import { ease, walk, type Pt } from "./polygons";
 import { hash } from "./hexMapShapes";
 
@@ -35,8 +35,12 @@ export function streamsOf(world: HexWorld): Stream[] {
     // On into the water it ends in, or to where the river it joins really runs.
     const end = next < tiles ? placed.get(next) ?? (center(world, next) as Pt) : undefined;
     if (end) { line.push(end); carried.push(flow[mouth]); }
+    // One that comes from off the map, or leaves it, runs over the edge.
+    const from = pastEdge(world, path[0]), to = next < tiles ? null : pastEdge(world, mouth);
+    if (from && path.length > 1) { line.unshift(from); carried.unshift(carried[0]); }
+    if (to) { line.push(to); carried.push(flow[mouth]); }
     const eased = ease(line, 5);
-    path.forEach((t, i) => placed.set(t, eased[i]));
+    path.forEach((t, i) => placed.set(t, eased[i + (from && path.length > 1 ? 1 : 0)]));
     if (eased.length < 2) continue;
     // Finer, for the curve; the width goes over from point to point.
     const fine = ease(walk(eased, 0.34), 2);

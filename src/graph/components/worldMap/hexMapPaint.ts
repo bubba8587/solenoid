@@ -5,7 +5,7 @@
 // pointer's marks go straight on the canvas.
 import type { HexMapLayer, HexMapPayload } from "../../chartValue";
 import { clamp } from "../../nodes/mathUtils";
-import { ROW, CORNER, LAKE, NONE, Territory, center, neighbor, type Box, type HexWorld } from "./hexMapData";
+import { ROW, CORNER, LAKE, NONE, Territory, center, neighbor, pastEdge, type Box, type HexWorld } from "./hexMapData";
 import {
   across, blend, contour, corner, curve, frameOf, half, hash, inward, landPaths, loopsPath, quadPath, roundPath, runPath, sheet, slopes, spanOf, third, toward, triPath,
   trianglesOf, zigTile, type Corner,
@@ -18,6 +18,7 @@ import { hexAbove, type HexesAbove } from "./worldLevels";
 import { byWidth, streamsOf } from "./waterways";
 import type { Pt } from "./polygons";
 import { TreeMarks } from "./treeMarks";
+import type { KeptMark } from "./kept";
 import { MapNames } from "./hexMapNames";
 import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
 
@@ -58,6 +59,8 @@ export interface MapScene {
   country: number;
   /** A way to somewhere, first tile to last. */
   way: readonly number[] | null;
+  /** What is kept from the world, each to wear a pin. */
+  kept?: readonly KeptMark[];
   /** The tiles under a brush, and those a stroke has just covered in the color it lays. */
   brush: readonly number[];
   stroke: { tiles: Iterable<number>; color: string } | null;
@@ -145,7 +148,7 @@ export class HexMapPainter {
   }
 
   /** One frame. True when the names were left as they stood a moment ago, to be brought up in a later one. */
-  draw(ctx: Ctx, view: MapView, scene: MapScene, on: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number }): boolean {
+  draw(ctx: Ctx, view: MapView, scene: MapScene, on: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number; /** A town's houses may come a few frames after the land, and lag a year on the move (`unfinished`). */ patient?: boolean }): boolean {
     const at: MapSheet = scene.show.ink ? { ...on, mode: "ink", accent: INKED } : on, { width, height, dpr, mode } = at;
     const changed = scene.year === this.territory.year ? [] : this.territory.seek(scene.year);
     this.names.moved(changed, this.territory.owner);
@@ -156,8 +159,9 @@ export class HexMapPainter {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     if (!held || !this.ground || !this.realms || !this.over) return false;
 
-    const realmKey = `${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${this.realms.canvas.width}|${lookOf(scene.layer)}`;
-    if (realmKey !== this.realmKey || changed.length > 3000) { this.realmKey = realmKey; this.paintRealms(scene.layer, mode, null); }
+    const bareTown = !!this.payload.town && scene.layer === "terrain", realmKey = `${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${this.realms.canvas.width}|${lookOf(scene.layer)}`;
+    if (bareTown) this.realmKey = "";
+    else if (realmKey !== this.realmKey || changed.length > 3000) { this.realmKey = realmKey; this.paintRealms(scene.layer, mode, null); }
     else if (changed.length > 0) this.paintRealms(scene.layer, mode, changed);
 
     // The sheets onto the canvas, on whole device pixels when the scale is their own.
@@ -178,11 +182,11 @@ export class HexMapPainter {
     const plan = !!this.payload.plan, town = this.townPainter();
     lay(this.ground.canvas, 1);
     // Whose district is whose is on the layer for it: a town as it looks is houses and streets.
-    if (this.payload.realms.length > 0 && !plan && !(town && scene.layer === "terrain")) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
+    if (this.payload.realms.length > 0 && !plan && !bareTown) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
     if (this.paintWorks(scene, mode) && this.works) lay(this.works.canvas, scene.layer === "terrain" ? 0.85 : 0.4);
     if (!plan) lay(this.over.canvas, 1);
     if (this.paintWoods(scene, mode) && this.woods) lay(this.woods.canvas, 1);
-    if (town) for (const c of town.sheets(held, { year: scene.year, mode, whole: scene.layer === "terrain", fields: scene.show.fields }, this.territory.owner, changed, (s) => this.open(s))) lay(c, 1);
+    if (town) for (const c of town.sheets(held, { year: scene.year, mode, whole: scene.layer === "terrain", fields: scene.show.fields }, this.territory.owner, changed, (s) => this.open(s), !opts.patient ? "all" : opts.playing ? "moving" : "resting")) lay(c, 1);
     else if (this.paintRoads(scene, mode) && this.ways) lay(this.ways.canvas, 1);
     ctx.globalAlpha = 1;
 
@@ -190,7 +194,7 @@ export class HexMapPainter {
     const sx = (x: number) => fx(x) / dpr, sy = (y: number) => fy(y) / dpr;
     if (scene.country > 0) this.countryLine(ctx, view, scene.country, pal, width, height);
     // Hexes hardly larger than this map's own say nothing its grid doesn't.
-    if (scene.show.hexes && scene.above && scene.above.k > 4 && !plan) this.worldHexes(ctx, view, scene.above, pal, sx, sy);
+    if (scene.show.hexes && scene.above && scene.above.k > 4 && !plan && !town) this.worldHexes(ctx, view, scene.above, pal, sx, sy);
     this.tileMarks(ctx, view, scene, pal, sx, sy);
     this.route(ctx, view, this.payload.route, at.accent, pal, sx, sy);
     this.route(ctx, view, scene.way, at.accent, pal, sx, sy);
@@ -206,6 +210,9 @@ export class HexMapPainter {
     ctx.strokeRect(rim.x + e, rim.y + e, rim.w - 2 * e, rim.h - 2 * e);
     return late;
   }
+
+  /** Whether another frame would show more of a town than the last one did. */
+  get unfinished(): boolean { return this.town?.behind ?? false; }
 
   private townPainter(): TownPainter | null { return this.payload.town ? (this.town ??= new TownPainter(this.world, this.payload)) : null; }
 
@@ -627,7 +634,9 @@ export class HexMapPainter {
     };
     for (const r of payload.roads) {
       if (r.built > scene.year || (r.lost !== null && r.lost <= scene.year)) continue;
-      const line = r.path.map(at);
+      const line = r.path.map(at), out = [r.path[0], r.path[r.path.length - 1]].map((t) => (towns.has(t) ? null : pastEdge(world, t)));
+      if (out[0]) line.unshift({ x: out[0][0], y: out[0][1] });
+      if (out[1]) line.push({ x: out[1][0], y: out[1][1] });
       for (let i = 1; i < line.length; i++) {
         const p1 = line[i - 1], p2 = line[i], p0 = line[i - 2] ?? p1, p3 = line[i + 1] ?? p2;
         if (Math.max(p1.x, p2.x) < b.x0 - 1 || Math.min(p1.x, p2.x) > b.x1 + 1 || Math.max(p1.y, p2.y) < b.y0 - 1 || Math.min(p1.y, p2.y) > b.y1 + 1) continue;

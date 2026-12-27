@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "../../../src/graph/nodes/world";
 import { levelsOf, tileAbove } from "../../../src/graph/worldLevels";
 import { extractInit } from "../../../src/graph/nodeInit";
+import { eventName, keepThing } from "../../../src/graph/worldKeep";
 import { newWorldNote } from "../../../src/graph/components/worldNav";
 import type { ChartValue, HexMapPayload } from "../../../src/graph/chartValue";
 import type { CubeValue, FrameValue } from "../../../src/graph/frame";
@@ -116,21 +117,22 @@ describe("the author's vault", () => {
     const { node, out } = live({ notes: [vault({ path: "World/Realms/Avenmoor.md", type: "realm", made: realm })] });
     expect(col(out.realms, "Realm")[0]).toBe("Avenmoor");
     expect(node.cachedRefused).toBeNull();
-    const map = new WorldMapNode().data({ world: [out.world] });
+    const map = new WorldMapNode({ notesOf: "all" }).data({ world: [out.world] });
     expect(((map.chart as ChartValue).payload as HexMapPayload).notes).toEqual([{ kind: "realm", name: "Avenmoor", path: "World/Realms/Avenmoor.md" }]);
     const at = col(map.notes, "made").indexOf(realm);
     expect([col(map.notes, "path")[at], col(map.notes, "type")[at]]).toEqual(["World/Realms/Avenmoor.md", "realm"]);
   });
   it("what the map writes reads back as the same world, and is written to the same notes", () => {
     const made = live().out;
-    const first = new WorldMapNode().data({ world: [made.world] }).notes as FrameValue;
+    const first = new WorldMapNode({ notesOf: "all" }).data({ world: [made.world] }).notes as FrameValue;
     const paths = col(first, "path") as string[];
     expect(new Set(paths).size).toBe(paths.length);
     const back = vault(...paths.map((path, i) => Object.fromEntries(first.columns.map((c) => [c.name, c.values[i]]).concat([["path", path]]))));
     const { node, out } = live({ notes: [back] });
     expect(node.cachedRefused).toBeNull();
     expect(col(out.events, "What Happened")).toEqual(col(made.events, "What Happened"));
-    expect(new WorldMapNode().data({ world: [out.world] }).notes).toEqual(first);
+    const plain = (f: unknown) => (f as FrameValue).columns.filter((c) => c.name !== "note-keys");
+    expect(plain(new WorldMapNode({ notesOf: "all" }).data({ world: [out.world] }).notes)).toEqual(plain(first));
   });
   it("events and places are notes too; one that says too little is named and the rest go on", () => {
     const { node, out } = live({ notes: [vault(
@@ -142,7 +144,9 @@ describe("the author's vault", () => {
     )] });
     expect(col(out.events, "What Happened")).toContain("A comet came.");
     expect(col(nested(out.world, "Places"), "Place")).toEqual(["The Drowned Tower"]);
-    expect(node.cachedRefused!.map((l) => l.split(":")[0]).sort()).toEqual(["World/Nowhere.md", "World/Old tale.md"]);
+    expect(node.cachedRefused!.map((l) => l.split(":")[0]).sort()).toEqual(["World/Old tale.md"]);
+    // A town nobody made is made: what is written is true.
+    expect(col(out.settlements, "Settlement")).toContain("Nowhere");
   });
   it("a note made from the map is one the map reads", () => {
     expect(newWorldNote("/World/", "settlement", "Ash/port", "Korlanos", [12, 9])).toEqual({ path: "World/Settlements/Ash-port.md", text: '---\ntype: settlement\nmade: "Korlanos"\ncolumn: 12\nrow: 9\n---\n' });
@@ -212,7 +216,7 @@ describe("down into a hex", () => {
 
   it("the surface goes down five levels with no card, and a place is in one spot by every way in", async () => {
     const { out } = live();
-    const top = (new WorldMapNode().data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload;
+    const top = (new WorldMapNode({ notesOf: "all" }).data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload;
     const levels = levelsOf(out.world as CubeValue, out.tiles, top);
     const { name, tile } = spot(out);
     const go = async (...chain: Parameters<typeof levels.open>[0]) => {
@@ -256,7 +260,7 @@ describe("a vault is never damaged", () => {
     { name: "path", cells: rows.map((r) => r.path) }, { name: "name", cells: rows.map((r) => r.path.split("/").pop()!.replace(/\.md$/, "")) },
     { name: "type", cells: rows.map((r) => r.type) }, { name: "made", cells: rows.map((r) => r.made) },
   ] });
-  const written = (world: unknown) => new WorldMapNode().data({ world: [world] }).notes as FrameValue;
+  const written = (world: unknown) => new WorldMapNode({ notesOf: "all" }).data({ world: [world] }).notes as FrameValue;
   const row = (notes: FrameValue, made: string) => { const i = col(notes, "made").indexOf(made); return Object.fromEntries(notes.columns.map((c) => [c.name, c.values[i]])); };
 
   it("a town's note given another town's name is refused, and both keep their own", () => {
@@ -275,7 +279,7 @@ describe("a vault is never damaged", () => {
     const { out } = live({}, { renames: { [a]: b } });
     expect(col(out.settlements, "Settlement")).toContain(`${b} II`);
     expect(row(written(out.world), b)).toMatchObject({ people: row(first, b).people, path: `World/Settlements/${b} II.md` });
-    expect(((new WorldMapNode().data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload).made).toEqual({ [b]: a, [`${b} II`]: b });
+    expect(((new WorldMapNode({ notesOf: "all" }).data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload).made).toEqual({ [b]: a, [`${b} II`]: b });
   });
   it("names a file can't hold, or that differ only in case, keep their own notes and themselves", () => {
     const first = written(live().out.world);
@@ -290,6 +294,195 @@ describe("a vault is never damaged", () => {
   it("a piece of a world writes no notes", () => {
     const { out } = live();
     const region = new WorldPlaceNode().data({ world: [out.world], place: ["25, 17"] });
-    expect(new WorldMapNode().data({ world: [region.world] }).notes).toBeNull();
+    expect(new WorldMapNode({ notesOf: "all" }).data({ world: [region.world] }).notes).toBeNull();
+  });
+});
+
+describe("there and back: what you wrote is true, and what you keep stays", () => {
+  type Row = Record<string, unknown> & { path: string };
+  const vault = (rows: Row[]) => {
+    const keys = [...new Set(["path", "name", "folder", ...rows.flatMap((r) => Object.keys(r))])];
+    const full = rows.map((r): Record<string, unknown> => ({ name: r.path.split("/").pop()!.replace(/\.md$/, ""), folder: r.path.split("/").slice(0, -1).join("/"), ...r }));
+    return { __cube: true, columns: keys.map((k) => ({ name: k, cells: full.map((r) => r[k] ?? null) })) };
+  };
+  const has = (f: unknown, name: string, v: unknown) => col(f, name).includes(v);
+  const at = (f: unknown, key: string, v: unknown) => { const i = col(f, key).indexOf(v); return i < 0 ? null : Object.fromEntries((f as FrameValue).columns.map((c) => [c.name, c.values[i]])); };
+
+  it("a world written loosely in Obsidian is there, and the rest is made round it", () => {
+    const tiles = nested(world, "Tiles"), dry = col(tiles, "Elevation").findIndex((v, i) => (v as number) > 20 && (col(tiles, "Column")[i] as number) > 12);
+    const coast = col(tiles, "Elevation").findIndex((v, i, all) => (v as number) < 0 && (all[i + 1] as number) > 0);
+    const [ford, wet] = [dry, coast].map((i) => [col(tiles, "Column")[i], col(tiles, "Row")[i]]);
+    const { node, out } = live({ notes: [vault([
+      { path: "My World/Kingdoms/Veymar.md", capital: "[[Ashport]]" },
+      { path: "My World/Ashport.md", type: "city", realm: "[[Veymar]]" },
+      { path: "My World/Low Ford.md", tags: ["village", "draft"], location: ford.join(", ") },
+      { path: "My World/The Drowned Tower.md", type: "dungeon", near: "[[Ashport]]" },
+      { path: "My World/Session 3.md", type: "session" },
+    ])] });
+    expect(node.cachedRefused).toBeNull();
+    expect(at(out.realms, "Realm", "Veymar")).toMatchObject({ Capital: "Ashport" });
+    expect(at(out.settlements, "Settlement", "Low Ford")).toMatchObject({ Column: ford[0], Row: ford[1] });
+    const tower = at(nested(out.world, "Places"), "Place", "The Drowned Tower")!, port = at(out.settlements, "Settlement", "Ashport")!;
+    expect(Math.abs((tower.Column as number) - (port.Column as number))).toBeLessThanOrEqual(3);
+    expect(col(out.realms, "Realm").length).toBeGreaterThan(5);
+
+    // One written onto the water stands on the shore beside it, and the card says so.
+    const sea = live({ notes: [vault([{ path: "Low Ford.md", type: "village", location: wet.join(", ") }])] });
+    expect(col(sea.out.settlements, "Settlement")).toContain("Low Ford");
+    expect(sea.node.cachedRefused).toEqual([expect.stringMatching(new RegExp(`^Low Ford.md: column ${wet[0]}, row ${wet[1]} is water, so Low Ford stands at column \\d+, row \\d+$`))]);
+  });
+
+  it("a realm written as a note with a place is the same one a row of Starts is", () => {
+    const tiles = nested(world, "Tiles"), dry = col(tiles, "Elevation").findIndex((v) => (v as number) > 20);
+    const [c, r] = [col(tiles, "Column")[dry], col(tiles, "Row")[dry]] as number[];
+    const typed = live({ starts: [table(["Realm", "string", ["Veymar"]], ["Column", "number", [c]], ["Row", "number", [r]])] }).out;
+    const written = live({ notes: [vault([{ path: "W/Realms/Veymar.md", location: `${c}, ${r}` }])] }).out;
+    expect(written.realms).toEqual(typed.realms);
+    expect(written.settlements).toEqual(typed.settlements);
+  });
+
+  it("what a place is called says what is inside it", () => {
+    const { out } = live({ notes: [vault([{ path: "W/High Watch.md", type: "castle" }, { path: "W/Old Hole.md", tags: ["dungeon/cave"] }, { path: "W/The Stone.md", type: "place" }])] });
+    const places = nested(out.world, "Places");
+    expect(col(places, "Place").map((n, i) => [n, col(places, "Inside")[i]])).toEqual(expect.arrayContaining([["High Watch", "Castle"], ["Old Hole", "Lair"], ["The Stone", null]]));
+    const plan = new WorldPlaceNode({ scale: "property" });
+    plan.data({ world: [out.world], place: ["High Watch"] });
+    expect(((plan.cachedChart as ChartValue).payload as HexMapPayload).plan!.kind).toBe("Castle");
+  });
+  it("rivers and landmasses written without saying which take the greatest", () => {
+    const made = land(), notes = vault([{ path: "W/Rivers/Long Water.md" }, { path: "W/Great Land.md", type: "continent" }]);
+    const out = new HexWorldNode().data({ cols: [50], rows: [34], notes: [notes] });
+    expect(col(nested(out.world, "Landmasses"), "Landmass")[0]).toBe("Great Land");
+    const flow = col(nested(made.world, "Rivers"), "Flow") as number[];
+    expect(col(nested(out.world, "Rivers"), "River")[flow.indexOf(Math.max(...flow))]).toBe("Long Water");
+  });
+
+  it("what is kept goes to the vault with its story, and is still there when the world has changed round it", () => {
+    const past = new WorldHistoryNode();
+    const first = past.data({ world: [world], years: [YEARS], realms: [7] });
+    const map = new WorldMapNode();
+    const seen = (map.data({ world: [first.world] }).chart as ChartValue).payload as HexMapPayload;
+    expect(col(map.data({ world: [first.world] }).notes, "path")).toEqual([]);
+    const realm = seen.realms.find((r) => r.fallen === null)!.name, town = seen.settlements.filter((s) => s.abandoned === null)[4].name, find = seen.finds[0].name;
+    map.kept = [keepThing("realm", realm, seen, YEARS)!, keepThing("settlement", town, seen, YEARS)!, keepThing("find", find, seen, YEARS)!];
+    const rows = map.data({ world: [first.world] }).notes as FrameValue;
+    expect([...col(rows, "type")].sort()).toEqual(["find", "realm", "settlement"]);
+    expect(at(rows, "type", "realm")!["note-start"]).toMatch(/## Rulers[^]*## What happened/);
+
+    // The vault as it is after Run, read by a world of another seed.
+    const back = vault((col(rows, "path") as string[]).map((path, i) => ({ ...Object.fromEntries(rows.columns.map((c) => [c.name, c.values[i]])), path })));
+    const same = new WorldHistoryNode().data({ world: [world], years: [YEARS], realms: [7], notes: [back] });
+    expect(same.settlements).toEqual(first.settlements);
+    expect(same.realms).toEqual(first.realms);
+    const other = new WorldHistoryNode().data({ world: [world], years: [YEARS], realms: [7], seed: [99], notes: [back] });
+    expect(has(other.realms, "Realm", realm)).toBe(true);
+    const was = at(first.settlements, "Settlement", town)!;
+    expect(at(other.settlements, "Settlement", town)).toMatchObject({ Column: was.Column, Row: was.Row });
+    // The find too, where it was, and there is a way into it.
+    const grave = at(first.finds, "Find", find)!;
+    expect(at(other.finds, "Find", find)).toMatchObject({ Column: grave.Column, Row: grave.Row, Kind: grave.Kind });
+    const inside = new WorldPlaceNode({ scale: "property" }).data({ world: [other.world], place: [find] });
+    expect(col(inside.finds, "Kind")).toContain("Room");
+    expect(col(other.settlements, "Settlement")).not.toEqual(col(first.settlements, "Settlement"));
+  });
+
+  it("an event kept is never told twice, and is a line of any other history", () => {
+    const first = live().out, i = col(first.events, "Event").indexOf("War");
+    const text = col(first.events, "What Happened")[i], year = col(first.events, "Year")[i];
+    const notes = [vault([{ path: "W/Events/War.md", type: "event", made: text, year }])];
+    const count = (f: unknown) => col(f, "What Happened").filter((t) => t === text).length;
+    expect(count(live({ notes }).out.events)).toBe(1);
+    expect(count(live({ notes, seed: [99] }).out.events)).toBe(1);
+  });
+
+  it("a grave and its rooms get a note each, and a link by its name can only be the grave's", () => {
+    const { out } = live(), map = new WorldMapNode();
+    const seen = (map.data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload, name = seen.finds[0].name;
+    map.kept = [keepThing("find", name, seen, YEARS)!, { kind: "building", name, made: `${name}, inside`, tile: seen.finds[0].tile, year: YEARS, text: "Rooms.\n" }];
+    const paths = (f: unknown) => (col(f, "path") as string[]).map((p) => p.split("/").pop());
+    const rows = map.data({ world: [out.world] }).notes as FrameValue;
+    expect(new Set(paths(rows)).size).toBe(2);
+    expect(paths(rows).filter((p) => p!.endsWith(", inside.md"))).toHaveLength(1);
+    // Read back, neither is asked for again under another name.
+    const back = vault((col(rows, "path") as string[]).map((path, i) => ({ ...Object.fromEntries(rows.columns.map((c) => [c.name, c.values[i]])), path })));
+    const again = paths(map.data({ world: [live({ notes: [back] }).out.world] }).notes);
+    expect(again.filter((p) => !paths(rows).includes(p))).toEqual([]);
+  });
+
+  // Everything a cold reading found that doubled a note, pushed something aside or passed one by.
+  const rowsOf = (f: unknown) => (col(f, "path") as string[]).map((path, i) => ({ ...Object.fromEntries((f as FrameValue).columns.map((c) => [c.name, c.values[i]])), path }));
+  const seenOn = (w: unknown) => (new WorldMapNode().data({ world: [w] }).chart as ChartValue).payload as HexMapPayload;
+  const keeping = (w: unknown, ...things: ReturnType<typeof keepThing>[]) => { const map = new WorldMapNode(); map.kept = things.map((t) => t!); return map.data({ world: [w] }).notes as FrameValue; };
+
+  it("an event kept in the app, links and all, is told once when read back, and moved when its year is", () => {
+    const first = live().out, seen = seenOn(first.world), war = seen.events.find((e) => e.kind === "War")!;
+    const rows = rowsOf(keeping(first.world, keepThing("event", eventName(war), seen, YEARS)));
+    expect(rows[0]).toMatchObject({ made: war.text, event: "War", year: war.year });
+    expect((rows[0] as Record<string, unknown>)["note-start"]).toContain("[[");
+    const again = live({ notes: [vault(rows)] }).out;
+    expect(again.events).toEqual(first.events);
+    const moved = live({ notes: [vault([{ ...rows[0], year: war.year + 3 }])] }).out;
+    expect(col(moved.events, "Year")[col(moved.events, "What Happened").indexOf(war.text)]).toBe(war.year + 3);
+    expect(col(moved.events, "What Happened")).toHaveLength(col(first.events, "What Happened").length);
+  });
+
+  it("a kept thing renamed or moved in the vault, or renamed on the map, keeps its one note and its new name", () => {
+    const first = live().out, seen = seenOn(first.world);
+    const town = seen.settlements[3].name, realm = seen.realms[1].name, find = seen.finds[0].name, war = seen.events.find((e) => e.kind === "War")!;
+    const things = [keepThing("settlement", town, seen, YEARS), keepThing("realm", realm, seen, YEARS), keepThing("find", find, seen, YEARS), keepThing("event", eventName(war), seen, YEARS)];
+    const rows = rowsOf(keeping(first.world, ...things));
+    const other = { [town]: "Lore/Ashport.md", [realm]: "Lore/Avalon.md", [find]: "Lore/The Howling.md", [war.text]: "Lore/The Long War.md" };
+    const { node, out } = live({ notes: [vault(rows.map((r) => ({ ...r, path: other[(r as Record<string, unknown>).made as string] })))] });
+    expect(node.cachedRefused).toBeNull();
+    expect(col(out.finds, "Find")).toContain("The Howling");
+    expect(col(keeping(out.world, ...things), "path")).toEqual(expect.arrayContaining(["Lore/Ashport.md", "Lore/Avalon.md"]));
+    expect(col(keeping(out.world, ...things), "path")).toHaveLength(2);
+    // On the map, after it was kept.
+    const named = live({}, { renames: { [town]: "Ashport", [realm]: "Avalon" } }).out;
+    expect(rowsOf(keeping(named.world, ...things)).filter((r) => /Ashport|Avalon/.test(r.path)).map((r) => (r as Record<string, unknown>).made).sort()).toEqual([town, realm].sort());
+  });
+
+  it("two towns' market squares are two things", () => {
+    const { out } = live();
+    const square = (of: string) => ({ kind: "building" as const, name: "Market Square", made: `Market Square, ${of}`, of, year: 300, text: `In ${of}.` });
+    const rows = rowsOf(keeping(out.world, square("Ashport"), square("Lowford"))) as Record<string, unknown>[];
+    expect(rows.map((r) => [r.path, r["note-start"]])).toEqual([["World/Buildings/Market Square, Ashport.md", "In Ashport."], ["World/Buildings/Market Square, Lowford.md", "In Lowford."]]);
+  });
+
+  it("says what it can't use of a note, and makes the thing all the same", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "Half.md", type: "village", column: 12 }, { path: "Words.md", type: "village", founded: "a long time ago" }, { path: "Before.md", type: "realm", founded: -300 },
+      { path: "Tower.md", type: "tower", near: "Nosuch" }, { path: "Queen.md", type: "realm", ruler: "Ysolde" }, { path: "About.md", type: "realm", founded: "around 120" },
+      { path: "Late.md", type: "event", made: "It fell.", year: 9000 },
+    ])] });
+    const about = node.cachedRefused!.map((l) => l.split(":")[0]);
+    for (const p of ["Half.md", "Words.md", "Before.md", "Tower.md", "Queen.md", "Late.md"]) expect(about).toContain(p);
+    expect(about).not.toContain("About.md");
+    expect(node.cachedRead).toBe("7 notes read");
+    for (const n of ["Half", "Words"]) expect(col(out.settlements, "Settlement")).toContain(n);
+    expect(at(out.realms, "Realm", "About")).toMatchObject({ Founded: 120 });
+  });
+
+  it("a realm its note says ended, ended then", () => {
+    const { out } = live({ notes: [vault([{ path: "Veymar.md", type: "realm", ended: 250 }])] });
+    expect(at(out.realms, "Realm", "Veymar")).toMatchObject({ Fallen: 250 });
+  });
+
+  it("reads a type in a list or a few words, and leaves alone what isn't about the world", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "States/Lowford.md", type: ["city"] }, { path: "Highford.md", type: "Town (walled)" }, { path: "Farford.md", type: "ruined city" },
+      { path: "Tax.md", tags: ["power"] }, { path: "States/Flow state.md" }, { path: "Towns/_index.md" }, { path: "Towns/Towns.md" }, { path: "Templates/Town.md", type: "town" }, { path: "Towns/Realford.md" },
+    ])] });
+    const towns = col(out.settlements, "Settlement");
+    for (const n of ["Lowford", "Highford", "Farford", "Realford"]) expect(towns).toContain(n);
+    for (const n of ["Tax", "Flow state", "_index", "Towns", "Town"]) { expect(towns).not.toContain(n); expect(col(out.realms, "Realm")).not.toContain(n); }
+    expect(node.cachedRead).toBe("4 notes read, 5 about something else");
+  });
+
+  it("a river or a land written where there is none takes no other's name", () => {
+    const made = land(), node = new HexWorldNode();
+    const out = node.data({ cols: [50], rows: [34], notes: [vault([{ path: "Isle.md", type: "island", location: "1, 1" }, { path: "Brook.md", type: "river", location: "900, 1" }])] });
+    expect(nested(out.world, "Landmasses")).toEqual(nested(made.world, "Landmasses"));
+    expect(node.cachedRefused).toHaveLength(2);
   });
 });

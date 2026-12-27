@@ -23,6 +23,8 @@ impl Heralds {
 #[derive(Default)]
 pub struct Court {
     house: String,
+    /// The tile of the town it is called by, which a rename doesn't move; none for one from nowhere.
+    from: Option<u32>,
     /// The first names of all who ruled it, in order.
     crowned: Vec<String>,
     /// The name of a child whose regent rules.
@@ -83,8 +85,8 @@ impl Sim<'_> {
 
     /// Crowns a new realm's first ruler, who takes the name of the town it begins at.
     pub(super) fn open_court(&mut self, r: u32) {
-        let house = self.town(self.realm(r).seat).to_string();
-        self.courts.push(Court { house, ..Court::default() });
+        let seat = self.realm(r).seat;
+        self.courts.push(Court { house: self.town(seat).to_string(), from: Some(seat), ..Court::default() });
         self.deeds(r).founded = true;
         self.crown(r, None, false);
     }
@@ -185,8 +187,7 @@ impl Sim<'_> {
             let child = end.ends_with("a child");
             self.end_reign(r, end);
             if !lasts {
-                let new = self.new_house(r, &house);
-                self.courts[r as usize - 1].house = new;
+                self.new_house(r);
                 self.deeds(r).usurped = usurped;
             }
             if child {
@@ -203,14 +204,18 @@ impl Sim<'_> {
     }
 
     /// Where the next house comes from: another town of the realm, or somewhere nobody had heard of.
-    fn new_house(&mut self, r: u32, old: &str) -> String {
+    fn new_house(&mut self, r: u32) {
         let people = self.out.realms[r as usize - 1].people;
-        let towns = self.towns_of(r).into_iter().map(|t| self.town(t.1).to_string());
-        let towns: Vec<String> = towns.filter(|t| t != old).collect();
-        if towns.is_empty() {
-            return self.heralds.namer.name(people, Kind::Town);
-        }
-        self.heralds.dice.pick(&towns).clone()
+        let old = self.courts[r as usize - 1].from;
+        let towns: Vec<u32> = self.towns_of(r).into_iter().map(|t| t.1).filter(|t| Some(*t) != old).collect();
+        let (house, from) = if towns.is_empty() {
+            (self.heralds.namer.name(people, Kind::Town), None)
+        } else {
+            let tile = *self.heralds.dice.pick(&towns);
+            (self.town(tile).to_string(), Some(tile))
+        };
+        let court = &mut self.courts[r as usize - 1];
+        (court.house, court.from) = (house, from);
     }
 
     /// Whether something with this chance befalls a ruler.

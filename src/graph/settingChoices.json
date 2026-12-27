@@ -1959,6 +1959,10 @@
    "realms",
    "temperature",
    "terrain"
+  ],
+  "notesOf": [
+   "all",
+   "kept"
   ]
  },
  "WorldPlaceNode": {
