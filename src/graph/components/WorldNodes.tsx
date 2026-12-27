@@ -1,13 +1,13 @@
 // tree/specs/computation/worldbuilding-pack.md: the Hex World, World History, World Map and Journey cards.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, SEA_TRAVEL_OPTIONS,
-  type HexWorldNode, type JourneyNode, type LandShape, type SeaTravel, type WorldHistoryNode, type WorldMapNode, type WorldRegionNode,
+  LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, PLACE_SCALE_OPTIONS, SEA_TRAVEL_OPTIONS,
+  type HexWorldNode, type JourneyNode, type LandShape, type PlaceScale, type SeaTravel, type WorldHistoryNode, type WorldMapNode, type WorldPlaceNode,
 } from "../nodes/world";
 import { isChartValue, type ChartValue, type HexMapLayer } from "../chartValue";
 import { isSolError, type SolError } from "../errorValue";
 import { isCubeValue, isFrameValue, type CubeValue, type FrameValue } from "../frame";
-import { InlineInputs } from "./inlineInput";
+import { InlineInputs, useConnectedInputs } from "./inlineInput";
 import { ArgSelect, InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { CardOpenButton } from "./CardOpenButton";
@@ -165,17 +165,26 @@ export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
   );
 }
 
-const REGION_WHOLE = new Set(["world", "across", "cols"]);
+const PLACE_WHOLE = new Set(["world", "across", "cols", "floor"]);
+const PLACE_KEYS: Record<PlaceScale, string[]> = {
+  country: ["world", "place"], province: ["world", "place", "across", "cols"], town: ["world", "place"], property: ["world", "place", "floor"],
+};
+const PLACE_REST = ["across", "cols", "floor"];
 
-export function WorldRegionComponent({ data, emit }: NodeProps<WorldRegionNode>) {
+export function WorldPlaceComponent({ data, emit }: NodeProps<WorldPlaceNode>) {
   const tiles = previewed(() => data.cachedTiles);
   const collapsed = useCollapsed(data.id);
+  const [scale, setScale] = usePick<"scale", PlaceScale>(data, "scale");
+  // A row another scale reads stays while something is connected to it, so no cable ends in the air.
+  const connected = useConnectedInputs(data.id);
+  const keys = [...PLACE_KEYS[scale], ...PLACE_REST.filter((k) => connected.has(k) && !PLACE_KEYS[scale].includes(k))];
   const w = (data.width ?? 340) - 22;
   const lived = isChartValue(data.cachedChart) && data.cachedChart.payload?.kind === "hexmap" && data.cachedChart.payload.years > 0;
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       {!collapsed && isChartValue(data.cachedChart) && <CardOpenButton label="Open World" onOpen={() => worldSurfaceStore.open(data.id)} />}
-      <InlineInputs node={data} emit={emit} fullWiredKeys={REGION_WHOLE} />
+      {!collapsed && <ArgSelect value={scale} onChange={setScale} options={PLACE_SCALE_OPTIONS} />}
+      <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : keys} fullWiredKeys={PLACE_WHOLE} />
       {!collapsed && <MapFigure chart={isSolError(data.cachedResult) ? data.cachedResult : data.cachedChart} width={w} height={landHeight(data.cachedChart, w, lived ? 84 : 0)} />}
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
         <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>

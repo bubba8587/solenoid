@@ -3,9 +3,11 @@
 
 use super::chance::Dice;
 use super::chronicle::*;
+use super::goods::{wealth, GEMS, GOLD, SILVER, WORTH};
 use super::ground::{farthest, is_harbor, Flood, Ground};
 use super::land::people_at;
 use super::names::{Kind, Namer};
+use super::rulers::{Court, Fate, Heralds};
 use super::{Author, Change, Count, Happening, History, Realm, Settings, Settlement, Start, World, NONE};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -35,6 +37,8 @@ pub(super) struct Standing {
     pub(super) outposts: Vec<u32>,
     pub(super) wars: u32,
     pub(super) people: f64,
+    /// The gold, silver and gems in its land, by what they are worth.
+    pub(super) treasure: f64,
     pub(super) changed: bool,
     /// The year of its last survey; 0 asks for one now.
     pub(super) seen: u32,
@@ -76,6 +80,8 @@ pub(super) struct Sim<'a> {
     /// What the author's wishes draw from, so that the years before one never feel it.
     pub(super) wish_dice: Dice,
     pub(super) words: Words,
+    pub(super) heralds: Heralds,
+    pub(super) courts: Vec<Court>,
     pub(super) namer: Namer,
     pub(super) flood: Flood,
     pub(super) conflict: f64,
@@ -130,13 +136,21 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &A
     let plan = first_realms(world, &ground, settings, starts, &pinned, &mut dice);
     let wanted = plan.len().max(1) as f64;
     let mut namer = Namer::new(settings.seed, "history").renaming(&author.names);
-    for name in starts.iter().map(|s| s.name.trim()).chain(world.lands.iter().map(|l| l.name.as_str())) {
+    // A land is known here by the name it was made with, so that renaming one shifts no name made after it.
+    let made = |name: &'_ str| {
+        let known = world.known.iter().find(|k| k.kind == "landmass" && k.name == name && !k.made.is_empty());
+        known.map_or(name, |k| k.made.as_str()).to_string()
+    };
+    let lands: Vec<String> = world.lands.iter().map(|l| made(&l.name)).collect();
+    for name in starts.iter().map(|s| s.name.trim()).chain(lands.iter().map(String::as_str)) {
         namer.take(name);
     }
     let mut sim = Sim {
         world,
         flood: Flood::new(n),
         words: Words::of(settings.seed, "chronicle"),
+        heralds: Heralds::new(settings.seed),
+        courts: Vec::new(),
         wish_dice: Dice::of(settings.seed, "wishes"),
         namer,
         conflict: if settings.conflict.is_finite() { settings.conflict.clamp(0.0, 1.0) } else { 0.5 },
@@ -360,7 +374,9 @@ impl Sim<'_> {
 
     pub(super) fn power(&self, r: u32) -> f64 {
         let s = self.realm(r);
-        libm::pow(s.people.max(1.0), 0.8) * s.vigor / (1.0 + 0.4 * f64::from(s.wars.max(1) - 1))
+        // Gold hires soldiers, though never enough of them to do without a people.
+        let hired = 1.0 + (0.05 * s.treasure).min(0.25);
+        libm::pow(s.people.max(1.0), 0.8) * s.vigor * hired / (1.0 + 0.4 * f64::from(s.wars.max(1) - 1))
     }
 
     /// How far from its seat a realm can govern, as a cost of the way: it grows with the realm's age and the world's.
@@ -433,7 +449,9 @@ impl Sim<'_> {
                 }
             }
             let hemmed = beside >= 3 || (beside > 0 && self.size(r) < 5);
-            if nearest > reach || (self.ground.barren[tile as usize] && !hemmed) {
+            if nearest > reach
+                || (self.ground.barren[tile as usize] && !hemmed && self.world.goods.get(tile as usize) == Some(&0))
+            {
                 continue;
             }
             self.give(tile, r);
@@ -484,6 +502,9 @@ impl Sim<'_> {
         s.frontier = frontier.into();
         s.meets = meets;
         s.people = tiles.iter().map(|t| self.people[*t as usize]).sum();
+        let precious =
+            |t: &u32| self.world.goods.get(*t as usize).copied().filter(|g| matches!(*g, GOLD | SILVER | GEMS));
+        s.treasure = tiles.iter().filter_map(precious).map(|g| WORTH[usize::from(g)]).sum();
         let hold = (1.45 * reach).max(0.88 * farthest);
         for t in tiles {
             if self.owner[t as usize] != r {
@@ -577,6 +598,7 @@ impl Sim<'_> {
             seats: vec![(self.year, seat)],
             people,
             parent,
+            rulers: Vec::new(),
             color: UNPAINTED,
         });
         let r = self.out.realms.len() as u32;
@@ -586,12 +608,13 @@ impl Sim<'_> {
             frontier: BinaryHeap::new(),
             meets: Vec::new(),
             vigor: self.dice.between(0.9, 1.4),
-            reign_ends: self.year + 15 + self.dice.below(25) as u32,
+            reign_ends: 0,
             calm_until: self.year + 40,
             truces: Vec::new(),
             outposts: Vec::new(),
             wars: 0,
             people: 0.0,
+            treasure: 0.0,
             changed: true,
             seen: 0,
         });
@@ -599,6 +622,7 @@ impl Sim<'_> {
         self.unpainted.push(r);
         self.give(seat, r);
         self.far[seat as usize] = 0.0;
+        self.open_court(r);
         r
     }
 
@@ -685,12 +709,7 @@ impl Sim<'_> {
         let (year, founded) = (self.year, self.out.realms[r as usize - 1].founded);
         let age = year - founded;
         if year >= self.of(r).reign_ends {
-            let decline = (f64::from(age) / 1500.0).min(0.2);
-            let great = if self.dice.chance(0.14) { 0.8 } else { 0.0 };
-            let heir = self.dice.between(0.55, 1.45) + great - decline;
-            let ends = year + 12 + self.dice.below(28) as u32;
-            let s = self.of(r);
-            (s.vigor, s.reign_ends) = (0.4 * s.vigor + 0.6 * heir, ends);
+            self.succeed(r, Fate::Time);
         }
         let s = self.of(r);
         let turn = (year + 3 * r).is_multiple_of(DECADE);
@@ -783,7 +802,12 @@ impl Sim<'_> {
             let until = self.year + 6;
             self.of(a).truces.push((b, until));
         }
+        self.deeds(r).provinces_lost += 1;
         self.tell(Happening::Rebellion, new, r, seat, &REBELLION, "");
+        if self.befalls(0.15) {
+            let why = format!("after {} was lost", self.out.realms[new as usize - 1].name);
+            self.succeed(r, Fate::OverthrownFor(why));
+        }
         true
     }
 
@@ -824,6 +848,7 @@ impl Sim<'_> {
             }
         }
         self.scatter(r);
+        self.end_reign(r, "Overthrown when the realm broke apart".to_string());
         let phrases: &[&str] = match born.len() {
             0 => &["{us} fell apart, and no one took its place at {town}."],
             1 => &["{us} fell apart, and only {more} was left standing in its lands."],
@@ -836,6 +861,7 @@ impl Sim<'_> {
     fn wither(&mut self, r: u32) {
         let seat = self.of(r).seat;
         self.scatter(r);
+        self.end_reign(r, "Died with nobody to follow".to_string());
         self.tell(Happening::Collapse, r, 0, seat, &WITHERED, "");
     }
 
@@ -862,6 +888,7 @@ impl Sim<'_> {
         let Some(&(to, _)) = meets.iter().max_by_key(|m| (m.1, Reverse(m.0))) else { return false };
         let seat = self.of(r).seat;
         self.absorb(r, to);
+        self.end_union(r, to);
         self.tell(Happening::Union, to, r, seat, &JOINED, "");
         true
     }
@@ -888,6 +915,12 @@ impl Sim<'_> {
         self.survey_soon(from);
         let phrases: &[&str] = if self.owner[goal as usize] == r { &TREATY_FOR_TOWN } else { &TREATY_FOR_LAND };
         self.tell(Happening::Peace, r, from, goal, phrases, "");
+    }
+
+    /// The last reign of a realm that joined another.
+    pub(super) fn end_union(&mut self, r: u32, to: u32) {
+        let end = format!("Gave the crown to {}", self.out.realms[to as usize - 1].name);
+        self.end_reign(r, end);
     }
 
     pub(super) fn absorb(&mut self, r: u32, to: u32) {
@@ -942,7 +975,8 @@ impl Sim<'_> {
             let odds = mine / self.power(on);
             if odds > 0.7 {
                 let claim = if kin_of(&self.out.realms, on, r) || kin_of(&self.out.realms, r, on) { 2.5 } else { 1.0 };
-                foes.push((claim * odds.min(2.5) * f64::from(along).sqrt(), on));
+                let envy = 1.0 + (0.2 * self.realm(on).treasure).min(0.8);
+                foes.push((claim * envy * odds.min(2.5) * f64::from(along).sqrt(), on));
             }
         }
         let mut at = self.dice.roll() * foes.iter().map(|f| f.0).sum::<f64>();
@@ -974,12 +1008,15 @@ impl Sim<'_> {
         let mut war = War::over(goal, r, on, self.year, self.size(on), front);
         war.until += self.dice.below(10) as u32;
         self.wars.push(war);
+        self.deeds(r).fought = true;
+        self.deeds(on).fought = true;
         self.of(r).wars += 1;
         self.of(on).wars += 1;
         self.tell_war(r, on, goal);
     }
 
-    /// What a war is fought for: the seat, when the odds are good and it lies near enough; else a town near the border.
+    /// What a war is fought for: the seat, when the odds are good and it lies near enough; else a town near the border,
+    /// the likelier for what its ground gives.
     fn war_goal(&mut self, on: u32, front: &[u32], odds: f64) -> u32 {
         let grid = self.world.grid;
         let line: Vec<usize> = front.iter().step_by(front.len() / 12 + 1).map(|t| *t as usize).collect();
@@ -990,7 +1027,8 @@ impl Sim<'_> {
             return seat;
         }
         let towns = self.towns_of(on).into_iter().filter(|t| t.1 != seat);
-        let ranked = towns.map(|(_, t)| (gap(t) + self.dice.between(0.0, 3.0), t));
+        let ranked = towns
+            .map(|(_, t)| (gap(t) - 2.5 * wealth(self.world, t as usize).min(1.5) + self.dice.between(0.0, 3.0), t));
         ranked.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(seat, |t| t.1)
     }
 
@@ -1123,7 +1161,13 @@ impl Sim<'_> {
                 return true;
             };
             let haven = self.town(refuge).to_string();
-            self.tell(Happening::Siege, by, on, goal, &CAPITAL_TAKEN, &haven);
+            self.deeds(on).seat_lost = true;
+            if self.befalls(0.4) {
+                self.tell(Happening::Siege, by, on, goal, &CAPITAL_TAKEN_AND_RULER, &haven);
+                self.succeed(on, Fate::KilledAt(self.town(goal).to_string()));
+            } else {
+                self.tell(Happening::Siege, by, on, goal, &CAPITAL_TAKEN, &haven);
+            }
             return false;
         }
         self.tell(Happening::Siege, by, on, goal, &TOWN_TAKEN, "");
@@ -1138,8 +1182,15 @@ impl Sim<'_> {
             self.of(won).wars -= 1;
         }
         self.absorb(lost, won);
+        self.deeds(won).conquests += 1;
+        let killed = self.befalls(0.5);
+        let town = self.town(seat);
+        let end = if killed { format!("Killed at {town}") } else { format!("Lost the realm with {town}") };
+        self.end_reign(lost, end);
         let own = years(self.year - self.out.realms[lost as usize - 1].founded);
-        let (phrases, more): (&[&str], _) = if kin_of(&self.out.realms, lost, won) {
+        let (phrases, more): (&[&str], _) = if killed && self.words.chance(0.7) {
+            (&CONQUEST_AND_RULER, own)
+        } else if kin_of(&self.out.realms, lost, won) {
             (&["After {more} on its own, {them} was brought back under {us}."], own)
         } else if kin_of(&self.out.realms, won, lost) {
             (&["{us} conquered {them}, the realm it had once broken away from."], own)
@@ -1172,6 +1223,15 @@ impl Sim<'_> {
             (&PEACE_FOR_LAND, up)
         };
         self.tell(Happening::Peace, by, on, war.goal, phrases, &more);
+        if war.gained.abs() > 2 {
+            let (won, lost) = if war.gained > 0 { (by, on) } else { (on, by) };
+            self.deeds(won).won += 1;
+            self.deeds(lost).lost += 1;
+            if self.befalls(0.12) {
+                let why = format!("after the war over {}", self.town(war.goal));
+                self.succeed(lost, Fate::OverthrownFor(why));
+            }
+        }
     }
 
     // ---- people and settlements ----
@@ -1196,7 +1256,7 @@ impl Sim<'_> {
                 around += self.people[n];
                 around += grid.around(n).map(|m| self.people[m]).sum::<f64>() / 3.0;
             }
-            let mut room = 0.05 * around;
+            let mut room = 0.05 * around * (1.0 + 0.45 * wealth(self.world, tile).min(1.5));
             room *= if town.harbor { 1.4 } else { 1.0 };
             room *= if self.world.river[tile] != 0 { 1.25 } else { 1.0 };
             let by = self.owner[tile];
@@ -1235,6 +1295,7 @@ impl Sim<'_> {
                 continue;
             }
             self.build(site, None);
+            self.deeds(r).towns += 1;
             let first = !std::mem::replace(&mut self.told[i], true);
             if first && (i < 45 || i % 4 == 0 && i < 160) {
                 self.tell_settlement(r, site);
@@ -1329,6 +1390,15 @@ impl Sim<'_> {
         // The first of them comes by sea.
         let phrases = if is_harbor(self.world, port as usize) { &PLAGUE[..] } else { &PLAGUE[1..] };
         self.tell(Happening::Plague, self.owner[port as usize], 0, port, phrases, share);
+        for &(_, tile, lost) in &hit {
+            let r = self.owner[tile as usize];
+            if self.is_seat(tile as usize) {
+                self.deeds(r).plague = true;
+                if lost > 0.15 && self.befalls(0.35) {
+                    self.succeed(r, Fate::Plague);
+                }
+            }
+        }
         for tile in emptied.into_iter().take(2) {
             self.abandon(tile, true, &["{town} was left empty by the plague."]);
         }
@@ -1352,7 +1422,7 @@ pub(super) fn kin_of(realms: &[Realm], child: u32, parent: u32) -> bool {
 mod tests {
     use super::super::hex::Grid;
     use super::super::land::{make, Making, Shape};
-    use super::super::{Event, Wish};
+    use super::super::{Event, Known, Wish};
     use super::*;
 
     fn world(seed: u32, shape: Shape, cols: usize, rows: usize) -> World {
@@ -1431,6 +1501,7 @@ mod tests {
             }
         }
         check_seats(h);
+        check_rulers(h);
         check_wars(h);
         check_roads(w, h);
         for s in &h.settlements {
@@ -1441,6 +1512,39 @@ mod tests {
                 assert_eq!(*people > 0.0, stands, "{} in {year}", s.name);
             }
         }
+    }
+
+    /// Somebody rules every realm from its founding to its fall, one after another.
+    fn check_rulers(h: &History) {
+        for r in &h.realms {
+            let (first, last) = (&r.rulers[0], &r.rulers[r.rulers.len() - 1]);
+            assert_eq!((first.from, last.to), (r.founded, r.fallen), "{}", r.name);
+            assert!(r.rulers.windows(2).all(|p| p[0].to == Some(p[1].from) && p[0].from < p[1].from), "{}", r.name);
+            for l in &r.rulers {
+                assert!(!l.name.is_empty() && l.end.is_empty() == l.to.is_none(), "{l:?}");
+            }
+            let crowned = || r.rulers.iter().map(|l| l.name.as_str()).filter(|n| !n.ends_with(", regent"));
+            let names: std::collections::HashSet<&str> = crowned().collect();
+            assert_eq!(names.len(), crowned().count(), "two of one name in {}", r.name);
+        }
+    }
+
+    #[test]
+    fn towns_grow_and_wars_are_fought_over_what_the_ground_gives() {
+        let (mut rich, mut poor, mut fought) = ((0.0, 0.0), (0.0, 0.0), 0);
+        for seed in 1..=4 {
+            let w = world(seed, Shape::Continents, 90, 60);
+            let h = simulate(&w, &settings(seed, 1000, 12, 0.5), &[], &Author::default());
+            for s in h.settlements.iter().filter(|s| s.abandoned.is_none()) {
+                let of = if wealth(&w, s.tile as usize) > 0.4 { &mut rich } else { &mut poor };
+                *of = (of.0 + s.people.last().unwrap(), of.1 + 1.0);
+            }
+            let wars = h.events.iter().filter(|e| e.kind == Happening::War);
+            fought +=
+                wars.filter(|e| super::super::GOODS[1..].iter().any(|g| e.text.contains(&g.to_lowercase()))).count();
+        }
+        assert!(rich.0 / rich.1 > 1.15 * poor.0 / poor.1, "{rich:?} {poor:?}");
+        assert!(fought > 20, "{fought}");
     }
 
     fn check_seats(h: &History) {
@@ -1747,6 +1851,21 @@ mod tests {
         assert_eq!(h.territory, plain.territory);
         assert!(h.events.iter().all(|e| !e.text.contains("Oldmark")));
         assert_eq!(h.refused[0].1, "No realm called Oldmark stood in 100.");
+    }
+
+    #[test]
+    fn renaming_a_land_leaves_the_names_of_its_towns_and_realms() {
+        let mut w = world(1, Shape::Continents, 90, 60);
+        let set = settings(1, 700, 12, 0.5);
+        let plain = simulate(&w, &set, &[], &Author::default());
+        let town = plain.settlements[0].name.clone();
+        let made = std::mem::replace(&mut w.lands[0].name, town.clone());
+        w.known.push(Known { kind: "landmass".into(), name: town.clone(), made, path: String::new() });
+        let h = simulate(&w, &set, &[], &Author::default());
+        assert_eq!(h.territory, plain.territory);
+        let same = |a: &str, b: &str| a == b || (b == town && *a == format!("{town} II"));
+        assert!(h.settlements.iter().zip(&plain.settlements).all(|(a, b)| same(&a.name, &b.name)));
+        assert!(h.realms.iter().zip(&plain.realms).all(|(a, b)| a.name == b.name));
     }
 
     #[test]

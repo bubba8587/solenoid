@@ -368,9 +368,11 @@ export interface ControlsPayload {
 export type HexMapLayer = "terrain" | "realms" | "elevation" | "temperature" | "rainfall" | "farmland";
 /** One realm on a world map; it holds a tile as its place in the list, counted from 1. `seats` are the capitals it was
  *  ruled from, each by the year it became that and its tile. */
-export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; seats: [year: number, tile: number][] }
+export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; seats: [year: number, tile: number][]; rulers: HexMapRuler[] }
 /** One settlement: `people` at each census from year 0 (`censusEvery` apart), 0 while it isn't there. */
 export interface HexMapSettlement { name: string; tile: number; founded: number; abandoned: number | null; harbor: boolean; people: number[] }
+/** Who ruled a realm: a name, from a year to a year (null at the end of the history), and how it ended, a few words. */
+export interface HexMapRuler { name: string; from: number; to: number | null; end: string }
 export interface HexMapEvent { year: number; kind: string; realm: number; other: number; /** Null for a note about nowhere. */ tile: number | null; text: string; /** The author's own. */ own?: boolean }
 /** A place the author put on the map, there from one year to another (null open). */
 export interface HexMapPlace { name: string; tile: number; from: number | null; to: number | null }
@@ -418,10 +420,19 @@ export interface HexMapPayload {
   roads: HexMapRoad[];
   places: HexMapPlace[];
   finds: HexMapFind[];
+  /** What each tile gives, base64 of a byte a tile: its place in `goodNames`, 0 for nothing. */
+  goods: string;
+  goodNames: string[];
+  /** Set on one floor of a building or a dungeon: its realms are its rooms, and `floors` run from the top down. */
+  plan?: { kind: string; name: string; floor: number; floors: string[] };
+  /** Set on the map of a town: its realms are its districts, and its walls each go round a set of tiles from a year on. */
+  town?: { name: string; walls: { built: number; tiles: number[] }[] };
   /** Set on a region of a world: kilometers from the whole world's first tile to this one's. */
   atKm?: [number, number];
   /** The author's vault notes about things here; absent with none. */
   notes?: { kind: string; name: string; path: string }[];
+  /** What each thing told by another name was made as: renamed, or standing aside for one that was. */
+  made?: Record<string, string>;
   /** A journey's tiles, first to last. */
   route?: number[];
 }

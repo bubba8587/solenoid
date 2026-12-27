@@ -22,6 +22,8 @@ export interface HexWorld {
   feeds: Uint32Array;
   flow: Uint32Array;
   down: Uint32Array;
+  /** What each tile gives, by its place in the payload's `goodNames`; 0 nothing. */
+  goods: Uint8Array;
   changeYear: Uint16Array;
   changeTile: Uint32Array;
   changeRealm: Uint16Array;
@@ -43,7 +45,7 @@ function held(b64: string, unit: number): number {
   return Math.floor((Math.floor((b64.length * 3) / 4) - pad) / unit);
 }
 
-const PACKED = ["elevation", "temperature", "rainfall", "biome", "feeds", "flow", "down", "changeYear", "changeTile", "changeRealm"] as const;
+const PACKED = ["elevation", "temperature", "rainfall", "biome", "feeds", "flow", "down", "goods", "changeYear", "changeTile", "changeRealm"] as const;
 
 const byPayload = new WeakMap<HexMapPayload, HexWorld>();
 const recent: { payload: HexMapPayload; world: HexWorld }[] = [];
@@ -85,6 +87,7 @@ function decode(p: HexMapPayload): HexWorld {
     feeds: new Uint32Array(bytes(p.feeds, 4, tiles)),
     flow: new Uint32Array(bytes(p.flow, 4, tiles)),
     down: new Uint32Array(bytes(p.down, 4, tiles)),
+    goods: new Uint8Array(bytes(p.goods, 1, tiles)),
     changeYear: new Uint16Array(bytes(p.changeYear, 2, changes)),
     changeTile, changeRealm, changeFrom,
   };
@@ -225,8 +228,9 @@ function lend(tiles: number) {
 }
 
 /** A spot for each realm's name: well inside its ground, where the ground is widest. `keep` holds the last spots, and a
- *  name stays put while its old spot is nearly as good, so names don't jump about as the years pass. */
-export function labelSpots(world: HexWorld, owner: Uint16Array, realms: number, keep?: ReadonlyMap<number, LabelSpot>): LabelSpot[] {
+ *  name stays put while its old spot is nearly as good, so names don't jump about as the years pass. `deep` sets the spot
+ *  as far from every edge as it goes instead, for a number. */
+export function labelSpots(world: HexWorld, owner: Uint16Array, realms: number, keep?: ReadonlyMap<number, LabelSpot>, deep = false): LabelSpot[] {
   const { cols, rows, tiles } = world, near = neighborTable(world);
   const { depth, queue, left, right } = lend(tiles);
   let tail = 0;
@@ -277,14 +281,14 @@ export function labelSpots(world: HexWorld, owner: Uint16Array, realms: number, 
     const o = owner[t];
     if (o === 0 || o > realms || depth[t] < Math.max(1, Math.floor(deepest[o] * 0.7))) continue;
     const [lo, hi] = span(t);
-    const score = Math.min(hi - lo, depth[t] * 8) + depth[t] * 1.5;
+    const score = deep ? depth[t] * 100 + Math.min(hi - lo, 99) - Math.abs(center(world, t)[0] - (lo + hi) / 2) : Math.min(hi - lo, depth[t] * 8) + depth[t] * 1.5;
     const best = spots.get(o);
     if (best && best.score >= score) continue;
     const [x, y] = [Math.max(lo, Math.min(hi, (lo + hi) / 2)), Math.floor(t / cols) * ROW];
     // The name's own middle has to stand on the realm's ground too.
-    const at = tileAt(world, x, y);
+    const at = deep ? t : tileAt(world, x, y);
     const mid = at >= 0 && owner[at] === o ? at : t;
-    spots.set(o, { score, spot: { realm: o, tile: mid, depth: depth[mid], x: mid === at ? x : center(world, t)[0], y, width: hi - lo, tiles: size[o] } });
+    spots.set(o, { score, spot: { realm: o, tile: mid, depth: depth[mid], x: mid === at && !deep ? x : center(world, t)[0], y, width: hi - lo, tiles: size[o] } });
   }
   const out: LabelSpot[] = [];
   for (const [o, { spot, score }] of spots) {
@@ -381,6 +385,16 @@ export function landOf(payload: HexMapPayload): Uint16Array {
       if (n >= 0 && out[n] === 0 && world.biome[n] > LAKE) { out[n] = i + 1; queue.push(n); }
     }
   });
+  return out;
+}
+
+/** How many tiles each realm holds at the end of a year, by its place counted from 1; 0 is what nobody does. */
+export function holdCounts(world: HexWorld, year: number, realms: number): Uint32Array {
+  const out = new Uint32Array(realms + 1);
+  for (let i = 0; i < world.changeYear.length && world.changeYear[i] <= year; i++) {
+    if (world.changeFrom[i] > 0) out[world.changeFrom[i]]--;
+    if (world.changeRealm[i] <= realms) out[world.changeRealm[i]]++;
+  }
   return out;
 }
 

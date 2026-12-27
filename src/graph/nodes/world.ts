@@ -18,7 +18,7 @@ const cols = (type: Col["type"], ...names: string[]): Col[] => names.map((name) 
 /** The columns of a world's tables, as the core names them (`nodes/world.rs`). */
 const TILE_COLUMNS: Col[] = [
   ...cols("number", "Tile", "Column", "Row"), ...cols("string", "Land"),
-  ...cols("number", "Elevation", "Temperature", "Rainfall", "People Fed"), ...cols("string", "Landmass", "River"),
+  ...cols("number", "Elevation", "Temperature", "Rainfall", "People Fed"), ...cols("string", "Goods", "Landmass", "River"),
   ...cols("number", "Flow", "Flows To"),
 ];
 const COLUMNS: Record<string, Col[]> = {
@@ -262,32 +262,46 @@ export const SEA_TRAVEL_OPTIONS: { value: SeaTravel; label: string; title: strin
   { value: "land", label: "Land only", title: "Never crosses water." },
 ];
 
-export class WorldRegionNode extends GraphNode {
-  static inputRoles = { across: setting(8), cols: setting(72) };
+/** What World Place makes a map of; a province is the country round a hex. */
+export type PlaceScale = "country" | "province" | "town" | "property";
+export const PLACE_SCALE_META: Record<PlaceScale, { label: string }> = {
+  country: { label: "Country" },
+  province: { label: "Province" },
+  town: { label: "Town" },
+  property: { label: "Building or dungeon" },
+};
+export const PLACE_SCALE_OPTIONS = Object.entries(PLACE_SCALE_META).map(([value, m]) => ({ value: value as PlaceScale, label: m.label }));
+
+export class WorldPlaceNode extends GraphNode {
+  static inputRoles = { across: setting(8), cols: setting(72), floor: setting(LEFT_OUT, "ground") };
   static socketDocs: Record<string, string> = {
-    world: `${WORLD_DOC} Another region works too.`,
-    place: "The middle of the region: a settlement, a place of yours or a find, or a column and row such as 45, 12.",
-    across: "How much of the world it covers, in that world's tiles from side to side.",
-    cols: "How many tiles the region has from side to side. More is finer.",
+    world: `${WORLD_DOC} A building wants the map of its town, or a world for a find.`,
+    place: "Which one. A country is a realm's name and a town a settlement's. A province goes round a settlement, a place of yours, a find, or a column and row such as 45, 12. A building is a landmark of a town, or a find.",
+    across: "How much of the world a province covers, in that world's tiles from side to side.",
+    cols: "How many tiles a province has from side to side. More is finer, down to a kilometer a tile.",
+    floor: "Which floor of a building, 1 the top one. Empty is the ground floor.",
     tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
   };
   label: string;
+  scale: PlaceScale;
   literals: Record<string, number> = {};
   stringLiterals: Record<string, string> = {};
   cachedResult: WorldCube = null;
   cachedTiles: WorldCube = null;
   cachedChart: ChartValue | SolError | null = null;
   width = 340;
-  height = 420;
+  height = 440;
 
-  constructor(init?: { label?: string }) {
-    super("WorldRegion");
-    this.label = init?.label ?? "World Region";
+  constructor(init?: { label?: string; scale?: PlaceScale }) {
+    super("WorldPlace");
+    this.label = init?.label ?? "World Place";
+    this.scale = init?.scale && init.scale in PLACE_SCALE_META ? init.scale : "province";
     this.addInput("world", cubeIn("World"));
     this.addInput("place", strIn("Place"));
     this.addInput("across", numIn("Covers (tiles)"));
     this.addInput("cols", numIn("Width (tiles)"));
-    this.addOutput("world", cubeOut("Region"));
+    this.addInput("floor", numIn("Floor"));
+    this.addOutput("world", cubeOut("Map"));
     this.addOutput("tiles", cubeOut("Tiles"));
   }
 

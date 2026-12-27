@@ -1961,6 +1961,14 @@
    "terrain"
   ]
  },
+ "WorldPlaceNode": {
+  "scale": [
+   "country",
+   "property",
+   "province",
+   "town"
+  ]
+ },
  "WriteFileNode": {
   "format": [
    "csv",

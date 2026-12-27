@@ -4,6 +4,7 @@
 
 use super::chance::{noise, Dice};
 use super::climate;
+use super::goods;
 use super::hex::{Grid, ROW};
 use super::names::{Kind, Namer, Renames, PEOPLES};
 use super::{Landmass, River, World, BIOMES, COAST, LAKE, NONE, OCEAN};
@@ -75,8 +76,8 @@ const LAKE_DEPTH: f64 = 110.0;
 /// Below this much rain a hollow is a salt flat, unless it was dug under the sea.
 const LAKE_RAIN: f64 = 420.0;
 /// The share of the rain that reaches a river.
-const RUNOFF: f64 = 0.35;
-const SECONDS: f64 = 31_557_600.0;
+pub(super) const RUNOFF: f64 = 0.35;
+pub(super) const SECONDS: f64 = 31_557_600.0;
 
 pub fn make(m: &Making, paint: &[Paint]) -> World {
     let (mut height, lift) = heights(m);
@@ -117,6 +118,11 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
         rivers: Vec::new(),
         lands: Vec::new(),
         known: Vec::new(),
+        goods: Vec::new(),
+        town: String::new(),
+        part: false,
+        walls: Vec::new(),
+        plan: None,
     };
     for (t, is_sea) in sea.iter().enumerate() {
         w.biome[t] = if *is_sea {
@@ -156,6 +162,7 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
     for r in &mut w.rivers {
         r.flow = rounded(r.flow, 10.0);
     }
+    w.goods = goods::goods(&w);
     w
 }
 

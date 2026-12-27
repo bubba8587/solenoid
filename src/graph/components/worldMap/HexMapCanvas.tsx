@@ -11,7 +11,8 @@ import { useAppFaces } from "../chartCore";
 import { FigureScope } from "../seriesColors";
 import { themeColor } from "../themeColor";
 import { center, hexWorld, tileAt, tilesBetween, tilesWithin, type Box } from "./hexMapData";
-import { HexMapPainter, type MapView } from "./hexMapPaint";
+import { HexMapPainter, SHOWN, type MapShow, type MapView } from "./hexMapPaint";
+import type { HexesAbove } from "./worldLevels";
 import { frameOf } from "./hexMapShapes";
 import { modeOn, type MapMode } from "./hexMapPalette";
 
@@ -46,7 +47,7 @@ const REST_MS = 130;
 const NAMES_MS = 160;
 const LEAN_MS = 240;
 
-export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, grid = true, finds = true, scale = false, bare = false, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
+export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, show = SHOWN, above = null, country = 0, way = null, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
   payload: HexMapPayload;
   layer: HexMapLayer;
   year: number;
@@ -59,12 +60,13 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   brush?: MapBrush | null;
   /** Tiles painted and not yet in the payload. */
   stroke?: ReadonlySet<number> | null;
-  grid?: boolean;
-  finds?: boolean;
-  /** A scale bar low on the right. */
-  scale?: boolean;
-  /** Land and borders alone, and nothing to press: an inset. */
-  bare?: boolean;
+  /** What is drawn besides the land; one object, kept between renders. */
+  show?: MapShow;
+  above?: HexesAbove | null;
+  /** The realm this map is of, by its place counted from 1; its border is drawn and the rest veiled. */
+  country?: number;
+  /** A way to somewhere. */
+  way?: readonly number[] | null;
   /** The view to open on; the whole map without it. */
   start?: MapView | null;
   /** Parts something else lies over, where no name may go. */
@@ -126,7 +128,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     // Read once a theme: reading a color asks the page for its styles, too much for every frame.
     if (ink.current?.theme !== theme || ink.current.el !== el) ink.current = { theme, el, mode: modeOn(el), accent: themeColor("--accent", "", el) };
     const { mode, accent } = ink.current;
-    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, grid, finds, scale, bare, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
+    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, show, above, country, way, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
       { width, height, dpr, mode, accent, fscale, reserve, within: canvas }, { settled: settled.current, playing });
     canvasDrawn(canvas);
     window.clearTimeout(behind.current);
@@ -156,7 +158,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     return () => { painter.current = null; p.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
-  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, grid, finds, scale, bare, reserve, hover, theme, faces, scope]);
+  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, reserve, hover, theme, faces, scope]);
   // In step with the unmount, or a last frame of a map just left would speak for the one that replaced it.
   useLayoutEffect(() => () => { cancelAnimationFrame(frameReq.current); cancelAnimationFrame(leaning.current); frameReq.current = 0; window.clearTimeout(rest.current); window.clearTimeout(behind.current); }, []);
   // A map of another size starts whole.
@@ -262,11 +264,11 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     <canvas
       ref={canvasRef}
       className="sol-hexmap__canvas ownwheel nodrag nopan"
-      tabIndex={bare ? -1 : 0}
+      tabIndex={show.bare ? -1 : 0}
       role="img"
-      aria-hidden={bare || undefined}
+      aria-hidden={show.bare || undefined}
       aria-label={`World map, ${world.cols} by ${world.rows} tiles`}
-      style={{ display: "block", pointerEvents: bare ? "none" : undefined, width, height, touchAction: "none", cursor: brush ? "crosshair" : grabbing ? "grabbing" : whole.current ? "default" : "grab" }}
+      style={{ display: "block", pointerEvents: show.bare ? "none" : undefined, width, height, touchAction: "none", cursor: brush ? "crosshair" : grabbing ? "grabbing" : whole.current ? "default" : "grab" }}
       onKeyDown={onKeyDown}
       onPointerDown={(e) => {
         if (e.button !== 0) return;

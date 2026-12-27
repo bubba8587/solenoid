@@ -26,8 +26,11 @@ A world leaves Hex World as one Cube of one row ([[frame-model#The Cube value]])
 | `Events` | thing worth telling | World History |
 | `Capitals` | seat a realm was ruled from | World History |
 | `Roads` | tile of a road | World History |
+| `Rulers` | reign | World History |
 | `Places` | place of the author's | World History |
 | `Finds` | thing to be found | World History |
+| `Walls` | tile inside a town's walls | World Place |
+| `Floors` | floor of a building | World Place |
 
 - **People count from 1.** `Tile`, `Column` and `Row` start at 1 in every table, a tile being its place in reading order. The Rust and the map's payload count from 0.
 - **What a table shows is what the world is.** Heights are whole meters, warmth and river flow are to a tenth. They are rounded when the world is made, so one read back from its Cube is the same world to the bit.
@@ -78,7 +81,7 @@ The author, 2026-12-27: "the reason I was suggesting cubes is so that you could 
 
 ### A tile is a row that opens
 
-`Tiles` on World History and World Region is a Cube of a row per tile: its plain columns, whose it is at the end, and its own tables, blank where there is nothing.
+`Tiles` on World History and World Place is a Cube of a row per tile: its plain columns, whose it is at the end, and its own tables, blank where there is nothing.
 
 | Column | Each row inside is a |
 |---|---|
@@ -88,16 +91,27 @@ The author, 2026-12-27: "the reason I was suggesting cubes is so that you could 
 
 It is the same in every year, so it is made with the history. World Map's `Tiles that year` stays a flat table: nested, it cost ten times as much at every step of the scrubber. Open Row in the Tile panel opens the one tile's row, its tables first and its blank columns left out.
 
-### A tile has a map in it
+### Five levels, and nothing past them
 
-**World Region** takes a World and a place in it, and answers a World: the country round that place, finer (`world/region.rs`). Being a world like any other, it goes into World Map, Journey or another World Region.
+The author, 2026-12-27: "it seems like there's an unlimited amount of drill down", "making sure like a coastal hex drill down has its right coastline", "cities should drill down too right? cohesion", "maybe one level closer than town. so that people can do individual properties, castles, dungeon type things".
 
-- **The world leads.** Coasts, lakes, rivers and their names, biomes, borders through the years, towns with their people, roads, places, events and finds are the world's. A river can't be placed on a local map without knowing where it runs on the whole one, so none is made up.
-- **What is added is a function of where a tile is**, in kilometers from the whole world's first tile (`East (km)`, `South (km)`), never of which region is looking. Two regions as fine as each other agree on every tile they share.
-- **A tile's own middle keeps its kind**, so no island is lost and no bay is filled, and a town never ends up in the sea or in another realm.
+| Level | What it is | A tile | Made by |
+|---|---|---|---|
+| World | everything | 30 km | Hex World, World History |
+| Country | a realm, to the borders it ever had | about 8 km | `region.rs` |
+| Province | the land round a hex, with its villages | 3 km, never under 1 | `region.rs` |
+| Town | districts, walls, streets and landmarks | 60 m | `town.rs` |
+| Property | a floor of a building or a dungeon | 1.5 m | `property.rs` |
+
+**World Place** makes any of the four from a World and a place in it, and answers a World, so World Map shows it and Journey crosses it. On the World surface the same maps open with no card (`worldLevels.ts`): Go In on a hex, Open Country on a realm's page, Go Into on a town, Go Inside on a building or a find, with a trail back out.
+
+- **The level above leads.** Every tile of a finer map is part of one hex of the world, and takes its land, its sea, its river and its owner from it. Only the hex's edge is frayed, never as far as its middle: its shape shows through, no island is lost and no bay filled. A river can't be placed on a local map without knowing where it runs on the whole one, so none is made up, but for the streams that feed them.
+- **What is added is a function of where a tile is**, in kilometers from the whole world's first tile (`East (km)`, `South (km)`), never of which map is looking. A country and a province are both cut from the world, and a town from its province, so a place is in one spot by every way in.
 - **Villages** stand where the land feeds them, some years after it is first held. They are not in the world's own tables, and are named for the whole world at once so a name is one village's.
-- **A realm is counted whole** in `Census`, however little of it is here.
-- From the World surface, Go In (or a double click) does the same with no card, a level at a time, with a trail back out. Names, paint and new notes are for the world itself, not a region of it.
+- **A town** is built outward from its market over the easiest ground, along its roads, river and shore, a tile of houses to 47 people, so it grows, shrinks and is left as the history counted it. Its districts stand where a world's realms do, so everything that shows, scrubs and tables a world does so for a town. It walls itself at 4,000 people and again when it has outgrown them. A realm ruled from it has its palace there for those years.
+- **A property's** rooms stand where realms do too, and its finds are its key: what each room is, what is dangerous, worth having or hidden.
+- **A piece of a world is marked so** (`Part of a World`): its counts are a piece's, realms that hold nothing on it are left out, and World Map refuses to make Vault Notes from it, which hold the whole world's.
+- A realm is counted whole in `Census`, however little of it is on the map. Names, paint and new notes are for the world itself.
 
 ## The author's hand
 
@@ -148,6 +162,8 @@ Nothing is written by both sides, so nothing has to be reconciled.
 
 - **Vault to map.** `Notes` on Hex World reads notes with `type: river` or `landmass`, and on World History `realm`, `settlement`, `event` and `place`. The properties are found by name, as Vault Folder and Write to Obsidian both do. A thing goes by its note's name, and `made` says which thing it is, so renaming the note in Obsidian renames the town. An event does what a row of `Your Events` does; its words are its `text`, or else the note's name. Notes of any other `type` are left alone.
 - **A note that can't be used** is listed on the card by its path with the reason, and the rest go on. A vault is always half written.
+- **A note is matched by `made`, never by the name it goes by**, so one renamed to what another thing is called can't be written over that thing's note. A name another note has is refused with a line; one only a made thing has makes that thing step aside ("II"), and it is still known by what it was made as.
+- **Two names that come to one file** (a file can't hold `: ? / "`, and many disks keep no case) get two files, the second numbered, and a name keeps the characters its file lost.
 - **A note wins over a name typed on the map**, and the map then refuses to rename that thing and says which note to rename.
 - **Known** in the Cube holds what has a name or a note of the author's, so World Map finds a note wherever in the vault it was moved to.
 - **Map to vault.** `Vault Notes` on World Map has a row per realm and settlement there has been up to that year, with `path` first: the note it has, or the one it would get in `Notes folder`. Realms and capitals are links, so Obsidian's graph draws the world. It goes into Rows on Write to Obsidian, which leaves the text alone and writes only on Run; its **Create notes** makes those that aren't there ([[reports-and-notes#Write to Obsidian]]).

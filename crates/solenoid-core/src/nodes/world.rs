@@ -12,14 +12,17 @@ use crate::error_value::ErrorCode;
 use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
 use crate::jsnum::trim_space;
+use crate::world::chance::Dice;
 use crate::world::finds::finds;
 use crate::world::hex::Grid;
 use crate::world::land::{make, number_lands, rounded, Making, Paint, Shape};
-use crate::world::names::Renames;
+use crate::world::names::{tell, Renames};
+use crate::world::property::{ground_floor, property, Site};
 use crate::world::region::{region, Window};
+use crate::world::town::town;
 use crate::world::{
-    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Place, Realm, River,
-    Road, Settings, Settlement, Start, Trace, Wish, World, BIOMES, NONE,
+    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Place, Plan, Realm,
+    River, Road, Ruler, Settings, Settlement, Start, Trace, Wall, Wish, World, BIOMES, FLOORS, GOODS, NONE,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -33,7 +36,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         "HexWorldNode" => Some(hex_world(c)),
         "WorldHistoryNode" => Some(world_history(c)),
         "WorldMapNode" => Some(world_map(c)),
-        "WorldRegionNode" => Some(world_region(c)),
+        "WorldPlaceNode" => Some(world_place(c)),
         "JourneyNode" => Some(journey_card(c)),
         _ => None,
     }
@@ -103,9 +106,19 @@ fn place(g: Grid, tiles: impl Iterator<Item = u32> + Clone) -> [Column; 3] {
     ]
 }
 
+/// What the numbers in `biome` are the names of.
+fn grounds(w: &World) -> Vec<&'static str> {
+    if w.plan.is_some() {
+        FLOORS.to_vec()
+    } else {
+        BIOMES.iter().map(|b| b.name).collect()
+    }
+}
+
 fn tiles_table(w: &World) -> Rc<Frame> {
     let n = w.grid.len();
-    let biomes = shared(BIOMES.iter().map(|b| b.name.to_string()));
+    let biomes = shared(grounds(w).iter().map(|b| b.to_string()));
+    let goods = shared(GOODS.iter().skip(1).map(|g| g.to_string()));
     let rivers = shared(w.rivers.iter().map(|r| r.name.clone()));
     let lands = shared(w.lands.iter().map(|l| l.name.clone()));
     let nth = |names: &[V], i: u32| if i == 0 { V::Null } else { names[i as usize - 1].clone() };
@@ -116,6 +129,7 @@ fn tiles_table(w: &World) -> Rc<Frame> {
         measured("Temperature", "degC", w.temperature.iter().copied()),
         measured("Rainfall", "mm", w.rainfall.iter().copied()),
         numbers("People Fed", w.feeds.iter().copied()),
+        texts("Goods", w.goods.iter().map(|g| nth(&goods, u32::from(*g)))),
         texts("Landmass", w.land.iter().map(|l| nth(&lands, *l))),
         texts("River", w.river.iter().map(|r| nth(&rivers, *r))),
         measured("Flow", "m3/s", w.flow.iter().copied()),
@@ -227,7 +241,7 @@ fn places_table(w: &World, h: &History) -> Rc<Frame> {
     frame(columns)
 }
 
-const TRACES: [(Trace, &str); 8] = [
+const TRACES: [(Trace, &str); 12] = [
     (Trace::Ruin, "Ruin"),
     (Trace::Battlefield, "Battlefield"),
     (Trace::Capital, "Old capital"),
@@ -236,6 +250,10 @@ const TRACES: [(Trace, &str); 8] = [
     (Trace::Relic, "Relic"),
     (Trace::Lair, "Lair"),
     (Trace::Wonder, "Wonder"),
+    (Trace::Room, "Room"),
+    (Trace::Danger, "Danger"),
+    (Trace::Treasure, "Treasure"),
+    (Trace::Secret, "Secret"),
 ];
 
 fn trace_name(k: Trace) -> &'static str {
@@ -253,6 +271,26 @@ fn finds_table(w: &World, h: &History) -> Rc<Frame> {
     columns.push(texts("What It Is", h.finds.iter().map(|x| V::str(&x.text))));
     columns.push(texts("Leads To", h.finds.iter().map(leads)));
     frame(columns)
+}
+
+fn walls_table(w: &World) -> Rc<Frame> {
+    let each = || w.walls.iter().enumerate().flat_map(|(i, x)| x.tiles.iter().map(move |t| (i, x.built, *t)));
+    frame(vec![
+        numbers("Wall", each().map(|(i, _, _)| i as f64 + 1.0)),
+        numbers("Tile", each().map(|(_, _, t)| f64::from(t) + 1.0)),
+        numbers("Built", each().map(|(_, y, _)| f64::from(y))),
+    ])
+}
+
+fn rulers_table(h: &History) -> Rc<Frame> {
+    let each = || h.realms.iter().flat_map(|r| r.rulers.iter().map(move |x| (r, x)));
+    frame(vec![
+        texts("Ruler", each().map(|(_, x)| V::str(&x.name))),
+        texts("Realm", each().map(|(r, _)| V::str(&r.name))),
+        numbers("From", each().map(|(_, x)| f64::from(x.from))),
+        column("To", NUMBER, each().map(|(_, x)| blank_or(x.to)).collect()),
+        texts("How It Ended", each().map(|(_, x)| if x.end.is_empty() { V::Null } else { V::str(&x.end) })),
+    ])
 }
 
 fn known_table(w: &World) -> Rc<Frame> {
@@ -338,6 +376,7 @@ fn table_cell(name: &str, f: Rc<Frame>) -> CubeColumn {
 /// The columns a world has before anyone lives in it.
 fn world_columns(w: &World, tiles: Rc<Frame>) -> Vec<CubeColumn> {
     let n = |name: &str, v: f64| cell(name, V::Num(v), Some(NUMBER));
+    let said = |name: &str, s: &str| cell(name, if s.is_empty() { V::Null } else { V::str(s) }, Some(TEXT));
     vec![
         n("Seed", f64::from(w.seed)),
         n("Width", w.grid.cols as f64),
@@ -345,10 +384,17 @@ fn world_columns(w: &World, tiles: Rc<Frame>) -> Vec<CubeColumn> {
         n("Tile Size (km)", w.tile_km),
         n("East (km)", w.at_km.0),
         n("South (km)", w.at_km.1),
+        said("Town", &w.town),
+        said("Building", w.plan.as_ref().map_or("", |p| &p.kind)),
+        said("Building Name", w.plan.as_ref().map_or("", |p| &p.name)),
+        cell("Floor", w.plan.as_ref().map_or(V::Null, |p| V::Num(p.floor as f64)), Some(NUMBER)),
+        cell("Part of a World", V::Bool(w.part), Some(FrameColType::Logical)),
+        table_cell("Floors", frame(vec![texts("Floor", w.plan.iter().flat_map(|p| &p.floors).map(|f| V::str(f)))])),
         table_cell("Tiles", tiles),
         table_cell("Rivers", rivers_table(w)),
         table_cell("Landmasses", lands_table(w)),
         table_cell("Known", known_table(w)),
+        table_cell("Walls", walls_table(w)),
     ]
 }
 
@@ -365,6 +411,7 @@ fn history_columns(w: &World, h: &History) -> Vec<CubeColumn> {
         table_cell("Census", census_table(h)),
         table_cell("Events", events_table(h)),
         table_cell("Capitals", capitals_table(h)),
+        table_cell("Rulers", rulers_table(h)),
         table_cell("Roads", roads_table(h)),
         table_cell("Places", places_table(w, h)),
         table_cell("Finds", finds_table(w, h)),
@@ -374,13 +421,7 @@ fn history_columns(w: &World, h: &History) -> Vec<CubeColumn> {
 /// A row per tile that opens: its plain columns, whose it is at the end, and the tables inside it. It is the same in every
 /// year, so it is made with a history and never while a year is scrubbed.
 fn tiles_cube(w: &World, h: &History, tiles: &Frame) -> Cv {
-    let plain = tiles.columns.iter().map(|x| CubeColumn {
-        name: x.name.clone(),
-        cells: x.values.iter().cloned().map(Cv::V).collect(),
-        ty: Some(x.ty),
-        format: x.format.clone(),
-    });
-    let mut columns: Vec<CubeColumn> = plain.collect();
+    let mut columns = super::frames::frame_to_cube(tiles).columns;
     let names = realm_names(h);
     let realm = owners(w, h, h.years).iter().map(|r| Cv::V(names[*r as usize].clone())).collect();
     columns.push(CubeColumn { name: "Realm".into(), cells: realm, ty: Some(TEXT), format: None });
@@ -646,7 +687,22 @@ fn read_world(k: &Cube) -> Result<Read, String> {
     }
     let r = Table::must(k, "Rivers")?;
     let river_names = r.words("River")?;
-    let biomes = by_name(BIOMES.map(|b| b.name.to_string()).iter());
+    let word = |name: &str| match k.columns.iter().find(|c| c.name == name).and_then(|c| c.cells.first()) {
+        Some(Cv::V(v)) if !nullish(v) => value_text(v),
+        _ => String::new(),
+    };
+    let floors = Table::must(k, "Floors")?.words("Floor")?;
+    let kind = word("Building");
+    let plan = (!kind.is_empty()).then(|| Plan {
+        kind,
+        name: word("Building Name"),
+        floor: (one("Floor").unwrap_or(0.0) as usize).min(floors.len().saturating_sub(1)),
+        floors,
+    });
+    let names: Vec<String> =
+        if plan.is_some() { FLOORS.map(String::from).to_vec() } else { BIOMES.map(|b| b.name.to_string()).to_vec() };
+    let biomes = by_name(names.iter());
+    let goods = by_name(GOODS.iter().skip(1).map(|g| g.to_string()).collect::<Vec<_>>().iter());
     let mut world = World {
         seed: one("Seed")? as u32,
         grid,
@@ -668,7 +724,26 @@ fn read_world(k: &Cube) -> Result<Read, String> {
         rivers: Vec::new(),
         lands: Vec::new(),
         known: Vec::new(),
+        goods: t.which("Goods", &goods)?.into_iter().map(|g| g as u8).collect(),
+        town: word("Town"),
+        part: k
+            .columns
+            .iter()
+            .any(|c| c.name == "Part of a World" && matches!(c.cells.first(), Some(Cv::V(V::Bool(true))))),
+        walls: Vec::new(),
+        plan,
     };
+    let x = Table::must(k, "Walls")?;
+    for ((wall, tile), built) in
+        x.numbers("Wall")?.into_iter().zip(x.places("Tile", n)?).zip(years(x.numbers("Built")?))
+    {
+        if world.walls.len() < wall as usize {
+            world.walls.push(Wall { built, tiles: Vec::new() });
+        }
+        if let Some(w) = world.walls.last_mut() {
+            w.tiles.push(tile);
+        }
+    }
     let (sources, flows) = (r.places("Source Tile", n)?, r.numbers("Flow")?);
     for (i, name) in river_names.into_iter().enumerate() {
         let mut path = vec![sources[i]];
@@ -733,6 +808,16 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
     let capitals = r.which("Capital", &towns_at)?;
     let parents = r.which("Broke From", &realms_at)?;
     let colors = r.numbers("Map Color")?;
+    let mut rulers = vec![Vec::new(); realm_names.len()];
+    let x = Table::must(k, "Rulers")?;
+    let reigns = years(x.numbers("From")?).zip(until(x.optional("To")?)).zip(x.words("How It Ended")?);
+    for ((name, realm), ((from, to), end)) in
+        x.words("Ruler")?.into_iter().zip(x.which("Realm", &realms_at)?).zip(reigns)
+    {
+        if let Some(i) = realm.checked_sub(1) {
+            rulers[i as usize].push(Ruler { name, from, to, end });
+        }
+    }
     let mut seats = vec![Vec::new(); realm_names.len()];
     let c = Table::must(k, "Capitals")?;
     for ((year, realm), tile) in
@@ -754,6 +839,7 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
             seats: std::mem::take(&mut seats[i]),
             people: 0,
             parent: parents[i],
+            rulers: std::mem::take(&mut rulers[i]),
             color: (colors[i].clamp(1.0, 24.0) - 1.0) as u8,
         })
         .collect();
@@ -888,8 +974,8 @@ fn hex_world(c: &mut Call) -> Answer {
                 format!("{} by {} is {} tiles, and a world holds {MOST_TILES}", grid.cols, grid.rows, grid.len()),
             ));
         }
-        let (notes, mut lines) = notes_in(c, &["river", "landmass"])?;
-        let names = renames(c, &notes, &mut lines)?;
+        let (mut notes, mut lines) = notes_in(c, &["river", "landmass"])?;
+        let names = renames(c, &mut notes, &mut lines)?;
         let making = Making {
             seed: seed(c)?,
             grid,
@@ -1035,6 +1121,10 @@ fn tile_of(text: &str, g: Grid) -> Option<Result<u32, String>> {
 
 /// What the author wants to happen. A word no kind has is their own note, which needs words of its own; one a letter or two
 /// off a kind is taken for a slip and refused, since as a note it would do nothing and look as if it had.
+fn happening(word: &str) -> Option<Happening> {
+    HAPPENINGS.iter().find(|(k, n)| *k != Happening::Note && n.eq_ignore_ascii_case(word)).map(|(k, _)| *k)
+}
+
 fn wish(g: Grid, year: Option<f64>, [word, realm, other, text]: [String; 4]) -> Result<Wish, String> {
     let bad = |why: String| why;
     let Some(year) = year.filter(|y| *y >= 0.0 && *y <= MOST_YEARS) else {
@@ -1042,7 +1132,7 @@ fn wish(g: Grid, year: Option<f64>, [word, realm, other, text]: [String; 4]) -> 
     };
     let folded = word.to_lowercase();
     let kinds = || HAPPENINGS.iter().filter(|(k, _)| *k != Happening::Note);
-    let kind = kinds().find(|(_, n)| n.to_lowercase() == folded).map(|(k, _)| *k);
+    let kind = happening(&word);
     if kind.is_none() && folded != "note" {
         let off = |n: &str| match super::kit::core_call("LEVENSHTEIN", &[V::str(&folded), V::str(&n.to_lowercase())]) {
             V::Num(d) => d,
@@ -1091,6 +1181,7 @@ struct Note {
     name: String,
     path: String,
     made: String,
+    says_made: bool,
     cells: HashMap<String, Cv>,
 }
 
@@ -1135,13 +1226,20 @@ fn notes_in(c: &Call, kinds: &[&str]) -> Result<(Vec<Note>, Vec<String>), V> {
         let keys =
             ["name", "path", "type", "made", "year", "event", "realm", "other", "text", "column", "row", "from", "to"];
         let cells = keys.iter().map(|k| (k.to_string(), at(k, i))).collect();
-        let mut note =
-            Note { kind: String::new(), name: String::new(), path: String::new(), made: String::new(), cells };
+        let mut note = Note {
+            kind: String::new(),
+            name: String::new(),
+            path: String::new(),
+            made: String::new(),
+            says_made: false,
+            cells,
+        };
         note.kind = note.words("type").to_lowercase();
         (note.name, note.path, note.made) = (note.words("name"), note.words("path"), note.words("made"));
         if !kinds.contains(&note.kind.as_str()) || note.name.is_empty() {
             continue;
         }
+        note.says_made = !note.made.is_empty();
         if note.made.is_empty() {
             note.made = note.name.clone();
         }
@@ -1163,17 +1261,26 @@ fn not_notes(c: &Call) -> V {
 fn known(notes: &[Note], names: &Renames, there: &HashSet<(&str, &str)>, lines: &mut Vec<String>) -> Vec<Known> {
     let mut out: Vec<Known> = Vec::new();
     for n in notes {
-        let name = names.get(&n.made).unwrap_or(&n.made);
+        let name = tell(names, &n.made);
         if there.contains(&(n.kind.as_str(), name.as_str())) {
-            out.push(Known { kind: n.kind.clone(), name: name.clone(), made: n.made.clone(), path: n.path.clone() });
+            out.push(Known { kind: n.kind.clone(), name, made: n.made.clone(), path: n.path.clone() });
         } else {
             lines.push(format!("{}: this world has no {} made as {}", n.path, n.kind, n.made));
         }
     }
-    for (made, name) in names {
-        let Some((kind, _)) = there.iter().find(|(_, n)| n == name) else { continue };
-        if !out.iter().any(|k| k.made == *made && k.kind == *kind) {
-            out.push(Known { kind: kind.to_string(), name: name.clone(), made: made.clone(), path: String::new() });
+    // What is told by another name than it was made with, renamed or standing aside for one that was.
+    let mut others: Vec<(&str, &str, &str)> = Vec::new();
+    for (kind, name) in there {
+        if let Some((made, _)) = names.iter().find(|(_, n)| n.as_str() == *name) {
+            others.push((kind, name, made));
+        } else if let Some((made, _)) = name.rsplit_once(' ').filter(|(made, _)| tell(names, made) == **name) {
+            others.push((kind, name, made));
+        }
+    }
+    others.sort_unstable();
+    for (kind, name, made) in others {
+        if !out.iter().any(|k| k.made == made && k.kind == kind) {
+            out.push(Known { kind: kind.into(), name: name.into(), made: made.into(), path: String::new() });
         }
     }
     out
@@ -1207,27 +1314,58 @@ fn places(c: &Call, g: Grid) -> Result<Vec<Place>, V> {
         let Some(tile) = g.tile(col as i32 - 1, row as i32 - 1) else {
             return Err(bad(format!("is at column {col}, row {row}, off a map of {} by {}", g.cols, g.rows)));
         };
-        out.push(Place { name, tile: tile as u32, from: year(3, i), to: year(4, i) });
+        let (from, to) = (year(3, i), year(4, i));
+        if from.zip(to).is_some_and(|(from, to)| from > to) {
+            return Err(bad("is there from a year after the one it is there to".into()));
+        }
+        out.push(Place { name, tile: tile as u32, from, to });
     }
     Ok(out)
 }
 
 /// The names the author changed, by the names they were made with.
 /// A note's name wins over one typed on the map, and one already given to something else gets a line.
-fn renames(c: &Call, notes: &[Note], lines: &mut Vec<String>) -> Result<Renames, V> {
+fn renames(c: &Call, notes: &mut [Note], lines: &mut Vec<String>) -> Result<Renames, V> {
     let mut out = saved_names(c)?;
-    for n in notes.iter().filter(|n| NAMED.contains(&n.kind.as_str())) {
+    let named = |n: &Note| NAMED.contains(&n.kind.as_str());
+    for n in notes.iter_mut().filter(|n| named(n) && !n.says_made) {
+        // One that doesn't say is about the thing that goes by its name on the map.
+        if let Some((made, _)) = out.iter().find(|(_, name)| same_file(name, &n.name)) {
+            n.made = made.clone();
+        }
+    }
+    for i in 0..notes.len() {
+        let n = &notes[i];
+        // A file can't hold every character a name can: its own name put into a file's is still its name.
+        if !named(n) || out.get(&n.made).is_some_and(|saved| same_file(saved, &n.name)) {
+            continue;
+        }
         out.remove(&n.made);
         if n.name == n.made {
             continue;
         }
-        if out.values().any(|v| v.to_lowercase() == n.name.to_lowercase()) {
+        let theirs = n.name.to_lowercase();
+        let clash = notes.iter().enumerate().any(|(j, o)| {
+            j != i && named(o) && (o.made.to_lowercase() == theirs || (j < i && o.name.to_lowercase() == theirs))
+        });
+        if clash || out.values().any(|v| v.to_lowercase() == theirs) {
             lines.push(format!("{}: something else is already called {}", n.path, n.name));
         } else {
             out.insert(n.made.clone(), n.name.clone());
         }
     }
     Ok(out)
+}
+
+/// A name as a file can be called.
+fn file_name(name: &str) -> String {
+    name.replace(['<', '>', ':', '"', '|', '?', '*', '/', '\\'], "-").trim_end_matches(['.', ' ']).to_string()
+}
+
+fn same_file(name: &str, file: &str) -> bool {
+    // "Name (2)" is where a second one that comes to the same file was put (`notes_table`).
+    let numbered = |f: &str| f.rsplit_once(" (").is_some_and(|(base, n)| base == file_name(name) && n.ends_with(')'));
+    name == file || file_name(name) == file || numbered(file)
 }
 
 /// The kinds of note whose name is the thing's own.
@@ -1254,13 +1392,15 @@ fn world_history(c: &mut Call) -> Answer {
         let Some(read) = world_in(c)? else { return Ok(None) };
         let starts = starts(c, read.world.grid)?;
         let g = read.world.grid;
-        let (notes, mut lines) = notes_in(c, &["realm", "settlement", "place", "event"])?;
-        let names = renames(c, &notes, &mut lines)?;
+        let (mut notes, mut lines) = notes_in(c, &["realm", "settlement", "place", "event"])?;
+        let names = renames(c, &mut notes, &mut lines)?;
         let (mut wished, mut places) = (wishes(c, g)?, places(c, g)?);
         for n in &notes {
             if n.kind == "event" {
-                // Its words are its `text`, or else what the note is called.
-                let text = Some(n.words("text")).filter(|t| !t.is_empty()).unwrap_or_else(|| n.name.clone());
+                // Its words are its `text`, or else what the note is called, but for a kind nobody knows: that is a slip.
+                let (word, text) = (n.words("event"), n.words("text"));
+                let plain = word.is_empty() || word.eq_ignore_ascii_case("note") || happening(&word).is_some();
+                let text = if text.is_empty() && plain { n.name.clone() } else { text };
                 match wish(g, n.number("year"), [n.words("event"), n.words("realm"), n.words("other"), text]) {
                     Ok(w) => wished.push((n.path.clone(), w)),
                     Err(why) => lines.push(format!("{}: {why}", n.path)),
@@ -1269,6 +1409,10 @@ fn world_history(c: &mut Call) -> Answer {
                 let (col, row) = (n.number("column"), n.number("row"));
                 let tile = col.zip(row).and_then(|(col, row)| g.tile(col as i32 - 1, row as i32 - 1));
                 let year = |key: &str| n.number(key).map(|y| y.clamp(0.0, MOST_YEARS) as u32);
+                if year("from").zip(year("to")).is_some_and(|(from, to)| from > to) {
+                    lines.push(format!("{}: it is there from a year after the one it is there to", n.path));
+                    continue;
+                }
                 match tile {
                     Some(t) => {
                         places.push(Place { name: n.name.clone(), tile: t as u32, from: year("from"), to: year("to") })
@@ -1359,6 +1503,9 @@ fn packed<const N: usize>(items: impl Iterator<Item = [u8; N]>) -> Json {
 }
 
 /// `HexMapPayload` (`chartValue.ts`).
+/// Cubic meters a second that make a stream.
+const STREAM: f64 = 0.35;
+
 fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
     let none = History::default();
     let h = h.unwrap_or(&none);
@@ -1382,6 +1529,8 @@ fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
     let named = |(l, at): (&Landmass, &(f64, u32))| {
         (!l.name.is_empty()).then(|| json!({ "name": l.name, "tile": at.1, "tiles": l.tiles }))
     };
+    // On a map fine enough, water running to a river is worth a line of its own.
+    let streams = w.part && w.plan.is_none();
     let mut out = json!({
         "kind": "hexmap", "cols": w.grid.cols, "rows": w.grid.rows, "tileKm": w.tile_km,
         "years": h.years, "year": view.year, "yearWired": view.wired, "layer": view.layer,
@@ -1389,14 +1538,17 @@ fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
         "temperature": packed(w.temperature.iter().map(|x| (x.round().clamp(-128.0, 127.0) as i8).to_le_bytes())),
         "rainfall": packed(w.rainfall.iter().map(|x| (x.clamp(0.0, 65535.0) as u16).to_le_bytes())),
         "biome": packed(w.biome.iter().map(|b| [*b])),
-        "biomes": BIOMES.iter().map(|b| b.name).collect::<Vec<_>>(),
+        "biomes": grounds(w),
+        "goods": packed(w.goods.iter().map(|g| [*g])),
+        "goodNames": GOODS,
         "feeds": u32s(&w.feeds),
-        "flow": packed(w.flow.iter().zip(&w.river).map(|(f, r)| (if *r > 0 { f.max(1.0) as u32 } else { 0 }).to_le_bytes())),
+        "flow": packed(w.flow.iter().zip(&w.river).map(|(f, r)| (if *r > 0 || (streams && *f >= STREAM) { f.max(1.0) as u32 } else { 0 }).to_le_bytes())),
         "down": packed(w.down.iter().map(|d| d.to_le_bytes())),
         "rivers": w.rivers.iter().map(|r| json!({ "name": r.name, "path": r.path })).collect::<Vec<_>>(),
         "lands": w.lands.iter().zip(&nearest).filter_map(named).collect::<Vec<_>>(),
         "realms": h.realms.iter().map(|r| json!({
             "name": r.name, "founded": r.founded, "fallen": r.fallen, "color": r.color,
+            "rulers": r.rulers.iter().map(|x| json!({ "name": x.name, "from": x.from, "to": x.to, "end": x.end })).collect::<Vec<_>>(),
             "seats": r.seats.iter().map(|(y, t)| json!([y, t])).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "settlements": h.settlements.iter().map(|s| json!({
@@ -1419,7 +1571,19 @@ fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
             json!({ "kind": trace_name(x.kind), "name": x.name, "tile": x.tile, "since": x.since, "text": x.text, "leads": leads })
         })
         .collect();
-    if w.at_km != (0.0, 0.0) {
+    if !w.town.is_empty() {
+        let walls: Vec<Json> = w.walls.iter().map(|x| json!({ "built": x.built, "tiles": x.tiles })).collect();
+        out["town"] = json!({ "name": w.town, "walls": walls });
+    }
+    let made: serde_json::Map<String, Json> =
+        w.known.iter().filter(|k| k.name != k.made).map(|k| (k.name.clone(), json!(k.made))).collect();
+    if !made.is_empty() {
+        out["made"] = Json::Object(made);
+    }
+    if let Some(p) = &w.plan {
+        out["plan"] = json!({ "kind": p.kind, "name": p.name, "floor": p.floor, "floors": p.floors });
+    }
+    if w.part {
         out["atKm"] = json!([w.at_km.0, w.at_km.1]);
     }
     if w.known.iter().any(|k| !k.path.is_empty()) {
@@ -1479,18 +1643,25 @@ fn notes_table(
     size: &dyn Fn(&Settlement) -> V,
 ) -> Rc<Frame> {
     let link = |name: &str| if name.is_empty() { V::Null } else { V::str(&format!("[[{name}]]")) };
-    let plain = |name: &str| name.replace(['<', '>', ':', '"', '|', '?', '*', '/', '\\'], "-");
     let folder = folder.trim().trim_matches('/');
     let at = |sub: &str, name: &str| {
-        let parts = [folder, sub, &plain(name)];
+        let parts = [folder, sub, &file_name(name)];
         format!("{}.md", parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("/"))
     };
     let known = |kind: &str, name: &str| w.known.iter().find(|k| k.kind == kind && k.name == name);
     let ended = |y: Option<u32>| blank_or(y.filter(|y| *y <= year));
+    let mut taken: HashSet<String> = w.known.iter().map(|k| k.path.to_lowercase()).collect();
     let mut rows: Vec<[V; 11]> = Vec::new();
     let mut add = |kind: &str, sub: &str, name: &str, rest: [V; 8]| {
         let k = known(kind, name);
-        let path = k.map(|k| k.path.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| at(sub, name));
+        // Two names can come to one file, on a disk that keeps no case more often.
+        let path = k.map(|k| k.path.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| {
+            let first = at(sub, name);
+            let more = (2..).map(|n| first.replace(".md", &format!(" ({n}).md")));
+            let mut all = std::iter::once(first.clone()).chain(more);
+            all.find(|p| !taken.contains(&p.to_lowercase())).unwrap_or(first.clone())
+        });
+        taken.insert(path.to_lowercase());
         let [a, b, c, d, e, f, g, i] = rest;
         rows.push([V::str(&path), V::str(kind), V::str(k.map_or(name, |k| &k.made)), a, b, c, d, e, f, g, i]);
     };
@@ -1595,10 +1766,12 @@ fn world_map(c: &mut Call) -> Answer {
     // People are counted at each census, so a year takes the last one before it.
     let census = view.year / h.census_every.max(1);
     let there = |from: u32, to: Option<u32>| from <= view.year && to.is_none_or(|t| t > view.year);
-    let mut alive: Vec<usize> =
-        (0..h.realms.len()).filter(|i| there(h.realms[*i].founded, h.realms[*i].fallen)).collect();
     let mut held = vec![0.0_f64; h.realms.len() + 1];
     own.iter().for_each(|r| held[*r as usize] += 1.0);
+    // On a piece of a world, the realms that hold some of it.
+    let mut alive: Vec<usize> = (0..h.realms.len())
+        .filter(|i| there(h.realms[*i].founded, h.realms[*i].fallen) && (!w.part || held[*i + 1] > 0.0))
+        .collect();
     // The largest first; the settlements by their people.
     alive.sort_by(|a, b| held[*b + 1].total_cmp(&held[*a + 1]));
     let counted: HashMap<u32, f64> =
@@ -1629,7 +1802,13 @@ fn world_map(c: &mut Call) -> Answer {
     columns.push(column("Harbor", FrameColType::Logical, towns.iter().map(|s| V::Bool(s.harbor)).collect()));
     columns.push(numbers("Founded", towns.iter().map(|s| f64::from(s.founded))));
     answer.push(("settlements".into(), Cv::Frame(frame(columns))));
-    answer.push(("notes".into(), Cv::Frame(notes_table(w, h, view.year, &folder, &held, &own, &size))));
+    let notes = if w.part {
+        let why = "Notes are written from the map of the whole world, whose places and counts they hold";
+        Cv::V(err(ErrorCode::NotAvailable, why))
+    } else {
+        Cv::Frame(notes_table(w, h, view.year, &folder, &held, &own, &size))
+    };
+    answer.push(("notes".into(), notes));
     Ok(answer)
 }
 
@@ -1673,17 +1852,206 @@ fn find_place(c: &Call, key: &str, read: &Read) -> Result<Option<usize>, V> {
     ))
 }
 
-const REGION_OUTS: [&str; 2] = ["world", "tiles"];
+const PLACE_OUTS: [&str; 2] = ["world", "tiles"];
 
-fn world_region(c: &mut Call) -> Answer {
-    let made = (|| {
-        let Some(read) = world_in(c)? else { return Ok(None) };
-        let Some(tile) = find_place(c, "place", &read)? else { return Ok(None) };
-        let across = setting(c, "across", 8.0, 1.0, 400.0)?;
-        let cols = rounded_setting(c, "cols", 72.0, 12.0, 240.0)?;
-        // As wide for its height as a map is, rows being closer together than columns.
-        let win = Window { tile, across, cols, rows: (cols * 3 / 4).max(8) };
-        Ok(Some(region(&read.world, read.history.as_ref(), win)))
+/// Finer than this a tile of land is a town's or a building's.
+const FINEST_LAND: f64 = 1.0;
+
+/// The map of one place: a country to its borders, the province round a tile, a town, or one floor of a building.
+fn place_map(c: &Call, read: &Read) -> Result<Option<(World, Option<History>)>, V> {
+    let (w, h) = (&read.world, read.history.as_ref());
+    let text = match str_input(c, "place", "") {
+        V::Str(s) => trim_space(&s).to_string(),
+        e @ V::Err(_) => return Err(e),
+        _ => return Ok(None),
+    };
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let folded = text.to_lowercase();
+    let no = |code, why: String| Err(err(code, why));
+    if w.plan.is_some() {
+        return no(ErrorCode::Domain, "This is the map of a building, and nothing is finer".into());
+    }
+    match c.field_str("scale", "province") {
+        "country" => {
+            let realm = h.and_then(|h| h.realms.iter().position(|r| r.name.to_lowercase() == folded));
+            let (Some(h), Some(realm)) = (h, realm) else {
+                return no(ErrorCode::Ref, format!("There is no realm called \"{text}\""));
+            };
+            if !w.town.is_empty() {
+                return no(ErrorCode::Domain, "A town has districts, not countries".into());
+            }
+            match country(w, h, realm as u32 + 1) {
+                Some(win) => Ok(Some(region(w, Some(h), win))),
+                None => no(ErrorCode::NotAvailable, format!("{} never held any land here", h.realms[realm].name)),
+            }
+        }
+        "town" => {
+            let Some(h) = h else { return no(ErrorCode::NotAvailable, "A world with no history has no towns".into()) };
+            let named = (0..h.settlements.len()).filter(|i| h.settlements[*i].name.to_lowercase() == folded);
+            let standing = |i: &usize| h.settlements[*i].abandoned.is_none();
+            let here = named.max_by_key(standing).or_else(|| {
+                let t = find_place(c, "place", read).ok().flatten()? as u32;
+                (0..h.settlements.len()).filter(|i| h.settlements[*i].tile == t).max_by_key(standing)
+            });
+            let Some(i) = here else { return no(ErrorCode::Ref, format!("There is no settlement at \"{text}\"")) };
+            match town(w, h, i) {
+                Some((w, h)) => Ok(Some((w, Some(h)))),
+                None => no(ErrorCode::NotAvailable, format!("{} isn't on this map", h.settlements[i].name)),
+            }
+        }
+        "property" => {
+            let Some(tile) = find_place(c, "place", read)? else { return Ok(None) };
+            let none = History::default();
+            let h = h.unwrap_or(&none);
+            let Some(site) = site(w, h, tile as u32, &folded) else {
+                return no(
+                    ErrorCode::NotAvailable,
+                    "There is no building there. Take one from the map of a town, or a find".into(),
+                );
+            };
+            let floor = match read_role(c, "floor", &Role::Setting(V::Undef)) {
+                V::Num(n) if n.is_finite() => (n.round().clamp(1.0, 20.0) as usize) - 1,
+                e @ V::Err(_) => return Err(e),
+                _ => ground_floor(&site.kind),
+            };
+            let (w, h) = property(w, h, &site, floor);
+            Ok(Some((w, Some(h))))
+        }
+        _ => {
+            let Some(tile) = find_place(c, "place", read)? else { return Ok(None) };
+            let across = setting(c, "across", 8.0, 1.0, 400.0)?;
+            let cols = rounded_setting(c, "cols", 72.0, 12.0, 240.0)?;
+            let km = w.tile_km * across / cols as f64;
+            if !w.town.is_empty() || km < FINEST_LAND {
+                return no(
+                    ErrorCode::Domain,
+                    "Land is drawn no finer than a kilometer a tile. Past that, open a town or a building".into(),
+                );
+            }
+            if km >= w.tile_km {
+                return no(
+                    ErrorCode::Domain,
+                    format!("{cols} tiles across {across} of the world's is no finer than the world"),
+                );
+            }
+            Ok(Some(region(w, h, Window::country(tile, across, cols))))
+        }
+    }
+}
+
+/// A window on everywhere a realm ever held, with a little round it.
+fn country(w: &World, h: &History, realm: u32) -> Option<Window> {
+    let g = w.grid;
+    let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+    for (x, y) in h.territory.iter().filter(|c| c.realm == realm).map(|c| g.center(c.tile as usize)) {
+        lo = (lo.0.min(x), lo.1.min(y));
+        hi = (hi.0.max(x), hi.1.max(y));
+    }
+    if lo.0 > hi.0 {
+        return None;
+    }
+    // The map is three rows for four columns, its rows closer together.
+    let high = (hi.1 - lo.1 + 3.0) / crate::world::hex::ROW * 4.0 / 3.0;
+    let across = (hi.0 - lo.0 + 3.0).max(high).max(10.0);
+    let row = ((lo.1 + hi.1) / 2.0 / crate::world::hex::ROW).round() as i32;
+    let tile = g.tile(((lo.0 + hi.0) / 2.0) as i32, row)?;
+    let cols = ((across * 4.0) as usize).clamp(60, 104);
+    Some(Window { villages: false, ..Window::country(tile, across, cols) })
+}
+
+/// What stands on a tile: a landmark, a find, or the houses of a district.
+fn site(w: &World, h: &History, tile: u32, called: &str) -> Option<Site> {
+    let people = h.census.iter().filter(|c| c.year == h.census.last().map_or(0, |l| l.year)).map(|c| c.people).sum();
+    let harbor = h.places.iter().any(|p| p.name == "The Quays");
+    let base = Site {
+        kind: String::new(),
+        name: String::new(),
+        tile,
+        since: 0,
+        until: None,
+        people,
+        harbor,
+        realm: String::new(),
+        ruler: String::new(),
+        text: String::new(),
+    };
+    let reign = |realm: &str, year: u32| {
+        let r = h.realms.iter().find(|r| r.name == realm)?;
+        r.rulers.iter().rfind(|x| x.from <= year).map(|x| x.name.clone())
+    };
+    let hit = |name: &str| name.to_lowercase() == called;
+    let finds = || h.finds.iter().filter(|x| x.tile == tile && (x.kind as usize) < Trace::Room as usize);
+    if let Some(x) = finds()
+        .find(|x| hit(&x.name))
+        .or_else(|| finds().next())
+        .filter(|_| !h.places.iter().any(|p| p.tile == tile && hit(&p.name)))
+    {
+        // The realm its sentence is about.
+        let realm = h.realms.iter().filter(|r| x.text.contains(&r.name)).max_by_key(|r| r.name.len());
+        let realm = realm.map(|r| r.name.clone()).unwrap_or_default();
+        let ruler = reign(&realm, x.since).unwrap_or_default();
+        return Some(Site {
+            kind: trace_name(x.kind).into(),
+            name: x.name.clone(),
+            since: x.since,
+            realm,
+            ruler,
+            text: x.text.clone(),
+            ..base
+        });
+    }
+    let places = || h.places.iter().filter(|p| p.tile == tile);
+    if let Some(p) = places().find(|p| hit(&p.name)).or_else(|| places().next()) {
+        let realm = p.name.strip_prefix("Palace of ").unwrap_or("").to_string();
+        let kind = match p.name.as_str() {
+            "Great Temple" => "Temple",
+            "Market Square" => "Guildhall",
+            "Grain Hall" | "The Quays" => "Warehouse",
+            "The Academy" => "Academy",
+            n if n.ends_with(" Gate") => "Gatehouse",
+            n if n.starts_with("Palace of ") => {
+                if p.from.unwrap_or(0) % 2 == 0 {
+                    "Castle"
+                } else {
+                    "Palace"
+                }
+            }
+            n if n.starts_with("Plague Pits") => "Plague grave",
+            _ if w.town.is_empty() => "Ruin",
+            _ => "Manor",
+        };
+        return Some(Site {
+            kind: kind.into(),
+            name: p.name.clone(),
+            since: p.from.unwrap_or(0),
+            until: p.to,
+            realm,
+            ..base
+        });
+    }
+    if w.town.is_empty() {
+        return None;
+    }
+    let built = h.territory.iter().find(|c| c.tile == tile && c.realm > 0)?;
+    let ward = &h.realms[built.realm as usize - 1].name;
+    let mut d = Dice::of(w.seed ^ tile.wrapping_mul(0x9e37_79b1), "house");
+    let kinds: &[&str] = match ward.as_str() {
+        "Harbor Ward" => &["Warehouse", "Inn", "House", "Shop", "Warehouse"],
+        "Castle Ward" => &["Manor", "Manor", "House", "Guildhall"],
+        "Old Town" => &["House", "Inn", "Shop", "House", "Guildhall"],
+        _ => &["House", "House", "Shop", "House", "Inn", "House"],
+    };
+    let kind = *d.pick(kinds);
+    let until = h.territory.iter().rfind(|c| c.tile == tile).filter(|c| c.realm == 0).map(|c| c.year);
+    Some(Site { kind: kind.into(), name: format!("{kind} in {ward}"), since: built.year, until, ..base })
+}
+
+fn world_place(c: &mut Call) -> Answer {
+    let made = (|| match world_in(c)? {
+        Some(read) => place_map(c, &read),
+        None => Ok(None),
     })();
     let (world, history) = match made {
         Ok(Some(m)) => m,
@@ -1692,7 +2060,7 @@ fn world_region(c: &mut Call) -> Answer {
             c.show("cachedResult", v.clone());
             c.show("cachedChart", V::Null);
             c.show("cachedTiles", v.clone());
-            return Ok(REGION_OUTS.iter().map(|k| (k.to_string(), Cv::V(v.clone()))).collect());
+            return Ok(PLACE_OUTS.iter().map(|k| (k.to_string(), Cv::V(v.clone()))).collect());
         }
     };
     let tiles = tiles_table(&world);
@@ -1702,7 +2070,12 @@ fn world_region(c: &mut Call) -> Answer {
     }
     let cube = Rc::new(Cube { columns });
     let year = history.as_ref().map_or(0, |h| h.years);
-    let view = View { year, wired: true, layer: "terrain", route: Vec::new() };
+    let view = View {
+        year,
+        wired: true,
+        layer: if world.town.is_empty() && world.plan.is_none() { "terrain" } else { "realms" },
+        route: Vec::new(),
+    };
     let drawn = payload(&world, history.as_ref(), &view);
     let chart = json!({ "__chart": true, "op": "hexmap", "values": null, "payload": drawn, "options": {}, "title": c.field_str("label", "") });
     let inside = tiles_cube(&world, history.as_ref().unwrap_or(&History::default()), &tiles);

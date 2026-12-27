@@ -5,12 +5,12 @@ import { cableValueStore } from "../cableValueStore";
 import { getOwningEditor } from "../activeGraph";
 import { nodeDisplayName } from "../catalogUtils";
 import { processEdited } from "../process";
-import { HexWorldNode, WorldMapNode, WorldRegionNode } from "../nodeClasses";
+import { HexWorldNode, WorldMapNode, WorldPlaceNode } from "../nodeClasses";
 import { isChartValue } from "../chartValue";
 import { isCubeValue } from "../frame";
 import { openCubePopup } from "../valuePopup";
-import { regionsOf } from "../worldRegion";
-import { applyWorldAction, worldMaker, worldNames, worldNotes, worldShown, worldTiles, isRegion } from "./worldNav";
+import { levelsOf } from "../worldLevels";
+import { applyWorldAction, worldMaker, worldNames, worldNotes, worldShown, worldTiles, giveHistory, isRegion } from "./worldNav";
 
 const WorldSurface = lazy(() => import("./worldMap/WorldSurface").then((m) => ({ default: m.WorldSurface })));
 
@@ -19,8 +19,10 @@ export function WorldOverlay() {
   useSyncExternalStore(cableValueStore.subscribe, cableValueStore.version);
   const node = id ? getOwningEditor(id)?.getNode(id) : undefined;
   const shown = node && "cachedChart" in node && isChartValue(node.cachedChart) && node.cachedChart.payload?.kind === "hexmap" ? node.cachedChart.payload : null;
-  const region = useMemo(() => (id && shown ? regionsOf(() => worldShown(id), () => worldTiles(id), shown) : undefined), [id, shown]);
-  if (!(node instanceof WorldMapNode || node instanceof HexWorldNode || node instanceof WorldRegionNode)) return null;
+const world = id ? worldShown(id) : null, tiles = id ? worldTiles(id) : null;
+  // Kept while the world is the same one: a year moved on the map makes nothing under it again.
+  const levels = useMemo(() => (isCubeValue(world) && shown ? levelsOf(world, tiles, shown) : undefined), [world, tiles]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!(node instanceof WorldMapNode || node instanceof HexWorldNode || node instanceof WorldPlaceNode)) return null;
   const chart = node.cachedChart;
   if (!isChartValue(chart) || chart.payload?.kind !== "hexmap") return null;
   // A region's names and ground are changed on the world it is a piece of.
@@ -33,11 +35,13 @@ export function WorldOverlay() {
         onClose={() => worldSurfaceStore.close()}
         onAction={node instanceof WorldMapNode ? (a) => applyWorldAction(node.id, a) : undefined}
         names={maker ? worldNames(node.id, chart.payload) : undefined}
-        region={region}
-        onRow={region && isCubeValue(worldTiles(node.id)) ? (chain, tile, name) => {
-          const row = region.row(chain, tile);
+        region={levels}
+        way={levels && chart.payload.years > 0 ? levels : undefined}
+        onRow={levels && isCubeValue(tiles) ? (chain, tile, name) => {
+          const row = levels.row(chain, tile);
           if (row) openCubePopup(row, { label: name, hostId: node.id });
         } : undefined}
+        onGiveHistory={node instanceof HexWorldNode ? () => void giveHistory(node) : undefined}
         notes={maker && worldNotes(node.id, chart.payload) || undefined}
         paint={maker ? { value: maker.paint, onChange: async (next) => { maker.paint = next; await processEdited(maker.id); } } : undefined}
       />

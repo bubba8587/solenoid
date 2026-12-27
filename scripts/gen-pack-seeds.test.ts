@@ -610,7 +610,7 @@ const RECIPES: Recipe[] = [
       card("land", [24, 460], "HexWorldNode", { label: "Aurenne" }, { lit: { seed: 1 } }),
       group("g1", [0, 200], "1. Land", "green", ["n1", "land"], 388, 870),
 
-      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. Veymar was conquered in 343. Avenmoor came apart in 580, when its army went unpaid. Tarsk is down to its last city. Ines didn't plan any of it, and it's the best part.", 340, 170),
+      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. Veymar came apart in 161. Avenmoor followed in 610, when its army went unpaid and marched home. Tarsk still stands. Ines didn't plan any of it, and it's the best part.", 340, 170),
       card("mine", [448, 460], "FrameInputNode", { label: "Ines's realms" }, {
         frame: [
           { name: "Realm", cells: REALMS.map((r) => r[0]) },
@@ -622,7 +622,7 @@ const RECIPES: Recipe[] = [
         { id: 0, kind: "number", style: "slider", label: "Conflict (%)", value: 50, min: 0, max: 100, step: 5 },
         { id: 1, kind: "number", style: "slider", label: "Pace (km a day)", value: 30, min: 10, max: 80, step: 5 },
       ] }),
-      card("past", [828, 460], "WorldHistoryNode", { label: "History of Aurenne" }, { lit: { seed: 12 } }),
+      card("past", [828, 460], "WorldHistoryNode", { label: "History of Aurenne" }, { lit: { seed: 7 } }),
       group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 870),
 
       note("n3", [1152, 258], "Map method", "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.", 700, 130),
@@ -630,22 +630,23 @@ const RECIPES: Recipe[] = [
       card("big", [1532, 430], "DisplayNode", { label: "Aurenne in 620" }, { size: [980, 740] }),
       group("g3", [1128, 200], "3. Map", "blue", ["n3", "map", "big"], 1420, 1060),
 
-      note("n4", [24, 1378], "Journey method", "How long does the road take?\n\nThe history left the crown of Avenmoor on a roadside: it went out of Cormamare under a load of hay in 580 and never arrived. The queen of Tarsk wants it. **Journey** finds the quickest way there from Troneheim, and **Map of Aurenne** draws it.", 340, 200),
-      card("trip", [448, 1378], "JourneyNode", { label: "To the crown" }, { str: { from: "Troneheim", to: "Crown of Avenmoor" } }),
+      note("n4", [24, 1378], "Journey method", "How long does the road take?\n\nSaldino the Mourner lost Avenmoor in 610, and a steward hid its great bronze bell that same year and told nobody who lived. The history did that, not Ines. Rogerd III of Tarsk will pay for the bell. The trail starts at Saldino's grave, **Journey** finds the way there from Skarmaheim, and **Map of Aurenne** draws it.", 340, 210),
+      card("trip", [448, 1378], "JourneyNode", { label: "To the grave" }, { str: { from: "Skarmaheim", to: "Grave of Saldino the Mourner" } }),
       card("way", [828, 1378], "DisplayNode", { label: "Day by day" }, { size: [660, 330] }),
       group("g4", [0, 1320], "4. Journey", "gold", ["n4", "trip", "way"], 1512, 480),
 
-      note("n6", [24, 1998], "Notes method", "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Galvevento, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.", 340, 230),
+      note("n6", [24, 1998], "Notes method", "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Belanza, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.", 340, 230),
       card("vault", [448, 1998], "VaultFolderNode", { label: "Ines's notes", folder: "Aurenne" }),
       card("gaz", [828, 1998], "WriteObsidianNode", { label: "Notes on Aurenne", target: "properties", createNotes: true }),
       group("g6", [0, 1940], "6. Notes", "teal", ["n6", "vault", "gaz"], 1164, 660),
 
-      note("n7", [1228, 2098], "The country method", "What is out there when they arrive?\n\n**World Region** draws the country round the crown nine times finer, with the villages the big map has no room for. It's a world of its own, so **The country in 620** shows it like any other. Any hex on any map opens this way: pick it in Open World and press Go In.", 340, 230),
-      card("near", [1608, 2098], "WorldRegionNode", { label: "Round the crown" }, { str: { place: "Crown of Avenmoor" } }),
-      card("close", [1988, 2098], "WorldMapNode", { label: "The country in 620", layer: "terrain" }, { lit: { year: 620 } }),
-      group("g7", [1204, 2040], "7. The country", "sky", ["n7", "near", "close"], 1148, 760),
+      note("n7", [1228, 2098], "The places method", "What is out there when they arrive?\n\n**World Place** opens one place in a world. **Round the grave** is the country there, nine times finer, with the villages the big map has no room for. **Skarmaheim** is the town they set out from, and **Inside the grave** is the floor plan for the night they go in. Any hex, town or find on a map opens the same way in Open World.", 340, 250),
+      card("near", [1608, 2098], "WorldPlaceNode", { label: "Round the grave" }, { str: { place: "Grave of Saldino the Mourner" } }),
+      card("city", [1988, 2098], "WorldPlaceNode", { label: "Skarmaheim", scale: "town" }, { str: { place: "Skarmaheim" } }),
+      card("grave", [2368, 2098], "WorldPlaceNode", { label: "Inside the grave", scale: "property" }, { str: { place: "Grave of Saldino the Mourner" } }),
+      group("g7", [1204, 2040], "7. The places", "sky", ["n7", "near", "city", "grave"], 1528, 660),
 
-      note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's how the crown came to be lying there.", 340, 150),
+      note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost.", 340, 150),
       card("hers", [1576, 1560], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
       card("wide", [1956, 1560], "PivotNode", { label: "A column per realm", agg: "sum" }, { str: { rowFields: "Year", colFields: "Realm", values: "People" } }),
       chart("fate", [2216, 1378], "People of Ines's realms", "line", "xlabel=Year; ylabel=People"),
@@ -653,7 +654,7 @@ const RECIPES: Recipe[] = [
     ],
     cables: [
       "land.world -> past.world", "mine.frame -> past.starts", "vault.cube -> past.notes", "knobs.number0 -> past.conflict",
-      "past.world -> map.world", "past.world -> near.world", "near.world -> close.world", "map.chart -> big.in", "map.notes -> gaz.rows", "past.world -> trip.world", "knobs.number1 -> trip.pace",
+      "past.world -> map.world", "past.world -> near.world", "past.world -> city.world", "past.world -> grave.world", "map.chart -> big.in", "map.notes -> gaz.rows", "past.world -> trip.world", "knobs.number1 -> trip.pace",
       "trip.route -> map.route", "trip.route -> way.in",
       "past.census -> hers.left", "mine.frame -> hers.right", "hers.frame -> wide.frame", "wide.frame -> fate.values",
     ],

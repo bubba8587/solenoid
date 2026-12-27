@@ -749,7 +749,7 @@ pub const DIRECT: &[&str] = &[
     "WorldClockNode",
     "WorldHistoryNode",
     "WorldMapNode",
-    "WorldRegionNode",
+    "WorldPlaceNode",
     "WrapTextNode",
     "XLookupNode",
     "XMatchNode",

@@ -33,6 +33,8 @@ struct Lead {
     /// {who}, {what} or {count}, and the year or span the phrases call {from}.
     who: String,
     from: String,
+    /// How a buried ruler's reign ended.
+    more: String,
     names: &'static [&'static str],
     phrases: &'static [&'static str],
 }
@@ -102,7 +104,7 @@ pub fn finds(w: &World, h: &History) -> Vec<Find> {
     ruins(&past, &mut leads);
     battlefields(&past, &mut leads);
     seats(&past, &mut leads);
-    rulers(&past, &mut dice, &mut namer, &mut leads);
+    tombs(&past, &mut dice, &mut leads);
     graves(&past, &mut leads);
     relics(&past, &mut dice, &mut leads);
     wilds(&past, &mut dice, &mut namer, &mut leads);
@@ -147,6 +149,7 @@ fn ruins(past: &Past, leads: &mut Vec<Lead>) {
             town: s.name.clone(),
             who: thousands(most),
             from: after.map_or_else(|| years(left - s.founded), |t| t.name.clone()),
+            more: String::new(),
             names: &["Ruins of {town}", "Old {town}", "Empty {town}"],
             phrases,
         });
@@ -184,6 +187,7 @@ fn battlefields(past: &Past, leads: &mut Vec<Lead>) {
             town: town.name.clone(),
             who: in_words(wars),
             from: String::new(),
+            more: String::new(),
             names: &["{town} Field", "Field of {town}", "Red Field of {town}", "{town} Bones"],
             phrases,
         });
@@ -217,6 +221,7 @@ fn seats(past: &Past, leads: &mut Vec<Lead>) {
                 town: town.name.clone(),
                 who: String::new(),
                 from: from.to_string(),
+                more: String::new(),
                 names: &["Old Court of {us}", "{town} Palace", "Empty Throne of {us}", "Hall of {us}"],
                 phrases,
             });
@@ -224,30 +229,50 @@ fn seats(past: &Past, leads: &mut Vec<Lead>) {
     }
 }
 
-/// The founder of a realm that lasted, and the last ruler of one that ended.
-fn rulers(past: &Past, dice: &mut Dice, namer: &mut Namer, leads: &mut Vec<Lead>) {
+/// One ruler of every realm: the founder or the last if they are worth it, or one who earned a name.
+fn tombs(past: &Past, dice: &mut Dice, leads: &mut Vec<Lead>) {
     for (i, r) in past.h.realms.iter().enumerate() {
         let Some(&(_, tile)) = r.seats.first() else { continue };
         let Some(town) = past.town(tile, r.founded) else { continue };
-        let ended = r.fallen.unwrap_or(past.h.years);
-        let buried = r.founded + 14 + dice.below(26) as u32;
-        let first = dice.chance(0.5) || r.fallen.is_none();
-        if ended < r.founded + 25 || (first && buried > ended) {
+        let dead: Vec<(usize, &Ruler)> = r.rulers.iter().enumerate().filter(|l| l.1.to.is_some()).collect();
+        let named = |l: &(usize, &Ruler)| l.1.name.contains(", the ");
+        let roll = dice.roll();
+        let chosen = match () {
+            _ if roll < 0.35 => dead.first(),
+            _ if roll < 0.65 && r.fallen.is_some() => dead.last(),
+            _ => dead.iter().find(|l| named(l)).or(dead.first()),
+        };
+        let Some(&(at, ruler)) = chosen else { continue };
+        let ended = ruler.to.unwrap_or(past.h.years);
+        let long = r.fallen.unwrap_or(past.h.years) - r.founded;
+        if long < 25 || ruler.name.ends_with(", regent") {
             continue;
         }
+        let last = r.fallen.is_some() && at + 1 == r.rulers.len();
+        // One who lost a realm or gave it up lived on a while.
+        let outlived = ["Lost", "Gave", "Stepped", "Overthrown"].iter().any(|e| ruler.end.starts_with(e));
+        let phrases: &[&str] = match () {
+            _ if last && !outlived => &TOMB_OF_LAST,
+            _ if outlived => &TOMB_OF_DEPOSED,
+            _ if at == 0 => &TOMB_OF_FOUNDER,
+            _ => &TOMB,
+        };
+        let since = if outlived { ended + 1 + dice.below(12) as u32 } else { ended };
         leads.push(Lead {
             kind: Trace::Tomb,
             by: tile,
             apart: (1, 3),
-            since: if first { buried } else { ended },
-            weight: 0.4 + (f64::from(ended - r.founded) / 500.0).min(0.8),
+            since: since.min(past.h.years),
+            weight: 0.4 + (f64::from(long) / 500.0).min(0.8) + if named(&(at, ruler)) { 0.2 } else { 0.0 },
             realms: [i as u32 + 1, 0],
             people: r.people,
             town: town.name.clone(),
-            who: namer.name(r.people, Kind::Person),
-            from: r.founded.to_string(),
+            // The phrases say who founded what.
+            who: rulers::short(&ruler.name).trim_end_matches(" the Founder").to_string(),
+            from: if outlived { ended } else { ruler.from }.to_string(),
+            more: ruler.end.clone(),
             names: &["Tomb of {who}", "{who}'s Barrow", "Mound of {who}", "Grave of {who}"],
-            phrases: if first { &TOMB_OF_FOUNDER } else { &TOMB_OF_LAST },
+            phrases,
         });
     }
 }
@@ -281,6 +306,7 @@ fn graves(past: &Past, leads: &mut Vec<Lead>) {
                 town: s.name.clone(),
                 who: String::new(),
                 from: String::new(),
+                more: String::new(),
                 names: &["{town} Plague Pits", "Long Grave of {town}", "White Field of {town}"],
                 phrases: &GRAVE,
             });
@@ -323,6 +349,7 @@ fn relics(past: &Past, dice: &mut Dice, leads: &mut Vec<Lead>) {
             town: town.name.clone(),
             who: names[1].to_string(),
             from: String::new(),
+            more: String::new(),
             names: &names[..1],
             phrases,
         });
@@ -372,6 +399,7 @@ fn wilds(past: &Past, dice: &mut Dice, namer: &mut Namer, leads: &mut Vec<Lead>)
             town: String::new(),
             who: namer.name(people, Kind::River),
             from: String::new(),
+            more: String::new(),
             names,
             phrases,
         });
@@ -470,6 +498,9 @@ fn write(past: &Past, chosen: &[(Lead, u32)], points: &[Option<usize>]) -> Vec<F
     let named = |r: u32| past.realm(r).map_or("", |r| r.name.as_str());
     let tell = |phrase: &str, lead: &Lead, more: &str| {
         let year = lead.since.to_string();
+        let ruling =
+            |r: u32| past.realm(r).and_then(|r| rulers::at(&r.rulers, lead.since)).map(|l| rulers::short(&l.name));
+        let (lord, foe) = (ruling(lead.realms[0]).unwrap_or_default(), ruling(lead.realms[1]).unwrap_or_default());
         fill(phrase, |what| match what {
             "us" => named(lead.realms[0]),
             "them" => named(lead.realms[1]),
@@ -477,6 +508,9 @@ fn write(past: &Past, chosen: &[(Lead, u32)], points: &[Option<usize>]) -> Vec<F
             "who" => &lead.who,
             "from" => &lead.from,
             "year" => &year,
+            "lord" => &lord,
+            "foe" => &foe,
+            "end" => &lead.more,
             _ => more,
         })
     };
@@ -505,7 +539,7 @@ fn write(past: &Past, chosen: &[(Lead, u32)], points: &[Option<usize>]) -> Vec<F
             Trace::Tomb => words.pick(&CLUE_GRAVE),
             // The first of them is over a door, and a plague pit has none.
             Trace::Grave => words.pick(&CLUE_GRAVE[1..]),
-            Trace::Battlefield | Trace::Relic => words.pick(&CLUE_FIELD),
+            _ => words.pick(&CLUE_FIELD),
         };
         let way = way(past.w, *from, *onto);
         let clue = fill(phrase, |what| match what {
@@ -605,12 +639,12 @@ const RUIN_OF_PLAGUE: [&str; 3] = [
 const FIELD_OF_WAR: [&str; 5] = [
     "{us} and {them} met here in {year}, in their war over {town}, and the plow still turns up bones.",
     "A ditch full of broken spears marks where {us} came against {them} in {year}.",
-    "Two armies camped on this ground in {year}, when {us} marched on {town}.",
+    "Two armies camped on this ground in {year}, when {lord} of {us} marched on {town}.",
     "{them} buried its dead here in {year}, after a morning's fighting with {us}.",
     "Farmers from {town} won't cut the grass here, where {us} and {them} fought in {year}.",
 ];
 const FIELD_OF_SIEGE: [&str; 5] = [
-    "{us} camped here while it besieged {town} in {year}, and the earthworks are still plain to see.",
+    "{lord} of {us} camped here to besiege {town} in {year}, and the earthworks are still plain to see.",
     "Round stones cut for the engines of {us} lie in the grass, left from the siege of {town} in {year}.",
     "The soldiers {us} lost before the walls of {town} in {year} lie in one long mound.",
     "A tunnel toward {town}, begun by {us} in {year}, stops halfway.",
@@ -621,7 +655,7 @@ const FIELD_OF_CONQUEST: [&str; 5] = [
     "{them} ended on this field in {year}, beaten by {us}.",
     "The lords of {them} threw down their swords here when {us} took {town} in {year}, and some are still in the mud.",
     "{us} raised a pillar here in {year} to mark the end of {them}, and somebody has pushed it over.",
-    "The guard of the last ruler of {them} was caught here in {year}, on the way out of {town}.",
+    "The guard of {foe}, the last ruler of {them}, was caught here in {year}, on the way out of {town}.",
 ];
 const FIELD_OF_MANY: [&str; 4] = [
     "{town} was fought over in {who} wars, and the worst of it was here, between {us} and {them} in {year}.",
@@ -633,12 +667,12 @@ const SEAT_FALLEN: [&str; 5] = [
     "{us} was ruled from {town} from {from} to {year}, and the throne room has been locked since.",
     "Half of {town} is built from the stones of the palace that {us} was ruled from until {year}.",
     "The hall of the rulers of {us} stands open to the rain at {town}, as it has since the realm ended in {year}.",
-    "Nobody in {town} will sleep in the old palace, where the last ruler of {us} sat until {year}.",
+    "Nobody in {town} will sleep in the old palace, where {lord}, the last ruler of {us}, sat until {year}.",
     "The arms of {us} are still over a gate in {town}, though the realm has been gone since {year}.",
 ];
 const SEAT_MOVED: [&str; 4] = [
     "{us} was ruled from {town} until {year}, when the court moved away and left its hall to the pigeons.",
-    "The rulers of {us} left {town} in {year}, in too much of a hurry to empty the cellars.",
+    "{lord} of {us} left {town} in {year}, in too much of a hurry to empty the cellars.",
     "{town} was the first city of {us} from {from} to {year}, and has kept the empty palace to show for it.",
     "A palace too large for {town} stands at the end of its main street, unused since {us} moved its court in {year}.",
 ];
@@ -654,6 +688,18 @@ const TOMB_OF_FOUNDER: [&str; 6] = [
     "Every ruler of {us} came here once to swear by {who}, who founded the realm in {from}.",
     "{who}, the founder of {us}, died in {year} and was walled up here with the masons still arguing about the bill.",
     "The door of this tomb names {who}, first of {us}, and curses whoever reads it aloud.",
+];
+const TOMB: [&str; 4] = [
+    "{who} ruled {us} from {from} to {year}. The stone gives the end in a few words: {end}.",
+    "Here lies {who} of {us}, crowned in {from}. Under the date, {year}, is cut: {end}.",
+    "{who} was one of the rulers of {us}, and the only one people from {town} still bring flowers to. The stone says: {end}, {year}.",
+    "Somebody has scratched a crown out of the stone over {who} of {us}. What is left reads: {end}, {year}.",
+];
+const TOMB_OF_DEPOSED: [&str; 4] = [
+    "{who} lost {us} in {from}, and lived near {town} under another name until {year}.",
+    "{who}, who ruled {us} until {from}, was buried here in {year} with nobody from the court present.",
+    "The stone over {who} says ruler of {us}, though that had not been true since {from}.",
+    "{who} kept bees here after {from}, having once ruled {us}, and died in {year}.",
 ];
 const TOMB_OF_LAST: [&str; 5] = [
     "{who}, the last ruler of {us}, was buried here in secret when the realm ended in {year}.",

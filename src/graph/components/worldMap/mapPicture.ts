@@ -7,7 +7,8 @@ import { clamp } from "../../nodes/mathUtils";
 import { canvasFont } from "../chartCore";
 import { themeColor } from "../themeColor";
 import { LAKE, hexWorld, tileAt, type Box } from "./hexMapData";
-import { HexMapPainter, type MapView } from "./hexMapPaint";
+import { HexMapPainter, type MapScene, type MapView } from "./hexMapPaint";
+import { floorsOf } from "./hexMapPlan";
 import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, type MapMode, type Scale } from "./hexMapPalette";
 import { frameOf } from "./hexMapShapes";
 import { lengthText, roundKm } from "./mapScale";
@@ -24,8 +25,8 @@ export interface PictureAsk {
   title: string;
   /** The map it is a part of, for a region. */
   of?: string;
-  grid: boolean;
-  finds: boolean;
+  /** The lens the map is seen through: what is shown, and what lies over it. */
+  lens: Pick<MapScene, "show" | "above" | "country" | "way">;
   seen: { view: MapView; width: number; height: number; whole: boolean };
   /** Whose colors and typeface it takes. */
   page: Element;
@@ -52,7 +53,8 @@ function cartouche(ctx: Ctx, ask: PictureAsk, k: number, size: number, mode: Map
   const font = (weight: number, px: number) => canvasFont(weight, px * u, "sans", ask.page);
   const scale: Scale | null = layerScale(hexWorld(payload), layer, mode);
   const named = layersOf(payload).find((l) => l.value === layer)?.label ?? "";
-  const line = [ask.of ?? "", payload.years > 0 ? `${ask.of ? "year" : "Year"} ${year}` : "", scale ? "" : ask.of ? named.toLowerCase() : named].filter(Boolean).join(", ");
+  const plan = payload.plan, floor = plan && plan.floors.length > 1 ? plan.floors[plan.floor] ?? "" : "";
+  const line = plan ? [ask.of ?? "", floor].filter(Boolean).join(", ") : [ask.of ?? "", payload.years > 0 ? `${ask.of ? "year" : "Year"} ${year}` : "", scale ? "" : ask.of ? named.toLowerCase() : named].filter(Boolean).join(", ");
   const km = roundKm((150 * u * payload.tileKm) / k), bar = (km / payload.tileKm) * k;
   const n = (v: number) => v.toLocaleString("en-US"), kmText = lengthText(km);
   const ends = scale && [n(scale.lo), `${n(scale.hi)} ${scale.unit}`];
@@ -105,14 +107,15 @@ function cartouche(ctx: Ctx, ask: PictureAsk, k: number, size: number, mode: Map
 
 /** The corner where a box covers the least land, the lower left when it makes no difference. */
 export function quietCorner(payload: HexMapPayload, part: { view: MapView; width: number; height: number }, box: { width: number; height: number }, margin: number): { x: number; y: number } {
-  const world = hexWorld(payload), { view, width, height } = part;
+  const world = hexWorld(payload), { view, width, height } = part, floor = payload.plan && floorsOf(payload, world);
+  const busy = (t: number) => (floor ? floor[t] !== "outside" : world.biome[t] > LAKE);
   const right = width - margin - box.width, low = height - margin - box.height;
   let best = { x: margin, y: low }, least = Infinity;
   for (const [x, y] of [[margin, low], [right, low], [margin, margin], [right, margin]]) {
     let land = 0;
     for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) {
       const t = tileAt(world, view.x + (x + (box.width * i) / 12 - width / 2) / view.k, view.y + (y + (box.height * j) / 8 - height / 2) / view.k);
-      if (t >= 0 && world.biome[t] > LAKE) land++;
+      if (t >= 0 && busy(t)) land++;
     }
     if (land < least) { least = land; best = { x, y }; }
   }
@@ -121,7 +124,7 @@ export function quietCorner(payload: HexMapPayload, part: { view: MapView; width
 
 /** The picture itself. */
 export async function mapPicture(ask: PictureAsk): Promise<Blob> {
-  const { payload, layer, year, grid, finds, page } = ask;
+  const { payload, layer, year, lens, page } = ask;
   const part = pictureFrame(ask), { view, width, height } = part;
   const dpr = LONG / Math.max(width, height), mode = modeOn(page);
   const canvas = document.createElement("canvas");
@@ -134,7 +137,7 @@ export async function mapPicture(ask: PictureAsk): Promise<Blob> {
   const reserve: Box[] = [{ x0: at.x - 4, y0: at.y - 4, x1: at.x + label.width + 4, y1: at.y + label.height + 4 }];
   const painter = new HexMapPainter(hexWorld(payload), payload);
   try {
-    painter.draw(ctx, view, { layer, year, selected: null, hover: null, grid, finds, scale: false, bare: false, brush: [], stroke: null },
+    painter.draw(ctx, view, { layer, year, selected: null, hover: null, ...lens, show: { ...lens.show, scale: false }, brush: [], stroke: null },
       { width, height, dpr, mode, accent: themeColor("--accent", "", page), fscale: 1, reserve, within: page }, { settled: true, playing: false, margin: 0 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     label.draw(ctx, at.x, at.y);
@@ -146,7 +149,7 @@ export async function mapPicture(ask: PictureAsk): Promise<Blob> {
 }
 
 const fileName = ({ title, year, layer, payload }: PictureAsk): string =>
-  `${title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "World"}${payload.years > 0 ? ` year ${year}` : ""} ${layer}.png`;
+  `${(payload.plan && payload.plan.floors.length > 1 ? `${title}, ${payload.plan.floors[payload.plan.floor] ?? ""}` : title).replace(/[^\p{L}\p{N} _,-]/gu, "").trim() || "World"}${payload.years > 0 && !payload.plan ? ` year ${year}` : ""}${payload.plan ? "" : ` ${layer}`}.png`;
 
 /** Draws the picture and saves it: through the system's dialog on desktop, as a download in a browser. */
 export async function saveMapPicture(ask: PictureAsk): Promise<void> {

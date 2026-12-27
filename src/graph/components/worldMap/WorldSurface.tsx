@@ -5,20 +5,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HexMapEvent, HexMapPayload } from "../../chartValue";
 import { useIsMobile } from "../../useDeviceMode";
 import { CloseIcon } from "../CloseIcon";
-import { FitIcon, MinusSquareIcon, PlusSquareIcon } from "../Icons";
+import { ChevronLeftIcon, FitIcon, MinusSquareIcon, PlusSquareIcon } from "../Icons";
 import { SegToggle } from "../SegToggle";
 import { useCoversCanvas } from "../useCoversCanvas";
-import { useEscapeLayer } from "../escapeLayers";
+import { modalOwnsKeyboard } from "../../modalGuard";
+import { pushNotice } from "../../noticeStore";
 import { useEscapeToClose } from "../useEscapeToClose";
 import { HexMapCanvas, type HexMapHandle, type MapBrush } from "./HexMapCanvas";
-import { hexWorld, LAKE } from "./hexMapData";
-import { layersOf, MAP_PALETTE, cssOf, type MapMode } from "./hexMapPalette";
+import { hexWorld, holdings, stands, LAKE } from "./hexMapData";
+import { hiddenRooms } from "./hexMapPlan";
+import { layerOn, layersOf, MAP_PALETTE, cssOf, type MapMode } from "./hexMapPalette";
 import { MapLegend, TileCard, useMapMode, useMapSettings, type OnHexMapAction } from "./HexMapView";
 import { MARKED, OWN, YearScrubber, eventColor } from "./YearScrubber";
-import { Chronicle, TilePanel } from "./WorldPanels";
+import { Chronicle, PlanPanel, TilePanel, type PanelWays } from "./WorldPanels";
+import { RealmPage, TownPage, type Page } from "./WorldPages";
+import { FarNote, FindBox, ShowMenu, useHowFar, type Hit, type WayFinder } from "./WorldToolbar";
+import { Arms } from "./Arms";
+import { tileAbove } from "../../worldLevels";
+import { yearFor } from "./searchWorld";
+import { hexesAbove, levelOf, tileName, waysIn, type WayIn, type WorldStep } from "./worldLevels";
 import type { WorldNames, WorldNotes } from "./EditableName";
-import { Inset, Trail, insetSize, shapeOf, tileName, useRegions, type WorldRegion } from "./regions";
-import type { MapView } from "./hexMapPaint";
+import { Inset, Trail, insetSize, shapeOf, useRegions, type WorldRegion } from "./regions";
+import { SHOWN, type MapShow, type MapView } from "./hexMapPaint";
 import { saveMapPicture } from "./mapPicture";
 import { applyStroke, formatPaint, noPaint, parsePaint, resizePaint, type Brush } from "./worldPaint";
 import "../ReportOverlay.css";
@@ -37,15 +45,19 @@ const TOOL_TIPS: Record<Tool, string | undefined> = {
 };
 const SIZES = [0, 1, 2, 3, 4].map((r) => ({ value: String(r), label: String(2 * r + 1), title: r === 0 ? "One tile" : `${2 * r + 1} tiles across` }));
 
-export function WorldSurface({ payload: top, title: topTitle, onClose, onAction, region, onRow, names: topNames, notes: topNotes, paint: topPaint }: {
+export function WorldSurface({ payload: top, title: topTitle, onClose, onAction, region, way: finder, onRow, onGiveHistory, names: topNames, notes: topNotes, paint: topPaint }: {
   payload: HexMapPayload;
   title: string;
   onClose(): void;
   onAction?: OnHexMapAction;
-  /** Makes the map inside a tile; without it there is no going in. */
+  /** Makes the map a step down; without it there is no going in. */
   region?: WorldRegion;
+  /** Finds the way between two tiles; without it there is no How Far. */
+  way?: WayFinder;
   /** Opens a tile's own row, with its tables inside, on the map gone down to. */
-  onRow?(chain: { tile: number }[], tile: number, name: string): void;
+  onRow?(chain: WorldStep[], tile: number, name: string): void;
+  /** Gives a world without a history one. */
+  onGiveHistory?(): void;
   /** The author's names, where a card upstream keeps them; without it a name is only read. */
   names?: WorldNames;
   /** The author's vault, for the notes about what is here. */
@@ -56,56 +68,87 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const map = useRef<HexMapHandle>(null);
+  const field = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
   const mode = useMapMode(root);
   // The year and the layer are the whole world's, whichever of its maps is on screen.
-  const { year, scrub, commit, layer, pickLayer, running } = useMapSettings(top, onAction);
-  const { trail, opening, refused, goIn, goOut, cancel } = useRegions(top, region, year, layer);
-  const openRow = (tile: number) => onRow?.(trail.map((s) => ({ tile: s.tile })), tile, tileName(trail[trail.length - 1]?.payload ?? top, tile, year));
+  const { year, scrub, commit, layer: asked, pickLayer, running } = useMapSettings(top, onAction);
+  const { trail, opening, refused, goIn, goFloor, goOut, cancel } = useRegions(top, region, year, asked);
   const inside = trail.length > 0, here = trail[trail.length - 1];
-  const payload = here?.payload ?? top, title = here?.name ?? topTitle;
+  const payload = here?.payload ?? top, title = here?.name ?? topTitle, level = levelOf(payload, here?.step), plan = payload.plan;
+  const parent = inside ? trail[trail.length - 2]?.payload ?? top : null;
+  const layer = layerOn(payload, asked);
   // What the author changes, they change on the world itself.
   const names = inside ? undefined : topNames, notes = inside ? undefined : topNotes, paint = inside ? undefined : topPaint;
   const world = hexWorld(payload);
   const [size, setSize] = useState({ w: 0, h: 0, all: 0, tall: 0 });
   const [hover, setHover] = useState<{ tile: number; x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [pages, setPages] = useState<Page[]>([]);
   const [whole, setWhole] = useState(true);
-  const lived = payload.years > 0;
+  const lived = payload.years > 0 && !plan;
   const [tab, setTab] = useState<"chronicle" | "tile">(lived ? "chronicle" : "tile");
+  const [told, setTold] = useState(0);
+  const [painting, setPainting] = useState(false);
   const [tool, setTool] = useState<Tool>("move");
   const [reach, setReach] = useState(1);
   const [biome, setBiome] = useState(7);
-  const [grid, setGrid] = useState(true);
-  const [finds, setFinds] = useState(true);
+  const [show, setShow] = useState<MapShow>(SHOWN);
   const [unnamed, setUnnamed] = useState<number[]>([]);
   const [start, setStart] = useState<MapView | null>(null);
+  const chain = trail.map((l) => l.step);
+  const { far, from: farFrom, to: farTo, clear: farClear } = useHowFar(finder, chain, (t) => tileName(payload, t, year));
 
+  // A realm's story is the whole world's, whichever map it is read on.
+  const realmAbove = (realm: number): number => {
+    const r = payload.realms[realm - 1];
+    return !r || payload === top ? realm : top.realms.findIndex((x) => x.name === r.name && x.founded === r.founded) + 1;
+  };
+
+  const reset = (tile: number | null) => { setPicked(tile); setPages([]); setHover(null); setTold(0); farClear(); };
   const leave = (depth: number) => {
     const out = trail[depth];
     setStart(out?.back ?? null);
     setWhole(!out?.back);
-    setPicked(out?.tile ?? null);
-    setHover(null);
+    reset(out && "tile" in out.step ? out.step.tile : null);
     goOut(depth);
   };
-  const enter = async (tile: number) => {
+  const enter = async (way: WayIn) => {
     const seen = map.current?.seen(), back = seen && !seen.whole ? seen.view : null;
     setTool("move");
-    setPicked(tile);
+    setPainting(false);
     setTab("tile");
-    map.current?.lean(tile);
-    if (await goIn(tile, back)) { setStart(null); setWhole(true); setPicked(null); setHover(null); return; }
+    if ("tile" in way.step) { setPicked(way.step.tile); map.current?.lean(way.step.tile); }
+    if (await goIn(way.step, way.name, back)) { setStart(null); setWhole(true); reset(null); if (way.step.kind === "country") setPages([{ kind: "realm", realm: way.step.realm }]); return; }
     if (seen) map.current?.look(seen.view);
   };
-  const enterNow = useRef(enter);
-  enterNow.current = enter;
-  const onOpen = useCallback((tile: number) => void enterNow.current(tile), []);
+  const built = (tile: number) => holdings(world, tile).some((h) => h.from <= year && (h.to === null || h.to > year));
+  const waysFrom = (tile: number): WayIn[] => (region ? waysIn(payload, level, tile, year, level === "town" && built(tile)) : []);
+  const openTile = useRef<(tile: number) => void>(() => {});
+  openTile.current = (tile) => {
+    // On a floor plan the stairs are gone up and down by.
+    const stairs = plan && payload.places.find((x) => x.tile === tile && /^Stairs/.test(x.name));
+    if (plan && stairs) { void goFloor(plan.floor + (stairs.name === "Stairs up" ? -1 : 1)); return; }
+    const [way] = waysFrom(tile); if (way) void enter(way); };
+  const onOpen = useCallback((tile: number) => openTile.current(tile), []);
 
-  useEscapeLayer(inside, () => leave(trail.length - 1));
-  useEscapeLayer(opening !== null, cancel);
-  useEscapeLayer(tool !== "move", () => setTool("move"));
-  useEscapeToClose(onClose);
+  // Escape takes the last thing back first: a way, a brush, a map on its way, a page, a level, and then the surface. A popup
+  // over the surface has it to itself, and may be gone by the time the key gets here, so that is noted as it goes down.
+  const under = useRef(false);
+  useEffect(() => {
+    const note = (e: KeyboardEvent) => { if (e.key === "Escape") under.current = modalOwnsKeyboard(); };
+    window.addEventListener("keydown", note, true);
+    return () => window.removeEventListener("keydown", note, true);
+  }, []);
+  useEscapeToClose(() => {
+    if (under.current) return;
+    if (far) farClear();
+    else if (tool !== "move") setTool("move");
+    else if (opening) cancel();
+    else if (pages.length > (level === "country" ? 1 : 0)) setPages((p) => p.slice(0, -1));
+    else if (inside) leave(trail.length - 1);
+    else onClose();
+  });
   useCoversCanvas(true, onClose);
   // On a phone the surface opens under the app's accent bar, as a Dashboard does.
   useEffect(() => {
@@ -130,11 +173,14 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    const t = e.target as HTMLElement | null;
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || t?.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t?.tagName ?? "")) return;
+    const t = e.target as HTMLElement | null, find = field.current?.querySelector("input");
+    if (e.defaultPrevented || e.altKey || modalOwnsKeyboard()) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") { e.preventDefault(); find?.focus(); find?.select(); return; }
+    if (e.ctrlKey || e.metaKey || t?.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t?.tagName ?? "")) return;
     if (t instanceof HTMLInputElement && t.type !== "checkbox") return;
     const pick = layersOf(payload)[Number(e.key) - 1];
     if (pick) pickLayer(pick.value);
+    else if (e.key === "/") find?.focus();
     else if (e.key === "+" || e.key === "=") map.current?.zoom(1.4);
     else if (e.key === "-") map.current?.zoom(1 / 1.4);
     else if (e.key === "0") map.current?.fit();
@@ -147,18 +193,34 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  // A country's map is of one realm, found again by its name and its beginning, since each map lists its own.
+  const country = useMemo(() => {
+    if (here?.step.kind !== "country" || !parent) return 0;
+    const r = parent.realms[here.step.realm - 1];
+    return r ? payload.realms.findIndex((x) => x.name === r.name && x.founded === r.founded) + 1 : 0;
+  }, [here, parent, payload]);
+  const hexesOver = useMemo(() => {
+    if (!here || !parent || !payload.atKm || plan) return null;
+    // A province is one hex of the whole world, even when gone into from a country.
+    if (here.step.kind === "province") return hexesAbove(top, parent === top ? here.step.tile : tileAbove(top, parent, here.step.tile), payload);
+    return hexesAbove(parent, "tile" in here.step ? here.step.tile : null, payload);
+  }, [here, parent, payload, plan, top]);
+  const shown = useMemo<MapShow>(() => ({ ...show, scale: true }), [show]);
+  const choices = SWITCHES.filter((k) => (k === "finds" ? payload.finds.length > 0 && !plan : k === "goods" ? payload.goodNames.length > 1 && !plan && !payload.town : k === "fields" ? (level === "country" || level === "province") && payload.settlements.length > 0 : k !== "hexes" || !!hexesOver));
+
   const [saving, setSaving] = useState(false);
   const savePicture = async () => {
     if (!map.current || !root.current) return;
     setSaving(true);
-    await saveMapPicture({ payload, layer, year, title, of: inside ? topTitle : undefined, grid, finds, seen: map.current.seen(), page: root.current });
+    await saveMapPicture({ payload, layer, year, title, of: inside ? topTitle : undefined, lens: { show: shown, above: hexesOver, country, way: far?.way?.path ?? null }, seen: map.current.seen(), page: root.current });
     setSaving(false);
   };
 
   // What a whole map leaves beside and above it, for the buttons on it to keep clear of.
   const shape = shapeOf(payload);
   const blank = whole ? { x: Math.max(0, (size.w - size.h * shape) / 2), y: Math.max(0, (size.h - size.w / shape) / 2) } : { x: 0, y: 0 };
-  const above = here && !stacked ? trail[trail.length - 2]?.payload ?? top : null;
+  // A building is no part of a map seen from so far above.
+  const above = parent && !stacked && !plan ? parent : null;
   const inset = useMemo(() => {
     if (!above) return undefined;
     const { width, height } = insetSize(above), x0 = 10 + blank.x, y1 = size.h - 10 - blank.y;
@@ -170,19 +232,73 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
     ...(inset ? [{ x0: inset.x0 - 2, y0: inset.y0 - 2, x1: inset.x1 + 2, y1: inset.y1 + 2 }] : []),
   ], [inset, size.w, blank.x, blank.y, buttons]);
   const onHover = useCallback((tile: number | null, x: number, y: number) => setHover(tile === null ? null : { tile, x, y }), []);
-  const onPress = useCallback((tile: number) => { setPicked((t) => (t === tile ? null : tile)); setTab("tile"); }, []);
-  const show = useCallback((tile: number) => { map.current?.show(tile); setPicked(tile); }, []);
-  const jump = useCallback((e: HexMapEvent) => {
+  const press = useRef<(tile: number) => void>(() => {});
+  press.current = (tile) => {
+    if (far && far.to === null) { void farTo(far, tile); return; }
+    setPicked((t) => (t === tile && pages.length === 0 ? null : tile));
+    setPages([]);
+    setTab("tile");
+  };
+  const onPress = useCallback((tile: number) => press.current(tile), []);
+  const showTile = (tile: number) => { map.current?.show(tile); setPicked(tile); setPages([]); setTab("tile"); };
+  const openPage = (page: Page) => { setPages((p) => [...p, page]); setTab("tile"); };
+  const jump = (e: HexMapEvent) => {
     void commit(e.year);
     if (e.tile !== null && e.tile < world.tiles) { map.current?.show(e.tile); setPicked(e.tile); }
-  }, [commit, world]);
+  };
+  const go: PanelWays = {
+    onTile: showTile, onRealm: (realm) => openPage({ kind: "realm", realm: realmAbove(realm) }), onTown: (at) => openPage({ kind: "town", at }), onYear: (y) => void commit(y), onIn: (way) => void enter(way),
+    onFar: finder && !payload.town && !plan ? farFrom : undefined,
+    onRow: onRow && !plan ? (tile) => onRow(chain, tile, tileName(payload, tile, year)) : undefined,
+  };
+
+  // On a realm's page the tiles and towns are the world's: gone to here where this map has them, else up there.
+  const goAbove: PanelWays = payload === top ? go : {
+    ...go, onFar: undefined, onRow: undefined,
+    onRealm: (realm) => openPage({ kind: "realm", realm }),
+    onTown: (at) => {
+      const s = top.settlements[at], here = payload.settlements.findIndex((x) => x.name === s.name && x.founded === s.founded);
+      if (here >= 0) { openPage({ kind: "town", at: here }); map.current?.show(payload.settlements[here].tile); setPicked(payload.settlements[here].tile); }
+      else goTo({ kind: "settlement", name: s.name, what: "", tile: s.tile, from: null, to: null, at, above: true });
+    },
+    onTile: (tile) => goTo({ kind: "place", name: "", what: "", tile, from: null, to: null, at: 0, above: true }),
+  };
+
+  // A name found on the world above is gone to once that map is back.
+  const [target, setTarget] = useState<Hit | null>(null);
+  const arrive = (hit: Hit) => {
+    if (hit.tile !== null) { map.current?.show(hit.tile); setPicked(hit.tile); }
+    if (hit.kind === "settlement") openPage({ kind: "town", at: hit.at });
+    else if ((hit.kind === "realm" || hit.kind === "ruler") && !payload.town && !plan) openPage({ kind: "realm", realm: hit.above ? hit.at + 1 : realmAbove(hit.at + 1) });
+    else { setPages([]); setTab("tile"); }
+  };
+  const arriveNow = useRef(arrive);
+  arriveNow.current = arrive;
+  useEffect(() => { if (target && !inside) { arriveNow.current(target); setTarget(null); } }, [target, inside]);
+  const goTo = (hit: Hit) => {
+    const then = yearFor(hit, year);
+    if (then !== year) {
+      void commit(then);
+      pushNotice(year < then ? `${hit.name} isn't there until ${then}, so this is the year ${then}` : `${hit.name} was gone after ${then}, so this is the year ${then}`);
+    }
+    if (hit.above) { leave(0); setTarget(hit); } else arrive(hit);
+  };
 
   const { stroke, onPaint, onEnd, onCancel } = usePainting(payload, paint, tool, biome);
   const brush = useMemo<MapBrush | null>(() => (tool === "move" || !paint ? null : { radius: reach, color: strokeColor(mode, tool, biome), onPaint, onEnd, onCancel }), [tool, !paint, reach, mode, biome, onPaint, onEnd, onCancel]); // eslint-disable-line react-hooks/exhaustive-deps
   const lands = useMemo(() => payload.biomes.map((name, i) => ({ name, i })).filter((b) => b.i > LAKE), [payload.biomes]);
+  const badge = useCallback((e: HexMapEvent) => { const r = payload.realms[e.realm - 1]; return r && !payload.town ? <Arms name={r.name} color={r.color} size={14} /> : null; }, [payload]);
+
+  const page = pages[pages.length - 1];
+  const pageStep: WayIn[] = !page || !region ? []
+    : page.kind === "town" ? waysFrom(payload.settlements[page.at]?.tile ?? -1)
+    : level === "world" && top.realms[page.realm - 1] && stands(top.realms[page.realm - 1], year) ? [{ step: { kind: "country", realm: page.realm }, label: "Open Country", name: top.realms[page.realm - 1].name }] : [];
+  const why = refused && [...pageStep, ...(picked === null ? [] : waysFrom(picked))].some((w) => JSON.stringify(w.step) === JSON.stringify(refused.step)) ? refused.why : null;
+  const common = { payload, year, mode, names, notes, refused: why, go };
+  const layers = layersOf(payload);
 
   return (
-    <div ref={root} className={`dashboard-overlay world-surface${stacked ? " world-surface--stacked" : ""}`} role="dialog" aria-label={topTitle} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={root} className={`dashboard-overlay world-surface${stacked ? " world-surface--stacked" : ""}${narrow ? " world-surface--narrow" : ""}`} role="dialog" aria-label={topTitle} onPointerDown={(e) => e.stopPropagation()}>
       <div className="report-header">
         <Trail title={topTitle} trail={trail} onOut={leave} />
         <div className="report-header-actions">
@@ -192,17 +308,22 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
       </div>
       <div className="world-surface__bar">
         <div className="world-surface__view">
-        {narrow
-          ? (
-            <select className="sol-rules__select world-surface__select" aria-label="Layer" value={layer} onChange={(e) => pickLayer(e.target.value as typeof layer)}>
-              {layersOf(payload).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-            </select>
-          )
-          : <SegToggle className="world-surface__seg" value={layer} options={layersOf(payload)} onChange={pickLayer} />}
-          <label className="world-surface__check"><input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />Hex grid</label>
-          {payload.finds.length > 0 && <label className="world-surface__check" title="What is to be found, marked from closer in"><input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />Finds</label>}
+          {layers.length > 0 && (narrow
+            ? (
+              <select className="sol-rules__select world-surface__select" aria-label="Layer" value={layer} onChange={(e) => pickLayer(e.target.value as typeof layer)}>
+                {layers.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              </select>
+            )
+            : <SegToggle className="world-surface__seg" value={layer} options={layers} onChange={pickLayer} />)}
+          {plan && plan.floors.length > 1 && <SegToggle className="world-surface__seg" value={String(plan.floor)} options={plan.floors.map((f, i) => ({ value: String(i), label: f }))} onChange={(f) => void goFloor(Number(f))} />}
+          {plan && <label className="world-surface__check" title="What the players haven't found yet"><input type="checkbox" checked={show.secrets} onChange={(e) => setShow({ ...show, secrets: e.target.checked })} />Show Secrets</label>}
+          <ShowMenu show={show} choices={choices} onChange={setShow} />
         </div>
-        {paint && (
+        <div className="world-surface__view">
+          <FindBox field={field} payload={payload} top={top} year={year} hidden={plan && !show.secrets ? hiddenRooms(payload, world) : undefined} onGo={goTo} />
+          {paint && <button type="button" className={`world-tool${painting ? " world-tool--on" : ""}`} aria-pressed={painting} onClick={() => { setPainting((p) => !p); setTool("move"); }}>Paint</button>}
+        </div>
+        {paint && painting && (
           <div className="world-surface__brushes" role="group" aria-label="Brush">
             <SegToggle className="world-surface__seg" value={tool} options={TOOLS.map((t) => ({ ...t, title: TOOL_TIPS[t.value] }))} onChange={setTool} />
             {tool === "biome" && (
@@ -222,22 +343,24 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
         <div className="world-surface__main">
           <div ref={stage} className="world-surface__stage">
             {size.w > 0 && (
-              <HexMapCanvas key={trail.map((s) => s.tile).join()} ref={map} payload={payload} start={start} reserve={reserve} finds={finds} scale onOpen={region ? onOpen : undefined} layer={layer} year={year} playing={running} width={size.w} height={size.h} fscale={mobile ? 1 : 1.1}
-                selected={picked} brush={brush} stroke={stroke} grid={grid} onUnnamed={setUnnamed} onHover={onHover} onPress={onPress} onFit={setWhole} />
+              <HexMapCanvas key={JSON.stringify(chain)} ref={map} payload={payload} start={start} reserve={reserve} show={shown} above={hexesOver} country={country} way={far?.way?.path ?? null}
+                onOpen={region ? onOpen : undefined} layer={layer} year={year} playing={running} width={size.w} height={size.h} fscale={mobile ? 1 : 1.1}
+                selected={far && far.to === null ? far.from : picked} brush={brush} stroke={stroke} onUnnamed={setUnnamed} onHover={onHover} onPress={onPress} onFit={setWhole} />
             )}
             <div className="world-surface__zoom" style={{ right: 10 + blank.x, top: 10 + blank.y }}>
               {!whole && <button type="button" className="report-close" title="Show the whole map" aria-label="Show the whole map" onClick={() => map.current?.fit()}><FitIcon size={14} /></button>}
               <button type="button" className="report-close" title="Zoom in" aria-label="Zoom in" onClick={() => map.current?.zoom(1.6)}><PlusSquareIcon size={14} /></button>
               <button type="button" className="report-close" title="Zoom out" aria-label="Zoom out" disabled={whole} onClick={() => map.current?.zoom(1 / 1.6)}><MinusSquareIcon size={14} /></button>
             </div>
-            {above && inset && <Inset above={above} name={trail[trail.length - 2]?.name ?? topTitle} region={payload} layer={layer} year={year} left={inset.x0} bottom={size.h - inset.y1} onOut={() => leave(trail.length - 1)} />}
+            {above && inset && <Inset above={above} name={trail[trail.length - 2]?.name ?? topTitle} region={payload} layer={layerOn(above, asked)} year={year} left={inset.x0} bottom={size.h - inset.y1} onOut={() => leave(trail.length - 1)} />}
             {opening?.slow && <div className="world-opening" role="status">Opening {opening.name}</div>}
-            {hover && !brush && <TileCard payload={payload} tile={hover.tile} year={year} owner={map.current?.ownerAt(hover.tile) ?? 0} mode={mode} x={hover.x} y={hover.y} width={size.w} height={size.h} />}
+            {far && <FarNote far={far} onClear={farClear} />}
+            {hover && !brush && <TileCard payload={payload} tile={hover.tile} year={year} owner={map.current?.ownerAt(hover.tile) ?? 0} mode={mode} secrets={show.secrets} x={hover.x} y={hover.y} width={size.w} height={size.h} />}
           </div>
-          <div className="world-surface__legend"><MapLegend payload={payload} layer={layer} year={year} mode={mode} width={size.w} fs={1.1} unnamed={unnamed} marks={size.w > 700} finds={finds} /></div>
+          <div className="world-surface__legend"><MapLegend payload={payload} layer={layer} year={year} mode={mode} width={size.w} fs={1.1} unnamed={plan ? NONE : unnamed} marks={size.w > 700} finds={show.finds} secrets={show.secrets} /></div>
           {lived && (
             <div className="world-surface__foot">
-              <YearScrubber autoFocus years={payload.years} year={year} events={payload.events} width={size.w} onYear={scrub} onCommit={(y) => void commit(y)} />
+              <YearScrubber autoFocus years={payload.years} year={year} events={payload.events} width={size.w} badge={badge} onYear={scrub} onCommit={(y) => void commit(y)} />
               {size.w >= 760 && (
                 <div className="world-surface__keys">
                   {payload.events.some((e) => e.own) && <span><b className="world-surface__own" />{OWN}</span>}
@@ -248,15 +371,39 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
           )}
         </div>
         <aside className="world-surface__side">
-          {lived && <SegToggle className="world-surface__seg world-surface__tabs" value={tab} onChange={setTab} options={[{ value: "chronicle", label: "Chronicle" }, { value: "tile", label: "Tile" }]} />}
-          {tab === "chronicle" && lived
-            ? <Chronicle payload={payload} year={year} mode={mode} onJump={jump} />
-            : <TilePanel payload={payload} tile={picked} year={year} title={inside ? title : "World"} mode={mode} onRow={onRow ? openRow : undefined} onGoIn={region ? onOpen : undefined} refused={refused && refused.tile === picked ? refused.why : null} names={names} notes={notes} onShow={show} onYear={(y) => void commit(y)} />}
+          {lived && <SegToggle className="world-surface__seg world-surface__tabs" value={tab} onChange={setTab} options={[{ value: "chronicle", label: "Chronicle" }, { value: "tile", label: page ? (page.kind === "realm" ? "Realm" : "Town") : "Tile" }]} />}
+          {plan ? <PlanPanel payload={payload} picked={picked} secrets={show.secrets} mode={mode} onTile={showTile} />
+            : tab === "chronicle" && lived ? <Chronicle payload={payload} year={year} mode={mode} realm={told} onRealm={setTold} onJump={jump} />
+            : page ? (
+              <>
+                <button type="button" className="world-back" onClick={() => setPages((p) => p.slice(0, -1))}><ChevronLeftIcon size={14} />{pages.length > 1 ? pageName(top, payload, pages[pages.length - 2]) : picked === null ? title : page.kind === "town" && payload.settlements[page.at]?.tile === picked ? "Its tile" : tileName(payload, picked, year)}</button>
+                {page.kind === "realm" ? <RealmPage key={`r${page.realm}`} {...common} payload={top} go={goAbove} realm={page.realm} ways={pageStep} onEvent={(e) => (payload === top ? jump(e) : void commit(e.year))} onChronicle={payload === top ? (r) => { setTold(r); setTab("chronicle"); } : undefined} />
+                  : <TownPage key={`t${page.at}`} {...common} at={page.at} ways={pageStep} onEvent={jump} />}
+              </>
+            )
+            : (
+              <>
+                {onGiveHistory && !inside && top.years === 0 && (
+                  <div className="world-history">
+                    <p>Nobody has lived here yet. A history brings realms, towns, roads and wars, year by year.</p>
+                    <button type="button" className="world-goin" onClick={onGiveHistory}>Give It a History</button>
+                  </div>
+                )}
+                <TilePanel {...common} tile={picked} title={inside ? title : "World"} ways={picked === null ? [] : waysFrom(picked)} />
+              </>
+            )}
         </aside>
       </div>
     </div>
   );
 }
+
+const pageName = (top: HexMapPayload, here: HexMapPayload, page: Page): string => (page.kind === "realm" ? top.realms[page.realm - 1]?.name : here.settlements[page.at]?.name) ?? "";
+
+const NONE: readonly number[] = [];
+
+/** What the Show menu can offer, in order. */
+const SWITCHES: readonly (keyof MapShow)[] = ["grid", "fields", "finds", "goods", "hexes"];
 
 function strokeColor(mode: MapMode, tool: Tool, biome: number): string {
   const pal = MAP_PALETTE[mode];

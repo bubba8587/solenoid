@@ -1,10 +1,14 @@
 // [[C100]] chartIsAValue
-import { getOwningEditor } from "../activeGraph";
-import { processEdited } from "../process";
+import { getOwningEditor, getOwningView } from "../activeGraph";
+import { processEdited, processGraph } from "../process";
+import { GraphConnection } from "../graphModel";
+import { nodeNameStore } from "../nodeNameStore";
+import { worldSurfaceStore } from "../worldSurfaceStore";
+import type { Schemes } from "../schemes";
 import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { openExternal } from "../fileBridge";
 import { obsidianNewUrl, obsidianOpenUrl } from "../obsidianLinks";
-import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "../nodeClasses";
+import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "../nodeClasses";
 import type { GraphNode } from "../graphModel";
 import type { HexMapPayload } from "../chartValue";
 import type { HexMapAction } from "./worldMap/HexMapView";
@@ -49,17 +53,17 @@ export const worldPast = (nodeId: string): WorldHistoryNode | null => upTheWorld
 
 /** The Cube a map shows: what the nearest card up its World cable made. */
 export function worldShown(nodeId: string): unknown {
-  const card = upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldHistoryNode || n instanceof WorldRegionNode);
+  const card = upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldHistoryNode || n instanceof WorldPlaceNode);
   return card?.cachedResult;
 }
 
 /** The rows of its tiles, each with its own tables inside; a world with no history has none. */
 export function worldTiles(nodeId: string): unknown {
-  return upTheWorld(nodeId, (n) => n instanceof WorldHistoryNode || n instanceof WorldRegionNode)?.cachedTiles;
+  return upTheWorld(nodeId, (n) => n instanceof WorldHistoryNode || n instanceof WorldPlaceNode)?.cachedTiles;
 }
 
 /** Whether a map shows a region, whose names and ground are the world's to change. */
-export const isRegion = (nodeId: string): boolean => upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldRegionNode) instanceof WorldRegionNode;
+export const isRegion = (nodeId: string): boolean => upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldPlaceNode) instanceof WorldPlaceNode;
 
 type NamedThing = "land" | "river" | "realm" | "settlement";
 const LONGEST_NAME = 40;
@@ -71,12 +75,12 @@ export function worldNames(mapId: string, p: HexMapPayload) {
   const keeper = (what: NamedThing) => (what === "land" || what === "river" ? worldMaker(mapId) : worldPast(mapId));
   const madeOf = (renames: Record<string, string>, name: string) => Object.keys(renames).find((k) => renames[k] === name);
   return {
-    made: (name: string): string | undefined => cards().map((c) => c && madeOf(c.renames, name)).find((n) => !!n) ?? undefined,
+    made: (name: string): string | undefined => p.made?.[name] ?? cards().map((c) => c && madeOf(c.renames, name)).find((n) => !!n) ?? undefined,
     async rename(what: NamedThing, from: string, to: string): Promise<string | null> {
       const card = keeper(what);
       if (!card) return "There is no card upstream to keep the name";
       const name = to.trim();
-      const made = madeOf(card.renames, from) ?? from;
+      const made = p.made?.[from] ?? madeOf(card.renames, from) ?? from;
       if (name === from) return null;
       const note = p.notes?.find((x) => x.kind === (what === "land" ? "landmass" : what) && x.name === from);
       if (note) return `Its note names it. Rename ${note.path} in Obsidian`;
@@ -128,4 +132,23 @@ export function worldNotes(mapId: string, p: HexMapPayload) {
       go(obsidianNewUrl(vault, note.path, note.text));
     },
   };
+}
+
+/** Gives a world a history: a World History and a World Map beside it, connected, and the map open in its place. */
+export async function giveHistory(world: HexWorldNode): Promise<void> {
+  const editor = getOwningEditor(world.id), view = getOwningView(world.id);
+  if (!editor || !view) return;
+  const past = new WorldHistoryNode(), map = new WorldMapNode();
+  const at = view.position(world.id) ?? { x: 0, y: 0 };
+  let x = at.x + world.width + 80;
+  for (const card of [past, map]) {
+    await editor.addNode(card);
+    nodeNameStore.ensure(card.id, card.constructor.name);
+    await view.moveNode(card.id, { x, y: at.y });
+    x += card.width + 80;
+  }
+  await editor.addConnection(new GraphConnection(world, "world", past, "world") as Schemes["Connection"]);
+  await editor.addConnection(new GraphConnection(past, "world", map, "world") as Schemes["Connection"]);
+  await processGraph(past.id, undefined, { topology: true });
+  worldSurfaceStore.open(map.id);
 }

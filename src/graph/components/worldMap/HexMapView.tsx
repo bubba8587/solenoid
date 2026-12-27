@@ -9,9 +9,12 @@ import { IS_COARSE, stopDragStart } from "../../coarse";
 import { clamp } from "../../nodes/mathUtils";
 import { FitIcon } from "../Icons";
 import { HexMapCanvas, type HexMapHandle } from "./HexMapCanvas";
-import { countedPeople, hexWorld, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
-import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
+import { countedPeople, hexWorld, holdCounts, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
+import { hiddenRooms, playersPlan } from "./hexMapPlan";
+import { MAP_PALETTE, cssOf, layerOn, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
 import { FIND_MARKS, findMark, found } from "./findMarks";
+import { Arms } from "./Arms";
+import { wordsOf } from "./worldLevels";
 import { YearScrubber } from "./YearScrubber";
 import "../RulesPopup.css";
 import "./HexMapView.css";
@@ -64,10 +67,10 @@ export function peopleText(s: HexMapSettlement, payload: HexMapPayload, year: nu
 
 /** What a tile is, in words, at a year. */
 export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint16Array, tile: number, year: number, owner: number) {
-  const wet = world.biome[tile] <= LAKE;
+  const wet = world.biome[tile] <= LAKE && !payload.plan;
   const s = payload.settlements.find((t) => t.tile === tile && townStands(t, year));
   const realm = owner > 0 ? payload.realms[owner - 1] : undefined;
-  const capitalOf = payload.realms.find((r) => stands(r, year) && seatAt(r, year) === tile);
+  const capitalOf = payload.town || payload.plan ? undefined : payload.realms.find((r) => stands(r, year) && seatAt(r, year) === tile);
   return {
     land: payload.biomes[world.biome[tile]] ?? "",
     wet,
@@ -77,6 +80,7 @@ export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint1
     feeds: wet ? undefined : Math.round(world.feeds[tile]).toLocaleString("en-US"),
     realm,
     capitalOf,
+    good: payload.goodNames[world.goods[tile]] || undefined,
     finds: payload.finds.filter((x) => x.tile === tile && found(x, year, payload.years)),
     places: payload.places.filter((p) => p.tile === tile && placeStands(p, year, payload.years)),
     settlement: s && {
@@ -105,11 +109,16 @@ export function FindGlyph({ kind, size = 12 }: { kind: string; size?: number }) 
 }
 
 /** The card beside the pointer. */
-export function TileCard({ payload, tile, year, owner, mode, x, y, width, height }: {
-  payload: HexMapPayload; tile: number; year: number; owner: number; mode: MapMode; x: number; y: number; width: number; height: number;
+export function TileCard({ payload, tile, year, owner, mode, secrets = false, x, y, width, height }: {
+  payload: HexMapPayload; tile: number; year: number; owner: number; mode: MapMode; secrets?: boolean; x: number; y: number; width: number; height: number;
 }) {
   const rivers = useMemo(() => riverOf(payload), [payload]);
   const f = tileFacts(payload, hexWorld(payload), rivers, tile, year, owner);
+  const plan = !!payload.plan, words = wordsOf(payload);
+  const finds = f.finds.filter((q) => !plan || (q.kind === "Room" ? false : secrets));
+  // What the players haven't found reads as the wall or the floor they see.
+  const seen = plan && !secrets ? playersPlan(payload, hexWorld(payload))[tile] : undefined, unknown = seen === "wall" || seen === "outside";
+  const land = unknown ? "Wall" : f.land === "Pit" && seen !== undefined && seen !== "pit" ? "Floor" : f.land;
   return (
     <div className="sol-hexmap__card" style={{
       ...(x < width / 2 ? { left: x + 14 } : { right: width - x + 14 }),
@@ -117,24 +126,25 @@ export function TileCard({ payload, tile, year, owner, mode, x, y, width, height
     }}>
       {f.places.map((p) => <div key={p.name} className="sol-hexmap__card-head">{p.name}</div>)}
       {f.settlement && <div className="sol-hexmap__card-head">{f.settlement.name}<span>{f.settlement.kind}{f.settlement.people && `, ${f.settlement.people}`}</span></div>}
-      {f.finds.map((x, i) => (
+      {finds.map((x, i) => (
         <div key={i} className="sol-hexmap__card-find">
-          <div className="sol-hexmap__card-head"><b><FindGlyph kind={x.kind} />{x.name}</b><span>{x.kind}{payload.years > 0 && `, ${x.since}`}</span></div>
+          <div className="sol-hexmap__card-head"><b><FindGlyph kind={x.kind} />{x.name}</b><span>{x.kind}{payload.years > 0 && !plan && `, ${x.since}`}</span></div>
           <p>{x.text}</p>
         </div>
       ))}
-      {f.realm && <div className="sol-hexmap__card-realm"><i style={{ background: realmColor(mode, f.realm.color).band }} />{f.realm.name}</div>}
-      <div className={f.settlement || f.realm || f.places.length + f.finds.length > 0 ? undefined : "sol-hexmap__card-head"}>{f.land}{f.wet ? "" : `, ${f.height}`}</div>
+      {f.realm && !unknown && <div className="sol-hexmap__card-realm">{words.realm === "Realm" ? <Arms name={f.realm.name} color={f.realm.color} size={16} /> : <i style={{ background: realmColor(mode, f.realm.color).band }} />}{plan && `${owner}. `}{f.realm.name}</div>}
+      <div className={f.settlement || f.realm || f.places.length + finds.length > 0 ? undefined : "sol-hexmap__card-head"}>{land}{f.wet || plan ? "" : `, ${f.height}`}</div>
+      {f.good && <div>{f.good}</div>}
       {f.river && <div>{f.river}</div>}
-      <div>{f.wet ? `${f.height}, ${f.climate.split(",")[0]}` : f.climate}</div>
+      {!plan && !payload.town && <div>{f.wet ? `${f.height}, ${f.climate.split(",")[0]}` : f.climate}</div>}
     </div>
   );
 }
 
 /** What the layer's colors mean: the land on the map, a scale with its ends, or how many realms stand and which the map
  *  had no room to name. Keys past the width are counted. */
-export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, width, fs = 1, unnamed, marks = false, finds = false }: {
-  payload: HexMapPayload; layer: HexMapLayer; year: number; mode: MapMode; width: number; fs?: number; unnamed: readonly number[]; marks?: boolean; finds?: boolean;
+export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, width, fs = 1, unnamed, marks = false, finds = false, secrets = false }: {
+  payload: HexMapPayload; layer: HexMapLayer; year: number; mode: MapMode; width: number; fs?: number; unnamed: readonly number[]; marks?: boolean; finds?: boolean; secrets?: boolean;
 }) {
   const world = hexWorld(payload);
   const scale = useMemo(() => layerScale(world, layer, mode), [world, layer, mode]);
@@ -143,9 +153,7 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
     for (const b of world.biome) if (b > LAKE) count.set(b, (count.get(b) ?? 0) + 1);
     return [...count].sort((a, b) => b[1] - a[1]).map(([b]) => b);
   }, [world]);
-  // A region's list may hold realms that never reach it.
-  const here = useMemo(() => new Set(world.changeRealm), [world]);
-  const findKinds = useMemo(() => { const has = new Set(payload.finds.map((f) => f.kind)); return FIND_MARKS.filter((m) => has.has(m.kind)).map((m) => m.kind); }, [payload.finds]);
+  const findKinds = useMemo(() => { const has = new Set(payload.finds.filter((f) => f.kind !== "Room" && (secrets || !payload.plan)).map((f) => f.kind)); return FIND_MARKS.filter((m) => has.has(m.kind)).map((m) => m.kind); }, [payload.finds, secrets]);
   if (scale) {
     const n = (v: number) => v.toLocaleString("en-US");
     return (
@@ -157,41 +165,45 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
       </div>
     );
   }
-  const pal = MAP_PALETTE[mode];
-  const standing = layer === "realms" ? payload.realms.filter((r, i) => here.has(i + 1) && stands(r, year)).length : 0;
-  const keys = layer === "realms"
-    ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band }] : []; })
-    : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35) }));
+  const pal = MAP_PALETTE[mode], words = wordsOf(payload), realms = layer === "realms" || !!payload.plan;
+  // Those with ground on this map: a region's list may hold realms that don't reach it this year.
+  const standing = realms ? holdCounts(world, payload.plan ? payload.years : year, payload.realms.length).filter((n, r) => r > 0 && n > 0 && !(payload.plan && !secrets && hiddenRooms(payload, world).has(r))).length : 0;
+  const keys = realms
+    ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: payload.plan ? `${i}. ${r.name}` : r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band, arms: words.realm === "Realm" ? r.color : undefined }] : []; })
+    : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35), arms: undefined }));
   // About what a key takes at this size, so the row ends on a whole one.
-  let left = width / fs - (layer === "realms" ? 60 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
-  const shown = keys.filter((k) => (left -= k.name.length * 5.3 + 23) > 0);
+  let left = width / fs - (realms ? 70 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
+  const shown = keys.filter((k) => (left -= k.name.length * 5.3 + (k.arms ? 40 : 23)) > 0);
   return (
     <div className="sol-hexmap__legend">
-      {layer === "realms" && <span className="sol-hexmap__legend-name">{standing === 1 ? "1 realm" : `${standing} realms`}</span>}
-      {shown.map((k, i) => <span key={i} className="sol-hexmap__key"><i style={{ background: k.fill, borderColor: k.rim }} />{k.name}</span>)}
+      {realms && <span className="sol-hexmap__legend-name">{standing} {(standing === 1 ? words.realm : words.realms).toLowerCase()}</span>}
+      {shown.map((k, i) => <span key={i} className="sol-hexmap__key"><i style={{ background: k.fill, borderColor: k.rim }} />{k.arms !== undefined && <Arms name={k.name} color={k.arms} size={13} />}{k.name}</span>)}
       {shown.length < keys.length && <span title={keys.slice(shown.length).map((k) => k.name).join(", ")}>+{keys.length - shown.length}</span>}
-      {marks && <MarkKeys payload={payload} mode={mode} />}
+      {marks && !payload.plan && <MarkKeys payload={payload} mode={mode} />}
       {finds && findKinds.length > 0 && (
         <span className="sol-hexmap__key sol-hexmap__finds" tabIndex={0} aria-label={`Finds: ${findKinds.join(", ")}`}>
-          <FindGlyph kind={findKinds[0]} />Finds
-          <span className="sol-hexmap__finds-list">{findKinds.map((k) => <span key={k} className="sol-hexmap__key"><FindGlyph kind={k} size={14} />{k === "Capital" ? "Old capital" : k}</span>)}</span>
+          <FindGlyph kind={findKinds[0]} />{payload.plan ? "Key" : "Finds"}
+          <span className="sol-hexmap__finds-list">{findKinds.map((k) => <span key={k} className="sol-hexmap__key"><FindGlyph kind={k} size={14} />{k}</span>)}</span>
         </span>
       )}
     </div>
   );
 });
 
-const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place", ReactNode> = {
+const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Landmark" | "Wall", ReactNode> = {
   Capital: <><circle cx={6} cy={6} r={5} fill="var(--text)" /><path d="M6 2.2 7 5l3 .1-2.4 1.8.9 2.8L6 8 3.5 9.7l.9-2.8L2 5.1 5 5z" fill="var(--surface)" /></>,
   Harbor: <circle cx={6} cy={6} r={3} fill="none" stroke="var(--text)" strokeWidth={2} />,
   Town: <circle cx={6} cy={6} r={3.5} fill="var(--text)" />,
   Road: null,
+  Landmark: <path d="M6 2L10 6L6 10L2 6Z" fill="var(--text)" />,
+  Wall: <path d="M0 6H12M2 4V8M10 4V8" fill="none" stroke="var(--text)" strokeWidth={2} />,
   "Your place": <><path d="M3.5 1.5 10 4 3.5 6.5z" fill="var(--accent)" stroke="var(--text)" strokeLinejoin="round" /><path d="M3.5 1v10" stroke="var(--text)" strokeWidth={1.5} strokeLinecap="round" /></>,
 };
 
 /** The marks' own keys, for the ones this world has. */
 function MarkKeys({ payload, mode }: { payload: HexMapPayload; mode: MapMode }) {
-  const has = { Capital: payload.realms.length > 0, Harbor: payload.settlements.some((s) => s.harbor), Town: payload.settlements.length > 0, Road: payload.roads.length > 0, "Your place": payload.places.length > 0 };
+  const town = !!payload.town;
+  const has = { Capital: !town && payload.realms.length > 0, Harbor: !town && payload.settlements.some((s) => s.harbor), Town: !town && payload.settlements.length > 0, Road: !town && payload.roads.length > 0, "Your place": !town && payload.places.length > 0, Landmark: town && payload.places.length > 0, Wall: (payload.town?.walls.length ?? 0) > 0 };
   return (Object.keys(KEYS) as (keyof typeof KEYS)[]).filter((k) => has[k]).map((k) => (
     <span key={k} className="sol-hexmap__key">
       <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true">{k === "Road" ? <path d="M0 8.5C4 8.5 7 4 12 4" fill="none" stroke={cssOf(MAP_PALETTE[mode].road)} strokeWidth={1.5} /> : KEYS[k]}</svg>{k}
@@ -214,13 +226,14 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<HexMapHandle>(null);
   const mode = useMapMode(box);
-  const { year, scrub, commit, layer, pickLayer, running } = useMapSettings(payload, onAction);
+  const { year, scrub, commit, layer: picked, pickLayer, running } = useMapSettings(payload, onAction);
+  const layer = layerOn(payload, picked);
   const [hover, setHover] = useState<{ tile: number; x: number; y: number } | null>(null);
   const [whole, setWhole] = useState(true);
   const [unnamed, setUnnamed] = useState<number[]>([]);
   const onHover = useCallback((tile: number | null, x: number, y: number) => setHover(tile === null ? null : { tile, x, y }), []);
 
-  const scrubH = payload.years > 0 ? (width < 560 ? SCRUB.narrow : SCRUB.wide) : 0;
+  const scrubH = payload.years > 0 && !payload.plan ? (width < 560 ? SCRUB.narrow : SCRUB.wide) : 0;
   // A box cut to the land alone (a world with no history yet) gives its whole height to the land.
   const wants = (width * payload.rows * 0.866) / payload.cols;
   const legendH = height - scrubH >= Math.min(wants, 260) + LEGEND_H * 0.8 || height > 340 ? LEGEND_H * Math.max(1, fscale) : 0;
@@ -231,7 +244,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
         <HexMapCanvas ref={map} payload={payload} layer={layer} year={year} playing={running} width={width} height={mapH} fscale={fscale} onHover={onHover} onFit={setWhole} onUnnamed={setUnnamed} />
         <div className="sol-hexmap__tools nodrag" onPointerDown={stopDragStart}>
           {!whole && <button type="button" className="sol-hexmap__tool" title="Show the whole map" aria-label="Show the whole map" onClick={() => map.current?.fit()}><FitIcon size={12} /></button>}
-          {width >= 520 && (
+          {width >= 520 && layersOf(payload).length > 0 && (
             <select className="sol-rules__select sol-hexmap__layer" aria-label="Layer" value={layer} onChange={(e) => pickLayer(e.target.value as HexMapLayer)}>
               {layersOf(payload).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
             </select>
@@ -240,7 +253,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
         {hover && <TileCard payload={payload} tile={hover.tile} year={year} owner={map.current?.ownerAt(hover.tile) ?? 0} mode={mode} x={hover.x} y={hover.y} width={width} height={mapH} />}
       </div>
       {legendH > 0 && <div style={{ height: legendH, overflow: "hidden" }}><MapLegend payload={payload} layer={layer} year={year} mode={mode} width={width} fs={fscale} unnamed={unnamed} marks={width >= 700} /></div>}
-      <YearScrubber years={payload.years} year={year} events={payload.events} width={width} onYear={scrub} onCommit={(y) => void commit(y)} />
+      <YearScrubber years={payload.plan ? 0 : payload.years} year={year} events={payload.events} width={width} onYear={scrub} onCommit={(y) => void commit(y)} />
     </div>
   );
 });

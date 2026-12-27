@@ -35,7 +35,7 @@ function made(): HexMapPayload {
     kind: "hexmap", cols: COLS, rows: ROWS, tileKm: 20, years: YEARS, year: 0, yearWired: false, layer: "realms",
     elevation: b64(new Int16Array(TILES).map((_, t) => t - 1200)), temperature: b64(new Int8Array(TILES).fill(-7)), rainfall: zero(2), biome: b64(biome), biomes: [], feeds: zero(4), flow: zero(4), down: zero(4),
     rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10,
-    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [], roads: [], places: [], finds: [],
+    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [], roads: [], places: [], finds: [], goods: "", goodNames: [],
   };
 }
 
@@ -148,7 +148,7 @@ describe("what a tile is part of", () => {
 
 describe("the years' lists", () => {
   it("a realm is ruled from the last seat it took by then, and from none once it has fallen", () => {
-    const r = { name: "Ost", founded: 10, fallen: 90, color: 0, seats: [[10, 5], [40, 8], [60, 5]] as [number, number][] };
+    const r = { name: "Ost", founded: 10, fallen: 90, color: 0, seats: [[10, 5], [40, 8], [60, 5]] as [number, number][], rulers: [] };
     expect([9, 10, 39, 40, 60, 200].map((y) => seatAt(r, y))).toEqual([null, 5, 5, 8, 5, 5]);
     expect([...seats([{ ...r, founded: 0, fallen: 5 }, r], 45)]).toEqual([[8, 2]]);
     expect(seats([r], 90).size).toBe(0);

@@ -1,5 +1,5 @@
 // [[B15]] leanCore, [[C79]] packActivationIsPresentation; tree/specs/computation/worldbuilding-pack.md
-import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "../nodeClasses";
+import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "../nodeClasses";
 import { NEXT_RELEASE } from "../release";
 import type { Pack } from "./packShared";
 
@@ -10,7 +10,7 @@ export const WORLDBUILDING_PACK: Pack = {
   id: "worldbuilding",
   seed: "pack-worldbuilding",
   name: "Worldbuilding",
-  description: "Makes hex-tile worlds for stories and games: land, climate and rivers, then a thousand years of realms rising and falling that you can scrub through year by year. Paint the land yourself, name your own realms, go down into any hex for a map of its own, and find what a thousand years left there.",
+  description: "Makes hex-tile worlds for stories and games: land, climate and rivers, then a thousand years of realms rising and falling that you can scrub through year by year. Paint the land yourself, name your own realms, go down from a country to a town to a single cellar, and find what a thousand years left there.",
   builtin: true,
   defaultActive: false,
   group: "Stories & Games",
@@ -34,10 +34,10 @@ export const WORLDBUILDING_PACK: Pack = {
       keywords: "world map hex atlas political borders realms time scrub scrubber timeline year slider play animate layers terrain chart fantasy worldbuilding",
     } },
     { path: PATH, entry: {
-      type: "world-region", added: NEXT_RELEASE, label: "World Region",
-      description: "Draws the country round one place much finer, with the same coasts, rivers, borders and towns, and the villages a world map has no room for. It's a world like any other, so World Map shows it, Journey crosses it, and it has regions of its own.",
-      create: () => new WorldRegionNode(), parity: false,
-      keywords: "region local map zoom detail drill down hex subhex country province village area inset child map fantasy worldbuilding",
+      type: "world-place", added: NEXT_RELEASE, label: "World Place",
+      description: "Opens one place in a world: a country to its borders, the province round a hex, a town with its districts and walls, or a floor of a building or dungeon. Each is cut from the map above, so coasts, rivers and streets are where they were.",
+      create: () => new WorldPlaceNode(), parity: false,
+      keywords: "region local map zoom detail drill down hex subhex country province village town city castle dungeon building floor plan inn temple tomb battlemap area inset child map fantasy worldbuilding",
     } },
     { path: PATH, entry: {
       type: "world-journey", added: NEXT_RELEASE, label: "Journey",

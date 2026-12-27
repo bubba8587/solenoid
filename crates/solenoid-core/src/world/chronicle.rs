@@ -3,6 +3,7 @@
 //! for is made to happen or refused with the reason (`Sim::grant`).
 
 use super::chance::Dice;
+use super::goods;
 use super::ground::is_harbor;
 use super::history::{kin_of, Seed, Siege, Sim, War};
 use super::{Event, Happening, Wish, NONE};
@@ -54,7 +55,7 @@ impl Sim<'_> {
     }
 
     /// Writes an event down in one of `phrases`: {us} is the realm, {them} the other, {town} and {river} those of the
-    /// tile, {more} whatever else the phrases say. A realm's fall is followed by the wars it leaves unfinished.
+    /// tile, {lord} and {foe} the two realms' rulers, {more} whatever else the phrases say. A realm's fall is followed by the wars it leaves unfinished.
     pub(super) fn tell(
         &mut self,
         kind: Happening,
@@ -65,11 +66,14 @@ impl Sim<'_> {
         more: &str,
     ) {
         let phrase = self.words.pick(phrases);
+        let (lord, foe) = (self.lord(realm), self.lord(other));
         let text = fill(phrase, |what| match what {
             "us" => self.named(realm),
             "them" => self.named(other),
             "town" => self.town(tile),
             "river" => self.river(tile).unwrap_or("river"),
+            "lord" => &lord,
+            "foe" => &foe,
             _ => more,
         });
         self.out.events.push(Event { year: self.year, kind, realm, other, tile, text, own: false });
@@ -104,25 +108,29 @@ impl Sim<'_> {
     pub(super) fn tell_settlement(&mut self, r: u32, tile: u32) {
         let harbor = is_harbor(self.world, tile as usize);
         let river = self.river(tile).is_some() && self.words.chance(0.7);
+        let good = goods::best(self.world, tile as usize);
         let phrases: &[&str] = match () {
             _ if r == 0 => &TOWN_OF_NOBODY,
+            _ if good.is_some() && self.words.chance(0.6) => &TOWN_FOR_GOODS,
             _ if river && harbor => &PORT_ON_RIVER,
             _ if river => &TOWN_ON_RIVER,
             _ if harbor && self.words.chance(0.7) => &PORT,
             _ => &TOWN,
         };
-        self.tell(Happening::Settlement, r, 0, tile, phrases, "");
+        self.tell(Happening::Settlement, r, 0, tile, phrases, &good.unwrap_or_default().to_lowercase());
     }
 
     pub(super) fn tell_war(&mut self, r: u32, on: u32, goal: u32) {
         let river = self.river(goal).is_some() && self.words.chance(0.35);
+        let good = goods::best(self.world, goal as usize);
         let phrases: &[&str] = match () {
+            _ if good.is_some() && self.words.chance(0.45) => &WAR_FOR_GOODS,
             _ if kin_of(&self.out.realms, on, r) && self.words.chance(0.6) => &WAR_TO_RETAKE,
             _ if kin_of(&self.out.realms, r, on) && self.words.chance(0.6) => &WAR_ON_PARENT,
             _ if river => &["{us} and {them} went to war over the crossings of the {river} at {town}."],
             _ => &WAR,
         };
-        self.tell(Happening::War, r, on, goal, phrases, "");
+        self.tell(Happening::War, r, on, goal, phrases, &good.unwrap_or_default().to_lowercase());
     }
 
     // ---- the author's wishes ----
@@ -198,6 +206,7 @@ impl Sim<'_> {
                 let (to, _) = self.other_side(r, wish, "take in another")?;
                 let seat = self.realm(r).seat;
                 self.absorb(r, to);
+                self.end_union(r, to);
                 self.hold(to, seat);
                 self.tell(Happening::Union, to, r, seat, &JOINED, "");
             }
@@ -657,14 +666,14 @@ pub fn listed(names: &[String]) -> String {
 // ---- the phrases (`Sim::tell`) ----
 
 pub const FOUNDED: [&str; 5] = [
-    "{us} was founded at {town}.",
+    "{lord} founded {us} at {town}.",
     "The clans around {town} chose a common ruler and called their country {us}.",
     "A hall was raised at {town}, the first seat of {us}.",
     "Herders and farmers around {town} swore to defend one another, and {us} began.",
-    "A captain named by no king took {town} for his own and called the land {us}.",
+    "{lord}, a captain with no title, took {town} and called the land {us}.",
 ];
 pub const FOUNDED_ON_RIVER: [&str; 3] = [
-    "The villages along the {river} joined under one ruler at {town}, and {us} began.",
+    "The villages along the {river} joined under {lord} at {town}, and {us} began.",
     "{us} grew up around {town}, where the {river} could be crossed.",
     "The families who shared the water of the {river} made {town} the seat of {us}.",
 ];
@@ -679,6 +688,13 @@ pub const TOWN: [&str; 5] = [
     "A market town, {town}, was given its charter by {us}.",
     "{us} cleared the land around {town} and gave it to old soldiers.",
     "Pilgrims in {us} built a shrine at {town}, and a town grew around it.",
+];
+pub const TOWN_FOR_GOODS: [&str; 5] = [
+    "{us} founded {town} for its {more}.",
+    "{town} grew up around its {more}, and {us} was quick to tax it.",
+    "Traders in {more} from {us} built {town}.",
+    "{lord} of {us} gave a charter to {town} in return for a tenth of its {more}.",
+    "The {more} at {town} drew people from all over {us}, and the camp became a town.",
 ];
 pub const TOWN_ON_RIVER: [&str; 4] = [
     "A bridge over the {river} grew into the town of {town}.",
@@ -700,22 +716,30 @@ pub const PORT_ON_RIVER: [&str; 3] = [
 pub const WAR: [&str; 10] = [
     "{us} went to war with {them} over {town}.",
     "Riders from {us} raided {town}, and {them} answered with an army.",
-    "{us} claimed {town} by an old marriage and invaded {them}.",
+    "{lord} of {us} claimed {town} by an old marriage and invaded {them}.",
     "The murder of an envoy from {us} at {town} brought war with {them}.",
     "{us} crossed the border of {them} at harvest and made for {town}.",
-    "A quarrel over tolls at {town} became a war between {us} and {them}.",
-    "{us} declared war on {them} and marched on {town}.",
+    "A quarrel between {lord} of {us} and {foe} of {them} over tolls at {town} became a war.",
+    "{lord} of {us} declared war on {them} and marched on {town}.",
     "{them} refused to hand back {town}, and {us} came to take it.",
     "Exiles from {town} talked {us} into a war with {them}.",
     "{us} wanted the fields around {town}, and sent an army into {them} to get them.",
 ];
+pub const WAR_FOR_GOODS: [&str; 6] = [
+    "{us} and {them} went to war over the {more} of {town}.",
+    "{lord} of {us} wanted the {more} of {town}, and {foe} of {them} would not sell.",
+    "{them} shut its {more} at {town} to buyers from {us}, and {lord} sent an army to open the trade.",
+    "The price of {more} from {town} doubled in a year, and {us} marched on {them} over it.",
+    "{lord} promised the soldiers of {us} a share in the {more} of {town}, and led them into {them}.",
+    "Traders in {more} from {us} were killed at {town}, and {lord} went to war with {them}.",
+];
 pub const WAR_TO_RETAKE: [&str; 3] = [
-    "{us} marched to take back {them}, which it had never stopped calling its own.",
+    "{lord} of {us} marched to take back {them}, which {us} had never stopped calling its own.",
     "{us} sent an army to {town} to end the independence of {them}.",
     "{us} demanded that {them} return to its old obedience, and went to war when it would not.",
 ];
 pub const WAR_ON_PARENT: [&str; 3] = [
-    "{us} went to war with {them}, its old master.",
+    "{lord} led {us} to war with {them}, its old master.",
     "{us} invaded {them}, saying that {town} should have been its own from the start.",
     "Old grudges sent {us} to war against {them}, the realm it came from.",
 ];
@@ -728,28 +752,40 @@ pub const SIEGE_FAILED: [&str; 5] = [
 ];
 pub const TOWN_TAKEN: [&str; 5] = [
     "{town} fell to {us} after a long siege.",
-    "{us} starved {town} into surrender.",
+    "{lord} of {us} starved {town} into surrender.",
     "The walls of {town} were breached, and {us} took the town from {them}.",
     "{town} opened its gates to {us} and was spared.",
     "{us} cut off the water of {town} and took it from {them} within a month.",
 ];
 pub const CAPITAL_TAKEN: [&str; 3] = [
     "{town} fell to {us}, and the court of {them} fled to {more}.",
-    "{us} took {town}, the capital of {them}, which ruled from {more} from then on.",
+    "{us} took {town}, the capital of {them}, and {foe} ruled from {more} from then on.",
     "The gates of {town} were opened at night, and {them} lost its capital to {us} and moved it to {more}.",
 ];
 pub const CONQUEST: [&str; 6] = [
     "{them} fell to {us} after {more} of war.",
     "{us} took {town}, and {them} was no more.",
-    "The last ruler of {them} gave up the keys of {town}, and the land passed to {us}.",
+    "{foe}, the last ruler of {them}, gave up the keys of {town}, and the land passed to {us}.",
     "{us} conquered {them} and sent its own governor to {town}.",
-    "With {town} taken, the lords of {them} knelt to {us}.",
+    "With {town} taken, the lords of {them} knelt to {lord} of {us}.",
     "{us} pulled down the walls of {town}, and {them} was divided among its officers.",
+];
+/// As `CAPITAL_TAKEN` and `CONQUEST`, where the ruler died of it.
+pub const CAPITAL_TAKEN_AND_RULER: [&str; 3] = [
+    "{foe} of {them} died on the walls of {town} when {us} took it, and the court fled to {more}.",
+    "{town} fell to {us}, {foe} was found among the dead, and {them} was ruled from {more} from then on.",
+    "{lord} of {us} took {town} and killed {foe}, but {them} fought on from {more}.",
+];
+pub const CONQUEST_AND_RULER: [&str; 4] = [
+    "{foe}, the last ruler of {them}, was killed when {us} took {town}.",
+    "{them} ended with {foe}, who died at {town} rather than kneel to {lord} of {us}.",
+    "{lord} of {us} took {town}, and {them} died with {foe}.",
+    "{us} hung the arms of {foe} over the gate of {town}, and {them} was no more.",
 ];
 pub const PEACE_AS_BEFORE: [&str; 5] = [
     "{us} and {them} made peace after {more}, with the border where it had been.",
     "Neither {us} nor {them} could win, and they agreed to stop.",
-    "{us} and {them} swore peace, with nothing to show for {more} of war.",
+    "{lord} of {us} and {foe} of {them} swore peace, with nothing to show for {more} of war.",
     "Worn out, {us} and {them} went back to their old border.",
     "{us} and {them} traded prisoners at {town} and called the war over.",
 ];
@@ -757,7 +793,7 @@ pub const PEACE_FOR_TOWN: [&str; 4] = [
     "{them} gave up {town} to {us} for peace.",
     "Peace left {town} and the country around it to {us}.",
     "{us} and {them} made peace after {more}, and {us} kept {town}.",
-    "{them} signed a treaty that gave {town} to {us}.",
+    "{foe} of {them} signed a treaty that gave {town} to {us}.",
 ];
 pub const PEACE_FOR_LAND: [&str; 5] = [
     "{us} and {them} made peace, and the new border favored {more}.",
@@ -769,32 +805,32 @@ pub const PEACE_FOR_LAND: [&str; 5] = [
 pub const REBELLION: [&str; 7] = [
     "{town} rose against {them}, and the country around it became {us}.",
     "The governors at {town} stopped sending their taxes to {them} and called their province {us}.",
-    "{us} broke away from {them} under the lords of {town}.",
+    "{lord} broke {us} away from {them} at {town}.",
     "After three bad harvests {town} threw out the officers of {them}, and {us} was born.",
-    "A disputed succession in {them} left {town} to crown its own heir, the first ruler of {us}.",
+    "A disputed succession in {them} left {town} to crown {lord}, the first ruler of {us}.",
     "The far provinces of {them} swore a new oath at {town} and took the name {us}.",
     "A new tax was read out at {town}, and by winter {us} was free of {them}.",
 ];
 pub const CUT_OFF: [&str; 2] = [
-    "Cut off from the rest of {them}, {us} chose a ruler of its own at {town}.",
+    "Cut off from the rest of {them}, {us} chose {lord} to rule it from {town}.",
     "With the road to {them} lost, the people around {town} founded {us}.",
 ];
 pub const DIVIDED: [&str; 4] = [
     "{us} broke into {more}.",
-    "The last ruler at {town} died without an heir, and {us} was divided into {more}.",
+    "{lord} was driven out of {town}, and {us} was divided into {more}.",
     "Years of quarreling at {town} ended {us}, and its generals set up {more}.",
     "The army of {us} went unpaid and marched home, and {more} rose in its place.",
 ];
 pub const WITHERED: [&str; 3] = [
-    "The court at {town} stood empty, and {us} was no more.",
+    "The court at {town} stood empty after {lord}, and {us} was no more.",
     "{us} faded away as its people drifted off or stopped answering to {town}.",
     "No one came to be crowned at {town}, and the lands of {us} went back to their villages.",
 ];
 pub const JOINED: [&str; 4] = [
     "The heirs of {them} and {us} married, and the two were ruled as one.",
-    "{them} swore loyalty to {us} in return for its protection.",
+    "{foe} of {them} swore loyalty to {lord} of {us} in return for protection.",
     "The council at {town} voted to join {us}, and {them} came to an end.",
-    "The last ruler of {them} left the crown to {us}.",
+    "{foe}, the last ruler of {them}, left the crown to {lord} of {us}.",
 ];
 pub const PLAGUE: [&str; 4] = [
     "A sickness came ashore at {town} and killed {more} of the people it reached.",
@@ -824,12 +860,12 @@ pub const TREATY_FOR_TOWN: [&str; 5] = [
     "{town} went to {us} from {them} as part of a wedding.",
     "{them} sold {town} and the land around it to {us} to pay its debts.",
     "The people of {town} asked to be ruled by {us}, and {them} let them go.",
-    "{us} and {them} asked a judge from abroad who should have {town}, and he gave it to {us}.",
+    "{us} and {them} asked a judge from abroad who should have {town}, and it went to {us}.",
     "{them} gave {town} to {us} in thanks for grain sent in a hungry year.",
 ];
 pub const TREATY_FOR_LAND: [&str; 4] = [
     "{us} and {them} met near {town} to settle their border, and most of the disputed land went to {us}.",
-    "The dowry of a bride from {them} brought {us} the country toward {town}.",
+    "A marriage between their houses brought {lord} of {us} the country of {them} toward {town}.",
     "{them} let {us} have pastures toward {town} that nobody had farmed for years.",
     "Surveyors from {us} and {them} marked out a new border toward {town}, to the good of {us}.",
 ];

@@ -195,7 +195,7 @@ export function readBinary(kind: string, schema: string | undefined, tags: Uint8
 }
 
 type LambdaWire = { params: string[]; expr: string; captured: string[]; capturedValues: unknown[]; readValues: unknown[]; descriptions?: Record<string, string>; empty?: string[] };
-type Wire = { frame?: { columns: Record<string, unknown>[]; totalRows?: number; approx?: unknown; frameRef?: number; layout?: unknown }; cube?: { columns: Record<string, unknown>[] }; json?: unknown; list?: unknown[];
+type Wire = { frame?: { columns: Record<string, unknown>[]; totalRows?: number; approx?: unknown; frameRef?: number; layout?: unknown }; cube?: { columns: Record<string, unknown>[] }; kept?: number; json?: unknown; list?: unknown[];
   lambda?: true | LambdaWire; frameRef?: number };
 
 /** A LAMBDA from its body's text: `fn` runs the body on the core over the parameters, then the captures. `fn` and
@@ -276,7 +276,10 @@ export function readNodeReply(r: unknown): { value: unknown } | null {
       columns.push({ name: c.name as string, cells: read.value as CubeColumn["cells"], ...(c.type ? { type: c.type as CubeColumn["type"] } : {}),
         ...("format" in c ? { format: jsonDec(c.format) as CubeColumn["format"] } : {}) });
     }
-    return { value: makeCube(columns) satisfies CubeValue };
+    const cube: CubeValue = makeCube(columns);
+    // A big one is kept in the core, and goes back as its id.
+    if (o.kept !== undefined) holdAs(cube, o.kept);
+    return { value: cube };
   }
   return readReply(r);
 }

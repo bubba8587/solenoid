@@ -285,7 +285,7 @@ cables (the author, 2026-10-25).
 - **Paint**: what a person changed on the land, kept as text on Hex World. `worldPaint.ts`.
 - **Wish**: an event the author asks for (`Your Events`), carried out in its year or refused with a reason. `world::Wish`.
 - **Seat**: a capital, for as long as a realm is ruled from it. `Realm::seats`.
-- **Region**: a piece of a world drawn finer, itself a world. `world/region.rs`, `worldRegion.ts`.
+- **Level**: World, Country, Province, Town, Property: the five maps a world opens through (`worldLevels.ts`). A Country or Province is a **region**, a piece of a world drawn finer (`world/region.rs`).
 - **Find**: something a history left in a tile, and why. `world/finds.rs`.
 - **World surface**: the full window a world opens in. `WorldOverlay.tsx`, `WorldSurface.tsx` · `.world-surface`.
 

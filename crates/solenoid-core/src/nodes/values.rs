@@ -285,7 +285,7 @@ impl serde::Serialize for CvCell<'_> {
         match self.0 {
             Cv::V(v) => Cell(v).serialize(s),
             Cv::Frame(f) => serialize_frame(f, s),
-            Cv::Cube(c) => serialize_cube(c, s),
+            Cv::Cube(c) => serialize_cube(c, kept_cube(c), s),
             Cv::Json(j) => {
                 let mut m = s.serialize_map(Some(1))?;
                 m.serialize_entry("json", j.as_ref())?;
@@ -377,7 +377,16 @@ pub fn serialize_frame<S: serde::Serializer>(f: &Frame, s: S) -> Result<S::Ok, S
     m.end()
 }
 
-pub fn serialize_cube<S: serde::Serializer>(c: &Cube, s: S) -> Result<S::Ok, S::Error> {
+/// A cube with a big table in it is kept as it crosses to JavaScript, as a big frame is, so it comes back as its id and is
+/// never read twice. Natively nothing crosses.
+fn kept_cube(c: &Rc<Cube>) -> Option<u32> {
+    const BIG: usize = 256;
+    let big = |v: &Cv| matches!(v, Cv::Frame(f) if f.columns.iter().any(|x| x.values.len() >= BIG));
+    let worth = c.columns.iter().any(|x| x.cells.len() >= BIG || x.cells.iter().any(big));
+    (cfg!(target_arch = "wasm32") && worth).then(|| super::columnar::keep(Cv::Cube(c.clone())))
+}
+
+pub fn serialize_cube<S: serde::Serializer>(c: &Cube, kept: Option<u32>, s: S) -> Result<S::Ok, S::Error> {
     use serde::ser::{SerializeMap, SerializeSeq};
     struct Cells<'a>(&'a [Cv]);
     impl serde::Serialize for Cells<'_> {
@@ -423,8 +432,11 @@ pub fn serialize_cube<S: serde::Serializer>(c: &Cube, s: S) -> Result<S::Ok, S::
             m.end()
         }
     }
-    let mut m = s.serialize_map(Some(1))?;
+    let mut m = s.serialize_map(None)?;
     m.serialize_entry("cube", &Body(&c.columns))?;
+    if let Some(id) = kept {
+        m.serialize_entry("kept", &id)?;
+    }
     m.end()
 }
 

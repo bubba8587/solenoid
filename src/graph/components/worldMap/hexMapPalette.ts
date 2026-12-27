@@ -36,6 +36,13 @@ export interface MapPalette {
   relief: number;
   mark: Rgb;
   markRing: Rgb;
+  /** Plowed ground, a strip a color. */
+  crops: readonly Rgb[];
+  roofs: readonly Rgb[];
+  wall: Rgb;
+  wallRim: Rgb;
+  /** A street, between its two edges. */
+  street: Rgb;
 }
 
 const light: MapPalette = {
@@ -44,6 +51,8 @@ const light: MapPalette = {
   coast: rgbOf("#4f6f80"), river: rgbOf("#6f9db6"), road: rgbOf("#8f4a30"), ink: rgbOf("#33291f"), halo: rgbOf("#fbf6e9"),
   lit: rgbOf("#fffaf0"), shade: rgbOf("#4a3a2c"), relief: 0.5,
   mark: rgbOf("#33291f"), markRing: rgbOf("#fffaf0"),
+  crops: ["#e6cf7c", "#d9c05f", "#bccb74", "#9fbd68", "#cdb58a"].map(rgbOf), roofs: ["#b8654a", "#a65640", "#c4805c", "#8e8b93", "#a98a68"].map(rgbOf),
+  wall: rgbOf("#8d867b"), wallRim: rgbOf("#3b342c"), street: rgbOf("#efe4c8"),
 };
 
 const dark: MapPalette = {
@@ -52,9 +61,40 @@ const dark: MapPalette = {
   coast: rgbOf("#0a141a"), river: rgbOf("#6a9db3"), road: rgbOf("#e0ad8c"), ink: rgbOf("#f4eee0"), halo: rgbOf("#1a1712"),
   lit: rgbOf("#fff3dc"), shade: rgbOf("#0c0a08"), relief: 0.5,
   mark: rgbOf("#f7f1e3"), markRing: rgbOf("#1a1712"),
+  crops: ["#a8934a", "#937f3b", "#7f8f49", "#64803f", "#85734f"].map(rgbOf), roofs: ["#9c553e", "#874634", "#a96b4d", "#74727b", "#8a6f53"].map(rgbOf),
+  wall: rgbOf("#a59d90"), wallRim: rgbOf("#14110e"), street: rgbOf("#8d8168"),
 };
 
 export const MAP_PALETTE: Record<MapMode, MapPalette> = { light, dark };
+
+/** A floor plan's own colors: the page, the walls, and what a floor is made of. */
+export interface PlanPalette {
+  outside: Rgb;
+  wall: Rgb;
+  /** The line round a room and a door, and the ink on the floor. */
+  line: Rgb;
+  ink: Rgb;
+  floors: Record<"stone" | "wood" | "earth" | "cave" | "court" | "garden" | "water", Rgb>;
+  ripple: Rgb;
+  leaf: Rgb;
+  stoneLit: Rgb;
+  door: Rgb;
+  secret: Rgb;
+  pit: Rgb;
+}
+
+export const PLAN_PALETTE: Record<MapMode, PlanPalette> = {
+  light: {
+    outside: rgbOf("#efe8d6"), wall: rgbOf("#3a332c"), line: rgbOf("#1f1a16"), ink: rgbOf("#33291f"),
+    floors: { stone: rgbOf("#fbf8ef"), wood: rgbOf("#ecd9b4"), earth: rgbOf("#e2d2b2"), cave: rgbOf("#e9e2d3"), court: rgbOf("#e6dfcd"), garden: rgbOf("#d3dfb2"), water: rgbOf("#b3d3df") },
+    ripple: rgbOf("#5f94ab"), leaf: rgbOf("#7c9a55"), stoneLit: rgbOf("#d8d0c0"), door: rgbOf("#b98149"), secret: rgbOf("#c2452f"), pit: rgbOf("#1d1814"),
+  },
+  dark: {
+    outside: rgbOf("#23211e"), wall: rgbOf("#0a0908"), line: rgbOf("#cfc6b4"), ink: rgbOf("#f0e8d8"),
+    floors: { stone: rgbOf("#59544b"), wood: rgbOf("#67543a"), earth: rgbOf("#5b4d3a"), cave: rgbOf("#4f4a42"), court: rgbOf("#4d4a40"), garden: rgbOf("#4a5a36"), water: rgbOf("#2c5262") },
+    ripple: rgbOf("#7fb2c6"), leaf: rgbOf("#86a45e"), stoneLit: rgbOf("#847c6e"), door: rgbOf("#b98149"), secret: rgbOf("#e8745c"), pit: rgbOf("#050404"),
+  },
+};
 
 /** The colors a realm is drawn in: its ground, the band inside its border, and the border line. */
 export interface RealmColor { fill: string; band: string; line: string }
@@ -145,8 +185,15 @@ const LAYERS: readonly { value: HexMapLayer; label: string }[] = [
   { value: "temperature", label: "Temperature" }, { value: "rainfall", label: "Rainfall" }, { value: "farmland", label: "Farmland" },
 ];
 
-/** A world nobody lives in has no realms to color. */
-export const layersOf = (p: HexMapPayload) => (p.realms.length > 0 ? LAYERS : LAYERS.filter((l) => l.value !== "realms"));
+const OF_TOWN: readonly HexMapLayer[] = ["terrain", "realms", "elevation"];
+
+/** What a map can be colored by: no realms where nobody lives, a town's districts and its hills, and a floor plan only as
+ *  it is. */
+export const layersOf = (p: HexMapPayload) => (p.plan ? [] : p.town ? LAYERS.filter((l) => OF_TOWN.includes(l.value)).map((l) => (l.value === "realms" ? { ...l, label: "Districts" } : l))
+  : p.realms.length > 0 ? LAYERS : LAYERS.filter((l) => l.value !== "realms"));
+
+/** The layer a map can show for the one picked. */
+export const layerOn = (p: HexMapPayload, layer: HexMapLayer): HexMapLayer => (layersOf(p).some((l) => l.value === layer) ? layer : "terrain");
 
 export const scaleShare = (s: Scale, v: number): number => (s.hi > s.lo ? (v - s.lo) / (s.hi - s.lo) : 0.5);
 

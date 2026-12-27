@@ -1,7 +1,7 @@
 // [[B15]] leanCore, [[worldbuilding-pack]]: the author's own names, events and places in a world.
 import { beforeAll, describe, expect, it } from "vitest";
-import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "../../../src/graph/nodes/world";
-import { regionsOf } from "../../../src/graph/worldRegion";
+import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "../../../src/graph/nodes/world";
+import { levelsOf, tileAbove } from "../../../src/graph/worldLevels";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { newWorldNote } from "../../../src/graph/components/worldNav";
 import type { ChartValue, HexMapPayload } from "../../../src/graph/chartValue";
@@ -172,14 +172,17 @@ describe("down into a hex", () => {
   it("a region is a world: its towns are the world's, Journey crosses it, and it has regions", () => {
     const { out } = live();
     const { name } = spot(out);
-    const region = new WorldRegionNode().data({ world: [out.world], place: [name] });
+    const region = new WorldPlaceNode().data({ world: [out.world], place: [name] });
     const towns = nested(region.world, "Settlements");
     expect(col(towns, "Settlement")).toContain(name);
     expect(col(towns, "Settlement").length).toBeGreaterThan(5);
     const other = col(towns, "Settlement").find((n) => n !== name) as string;
     expect(col(new JourneyNode().data({ world: [region.world], from: [name], to: [other] }).route, "Settlement")).toContain(other);
-    const deeper = new WorldRegionNode().data({ world: [region.world], place: [name] });
-    expect(nested(deeper.world, "Settlements")).toMatchObject({ __frame: true });
+    // Land has a bottom: past a kilometer a tile, a place is a town's or a building's.
+    expect(new WorldPlaceNode().data({ world: [region.world], place: [name] }).world).toMatchObject({ code: "#DOMAIN!", message: expect.stringMatching(/no finer than a kilometer/) });
+    const town = new WorldPlaceNode({ scale: "town" }).data({ world: [region.world], place: [name] });
+    const hall = new WorldPlaceNode({ scale: "property" }).data({ world: [town.world], place: ["Market Square"] });
+    expect(new WorldPlaceNode({ scale: "property" }).data({ world: [hall.world], place: ["1, 1"] }).world).toMatchObject({ message: expect.stringMatching(/nothing is finer/) });
   });
 
   it("every find says what it is, and leads to another that is there", () => {
@@ -192,18 +195,86 @@ describe("down into a hex", () => {
     expect(new JourneyNode().data({ world: [out.world], from: [names[0].toLowerCase()], to: ["10, 10"] }).route).not.toMatchObject({ code: "#REF!" });
   });
 
-  it("the surface goes down with no card, and a tile's row on any level is its own", async () => {
+  it("the surface goes down five levels with no card, and a place is in one spot by every way in", async () => {
     const { out } = live();
     const top = (new WorldMapNode().data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload;
-    const regions = regionsOf(() => out.world, () => out.tiles, top);
-    const { tile } = spot(out);
-    const down = await regions.open([{ tile }], 120, "terrain");
-    if (typeof down === "string") throw new Error(down);
-    expect(down).toMatchObject({ year: 120, layer: "terrain", cols: 72 });
-    expect(regions.row([], tile)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([tile + 1]);
-    expect(regions.row([{ tile }], 40)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([41]);
-    expect(regions.row([], tile)!.columns.slice(3, 5).map((c) => c.name)).toContain("Settlements");
-    expect(regions.row([], tile)!.columns.every((c) => c.cells[0] !== null)).toBe(true);
-    expect(await regionsOf(() => null, () => null, top).open([{ tile }], 1, "terrain")).toMatch(/isn't there/);
+    const levels = levelsOf(out.world as CubeValue, out.tiles, top);
+    const { name, tile } = spot(out);
+    const go = async (...chain: Parameters<typeof levels.open>[0]) => {
+      const map = await levels.open(chain, 120, "terrain");
+      if (typeof map === "string") throw new Error(map);
+      return map;
+    };
+    const province = await go({ kind: "province", tile });
+    expect(province).toMatchObject({ year: 120, layer: "terrain", cols: 72 });
+    const km = (p: HexMapPayload, t: number) => { const r = Math.floor(t / p.cols); return [p.atKm![0] + (t - r * p.cols + (r & 1) / 2) * p.tileKm, p.atKm![1] + r * Math.sqrt(3) / 2 * p.tileKm]; };
+    const here = (p: HexMapPayload) => p.settlements.find((s) => s.name === name)!.tile;
+    expect(tileAbove(top, province, here(province))).toBe(tile);
+
+    const realm = top.realms.findIndex((r) => r.fallen === null) + 1;
+    const country = await go({ kind: "country", realm });
+    expect(country.tileKm).toBeLessThan(top.tileKm);
+    const inside = country.settlements.find((s) => top.settlements.some((t) => t.name === s.name && t.abandoned === null))!;
+    const through = await go({ kind: "country", realm }, { kind: "province", tile: inside.tile });
+    const straight = await go({ kind: "province", tile: top.settlements.find((s) => s.name === inside.name && s.abandoned === null)!.tile });
+    const at = (p: HexMapPayload) => km(p, p.settlements.find((s) => s.name === inside.name && s.abandoned === null)!.tile);
+    at(through).forEach((v, i) => expect(v).toBeCloseTo(at(straight)[i], 3));
+
+    const town = await go({ kind: "province", tile }, { kind: "town", tile: here(province) });
+    expect(town.town!.name).toBe(name);
+    expect(town.tileKm).toBeLessThan(0.1);
+    const square = town.places.find((p) => p.name === "Market Square")!;
+    const property = await go({ kind: "province", tile }, { kind: "town", tile: here(province) }, { kind: "property", tile: square.tile });
+    expect(property.plan!.floors.length).toBeGreaterThan(0);
+    expect(await levels.open([{ kind: "province", tile: 0 }, { kind: "town", tile: 0 }], 1, "terrain")).toMatch(/Nobody/);
+
+    expect(levels.row([], tile)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([tile + 1]);
+    expect(levels.row([], tile)!.columns.slice(3, 5).map((c) => c.name)).toContain("Settlements");
+    expect(levels.row([{ kind: "province", tile }], 40)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([41]);
+    expect(levels.row([], tile)!.columns.every((c) => c.cells[0] !== null)).toBe(true);
+  });
+});
+
+describe("a vault is never damaged", () => {
+  const note = (path: string, type: string, made: string | null) => ({ path, type, made });
+  const vault = (rows: { path: string; type: string; made: string | null }[]) => ({ __cube: true, columns: [
+    { name: "path", cells: rows.map((r) => r.path) }, { name: "name", cells: rows.map((r) => r.path.split("/").pop()!.replace(/\.md$/, "")) },
+    { name: "type", cells: rows.map((r) => r.type) }, { name: "made", cells: rows.map((r) => r.made) },
+  ] });
+  const written = (world: unknown) => new WorldMapNode().data({ world: [world] }).notes as FrameValue;
+  const row = (notes: FrameValue, made: string) => { const i = col(notes, "made").indexOf(made); return Object.fromEntries(notes.columns.map((c) => [c.name, c.values[i]])); };
+
+  it("a town's note given another town's name is refused, and both keep their own", () => {
+    const first = written(live().out.world);
+    const towns = col(first, "made").filter((_, i) => col(first, "type")[i] === "settlement") as string[];
+    const [a, b] = towns;
+    const { node, out } = live({ notes: [vault([note(`Lore/${b}.md`, "settlement", a), note(`World/Settlements/${b}.md`, "settlement", b)])] });
+    expect(node.cachedRefused).toEqual([expect.stringMatching(/^Lore\/.*already called/)]);
+    const again = written(out.world);
+    expect(row(again, b)).toMatchObject({ path: `World/Settlements/${b}.md`, people: row(first, b).people, founded: row(first, b).founded });
+    expect(row(again, a)).toMatchObject({ path: `Lore/${b}.md`, people: row(first, a).people });
+  });
+  it("a thing that steps aside for another's new name is still known by what it was made as", () => {
+    const first = written(live().out.world);
+    const [a, b] = col(first, "made").filter((_, i) => col(first, "type")[i] === "settlement") as string[];
+    const { out } = live({}, { renames: { [a]: b } });
+    expect(col(out.settlements, "Settlement")).toContain(`${b} II`);
+    expect(row(written(out.world), b)).toMatchObject({ people: row(first, b).people, path: `World/Settlements/${b} II.md` });
+    expect(((new WorldMapNode().data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload).made).toEqual({ [b]: a, [`${b} II`]: b });
+  });
+  it("names a file can't hold, or that differ only in case, keep their own notes and themselves", () => {
+    const first = written(live().out.world);
+    const [a, b, c] = col(first, "made").filter((_, i) => col(first, "type")[i] === "settlement") as string[];
+    const init = { renames: { [a]: "Ash: port", [b]: "Ash? port", [c]: "ash- port" } };
+    const notes = written(live({}, init).out.world);
+    const paths = (col(notes, "path") as string[]).map((p) => p.toLowerCase());
+    expect(new Set(paths).size).toBe(paths.length);
+    const back = vault([a, b, c].map((made) => note(row(notes, made).path as string, "settlement", made)));
+    expect(col(live({ notes: [back] }, init).out.settlements, "Settlement")).toEqual(expect.arrayContaining(["Ash: port", "Ash? port", "ash- port"]));
+  });
+  it("a piece of a world writes no notes", () => {
+    const { out } = live();
+    const region = new WorldPlaceNode().data({ world: [out.world], place: ["25, 17"] });
+    expect(new WorldMapNode().data({ world: [region.world] }).notes).toMatchObject({ code: "#N/A" });
   });
 });

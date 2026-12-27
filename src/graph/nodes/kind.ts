@@ -58,7 +58,7 @@ import { SlicerNode, TimelineNode, ControlsNode, CableSwitchNode, DelayedPassNod
 import { ProbabilityBetweenNode, AbTestNode, BootstrapNode } from "./probability";
 import { InventorySimulatorNode, OneTimeOrderNode, OrderQuantityNode, ReorderPlannerNode, ReorderPointNode } from "./inventory";
 import { DistributionPlanNode, LocationBoardNode, PlanChangesNode } from "./distributionPlan";
-import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "./world";
+import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode } from "./world";
 import { SparklineNode, ChartNode, MergePlotsNode, ConditionalRegionsNode, MermaidNode, GaugeNode, HeatmapNode, ChartBuilderNode, ProportionNode, SankeyNode, HistogramNode, SurfaceNode, WaterfallNode, CandlestickNode, BoxplotNode, CalendarHeatmapNode, QuiverNode, RecordNode, CardsNode, KpiNode, UsMapNode } from "./visual";
 import { GanttNode } from "./gantt";
 import { NoteNode, ImageNode, FileLinkNode, SvgPickerNode } from "./annotation";
@@ -225,7 +225,7 @@ export function explicitKindOf(node: GraphNode): NodeKind | null {
     node instanceof HeadersNode ||
     node instanceof DropBlankRowsNode ||
     node instanceof EditFrameNode ||
-    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode || node instanceof DistributionPlanNode || node instanceof WorldHistoryNode || node instanceof HexWorldNode || node instanceof WorldRegionNode || node instanceof JourneyNode || node instanceof PlanChangesNode || node instanceof ReorderPlannerNode ||
+    node instanceof DescribeNode || node instanceof CorrMatrixNode || node instanceof KMeansNode || node instanceof PcaNode || node instanceof LogisticNode || node instanceof WindowNode || node instanceof GreedyQueueNode || node instanceof LocalSearchNode || node instanceof SolverNode || node instanceof AssignmentNode || node instanceof ShortestPathNode || node instanceof ParetoNode || node instanceof StaffingNode || node instanceof InventorySimulatorNode || node instanceof DistributionPlanNode || node instanceof WorldHistoryNode || node instanceof HexWorldNode || node instanceof WorldPlaceNode || node instanceof JourneyNode || node instanceof PlanChangesNode || node instanceof ReorderPlannerNode ||
     node instanceof DecisionMatrixNode ||
     node instanceof DecisionSensitivityNode ||
     node instanceof ChoiceLadderNode ||
@@ -330,7 +330,7 @@ export function nodeXWide(node: GraphNode): boolean {
     node instanceof PolygonPointsNode || node instanceof SolidNode || node instanceof ElementNode || node instanceof EditFrameNode ||
     node instanceof InventorySimulatorNode || node instanceof ReorderPlannerNode ||
     node instanceof DistributionPlanNode || node instanceof LocationBoardNode || node instanceof PlanChangesNode ||
-    node instanceof HexWorldNode || node instanceof WorldMapNode || node instanceof WorldRegionNode;
+    node instanceof HexWorldNode || node instanceof WorldMapNode || node instanceof WorldPlaceNode;
 }
 
 export function nodeWide(node: GraphNode): boolean {

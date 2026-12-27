@@ -669,7 +669,7 @@ The built-in set. Geometry, Common Excel Timesavers and Sets & Comparisons ship 
 - **Distribution Planning**: Distribution Plan (a grid of locations by items in, where every item for every location is, with send by, order by and earliest ready dates, a shipping list and an order list), Location Board (a figure, locations by items) and Plan Changes (two plans in, what's different and a summary to send) (`../tree/specs/computation/distribution-pack.md`).
 - **Worldbuilding**: Hex World (a hex-tile world from a seed, painted by hand), World History (its realms, wars, towns and
   events simulated by the year), World Map (a figure with a year scrubber, and tables of any year),
-  World Region (the country round a place, drawn finer, a world in its own right) and Journey (the
+  World Place (a country, a province, a town or a floor of a building, cut from the map above) and Journey (the
   quickest way between two places). A world is one Cube.
 - **Data Science**: K-Means, PCA, Logistic Regression and the nonparametric hypothesis tests (Kruskal–Wallis, Mann–Whitney, Wilcoxon, Fisher exact, KS) as pack placements; the mainstream tests (z, t, F, chi-squared, ANOVA, proportion, binomial) stay core.
 - **Signals & Grids**: Spectrum, Smooth, Find Peaks, Connected Regions and Convolve, each working on a series and (but Spectrum) a grid, as pack placements.

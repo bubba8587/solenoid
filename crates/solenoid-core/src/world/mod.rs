@@ -10,14 +10,18 @@ pub mod chance;
 mod chronicle;
 pub mod climate;
 pub mod finds;
+pub mod goods;
 mod ground;
 pub mod hex;
 pub mod history;
 pub mod journey;
 pub mod land;
 pub mod names;
+pub mod property;
 pub mod region;
 mod roads;
+pub mod rulers;
+pub mod town;
 
 use hex::Grid;
 
@@ -116,7 +120,51 @@ pub struct World {
     pub rivers: Vec<River>,
     pub lands: Vec<Landmass>,
     pub known: Vec<Known>,
+    /// What the ground gives, by its place in `GOODS`; 0 for nothing.
+    pub goods: Vec<u8>,
+    /// The name of the town this is the map of; blank for a world or a region of one.
+    pub town: String,
+    /// A piece of a world and not the whole of one.
+    pub part: bool,
+    pub walls: Vec<Wall>,
+    /// Set on one floor of a building or a dungeon, whose ground is of `FLOORS` and not `BIOMES`.
+    pub plan: Option<Plan>,
 }
+
+/// Which floor of what.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    /// "Castle", "Inn", "Tomb" ...
+    pub kind: String,
+    pub name: String,
+    /// By its place in `floors`, which run from the top down.
+    pub floor: usize,
+    pub floors: Vec<String>,
+}
+
+/// What a tile of a plan is. The first two are not to be stood on, as the sea isn't (`World::is_sea`), and the third is water.
+pub const FLOORS: [&str; 14] = [
+    "Outside",
+    "Wall",
+    "Water",
+    "Stone floor",
+    "Wood floor",
+    "Earth floor",
+    "Cave floor",
+    "Courtyard",
+    "Garden",
+    "Door",
+    "Stairs",
+    "Rubble",
+    "Pit",
+    "Secret door",
+];
+
+/// What a tile can give; the first is nothing.
+pub const GOODS: [&str; 19] = [
+    "", "Salt", "Iron", "Copper", "Silver", "Gold", "Gems", "Marble", "Timber", "Furs", "Horses", "Wool", "Wine",
+    "Spices", "Dyes", "Amber", "Fish", "Ivory", "Incense",
+];
 
 impl World {
     pub fn is_water(&self, tile: usize) -> bool {
@@ -201,6 +249,8 @@ pub struct Realm {
     pub people: usize,
     /// The realm it broke from, 1 the first; 0 is none.
     pub parent: u32,
+    /// One after another, without a gap from its founding to its fall.
+    pub rulers: Vec<Ruler>,
     /// Which of the map's 24 colors, chosen apart from its neighbors' when it was founded.
     pub color: u8,
 }
@@ -278,6 +328,24 @@ pub struct Known {
     pub path: String,
 }
 
+/// One reign.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ruler {
+    pub name: String,
+    pub from: u32,
+    /// Its last year; none at the end of the history.
+    pub to: Option<u32>,
+    /// How it ended, a few words: "Died in bed", "Killed at Troneheim".
+    pub end: String,
+}
+
+/// The walls of a town, round everything inside them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wall {
+    pub built: u32,
+    pub tiles: Vec<u32>,
+}
+
 /// Something to be found in a tile, and why it is there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Find {
@@ -302,6 +370,11 @@ pub enum Trace {
     Relic,
     Lair,
     Wonder,
+    /// On a plan: what a room is and holds, what is dangerous there, what is worth having, and what is hidden.
+    Room,
+    Danger,
+    Treasure,
+    Secret,
 }
 
 /// A place the author put in the world: a tower, a battlefield, where the party is.

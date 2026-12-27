@@ -6,7 +6,7 @@
 use super::chance::{noise, ridge, Dice};
 use super::climate;
 use super::hex::{Grid, ROW};
-use super::land::{downhill, feeds, number_lands, people_at, rounded};
+use super::land::{downhill, feeds, number_lands, people_at, rounded, RUNOFF, SECONDS};
 use super::names::{Kind, Namer};
 use super::{
     Change, Count, Event, Find, History, Place, Realm, River, Road, Settlement, World, COAST, ICE, LAKE, MOUNTAIN,
@@ -17,8 +17,6 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// How far a tile's say reaches, in tiles: past the corners it shares and just past its neighbors' centers.
 const REACH: f64 = 1.15;
-/// Tiles of the world kept round the region while it is worked out, so what crosses its edge is whole.
-const MARGIN: f64 = 2.0;
 /// The share of what a tile feeds that lives in its villages.
 const VILLAGERS: f64 = 0.05;
 const FEEDS_A_VILLAGE: f64 = 3500.0;
@@ -30,6 +28,20 @@ pub struct Window {
     pub across: f64,
     pub cols: usize,
     pub rows: usize,
+    /// Tiles of the world kept round it while it is worked out, so what crosses its edge is whole.
+    pub margin: f64,
+    /// Whether to look for villages the world never counted.
+    pub villages: bool,
+    /// Set the town at `tile` in the middle, wherever in the tile it stands.
+    pub on_town: bool,
+}
+
+impl Window {
+    /// The country round a tile.
+    pub fn country(tile: usize, across: f64, cols: usize) -> Window {
+        // As wide for its height as a map is, rows being closer together than columns.
+        Window { tile, across, cols, rows: (cols * 3 / 4).max(8), margin: 2.0, villages: true, on_town: false }
+    }
 }
 
 /// The world's tiles within reach of a point, each with how far off its center is; the point in the world's tile widths.
@@ -87,7 +99,10 @@ impl Fine<'_> {
 
     /// A number for a tile of the world that is the same whichever region asks.
     fn root(&self, tile: u32) -> u32 {
-        tile.wrapping_mul(0x9e37_79b1) ^ 0x51ed
+        // By where it is, since a tile's number is another on every map.
+        let (x, y) = self.of.grid.center(tile as usize);
+        let at = |origin: f64, v: f64| ((origin + v * self.of.tile_km) * 100.0).round() as i64 as u32;
+        at(self.of.at_km.0, x).wrapping_mul(0x9e37_79b1) ^ at(self.of.at_km.1, y).wrapping_mul(0x85eb_ca6b) ^ 0x51ed
     }
 
     /// The easiest way between two tiles over ground that is open, up to a goal; easy is a cost of 1 a tile.
@@ -124,11 +139,14 @@ impl Fine<'_> {
         None
     }
 
-    /// How rough a tile is to run over, by where it is: what bends a river or a road.
+    /// How rough a tile is to run over, by where it is: what bends a river or a road. Easy and hard ground are far apart, or
+    /// the shortest way would be a straight one.
     fn rough(&self, t: usize) -> f64 {
         let (x, y) = self.km(t);
         let s = self.of.tile_km;
-        1.0 + 1.8 * (noise(self.seed ^ 0x77, x / s * 3.0, y / s * 3.0, 2) + 1.0)
+        let bends = noise(self.seed ^ 0x77, x / s * 2.3, y / s * 2.3, 2)
+            + 0.7 * noise(self.seed ^ 0x78, x / s * 9.0, y / s * 9.0, 2);
+        libm::exp(3.4 * bends)
     }
 }
 
@@ -150,7 +168,7 @@ pub fn region(of: &World, history: Option<&History>, win: Window) -> (World, Opt
     let top = held((cy + 0.5) * of.tile_km, high, ((of.grid.rows - 1) as f64 * ROW + 1.0) * of.tile_km);
     let first = ((of.at_km.0 + left - 0.5 * of.tile_km) / tile_km).round() as i64;
     let line = ((of.at_km.1 + top - 0.5 * of.tile_km) / (2.0 * ROW * tile_km)).round() as i64 * 2;
-    let edge = ((MARGIN * of.tile_km / tile_km / 2.0).ceil() as i64 * 2).max(2);
+    let edge = ((win.margin * of.tile_km / tile_km / 2.0).ceil() as i64 * 2).max(2);
     let grid = Grid { cols: win.cols + 2 * edge as usize, rows: win.rows + 2 * edge as usize };
     let mut fine = Fine {
         of,
@@ -162,15 +180,28 @@ pub fn region(of: &World, history: Option<&History>, win: Window) -> (World, Opt
         seed: of.seed,
     };
     let mut w = ground(&mut fine);
-    run_rivers(&fine, &mut w);
-    let (down, _) = downhill(grid, &w.elevation, |t| w.is_sea(t) || w.river[t] > 0, 0.0).into_parts();
-    for t in 0..grid.len() {
-        if !w.is_sea(t) && w.river[t] == 0 {
-            w.down[t] = down[t];
+    let spots = history.map_or_else(HashMap::new, |h| town_spots(&fine, &w, h));
+    run_rivers(&fine, &mut w, &spots);
+    let (down, order) = downhill(grid, &w.elevation, |t| w.is_sea(t) || w.river[t] > 0, 0.0).into_parts();
+    // What falls here runs down to the rivers, whose own water is the world's: enough of it together is a stream.
+    let area = w.tile_area() * 1000.0 * RUNOFF / SECONDS;
+    for t in order.iter().rev().map(|t| *t as usize).filter(|t| !w.is_sea(*t) && w.river[*t] == 0).collect::<Vec<_>>() {
+        w.down[t] = down[t];
+        w.flow[t] += w.rainfall[t] * area;
+        let d = down[t];
+        if d != NONE && !w.is_sea(d as usize) && w.river[d as usize] == 0 {
+            w.flow[d as usize] += w.flow[t];
         }
     }
-    let cut = Cut { from: grid, to: Grid { cols: win.cols, rows: win.rows }, edge: edge as usize };
-    let lived = history.map(|h| lived(&fine, &w, h, &cut));
+    let mut cut =
+        Cut { from: grid, to: Grid { cols: win.cols, rows: win.rows }, left: edge as usize, top: edge as usize };
+    if let Some(spot) = spots.get(&(win.tile as u32)).filter(|_| win.on_town) {
+        let (c, r) = grid.at(*spot as usize);
+        cut.left = c.saturating_sub(win.cols / 2).min(grid.cols - win.cols);
+        // An even row stays an even row, or every other one would shift.
+        cut.top = r.saturating_sub(win.rows / 2).min(grid.rows - win.rows) / 2 * 2;
+    }
+    let lived = history.map(|h| lived(&fine, &w, h, &cut, &spots, win.villages));
     (cut.world(&fine, &w), lived)
 }
 
@@ -195,6 +226,11 @@ fn ground(f: &mut Fine) -> World {
         rivers: Vec::new(),
         lands: Vec::new(),
         known: Vec::new(),
+        goods: vec![0; n],
+        town: String::new(),
+        part: true,
+        walls: Vec::new(),
+        plan: None,
     };
     for t in 0..n {
         let (kx, ky) = f.km(t);
@@ -223,31 +259,24 @@ fn ground(f: &mut Fine) -> World {
                 0.0
             }
         };
-        let side = |yes: bool| Some(if yes { 1.0 } else { -1.0 });
-        // A tile's own middle always comes out as it is, so no island is lost and no bay filled.
-        let shore = blend(&|b| side(!of.is_sea(b))) + 0.4 * noise(f.seed ^ 0x1d, nx * 2.2, ny * 2.2, 4);
-        let sea = shore <= 0.0;
-        let lake =
-            !sea && blend(&|b| side(of.biome[b] == LAKE)) + 0.4 * noise(f.seed ^ 0x2e, nx * 2.2, ny * 2.2, 4) > 0.0;
-        let kind = |b: usize| {
-            if sea {
-                of.is_sea(b)
-            } else if lake {
-                of.biome[b] == LAKE
-            } else {
-                !of.is_water(b)
-            }
+        // Every tile is part of one of the world's hexes, whose shape shows: only its edge is frayed, the same way for every
+        // region, and never as far as its middle, so no island is lost, no bay filled and no border moved.
+        let fray = |salt: u32| {
+            let coarse = noise(f.seed ^ salt, nx * 1.7, ny * 1.7, 2);
+            let fine = noise(f.seed ^ salt ^ 0x99, nx * 6.5, ny * 6.5, 3);
+            (0.36 * coarse + 0.08 * fine).clamp(-0.3, 0.3)
         };
-        // Borders wander off the world's hexes the same way for every region.
-        let (sx, sy) =
-            (0.32 * noise(f.seed ^ 0x3f, nx * 2.6, ny * 2.6, 3), 0.32 * noise(f.seed ^ 0x4a, nx * 2.6, ny * 2.6, 3));
+        let (sx, sy) = (fray(0x3f), fray(0x4a));
         let far = |b: usize| {
             let (cx, cy) = of.grid.center(b);
             let (dx, dy) = (cx - x - sx, cy - y - sy);
             dx * dx + dy * dy
         };
-        let alike = by.iter().map(|b| b.0).filter(|b| kind(*b)).min_by(|a, b| far(*a).total_cmp(&far(*b)));
-        let home = alike.or_else(|| by.iter().map(|b| b.0).min_by(|a, b| far(*a).total_cmp(&far(*b)))).unwrap_or(0);
+        let home = by.iter().map(|b| b.0).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(0);
+        let (sea, lake) = (of.is_sea(home), of.biome[home] == LAKE);
+        // How far in from the shore, about 1 a tile away from it: the ground slopes up from it and the sea floor down.
+        let inland = blend(&|b| Some(if of.is_sea(b) { -1.0 } else { 1.0 }));
+        let shore = if sea { inland.min(-0.06) } else { inland.max(0.06) };
         f.from[t] = home as u32;
         f.parts.entry(home as u32).or_default().push(t as u32);
 
@@ -312,7 +341,7 @@ fn patches(f: &Fine, w: &mut World) {
 }
 
 /// The world's rivers by the same names, each wound through the tiles it crosses and cut into the ground.
-fn run_rivers(f: &Fine, w: &mut World) {
+fn run_rivers(f: &Fine, w: &mut World, spots: &HashMap<u32, u32>) {
     let of = f.of;
     let mut order: Vec<usize> = (0..of.rivers.len()).collect();
     order.sort_by(|a, b| of.rivers[*b].flow.total_cmp(&of.rivers[*a].flow).then(a.cmp(b)));
@@ -324,12 +353,14 @@ fn run_rivers(f: &Fine, w: &mut World) {
         let mut path: Vec<u32> = Vec::new();
         for (i, step) in course.windows(2).enumerate() {
             let dry = |t: usize| !w.is_sea(t);
-            let Some(start) = path.last().copied().or_else(|| f.anchor(step[0], "water", dry)) else { continue };
+            // A river through a town's hex goes through the town.
+            let on = |tile: u32| spots.get(&tile).copied().or_else(|| f.anchor(tile, "water", dry));
+            let Some(start) = path.last().copied().or_else(|| on(step[0])) else { continue };
             if path.is_empty() && w.river[start as usize] != 0 {
                 continue;
             }
             let (to_sea, last) = (of.is_sea(step[1] as usize), i + 2 == course.len());
-            let next = f.anchor(step[1], "water", dry);
+            let next = on(step[1]);
             let goal =
                 |t: usize| (to_sea && w.is_sea(t)) || (last && w.river[t] != 0) || (!to_sea && next == Some(t as u32));
             let taken: HashSet<u32> = path.iter().copied().collect();
@@ -385,18 +416,33 @@ fn run_rivers(f: &Fine, w: &mut World) {
     }
 }
 
+/// Where each town stands, by its tile of the world: a harbor's on the water.
+fn town_spots(f: &Fine, w: &World, h: &History) -> HashMap<u32, u32> {
+    let dry = |t: usize| !w.is_water(t);
+    let quay = |t: usize| dry(t) && w.grid.around(t).any(|b| w.is_sea(b));
+    let mut spots = HashMap::new();
+    let mut seen = HashSet::new();
+    for s in h.settlements.iter().filter(|s| seen.insert(s.tile)) {
+        let at = s.harbor.then(|| f.anchor(s.tile, "town", quay)).flatten();
+        if let Some(t) = at.or_else(|| f.anchor(s.tile, "town", dry)) {
+            spots.insert(s.tile, t);
+        }
+    }
+    spots
+}
+
 /// The window cut out of the ground worked out for it.
 struct Cut {
     from: Grid,
     to: Grid,
-    edge: usize,
+    left: usize,
+    top: usize,
 }
 
 impl Cut {
     fn tile(&self, t: u32) -> Option<u32> {
         let (c, r) = self.from.at(t as usize);
-        let e = self.edge as i32;
-        self.to.tile(c as i32 - e, r as i32 - e).map(|t| t as u32)
+        self.to.tile(c as i32 - self.left as i32, r as i32 - self.top as i32).map(|t| t as u32)
     }
 
     /// The stretches of a path that are inside.
@@ -412,18 +458,31 @@ impl Cut {
         out
     }
 
+    /// What a tile of the world gives is found at one spot in it.
+    fn goods(&self, f: &Fine, w: &World) -> Vec<u8> {
+        let mut out = vec![0; self.to.len()];
+        for (tile, good) in f.of.goods.iter().enumerate().filter(|(_, g)| **g > 0) {
+            let wet = f.of.is_water(tile);
+            let spot = f.anchor(tile as u32, "goods", |t| w.is_water(t) == wet);
+            if let Some(t) = spot.and_then(|t| self.tile(t)) {
+                out[t as usize] = *good;
+            }
+        }
+        out
+    }
+
     fn world(&self, f: &Fine, w: &World) -> World {
         let inside: Vec<usize> = (0..self.to.len())
             .map(|t| {
                 let (c, r) = self.to.at(t);
-                (r + self.edge) * self.from.cols + c + self.edge
+                (r + self.top) * self.from.cols + c + self.left
             })
             .collect();
         let keep = |xs: &[f64], per: f64| inside.iter().map(|t| rounded(xs[*t], per)).collect::<Vec<f64>>();
         let mut out = World {
             seed: w.seed,
             grid: self.to,
-            at_km: (w.at_km.0 + self.edge as f64 * w.tile_km, w.at_km.1 + self.edge as f64 * ROW * w.tile_km),
+            at_km: (w.at_km.0 + self.left as f64 * w.tile_km, w.at_km.1 + self.top as f64 * ROW * w.tile_km),
             tile_km: w.tile_km,
             elevation: keep(&w.elevation, 1.0),
             temperature: keep(&w.temperature, 10.0),
@@ -440,6 +499,11 @@ impl Cut {
             rivers: Vec::new(),
             lands: Vec::new(),
             known: f.of.known.clone(),
+            goods: self.goods(f, w),
+            town: String::new(),
+            part: true,
+            walls: Vec::new(),
+            plan: None,
         };
         for r in &w.rivers {
             // One that leaves and comes back is one river still: its longest stretch carries the name.
@@ -463,7 +527,7 @@ impl Cut {
 }
 
 /// The world's history as it was here, and the villages it never counted.
-fn lived(f: &Fine, w: &World, h: &History, cut: &Cut) -> History {
+fn lived(f: &Fine, w: &World, h: &History, cut: &Cut, spots: &HashMap<u32, u32>, with_villages: bool) -> History {
     let dry = |t: usize| !w.is_water(t);
     let mut out = History { years: h.years, census_every: h.census_every, ..History::default() };
 
@@ -485,24 +549,12 @@ fn lived(f: &Fine, w: &World, h: &History, cut: &Cut) -> History {
     }
 
     // Each town keeps its years and its people; only its place is finer.
-    let mut spots: HashMap<u32, u32> = HashMap::new();
-    let mut used: HashSet<u32> = HashSet::new();
+    let mut used: HashSet<u32> = spots.values().copied().collect();
     let mut towns = vec![usize::MAX; h.settlements.len()];
     let mut namers = HashSet::new();
     for (i, s) in h.settlements.iter().enumerate() {
         namers.insert(s.name.clone());
-        let spot = match spots.get(&s.tile) {
-            Some(t) => Some(*t),
-            None => {
-                let quay = |t: usize| dry(t) && w.grid.around(t).any(|b| w.is_sea(b));
-                let at = (s.harbor.then(|| f.anchor(s.tile, "town", quay)).flatten())
-                    .or_else(|| f.anchor(s.tile, "town", dry));
-                at.inspect(|t| {
-                    spots.insert(s.tile, *t);
-                    used.insert(*t);
-                })
-            }
-        };
+        let spot = spots.get(&s.tile).copied();
         if let Some(tile) = spot.and_then(|t| cut.tile(t)) {
             towns[i] = out.settlements.len();
             out.settlements.push(Settlement { tile, ..s.clone() });
@@ -521,7 +573,9 @@ fn lived(f: &Fine, w: &World, h: &History, cut: &Cut) -> History {
         }
     }
 
-    villages(f, w, h, cut, &first, &mut used, &mut namers, &mut out);
+    if with_villages {
+        villages(f, w, h, cut, &first, &mut used, &mut namers, &mut out);
+    }
 
     for (i, r) in h.realms.iter().enumerate().filter(|(i, _)| here[i + 1]) {
         let seats = r.seats.iter().filter_map(|(y, t)| Some((*y, cut.tile(*spots.get(t)?)?))).collect();
@@ -668,7 +722,7 @@ mod tests {
     }
 
     fn at(tile: usize) -> Window {
-        Window { tile, across: 8.0, cols: 72, rows: 54 }
+        Window::country(tile, 8.0, 72)
     }
 
     fn check(w: &World, h: &History) {
@@ -772,7 +826,7 @@ mod tests {
         let (w, h) = lived_in(3);
         for tile in [0, 59, 60 * 40 - 1, 60 * 20] {
             for across in [1.0, 8.0, 90.0] {
-                let (r, lived) = region(&w, Some(&h), Window { tile, across, cols: 40, rows: 30 });
+                let (r, lived) = region(&w, Some(&h), Window::country(tile, across, 40));
                 assert_eq!(r.biome.len(), 1200);
                 check(&r, &lived.expect("it has a history"));
             }

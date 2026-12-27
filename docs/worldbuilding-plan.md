@@ -300,3 +300,49 @@ and both show the same things.
 | 20.2 | The largest world looked at, and its coasts, rivers and ranges reworked for it | The evening was not played |
 
 Beyond the plan: `land.rs` makes ragged coasts, rivers that gather and ranges that branch, at about 12% more time.
+
+# The fourth stretch (2026-12-27): a world you can ask
+
+The author: "keep working. read, make a plan, make the Worldgen pack amazing and tight and right and 100x better". Played as Ines on
+the example first. What annoyed: no way to look a name up among 300 towns; a realm is a color with no story and no people in it;
+"how far is it" needs a card; a new Hex World gives no hint that a history can follow; close to, there is nothing on the ground; and
+going in takes a quarter of a second.
+
+## Phase 21: quick
+- [ ] 21.1 A Cube that has crossed to JavaScript comes back to the core by its id, as a table does, so a world is never parsed twice. Going in, and every card that takes a World, gains by it.
+- [ ] 21.2 Timed before and after through the app's own path.
+
+## Phase 22: people and goods
+- [ ] 22.1 Every realm has rulers, one after another, with how each reign ended; houses that last and houses that fail. The chronicle, the tombs and the finds name them.
+- [ ] 22.2 What the ground gives: salt, iron, horses, furs, wine, gold and the rest, where they would be. Towns grow on them, realms want them, and wars say so.
+- [ ] 22.3 Tables, map, tile row and vault notes carry both.
+
+## Phase 23: ask the map
+- [ ] 23.1 Find: a name typed, any town, realm, river, land, place, find or ruler, and the map goes there.
+- [ ] 23.2 A page for a realm and one for a town: arms, rulers, how it grew and shrank, its towns, its wars, what it left.
+- [ ] 23.3 How far: from here to there on the map, the days and the way, with no card.
+- [ ] 23.4 Arms for every realm, made from its name and people, the same everywhere.
+- [ ] 23.5 A world with no history offers one, and adds the cards.
+
+## Phase 24: the ground itself
+- [ ] 24.1 Streams that feed the rivers, in a region.
+- [ ] 24.2 Fields round the towns and villages, as large as their people that year.
+- [ ] 24.6 **Five levels** (the author, 2026-12-27: "maybe one level closer than town. so that people can do individual properties, castles, dungeon type things", "maybe world country region/state/province, then city/town, then property?"): World, Country (a realm framed to its borders), Province (the land round a hex), Town, Property (a floor plan: castle, temple, inn, house; a tomb, ruin or lair as a dungeon), and nothing past that. A province is always cut from the world and a town from its province, so a place is in one spot by every way in.
+- [ ] 24.3 ~~Three levels~~ A bottom, now 24.6 **Three levels and no more** (the author, 2026-12-27: "it seems like there's an unlimited amount of drill down"): the world, the country round a place, a town. A tile of land is never finer than a kilometer.
+- [ ] 24.4 **The right coastline** ("making sure like a coastal hex drill down has its right coastline"): every tile of a region is part of one hex of the world, whose shape shows through with ragged edges; the hex gone into is outlined.
+- [ ] 24.5 **Towns open too** ("cities should drill down too right? cohesion"): districts, walls, landmarks and the roads in, on the ground the country map shows there, growing and shrinking with its people through the years.
+
+## Phase 25: right
+- [ ] 25.1 A second cold review, every finding fixed or answered.
+- [ ] 25.2 The example's story found again and played through; specs, checks, push, CI.
+
+## What stands behind the fourth stretch's boxes so far (2026-12-27)
+
+| Box | Evidence | Short of what it says |
+|---|---|---|
+| 21.1, 21.2 | A Cube with a big table comes back by id (`kept_cube`). At 120 by 80, wasm: province 270 to 133 ms, town 251, property 29, a way 10 | At 300 by 200 a province is 456 ms and a town 673 |
+| 22.1 to 22.3 | `rulers.rs`, `goods.rs` and their tests; 3,000 random worlds; lists read | |
+| 23.1 to 23.5 | `tests/graph/worldMap`; seen | Give It a History was seen, not pressed; a rename on the new pages was not tried |
+| 24.1, 24.3, 24.4, 24.6 | `region.rs`, `town.rs` tests; provinces laid under the world's hexes and compared; `worldAuthor.test.ts` goes down all five | |
+| 24.2, 24.5 | Seen in the app | Towns are drawn as scattered roofs; streets and blocks are next |
+| 25.1 | Eleven defects found on 0a548fe, two of which damaged vault notes; all fixed, the vault's with tests | |

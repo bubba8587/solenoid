@@ -176,3 +176,50 @@ export function slopes(world: HexWorld): Float32Array {
   for (let t = 0; t < world.tiles; t++) out[t] = typical > 0 ? Math.tanh(out[t] / (typical * 2.6)) : 0;
   return out;
 }
+
+/** The edges of a set of tiles as closed lines, each border passing midway between a tile in it and one out of it, then
+ *  eased `ease` times so a wall down a column of hexes runs straight. */
+export function contour(g: HexGrid, inside: (t: number) => boolean, ease: number): [number, number][][] {
+  const held = (s: number, i: number): boolean => {
+    const r = onTop(s, i) ? s - 1 : s, c = (i >> 1) - 1;
+    return r >= 0 && c >= 0 && r < g.rows && c < g.cols && inside(r * g.cols + c);
+  };
+  const joins = new Map<number, { at: [number, number]; to: number[] }>();
+  const spot = (a: Corner, b: Corner): number => {
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, key = Math.round((x + 2) * 4) * 1_000_003 + Math.round((y + 2) * 16);
+    if (!joins.has(key)) joins.set(key, { at: [x, y], to: [] });
+    return key;
+  };
+  const m = across(g);
+  for (let s = 0; s <= g.rows; s++) for (let i = 0; i < m; i++) {
+    const a = held(s, i), b = held(s, i + 1), c = held(s, i + 2);
+    if (a === b && b === c) continue;
+    const odd = a === b ? 2 : a === c ? 1 : 0, o = corner(s, i + odd);
+    const p = spot(o, corner(s, i + ((odd + 1) % 3))), q = spot(o, corner(s, i + ((odd + 2) % 3)));
+    joins.get(p)!.to.push(q);
+    joins.get(q)!.to.push(p);
+  }
+  const loops: [number, number][][] = [], done = new Set<number>();
+  for (const start of joins.keys()) {
+    if (done.has(start)) continue;
+    let loop: [number, number][] = [], at = start;
+    for (;;) {
+      done.add(at);
+      const here = joins.get(at)!;
+      loop.push(here.at);
+      const next = here.to.find((n) => !done.has(n));
+      if (next === undefined) break;
+      at = next;
+    }
+    for (let n = 0; n < ease; n++) loop = loop.map(([x, y], j) => { const [ax, ay] = loop[(j + loop.length - 1) % loop.length], [bx, by] = loop[(j + 1) % loop.length]; return [x / 2 + (ax + bx) / 4, y / 2 + (ay + by) / 4]; });
+    loops.push(loop);
+  }
+  return loops;
+}
+
+/** Closed lines as one path, holes and all, to fill by the even-odd rule. */
+export function loopsPath(loops: readonly (readonly [number, number][])[]): Path2D {
+  const p = new Path2D();
+  for (const loop of loops) { loop.forEach(([x, y], i) => { if (i === 0) p.moveTo(x, y); else p.lineTo(x, y); }); p.closePath(); }
+  return p;
+}

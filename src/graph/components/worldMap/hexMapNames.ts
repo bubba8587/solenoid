@@ -2,17 +2,19 @@
 // author's places, the realms or the landmasses, the capitals and the towns, each where there is room. They are set down
 // on a sheet of their own, laid over the map as it is until the view, the year or the realms' shapes ask for another.
 import type { HexMapPayload } from "../../chartValue";
+import { hiddenRooms, roomsOf } from "./hexMapPlan";
 import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
-import { ROW, Room, center, dotPeople, labelSpots, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
+import { ROW, Room, center, dotPeople, labelSpots, neighbor, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
 import { findMark, found } from "./findMarks";
+import { goodMark } from "./goodMarks";
 import { roundKm, lengthText } from "./mapScale";
 import { MAP_PALETTE, cssOf, isData, mostPeople, type MapPalette } from "./hexMapPalette";
 import type { MapScene, MapSheet, MapView } from "./hexMapPaint";
 
 type Ctx = CanvasRenderingContext2D;
 
-type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string });
+type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "number"; n: number });
 interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number }
 
 /** Widths of names already measured, by font and letter spacing. */
@@ -61,6 +63,34 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
   const { x, y, r } = m;
   const disc = (radius: number, css: string) => { ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fillStyle = css; ctx.fill(); };
   const ink = cssOf(pal.mark), ring = cssOf(pal.markRing);
+  if (m.kind === "number") {
+    disc(r + 1.2, ring);
+    disc(r, ink);
+    ctx.fillStyle = ring;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(m.n), x, y + r * 0.06);
+    return;
+  }
+  if (m.kind === "landmark") {
+    const d = new Path2D(`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = ring; ctx.lineWidth = 2.6; ctx.stroke(d);
+    ctx.fillStyle = ink; ctx.fill(d);
+    return;
+  }
+  if (m.kind === "good") {
+    const u = r / 5.6;
+    disc(r + 0.9, cssOf(pal.mark, 0.75));
+    disc(r, ring);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(u, u);
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke(new Path2D(goodMark(m.good)));
+    ctx.restore();
+    return;
+  }
   if (m.kind === "find") {
     const mark = findMark(m.find), shape = new Path2D(mark.d), u = r / 5;
     ctx.save();
@@ -117,7 +147,7 @@ const STAND_MS = 450, GONE_MS = 120;
 /** A realm this much changed since its name was placed is looked at again; under it, a name would hardly move. */
 const DRIFT = 0.05;
 
-type NameScene = Pick<MapScene, "layer" | "year" | "finds" | "scale">;
+type NameScene = Pick<MapScene, "layer" | "year" | "show">;
 
 export class MapNames {
   readonly canvas = document.createElement("canvas");
@@ -155,7 +185,7 @@ export class MapNames {
 
   /** Brings the sheet up to a view and a year. While the years run it may leave it a moment behind, and says so. */
   refresh(view: MapView, scene: NameScene, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
-    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.finds}|${scene.scale}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
+    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.show.finds}|${scene.show.goods}|${scene.show.secrets}|${scene.show.scale}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
     const now = performance.now(), waited = now - this.set_.time;
     if (key === this.key) {
       if (scene.year === this.set_.year) return false;
@@ -175,7 +205,7 @@ export class MapNames {
       const size = new Map(this.spots.map((s) => [s.realm, s.tiles]));
       if (![...this.drift].some(([r, n]) => r > 0 && n > Math.max(3, DRIFT * (size.get(r) ?? 0)))) return;
     }
-    this.spots = labelSpots(this.world, owner, this.payload.realms.length, near && this.placed ? new Map(this.spots.map((s) => [s.realm, s])) : undefined);
+    this.spots = labelSpots(this.world, this.payload.plan ? roomsOf(this.payload, this.world, owner) : owner, this.payload.realms.length, near && this.placed ? new Map(this.spots.map((s) => [s.realm, s])) : undefined, !!this.payload.plan);
     if (this.placed) this.placed.set(owner); else this.placed = owner.slice();
     this.drift.clear();
   }
@@ -202,7 +232,7 @@ export class MapNames {
     const boxOf = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
     const zoom = clamp(Math.sqrt(k / 8), 0.85, 1.5);
     for (const b of at.reserve ?? []) room.take(b);
-    const km = scene.scale ? roundKm((clamp(width * 0.12, 60, 110) * world.tileKm) / k) : 0, bar = { x: edge.x1 - 14 - (km / world.tileKm) * k, y: edge.y1 - 12, w: (km / world.tileKm) * k };
+    const km = scene.show.scale ? roundKm((clamp(width * 0.12, 60, 110) * world.tileKm) / k) : 0, bar = { x: edge.x1 - 14 - (km / world.tileKm) * k, y: edge.y1 - 12, w: (km / world.tileKm) * k };
     if (km > 0) room.take({ x0: bar.x - 8, y0: bar.y - 20, x1: edge.x1, y1: edge.y1 });
 
     /** A name beside its mark, on whichever side has room. */
@@ -240,7 +270,26 @@ export class MapNames {
       return true;
     };
 
-    for (const p of payload.places) {
+    // A town's landmarks are what it has to show; a world's places are the author's own.
+    const town = !!payload.town, plan = !!payload.plan;
+    if (town) for (const p of payload.places) {
+      if (p.tile >= world.tiles || !placeStands(p, scene.year, payload.years)) continue;
+      const [x, y] = spotOf(p.tile);
+      if (!onSheet(x, y, 8)) continue;
+      const r = 4.2 * zoom * Math.sqrt(fscale), box = boxOf(x, y, 2 * r + 3, 2 * r + 3);
+      room.take(box);
+      marks.push({ kind: "landmark", x, y, r });
+      beside(p.name, x, box, 10.5 * fscale, 550);
+    } else if (plan) {
+      // Where one comes in and where the stairs go, set quietly by the mark drawn there.
+      const at = new Map<number, string[]>();
+      for (const p of payload.places) if (p.tile < world.tiles) at.set(p.tile, [...(at.get(p.tile) ?? []), p.name.replace(/^Stairs (up|down)$/, (_, way: string) => way[0].toUpperCase() + way.slice(1))]);
+      for (const [t, said] of at) {
+        const [x, y] = spotOf(t), box = boxOf(x, y, k * 1.1, k * 0.9);
+        room.take(box);
+        if (k >= 9 && onSheet(x, y, 8)) beside(said.join(", ").replace(", Down", ", down").replace(", Up", ", up"), x, box, 8.5 * fscale * clamp(zoom, 0.9, 1.2), 450, 0.85);
+      }
+    } else for (const p of payload.places) {
       if (p.tile >= world.tiles || !placeStands(p, scene.year, payload.years)) continue;
       const [x, y] = spotOf(p.tile);
       if (!onSheet(x, y, 8)) continue;
@@ -251,8 +300,8 @@ export class MapNames {
       beside(p.name, x, box, 11 * fscale * clamp(zoom, 0.9, 1.2), 650);
     }
 
-    const capitals = seats(payload.realms, scene.year);
-    const towns = payload.settlements.filter((s) => s.tile < world.tiles && townStands(s, scene.year)).map((s) => ({ s, people: dotPeople(s, scene.year, payload.censusEvery), capital: capitals.has(s.tile) }))
+    const capitals = town ? new Map<number, number>() : seats(payload.realms, scene.year);
+    const towns = town || plan ? [] : payload.settlements.filter((s) => s.tile < world.tiles && townStands(s, scene.year)).map((s) => ({ s, people: dotPeople(s, scene.year, payload.censusEvery), capital: capitals.has(s.tile) }))
       .sort((a, b) => Number(b.capital) - Number(a.capital) || b.people - a.people);
     // On a small map the realms' names come first; on a larger one a capital's mark is kept clear of them.
     if (!small) for (const t of towns) {
@@ -262,7 +311,31 @@ export class MapNames {
     }
 
     const unnamed: number[] = [];
-    if (payload.realms.length === 0) {
+    if (plan) {
+      // The number first, where the room is widest, and its name under it where the room is wide enough.
+      const r = 7.5 * Math.sqrt(fscale) * clamp(zoom, 0.9, 1.3);
+      // Room is kept for what is in a room whether or not it is shown, so the numbers stay where they are.
+      for (const f of payload.finds) if (f.kind !== "Room" && f.tile < world.tiles) { const [x, y] = spotOf(f.tile), mark = 2 * clamp(k * 0.36, 3.6, 8.5) * Math.sqrt(fscale) + 2; room.take(boxOf(x, y, mark, mark)); }
+      const rooms = roomsOf(payload, world, owner), hidden = scene.show.secrets ? null : hiddenRooms(payload, world);
+      for (const s of this.spots) {
+        if (hidden?.has(s.realm)) continue;
+        const name = payload.realms[s.realm - 1]?.name;
+        if (!name) continue;
+        const [mx, my] = [sx(s.x), sy(s.y)], size = 10.5 * fscale * clamp(zoom, 0.9, 1.25), w = widthOf(ctx, name, fontOf(550, size), 0);
+        const fits = w < s.width * k * 0.94 && s.depth * k > r * 2.2, up = fits ? size * 0.75 : 0;
+        const inside = (x: number, y: number) => [-0.5, 0, 0.5].every((side) => { const t = tileAt(world, view.x + (x + side * (fits ? w : 2 * r) - width / 2) / k, view.y + (y - height / 2) / k); return t >= 0 && (owner[t] === s.realm || rooms[t] === s.realm); });
+        const [ox, oy] = [[0, 0], [0, 1], [0, -1], [1.5, 0], [-1.5, 0], [1.5, 1], [-1.5, 1], [1.5, -1], [-1.5, -1], [0, 2], [0, -2]].find(([a, b]) => inside(mx + a * k, my + b * k)
+          && room.free(boxOf(mx + a * k, my + b * k, fits ? w : 2 * r, 2 * r + (fits ? size * 1.5 : 0)))) ?? [0, 0];
+        const x = mx + ox * k, y = my + oy * k;
+        const box = boxOf(x, y - up, 2 * r + 3, 2 * r + 3);
+        room.take(box);
+        marks.push({ kind: "number", n: s.realm, x, y: y - up, r });
+        if (!fits) { unnamed.push(s.realm); continue; }
+        const under = y - up + r + size * 0.85;
+        room.take(boxOf(x, under, w, size));
+        names.push({ text: name, x, y: under, font: fontOf(550, size), spacing: 0, align: "center", alpha: 0.95, halo: 2.6 });
+      }
+    } else if (payload.realms.length === 0) {
       for (const l of payload.lands) {
         const [x, y] = spotOf(l.tile), wide = Math.sqrt(l.tiles) * k;
         spaced(l.name.toLocaleUpperCase(), x, y, wide * 1.05, wide * 0.3, 600, 0.78);
@@ -307,25 +380,39 @@ export class MapNames {
       if (labels > 0 && beside(s.name, x, own, (capital ? 11 : people < A_TOWN ? 9 : 10) * fscale * clamp(zoom, 0.9, 1.2), capital ? 600 : 450)) labels--;
     }
 
-    if (scene.finds && !data && k >= FINDS_FROM * Math.sqrt(fscale)) {
+    if (scene.show.goods && !data && !plan && k >= FINDS_FROM * Math.sqrt(fscale)) {
+      const r = clamp(k * 0.34, 4, 8.5) * Math.sqrt(fscale);
+      for (let t = 0; t < world.tiles; t++) {
+        const g = world.goods[t];
+        // One mark for a stretch of the same thing.
+        if (g === 0 || [3, 2, 1].some((side) => { const n = neighbor(world, t, side); return n >= 0 && world.goods[n] === g; })) continue;
+        const [x, y] = spotOf(t), box = boxOf(x, y, 2 * r + 2, 2 * r + 2);
+        if (!onSheet(x, y, r) || !room.free(box)) continue;
+        room.take(box);
+        marks.push({ kind: "good", good: payload.goodNames[g] ?? "", x, y, r });
+      }
+    }
+
+    if (scene.show.finds && !data && (payload.plan || k >= FINDS_FROM * Math.sqrt(fscale))) {
       const r = clamp(k * 0.36, 3.6, 8.5) * Math.sqrt(fscale), here = new Map<number, number>();
       for (const s of payload.settlements) if (townStands(s, scene.year)) here.set(s.tile, 1);
       for (const f of payload.finds) {
-        if (f.tile >= world.tiles || !found(f, scene.year, payload.years)) continue;
+        if (f.tile >= world.tiles || !found(f, scene.year, payload.years) || (payload.plan && (f.kind === "Room" || !scene.show.secrets))) continue;
         // Beside a town, or another find, on the same tile.
         const nth = here.get(f.tile) ?? 0, [cx, cy] = spotOf(f.tile);
         here.set(f.tile, nth + 1);
         const x = cx + (nth === 0 ? 0 : nth % 2 ? 1 : -1) * Math.max(k * 0.3, r * 1.7), y = cy + (nth === 0 ? 0 : Math.max(k * 0.26, r));
         const box = boxOf(x, y, 2 * r + 2, 2 * r + 2);
-        if (!onSheet(x, y, r) || !room.free(box)) continue;
+        if (!onSheet(x, y, r) || (!plan && !room.free(box))) continue;
         room.take(box);
         marks.push({ kind: "find", find: f.kind, x, y, r });
-        if (k >= FIND_NAMES_FROM) beside(f.name, x, box, 9 * fscale, 450, 0.8);
+        if (k >= FIND_NAMES_FROM && !payload.plan) beside(f.name, x, box, 9 * fscale, 450, 0.8);
       }
     }
 
     // The author's places over the towns, the names over everything.
     marks.sort((a, b) => Number(a.kind === "place") - Number(b.kind === "place"));
+    ctx.font = fontOf(700, 7.5 * 1.25 * Math.sqrt(fscale) * clamp(zoom, 0.9, 1.3));
     for (const m of marks) drawMark(ctx, m, pal);
     const ink = cssOf(pal.ink), halo = cssOf(pal.halo, 0.78);
     for (const n of names) drawName(ctx, n, ink, halo);

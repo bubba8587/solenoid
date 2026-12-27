@@ -2,6 +2,7 @@
 //! The land as a history finds it: the ways across it, where settlements can stand, and least-cost spreading over it.
 
 use super::chance::Dice;
+use super::goods::wealth;
 use super::hex::Grid;
 use super::{World, ICE, NONE};
 use std::cmp::Reverse;
@@ -53,7 +54,9 @@ fn step_cost(world: &World, a: usize, b: usize) -> f64 {
         return 0.5 * (ground + climb);
     }
     let ford = if (ra == 0) == (rb == 0) { 0.0 } else { 0.4 * (world.flow[a].max(world.flow[b]) / 400.0).min(1.5) };
-    ground + climb + ford
+    // People make a way to what they want.
+    let drawn = |t: usize| world.goods.get(t).is_some_and(|g| *g != 0);
+    (ground + climb + ford) * if drawn(a) || drawn(b) { 0.75 } else { 1.0 }
 }
 
 /// From each shore, the nearest landing on every other landmass and one across a bay, as (from, to, water tiles), sorted.
@@ -237,6 +240,7 @@ fn site_score(world: &World, t: usize, mean: f64) -> f64 {
         score += 0.5 + 0.4 * (world.flow[t] / 500.0).min(1.0);
         score += if joins > 1 { 0.4 } else { 0.0 };
     }
+    score += 0.6 * wealth(world, t).min(1.5);
     if is_harbor(world, t) {
         score += if world.river[t] != 0 { 0.8 } else { 0.4 };
     }

@@ -145,8 +145,6 @@ pub struct Namer {
     /// The names made so far, whatever the author calls them, so a rename never changes what comes after.
     used: HashSet<String>,
     renames: Renames,
-    /// The author's names, which nothing else may wear.
-    theirs: HashSet<String>,
 }
 
 fn is_vowel(c: char) -> bool {
@@ -164,33 +162,55 @@ fn join(a: &str, b: &str) -> String {
     }
 }
 
+/// What a made name is told as: the author's name for it, or else its own, which steps aside with a numeral where the author
+/// has given it to something else. Two that differ only in case are one name, as they are one file.
+pub fn tell(renames: &Renames, made: &str) -> String {
+    if let Some(theirs) = renames.get(made) {
+        return theirs.clone();
+    }
+    let taken = |name: &str| {
+        let folded = name.to_lowercase();
+        renames.values().any(|v| v.to_lowercase() == folded)
+    };
+    let mut told = made.to_string();
+    let mut n = 2;
+    while taken(&told) {
+        told = format!("{made} {}", roman(n));
+        n += 1;
+    }
+    told
+}
+
 impl Namer {
     pub fn new(seed: u32, part: &str) -> Namer {
-        Namer { dice: Dice::of(seed, part), used: HashSet::new(), renames: Renames::new(), theirs: HashSet::new() }
+        Namer { dice: Dice::of(seed, part), used: HashSet::new(), renames: Renames::new() }
     }
 
     /// The same names as ever, those the author changed told their way.
     pub fn renaming(mut self, renames: &Renames) -> Namer {
-        self.theirs = renames.values().cloned().collect();
         self.renames = renames.clone();
         self
     }
 
     /// What a name that was made, or given, is told as.
     pub fn told(&self, made: &str) -> String {
-        if let Some(theirs) = self.renames.get(made) {
-            return theirs.clone();
-        }
-        // A made name the author has given to something else steps aside.
-        if self.theirs.contains(made) {
-            return format!("{made} II");
-        }
-        made.to_string()
+        tell(&self.renames, made)
     }
 
     /// Takes a name out of the running, as one the author gave.
     pub fn take(&mut self, name: &str) {
         self.used.insert(name.to_string());
+    }
+
+    /// A person's first name, which others may bear too.
+    pub fn person(&mut self, people: usize) -> String {
+        let t = &TONGUES[people % TONGUES.len()];
+        loop {
+            let name = join(self.dice.pick(t.open), self.dice.pick(t.person));
+            if name.chars().count() >= 4 {
+                return name;
+            }
+        }
     }
 
     pub fn name(&mut self, people: usize, kind: Kind) -> String {
@@ -221,7 +241,7 @@ impl Namer {
 }
 
 /// Small counts as a second town of one name wears them: II, III, IV.
-fn roman(mut n: u32) -> String {
+pub fn roman(mut n: u32) -> String {
     let mut out = String::new();
     for (v, s) in [(100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")] {
         while n >= v {

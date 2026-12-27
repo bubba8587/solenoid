@@ -7,9 +7,12 @@ import type { HexMapLayer, HexMapPayload } from "../../chartValue";
 import { clamp } from "../../nodes/mathUtils";
 import { ROW, CORNER, LAKE, NONE, Territory, center, neighbor, type Box, type HexWorld } from "./hexMapData";
 import {
-  across, blend, corner, curve, frameOf, half, hash, inward, landPaths, quadPath, roundPath, runPath, sheet, slopes, spanOf, third, toward, triPath,
+  across, blend, contour, corner, curve, frameOf, half, hash, inward, landPaths, loopsPath, quadPath, roundPath, runPath, sheet, slopes, spanOf, third, toward, triPath,
   trianglesOf, zigTile, type Corner,
 } from "./hexMapShapes";
+import { clearTiles, closeness, drawFields, drawRoofs, drawWalls, fieldTiles } from "./hexMapWorks";
+import { paintPlan } from "./hexMapPlan";
+import { hexAbove, type HexesAbove } from "./worldLevels";
 import { MapNames } from "./hexMapNames";
 import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
 
@@ -19,18 +22,35 @@ type Ctx = CanvasRenderingContext2D;
 export interface MapView { x: number; y: number; k: number }
 
 
+/** What is drawn besides the land, its borders and its names. */
+export interface MapShow {
+  /** The hexes' outlines, over land and water. */
+  grid: boolean;
+  finds: boolean;
+  fields: boolean;
+  goods: boolean;
+  /** The world's own hexes, over a map cut from it. */
+  hexes: boolean;
+  /** On a floor plan, what the players haven't found. */
+  secrets: boolean;
+  /** A scale bar low on the right. */
+  scale: boolean;
+  /** Land and borders alone, no name or mark: an inset. */
+  bare: boolean;
+}
+export const SHOWN: MapShow = { grid: true, finds: true, fields: true, goods: false, hexes: true, secrets: false, scale: false, bare: false };
+
 export interface MapScene {
   layer: HexMapLayer;
   year: number;
   selected: number | null;
   hover: number | null;
-  /** The hexes' outlines, over land and water. */
-  grid: boolean;
-  /** What is to be found, and a scale bar low on the right. */
-  finds: boolean;
-  scale: boolean;
-  /** Land and borders alone, no name or mark: an inset. */
-  bare: boolean;
+  show: MapShow;
+  /** The hexes of the map above, and the realm a country's map is of, by its place counted from 1. */
+  above: HexesAbove | null;
+  country: number;
+  /** A way to somewhere, first tile to last. */
+  way: readonly number[] | null;
   /** The tiles under a brush, and those a stroke has just covered in the color it lays. */
   brush: readonly number[];
   stroke: { tiles: Iterable<number>; color: string } | null;
@@ -68,6 +88,12 @@ export class HexMapPainter {
   private held: { box: Box; scale: number; k: number; ground: string; over: string } | null = null;
   private realmKey = "";
   private ways = sheet();
+  /** Fields and roofs, and the tiles they are drawn on. */
+  private works = sheet();
+  private workKey = "";
+  private workYear = -1;
+  private worked = new Set<number>();
+  private close: ((t: number) => number) | null = null;
   private wayKey = "";
   /** The years a road is built or lost, in order. */
   private wayYears: number[] | null = null;
@@ -81,7 +107,7 @@ export class HexMapPainter {
   /** The same land and history under a new payload: its names, towns or route may differ. */
   update(payload: HexMapPayload): void {
     if (payload === this.payload) return;
-    this.realmKey = this.wayKey = "";
+    this.realmKey = this.wayKey = this.workKey = "";
     this.wayYears = this.townTiles = null;
     this.payload = payload;
     this.names.update(payload);
@@ -89,7 +115,7 @@ export class HexMapPainter {
 
   /** Lets go of the sheets, which a browser would keep until it collected them. */
   dispose(): void {
-    for (const s of [this.ground, this.realms, this.over, this.ways, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
+    for (const s of [this.ground, this.realms, this.over, this.ways, this.works, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
     this.names.dispose();
     this.pictures.clear();
     this.held = null;
@@ -126,19 +152,26 @@ export class HexMapPainter {
     ctx.clip();
     ctx.imageSmoothingEnabled = !own;
     const lay = (c: HTMLCanvasElement, alpha: number) => { ctx.globalAlpha = alpha; ctx.drawImage(c, dx, dy, c.width * ratio, c.height * ratio); };
+    const plan = !!this.payload.plan;
     lay(this.ground.canvas, 1);
-    if (this.payload.realms.length > 0) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
-    lay(this.over.canvas, 1);
+    // A town as it looks is roofs and walls; whose district is whose is on the layer for it.
+    if (this.payload.realms.length > 0 && !plan && !(this.payload.town && scene.layer === "terrain")) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
+    if (this.paintWorks(scene, mode, changed) && this.works) lay(this.works.canvas, scene.layer === "terrain" ? (this.payload.town ? 1 : 0.85) : this.payload.town ? 0.92 : 0.4);
+    if (!plan) lay(this.over.canvas, 1);
     if (this.paintRoads(scene, mode) && this.ways) lay(this.ways.canvas, 1);
     ctx.globalAlpha = 1;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sx = (x: number) => fx(x) / dpr, sy = (y: number) => fy(y) / dpr;
+    if (scene.country > 0) this.countryLine(ctx, view, scene.country, pal, width, height);
+    // Hexes hardly larger than this map's own say nothing its grid doesn't.
+    if (scene.show.hexes && scene.above && scene.above.k > 4 && !plan) this.worldHexes(ctx, view, scene.above, pal, sx, sy);
     this.tileMarks(ctx, view, scene, pal, sx, sy);
-    this.route(ctx, view, at.accent, pal, sx, sy);
-    const late = !scene.bare && this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
+    this.route(ctx, view, this.payload.route, at.accent, pal, sx, sy);
+    this.route(ctx, view, scene.way, at.accent, pal, sx, sy);
+    const late = !scene.show.bare && this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!scene.bare) ctx.drawImage(this.names.canvas, 0, 0);
+    if (!scene.show.bare) ctx.drawImage(this.names.canvas, 0, 0);
     ctx.restore();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -155,20 +188,20 @@ export class HexMapPainter {
     const hw = at.width / 2 / view.k, hh = at.height / 2 / view.k;
     const seen: Box = { x0: Math.max(f.x0, view.x - hw), y0: Math.max(f.y0, view.y - hh), x1: Math.min(f.x1, view.x + hw), y1: Math.min(f.y1, view.y + hh) };
     if (seen.x1 <= seen.x0 || seen.y1 <= seen.y0) return;
-    const ground = `${scene.layer}|${at.mode}`, over = `${isData(scene.layer)}|${at.mode}|${scene.grid}`;
+    const ground = `${scene.layer}|${at.mode}${this.payload.plan ? `|${scene.show.grid}|${scene.show.secrets}` : ""}`, over = `${isData(scene.layer)}|${at.mode}|${scene.show.grid}`;
     const h = this.held;
     const covers = h && h.box.x0 <= seen.x0 + 0.01 && h.box.y0 <= seen.y0 + 0.01 && h.box.x1 >= seen.x1 - 0.01 && h.box.y1 >= seen.y1 - 0.01;
     const ratio = h ? scale / h.scale : 0;
     if (h && covers && (settled ? Math.abs(ratio - 1) < 1e-6 : ratio > 0.6 && ratio < 1.7)) {
-      if (h.ground !== ground) { h.ground = ground; this.paintGround(scene.layer, at.mode); }
-      if (h.over !== over) { h.over = over; this.paintOver(scene.layer, at.mode, scene.grid); }
+      if (h.ground !== ground) { h.ground = ground; this.paintGround(scene, at.mode); }
+      if (h.over !== over) { h.over = over; this.paintOver(scene.layer, at.mode, scene.show.grid); }
       return;
     }
     const mx = hw * margin, my = hh * margin;
     const box: Box = { x0: Math.max(f.x0, seen.x0 - mx), y0: Math.max(f.y0, seen.y0 - my), x1: Math.min(f.x1, seen.x1 + mx), y1: Math.min(f.y1, seen.y1 + my) };
     this.held = { box, scale, k: view.k, ground, over };
-    this.paintGround(scene.layer, at.mode);
-    this.paintOver(scene.layer, at.mode, scene.grid);
+    this.paintGround(scene, at.mode);
+    this.paintOver(scene.layer, at.mode, scene.show.grid);
   }
 
   /** Sizes a sheet to what is held and sets it to draw in hex widths. */
@@ -263,8 +296,9 @@ export class HexMapPainter {
     }
   }
 
-  private paintGround(layer: HexMapLayer, mode: MapMode): void {
+  private paintGround({ layer, show }: MapScene, mode: MapMode): void {
     if (!this.ground) return;
+    if (this.payload.plan) { paintPlan(this.open(this.ground), this.world, this.payload, this.territory.owner, mode, this.held!.k, show); return; }
     const { world } = this, wet = (t: number) => world.biome[t] <= LAKE;
     const ctx = this.open(this.ground), colors = this.tileColors(layer, mode);
     this.whole(ctx, this.picture(`${layer}|${mode}`, () => blend(world, colors, wet, 1.6)));
@@ -272,7 +306,7 @@ export class HexMapPainter {
   }
 
   private paintOver(layer: HexMapLayer, mode: MapMode, grid: boolean): void {
-    if (!this.over || !this.held) return;
+    if (!this.over || !this.held || this.payload.plan) return;
     const { world, held } = this, pal = MAP_PALETTE[mode], { k } = held;
     const px = 1 / k;
     const ctx = this.open(this.over);
@@ -436,11 +470,71 @@ export class HexMapPainter {
     return (this.feeder = out);
   }
 
+  /** Fields, or a town's roofs, on a sheet of their own; false when there are none to show. */
+  private paintWorks(scene: MapScene, mode: MapMode, changed: readonly number[]): boolean {
+    const { world, held, payload } = this, town = !!payload.town, country = !!payload.atKm && !town;
+    if (!this.works || !held || payload.plan || (!town && (!country || !scene.show.fields || isData(scene.layer)))) return false;
+    const key = `${mode}|${town && scene.layer === "terrain"}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`, afresh = key !== this.workKey;
+    if (!afresh && this.workYear === scene.year) return true;
+    this.workKey = key;
+    this.workYear = scene.year;
+    const { owner } = this.territory, was = this.worked;
+    let now: Set<number>, fresh: Iterable<number>, gone: Iterable<number>;
+    if (town && !afresh) {
+      now = was;
+      fresh = changed.filter((t) => owner[t] > 0 && !was.has(t));
+      gone = changed.filter((t) => owner[t] === 0 && was.has(t));
+      for (const t of gone) was.delete(t);
+      for (const t of fresh) was.add(t);
+    } else {
+      now = town ? new Set(Array.from(owner, (o, t) => (o > 0 ? t : -1)).filter((t) => t >= 0)) : fieldTiles(world, payload, scene.year);
+      fresh = afresh ? now : [...now].filter((t) => !was.has(t));
+      gone = afresh ? [] : [...was].filter((t) => !now.has(t));
+    }
+    this.worked = now;
+    const ctx = afresh ? this.open(this.works) : this.works.ctx;
+    clearTiles(ctx, world, gone);
+    if (town) drawRoofs(ctx, world, fresh, (this.close ??= closeness(world)), mode, held.k, scene.layer === "terrain");
+    else drawFields(ctx, world, fresh, mode, held.k);
+    return now.size > 0;
+  }
+
+  /** A country's own border, and a veil over what isn't it. */
+  private countryLine(ctx: Ctx, view: MapView, country: number, pal: MapPalette, width: number, height: number): void {
+    const { owner } = this.territory, line = loopsPath(contour(this.world, (t) => owner[t] === country, 1)), f = frameOf(this.world);
+    ctx.save();
+    ctx.translate(width / 2 - view.x * view.k, height / 2 - view.y * view.k);
+    ctx.scale(view.k, view.k);
+    const veil = new Path2D(line);
+    veil.rect(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0);
+    ctx.fillStyle = cssOf(pal.paper, 0.34);
+    ctx.fill(veil, "evenodd");
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = cssOf(pal.halo, 0.75); ctx.lineWidth = 5 / view.k; ctx.stroke(line);
+    ctx.strokeStyle = cssOf(pal.ink, 0.9); ctx.lineWidth = 2 / view.k; ctx.stroke(line);
+    ctx.restore();
+  }
+
+  /** The world's hexes, faint, and the one this map is the inside of. */
+  private worldHexes(ctx: Ctx, view: MapView, h: HexesAbove, pal: MapPalette, sx: (x: number) => number, sy: (y: number) => number): void {
+    const f = frameOf(this.world), all = new Path2D(), one = new Path2D(), R = CORNER * h.k * view.k, H = (h.k * view.k) / 2;
+    const r0 = Math.floor((f.y0 - h.y) / (h.k * ROW)) - 1, r1 = Math.ceil((f.y1 - h.y) / (h.k * ROW)) + 1, c0 = Math.floor((f.x0 - h.x) / h.k) - 1, c1 = Math.ceil((f.x1 - h.x) / h.k) + 1;
+    for (let r = Math.max(0, r0); r <= Math.min(h.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(h.cols - 1, c1); c++) {
+      const t = r * h.cols + c, [cx, cy] = hexAbove(h, t), x = sx(cx), y = sy(cy);
+      for (const p of t === h.tile ? [all, one] : [all]) { p.moveTo(x, y - R); p.lineTo(x + H, y - R / 2); p.lineTo(x + H, y + R / 2); p.lineTo(x, y + R); p.lineTo(x - H, y + R / 2); p.lineTo(x - H, y - R / 2); p.closePath(); }
+    }
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = cssOf(pal.ink, 0.2); ctx.lineWidth = 1; ctx.stroke(all);
+    ctx.strokeStyle = cssOf(pal.halo, 0.7); ctx.lineWidth = 4.5; ctx.stroke(one);
+    ctx.strokeStyle = cssOf(pal.ink, 0.8); ctx.lineWidth = 1.75; ctx.stroke(one);
+  }
+
   /** The roads of a year on a sheet of their own, drawn again only in a year one is built or lost; false when none show. */
   private paintRoads(scene: MapScene, mode: MapMode): boolean {
     const { world, held, payload } = this;
-    if (!this.ways || !held || isData(scene.layer) || held.k < ROADS_FROM || payload.roads.length === 0) return false;
-    this.wayYears ??= [...new Set(payload.roads.flatMap((r) => (r.lost === null ? [r.built] : [r.built, r.lost])))].sort((a, b) => a - b);
+    const town = payload.town;
+    if (!this.ways || !held || (isData(scene.layer) && !town) || (held.k < ROADS_FROM && !town) || payload.plan || (payload.roads.length === 0 && !town)) return false;
+    this.wayYears ??= [...new Set([...payload.roads.flatMap((r) => (r.lost === null ? [r.built] : [r.built, r.lost])), ...(town?.walls.map((w) => w.built) ?? [])])].sort((a, b) => a - b);
     let era = 0;
     while (era < this.wayYears.length && this.wayYears[era] <= scene.year) era++;
     if (era === 0) return false;
@@ -462,7 +556,16 @@ export class HexMapPainter {
         path.bezierCurveTo(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6, p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6, p2.x, p2.y);
       }
     }
-    const pal = MAP_PALETTE[mode], w = clamp(0.45 + k * 0.06, 0.8, 2.2) / k, seen = clamp((k - ROADS_FROM) / 2.5 + 0.35, 0, 1);
+    const pal = MAP_PALETTE[mode];
+    ctx.lineCap = "round";
+    if (town) {
+      const wide = Math.max(0.17, 1.8 / k);
+      ctx.strokeStyle = cssOf(pal.ink, 0.5); ctx.lineWidth = wide + 1.4 / k; ctx.stroke(path);
+      ctx.strokeStyle = cssOf(pal.street); ctx.lineWidth = wide; ctx.stroke(path);
+      drawWalls(ctx, world, town.walls, scene.year, mode, k);
+      return true;
+    }
+    const w = clamp(0.45 + k * 0.06, 0.8, 2.2) / k, seen = clamp((k - ROADS_FROM) / 2.5 + 0.35, 0, 1);
     ctx.lineCap = "round";
     ctx.strokeStyle = cssOf(pal.halo, 0.55 * seen);
     ctx.lineWidth = w * 2.6;
@@ -475,7 +578,7 @@ export class HexMapPainter {
 
   /** The realms' sheet: all of it, or only the triangles around the tiles that changed hands. */
   private paintRealms(layer: HexMapLayer, mode: MapMode, changed: number[] | null): void {
-    if (!this.realms || !this.held || this.payload.realms.length === 0) return;
+    if (!this.realms || !this.held || this.payload.realms.length === 0 || this.payload.plan) return;
     const { world, held } = this, { owner } = this.territory, { biome } = world;
     const look = lookOf(layer), px = 1 / held.k, span = spanOf(world, held.box);
     const band = look === "line" ? 0 : clamp((look === "fill" ? 2.6 : 3) * px, 0.1, 0.32);
@@ -611,8 +714,7 @@ export class HexMapPainter {
     }
   }
 
-  private route(ctx: Ctx, view: MapView, accent: string, pal: MapPalette, sx: (x: number) => number, sy: (y: number) => number): void {
-    const way = this.payload.route;
+  private route(ctx: Ctx, view: MapView, way: readonly number[] | null | undefined, accent: string, pal: MapPalette, sx: (x: number) => number, sy: (y: number) => number): void {
     if (!way || way.length < 2) return;
     const at = way.filter((t) => t >= 0 && t < this.world.tiles).map((t) => { const [x, y] = center(this.world, t); return { x: sx(x), y: sy(y) }; });
     const p = new Path2D();

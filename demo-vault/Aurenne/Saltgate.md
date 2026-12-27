@@ -1,5 +1,5 @@
 ---
 type: settlement
-made: Galvevento
+made: Belanza
 ---
-The map called it Galvevento. Everyone who has smelled it calls it Saltgate.
+The map called it Belanza. Everyone who has smelled it calls it Saltgate.

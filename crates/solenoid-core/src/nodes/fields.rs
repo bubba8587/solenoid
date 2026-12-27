@@ -581,7 +581,7 @@ const EMPTY: &[(&str, &str, Empty)] = &[
     ("WorkdaysNode", "days", Empty::Fallback(Fill::Num(5.0))),
     ("WorkdaysNode", "holidays", Empty::Behavior("none")),
     ("WorldClockNode", "zones", Empty::Fallback(Fill::Text(""))),
-    ("WorldRegionNode", "place", Empty::Example("45, 12")),
+    ("WorldPlaceNode", "place", Empty::Example("45, 12")),
     ("WorldMapNode", "options", Empty::Fallback(Fill::Text(""))),
     ("WrapTextNode", "text", Empty::Fallback(Fill::Text(""))),
     ("WriteObsidianNode", "keys", Empty::Behavior("all")),

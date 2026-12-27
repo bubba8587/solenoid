@@ -5,7 +5,8 @@ import { notePath } from "../../../src/graph/components/worldMap/EditableName";
 import { pictureFrame, quietCorner } from "../../../src/graph/components/worldMap/mapPicture";
 import { lengthText, roundKm } from "../../../src/graph/components/worldMap/mapScale";
 import { found, leadOf } from "../../../src/graph/components/worldMap/findMarks";
-import { regionBox, tileName } from "../../../src/graph/components/worldMap/regions";
+import { regionBox } from "../../../src/graph/components/worldMap/regions";
+import { hexAbove, hexesAbove, levelOf, tileName, waysIn } from "../../../src/graph/components/worldMap/worldLevels";
 
 const COLS = 60, ROWS = 40;
 const zero = (unit: number) => Buffer.alloc(COLS * ROWS * unit).toString("base64");
@@ -13,7 +14,7 @@ const world = (land: (c: number, r: number) => boolean): HexMapPayload => ({
   kind: "hexmap", cols: COLS, rows: ROWS, tileKm: 20, years: 0, year: 0, yearWired: false, layer: "terrain",
   elevation: zero(2), temperature: zero(1), rainfall: zero(2), feeds: zero(4), flow: zero(4), down: zero(4), biomes: [],
   biome: Buffer.from(Uint8Array.from({ length: COLS * ROWS }, (_, t) => (land(t % COLS, Math.floor(t / COLS)) ? 6 : 0))).toString("base64"),
-  rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10, changeYear: "", changeTile: "", changeRealm: "", events: [], roads: [], places: [], finds: [],
+  rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10, changeYear: "", changeTile: "", changeRealm: "", events: [], roads: [], places: [], finds: [], goods: "", goodNames: [],
 });
 
 describe("a thing's note", () => {
@@ -83,5 +84,27 @@ describe("a tile gone into", () => {
     expect(b.x1 - b.x0).toBeCloseTo(COLS / 10, 9);
     const b2 = regionBox(inner, { ...p, tileKm: 0.2, atKm: [104, 62] });
     expect(b2.x0).toBeCloseTo(2 - 0.025, 9);
+  });  it("opens the levels under it, the most natural first, and nothing past a property", () => {
+    const labels = (level: Parameters<typeof waysIn>[1], tile: number, year = 200, built = false) => waysIn(p, level, tile, year, built).map((w) => w.label);
+    expect(labels("world", 5)).toEqual(["Go In"]);
+    expect(labels("country", 5)).toEqual(["Go Into Ost", "Go In"]);
+    expect(labels("country", 5, 400)).toEqual(["Go In"]);
+    expect(labels("province", 5)).toEqual(["Go Into Ost"]);
+    expect(labels("province", 5, 400)).toEqual(["Go Inside Old Ost"]);
+    expect(labels("province", 9)).toEqual([]);
+    expect(labels("town", 6)).toEqual(["Go Inside Tower"]);
+    expect(labels("town", 9, 200, true)).toEqual(["Go Inside"]);
+    expect(labels("town", 9)).toEqual([]);
+    expect(labels("property", 5, 200, true)).toEqual([]);
+  });
+  it("is at the level its step says, or a card's own map at what it holds", () => {
+    expect(levelOf(p, { kind: "country", realm: 1 })).toBe("country");
+    expect([p, { ...p, atKm: [0, 0] as [number, number] }, { ...p, town: { name: "Ost", walls: [] } }].map((x) => levelOf(x))).toEqual(["world", "province", "town"]);
+  });
+  it("is outlined on its own map where it lies on the one above", () => {
+    const inner = { ...p, tileKm: 2, atKm: [100, 60] as [number, number] }, h = hexesAbove(p, 5, inner);
+    expect(h.k).toBe(10);
+    expect(hexAbove(h, 5)).toEqual([0, -30]);
+    expect(hexAbove(h, COLS + 5)[0]).toBeCloseTo(5, 9);
   });
 });

@@ -17,7 +17,7 @@ const base64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).b
 describe("Hex World", () => {
   it("is one Cube with its tables inside, a row per tile", () => {
     const { world, tiles } = makeWorld();
-    expect((world as CubeValue).columns.map((c) => c.name)).toEqual(["Seed", "Width", "Height", "Tile Size (km)", "East (km)", "South (km)", "Tiles", "Rivers", "Landmasses", "Known"]);
+    expect((world as CubeValue).columns.map((c) => c.name)).toEqual(["Seed", "Width", "Height", "Tile Size (km)", "East (km)", "South (km)", "Town", "Building", "Building Name", "Floor", "Part of a World", "Floors", "Tiles", "Rivers", "Landmasses", "Known", "Walls"]);
     expect(col(tiles, "Tile")).toHaveLength(40 * 28);
     expect(names(tiles)).toEqual(names({ columns: new HexWorldNode().frameShape("tiles")!.columns }));
     const lands = new Set(col(tiles, "Land"));

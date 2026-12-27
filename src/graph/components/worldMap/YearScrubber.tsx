@@ -70,12 +70,14 @@ const Glyph = ({ d, fill }: { d: string; fill?: boolean }) => (
 const PLAY = "M7 4.5v15a.9.9 0 0 0 1.37.77l12-7.5a.9.9 0 0 0 0-1.54l-12-7.5A.9.9 0 0 0 7 4.5z";
 const PAUSE = "M6 5.5A1.5 1.5 0 0 1 7.5 4h1A1.5 1.5 0 0 1 10 5.5v13A1.5 1.5 0 0 1 8.5 20h-1A1.5 1.5 0 0 1 6 18.5zM14 5.5A1.5 1.5 0 0 1 15.5 4h1A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5z";
 
-export function YearScrubber({ years, year, events, width, onYear, onCommit, autoFocus = false }: {
+export function YearScrubber({ years, year, events, width, badge, onYear, onCommit, autoFocus = false }: {
   years: number;
   year: number;
   events: readonly HexMapEvent[];
   /** Narrower than 560 it takes two rows. */
   width: number;
+  /** What to set before an event's sentence: whose it was. */
+  badge?(e: HexMapEvent): ReactNode;
   /** Each year passed over, as it moves. */
   onYear(year: number): void;
   onCommit(year: number): void;
@@ -213,7 +215,7 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, aut
         <span className="sol-years__thumb" style={{ left: share(year) }} />
         {peek !== null && trackW > 0 && (
           <span className="sol-years__peek" style={peek * 2 < years ? { left: `max(0px, calc(${share(peek)} - 24px))` } : { right: `max(0px, calc(${share(years - peek)} - 24px))` }}>
-            <b>{near?.year ?? peek}</b>{near && <> {near.text}</>}
+            <b>{near?.year ?? peek}</b>{near && <> {badge?.(near)} {near.text}</>}
           </span>
         )}
       </div>
