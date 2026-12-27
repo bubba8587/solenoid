@@ -30,12 +30,12 @@ import { isSolError } from "../errorValue";
 import { recordNavTarget, stepRecordRow } from "./recordNav";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
 import { controlsTarget, applyControlAction } from "./controlsNav";
-import type { ControlAction } from "./ControlsView";
+import type { ControlAction, OnControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { nodeDisplayName } from "../catalogUtils";
 
 // Only for a definite size: measuring a content-driven card feeds back (chart size to card size) and oscillates.
-function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void; controlAction?: (a: ControlAction) => void }) {
+function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void; controlAction?: OnControlAction }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 210, h: 130 });
   useLayoutEffect(() => {
@@ -84,7 +84,7 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
   const ladderId = isChartValue(v) && v.op === "ladder" ? ladderTarget(data.id) : null;
   const ladderAct = ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined;
   const controlsId = isChartValue(v) && v.op === "controls" ? controlsTarget(data.id) : null;
-  const controlAct = controlsId ? (a: ControlAction) => { void applyControlAction(controlsId, a); } : undefined;
+  const controlAct = controlsId ? (a: ControlAction) => applyControlAction(controlsId, a) : undefined;
   const isFrame = isFrameValue(v);
   const isCube = isCubeValue(v);
   // Object-valued figures must not reach the number formatter, which calls .toFixed.

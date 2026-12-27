@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escapeLayers";
 import { PopupShell, popupCardVars } from "./PopupShell";
-import { useDraftCommit } from "./inlineInput";
+import { useDraftCommit, INVALID_DRAFT } from "./inlineInput";
 import { CloseIcon } from "./CloseIcon";
 import "./RulesPopup.css";
 
@@ -136,6 +136,20 @@ export function RulesText({ value, onChange, placeholder, label }: { value: stri
   );
 }
 
+/** A number, or blank for the one shown muted. */
+export function RulesNumber({ value, onChange, placeholder, label }: { value: number | undefined; onChange: (v: number | undefined) => void; placeholder: string; label: string }) {
+  const field = useDraftCommit<number | undefined>(
+    value,
+    (v) => (v === undefined ? "" : String(v)),
+    (t) => { const text = t.replace(/[,\s]/g, ""); const n = Number(text); return text === "" ? undefined : Number.isFinite(n) ? n : INVALID_DRAFT; },
+    onChange,
+  );
+  return (
+    <input className="sol-rules__input sol-rules__input--num" style={{ width: 68 }} aria-label={label} value={field.draft} placeholder={placeholder} inputMode="decimal"
+      onChange={(e) => field.setDraft(e.target.value)} onBlur={field.onBlur} onKeyDown={field.onKeyDown} onPointerDown={stop} />
+  );
+}
+
 /** A button that opens a menu of what it can add (the app's popup menu, `sol-popup-menu`), each choice one click. The
  *  menu sits in the popup's overlay, placed from the button, so the body's scroll never clips it; it opens upward when
  *  there's no room below. */
@@ -197,8 +211,9 @@ function RulesAddMenu({ label, options }: { label: string; options: { label: str
  *  menu offers the clauses not yet on it. */
 export function RulesItem({ index, onRemove, removeLabel, sentence, clauses, add }: {
   index: number;
-  onRemove: () => void;
-  removeLabel: string;
+  /** Absent on an item that isn't this list's to remove (a connected table's row). */
+  onRemove?: () => void;
+  removeLabel?: string;
   sentence: ReactNode;
   clauses: { key: string; content: ReactNode; onRemove: () => void; removeLabel: string }[];
   add?: { label: string; options: { label: string; onPick: () => void }[] };
@@ -208,7 +223,7 @@ export function RulesItem({ index, onRemove, removeLabel, sentence, clauses, add
     <div className="sol-rules__item">
       <span className="sol-rules__num">{index}</span>
       <div className="sol-rules__line">{sentence}</div>
-      <RemoveButton onClick={onRemove} label={removeLabel} />
+      {onRemove && <RemoveButton onClick={onRemove} label={removeLabel ?? "Remove"} />}
       {(clauses.length > 0 || adding) && (
         <div className={`sol-rules__clauses${clauses.length === 0 ? " sol-rules__clauses--none" : ""}`}>
           {clauses.map((c) => (

@@ -148,10 +148,9 @@ export function ChartPopup() {
 
   const controlsId = state.value?.op === "controls" && state.pinNodeId ? controlsTarget(state.pinNodeId) : null;
   const controlAct = controlsId
-    ? (a: ControlAction) => {
-        void applyControlAction(controlsId, a).then((fresh) => {
-          if (fresh) chartPopup.open({ ...state, value: fresh });
-        });
+    ? async (a: ControlAction) => {
+        const fresh = await applyControlAction(controlsId, a);
+        if (fresh && chartPopup.get()?.pinNodeId === state.pinNodeId) chartPopup.open({ ...state, value: fresh });
       }
     : undefined;
   const ladderId = state.value?.op === "ladder" && state.pinNodeId ? ladderTarget(state.pinNodeId) : null;

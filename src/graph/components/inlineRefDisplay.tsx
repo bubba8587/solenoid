@@ -187,7 +187,7 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
             recordNav={recordId ? (delta: number) => { void stepRecordRow(recordId, delta); } : undefined}
             valueFormat={sourceId && value.op === "kpi" ? resolveRefAnnotation(sourceId, "value") : undefined}
             ladderAction={ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined}
-            controlAction={controlsId ? (a: ControlAction) => { void applyControlAction(controlsId, a); } : undefined}
+            controlAction={controlsId ? (a: ControlAction) => applyControlAction(controlsId, a) : undefined}
           />
         : null}
     </span>

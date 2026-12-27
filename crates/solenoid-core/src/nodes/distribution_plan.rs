@@ -84,16 +84,16 @@ fn date_column(name: &str, days: impl Iterator<Item = Option<f64>>) -> Column {
 }
 
 /// A table an input takes, read by position whatever its headers ([[distribution-pack#The tables]]).
-struct Layout {
+pub(super) struct Layout {
     /// Its columns in order, as an error says them.
-    takes: &'static str,
-    types: &'static [FrameColType],
+    pub takes: &'static str,
+    pub types: &'static [FrameColType],
     /// How many of them it can't do without.
-    must: usize,
+    pub must: usize,
 }
 
-const TEXT: FrameColType = FrameColType::String;
-const NUMBER: FrameColType = FrameColType::Number;
+pub(super) const TEXT: FrameColType = FrameColType::String;
+pub(super) const NUMBER: FrameColType = FrameColType::Number;
 const DATE: FrameColType = FrameColType::Date;
 
 /// Every column after these is an item.
@@ -130,7 +130,7 @@ const PLAN: Layout = Layout {
 };
 
 /// Refuses a table with a column missing, or with numbers or dates where they don't belong.
-fn check(c: &Call, f: &Frame, table: &str, layout: &Layout) -> Result<(), V> {
+pub(super) fn check(c: &Call, f: &Frame, table: &str, layout: &Layout) -> Result<(), V> {
     let takes = format!("\"{}\" takes {}", c.label(table), layout.takes);
     if f.columns.len() < layout.must {
         return Err(err(ErrorCode::Shape, takes));

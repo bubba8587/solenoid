@@ -326,8 +326,8 @@ export interface FacetPayload {
 /** One control of a Controls card as it draws: its options and what is picked, or its search text. */
 export interface ControlRow {
   id: number | string;
-  kind: "filter" | "pick";
-  style: "pills" | "dropdown" | "search" | "range";
+  kind: "filter" | "pick" | "number";
+  style: "pills" | "dropdown" | "search" | "range" | "slider" | "dial";
   label: string;
   multi: boolean;
   column?: string;
@@ -347,11 +347,20 @@ export interface ControlRow {
   from?: number | null;
   to?: number | null;
   bounds?: [number, number];
+  /** A number as it's set (null where its table's cell is blank), and the range and step it moves in. */
+  value?: number | null;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** A table row's number moved off its table's value. */
+  moved?: boolean;
 }
 /** A Controls card's panel ([[controls]]): drawn on the card and wherever the figure goes, and clicked in either. */
 export interface ControlsPayload {
   kind: "controls";
   rows: ControlRow[];
+  /** Why the Numbers table can't be sliders, said where they would be. */
+  numbersError?: string;
 }
 export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload

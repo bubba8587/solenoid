@@ -349,7 +349,8 @@ Node kind `table`, with the gold accent the table socket shares (`NODE_KIND_SLOT
 - **Angle Dial**: degrees 0–359, snapping to its step (default 15).
 - **Date Range**: a start and end date, default today to a week out; picked out of order, the two swap.
 - **XYPad**: drag a 2-D handle to get X and Y in [0, 1].
-- **Controls**: a panel of filters (pills, dropdowns, a search box, From/To ranges) over a table's columns and of
+- **Controls**: a panel of number sliders and dials (a table of names and numbers in, the same table as set out, or numbers
+  added by hand with an output each), and of filters (pills, dropdowns, a search box, From/To ranges) over a table's columns and of
   choices passed on to other cards' settings, set up in Edit Controls; on a Dashboard, a Report or an HTML Page a pick
   is a pick on the card ([[C100]] chartIsAValue; `../tree/specs/computation/controls.md`).
 - **Slicer**: a Frame in, and a button per distinct, sorted, non-blank value of the picked column (blank means the first column). Pressed buttons keep exactly the matching rows; an empty selection passes every row. On a lazy upstream it reads only the schema and the picked column and pushes the filter into the verb chain, so the whole Frame never collects.

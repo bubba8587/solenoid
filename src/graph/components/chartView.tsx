@@ -16,7 +16,7 @@ import { LadderView } from "./ladderView";
 import { ForecastView } from "./forecastView";
 import { LocationBoardView } from "./locationBoardView";
 import type { LadderAction } from "../nodes/ladderOps";
-import { ControlsView, type ControlAction } from "./ControlsView";
+import { ControlsView, type OnControlAction } from "./ControlsView";
 import { registerChartSvgProvider } from "../canvasCapture";
 import { useHostNodeId } from "./nodeContext";
 import { ChartTitle, titleHeight, UNTITLED_FIGURES } from "./chartTitle";
@@ -145,7 +145,7 @@ type FigureProps = {
   /** A Choice Ladder's figure can change its node's choices when the surface knows the node. */
   ladderAction?: (a: LadderAction) => void;
   /** A Controls panel picks on its node when the surface knows the node. */
-  controlAction?: (a: ControlAction) => void;
+  controlAction?: OnControlAction;
   virtualize?: boolean;
   /** A KPI card's number format, from its Value input. */
   valueFormat?: FormatAnnotation;

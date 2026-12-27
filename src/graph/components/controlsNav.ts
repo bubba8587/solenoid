@@ -25,7 +25,9 @@ export function controlsTarget(nodeId: string): string | null {
 export async function applyControlAction(controlsId: string, a: ControlAction): Promise<ChartValue | null> {
   const node = getOwningEditor(controlsId)?.getNode(controlsId);
   if (!(node instanceof ControlsNode)) return null;
-  node.controlList = node.controlList.map((c) => {
+  if (a.reset) node.resetNumbers();
+  else if (a.number !== undefined) node.setNumber(a.id, { value: a.number ?? undefined });
+  else node.controlList = node.controlList.map((c) => {
     if (a.clear) return c.kind === "filter" ? { ...c, picked: undefined, query: undefined, from: undefined, to: undefined } : c;
     if (String(c.id) !== String(a.id)) return c;
     const next = { ...c };

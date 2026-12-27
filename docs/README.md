@@ -81,6 +81,7 @@ is parked there.
 - **`deferrals.md`** — the parked set WITHOUT a plan (reopen-only, trigger-gated,
   parked bugs and features), with the notes needed to reopen each. Planned items live
   in `2.0-plan.md`, never here too.
+- **`worldbuilding-plan.md`** — the work plan for number controls and the Worldbuilding pack (2026-12-27), ticked as it lands
 - **`1.7-plan.md`** — the 1.7 release plan (PROPOSAL 2026-12-02, awaiting the author's cut): what
   `develop` already holds since v1.6.2, what is proposed before the release, and the release chores.
 - **`p7-walk.md`** — the author's P7 walk (card vs formula on each kind of nothing), one case at a
@@ -185,7 +186,7 @@ results get retried and settled rulings relapse.
 | `crates/solenoid-graph/`, `graphEditor.ts`, `graphModel.ts`, `dataflowEngine.ts` | `../tree/specs/computation/graph-core.md`; [[C130]] rustCore |
 | `crates/solenoid-core/src/nodes/`, `nodeOnCore.ts`, `heldValues.ts`, `scripts/freeze-nodes.mjs`, `fixtures/core/nodes/` | `../tree/specs/computation/node-bodies.md`; [[C130]] rustCore |
 | `crates/solenoid-core/`, `engineWasm.ts`, `engineWasm/`, `scripts/build-wasm.mjs` | `../tree/specs/computation/rust-core.md`; [[C130]] rustCore, [[D99]] rustIsSpec |
-| `ControlsNode` and `TimelineNode` (`nodes/control.ts`), `ControlsNode.tsx`, `TimelineNode.tsx`, `ControlsPopup.tsx`, `ControlsView.tsx`, `controlsNav.ts`, `controlsEditorStore.ts`, `controls` and `timeline` in `backend_verbs.rs` | [[C100]] chartIsAValue; `../tree/specs/computation/controls.md` |
+| `ControlsNode` and `TimelineNode` (`nodes/control.ts`), `ControlsNode.tsx`, `TimelineNode.tsx`, `ControlsPopup.tsx`, `ControlsView.tsx`, `controlsNav.ts`, `numberControl.ts`, `controlsEditorStore.ts`, `control_numbers.rs`, `controls` and `timeline` in `backend_verbs.rs` | [[C100]] chartIsAValue; `../tree/specs/computation/controls.md` |
 | `nodes/edit_frame.rs`, `EditFrameNode` and `EditFrameComponent` (`nodes/frame.ts`, `FrameNodes.tsx`), `editFramePopup.ts` | `../tree/specs/computation/edit-frame.md` (a row's key, applying an edit, stale and settled edits, the Edits table, the edit list, the popup) |
 | `frameOps.ts`, `frameBackend.ts`, `binaryCells.ts`, `frame.ts`, `frameShape.ts`, `nodes/frame.ts`, `nodes/ladderOps.ts`, `crates/solenoid-core/src/frame_verbs.rs`, `frame_backend.rs`, `binary.rs`, `crates/solenoid-parquet` | `../tree/specs/computation/frame-model.md`; `../tree/specs/computation/frame-verbs.md`; `../tree/specs/computation/frame-analysis-verbs.md`; [[C130]] rustCore |
 | `csv.ts` (and the core's `csv` module) | `../tree/specs/computation/frame-model.md` § Reading CSV text; [[engineering#Untrusted content]] |

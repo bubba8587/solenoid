@@ -330,8 +330,8 @@ describe("Controls", () => {
     expect(init.controlList).toEqual(n.controlList);
     expect(init.controlList[0].picked).not.toBe(n.controlList[0].picked);
     const back = new ControlsNode(init);
-    expect(Object.keys(back.inputs)).toEqual(["data", "options3"]);
-    expect(Object.keys(back.outputs)).toEqual(["data", "controls", "pick3"]);
+    expect(Object.keys(back.inputs)).toEqual(["data", "numbers", "options3"]);
+    expect(Object.keys(back.outputs)).toEqual(["data", "controls", "values", "pick3"]);
   });
 
   it.each([false, true])("narrows each table beside Data by the filters whose column it has, the rest whole (lazy %s)", async (isLazy) => {
@@ -368,10 +368,108 @@ describe("Controls", () => {
     expect(cols(await shown(searched.data))?.Rep).toEqual([]);
     expect(cols(await shown(searched.data1))?.Rep).toEqual(["Di"]);
     const back = new ControlsNode(extractInit(n) as never);
-    expect(Object.keys(back.outputs)).toEqual(["data", "data1", "controls"]);
+    expect(Object.keys(back.outputs)).toEqual(["data", "data1", "controls", "values"]);
     back.removeValueInput("data1");
-    expect(Object.keys(back.inputs)).toEqual(["data"]);
-    expect(Object.keys(back.outputs)).toEqual(["data", "controls"]);
+    expect(Object.keys(back.inputs)).toEqual(["data", "numbers"]);
+    expect(Object.keys(back.outputs)).toEqual(["data", "controls", "values"]);
+  });
+
+  describe("numbers", () => {
+    const usd = { dim: { usd: 1 }, display: "usd" };
+    const budget = {
+      __frame: true,
+      columns: [
+        { name: "Item", type: "string", values: ["Rent", "Food", "Fun"] },
+        { name: "Monthly", type: "number", values: [1450, 600, null], unit: usd },
+        { name: "Paid by", type: "string", values: ["Ann", "Bo", "Ann"] },
+      ],
+    } as unknown as FrameValue;
+    const at = async (n: ControlsNode, f: unknown) => {
+      const out = (await n.data(f === undefined ? {} : { numbers: [f] })) as Record<string, unknown>;
+      return { out, values: await shown(out.values), payload: (out.controls as { payload: ControlsPayload }).payload };
+    };
+
+    it.each([false, true])("a row each, and the same table back with what was moved (lazy %s)", async (isLazy) => {
+      const src = isLazy ? await lazy(budget) : budget;
+      const n = new ControlsNode();
+      const still = await at(n, src);
+      expect(cols(still.values)).toEqual({ Item: ["Rent", "Food", "Fun"], Monthly: [1450, 600, null], "Paid by": ["Ann", "Bo", "Ann"] });
+      expect(still.payload.rows.map((r) => [r.id, r.label, r.value, r.min, r.max, r.moved])).toEqual([
+        ["row:Rent", "Rent", 1450, 0, 5000, false], ["row:Food", "Food", 600, 0, 2000, false], ["row:Fun", "Fun", null, 0, 100, false],
+      ]);
+      n.setNumber("row:Rent", { value: 1300 });
+      const moved = await at(n, src);
+      expect(cols(moved.values)?.Monthly).toEqual([1300, 600, null]);
+      expect((moved.values as FrameValue).columns[1].unit).toEqual(usd);
+      // The range stays where the table's value put it.
+      expect(moved.payload.rows[0]).toMatchObject({ value: 1300, max: 5000, moved: true, style: "slider" });
+    });
+
+    it("an untouched row follows its table, a moved one keeps its number through a sort, and a reset goes back", async () => {
+      const n = new ControlsNode();
+      n.setNumber("row:Rent", { value: 1300 });
+      const sorted = { ...budget, columns: [
+        { name: "Item", type: "string", values: ["Food", "Rent"] }, { name: "Monthly", type: "number", values: [650, 1500] },
+      ] } as FrameValue;
+      expect(cols((await at(n, sorted)).values)?.Monthly).toEqual([650, 1300]);
+      n.resetNumbers();
+      expect(n.controlList).toEqual([]);
+      expect(cols((await at(n, sorted)).values)?.Monthly).toEqual([650, 1500]);
+    });
+
+    it("the popup's range holds, a typed number past an unset range widens it, and a dial outlives a reset", async () => {
+      const n = new ControlsNode();
+      n.setNumber("row:Rent", { style: "dial", min: 1000, max: 2000, step: 25, value: 1800 });
+      n.setNumber("row:Food", { value: 9000 });
+      const { payload } = await at(n, budget);
+      expect(payload.rows[0]).toMatchObject({ style: "dial", min: 1000, max: 2000, step: 25 });
+      expect(payload.rows[1]).toMatchObject({ value: 9000, max: 10000 });
+      n.resetNumbers();
+      expect(n.controlList).toHaveLength(1);
+      expect((await at(n, budget)).payload.rows[0]).toMatchObject({ value: 1450, style: "dial", moved: false });
+    });
+
+    it("one added by hand has its own output, and they are the table when none is connected", async () => {
+      const n = new ControlsNode();
+      const c = n.addControl("number");
+      n.controlList = n.controlList.map((x) => ({ ...x, label: "Growth" }));
+      n.relabel(n.controlList[0]);
+      n.setNumber(c.id, { value: 12 });
+      expect(n.outputs[`number${c.id}`]?.label).toBe("Growth");
+      const alone = await at(n, undefined);
+      expect(alone.out[`number${c.id}`]).toBe(12);
+      expect(cols(alone.values)).toEqual({ Name: ["Growth"], Value: [12] });
+      const both = await at(n, budget);
+      expect(both.out[`number${c.id}`]).toBe(12);
+      expect(cols(both.values)?.Item).toEqual(["Rent", "Food", "Fun"]);
+      expect(both.payload.rows.map((r) => r.label)).toEqual(["Growth", "Rent", "Food", "Fun"]);
+      const back = new ControlsNode(extractInit(n) as never);
+      expect(Object.keys(back.outputs)).toContain(`number${c.id}`);
+      back.removeControl(c.id);
+      expect(Object.keys(back.outputs)).not.toContain(`number${c.id}`);
+      expect((await at(new ControlsNode(), undefined)).values).toBeNull();
+    });
+
+    it("says what it can't read, and the filters go on without it", async () => {
+      const make = (names: unknown[], values: unknown[], type = "number") =>
+        ({ __frame: true, columns: [{ name: "N", type: "string", values: names }, { name: "V", type, values }] }) as unknown as FrameValue;
+      for (const [f, says] of [
+        [make(["a", "a"], [1, 2]), /named "a"/],
+        [make(["a", null], [1, 2]), /Row 2 .* no name/],
+        [make(["a"], ["x"], "string"), /numbers/],
+        [{ __frame: true, columns: [{ name: "V", type: "number", values: [1] }] }, /a name and its number/],
+        [make(Array.from({ length: 201 }, (_, i) => `n${i}`), Array(201).fill(1)), /201 rows/],
+      ] as const) {
+        const r = await at(new ControlsNode(), f);
+        expect(r.values).toMatchObject({ __solError: true, message: expect.stringMatching(says) });
+        expect(r.payload.numbersError).toMatch(says);
+        expect(r.payload.rows).toEqual([]);
+      }
+      // A row blank all through is a gap in the table, not a control.
+      const gap = await at(new ControlsNode(), make(["a", null, "b"], [1, null, 2]));
+      expect(gap.payload.rows.map((r) => r.label)).toEqual(["a", "b"]);
+      expect(cols(gap.values)?.V).toEqual([1, null, 2]);
+    });
   });
 });
 

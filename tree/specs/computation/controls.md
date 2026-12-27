@@ -6,11 +6,11 @@ tags: [spec, computation]
 
 # Spec: Controls
 
-Serves [[C100]] chartIsAValue (a control rendered as a figure acts as its card rendered elsewhere) and [[B19]] spreadsheetHabits (a filter bar of slicers and dropdowns, like a spreadsheet dashboard). This spec defines the Controls node's outputs, filter and choice rules, configuration popup, card layout, and remote interaction from figures.
+Serves [[C100]] chartIsAValue (a control rendered as a figure acts as its card rendered elsewhere) and [[B19]] spreadsheetHabits (a filter bar of slicers and dropdowns, like a spreadsheet dashboard). This spec defines the Controls node's outputs, filter, choice and number rules, configuration popup, card layout, and remote interaction from figures.
 
-The **Controls** node builds an interactive filter bar in one place: pills, dropdowns, search boxes, and ranges that narrow a Frame by its columns, alongside choice controls ("picks") that output one of several options (such as Top 10, 20, or 50, or sorting by cost vs. net).
+The **Controls** node builds an interactive filter bar in one place: pills, dropdowns, search boxes, and ranges that narrow a Frame by its columns, alongside choice controls ("picks") that output one of several options (such as Top 10, 20, or 50, or sorting by cost vs. net) and sliders and dials for numbers.
 
-- **Files:** `ControlsNode` lives in `nodes/control.ts`, its Rust body `controls` lives in `crates/solenoid-core/src/nodes/backend_verbs.rs` (alongside Slicer), its card lives in `components/ControlsNode.tsx`, its configuration popup lives in `components/ControlsPopup.tsx` with `controlsEditorStore.ts`, its figure component lives in `components/ControlsView.tsx`, and figure-to-node routing lives in `components/controlsNav.ts`.
+- **Files:** `ControlsNode` lives in `nodes/control.ts`, its Rust body `controls` lives in `crates/solenoid-core/src/nodes/backend_verbs.rs` (alongside Slicer), its card lives in `components/ControlsNode.tsx`, its configuration popup lives in `components/ControlsPopup.tsx` with `controlsEditorStore.ts`, the numbers' part of the body in `control_numbers.rs`, its figure component lives in `components/ControlsView.tsx` with `components/numberControl.ts` (how a slider or dial moves), and figure-to-node routing lives in `components/controlsNav.ts`.
 
 ## What it answers
 
@@ -46,23 +46,37 @@ Each filter targets a column of Data with one of four styles:
 - The Options input is Frame-typed and kept at its original rank (`noWidenInputs`, updated as picks come and go) so lists do not widen into a single row.
 - A pick always holds a selection when options exist: it retains the picked item while the list still offers it and falls back to the first item otherwise, so a fresh pick defaults to its first option. With nothing wired, it offers nothing and outputs blank. Picks render as Pills or a Dropdown.
 
+### Numbers
+
+A number is a slider or a dial. The author's ask (2026-12-27) was "a clean way of adding number sliders / dials to the Controls panel that integrates cleanly with name-value column-column Frames", so the table is the panel:
+
+- **The Numbers input** takes a table of two columns, a name and its number, read by position ([[node-classes#Frame input labels]]). Each row is a control, a slider unless the popup says dial. Only those two columns are read. Later ones pass through, since a table shaped this way often has more of its own: a Decision Matrix's weights go on to a norm and two limits.
+- **The Values output** is the same table with each number as it is set: the other columns, the unit and the format are the ones it came with ([[C25]] firstClassUnits, [[C118]] formatTravelsWithValue), so it goes wherever the table went before. The panel writes each number in the column's format and unit.
+- **A moved number is kept by its row's name**, so it survives a sort or a new row. An untouched one follows its table. A moved one says so with a reset, which hands it back to the table, and Reset Numbers does all of them once two have moved. A setting for a row the table no longer has stays, listed in the popup as not in the table, and can be removed there.
+- **The range** is the popup's Lowest, Highest and Step where set. Otherwise it is worked out from the table's own number, never from the moved one, so it stays put under a drag: 0 to a round number at least twice it (down from 0 for a negative), 0 to 1 for a fraction, 0 to 100 for a blank or a 0, in steps of about a two-hundredth, whole for whole numbers. A number typed past a range nobody set widens it. A table's number outside a range someone set is left as it is, its handle at the end: a control that has not been moved never changes a number.
+- **A number added by hand** (Add Number in the popup) starts at 50 between 0 and 100 and has an output of its own (`number{id}`), as a choice has. With no table connected, Values is the hand-made numbers as a Name and Value table. With one connected they stay out of it, since they would take on its unit.
+- **Refusals:** fewer than two columns is `#SHAPE!`; text where the numbers go, a number with no name, two rows of one name, or more than 200 rows is `#VALUE!`. The error is Values' alone and the panel says it where the sliders would be, so the filters and choices go on working. A row blank in both columns is a gap and gets no control; an error cell passes through with none.
+- **Dragging** recalculates as it goes: the handle follows the pointer at once and the graph takes the newest value each time it finishes the last (`useLiveNumber`), so a heavy graph drops frames rather than queueing them. A dial turns by angle over 270° and stops at an end instead of crossing the gap. Arrows move a step, Shift or Page Up and Page Down ten, Home and End to the ends, and the value beside the control takes typing like a range's ends.
+
 ### Titles
 
 A control's title uses the label set in the popup; if blank, it falls back to its column name, to Search for an all-text-columns search, or to Choice N for a pick. Each pick's input and output sockets adopt its title so cables display meaningful labels (such as Show instead of Options 3).
 
 ## Setting it up
 
-Because control setup is an authored list that no cable configures, it lives in a popup ([[config-popups]]). Clicking the Controls card's accent **Edit Controls** button opens `ControlsPopup` (built from `RulesPopup`), split into **Filters** and **Choices** (picks are called choices in the UI), each displaying numbered sentence rows with a remove × and an **Add Filter** or **Add Choice** button:
+Because control setup is an authored list that no cable configures, it lives in a popup ([[config-popups]]). Clicking the Controls card's accent **Edit Controls** button opens `ControlsPopup` (built from `RulesPopup`), split into **Filters**, **Choices** (picks are called choices in the UI) and **Numbers**, each displaying numbered sentence rows with a remove × and an **Add Filter** or **Add Choice** button:
 
 - **Filter row:** *[Pills / Dropdown / Search / Range] of [column] picking [one at a time / several at once] titled [text]* (Search shows *in [column]* with blank targeting all text columns and omits the picking clause; Range also omits the picking clause).
 - **Choice row:** *[Pills / Dropdown] titled [text]*, with a footer note explaining that each choice's options arrive through its input socket on the card.
 
+- **Number row:** *[Slider / Dial] titled [text] from [lowest] to [highest] by [step]*, the range showing what it comes to while blank. A connected table's rows are listed too, named by the table and with no remove, under a Sliders or Dials choice for all of them.
+
 - **Socket synchronization:** A new filter defaults to the first column of Data not yet used by another filter. Adding or removing a pick adds or removes its input and output sockets with departing cables pruned first ([[input-cable-pruning]]), and renaming a pick relabels both sockets. Every change saves and recalculates immediately as a standard undoable edit.
-- **Persistence:** Controls persist in `controlList` (`ControlSpec[]`: `id`, `kind`, `style`, `column`, `label`, `multi`, `picked`, `query`, `from`, `to`), copied whole into saves by `extractInit` and read by the Rust body as a field. A control's `id` never changes and is never reused within the node's lifetime so pick sockets and cables keep stable keys.
+- **Persistence:** Controls persist in `controlList` (`ControlSpec[]`: `id`, `kind`, `style`, `column`, `label`, `multi`, `picked`, `query`, `from`, `to`, and a number's `value`, `min`, `max`, `step` and `row`, the table row it is for), copied whole into saves by `extractInit` and read by the Rust body as a field. A control's `id` never changes and is never reused within the node's lifetime so pick sockets and cables keep stable keys.
 
 ## The card
 
-- **Layout:** From top to bottom ([[config-popups#What stays on the card]]), the Controls card shows the Edit Controls button, the live `ControlsView` panel (serving as the card's summary), each table's row (its input on the left, its Filtered on the right), then each pick's row the same way: its Options input on the left, its picked value on the right, titled by the pick and muted while Options is unwired (`pairedOutput` pairs `options{id}` with `pick{id}`). The panel is the exact same `ControlsView` component rendered on Dashboards ([[B3]] sameNodeEverywhere), using Slicer-styled pills under small uppercase titles that wrap across the available width.
+- **Layout:** From top to bottom ([[config-popups#What stays on the card]]), the Controls card shows the Edit Controls button, the live `ControlsView` panel (serving as the card's summary), each table's row (its input on the left, its Filtered on the right), then Numbers with Values on one row, then each pick's row the same way: its Options input on the left, its picked value on the right, titled by the pick and muted while Options is unwired (`pairedOutput` pairs `options{id}` with `pick{id}`), then each hand-made number's output. The panel is the exact same `ControlsView` component rendered on Dashboards ([[B3]] sameNodeEverywhere), using Slicer-styled pills under small uppercase titles that wrap across the available width.
 - **Clear Filters:** Whenever any filter is narrowing the data (a selection, search text, or range bound), the panel ends with **Clear Filters**, which clears every filter at once while leaving all choices intact (`filtering`, `ControlsView.tsx`; `clear` action in `applyControlAction`).
 
 ## A pick wherever it is drawn
@@ -86,4 +100,4 @@ The **Timeline** card (`TimelineNode` in `nodes/control.ts`, Rust body `timeline
 
 ## Tests
 
-`backendVerbCards.test.ts` § Controls: verifies combined filters on whole and lazy Frames, unfiltered option lists from Data, search across text columns, open-ended numeric and date ranges on whole and lazy Frames, a range on a text column refused and on a logical column read as 0 and 1, picks the column no longer holds, `#REF!` on missing columns, pick defaults and dynamic sockets, and save round-tripping.
+`backendVerbCards.test.ts` § Controls: verifies combined filters on whole and lazy Frames, unfiltered option lists from Data, search across text columns, open-ended numeric and date ranges on whole and lazy Frames, a range on a text column refused and on a logical column read as 0 and 1, picks the column no longer holds, `#REF!` on missing columns, pick defaults and dynamic sockets, and save round-tripping. Its `numbers` group covers the table in and out on whole and lazy Frames, units and extra columns, moved and reset rows, ranges, hand-made numbers and each refusal. `numberControl.test.ts` covers steps, keys and the dial's angle.

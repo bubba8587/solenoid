@@ -7,6 +7,7 @@ import type { ChartValue } from "../chartValue";
 import type { PassthroughSpec } from "./passthrough";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
 import type { FrameShapeContext } from "./frameShapeHook";
+import type { FrameHint } from "../frameHint";
 import type { FrameValue, FrameColType } from "../frame";
 import type { FrameRef } from "../frameBackend";
 import { jsDateToSerial, parseDate, formatDateSerial, DEFAULT_DATE_FORMAT } from "./date";
@@ -501,10 +502,11 @@ export class TimelineNode extends GraphNode {
   }
 }
 
-/** What a control does: narrow the data by a column, or hand on one of its wired options. */
-export type ControlKind = "filter" | "pick";
-/** How it is drawn: a row of pills, a dropdown, or a search field or a From/To range (a filter's only). */
-export type ControlStyle = "pills" | "dropdown" | "search" | "range";
+/** What a control does: narrow the data by a column, hand on one of its wired options, or set a number. */
+export type ControlKind = "filter" | "pick" | "number";
+/** How it is drawn: a row of pills, a dropdown, a search field or a From/To range (a filter's only), or a slider or a
+ *  dial (a number's only). */
+export type ControlStyle = "pills" | "dropdown" | "search" | "range" | "slider" | "dial";
 
 /** One control of a Controls card, as its popup sets it and a click on it (on the card or a Dashboard) picks. */
 export interface ControlSpec {
@@ -521,12 +523,31 @@ export interface ControlSpec {
   /** A range filter's ends, a date's as its serial; absent is open. */
   from?: number;
   to?: number;
+  /** A number's setting. On a row of the Numbers table it is kept only once moved: absent, the table's own stands. */
+  value?: number;
+  /** A number's range and step; absent, they are worked out from its value. */
+  min?: number;
+  max?: number;
+  step?: number;
+  /** The Numbers table's row this number is for, by its name; absent, it was added by hand and has its own output. */
+  row?: string;
 }
+
+/** The panel's id for a row of the Numbers table: a spec is made for the row only once it is moved or set up. */
+export const NUMBER_ROW = "row:";
 
 export class ControlsNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     data: "The table the filter controls narrow. Pick controls work without it. Add tables beside it, each with its own Filtered: a filter narrows every table that has its column and leaves the others whole.",
     controls: "The interactive controls panel, for display on a Dashboard.",
+    numbers: "Two columns, a name and its number. Each row is a slider or a dial on the panel. Columns after those pass through.",
+    values: "The \"Numbers\" table with every number as it's set on the panel. With no table, it's the numbers added in Edit Controls.",
+  };
+  static frameHints: Record<string, FrameHint> = {
+    numbers: { columns: [
+      { name: "Name", type: "string", cells: ["Rent", "Groceries", "Savings"] },
+      { name: "Value", type: "number", cells: [1450, 600, 400] },
+    ] },
   };
   label: string;
   controlList: ControlSpec[] = [];
@@ -546,9 +567,11 @@ export class ControlsNode extends GraphNode {
     if (Array.isArray(init?.controlList)) this.controlList = init.controlList.map((c) => ({ ...c, picked: c.picked ? [...c.picked] : undefined }));
     this.addInput("data", frameIn("Data"));
     this.addOutput("data", frameOut("Filtered"));
+    this.addInput("numbers", frameIn("Numbers"));
     for (const k of (init?.valueKeys ?? []).filter((k) => /^data\d+$/.test(k))) this.addTable(k);
     this.addOutput("controls", chartOut("Controls"));
-    for (const c of this.controlList) if (c.kind === "pick") this.addPickSockets(c);
+    this.addOutput("values", frameOut("Values"));
+    for (const c of this.controlList) this.addOwnSockets(c);
   }
 
   /** A table beside Data: its input and its own Filtered, numbered from 2 as the card shows them. */
@@ -575,8 +598,9 @@ export class ControlsNode extends GraphNode {
     this.removeOutput(key);
   }
 
-  /** A table's Filtered output goes with its input, Data's too; a pick's value goes with its Options. */
+  /** A table's Filtered output goes with its input, Data's too, Values with Numbers; a pick's value goes with its Options. */
   pairedOutput(key: string): string | undefined {
+    if (key === "numbers") return "values";
     if (key === "data" || /^data\d+$/.test(key)) return key;
     const pick = /^options(\d+)$/.exec(key);
     return pick ? `pick${pick[1]}` : undefined;
@@ -588,37 +612,67 @@ export class ControlsNode extends GraphNode {
     this.addOutput(`pick${c.id}`, valueTypedOut(c.label?.trim() || `Choice ${c.id + 1}`));
   }
 
-  /** A pick's sockets follow its label. */
+  /** A pick's options and value; a hand-made number's value. A table row's number leaves in Values alone. */
+  private addOwnSockets(c: ControlSpec): void {
+    if (c.kind === "pick") this.addPickSockets(c);
+    else if (c.kind === "number" && c.row === undefined) this.addOutput(`number${c.id}`, numOut(c.label?.trim() || `Number ${c.id + 1}`));
+  }
+
+  /** A control's sockets follow its label. */
   relabel(c: ControlSpec): void {
     const name = c.label?.trim();
+    const number = this.outputs[`number${c.id}`];
+    if (number) number.label = name || `Number ${c.id + 1}`;
     const input = this.inputs[`options${c.id}`];
     const output = this.outputs[`pick${c.id}`];
     if (input) input.label = name || `Options ${c.id + 1}`;
     if (output) output.label = name || `Choice ${c.id + 1}`;
   }
 
-  /** Adds a control; a pick brings its options input and its output. */
+  /** Adds a control; a pick brings its options input and its output, a number its output. */
   addControl(kind: ControlKind, column = ""): ControlSpec {
     const id = this.controlList.reduce((m, c) => Math.max(m, c.id + 1), 0);
-    const c: ControlSpec = kind === "pick" ? { id, kind, style: "pills" } : { id, kind, style: "pills", column };
+    const c: ControlSpec = kind === "pick" ? { id, kind, style: "pills" }
+      : kind === "number" ? { id, kind, style: "slider", value: 50, min: 0, max: 100, step: 1 }
+      : { id, kind, style: "pills", column };
     this.controlList = [...this.controlList, c];
-    if (kind === "pick") this.addPickSockets(c);
+    this.addOwnSockets(c);
     return c;
+  }
+
+  /** Changes one number: a hand-made one by its id, a table row's by its panel id, which first takes a spec of its own.
+   *  A row's spec left with nothing set goes, so an untouched row follows its table. */
+  setNumber(id: number | string, change: Partial<Pick<ControlSpec, "value" | "style" | "min" | "max" | "step" | "label">>): void {
+    const row = typeof id === "string" && id.startsWith(NUMBER_ROW) ? id.slice(NUMBER_ROW.length) : undefined;
+    const at = this.controlList.findIndex((c) => c.kind === "number" && (row !== undefined ? c.row === row : c.row === undefined && String(c.id) === String(id)));
+    if (at < 0 && row === undefined) return;
+    const fresh = this.controlList.reduce((m, c) => Math.max(m, c.id + 1), 0);
+    const next: ControlSpec = { ...(at >= 0 ? this.controlList[at] : { id: fresh, kind: "number", style: "slider", row }), ...change };
+    const bare = row !== undefined && next.style !== "dial" && [next.value, next.min, next.max, next.step].every((v) => v === undefined);
+    this.controlList = at < 0
+      ? (bare ? this.controlList : [...this.controlList, next])
+      : this.controlList.flatMap((c, i) => (i !== at ? [c] : bare ? [] : [next]));
+  }
+
+  /** Every table row's number back to its table's; the hand-made ones have nothing to go back to. */
+  resetNumbers(): void {
+    for (const c of this.controlList) if (c.kind === "number" && c.row !== undefined) this.setNumber(NUMBER_ROW + c.row, { value: undefined });
   }
 
   /** The socket keys a control's removal takes away, for the caller to prune their cables first. */
   socketsOf(id: number): string[] {
-    return [`options${id}`, `pick${id}`].filter((k) => this.inputs[k] || this.outputs[k]);
+    return [`options${id}`, `pick${id}`, `number${id}`].filter((k) => this.inputs[k] || this.outputs[k]);
   }
 
   removeControl(id: number): void {
     this.controlList = this.controlList.filter((c) => c.id !== id);
     if (this.inputs[`options${id}`]) this.removeInput(`options${id}`);
     this.noWidenInputs.delete(`options${id}`);
-    if (this.outputs[`pick${id}`]) this.removeOutput(`pick${id}`);
+    for (const k of [`pick${id}`, `number${id}`]) if (this.outputs[k]) this.removeOutput(k);
   }
 
   frameShape(outKey: string, ctx: FrameShapeContext): Shape | null {
+    if (outKey === "values") return ctx.inputShape("numbers");
     return outKey === "data" || /^data\d+$/.test(outKey) ? ctx.inputShape(outKey) : null;
   }
 

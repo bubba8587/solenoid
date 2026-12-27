@@ -138,3 +138,131 @@
   cursor: pointer;
 }
 .sol-controls__clear:hover { color: var(--text); border-color: var(--border-strong); }
+
+/* Numbers: as many to a row as fit, each a name and its value over a slider, or a dial with them above and below. */
+.sol-controls__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(12px * var(--chart-fscale, 1)) calc(24px * var(--chart-fscale, 1));
+  width: 100%;
+  /* Keeps a thumb's focus ring whole in the scrolling one. */
+  padding: 4px;
+  margin: -4px;
+}
+/* A long table scrolls inside the panel, cut through a row so there is plainly more. */
+.sol-controls__numbers--long { max-height: calc(345px * var(--chart-fscale, 1)); overflow-y: auto; }
+.sol-controls__number {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 calc(180px * var(--chart-fscale, 1));
+  min-width: 0;
+  max-width: calc(420px * var(--chart-fscale, 1));
+}
+.sol-controls__number--dial {
+  flex: 0 1 calc(92px * var(--chart-fscale, 1));
+  align-items: center;
+  gap: 2px;
+}
+.sol-controls__number .sol-controls__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.sol-controls__number-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sol-controls__number-head .sol-controls__label { flex: 1 1 auto; }
+.sol-controls__number-foot { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; }
+.sol-controls__number-value { display: inline-flex; flex: 0 1 auto; min-width: 0; }
+/* A value reads as text until it is pointed at, then as the field it is. */
+.sol-controls__number-field {
+  min-width: 0;
+  max-width: 100%;
+  height: calc(20px * var(--chart-fscale, 1));
+  box-sizing: content-box;
+  padding: 0 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: calc(12px * var(--chart-fscale, 1));
+  text-align: right;
+}
+.sol-controls__number--dial .sol-controls__number-field { text-align: center; }
+.sol-controls__number-field::placeholder { color: var(--text-muted); font-style: italic; }
+.sol-controls__number-field:hover { border-color: var(--border); background: var(--surface-sunken); }
+.sol-controls__number-field:focus { outline: none; border-color: var(--ctl-accent); background: var(--surface-sunken); }
+.sol-controls__reset {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.sol-controls__reset:hover { color: var(--text); background: var(--btn-hover); }
+.sol-controls__error { width: 100%; color: var(--sol-error); font-size: calc(11px * var(--chart-fscale, 1)); text-wrap-style: pretty; }
+
+/* The Slider card's thin track and accent thumb, filled up to the thumb. */
+.sol-controls__slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: linear-gradient(to right, transparent var(--a, 0%), var(--ctl-accent) var(--a, 0%) var(--b, 0%), transparent var(--b, 0%)) center / 100% 4px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 4px no-repeat;
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.sol-controls__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  cursor: grab;
+}
+.sol-controls__slider::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 50%; background: var(--ctl-accent); cursor: grab; }
+.sol-controls__slider:active::-webkit-slider-thumb { cursor: grabbing; }
+.sol-controls__slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctl-accent) 35%, transparent); }
+.sol-controls__slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctl-accent) 35%, transparent); }
+.sol-controls__slider--blank::-webkit-slider-thumb { background: var(--text-muted); }
+.sol-controls__slider--blank::-moz-range-thumb { background: var(--text-muted); }
+
+.sol-controls__dial {
+  width: calc(56px * var(--chart-fscale, 1));
+  height: calc(50px * var(--chart-fscale, 1));
+  overflow: visible;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+.sol-controls__dial:active { cursor: grabbing; }
+.sol-controls__dial-track, .sol-controls__dial-fill { fill: none; stroke-width: 4; stroke-linecap: round; }
+.sol-controls__dial-track { stroke: var(--border-strong); }
+.sol-controls__dial-fill { stroke: var(--ctl-accent); }
+.sol-controls__dial-face { fill: var(--surface-sunken); stroke: var(--border); }
+.sol-controls__dial:hover .sol-controls__dial-face { stroke: var(--border-strong); }
+.sol-controls__dial:focus-visible .sol-controls__dial-face { stroke: var(--ctl-accent); stroke-width: 2; }
+.sol-controls__dial-hand { stroke: var(--ctl-accent); stroke-width: 2.5; stroke-linecap: round; }
+.sol-controls__dial--blank .sol-controls__dial-hand { stroke: var(--text-muted); }
+
+/* A finger gets a bigger thumb and field. */
+@media (pointer: coarse) {
+  .sol-controls__slider { height: 28px; }
+  .sol-controls__slider::-webkit-slider-thumb { width: 20px; height: 20px; }
+  .sol-controls__slider::-moz-range-thumb { width: 20px; height: 20px; }
+  .sol-controls__reset { width: 28px; height: 28px; }
+}

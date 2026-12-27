@@ -1,4 +1,5 @@
 // [[C100]] chartIsAValue, [[B19]] spreadsheetHabits
+import { useEffect, useRef, useState } from "react";
 import type { ControlRow, ControlsPayload } from "../chartValue";
 import type { FrameColType } from "../frame";
 import type { SlicerCell } from "../nodes/control";
@@ -8,11 +9,18 @@ import { useDraftCommit, INVALID_DRAFT } from "./inlineInput";
 import { parseDate } from "../nodes/dateSerial";
 import { isSolError } from "../errorValue";
 import { stopDragStart } from "../coarse";
+import { clamp } from "../nodes/mathUtils";
+import { UndoGlyph } from "../touchActions";
+import { snapNumber, stepNumber, dialAngle, dialShare, dialArc, DIAL_SWEEP } from "./numberControl";
 import "./SlicerNode.css";
 import "./ControlsView.css";
 
-/** A click on a control: its new picks, its new search text, or a range's new ends (null an open end). */
-export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null]; clear?: true }
+/** A click on a control: its new picks, its new search text, a range's new ends (null an open end), or a number's new
+ *  setting (null back to its table's). `reset` puts every number back. */
+export interface ControlAction { id: number | string; picked?: SlicerCell[]; query?: string; range?: [number | null, number | null]; clear?: true; number?: number | null; reset?: true }
+
+/** Answers once the graph has taken the change in, so a drag can wait for one answer before asking for the next. */
+export type OnControlAction = (a: ControlAction) => void | Promise<unknown>;
 
 /** Everything a control has picked, the values its column no longer holds first. */
 const picks = (r: ControlRow): SlicerCell[] => [...(r.missing ?? []), ...(r.picked ?? [])];
@@ -141,14 +149,163 @@ function Range({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
   );
 }
 
+/** A number while it's dragged: the handle follows at once, and the graph takes the newest value each time it is done
+ *  with the last, so a slow graph falls behind the hand without queueing. */
+function useLiveNumber(row: ControlRow, act: OnControlAction) {
+  const [live, setLive] = useState<number | null>(null);
+  const queue = useRef<{ busy: boolean; next: number | null; held: boolean }>({ busy: false, next: null, held: false });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const latest = useRef(act);
+  latest.current = act;
+  const send = async (v: number) => {
+    const q = queue.current;
+    q.next = v;
+    setLive(v);
+    if (q.busy) return;
+    q.busy = true;
+    try {
+      while (q.next !== null) {
+        const n = q.next;
+        q.next = null;
+        await latest.current({ id: row.id, number: n });
+      }
+    } finally {
+      q.busy = false;
+      if (alive.current && !q.held) setLive(null);
+    }
+  };
+  return {
+    value: live ?? row.value ?? null,
+    send: (v: number) => { void send(v); },
+    hold: () => { queue.current.held = true; },
+    release: () => { queue.current.held = false; if (!queue.current.busy) setLive(null); },
+  };
+}
+
+/** Where a thumb's center sits along the track, whose ends it stops half its width short of; an end itself is the track's. */
+const thumbAt = (share: number) => (share <= 0 ? "0%" : share >= 1 ? "100%" : `calc(${share * 100}% + ${7 - 14 * share}px)`);
+
+/** Numbers past this many scroll inside the panel. */
+const NUMBERS_SHOWN = 8;
+
+/** A number by its name: a slider or a dial, its value typed as well as dragged, and a way back once it is moved off its
+ *  table's. */
+function NumberControl({ row, act }: { row: ControlRow; act: OnControlAction }) {
+  const min = row.min ?? 0, max = row.max ?? 100, step = row.step ?? 1;
+  const live = useLiveNumber(row, act);
+  const at = live.value;
+  const show = (v: number) => cellText(v, row, "number");
+  const field = useDraftCommit<number | null>(
+    at,
+    (v) => (v === null ? "" : show(v)),
+    (t) => {
+      if (at !== null && t.trim() === show(at).trim()) return at;
+      return readNumber(t, cellUnitOf({ type: "number", unit: row.unit })) ?? INVALID_DRAFT;
+    },
+    (v) => { if (v !== null) live.send(v); },
+  );
+  const move = (v: number) => { const next = snapNumber(v, min, max, step); if (next !== at) live.send(next); };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const next = stepNumber(e.key, at ?? min, min, max, step, e.shiftKey);
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (next !== at) live.send(next);
+  };
+  const aria = {
+    "aria-label": row.label, "aria-valuemin": min, "aria-valuemax": max,
+    "aria-valuenow": at ?? undefined, "aria-valuetext": at === null ? "blank" : show(at),
+  };
+  const value = (
+    <span className="sol-controls__number-value">
+      <input className="sol-controls__number-field" aria-label={`${row.label} value`} inputMode="decimal" placeholder="blank" size={1}
+        style={{ width: `${Math.max(4, field.draft.length + 1)}ch` }}
+        value={field.draft} onChange={(e) => field.setDraft(e.target.value)} onBlur={field.onBlur} onKeyDown={field.onKeyDown} />
+    </span>
+  );
+  const reset = row.moved && (
+    <button type="button" className="sol-controls__reset" title="Back to the table's value" aria-label={`Reset ${row.label}`}
+      onClick={() => void act({ id: row.id, number: null })}><UndoGlyph size={14} /></button>
+  );
+  const share = at === null ? 0 : dialShare(at, min, max);
+  // The bar grows from 0 where the range holds it, so a cost of -2200 reads as that much below nothing.
+  const zero = at === null ? 0 : dialShare(0, min, max);
+  if (row.style === "dial") {
+    return (
+      <div className="sol-controls__number sol-controls__number--dial">
+        <span className="sol-controls__label" title={row.label}>{row.label}</span>
+        <Dial share={share} zero={zero} blank={at === null} aria={aria} onKeyDown={onKeyDown} hold={live.hold} release={live.release}
+          onShare={(s) => move(min + s * (max - min))} />
+        <span className="sol-controls__number-foot">{value}{reset}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="sol-controls__number">
+      <span className="sol-controls__number-head">
+        <span className="sol-controls__label" title={row.label}>{row.label}</span>
+        {reset}
+        {value}
+      </span>
+      <input type="range" className={`sol-controls__slider${at === null ? " sol-controls__slider--blank" : ""}`} {...aria}
+        min={min} max={max} step="any" value={at === null ? min : clamp(at, min, max)}
+        style={{ ["--a" as string]: thumbAt(Math.min(zero, share)), ["--b" as string]: thumbAt(Math.max(zero, share)) }}
+        onPointerDown={live.hold} onPointerUp={live.release} onPointerCancel={live.release}
+        onKeyDown={onKeyDown} onChange={(e) => move(Number(e.target.value))} />
+    </div>
+  );
+}
+
+/** A dial of 270°, lowest at the lower left. It turns by the angle around its center, never jumping across the gap at the
+ *  foot from one end to the other. */
+function Dial({ share, zero, blank, aria, onShare, onKeyDown, hold, release }: {
+  share: number; zero: number; blank: boolean; aria: Record<string, string | number | undefined>;
+  onShare: (share: number) => void; onKeyDown: (e: React.KeyboardEvent) => void; hold: () => void; release: () => void;
+}) {
+  const last = useRef<number | null>(null);
+  const turn = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const next = dialAngle(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2), last.current);
+    if (next === null) return;
+    last.current = next;
+    onShare(next);
+  };
+  const end = () => { last.current = null; release(); };
+  const a = ((share - 0.5) * DIAL_SWEEP * Math.PI) / 180;
+  return (
+    <svg className={`sol-controls__dial${blank ? " sol-controls__dial--blank" : ""}`} viewBox="0 0 56 50" role="slider" tabIndex={0} {...aria}
+      onKeyDown={onKeyDown}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        last.current = null;
+        hold();
+        turn(e);
+      }}
+      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) turn(e); }}
+      onPointerUp={end} onPointerCancel={end}>
+      <path className="sol-controls__dial-track" d={dialArc(28, 28, 23, 0, 1)} />
+      {!blank && share !== zero && <path className="sol-controls__dial-fill" d={dialArc(28, 28, 23, Math.min(zero, share), Math.max(zero, share))} />}
+      <circle className="sol-controls__dial-face" cx={28} cy={28} r={16} />
+      <line className="sol-controls__dial-hand" x1={28 + 7 * Math.sin(a)} y1={28 - 7 * Math.cos(a)} x2={28 + 13 * Math.sin(a)} y2={28 - 13 * Math.cos(a)} />
+    </svg>
+  );
+}
+
 /** The panel: each control under its label, wrapping across the width it has. */
-export function ControlsView({ payload, onAction, fscale = 1 }: { payload: ControlsPayload; onAction?: (a: ControlAction) => void; fscale?: number }) {
+export function ControlsView({ payload, onAction, fscale = 1 }: { payload: ControlsPayload; onAction?: OnControlAction; fscale?: number }) {
   const act = onAction ?? (() => {});
+  const isDial = (r: ControlRow) => r.style === "dial";
+  // Sliders before dials, so a narrow panel never strands one slider among the dials.
+  const numbers = payload.rows.filter((r) => r.kind === "number").sort((a, b) => Number(isDial(a)) - Number(isDial(b)));
+  const others = payload.rows.filter((r) => r.kind !== "number");
   return (
     <div className="sol-controls nowheel nodrag" style={{ ["--chart-fscale" as string]: fscale }}
       onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}>
-      {payload.rows.length === 0 && <span className="slicer-node__empty">No controls yet</span>}
-      {payload.rows.map((row) => (
+      {payload.rows.length === 0 && !payload.numbersError && <span className="slicer-node__empty">No controls yet</span>}
+      {others.map((row) => (
         <div key={String(row.id)} className={`sol-controls__control sol-controls__control--${row.style}`}>
           <span className="sol-controls__label">{row.label}</span>
           {row.style === "range" && row.kind === "filter"
@@ -162,7 +319,17 @@ export function ControlsView({ payload, onAction, fscale = 1 }: { payload: Contr
       ))}
       {filtering(payload.rows) && (
         <button type="button" className="sol-controls__clear" title="Clear every filter"
-          onClick={() => act({ id: "", clear: true })}>Clear Filters</button>
+          onClick={() => void act({ id: "", clear: true })}>Clear Filters</button>
+      )}
+      {numbers.length > 0 && (
+        <div className={`sol-controls__numbers${numbers.length > NUMBERS_SHOWN ? " sol-controls__numbers--long" : ""}`}>
+          {numbers.map((row) => <NumberControl key={String(row.id)} row={row} act={act} />)}
+        </div>
+      )}
+      {payload.numbersError && <span className="sol-controls__error">{payload.numbersError}</span>}
+      {numbers.filter((r) => r.moved).length > 1 && (
+        <button type="button" className="sol-controls__clear" title="Put every number back to its table's value"
+          onClick={() => void act({ id: "", reset: true })}>Reset Numbers</button>
       )}
     </div>
   );

@@ -517,23 +517,30 @@ fn timeline(c: &mut Call) -> Answer {
 // ─── Controls ───────────────────────────────────────────────────────────────────
 
 /// One control of a Controls card, as its popup saves it in `controlList`.
-struct ControlSpec {
-    id: String,
-    kind: String,
-    style: String,
+pub(super) struct ControlSpec {
+    pub id: String,
+    pub kind: String,
+    pub style: String,
     column: String,
-    label: String,
+    pub label: String,
     multi: bool,
     picked: Vec<V>,
     query: String,
     /// A range filter's ends, a date's as its serial; either open.
     from: Option<f64>,
     to: Option<f64>,
+    /// A number's setting, range and step, and the row of the Numbers table it is for ([[controls#Numbers]]).
+    pub value: Option<f64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub step: Option<f64>,
+    pub row: Option<String>,
 }
 
 fn control_specs(c: &Call) -> Vec<ControlSpec> {
     let Some(Json::Array(list)) = c.field("controlList") else { return Vec::new() };
     let text = |j: &Json, k: &str| j.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+    let num = |j: &Json, k: &str| j.get(k).and_then(Json::as_f64).filter(|n| n.is_finite());
     list.iter()
         .filter_map(|j| {
             let id = match j.get("id")? {
@@ -542,9 +549,12 @@ fn control_specs(c: &Call) -> Vec<ControlSpec> {
                 _ => return None,
             };
             Some(ControlSpec {
-                kind: if text(j, "kind") == "pick" { "pick".into() } else { "filter".into() },
+                kind: match text(j, "kind").as_str() {
+                    k @ ("pick" | "number") => k.to_string(),
+                    _ => "filter".into(),
+                },
                 style: match text(j, "style").as_str() {
-                    s @ ("dropdown" | "search" | "range") => s.to_string(),
+                    s @ ("dropdown" | "search" | "range" | "dial") => s.to_string(),
                     _ => "pills".into(),
                 },
                 column: trim_space(&text(j, "column")).to_string(),
@@ -556,8 +566,13 @@ fn control_specs(c: &Call) -> Vec<ControlSpec> {
                     .map(|a| a.iter().map(super::decode).collect())
                     .unwrap_or_default(),
                 query: text(j, "query"),
-                from: j.get("from").and_then(Json::as_f64).filter(|n| n.is_finite()),
-                to: j.get("to").and_then(Json::as_f64).filter(|n| n.is_finite()),
+                from: num(j, "from"),
+                to: num(j, "to"),
+                value: num(j, "value"),
+                min: num(j, "min"),
+                max: num(j, "max"),
+                step: num(j, "step"),
+                row: j.get("row").and_then(Json::as_str).map(String::from),
                 id,
             })
         })
@@ -605,7 +620,12 @@ fn controls(c: &mut Call) -> Answer {
     let mut failed: Option<V> = None;
     let mut rows: Vec<Json> = Vec::new();
     let mut outs: Vec<(String, Cv)> = Vec::new();
-    for (i, spec) in control_specs(c).into_iter().enumerate() {
+    let specs = control_specs(c);
+    let numbers = super::control_numbers::numbers(c, &specs);
+    for (i, spec) in specs.into_iter().enumerate() {
+        if spec.kind == "number" {
+            continue;
+        }
         let shown = if spec.label.is_empty() {
             match (spec.column.is_empty(), spec.kind == "pick", spec.style == "search") {
                 (false, _, _) => spec.column.clone(),
@@ -805,9 +825,15 @@ fn controls(c: &mut Call) -> Answer {
             });
         }
     }
+    rows.extend(numbers.rows);
+    let mut payload = json!({ "kind": "controls", "rows": rows });
+    if let Cv::V(V::Err(e)) = &numbers.values {
+        payload["numbersError"] = Json::String(e.message.to_string());
+    }
     let label = c.field_str("label", "");
     let title = if label.is_empty() { "Controls" } else { label };
-    let chart = json!({ "__chart": true, "op": "controls", "values": null, "payload": { "kind": "controls", "rows": rows }, "options": {}, "title": title });
+    let chart =
+        json!({ "__chart": true, "op": "controls", "values": null, "payload": payload, "options": {}, "title": title });
     let filtered: Vec<(String, Cv)> = tables
         .into_iter()
         .map(|t| {
@@ -827,6 +853,8 @@ fn controls(c: &mut Call) -> Answer {
     let mut answer = filtered;
     answer.push(("controls".to_string(), chart));
     answer.extend(outs);
+    answer.push(("values".to_string(), numbers.values));
+    answer.extend(numbers.outs);
     Ok(answer)
 }
 
