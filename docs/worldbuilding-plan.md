@@ -117,3 +117,69 @@ repository has is a defect here.
 - [ ] 8.3 Every card empty, wrong and at full size, light and dark, beside its siblings.
 - [ ] 8.4 Play a game master's week on it; fix what annoys.
 - [ ] 8.5 Read the whole diff cold; then the digest, backlog, this file.
+
+# The second stretch (2026-12-27): the author's hand on the world
+
+The first stretch makes a world and lets a person watch it. This one lets them have a say in it. A generated world is a
+start; a story needs the river to have the name in chapter one, the empire to fall when the plot says, and the ruined
+tower to be on the map.
+
+## Calls made up front (each can be overruled)
+
+- **A name of theirs is the name everywhere.** Renaming changes how a thing is told, never what happens: the same
+  history, in the tables, the chronicle, the map and Journey.
+- **An event of theirs really happens.** It is not a line added to the chronicle: a war is fought, a realm breaks, and the
+  years after it follow. Only an event the simulation has no word for is a line and nothing more.
+- **What they add comes in as a table** where it is a list (events, places), read by position, and by hand on the World
+  surface where it is one thing (a name). Both save on the card that makes that part of the world.
+- **Roads are made by history**, since they join towns, and Journey takes them.
+- **No new card** unless a job has nowhere to go.
+
+## Phase 9: close out the first stretch honestly
+- [ ] 9.1 A cold read of the whole diff by someone who didn't write it; every finding checked, then fixed or answered here.
+- [ ] 9.2 Each open box above looked at by itself: the evidence named beside it, or the check done now, or left open.
+- [ ] 9.3 `history.rs` at 1,800 lines: the chronicle's phrases in a file of their own.
+
+## Phase 10: a history with fewer loose ends (backlog, from the first stretch)
+- [ ] 10.1 A realm's capitals through the years: in the history, the Realms table's reader, the payload and the map's stars.
+- [ ] 10.2 Colors: two living neighbors never within a few steps of each other on the wheel, held through the years.
+- [ ] 10.3 Every war has an ending that is told, also when a third realm or a collapse ends it.
+- [ ] 10.4 A quiet world (conflict 0) that still changes: more joining, parting and moving of borders by agreement.
+- [ ] 10.5 The laws re-tested over many seeds; the same timings or better.
+
+## Phase 11: their own names
+- [ ] 11.1 Renames on Hex World (rivers, landmasses) and World History (realms, settlements), saved with the card.
+- [ ] 11.2 Rust applies them as names are given, so the chronicle tells them; a name already taken is refused.
+- [ ] 11.3 On the World surface: a name in the Tile panel is a field; a changed one shows what it was and goes back.
+- [ ] 11.4 Tests: the same history under other names, tables that still agree, a save round trip.
+
+## Phase 12: their own events
+- [ ] 12.1 `Your Events` on World History: year, event, realm, other realm or place, and what happened, by position.
+- [ ] 12.2 War, Collapse, Rebellion, Union, Plague and Settlement are made to happen; any other word is a note.
+- [ ] 12.3 One that can't happen (a realm not there that year, a place nobody lives in) is counted and said, never dropped quietly.
+- [ ] 12.4 In the chronicle and on the scrubber they are told apart from the made ones.
+- [ ] 12.5 Tests for each kind, each refusal, and that the years before an event are the years without it.
+
+## Phase 13: their own places, and roads
+- [ ] 13.1 `Places` on World Map: a name, a column and a row, and the years it is there if given; drawn above the towns.
+- [ ] 13.2 Journey goes to one of them by name.
+- [ ] 13.3 Roads between towns, built as the towns are, along the easy ground; a table in the Cube.
+- [ ] 13.4 Drawn under the towns, by the year; Journey is quicker on them.
+
+## Phase 14: the map
+- [ ] 14.1 An upright tablet: the chronicle under the map.
+- [ ] 14.2 The map as a picture: saved at a size to print, in the layer and year on screen.
+- [ ] 14.3 The slow scrub steps: placing labels only when the realms' shapes changed enough to matter.
+- [ ] 14.4 Zoom, pan and pinch checked with touch events; keys for the layers.
+- [ ] 14.5 The surface at 300 by 200, in light mode, on a phone, with everything on.
+
+## Phase 15: out of the app
+- [ ] 15.1 A folder of Obsidian notes from a world: a note a settlement, with its realm and people as properties, by the cards there are. Fix what gets in the way.
+- [ ] 15.2 A Report that reads as a gazetteer of one realm.
+
+## Phase 16: finish
+- [ ] 16.1 The example uses a name, an event and a place of Ines's; reshot.
+- [ ] 16.2 Specs, socket docs, catalog words, coverage, glossary, digest, backlog.
+- [ ] 16.3 Timings again, against the first stretch's.
+- [ ] 16.4 Full checks, push, CI to the end.
+- [ ] 16.5 A game master's evening, played through; what annoyed, fixed.
