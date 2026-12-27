@@ -452,13 +452,13 @@ describe("there and back: what you wrote is true, and what you keep stays", () =
   it("says what it can't use of a note, and makes the thing all the same", () => {
     const { node, out } = live({ notes: [vault([
       { path: "Half.md", type: "village", column: 12 }, { path: "Words.md", type: "village", founded: "a long time ago" }, { path: "Before.md", type: "realm", founded: -300 },
-      { path: "Tower.md", type: "tower", near: "Nosuch" }, { path: "Queen.md", type: "realm", ruler: "Ysolde" }, { path: "About.md", type: "realm", founded: "around 120" },
+      { path: "Tower.md", type: "tower", near: "Nosuch" }, { path: "About.md", type: "realm", founded: "around 120" },
       { path: "Late.md", type: "event", made: "It fell.", year: 9000 },
     ])] });
     const about = node.cachedRefused!.map((l) => l.split(":")[0]);
-    for (const p of ["Half.md", "Words.md", "Before.md", "Tower.md", "Queen.md", "Late.md"]) expect(about).toContain(p);
+    for (const p of ["Half.md", "Words.md", "Before.md", "Tower.md", "Late.md"]) expect(about).toContain(p);
     expect(about).not.toContain("About.md");
-    expect(node.cachedRead).toBe("7 notes read");
+    expect(node.cachedRead).toBe("6 notes read");
     for (const n of ["Half", "Words"]) expect(col(out.settlements, "Settlement")).toContain(n);
     expect(at(out.realms, "Realm", "About")).toMatchObject({ Founded: 120 });
   });
@@ -484,5 +484,98 @@ describe("there and back: what you wrote is true, and what you keep stays", () =
     const out = node.data({ cols: [50], rows: [34], notes: [vault([{ path: "Isle.md", type: "island", location: "1, 1" }, { path: "Brook.md", type: "river", location: "900, 1" }])] });
     expect(nested(out.world, "Landmasses")).toEqual(nested(made.world, "Landmasses"));
     expect(node.cachedRefused).toHaveLength(2);
+  });
+
+  it("a religion written loosely is there, believed where the notes say, and its note is never touched", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "W/Realms/Veymar.md", religion: "[[The Salt Vigil]]" }, { path: "W/Ashport.md", type: "port", realm: "[[Veymar]]" },
+      { path: "W/Religions/The Salt Vigil.md", near: "[[Ashport]]", founder: "Orsa the Drowned", god: "the tide", founded: 60 },
+      { path: "W/The Dry Rite.md", type: "cult", "broke from": "[[The Salt Vigil]]", founded: 150 },
+    ])] });
+    expect(node.cachedRefused).toBeNull();
+    expect(at(out.religions, "Religion", "The Salt Vigil")).toMatchObject({ Founded: 60, Founder: "Orsa the Drowned", "Holds Sacred": "the tide" });
+    expect(at(out.religions, "Religion", "The Dry Rite")).toMatchObject({ Founded: 150, "Broke From": "The Salt Vigil" });
+    const rows = rowsOf(new WorldMapNode({ notesOf: "all" }).data({ world: [out.world] }).notes) as Record<string, unknown>[];
+    expect(rows.some((r) => /Salt Vigil|Dry Rite|Veymar\.md|Ashport\.md/.test(r.path as string))).toBe(false);
+    // Towns of hers say what they believe.
+    expect(rows.some((r) => r.type === "settlement" && r.religion === "[[The Salt Vigil]]")).toBe(true);
+  });
+
+  it("a religion and a ruler kept are there in another history, and change nothing in their own", () => {
+    const first = live().out, seen = seenOn(first.world), faith = seen.faiths![0].name;
+    const realm = seen.realms.find((r) => r.rulers.length > 4)!, ruler = realm.rulers[2].name;
+    const things = [keepThing("faith", faith, seen, YEARS), keepThing("ruler", ruler, seen, YEARS), keepThing("realm", realm.name, seen, YEARS)];
+    const rows = rowsOf(keeping(first.world, ...things)) as (Record<string, unknown> & { path: string })[];
+    expect(rows.map((r) => r.type).sort()).toEqual(["realm", "religion", "ruler"]);
+    expect(rows.find((r) => r.type === "religion")!["note-start"]).toMatch(/## What it asks/);
+    const same = live({ notes: [vault(rows)] }).out;
+    for (const k of ["realms", "settlements", "rulers", "religions", "events", "finds"] as const) expect(same[k]).toEqual(first[k]);
+    const other = live({ notes: [vault(rows)], seed: [99] }).out;
+    expect(col(other.religions, "Religion")).toContain(faith);
+    expect(at(other.religions, "Religion", faith)).toMatchObject({ Founded: at(first.religions, "Religion", faith)!.Founded });
+    expect(col(other.rulers, "Ruler")).toContain(ruler);
+    // Renamed in the vault, both go by it.
+    const named = live({ notes: [vault(rows.map((r) => (r.type === "religion" ? { ...r, path: "Lore/The Long Lamp.md" } : r.type === "ruler" ? { ...r, path: "Lore/Ysolde.md" } : r)))] }).out;
+    expect(col(named.religions, "Religion")).toContain("The Long Lamp");
+    expect(col(named.religions, "Religion")).not.toContain(faith);
+    expect(at(named.rulers, "Ruler", "Ysolde")).toMatchObject({ Realm: realm.name, From: realm.rulers[2].from });
+  });
+
+  it("a realm's own note says who rules it, and a queen's note when", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "Veymar.md", type: "realm", ruler: "[[Ysolde]]" }, { path: "Tarsk.md", type: "realm", founded: 0, ruler: "Old Hob" }, { path: "Ysolde.md", type: "queen", from: 120, to: 140 },
+    ])] });
+    expect(node.cachedRefused).toBeNull();
+    expect(at(out.rulers, "Ruler", "Ysolde")).toMatchObject({ Realm: "Veymar", From: 120, To: 140 });
+    expect(at(out.rulers, "Ruler", "Old Hob")).toMatchObject({ Realm: "Tarsk" });
+  });
+
+  it("a quest written is there, one kept is there in another history, and its giver's secret stays the author's", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "W/Ashport.md", type: "port" }, { path: "W/The Tower.md", type: "tower" },
+      { path: "W/Quests/Light the Lamp.md", near: "[[Ashport]]", goal: "[[The Tower]]", giver: "Orsa", from: 200, reward: "a boat", text: "The lamp is out." },
+    ])] });
+    expect(node.cachedRefused).toBeNull();
+    expect(at(out.quests, "Quest", "Light the Lamp")).toMatchObject({ "Asked By": "Orsa", About: "The Tower", From: 200, Yours: true });
+    const first = live().out, seen = seenOn(first.world), quest = seen.quests![0].name;
+    const rows = rowsOf(keeping(first.world, keepThing("quest", quest, seen, YEARS)));
+    expect(rows[0]).toMatchObject({ type: "quest", made: quest });
+    expect(live({ notes: [vault(rows)] }).out.quests).toEqual(first.quests);
+    expect(col(live({ notes: [vault(rows)], seed: [99] }).out.quests, "Quest")).toContain(quest);
+  });
+
+  it("what was kept is written as it was seen, though the history has changed since and hasn't got it", () => {
+    const seen = seenOn(live().out.world), faith = seen.faiths![0], quest = seen.quests![0];
+    const other = live({ seed: [99] }).out;
+    const rows = rowsOf(keeping(other.world, keepThing("faith", faith.name, seen, YEARS), keepThing("quest", quest.name, seen, YEARS))) as Record<string, unknown>[];
+    expect(rows.find((r) => r.type === "religion")).toMatchObject({ made: faith.name, founder: faith.founder, "holds sacred": faith.god, founded: faith.founded });
+    expect(rows.find((r) => r.type === "quest")).toMatchObject({ made: quest.name, giver: quest.giver, from: quest.from, reward: quest.reward });
+  });
+
+  it("a religion begins at a place of the author's", () => {
+    const { node, out } = live({ notes: [vault([{ path: "W/The Tower.md", type: "tower" }, { path: "W/The Lamp Keepers.md", type: "religion", near: "[[The Tower]]" }])] });
+    expect(node.cachedRefused).toBeNull();
+    const tower = at(nested(out.world, "Places"), "Place", "The Tower")!;
+    expect(at(out.religions, "Religion", "The Lamp Keepers")).toMatchObject({ Column: tower.Column, Row: tower.Row });
+  });
+
+  it("a kept religion asks in any history what its note says, and a kept quest says all it said", () => {
+    const seen = seenOn(live().out.world), faith = seen.faiths![0], quest = seen.quests![0];
+    const rows = rowsOf(keeping(live().out.world, keepThing("faith", faith.name, seen, YEARS), keepThing("quest", quest.name, seen, YEARS)));
+    const other = live({ notes: [vault(rows)], seed: [99] }).out;
+    expect(at(other.religions, "Religion", faith.name)!.Creed).toBe(faith.creed.join("\n"));
+    expect(at(other.quests, "Quest", quest.name)).toMatchObject({ "What They Ask": quest.text, "In The Way": quest.against, "If Nobody Goes": quest.otherwise, "What They Don't Say": quest.secret });
+  });
+
+  it("reads lists, a reign in one, words from the note itself, and a religion nobody has written of yet", () => {
+    const { node, out } = live({ notes: [vault([
+      { path: "Veymar.md", type: "realm", ruler: ["Ysolde", "Hob"], religion: "[[The Salt Vigil]]" }, { path: "Hob.md", type: "king", realm: "[[Veymar]]", reign: "100-140" },
+      { path: "Goat.md", type: "quest", from: 150, giver: ["Orsa"], "note-body": "Find my goat.\n\n## Notes\n\n- It bites." }, { path: "Late.md", type: "quest", from: 900, text: "Too late." }, { path: "Nobody.md", type: "king" },
+    ])] });
+    expect(node.cachedRefused!.map((l) => l.split(":")[0]).sort()).toEqual(["Late.md", "Nobody.md"]);
+    expect(at(out.rulers, "Ruler", "Hob")).toMatchObject({ Realm: "Veymar", From: 100, To: 140 });
+    expect(col(out.rulers, "Ruler")).toContain("Ysolde");
+    expect(col(out.religions, "Religion")).toContain("The Salt Vigil");
+    expect(at(out.quests, "Quest", "Goat")).toMatchObject({ "What They Ask": "Find my goat.", "Asked By": "Orsa" });
   });
 });

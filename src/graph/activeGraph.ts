@@ -93,6 +93,19 @@ export function allTopEditors(): GraphEditor<Schemes>[] {
   return [...out];
 }
 
+/** Every live graph's cards, those inside composites that aren't open among them. */
+export function* everyNode(): Generator<ReturnType<GraphEditor<Schemes>["getNodes"]>[number]> {
+  const seen = new Set<string>();
+  const walk = function* (editor: GraphEditor<Schemes>, depth: number): ReturnType<typeof everyNode> {
+    for (const n of editor.getNodes()) {
+      if (!seen.has(n.id)) { seen.add(n.id); yield n; }
+      const inner = (n as Subgraphed).internalEditor;
+      if (inner && depth < 16) yield* walk(inner, depth + 1);
+    }
+  };
+  for (const top of allTopEditors()) yield* walk(top, 0);
+}
+
 export function getActiveView(): View | null {
   return _override?.view ?? getView();
 }

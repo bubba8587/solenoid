@@ -179,6 +179,7 @@ mod tests {
             warmth: 0.0,
             wetness: 1.0,
             names: Default::default(),
+            relief: None,
         }
     }
 

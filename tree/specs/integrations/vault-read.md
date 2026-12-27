@@ -126,6 +126,10 @@ Tests: `noteBody.test.ts` verifies checklist item text, completion marks, headin
 
 Tests: `noteBody.test.ts` verifies link resolution by exact path, by filename, by shallowest depth among duplicate names, case-insensitively, and to nothing when unresolved; deduplicated linkers listed in path order from frontmatter and body with self-links excluded; and `backlinks` included only when enabled.
 
+## Coming back to the app
+
+A Vault Folder reads its notes again when one has been changed, added or removed since, without a press of Refresh: when the window comes back to the front, and after Write to Obsidian or a World's Put in Vault has written (`vaultReturn.ts`). It asks the disk when each note was last changed and reads only if something moved. A card with an Auto-refresh time keeps to that instead, and a graph is never recalculated for a vault that didn't change.
+
 ## What the Vault Folder node keeps
 
 - **Memory-only storage:** The Vault Folder node holds its Cube in memory only and never saves it into the project file, ensuring shared documents carry no private note text; reopening the document reads the vault again.

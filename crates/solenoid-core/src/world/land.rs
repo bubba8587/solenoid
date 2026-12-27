@@ -51,6 +51,118 @@ pub struct Making {
     pub wetness: f64,
     /// The author's names for rivers and landmasses, by the names they are made with.
     pub names: Renames,
+    /// A picture of the land, in place of a shape.
+    pub relief: Option<Relief>,
+}
+
+/// A picture the land is made from, light where it is high: a heightmap, or a coast drawn in two shades.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Relief {
+    pub wide: usize,
+    pub tall: usize,
+    /// A row after another, 0 black to 255 white.
+    pub gray: Vec<u8>,
+}
+
+impl Relief {
+    /// `200x120|` and a byte a pixel, or `None` where it isn't one.
+    pub fn read(size: &str, gray: Vec<u8>) -> Option<Relief> {
+        let (w, h) = size.split_once('x')?;
+        let (wide, tall) = (w.parse().ok()?, h.parse().ok()?);
+        (wide > 1 && tall > 1 && gray.len() == wide * tall).then_some(Relief { wide, tall, gray })
+    }
+
+    /// The gray under a tile: every pixel its hex covers, or between the nearest where they are larger than it.
+    fn under(&self, g: Grid, t: usize) -> f64 {
+        let (cx, cy) = g.center(t);
+        // The first and last tiles' middles stand half a tile in from the edge.
+        let (u, v) = ((cx + 0.5) / (g.cols as f64 + 0.5), (cy + 0.5 * ROW) / (g.rows as f64 * ROW));
+        // A map of another shape has the picture whole in its middle and the sea round it, and never stretched.
+        let shape = (g.cols as f64 + 0.5) / (g.rows as f64 * ROW) / (self.wide as f64 / self.tall as f64);
+        let (su, sv) = if (shape - 1.0).abs() < 0.04 { (1.0, 1.0) } else { (shape.max(1.0), (1.0 / shape).max(1.0)) };
+        let (u, v) = ((u - 0.5) * su + 0.5, (v - 0.5) * sv + 0.5);
+        if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
+            return f64::from(self.gray.iter().copied().min().unwrap_or(0));
+        }
+        let (x, y) = (u * self.wide as f64 - 0.5, v * self.tall as f64 - 0.5);
+        let reach = |pixels: usize, tiles: f64| (pixels as f64 / tiles * 0.5).max(1.0);
+        let (rx, ry) = (reach(self.wide, g.cols as f64 / su), reach(self.tall, g.rows as f64 * ROW / sv));
+        let span = |at: f64, r: f64, most: usize| {
+            let low = (at - r).ceil().max(0.0) as usize;
+            low.min(most - 1)..=((at + r).floor().max(0.0) as usize).min(most - 1)
+        };
+        let (mut sum, mut all) = (0.0, 0.0);
+        for py in span(y, ry, self.tall) {
+            for px in span(x, rx, self.wide) {
+                let near = (1.0 - (px as f64 - x).abs() / rx).max(0.0) * (1.0 - (py as f64 - y).abs() / ry).max(0.0);
+                sum += near * f64::from(self.gray[py * self.wide + px]);
+                all += near;
+            }
+        }
+        if all > 0.0 {
+            sum / all
+        } else {
+            let (px, py) = (x.round().max(0.0) as usize, y.round().max(0.0) as usize);
+            f64::from(self.gray[py.min(self.tall - 1) * self.wide + px.min(self.wide - 1)])
+        }
+    }
+
+    /// Whether it is drawn in two shades, a coast and nothing about heights, and if so whether the light one is land: the sea is
+    /// what runs round the edge.
+    fn drawn(&self) -> Option<bool> {
+        let n = self.gray.len();
+        let (dark, light) = (|p: &&u8| **p < 48, |p: &&u8| **p > 207);
+        let ends = self.gray.iter().filter(dark).count() + self.gray.iter().filter(light).count();
+        let both = self.gray.iter().any(|p| *p < 48) && self.gray.iter().any(|p| *p > 207);
+        // A heightmap over a flat black sea has every shade above it.
+        let shades = self.gray.iter().copied().collect::<std::collections::BTreeSet<u8>>().len();
+        if !both || (ends * 100 < n * 96 && shades > 4) {
+            return None;
+        }
+        let edge = |i: usize| {
+            let (x, y) = (i % self.wide, i / self.wide);
+            x == 0 || y == 0 || x == self.wide - 1 || y == self.tall - 1
+        };
+        let rim: Vec<u8> = (0..n).filter(|i| edge(*i)).map(|i| self.gray[i]).collect();
+        Some(rim.iter().filter(|p| **p > 127).count() * 2 <= rim.len())
+    }
+
+    /// The shade the sea comes up to: the flat dark of a heightmap that has one, or else what leaves `land` of the tiles dry.
+    fn sea(&self, under: &[f64], land: f64) -> f64 {
+        let low = self.gray.iter().copied().min().unwrap_or(0);
+        let flat = self.gray.iter().filter(|p| **p <= low.saturating_add(1)).count();
+        if flat * 100 >= self.gray.len() * 8 {
+            return f64::from(low) + 1.5;
+        }
+        let mut order = under.to_vec();
+        order.sort_unstable_by(f64::total_cmp);
+        order[(((1.0 - land) * order.len() as f64) as usize).min(order.len() - 1)]
+    }
+}
+
+/// How many tiles each is from the nearest that `is` says, 0 there.
+fn steps_from(g: Grid, is: impl Fn(usize) -> bool) -> Vec<u32> {
+    let mut far = vec![u32::MAX; g.len()];
+    let mut next: VecDeque<usize> = (0..g.len()).filter(|t| is(*t)).collect();
+    next.iter().for_each(|t| far[*t] = 0);
+    while let Some(t) = next.pop_front() {
+        for b in g.around(t) {
+            if far[b] == u32::MAX {
+                far[b] = far[t] + 1;
+                next.push_back(b);
+            }
+        }
+    }
+    far
+}
+
+/// Depths off a coast that says nothing of them, by how far out they are.
+fn deepen(g: Grid, height: &mut [f64], dry: &[bool]) {
+    let out = steps_from(g, |t| dry[t]);
+    for t in (0..g.len()).filter(|t| !dry[*t]) {
+        let deep = (f64::from(out[t].min(10_000)) / (short_side(g) * 0.22)).min(1.0);
+        height[t] = -(DEEPEST * (0.06 * deep + 0.94 * deep * deep)).max(1.0);
+    }
 }
 
 /// A tile painted by hand: meters added to the height it was made with, a biome to have whatever the climate says, or both.
@@ -71,6 +183,8 @@ const RISE: f64 = 100.0;
 const CUT: f64 = 0.35;
 const AGES: usize = 8;
 const DEEPEST: f64 = 5200.0;
+/// How high the folds are that a heightmap is too coarse to show, in meters.
+const FOLDS: f64 = 190.0;
 /// A hollow at least this deep fills into a lake; a shallower one silts up.
 const LAKE_DEPTH: f64 = 110.0;
 /// Below this much rain a hollow is a salt flat, unless it was dug under the sea.
@@ -81,12 +195,20 @@ pub(super) const SECONDS: f64 = 31_557_600.0;
 
 pub fn make(m: &Making, paint: &[Paint]) -> World {
     let (mut height, lift) = heights(m);
+    let surveyed = m.relief.as_ref().filter(|r| r.drawn().is_none()).map(|r| survey(m, r));
+    let given = surveyed.is_some();
+    if let Some(measured) = surveyed {
+        height = measured;
+    }
     let mut dice = Dice::of(m.seed, "stone");
     let soft: Vec<f64> = height.iter().map(|_| dice.between(0.6, 1.4)).collect();
-    for _ in 0..AGES {
+    // Heights that were given are as they are: only a land of our own is worn by its rivers.
+    for _ in 0..if given { 0 } else { AGES } {
         wear(m.grid, &mut height, &lift, &soft);
     }
-    settle(m, &mut height);
+    if !given {
+        settle(m, &mut height);
+    }
     for p in paint {
         height[p.tile] += p.raise;
     }
@@ -240,6 +362,30 @@ fn grainless(seed: u32, x: f64, y: f64, layers: u32, keep: f64) -> f64 {
     sum / most
 }
 
+/// The heights a picture gives, its lightest the highest there are.
+fn survey(m: &Making, r: &Relief) -> Vec<f64> {
+    let g = m.grid;
+    let under: Vec<f64> = (0..g.len()).map(|t| r.under(g, t)).collect();
+    let sea = r.sea(&under, m.land);
+    let top = under.iter().copied().fold(sea + 1.0, f64::max);
+    let mut dice = Dice::of(m.seed, "relief");
+    let dry: Vec<bool> = under.iter().map(|x| *x > sea).collect();
+    // A shade is a step of many meters: where between two a tile stands is for the dice, so water finds a way down.
+    let step = HIGHEST / (top - sea).max(1.0);
+    // And a slope as smooth as a painted one has folds too small to have been painted, so its waters gather as they would.
+    let (rough, short) = (m.seed ^ 0x3c71, short_side(g));
+    let mut height: Vec<f64> = (under.iter().enumerate())
+        .map(|(t, x)| {
+            let (h, (cx, cy)) = ((x - sea) * step, g.center(t));
+            let fold =
+                grainless(rough, cx / short * 11.0, cy / short * 11.0, 4, 0.6) * FOLDS * (h / 500.0).clamp(0.15, 1.0);
+            (h + fold + (dice.roll() - 0.5) * step * 0.5).clamp(1.0, HIGHEST)
+        })
+        .collect();
+    deepen(g, &mut height, &dry);
+    height
+}
+
 /// The land shape and what lifts it: lumps with coasts frayed at every size, and mountain ranges that wander, thin into
 /// passes and spread foothills; cut so that `land` of the tiles stand above 0. Gives the heights before any wear and how
 /// fast each tile rises.
@@ -288,6 +434,7 @@ fn heights(m: &Making) -> (Vec<f64>, Vec<f64>) {
         raw.push(base + rough + coast * 1.75 + range * 0.25 - rim * rim * 1.6);
         lift.push(range);
     }
+    let ranges = lift.clone();
     let mut order = raw.clone();
     order.sort_unstable_by(f64::total_cmp);
     let (low, top) = (order[0], order[order.len() - 1]);
@@ -303,6 +450,18 @@ fn heights(m: &Making) -> (Vec<f64>, Vec<f64>) {
             let deep = (sea - *h) / (sea - low).max(1e-9);
             *h = -(DEEPEST * (0.06 * deep + 0.94 * deep * deep)).max(1.0);
         }
+    }
+    if let Some((relief, light)) = m.relief.as_ref().and_then(|r| Some((r, r.drawn()?))) {
+        // A coast that was drawn is the coast; what stands behind it is made up, higher the farther in.
+        let dry: Vec<bool> = (0..g.len()).map(|t| (relief.under(g, t) > 127.0) == light).collect();
+        let inland = steps_from(g, |t| !dry[t]);
+        let far = f64::from(inland.iter().copied().filter(|d| *d < u32::MAX).max().unwrap_or(1).max(1));
+        for t in 0..g.len() {
+            let up = (f64::from(inland[t].min(10_000)) / far).min(1.0);
+            raw[t] = 1.0 + 40.0 * dice.roll();
+            lift[t] = 0.035 + 0.10 * up + ranges[t] * up.sqrt().min(0.6) / 0.6;
+        }
+        deepen(g, &mut raw, &dry);
     }
     (raw, lift)
 }
@@ -640,6 +799,7 @@ mod tests {
             warmth: 0.0,
             wetness: 1.0,
             names: Default::default(),
+            relief: None,
         }
     }
 
@@ -669,6 +829,64 @@ mod tests {
             assert!(r.path.windows(2).all(|p| w.down[p[0] as usize] == p[1]));
             assert!(r.path.iter().all(|t| w.river[*t as usize] == i as u32 + 1));
         }
+    }
+
+    /// A round island in a picture, `shade` giving a pixel's gray by how far it is from the middle, 0 to 1 at the short edge.
+    fn picture(shade: impl Fn(f64) -> f64) -> Relief {
+        let (wide, tall) = (160_usize, 100_usize);
+        let far = |i: usize| ((i % wide) as f64 - 80.0).hypot((i / wide) as f64 - 50.0) / 50.0;
+        Relief { wide, tall, gray: (0..wide * tall).map(|i| shade(far(i)).clamp(0.0, 255.0) as u8).collect() }
+    }
+
+    fn from_picture(relief: Relief) -> World {
+        let grid = Grid { cols: 80, rows: 58 };
+        make(&Making { grid, relief: Some(relief), ..making(3, Shape::Continents, 80, 58) }, &[])
+    }
+
+    #[test]
+    fn a_heightmap_is_the_land_it_shows() {
+        let w = from_picture(picture(|far| (1.0 - far / 0.8) * 255.0));
+        let middle = w.grid.tile(40, 29).unwrap();
+        assert!(w.elevation[middle] > 3800.0, "{}", w.elevation[middle]);
+        // Down from the peak to a shore where the picture turns black, and no land past it.
+        for t in 0..w.grid.len() {
+            let (x, y) = w.grid.center(t);
+            let far = ((x + 0.5) / 80.5 * 160.0 - 80.0).hypot((y + 0.43) / (58.0 * ROW) * 100.0 - 50.0) / 50.0;
+            assert!(!(far > 0.86 && !w.is_water(t)), "land at {far}");
+            assert!(!(far < 0.72 && w.is_sea(t)), "sea at {far}");
+        }
+        assert_eq!(w.lands.len(), 1);
+    }
+
+    #[test]
+    fn a_drawn_coast_is_kept_and_the_land_behind_it_made_up() {
+        for light in [true, false] {
+            let w = from_picture(picture(|far| if (far < 0.7) == light { 255.0 } else { 0.0 }));
+            assert!(!w.is_water(w.grid.tile(40, 29).unwrap()) && w.is_sea(0), "the sea is what runs round the edge");
+            let land: Vec<f64> = (0..w.grid.len()).filter(|t| !w.is_sea(*t)).map(|t| w.elevation[t]).collect();
+            assert!(land.iter().copied().fold(0.0, f64::max) > 1500.0 && !w.rivers.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_map_of_another_shape_never_stretches_its_picture() {
+        let grid = Grid { cols: 120, rows: 40 };
+        let relief = Some(picture(|far| if far < 0.7 { 255.0 } else { 0.0 }));
+        let w = make(&Making { grid, relief, ..making(3, Shape::Continents, 120, 40) }, &[]);
+        let land: Vec<(f64, f64)> = (0..w.grid.len()).filter(|t| !w.is_sea(*t)).map(|t| w.grid.center(t)).collect();
+        let span = |of: fn(&(f64, f64)) -> f64| {
+            let all: Vec<f64> = land.iter().map(of).collect();
+            all.iter().copied().fold(f64::MIN, f64::max) - all.iter().copied().fold(f64::MAX, f64::min)
+        };
+        let (wide, tall) = (span(|c| c.0), span(|c| c.1));
+        assert!((wide / tall - 1.0).abs() < 0.12, "{wide} by {tall}");
+    }
+
+    #[test]
+    fn a_heightmap_with_no_flat_sea_leaves_the_share_of_land_asked_for() {
+        let w = from_picture(picture(|far| 230.0 - far * 90.0));
+        let dry = (0..w.grid.len()).filter(|t| !w.is_sea(*t)).count() as f64 / w.grid.len() as f64;
+        assert!((dry - 0.35).abs() < 0.06, "{dry}");
     }
 
     #[test]

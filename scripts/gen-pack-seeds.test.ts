@@ -134,7 +134,10 @@ function inesKept(): KeptThing[] {
   const land = new Nodes.HexWorldNode().data({ seed: [1] }).world;
   const past = new Nodes.WorldHistoryNode().data({ world: [land], seed: [7], conflict: [50], notes: [notes] } as never).world;
   const seen = (new Nodes.WorldMapNode().data({ world: [past], year: [620] }).chart as ChartValue).payload as HexMapPayload;
-  return ([["settlement", "Skarmaheim"], ["ruler", "Rogerd III of Lofafjord"], ["find", "Grave of Saldino the Mourner"], ["find", "Bell of Avenmoor"]] as const)
+  // The faith that grew out of the comet she wrote of, and the quest after the bell.
+  const faith = seen.faiths!.find((x) => x.founded === 619)?.name ?? "a faith of 619";
+  const quest = seen.quests!.find((q) => q.about === "Bell of Avenmoor" && q.from <= 620 && (q.to ?? 9999) > 620)?.name ?? "a quest after the bell";
+  return ([["faith", faith], ["quest", quest], ["settlement", "Skarmaheim"], ["ruler", "Rogerd III of Lofafjord"], ["find", "Grave of Saldino the Mourner"], ["find", "Bell of Avenmoor"]] as const)
     .map(([kind, name]) => {
       const thing = keepThing(kind, name, seen, 620);
       if (!thing) throw new Error(`Ines kept ${name}, and there is none`);
@@ -659,7 +662,7 @@ const RECIPES: Recipe[] = [
       card("way", [828, 1378], "DisplayNode", { label: "Day by day" }, { size: [660, 330] }),
       group("g4", [0, 1320], "4. Journey", "gold", ["n4", "trip", "way"], 1512, 480),
 
-      note("n6", [24, 1998], "Keeping method", "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell and the grave. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.", 360, 330),
+      note("n6", [24, 1998], "Keeping method", "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell, the grave and a quest after the bell. She kept a faith too: she had written one line about a comet, and the world made a religion of it. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.", 360, 400),
       card("gaz", [448, 1998], "WriteObsidianNode", { label: "Keep in Obsidian", target: "properties", createNotes: true }),
       group("g6", [0, 1940], "6. Kept", "teal", ["n6", "gaz"], 860, 620),
 

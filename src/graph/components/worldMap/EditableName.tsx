@@ -14,7 +14,7 @@ export interface WorldNames {
 }
 
 /** What of a world a vault can hold a note about. */
-export type NotedKind = "realm" | "settlement" | "river" | "landmass";
+export type NotedKind = "realm" | "settlement" | "river" | "landmass" | "faith";
 
 /** The author's vault, where there is one. */
 export interface WorldNotes {

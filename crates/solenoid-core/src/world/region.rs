@@ -9,8 +9,8 @@ use super::hex::{Grid, ROW};
 use super::land::{downhill, feeds, number_lands, people_at, rounded, RUNOFF, SECONDS};
 use super::names::{Kind, Namer};
 use super::{
-    Change, Count, Event, Find, History, Place, Realm, River, Road, Settlement, World, COAST, ICE, LAKE, MOUNTAIN,
-    NONE, OCEAN, WETLAND,
+    Change, Count, Event, Faith, Find, History, Place, Quest, Realm, River, Road, Settlement, World, COAST, ICE, LAKE,
+    MOUNTAIN, NONE, OCEAN, WETLAND,
 };
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -576,6 +576,13 @@ fn lived(f: &Fine, w: &World, h: &History, cut: &Cut, spots: &HashMap<u32, u32>,
         }
     }
 
+    for c in &h.belief {
+        let Some(part) = f.parts.get(&c.tile) else { continue };
+        for t in part.iter().filter(|t| dry(**t as usize)).filter_map(|t| cut.tile(*t)) {
+            out.belief.push(Change { tile: t, ..*c });
+        }
+    }
+
     if with_villages {
         villages(f, w, h, cut, &first, &mut used, &mut namers, &mut out);
     }
@@ -594,6 +601,16 @@ fn lived(f: &Fine, w: &World, h: &History, cut: &Cut, spots: &HashMap<u32, u32>,
         let Some(tile) = place(e.tile, "event") else { continue };
         out.events.push(Event { tile, realm: now[e.realm as usize], other: now[e.other as usize], ..e.clone() });
     }
+    // A quest is here when either end of it is; the other is then off the map.
+    for q in &h.quests {
+        let (tile, goal) = (place(q.tile, "asked"), place(q.goal, if q.goal == q.tile { "asked" } else { &q.about }));
+        if tile.is_some() || goal.is_some() {
+            out.quests.push(Quest { tile: tile.unwrap_or(NONE), goal: goal.unwrap_or(NONE), ..q.clone() });
+        }
+    }
+    // Every faith of the world keeps its place in the list, so a tile's belief is the same number here.
+    out.faiths =
+        (h.faiths.iter()).map(|x| Faith { tile: place(x.tile, "holy").unwrap_or(NONE), ..x.clone() }).collect();
     // A realm is counted whole, however little of it is here.
     out.census = (h.census.iter().filter(|c| now[c.realm as usize] > 0))
         .map(|c| Count { realm: now[c.realm as usize], ..*c })
@@ -718,6 +735,7 @@ mod tests {
             warmth: 0.0,
             wetness: 1.0,
             names: Default::default(),
+            relief: None,
         };
         let w = make(&making, &[]);
         let h = simulate(&w, &Settings { seed, years: 300, realms: 8, conflict: 0.5 }, &[], &Author::default());

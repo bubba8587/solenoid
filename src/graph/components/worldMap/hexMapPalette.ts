@@ -226,19 +226,19 @@ export function layerScale(world: HexWorld, layer: HexMapLayer, mode: MapMode): 
 }
 
 /** A layer of numbers, drawn plainly under thin borders. */
-export const isData = (layer: HexMapLayer): boolean => layer !== "terrain" && layer !== "realms";
+export const isData = (layer: HexMapLayer): boolean => layer !== "terrain" && layer !== "realms" && layer !== "faiths";
 
 const LAYERS: readonly { value: HexMapLayer; label: string }[] = [
-  { value: "terrain", label: "Terrain" }, { value: "realms", label: "Realms" }, { value: "elevation", label: "Elevation" },
+  { value: "terrain", label: "Terrain" }, { value: "realms", label: "Realms" }, { value: "faiths", label: "Faiths" }, { value: "elevation", label: "Elevation" },
   { value: "temperature", label: "Temperature" }, { value: "rainfall", label: "Rainfall" }, { value: "farmland", label: "Farmland" },
 ];
 
 const OF_TOWN: readonly HexMapLayer[] = ["terrain", "realms", "elevation"];
 
-/** What a map can be colored by: no realms where nobody lives, a town's districts and its hills, and a floor plan only as
+/** What a map can be colored by: no realms where nobody lives and no faiths where nobody believes, a town's districts and its hills, and a floor plan only as
  *  it is. */
 export const layersOf = (p: HexMapPayload) => (p.plan ? [] : p.town ? LAYERS.filter((l) => OF_TOWN.includes(l.value)).map((l) => (l.value === "realms" ? { ...l, label: "Districts" } : l))
-  : p.realms.length > 0 ? LAYERS : LAYERS.filter((l) => l.value !== "realms"));
+  : LAYERS.filter((l) => (l.value !== "realms" || p.realms.length > 0) && (l.value !== "faiths" || (p.faiths?.length ?? 0) > 0)));
 
 /** The layer a map can show for the one picked. */
 export const layerOn = (p: HexMapPayload, layer: HexMapLayer): HexMapLayer => (layersOf(p).some((l) => l.value === layer) ? layer : "terrain");

@@ -11,6 +11,8 @@ import { FitIcon } from "../Icons";
 import { HexMapCanvas, type HexMapHandle } from "./HexMapCanvas";
 import { countedPeople, hexWorld, holdCounts, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
 import { hiddenRooms, playersPlan } from "./hexMapPlan";
+import { FaithSign } from "./FaithSign";
+import { faithAt } from "./worldFaiths";
 import { shownOn } from "./hexMapPaint";
 import { MAP_PALETTE, cssOf, layerOn, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
 import { FIND_MARKS, findMark, found } from "./findMarks";
@@ -80,6 +82,7 @@ export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint1
     river: rivers[tile] > 0 && !wet ? payload.rivers[rivers[tile] - 1]?.name : undefined,
     feeds: wet ? undefined : Math.round(world.feeds[tile]).toLocaleString("en-US"),
     realm,
+    faith: payload.faiths && !payload.town && !payload.plan ? faithAt(payload, tile, year) : 0,
     capitalOf,
     good: payload.goodNames[world.goods[tile]] || undefined,
     finds: payload.finds.filter((x) => x.tile === tile && found(x, year, payload.years)),
@@ -134,6 +137,7 @@ export function TileCard({ payload, tile, year, owner, mode, secrets = false, x,
         </div>
       ))}
       {f.realm && !unknown && <div className="sol-hexmap__card-realm">{words.realm === "Realm" ? <Arms name={f.realm.name} color={f.realm.color} size={16} /> : <i style={{ background: realmColor(mode, f.realm.color).band }} />}{plan && `${owner}. `}{f.realm.name}</div>}
+      {f.faith > 0 && payload.faiths && <div className="sol-hexmap__card-realm"><FaithSign faiths={payload.faiths} faith={f.faith} mode={mode} size={15} />{payload.faiths[f.faith - 1]?.name}</div>}
       <div className={f.settlement || f.realm || f.places.length + finds.length > 0 ? undefined : "sol-hexmap__card-head"}>{land}{f.wet || plan ? "" : `, ${f.height}`}</div>
       {f.good && <div>{f.good}</div>}
       {f.river && <div>{f.river}</div>}
@@ -166,22 +170,26 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
       </div>
     );
   }
-  const pal = MAP_PALETTE[mode], words = wordsOf(payload), realms = layer === "realms" || !!payload.plan;
+  const pal = MAP_PALETTE[mode], words = wordsOf(payload), faiths = layer === "faiths" ? payload.faiths ?? [] : null, realms = layer === "realms" || !!payload.plan;
   // Those with ground on this map: a region's list may hold realms that don't reach it this year.
   const standing = realms ? holdCounts(world, payload.plan ? payload.years : year, payload.realms.length).filter((n, r) => r > 0 && n > 0 && !(payload.plan && !secrets && hiddenRooms(payload, world).has(r))).length : 0;
-  const keys = realms
+  const followed = faiths && world.belief ? holdCounts(world.belief, year, faiths.length).filter((n, f) => f > 0 && n > 0).length : 0;
+  const keys: { name: string; fill: string; rim: string; arms?: number; faith?: number }[] = faiths
+    ? unnamed.flatMap((i) => { const f = faiths[i - 1]; return f ? [{ name: f.name, fill: realmColor(mode, f.color).fill, rim: realmColor(mode, f.color).band, faith: i }] : []; })
+    : realms
     ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: payload.plan ? `${i}. ${r.name}` : r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band, arms: words.realm === "Realm" ? r.color : undefined }] : []; })
     // On a printed page the ground is white, and its marks say what it is.
     : mode === "ink" ? [] : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35), arms: undefined }));
   // About what a key takes at this size, so the row ends on a whole one.
-  let left = width / fs - (realms ? 70 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
-  const shown = keys.filter((k) => (left -= k.name.length * 5.3 + (k.arms ? 40 : 23)) > 0);
+  let left = width / fs - (realms || faiths ? 70 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
+  const shown = keys.filter((k) => (left -= k.name.length * 5.3 + (k.arms !== undefined || k.faith ? 40 : 23)) > 0);
   return (
     <div className="sol-hexmap__legend">
       {realms && <span className="sol-hexmap__legend-name">{standing} {(standing === 1 ? words.realm : words.realms).toLowerCase()}</span>}
-      {shown.map((k, i) => <span key={i} className="sol-hexmap__key"><i style={{ background: k.fill, borderColor: k.rim }} />{k.arms !== undefined && <Arms name={k.name} color={k.arms} size={13} />}{k.name}</span>)}
+      {faiths && <span className="sol-hexmap__legend-name">{followed} {followed === 1 ? "faith" : "faiths"}</span>}
+      {shown.map((k, i) => <span key={i} className="sol-hexmap__key">{k.faith === undefined && <i style={{ background: k.fill, borderColor: k.rim }} />}{k.arms !== undefined && <Arms name={k.name} color={k.arms} size={13} />}{k.faith !== undefined && faiths && <FaithSign faiths={faiths} faith={k.faith} mode={mode} size={14} />}{k.name}</span>)}
       {shown.length < keys.length && <span title={keys.slice(shown.length).map((k) => k.name).join(", ")}>+{keys.length - shown.length}</span>}
-      {marks && !payload.plan && <MarkKeys payload={payload} mode={mode} kept={kept} />}
+      {marks && !payload.plan && <MarkKeys payload={payload} mode={mode} kept={kept} holy={!!faiths && followed > 0} />}
       {finds && findKinds.length > 0 && (
         <span className="sol-hexmap__key sol-hexmap__finds" tabIndex={0} aria-label={`Finds: ${findKinds.join(", ")}`}>
           <FindGlyph kind={findKinds[0]} />{payload.plan ? "Key" : "Finds"}
@@ -192,20 +200,21 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
   );
 });
 
-const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Wall" | "Kept", ReactNode> = {
+const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Wall" | "Kept" | "Holy place", ReactNode> = {
   Capital: <><circle cx={6} cy={6} r={5} fill="var(--text)" /><path d="M6 2.2 7 5l3 .1-2.4 1.8.9 2.8L6 8 3.5 9.7l.9-2.8L2 5.1 5 5z" fill="var(--surface)" /></>,
   Harbor: <circle cx={6} cy={6} r={3} fill="none" stroke="var(--text)" strokeWidth={2} />,
   Town: <circle cx={6} cy={6} r={3.5} fill="var(--text)" />,
   Road: null,
   Wall: <path d="M0 6H12M2 4V8M10 4V8" fill="none" stroke="var(--text)" strokeWidth={2} />,
+  "Holy place": <><circle cx={6} cy={6} r={4.8} fill="none" stroke="var(--text)" strokeWidth={1.4} /><circle cx={6} cy={6} r={1.8} fill="var(--text)" /></>,
   Kept: <><path d="M3 11 7 5" stroke="var(--text)" strokeWidth={1.5} strokeLinecap="round" /><circle cx={7.5} cy={4} r={3} fill="var(--accent)" stroke="var(--text)" /></>,
   "Your place": <><path d="M3.5 1.5 10 4 3.5 6.5z" fill="var(--accent)" stroke="var(--text)" strokeLinejoin="round" /><path d="M3.5 1v10" stroke="var(--text)" strokeWidth={1.5} strokeLinecap="round" /></>,
 };
 
 /** The marks' own keys, for the ones this world has. */
-function MarkKeys({ payload, mode, kept }: { payload: HexMapPayload; mode: MapMode; kept: boolean }) {
+function MarkKeys({ payload, mode, kept, holy }: { payload: HexMapPayload; mode: MapMode; kept: boolean; holy: boolean }) {
   const town = !!payload.town;
-  const has = { Capital: !town && payload.realms.length > 0, Harbor: !town && payload.settlements.some((s) => s.harbor), Town: !town && payload.settlements.length > 0, Road: !town && payload.roads.length > 0, "Your place": !town && payload.places.length > 0, Wall: (payload.town?.walls.length ?? 0) > 0, Kept: kept };
+  const has = { Capital: !town && payload.realms.length > 0, Harbor: !town && payload.settlements.some((s) => s.harbor), Town: !town && payload.settlements.length > 0, Road: !town && payload.roads.length > 0, "Your place": !town && payload.places.length > 0, Wall: (payload.town?.walls.length ?? 0) > 0, Kept: kept, "Holy place": holy };
   return (Object.keys(KEYS) as (keyof typeof KEYS)[]).filter((k) => has[k]).map((k) => (
     <span key={k} className="sol-hexmap__key">
       <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true">{k === "Road" ? <path d="M0 8.5C4 8.5 7 4 12 4" fill="none" stroke={cssOf(MAP_PALETTE[mode].road)} strokeWidth={1.5} /> : KEYS[k]}</svg>{k}

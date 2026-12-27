@@ -9,6 +9,7 @@ import { documentStore } from "../documentStore";
 import { isDocumentValue } from "../documentValue";
 import { isFrameValue } from "../frame";
 import { notifyGraphChanged, processEdited } from "../process";
+import { rereadChanged } from "../vaultReturn";
 import { getOwningView } from "../activeGraph";
 import { FrameDisplay } from "./FrameDisplay";
 import { DocumentChip } from "./DocumentChip";
@@ -224,6 +225,7 @@ export function WriteObsidianComponent({ data, emit }: NodeProps<WriteObsidianNo
     setStatus("writing");
     await d.run();
     setStatus(d.status); setMessage(d.statusMessage);
+    void rereadChanged();
   }
 
   const rtarget = d.renderedTarget();

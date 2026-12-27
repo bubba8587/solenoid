@@ -11,7 +11,7 @@ const list = (title: string, lines: string[]): string => (lines.length ? `## ${t
 
 /** Every name in a sentence that has a note or could have one, as a link, the longest first so no name is cut from another. */
 function linked(text: string, p: HexMapPayload, but: string): string {
-  const names = [...new Set([...p.realms, ...p.settlements, ...p.finds].map((x) => x.name))]
+  const names = [...new Set([...p.realms, ...p.settlements, ...p.finds, ...(p.faiths ?? [])].map((x) => x.name))]
     .filter((n) => n !== but && text.includes(n)).sort((a, b) => b.length - a.length);
   if (!names.length) return text;
   const any = new RegExp(`(?<![\\p{L}\\p{N}])(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "gu");
@@ -33,7 +33,7 @@ export function eventName(e: HexMapEvent): string {
 export function keptAs(kind: KeptKind, name: string, world: HexMapPayload, of = ""): string {
   if (kind === "building") return `${name}, ${of || "inside"}`;
   if (kind === "event") return world.events.find((e) => eventName(e) === name)?.text ?? name;
-  return kind === "realm" || kind === "settlement" || kind === "river" || kind === "landmass" ? world.made?.[name] ?? name : name;
+  return kind === "realm" || kind === "settlement" || kind === "river" || kind === "landmass" || kind === "faith" ? world.made?.[name] ?? name : name;
 }
 
 /** What a kept thing is called on the map now. */
@@ -93,6 +93,33 @@ function asKept(kind: KeptKind, name: string, world: HexMapPayload, year: number
     case "find": {
       const x = world.finds.find((q) => q.name === name);
       return x ? { kind, name, tile: x.tile, year: x.since, text: `${linked(x.text, world, name)}\n` } : null;
+    }
+    case "quest": {
+      const q = world.quests?.find((x) => x.name === name);
+      if (!q) return null;
+      const at = world.settlements.find((s) => s.tile === q.tile);
+      const text = [
+        `${linked(q.text, world, name)}\n`,
+        `${q.giver} asks it${at ? ` at ${link(at.name)}` : ""}.${q.about ? ` It leads to ${link(q.about)}.` : ""}${q.reward ? ` The reward: ${q.reward.replace(/\.$/, "")}.` : ""}\n`,
+      ].filter(Boolean).join("\n");
+      const facts = { giver: q.giver, reward: q.reward, text: q.text, against: q.against, otherwise: q.otherwise, secret: q.secret, from: q.from, ...(q.about ? { goal: link(q.about) } : {}), ...(q.to !== null && q.to <= year ? { to: q.to } : {}) };
+      return { kind, name, tile: q.tile, year: q.from, facts, text };
+    }
+    case "faith": {
+      const i = (world.faiths ?? []).findIndex((x) => x.name === name);
+      const x = world.faiths?.[i];
+      if (!x) return null;
+      const at = x.tile === null ? undefined : world.settlements.find((s) => s.tile === x.tile);
+      const people = x.people[Math.floor(year / Math.max(1, world.censusEvery))] ?? 0, gone = x.faded !== null && x.faded <= year;
+      const from = x.parent > 0 ? world.faiths![x.parent - 1] : undefined;
+      const text = [
+        `${name} began in ${x.founded}${at ? ` at ${link(at.name)}` : ""}${x.founder ? ` with ${x.founder}` : ""}${from ? `, and broke from ${link(from.name)}` : ""}.${x.god ? ` It holds ${x.god} sacred.` : ""}${gone ? ` It was gone by ${x.faded}.` : people > 0 ? ` In ${year} it has ${people.toLocaleString("en-US")} believers.` : ""}\n`,
+        list("What it asks", x.creed),
+        list("What happened", world.events.filter((e) => upTo(e) && e.text.includes(name)).map((e) => told(e, world, name))),
+        list("Broke from it", world.faiths!.filter((q) => q.parent === i + 1 && q.founded <= year).map((q) => `${link(q.name)} in ${q.founded}`)),
+      ].filter(Boolean).join("\n");
+      const facts = { founder: x.founder, "holds sacred": x.god, creed: x.creed.join(" \u00b7 "), ...(from ? { "broke from": link(from.name) } : {}), ...(at ? { "holy place": link(at.name) } : {}), ...(gone ? { faded: x.faded! } : {}) };
+      return { kind, name, ...(x.tile !== null ? { tile: x.tile } : {}), year: x.founded, facts, text };
     }
     case "event": {
       const e = world.events.find((q) => eventName(q) === name);

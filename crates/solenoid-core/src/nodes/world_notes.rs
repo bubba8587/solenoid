@@ -12,7 +12,10 @@ use crate::world::chance::Dice;
 use crate::world::hex::Grid;
 use crate::world::names::{tell, Renames};
 use crate::world::property::inside_of;
-use crate::world::{Event, Find, Happening, History, Known, Pin, Pinned, Place, Settlement, Trace, Wish, World, NONE};
+use crate::world::{
+    Event, FaithPin, Find, Happening, History, Known, Pin, Pinned, Place, Quest, Reign, Settlement, Trace, Wish, World,
+    NONE,
+};
 use serde_json::Value as Json;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -21,7 +24,7 @@ const TEXT: FrameColType = FrameColType::String;
 const NUMBER: FrameColType = FrameColType::Number;
 
 /// What people call a thing in a note's `type`, a tag or a folder, by what it is here.
-const WORDS: [(&str, &[&str]); 9] = [
+const WORDS: [(&str, &[&str]); 11] = [
     (
         "realm",
         &[
@@ -83,14 +86,48 @@ const WORDS: [(&str, &[&str]); 9] = [
     ),
     // What the map gives that a history makes and an author only keeps.
     ("find", &["find"]),
-    ("ruler", &["ruler"]),
+    (
+        "ruler",
+        &[
+            "ruler",
+            "king",
+            "queen",
+            "emperor",
+            "empress",
+            "monarch",
+            "sovereign",
+            "duke",
+            "duchess",
+            "regent",
+            "sultan",
+        ],
+    ),
+    ("quest", &["quest", "hook", "adventure", "plot hook", "mission", "job", "rumor", "rumour"]),
+    ("faith", &["religion", "faith", "cult", "creed", "church of", "pantheon"]),
     ("building", &["building"]),
     ("event", &["event", "battle", "war", "history", "happening", "disaster"]),
 ];
 
 /// Words that say what a thing is in its `type`, and too little in a tag or a folder, which are about other things too.
-const VAGUE: [&str; 11] =
-    ["power", "state", "site", "history", "keep", "war", "camp", "location", "stream", "land and people", "disaster"];
+const VAGUE: [&str; 17] = [
+    "power",
+    "state",
+    "site",
+    "history",
+    "keep",
+    "war",
+    "camp",
+    "location",
+    "stream",
+    "land and people",
+    "disaster",
+    "job",
+    "hook",
+    "mission",
+    "rumor",
+    "rumour",
+    "church of",
+];
 
 fn plain_word(word: &str) -> String {
     word.trim().trim_start_matches('#').rsplit('/').next().unwrap_or(word).to_lowercase()
@@ -138,9 +175,12 @@ impl Note {
     /// A property's words; one written as a link gives what it links to.
     pub fn words(&self, key: &str) -> String {
         let text = match self.cells.get(key) {
-            Some(Cv::V(v)) if !nullish(v) && !matches!(v, V::Err(_) | V::List(_)) => {
-                trim_space(&value_text(v)).to_string()
-            }
+            // Of a list, the first that says something.
+            Some(Cv::V(V::List(items))) => match items.iter().find(|v| !nullish(v)) {
+                Some(v) => trim_space(&value_text(v)).to_string(),
+                None => return String::new(),
+            },
+            Some(Cv::V(v)) if !nullish(v) && !matches!(v, V::Err(_)) => trim_space(&value_text(v)).to_string(),
             _ => return String::new(),
         };
         let Some(link) = text.strip_prefix("[[").and_then(|t| t.strip_suffix("]]")) else { return text };
@@ -243,10 +283,56 @@ impl Note {
     }
 }
 
-const READ: [&str; 29] = [
-    "name", "path", "folder", "tags", "type", "kind", "category", "made", "year", "event", "realm", "other", "text",
-    "column", "row", "location", "near", "leads to", "from", "to", "founded", "capital", "since", "people", "harbor",
-    "date", "summary", "ended", "ruler",
+const READ: [&str; 49] = [
+    "name",
+    "path",
+    "folder",
+    "tags",
+    "type",
+    "kind",
+    "category",
+    "made",
+    "year",
+    "event",
+    "realm",
+    "other",
+    "text",
+    "column",
+    "row",
+    "location",
+    "near",
+    "leads to",
+    "from",
+    "to",
+    "founded",
+    "capital",
+    "since",
+    "people",
+    "harbor",
+    "date",
+    "summary",
+    "ended",
+    "ruler",
+    "religion",
+    "faith",
+    "god",
+    "deity",
+    "holds sacred",
+    "founder",
+    "faded",
+    "broke from",
+    "holy place",
+    "giver",
+    "asked by",
+    "goal",
+    "about",
+    "reward",
+    "against",
+    "otherwise",
+    "secret",
+    "creed",
+    "reign",
+    "note-body",
 ];
 
 /// The notes of these kinds, and a line for each that repeats another.
@@ -293,7 +379,12 @@ pub(super) fn notes_in(c: &mut Call, kinds: &[&str]) -> Result<(Vec<Note>, Vec<S
             note.made = note.name.clone();
         }
         let own = kind == "place" || (kind == "event" && !note.says_made);
-        let same = if own { note.path.clone() } else { note.made.clone() };
+        let same = match own {
+            true => note.path.clone(),
+            // Two realms may each have had a Rogerd.
+            _ if kind == "ruler" => format!("{}\n{}", note.made, note.words("realm")),
+            _ => note.made.clone(),
+        };
         if seen.insert((note.kind.clone(), same)) {
             out.push(note);
         } else {
@@ -444,9 +535,6 @@ pub(super) fn pins_of(notes: &[Note], names: &Renames, w: &World, lines: &mut Ve
             _ => continue,
         };
         let tile = n.tile_or_line(w.grid, lines);
-        if !n.says_made && kind == Pinned::Realm && !n.words("ruler").is_empty() {
-            lines.push(format!("{}: who rules it is the history's to say, so its ruler isn't read", n.path));
-        }
         let some = |s: String| Some(s).filter(|s| !s.is_empty());
         let harbor = match n.cells.get("harbor") {
             Some(Cv::V(V::Bool(b))) => Some(*b),
@@ -478,6 +566,167 @@ pub(super) fn pins_of(notes: &[Note], names: &Renames, w: &World, lines: &mut Ve
         ));
     }
     out
+}
+
+/// Quests of the author's, and those kept from a history: there in any other, asked where they were or where they say.
+pub(super) fn keep_quests(notes: &[Note], w: &World, h: &mut History, lines: &mut Vec<String>) {
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    for n in notes.iter().filter(|n| n.kind == "quest") {
+        if let Some(q) = h.quests.iter_mut().find(|q| q.name == n.made || q.name == n.name) {
+            q.name.clone_from(&n.name);
+            continue;
+        }
+        let used = HashSet::new();
+        let Some(tile) = n.tile_or_line(w.grid, lines).or_else(|| somewhere(n, w, h, &used, lines)) else {
+            lines.push(format!("{}: there is no land for it", n.path));
+            continue;
+        };
+        let from = n.year_or_line(&["from", "since", "year"], lines).unwrap_or(0);
+        let to = n.year_or_line(&["to", "ended"], lines);
+        if from > h.years {
+            lines.push(format!("{}: the history ends in {}, before anyone asks it", n.path, h.years));
+        } else if to.is_some_and(|to| to < from) {
+            lines.push(format!("{}: it is over before it is asked", n.path));
+        }
+        // Its words may be in the note itself, up to the first heading or list.
+        let body = n.words("note-body");
+        let told = body.split("\n\n").map(str::trim).find(|p| !p.is_empty() && !p.starts_with(['#', '-', '*', '>']));
+        let text = Some(n.first(&["text", "summary"])).filter(|t| !t.is_empty()).or(told.map(String::from));
+        if text.is_none() {
+            lines.push(format!(
+                "{}: what they ask is in the note itself. Tick Body on \"Vault Folder\" to see it here",
+                n.path
+            ));
+        }
+        let about = n.first(&["goal", "about"]);
+        let find = h.finds.iter().find(|x| same(&x.name, &about)).map(|x| x.tile);
+        let goal = find
+            .or_else(|| h.places.iter().find(|p| same(&p.name, &about)).map(|p| p.tile))
+            .or_else(|| h.settlements.iter().find(|s| same(&s.name, &about)).map(|s| s.tile));
+        if goal.is_none() && !about.is_empty() {
+            lines.push(format!("{}: there is no {about} here, so the map can't show where it leads", n.path));
+        }
+        h.quests.push(Quest {
+            name: n.name.clone(),
+            from,
+            to,
+            giver: n.first(&["giver", "asked by"]),
+            tile,
+            goal: goal.unwrap_or(tile),
+            about,
+            text: text.unwrap_or_default(),
+            against: n.words("against"),
+            otherwise: n.words("otherwise"),
+            secret: n.words("secret"),
+            reward: n.words("reward"),
+            own: true,
+        });
+    }
+}
+
+/// The religions notes tell of.
+pub(super) fn faiths_of(notes: &[Note], g: Grid, lines: &mut Vec<String>) -> Vec<FaithPin> {
+    let some = |s: String| Some(s).filter(|s| !s.is_empty());
+    let mut out = Vec::new();
+    for n in notes.iter().filter(|n| n.kind == "faith") {
+        let tile = n.tile_or_line(g, lines);
+        out.push(FaithPin {
+            name: n.name.clone(),
+            made: n.says_made.then(|| n.made.clone()),
+            year: n.year_or_line(&["founded", "since", "year"], lines),
+            faded: n.year_or_line(&["faded", "ended"], lines),
+            tile,
+            near: some(n.first(&["holy place", "near", "realm"])).or_else(|| some(n.near())),
+            founder: some(n.words("founder")),
+            parent: some(n.words("broke from")),
+            god: some(n.first(&["holds sacred", "god", "deity"])),
+        });
+    }
+    out
+}
+
+/// What a religion's note says it asks: a list, or one after another between dots, as the map writes it.
+pub(super) fn creeds_of(notes: &[Note], h: &mut History) {
+    for n in notes.iter().filter(|n| n.kind == "faith") {
+        let said: Vec<String> = (n.each("creed").iter())
+            .flat_map(|c| c.split(" \u{b7} ").map(|t| t.trim().to_string()).collect::<Vec<_>>())
+            .filter(|t| !t.is_empty())
+            .collect();
+        if let Some(x) = h.faiths.iter_mut().find(|x| x.name == n.name && !said.is_empty()) {
+            x.creed = said;
+        }
+    }
+}
+
+/// Religions that a realm's or a town's note names and that have no note of their own: they begin there.
+pub(super) fn unwritten_faiths(believers: &[(Pinned, String, String)], written: &[FaithPin]) -> Vec<FaithPin> {
+    let mut out: Vec<FaithPin> = Vec::new();
+    for (_, who, faith) in believers {
+        let same = |f: &FaithPin| f.name.to_lowercase() == faith.to_lowercase();
+        if !written.iter().any(same) && !out.iter().any(same) {
+            out.push(FaithPin { name: faith.clone(), near: Some(who.clone()), ..FaithPin::default() });
+        }
+    }
+    out
+}
+
+/// What the author's own notes say a realm or a town believes. In a note the map keeps, that is the map's to say again.
+pub(super) fn believers_of(notes: &[Note]) -> Vec<(Pinned, String, String)> {
+    let mut out = Vec::new();
+    for n in notes.iter().filter(|n| !n.says_made) {
+        let kind = match n.kind.as_str() {
+            "realm" => Pinned::Realm,
+            "settlement" => Pinned::Settlement,
+            _ => continue,
+        };
+        let faith = n.first(&["religion", "faith"]);
+        if !faith.is_empty() {
+            out.push((kind, n.name.clone(), faith));
+        }
+    }
+    out
+}
+
+/// Who ruled, by their own notes, or else by the realm's.
+pub(super) fn reigns_of(notes: &[Note], lines: &mut Vec<String>) -> Vec<Reign> {
+    let mut out: Vec<Reign> = Vec::new();
+    for n in notes.iter().filter(|n| n.kind == "ruler") {
+        let realm = Some(n.words("realm")).filter(|r| !r.is_empty());
+        // A realm's note may say it for them.
+        let of = |r: &&Note| r.kind == "realm" && r.words("ruler").to_lowercase() == n.name.to_lowercase();
+        let Some(realm) = realm.or_else(|| notes.iter().find(of).map(|r| r.name.clone())) else {
+            // One the history has already is about them; what isn't is said once there is a history (`nameless_rulers`).
+            continue;
+        };
+        // Both in one: `reign: 100-140`.
+        let both = n.words("reign");
+        let ends: Vec<u32> = both.split(|c: char| !c.is_ascii_digit()).filter_map(|d| d.parse().ok()).collect();
+        let (mut from, mut to) = (n.year_or_line(&["from", "since"], lines), n.year_or_line(&["to"], lines));
+        match ends[..] {
+            [a, b] if a <= b => (from, to) = (from.or(Some(a)), to.or(Some(b))),
+            [a] => from = from.or(Some(a)),
+            [] => {}
+            _ => lines.push(format!("{}: reign is \"{both}\", which isn't a year to a year", n.path)),
+        }
+        out.push(Reign { name: n.name.clone(), realm, from, to });
+    }
+    for n in notes.iter().filter(|n| n.kind == "realm" && !n.says_made) {
+        let name = n.words("ruler");
+        if !name.is_empty() && !out.iter().any(|r| r.name.to_lowercase() == name.to_lowercase()) {
+            out.push(Reign { name, realm: n.name.clone(), from: None, to: None });
+        }
+    }
+    out
+}
+
+/// A line for each ruler written with no realm whom the history doesn't have either.
+pub(super) fn nameless_rulers(notes: &[Note], h: &History, lines: &mut Vec<String>) {
+    let there = |name: &str| h.realms.iter().any(|r| r.rulers.iter().any(|x| x.name.eq_ignore_ascii_case(name)));
+    for n in notes.iter().filter(|n| n.kind == "ruler" && !there(&n.name) && !there(&n.made)) {
+        if n.words("realm").is_empty() {
+            lines.push(format!("{}: say which realm they ruled, with realm", n.path));
+        }
+    }
 }
 
 /// A line for each town or realm a note wrote onto water, or onto another's hex, and that stands beside it instead.
@@ -641,7 +890,7 @@ pub(super) fn known(
                 path: n.path.clone(),
                 own: !n.says_made,
             });
-        } else if ["building", "find", "ruler"].contains(&n.kind.as_str()) {
+        } else if ["building", "find", "ruler", "faith", "quest"].contains(&n.kind.as_str()) {
             // Another history left other things, and nobody lists what is inside a building: the note is there all the same.
             out.push(Known {
                 kind: n.kind.clone(),
@@ -760,6 +1009,8 @@ struct Kept {
     /// The town a building is in, or the realm a ruler ruled.
     of: String,
     text: String,
+    /// Its properties as they were seen, for what no later history may have.
+    facts: HashMap<String, V>,
 }
 
 fn kept_things(c: &Call) -> Vec<Kept> {
@@ -775,15 +1026,23 @@ fn kept_things(c: &Call) -> Vec<Kept> {
             year: x.get("year").and_then(Json::as_f64),
             of: text(x, "of"),
             text: text(x, "text"),
+            facts: (x.get("facts").and_then(Json::as_object).into_iter().flatten())
+                .filter_map(|(key, v)| {
+                    let v = v.as_f64().map(V::Num).or_else(|| v.as_str().filter(|t| !t.is_empty()).map(V::str));
+                    Some((key.clone(), v?))
+                })
+                .collect(),
         })
         .filter(|k| !k.name.is_empty())
         .collect()
 }
 
-const FOLDERS: [(&str, &str); 9] = [
+const FOLDERS: [(&str, &str); 11] = [
     ("realm", "Realms"),
     ("settlement", "Settlements"),
     ("ruler", "Rulers"),
+    ("faith", "Religions"),
+    ("quest", "Quests"),
     ("find", "Finds"),
     ("event", "Events"),
     ("river", "Rivers"),
@@ -792,18 +1051,32 @@ const FOLDERS: [(&str, &str); 9] = [
     ("building", "Buildings"),
 ];
 
-const NOTE_COLUMNS: [(&str, FrameColType); 21] = [
+const NOTE_COLUMNS: [(&str, FrameColType); 35] = [
     ("path", TEXT),
     ("type", TEXT),
     ("made", TEXT),
     ("realm", TEXT),
     ("capital", TEXT),
     ("ruler", TEXT),
+    ("religion", TEXT),
+    ("holds sacred", TEXT),
+    ("founder", TEXT),
+    ("broke from", TEXT),
+    ("holy place", TEXT),
+    ("giver", TEXT),
+    ("goal", TEXT),
+    ("reward", TEXT),
+    ("text", TEXT),
+    ("against", TEXT),
+    ("otherwise", TEXT),
+    ("secret", TEXT),
+    ("creed", TEXT),
     ("town", TEXT),
     ("people", NUMBER),
     ("tiles", NUMBER),
     ("founded", NUMBER),
     ("ended", NUMBER),
+    ("faded", NUMBER),
     ("year", NUMBER),
     ("event", TEXT),
     ("from", NUMBER),
@@ -844,7 +1117,7 @@ pub(super) fn notes_table(
     let mut add = |kind: &str, name: &str, made: &str, cells: Vec<(&'static str, V)>| {
         let note = noted(kind, made);
         // A note the author wrote is never changed, and only a realm's and a town's have counts to bring up to date.
-        if note.is_some_and(|k| k.own || !["realm", "settlement"].contains(&kind)) {
+        if note.is_some_and(|k| k.own || !["realm", "settlement", "faith"].contains(&kind)) {
             return;
         }
         let mut row: HashMap<&str, V> = cells.into_iter().collect();
@@ -865,7 +1138,7 @@ pub(super) fn notes_table(
             row.insert("note-keys", V::str(&keys.join(", ")));
         }
         row.insert("path", V::str(&path));
-        row.insert("type", V::str(kind));
+        row.insert("type", V::str(if kind == "faith" { "religion" } else { kind }));
         if kind != "place" {
             row.insert("made", V::str(made));
         }
@@ -884,6 +1157,20 @@ pub(super) fn notes_table(
         let (col, row) = w.grid.at(t as usize);
         [("column", V::Num(col as f64 + 1.0)), ("row", V::Num(row as f64 + 1.0))]
     };
+    // What is believed on each tile that year.
+    let mut belief = vec![0_u32; w.grid.len()];
+    h.belief.iter().take_while(|x| x.year <= year).for_each(|x| belief[x.tile as usize] = x.realm);
+    let faith = |f: u32| (f as usize).checked_sub(1).map_or(V::Null, |i| link(&h.faiths[i].name));
+    // A realm's is what most of its towns hold.
+    let mut held_by: HashMap<(u32, u32), u32> = HashMap::new();
+    for s in h.settlements.iter().filter(|s| s.founded <= year && s.abandoned.is_none_or(|y| y > year)) {
+        let (r, f) = (own[s.tile as usize], belief[s.tile as usize]);
+        if r > 0 && f > 0 {
+            *held_by.entry((r, f)).or_default() += 1;
+        }
+    }
+    let most =
+        |r: u32| held_by.iter().filter(|((x, _), _)| *x == r).max_by_key(|((_, f), n)| (**n, std::cmp::Reverse(*f)));
     let ruler_at = |r: usize| h.realms[r].rulers.iter().find(|x| x.from <= year && x.to.is_none_or(|t| t > year));
 
     for (i, r) in h.realms.iter().enumerate().filter(|(_, r)| r.founded <= year && wanted("realm", &r.name)) {
@@ -895,6 +1182,7 @@ pub(super) fn notes_table(
             ("people", if gone { V::Num(0.0) } else { count.map_or(V::Null, |x| V::Num(x.people)) }),
             ("capital", if gone { V::Null } else { town.map_or(V::Null, |s| link(&s.name)) }),
             ("ruler", if gone { V::Null } else { ruler_at(i).map_or(V::Null, |x| link(&x.name)) }),
+            ("religion", if gone { V::Null } else { most(i as u32 + 1).map_or(V::Null, |((_, f), _)| faith(*f)) }),
             ("tiles", V::Num(held[i + 1])),
             ("founded", whole(r.founded)),
             ("ended", ended(r.fallen)),
@@ -908,12 +1196,30 @@ pub(super) fn notes_table(
         let realm = own[s.tile as usize] as usize;
         let mut cells = vec![
             ("realm", if gone || realm == 0 { V::Null } else { link(&h.realms[realm - 1].name) }),
+            ("religion", if gone { V::Null } else { faith(belief[s.tile as usize]) }),
             ("people", if gone { V::Num(0.0) } else { size(s) }),
             ("founded", whole(s.founded)),
             ("ended", ended(s.abandoned)),
         ];
         cells.extend(at(s.tile));
         add("settlement", &s.name, &made_as("settlement", &s.name), cells);
+    }
+    for x in h.faiths.iter().filter(|x| x.founded <= year && wanted("faith", &x.name)) {
+        let count = x.people.get((year / h.census_every.max(1)) as usize).copied().unwrap_or(0.0);
+        let text = |t: &str| if t.is_empty() { V::Null } else { V::str(t) };
+        let town = h.settlements.iter().find(|s| s.tile == x.tile).map_or(V::Null, |s| link(&s.name));
+        let mut cells = vec![
+            ("holds sacred", text(&x.god)),
+            ("founder", text(&x.founder)),
+            ("broke from", faith(x.parent)),
+            ("holy place", town),
+            ("creed", text(&x.creed.join(" \u{b7} "))),
+            ("people", V::Num(count)),
+            ("founded", whole(x.founded)),
+            ("faded", ended(x.faded)),
+        ];
+        cells.extend((x.tile != NONE).then(|| at(x.tile)).into_iter().flatten());
+        add("faith", &x.name, &made_as("faith", &x.name), cells);
     }
     for p in h.places.iter().filter(|p| kept_as("place", &p.name).is_some()) {
         add("place", &p.name, &p.name, at(p.tile).to_vec());
@@ -955,6 +1261,24 @@ pub(super) fn notes_table(
                 cells.push(("kind", x.map_or(V::Null, |x| V::str(trace_name(x.kind)))));
                 cells.push(("from", x.map_or_else(in_year, |x| whole(x.since))));
                 cells.push(("leads to", leads.map_or(V::Null, link)));
+                cells.extend(spot());
+            }
+            // As it was seen: a quest of its name in another history may be somebody else's.
+            "quest" => {
+                for key in ["giver", "goal", "reward", "text", "against", "otherwise", "secret", "from", "to"] {
+                    cells.push((key, k.facts.get(key).cloned().unwrap_or(V::Null)));
+                }
+                cells.extend(spot());
+            }
+            // One this history doesn't have.
+            "faith" => {
+                if h.faiths.iter().any(|x| x.founded <= year && made_as("faith", &x.name) == k.made) {
+                    continue;
+                }
+                for key in ["holds sacred", "founder", "broke from", "holy place", "creed", "faded"] {
+                    cells.push((key, k.facts.get(key).cloned().unwrap_or(V::Null)));
+                }
+                cells.push(("founded", in_year()));
                 cells.extend(spot());
             }
             "ruler" => {

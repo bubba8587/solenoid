@@ -35,6 +35,8 @@
 .world-surface__keys span { display: inline-flex; align-items: flex-end; gap: 5px; }
 .world-surface__keys .world-surface__own { margin-bottom: 4px; }
 .world-surface__keys i { width: 2px; margin-bottom: 1px; }
+.world-surface__keys .world-surface__head { position: relative; margin: 0 2px 1px; }
+.world-surface__head::before { content: ""; position: absolute; top: -2px; left: -1.5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
 .world-surface__side {
   flex: 0 0 320px;
@@ -246,8 +248,8 @@ html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom
 .world-arms { flex: none; vertical-align: -0.2em; }
 .world-arms__rim { stroke: rgb(0 0 0 / 55%); }
 html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
-.world-page__head { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
-.world-page__head > div { flex: 1 1 auto; min-width: 0; }
+.world-page__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; }
+.world-page__head > div { flex: 1 1 max-content; max-width: calc(100% - 64px); min-width: 0; }
 .world-page__head h3 { margin: 0; }
 .world-page__head p { margin: 2px 0 0; color: var(--text-dim); font-size: 12px; }
 .world-panel__asides { display: flex; gap: 6px; margin: 0 0 10px; }
@@ -376,6 +378,7 @@ html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
 
 /* Keeping (Keep.tsx): a pin beside a name, filled once it is in. */
 .world-marks { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.world-surface__tile :is(dd, h3) .world-marks { margin-left: 8px; }
 .world-marks:empty { display: none; }
 .world-marks .world-note { margin-left: 0; }
 .world-keep {
@@ -415,6 +418,20 @@ html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
   :is(.world-surface__row, .world-surface__told):is(:hover, :focus-within) .world-keep { opacity: 1; }
 }
 
+/* Faiths. */
+.world-sign { flex: none; vertical-align: -0.2em; }
+.world-page__faith { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.world-page__faith + .world-page__faith { margin-top: 3px; }
+.world-creed { margin: 0; padding: 0; list-style: none; }
+.world-creed li { padding: 0 0 6px 12px; line-height: 1.5; text-wrap-style: pretty; border-left: 2px solid var(--border); }
+.world-creed li:last-child { padding-bottom: 0; }
+
+/* The picture the land is made from. */
+.world-relief { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-dim); }
+.world-relief__name { display: inline-flex; align-items: center; gap: 4px; max-width: 240px; color: var(--text); }
+.world-relief__name > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-relief__name .report-close { flex: none; width: 22px; height: 22px; }
+
 /* What is kept. */
 .world-kept__none { margin: 4px 12px; color: var(--text-dim); line-height: 1.45; text-wrap-style: pretty; }
 .world-kept section:first-child h4 { margin-top: 4px; }
@@ -430,6 +447,15 @@ html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
 .world-kept__foot { flex: none; padding: 10px 12px 12px; border-top: 1px solid var(--border); }
 .world-kept__foot .world-goin { margin: 0; }
 .world-kept__foot p { margin: 8px 0 0; color: var(--text-dim); line-height: 1.45; text-wrap-style: pretty; }
+.world-quest { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 5px; padding: 5px 4px 5px 6px; background: none; border: none; border-radius: 4px; color: var(--text); font: 400 12.5px/1.35 var(--font-sans); text-align: left; cursor: pointer; }
+.world-quest svg { flex: none; margin-top: 2px; color: var(--text-dim); }
+.world-quest[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.world-quest[aria-expanded="true"] > span { font-weight: 600; }
+.world-quest small { display: block; color: var(--text-dim); font-size: 11px; font-weight: 400; }
+.world-quest:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.world-quest--secret { margin: 6px 0 4px -6px; font-size: 12px; font-weight: 600; }
+.world-quest--secret:hover { background: var(--btn-hover); }
+.world-story dl { margin: 0 0 10px; }
 .world-story { margin: 2px 6px 10px 24px; padding-left: 10px; border-left: 2px solid var(--border); }
 .world-story p { margin: 0 0 6px; line-height: 1.5; text-wrap-style: pretty; }
 .world-story .world-story__item { padding-left: 10px; text-indent: -10px; }
@@ -446,6 +472,7 @@ html[data-theme="dark"] .world-arms__rim { stroke: rgb(255 255 255 / 45%); }
   .world-keep--named { height: 32px; padding: 0 12px 0 10px; }
   .world-kept__more { width: 34px; height: 38px; }
   .world-kept__name { padding: 8px 0; }
+  .world-quest { padding-top: 8px; padding-bottom: 8px; }
   .world-goin { height: 38px; }
   .world-tool, .world-find-box .sol-search { height: 34px; }
   .world-show__menu label, .world-find-box__list li { padding: 9px 8px; }

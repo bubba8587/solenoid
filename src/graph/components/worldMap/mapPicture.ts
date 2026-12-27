@@ -11,6 +11,7 @@ import { HexMapPainter, type MapScene, type MapView } from "./hexMapPaint";
 import { floorsOf } from "./hexMapPlan";
 import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, type MapMode, type Scale } from "./hexMapPalette";
 import { frameOf } from "./hexMapShapes";
+import { grayPng, heightmapOf } from "./heightmap";
 import { lengthText, roundKm } from "./mapScale";
 
 /** The picture's long side, in pixels: a 13 inch print at 300 to the inch. */
@@ -26,7 +27,7 @@ export interface PictureAsk {
   /** The map it is a part of, for a region. */
   of?: string;
   /** The lens the map is seen through: what is shown, and what lies over it. */
-  lens: Pick<MapScene, "show" | "above" | "country" | "way">;
+  lens: Pick<MapScene, "show" | "above" | "country" | "way" | "quests">;
   seen: { view: MapView; width: number; height: number; whole: boolean };
   /** Whose colors and typeface it takes. */
   page: Element;
@@ -148,16 +149,30 @@ export async function mapPicture(ask: PictureAsk): Promise<Blob> {
   }
 }
 
-const fileName = ({ title, year, layer, payload, lens }: PictureAsk): string =>
-  `${(payload.plan && payload.plan.floors.length > 1 ? `${title}, ${payload.plan.floors[payload.plan.floor] ?? ""}` : title).replace(/[^\p{L}\p{N} _,-]/gu, "").trim() || "World"}${payload.years > 0 && !payload.plan ? ` year ${year}` : ""}${payload.plan ? "" : ` ${layer}`}${lens.show.ink ? " in ink" : ""}.png`;
+/** A title as a file name can have it. */
+const plainTitle = (title: string): string => title.replace(/[^\p{L}\p{N} _,-]/gu, "").trim() || "World";
 
-/** Draws the picture and saves it: through the system's dialog on desktop, as a download in a browser. */
-export async function saveMapPicture(ask: PictureAsk): Promise<void> {
+const fileName = ({ title, year, layer, payload, lens }: PictureAsk): string =>
+  `${plainTitle(payload.plan && payload.plan.floors.length > 1 ? `${title}, ${payload.plan.floors[payload.plan.floor] ?? ""}` : title)}${payload.years > 0 && !payload.plan ? ` year ${year}` : ""}${payload.plan ? "" : ` ${layer}`}${lens.show.ink ? " in ink" : ""}.png`;
+
+/** Draws the picture and saves it. */
+export const saveMapPicture = (ask: PictureAsk): Promise<void> => saveAs(fileName(ask), () => mapPicture(ask));
+
+/** Pixels along a heightmap's longest side. */
+const HEIGHTS = 2048;
+
+/** Saves a map's heights as a 16-bit grayscale picture, the sea's level in its name. */
+export const saveHeightmap = (payload: HexMapPayload, title: string): Promise<void> => {
+  const { sea, ...picture } = heightmapOf(hexWorld(payload), HEIGHTS);
+  return saveAs(`${plainTitle(title)} heightmap, sea at ${sea}%.png`, () => grayPng(picture));
+};
+
+/** Through the system's dialog on desktop, as a download in a browser. */
+async function saveAs(name: string, make: () => Promise<Blob>): Promise<void> {
   try {
-    const name = fileName(ask);
     const path = isDesktop() ? await pickSaveFilePath(name, ["png"]) : null;
     if (isDesktop() && !path) return;
-    const blob = await mapPicture(ask);
+    const blob = await make();
     if (path) { await writeBinaryFilePath(path, new Uint8Array(await blob.arrayBuffer())); return; }
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url;

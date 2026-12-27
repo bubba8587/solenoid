@@ -20,7 +20,7 @@ export interface Keeper {
   open?(path: string): void;
 }
 
-const NOTED: ReadonlySet<KeptKind> = new Set<KeptKind>(["realm", "settlement", "river", "landmass"] satisfies NotedKind[]);
+const NOTED: ReadonlySet<KeptKind> = new Set<KeptKind>(["realm", "settlement", "river", "landmass", "faith"] satisfies NotedKind[]);
 
 /** What to do about a thing with a name: keep it, open the note it has already, or start one by hand. Small, it is the pin
  *  alone, for a line in a list. */

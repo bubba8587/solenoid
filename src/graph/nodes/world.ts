@@ -30,6 +30,8 @@ const COLUMNS: Record<string, Col[]> = {
   mapRealms: [...cols("string", "Realm"), ...cols("number", "Tiles", "Area", "People", "Settlements", "Founded")],
   notes: [...cols("string", "path", "type", "made", "realm", "capital"), ...cols("number", "people", "tiles", "founded", "ended", "column", "row")],
   rulers: [...cols("string", "Ruler", "Realm"), ...cols("number", "From", "To"), ...cols("string", "How It Ended")],
+  quests: [...cols("string", "Quest"), ...cols("number", "From", "To"), ...cols("string", "Asked By", "About", "What They Ask", "In The Way", "If Nobody Goes", "What They Don't Say", "Reward"), ...cols("number", "Tile", "Column", "Row", "Goal Tile"), ...cols("logical", "Yours")],
+  religions: [...cols("string", "Religion"), ...cols("number", "Founded", "Faded"), ...cols("string", "Founder", "Holds Sacred", "Broke From"), ...cols("number", "Column", "Row", "People At The End"), ...cols("string", "Creed"), ...cols("number", "Map Color")],
   finds: [...cols("string", "Find", "Kind"), ...cols("number", "Room", "Tile", "Column", "Row", "Since"), ...cols("string", "What It Is", "Leads To")],
   mapTiles: [...TILE_COLUMNS, ...cols("string", "Realm")],
   mapSettlements: [...cols("string", "Settlement", "Realm"), ...cols("number", "People", "Tile", "Column", "Row"), ...cols("logical", "Harbor"), ...cols("number", "Founded")],
@@ -57,7 +59,7 @@ export class HexWorldNode extends GraphNode {
   };
   static socketDocs: Record<string, string> = {
     seed: "Any number. Each one is a different world, and the same one with the same settings is always the same world.",
-    land: "How much of the map is above the sea.",
+    land: "How much of the map is above the sea. A picture with a flat black sea has its own.",
     tileKm: "How far it is from the middle of one tile to the next.",
     north: "The latitude of the map's top edge, from 90 at the north pole to -90 at the south.",
     south: "The latitude of the map's bottom edge. For a southern land, make both negative.",
@@ -71,6 +73,9 @@ export class HexWorldNode extends GraphNode {
   shape: LandShape;
   /** The tiles painted by hand (`worldPaint.ts`). */
   paint: string;
+  /** The picture the land is made from in place of its shape (`worldRelief.ts`), and its file's name. */
+  relief: string;
+  reliefName: string;
   /** The author's names for rivers and landmasses, by the names they are made with. */
   renames: Record<string, string>;
   literals: Record<string, number> = {};
@@ -86,11 +91,13 @@ export class HexWorldNode extends GraphNode {
   width = 340;
   height = 460;
 
-  constructor(init?: { label?: string; shape?: LandShape; paint?: string; renames?: Record<string, string> }) {
+  constructor(init?: { label?: string; shape?: LandShape; paint?: string; relief?: string; reliefName?: string; renames?: Record<string, string> }) {
     super("HexWorld");
     this.label = init?.label ?? "Hex World";
     this.shape = init?.shape && init.shape in LAND_SHAPE_META ? init.shape : "continents";
     this.paint = init?.paint ?? "";
+    this.relief = init?.relief ?? "";
+    this.reliefName = init?.reliefName ?? "";
     this.renames = { ...init?.renames };
     this.addInput("seed", numIn("Seed"));
     this.addInput("cols", numIn("Width (tiles)"));
@@ -122,11 +129,13 @@ export class WorldHistoryNode extends GraphNode {
     starts: "Realms of your own: a name, and the column and row it starts at. Leave the place blank and it settles somewhere good.",
     events: "What you want to happen: a year, the event, the realm, the other realm or a settlement, and your own words for it. War, Collapse, Rebellion, Union, Plague, Settlement, Founding, Abandonment, Conquest, Siege and Peace really happen, and the years after follow. Note is only written down.",
     places: "Places of your own, such as a tower or where the party is: a name, a column and a row, then the first and last year it's there if that matters. \"World Map\" shows them and \"Journey\" goes to them.",
-    notes: "The Cube from \"Vault Folder\". A note's type says what it is: realm or settlement names the one its made property gives, event has a year, event, realm and other, and place has a column and a row.",
+    notes: "The Cube from \"Vault Folder\". A note about a realm, a town, a religion, a ruler, a place or an event makes it so. Its type, a tag or its folder says what it is, in any everyday word.",
     seed: "Any number. Each one is a different history of the same world.",
     realms: "How many realms there are to begin with, yours included. More rise and fall on their own.",
     conflict: "How ready realms are to fight. 0 is a world at peace, 50 is ordinary and 100 is hardly ever quiet.",
     rulers: "Every reign, who and how it ended.",
+    quests: "What somebody wants done, from which year to which: who asks, what is in the way, what happens if nobody goes, and what they don't say.",
+    religions: "Every religion there was, where it began and with whom, what it broke from and what it asks of people.",
     finds: "What the history left to be found: ruins, tombs, battlefields, lost relics, and what each leads to.",
     tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
     census: "Every realm's tiles, people and settlements, counted every ten years. Chart it to see them rise and fall.",
@@ -158,6 +167,8 @@ export class WorldHistoryNode extends GraphNode {
   cachedRealms: Table = null;
   cachedSettlements: Table = null;
   cachedRulers: Table = null;
+  cachedReligions: Table = null;
+  cachedQuests: Table = null;
   cachedEvents: Table = null;
   cachedFinds: Table = null;
   cachedCensus: Table = null;
@@ -190,8 +201,10 @@ export class WorldHistoryNode extends GraphNode {
     this.addOutput("realms", frameOut("Realms"));
     this.addOutput("settlements", frameOut("Settlements"));
     this.addOutput("rulers", frameOut("Rulers"));
+    this.addOutput("religions", frameOut("Religions"));
     this.addOutput("events", frameOut("Events"));
     this.addOutput("finds", frameOut("Finds"));
+    this.addOutput("quests", frameOut("Quests"));
     this.addOutput("census", frameOut("Census"));
     this.addOutput("tiles", cubeOut("Tiles"));
   }
@@ -200,13 +213,14 @@ export class WorldHistoryNode extends GraphNode {
     return shape(outKey);
   }
 
-  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; rulers: Table; events: Table; finds: Table; census: Table; tiles: WorldCube } {
-    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; rulers: Table; events: Table; finds: Table; census: Table; tiles: WorldCube };
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; rulers: Table; religions: Table; events: Table; finds: Table; quests: Table; census: Table; tiles: WorldCube } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; rulers: Table; religions: Table; events: Table; finds: Table; quests: Table; census: Table; tiles: WorldCube };
   }
 }
 
 const LAYER_META = {
   realms: { label: "Realms" },
+  faiths: { label: "Faiths" },
   terrain: { label: "Terrain" },
   elevation: { label: "Elevation" },
   temperature: { label: "Temperature" },
@@ -217,7 +231,7 @@ export const MAP_LAYER_OPTIONS = Object.entries(LAYER_META).map(([value, m]) => 
 
 /** Something kept from a map: what it is, and its story as it was seen, which its note in the vault starts with. */
 export interface KeptThing {
-  kind: "realm" | "settlement" | "ruler" | "find" | "event" | "river" | "landmass" | "place" | "building";
+  kind: "realm" | "settlement" | "ruler" | "find" | "event" | "river" | "landmass" | "place" | "building" | "faith" | "quest";
   name: string;
   /** On the whole world's map. */
   tile?: number;
@@ -228,6 +242,8 @@ export interface KeptThing {
   made?: string;
   /** What kind of event it is. */
   event?: string;
+  /** Its note's properties as they were seen, for a history that doesn't have it. */
+  facts?: Record<string, string | number>;
   text: string;
 }
 /** Which things World Map gives notes for. */

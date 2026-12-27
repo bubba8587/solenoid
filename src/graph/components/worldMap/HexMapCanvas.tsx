@@ -13,6 +13,7 @@ import { themeColor } from "../themeColor";
 import { center, hexWorld, tileAt, tilesBetween, tilesWithin, type Box } from "./hexMapData";
 import { HexMapPainter, SHOWN, type MapShow, type MapView } from "./hexMapPaint";
 import type { KeptMark } from "./kept";
+import type { QuestMark } from "./worldQuests";
 import type { HexesAbove } from "./worldLevels";
 import { frameOf } from "./hexMapShapes";
 import { townView } from "./townPaint";
@@ -22,6 +23,8 @@ export interface HexMapHandle {
   fit(): void;
   /** Brings a tile to the middle, closer in when the whole map shows. */
   show(tile: number): void;
+  /** Brings tiles into the drawing together, leaving it be when they are there already. */
+  frame(tiles: readonly number[]): void;
   zoom(factor: number): void;
   /** Draws in on a tile, as far as the sheets it has will stretch. */
   lean(tile: number): void;
@@ -49,7 +52,7 @@ const REST_MS = 130;
 const NAMES_MS = 160;
 const LEAN_MS = 240;
 
-export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, show = SHOWN, above = null, country = 0, way = null, kept, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
+export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, show = SHOWN, above = null, country = 0, way = null, kept, quests, start = null, reserve, onHover, onUnnamed, onOpen, onPress, onFit, ref }: {
   payload: HexMapPayload;
   layer: HexMapLayer;
   year: number;
@@ -71,6 +74,8 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   way?: readonly number[] | null;
   /** What wears a pin; one list, kept between renders. */
   kept?: readonly KeptMark[];
+  /** Where something is asked for; one list, kept between renders. */
+  quests?: readonly QuestMark[];
   /** The view to open on; the whole map without it. */
   start?: MapView | null;
   /** Parts something else lies over, where no name may go. */
@@ -134,7 +139,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     // Read once a theme: reading a color asks the page for its styles, too much for every frame.
     if (ink.current?.theme !== theme || ink.current.el !== el) ink.current = { theme, el, mode: modeOn(el), accent: themeColor("--accent", "", el) };
     const { mode, accent } = ink.current;
-    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, show, above, country, way, kept, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
+    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, show, above, country, way, kept, quests, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
       { width, height, dpr, mode, accent, fscale, reserve, within: canvas }, { settled: settled.current, playing, patient: true });
     if (p.unfinished) ask();
     canvasDrawn(canvas);
@@ -165,7 +170,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     return () => { painter.current = null; p.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
-  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, kept, reserve, hover, theme, faces, scope]);
+  useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, kept, quests, reserve, hover, theme, faces, scope]);
   // In step with the unmount, or a last frame of a map just left would speak for the one that replaced it.
   useLayoutEffect(() => () => { cancelAnimationFrame(frameReq.current); cancelAnimationFrame(leaning.current); frameReq.current = 0; window.clearTimeout(rest.current); window.clearTimeout(behind.current); }, []);
   useLayoutEffect(() => {
@@ -212,6 +217,12 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     show: (tile) => {
       const [x, y] = center(world, tile), v = view.current ?? home();
       move({ x, y, k: Math.max(v.k, Math.min(maxK, fitK * 2)) });
+    },
+    frame: (tiles) => {
+      const v = view.current ?? home(), at = tiles.map((t) => center(world, t)), xs = at.map((p) => p[0]), ys = at.map((p) => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 30 / v.k, w = width / 2 / v.k - pad, h = height / 2 / v.k - pad;
+      if (x0 >= v.x - w && x1 <= v.x + w && y0 >= v.y - h && y1 <= v.y + h) return;
+      move({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.max(fitK, Math.min(v.k, (width - 90) / Math.max(1, x1 - x0), (height - 90) / Math.max(1, y1 - y0))) });
     },
     lean: (tile) => {
       if (prefersReducedMotion()) return;

@@ -19,8 +19,9 @@ import { byWidth, streamsOf } from "./waterways";
 import type { Pt } from "./polygons";
 import { TreeMarks } from "./treeMarks";
 import type { KeptMark } from "./kept";
+import type { QuestMark } from "./worldQuests";
 import { MapNames } from "./hexMapNames";
-import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
+import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type RealmColor, type Rgb } from "./hexMapPalette";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -61,6 +62,8 @@ export interface MapScene {
   way: readonly number[] | null;
   /** What is kept from the world, each to wear a pin. */
   kept?: readonly KeptMark[];
+  /** Where something is asked for, while quests are what the panel shows. */
+  quests?: readonly QuestMark[];
   /** The tiles under a brush, and those a stroke has just covered in the color it lays. */
   brush: readonly number[];
   stroke: { tiles: Iterable<number>; color: string } | null;
@@ -84,7 +87,8 @@ const MOUNTAIN = 14, GRASS = 6, DESERT = 11, WETLAND = 13, ICE = 3;
 
 // ─── The painter ───────────────────────────────────────────────────────────────
 
-type RealmLook = "fill" | "band" | "line";
+/** A faith's country has no border of its own drawn: the realms' are, over it. */
+type RealmLook = "fill" | "band" | "line" | "faith";
 const lookOf = (layer: HexMapLayer): RealmLook => (layer === "realms" ? "fill" : layer === "terrain" ? "band" : "line");
 
 /** A path a realm, made as it is first asked for. */
@@ -101,6 +105,10 @@ export class HexMapPainter {
   private ground = sheet();
   private realms = sheet();
   private over = sheet();
+  /** What is believed where, and the sheet it is drawn on. */
+  private readonly beliefs: Territory | null;
+  private faiths = sheet();
+  private faithKey = "";
   private static scratch: ReturnType<typeof sheet> = null;
   /** What the sheets hold: a part of the world at a scale, in device pixels a hex width. */
   private held: { box: Box; scale: number; k: number; ground: string; over: string } | null = null;
@@ -125,13 +133,14 @@ export class HexMapPainter {
 
   constructor(private readonly world: HexWorld, private payload: HexMapPayload) {
     this.territory = new Territory(world);
+    this.beliefs = world.belief && new Territory(world.belief);
     this.names = new MapNames(world, payload);
   }
 
   /** The same land and history under a new payload: its names, towns or route may differ. */
   update(payload: HexMapPayload): void {
     if (payload === this.payload) return;
-    this.realmKey = this.wayKey = this.workKey = this.woodKey = "";
+    this.realmKey = this.faithKey = this.wayKey = this.workKey = this.woodKey = "";
     this.wayYears = this.townTiles = null;
     this.payload = payload;
     if (this.town) { this.town.dispose(); this.town = null; }
@@ -140,7 +149,7 @@ export class HexMapPainter {
 
   /** Lets go of the sheets, which a browser would keep until it collected them. */
   dispose(): void {
-    for (const s of [this.ground, this.realms, this.over, this.ways, this.works, this.woods, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
+    for (const s of [this.ground, this.realms, this.faiths, this.over, this.ways, this.works, this.woods, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
     this.town?.dispose();
     this.names.dispose();
     this.pictures.clear();
@@ -151,7 +160,9 @@ export class HexMapPainter {
   draw(ctx: Ctx, view: MapView, scene: MapScene, on: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number; /** A town's houses may come a few frames after the land, and lag a year on the move (`unfinished`). */ patient?: boolean }): boolean {
     const at: MapSheet = scene.show.ink ? { ...on, mode: "ink", accent: INKED } : on, { width, height, dpr, mode } = at;
     const changed = scene.year === this.territory.year ? [] : this.territory.seek(scene.year);
-    this.names.moved(changed, this.territory.owner);
+    const beliefs = scene.layer === "faiths" ? this.beliefs : null, turned = beliefs && beliefs.year !== scene.year ? beliefs.seek(scene.year) : [];
+    const lettered = beliefs?.owner ?? this.territory.owner;
+    this.names.moved(beliefs ? turned : changed, lettered);
     this.hold(view, scene, at, opts.settled, opts.margin ?? 0.2);
     const held = this.held;
     const pal = MAP_PALETTE[mode];
@@ -163,6 +174,11 @@ export class HexMapPainter {
     if (bareTown) this.realmKey = "";
     else if (realmKey !== this.realmKey || changed.length > 3000) { this.realmKey = realmKey; this.paintRealms(scene.layer, mode, null); }
     else if (changed.length > 0) this.paintRealms(scene.layer, mode, changed);
+    if (beliefs && this.faiths) {
+      const key = `${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`, afresh = key !== this.faithKey || turned.length > 3000;
+      this.faithKey = key;
+      if (afresh || turned.length > 0) this.paintHolders(this.faiths, beliefs.owner, (o) => realmColor(mode, this.payload.faiths?.[o - 1]?.color ?? 0), "faith", mode, afresh ? null : turned);
+    }
 
     // The sheets onto the canvas, on whole device pixels when the scale is their own.
     const scale = view.k * dpr;
@@ -182,7 +198,8 @@ export class HexMapPainter {
     const plan = !!this.payload.plan, town = this.townPainter();
     lay(this.ground.canvas, 1);
     // Whose district is whose is on the layer for it: a town as it looks is houses and streets.
-    if (this.payload.realms.length > 0 && !plan && !bareTown) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
+    if (beliefs && this.faiths) lay(this.faiths.canvas, 0.88);
+    if (this.payload.realms.length > 0 && !plan && !bareTown) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : beliefs ? 0.75 : 0.55);
     if (this.paintWorks(scene, mode) && this.works) lay(this.works.canvas, scene.layer === "terrain" ? 0.85 : 0.4);
     if (!plan) lay(this.over.canvas, 1);
     if (this.paintWoods(scene, mode) && this.woods) lay(this.woods.canvas, 1);
@@ -198,7 +215,7 @@ export class HexMapPainter {
     this.tileMarks(ctx, view, scene, pal, sx, sy);
     this.route(ctx, view, this.payload.route, at.accent, pal, sx, sy);
     this.route(ctx, view, scene.way, at.accent, pal, sx, sy);
-    const late = !scene.show.bare && this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
+    const late = !scene.show.bare && this.names.refresh(view, scene, at, lettered, opts.playing);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!scene.show.bare) ctx.drawImage(this.names.canvas, 0, 0);
     ctx.restore();
@@ -285,7 +302,7 @@ export class HexMapPainter {
         const land = pal.biome[world.biome[t]] ?? pal.paper;
         // Woods are drawn tree by tree on a town's map, over ground of one kind with the fields.
         if (this.payload.town && WOODED[world.biome[t]] > 0.3) return mixRgb(land, pal.biome[GRASS], 0.55);
-        if (layer === "realms") return mixRgb(pal.paper, land, 0.3);
+        if (layer === "realms" || layer === "faiths") return mixRgb(pal.paper, land, 0.3);
         // A little lighter and a little darker tile by tile, as a hand would lay it.
         const n = mode === "ink" ? 0 : (hash(t, 1) - 0.5) * (mode === "light" ? 9 : 7);
         return [land[0] + n, land[1] + n, land[2] + n];
@@ -659,15 +676,21 @@ export class HexMapPainter {
 
   /** The realms' sheet: all of it, or only the triangles around the tiles that changed hands. */
   private paintRealms(layer: HexMapLayer, mode: MapMode, changed: number[] | null): void {
-    if (!this.realms || !this.held || this.payload.realms.length === 0 || this.payload.plan) return;
-    const { world, held } = this, { owner } = this.territory, { biome } = world;
-    const look = lookOf(layer), px = 1 / held.k, span = spanOf(world, held.box);
-    const band = look === "line" ? 0 : clamp((look === "fill" ? 2.6 : 3) * px, 0.1, 0.32);
+    if (!this.realms || this.payload.realms.length === 0 || this.payload.plan) return;
+    this.paintHolders(this.realms, this.territory.owner, (o) => realmColor(mode, this.payload.realms[o - 1]?.color ?? 0), lookOf(layer), mode, changed);
+  }
+
+  /** Who holds what, on a sheet of its own. */
+  private paintHolders(on: { canvas: HTMLCanvasElement; ctx: Ctx }, owner: Uint16Array, colors: (holder: number) => RealmColor, look: RealmLook, mode: MapMode, changed: number[] | null): void {
+    if (!this.held) return;
+    const { world, held } = this, { biome } = world, filled = look === "fill" || look === "faith";
+    const px = 1 / held.k, span = spanOf(world, held.box);
+    const band = look === "line" ? 0 : clamp((filled ? 2.6 : 3) * px, 0.1, 0.32);
     const whole = new PerRealm(), bands = new PerRealm();
     const lines = new Path2D(), gone = new Path2D();
     const all = changed === null;
     /** Where a holder's ground is drawn: in its color, or cleared; a cleared sheet needs no clearing. */
-    const ground = (o: number): Path2D | null => (o > 0 && look === "fill" ? whole.of(o) : all ? null : gone);
+    const ground = (o: number): Path2D | null => (o > 0 && filled ? whole.of(o) : all ? null : gone);
 
     const one = (s: number, i: number) => {
       const ta = zigTile(world, s, i), tb = zigTile(world, s, i + 1), tc = zigTile(world, s, i + 2);
@@ -721,7 +744,7 @@ export class HexMapPainter {
 
     let ctx: Ctx;
     if (all) {
-      ctx = this.open(this.realms);
+      ctx = this.open(on);
       for (let s = span.s0; s <= span.s1; s++) {
         let from = -1, who = 0;
         for (let i = span.i0; i <= span.i1 + 1; i++) {
@@ -731,12 +754,12 @@ export class HexMapPainter {
             o = owner[ta];
             same = biome[ta] > LAKE && biome[tb] > LAKE && biome[tc] > LAKE && owner[tb] === o && owner[tc] === o;
           }
-          if (from >= 0 && !(same && o === who)) { if (who > 0 && look === "fill") runPath(whole.of(who), s, from, i - 1); from = -1; }
+          if (from >= 0 && !(same && o === who)) { if (who > 0 && filled) runPath(whole.of(who), s, from, i - 1); from = -1; }
           if (same) { if (from < 0) { from = i; who = o; } } else if (i <= span.i1) one(s, i);
         }
       }
     } else {
-      ctx = this.realms.ctx;
+      ctx = on.ctx;
       const around = new Set<number>(), m = across(world);
       for (const t of changed) trianglesOf(world, t, around);
       for (const id of around) {
@@ -745,10 +768,10 @@ export class HexMapPainter {
       }
     }
 
-    const colors = (o: number) => realmColor(mode, this.payload.realms[o - 1]?.color ?? 0);
     if (!all) { ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill(gone); ctx.globalCompositeOperation = "source-over"; }
     for (const [o, p] of whole.paths) { ctx.fillStyle = colors(o).fill; ctx.fill(p); }
     for (const [o, p] of bands.paths) { ctx.fillStyle = colors(o).band; ctx.fill(p); }
+    if (look === "faith") return;
     ctx.lineCap = "round";
     ctx.lineWidth = clamp((look === "line" ? 1.2 : 1) * px, 0.035, 0.24);
     ctx.strokeStyle = cssOf(mode !== "dark" || look === "line" ? MAP_PALETTE[mode].ink : MAP_PALETTE[mode].shade, look === "line" ? 0.8 : 0.72);
@@ -804,7 +827,11 @@ export class HexMapPainter {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = cssOf(pal.halo, 0.9); ctx.lineWidth = w + 3; ctx.stroke(p);
-    ctx.strokeStyle = accent; ctx.lineWidth = w; ctx.setLineDash([w * 2.4, w * 2]); ctx.stroke(p); ctx.setLineDash([]);
+    // Edged, or the accent is lost on pale ground.
+    ctx.lineCap = "butt"; ctx.setLineDash([w * 3.2, w * 1.6]);
+    ctx.strokeStyle = cssOf(pal.mark); ctx.lineWidth = w + 2; ctx.stroke(p);
+    ctx.setLineDash([w * 3.2 - 2, w * 1.6 + 2]); ctx.lineDashOffset = -1;
+    ctx.strokeStyle = accent; ctx.lineWidth = w; ctx.stroke(p); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     for (const q of [at[0], at[at.length - 1]]) {
       ctx.beginPath(); ctx.arc(q.x, q.y, w * 1.4, 0, 2 * Math.PI);
       ctx.fillStyle = cssOf(pal.halo); ctx.fill();

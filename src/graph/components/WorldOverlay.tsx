@@ -10,7 +10,7 @@ import { isChartValue } from "../chartValue";
 import { isCubeValue } from "../frame";
 import { openCubePopup } from "../valuePopup";
 import { levelsOf } from "../worldLevels";
-import { applyWorldAction, worldKept, worldMaker, worldNames, worldNotes, worldShown, worldTiles, giveHistory, isRegion } from "./worldNav";
+import { applyWorldAction, worldKept, worldMaker, worldNames, worldNotes, worldShown, worldTiles, giveHistory, isRegion, worldRelief } from "./worldNav";
 
 const WorldSurface = lazy(() => import("./worldMap/WorldSurface").then((m) => ({ default: m.WorldSurface })));
 
@@ -48,6 +48,7 @@ export function WorldOverlay() {
         // The list has changed by the time the call is back; the card's own answer follows.
         keep={keep && { ...keep, toggle: (...thing) => { const done = keep.toggle(...thing); kept(); return done; } }}
         paint={maker ? { value: maker.paint, onChange: async (next) => { maker.paint = next; await processEdited(maker.id); } } : undefined}
+        relief={maker ? worldRelief(maker.id) : undefined}
       />
     </Suspense>
   );

@@ -10,9 +10,11 @@ import { openExternal } from "../fileBridge";
 import { obsidianNewUrl, obsidianOpenUrl } from "../obsidianLinks";
 import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldPlaceNode, WriteObsidianNode } from "../nodeClasses";
 import type { KeptThing } from "../nodes/world";
+import { NoLand, pickPicture, readRelief, rowsFor } from "../worldRelief";
+import { rereadChanged } from "../vaultReturn";
 import { keepThing, keptAs, keptName, type KeptKind } from "../worldKeep";
 import type { GraphNode } from "../graphModel";
-import type { HexMapPayload } from "../chartValue";
+import { isChartValue, type HexMapPayload } from "../chartValue";
 import type { HexMapAction } from "./worldMap/HexMapView";
 
 /** The height a map's land takes at `width`, a hex grid's rows being √3/2 as far apart as its columns. */
@@ -110,13 +112,13 @@ export async function applyWorldAction(mapId: string, a: HexMapAction): Promise<
   if (changed) await processEdited(mapId);
 }
 
-const NOTE_FOLDER = { realm: "Realms", settlement: "Settlements", river: "Rivers", landmass: "Landmasses", place: "Places" } as const;
+const NOTE_FOLDER = { realm: "Realms", settlement: "Settlements", river: "Rivers", landmass: "Landmasses", place: "Places", faith: "Religions" } as const;
 
 /** What a new note about something on the map starts with: enough for the map to know it again when it is renamed. */
 export function newWorldNote(folder: string, kind: keyof typeof NOTE_FOLDER, name: string, made: string, at: [number, number]): { path: string; text: string } {
   const [column, row] = at;
   const called = (name || `Place at ${column}, ${row}`).replace(/[<>:"|?*/\\]/g, "-");
-  const props = [`type: ${kind}`, ...(kind === "place" ? [] : [`made: ${JSON.stringify(made)}`]), ...(kind === "place" || kind === "settlement" ? [`column: ${column}`, `row: ${row}`] : [])];
+  const props = [`type: ${kind === "faith" ? "religion" : kind}`, ...(kind === "place" ? [] : [`made: ${JSON.stringify(made)}`]), ...(kind === "place" || kind === "settlement" ? [`column: ${column}`, `row: ${row}`] : [])];
   return { path: [folder.trim().replace(/^\/+|\/+$/g, ""), NOTE_FOLDER[kind], `${called}.md`].filter(Boolean).join("/"), text: `---\n${props.join("\n")}\n---\n` };
 }
 
@@ -189,7 +191,9 @@ export function worldKept(mapId: string, world: HexMapPayload) {
       if (!card) return "The notes couldn't be connected to a card that writes them";
       if (!card.enabled) return `Arm "${card.label}" on the canvas first, as it writes to your vault`;
       await card.run();
-      return card.statusMessage;
+      const said = card.statusMessage;
+      await rereadChanged();
+      return said;
     },
   };
 }
@@ -206,4 +210,35 @@ async function addWriter(mapId: string): Promise<WriteObsidianNode | null> {
   await editor.addConnection(new GraphConnection(map, "notes", card, "rows") as Schemes["Connection"]);
   await processGraph(card.id, undefined, { topology: true });
   return card;
+}
+
+/** The picture a world's land is made from, and changing it: the map takes the picture's shape. */
+export function worldRelief(worldId: string) {
+  const world = getOwningEditor(worldId)?.getNode(worldId);
+  if (!(world instanceof HexWorldNode)) return undefined;
+  /** The map's width as it is, wired or typed. */
+  const wide = (): number => (isChartValue(world.cachedChart) ? (world.cachedChart.payload as HexMapPayload).cols : world.literals.cols ?? 120);
+  return {
+    name: world.relief ? world.reliefName || "A picture" : null,
+    async pick(): Promise<string> {
+      const file = await pickPicture();
+      if (!file) return "";
+      let relief;
+      try { relief = await readRelief(file); } catch (e) { return e instanceof NoLand ? `${file.name} is all one shade, so there is no land in it` : `${file.name} can't be read as a picture`; }
+      world.relief = relief.text;
+      world.reliefName = file.name;
+      const wired = getOwningEditor(worldId)?.getConnections().some((c) => c.target === worldId && c.targetInput === "rows");
+      if (!wired) world.literals = { ...world.literals, rows: rowsFor(wide(), relief.wide, relief.tall) };
+      await processEdited(worldId);
+      return `The land is made from ${file.name}`;
+    },
+    clear(): void {
+      // The height came with the picture, and goes with it unless it has been changed since.
+      const [w, h] = world.relief.split("|")[0].split("x").map(Number);
+      if (world.literals.rows === rowsFor(wide(), w, h)) { const { rows: _, ...rest } = world.literals; world.literals = rest; }
+      world.relief = "";
+      world.reliefName = "";
+      void processEdited(worldId);
+    },
+  };
 }

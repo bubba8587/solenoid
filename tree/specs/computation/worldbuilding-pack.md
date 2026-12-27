@@ -149,7 +149,18 @@ A figure ([[chart-figures]], op `hexmap`) of a world and its history, with six l
 
 Open World on Hex World or World Map opens the map over the whole window, as a Dashboard opens its board ([[user-surfaces]]): the map to pan and zoom, the layers, the scrubber along the foot, the chronicle following the year, and what is known of a pressed tile. Where a Hex World is upstream (`worldMaker`), brushes raise, lower, flood and plant the land, a stroke being one step to undo.
 
+## A land of your own
+
+A picture can be the land in place of a shape (`relief` on Hex World, `worldRelief.ts`, `land::Relief`): **Use a Picture** on the card and in the World's Paint panel. It is kept with the graph as gray, at most 256 pixels on its longer side, and the map takes its shape.
+
+- **A heightmap** is light where it is high. Its flat dark is the sea, and so is what is clear in it; one with neither leaves `Land (%)` of the tiles dry, unless its name says ("sea at 38%", as one saved from a map does). Its heights are kept, but for folds too small for it to show, which let rivers gather; hollows fill.
+- **A drawing** is told from a heightmap by its colors (`drawnLand`): two shades, whichever two; anything in color; ink on nothing. What runs round the edge is the sea. The coast is kept to the tile, and the land behind it is made up and worn by its rivers as any land is.
+- A map of another shape has the picture whole in its middle and sea round it, and never stretches it.
+- The seed still decides names, peoples and history, so one land can have any number of pasts. Paint goes on top.
+
 ## The vault and the map
+
+**If the world has a name for something, it can be a note, both ways**, and a new kind of thing isn't done until its note is read, written, kept, renamed and opened (the author: "a religion should be able to have a vault page. it should be a seamless back and forth").
 
 The author, 2026-12-27: "ideal situation is a vault <-> hexmap thing", and: "the target goal is to be able to world build somewhat in obsidian, come into solenoid, render and edit and generate more stuff, then go back to obsidian especially with the stuff you wanna keep / write down. this is vague on purpose". Two promises come of it:
 
@@ -169,7 +180,10 @@ Notes are read with Vault Folder and written with Write to Obsidian; the pack ad
 - **A realm or town is pinned** (`world::Pin`): it is in the history under that name, at that tile, from that year. Where the history makes it so already, nothing else moves, so forty kept towns change nothing in the world they were kept from. A realm with a place and no year was there first, exactly as a row of `Starting Realms` is.
 - **What a place is called says what is inside it**: go into a castle and it is a castle, a tomb and it is a tomb (`property::inside_of`).
 - `made` is what a thing was made as, in the notes the map writes. A note is matched by it and never by the name it goes by, so a town's note renamed or moved in Obsidian renames the town, and one given another town's name can't be written over that town's. A name another note has is refused with a line; one only a made thing has makes that thing step aside ("II").
-- An event does what a row of `Your Events` does. One kept from a history (its `made` is the sentence) is never told twice, moves when its year is changed, and is a line of any other history. A find kept is there in any other history too, where it was, with a way in. A ruler is not: who rules is the history's to say, and the note stays a note.
+- An event does what a row of `Your Events` does. One kept from a history (its `made` is the sentence) is never told twice, moves when its year is changed, and is a line of any other history. A find kept is there in any other history too, where it was, with a way in. A ruler is too: a `ruler` on a realm's note rules it last, and a note of their own (`type: queen`, with `realm`, `from`, `to`) says when.
+- **A religion** is a note like any other: `founded`, `founder`, what it `holds sacred` (or `god`), its `holy place`, what it `broke from`, its `creed`. A realm or a town says what it believes with `religion`, and one nobody has written of begins there.
+- **A quest** is too: `giver`, `goal`, `near`, `from`, `to`, `reward`, `against`, `otherwise`, `secret`, and its `text` or the note's own first paragraph where Vault Folder reads the body.
+- **One note more moves as little as it can.** A religion's and a quest's name, people, place and years come from dice of their own cause and never from how many came before, so what a person has seen and written about is still there after the next note.
 - **What can't be used** is listed on the card by the note's path with the reason, and the thing is made all the same with the rest of what it says. A vault is always half written, and nothing in it is passed by in silence.
 
 ### Back: what you keep stays
@@ -184,6 +198,14 @@ Notes are read with Vault Folder and written with Write to Obsidian; the pack ad
 - Two names that come to one file (a file can't hold `: ? / "`, and many disks keep no case) get two files, the second numbered, and a name keeps the characters its file lost.
 - **A name typed on the map** gives way to a note's: the map then says which note to rename.
 - **Known** in the Cube holds what has a name or a note of the author's, so a note is found wherever in the vault it was moved to. A piece of a world writes no notes: they hold the whole world's places and counts.
+
+## Religions and quests
+
+Both are worked out over the finished history, as finds are, and nothing in it is changed by them: a world with neither has the same land, realms, wars and people to the letter.
+
+- **Religions** (`world::faith`, words in `creeds.rs`): each begins at a place and a year for a cause in the history (a plague, a fall, a wonder, something the author wrote down), spreads from town to town by road, sea and ruler, splits and fades. `Beliefs` is a tile changing faith, as `Territory` is a tile changing hands. A Note of the author's about a sign in the sky always founds one, and nothing displaces it.
+- **Quests** (`world::quests`): who asks, who is in the way and why, what happens if nobody goes, what they don't say. The giver and the goal are really there for as long as it is open, and what follows is what the history goes on to do. About 6 to 20 are open in a year.
+- Neither may resemble a real religion or a stock errand: the author's bar for the pack is Watabou's.
 
 ## A gazetteer
 

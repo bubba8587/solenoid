@@ -2,6 +2,8 @@
 // author's places, the realms or the landmasses, the capitals and the towns, each where there is room. They are set down
 // on a sheet of their own, laid over the map as it is until the view, the year or the realms' shapes ask for another.
 import type { HexMapPayload } from "../../chartValue";
+import { signOf } from "./FaithSign";
+import { faithStands } from "./worldFaiths";
 import { hiddenRooms, roomsOf } from "./hexMapPlan";
 import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
@@ -11,12 +13,12 @@ import { townSoFar } from "./townPlan";
 import { dist, fromSegment, lerp, type Pt } from "./polygons";
 import { goodMark } from "./goodMarks";
 import { roundKm, lengthText } from "./mapScale";
-import { MAP_PALETTE, cssOf, isData, mostPeople, type MapPalette } from "./hexMapPalette";
+import { MAP_PALETTE, cssOf, isData, mostPeople, realmColor, type MapPalette, type RealmColor } from "./hexMapPalette";
 import type { MapScene, MapSheet, MapView } from "./hexMapPaint";
 
 type Ctx = CanvasRenderingContext2D;
 
-type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "kept"; color: string } | { kind: "number"; n: number });
+type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "holy"; sign: string; color: RealmColor } | { kind: "kept"; color: string } | { kind: "quest"; color: string; on: string; open: boolean } | { kind: "number"; n: number });
 interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number; /** Turned to run along something. */ angle?: number }
 
 /** Widths of names already measured, by font and letter spacing. */
@@ -89,6 +91,17 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
     ctx.fillStyle = ink; ctx.fill(d);
     return;
   }
+  if (m.kind === "holy") {
+    disc(r + 2.2, ring);
+    disc(r + 1.1, m.color.line);
+    disc(r, m.color.fill);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(r / 14, r / 14);
+    ctx.fillStyle = m.color.line; ctx.fill(new Path2D(m.sign));
+    ctx.restore();
+    return;
+  }
   if (m.kind === "kept") {
     // A pin in the map, its head up and to the right of what it is in.
     const hx = x + r * 1.5, hy = y - r * 2.1;
@@ -99,6 +112,16 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
     ctx.beginPath(); ctx.arc(hx, hy, r + 2.2, 0, 2 * Math.PI); ctx.fillStyle = ring; ctx.fill();
     ctx.beginPath(); ctx.arc(hx, hy, r + 0.9, 0, 2 * Math.PI); ctx.fillStyle = ink; ctx.fill();
     ctx.beginPath(); ctx.arc(hx, hy, r, 0, 2 * Math.PI); ctx.fillStyle = m.color; ctx.fill();
+    return;
+  }
+  if (m.kind === "quest") {
+    if (m.open) disc(r + 4, ring);
+    disc(r + (m.open ? 2.6 : 2.2), m.open ? ink : ring);
+    disc(r + 0.9, m.open ? ring : ink);
+    disc(r, m.color);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = m.on; ctx.lineWidth = r * 0.36;
+    ctx.beginPath(); ctx.moveTo(x, y - r * 0.52); ctx.lineTo(x, y + r * 0.1); ctx.moveTo(x, y + r * 0.56); ctx.lineTo(x, y + r * 0.57); ctx.stroke();
     return;
   }
   if (m.kind === "good") {
@@ -171,7 +194,7 @@ const STAND_MS = 450, GONE_MS = 120;
 /** A realm this much changed since its name was placed is looked at again; under it, a name would hardly move. */
 const DRIFT = 0.05;
 
-type NameScene = Pick<MapScene, "layer" | "year" | "show" | "kept">;
+type NameScene = Pick<MapScene, "layer" | "year" | "show" | "kept" | "quests">;
 
 export class MapNames {
   readonly canvas = document.createElement("canvas");
@@ -185,6 +208,8 @@ export class MapNames {
   private placed: Uint16Array | null = null;
   private drift = new Map<number, number>();
   private most = 1;
+  /** Whether the names set are the faiths' and not the realms'. */
+  private ofFaiths = false;
 
   constructor(private readonly world: HexWorld, private payload: HexMapPayload) { this.update(payload); }
 
@@ -209,19 +234,24 @@ export class MapNames {
 
   /** Brings the sheet up to a view and a year. While the years run it may leave it a moment behind, and says so. */
   refresh(view: MapView, scene: NameScene, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
-    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.show.finds}|${scene.show.goods}|${scene.show.secrets}|${scene.show.scale}|${scene.kept?.map((m) => m.tile).join()}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
+    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.show.finds}|${scene.show.goods}|${scene.show.secrets}|${scene.show.scale}|${scene.kept?.map((m) => m.tile).join()}|${scene.quests?.map((m) => `${m.tile}${m.open ? "!" : ""}`).join()}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
     const now = performance.now(), waited = now - this.set_.time;
     if (key === this.key) {
       if (scene.year === this.set_.year) return false;
       const gone = this.spots.some((s) => owner[s.tile] !== s.realm);
       if (playing && waited < (gone ? GONE_MS : STAND_MS)) return true;
     }
-    if (this.payload.realms.length > 0) this.place(owner, playing, Math.abs(scene.year - this.set_.year) <= 60);
+    const ofFaiths = scene.layer === "faiths";
+    if (ofFaiths !== this.ofFaiths) { this.ofFaiths = ofFaiths; this.placed = null; this.spots = []; this.drift.clear(); }
+    if (this.lettered.length > 0) this.place(owner, playing, Math.abs(scene.year - this.set_.year) <= 60);
     this.key = key;
     this.set_ = { year: scene.year, time: now };
     this.lay(view, scene, at, owner);
     return false;
   }
+
+  /** Whose names go over their ground. */
+  private get lettered(): readonly { name: string; color: number }[] { return (this.ofFaiths ? this.payload.faiths : undefined) ?? this.payload.realms; }
 
   private place(owner: Uint16Array, playing: boolean, near: boolean): void {
     if (this.placed && this.drift.size === 0) return;
@@ -229,7 +259,7 @@ export class MapNames {
       const size = new Map(this.spots.map((s) => [s.realm, s.tiles]));
       if (![...this.drift].some(([r, n]) => r > 0 && n > Math.max(3, DRIFT * (size.get(r) ?? 0)))) return;
     }
-    this.spots = labelSpots(this.world, this.payload.plan ? roomsOf(this.payload, this.world, owner) : owner, this.payload.realms.length, near && this.placed ? new Map(this.spots.map((s) => [s.realm, s])) : undefined, !!this.payload.plan);
+    this.spots = labelSpots(this.world, this.payload.plan ? roomsOf(this.payload, this.world, owner) : owner, this.lettered.length, near && this.placed ? new Map(this.spots.map((s) => [s.realm, s])) : undefined, !!this.payload.plan);
     if (this.placed) this.placed.set(owner); else this.placed = owner.slice();
     this.drift.clear();
   }
@@ -295,6 +325,16 @@ export class MapNames {
       return true;
     };
 
+    // Where a faith began, on the layer of faiths alone, before the towns: it is what that map is about.
+    if (this.ofFaiths && payload.faiths) for (const [i, f] of payload.faiths.entries()) {
+      if (f.tile === null || f.tile >= world.tiles || !faithStands(f, scene.year)) continue;
+      // Over the town it is in, which keeps its own mark.
+      const [x, on] = spotOf(f.tile), r = (small ? 4 : 6.5) * zoom * Math.sqrt(fscale), y = on - (payload.settlements.some((s) => s.tile === f.tile && townStands(s, scene.year)) ? r + 7 * zoom : 0), box = boxOf(x, y, 2 * r + 5, 2 * r + 5);
+      if (!onSheet(x, y, r) || !room.free(box)) continue;
+      room.take(box);
+      marks.push({ kind: "holy", x, y, r, sign: signOf(payload.faiths, i + 1), color: realmColor(at.mode, f.color) });
+    }
+
     for (const { tile, name } of scene.kept ?? []) {
       if (tile >= world.tiles) continue;
       const [cx, cy] = spotOf(tile), out = (small ? 2 : 4.5) * zoom, x = cx + out, y = cy - out, r = (small ? 2.4 : 3.2) * zoom * Math.sqrt(fscale);
@@ -304,6 +344,15 @@ export class MapNames {
       marks.push({ kind: "kept", x, y, r, color: at.accent });
       // On a layer of numbers the towns go without names, and a pin would say nothing.
       if (data) beside(name, x, box, 10 * fscale, 550);
+    }
+
+    for (const { tile, open } of scene.quests ?? []) {
+      // Up and to the left, clear of a pin, and beside a holy place's sign.
+      const r = (small ? 3.6 : 5.4) * zoom * Math.sqrt(fscale), [cx, cy] = spotOf(tile), holy = marks.find((m) => m.kind === "holy" && m.x === cx && Math.abs(m.y - cy) < 20 * zoom);
+      const x = holy ? cx - holy.r - r - 4 : cx - r - 1, y = holy ? holy.y : cy - r * 1.5;
+      if (!onSheet(x, y, 8)) continue;
+      room.take(boxOf(x, y, 2 * r + 5, 2 * r + 5));
+      marks.push({ kind: "quest", x, y, r, color: at.accent, on: cssOf(at.mode === "light" ? pal.mark : pal.markRing), open });
     }
 
     // A town's landmarks are what it has to show; a world's places are the author's own.
@@ -372,17 +421,17 @@ export class MapNames {
         room.take(boxOf(x, under, w, size));
         names.push({ text: name, x, y: under, font: fontOf(550, size), spacing: 0, align: "center", alpha: 0.95, halo: 2.6 });
       }
-    } else if (payload.realms.length === 0) {
+    } else if (this.lettered.length === 0) {
       for (const l of oneOfEach(payload.lands)) {
         const [x, y] = spotOf(l.tile), wide = Math.sqrt(l.tiles) * k;
         spaced(l.name.toLocaleUpperCase(), x, y, wide * 1.05, wide * 0.3, 600, 0.78);
       }
     } else if (!data) for (const s of this.spots) {
-      const r = payload.realms[s.realm - 1];
+      const r = this.lettered[s.realm - 1];
       // A village is all one district, and called what its map is.
       if (!r || owner[s.tile] !== s.realm || (town && r.name === payload.town?.name)) continue;
       const text = r.name.toLocaleUpperCase(), x = sx(s.x), y = sy(s.y), step = Math.max(6, Math.min(14, k));
-      const alpha = scene.layer === "realms" ? 0.92 : 0.86;
+      const alpha = scene.layer === "realms" || this.ofFaiths ? 0.92 : 0.86;
       // Beside a capital's mark in the way, wherever the realm still lies under the whole name.
       const holds = (cx: number, cy: number, w: number) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => {
         const t = tileAt(world, view.x + (cx + f * w - width / 2) / k, view.y + (cy - height / 2) / k);
@@ -471,7 +520,7 @@ export class MapNames {
     }
 
     // The author's places over the towns, the names over everything.
-    const above = (m: Mark) => (m.kind === "kept" ? 2 : m.kind === "place" ? 1 : 0);
+    const above = (m: Mark) => (m.kind === "quest" ? (m.open ? 4 : 3) : m.kind === "kept" ? 2 : m.kind === "place" ? 1 : 0);
     marks.sort((a, b) => above(a) - above(b));
     ctx.font = fontOf(700, 7.5 * 1.25 * Math.sqrt(fscale) * clamp(zoom, 0.9, 1.3));
     for (const m of marks) drawMark(ctx, m, pal);

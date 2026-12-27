@@ -365,7 +365,7 @@ export interface ControlsPayload {
   numbersHeld?: string[];
 }
 /** What a world map colors its tiles by. */
-export type HexMapLayer = "terrain" | "realms" | "elevation" | "temperature" | "rainfall" | "farmland";
+export type HexMapLayer = "terrain" | "realms" | "faiths" | "elevation" | "temperature" | "rainfall" | "farmland";
 /** One realm on a world map; it holds a tile as its place in the list, counted from 1. `seats` are the capitals it was
  *  ruled from, each by the year it became that and its tile. */
 export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; seats: [year: number, tile: number][]; rulers: HexMapRuler[] }
@@ -378,6 +378,10 @@ export interface HexMapEvent { year: number; kind: string; realm: number; other:
 export interface HexMapPlace { name: string; tile: number; from: number | null; to: number | null }
 /** Something to be found, there since a year; `leads` is the find it points to by its place in the list, or null. */
 export interface HexMapFind { kind: string; name: string; tile: number; since: number; text: string; leads: number | null }
+/** Something somebody wants done, from one year to another (null open): asked at `tile`, leading to `goal`. */
+export interface HexMapQuest { name: string; from: number; to: number | null; giver: string; tile: number; goal: number; about: string; text: string; against: string; otherwise: string; secret: string; reward: string; own: boolean }
+/** A religion: its holy place, the one it broke from (1 the first, 0 none), and its believers at each census. */
+export interface HexMapFaith { name: string; founded: number; faded: number | null; /** Null off a map cut from the world. */ tile: number | null; founder: string; god: string; parent: number; color: number; creed: string[]; people: number[] }
 export interface HexMapRoad { built: number; lost: number | null; path: number[] }
 /** A world and its history ([[worldbuilding-pack#World Map]]). A tile is `row * cols + col`, on pointy-top hexes in rows, the odd
  *  ones half a hex to the right. The long lists are base64 of little-endian numbers, a tile (or a change) after another. */
@@ -416,6 +420,13 @@ export interface HexMapPayload {
   changeYear: string;
   changeTile: string;
   changeRealm: string;
+  /** The religions, and tiles turning from one to another, packed as the realms' changes are: a faith by its place counted
+   *  from 1, 0 none. Absent in a world without them. */
+  faiths?: HexMapFaith[];
+  quests?: HexMapQuest[];
+  beliefYear?: string;
+  beliefTile?: string;
+  beliefFaith?: string;
   events: HexMapEvent[];
   roads: HexMapRoad[];
   places: HexMapPlace[];

@@ -44,7 +44,9 @@
         "width": 340,
         "height": 460,
         "shape": "continents",
-        "paint": ""
+        "paint": "",
+        "relief": "",
+        "reliefName": ""
       },
       "literals": {
         "seed": 1
@@ -202,11 +204,43 @@
         "notesOf": "kept",
         "kept": [
           {
+            "kind": "faith",
+            "name": "Sign of Hjalstein",
+            "tile": 6543,
+            "year": 619,
+            "facts": {
+              "founder": "Sundrik",
+              "holds sacred": "the One Who Meant It",
+              "creed": "It began with what is written of 619: \"A comet hung over the harbors of Tarsk for nine nights, and on the tenth an old bell founder asked to see the king.\" It was Sundrik of Skarmaheim who said that the One Who Meant It had meant it for them. · In each house one stays awake for the hour before dawn, by turns, and tells the rest what happened. · Nobody may say what a sign means until a year has passed. · Once in nine years they all walk to the nearest hill, and wait there until the one beside them has seen something.",
+              "holy place": "[[Skarmaheim]]"
+            },
+            "text": "Sign of Hjalstein began in 619 at [[Skarmaheim]] with Sundrik. It holds the One Who Meant It sacred. In 620 it has 109,864 believers.\n\n## What it asks\n\n- It began with what is written of 619: \"A comet hung over the harbors of Tarsk for nine nights, and on the tenth an old bell founder asked to see the king.\" It was Sundrik of Skarmaheim who said that the One Who Meant It had meant it for them.\n- In each house one stays awake for the hour before dawn, by turns, and tells the rest what happened.\n- Nobody may say what a sign means until a year has passed.\n- Once in nine years they all walk to the nearest hill, and wait there until the one beside them has seen something.\n\n## What happened\n\n- **619** Sundrik of [[Skarmaheim]] said what it had meant, and those who agreed became the Sign of Hjalstein.\n",
+            "made": "Sign of Hjalstein"
+          },
+          {
+            "kind": "quest",
+            "name": "Himawara Asks Nicely",
+            "tile": 5076,
+            "year": 614,
+            "facts": {
+              "giver": "Palalina, who goes about for Yukito of Himawara",
+              "reward": "Whatever is left in the purse, which Palalina will open and count out on the table.",
+              "text": "My employer rules Himawara, and is the nearest living relation of the last house of Avenmoor, on paper, stamped. The bell is hers by blood as I would say to a judge, or his, I forget which I'm to call it. It's in the vault east of Doranza. Torzio's people have the shorter road. I have the longer purse and I've been told not to bring it home full.",
+              "against": "Torzio of Miralomora, who holds the country round the vault east of Doranza, needs the bell more than Yukito does and has told the farmers to report strangers.",
+              "otherwise": "The bell stays where it is, Palalina is recalled and explains it at length, and both rulers go on being painted with it.",
+              "secret": "The claim is a good one, but there is a better: a schoolteacher at Monterinza, who knows it and has asked not to be mentioned.",
+              "from": 614,
+              "goal": "[[Bell of Avenmoor]]"
+            },
+            "text": "My employer rules [[Himawara]], and is the nearest living relation of the last house of [[Avenmoor]], on paper, stamped. The bell is hers by blood as I would say to a judge, or his, I forget which I'm to call it. It's in the vault east of [[Doranza]]. Torzio's people have the shorter road. I have the longer purse and I've been told not to bring it home full.\n\nPalalina, who goes about for Yukito of Himawara asks it at [[Monterinza]]. It leads to [[Bell of Avenmoor]]. The reward: Whatever is left in the purse, which Palalina will open and count out on the table.\n",
+            "made": "Himawara Asks Nicely"
+          },
+          {
             "kind": "settlement",
             "name": "Skarmaheim",
             "tile": 6543,
             "year": 22,
-            "text": "Skarmaheim was founded in 22, and 23,379 people live there in 620. It has a harbor. It has been the seat of [[Tarsk]].\n\n## What happened\n\n- **22** The villages along the Tronelv joined under Vestvar at Skarmaheim, and [[Tarsk]] began.\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n",
+            "text": "Skarmaheim was founded in 22, and 23,379 people live there in 620. It has a harbor. It has been the seat of [[Tarsk]].\n\n## What happened\n\n- **22** The villages along the Tronelv joined under Vestvar at Skarmaheim, and [[Tarsk]] began.\n- **220** Jarlbjorn of [[Tarsk]] took up the [[Door of Ulstein]], and the court at Skarmaheim followed within the week.\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n- **619** Sundrik of Skarmaheim said what it had meant, and those who agreed became the [[Sign of Hjalstein]].\n",
             "made": "Skarmaheim"
           },
           {
@@ -214,7 +248,7 @@
             "name": "Rogerd III of Lofafjord",
             "of": "Tarsk",
             "year": 605,
-            "text": "Rogerd III of Lofafjord ruled [[Tarsk]] from 605, and rules it still in 620.\n\n## In those years\n\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n",
+            "text": "Rogerd III of Lofafjord ruled [[Tarsk]] from 605, and rules it still in 620.\n\n## In those years\n\n- **619** A comet hung over the harbors of [[Tarsk]] for nine nights, and on the tenth an old bell founder asked to see the king.\n- **619** Sundrik of [[Skarmaheim]] said what it had meant, and those who agreed became the [[Sign of Hjalstein]].\n",
             "made": "Rogerd III of Lofafjord"
           },
           {
@@ -354,8 +388,8 @@
         "color": "amber",
         "collapsed": false,
         "width": 360,
-        "height": 330,
-        "body": "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell and the grave. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.",
+        "height": 400,
+        "body": "What goes back into her notes?\n\nWhat she wants to keep. In Open World she pressed Keep on the town they start in, the king who hires them, the bell, the grave and a quest after the bell. She kept a faith too: she had written one line about a comet, and the world made a religion of it. **Keep in Obsidian** gives each a note that starts with its story, and from then on the words are hers. The next world she makes over this vault has them in it, whatever its seed.",
         "fieldTypes": {}
       }
     },

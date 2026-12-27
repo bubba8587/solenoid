@@ -573,7 +573,7 @@ fn write(past: &Past, chosen: &[(Lead, u32)], points: &[Option<usize>]) -> Vec<F
 }
 
 /// Which way one tile lies from another, to an eighth of the compass.
-fn way(w: &World, from: u32, to: u32) -> &'static str {
+pub(super) fn way(w: &World, from: u32, to: u32) -> &'static str {
     let ((x0, y0), (x1, y1)) = (w.grid.center(from as usize), w.grid.center(to as usize));
     let (east, south) = (x1 - x0, y1 - y0);
     // The tangent of 22.5 degrees: nearer an axis than that is that axis.
@@ -970,7 +970,10 @@ mod tests {
         let grid = Grid { cols, rows };
         let (land, north, south, warmth, wetness) = (0.35, 65.0, 5.0, 0.0, 1.0);
         let names = Default::default();
-        let w = make(&Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names }, &[]);
+        let w = make(
+            &Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names, relief: None },
+            &[],
+        );
         let settings = Settings { seed, years, realms: 12, conflict: 0.5 };
         let h = history::simulate(&w, &settings, &[], &Author::default());
         (w, h)

@@ -9,6 +9,8 @@
 pub mod chance;
 mod chronicle;
 pub mod climate;
+mod creeds;
+pub mod faith;
 pub mod finds;
 pub mod goods;
 mod ground;
@@ -19,7 +21,9 @@ pub mod land;
 pub mod names;
 mod pins;
 pub mod property;
+pub mod quests;
 pub mod region;
+mod reigns;
 mod roads;
 pub mod rulers;
 pub mod town;
@@ -226,6 +230,58 @@ pub struct Author {
     pub wishes: Vec<Wish>,
     /// The realms and settlements they have written of, true in every history.
     pub pins: Vec<Pin>,
+    pub faiths: Vec<FaithPin>,
+    /// What a realm or a settlement believes, as the author calls all three, for as long as it stands.
+    pub believers: Vec<(Pinned, String, String)>,
+    pub reigns: Vec<Reign>,
+}
+
+/// A religion the author has written down.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FaithPin {
+    pub name: String,
+    /// The name it was made with, if it came from a history.
+    pub made: Option<String>,
+    pub year: Option<u32>,
+    /// The year it was gone.
+    pub faded: Option<u32>,
+    /// Where it began: a tile, or a settlement or a realm by name.
+    pub tile: Option<u32>,
+    pub near: Option<String>,
+    pub founder: Option<String>,
+    /// The religion it broke from.
+    pub parent: Option<String>,
+    /// Whom or what it holds sacred.
+    pub god: Option<String>,
+}
+
+/// A ruler the author has written down.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reign {
+    pub name: String,
+    pub realm: String,
+    /// With neither year, the realm's last.
+    pub from: Option<u32>,
+    pub to: Option<u32>,
+}
+
+/// A religion, and what became of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Faith {
+    pub name: String,
+    pub founded: u32,
+    pub faded: Option<u32>,
+    /// Its holy place; `NONE` where that is off a map cut from the world.
+    pub tile: u32,
+    pub founder: String,
+    pub god: String,
+    /// The one it broke from, 1 the first; 0 is none.
+    pub parent: u32,
+    pub color: u8,
+    /// What it asks of people and what sets it apart, a sentence each.
+    pub creed: Vec<String>,
+    /// Believers at each census.
+    pub people: Vec<f64>,
 }
 
 /// What a pin holds in place.
@@ -320,7 +376,13 @@ pub enum Happening {
     Collapse,
     Plague,
     Abandonment,
-    /// The author's words, about something no other kind covers.
+    /// A religion begins.
+    Revelation,
+    /// A religion breaks in two.
+    Schism,
+    /// A realm takes up another religion.
+    Conversion,
+    /// Something no other kind covers: the author's words, or a scene in the life of a religion.
     Note,
 }
 
@@ -411,6 +473,34 @@ pub enum Trace {
     Secret,
 }
 
+/// Something somebody wants done, for as long as it is there to do.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Quest {
+    pub name: String,
+    pub from: u32,
+    /// The year it is over, whoever did it; none while it lasts.
+    pub to: Option<u32>,
+    /// Who asks, by name and what they are.
+    pub giver: String,
+    /// Where they are to be asked, a settlement's tile where there is one.
+    pub tile: u32,
+    /// Where it leads.
+    pub goal: u32,
+    /// What is there, by the name of a find, a settlement or a place of the world; empty for open country.
+    pub about: String,
+    /// What they say they want, a sentence or two.
+    pub text: String,
+    /// Who or what is in the way.
+    pub against: String,
+    /// What happens if nobody goes.
+    pub otherwise: String,
+    /// What the giver doesn't say.
+    pub secret: String,
+    pub reward: String,
+    /// The author's own.
+    pub own: bool,
+}
+
 /// A place the author put in the world: a tower, a battlefield, where the party is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
@@ -438,10 +528,18 @@ pub struct History {
     /// In the order they were built.
     pub roads: Vec<Road>,
     pub finds: Vec<Find>,
+    /// In the order they are first asked.
+    pub quests: Vec<Quest>,
     /// The author's own, untouched by what happens.
     pub places: Vec<Place>,
+    /// In the order they began.
+    pub faiths: Vec<Faith>,
+    /// What each held tile believes, by change, as `territory` is: `realm` is a faith here, 1 the first, 0 none.
+    pub belief: Vec<Change>,
     /// The author's wishes that could not happen, by their place in `Author::wishes`, and why, as a sentence.
     pub refused: Vec<(usize, String)>,
     /// The author's pins that could not be met, by their place in `Author::pins`, and why, as a sentence.
     pub unmet: Vec<(usize, String)>,
+    /// The same of `Author::faiths`, `believers` and `reigns`, by the name each is about.
+    pub unheard: Vec<(String, String)>,
 }

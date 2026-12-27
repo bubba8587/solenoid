@@ -419,6 +419,7 @@ mod tests {
             warmth: 0.0,
             wetness: 1.0,
             names: Default::default(),
+            relief: None,
         };
         let w = make(&making, &[]);
         let h = simulate(&w, &Settings { seed, years: 400, realms: 8, conflict: 0.5 }, &[], &Author::default());

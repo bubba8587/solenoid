@@ -138,7 +138,7 @@ describe("a world and its vault, around the loop ([[worldbuilding-pack#The vault
       const past = new WorldHistoryNode();
       const out = past.data({ world: [land], years: [300], realms: [5], notes: [read()] });
       expect(past.cachedRefused).toBeNull();
-      return JSON.stringify([out.realms, out.settlements, out.rulers, out.events, out.finds, (out.world as unknown as { columns: { name: string; cells: unknown[] }[] }).columns.find((c) => c.name === "Places")!.cells]);
+      return JSON.stringify([out.realms, out.settlements, out.rulers, out.religions, out.quests, out.events, out.finds, (out.world as unknown as { columns: { name: string; cells: unknown[] }[] }).columns.find((c) => c.name === "Places")!.cells]);
     };
     const before = told();
     await around();

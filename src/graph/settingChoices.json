@@ -1954,6 +1954,7 @@
  "WorldMapNode": {
   "layer": [
    "elevation",
+   "faiths",
    "farmland",
    "rainfall",
    "realms",

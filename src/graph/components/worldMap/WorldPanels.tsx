@@ -6,6 +6,7 @@ import type { HexMapEvent, HexMapFind, HexMapPayload } from "../../chartValue";
 import { Territory, eventsBy, hexWorld, holdings, labelSpots, landOf, oneOfEach, placeStands, riverOf, townStands, LAKE, ROW, type Holding } from "./hexMapData";
 import { realmColor, type MapMode } from "./hexMapPalette";
 import { hiddenRooms } from "./hexMapPlan";
+import { FaithSign } from "./FaithSign";
 import { Arms } from "./Arms";
 import { wordsOf, type WayIn } from "./worldLevels";
 import { FindGlyph, peopleText, tileFacts } from "./HexMapView";
@@ -72,6 +73,10 @@ export interface PanelWays {
   /** A realm's or a settlement's own page, by its place in the payload's list, a realm's counted from 1. */
   onRealm(realm: number): void;
   onTown(at: number): void;
+  /** A faith's page, by its place counted from 1. */
+  onFaith(faith: number): void;
+  /** A quest in the list of them, by name. */
+  onQuest(name: string): void;
   onYear(year: number): void;
   onIn(way: WayIn): void;
   onFar?(tile: number): void;
@@ -130,6 +135,7 @@ export const TilePanel = memo(function TilePanel({ payload, tile, year, title, m
         {main && townStands(main.s, year) && fact("People", peopleText(main.s, payload, year) ?? "Not yet counted")}
         {main && !townStands(main.s, year) && fact("Stood", `${main.s.founded} to ${main.s.abandoned ?? "the end"}`)}
         {owner > 0 && f.realm && fact(words.realm, <>{named(owner)}{!town && note("realm", f.realm.name)}</>)}
+        {f.faith > 0 && payload.faiths && fact("Faith", <Link onClick={() => go.onFaith(f.faith)}><FaithSign faiths={payload.faiths} faith={f.faith} mode={mode} />{payload.faiths[f.faith - 1]?.name}</Link>)}
         {f.capitalOf && fact("Capital of", <Link onClick={() => go.onRealm(payload.realms.indexOf(f.capitalOf!) + 1)}>{f.capitalOf.name}</Link>)}
         {f.places.map((p) => <Fragment key={p.name}>{fact(town ? "Landmark" : "Place", <>{p.name}{(p.from !== null || p.to !== null) && `, ${p.from ?? "the start"} to ${p.to ?? "the end"}`}{!town && (main || p !== f.places[0]) && note("place", p.name)}</>)}</Fragment>)}
         {fact("Land", f.land)}

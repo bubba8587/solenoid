@@ -5,7 +5,7 @@ import { oneOfEach, seatAt } from "./hexMapData";
 import { wordsOf } from "./worldLevels";
 
 export interface Named {
-  kind: "settlement" | "realm" | "ruler" | "river" | "landmass" | "place" | "find";
+  kind: "settlement" | "realm" | "ruler" | "faith" | "founder" | "river" | "landmass" | "place" | "find" | "quest";
   name: string;
   /** What it is, as the list says it. */
   what: string;
@@ -13,7 +13,7 @@ export interface Named {
   /** The years it is there, null open. */
   from: number | null;
   to: number | null;
-  /** Its place in the payload's own list; a ruler's is the realm's. */
+  /** Its place in the payload's own list; a ruler's is the realm's and a founder's the faith's. */
   at: number;
 }
 
@@ -29,6 +29,12 @@ export function everyName(p: HexMapPayload): Named[] {
     for (const x of r.rulers) out.push({ kind: "ruler", name: x.name, what: `Ruler of ${r.name}`, tile: seatAt(r, x.from) ?? seat, from: x.from, to: x.to, at: i });
   });
   p.settlements.forEach((s, i) => out.push({ kind: "settlement", name: s.name, what: s.harbor ? "Harbor" : "Settlement", tile: s.tile, from: s.founded, to: s.abandoned === null ? null : s.abandoned - 1, at: i }));
+  p.faiths?.forEach((f, i) => {
+    const to = f.faded === null ? null : f.faded - 1;
+    out.push({ kind: "faith", name: f.name, what: "Faith", tile: f.tile, from: f.founded, to, at: i });
+    if (f.founder) out.push({ kind: "founder", name: f.founder, what: `Founder of ${f.name}`, tile: f.tile, from: f.founded, to: f.founded, at: i });
+  });
+  if (!p.town && !p.plan) p.quests?.forEach((q, i) => out.push({ kind: "quest", name: q.name, what: "Quest", tile: q.tile < p.cols * p.rows ? q.tile : null, from: q.from, to: q.to === null ? null : q.to - 1, at: i }));
   p.places.forEach((x, i) => out.push({ kind: "place", name: x.name, what: p.town ? "Landmark" : "Your place", tile: x.tile, from: x.from, to: x.to, at: i }));
   // What is in a building may be a secret, and its rooms are named already.
   if (!p.plan) p.finds.forEach((x, i) => out.push({ kind: "find", name: x.name, what: x.kind, tile: x.tile, from: dated ? x.since : null, to: null, at: i }));
@@ -37,7 +43,7 @@ export function everyName(p: HexMapPayload): Named[] {
   return out;
 }
 
-const RANK: Record<Named["kind"], number> = { realm: 0, settlement: 1, place: 2, ruler: 3, find: 4, river: 5, landmass: 6 };
+const RANK: Record<Named["kind"], number> = { realm: 0, faith: 1, settlement: 2, place: 3, ruler: 4, founder: 5, find: 6, quest: 7, river: 8, landmass: 9 };
 
 /** The names with every word asked for in them: a name that starts with it first, then a word that does, then the rest,
  *  and what is there in the year before what isn't. */
@@ -50,7 +56,7 @@ export function searchNames<N extends Named>(names: readonly N[], query: string,
     if (!words.every((w) => name.includes(w))) continue;
     // Whoever types a ruler's name is as likely after the grave or the town that has it.
     const start = name === q ? 0 : name.startsWith(q) ? 1 : name.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(words[0])) ? 2 : 3;
-    hits.push({ n, score: (n.kind === "ruler" && start > 0 ? Math.max(start, 2) + 0.5 : start) * 100 + (yearFor(n, year) === year ? 0 : 20) + RANK[n.kind] });
+    hits.push({ n, score: ((n.kind === "ruler" || n.kind === "founder") && start > 0 ? Math.max(start, 2) + 0.5 : start) * 100 + (yearFor(n, year) === year ? 0 : 20) + RANK[n.kind] });
   }
   return hits.sort((a, b) => a.score - b.score || a.n.name.localeCompare(b.n.name)).slice(0, most).map((h) => h.n);
 }

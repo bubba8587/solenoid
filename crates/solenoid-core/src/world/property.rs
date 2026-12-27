@@ -6786,7 +6786,10 @@ mod tests {
         let (land, north, south, warmth, wetness) = (0.4, 60.0, 10.0, 0.0, 1.0);
         let names = Default::default();
         let shape = Shape::Continents;
-        let w = make(&Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names }, &[]);
+        let w = make(
+            &Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names, relief: None },
+            &[],
+        );
         let settings = Settings { seed, years: 500, realms: 8, conflict: 0.6 };
         let mut h = history::simulate(&w, &settings, &[], &Author::default());
         h.finds = finds::finds(&w, &h);

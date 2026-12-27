@@ -56,6 +56,8 @@ export function locate(top: HexMapPayload, trail: readonly Under[], kind: KeptKi
   switch (kind) {
     case "realm": return top.realms.some((r) => r.name === name) ? { here: top } : null;
     case "ruler": return top.realms.some((r) => r.rulers.some((x) => x.name === name)) ? { here: top } : null;
+    case "faith": { const f = top.faiths?.find((x) => x.name === name); return f ? { here: top, ...(f.tile !== null ? { tile: f.tile } : {}) } : null; }
+    case "quest": return nearest((p) => p.quests?.find((q) => q.name === name && q.tile < p.cols * p.rows)?.tile);
     case "find": return top.finds.some((f) => f.name === name) ? { here: top } : null;
     case "event": return eventsByName(top).has(name) ? { here: top } : null;
     case "settlement": return nearest((p) => p.settlements.find((s) => s.name === name)?.tile);
@@ -72,7 +74,7 @@ export function locate(top: HexMapPayload, trail: readonly Under[], kind: KeptKi
 }
 
 const ORDER: readonly (readonly [KeptKind, string])[] = [
-  ["realm", "Realms"], ["settlement", "Settlements"], ["ruler", "Rulers"], ["event", "Events"], ["find", "Finds"], ["building", "Buildings"],
+  ["realm", "Realms"], ["settlement", "Settlements"], ["ruler", "Rulers"], ["faith", "Faiths"], ["event", "Events"], ["find", "Finds"], ["quest", "Quests"], ["building", "Buildings"],
   ["place", "Places"], ["river", "Rivers"], ["landmass", "Landmasses"],
 ];
 
@@ -105,6 +107,7 @@ export function keptMarks(list: readonly KeptThing[], top: HexMapPayload, here: 
     if (here === top) { put(k.tile, k.name); continue; }
     if (k.kind === "settlement") put(here.settlements.find((s) => s.name === k.name)?.tile, k.name);
     else if (k.kind === "find") put(here.finds.find((f) => f.name === k.name)?.tile, k.name);
+    else if (k.kind === "quest") put(here.quests?.find((q) => q.name === k.name)?.tile, k.name);
     else if (k.kind === "event") put(eventsByName(here).get(k.name)?.tile ?? undefined, k.name);
     else if (k.kind === "place" || (k.kind === "building" && here.town?.name === k.of)) put(here.places.find((x) => x.name === k.name)?.tile, k.name);
   }

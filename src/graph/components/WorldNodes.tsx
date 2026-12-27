@@ -21,7 +21,8 @@ import { nodeDisplayName } from "../catalogUtils";
 import { previewed } from "../listPreview";
 import { processEdited } from "../process";
 import { worldSurfaceStore } from "../worldSurfaceStore";
-import { applyWorldAction, landShapeHeight } from "./worldNav";
+import { applyWorldAction, landShapeHeight, worldRelief } from "./worldNav";
+import { CloseIcon } from "./CloseIcon";
 import type { GraphNode } from "../graphModel";
 import type { Emit } from "./nodeKit";
 import "./WorldNodes.css";
@@ -84,6 +85,19 @@ const CLIMATE = ["tileKm", "north", "south", "warmth", "wetness"];
 const NOTES = ["notes"];
 const WORLD_WHOLE = new Set([...SIZE, ...CLIMATE, ...NOTES]);
 
+/** The picture a land is made from, or the way to give it one. */
+function LandPicture({ id, name }: { id: string; name: string | null }) {
+  const [said, setSaid] = useState("");
+  const pick = async () => setSaid(await worldRelief(id)?.pick() ?? "");
+  return (
+    <div className="world-picture nodrag">
+      <button type="button" title="Makes the land from a heightmap, light where it is high, or from a map or a coast that is drawn, in any colors" onClick={() => void pick()}>{name === null ? "Use a Picture" : name || "A picture"}</button>
+      {name !== null && <button type="button" title="Go back to a made-up land" aria-label="Take the picture off" onClick={() => { setSaid(""); worldRelief(id)?.clear(); }}><CloseIcon size={11} /></button>}
+      {said && <span role="status">{said}</span>}
+    </div>
+  );
+}
+
 export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
   const collapsed = useCollapsed(data.id);
   const climateUsed = useRowsInUse(data, CLIMATE);
@@ -93,7 +107,8 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       {!collapsed && isChartValue(data.cachedChart) && <CardOpenButton label="Open World" onOpen={() => worldSurfaceStore.open(data.id)} />}
-      {!collapsed && <ArgSelect value={shape} onChange={setShape} options={LAND_SHAPE_OPTIONS} />}
+      {!collapsed && !data.relief && <ArgSelect value={shape} onChange={setShape} options={LAND_SHAPE_OPTIONS} />}
+      {!collapsed && <LandPicture id={data.id} name={data.relief ? data.reliefName : null} />}
       <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : SIZE} fullWiredKeys={WORLD_WHOLE} />
       {!collapsed && (
         <CardSection label="Scale and climate" collapsible defaultOpen={climateUsed} sockets={{ node: data, emit, keys: CLIMATE }}>
@@ -113,11 +128,11 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
   );
 }
 
-const HISTORY_TABLES = ["realms", "settlements", "rulers", "events", "finds", "census"] as const;
+const HISTORY_TABLES = ["realms", "settlements", "rulers", "religions", "events", "finds", "quests", "census"] as const;
 const HISTORY_WHOLE = new Set(["world", "starts", "events", "places", "notes", "seed", "years", "realms", "conflict"]);
 
 export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode>) {
-  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, rulers: data.cachedRulers, events: data.cachedEvents, finds: data.cachedFinds, census: data.cachedCensus, tiles: data.cachedTiles }));
+  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, rulers: data.cachedRulers, religions: data.cachedReligions, events: data.cachedEvents, finds: data.cachedFinds, quests: data.cachedQuests, census: data.cachedCensus, tiles: data.cachedTiles }));
   const err = isSolError(data.cachedResult) ? data.cachedResult : null;
   const [standing, ever, towns, wars] = data.cachedCounts ?? [];
   return (

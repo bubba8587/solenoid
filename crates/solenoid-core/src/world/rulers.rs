@@ -261,7 +261,10 @@ mod tests {
         let grid = Grid { cols: 90, rows: 60 };
         let (land, north, south, warmth, wetness) = (0.35, 65.0, 5.0, 0.0, 1.0);
         let (shape, names) = (Shape::Continents, Default::default());
-        let w = make(&Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names }, &[]);
+        let w = make(
+            &Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness, names, relief: None },
+            &[],
+        );
         simulate(&w, &Settings { seed, years: 1000, realms: 12, conflict: 0.5 }, &[], &Author::default())
     }
 

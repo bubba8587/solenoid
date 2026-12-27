@@ -12,12 +12,15 @@ import { ChevronLeftIcon, ChevronRightIcon } from "../Icons";
 import "./YearScrubber.css";
 
 /** The events marked on the track, the weightiest first: where two share a place, the first here is drawn. */
-export const MARKED: readonly { kind: string; slot: PaletteSlot | null; tall: number }[] = [
+export const MARKED: readonly { kind: string; slot: PaletteSlot | null; tall: number; /** With a round head: what turned a faith and not a border. */ head?: true }[] = [
   { kind: "Collapse", slot: null, tall: 12 },
   { kind: "Conquest", slot: "gold", tall: 9 },
   { kind: "Union", slot: "sky", tall: 9 },
   { kind: "Rebellion", slot: "purple", tall: 9 },
   { kind: "Plague", slot: "green", tall: 9 },
+  { kind: "Revelation", slot: "pink", tall: 11, head: true },
+  { kind: "Schism", slot: "violet", tall: 9, head: true },
+  { kind: "Conversion", slot: "teal", tall: 6, head: true },
   { kind: "War", slot: "vermilion", tall: 6 },
 ];
 /** What the author's own events are called; on the track each has a dot under it, whatever its kind. */
@@ -205,9 +208,15 @@ export function YearScrubber({ years, year, events, width, badge, onYear, onComm
         onKeyUp={() => { if (keyed.current) { keyed.current = false; onCommit(at.current); } }}
         onBlur={() => { if (keyed.current) { keyed.current = false; onCommit(at.current); } }}>
         <svg className="sol-years__marks" width={trackW} height={12} aria-hidden="true">
-          {MARKED.map(({ kind, tall }) => {
+          {MARKED.map(({ kind, tall, head }) => {
             const xs = marks.get(kind);
-            return xs && <path key={kind} d={xs.map((x) => `M${x.toFixed(1)} 12v-${tall}`).join("")} style={{ stroke: eventColor(kind) ?? undefined }} />;
+            const stroke = eventColor(kind) ?? undefined;
+            return xs && (
+              <g key={kind} style={{ stroke }}>
+                <path d={xs.map((x) => `M${x.toFixed(1)} 12v-${tall}`).join("")} />
+                {head && <path className="sol-years__head" d={xs.map((x) => `M${x.toFixed(1)} ${12 - tall}h.01`).join("")} />}
+              </g>
+            );
           })}
           <path className="sol-years__own" d={own.map((y) => `M${((y * trackW) / Math.max(1, years)).toFixed(1)} 25h.01`).join("")} />
         </svg>

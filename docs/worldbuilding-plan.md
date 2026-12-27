@@ -371,3 +371,26 @@ Held against that: a note could only rename what the generator had made, and wha
 ## Phase 28: round
 - [ ] 28.1 The whole way there and back tested: notes first, a world round them, things kept, the world changed, and every note still true.
 - [ ] 28.2 The example starts from Ines's notes and ends in them.
+
+# The sixth stretch (2026-12-27): everything with a name is a page
+
+The author: "do as you wish. just keep tight obsidian integration...eg a religion should be able to have a vault page. it should be a
+seamless back and forth vault world build to solenoid worldbuild".
+
+**The rule**: if the world has a name for something, it can be a note, both ways. Written first it is true; kept it stays; a link to it
+in any note is a link to it on the map. A kind of thing isn't done until its note is read, written, kept, renamed and opened.
+
+## Phase 29: no seam
+- [ ] 29.1 Coming back to the app reads the vault again if a note changed: no Refresh to press.
+- [ ] 29.2 What the map has just written is read back at once.
+## Phase 30: rulers, the last thing that only goes one way
+- [ ] 30.1 A ruler written, on a realm's note or their own, reigned; one kept reigns in any other history.
+## Phase 31: religions
+- [ ] 31.1 Faiths begin, spread along roads and by rulers, split and fade, told in the chronicle; a year moved moves them.
+- [ ] 31.2 A Faiths layer, a faith's page, a town's and a realm's faith in the panel.
+- [ ] 31.3 A religion's note, both ways; `religion:` on a realm's or a town's.
+## Phase 32: your own land
+- [ ] 32.1 A picture as a heightmap: a painted coast or real terrain, and the world made on it.
+- [ ] 32.2 The heights out as a grayscale picture.
+## Phase 33: quests
+- [ ] 33.1 Who wants what, who is in the way, and what happens if nobody goes: made of the history, each a note both ways.

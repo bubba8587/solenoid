@@ -9,10 +9,19 @@ export const CORNER = 1 / Math.sqrt(3);
 export const NONE = 0xffffffff;
 export const LAKE = 2;
 
-export interface HexWorld {
+/** Tiles passing from one holder to another, in year order. */
+export interface Changes {
+  tiles: number;
+  changeYear: Uint16Array;
+  changeTile: Uint32Array;
+  changeRealm: Uint16Array;
+  /** Who held the tile before each change, so a change runs backward as well. */
+  changeFrom: Uint16Array;
+}
+
+export interface HexWorld extends Changes {
   cols: number;
   rows: number;
-  tiles: number;
   tileKm: number;
   years: number;
   elevation: Int16Array;
@@ -24,11 +33,8 @@ export interface HexWorld {
   down: Uint32Array;
   /** What each tile gives, by its place in the payload's `goodNames`; 0 nothing. */
   goods: Uint8Array;
-  changeYear: Uint16Array;
-  changeTile: Uint32Array;
-  changeRealm: Uint16Array;
-  /** Who held the tile before each change, so a change runs backward as well. */
-  changeFrom: Uint16Array;
+  /** The faiths' changes, `changeRealm` a faith by its place counted from 1; null in a world without any. */
+  belief: Changes | null;
 }
 
 function bytes(b64: string, unit: number, count: number): ArrayBuffer {
@@ -45,7 +51,7 @@ function held(b64: string, unit: number): number {
   return Math.floor((Math.floor((b64.length * 3) / 4) - pad) / unit);
 }
 
-const PACKED = ["elevation", "temperature", "rainfall", "biome", "feeds", "flow", "down", "goods", "changeYear", "changeTile", "changeRealm"] as const;
+const PACKED = ["elevation", "temperature", "rainfall", "biome", "feeds", "flow", "down", "goods", "changeYear", "changeTile", "changeRealm", "beliefYear", "beliefTile", "beliefFaith"] as const;
 
 const byPayload = new WeakMap<HexMapPayload, HexWorld>();
 const recent: { payload: HexMapPayload; world: HexWorld }[] = [];
@@ -72,11 +78,10 @@ export function hexWorld(payload: HexMapPayload): HexWorld {
   return world;
 }
 
-function decode(p: HexMapPayload): HexWorld {
-  const tiles = p.cols * p.rows;
-  const changes = Math.min(held(p.changeYear, 2), held(p.changeTile, 4), held(p.changeRealm, 2));
-  const changeTile = new Uint32Array(bytes(p.changeTile, 4, changes));
-  const changeRealm = new Uint16Array(bytes(p.changeRealm, 2, changes));
+function changesOf(years: string, on: string, to: string, tiles: number): Changes {
+  const changes = Math.min(held(years, 2), held(on, 4), held(to, 2));
+  const changeTile = new Uint32Array(bytes(on, 4, changes));
+  const changeRealm = new Uint16Array(bytes(to, 2, changes));
   const changeFrom = new Uint16Array(changes);
   const owner = new Uint16Array(tiles);
   for (let i = 0; i < changes; i++) {
@@ -84,8 +89,15 @@ function decode(p: HexMapPayload): HexWorld {
     changeFrom[i] = owner[t] ?? 0;
     owner[t] = changeRealm[i];
   }
+  return { tiles, changeYear: new Uint16Array(bytes(years, 2, changes)), changeTile, changeRealm, changeFrom };
+}
+
+function decode(p: HexMapPayload): HexWorld {
+  const tiles = p.cols * p.rows;
   return {
-    cols: p.cols, rows: p.rows, tiles, tileKm: p.tileKm, years: p.years,
+    ...changesOf(p.changeYear, p.changeTile, p.changeRealm, tiles),
+    belief: p.faiths?.length ? changesOf(p.beliefYear ?? "", p.beliefTile ?? "", p.beliefFaith ?? "", tiles) : null,
+    cols: p.cols, rows: p.rows, tileKm: p.tileKm, years: p.years,
     elevation: new Int16Array(bytes(p.elevation, 2, tiles)),
     temperature: new Int8Array(bytes(p.temperature, 1, tiles)),
     rainfall: new Uint16Array(bytes(p.rainfall, 2, tiles)),
@@ -94,8 +106,6 @@ function decode(p: HexMapPayload): HexWorld {
     flow: new Uint32Array(bytes(p.flow, 4, tiles)),
     down: new Uint32Array(bytes(p.down, 4, tiles)),
     goods: new Uint8Array(bytes(p.goods, 1, tiles)),
-    changeYear: new Uint16Array(bytes(p.changeYear, 2, changes)),
-    changeTile, changeRealm, changeFrom,
   };
 }
 
@@ -108,7 +118,7 @@ export class Territory {
   private readonly seen: Uint32Array;
   private pass = 0;
 
-  constructor(private readonly world: HexWorld) {
+  constructor(private readonly world: Changes) {
     this.owner = new Uint16Array(world.tiles);
     this.seen = new Uint32Array(world.tiles);
   }
@@ -138,7 +148,7 @@ export class Territory {
 export interface Holding { realm: number; from: number; /** The year it passed on; null while it holds. */ to: number | null }
 
 /** Who held a tile and when, first to last, the years nobody did left out. */
-export function holdings(world: HexWorld, tile: number): Holding[] {
+export function holdings(world: Changes, tile: number): Holding[] {
   const out: Holding[] = [];
   for (let i = 0; i < world.changeTile.length; i++) {
     if (world.changeTile[i] !== tile) continue;
@@ -410,7 +420,7 @@ export function pastEdge(g: HexGrid, tile: number): readonly [number, number] | 
 }
 
 /** How many tiles each realm holds at the end of a year, by its place counted from 1; 0 is what nobody does. */
-export function holdCounts(world: HexWorld, year: number, realms: number): Uint32Array {
+export function holdCounts(world: Changes, year: number, realms: number): Uint32Array {
   const out = new Uint32Array(realms + 1);
   for (let i = 0; i < world.changeYear.length && world.changeYear[i] <= year; i++) {
     if (world.changeFrom[i] > 0) out[world.changeFrom[i]]--;

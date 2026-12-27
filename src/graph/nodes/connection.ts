@@ -18,8 +18,8 @@ import { applyFcUnit } from "../unitBridge";
 import { isUnitCell, magnitudeOf, unitError } from "../unitValue";
 import { dimEqual, isDimensionless } from "../dimension";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
-import { connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
-import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
+import { refreshConnection, connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
+import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, pathExists, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
 import { isFullPath, isPickedFile } from "../pickedFiles";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
@@ -1254,6 +1254,10 @@ export class VaultFolderNode extends GraphNode {
   private _lastKey: string | undefined;
   private _folder = "";
   private _glob = "";
+  /** The notes last read, each with when it was last changed. */
+  private _files: string | null = null;
+  private _reading = 0;
+  private _lookAgain = false;
 
   constructor(init?: {
     label?: string; folder?: string; glob?: string; includeBody?: boolean; includeTasks?: boolean; includeTables?: boolean;
@@ -1302,25 +1306,48 @@ export class VaultFolderNode extends GraphNode {
     return { cube: this.cached };
   }
 
+  private async listed(): Promise<{ readRoot: string; files: string[] }> {
+    const vault = getVaultRoot().trim(), folder = this._folder;
+    const readRoot = folder ? await joinPath(vault, ...folder.split("/")) : vault;
+    const globRe = this._glob ? nameGlobToRegExp(this._glob) : null;
+    const files = (await listVaultMarkdownFiles(readRoot)).filter((p) => !p.split("/").includes("_types"));
+    // A folder that can't be reached lists as an empty one: a drive that isn't there must not read as a vault with no notes.
+    if (files.length === 0 && hasFs() && !isDemoVaultPath(vault) && !(await pathExists(readRoot))) throw new Error(`${folder || "The vault"} can't be found on this computer right now`);
+    return { readRoot, files: globRe ? files.filter((p) => globRe.test(p.split("/").pop() ?? p)) : files };
+  }
+
+  /** Whether a note has come, gone or changed since they were read (`vaultReturn.ts`). A card on a timer keeps to it. */
+  async filesChanged(): Promise<boolean> {
+    if (this._files === null || !hasFs() || this.refreshMinutes > 0) return false;
+    // A read under way is let finish, and looked at again when it has.
+    if (this._reading > 0) { this._lookAgain = true; return false; }
+    const { readRoot, files } = await this.listed(), before = this._files, stamps: string[] = [];
+    for (let i = 0; i < files.length; i += 64) {
+      stamps.push(...await Promise.all(files.slice(i, i + 64).map(async (f) => `${f}\u0000${(await statVaultFile(readRoot, f))?.mtimeMs ?? ""}`)));
+    }
+    return this._files === before && stamps.join("\n") !== before;
+  }
+
   /** A load that a newer key overtook lands nowhere, so a slow read never overwrites a fresh one. */
   private async load(key: string): Promise<void> {
     connectionStore.setState(this.id, { status: "loading" });
     const current = () => this._lastKey === key;
+    this._reading++;
     try {
       const vault = getVaultRoot().trim();
       const folder = this._folder;
-      const readRoot = folder ? await joinPath(vault, ...folder.split("/")) : vault;
-      const globRe = this._glob ? nameGlobToRegExp(this._glob) : null;
-      let files = (await listVaultMarkdownFiles(readRoot)).filter((p) => !p.split("/").includes("_types"));
-      if (globRe) files = files.filter((p) => globRe.test(p.split("/").pop() ?? p));
+      const { readRoot, files } = await this.listed();
+      const stamps: string[] = [];
 
       const rel = (p: string) => (folder ? `${folder}/${p}` : p);
       const notes: VaultNote[] = [];
       for (const f of files) {
         let text: string;
         // A note renamed or deleted between the listing and its read is simply gone.
-        try { text = await readVaultFile(readRoot, f); } catch { continue; }
+        // Asked first, so a change while it is read is one still to come.
         const st = await statVaultFile(readRoot, f);
+        stamps.push(`${f}\u0000${st?.mtimeMs ?? ""}`);
+        try { text = await readVaultFile(readRoot, f); } catch { continue; }
         notes.push({ path: rel(f), text, mtimeMs: st?.mtimeMs ?? null, birthtimeMs: st?.birthtimeMs ?? null });
       }
 
@@ -1336,11 +1363,18 @@ export class VaultFolderNode extends GraphNode {
 
       if (!current()) return;
       this.cached = cube;
+      this._files = stamps.join("\n");
       connectionStore.setState(this.id, { status: "ok", rows: cubeRowCount(cube), cols: cube.columns.length, fetchedAt: Date.now() });
     } catch (e) {
       if (!current()) return;
       this.cached = null;
       connectionStore.setState(this.id, { status: "error", message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      this._reading--;
+      if (this._reading === 0 && this._lookAgain) {
+        this._lookAgain = false;
+        if (current() && await this.filesChanged().catch(() => false)) void refreshConnection(this.id);
+      }
     }
   }
 

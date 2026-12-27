@@ -162,6 +162,8 @@ impl Sim<'_> {
         }
         match wish.kind {
             None | Some(Happening::Note) => return self.note(wish),
+            // `faith.rs` hears these once the history is done.
+            Some(Happening::Revelation | Happening::Schism | Happening::Conversion) => {}
             Some(Happening::War) => {
                 let by = self.need_realm(&wish.realm, "go to war")?;
                 let (on, goal) = self.other_side(by, wish, "be attacked")?;
@@ -639,7 +641,7 @@ pub fn same(a: &str, b: &str) -> bool {
 }
 
 /// " Did you mean Tarsk?" where a known name is a slip or two away, and nothing where none is.
-fn did_you_mean<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
+pub fn did_you_mean<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
     let name = name.trim().to_lowercase();
     let far = known.map(|k| (strsim::osa_distance(&name, &k.to_lowercase()), k)).min_by_key(|k| k.0);
     let slips = if name.chars().count() > 4 { 2 } else { 1 };

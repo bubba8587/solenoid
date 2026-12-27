@@ -38,20 +38,22 @@ export function ShowMenu({ show, choices, onChange }: { show: MapShow; choices: 
   );
 }
 
-/** Saves the map as it looks, or in ink for a printer. */
-export function SaveMenu({ busy, onSave }: { busy: boolean; onSave(ink: boolean): void }) {
+/** What a map can be saved as: the drawing, the drawing in ink for a printer, or its heights alone. */
+export type SavedAs = "shown" | "ink" | "heights";
+export function SaveMenu({ busy, heights, onSave }: { busy: boolean; /** Whether the map has heights to save. */ heights: boolean; onSave(as: SavedAs): void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useDismissOnOutside(open, () => setOpen(false), [box]);
   useEscapeLayer(open, () => setOpen(false));
-  const save = (ink: boolean) => { setOpen(false); onSave(ink); };
+  const save = (as: SavedAs) => { setOpen(false); onSave(as); };
   return (
     <div ref={box} className="world-show">
       <button type="button" className="report-embed-btn world-save" disabled={busy} aria-expanded={open} onClick={() => setOpen((o) => !o)}>Save Picture<ChevronDownIcon size={12} /></button>
       {open && (
         <div className="world-show__menu world-show__menu--right">
-          <button type="button" title="The map as it is on screen, as a PNG" onClick={() => save(false)}>As Shown</button>
-          <button type="button" title="The same map, black on white, as a PNG" onClick={() => save(true)}>In Ink, for Printing</button>
+          <button type="button" title="The map as it is on screen, as a PNG" onClick={() => save("shown")}>As Shown</button>
+          <button type="button" title="The same map, black on white, as a PNG" onClick={() => save("ink")}>In Ink, for Printing</button>
+          {heights && <button type="button" title="The whole map's heights, black to white, for a terrain tool" onClick={() => save("heights")}>Heightmap (Grayscale)</button>}
         </div>
       )}
     </div>

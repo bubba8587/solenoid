@@ -8,8 +8,9 @@ use super::scalar::{read_role, Role};
 use super::verbs::nullish;
 use super::visual::{figure, read_options};
 use super::world_notes::{
-    events_of, keep_events, keep_finds, known, moved, name_waters_and_lands, notes_in, notes_table, pins_of, places_of,
-    renames,
+    believers_of, creeds_of, events_of, faiths_of, keep_events, keep_finds, keep_quests, known, moved,
+    name_waters_and_lands, nameless_rulers, notes_in, notes_table, pins_of, places_of, reigns_of, renames,
+    unwritten_faiths,
 };
 use super::{err, Answer, Call, Column, Cube, CubeColumn, Cv, Frame};
 use crate::error_value::ErrorCode;
@@ -17,15 +18,18 @@ use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
 use crate::jsnum::trim_space;
 use crate::world::chance::Dice;
+use crate::world::faith::faiths;
 use crate::world::finds::finds;
 use crate::world::hex::Grid;
-use crate::world::land::{make, number_lands, rounded, Making, Paint, Shape};
+use crate::world::land::{make, number_lands, rounded, Making, Paint, Relief, Shape};
 use crate::world::property::{ground_floor, property, Site};
+use crate::world::quests::quests;
 use crate::world::region::{region, Window};
 use crate::world::town::town;
 use crate::world::{
-    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Pinned, Place, Plan,
-    Realm, River, Road, Ruler, Settings, Settlement, Start, Trace, Wall, Wish, World, BIOMES, FLOORS, GOODS, NONE,
+    history, journey, Author, Change, Count, Event, Faith, Find, Happening, History, Known, Landmass, Pinned, Place,
+    Plan, Quest, Realm, River, Road, Ruler, Settings, Settlement, Start, Trace, Wall, Wish, World, BIOMES, FLOORS,
+    GOODS, NONE,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -164,7 +168,7 @@ fn lands_table(w: &World) -> Rc<Frame> {
     ])
 }
 
-const HAPPENINGS: [(Happening, &str); 12] = [
+const HAPPENINGS: [(Happening, &str); 15] = [
     (Happening::Founding, "Founding"),
     (Happening::Settlement, "Settlement"),
     (Happening::War, "War"),
@@ -176,6 +180,9 @@ const HAPPENINGS: [(Happening, &str); 12] = [
     (Happening::Collapse, "Collapse"),
     (Happening::Plague, "Plague"),
     (Happening::Abandonment, "Abandonment"),
+    (Happening::Revelation, "Revelation"),
+    (Happening::Schism, "Schism"),
+    (Happening::Conversion, "Conversion"),
     (Happening::Note, "Note"),
 ];
 
@@ -329,6 +336,86 @@ fn roads_table(h: &History) -> Rc<Frame> {
 }
 
 /// Every settlement at every census it was there for.
+fn faith_names(h: &History) -> Vec<V> {
+    std::iter::once(V::Null).chain(h.faiths.iter().map(|x| V::str(&x.name))).collect()
+}
+
+fn faiths_table(w: &World, h: &History) -> Rc<Frame> {
+    let names = faith_names(h);
+    let said = |t: &str| if t.is_empty() { V::Null } else { V::str(t) };
+    let spot = |of: fn((usize, usize)) -> usize| {
+        let at = |x: &Faith| if x.tile == NONE { V::Null } else { V::Num(of(w.grid.at(x.tile as usize)) as f64 + 1.0) };
+        h.faiths.iter().map(at).collect::<Vec<V>>()
+    };
+    frame(vec![
+        texts("Religion", h.faiths.iter().map(|x| V::str(&x.name))),
+        numbers("Founded", h.faiths.iter().map(|x| f64::from(x.founded))),
+        column("Faded", NUMBER, h.faiths.iter().map(|x| blank_or(x.faded)).collect()),
+        texts("Founder", h.faiths.iter().map(|x| said(&x.founder))),
+        texts("Holds Sacred", h.faiths.iter().map(|x| said(&x.god))),
+        texts("Broke From", h.faiths.iter().map(|x| names[x.parent as usize].clone())),
+        column("Column", NUMBER, spot(|at| at.0)),
+        column("Row", NUMBER, spot(|at| at.1)),
+        numbers("People At The End", h.faiths.iter().map(|x| x.people.last().copied().unwrap_or(0.0))),
+        texts("Creed", h.faiths.iter().map(|x| said(&x.creed.join("\n")))),
+        numbers("Map Color", h.faiths.iter().map(|x| f64::from(x.color) + 1.0)),
+    ])
+}
+
+fn quests_table(w: &World, h: &History) -> Rc<Frame> {
+    let said = |of: fn(&Quest) -> &String| {
+        h.quests.iter().map(move |q| if of(q).is_empty() { V::Null } else { V::str(of(q)) })
+    };
+    let mut columns = vec![
+        texts("Quest", said(|q| &q.name)),
+        numbers("From", h.quests.iter().map(|q| f64::from(q.from))),
+        column("To", NUMBER, h.quests.iter().map(|q| blank_or(q.to)).collect()),
+        texts("Asked By", said(|q| &q.giver)),
+        texts("About", said(|q| &q.about)),
+        texts("What They Ask", said(|q| &q.text)),
+        texts("In The Way", said(|q| &q.against)),
+        texts("If Nobody Goes", said(|q| &q.otherwise)),
+        texts("What They Don't Say", said(|q| &q.secret)),
+        texts("Reward", said(|q| &q.reward)),
+    ];
+    // On a map cut from the world one of its two ends may be elsewhere.
+    let spot = |tile: u32, of: fn((usize, usize)) -> usize| {
+        if tile == NONE {
+            V::Null
+        } else {
+            V::Num(of(w.grid.at(tile as usize)) as f64 + 1.0)
+        }
+    };
+    let asked = |of: fn((usize, usize)) -> usize| h.quests.iter().map(|q| spot(q.tile, of)).collect::<Vec<V>>();
+    columns.push(column("Tile", NUMBER, h.quests.iter().map(|q| blank_or(q.tile.checked_add(1))).collect()));
+    columns.push(column("Column", NUMBER, asked(|at| at.0)));
+    columns.push(column("Row", NUMBER, asked(|at| at.1)));
+    columns.push(column("Goal Tile", NUMBER, h.quests.iter().map(|q| blank_or(q.goal.checked_add(1))).collect()));
+    columns.push(column("Yours", FrameColType::Logical, h.quests.iter().map(|q| V::Bool(q.own)).collect()));
+    frame(columns)
+}
+
+fn belief_table(h: &History) -> Rc<Frame> {
+    let names = faith_names(h);
+    frame(vec![
+        numbers("Year", h.belief.iter().map(|x| f64::from(x.year))),
+        numbers("Tile", h.belief.iter().map(|x| f64::from(x.tile) + 1.0)),
+        texts("Religion", h.belief.iter().map(|x| names[x.realm as usize].clone())),
+    ])
+}
+
+fn faith_growth_table(h: &History) -> Rc<Frame> {
+    let each = || {
+        let counts = |x: &'_ Faith| x.people.iter().copied().enumerate().filter(|(_, n)| *n > 0.0).collect::<Vec<_>>();
+        h.faiths.iter().flat_map(move |x| counts(x).into_iter().map(move |(i, n)| (i as u32 * h.census_every, x, n)))
+    };
+    frame(vec![
+        numbers("Year", each().map(|(y, _, _)| f64::from(y))),
+        texts("Religion", each().map(|(_, x, _)| V::str(&x.name))),
+        numbers("People", each().map(|(_, _, n)| n)),
+    ])
+}
+
 fn growth_table(h: &History) -> Rc<Frame> {
     let (mut years, mut names, mut people) = (Vec::new(), Vec::new(), Vec::new());
     for s in &h.settlements {
@@ -427,6 +514,10 @@ fn history_columns(w: &World, h: &History) -> Vec<CubeColumn> {
         table_cell("Roads", roads_table(h)),
         table_cell("Places", places_table(w, h)),
         table_cell("Finds", finds_table(w, h)),
+        table_cell("Religions", faiths_table(w, h)),
+        table_cell("Religion Growth", faith_growth_table(h)),
+        table_cell("Beliefs", belief_table(h)),
+        table_cell("Quests", quests_table(w, h)),
     ]
 }
 
@@ -933,6 +1024,84 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
             leads,
         })
         .collect();
+    let b = Table::must(k, "Religions")?;
+    let names = b.words("Religion")?;
+    let faiths_at = by_name(names.iter());
+    let mut believers = vec![vec![0.0; (last / every) as usize + 1]; names.len()];
+    let g = Table::must(k, "Religion Growth")?;
+    for ((y, faith), n) in years(g.numbers("Year")?).zip(g.which("Religion", &faiths_at)?).zip(g.numbers("People")?) {
+        if let Some(at) = faith.checked_sub(1).and_then(|f| believers[f as usize].get_mut((y / every) as usize)) {
+            *at = n;
+        }
+    }
+    let cols = (tiles as f64).max(1.0);
+    let wide = k.columns.iter().find(|c| c.name == "Width").and_then(|c| c.cells.first());
+    let wide = if let Some(Cv::V(V::Num(n))) = wide { *n } else { cols };
+    let holy: Vec<u32> = (b.optional("Column")?.into_iter().zip(b.optional("Row")?))
+        .map(|at| match at {
+            (Some(c), Some(r)) if c >= 1.0 && r >= 1.0 && (r - 1.0) * wide + c <= tiles as f64 => {
+                ((r - 1.0) * wide + c - 1.0) as u32
+            }
+            _ => NONE,
+        })
+        .collect();
+    let parents = b.which("Broke From", &faiths_at)?;
+    let colors = b.numbers("Map Color")?;
+    let faiths = (names.iter().zip(years(b.numbers("Founded")?).zip(until(b.optional("Faded")?))))
+        .zip(b.words("Founder")?.into_iter().zip(b.words("Holds Sacred")?).zip(b.words("Creed")?))
+        .enumerate()
+        .map(|(i, ((name, (founded, faded)), ((founder, god), creed)))| Faith {
+            name: name.clone(),
+            founded,
+            faded,
+            tile: holy[i],
+            founder,
+            god,
+            parent: parents[i],
+            color: (colors[i].clamp(1.0, 24.0) - 1.0) as u8,
+            creed: creed.lines().map(String::from).collect(),
+            people: std::mem::take(&mut believers[i]),
+        })
+        .collect();
+    let t = Table::must(k, "Beliefs")?;
+    let belief = years(t.numbers("Year")?)
+        .zip(t.places("Tile", tiles)?)
+        .zip(t.which("Religion", &faiths_at)?)
+        .map(|((year, tile), realm)| Change { year, tile, realm })
+        .collect();
+    let q = Table::must(k, "Quests")?;
+    let mut said = Vec::new();
+    for c in
+        ["Quest", "Asked By", "About", "What They Ask", "In The Way", "If Nobody Goes", "What They Don't Say", "Reward"]
+    {
+        said.push(q.words(c)?.into_iter());
+    }
+    let spans = years(q.numbers("From")?).zip(until(q.optional("To")?));
+    let on_map = |v: Vec<Option<f64>>| {
+        v.into_iter().map(|n| n.filter(|n| *n >= 1.0 && *n <= tiles as f64).map_or(NONE, |n| n as u32 - 1))
+    };
+    let spots = on_map(q.optional("Tile")?).zip(on_map(q.optional("Goal Tile")?));
+    let yours = q.cells("Yours")?;
+    let mut quests = Vec::new();
+    for (((from, to), (tile, goal)), own) in spans.zip(spots).zip(yours) {
+        let mut next = said.iter_mut().map(|c| c.next().unwrap_or_default());
+        let mut word = || next.next().unwrap_or_default();
+        quests.push(Quest {
+            name: word(),
+            giver: word(),
+            about: word(),
+            text: word(),
+            against: word(),
+            otherwise: word(),
+            secret: word(),
+            reward: word(),
+            from,
+            to,
+            tile,
+            goal,
+            own: matches!(own, V::Bool(true)),
+        });
+    }
     Ok(History {
         years: last,
         census_every: every,
@@ -944,7 +1113,11 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
         roads,
         places,
         finds,
+        faiths,
+        belief,
+        quests,
         unmet: Vec::new(),
+        unheard: Vec::new(),
         refused: Vec::new(),
     })
 }
@@ -977,6 +1150,12 @@ fn paint_of(text: &str, g: Grid) -> (Vec<Paint>, usize) {
     (out, off)
 }
 
+/// The picture a world is made from, as the card saves it (`worldRelief.ts`): `200x120|` and its grays in base64.
+fn relief_of(text: &str) -> Option<Relief> {
+    let (size, gray) = text.split_once('|')?;
+    Relief::read(size, STANDARD.decode(gray).ok()?)
+}
+
 fn hex_world(c: &mut Call) -> Answer {
     let made = (|| {
         let grid = Grid {
@@ -1002,6 +1181,7 @@ fn hex_world(c: &mut Call) -> Answer {
             warmth: setting(c, "warmth", 0.0, -40.0, 40.0)?,
             wetness: setting(c, "wetness", 100.0, 0.0, 400.0)? / 100.0,
             names: names.clone(),
+            relief: relief_of(c.field_str("relief", "")),
         };
         let (paint, off) = paint_of(c.field_str("paint", ""), grid);
         let mut w = make(&making, &paint);
@@ -1226,7 +1406,8 @@ fn places(c: &Call, g: Grid) -> Result<Vec<Place>, V> {
     Ok(out)
 }
 
-const HISTORY_OUTS: [&str; 8] = ["world", "realms", "settlements", "rulers", "events", "finds", "census", "tiles"];
+const HISTORY_OUTS: [&str; 10] =
+    ["world", "realms", "settlements", "rulers", "religions", "events", "finds", "quests", "census", "tiles"];
 
 fn world_history(c: &mut Call) -> Answer {
     let lived = (|| {
@@ -1234,7 +1415,7 @@ fn world_history(c: &mut Call) -> Answer {
         let mut starts = starts(c, read.world.grid)?;
         let g = read.world.grid;
         let (mut notes, mut lines) =
-            notes_in(c, &["realm", "settlement", "place", "event", "find", "ruler", "building"])?;
+            notes_in(c, &["realm", "settlement", "place", "event", "find", "ruler", "building", "faith", "quest"])?;
         let names = renames(c, &mut notes, &mut lines)?;
         let (mut wished, mut places) = (wishes(c, g)?, places(c, g)?);
         wished.extend(events_of(&notes, g, &mut lines));
@@ -1248,7 +1429,10 @@ fn world_history(c: &mut Call) -> Answer {
                 starts.push(Start { name: p.name.clone(), tile: Some(tile) });
             }
         }
-        let author = Author { names, wishes, pins };
+        let (mut written, believers) = (faiths_of(&notes, g, &mut lines), believers_of(&notes));
+        written.extend(unwritten_faiths(&believers, &written));
+        let reigns = reigns_of(&notes, &mut lines);
+        let mut author = Author { names, wishes, pins, faiths: written, believers, reigns };
         let settings = Settings {
             seed: seed(c)?,
             years: rounded_setting(c, "years", 1000.0, 0.0, MOST_YEARS)? as u32,
@@ -1261,14 +1445,31 @@ fn world_history(c: &mut Call) -> Answer {
         keep_events(&notes, g, &mut history, &mut lines);
         // Where a place stands may be said by a town or a realm, so it is found once there are some.
         places.extend(places_of(&notes, &read.world, &history, &mut lines));
+        // A religion may begin at one of the author's places, or where something is to be found.
+        for f in author.faiths.iter_mut().filter(|f| f.tile.is_none()) {
+            let Some(near) = f.near.as_ref().map(|n| n.to_lowercase()) else { continue };
+            let at = places.iter().find(|p| p.name.to_lowercase() == near).map(|p| p.tile);
+            f.tile = at.or_else(|| history.finds.iter().find(|x| x.name.to_lowercase() == near).map(|x| x.tile));
+        }
+        faiths(&read.world, &mut history, &settings, &author);
+        creeds_of(&notes, &mut history);
+        nameless_rulers(&notes, &history, &mut lines);
+        history.quests = quests(&read.world, &history, settings.seed);
         history.places = places;
+        keep_quests(&notes, &read.world, &mut history, &mut lines);
         lines.extend(history.refused.iter().map(|(i, why)| format!("{}: {why}", called[*i])));
         moved(&author.pins, &pinned, &read.world, &history, &mut lines);
         lines.extend(history.unmet.iter().map(|(i, why)| format!("{}: {why}", pinned[*i])));
+        lines.extend(history.unheard.iter().map(|(name, why)| {
+            let note = notes.iter().find(|n| n.name == *name);
+            format!("{}: {why}", note.map_or(name.as_str(), |n| n.path.as_str()))
+        }));
         let there: HashSet<(&str, &str)> = (history.realms.iter().map(|r| ("realm", r.name.as_str())))
             .chain(history.settlements.iter().map(|s| ("settlement", s.name.as_str())))
             .chain(history.places.iter().map(|p| ("place", p.name.as_str())))
             .chain(history.finds.iter().map(|x| ("find", x.name.as_str())))
+            .chain(history.faiths.iter().map(|x| ("faith", x.name.as_str())))
+            .chain(history.quests.iter().map(|q| ("quest", q.name.as_str())))
             .chain(history.realms.iter().flat_map(|r| &r.rulers).map(|r| ("ruler", r.name.as_str())))
             .collect();
         let mut world = read.world.clone();
@@ -1280,8 +1481,10 @@ fn world_history(c: &mut Call) -> Answer {
         "cachedRealms",
         "cachedSettlements",
         "cachedRulers",
+        "cachedReligions",
         "cachedEvents",
         "cachedFinds",
+        "cachedQuests",
         "cachedCensus",
         "cachedTiles",
     ];
@@ -1299,7 +1502,7 @@ fn world_history(c: &mut Call) -> Answer {
     };
     let mut columns = world_columns(&world, tiles.clone());
     columns.extend(history_columns(&world, &h));
-    let tables = ["Realms", "Settlements", "Rulers", "Events", "Finds", "Census"]
+    let tables = ["Realms", "Settlements", "Rulers", "Religions", "Events", "Finds", "Quests", "Census"]
         .map(|name| columns.iter().find(|c| c.name == name).map_or(Cv::NULL, |c| c.cells[0].clone()));
     let count = |k: Happening| h.events.iter().filter(|e| e.kind == k).count() as f64;
     let living = h.realms.iter().filter(|r| r.fallen.is_none()).count() as f64;
@@ -1322,7 +1525,7 @@ fn world_history(c: &mut Call) -> Answer {
 
 // ─── World Map ──────────────────────────────────────────────────────────────────
 
-const LAYERS: [&str; 6] = ["terrain", "realms", "elevation", "temperature", "rainfall", "farmland"];
+const LAYERS: [&str; 7] = ["terrain", "realms", "faiths", "elevation", "temperature", "rainfall", "farmland"];
 
 /// What the card adds to the world it draws.
 struct View {
@@ -1406,6 +1609,23 @@ fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
         "roads": h.roads.iter().map(|r| json!({ "built": r.built, "lost": r.lost, "path": r.path })).collect::<Vec<_>>(),
         "places": h.places.iter().map(|p| json!({ "name": p.name, "tile": p.tile, "from": p.from, "to": p.to })).collect::<Vec<_>>(),
     });
+    if !h.quests.is_empty() {
+        out["quests"] = (h.quests.iter())
+            .map(|q| {
+                json!({ "name": q.name, "from": q.from, "to": q.to, "giver": q.giver, "tile": q.tile, "goal": q.goal, "about": q.about, "text": q.text, "against": q.against, "otherwise": q.otherwise, "secret": q.secret, "reward": q.reward, "own": q.own })
+            })
+            .collect();
+    }
+    if !h.faiths.is_empty() {
+        out["faiths"] = (h.faiths.iter())
+            .map(|x| {
+                json!({ "name": x.name, "founded": x.founded, "faded": x.faded, "tile": (x.tile != NONE).then_some(x.tile), "founder": x.founder, "god": x.god, "parent": x.parent, "color": x.color, "creed": x.creed, "people": x.people })
+            })
+            .collect();
+        out["beliefYear"] = packed(h.belief.iter().map(|x| (x.year as u16).to_le_bytes()));
+        out["beliefTile"] = packed(h.belief.iter().map(|x| x.tile.to_le_bytes()));
+        out["beliefFaith"] = packed(h.belief.iter().map(|x| (x.realm as u16).to_le_bytes()));
+    }
     out["finds"] = (h.finds.iter())
         .map(|x| {
             let leads = x.leads.checked_sub(1);
@@ -1942,6 +2162,7 @@ mod tests {
                 warmth: 0.0,
                 wetness: 1.0,
                 names: Default::default(),
+                relief: None,
             };
             let w = make(&making, &[Paint { tile: 700, raise: 900.0, biome: Some(13) }]);
             let settings = Settings { seed: 3, years: 400, realms: 8, conflict: 0.6 };

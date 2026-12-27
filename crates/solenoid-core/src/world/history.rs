@@ -9,7 +9,7 @@ use super::land::people_at;
 use super::names::Namer;
 use super::pins::{runs, Holds, Kept};
 use super::rulers::{Court, Fate, Heralds};
-use super::{Author, Change, Count, Happening, History, Realm, Settings, Settlement, Start, World, NONE};
+use super::{reigns, Author, Change, Count, Happening, History, Realm, Settings, Settlement, Start, World, NONE};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -126,6 +126,12 @@ pub(super) struct Sim<'a> {
 }
 
 pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &Author) -> History {
+    let mut history = live_out(world, settings, starts, author);
+    reigns::keep(&mut history, author, settings.seed);
+    history
+}
+
+fn live_out(world: &World, settings: &Settings, starts: &[Start], author: &Author) -> History {
     let mut holds = Holds::new(world, settings, starts, author);
     let starts = holds.starts.clone();
     let pinned = pin(world, &starts);
@@ -1502,6 +1508,7 @@ pub(super) mod tests {
                 warmth,
                 wetness,
                 names: Default::default(),
+                relief: None,
             },
             &[],
         )
