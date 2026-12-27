@@ -195,7 +195,7 @@ function usePainting(payload: HexMapPayload, paint: { value: string; onChange(ne
     if (!to || with_ === "move" || tiles.size === 0) return;
     const q = queue.current;
     const held = parsePaint(q.text ?? to.value, p.cols, p.rows) ?? noPaint(p.cols, p.rows);
-    const next = formatPaint(applyStroke(resizePaint(held, p.cols, p.rows), with_ === "biome" ? { tool: with_, biome: b } : { tool: with_ }, tiles, hexWorld(p).elevation));
+    const next = formatPaint(applyStroke(resizePaint(held, p.cols, p.rows), with_ === "biome" ? { tool: with_, biome: b, isWater: (t) => hexWorld(p).biome[t] <= LAKE } : { tool: with_ }, tiles, hexWorld(p).elevation));
     if (next === (q.text ?? to.value)) { if (!q.busy) setStroke(null); return; }
     q.text = next;
     if (q.busy) return;

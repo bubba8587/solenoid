@@ -32,7 +32,7 @@ describe("the paint's text", () => {
     for (let i = 0; i < 80; i++) {
       const tool = (["raise", "lower", "water", "clear", "biome"] as const)[Math.floor(chance() * 5)];
       const from = Math.floor(chance() * 9500), tiles = Array.from({ length: 30 }, (_, k) => from + k);
-      p = applyStroke(p, tool === "biome" ? { tool, biome: 3 + Math.floor(chance() * 12) } : { tool }, tiles, LAND);
+      p = applyStroke(p, tool === "biome" ? { tool, biome: 3 + Math.floor(chance() * 12), isWater: () => false } : { tool }, tiles, LAND);
       const back = read(formatPaint(p));
       if (p.height.size + p.biome.size > 0) expect(back).toEqual(p);
       expect(formatPaint(back)).toBe(formatPaint(p));
@@ -56,6 +56,10 @@ describe("a stroke", () => {
     expect(wet.height.get(0)).toBe(-260);
     expect(wet.biome.size).toBe(0);
     expect(formatPaint(applyStroke(noPaint(120, 80), { tool: "water" }, [0], SEA))).toBe("");
+  });
+  it("Biome plants the land it crosses and leaves the water", () => {
+    const next = applyStroke(noPaint(120, 80), { tool: "biome", biome: 7, isWater: (t) => t !== 5 }, [4, 5, 6], LAND);
+    expect(formatPaint(next)).toBe("120x80|5b7");
   });
   it("Clear takes the paint off, back to no text", () => {
     expect(formatPaint(applyStroke(read("120x80|3-5e200b4"), { tool: "clear" }, [3, 4, 5], LAND))).toBe("");

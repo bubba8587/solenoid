@@ -71,7 +71,7 @@ export function resizePaint(p: WorldPaint, cols: number, rows: number): WorldPai
   return { cols, rows, height: move(p.height), biome: move(p.biome) };
 }
 
-export type Brush = { tool: "raise" | "lower" | "water" | "clear" } | { tool: "biome"; biome: number };
+export type Brush = { tool: "raise" | "lower" | "water" | "clear" } | { tool: "biome"; biome: number; isWater: (tile: number) => boolean };
 
 /** What a stroke of Raise or Lower adds, in meters. */
 export const STROKE_METERS = 200;
@@ -86,7 +86,8 @@ export function applyStroke(p: WorldPaint, brush: Brush, tiles: Iterable<number>
   for (const t of new Set(tiles)) {
     if (t < 0 || t >= limit) continue;
     if (brush.tool === "clear") { height.delete(t); biome.delete(t); continue; }
-    if (brush.tool === "biome") { biome.set(t, brush.biome); continue; }
+    // Nothing planted grows in a sea or a lake, so the brush passes over them.
+    if (brush.tool === "biome") { if (!brush.isWater(t)) biome.set(t, brush.biome); continue; }
     const now = elevation[t] ?? 0;
     const to = brush.tool === "raise" ? Math.min(HIGHEST, Math.max(now + meters, SHORE))
       : brush.tool === "lower" ? Math.max(DEEPEST, now - meters)

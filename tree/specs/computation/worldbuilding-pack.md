@@ -47,7 +47,7 @@ A world is a function of its settings and its seed, the same natively and in was
 
 ### Painted tiles
 
-What is painted on the World surface is saved on Hex World as text (`paint`, `worldPaint.ts`): `120x80|512-530e300,531e-200b5`, the size it was painted at, then runs of tiles with the meters added and the biome. It belongs here and not to the map that draws it, so the rivers, the rain and the history all answer to it. Meters are added to the height the tile was made with, so a new seed keeps the raise and not the mountain. At another size paint stays at its column and row, and the card counts the tiles that fell off.
+What is painted on the World surface is saved on Hex World as text (`paint`, `worldPaint.ts`): `120x80|512-530e300,531e-200b5`, the size it was painted at, then runs of tiles with the meters added and the biome. It belongs here and not to the map that draws it, so the rivers, the rain and the history all answer to it. Meters are added to the height the tile was made with, so a new seed keeps the raise and not the mountain. At another size paint stays at its column and row, and the card counts the tiles that fell off; the next stroke drops them. A biome painted across water leaves the water alone.
 
 ## World History
 
