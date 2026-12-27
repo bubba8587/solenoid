@@ -5,8 +5,10 @@ import type { HexMapPayload } from "../../chartValue";
 import { hiddenRooms, roomsOf } from "./hexMapPlan";
 import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
-import { ROW, Room, center, dotPeople, labelSpots, neighbor, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
+import { ROW, Room, center, dotPeople, oneOfEach, labelSpots, neighbor, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
 import { findMark, found } from "./findMarks";
+import { townPlan } from "./townPlan";
+import { dist, fromSegment, lerp, type Pt } from "./polygons";
 import { goodMark } from "./goodMarks";
 import { roundKm, lengthText } from "./mapScale";
 import { MAP_PALETTE, cssOf, isData, mostPeople, type MapPalette } from "./hexMapPalette";
@@ -15,7 +17,7 @@ import type { MapScene, MapSheet, MapView } from "./hexMapPaint";
 type Ctx = CanvasRenderingContext2D;
 
 type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string } | { kind: "good"; good: string } | { kind: "landmark" } | { kind: "number"; n: number });
-interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number }
+interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number; /** Turned to run along something. */ angle?: number }
 
 /** Widths of names already measured, by font and letter spacing. */
 const widths = new Map<string, number>();
@@ -32,6 +34,14 @@ function widthOf(ctx: Ctx, text: string, font: string, spacing: number): number 
 
 /** Text with room between its letters, on a halo. Older webviews have no letter spacing of their own. */
 function drawName(ctx: Ctx, n: Name, ink: string, halo: string): void {
+  if (n.angle) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.rotate(n.angle);
+    drawName(ctx, { ...n, x: 0, y: 0, angle: undefined }, ink, halo);
+    ctx.restore();
+    return;
+  }
   ctx.font = n.font;
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -136,6 +146,8 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
 
 /** Pixels a tile from which finds are marked, and from which they are named. */
 const FINDS_FROM = 9, FIND_NAMES_FROM = 24;
+/** Pixels a tile from which streets are named. */
+const STREETS_FROM = 26;
 /** A town's dot is measured against at least this many people, so the villages of a region stay small. */
 const A_CITY = 20_000;
 /** Fewer people than this and a name is set a size smaller. */
@@ -236,7 +248,7 @@ export class MapNames {
     if (km > 0) room.take({ x0: bar.x - 8, y0: bar.y - 20, x1: edge.x1, y1: edge.y1 });
 
     /** A name beside its mark, on whichever side has room. */
-    const beside = (text: string, x: number, box: Box, size: number, weight: number, alpha = 1): boolean => {
+    const beside = (text: string, x: number, box: Box, size: number, weight: number, alpha = 1, under = false): boolean => {
       const font = fontOf(weight, size), w = widthOf(ctx, text, font, 0), h = size / 2;
       const my = (box.y0 + box.y1) / 2;
       const sides: [number, number, CanvasTextAlign, Box][] = [
@@ -245,6 +257,7 @@ export class MapNames {
         [x, box.y0 - 1.5 - h, "center", boxOf(x, box.y0 - 1.5 - h, w, size)],
         [x, box.y1 + 1.5 + h, "center", boxOf(x, box.y1 + 1.5 + h, w, size)],
       ];
+      if (under) sides.unshift(sides.pop()!);
       const side = sides.find(([, , , b]) => b.x0 > edge.x0 && b.x1 < edge.x1 && b.y0 > edge.y0 && b.y1 < edge.y1 && room.free(b));
       if (!side) return false;
       room.take(side[3]);
@@ -274,12 +287,13 @@ export class MapNames {
     const town = !!payload.town, plan = !!payload.plan;
     if (town) for (const p of payload.places) {
       if (p.tile >= world.tiles || !placeStands(p, scene.year, payload.years)) continue;
-      const [x, y] = spotOf(p.tile);
+      // A building that is drawn marks itself: only its name is wanted, under it.
+      const drawn = townPlan(payload).landmarks.find((l) => payload.places[l.place] === p), [x, y] = drawn ? [sx(drawn.at[0]), sy(drawn.at[1])] : spotOf(p.tile);
       if (!onSheet(x, y, 8)) continue;
-      const r = 4.2 * zoom * Math.sqrt(fscale), box = boxOf(x, y, 2 * r + 3, 2 * r + 3);
+      const r = 4.2 * zoom * Math.sqrt(fscale), reach = drawn ? 2 * k * Math.max(0.16, ...drawn.size.map((s) => s * 0.8)) : 0, box = boxOf(x, y, Math.max(reach, 2 * r + 3), Math.max(reach, 2 * r + 3));
       room.take(box);
-      marks.push({ kind: "landmark", x, y, r });
-      beside(p.name, x, box, 10.5 * fscale, 550);
+      if (!drawn || k < 9) marks.push({ kind: "landmark", x, y, r });
+      beside(p.name, x, box, 10.5 * fscale, 550, 1, !!drawn);
     } else if (plan) {
       // Where one comes in and where the stairs go, set quietly by the mark drawn there.
       const at = new Map<number, string[]>();
@@ -336,13 +350,14 @@ export class MapNames {
         names.push({ text: name, x, y: under, font: fontOf(550, size), spacing: 0, align: "center", alpha: 0.95, halo: 2.6 });
       }
     } else if (payload.realms.length === 0) {
-      for (const l of payload.lands) {
+      for (const l of oneOfEach(payload.lands)) {
         const [x, y] = spotOf(l.tile), wide = Math.sqrt(l.tiles) * k;
         spaced(l.name.toLocaleUpperCase(), x, y, wide * 1.05, wide * 0.3, 600, 0.78);
       }
     } else if (!data) for (const s of this.spots) {
       const r = payload.realms[s.realm - 1];
-      if (!r || owner[s.tile] !== s.realm) continue;
+      // A village is all one district, and called what its map is.
+      if (!r || owner[s.tile] !== s.realm || (town && r.name === payload.town?.name)) continue;
       const text = r.name.toLocaleUpperCase(), x = sx(s.x), y = sy(s.y), step = Math.max(6, Math.min(14, k));
       const alpha = scene.layer === "realms" ? 0.92 : 0.86;
       // Beside a capital's mark in the way, wherever the realm still lies under the whole name.
@@ -364,6 +379,28 @@ export class MapNames {
       if (!put && onSheet(x, y)) unnamed.push(s.realm);
     }
     this.unnamed = unnamed;
+
+    // A street's name along its straightest stretch on the drawing, once a street is wide enough to read one in.
+    if (town && !data && k >= STREETS_FROM) for (const s of townPlan(payload).streets) {
+      if (!s.name) continue;
+      const size = 8.5 * fscale, font = fontOf(500, size), w = widthOf(ctx, s.name, font, 0.4), line = s.line.map(([x, y]): Pt => [sx(x), sy(y)]);
+      let best: { x: number; y: number; angle: number; boxes: Box[] } | null = null, bow = size * 0.5;
+      for (let i = 0; i < line.length; i++) {
+        let j = i + 1;
+        while (j < line.length && dist(line[i], line[j]) < w + 10) j++;
+        if (j >= line.length || s.from[j] > scene.year || s.from[i] > scene.year) continue;
+        const [a, b] = [line[i], line[j]], bent = Math.max(0, ...line.slice(i + 1, j).map((q) => fromSegment(q, a, b)));
+        if (bent >= bow || !onSheet(...a, -4) || !onSheet(...b, -4)) continue;
+        const boxes = Array.from({ length: 6 }, (_, n) => { const [x, y] = lerp(a, b, (n + 0.5) / 6); return boxOf(x, y, size * 1.5, size * 1.3); });
+        if (!boxes.every((q) => room.free(q))) continue;
+        const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        bow = bent;
+        best = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, angle: Math.abs(turn) > Math.PI / 2 ? turn + Math.PI : turn, boxes };
+      }
+      if (!best) continue;
+      for (const q of best.boxes) room.take(q);
+      names.push({ text: s.name, x: best.x, y: best.y, angle: best.angle, font, spacing: 0.4, align: "center", alpha: 0.82, halo: 2.4 });
+    }
 
     let labels = small ? 4 : Math.max(3, Math.round(((width * height) / (data ? 26000 : 9500)) * clamp(k / 7, 0.4, 1)));
     let dots = small ? capitals.size : Math.max(6, Math.round(((width * height) / 2600) * clamp(k / 7, 0.4, 1)));

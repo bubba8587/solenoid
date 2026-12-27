@@ -130,10 +130,24 @@ export function paintPlan(ctx: Ctx, world: HexWorld, p: HexMapPayload, owner: Ui
   ctx.fillRect(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0);
 
   const mass = loopsPath(contour(world, (t) => floor[t] !== "outside", 3));
-  if (dug) hatch(ctx, world, floor, pal, px);
+  const ink = mode === "ink";
+  if (dug) hatch(ctx, world, floor, pal, px, ink ? 0 : 1);
   else { ctx.strokeStyle = cssOf(pal.wall, 0.1); for (const w of [1.6, 1, 0.5]) { ctx.lineWidth = w; ctx.stroke(mass); } }
-  ctx.fillStyle = cssOf(pal.wall);
-  ctx.fill(mass, "evenodd");
+  // A printer is spared the black: rock is hatched through, and a built wall ruled on a slant.
+  if (!ink) { ctx.fillStyle = cssOf(pal.wall); ctx.fill(mass, "evenodd"); }
+  else if (!dug) {
+    const rules = new Path2D(), step = Math.max(0.16, 3.2 * px);
+    for (let d = f.x0 - (f.y1 - f.y0); d < f.x1; d += step) { rules.moveTo(d, f.y1); rules.lineTo(d + f.y1 - f.y0, f.y0); }
+    ctx.save();
+    ctx.clip(mass, "evenodd");
+    ctx.strokeStyle = cssOf(pal.ink, 0.75);
+    ctx.lineWidth = Math.min(0.05, 0.8 * px);
+    ctx.stroke(rules);
+    ctx.restore();
+    ctx.strokeStyle = cssOf(pal.line);
+    ctx.lineWidth = Math.min(0.12, 1.6 * px);
+    ctx.stroke(mass);
+  }
 
   const rooms = loopsPath(contour(world, open, 3));
   ctx.save();
@@ -156,14 +170,14 @@ export function paintPlan(ctx: Ctx, world: HexWorld, p: HexMapPayload, owner: Ui
     return [1, 2, 3, 4, 5].every((s) => { const m = neighbor(world, t, s); return m >= 0 && owner[m] === r && open(m); }) ? r : 0;
   };
   p.realms.forEach((r, i) => {
-    ctx.fillStyle = cssOf(rgb(realmColor(mode, r.color).fill), mode === "light" ? 0.16 : 0.13);
+    ctx.fillStyle = cssOf(rgb(realmColor(mode, r.color).fill), mode === "ink" ? 0 : mode === "light" ? 0.16 : 0.13);
     ctx.fill(hexes(world, tiles((t) => (open(t) ? owner[t] === i + 1 : pillarIn(t) === i + 1)), 1.02));
   });
-  if (show.grid) { ctx.strokeStyle = cssOf(pal.ink, mode === "light" ? 0.17 : 0.15); ctx.lineWidth = 0.9 * px; ctx.stroke(hexes(world, tiles(open), 1)); }
+  if (show.grid) { ctx.strokeStyle = cssOf(pal.ink, mode === "dark" ? 0.15 : mode === "ink" ? 0.3 : 0.17); ctx.lineWidth = 0.9 * px; ctx.stroke(hexes(world, tiles(open), 1)); }
   ctx.restore();
 
   ctx.strokeStyle = cssOf(pal.line);
-  ctx.lineWidth = Math.min(0.14, 1.7 * px);
+  ctx.lineWidth = ink ? Math.min(0.2, 2.6 * px) : Math.min(0.14, 1.7 * px);
   ctx.stroke(rooms);
   for (let t = 0; t < world.tiles; t++) {
     const [x, y] = center(world, t);
@@ -184,8 +198,8 @@ function hexes(world: HexWorld, tiles: Iterable<number>, grow: number): Path2D {
   return p;
 }
 
-/** Clusters of short strokes in the rock, two tiles deep and thinning out. */
-function hatch(ctx: Ctx, world: HexWorld, floor: readonly Floor[], pal: PlanPalette, px: number): void {
+/** Clusters of short strokes in the rock, two tiles deep and thinning out, from the wall's outside or from ring `from` in. */
+function hatch(ctx: Ctx, world: HexWorld, floor: readonly Floor[], pal: PlanPalette, px: number, from: 0 | 1): void {
   const p = new Path2D(), near = new Map<number, number>();
   let edge = Array.from({ length: world.tiles }, (_, t) => t).filter((t) => floor[t] !== "outside");
   for (const t of edge) near.set(t, 0);
@@ -195,9 +209,9 @@ function hatch(ctx: Ctx, world: HexWorld, floor: readonly Floor[], pal: PlanPale
     edge = next;
   }
   for (const [t, ring] of near) {
-    if (ring === 0) continue;
+    if (ring < from || (ring === 0 && floor[t] !== "wall")) continue;
     const [cx, cy] = center(world, t);
-    for (let i = 0; i < (ring === 1 ? 5 : 2); i++) {
+    for (let i = 0; i < (ring === 0 ? 7 : ring === 1 ? 5 : 2); i++) {
       const x = cx + (hash(t, 100 + i) - 0.5) * 0.9, y = cy + (hash(t, 110 + i) - 0.5) * 0.9, a = hash(t, 120 + i) * Math.PI, c = Math.cos(a), s = Math.sin(a), long = 0.2 + 0.1 * hash(t, 130 + i);
       for (const o of [-0.1, 0, 0.1]) { p.moveTo(x - c * long - s * o, y - s * long + c * o); p.lineTo(x + c * long - s * o, y + s * long + c * o); }
     }

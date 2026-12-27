@@ -168,7 +168,7 @@
         "color": "purple",
         "collapsed": false,
         "width": 668,
-        "height": 870,
+        "height": 960,
         "lockedPosition": false
       }
     },
@@ -441,7 +441,9 @@
         "height": 440,
         "scale": "property"
       },
-      "literals": {},
+      "literals": {
+        "year": 620
+      },
       "stringLiterals": {
         "place": "Grave of Saldino the Mourner"
       }
@@ -462,7 +464,97 @@
         "color": "sky",
         "collapsed": false,
         "width": 1528,
-        "height": 660,
+        "height": 780,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n8",
+      "x": 24,
+      "y": 2938,
+      "type": "NoteNode",
+      "init": {
+        "label": "The sheet method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 220,
+        "body": "What does she bring to the table?\n\nOne page. **Plan of the grave** draws the floor, and **Tonight** is a Report that sets it above its key: each room by its number, then what only she should know. Change where they go in **Inside the grave**, or set its Floor to 2 for the lower tomb, and the page is about that. **Put it in the vault** writes it as a note.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "plan",
+      "x": 448,
+      "y": 2938,
+      "type": "WorldMapNode",
+      "init": {
+        "label": "Plan of the grave",
+        "width": 340,
+        "height": 480,
+        "layer": "realms"
+      },
+      "literals": {},
+      "stringLiterals": {}
+    },
+    {
+      "id": "sheet",
+      "x": 828,
+      "y": 2938,
+      "type": "ReportNode",
+      "init": {
+        "label": "Tonight",
+        "sideVars": [],
+        "collapsed": false,
+        "width": 200,
+        "height": 96,
+        "body": "# Tonight\n\n{{ Plan }}\n\n{% for r in Key %}{% if r.Kind == \"Room\" %}**{{ r.Room }}. {{ r.Find }}.** {{ r[\"What It Is\"] }}\n\n{% endif %}{% endfor %}\n## For your eyes only\n\n{% for r in Key %}{% if r.Kind != \"Room\" %}- **{{ r.Room }}. {{ r.Find }}** ({{ r.Kind | lower }}). {{ r[\"What It Is\"] }}\n{% endif %}{% endfor %}",
+        "pageName": ""
+      },
+      "size": {
+        "w": 420,
+        "h": 560
+      }
+    },
+    {
+      "id": "page",
+      "x": 1288,
+      "y": 2938,
+      "type": "WriteObsidianNode",
+      "init": {
+        "label": "Put it in the vault",
+        "subfolder": "Aurenne/Sessions",
+        "mode": "overwrite",
+        "target": "note",
+        "width": 262,
+        "height": 280,
+        "addMissing": true,
+        "writeBase": false,
+        "createNotes": false,
+        "stamp": false
+      },
+      "stringLiterals": {
+        "path": "Tonight",
+        "keys": ""
+      }
+    },
+    {
+      "id": "g8",
+      "x": 0,
+      "y": 2880,
+      "type": "GroupNode",
+      "init": {
+        "label": "8. Tonight",
+        "members": [
+          "n8",
+          "plan",
+          "sheet",
+          "page"
+        ],
+        "color": "pink",
+        "collapsed": false,
+        "width": 1600,
+        "height": 860,
         "lockedPosition": false
       }
     },
@@ -615,6 +707,30 @@
       "sourceOutput": "world",
       "target": "grave",
       "targetInput": "world"
+    },
+    {
+      "source": "grave",
+      "sourceOutput": "world",
+      "target": "plan",
+      "targetInput": "world"
+    },
+    {
+      "source": "plan",
+      "sourceOutput": "chart",
+      "target": "sheet",
+      "targetInput": "Plan"
+    },
+    {
+      "source": "grave",
+      "sourceOutput": "finds",
+      "target": "sheet",
+      "targetInput": "Key"
+    },
+    {
+      "source": "sheet",
+      "sourceOutput": "document",
+      "target": "page",
+      "targetInput": "in"
     },
     {
       "source": "map",

@@ -125,6 +125,19 @@ const SENT: [string, string, number, string][] = [
 /** Ines's realms, and the column and row each starts at. */
 const REALMS: [string, number, number][] = [["Avenmoor", 32, 42], ["Tarsk", 64, 55], ["Veymar", 97, 44]];
 
+/** The page Ines brings to the table: the plan, its key by room, and what the players shouldn't see. */
+const SHEET = `# Tonight
+
+{{ Plan }}
+
+{% for r in Key %}{% if r.Kind == "Room" %}**{{ r.Room }}. {{ r.Find }}.** {{ r["What It Is"] }}
+
+{% endif %}{% endfor %}
+## For your eyes only
+
+{% for r in Key %}{% if r.Kind != "Room" %}- **{{ r.Room }}. {{ r.Find }}** ({{ r.Kind | lower }}). {{ r["What It Is"] }}
+{% endif %}{% endfor %}`;
+
 /** A group box around the cards named. */
 const group = (id: string, at: [number, number], label: string, color: string, members: string[], width: number, height: number): Spec =>
   ({ id, at, cls: "GroupNode", init: { label, members, color, width, height } });
@@ -623,7 +636,7 @@ const RECIPES: Recipe[] = [
         { id: 1, kind: "number", style: "slider", label: "Pace (km a day)", value: 30, min: 10, max: 80, step: 5 },
       ] }),
       card("past", [828, 460], "WorldHistoryNode", { label: "History of Aurenne" }, { lit: { seed: 7 } }),
-      group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 870),
+      group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 960),
 
       note("n3", [1152, 258], "Map method", "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.", 700, 130),
       card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne" }, { lit: { year: 620 }, str: { folder: "Aurenne" } }),
@@ -643,8 +656,14 @@ const RECIPES: Recipe[] = [
       note("n7", [1228, 2098], "The places method", "What is out there when they arrive?\n\n**World Place** opens one place in a world. **Round the grave** is the country there, nine times finer, with the villages the big map has no room for. **Skarmaheim** is the town they set out from, and **Inside the grave** is the floor plan for the night they go in. Any hex, town or find on a map opens the same way in Open World.", 340, 250),
       card("near", [1608, 2098], "WorldPlaceNode", { label: "Round the grave" }, { str: { place: "Grave of Saldino the Mourner" } }),
       card("city", [1988, 2098], "WorldPlaceNode", { label: "Skarmaheim", scale: "town" }, { str: { place: "Skarmaheim" } }),
-      card("grave", [2368, 2098], "WorldPlaceNode", { label: "Inside the grave", scale: "property" }, { str: { place: "Grave of Saldino the Mourner" } }),
-      group("g7", [1204, 2040], "7. The places", "sky", ["n7", "near", "city", "grave"], 1528, 660),
+      card("grave", [2368, 2098], "WorldPlaceNode", { label: "Inside the grave", scale: "property" }, { str: { place: "Grave of Saldino the Mourner" }, lit: { year: 620 } }),
+      group("g7", [1204, 2040], "7. The places", "sky", ["n7", "near", "city", "grave"], 1528, 780),
+
+      note("n8", [24, 2938], "The sheet method", "What does she bring to the table?\n\nOne page. **Plan of the grave** draws the floor, and **Tonight** is a Report that sets it above its key: each room by its number, then what only she should know. Change where they go in **Inside the grave**, or set its Floor to 2 for the lower tomb, and the page is about that. **Put it in the vault** writes it as a note.", 340, 220),
+      card("plan", [448, 2938], "WorldMapNode", { label: "Plan of the grave" }),
+      card("sheet", [828, 2938], "ReportNode", { label: "Tonight", body: SHEET }, { size: [420, 560] }),
+      card("page", [1288, 2938], "WriteObsidianNode", { label: "Put it in the vault", target: "note", subfolder: "Aurenne/Sessions" }, { str: { path: "Tonight" } }),
+      group("g8", [0, 2880], "8. Tonight", "pink", ["n8", "plan", "sheet", "page"], 1600, 860),
 
       note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the story of how the bell came to be lost.", 340, 150),
       card("hers", [1576, 1560], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
@@ -654,7 +673,7 @@ const RECIPES: Recipe[] = [
     ],
     cables: [
       "land.world -> past.world", "mine.frame -> past.starts", "vault.cube -> past.notes", "knobs.number0 -> past.conflict",
-      "past.world -> map.world", "past.world -> near.world", "past.world -> city.world", "past.world -> grave.world", "map.chart -> big.in", "map.notes -> gaz.rows", "past.world -> trip.world", "knobs.number1 -> trip.pace",
+      "past.world -> map.world", "past.world -> near.world", "past.world -> city.world", "past.world -> grave.world", "grave.world -> plan.world", "plan.chart -> sheet.Plan", "grave.finds -> sheet.Key", "sheet.document -> page.in", "map.chart -> big.in", "map.notes -> gaz.rows", "past.world -> trip.world", "knobs.number1 -> trip.pace",
       "trip.route -> map.route", "trip.route -> way.in",
       "past.census -> hers.left", "mine.frame -> hers.right", "hers.frame -> wide.frame", "wide.frame -> fate.values",
     ],

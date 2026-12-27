@@ -15,7 +15,7 @@ import { wayText, type FoundWay } from "./wayText";
 
 const NAMES: Partial<Record<keyof MapShow, { label: string; title?: string }>> = {
   grid: { label: "Hex grid" }, fields: { label: "Fields" }, finds: { label: "Finds", title: "What is to be found, from closer in" },
-  goods: { label: "Goods", title: "What the ground gives, from closer in" }, hexes: { label: "World hexes", title: "The hexes of the map above" },
+  goods: { label: "Goods", title: "What the ground gives, from closer in" }, hexes: { label: "World hexes", title: "The hexes of the map above" }, ink: { label: "Ink", title: "Black on white, for printing" },
 };
 
 /** One button for everything the map can show or leave out. */
@@ -32,6 +32,26 @@ export function ShowMenu({ show, choices, onChange }: { show: MapShow; choices: 
       {open && (
         <div className="world-show__menu">
           {choices.map((k) => <label key={k} title={NAMES[k]?.title}>{row(k)}</label>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Saves the map as it looks, or in ink for a printer. */
+export function SaveMenu({ busy, onSave }: { busy: boolean; onSave(ink: boolean): void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useDismissOnOutside(open, () => setOpen(false), [box]);
+  useEscapeLayer(open, () => setOpen(false));
+  const save = (ink: boolean) => { setOpen(false); onSave(ink); };
+  return (
+    <div ref={box} className="world-show">
+      <button type="button" className="report-embed-btn world-save" disabled={busy} aria-expanded={open} onClick={() => setOpen((o) => !o)}>Save Picture<ChevronDownIcon size={12} /></button>
+      {open && (
+        <div className="world-show__menu world-show__menu--right">
+          <button type="button" title="The map as it is on screen, as a PNG" onClick={() => save(false)}>As Shown</button>
+          <button type="button" title="The same map, black on white, as a PNG" onClick={() => save(true)}>In Ink, for Printing</button>
         </div>
       )}
     </div>

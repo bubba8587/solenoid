@@ -1,7 +1,7 @@
 // [[A1]] visualGraphCalculator: Find on the World surface: everything on a map that has a name, by any part of it, accents
 // and case ignored.
 import type { HexMapPayload } from "../../chartValue";
-import { seatAt } from "./hexMapData";
+import { oneOfEach, seatAt } from "./hexMapData";
 import { wordsOf } from "./worldLevels";
 
 export interface Named {
@@ -33,7 +33,7 @@ export function everyName(p: HexMapPayload): Named[] {
   // What is in a building may be a secret, and its rooms are named already.
   if (!p.plan) p.finds.forEach((x, i) => out.push({ kind: "find", name: x.name, what: x.kind, tile: x.tile, from: dated ? x.since : null, to: null, at: i }));
   p.rivers.forEach((r, i) => out.push({ kind: "river", name: r.name, what: "River", tile: r.path[Math.floor(r.path.length / 2)] ?? null, from: null, to: null, at: i }));
-  p.lands.forEach((l, i) => out.push({ kind: "landmass", name: l.name, what: "Landmass", tile: l.tile, from: null, to: null, at: i }));
+  oneOfEach(p.lands).forEach((l, i) => out.push({ kind: "landmass", name: l.name, what: "Landmass", tile: l.tile, from: null, to: null, at: i }));
   return out;
 }
 
@@ -48,8 +48,9 @@ export function searchNames<N extends Named>(names: readonly N[], query: string,
   for (const n of names) {
     const name = plain(n.name);
     if (!words.every((w) => name.includes(w))) continue;
+    // Whoever types a ruler's name is as likely after the grave or the town that has it.
     const start = name === q ? 0 : name.startsWith(q) ? 1 : name.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(words[0])) ? 2 : 3;
-    hits.push({ n, score: start * 100 + (yearFor(n, year) === year ? 0 : 20) + RANK[n.kind] });
+    hits.push({ n, score: (n.kind === "ruler" && start > 0 ? Math.max(start, 2) + 0.5 : start) * 100 + (yearFor(n, year) === year ? 0 : 20) + RANK[n.kind] });
   }
   return hits.sort((a, b) => a.score - b.score || a.n.name.localeCompare(b.n.name)).slice(0, most).map((h) => h.n);
 }

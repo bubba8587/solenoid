@@ -11,6 +11,7 @@ import { FitIcon } from "../Icons";
 import { HexMapCanvas, type HexMapHandle } from "./HexMapCanvas";
 import { countedPeople, hexWorld, holdCounts, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
 import { hiddenRooms, playersPlan } from "./hexMapPlan";
+import { shownOn } from "./hexMapPaint";
 import { MAP_PALETTE, cssOf, layerOn, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
 import { FIND_MARKS, findMark, found } from "./findMarks";
 import { Arms } from "./Arms";
@@ -170,7 +171,8 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
   const standing = realms ? holdCounts(world, payload.plan ? payload.years : year, payload.realms.length).filter((n, r) => r > 0 && n > 0 && !(payload.plan && !secrets && hiddenRooms(payload, world).has(r))).length : 0;
   const keys = realms
     ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: payload.plan ? `${i}. ${r.name}` : r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band, arms: words.realm === "Realm" ? r.color : undefined }] : []; })
-    : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35), arms: undefined }));
+    // On a printed page the ground is white, and its marks say what it is.
+    : mode === "ink" ? [] : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35), arms: undefined }));
   // About what a key takes at this size, so the row ends on a whole one.
   let left = width / fs - (realms ? 70 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
   const shown = keys.filter((k) => (left -= k.name.length * 5.3 + (k.arms ? 40 : 23)) > 0);
@@ -190,12 +192,11 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
   );
 });
 
-const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Landmark" | "Wall", ReactNode> = {
+const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Wall", ReactNode> = {
   Capital: <><circle cx={6} cy={6} r={5} fill="var(--text)" /><path d="M6 2.2 7 5l3 .1-2.4 1.8.9 2.8L6 8 3.5 9.7l.9-2.8L2 5.1 5 5z" fill="var(--surface)" /></>,
   Harbor: <circle cx={6} cy={6} r={3} fill="none" stroke="var(--text)" strokeWidth={2} />,
   Town: <circle cx={6} cy={6} r={3.5} fill="var(--text)" />,
   Road: null,
-  Landmark: <path d="M6 2L10 6L6 10L2 6Z" fill="var(--text)" />,
   Wall: <path d="M0 6H12M2 4V8M10 4V8" fill="none" stroke="var(--text)" strokeWidth={2} />,
   "Your place": <><path d="M3.5 1.5 10 4 3.5 6.5z" fill="var(--accent)" stroke="var(--text)" strokeLinejoin="round" /><path d="M3.5 1v10" stroke="var(--text)" strokeWidth={1.5} strokeLinecap="round" /></>,
 };
@@ -203,7 +204,7 @@ const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place" | "Land
 /** The marks' own keys, for the ones this world has. */
 function MarkKeys({ payload, mode }: { payload: HexMapPayload; mode: MapMode }) {
   const town = !!payload.town;
-  const has = { Capital: !town && payload.realms.length > 0, Harbor: !town && payload.settlements.some((s) => s.harbor), Town: !town && payload.settlements.length > 0, Road: !town && payload.roads.length > 0, "Your place": !town && payload.places.length > 0, Landmark: town && payload.places.length > 0, Wall: (payload.town?.walls.length ?? 0) > 0 };
+  const has = { Capital: !town && payload.realms.length > 0, Harbor: !town && payload.settlements.some((s) => s.harbor), Town: !town && payload.settlements.length > 0, Road: !town && payload.roads.length > 0, "Your place": !town && payload.places.length > 0, Wall: (payload.town?.walls.length ?? 0) > 0 };
   return (Object.keys(KEYS) as (keyof typeof KEYS)[]).filter((k) => has[k]).map((k) => (
     <span key={k} className="sol-hexmap__key">
       <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true">{k === "Road" ? <path d="M0 8.5C4 8.5 7 4 12 4" fill="none" stroke={cssOf(MAP_PALETTE[mode].road)} strokeWidth={1.5} /> : KEYS[k]}</svg>{k}
@@ -241,7 +242,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
   return (
     <div ref={box} className="sol-hexmap" style={{ width, ["--hexmap-fs" as string]: fscale }}>
       <div className="sol-hexmap__map" style={{ height: mapH }}>
-        <HexMapCanvas ref={map} payload={payload} layer={layer} year={year} playing={running} width={width} height={mapH} fscale={fscale} onHover={onHover} onFit={setWhole} onUnnamed={setUnnamed} />
+        <HexMapCanvas ref={map} payload={payload} layer={layer} year={year} playing={running} width={width} height={mapH} fscale={fscale} onHover={onHover} onFit={setWhole} onUnnamed={setUnnamed} show={shownOn(payload)} />
         <div className="sol-hexmap__tools nodrag" onPointerDown={stopDragStart}>
           {!whole && <button type="button" className="sol-hexmap__tool" title="Show the whole map" aria-label="Show the whole map" onClick={() => map.current?.fit()}><FitIcon size={12} /></button>}
           {width >= 520 && layersOf(payload).length > 0 && (

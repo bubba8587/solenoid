@@ -36,8 +36,10 @@ export function tileAbove(world: HexMapPayload, map: HexMapPayload, tile: number
 export function levelsOf(world: CubeValue, tiles: unknown, top: HexMapPayload) {
   const root: Level = { cube: world, map: top, tiles };
   const made = new Map<string, Level>();
+  /** The year the maps on screen were gone into in. */
+  let asked = top.year;
 
-  function below(above: Level, step: MapStep): Level | string {
+  function below(above: Level, step: MapStep, year: number): Level | string {
     const card = new WorldPlaceNode({ scale: step.kind });
     let from = above, place: string;
     if (step.kind === "country") {
@@ -58,6 +60,7 @@ export function levelsOf(world: CubeValue, tiles: unknown, top: HexMapPayload) {
     } else {
       place = at(above.map, step.tile);
       if (step.floor !== undefined) card.literals.floor = step.floor + 1;
+      card.literals.year = year;
     }
     const { world: cube, tiles: inside } = card.data({ world: [from.cube], place: [place] });
     if (isSolError(cube)) return cube.message;
@@ -66,11 +69,12 @@ export function levelsOf(world: CubeValue, tiles: unknown, top: HexMapPayload) {
     return { cube, map: chart.payload, tiles: inside };
   }
 
-  function reach(chain: readonly MapStep[]): Level | string {
+  function reach(chain: readonly MapStep[], year: number): Level | string {
     let level = root, key = "";
     for (const step of chain) {
-      key += `/${JSON.stringify(step)}`;
-      const next = made.get(key) ?? below(level, step);
+      // A building is told as it stands in the year it is gone into; the land and the towns hold every year at once.
+      key += `/${JSON.stringify(step)}${step.kind === "property" ? `@${year}` : ""}`;
+      const next = made.get(key) ?? below(level, step, year);
       if (typeof next === "string") return next;
       made.set(key, next);
       level = next;
@@ -82,12 +86,13 @@ export function levelsOf(world: CubeValue, tiles: unknown, top: HexMapPayload) {
     async open(chain: readonly MapStep[], year: number, layer: HexMapLayer): Promise<HexMapPayload | string> {
       // A turn for the page to draw the wait before the core takes the thread.
       await new Promise((r) => setTimeout(r, 0));
-      const level = reach(chain);
+      asked = year;
+      const level = reach(chain, year);
       return typeof level === "string" ? level : { ...level.map, year: Math.min(year, level.map.years), layer };
     },
     /** A tile's own row on the map gone down to, with the columns that have something in them; null with no history. */
     row(chain: readonly MapStep[], tile: number): CubeValue | null {
-      const level = reach(chain);
+      const level = reach(chain, asked);
       const all = typeof level === "string" ? null : level.tiles;
       if (!isCubeValue(all) || (all.columns[0]?.cells.length ?? 0) <= tile) return null;
       const columns = all.columns.map((c) => ({ ...c, cells: [c.cells[tile] ?? null] })).filter((c) => c.cells[0] !== null);
@@ -99,7 +104,7 @@ export function levelsOf(world: CubeValue, tiles: unknown, top: HexMapPayload) {
     },
     /** The way between two tiles of the map gone down to, on foot, by ship where that is quicker. */
     async find(chain: readonly MapStep[], from: number, to: number): Promise<{ path: number[]; km: number; days: number; ships: boolean } | string> {
-      const level = reach(chain);
+      const level = reach(chain, asked);
       if (typeof level === "string") return level;
       const { route, distance, days } = new JourneyNode().data({ world: [level.cube], from: [at(level.map, from)], to: [at(level.map, to)] });
       if (isSolError(route)) return route.message;

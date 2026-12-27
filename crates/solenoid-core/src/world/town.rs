@@ -11,7 +11,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// Kilometers across a tile of a town, and tiles across its map: wide enough for the most it ever was, by the sea.
 const TILE_KM: f64 = 0.06;
-const COLS: (usize, usize) = (72, 128);
+const COLS: (usize, usize) = (72, 148);
 /// The coarsest country a town is found on.
 const COUNTRY_KM: f64 = 4.0;
 /// People to a tile of houses.
@@ -50,7 +50,7 @@ pub fn town(of: &World, h: &History, settlement: usize) -> Option<(World, Histor
         return town(&w, &lived, i);
     }
     let peak = s.people.iter().copied().fold(0.0, f64::max);
-    let cols = ((tiles_for(peak) as f64).sqrt() * 2.1) as usize;
+    let cols = ((tiles_for(peak) as f64).sqrt() * 2.4) as usize;
     let cols = (cols / 4 * 4).clamp(COLS.0, COLS.1);
     let across = cols as f64 * TILE_KM / of.tile_km;
     let win =

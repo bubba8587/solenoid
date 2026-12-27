@@ -218,7 +218,7 @@ export function contour(g: HexGrid, inside: (t: number) => boolean, ease: number
 }
 
 /** Closed lines as one path, holes and all, to fill by the even-odd rule. */
-export function loopsPath(loops: readonly (readonly [number, number][])[]): Path2D {
+export function loopsPath(loops: readonly (readonly (readonly [number, number])[])[]): Path2D {
   const p = new Path2D();
   for (const loop of loops) { loop.forEach(([x, y], i) => { if (i === 0) p.moveTo(x, y); else p.lineTo(x, y); }); p.closePath(); }
   return p;

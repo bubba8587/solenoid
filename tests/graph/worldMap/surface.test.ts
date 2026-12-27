@@ -86,9 +86,9 @@ describe("a tile gone into", () => {
     expect(b2.x0).toBeCloseTo(2 - 0.025, 9);
   });  it("opens the levels under it, the most natural first, and nothing past a property", () => {
     const labels = (level: Parameters<typeof waysIn>[1], tile: number, year = 200, built = false) => waysIn(p, level, tile, year, built).map((w) => w.label);
-    expect(labels("world", 5)).toEqual(["Go In"]);
+    expect(labels("world", 5)).toEqual(["Go In", "Go Into Ost"]);
     expect(labels("country", 5)).toEqual(["Go Into Ost", "Go In"]);
-    expect(labels("country", 5, 400)).toEqual(["Go In"]);
+    expect(labels("country", 5, 400)).toEqual(["Go In", "Go Inside Old Ost"]);
     expect(labels("province", 5)).toEqual(["Go Into Ost"]);
     expect(labels("province", 5, 400)).toEqual(["Go Inside Old Ost"]);
     expect(labels("province", 9)).toEqual([]);

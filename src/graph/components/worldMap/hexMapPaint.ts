@@ -10,9 +10,14 @@ import {
   across, blend, contour, corner, curve, frameOf, half, hash, inward, landPaths, loopsPath, quadPath, roundPath, runPath, sheet, slopes, spanOf, third, toward, triPath,
   trianglesOf, zigTile, type Corner,
 } from "./hexMapShapes";
-import { clearTiles, closeness, drawFields, drawRoofs, drawWalls, fieldTiles } from "./hexMapWorks";
+import { TREES_FROM, clearTiles, drawFields, fieldTiles, woodsOf } from "./hexMapWorks";
+import { WOODED, firs } from "./townPlan";
+import { TownPainter } from "./townPaint";
 import { paintPlan } from "./hexMapPlan";
 import { hexAbove, type HexesAbove } from "./worldLevels";
+import { byWidth, streamsOf } from "./waterways";
+import type { Pt } from "./polygons";
+import { TreeMarks } from "./treeMarks";
 import { MapNames } from "./hexMapNames";
 import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
 
@@ -33,12 +38,14 @@ export interface MapShow {
   hexes: boolean;
   /** On a floor plan, what the players haven't found. */
   secrets: boolean;
+  /** Black on white, for a printer. */
+  ink: boolean;
   /** A scale bar low on the right. */
   scale: boolean;
   /** Land and borders alone, no name or mark: an inset. */
   bare: boolean;
 }
-export const SHOWN: MapShow = { grid: true, finds: true, fields: true, goods: false, hexes: true, secrets: false, scale: false, bare: false };
+export const SHOWN: MapShow = { grid: true, finds: true, fields: true, goods: false, hexes: true, secrets: false, ink: false, scale: false, bare: false };
 
 export interface MapScene {
   layer: HexMapLayer;
@@ -58,11 +65,19 @@ export interface MapScene {
 
 export interface MapSheet { width: number; height: number; dpr: number; mode: MapMode; accent: string; fscale: number; /** Parts no name may lie on. */ reserve?: readonly Box[]; /** Whose typeface the names take: the canvas on the page. */ within: Element }
 
+/** What a map shows at first: a town's streets and a building's walls need no hexes to be read by, but a building's are its
+ *  measure. */
+export const shownOn = (p: Pick<HexMapPayload, "town">): MapShow => (p.town ? SHOWN_IN_TOWN : SHOWN);
+const SHOWN_IN_TOWN: MapShow = { ...SHOWN, grid: false };
+
 /** Pixels a tile from which roads are drawn: smaller, they are scratches. */
 const ROADS_FROM = 5;
 
-/** Mountain, by biome number (`world/mod.rs`). */
-const MOUNTAIN = 14;
+/** The accent's stand-in on a printed page. */
+const INKED = cssOf(MAP_PALETTE.ink.ink);
+
+/** Biomes by number (`world/mod.rs`). */
+const MOUNTAIN = 14, GRASS = 6, DESERT = 11, WETLAND = 13, ICE = 3;
 
 // ─── The painter ───────────────────────────────────────────────────────────────
 
@@ -88,12 +103,18 @@ export class HexMapPainter {
   private held: { box: Box; scale: number; k: number; ground: string; over: string } | null = null;
   private realmKey = "";
   private ways = sheet();
-  /** Fields and roofs, and the tiles they are drawn on. */
+  /** Fields, and the tiles they are drawn on. */
   private works = sheet();
   private workKey = "";
   private workYear = -1;
   private worked = new Set<number>();
-  private close: ((t: number) => number) | null = null;
+  private readonly trees = new TreeMarks();
+  private woods = sheet();
+  private woodKey = "";
+  /** The fields the woods were last drawn round. */
+  private cleared: ReadonlySet<number> = new Set();
+  /** A town's streets, houses and walls, on sheets of their own. */
+  private town: TownPainter | null = null;
   private wayKey = "";
   /** The years a road is built or lost, in order. */
   private wayYears: number[] | null = null;
@@ -107,23 +128,25 @@ export class HexMapPainter {
   /** The same land and history under a new payload: its names, towns or route may differ. */
   update(payload: HexMapPayload): void {
     if (payload === this.payload) return;
-    this.realmKey = this.wayKey = this.workKey = "";
+    this.realmKey = this.wayKey = this.workKey = this.woodKey = "";
     this.wayYears = this.townTiles = null;
     this.payload = payload;
+    if (this.town) { this.town.dispose(); this.town = null; }
     this.names.update(payload);
   }
 
   /** Lets go of the sheets, which a browser would keep until it collected them. */
   dispose(): void {
-    for (const s of [this.ground, this.realms, this.over, this.ways, this.works, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
+    for (const s of [this.ground, this.realms, this.over, this.ways, this.works, this.woods, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
+    this.town?.dispose();
     this.names.dispose();
     this.pictures.clear();
     this.held = null;
   }
 
   /** One frame. True when the names were left as they stood a moment ago, to be brought up in a later one. */
-  draw(ctx: Ctx, view: MapView, scene: MapScene, at: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number }): boolean {
-    const { width, height, dpr, mode } = at;
+  draw(ctx: Ctx, view: MapView, scene: MapScene, on: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number }): boolean {
+    const at: MapSheet = scene.show.ink ? { ...on, mode: "ink", accent: INKED } : on, { width, height, dpr, mode } = at;
     const changed = scene.year === this.territory.year ? [] : this.territory.seek(scene.year);
     this.names.moved(changed, this.territory.owner);
     this.hold(view, scene, at, opts.settled, opts.margin ?? 0.2);
@@ -152,13 +175,15 @@ export class HexMapPainter {
     ctx.clip();
     ctx.imageSmoothingEnabled = !own;
     const lay = (c: HTMLCanvasElement, alpha: number) => { ctx.globalAlpha = alpha; ctx.drawImage(c, dx, dy, c.width * ratio, c.height * ratio); };
-    const plan = !!this.payload.plan;
+    const plan = !!this.payload.plan, town = this.townPainter();
     lay(this.ground.canvas, 1);
-    // A town as it looks is roofs and walls; whose district is whose is on the layer for it.
-    if (this.payload.realms.length > 0 && !plan && !(this.payload.town && scene.layer === "terrain")) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
-    if (this.paintWorks(scene, mode, changed) && this.works) lay(this.works.canvas, scene.layer === "terrain" ? (this.payload.town ? 1 : 0.85) : this.payload.town ? 0.92 : 0.4);
+    // Whose district is whose is on the layer for it: a town as it looks is houses and streets.
+    if (this.payload.realms.length > 0 && !plan && !(town && scene.layer === "terrain")) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
+    if (this.paintWorks(scene, mode) && this.works) lay(this.works.canvas, scene.layer === "terrain" ? 0.85 : 0.4);
     if (!plan) lay(this.over.canvas, 1);
-    if (this.paintRoads(scene, mode) && this.ways) lay(this.ways.canvas, 1);
+    if (this.paintWoods(scene, mode) && this.woods) lay(this.woods.canvas, 1);
+    if (town) for (const c of town.sheets(held, { year: scene.year, mode, whole: scene.layer === "terrain", fields: scene.show.fields }, this.territory.owner, changed, (s) => this.open(s))) lay(c, 1);
+    else if (this.paintRoads(scene, mode) && this.ways) lay(this.ways.canvas, 1);
     ctx.globalAlpha = 1;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -175,12 +200,14 @@ export class HexMapPainter {
     ctx.restore();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.strokeStyle = cssOf(pal.ink, mode === "light" ? 0.55 : 0.28);
+    ctx.strokeStyle = cssOf(pal.ink, mode === "dark" ? 0.28 : 0.55);
     ctx.lineWidth = Math.max(1, Math.round(dpr));
     const e = ctx.lineWidth / 2;
     ctx.strokeRect(rim.x + e, rim.y + e, rim.w - 2 * e, rim.h - 2 * e);
     return late;
   }
+
+  private townPainter(): TownPainter | null { return this.payload.town ? (this.town ??= new TownPainter(this.world, this.payload)) : null; }
 
   /** Has the sheets cover the view: at once where they don't reach or their scale is far off, else when it rests. */
   private hold(view: MapView, scene: MapScene, at: MapSheet, settled: boolean, margin: number): void {
@@ -249,9 +276,11 @@ export class HexMapPainter {
       ? this.colorsOf((t) => scale.color(scaleShare(scale, scale.value(t))))
       : this.colorsOf((t) => {
         const land = pal.biome[world.biome[t]] ?? pal.paper;
+        // Woods are drawn tree by tree on a town's map, over ground of one kind with the fields.
+        if (this.payload.town && WOODED[world.biome[t]] > 0.3) return mixRgb(land, pal.biome[GRASS], 0.55);
         if (layer === "realms") return mixRgb(pal.paper, land, 0.3);
         // A little lighter and a little darker tile by tile, as a hand would lay it.
-        const n = (hash(t, 1) - 0.5) * (mode === "light" ? 9 : 7);
+        const n = mode === "ink" ? 0 : (hash(t, 1) - 0.5) * (mode === "light" ? 9 : 7);
         return [land[0] + n, land[1] + n, land[2] + n];
       });
     this.colors.set(key, made);
@@ -268,7 +297,7 @@ export class HexMapPainter {
   }
 
   /** How far the map has gone from a blended picture to flat tiles: by the time one is easy to pick out, it is one color. */
-  private flatness(): number { return clamp((this.held!.k - 7.5) / 4, 0, 1); }
+  private flatness(): number { return this.payload.town ? 0 : clamp((this.held!.k - 7.5) / 4, 0, 1); }
 
   /** The held part's tiles as flat hexes, each in its own color; the ones `skip` names left out. */
   private flatTiles(ctx: Ctx, colors: Uint8ClampedArray, skip: (t: number) => boolean, alpha: number): void {
@@ -303,6 +332,33 @@ export class HexMapPainter {
     const ctx = this.open(this.ground), colors = this.tileColors(layer, mode);
     this.whole(ctx, this.picture(`${layer}|${mode}`, () => blend(world, colors, wet, 1.6)));
     this.flatTiles(ctx, colors, wet, this.flatness());
+    if (mode === "ink" && layer === "terrain") this.texture(ctx);
+  }
+
+  /** What a biome is, said without color: dots for sand, tufts for grass and reeds, trees for a wood. */
+  private texture(ctx: Ctx): void {
+    const { world, payload } = this, { box: b, k } = this.held!, px = 1 / k, pal = MAP_PALETTE.ink, dots = new Path2D(), tufts = new Path2D();
+    // Far out one tile in several stands for its neighbors, or the page goes grey.
+    const every = Math.max(1, Math.round(11 / k)), size = 3 * px, grown = payload.town || (payload.atKm && k >= TREES_FROM);
+    this.trees.at("ink", this.held!.scale, pal);
+    for (let r = Math.max(0, Math.floor(b.y0 / ROW) - 1); r <= Math.min(world.rows - 1, Math.ceil(b.y1 / ROW) + 1); r++) {
+      if (r % every) continue;
+      for (let c = Math.max(0, Math.floor(b.x0) - 1); c <= Math.min(world.cols - 1, Math.ceil(b.x1) + 1); c++) {
+        const t = r * world.cols + c, biome = world.biome[t];
+        if ((c + (Math.floor(r / every) & 1) * (every >> 1)) % every || biome <= LAKE) continue;
+        const [cx, cy] = center(world, t), x = cx + (hash(t, 141) - 0.5) * 0.5 * every, y = cy + (hash(t, 142) - 0.5) * 0.4 * every;
+        if (WOODED[biome] > 0.3) { if (!grown) this.trees.stamp(ctx, x, y, (3.4 + hash(t, 143)) * px, t, firs(biome)); continue; }
+        if (biome === DESERT) for (let i = 0; i < 3; i++) { const u = x + (hash(t, 144 + i) - 0.5) * 0.7 * every, v = y + (hash(t, 147 + i) - 0.5) * 0.7 * every; dots.moveTo(u + 0.6 * px, v); dots.arc(u, v, 0.6 * px, 0, 2 * Math.PI); }
+        else if (biome === WETLAND) { tufts.moveTo(x - size, y); tufts.lineTo(x + size, y); tufts.moveTo(x - size * 0.4, y + size * 0.7); tufts.lineTo(x + size * 1.3, y + size * 0.7); }
+        else if (biome !== MOUNTAIN && biome !== ICE && hash(t, 150) < 0.4) { tufts.moveTo(x - size * 0.5, y); tufts.lineTo(x - size * 0.7, y - size * 0.7); tufts.moveTo(x, y); tufts.lineTo(x, y - size); tufts.moveTo(x + size * 0.5, y); tufts.lineTo(x + size * 0.7, y - size * 0.7); }
+      }
+    }
+    ctx.fillStyle = cssOf(pal.ink, 0.75);
+    ctx.fill(dots);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = cssOf(pal.ink, 0.55);
+    ctx.lineWidth = 0.8 * px;
+    ctx.stroke(tufts);
   }
 
   private paintOver(layer: HexMapLayer, mode: MapMode, grid: boolean): void {
@@ -314,17 +370,19 @@ export class HexMapPainter {
     const wet = (t: number) => world.biome[t] <= LAKE, dry = (t: number) => world.biome[t] > LAKE;
     const flat = this.flatness(), relief = this.reliefColors(mode);
     if (flat < 1) {
-      ctx.globalAlpha = (data ? 0.55 : 1) * (1 - flat);
+      ctx.globalAlpha = (data ? 0.55 : 1) * (1 - flat) * (this.payload.town ? 0.5 : 1);
       this.whole(ctx, this.picture(`relief|${mode}`, () => blend(world, relief, wet, 1)));
       ctx.globalAlpha = 1;
     }
     this.flatTiles(ctx, relief, wet, flat * (data ? 0.5 : 0.85));
     if (grid) this.tileLines(ctx, pal, false);
     if (!data) this.mountains(ctx, pal, mode);
-    this.rivers(ctx, pal, data ? 0.5 : 1);
+    const town = this.townPainter(), edge = town?.shore();
+    if (town && edge) { town.river(ctx, held, mode, "banks"); ctx.strokeStyle = cssOf(pal.sand, 0.9); ctx.lineWidth = 0.42; ctx.stroke(edge.coast); }
+    else this.rivers(ctx, pal, data ? 0.5 : 1);
 
     // The sea on a sheet of its own, with the land cut out of it.
-    const { land, coast, banks } = landPaths(world, spanOf(world, held.box));
+    const { land, coast, banks } = edge ? { ...edge, banks: null } : landPaths(world, spanOf(world, held.box));
     const sea = (HexMapPainter.scratch ??= sheet());
     if (!sea) return;
     const w = this.open(sea);
@@ -333,11 +391,11 @@ export class HexMapPainter {
     // Rings of paler water along the shore, as an engraver would cut them.
     w.lineCap = "round";
     const ring = clamp(3.4 * px, 0.16, 0.55);
-    w.strokeStyle = cssOf(mode === "light" ? [255, 255, 255] : pal.shallow, mode === "light" ? 0.2 : 0.42);
+    w.strokeStyle = cssOf(mode === "ink" ? pal.ink : mode === "light" ? [255, 255, 255] : pal.shallow, mode === "ink" ? 0.05 : mode === "light" ? 0.2 : 0.42);
     for (const n of [3, 2, 1]) { w.lineWidth = ring * 2 * n; w.stroke(coast); }
     if (grid) this.tileLines(w, pal, true);
     w.globalCompositeOperation = "destination-out";
-    w.fill(land);
+    w.fill(land, edge ? "evenodd" : "nonzero");
     w.globalCompositeOperation = "source-over";
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(sea.canvas, 0, 0);
@@ -346,7 +404,8 @@ export class HexMapPainter {
     ctx.strokeStyle = cssOf(pal.coast);
     ctx.lineWidth = clamp(0.9 * px, 0.03, 0.22);
     ctx.stroke(coast);
-    ctx.stroke(banks);
+    if (banks) ctx.stroke(banks);
+    town?.river(ctx, held, mode, "water");
   }
 
   private reliefColors(mode: MapMode): Uint8ClampedArray {
@@ -412,11 +471,11 @@ export class HexMapPainter {
     }
     const rock = pal.biome[MOUNTAIN];
     ctx.globalAlpha = 0.8;
-    ctx.fillStyle = cssOf(mixRgb(rock, pal.lit, mode === "light" ? 0.72 : 0.42));
+    ctx.fillStyle = cssOf(mixRgb(rock, pal.lit, mode === "dark" ? 0.42 : 0.72));
     ctx.fill(lit);
     ctx.fillStyle = cssOf(mixRgb(rock, pal.shade, 0.5));
     ctx.fill(dark);
-    ctx.strokeStyle = cssOf(mode === "light" ? pal.ink : pal.shade, mode === "light" ? 0.5 : 0.75);
+    ctx.strokeStyle = cssOf(mode === "dark" ? pal.shade : pal.ink, mode === "ink" ? 1 : mode === "light" ? 0.5 : 0.75);
     ctx.lineWidth = clamp(0.8 / k, 0.02, 0.12);
     ctx.stroke(line);
     ctx.globalAlpha = 1;
@@ -429,6 +488,18 @@ export class HexMapPainter {
     const from = this.upstream();
     for (let t = 0; t < world.tiles; t++) if (world.biome[t] > LAKE && world.flow[t] > most) most = world.flow[t];
     if (most === 0) return;
+    // Cut from a world, a river has room to wander, and near enough one has banks.
+    if (this.payload.atKm) {
+      const grow = clamp(Math.sqrt(k / 9), 0.75, 2.4), near = (p: Pt, q: Pt) => Math.max(p[0], q[0]) > b.x0 - 1 && Math.min(p[0], q[0]) < b.x1 + 1 && Math.max(p[1], q[1]) > b.y0 - 1 && Math.min(p[1], q[1]) < b.y1 + 1;
+      const lines = byWidth(streamsOf(world), (s, i) => { const w = (0.35 + 3.1 * Math.sqrt(s.flow[i] / most)) * grow; return w < 0.5 ? 0 : Math.max(s.wide[i], w / k); }, near);
+      ctx.lineCap = "round";
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = cssOf(pal.coast, 0.8);
+      for (const [w, p] of lines) if (w * k > 2.6) { ctx.lineWidth = w + 1.5 / k; ctx.stroke(p); }
+      for (const [w, p] of lines) { ctx.strokeStyle = cssOf(w * k > 2.6 ? pal.water : pal.river); ctx.lineWidth = w; ctx.stroke(p); }
+      ctx.globalAlpha = 1;
+      return;
+    }
     const at = (t: number): Corner => {
       const [x, y] = center(world, t);
       return world.biome[t] <= LAKE ? { x, y } : { x: x + (hash(t, 6) - 0.5) * 0.34, y: y + (hash(t, 7) - 0.5) * 0.34 };
@@ -470,33 +541,42 @@ export class HexMapPainter {
     return (this.feeder = out);
   }
 
-  /** Fields, or a town's roofs, on a sheet of their own; false when there are none to show. */
-  private paintWorks(scene: MapScene, mode: MapMode, changed: readonly number[]): boolean {
-    const { world, held, payload } = this, town = !!payload.town, country = !!payload.atKm && !town;
-    if (!this.works || !held || payload.plan || (!town && (!country || !scene.show.fields || isData(scene.layer)))) return false;
-    const key = `${mode}|${town && scene.layer === "terrain"}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`, afresh = key !== this.workKey;
+  /** A country map's fields on a sheet of their own; false when there are none to show. */
+  private paintWorks(scene: MapScene, mode: MapMode): boolean {
+    const { world, held, payload } = this;
+    if (!this.works || !held || payload.plan || payload.town || !payload.atKm || isData(scene.layer)) return false;
+    const key = `${mode}|${scene.show.fields}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`, afresh = key !== this.workKey;
     if (!afresh && this.workYear === scene.year) return true;
     this.workKey = key;
     this.workYear = scene.year;
-    const { owner } = this.territory, was = this.worked;
-    let now: Set<number>, fresh: Iterable<number>, gone: Iterable<number>;
-    if (town && !afresh) {
-      now = was;
-      fresh = changed.filter((t) => owner[t] > 0 && !was.has(t));
-      gone = changed.filter((t) => owner[t] === 0 && was.has(t));
-      for (const t of gone) was.delete(t);
-      for (const t of fresh) was.add(t);
-    } else {
-      now = town ? new Set(Array.from(owner, (o, t) => (o > 0 ? t : -1)).filter((t) => t >= 0)) : fieldTiles(world, payload, scene.year);
-      fresh = afresh ? now : [...now].filter((t) => !was.has(t));
-      gone = afresh ? [] : [...was].filter((t) => !now.has(t));
-    }
+    const was = this.worked, now = scene.show.fields ? fieldTiles(world, payload, scene.year) : new Set<number>();
     this.worked = now;
     const ctx = afresh ? this.open(this.works) : this.works.ctx;
-    clearTiles(ctx, world, gone);
-    if (town) drawRoofs(ctx, world, fresh, (this.close ??= closeness(world)), mode, held.k, scene.layer === "terrain");
-    else drawFields(ctx, world, fresh, mode, held.k);
+    if (!afresh) clearTiles(ctx, world, [...was].filter((t) => !now.has(t)));
+    drawFields(ctx, world, afresh ? now : [...now].filter((t) => !was.has(t)), mode, held.k);
     return now.size > 0;
+  }
+
+  /** A country map's trees, over its slopes and clear of its fields; false when none are drawn. */
+  private paintWoods(scene: MapScene, mode: MapMode): boolean {
+    const { world, held, payload, worked } = this;
+    if (!this.woods || !held || !payload.atKm || payload.plan || payload.town || scene.layer !== "terrain" || held.k < TREES_FROM) return false;
+    const key = `${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`, afresh = key !== this.woodKey;
+    if (!afresh && this.cleared === worked) return true;
+    const trees = woodsOf(world, payload), b = held.box, was = this.cleared, ctx = afresh ? this.open(this.woods) : this.woods.ctx;
+    this.woodKey = key;
+    this.cleared = worked;
+    this.trees.at(mode, held.scale, MAP_PALETTE[mode]);
+    // In ink, small crowns shoulder to shoulder would be one grey.
+    const thin = mode === "ink" && held.k < 30;
+    const grow = (t: number) => { for (const w of trees.get(t) ?? []) if (!thin || w.id % 2 === 0) this.trees.stamp(ctx, w.x, w.y, w.r, w.id, w.fir); };
+    if (!afresh) {
+      clearTiles(ctx, world, [...worked].filter((t) => !was.has(t)));
+      for (const t of was) if (!worked.has(t)) grow(t);
+      return true;
+    }
+    for (let r = Math.max(0, Math.floor(b.y0 / ROW) - 1); r <= Math.min(world.rows - 1, Math.ceil(b.y1 / ROW) + 1); r++) for (let c = Math.max(0, Math.floor(b.x0) - 1); c <= Math.min(world.cols - 1, Math.ceil(b.x1) + 1); c++) { const t = r * world.cols + c; if (!worked.has(t)) grow(t); }
+    return true;
   }
 
   /** A country's own border, and a veil over what isn't it. */
@@ -532,9 +612,8 @@ export class HexMapPainter {
   /** The roads of a year on a sheet of their own, drawn again only in a year one is built or lost; false when none show. */
   private paintRoads(scene: MapScene, mode: MapMode): boolean {
     const { world, held, payload } = this;
-    const town = payload.town;
-    if (!this.ways || !held || (isData(scene.layer) && !town) || (held.k < ROADS_FROM && !town) || payload.plan || (payload.roads.length === 0 && !town)) return false;
-    this.wayYears ??= [...new Set([...payload.roads.flatMap((r) => (r.lost === null ? [r.built] : [r.built, r.lost])), ...(town?.walls.map((w) => w.built) ?? [])])].sort((a, b) => a - b);
+    if (!this.ways || !held || isData(scene.layer) || held.k < ROADS_FROM || payload.plan || payload.roads.length === 0) return false;
+    this.wayYears ??= [...new Set(payload.roads.flatMap((r) => (r.lost === null ? [r.built] : [r.built, r.lost])))].sort((a, b) => a - b);
     let era = 0;
     while (era < this.wayYears.length && this.wayYears[era] <= scene.year) era++;
     if (era === 0) return false;
@@ -558,13 +637,6 @@ export class HexMapPainter {
     }
     const pal = MAP_PALETTE[mode];
     ctx.lineCap = "round";
-    if (town) {
-      const wide = Math.max(0.17, 1.8 / k);
-      ctx.strokeStyle = cssOf(pal.ink, 0.5); ctx.lineWidth = wide + 1.4 / k; ctx.stroke(path);
-      ctx.strokeStyle = cssOf(pal.street); ctx.lineWidth = wide; ctx.stroke(path);
-      drawWalls(ctx, world, town.walls, scene.year, mode, k);
-      return true;
-    }
     const w = clamp(0.45 + k * 0.06, 0.8, 2.2) / k, seen = clamp((k - ROADS_FROM) / 2.5 + 0.35, 0, 1);
     ctx.lineCap = "round";
     ctx.strokeStyle = cssOf(pal.halo, 0.55 * seen);
@@ -670,7 +742,7 @@ export class HexMapPainter {
     for (const [o, p] of bands.paths) { ctx.fillStyle = colors(o).band; ctx.fill(p); }
     ctx.lineCap = "round";
     ctx.lineWidth = clamp((look === "line" ? 1.2 : 1) * px, 0.035, 0.24);
-    ctx.strokeStyle = cssOf(mode === "light" || look === "line" ? MAP_PALETTE[mode].ink : MAP_PALETTE[mode].shade, look === "line" ? 0.8 : 0.72);
+    ctx.strokeStyle = cssOf(mode !== "dark" || look === "line" ? MAP_PALETTE[mode].ink : MAP_PALETTE[mode].shade, look === "line" ? 0.8 : 0.72);
     ctx.stroke(lines);
   }
 

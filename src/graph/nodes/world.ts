@@ -29,6 +29,8 @@ const COLUMNS: Record<string, Col[]> = {
   census: [...cols("number", "Year"), ...cols("string", "Realm"), ...cols("number", "Tiles", "People", "Settlements")],
   mapRealms: [...cols("string", "Realm"), ...cols("number", "Tiles", "Area", "People", "Settlements", "Founded")],
   notes: [...cols("string", "path", "type", "made", "realm", "capital"), ...cols("number", "people", "tiles", "founded", "ended", "column", "row")],
+  rulers: [...cols("string", "Ruler", "Realm"), ...cols("number", "From", "To"), ...cols("string", "How It Ended")],
+  finds: [...cols("string", "Find", "Kind"), ...cols("number", "Room", "Tile", "Column", "Row", "Since"), ...cols("string", "What It Is", "Leads To")],
   mapTiles: [...TILE_COLUMNS, ...cols("string", "Realm")],
   mapSettlements: [...cols("string", "Settlement", "Realm"), ...cols("number", "People", "Tile", "Column", "Row"), ...cols("logical", "Harbor"), ...cols("number", "Founded")],
   route: [...cols("number", "Tile", "Column", "Row"), ...cols("string", "Land", "Settlement", "By"), ...cols("number", "Distance", "Day")],
@@ -122,6 +124,8 @@ export class WorldHistoryNode extends GraphNode {
     seed: "Any number. Each one is a different history of the same world.",
     realms: "How many realms there are to begin with, yours included. More rise and fall on their own.",
     conflict: "How ready realms are to fight. 0 is a world at peace, 50 is ordinary and 100 is hardly ever quiet.",
+    rulers: "Every reign, who and how it ended.",
+    finds: "What the history left to be found: ruins, tombs, battlefields, lost relics, and what each leads to.",
     tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
     census: "Every realm's tiles, people and settlements, counted every ten years. Chart it to see them rise and fall.",
   };
@@ -151,7 +155,9 @@ export class WorldHistoryNode extends GraphNode {
   cachedResult: WorldCube = null;
   cachedRealms: Table = null;
   cachedSettlements: Table = null;
+  cachedRulers: Table = null;
   cachedEvents: Table = null;
+  cachedFinds: Table = null;
   cachedCensus: Table = null;
   cachedTiles: WorldCube = null;
   /** Realms standing at the end, realms in all, settlements at the end, and wars. */
@@ -179,7 +185,9 @@ export class WorldHistoryNode extends GraphNode {
     this.addOutput("world", cubeOut("World"));
     this.addOutput("realms", frameOut("Realms"));
     this.addOutput("settlements", frameOut("Settlements"));
+    this.addOutput("rulers", frameOut("Rulers"));
     this.addOutput("events", frameOut("Events"));
+    this.addOutput("finds", frameOut("Finds"));
     this.addOutput("census", frameOut("Census"));
     this.addOutput("tiles", cubeOut("Tiles"));
   }
@@ -188,8 +196,8 @@ export class WorldHistoryNode extends GraphNode {
     return shape(outKey);
   }
 
-  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table; tiles: WorldCube } {
-    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table; tiles: WorldCube };
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; rulers: Table; events: Table; finds: Table; census: Table; tiles: WorldCube } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; rulers: Table; events: Table; finds: Table; census: Table; tiles: WorldCube };
   }
 }
 
@@ -215,7 +223,7 @@ export class WorldMapNode extends GraphNode {
     tiles: "Every tile, with the realm that holds it that year.",
     realms: "The realms standing that year, with their tiles and people.",
     settlements: "The settlements standing that year, and whose they are.",
-    notes: "A row for every realm and settlement up to that year, with its note's path and properties. Connect it to Rows on \"Write to Obsidian\".",
+    notes: "A row for every realm and settlement up to that year, with its note's path and properties. Connect it to Rows on \"Write to Obsidian\". Empty on the map of one place, which has only a piece of the counts.",
   };
   static frameHints: Record<string, FrameHint> = {
     route: { columns: [{ name: "Tile", type: "number", cells: [4312, 4313, 4434] }] },
@@ -273,13 +281,15 @@ export const PLACE_SCALE_META: Record<PlaceScale, { label: string }> = {
 export const PLACE_SCALE_OPTIONS = Object.entries(PLACE_SCALE_META).map(([value, m]) => ({ value: value as PlaceScale, label: m.label }));
 
 export class WorldPlaceNode extends GraphNode {
-  static inputRoles = { across: setting(8), cols: setting(72), floor: setting(LEFT_OUT, "ground") };
+  static inputRoles = { across: setting(8), cols: setting(72), floor: setting(LEFT_OUT, "ground"), year: setting(LEFT_OUT, "last") };
   static socketDocs: Record<string, string> = {
     world: `${WORLD_DOC} A building wants the map of its town, or a world for a find.`,
     place: "Which one. A country is a realm's name and a town a settlement's. A province goes round a settlement, a place of yours, a find, or a column and row such as 45, 12. A building is a landmark of a town, or a find.",
     across: "How much of the world a province covers, in that world's tiles from side to side.",
     cols: "How many tiles a province has from side to side. More is finer, down to a kilometer a tile.",
+    year: "When a building is gone into, which decides what is told of it and how worn it is.",
     floor: "Which floor of a building, 1 the top one. Empty is the ground floor.",
+    finds: "What is there to find. For a building it is the key: every room, what is dangerous, worth having or hidden.",
     tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
   };
   label: string;
@@ -287,6 +297,7 @@ export class WorldPlaceNode extends GraphNode {
   literals: Record<string, number> = {};
   stringLiterals: Record<string, string> = {};
   cachedResult: WorldCube = null;
+  cachedFinds: Table = null;
   cachedTiles: WorldCube = null;
   cachedChart: ChartValue | SolError | null = null;
   width = 340;
@@ -301,12 +312,18 @@ export class WorldPlaceNode extends GraphNode {
     this.addInput("across", numIn("Covers (tiles)"));
     this.addInput("cols", numIn("Width (tiles)"));
     this.addInput("floor", numIn("Floor"));
+    this.addInput("year", numIn("Year"));
     this.addOutput("world", cubeOut("Map"));
+    this.addOutput("finds", frameOut("Finds"));
     this.addOutput("tiles", cubeOut("Tiles"));
   }
 
-  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; tiles: WorldCube } {
-    return nodeOnCore(this, inputs) as { world: WorldCube; tiles: WorldCube };
+  frameShape(outKey: string): Shape | null {
+    return outKey === "finds" ? shape("finds") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; finds: Table; tiles: WorldCube } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; finds: Table; tiles: WorldCube };
   }
 }
 

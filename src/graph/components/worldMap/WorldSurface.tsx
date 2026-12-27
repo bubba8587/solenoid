@@ -19,7 +19,7 @@ import { MapLegend, TileCard, useMapMode, useMapSettings, type OnHexMapAction } 
 import { MARKED, OWN, YearScrubber, eventColor } from "./YearScrubber";
 import { Chronicle, PlanPanel, TilePanel, type PanelWays } from "./WorldPanels";
 import { RealmPage, TownPage, type Page } from "./WorldPages";
-import { FarNote, FindBox, ShowMenu, useHowFar, type Hit, type WayFinder } from "./WorldToolbar";
+import { FarNote, FindBox, SaveMenu, ShowMenu, useHowFar, type Hit, type WayFinder } from "./WorldToolbar";
 import { Arms } from "./Arms";
 import { tileAbove } from "../../worldLevels";
 import { yearFor } from "./searchWorld";
@@ -94,6 +94,7 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
   const [reach, setReach] = useState(1);
   const [biome, setBiome] = useState(7);
   const [show, setShow] = useState<MapShow>(SHOWN);
+  const [townGrid, setTownGrid] = useState(false);
   const [unnamed, setUnnamed] = useState<number[]>([]);
   const [start, setStart] = useState<MapView | null>(null);
   const chain = trail.map((l) => l.step);
@@ -205,14 +206,17 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
     if (here.step.kind === "province") return hexesAbove(top, parent === top ? here.step.tile : tileAbove(top, parent, here.step.tile), payload);
     return hexesAbove(parent, "tile" in here.step ? here.step.tile : null, payload);
   }, [here, parent, payload, plan, top]);
-  const shown = useMemo<MapShow>(() => ({ ...show, scale: true }), [show]);
-  const choices = SWITCHES.filter((k) => (k === "finds" ? payload.finds.length > 0 && !plan : k === "goods" ? payload.goodNames.length > 1 && !plan && !payload.town : k === "fields" ? (level === "country" || level === "province") && payload.settlements.length > 0 : k !== "hexes" || !!hexesOver));
+  // Hexes are off on a town's map until asked for, and stay as they were on the others.
+  const inTown = !!payload.town;
+  const shown = useMemo<MapShow>(() => ({ ...show, grid: inTown ? townGrid : show.grid, scale: true }), [show, inTown, townGrid]);
+  const setShown = (next: MapShow) => { if (inTown) setTownGrid(next.grid); setShow({ ...next, grid: inTown ? show.grid : next.grid }); };
+  const choices = SWITCHES.filter((k) => (k === "finds" ? payload.finds.length > 0 && !plan : k === "goods" ? payload.goodNames.length > 1 && !plan && !payload.town : k === "fields" ? level === "town" || ((level === "country" || level === "province") && payload.settlements.length > 0) : k !== "hexes" || !!hexesOver));
 
   const [saving, setSaving] = useState(false);
-  const savePicture = async () => {
+  const savePicture = async (ink: boolean) => {
     if (!map.current || !root.current) return;
     setSaving(true);
-    await saveMapPicture({ payload, layer, year, title, of: inside ? topTitle : undefined, lens: { show: shown, above: hexesOver, country, way: far?.way?.path ?? null }, seen: map.current.seen(), page: root.current });
+    await saveMapPicture({ payload, layer, year, title, of: inside ? topTitle : undefined, lens: { show: { ...shown, ink: ink || shown.ink }, above: hexesOver, country, way: far?.way?.path ?? null }, seen: map.current.seen(), page: root.current });
     setSaving(false);
   };
 
@@ -302,7 +306,7 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
       <div className="report-header">
         <Trail title={topTitle} trail={trail} onOut={leave} />
         <div className="report-header-actions">
-          <button type="button" className="report-embed-btn" disabled={saving} title="The map as it is on screen, as a PNG" onClick={() => void savePicture()}>Save Picture</button>
+          <SaveMenu busy={saving} onSave={(ink) => void savePicture(ink)} />
           <button type="button" className="report-close" onClick={onClose} title="Close (Esc)" aria-label="Close"><CloseIcon size={16} /></button>
         </div>
       </div>
@@ -317,7 +321,7 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
             : <SegToggle className="world-surface__seg" value={layer} options={layers} onChange={pickLayer} />)}
           {plan && plan.floors.length > 1 && <SegToggle className="world-surface__seg" value={String(plan.floor)} options={plan.floors.map((f, i) => ({ value: String(i), label: f }))} onChange={(f) => void goFloor(Number(f))} />}
           {plan && <label className="world-surface__check" title="What the players haven't found yet"><input type="checkbox" checked={show.secrets} onChange={(e) => setShow({ ...show, secrets: e.target.checked })} />Show Secrets</label>}
-          <ShowMenu show={show} choices={choices} onChange={setShow} />
+          <ShowMenu show={shown} choices={choices} onChange={setShown} />
         </div>
         <div className="world-surface__view">
           <FindBox field={field} payload={payload} top={top} year={year} hidden={plan && !show.secrets ? hiddenRooms(payload, world) : undefined} onGo={goTo} />
@@ -357,7 +361,7 @@ export function WorldSurface({ payload: top, title: topTitle, onClose, onAction,
             {far && <FarNote far={far} onClear={farClear} />}
             {hover && !brush && <TileCard payload={payload} tile={hover.tile} year={year} owner={map.current?.ownerAt(hover.tile) ?? 0} mode={mode} secrets={show.secrets} x={hover.x} y={hover.y} width={size.w} height={size.h} />}
           </div>
-          <div className="world-surface__legend"><MapLegend payload={payload} layer={layer} year={year} mode={mode} width={size.w} fs={1.1} unnamed={plan ? NONE : unnamed} marks={size.w > 700} finds={show.finds} secrets={show.secrets} /></div>
+          <div className="world-surface__legend"><MapLegend payload={payload} layer={layer} year={year} mode={show.ink ? "ink" : mode} width={size.w} fs={1.1} unnamed={plan ? NONE : unnamed} marks={size.w > 700} finds={show.finds} secrets={show.secrets} /></div>
           {lived && (
             <div className="world-surface__foot">
               <YearScrubber autoFocus years={payload.years} year={year} events={payload.events} width={size.w} badge={badge} onYear={scrub} onCommit={(y) => void commit(y)} />
@@ -403,7 +407,7 @@ const pageName = (top: HexMapPayload, here: HexMapPayload, page: Page): string =
 const NONE: readonly number[] = [];
 
 /** What the Show menu can offer, in order. */
-const SWITCHES: readonly (keyof MapShow)[] = ["grid", "fields", "finds", "goods", "hexes"];
+const SWITCHES: readonly (keyof MapShow)[] = ["grid", "fields", "finds", "goods", "hexes", "ink"];
 
 function strokeColor(mode: MapMode, tool: Tool, biome: number): string {
   const pal = MAP_PALETTE[mode];

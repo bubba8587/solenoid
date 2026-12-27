@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import type { HexMapPayload } from "../../../src/graph/chartValue";
 import { CHARGES, arms } from "../../../src/graph/components/worldMap/arms";
-import { hexWorld, holdCounts } from "../../../src/graph/components/worldMap/hexMapData";
+import { hexWorld, holdCounts, oneOfEach } from "../../../src/graph/components/worldMap/hexMapData";
 import { floorsOf, hiddenRooms, playersPlan, wallThrough } from "../../../src/graph/components/worldMap/hexMapPlan";
 import { contour } from "../../../src/graph/components/worldMap/hexMapShapes";
 import { fieldTiles } from "../../../src/graph/components/worldMap/hexMapWorks";
@@ -72,6 +72,19 @@ describe("Find", () => {
     const umgor = names.find((n) => n.name === "Umgor")!;
     expect([yearFor(umgor, 20), yearFor(umgor, 95)]).toEqual([20, 79]);
     expect(yearsText(umgor)).toBe("0 to 79");
+  });
+  it("puts a find or a place with a word in its name before a ruler who has it, and a town that starts with it before both", () => {
+    const list = everyName(made({
+      finds: [{ kind: "Tomb", name: "Grave of Saldino the Mourner", tile: 7, since: 0, text: "", leads: null }],
+      realms: [{ ...p.realms[0], rulers: [{ name: "Saldino the Mourner", from: 0, to: null, end: "" }] }],
+      settlements: [{ ...p.settlements[0], name: "Saldinova" }],
+    }));
+    expect(searchNames(list, "saldino", 50).map((n) => n.kind)).toEqual(["settlement", "find", "ruler"]);
+    expect(searchNames(list, "saldino the mourner", 50)[0].kind).toBe("ruler");
+  });
+  it("tells two pieces of one landmass once", () => {
+    const lands = [{ name: "Chinokoku", tile: 3, tiles: 40 }, { name: "Holm", tile: 9, tiles: 50 }, { name: "Chinokoku", tile: 5, tiles: 90 }];
+    expect(oneOfEach(lands)).toEqual([{ name: "Chinokoku", tile: 5, tiles: 130 }, { name: "Holm", tile: 9, tiles: 50 }]);
   });
   it("keeps what is hidden in a building to itself", () => {
     expect(everyName(made({ plan: { kind: "tomb", name: "Barrow", floor: 0, floors: ["Tomb"] } })).some((n) => n.kind === "find")).toBe(false);

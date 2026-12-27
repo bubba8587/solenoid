@@ -112,11 +112,11 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
   );
 }
 
-const HISTORY_TABLES = ["realms", "settlements", "events", "census"] as const;
+const HISTORY_TABLES = ["realms", "settlements", "rulers", "events", "finds", "census"] as const;
 const HISTORY_WHOLE = new Set(["world", "starts", "events", "places", "notes", "seed", "years", "realms", "conflict"]);
 
 export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode>) {
-  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, events: data.cachedEvents, census: data.cachedCensus, tiles: data.cachedTiles }));
+  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, rulers: data.cachedRulers, events: data.cachedEvents, finds: data.cachedFinds, census: data.cachedCensus, tiles: data.cachedTiles }));
   const err = isSolError(data.cachedResult) ? data.cachedResult : null;
   const [standing, ever, towns, wars] = data.cachedCounts ?? [];
   return (
@@ -165,14 +165,14 @@ export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
   );
 }
 
-const PLACE_WHOLE = new Set(["world", "across", "cols", "floor"]);
+const PLACE_WHOLE = new Set(["world", "across", "cols", "floor", "year"]);
 const PLACE_KEYS: Record<PlaceScale, string[]> = {
-  country: ["world", "place"], province: ["world", "place", "across", "cols"], town: ["world", "place"], property: ["world", "place", "floor"],
+  country: ["world", "place"], province: ["world", "place", "across", "cols"], town: ["world", "place"], property: ["world", "place", "floor", "year"],
 };
-const PLACE_REST = ["across", "cols", "floor"];
+const PLACE_REST = ["across", "cols", "floor", "year"];
 
 export function WorldPlaceComponent({ data, emit }: NodeProps<WorldPlaceNode>) {
-  const tiles = previewed(() => data.cachedTiles);
+  const { tiles, finds } = previewed(() => ({ tiles: data.cachedTiles, finds: data.cachedFinds }));
   const collapsed = useCollapsed(data.id);
   const [scale, setScale] = usePick<"scale", PlaceScale>(data, "scale");
   // A row another scale reads stays while something is connected to it, so no cable ends in the air.
@@ -189,6 +189,7 @@ export function WorldPlaceComponent({ data, emit }: NodeProps<WorldPlaceNode>) {
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
         <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
       </MeasuredSocketRow>
+      <OutputRow node={data} emit={emit} socketKey="finds" value={finds} />
       <OutputRow node={data} emit={emit} socketKey="tiles" value={tiles} />
     </NodeShell>
   );

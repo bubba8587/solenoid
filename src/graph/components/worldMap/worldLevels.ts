@@ -37,13 +37,11 @@ export function waysIn(p: HexMapPayload, level: WorldLevel, tile: number, year: 
   const s = p.settlements.find((x) => x.tile === tile && townStands(x, year));
   const town: WayIn[] = s ? [{ step: { kind: "town", tile }, label: `Go Into ${s.name}`, name: s.name }] : [];
   const property = (name: string | undefined): WayIn => ({ step: { kind: "property", tile }, label: name ? `Go Inside ${name}` : "Go Inside", name: name ?? at(p, tile) });
+  const f = p.finds.find((x) => x.tile === tile && found(x, year, p.years)), find = f ? [property(f.name)] : [];
   switch (level) {
-    case "world": return [province];
-    case "country": return [...town, province];
-    case "province": {
-      const f = p.finds.find((x) => x.tile === tile && found(x, year, p.years));
-      return [...town, ...(f ? [property(f.name)] : [])];
-    }
+    case "world": return [province, ...town, ...find];
+    case "country": return [...town, province, ...find];
+    case "province": return [...town, ...find];
     case "town": {
       const mark = p.places.find((x) => x.tile === tile && placeStands(x, year, p.years));
       return mark || built ? [property(mark?.name)] : [];

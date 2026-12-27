@@ -344,5 +344,7 @@ going in takes a quarter of a second.
 | 22.1 to 22.3 | `rulers.rs`, `goods.rs` and their tests; 3,000 random worlds; lists read | |
 | 23.1 to 23.5 | `tests/graph/worldMap`; seen | Give It a History was seen, not pressed; a rename on the new pages was not tried |
 | 24.1, 24.3, 24.4, 24.6 | `region.rs`, `town.rs` tests; provinces laid under the world's hexes and compared; `worldAuthor.test.ts` goes down all five | |
-| 24.2, 24.5 | Seen in the app | Towns are drawn as scattered roofs; streets and blocks are next |
+| 24.2, 24.5 | `townPlan.test.ts`; seen from 298 to 115,000 people. After Watabou's generators (https://watabou.github.io), which the author sent as the bar: the ideas, not the code or the look | A year step on the largest town is 11 to 15 ms, over the 3 it was |
+| 24.6 | Buildings and dungeons told from the year entered, locks that can be opened (`property.rs` tests) | Three or four sentences a room, so many inns repeat |
+| 20.2, 25.2 | The example played from the map to the tomb and onto a session sheet; what annoyed fixed | One evening, by its maker |
 | 25.1 | Eleven defects found on 0a548fe, two of which damaged vault notes; all fixed, the vault's with tests | |

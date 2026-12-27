@@ -3,7 +3,7 @@
 import { Fragment, memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HexMapEvent, HexMapFind, HexMapPayload } from "../../chartValue";
-import { Territory, eventsBy, hexWorld, holdings, labelSpots, landOf, placeStands, riverOf, townStands, LAKE, ROW, type Holding } from "./hexMapData";
+import { Territory, eventsBy, hexWorld, holdings, labelSpots, landOf, oneOfEach, placeStands, riverOf, townStands, LAKE, ROW, type Holding } from "./hexMapData";
 import { realmColor, type MapMode } from "./hexMapPalette";
 import { hiddenRooms } from "./hexMapPlan";
 import { Arms } from "./Arms";
@@ -248,7 +248,7 @@ const WorldFacts = memo(function WorldFacts({ payload, title, year, onShow }: { 
       </dl>
       {places.length > 0 && <section><h4>{town ? "Landmarks" : "Your places"}</h4><ol>{places.map((p, i) => <Row key={i} name={p.name} when={p.from === null && p.to === null ? "" : `${p.from ?? "start"} to ${p.to ?? "now"}`} onClick={() => onShow(p.tile)} />)}</ol></section>}
       {payload.atKm && finds.length > 0 && <section><h4>Finds</h4><ol>{finds.slice(0, FINDS).map((x, i) => <Row key={i} mark={<FindGlyph kind={x.kind} />} name={x.name} when={x.kind} onClick={() => onShow(x.tile)} />)}</ol></section>}
-      {!town && payload.lands.length > 0 && <section><h4>Landmasses</h4><ol>{payload.lands.slice(0, LONGEST).map((l, i) => <Row key={i} name={l.name} when={area(l.tiles)} onClick={() => onShow(l.tile)} />)}</ol></section>}
+      {!town && payload.lands.length > 0 && <section><h4>Landmasses</h4><ol>{oneOfEach(payload.lands).slice(0, LONGEST).map((l, i) => <Row key={i} name={l.name} when={area(l.tiles)} onClick={() => onShow(l.tile)} />)}</ol></section>}
       {rivers.length > 0 && <section><h4>Longest rivers</h4><ol>{rivers.map((r, i) => <Row key={i} name={r.name} when={`${rounded(r.path.length * tileKm)} km`} onClick={() => onShow(r.path[Math.floor(r.path.length / 2)])} />)}</ol></section>}
     </div>
   );

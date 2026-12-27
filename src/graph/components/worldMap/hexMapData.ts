@@ -388,6 +388,13 @@ export function landOf(payload: HexMapPayload): Uint16Array {
   return out;
 }
 
+/** Landmasses told by name: one the map's edge cuts in two is one, its tiles together and its larger piece its place. */
+export function oneOfEach(lands: HexMapPayload["lands"]): HexMapPayload["lands"] {
+  const out = new Map<string, HexMapPayload["lands"][number]>();
+  for (const l of lands) { const was = out.get(l.name); out.set(l.name, was ? { ...(l.tiles > was.tiles ? l : was), tiles: l.tiles + was.tiles } : l); }
+  return [...out.values()].sort((a, b) => b.tiles - a.tiles);
+}
+
 /** How many tiles each realm holds at the end of a year, by its place counted from 1; 0 is what nobody does. */
 export function holdCounts(world: HexWorld, year: number, realms: number): Uint32Array {
   const out = new Uint32Array(realms + 1);

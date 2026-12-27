@@ -364,10 +364,13 @@ fn run_rivers(f: &Fine, w: &mut World, spots: &HashMap<u32, u32>) {
             let goal =
                 |t: usize| (to_sea && w.is_sea(t)) || (last && w.river[t] != 0) || (!to_sea && next == Some(t as u32));
             let taken: HashSet<u32> = path.iter().copied().collect();
+            // It keeps off its own bed, or it would come back along its bank; but it has to leave from it.
+            let settled: HashSet<u32> = path.iter().rev().skip(3).copied().collect();
+            let beside = |t: usize| w.grid.around(t).any(|b| settled.contains(&(b as u32)));
             let open = |t: usize| {
                 let mine = f.from[t] == step[0] || f.from[t] == step[1];
                 let free = !w.is_sea(t) && w.river[t] == 0 && !taken.contains(&(t as u32));
-                free.then(|| f.rough(t) * if mine { 1.0 } else { 6.0 })
+                free.then(|| f.rough(t) * if mine { 1.0 } else { 6.0 } * if beside(t) { 25.0 } else { 1.0 })
             };
             let Some(way) = f.wind(start, |t| goal(t) && !taken.contains(&(t as u32)), open) else { break };
             path.extend(if path.is_empty() { &way[..] } else { &way[1..] });

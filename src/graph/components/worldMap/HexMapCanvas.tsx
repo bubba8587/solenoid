@@ -14,6 +14,7 @@ import { center, hexWorld, tileAt, tilesBetween, tilesWithin, type Box } from ".
 import { HexMapPainter, SHOWN, type MapShow, type MapView } from "./hexMapPaint";
 import type { HexesAbove } from "./worldLevels";
 import { frameOf } from "./hexMapShapes";
+import { townView } from "./townPaint";
 import { modeOn, type MapMode } from "./hexMapPalette";
 
 export interface HexMapHandle {
@@ -88,8 +89,10 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   const world = hexWorld(payload);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const painter = useRef<HexMapPainter | null>(null);
+  // A town is a small thing on a map wide enough for the most it might have been, so a first look goes to the town.
+  const closeIn = !!payload.town && !show.bare;
   const view = useRef<MapView | null>(start);
-  const whole = useRef(start === null);
+  const whole = useRef(start === null && !closeIn);
   const settled = useRef(true);
   const rest = useRef(0);
   const frameReq = useRef(0);
@@ -102,7 +105,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
 
   const frame = useMemo(() => frameOf(world), [world]);
   const fitK = Math.max(0.01, Math.min(width / (frame.x1 - frame.x0), height / (frame.y1 - frame.y0)));
-  const maxK = Math.max(64, fitK * 4);
+  const maxK = Math.max(payload.town ? 190 : 64, fitK * 4);
   const home = (): MapView => ({ x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2, k: fitK });
   /** Keeps the map over the drawing: centered along a side it doesn't fill, else no gap at its edges. */
   const within = (v: MapView): MapView => {
@@ -123,7 +126,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     const W = Math.round(width * dpr), H = Math.round(height * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     p.update(payload);
-    view.current = !view.current || whole.current ? home() : within(view.current);
+    view.current = whole.current ? home() : within(view.current ?? townView(payload, width, height) ?? home());
     const el = scope ?? canvas;
     // Read once a theme: reading a color asks the page for its styles, too much for every frame.
     if (ink.current?.theme !== theme || ink.current.el !== el) ink.current = { theme, el, mode: modeOn(el), accent: themeColor("--accent", "", el) };
@@ -161,10 +164,14 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, show, above, country, way, reserve, hover, theme, faces, scope]);
   // In step with the unmount, or a last frame of a map just left would speak for the one that replaced it.
   useLayoutEffect(() => () => { cancelAnimationFrame(frameReq.current); cancelAnimationFrame(leaning.current); frameReq.current = 0; window.clearTimeout(rest.current); window.clearTimeout(behind.current); }, []);
+  useLayoutEffect(() => {
+    if (closeIn) onFit?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A map of another size starts whole.
   const size = `${world.cols}x${world.rows}`;
   const sized = useRef(size);
-  if (sized.current !== size) { sized.current = size; whole.current = true; view.current = null; }
+  if (sized.current !== size) { sized.current = size; whole.current = !closeIn; view.current = null; }
 
   /** A place on the page as one on the drawing, whatever scale the canvas around it is at. */
   const spot = (e: { clientX: number; clientY: number }): { x: number; y: number } => {

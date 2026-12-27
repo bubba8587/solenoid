@@ -406,11 +406,15 @@ Schedule. Each comes back once its review is done.
 - [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
 - [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
 
+### The `deny (src-tauri)` check is red (needs the author's call)
+- [ ] **RUSTSEC-2026-0724 in `zbus` 5.19** (published 2026-12-27; Linux desktop build only: a stray message can cut the app off from D-Bus). Fixed in 6.0, which `tauri-plugin-opener` 2.7.3 and `tauri-plugin-single-instance` 2.5.5 don't allow yet. Either wait for them, or ignore this one in `deny.toml` with a date to look again.
+
 ### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
 
 - [ ] **The vault loop in a real Obsidian**: written, renamed and read back on an in-memory vault only (`obsidianCreatesNotes.test.ts`). Wants the desktop app on a real folder, and Open Note and New Note pressed with Obsidian installed.
 - [ ] **A rename in the vault waits for a refresh**: Vault Folder reads on Refresh or its Auto-refresh minutes, so the map answers then, not at once.
 - [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card.
+- [ ] **Playing the years on a large town** redraws its houses each step, 11 to 15 ms at 115,000 people; a province with its trees and plots 7 to 10.
 - [ ] **Going in on a 300 by 200 world** takes about half a second the first time (a province 0.46 s, a large town 0.67 s): the tile Cube crossing to JavaScript is most of it, and only Open Row reads it.
 - [ ] **A world moves under a saved graph** when `land.rs` changes: paint, `made` names and the example's story all hang on what a seed makes. Free now, worth freezing before the pack is released.
 - [ ] **Coronations and usurpations** are only in the Rulers table, not events of the chronicle.

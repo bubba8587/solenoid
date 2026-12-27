@@ -9,7 +9,8 @@ import { themeColor } from "../themeColor";
 import type { HexWorld } from "./hexMapData";
 
 export type Rgb = readonly [number, number, number];
-export type MapMode = "light" | "dark";
+/** The app's light and dark, and black on white, for a printer. */
+export type MapMode = "light" | "dark" | "ink";
 
 const rgbOf = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 export const cssOf = ([r, g, b]: Rgb, alpha = 1): string => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${alpha})`;
@@ -41,8 +42,23 @@ export interface MapPalette {
   roofs: readonly Rgb[];
   wall: Rgb;
   wallRim: Rgb;
-  /** A street, between its two edges. */
+  /** A street, and the trodden ground between houses. */
   street: Rgb;
+  /** Paved: a market, a court. */
+  paving: Rgb;
+  garden: Rgb;
+  /** A town's great roofs. */
+  slate: Rgb;
+  /** Fields up close, a crop a color, and what grows between them. */
+  soil: readonly Rgb[];
+  hedge: Rgb;
+  /** Crowns of leaf and of needle, lit and dark by turns. */
+  crowns: readonly Rgb[];
+  firs: readonly Rgb[];
+  sand: Rgb;
+  /** A river wide enough to have banks. */
+  water: Rgb;
+  plank: Rgb;
 }
 
 const light: MapPalette = {
@@ -52,7 +68,10 @@ const light: MapPalette = {
   lit: rgbOf("#fffaf0"), shade: rgbOf("#4a3a2c"), relief: 0.5,
   mark: rgbOf("#33291f"), markRing: rgbOf("#fffaf0"),
   crops: ["#e6cf7c", "#d9c05f", "#bccb74", "#9fbd68", "#cdb58a"].map(rgbOf), roofs: ["#b8654a", "#a65640", "#c4805c", "#8e8b93", "#a98a68"].map(rgbOf),
-  wall: rgbOf("#8d867b"), wallRim: rgbOf("#3b342c"), street: rgbOf("#efe4c8"),
+  wall: rgbOf("#8d867b"), wallRim: rgbOf("#3b342c"), street: rgbOf("#ece1c6"), paving: rgbOf("#f6efdc"), garden: rgbOf("#c3cf97"), slate: rgbOf("#6f7480"),
+  soil: ["#dcc48a", "#cdb07c", "#d9cf8d", "#b9c17c", "#c9a57d"].map(rgbOf), hedge: rgbOf("#6f8a52"),
+  crowns: ["#86a765", "#769a5c", "#93b06d", "#6a8f58"].map(rgbOf), firs: ["#5f8a6c", "#527c62", "#6c9676", "#4a725a"].map(rgbOf),
+  sand: rgbOf("#ecdfbd"), water: rgbOf("#9fc4d6"), plank: rgbOf("#b48a5c"),
 };
 
 const dark: MapPalette = {
@@ -62,10 +81,29 @@ const dark: MapPalette = {
   lit: rgbOf("#fff3dc"), shade: rgbOf("#0c0a08"), relief: 0.5,
   mark: rgbOf("#f7f1e3"), markRing: rgbOf("#1a1712"),
   crops: ["#a8934a", "#937f3b", "#7f8f49", "#64803f", "#85734f"].map(rgbOf), roofs: ["#9c553e", "#874634", "#a96b4d", "#74727b", "#8a6f53"].map(rgbOf),
-  wall: rgbOf("#a59d90"), wallRim: rgbOf("#14110e"), street: rgbOf("#8d8168"),
+  wall: rgbOf("#a59d90"), wallRim: rgbOf("#14110e"), street: rgbOf("#6f6552"), paving: rgbOf("#857a64"), garden: rgbOf("#5c6b3c"), slate: rgbOf("#5b616d"),
+  soil: ["#7d6b43", "#6c573a", "#7a7143", "#5f6a3b", "#6f5440"].map(rgbOf), hedge: rgbOf("#34472a"),
+  crowns: ["#4d6e3a", "#426234", "#587a42", "#385630"].map(rgbOf), firs: ["#35584a", "#2c4c40", "#3f6554", "#264238"].map(rgbOf),
+  sand: rgbOf("#8a7c5c"), water: rgbOf("#2f5668"), plank: rgbOf("#8f6c46"),
 };
 
-export const MAP_PALETTE: Record<MapMode, MapPalette> = { light, dark };
+const WHITE = rgbOf("#ffffff"), BLACK = rgbOf("#141414");
+const greys = (...at: string[]): Rgb[] => at.map(rgbOf);
+/** Black on white: what a biome is, its marks say (`drawTexture`). */
+const ink: MapPalette = {
+  biome: [...greys("#dedede", "#ebebeb", "#e6e6e6"), ...Array.from({ length: 12 }, () => WHITE)],
+  paper: WHITE, deep: rgbOf("#d6d6d6"), shallow: rgbOf("#f0f0f0"), lake: rgbOf("#e9e9e9"),
+  coast: BLACK, river: rgbOf("#6e6e6e"), road: BLACK, ink: BLACK, halo: WHITE,
+  lit: WHITE, shade: BLACK, relief: 0.13,
+  mark: BLACK, markRing: WHITE,
+  crops: greys("#ffffff", "#f4f4f4", "#ededed", "#f8f8f8", "#f1f1f1"), roofs: greys("#ffffff", "#ffffff", "#f1f1f1", "#e4e4e4", "#ffffff"),
+  wall: WHITE, wallRim: BLACK, street: WHITE, paving: WHITE, garden: WHITE, slate: rgbOf("#d9d9d9"),
+  soil: greys("#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"), hedge: rgbOf("#4c4c4c"),
+  crowns: greys("#ffffff", "#ffffff", "#f3f3f3", "#ececec"), firs: greys("#ffffff", "#f3f3f3", "#ffffff", "#e8e8e8"),
+  sand: WHITE, water: rgbOf("#ebebeb"), plank: WHITE,
+};
+
+export const MAP_PALETTE: Record<MapMode, MapPalette> = { light, dark, ink };
 
 /** A floor plan's own colors: the page, the walls, and what a floor is made of. */
 export interface PlanPalette {
@@ -94,6 +132,11 @@ export const PLAN_PALETTE: Record<MapMode, PlanPalette> = {
     floors: { stone: rgbOf("#59544b"), wood: rgbOf("#67543a"), earth: rgbOf("#5b4d3a"), cave: rgbOf("#4f4a42"), court: rgbOf("#4d4a40"), garden: rgbOf("#4a5a36"), water: rgbOf("#2c5262") },
     ripple: rgbOf("#7fb2c6"), leaf: rgbOf("#86a45e"), stoneLit: rgbOf("#847c6e"), door: rgbOf("#b98149"), secret: rgbOf("#e8745c"), pit: rgbOf("#050404"),
   },
+  ink: {
+    outside: WHITE, wall: WHITE, line: BLACK, ink: BLACK,
+    floors: { stone: WHITE, wood: WHITE, earth: WHITE, cave: WHITE, court: WHITE, garden: WHITE, water: rgbOf("#e6e6e6") },
+    ripple: rgbOf("#5a5a5a"), leaf: rgbOf("#4c4c4c"), stoneLit: WHITE, door: WHITE, secret: rgbOf("#8a8a8a"), pit: BLACK,
+  },
 };
 
 /** The colors a realm is drawn in: its ground, the band inside its border, and the border line. */
@@ -107,12 +150,15 @@ const REALM_TIERS = {
   dark: { fill: [[0.62, 0.095], [0.5, 0.1]], drop: -0.13, line: 0.22 },
 } as const;
 
-const realmColors = (mode: MapMode): RealmColor[] => REALM_HUES.map(({ hue, tier }) => {
+const realmColors = (mode: "light" | "dark"): RealmColor[] => REALM_HUES.map(({ hue, tier }) => {
   const t = REALM_TIERS[mode], [L, C] = t.fill[tier];
   return { fill: oklchToHex(L, C, hue), band: oklchToHex(L - t.drop, C * 1.25, hue), line: oklchToHex(t.line, 0.05, hue) };
 });
 
-const REALMS: Record<MapMode, RealmColor[]> = { light: realmColors("light"), dark: realmColors("dark") };
+const REALMS: Record<MapMode, RealmColor[]> = {
+  light: realmColors("light"), dark: realmColors("dark"),
+  ink: REALM_HUES.map(({ tier }) => ({ fill: tier ? "#e2e2e2" : "#f4f4f4", band: tier ? "#8c8c8c" : "#b8b8b8", line: "#141414" })),
+};
 
 export const realmColor = (mode: MapMode, color: number): RealmColor => REALMS[mode][((color % 24) + 24) % 24];
 
@@ -120,18 +166,20 @@ export const realmColor = (mode: MapMode, color: number): RealmColor => REALMS[m
 export interface Scale { lo: number; hi: number; unit: string; name: string; color: (t: number) => Rgb; value: (tile: number) => number }
 
 const MAPS: Partial<Record<HexMapLayer, Record<MapMode, string>>> = {
-  temperature: { light: "RdYlBu_r", dark: "RdYlBu_r" },
-  rainfall: { light: "YlGnBu", dark: "YlGnBu" },
+  temperature: { light: "RdYlBu_r", dark: "RdYlBu_r", ink: "Greys" },
+  rainfall: { light: "YlGnBu", dark: "YlGnBu", ink: "Greys" },
 };
 
 /** Heights as an atlas tints them, from the lowland's green to bare rock; two atlases, the light one's lowland palest. */
 const HEIGHTS: Record<MapMode, Rgb[]> = {
   light: ["#a9c79a", "#cfd99f", "#efe2ab", "#dfbf85", "#c1956a", "#a2796a", "#efeae6"].map(rgbOf),
   dark: ["#48664c", "#6c7a50", "#93895a", "#93734d", "#7e5843", "#75605c", "#cfcac6"].map(rgbOf),
+  ink: greys("#ffffff", "#ededed", "#d6d6d6", "#bcbcbc", "#a0a0a0", "#868686"),
 };
 const HARVEST: Record<MapMode, Rgb[]> = {
   light: ["#efe7d2", "#e6dba0", "#c8cc72", "#8fb055", "#4f8a45", "#24603a"].map(rgbOf),
   dark: ["#3f3b33", "#5a5638", "#77793f", "#8f9f4b", "#a9c862", "#d6ec9b"].map(rgbOf),
+  ink: greys("#ffffff", "#ededed", "#d6d6d6", "#bcbcbc", "#a0a0a0", "#868686"),
 };
 
 const along = (stops: readonly Rgb[], t: number): Rgb => {
@@ -161,7 +209,7 @@ export function layerScale(world: HexWorld, layer: HexMapLayer, mode: MapMode): 
   const map = MAPS[layer]?.[mode];
   // A pale colormap glares on a dark page, so there it is laid on a shade down.
   const dim = mode === "dark" ? 0.82 : 1;
-  const named = (t: number): Rgb => { const c = colormapRgb(map ?? "viridis", t) ?? [128, 128, 128]; return [c[0] * dim, c[1] * dim, c[2] * dim]; };
+  const named = (t: number): Rgb => { const c = colormapRgb(map ?? "viridis", mode === "ink" ? t * 0.55 : t) ?? [128, 128, 128]; return [c[0] * dim, c[1] * dim, c[2] * dim]; };
   switch (layer) {
     case "elevation": return { name: "Elevation", unit: "m", lo: 0, hi: roundUp(landQuantile(world, (t) => world.elevation[t], 0.995)), color: (t) => along(HEIGHTS[mode], t), value: (t) => world.elevation[t] };
     case "temperature": {

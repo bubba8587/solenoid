@@ -126,7 +126,7 @@ export function quietCorner(payload: HexMapPayload, part: { view: MapView; width
 export async function mapPicture(ask: PictureAsk): Promise<Blob> {
   const { payload, layer, year, lens, page } = ask;
   const part = pictureFrame(ask), { view, width, height } = part;
-  const dpr = LONG / Math.max(width, height), mode = modeOn(page);
+  const dpr = LONG / Math.max(width, height), mode = lens.show.ink ? "ink" : modeOn(page);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -148,8 +148,8 @@ export async function mapPicture(ask: PictureAsk): Promise<Blob> {
   }
 }
 
-const fileName = ({ title, year, layer, payload }: PictureAsk): string =>
-  `${(payload.plan && payload.plan.floors.length > 1 ? `${title}, ${payload.plan.floors[payload.plan.floor] ?? ""}` : title).replace(/[^\p{L}\p{N} _,-]/gu, "").trim() || "World"}${payload.years > 0 && !payload.plan ? ` year ${year}` : ""}${payload.plan ? "" : ` ${layer}`}.png`;
+const fileName = ({ title, year, layer, payload, lens }: PictureAsk): string =>
+  `${(payload.plan && payload.plan.floors.length > 1 ? `${title}, ${payload.plan.floors[payload.plan.floor] ?? ""}` : title).replace(/[^\p{L}\p{N} _,-]/gu, "").trim() || "World"}${payload.years > 0 && !payload.plan ? ` year ${year}` : ""}${payload.plan ? "" : ` ${layer}`}${lens.show.ink ? " in ink" : ""}.png`;
 
 /** Draws the picture and saves it: through the system's dialog on desktop, as a download in a browser. */
 export async function saveMapPicture(ask: PictureAsk): Promise<void> {

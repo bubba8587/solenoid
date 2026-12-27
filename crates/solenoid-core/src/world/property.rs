@@ -30,9 +30,13 @@ pub struct Site {
     pub ruler: String,
     /// A find's own sentence, blank for none.
     pub text: String,
+    /// The year it is come into. All that is told is true then, and nothing is from after it.
+    pub now: u32,
+    /// The year `realm` ended, where it has by then.
+    pub ended: Option<u32>,
 }
 
-pub const KINDS: [&str; 18] = [
+pub const KINDS: [&str; 20] = [
     "Castle",
     "Palace",
     "Temple",
@@ -44,6 +48,8 @@ pub const KINDS: [&str; 18] = [
     "Guildhall",
     "Mill",
     "Farm",
+    "Gatehouse",
+    "Academy",
     "Tomb",
     "Ruin",
     "Lair",
@@ -425,6 +431,15 @@ struct Room {
     deep: u32,
 }
 
+/// A door that is shut, and the room where the key to it is, or whatever does for one.
+#[derive(Clone, Copy, Debug)]
+struct Lock {
+    level: usize,
+    door: usize,
+    behind: u16,
+    key: u16,
+}
+
 /// Every floor of a place at once, as each has to fit the next.
 struct Draft<'a> {
     site: &'a Site,
@@ -451,6 +466,7 @@ struct Draft<'a> {
     /// Tiles no building may be put on, before a tower's door.
     kept: HashSet<usize>,
     log: Vec<(u32, u16, String)>,
+    locks: Vec<Lock>,
 }
 
 impl<'a> Draft<'a> {
@@ -471,7 +487,7 @@ impl<'a> Draft<'a> {
 
     /// A year a share of the way from its building to its end, or to two hundred years on.
     fn year(&self, share: f64) -> u32 {
-        self.since + (share * f64::from(self.end.saturating_sub(self.since).min(200))) as u32
+        (self.since + (share * 200.0) as u32).min(self.end)
     }
 
     fn add(&mut self, level: usize, key: &str, built: u32) -> u16 {
@@ -1077,6 +1093,13 @@ impl<'a> Draft<'a> {
                 }
             }
         }
+        if ways.len() == tree && placed.len() > 3 {
+            // One way round at the least, by the shortest there could be.
+            let pairs = (0..placed.len()).flat_map(|a| (a + 1..placed.len()).map(move |b| (a, b)));
+            let new = pairs.filter(|(a, b)| !ways.contains(&(*a, *b)) && !ways.contains(&(*b, *a)));
+            let short = |p: &(usize, usize)| (far(&placed[p.0].1, &placed[p.1].1) * 100.0) as u64;
+            ways.extend(new.min_by_key(short));
+        }
         for (i, (a, b)) in ways.iter().enumerate() {
             let ends = [*a, *b].map(|x| {
                 let sort = self.of(placed[x].0).sort;
@@ -1193,6 +1216,27 @@ impl<'a> Draft<'a> {
     /// Roofs fall in and walls come down, never so that a hidden room lies open.
     fn decay(&mut self, level: usize, share: f64, rooms: usize) {
         let Some(fell) = self.fell else { return };
+        // Nine years let the rain in; six hundred leave little above the ground.
+        let worn = (0.15 + f64::from(self.age()) / 140.0).min(1.25);
+        let share = (share * worn).min(0.8);
+        let rooms = (rooms as f64 * worn).round() as usize;
+        if level < self.ground && self.age() > 150 {
+            let kept: HashSet<u16> =
+                self.stairs.iter().filter(|s| s.0 == level).map(|(l, t)| self.levels[*l].room[*t]).collect();
+            for id in (1..=self.rooms.len() as u16)
+                .filter(|i| self.of(*i).level == level && !kept.contains(i))
+                .collect::<Vec<_>>()
+            {
+                if self.dice.chance(0.65) {
+                    for t in 0..self.g.len() {
+                        if self.levels[level].room[t] == id {
+                            self.levels[level].room[t] = 0;
+                            self.levels[level].ground[t] = OUTSIDE;
+                        }
+                    }
+                }
+            }
+        }
         let stair_rooms: HashSet<u16> =
             self.stairs.iter().flat_map(|(u, t)| [self.levels[*u].room[*t], self.levels[u + 1].room[*t]]).collect();
         let mut can: Vec<u16> = (1..=self.rooms.len() as u16)
@@ -1237,8 +1281,23 @@ impl<'a> Draft<'a> {
         }
     }
 
+    /// Stones that have come loose in a place left shut a long time.
+    fn wear(&mut self) {
+        let share = (f64::from(self.age().min(900)) - 120.0) / 5000.0;
+        for l in 0..self.levels.len() {
+            for t in 0..self.g.len() {
+                let level = &self.levels[l];
+                let roofed = !matches!(level.room[t], 0 | PATH) && !self.of(level.room[t]).sort.is(SKY);
+                let loose = roofed && matches!(level.ground[t], STONE | EARTH);
+                if loose && self.dice.chance(share) {
+                    self.levels[l].ground[t] = RUBBLE;
+                }
+            }
+        }
+    }
+
     /// Steps from the way in to each tile of each floor.
-    fn walk(&self, secret: bool) -> Vec<Vec<u32>> {
+    fn walk(&self, secret: bool, shut: &[(usize, usize)]) -> Vec<Vec<u32>> {
         let mut steps = vec![vec![u32::MAX; self.g.len()]; self.levels.len()];
         let mut queue = VecDeque::new();
         if walkable(self.levels[self.ground].ground[self.start]) {
@@ -1250,7 +1309,11 @@ impl<'a> Draft<'a> {
             let next = steps[l][t] + 1;
             let mut go = |l: usize, t: usize| {
                 let ground = self.levels[l].ground[t];
-                if walkable(ground) && (secret || ground != SECRET) && steps[l][t] == u32::MAX {
+                if walkable(ground)
+                    && (secret || ground != SECRET)
+                    && steps[l][t] == u32::MAX
+                    && !shut.contains(&(l, t))
+                {
                     steps[l][t] = next;
                     queue.push_back((l, t));
                 }
@@ -1268,7 +1331,7 @@ impl<'a> Draft<'a> {
 
     /// Walls up whatever can't be reached, and a hidden room that can be without its secret door stops being one.
     fn prune(&mut self) {
-        let (plain, all) = (self.walk(false), self.walk(true));
+        let (plain, all) = (self.walk(false, &[]), self.walk(true, &[]));
         for l in 0..self.levels.len() {
             for t in 0..self.g.len() {
                 let id = self.levels[l].room[t];
@@ -1298,6 +1361,128 @@ impl<'a> Draft<'a> {
         self.stairs.retain(|(u, t)| self.levels[*u].ground[*t] == STAIRS && self.levels[u + 1].ground[*t] == STAIRS);
     }
 
+    /// The rooms, by number, that a walk came to.
+    fn reached(&self, steps: &[Vec<u32>]) -> Vec<bool> {
+        let mut out = vec![false; self.rooms.len() + 1];
+        for (l, steps) in self.levels.iter().zip(steps) {
+            for (room, _) in l.room.iter().zip(steps).filter(|(r, s)| **r != PATH && **s != u32::MAX) {
+                out[*room as usize] = true;
+            }
+        }
+        out
+    }
+
+    /// Whether whoever comes in with nothing can open every lock, one key after another.
+    fn opens(&self, locks: &[Lock]) -> bool {
+        let mut shut: Vec<Lock> = locks.to_vec();
+        while !shut.is_empty() {
+            let doors: Vec<(usize, usize)> = shut.iter().map(|x| (x.level, x.door)).collect();
+            let had = self.reached(&self.walk(false, &doors));
+            let before = shut.len();
+            shut.retain(|x| !had[x.key as usize]);
+            if shut.len() == before {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Shuts a door or two that something lies behind and there is no way round, each with its key somewhere that can be got
+    /// to first.
+    fn lock_up(&mut self) {
+        let (many, worth): (usize, &[&str]) = match self.kind {
+            _ if self.fell.is_some() && !matches!(self.kind, "Ruin" | "Old capital") => return,
+            "Castle" => {
+                (2, &["Armory", "Storeroom", "Tower", "Great chamber", "Bishop's vault", "Grain store", "Tower room"])
+            }
+            "Palace" => (1, &["Armory", "Map room", "Records room", "Secretary's office", "Old records", "Library"]),
+            "Gatehouse" => (1, &["Watch store", "Watch captain's room", "Holding room", "Storeroom"]),
+            // A tent has nothing to lock.
+            "Battlefield" => (
+                2,
+                &[
+                    "Barrow mouth",
+                    "Hall of the dead",
+                    "Captains' chamber",
+                    "Enemy pit",
+                    "Sappers' gallery",
+                    "Weapon store",
+                    "Banner room",
+                ],
+            ),
+            "Tomb" | "Ruin" | "Relic" | "Plague grave" | "Old capital" => (2, &[]),
+            _ => return,
+        };
+        let all = self.walk(true, &[]);
+        let mut doors: Vec<(bool, u32, usize, usize)> = Vec::new();
+        for (l, level) in self.levels.iter().enumerate() {
+            for t in (0..self.g.len()).filter(|t| level.ground[*t] == DOOR && *t != self.way_in) {
+                let good = |r: u16| r != 0 && r != PATH && worth.contains(&self.of(r).sort.key);
+                let worthy = worth.is_empty() || self.g.around(t).any(|n| good(level.room[n]));
+                doors.push((!worthy, (self.dice.roll() * 1e6) as u32, l, t));
+            }
+        }
+        doors.sort_unstable();
+        let standing = (1..=self.rooms.len() as u16).filter(|i| self.of(*i).deep != u32::MAX).count();
+        for (_, _, level, door) in doors.into_iter().filter(|d| !d.0).take(12) {
+            if self.locks.len() >= many {
+                break;
+            }
+            let past = self.reached(&self.walk(true, &[(level, door)]));
+            let cut: Vec<u16> =
+                (1..=self.rooms.len() as u16).filter(|i| self.of(*i).deep != u32::MAX && !past[*i as usize]).collect();
+            // The first room past the door is the one it is the door of.
+            let near = cut.iter().copied().filter(|i| !self.of(*i).sort.is(H)).min_by_key(|i| self.of(*i).deep);
+            let Some(behind) = near.filter(|_| cut.len() * 2 <= standing) else { continue };
+            let dull = ["Privy", "Pantry", "Horse pit"].contains(&self.of(behind).sort.key);
+            if dull
+                || !(worth.is_empty() || worth.contains(&self.of(behind).sort.key))
+                || self.locks.iter().any(|x| x.behind == behind)
+            {
+                continue;
+            }
+            let had = self.reached(&self.walk(false, &[(level, door)]));
+            let beside: Vec<u16> = self.g.around(door).map(|n| self.levels[level].room[n]).collect();
+            let hold = |i: &u16| {
+                let r = self.of(*i);
+                let wrong = ["Privy", "Cell", "Holding room", "Cistern", "Ice room"].contains(&r.sort.key);
+                let plain =
+                    !wrong && !r.sort.key.ends_with(" tent") && !r.sort.is(H | SKY | OPEN) && r.fallen.is_none();
+                let fresh = self.locks.iter().all(|x| x.key != *i && x.behind != *i || (x.behind == *i && x.key != *i));
+                had[*i as usize] && plain && fresh && r.deep != u32::MAX && !beside.contains(i)
+            };
+            let can: Vec<u16> = (1..=self.rooms.len() as u16).filter(hold).collect();
+            for _ in 0..4 {
+                if can.is_empty() {
+                    break;
+                }
+                // As much of a walk as there is, rather than the next room.
+                let throws = [self.dice.below(can.len()), self.dice.below(can.len())].map(|i| can[i]);
+                let far = |i: u16| self.of(i).deep.abs_diff(all[level][door]);
+                let key = if far(throws[0]) >= far(throws[1]) { throws[0] } else { throws[1] };
+                let lock = Lock { level, door, behind, key };
+                let locks: Vec<Lock> = self.locks.iter().copied().chain([lock]).collect();
+                if self.opens(&locks) {
+                    self.locks = locks;
+                    break;
+                }
+            }
+        }
+    }
+
+    /// A room as somebody on another floor, or the same one, would say where it is.
+    fn whereabouts(&self, room: u16, from: usize) -> String {
+        let r = self.of(room);
+        let floor = match self.names.get(r.level).copied().unwrap_or("") {
+            _ if r.level == from => return format!("the {}", said(&r.name)),
+            "Tomb" => "in the upper tomb".to_string(),
+            "Field" => "on the field".to_string(),
+            f if f.ends_with(" floor") => format!("on the {}", lower(f)),
+            f => format!("in the {}", lower(f)),
+        };
+        format!("the {} {floor}", said(&r.name))
+    }
+
     /// Whether there is floor on two sides of a tile with wall between.
     fn joins_two(&self, level: usize, tile: usize) -> bool {
         let near: Vec<bool> = self.g.around(tile).map(|n| walkable(self.levels[level].ground[n])).collect();
@@ -1316,7 +1501,7 @@ impl<'a> Draft<'a> {
             if many[&key] > 1 {
                 let n = seen.entry(key).or_default();
                 r.name = match NTH.get(*n) {
-                    Some(nth) => format!("{nth} {}", lower(&r.name)),
+                    Some(nth) => format!("{nth} {}", said(&r.name)),
                     None => format!("{} {}", r.name, *n + 1),
                 };
                 *n += 1;
@@ -1329,6 +1514,18 @@ const NTH: [&str; 12] = [
     "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh",
     "Twelfth",
 ];
+
+/// A room's name in the middle of a sentence, after "the": proper names keep their capitals.
+fn said(name: &str) -> String {
+    if let Some(sign) = name.strip_prefix("The ") {
+        return sign.to_string();
+    }
+    if name.chars().skip(1).any(char::is_uppercase) {
+        name.to_string()
+    } else {
+        lower(name)
+    }
+}
 
 fn lower(name: &str) -> String {
     let mut c = name.chars();
@@ -1395,6 +1592,8 @@ impl Draft<'_> {
             "Guildhall" => self.guildhall(),
             "Mill" => self.mill(),
             "Farm" => self.farm(),
+            "Gatehouse" => self.gatehouse(),
+            "Academy" => self.academy(),
             "Tomb" => self.tomb(),
             "Ruin" => self.ruin(),
             "Lair" => self.lair(),
@@ -1673,6 +1872,192 @@ impl Draft<'_> {
         self.finish_house("Entrance hall");
     }
 
+    /// A gate in a town's wall: the wall runs across the whole map, the road goes under it.
+    fn gatehouse(&mut self) {
+        let (w, h) = (self.scaled(23, 6.0, 0) | 1, self.scaled(8, 2.0, 0));
+        let (cols, rows) = (w + 22, h + 19);
+        self.size(cols, rows, &["Upper floor", "Ground floor", "Cellar"]);
+        let since = self.since;
+        let mid = cols / 2;
+        let r = rect(mid - w / 2, 7, w, h);
+        // Four tiles of road before the gate and the town's side of it behind.
+        let wall = rect(0, r.r0 + 2, cols, 3);
+        let mut across: Vec<usize> = wall.tiles().filter_map(|(c, r)| self.g.tile(c, r)).collect();
+        across.retain(|t| self.levels[1].room[*t] == 0);
+        self.solid(1, &across);
+        let toll = self.put(1, "Toll square", rect(2, 2, cols - 4, r.r0 - 3), since);
+        let ragged: Vec<usize> = self.spots(rect(1, 1, cols - 2, r.r0 - 2).tiles());
+        for t in ragged {
+            if self.levels[1].room[t] != toll {
+                self.levels[1].ground[t] = OUTSIDE;
+            }
+        }
+        self.solid(1, &across);
+        let foot = self.spots(rect(1, r.r0 - 1, cols - 2, 1).tiles());
+        self.solid(1, &foot);
+        let solid = self.spots(r.grow(1).tiles());
+        self.solid(1, &solid);
+        self.put(1, "Gate passage", rect(mid - 1, r.r0, 3, h), since);
+        let west = Rect { c1: mid - 3, ..r };
+        let east = Rect { c0: mid + 3, ..r };
+        let (one, two) = if self.dice.chance(0.5) { (west, east) } else { (east, west) };
+        let at = self.stairwell(one);
+        let faces = |b: Rect| if b == west { Side::East } else { Side::West };
+        self.block(1, one, &[("Guardroom", 40.0), ("Watch store", 14.0), ("Privy", 5.0)], faces(one), &[at], since);
+        self.block(
+            1,
+            two,
+            &[("Toll room", 26.0), ("Porter's lodge", 14.0), ("Holding room", 10.0)],
+            faces(two),
+            &[],
+            since,
+        );
+        // A tower at each end stands forward of the wall, to shoot along it.
+        let built = self.year(0.25);
+        let mut names = TOWERS.to_vec();
+        for (c, end) in [(r.c0 - 3, one == west), (r.c1 + 3, one == east)] {
+            let Some(t) = self.g.tile(c, r.r1) else { continue };
+            let name = names.swap_remove(self.dice.below(names.len()));
+            let low = self.disc(1, "Tower", t, 2, built);
+            let high = self.disc(0, "Tower room", t, 2, built);
+            self.rooms[low as usize - 1].name = format!("{name} Tower");
+            self.rooms[high as usize - 1].name = format!("{name} Tower loft");
+            if !end {
+                self.stair(0, (c, r.r1));
+            }
+        }
+        let over =
+            [("Portcullis room", 60.0), ("Watch beds", 40.0), ("Watch captain's room", 24.0), ("Stone store", 18.0)];
+        self.block(0, r, &over, Side::South, &[at], since);
+        self.stair(0, at);
+        for (i, walk) in
+            [rect(1, r.r0 + 2, r.c0 - 2, 3), rect(r.c1 + 2, r.r0 + 2, cols - r.c1 - 4, 3)].into_iter().enumerate()
+        {
+            let id = self.add(0, "Wall walk", since);
+            let path: Vec<usize> = self.spots(Rect { r1: walk.r0 + 1, ..walk }.tiles());
+            let path: Vec<usize> = path.into_iter().filter(|t| self.levels[0].ground[*t] == OUTSIDE).collect();
+            self.stamp(0, id, &path);
+            let edge: Vec<usize> = self.spots(Rect { r0: walk.r1, ..walk }.tiles());
+            let edge: Vec<usize> = edge.into_iter().filter(|t| self.levels[0].ground[*t] == OUTSIDE).collect();
+            self.solid(0, &edge);
+            self.rooms[id as usize - 1].name = format!("{} wall walk", if i == 0 { "West" } else { "East" });
+        }
+        let under = Rect { c0: one.c0.max(at.0 - 7), c1: one.c1.min(at.0 + 7), ..one };
+        let mut below =
+            vec![("Jailer's room", 20.0), ("Cell", 6.0), ("Cell", 6.0), ("Sally port", 7.0), ("Storeroom", 10.0)];
+        if self.grand > 0.5 {
+            below.insert(2, ("Cell", 6.0));
+        }
+        self.block(2, under, &below, Side::North, &[at], since);
+        self.stair(1, at);
+        let gate = self.find(1, "Gate passage").unwrap_or(1);
+        self.entry(gate, true);
+        self.open_up(gate);
+    }
+
+    fn academy(&mut self) {
+        let (w, h) = (self.scaled(38, 14.0, 2), self.scaled(31, 7.0, 1));
+        self.size(w + 14, h + 9, &["Upper floor", "Ground floor", "Cellar"]);
+        let (since, later) = (self.since, self.year(0.35));
+        if self.in_town() {
+            self.street();
+        }
+        let r = rect(4, self.rows() - 4 - h, w, h);
+        let (deep, side, front) = (9, 8, 6);
+        let quad = Rect { c0: r.c0 + side + 1, c1: r.c1 - side - 1, r0: r.r0 + deep + 1, r1: r.r1 - front - 1 };
+        self.put(1, "Quadrangle", quad, since);
+        let lawn = self.add(1, "Physic garden", later);
+        let inner = self.spots(quad.grow(-2).tiles());
+        self.stamp(1, lawn, &inner);
+        let mid = quad.middle().0;
+        if let Some(t) = self.g.tile(mid, quad.middle().1) {
+            self.sink(1, lawn, t, 0, WATER);
+        }
+        let flip = self.dice.chance(0.5);
+        let north = Rect { r1: r.r0 + deep - 1, ..r };
+        let ns = self.stairwell(north);
+        self.block(
+            1,
+            north,
+            &[("Lecture hall", 110.0), ("Academy library", 90.0), ("Stair hall", 34.0), ("Robing room", 16.0)],
+            Side::South,
+            &[ns],
+            since,
+        );
+        let west = Rect { c1: r.c0 + side - 1, r0: quad.r0, r1: quad.r1, ..r };
+        let east = Rect { c0: r.c1 - side + 1, r0: quad.r0, r1: quad.r1, ..r };
+        let (kitchens, study) = if flip { (east, west) } else { (west, east) };
+        let inward = |b: Rect| if b == east { Side::West } else { Side::East };
+        self.block(
+            1,
+            kitchens,
+            &[("Commons", 56.0), ("Kitchen", 26.0), ("Buttery", 10.0), ("Privy", 5.0)],
+            inward(kitchens),
+            &[],
+            since,
+        );
+        let ss = self.stairwell(study);
+        self.block(
+            1,
+            study,
+            &[("Instrument room", 34.0), ("Classroom", 30.0), ("Classroom", 26.0)],
+            inward(study),
+            &[ss],
+            later,
+        );
+        let row = r.r1 - front + 1;
+        self.put(1, "Gate passage", rect(mid - 1, row, 3, front), since);
+        self.block(
+            1,
+            Rect { c1: mid - 3, r0: row, ..r },
+            &[("Porter's lodge", 16.0), ("Bursar's office", 22.0), ("Waiting room", 16.0)],
+            Side::East,
+            &[],
+            since,
+        );
+        self.block(
+            1,
+            Rect { c0: mid + 3, r0: row, ..r },
+            &[("Disputation room", 40.0), ("Copyists' room", 26.0)],
+            Side::West,
+            &[],
+            later,
+        );
+
+        let mut scholars = vec![("Rector's room", 26.0), ("Rare books", 26.0)];
+        scholars.extend(vec![("Scholar's room", 15.0); 5 + (self.grand * 3.0).round() as usize]);
+        self.block_along(0, north, &scholars, Side::South, &[ns], since, Some("Upper passage"));
+        self.stair(0, ns);
+        self.block(
+            0,
+            study,
+            &[("Observatory", 44.0), ("Star tables", 18.0), ("Rooftop store", 10.0)],
+            inward(study),
+            &[ss],
+            later,
+        );
+        self.stair(0, ss);
+        let under = Rect { c0: north.c0.max(ns.0 - 9), c1: north.c1.min(ns.0 + 9), ..north };
+        self.block(
+            2,
+            under,
+            &[
+                ("Old stacks", 44.0),
+                ("Anatomy room", 30.0),
+                ("Specimen store", 18.0),
+                ("Sealed study", 11.0),
+                ("Coal cellar", 14.0),
+            ],
+            Side::North,
+            &[ns],
+            since,
+        );
+        self.stair(1, ns);
+        let gate = self.find(1, "Gate passage").unwrap_or(1);
+        self.entry(gate, true);
+        self.open_up(gate);
+    }
+
     fn mill(&mut self) {
         let (w, h) = (self.scaled(11, 4.0, 1), self.scaled(9, 2.0, 1));
         self.size(w + 18, h + 12, &["Bin loft", "Ground floor", "Gear pit"]);
@@ -1698,7 +2083,7 @@ impl Draft<'_> {
             ("Privy", 4.0),
         ];
         let above = [("Bin floor", 28.0), ("Bedchamber", 15.0), ("Miller's boy's bed", 7.0)];
-        let below = [("Gear room", 20.0), ("Under the race", 7.0)];
+        let below = [("Gear room", 20.0), ("Dry culvert", 7.0)];
         let since = self.since;
         self.put(1, "Wheelhouse", wheel, since);
         self.storeys(house, &ground, (&above, None), (Some(Rect { c0: r.c0 + 3, ..under }), &below), since);
@@ -2446,7 +2831,7 @@ impl Draft<'_> {
         self.put(0, "Painters' room", beside(ante, -flip, 5, 4, 1), since);
         self.put(0, "Guardians' room", beside(hall, flip, 6, 5, 2), since);
         let store = beside(hall, -flip, 6, 4, 0);
-        self.put(0, "Grave goods", store, since);
+        self.put(0, "Goods chamber", store, since);
         self.put(0, "Horse pit", beside(hall, -flip, 5, 3, 5), since);
         self.put(0, "Treasure chamber", beside(sham, flip, 5, 4, -1), since);
         let at = (beside(hall, flip, 6, 5, 2).middle().0, hall.r0 + 4);
@@ -2465,7 +2850,7 @@ impl Draft<'_> {
             ("Lower shrine", 34.0, 0.5),
             ("Embalmers' room", 16.0, 0.35),
             ("Boat chamber", 28.0, 0.9),
-            ("Second burial", 14.0, 1.0),
+            ("Second grave", 14.0, 1.0),
         ];
         if self.grand < 0.35 {
             wants.remove(4);
@@ -2473,11 +2858,11 @@ impl Draft<'_> {
         self.delve(1, bounds, &wants, STONE, below);
         // Whoever robbed it came in through the back.
         let goal = if flip > 0 { rect(4, 4, 4, 4) } else { rect(cols - 9, 4, 4, 4) };
-        let from = self.find(0, "Grave goods");
-        if let (Some(from), Some(t)) = (from, self.g.tile(goal.middle().0, goal.middle().1)) {
+        let from = self.find(0, "Goods chamber");
+        let dug = self.later();
+        if let (Some(from), Some(t), true) = (from, self.g.tile(goal.middle().0, goal.middle().1), dug <= self.now) {
             let how = Dig { doors: (EARTH, EARTH), floor: EARTH, old: 1.0, winding: 1.0, apart: true };
             if let Some(way) = self.dig(0, from, Err(t), how) {
-                let dug = self.later(0.35);
                 for t in way.iter().take(3) {
                     self.levels[0].ground[*t] = RUBBLE;
                 }
@@ -2486,10 +2871,17 @@ impl Draft<'_> {
         }
     }
 
-    /// A year after what happened here, by which somebody had come back.
-    fn later(&mut self, share: f64) -> u32 {
-        let from = self.fell.unwrap_or(self.since);
-        from + (share * f64::from(self.now.saturating_sub(from))) as u32
+    /// The year after what happened here that somebody came back, which may not have come yet.
+    fn later(&self) -> u32 {
+        self.fell.unwrap_or(self.since) + 22 + self.seed % 57
+    }
+
+    /// Years since it was built, or since it was left.
+    fn age(&self) -> u32 {
+        match self.kind {
+            "Lair" => u32::MAX,
+            _ => self.now.saturating_sub(self.fell.unwrap_or(self.since)),
+        }
     }
 
     fn ruin(&mut self) {
@@ -2656,7 +3048,7 @@ impl Draft<'_> {
         let mut stairs = Vec::new();
         if let Some(r) = self.fit(0, yard, (9, 11), near(0.5, 0.1), 0.0) {
             let at = self.stairwell(r);
-            self.block(0, r, &[("Mortuary chapel", 66.0), ("Bearers' room", 16.0)], Side::South, &[at], self.year(0.1));
+            self.block(0, r, &[("Mortuary chapel", 66.0), ("Bearers' room", 16.0)], Side::South, &[at], since);
             stairs.push(at);
         }
         if let Some(r) = self.fit(0, yard, (9, 6), near(side(0.12), 0.85), 0.2) {
@@ -2699,9 +3091,9 @@ impl Draft<'_> {
                 }
             }
         }
-        let below = self.year(0.15);
+        let below = since;
         for (i, at) in stairs.iter().enumerate() {
-            let key = if i == 0 { "Under the chapel" } else { "Lime cellar" };
+            let key = if i == 0 { "Chapel undercroft" } else { "Lime cellar" };
             self.put(1, key, rect(at.0 - 3, at.1 - 2, 7, 5), below);
             self.stair(0, *at);
         }
@@ -2848,7 +3240,7 @@ impl Draft<'_> {
         let wants = [
             ("Hall of the dead", 48.0, 0.75),
             ("Captains' chamber", 22.0, 1.0),
-            ("Enemy dead", 26.0, 0.35),
+            ("Enemy pit", 26.0, 0.35),
             ("Sappers' gallery", 14.0, 0.0),
             ("Weapon store", 16.0, 0.6),
             ("Banner room", 14.0, 0.9),
@@ -2982,10 +3374,56 @@ impl Draft<'_> {
             let (c, r) = (g.cols / 2, g.rows / 2);
             best = g.within(r * g.cols + c, 5);
         }
+        for _ in 0..2 {
+            self.squeeze(&mut best);
+        }
         let id = self.add(level, "Cave", self.since);
         self.stamp(level, id, &best);
         best.sort_unstable();
         best
+    }
+
+    /// Opens a crack between two parts of a cave that are near each other and a long way round, so there is another way back.
+    fn squeeze(&mut self, cave: &mut Vec<usize>) {
+        let g = self.g;
+        let mut inside = vec![false; g.len()];
+        cave.iter().for_each(|t| inside[*t] = true);
+        for _ in 0..12 {
+            let from = cave[self.dice.below(cave.len())];
+            if g.around(from).all(|n| inside[n]) {
+                continue;
+            }
+            let mut steps = vec![u32::MAX; g.len()];
+            steps[from] = 0;
+            let mut queue = VecDeque::from([from]);
+            while let Some(t) = queue.pop_front() {
+                for n in g.around(t) {
+                    if inside[n] && steps[n] == u32::MAX {
+                        steps[n] = steps[t] + 1;
+                        queue.push_back(n);
+                    }
+                }
+            }
+            let near = g.within(from, 6);
+            let Some(to) =
+                near.into_iter().filter(|t| inside[*t] && steps[*t] > 24).min_by_key(|t| (g.distance(from, *t), *t))
+            else {
+                continue;
+            };
+            let (x, y) = g.center(to);
+            let mut at = from;
+            while at != to {
+                let off = |t: &usize| {
+                    let (cx, cy) = g.center(*t);
+                    (((cx - x) * (cx - x) + (cy - y) * (cy - y)) * 1e6) as u64
+                };
+                at = g.around(at).min_by_key(off).unwrap_or(to);
+                if !std::mem::replace(&mut inside[at], true) {
+                    cave.push(at);
+                }
+            }
+            return;
+        }
     }
 
     /// Parts a cave where it narrows, and says what each part is by how far in it lies.
@@ -3184,7 +3622,7 @@ static SORTS: &[Sort] = &[
     s("Cave", CAVE, T, &[], &["The rock is wet and the floor slopes."]),
     // A house.
     s("Hall", WOOD, T | F, &[], &[
-        "The hearth is on the long wall, and the pot over it has been kept warm since {elder} was alive.",
+        "[20+] The hearth is on the long wall, and the pot over it has been kept warm since {elder} was alive.",
         "One long table, two benches and a chair with arms that only {owner} sits in.",
         "The family eats, quarrels and does its accounts in here, all at the one table.",
         "Boots stand in a row by the door, one pair more than there are people living here.",
@@ -3200,7 +3638,7 @@ static SORTS: &[Sort] = &[
         "Flour in one bin, oats in the other, and a cat paid in fish to look after both.",
         "The shelf paper is old letters turned face down, and some of them can still be read.",
         "Six cheeses are on the shelf and seven on the list.",
-        "Crocks of pickled things stand three deep, and nobody has seen the back row in years.",
+        "[5+] Crocks of pickled things stand three deep, and nobody has seen the back row in years.",
         "The door has a lock on it now, and {cook} wears the key.",
     ]),
     s("Privy", STONE, O, &["Kitchen", "Hall", "Landing", "Upper passage", "Taproom", "Gallery", "Great chamber", "Keep hall", "Workshop", "Great hall", "Royal bedchamber", "Long gallery", "Refectory"], &[
@@ -3225,7 +3663,7 @@ static SORTS: &[Sort] = &[
         "The third stair from the top creaks, and everyone who lives here steps over it.",
         "A chest of blankets stands under the window, with a view of whoever is at the door.",
         "A lamp is left burning here at night, turned low, for somebody who comes in late.",
-        "The banister has been polished by three generations of children.",
+        "[60+] The banister has been polished by three generations of children.",
     ]),
     s("Bedchamber", WOOD, 0, &["Landing", "Hall", "Parlor", "Family room", "Bin floor"], &[
         "The bed was built in here and will have to be burned or buried in here.",
@@ -3236,7 +3674,7 @@ static SORTS: &[Sort] = &[
     s("Children's room", WOOD, 0, &["Landing", "Hall", "Parlor", "Farm kitchen"], &[
         "Three children share a bed, and the smallest one hears everything that is said downstairs.",
         "The floor is a battlefield of wooden horses. The horses are winning.",
-        "Heights are notched on the doorpost, and one of the names stops at seven years old.",
+        "[15+] Heights are notched on the doorpost, and one of the names stops at seven years old.",
     ]),
     s("Loft", WOOD, 0, &["Landing"], &[
         "Apples are laid out on straw, none touching the next.",
@@ -3300,7 +3738,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Walled-up room", STONE, H, &["Stock cellar"], &[
         "A bench, a lamp and a second set of tools, for the work that {owner} doesn't put a mark on.",
-        "The last owner of the shop is still here, sitting against the wall with the ledger in his lap.",
+        "[30+] The last owner of the shop is still here, sitting against the wall with the ledger in his lap.",
         "Twelve crates, dry and nailed shut, of something that {realm} has forbidden anyone to sell.",
     ]),
     s("Coal hole", EARTH, 0, &["Stock cellar"], &[
@@ -3310,7 +3748,7 @@ static SORTS: &[Sort] = &[
     // An inn.
     s("Taproom", WOOD, T | F | PILLARS, &[], &[
         "Six tables, a fire at each end, and a third of the room that goes quiet when a stranger sits by the left-hand one.",
-        "The bar is the side of a ship. {owner} gives a different name for the ship every year.",
+        "[3+] The bar is the side of a ship. {owner} gives a different name for the ship every year.",
         "{guest} has the corner table and has had it for nine days, paying each night for one more.",
         "The floor is sanded in the morning and fought on by evening, and the tables are bolted down.",
     ]),
@@ -3384,7 +3822,7 @@ static SORTS: &[Sort] = &[
         "Lamp oil, tallow and pitch, all in one room, against advice.",
     ]),
     s("Bricked-off cellar", STONE, H, &["Beer cellar", "Storeroom"], &[
-        "A second cellar behind the first, with a tide of old straw, manacles on one wall and a drain. {owner} found it this way and has told no one.",
+        "[20+] A second cellar behind the first, with a tide of old straw, manacles on one wall and a drain. {owner} found it this way and has told no one.",
         "Casks that have paid no duty are stacked here to the vault, and a tally of them is on the wall in {steward}'s hand.",
         "A bed, a brazier and a month of food, ready for someone who hasn't arrived.",
     ]),
@@ -3406,18 +3844,18 @@ static SORTS: &[Sort] = &[
         "A row of bells on springs, each with a room's name, and one with the name scratched off that still rings.",
     ]),
     s("House chapel", STONE, 0, &["Great hall", "Parlor", "Gallery"], &[
-        "Seats for twelve, and the family's dead under the floor in the order that they went.",
+        "[40+] Seats for twelve, and the family's dead under the floor in the order that they went.",
         "The candle is lit every morning by {kin}, who believes, for {owner}, who does not.",
     ]),
     s("Gallery", WOOD, T, &[], &[
         "Portraits down one side and windows down the other. {elder} has been turned to the wall.",
-        "It is long enough to walk in on wet days, and there is a track worn down the middle.",
-        "Something was hung at the far end until lately, and has left a clean square.",
+        "[20+] It is long enough to walk in on wet days, and there is a track worn down the middle.",
+        "[5+] Something was hung at the far end until lately, and has left a clean square.",
     ]),
     s("Great chamber", WOOD, 0, &["Gallery", "Solar", "Landing"], &[
         "The bed has curtains thick enough to stop a draft, or a knife if it was a small one.",
         "{owner} receives here in the mornings, in a robe, and grants more before breakfast than after.",
-        "The hangings show a hunt, and behind the third huntsman is a door to nowhere, walled up long ago.",
+        "[50+] The hangings show a hunt, and behind the third huntsman is a door to nowhere, walled up long ago.",
     ]),
     s("Second chamber", WOOD, 0, &["Gallery", "Solar", "Landing", "Great chamber"], &[
         "{kin} sleeps here, with the door locked, and has done since the quarrel.",
@@ -3427,7 +3865,7 @@ static SORTS: &[Sort] = &[
     s("Nursery", WOOD, 0, &["Gallery", "Landing"], &[
         "The nurse has been with the family for fifty years and calls {owner} by a name nobody else would dare to.",
         "A rocking horse, barred windows and a shelf of dolls, all of them facing the wall.",
-        "There has been no child here for eleven years, and the toys are dusted every day.",
+        "[12+] There has been no child here for eleven years, and the toys are dusted every day.",
     ]),
     s("Guest chamber", WOOD, 0, &["Gallery", "Landing", "Long gallery"], &[
         "{guest} came for a week in the autumn, and is now consulted about the menus.",
@@ -3449,21 +3887,21 @@ static SORTS: &[Sort] = &[
     s("Wine cellar", STONE, T, &["Storeroom", "Cistern"], &[
         "The racks are numbered, and the numbers go from forty to forty-two.",
         "{steward} tastes everything that is laid down here, some of it several times.",
-        "Good wine to the left, wine for guests to the right, and a rat of great age and experience.",
-        "The oldest bottles were laid down by {elder} for an occasion that has not come.",
+        "[10+] Good wine to the left, wine for guests to the right, and a rat of great age and experience.",
+        "[10+] The oldest bottles were laid down by {elder} for an occasion that has not come.",
     ]),
     s("Cold room", STONE, 0, &["Wine cellar", "Storeroom"], &[
         "Game hangs here, and once, for three days in a hot summer, {elder} did.",
         "Ice from the winter is packed in straw, with something wrapped in oilcloth frozen into the middle of it.",
     ]),
     s("Narrow room", STONE, H, &["Wine cellar", "Storeroom", "Cold room"], &[
-        "Built to hide one person sitting down. The last to use it left a tally of nineteen days.",
+        "[5+] Built to hide one person sitting down. The last to use it left a tally of nineteen days.",
         "Papers in a tin box: a marriage, a birth, and a will that gives the house to {rival}'s family.",
-        "Plate, hidden from the tax collectors of {realm} and then, it seems, forgotten.",
+        "[20+] Plate, hidden from the tax collectors of {realm} and then, it seems, forgotten.",
     ]),
     s("Walled garden", GARDEN, T | SKY | WELL, &["Parlor", "Great hall", "Kitchen"], &[
         "Roses round a pool, and a bench where people sit to be seen not talking to each other.",
-        "The gardener is owed two years' wages, and the hedges are being cut, slowly, into something rude.",
+        "[2+] The gardener is owed two years' wages, and the hedges are being cut, slowly, into something rude.",
         "Everything along the north wall is poisonous and neatly labeled.",
     ]),
     s("Kitchen yard", YARD, T | SKY, &["Kitchen", "Great hall", "Servants' hall"], &[
@@ -3507,7 +3945,7 @@ static SORTS: &[Sort] = &[
         "A crane worked by two men in a wheel, who have a view of the whole harbor.",
     ]),
     s("Hoist loft", WOOD, T, &[], &[
-        "A beam runs out over the street with a hook on it, and a trapdoor under that has a history.",
+        "[5+] A beam runs out over the street with a hook on it, and a trapdoor under that has a history.",
         "Sacks come up by the hoist, and so, for a bet, did {hand}.",
     ]),
     s("Dry loft", WOOD, 0, &["Hoist loft", "Clerks' room"], &[
@@ -3533,17 +3971,17 @@ static SORTS: &[Sort] = &[
     ]),
     s("False bay", STONE, H, &["Cold store", "Bonded cellar"], &[
         "The cellar is one bay longer than it measures from outside. This is the bay, and it holds spears packed in salt.",
-        "People have been kept here, to go out with the cargo. There are nine names on the wall.",
+        "[2+] People have been kept here, to go out with the cargo. There are nine names on the wall.",
     ]),
     // A guildhall.
     s("Entrance hall", STONE, T | F, &[], &[
-        "The names of every guildmaster are cut into the wall, and one has been filled in with plaster.",
+        "[30+] The names of every guildmaster are cut into the wall, and one has been filled in with plaster.",
         "Boards list the price of bread, the fines for short weight and the members who have paid them.",
         "A stone staircase wide enough for a procession, and a porter who makes people wait at the foot of it.",
     ]),
     s("Assembly hall", WOOD, T | PILLARS, &["Entrance hall"], &[
         "The guild votes here by dropping beans in a jar, black or white, and somebody once counted more beans than members.",
-        "Banners of the crafts hang from the beams, in an order that took eleven years to agree.",
+        "[12+] Banners of the crafts hang from the beams, in an order that took eleven years to agree.",
         "Benches for two hundred, and a chair for the master that was made a little too large on purpose.",
     ]),
     s("Treasurer's office", WOOD, 0, &["Entrance hall", "Assembly hall"], &[
@@ -3556,7 +3994,7 @@ static SORTS: &[Sort] = &[
         "Bread, a dog and a grated window that looks straight along the way in.",
     ]),
     s("Waiting room", WOOD, 0, &["Entrance hall"], &[
-        "A bench, and forty years of names cut into it by people who were told that it would not be long.",
+        "[40+] A bench, and forty years of names cut into it by people who were told that it would not be long.",
         "{guest} has been waiting here since the doors opened, and has a grievance and all the papers for it.",
     ]),
     s("Guild court", YARD, T | SKY | WELL, &["Assembly hall", "Kitchen", "Entrance hall"], &[
@@ -3573,7 +4011,7 @@ static SORTS: &[Sort] = &[
         "The desk has been cleared, thoroughly, by someone who was looking for something.",
     ]),
     s("Records room", WOOD, 0, &["Gallery", "Council room", "Landing"], &[
-        "Every contract since {since} is here, tied in tape, and mice have had the first ten years.",
+        "[15+] Every contract since {since} is here, tied in tape, and mice have had the first ten years.",
         "Deeds in drawers by street. The drawer for the street outside is empty.",
         "The clerk who keeps this room can find anything in it, and is the only one who can.",
     ]),
@@ -3629,11 +4067,150 @@ static SORTS: &[Sort] = &[
         "Oak teeth on oak teeth, all of it turning. A sleeve is caught in the smaller wheel.",
         "The great spindle comes down through the ceiling here, greased with mutton fat.",
     ]),
-    s("Under the race", STONE, H, &["Gear room"], &[
-        "Water runs overhead. A dry shelf cut in the bank holds a purse for every year that the mill has had a good harvest.",
-        "The skeleton here has a sack over its head and flour in the weave.",
+    s("Dry culvert", STONE, H, &["Gear room"], &[
+        "[5+] Water runs overhead. A dry shelf cut in the bank holds a purse for every year that the mill has had a good harvest.",
+        "[10+] The skeleton here has a sack over its head and flour in the weave.",
     ]),
     // A farm.
+    // A gate in a town's wall.
+    s("Toll square", YARD, T | SKY, &["Gate passage"], &[
+        "Carts wait here to be let through, and a pie seller has worked out how long they wait.",
+        "Everything that comes into the town is stopped here, and looked at, and has something taken off it.",
+        "A post with rings in it, for tying up horses and, on market days, liars.",
+    ]),
+    s("Toll room", WOOD, F, &["Gate passage"], &[
+        "The table of tolls is painted on the wall: so much for a cart, so much for a corpse, and players go free if they perform.",
+        "Coins go in at a slot, and the box they fall into is emptied by two people who don't like each other.",
+        "Seized goods are piled in the corner: a bearskin, a drum and forty left-hand gloves.",
+    ]),
+    s("Holding room", STONE, 0, &["Toll room", "Porter's lodge", "Gate passage"], &[
+        "Those whose papers are wrong wait in here, and the bench is no wider than it has to be.",
+        "A window looks onto the gate, so that people being held can be shown to people who might know them.",
+    ]),
+    s("Watch store", STONE, 0, &["Guardroom"], &[
+        "Lanterns, rattles, quilted coats and a ladder that is longer than the room.",
+        "A shelf of things found on drunks, with labels. The oldest label is about a glass eye.",
+    ]),
+    s("Watch beds", WOOD, T, &["Portcullis room"], &[
+        "Eight beds for sixteen men, who sleep in turns and argue about the warm patch.",
+        "Boots stand under each bed, toes out. One pair is a decoy, and {hand} is over the wall.",
+    ]),
+    s("Watch captain's room", WOOD, 0, &["Watch beds", "Portcullis room"], &[
+        "{steward} has the watch, a bad knee and a list of everyone who has come through after dark this year.",
+        "A desk, a cot and a peephole over the arch. The chair has been drawn up to the peephole for some time.",
+    ]),
+    s("Stone store", STONE, 0, &["Portcullis room", "Watch beds"], &[
+        "Rocks for dropping, sorted into large and very large.",
+        "Sand, buckets and a small cannonball that came in by the roof in the year {elder} died.",
+    ]),
+    s("Sally port", STONE, H, &["Jailer's room", "Storeroom"], &[
+        "A low door out through the foot of the wall, bolted, with the bolts well greased and a bundle of peddler's clothes beside it.",
+        "The way out is a crawl under the ditch. Someone has been bringing in lace by it.",
+    ]),
+    // An academy.
+    s("Quadrangle", STONE, T | SKY, &["Gate passage"], &[
+        "Scholars walk round it one way before noon and the other way after, and nobody can say who decided that.",
+        "[40+] The grass is for doctors. The flags round it are for everyone else, and are worn into a gutter.",
+    ]),
+    s("Physic garden", GARDEN, T | SKY | OPEN, &["Quadrangle"], &[
+        "Every plant has a label, and some of the labels have a second label correcting the first.",
+        "Four beds: what heals, what kills, what does both, and what {rival} put in without asking.",
+    ]),
+    s("Lecture hall", WOOD, T | F | PILLARS, &["Quadrangle"], &[
+        "Benches in steps, a lectern and a skeleton that has been given a hat.",
+        "The cheapest seats are nearest the speaker, since he spits.",
+        "It holds three hundred. Forty came for {owner} last week, and six of those were asleep already.",
+    ]),
+    s("Academy library", WOOD, T, &["Quadrangle", "Stair hall", "Lecture hall"], &[
+        "Nine thousand books, a cat, and a librarian who would be happier without readers.",
+        "The catalog lists a book that is not here, under a title that changes from one edition of the catalog to the next.",
+        "The reading desks face the wall, by order of {elder}, who found that windows led to thinking.",
+    ]),
+    s("Stair hall", STONE, T, &["Quadrangle", "Lecture hall"], &[
+        "[40+] Busts of past rectors go up the stair in order, each looking away from the next.",
+        "Notices cover the wall: a lost lute, a room to share, and a challenge to {rival} on eleven points.",
+    ]),
+    s("Robing room", WOOD, 0, &["Lecture hall", "Stair hall"], &[
+        "Gowns by rank, on pegs. The scarlet one has a pie in its pocket.",
+        "Hoods, chains and a mirror that shows a person as somewhat taller.",
+    ]),
+    s("Commons", WOOD, T | F, &["Quadrangle"], &[
+        "Everyone eats here at one sitting, and food may not be thrown before the grace.",
+        "[3+] Dinner is boiled. Whatever it is, it is boiled, and has been since {since}.",
+        "The portraits over the high table have bread stuck to them at a height only the first-years can explain.",
+    ]),
+    s("Classroom", WOOD, F, &["Quadrangle", "Instrument room"], &[
+        "A proof covers the whole of the board, and at the bottom of it somebody has written that this can't be right.",
+        "[60+] Desks carved with three generations of initials, a stove, and a birch rod used now as a pointer.",
+        "Grammar is taught in here from dawn, in the cold, to those whose fathers insisted.",
+    ]),
+    s("Instrument room", WOOD, T | F, &["Quadrangle"], &[
+        "Brass circles, lenses and a clock with no hands that is said to be exact.",
+        "A model of the heavens takes up the middle, and one of the moons has been made from a radish.",
+    ]),
+    s("Bursar's office", WOOD, 0, &["Gate passage", "Porter's lodge", "Waiting room"], &[
+        "{steward} can say what each scholar owes without looking it up, and does so in the street.",
+        "The academy's money is in here, in a chest with nine locks, of which one works.",
+    ]),
+    s("Disputation room", WOOD, F, &["Gate passage", "Quadrangle"], &[
+        "Two desks face each other across a strip of floor, and there is a line on it that neither side may cross.",
+        "The question for this week is chalked up: whether a thing can be known that nobody knows.",
+    ]),
+    s("Copyists' room", WOOD, 0, &["Disputation room", "Gate passage", "Quadrangle"], &[
+        "Twelve sloped desks, and twelve copyists who have agreed to make the same mistake on purpose, to see who notices.",
+        "Pages hang on strings to dry. One of them is a letter in {owner}'s hand, which {owner} did not write.",
+    ]),
+    s("Rector's room", WOOD, 0, &["Upper passage"], &[
+        "{owner} has the only carpet in the building, and calls people in to stand on it.",
+        "Sherry, two chairs and a pile of petitions with a stuffed owl on top to keep them down.",
+    ]),
+    s("Rare books", WOOD, 0, &["Upper passage"], &[
+        "The books in here are read standing up, with gloves on, with somebody watching.",
+        "[9+] One case is empty but for the marks of a chain. The register says that the book in it is out, to {rival}, and has been for nine years.",
+    ]),
+    s("Scholar's room", WOOD, 0, &["Upper passage"], &[
+        "A bed under books, and a path from it to the door.",
+        "{guest} has not come out for four days, and passes notes under the door, in numbers.",
+        "Two scholars share it, one who works by night and one by day, and they have never met.",
+        "Everything is packed but the bones on the table, which are not from the academy's collection.",
+        "Bottles, a bagpipe and a letter from home that begins with the word finally.",
+        "The walls are covered with one long family tree, and pins mark who is still alive.",
+        "It is let to a nobleman's son, whose servant attends the lectures.",
+        "A telescope points out of the window, down, at the bakery.",
+        "Bare floor, bare desk, and on the wall a list of eleven names with nine crossed out.",
+    ]),
+    s("Observatory", WOOD, T, &["Star tables"], &[
+        "The roof slides back on wheels. The great brass quadrant has a stool, a blanket and a bottle to go with it.",
+        "[20+] {owner} has charted the sky from here for twenty years, and has found one star too few.",
+    ]),
+    s("Star tables", WOOD, 0, &["Observatory"], &[
+        "Shelves of tables that say where everything in the sky will be. The last volume stops on a day next spring.",
+        "Slates, compasses and an almanac made for {ruler}, with the bad news in pencil.",
+    ]),
+    s("Rooftop store", WOOD, 0, &["Observatory", "Star tables"], &[
+        "Lens cloths, spare wheels and a door to the leads, where scholars go to be alone in groups.",
+        "A flying machine, in parts, with a note from the rector on it.",
+    ]),
+    s("Old stacks", STONE, T, &[], &[
+        "[20+] Books that nobody has asked for since {elder}'s time, in an order that only {elder} knew.",
+        "[15+] Theses, bound, by the hundred. Mice have read more of them than anyone.",
+    ]),
+    s("Anatomy room", STONE, T, &["Old stacks"], &[
+        "A marble table, a ring of standing places and a drain. The subject for Thursday is under a sheet.",
+        "[1+] The academy is allowed four bodies a year, and the book here records seven.",
+    ]),
+    s("Specimen store", STONE, 0, &["Anatomy room", "Old stacks"], &[
+        "Jars, floor to ceiling. The labels at the back are in a cipher, and the jars there are larger.",
+        "A two-headed calf, a mermaid sewn together from a monkey and a cod, and something nobody had to sew.",
+    ]),
+    s("Coal cellar", EARTH, 0, &["Old stacks", "Anatomy room"], &[
+        "Coal, a chute and a bed made up behind the heap for a scholar who can't pay for a room.",
+        "The chute comes up in the lane, which is how the bodies come in as well.",
+    ]),
+    s("Sealed study", STONE, H, &["Old stacks", "Anatomy room"], &[
+        "[10+] {elder} worked in here for the last nine years and told no one. The desk is as it was left, and the last page of the work is missing.",
+        "The books that the academy says that it burned are here, in order, with a chair and a good lamp.",
+    ]),
     s("Farmyard", YARD, T | F | SKY | OPEN, &[], &[
         "Geese hold the gate, a dog holds the door, and the well is sweet.",
         "The mud is kept off the step by a grave slab, laid face down. The family knows whose.",
@@ -3675,7 +4252,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Old cellar", STONE, 0, &["Root cellar"], &[
         "Better stonework than a farm has any right to, with half a carved arch in the end wall.",
-        "The floor is mosaic under the dirt. A family has kept potatoes on it for generations.",
+        "[60+] The floor is mosaic under the dirt. A family has kept potatoes on it for generations.",
     ]),
     s("Dry well", STONE, H, &["Root cellar", "Old cellar"], &[
         "The bottom of a well that was capped before the house was built, with footholds up it and a bundle on the ledge.",
@@ -3688,20 +4265,24 @@ static SORTS: &[Sort] = &[
         "Weapons are left here on a rack, and there is always one more than there should be.",
     ]),
     s("Nave", STONE, T | PILLARS, &["Porch"], &[
-        "Everyone stands but the old, and the pillars are worn smooth at the height of a tired shoulder.",
-        "A crack runs down the third pillar on the left. It was the width of a hair when {owner} came here.",
+"[-79] The stone is sharp at every edge, and people touch the pillars as they go by, as if to find out whether they are dry.",
+
+        "[80+] Everyone stands but the old, and the pillars are worn smooth at the height of a tired shoulder.",
+        "[5+] A crack runs down the third pillar on the left. It was the width of a hair when {owner} came here.",
         "The roof was paid for by a robber who asked only that nobody say so. It is carved over the door.",
         "Light comes in high up, and moves along the floor stones by which the priests tell the hour.",
     ]),
     s("Sanctuary", STONE, 0, &["Nave"], &[
         "The altar is an unworked stone, older than the walls, and rain is let in on it by a hole in the roof.",
-        "A lamp has burned here since {since}, but for one night that is not talked about.",
-        "Only {owner} may pass the rail. The steps past it are worn by more feet than that.",
+        "[2+] A lamp has burned here since {since}, but for one night that is not talked about.",
+        "[40+] Only {owner} may pass the rail. The steps past it are worn by more feet than that.",
     ]),
     s("Side chapel", STONE, 0, &["Nave"], &[
+"[-20] Bought and not yet furnished. The family's name is up, and their money is promised.",
+
         "Paid for by a widow, on terms, and the terms are cut into the wall.",
         "Hung with small wax legs, hands and hearts, left by people who got better.",
-        "The figure here has had its nose replaced twice, and it is said to be a good likeness now.",
+        "[60+] The figure here has had its nose replaced twice, and it is said to be a good likeness now.",
         "Sailors leave model ships in this one, some of them for ships that did not come back.",
         "The bakers keep it, and it is the only chapel that is warm.",
         "A tomb with no name on it, and fresh flowers every week from nobody.",
@@ -3718,15 +4299,15 @@ static SORTS: &[Sort] = &[
     s("Bell tower", STONE, 0, &["Nave", "Porch"], &[
         "Five ropes, five ringers and a ladder up. The largest bell is rung only for a death or a fire.",
         "The ringers brew their own beer in here, for the exercise.",
-        "The fourth bell is cracked, and there is a story that it cracked by itself on the night that {elder} died.",
+        "[5+] The fourth bell is cracked, and there is a story that it cracked by itself on the night that {elder} died.",
     ]),
     s("Cloister", STONE, T | SKY, &["Covered walk", "Nave"], &[
         "A covered walk round four sides, where talking is forbidden and signs are not.",
-        "The paving is gravestones, and the priests know which not to step on.",
+        "[40+] The paving is gravestones, and the priests know which not to step on.",
     ]),
     s("Cloister garden", GARDEN, T | SKY | OPEN, &["Cloister"], &[
         "Herbs in beds round a basin: sage, rue, comfrey, and one bed with a fence round it.",
-        "A very old tortoise lives here, and is in the records as a member of the house.",
+        "[20+] A very old tortoise lives here, and is in the records as a member of the house.",
     ]),
     s("Covered walk", STONE, T, &["Nave"], &[
         "Priests file through here before dawn, and one of them limps.",
@@ -3745,39 +4326,45 @@ static SORTS: &[Sort] = &[
         "Two long tables, and a hatch to the kitchen that voices carry through.",
     ]),
     s("Crypt hall", STONE, T | PILLARS, &[], &[
+"[-15] The stone is still white from the chisel, and the lamps have not had time to blacken the roof.",
+
         "Low vaults on fat pillars, and a cold that comes up through the feet.",
         "The builders' marks are still on the stones, and one of them is on the inside of the door.",
-        "Services were held down here in the bad years, and the soot of the lamps is on the ceiling.",
+        "[15+] Services were held down here in the bad years, and the soot of the lamps is on the ceiling.",
     ]),
     s("Founder's tomb", STONE, 0, &["Crypt hall"], &[
-        "{elder}, who built the first temple here, lies in stone with a dog at the feet and the nose worn off by kissing.",
-        "The lid has been moved, a finger's width, and moved back.",
+        "[60+] {elder}, who built the first temple here, lies in stone with a dog at the feet and the nose worn off by kissing.",
+        "[1+] The lid has been moved, a finger's width, and moved back.",
     ]),
     s("Priests' tombs", STONE, 0, &["Crypt hall"], &[
-        "Shelves for forty, thirty-one of them taken, and {owner} has already picked one out.",
-        "Each lies under a line about his virtues. One says only that he was tall.",
+"[-79] Shelves for forty, nearly all of them empty, and {owner} has already picked one out.",
+
+        "[80+] Shelves for forty, thirty-one of them taken, and {owner} has already picked one out.",
+        "[20+] Each lies under a line about his virtues. One says only that he was tall.",
     ]),
     s("Ossuary", STONE, 0, &["Crypt hall"], &[
-        "When the yard filled up the old bones were brought in here, and somebody took trouble over the arranging.",
-        "Skulls along the top, long bones below, and in one corner some that are neither the right size nor the right shape.",
+"[-59] Empty shelves to the ceiling. The priests have begun to argue about who goes on the top row.",
+
+        "[60+] When the yard filled up the old bones were brought in here, and somebody took trouble over the arranging.",
+        "[60+] Skulls along the top, long bones below, and in one corner some that are neither the right size nor the right shape.",
     ]),
     s("Mason's room", STONE, 0, &["Priests' tombs", "Crypt hall"], &[
         "Half-cut slabs lean here with the names of people who are still alive.",
         "Chisels, sand and a drawing on the wall of the crypt, with one room more than there is.",
     ]),
     s("Reliquary", STONE, H, &["Founder's tomb", "Crypt hall"], &[
-        "The bones carried in procession every spring are from a deer. The real ones are here, with a note that explains why.",
+        "[5+] The bones carried in procession every spring are from a deer. The real ones are here, with a note that explains why.",
         "Gold vessels from before {since}, wrapped in altar cloths, and a list of the priests who have known.",
     ]),
     s("Flooded vault", STONE, POOL, &["Crypt hall"], &[
         "Water stands here in every season, clear and very cold, with steps going down into it.",
-        "The water rises before a hard winter, and the priests keep a record of the marks.",
+        "[10+] The water rises before a hard winter, and the priests keep a record of the marks.",
     ]),
     // A palace.
     s("Palace court", YARD, T | SKY, &["Gate passage"], &[
         "Paved in two colors, so that the guards can say exactly who stood where.",
         "Petitioners wait on the shady side, and are looked at from the windows on the other.",
-        "Coronations come out onto these steps, and so, once, did a mob.",
+        "[10+] Coronations come out onto these steps, and so, once, did a mob.",
     ]),
     s("Fountain garden", GARDEN, T | SKY | OPEN, &["Palace court"], &[
         "Clipped hedges, white gravel and a fountain that drowns out whatever is said beside it.",
@@ -3786,8 +4373,8 @@ static SORTS: &[Sort] = &[
     ]),
     s("Gate passage", STONE, T | F, &[], &[
         "Doors at both ends, never open together, and holes in the vault above for asking questions through.",
-        "Wheel ruts are worn into the threshold, and strangers are stopped with a foot in each.",
-        "The gate has been shut in earnest three times since {since}, and once it was locked from the wrong side.",
+        "[25+] Wheel ruts are worn into the threshold, and strangers are stopped with a foot in each.",
+        "[15+] The gate has been shut in earnest three times since {since}, and once it was locked from the wrong side.",
     ]),
     s("Guardroom", STONE, T | F, &["Gate passage", "Courtyard", "Palace court"], &[
         "Six on watch, two asleep and one at the window. The one at the window is new.",
@@ -3826,7 +4413,7 @@ static SORTS: &[Sort] = &[
         "Every ruler of {realm} is crowned next door and forgiven in here.",
     ]),
     s("Great kitchen", STONE, T | O, &["Servants' hall", "Palace court"], &[
-        "Four hearths, thirty cooks and {cook}, who has outlasted three rulers and says that none of them was poisoned.",
+        "[25+] Four hearths, thirty cooks and {cook}, who has outlasted three rulers and says that none of them was poisoned.",
         "An ox can be turned whole at the end hearth, by a dog in a wheel.",
         "The food for the high table goes out by one door and the taster comes back by it.",
     ]),
@@ -3841,7 +4428,7 @@ static SORTS: &[Sort] = &[
     s("Banquet hall", WOOD, T | PILLARS, &["Palace court"], &[
         "Three hundred can sit down here, in an order that takes two clerks a week to work out.",
         "The ceiling is painted with a feast better than any that has been held under it.",
-        "One chair is always laid and never filled. Asking about it is how newcomers are known.",
+        "[5+] One chair is always laid and never filled. Asking about it is how newcomers are known.",
     ]),
     s("Music room", WOOD, 0, &["Banquet hall", "Palace court"], &[
         "A lute, a small organ and a composer who is owed for eight marches.",
@@ -3850,7 +4437,7 @@ static SORTS: &[Sort] = &[
     s("Barracks", WOOD, T, &["Guardroom", "Courtyard", "Palace court"], &[
         "Bunks for forty, boots under all of them, and a money box for the widows that is not to be touched.",
         "Smoke, wet wool and an argument about pay that has gone on for a year.",
-        "The best bunk is by the stove and has belonged to the same old soldier under five captains.",
+        "[15+] The best bunk is by the stove and has belonged to the same old soldier under five captains.",
     ]),
     s("Armory", STONE, 0, &["Guardroom", "Keep guardroom", "Barracks", "Keep hall"], &[
         "Two hundred spears, sixty bows, and a book that says eighty.",
@@ -3867,7 +4454,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Royal bedchamber", WOOD, 0, &["Royal antechamber"], &[
         "{ruler} does not sleep in the great bed, which is for show, but in the small one behind it.",
-        "The windows are painted on. The real ones were blocked after the last attempt.",
+        "[2+] The windows are painted on. The real ones were blocked after the last attempt.",
         "A bell rope hangs by the bed, cut off a little above where a hand would reach.",
     ]),
     s("Second bedchamber", WOOD, 0, &["Royal antechamber", "Royal bedchamber"], &[
@@ -3889,10 +4476,10 @@ static SORTS: &[Sort] = &[
     s("Long gallery", WOOD, T, &[], &[
         "Every ruler of {realm} hangs here in order, with a hook ready for {ruler}.",
         "Courtiers walk up and down it in the rain, in twos, never the same twos.",
-        "It is a hundred steps from end to end, and somebody has fought a duel at each.",
+        "[30+] It is a hundred steps from end to end, and somebody has fought a duel at each.",
     ]),
     s("Portrait room", WOOD, 0, &["Long gallery"], &[
-        "The faces that have fallen out of favor are kept in here, and dusted, in case.",
+        "[15+] The faces that have fallen out of favor are kept in here, and dusted, in case.",
         "The eyes of the third portrait are holes, and there is a stool behind it.",
     ]),
     s("Ladies' rooms", WOOD, 0, &["Long gallery"], &[
@@ -3917,7 +4504,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Old records", STONE, T, &[], &[
         "Treaties, on shelves, by who broke them.",
-        "Damp has got into the oldest rolls, and a clerk with a candle is copying what can still be read.",
+        "[30+] Damp has got into the oldest rolls, and a clerk with a candle is copying what can still be read.",
     ]),
     s("Cistern", STONE, T | POOL, &["Old records", "Wine cellar"], &[
         "Black water under a vault, fed from the roofs. The ledge round it is two feet wide.",
@@ -3926,7 +4513,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Wardrobe cellar", STONE, T, &[], &[
         "Robes, thrones and state beds that went out of fashion, under sheets.",
-        "Trunks marked with the names of people who left in a hurry.",
+        "[10+] Trunks marked with the names of people who left in a hurry.",
     ]),
     s("Ice room", STONE, 0, &["Wine cellar"], &[
         "Blocks of river ice in sawdust, cut in the winter and nearly gone.",
@@ -3953,11 +4540,11 @@ static SORTS: &[Sort] = &[
     s("Orchard", GARDEN, T | SKY, &["Farmyard", "Barn", "Farm kitchen", "Byre", "Stable"], &[
         "Six old apple trees and a beehive, with a ladder left up against the best of them.",
         "Washing dries between the trees, and a goat is tied to the one that no longer bears.",
-        "The family buries its dogs here. There are nine stones, and one of them is too long.",
+        "[15+] The family buries its dogs here. There are nine stones, and one of them is too long.",
     ]),
     s("Overgrown plot", GARDEN, T | SKY | OPEN, &["Square", "Back room"], &[
-        "Somebody's vegetable garden. The rhubarb has won.",
-        "Brambles to the shoulder, with a path worn through them by something low.",
+        "[3+] Somebody's vegetable garden. The rhubarb has won.",
+        "[8+] Brambles to the shoulder, with a path worn through them by something low.",
         "Gooseberries, a gatepost and no gate.",
         "A scarecrow is still on duty, in what must have been the owner's second-best coat.",
     ]),
@@ -3975,15 +4562,15 @@ static SORTS: &[Sort] = &[
     ]),
     s("Nettle patch", GARDEN, T | SKY, &["Farmyard", "Barn", "Byre", "Stable"], &[
         "Nettles to the chest, a rusted harrow and the hens' secret eggs.",
-        "The old privy stood here, and nothing has done so well since.",
+        "[15+] The old privy stood here, and nothing has done so well since.",
     ]),
     s("Old orchard", GARDEN, T | SKY | OPEN, &["Square", "Back room"], &[
-        "Apple trees in what were once rows. The fruit is small, sour and all taken by something in one night each autumn.",
-        "Beehives in the grass, tipped over long ago, and the bees are in the trees and doing well.",
+        "[15+] Apple trees in what were once rows. The fruit is small, sour and all taken by something in one night each autumn.",
+        "[15+] Beehives in the grass, tipped over long ago, and the bees are in the trees and doing well.",
     ]),
     s("Family graves", GARDEN, T | SKY | OPEN, &["Square", "Back room"], &[
         "Seven small stones and two large, all with one surname, and a tenth place dug and not used.",
-        "Headstones lean together under a yew. Someone has come back to clean one of them.",
+        "[15+] Headstones lean together under a yew. Someone has come back to clean one of them.",
     ]),
     s("Swallow hole", CAVE, T, &[], &[
         "The floor funnels down to a hole a foot across. Things that are dropped in it are not heard to land.",
@@ -4014,20 +4601,20 @@ static SORTS: &[Sort] = &[
         "The stair turns to the right, so that whoever holds it has a sword arm free and whoever climbs it has not.",
         "The falconer has moved in with nine birds, and nobody has found the courage to discuss it.",
         "Stones for throwing down are piled here, whitewashed, with a tally.",
-        "It leans, by about a hand, and has been about to fall for as long as anyone remembers.",
-        "Salted beef for a siege, laid down in the year {elder} died, and not improved by it.",
-        "The old gate was here before the new one was built, and its outline is still in the wall.",
+        "[15+] It leans, by about a hand, and has been about to fall for as long as anyone remembers.",
+        "[10+] Salted beef for a siege, laid down in the year {elder} died, and not improved by it.",
+        "[60+] The old gate was here before the new one was built, and its outline is still in the wall.",
         "An archer sleeps here, with his wife, two children and a stove he has not told anyone about.",
     ]),
     s("Tower room", WOOD, T, &["Tower"], &[
         "The view takes in the whole of the road, and there is always somebody looking at it.",
         "A brazier on a chain, to be lit if riders are seen, and pitch-soaked wood under a hide.",
-        "A cot, a chessboard with a game half played, and a window seat worn into the shape of two people.",
-        "Owls got in some years ago and were allowed to stay, for the mice.",
+        "[25+] A cot, a chessboard with a game half played, and a window seat worn into the shape of two people.",
+        "[8+] Owls got in some years ago and were allowed to stay, for the mice.",
         "A bed, a barred window and a very good carpet, as for a prisoner somebody would like to be on terms with later.",
-        "Sheaves of arrows hang from the roof out of the wet, and the lead on it has been stripped in one corner.",
+        "[8+] Sheaves of arrows hang from the roof out of the wet, and the lead on it has been stripped in one corner.",
         "The bell here is rung for fires. The rope has been cut, and tied again.",
-        "Names of the men who stood the siege are scratched round the window, and the days beside them.",
+        "[10+] Names of the men who stood the siege are scratched round the window, and the days beside them.",
     ]),
     s("Wall walk", STONE, T | OPEN, &["Tower room", "Portcullis room", "Tower"], &[
         "Two can pass here if one of them turns sideways, and in frost nobody hurries.",
@@ -4073,7 +4660,9 @@ static SORTS: &[Sort] = &[
         "{ruler} has a private seat in the wall, with a curtain, and is sometimes in it.",
     ]),
     s("Castle crypt", STONE, T, &[], &[
-        "Five generations lie here in stone armor, and a sixth in a plain box, for reasons.",
+"[-119] Room for five generations, and one stone coffin in it so far, set well to the side.",
+
+        "[120+] Five generations lie here in stone armor, and a sixth in a plain box, for reasons.",
         "One tomb is finished but for the date, and {ruler} visits it.",
     ]),
     s("Chaplain's room", WOOD, 0, &["Castle chapel"], &[
@@ -4082,7 +4671,7 @@ static SORTS: &[Sort] = &[
         "The register of the castle's births and deaths is kept here, and one page has been pasted to the next.",
     ]),
     s("Bishop's vault", STONE, 0, &["Castle crypt"], &[
-        "A bishop was buried here with his staff while on a visit. His own cathedral has written about it eleven times.",
+        "[12+] A bishop was buried here with his staff while on a visit. His own cathedral has written about it eleven times.",
         "The floor slab has a ring in it, and it takes three to lift.",
     ]),
     s("Smithy", STONE, 0, &["Courtyard"], &[
@@ -4111,14 +4700,14 @@ static SORTS: &[Sort] = &[
         "A register of who came in and who went out. There are more of the first.",
     ]),
     s("Cell", STONE, 0, &["Jailer's room"], &[
-        "The prisoner here has been forgotten by everyone but the cook, and remembers what the charge was, and laughs.",
+        "[5+] The prisoner here has been forgotten by everyone but the cook, and remembers what the charge was, and laughs.",
         "Empty. The straw is fresh, and somebody expects it to be needed.",
         "A poacher, two weeks into a month, with a great many opinions about the west wall.",
-        "Verses cover the wall as high as a man can reach on his toes, and break off in the middle of a line.",
+        "[2+] Verses cover the wall as high as a man can reach on his toes, and break off in the middle of a line.",
         "The bars have been filed through and stuck together again with bread and soot.",
         "A clerk of {rival} is held here, politely, until somebody pays for him.",
         "It is too low to stand up in and too short to lie down in, and was built that way by {elder}.",
-        "An old woman who was locked up for a debt, and who has been running the kitchens from here ever since.",
+        "[5+] An old woman who was locked up for a debt, and who has been running the kitchens from here ever since.",
     ]),
     s("Well room", STONE, WELL | T, &["Jailer's room", "Storeroom"], &[
         "The well goes down eighty feet, and a second opening can be made out halfway, on the far side.",
@@ -4135,47 +4724,65 @@ static SORTS: &[Sort] = &[
     ]),
     // A tomb.
     s("Forecourt", YARD, T | F | SKY, &[], &[
-        "The offering stone in the middle has a groove worn in it for the blood and, later, for rainwater.",
-        "Two carved guards flank the door. Somebody has knocked off both their right hands.",
-        "Mourners stood here in {year} for a day and a night. Their cups are still in the grass.",
+"[-15] The grass is still flat from the crowd, and the ribbons on the posts have only begun to fade.",
+"[200+] Two weathered lumps flank the door. They were guards once, and one of them still has a knee.",
+
+        "[40+] The offering stone in the middle has a groove worn in it for the blood and, later, for rainwater.",
+        "[10+] Two carved guards flank the door. Somebody has knocked off both their right hands.",
+        "[-30] Mourners stood here in {year} for a day and a night. Their cups are still in the grass.",
     ]),
     s("Entrance passage", STONE, T, &["Forecourt"], &[
+"[-10] It was packed with rubble to the roof when the tomb was shut, and the mortar is still soft. A way over the top has been cleared, lately, by somebody small.",
+
         "The walls are cut with the reign of {dead}, one year to a step, and the good years are nearest the door.",
-        "It was packed with rubble to the roof when the tomb was shut, and somebody has dug it out again by hand.",
+        "[10+] It was packed with rubble to the roof when the tomb was shut, and somebody has dug it out again by hand.",
         "The floor slopes down, and the last slab rocks a little underfoot.",
     ]),
     s("Outer chamber", STONE, T, &["Entrance passage", "Pillared hall"], &[
-        "The dead of {us} were rested here for a night, on a stone table with a hollow for the head.",
+"[-15] The workmen's names are chalked by the door, eleven of them, with what each is owed.",
+
+        "The dead lay here for a night before the last door was shut, on a stone table with a hollow for the head.",
         "Lamps stand in a row on the step. They were left burning when the door was shut, and all went out within the hour.",
         "The mourners' benches are carved from the rock, the back row lower than the front.",
     ]),
     s("Offering room", STONE, 0, &["Outer chamber"], &[
+"[-10] Loaves, wine and a roast goose were laid out here for the journey. The goose has gone.",
+
         "Bowls stand in rows, for food for the dead. The ones at the front were filled this year.",
-        "Loaves baked in {year}, hard as brick, are stacked under a cloth that falls apart when touched.",
+        "[40+] Loaves baked in {year}, hard as brick, are stacked under a cloth that falls apart when touched.",
     ]),
     s("Painters' room", STONE, 0, &["Outer chamber"], &[
         "The painters left their pots here, and a rude picture of the overseer.",
         "The wall shows {dead} hunting, but the last panel was never colored in.",
     ]),
-    s("Pillared hall", STONE, T | PILLARS, &["Outer chamber"], &["Each pillar is carved as somebody who swore to {dead}, and each face has been given a different expression.",
+    s("Pillared hall", STONE, T | PILLARS, &["Outer chamber"], &[
+"[1-59] It was made to hold everyone who would come back each year to remember {dead}. There is still wax on the floor from the last time.",
+"Each pillar is carved as somebody who swore to {dead}, and each face has been given a different expression.",
         "The reign of {dead} goes round the walls in paint, and stops at the door with a figure whose face is scratched out.",
-        "It was made to hold everyone who would come back each year to remember {dead}. They came for a generation or so.",
+        "[60+] It was made to hold everyone who would come back each year to remember {dead}. They came for a generation or so.",
     ]),
     s("Guardians' room", STONE, T, &["Pillared hall"], &[
+"[alive outlived] Men of {us} take turns to live in here and keep watch, and are paid for it every quarter day.",
+"[-40 before] Three of the old household keep watch in here without pay, as there is nobody left to pay them.",
+
         "Nine of the household guard stand along the wall in their armor. They were alive when the door was shut.",
-        "Men took turns to live in here and keep watch, for as long as {us} went on paying them.",
+        "[40+ over outlived] Men took turns to live in here and keep watch, for as long as {us} went on paying them.",
     ]),
-    s("Grave goods", STONE, T, &["Pillared hall"], &[
-        "A chariot in pieces, forty jars of wine gone to tar, and the marks in the dust of what stood between them.",
-        "Chests for clothes and weapons and for games to pass the time. The lids are all up.",
+    s("Goods chamber", STONE, T, &["Pillared hall"], &[
+"[-59] A chariot, oiled and in pieces, and forty jars of wine with the seals on. There is a gap in the row of jars.",
+
+        "[60+] A chariot in pieces, forty jars of wine gone to tar, and the marks in the dust of what stood between them.",
+        "[1+] Chests for clothes and weapons and for games to pass the time. The lids are all up.",
     ]),
-    s("Horse pit", EARTH, 0, &["Pillared hall", "Grave goods"], &[
+    s("Horse pit", EARTH, 0, &["Pillared hall", "Goods chamber"], &[
         "Four horses were led in here, and lie with their harness on, facing the way that {dead} was to go.",
         "The horse here was very old, and was given a blanket.",
     ]),
     s("False tomb", STONE, T, &["Pillared hall"], &[
+"[-39] It smells of new plaster, since the wall behind the coffin was only finished on the day of the burial.",
+
         "A stone coffin with the name of {dead} on it and nobody inside. The lid was made to be easy to lift.",
-        "Everything here is what a thief would expect: a coffin, a curse and a little gold leaf. It has been robbed twice.",
+        "[40+] Everything here is what a thief would expect: a coffin, a curse and a little gold leaf. It has been robbed twice.",
     ]),
     s("Burial chamber", STONE, T | H, &["False tomb"], &[
         "{dead} is here, under a plain slab, with a sword of ordinary length and very little else.",
@@ -4184,9 +4791,9 @@ static SORTS: &[Sort] = &[
     ]),
     s("Treasure chamber", STONE, H, &["False tomb", "Burial chamber"], &[
         "What {dead} could not leave to anyone: the plate, the rings and a chest of letters asking for money.",
-        "The regalia of {us} stands on a shelf cut to fit it, and one of the places on the shelf is empty.",
+        "[before] The regalia of {us} stands on a shelf cut to fit it, and one of the places on the shelf is empty.",
     ]),
-    s("Robbers' tunnel", EARTH, 0, &["Grave goods"], &[
+    s("Robbers' tunnel", EARTH, 0, &["Goods chamber"], &[
         "{robber} and {second} dug this from the hillside in {later}, and shored it with coffin boards. It fell in behind them.",
         "It is two feet high and thirty paces long. The one who dug it was thin, patient and, by the marks, left-handed.",
     ]),
@@ -4195,123 +4802,179 @@ static SORTS: &[Sort] = &[
         "Handprints in ocher go down the wall beside the steps, all of them pointing down.",
     ]),
     s("Household graves", STONE, T, &[], &[
-        "Cooks, clerks and grooms of {dead}, each with the tools of the work. They did not all go in the same year.",
+"[-20] Twelve shelves, cut narrow, and three of them filled so far. The other nine have names on them already.",
+
+        "[20+] Cooks, clerks and grooms of {dead}, each with the tools of the work. They did not all go in the same year.",
         "Twelve narrow shelves. The names are of people who are thanked upstairs, on the wall.",
     ]),
     s("Flooded chamber", STONE, T | POOL, &[], &[
-        "Water has come up through the floor. Something pale lies at the bottom, too regular to be a stone.",
+"[-29] A pump stands here, and two buckets. The masons struck water in the last week, and built a rim round it and called it a pool.",
+
+        "[30+] Water has come up through the floor. Something pale lies at the bottom, too regular to be a stone.",
         "The water is as clear as glass, and deeper than the room is high.",
         "The spring here was struck by accident. A line of buckets still stands by it.",
     ]),
     s("Unfinished chamber", STONE, T, &[], &[
+"[-29] A lamp, a mallet and a bench. The masons mean to come back to it when somebody pays them.",
+
         "The work stops in the middle of a chisel stroke. The chisel is on the floor below it.",
-        "This was to be the tomb of whoever came after {dead}. Nobody did, or they were buried elsewhere.",
+        "[30+] This was to be the tomb of whoever came after {dead}. Nobody did, or they were buried elsewhere.",
     ]),
     s("Lower shrine", STONE, T, &[], &[
         "A stone basin, a drain and a figure with its back to the room.",
-        "The altar was used again long after the tomb was shut. The candle ends are from three different centuries.",
+        "[250+] The altar was used again long after the tomb was shut. The candle ends are from three different centuries.",
     ]),
     s("Embalmers' room", STONE, 0, &[], &[
-        "A sloping table, hooks, and salt in sacks that have set like stone.",
+"[-19] Hooks, a drain and a smell of cedar and vinegar that gets into the clothes.",
+
+        "[20+] A sloping table, hooks, and salt in sacks that have set like stone.",
         "The jars are labeled. One is labeled with a question.",
     ]),
     s("Boat chamber", STONE, T, &[], &[
         "A boat of black oak that has never been wet, with eight oars and eight oarsmen.",
         "A river barge was taken apart, carried down here and put together again. Four pegs were left over.",
     ]),
-    s("Second burial", STONE, 0, &[], &[
-        "Somebody else was laid here later, in a hurry, under a borrowed name.",
+    s("Second grave", STONE, 0, &[], &[
+        "[5+] Somebody else was laid here later, in a hurry, under a borrowed name.",
         "A child's grave. Nothing upstairs mentions a child.",
     ]),
     // A ruined settlement.
     s("Square", YARD, T | F | SKY | OPEN, &[], &[
-        "The market cross still stands, and a birch tree has come up through the well-head.",
-        "Grass has the paving, but the ruts of the carts can still be followed to every door.",
+"[-15] Weeds are starting between the cobbles, and a shutter bangs. It can be heard from the road.",
+"[250+] A level place among humps, with a stone in the middle of it that cattle rub against.",
+
+        "[25+] The market cross still stands, and a birch tree has come up through the well-head.",
+        "[15+] Grass has the paving, but the ruts of the carts can still be followed to every door.",
         "The well is choked with roof tiles, thrown in on purpose by the last to leave in {fall}.",
-        "A row of posts marks where the stalls were. Swallows have taken over the rest of the trade.",
+        "[2-100] A row of posts marks where the stalls were. Swallows have taken over the rest of the trade.",
     ]),
     s("Market hall", STONE, T | PILLARS, &["Square"], &[
-        "The roof came down in one piece and lies across the pillars like a hat.",
+"[150+] Four stumps of pillars in a row, and a fifth lying in the brook a field away.",
+
+        "[10-120] The roof came down in one piece and lies across the pillars like a hat.",
         "The measures of {town} are cut into the wall, a yard and a bushel. The yard is short.",
-        "The last council of {town} met here in {fall} and voted to go. The count is still chalked up.",
+        "[-40] The last council of {town} met here in {fall} and voted to go. The count is still chalked up.",
     ]),
     s("Weigh room", STONE, 0, &["Market hall", "Square"], &[
-        "The great scale is still level, with a wren's nest in one pan.",
-        "A clerk's desk, rotted through, with a ledger under it that ends on an ordinary day.",
+"[-20] The scale is still level and the weights are in their box. Whoever locked up took the key and left the window.",
+"[150+] A stone with a ring in it, that the great scale hung from. It is bedded in ivy.",
+
+        "[2-80] The great scale is still level, with a wren's nest in one pan.",
+        "[20+] A clerk's desk, rotted through, with a ledger under it that ends on an ordinary day.",
     ]),
     s("Shrine", STONE, T, &["Square"], &[
-        "The figure was carried off when the people went, and the scrape marks go down the steps.",
+        "[-150] The figure was carried off when the people went, and the scrape marks go down the steps.",
         "Somebody still sweeps in here. There is a broom.",
         "Every family left something behind on the altar: a spoon, a shoe, a key to a door that has gone.",
     ]),
     s("Baker's house", STONE, T | F, &["Square"], &[
-        "The oven is whole and could be lit tomorrow. Bees have it.",
-        "The paddles hang where the baker hung them, and there is a loaf in the oven that will never be eaten.",
+"[150+] The dome of the oven is the only roof left in {town}, and a goat has it.",
+
+        "[3-150] The oven is whole and could be lit tomorrow. Bees have it.",
+        "[-30] The paddles hang where the baker hung them, and there is a loaf in the oven that will never be eaten.",
     ]),
     s("Cooper's house", WOOD, T | F, &["Square"], &[
-        "Hoops lie about like the bones of barrels, with nettles growing up through each.",
-        "One barrel was finished before {fall}, and has kept its beer. It is not good beer.",
+"[100+] Rings of rust lie in the ground by the dozen, one inside another.",
+
+        "[5-100] Hoops lie about like the bones of barrels, with nettles growing up through each.",
+        "[-25] One barrel was finished before {fall}, and has kept its beer. It is not good beer.",
     ]),
     s("Dyer's house", STONE, T | F, &["Square"], &[
         "The vats have stained the floor blue, red and yellow, and rain brings the colors up again.",
-        "Nothing grows by the back door, where the dye was tipped out.",
+        "[3+] Nothing grows by the back door, where the dye was tipped out.",
     ]),
     s("Smith's house", STONE, T | F, &["Square"], &[
+"[-20] The forge is cold, and the bellows sigh when a foot is put on them.",
+
         "The anvil was too heavy to take. Everything that was lighter than the anvil has gone.",
-        "Iron has bled down the walls, and the ash in the forge still has nails in it.",
+        "[20+] Iron has bled down the walls, and the ash in the forge still has nails in it.",
     ]),
     s("Weaver's house", WOOD, T | F, &["Square"], &[
-        "The loom fell through the floor, and moths had the rest.",
-        "A strip of cloth is still on the frame, patterned with a border that stops halfway along.",
+"[100+] Loom weights, forty of them, in two rows where they dropped.",
+
+        "[15-100] The loom fell through the floor, and moths had the rest.",
+        "[-20] A strip of cloth is still on the frame, patterned with a border that stops halfway along.",
     ]),
     s("Carter's house", EARTH, T | F, &["Square"], &[
-        "One wheel leans by the door. The carter made four journeys in {fall} and did not come back from the last.",
-        "Harness for six horses and stalls for four, and a calendar of trips cut into the lintel.",
+"[150+] The ruts have outlasted the house. They turn in at a doorway that isn't there.",
+
+        "[-80] One wheel leans by the door. The carter made four journeys in {fall} and did not come back from the last.",
+        "[-150] Harness for six horses and stalls for four, and a calendar of trips cut into the lintel.",
     ]),
     s("Potter's house", STONE, T | F, &["Square"], &[
         "The kiln is full. Nobody waited to see how the last firing came out, and it came out well.",
         "The floor is broken pots to the ankle, and it can't be crossed quietly.",
     ]),
     s("Midwife's house", WOOD, T | F, &["Square"], &[
-        "Everyone in {town} for forty years has a notch on this doorpost. The last notch was never named.",
-        "Dried herbs hang in the roof, gone to lace, and the cat's bowl has been set outside.",
+"[150+] A doorpost of stone stands by itself in the grass, with forty years of notches on it.",
+
+        "[-150] Everyone in {town} for forty years has a notch on this doorpost. The last notch was never named.",
+        "[2-40] Dried herbs hang in the roof, gone to lace, and the cat's bowl has been set outside.",
     ]),
     s("Brewer's house", STONE, T | F, &["Square"], &[
-        "The copper was sold to pay for the move, and the hole where it stood is a pond with newts in it.",
-        "Hops have gone up the walls and over, and hold the gable up.",
+"[-10] The copper was sold to pay for the move, and has left a hole in the floor the shape of a bell.",
+
+        "[3+] The copper was sold to pay for the move, and the hole where it stood is a pond with newts in it.",
+        "[5+] Hops have gone up the walls and over, and hold the gable up.",
     ]),
     s("Schoolhouse", WOOD, T | F, &["Square"], &[
-        "The slate has a sum on it, and somebody has come in since and put the right answer.",
-        "Eleven small benches, and under one of them a hoard of marbles.",
+"[120+] Slate pencils turn up here after rain, and marbles.",
+
+        "[-40] The slate has a sum on it, and somebody has come in since and put the right answer.",
+        "[-120] Eleven small benches, and under one of them a hoard of marbles.",
     ]),
     s("Tanner's house", EARTH, T | F, &["Square"], &[
-        "The pits are full of leaves, and of a smell that has outlived {town}.",
-        "Hooks along the beam, and one hide left, as stiff as a door.",
+"[-5] The pits were never emptied. What is in them has not improved.",
+
+        "[3+] The pits are full of leaves, and of a smell that has outlived {town}.",
+        "[-60] Hooks along the beam, and one hide left, as stiff as a door.",
     ]),
     s("Magistrate's house", STONE, T | F, &["Square"], &[
-        "It had two floors, once, and a staircase goes up to a view.",
-        "The stocks are still by the door, and the last to sit in them scratched up his side of it.",
+"[-20] Somebody has thrown a stone through each window in turn, now that it can be done.",
+"[150+] The step is dished by the feet of people who came here to be fined, and there is nothing past the step.",
+
+        "[20+] It had two floors, once, and a staircase goes up to a view.",
+        "[-150] The stocks are still by the door, and the last to sit in them scratched up his side of it.",
     ]),
     s("Back room", WOOD, 0, &["Baker's house", "Cooper's house", "Dyer's house", "Smith's house", "Weaver's house", "Carter's house", "Potter's house", "Midwife's house", "Brewer's house", "Schoolhouse", "Tanner's house", "Magistrate's house"], &[
-        "A bed frame, a hearthstone and a hole where something was dug up in a hurry.",
-        "Foxes have raised cubs in here, and left the best parts of several chickens.",
-        "The shutters are nailed up from the inside, and whoever did it left by the chimney.",
-        "Wallpaper of old letters, all from the same person, all asking when.",
-        "The roof beam has come down across the cradle and missed it.",
-        "Someone wintered here not long ago and burned the furniture, one leg at a time.",
-        "A trunk stands packed by the wall. It was the one thing too many.",
-        "Ferns grow from the chimney breast, in the shape of the warmth that was there.",
-        "A table laid for four. Mice have cleared it.",
-        "The floor has gone, and the joists are safe to walk on if somebody goes first.",
+"[-15] The bed has been left, and the bedding, and the dog's bowl.",
+"[-15] A row of nails at three heights, for three sizes of coat.",
+"[-10] The fire was laid and never lit. It would still take.",
+"[-15] A calendar is on the wall with a day ringed, and it isn't the day that they went.",
+"[-20] Everything has been taken but the smell of the family.",
+"[-20] A swing hangs from the beam, and moves in the draft.",
+"[120+] Four courses of stone, and a good deal of sky.",
+"[120+] A hearth, a step and a hawthorn.",
+"[100+] The wall is standing on one side only, and sheep shelter behind it.",
+"[150+] A quern stone lies face down by what was the door.",
+"[200+] Nothing shows but a flat place, and the nettles that grow where people have lived.",
+"[150+] A pear tree gone wild has the whole of it, and still bears.",
+"[150+] The floor is packed clay, and has the print of a bare foot in it that was made when it was laid.",
+
+        "[1-100] A bed frame, a hearthstone and a hole where something was dug up in a hurry.",
+        "[3+] Foxes have raised cubs in here, and left the best parts of several chickens.",
+        "[-60] The shutters are nailed up from the inside, and whoever did it left by the chimney.",
+        "[2-60] Wallpaper of old letters, all from the same person, all asking when.",
+        "[10-80] The roof beam has come down across the cradle and missed it.",
+        "[1-30] Someone wintered here not long ago and burned the furniture, one leg at a time.",
+        "[-40] A trunk stands packed by the wall. It was the one thing too many.",
+        "[15+] Ferns grow from the chimney breast, in the shape of the warmth that was there.",
+        "[-30] A table laid for four. Mice have cleared it.",
+        "[15-80] The floor has gone, and the joists are safe to walk on if somebody goes first.",
         "Names of the family, cut in the mantel, with a line through each that went early.",
     ]),
     s("House cellar", EARTH, T, &[], &[
-        "Shelves with the jars still on them, and what is in the jars has gone black.",
+"[-15] Onions have sprouted in the rack, all leaning toward the grating.",
+"[200+] A hole in the turf with a stair in it. The vault is sound, which is more than can be said for the town.",
+
+        "[10+] Shelves with the jars still on them, and what is in the jars has gone black.",
         "Steps, a drain and a cask that somebody has lived in.",
         "The wall has been knocked through to next door, from this side.",
     ]),
     s("Grain pit", STONE, T, &[], &[
-        "The town's grain for a bad year. It was not touched in {fall}, and it has sprouted, died and sprouted.",
+"[80+] Seeds lie on the floor in a black crust. The rats that came for them have been bones for a long time.",
+
+        "[3-80] The town's grain for a bad year. It was not touched in {fall}, and it has sprouted, died and sprouted.",
         "Bell-shaped, smooth and hard to climb out of. The ladder is at the top.",
     ]),
     s("Drain", STONE, T, &[], &[
@@ -4319,11 +4982,13 @@ static SORTS: &[Sort] = &[
         "Tall enough to walk in, stooping, with a ledge on one side that has been used by more than rats.",
     ]),
     s("Digging", EARTH, 0, &[], &[
+"A deeper cellar was begun here in the last year of {town}. The spade marks stop at a wall that nobody expected.",
+
         "{robber} dug here in {later}, for the savings of {town}, and dug well past the point of good sense.",
         "Spades, a lantern and a list of houses with most of them crossed out.",
     ]),
     s("Tannery vats", STONE, T | POOL, &[], &[
-        "Brown water in stone vats. Leather that fell in when the tannery shut has come out very well.",
+        "[2+] Brown water in stone vats. Leather that fell in when the tannery shut has come out very well.",
         "The vats join underneath, as a dog found out.",
     ]),
     s("Cache", EARTH, 0, &[], &[
@@ -4332,37 +4997,43 @@ static SORTS: &[Sort] = &[
     ]),
     s("Refuge", STONE, H, &["House cellar", "Drain", "Cistern"], &[
         "Benches for thirty, a stove and a door that bars from the inside. {town} was attacked more often than it wrote down.",
-        "Those who would not leave in {fall} stayed in here. There are five beds, and five graves under the floor, the last not filled in.",
+        "[2+] Those who would not leave in {fall} stayed in here. There are five beds, and five graves under the floor, the last not filled in.",
     ]),
     // A hidden vault.
     s("Old way in", STONE, T | F, &[], &[
-        "The door was hidden behind a turf bank, and the bank has slipped.",
-        "A stair, a landing and a door that has been opened with an axe by someone in a hurry to get out.",
-        "Names are scratched by the door of those who carried the {what} in. There are eight of them, and seven are crossed out.",
+"[-10] The door is behind a turf bank, and the turf has not quite knitted.",
+
+        "[10+] The door was hidden behind a turf bank, and the bank has slipped.",
+        "[2+] A stair, a landing and a door that has been opened with an axe by someone in a hurry to get out.",
+        "[3+] Names are scratched by the door of those who carried the {what} in. There are eight of them, and seven are crossed out.",
     ]),
     s("Empty store", STONE, 0, &[], &[
-        "Shelves for a garrison's food, bare. The mice left when it was gone.",
+        "[5+] Shelves for a garrison's food, bare. The mice left when it was gone.",
         "Broken crates with the mark of {us} burned into the lids.",
     ]),
     s("Wardens' room", STONE, T, &[], &[
-        "Six men lived here to guard the {what}. The bunks are still made.",
-        "A duty list on the wall runs for eleven years after {us} was gone.",
+"[-14] Six bunks, six bowls and a duty list for the year after next.",
+
+        "[1+] Six men lived here to guard the {what}. The bunks are still made.",
+        "[15+] A duty list on the wall runs for eleven years after {us} was gone.",
     ]),
     s("Wardens' shrine", STONE, T, &[], &[
         "The wardens kept a shrine to {us} itself, with a map of it for an altarpiece.",
-        "Six lamps, and one place swept clear where somebody knelt for a great many years.",
+        "[15+] Six lamps, and one place swept clear where somebody knelt for a great many years.",
     ]),
     s("Hall of six doors", STONE, T | PILLARS, &[], &[
         "Six doors, all alike, and an inscription that says one of them is honest.",
         "It was built to confuse, and it confused the builders, who left arrows in chalk.",
     ]),
     s("False vault", STONE, T, &[], &[
-        "A plinth, a cloth and a {what} made of painted wood. It has fooled at least two people, who are here.",
+        "[5+] A plinth, a cloth and a {what} made of painted wood. It has fooled at least two people, who are here.",
         "The {what} on the stand is a copy, and quite a good one. The back of it is not finished.",
     ]),
     s("Wardens' graves", STONE, 0, &[], &[
-        "Five of the wardens lie here in a row, and the sixth had nobody to bury him.",
-        "Each grave has a helmet on it. One of the helmets is more recent than the rest.",
+"[-29] Six graves, cut and numbered, with nobody in them yet. The wardens were asked to dig their own.",
+
+        "[30+] Five of the wardens lie here in a row, and the sixth had nobody to bury him.",
+        "[10+] Each grave has a helmet on it. One of the helmets is more recent than the rest.",
     ]),
     s("Masons' yard", STONE, T, &[], &[
         "Blocks cut to size and numbered, for a wall that was never closed up.",
@@ -4378,20 +5049,25 @@ static SORTS: &[Sort] = &[
     ]),
     s("Vault", STONE, H, &["False vault", "Weighing room", "Wardens' shrine", "Wardens' graves"], &[
         "The {what} of {us} is here, under a cloth, on a stone that was cut to fit it.",
-        "Nobody has been in here since {year}. The {what} of {us} stands in the middle of the floor in its traveling case, still corded.",
+        "[1+] Nobody has been in here since {year}. The {what} of {us} stands in the middle of the floor in its traveling case, still corded.",
     ]),
     // A plague grave.
     s("Burial ground", GARDEN, T | F | SKY | OPEN, &[], &[
+"[-5] The earth is still heaped in rows, and crows walk along the tops of them.",
+
         "The grass is greener in rows. Sheep will not come in, whatever the shepherd does.",
-        "A wall, a gate that was only ever wide enough for a cart, and a yew planted too late.",
+        "[10+] A wall, a gate that was only ever wide enough for a cart, and a yew planted too late.",
         "There are no headstones. After the first week of {year} there was nobody free to cut them.",
     ]),
     s("Long grave", EARTH, T | SKY | OPEN, &["Burial ground"], &[
+"[-10] The earth is still heaped, and has not had time to sink.",
+"[200+] A long dip in the turf, that holds water in the winter.",
+
         "Laid side by side, wrapped, with a pebble on each pair of eyes.",
         "The upper layer went in without shrouds. The linen had run out.",
         "This row was dug by the town's masons, and is very straight.",
         "The people of one street lie here in the order of their houses.",
-        "Lime shows white where rabbits have dug.",
+        "[2+] Lime shows white where rabbits have dug.",
         "The first of the dead of {year} are in this one, with their rings still on. After that somebody thought of it.",
         "Priests and thieves in one row, by the calendar and not by merit.",
         "Small ones, mostly. Someone has put a fence round it.",
@@ -4404,8 +5080,10 @@ static SORTS: &[Sort] = &[
         T | SKY | OPEN,
         &["Burial ground"],
         &[
-            "It was dug for the week after, when it turned out that nobody was left to die. Rain has rounded the edges.",
-            "The last row stands open, a spade's depth short. The sides are steep, and the ladder has rotted.",
+"[-14] It was dug for the week after. There was no need of it by then, and the spades are still standing in it.",
+
+            "[1+] It was dug for the week after, when it turned out that nobody was left to die. Rain has rounded the edges.",
+            "[15+] The last row stands open, a spade's depth short. The sides are steep, and the ladder has rotted.",
         ],
     ),
     s("Mortuary chapel", STONE, T, &["Burial ground"], &[
@@ -4414,22 +5092,26 @@ static SORTS: &[Sort] = &[
         "The bell was taken down, since it had begun to be answered by coughing.",
     ]),
     s("Bearers' room", STONE, 0, &["Mortuary chapel"], &[
-        "Waxed coats, long hooks and masks with herbs in the nose. Moths have eaten the herbs.",
+"[-4] Waxed coats and long hooks, and masks with herbs in the nose that still smell of rosemary.",
+
+        "[5+] Waxed coats, long hooks and masks with herbs in the nose. Moths have eaten the herbs.",
         "The bearers were paid by the cart, and the last tally is not finished.",
     ]),
     s("Gravedigger's house", WOOD, T, &["Burial ground"], &[
-        "{digger} buried four hundred people in {year} and then a wife, and stayed on, there being nothing else to do.",
-        "{digger} left a pot on the hook and a spade by the door, sharpened, and a chair looking out at the rows.",
+        "[-40] {digger} buried four hundred people in {year} and then a wife, and stayed on, there being nothing else to do.",
+        "[20+] {digger} left a pot on the hook and a spade by the door, sharpened, and a chair looking out at the rows.",
     ]),
     s("Tool room", EARTH, 0, &["Gravedigger's house", "Burial ground"], &[
         "Eleven spades, and ten of them have been worn down to the width of a hand.",
         "A handcart with iron wheels, muffled in rag so as not to wake people.",
     ]),
     s("Lime house", STONE, T, &["Burial ground"], &[
-        "Quicklime in sacks. The ones by the door have been wet, and have burst and set.",
+"[-1] Quicklime in sacks, stacked to the door, and a shovel left standing in the open one.",
+
+        "[2+] Quicklime in sacks. The ones by the door have been wet, and have burst and set.",
         "White dust on everything, and in it the prints of somebody who came barefoot.",
     ]),
-    s("Under the chapel", STONE, T, &[], &[
+    s("Chapel undercroft", STONE, T, &[], &[
         "The coffins were let down through the floor by rope, until the coffins ran out, and then without.",
         "Biers are stacked by the stair, and one of them has straps on it.",
     ]),
@@ -4438,8 +5120,10 @@ static SORTS: &[Sort] = &[
         "It burns the eyes. A way through has been swept, and kept swept.",
     ]),
     s("Bone hall", STONE, T | PILLARS, &[], &[
-        "When the rows were full the oldest were taken up again and stacked in here, sorted, by people who had time on their hands.",
-        "Long bones make the walls and skulls the cornice. It is well built. Nobody has signed it.",
+"[-9] Racks for bones, freshly limed and still empty. Somebody was planning ahead.",
+
+        "[10+] When the rows were full the oldest were taken up again and stacked in here, sorted, by people who had time on their hands.",
+        "[10+] Long bones make the walls and skulls the cornice. It is well built. Nobody has signed it.",
     ]),
     s("Physicians' room", STONE, 0, &[], &[
         "Three physicians worked here to find the cause. Their notes agree for nine pages, and then the handwriting changes.",
@@ -4455,7 +5139,7 @@ static SORTS: &[Sort] = &[
     ]),
     s("Cart tunnel", EARTH, T, &[], &[
         "The carts came in from {town} underground, by night, so that the streets would not have to watch.",
-        "Ruts, a rusted lamp and a shoe. The end toward {town} was filled in from the other side.",
+        "[15+] Ruts, a rusted lamp and a shoe. The end toward {town} was filled in from the other side.",
     ]),
     s("Skull room", STONE, 0, &[], &[
         "One skull to a niche. Somebody has turned one of them to face the wall, more than once.",
@@ -4463,35 +5147,44 @@ static SORTS: &[Sort] = &[
     ]),
     s("Collapsed vault", RUBBLE, T, &[], &[
         "The roof was only ever meant to hold up grass. What is under the fall is mostly boards.",
-        "The far wall has come in, with roots, and some of what the roots had hold of.",
+        "[20+] The far wall has come in, with roots, and some of what the roots had hold of.",
     ]),
-    s("Unmarked room", STONE, H, &["Closed ward", "Under the chapel", "Lime cellar", "Physicians' room"], &[
+    s("Unmarked room", STONE, H, &["Closed ward", "Chapel undercroft", "Lime cellar", "Physicians' room"], &[
         "Not everyone brought here in {year} had died of plague. There are nine in this room, and each was struck once from behind.",
         "The valuables of the dead of {town}, sorted into trays by kind, by somebody who did not live to sell them.",
     ]),
     // A battlefield.
     s("The field", GARDEN, T | F | SKY | OPEN, &[], &[
-        "The grass is thick where they fell. A plow still brings up buckles, and the farmer has a jar of them.",
+"[-3] Crows. Nobody has come yet for the ones in the long grass.",
+"[4-60] The grass is thicker where they fell, and the farmers have not put a plow to it yet.",
+
+        "[5+] The grass is thick where they fell. A plow still brings up buckles, and the farmer has a jar of them.",
         "The line of {them} broke along the dip in the ground, and the dip is a good deal shallower than it was.",
         "Two armies stood here in {year} from first light until noon, waiting for each other to do something foolish.",
-        "Larks, thistles and, after rain, a ridge of old iron like a spine.",
+        "[30+] Larks, thistles and, after rain, a ridge of old iron like a spine.",
     ]),
     s("Camp", EARTH, T | SKY | OPEN, &["The field"], &[
-        "{us} dug this bank in one night. The side facing {town} is twice as high as the rest.",
-        "The tent rings are plain to see, and so are the hearths, one to every eight.",
+"[250+] The bank is no higher than a knee now, and a hare could clear the ditch. From the hill it still makes a perfect ring.",
+
+        "[1-250] {us} dug this bank in one night. The side facing {town} is twice as high as the rest.",
+        "[1-200] The tent rings are plain to see, and so are the hearths, one to every eight.",
         "Post holes, latrines and a paved place for the horses. Whoever laid it out had done it before.",
     ]),
     s("Commander's tent", WOOD, 0, &["Camp"], &[
-        "The boards of the floor are still here. A map table stood in the middle, and the pinholes went right through.",
+"[41+] Four post holes and a floor of beaten chalk, larger than all the others. The view of the field is very good.",
+
+        "[-40] The boards of the floor are still here. A map table stood in the middle, and the pinholes went right through.",
         "The order that lost the day, or won it, was written here in {year}, and was sent twice, with a difference.",
     ]),
     s("Surgeons' tent", EARTH, 0, &["Camp"], &[
+"[41+] A pit of small bones, saw-cut, and a whetstone worn hollow.",
+
         "The ground is black a hand deep. Small bones, saw-cut, are in a neat pit behind.",
-        "Eleven hooks, a brazier and a drain. The surgeon's own name is on the list of those treated.",
+        "[-40] Eleven hooks, a brazier and a drain. The surgeon's own name is on the list of those treated.",
     ]),
     s("Cook tent", EARTH, 0, &["Camp"], &[
         "Clay ovens, cracked, and the ox bones of the last good dinner.",
-        "The pots were left on the fire that morning. They have been stolen since, but the rings remain.",
+        "[1+] The pots were left on the fire that morning. They have been stolen since, but the rings remain.",
     ]),
     s("Paymaster's tent", WOOD, 0, &["Camp"], &[
         "The men were to be paid after the battle, which was thought to be cheaper.",
@@ -4510,7 +5203,9 @@ static SORTS: &[Sort] = &[
         "The dead were carried in here for nine days after the battle, by their own side and then by the other.",
     ]),
     s("Barrow steps", STONE, T, &[], &[
-        "Shields were laid on the stairs so that the bearers would not slip, and they have rusted into the treads.",
+"[-9] Shields were laid on the stairs so that the bearers would not slip, and nobody has taken them up.",
+
+        "[10+] Shields were laid on the stairs so that the bearers would not slip, and they have rusted into the treads.",
         "Every one of the bearers left a thumbprint in the clay by the door.",
     ]),
     s("Hall of the dead", EARTH, T | PILLARS, &[], &[
@@ -4521,7 +5216,7 @@ static SORTS: &[Sort] = &[
         "Seven captains on seven biers, and one of them is not dressed like any of the others.",
         "The captains of {us} are here with their swords across them. {dead} has the middle place.",
     ]),
-    s("Enemy dead", EARTH, T, &[], &[
+    s("Enemy pit", EARTH, T, &[], &[
         "The dead of {them} are in here, face down, but somebody has come in and turned a few of them over.",
         "Stacked, not laid. There was an argument about it, and the argument has been cut into the doorpost.",
     ]),
@@ -4534,8 +5229,10 @@ static SORTS: &[Sort] = &[
         "The broken weapons were put in here too, and labeled with whose they were.",
     ]),
     s("Banner room", STONE, 0, &[], &[
+"[-29] Silk on poles, still bright, with the mud of that morning on the fringes.",
+
         "The banner of {them} lies folded on a stone with a great many boot prints on it.",
-        "Rotten silk on poles. One of them has kept its color, and was never flown on this field.",
+        "[30+] Rotten silk on poles. One of them has kept its color, and was never flown on this field.",
     ]),
     s("War chest", STONE, H, &["Captains' chamber", "Weapon store", "Banner room"], &[
         "The army's pay for {year}, in silver, was reported lost in the river. Here it is, dry.",
@@ -4619,60 +5316,198 @@ static SORTS: &[Sort] = &[
 /// What is left of a room whose roof is gone. The first list is for any.
 static RUINED: &[(&str, &[&str])] = &[
     ("", &[
-        "Ivy has come in by the windows and is leaving by the roof.",
-        "Everything that could be carried went in {fall}, and later on, so did the hinges.",
-        "The floor is sound along the walls and nowhere else.",
-        "Somebody has lit a fire in the middle of the {room}, more than once, with the paneling.",
-        "Plaster has come down in sheets, and under it is an older painting of the same wall.",
-        "A thorn tree stands where the {room} was warmest.",
-        "Pigeons have the beams, and what is under them has to be waded through.",
-        "The door is still locked. The wall beside it is not there.",
-        "Broken glass and a single shoe, a good one.",
-        "The rain has been coming in for so long that there is moss in the shape of the furniture.",
-        "Looters pulled up half the floor of the {room}, and then something made them stop.",
-        "Names have been cut in the wall by visitors, with dates, the latest of them recent.",
-        "The hearth is full of jackdaws' sticks, right up the chimney.",
-        "A chair faces the window. Someone put it back on its legs not long ago.",
-        "There are scorch marks to the height of a man, and above them the paint is as bright as it was in {fall}.",
-        "The ceiling hangs by its lath, and a loud voice would do it.",
-        "Nettles, tiles and the ribs of a harpsichord.",
-        "Swept bare. Whoever stripped the {room} had time, a cart and a list.",
-        "One wall leans in, and has been propped with a door from somewhere else.",
-        "A fox looks up, and doesn't go.",
-        "The boards have been taken up and stacked, neatly, and never fetched.",
-        "Snow lies in here until May.",
-        "Under the leaves is a mosaic, and in the mosaic is a hole the size of a spade.",
-        "The wallpaper has let go, and there are sums on the back of it.",
-        "Bees are in the wall. The whole of the {room} hums.",
-        "A ladder leads up to a floor that has gone.",
+"[20-200] Elder has come up through the boards, and is in flower or in berry for half the year.",
+"[30-200] The doors and the shelves went for firewood, and the nails are in a heap in the middle.",
+"[20-150] Owls have the far end. The near end is all pellets.",
+"[30-250] The paint has come off in curls, and lies along the foot of the wall like shavings.",
+"[40-300] Fern has the damp side and wallflowers have the dry.",
+"[20-150 ground] Cattle get in here out of the sun, and the walls are polished to the height of a cow.",
+"[25-200] The lintel has cracked, and has been propped with a gatepost by somebody who cared enough to do it once.",
+"[30-200] Lead, glass, hinges and handles have gone, in that order by the look of it.",
+"[20-100 ground] Children have a den here, with a password and a stock of apples.",
+"[40-300] The wall bulges. A plumb line hangs from a nail beside it, and somebody has been marking where it comes to.",
+"[30-300] Someone has carved a very good horse into the window seat.",
+"[50-400] An older painting shows through the whitewash in patches: a hand, a dog, half of a face.",
+
+"[-10] Dust sheets are over everything, and something small has moved in under one of them.",
+"[-10] A half-packed crate stands in the middle of the {room}, with the straw round it and the lid beside it.",
+"[-12] The candles were snuffed, not burned out. Someone meant to be back by evening.",
+"[-15] Drawers hang open. Whoever went through the {room} knew what they were looking for, and it wasn't the spoons.",
+"[-12] The clock went on for a week after everyone had left, people say, and stopped at ten past four.",
+"[-15] A list is pinned to the door of what was to go and what was to stay. Most of what was to stay has gone.",
+"[-20] Pale squares on the wall show where things hung. There are a good many of them.",
+"[-10] Crumbs, a cup and a chair pushed back. Mice have had the crumbs.",
+"[-15] One pane is broken, and the rain has got as far as the carpet.",
+"[-20] It is locked, and the key is in it.",
+"[-12] Boot prints go once round the {room} in the dust, close to the walls, and out again.",
+"[-20] The curtains were taken down and left in a heap, as too heavy for whoever wanted them.",
+"[-15] Somebody has been sleeping here, and has folded the blanket.",
+"[-25] The damp has come up a hand's breadth since {fall}, and has drawn a line to show it.",
+"[-10] Swept and shut up, as if for the summer.",
+"[-20] A bird got in and could not get out.",
+"[-15] The paint still smells. The {room} was being done up when the news came.",
+"[-30] A bucket stands under the leak. It filled some time ago.",
+"[150+ ground] A rectangle of lower walls, knee high, with a sheep path through it.",
+"[120+ ground] An oak as thick as a man stands in the doorway, and has moved the jamb out of its way.",
+"[150+ ground] Only the hearthstone shows, cracked across, in the turf.",
+"[200+ ground] The {room} is a hollow in the grass. It is known to have been a room because there is a step down into it.",
+"[150+ ground] Dressed stone has been carted off for barns, all but the pieces with faces on them.",
+"[100+] Roots have the walls in a grip that is now the only thing holding them up.",
+"[200+ ground] A skin of earth has washed in over the floor, deep enough to plow. Somebody has.",
+"[120+ ground] What was overhead came down so long ago that the heap has flowers on it.",
+"[150+ ground] A shepherd's hut was built in the corner out of the rest of it, and has fallen down as well.",
+"[200+] Rain has worn the carving back to lumps. One of the lumps is smiling.",
+"[300+ ground] Nothing here is higher than the thistles, but the lines of the walls show brown in a dry summer.",
+"[250+ ground] A badger's spoil heap has tiles in it, and a bone hairpin.",
+"[150+] Lichen has grown across the floor in rings as wide as cartwheels.",
+"[100+ ground] Every joint in the paving has a line of grass in it, so that it looks like a ruled page.",
+"[200+ ground] One pier stands by itself, the height of a house, with a nest on top. Nobody local will stand under it.",
+"[300+ ground] The people who live near say that giants built it, and point out the giants' sink.",
+"[120+ up] A corner of floor is left, held up by one beam, with a thorn bush growing on it.",
+"[120+ up] The stairs still come up this far, to a ledge and the sky.",
+"[200+ up] Two walls and a window, with a hawk on the sill.",
+"[100+ up] Enough floor is left to stand on, for people who don't shift their weight.",
+"[150+ up] The beam ends are still in the wall like teeth, and there is a way across on the ledge for those who must.",
+"[100+ under] Dry, cold and whole. The vault was built better than what stood on it.",
+"[100+ under] Roots have come down through the crown of the vault, and drip.",
+"[150+ under] Silt has come in to the height of a knee, and is cracked like a dry pond.",
+"[100+ under] Bats hang here in numbers, and the floor is soft.",
+"[100+ under] Shelves of slate, still level, with nothing on them but the rings of what stood there.",
+
+        "[15+] Ivy has come in by the windows and is leaving by the roof.",
+        "[5-200] Everything that could be carried went in {fall}, and later on, so did the hinges.",
+        "[20+] The floor is sound along the walls and nowhere else.",
+        "[2-150] Somebody has lit a fire in the middle of the {room}, more than once, with the paneling.",
+        "[15+] Plaster has come down in sheets, and under it is an older painting of the same wall.",
+        "[30-400] A thorn tree stands where the {room} was warmest.",
+        "[3-150] Pigeons have the beams, and what is under them has to be waded through.",
+        "[30+] The door is still locked. The wall beside it is not there.",
+        "[-60] Broken glass and a single shoe, a good one.",
+        "[25+] The rain has been coming in for so long that there is moss in the shape of the furniture.",
+        "[1-200] Looters pulled up half the floor of the {room}, and then something made them stop.",
+        "[10+] Names have been cut in the wall by visitors, with dates, the latest of them recent.",
+        "[5-150] The hearth is full of jackdaws' sticks, right up the chimney.",
+        "[1-40] A chair faces the window. Someone put it back on its legs not long ago.",
+        "[-60] There are scorch marks to the height of a man, and above them the paint is as bright as it was in {fall}.",
+        "[10-90] The ceiling hangs by its lath, and a loud voice would do it.",
+        "[10-70] Nettles, tiles and the ribs of a harpsichord.",
+        "[-150] Swept bare. Whoever stripped the {room} had time, a cart and a list.",
+        "[15+] One wall leans in, and has been propped with a door from somewhere else.",
+        "[3+] A fox looks up, and doesn't go.",
+        "[1-60] The boards have been taken up and stacked, neatly, and never fetched.",
+        "[15+] Snow lies in here until May.",
+        "[20+] Under the leaves is a mosaic, and in the mosaic is a hole the size of a spade.",
+        "[5-70] The wallpaper has let go, and there are sums on the back of it.",
+        "[5+] Bees are in the wall. The whole of the {room} hums.",
+        "[20-90] A ladder leads up to a floor that has gone.",
     ]),
-    ("Throne room", &[
-        "The steps are here, and the holes where the throne was bolted down. {us} was ruled from this spot until {fall}.",
-        "The throne of {us} was too heavy to steal and has been hacked at instead, for the gilt.",
+    ("Servants' hall", &[
+"[-25] The bells on the wall still work. One of them rings now and then, when the wind gets at the wire upstairs.",
+]),
+("Stable", &[
+"[-25] Empty stalls, with the names still over them. The hay is good, and somebody's pony has found that out.",
+]),
+("Nursery", &[
+"[-25] The toys were left in a line by the door, to be packed last.",
+]),
+("Secretary's office", &[
+"[-25] The grate is choked with burned letters, and a corner here and there can be read.",
+]),
+("Scullery", &[
+"[-25] A week's dishes, stacked, by somebody who had been told not to bother.",
+]),
+("Wardrobe", &[
+"[-25] Hooks, lavender and one shoe from each of thirty pairs.",
+]),
+("Antechamber", &[
+"[-25] The benches are still in their ranks, and a petitioner's hat is on the last of them.",
+]),
+("Music room", &[
+"[-25] A lute with its strings let down, by somebody who meant it to last.",
+]),
+("Officers' mess", &[
+"[-25] The regiment's silver went with the regiment. The regiment's debts are on a slate.",
+]),
+("Porter's lodge", &[
+"[-25] The visitors' book is open at the last page. Nobody signed it on the way out.",
+]),
+("Coach house", &[
+"[-25] One coach is left, the one that turns over on corners.",
+]),
+("Sewing room", &[
+"[-25] A flag of {us} lies half hemmed on the table, with the needle in it.",
+]),
+("Ladies' rooms", &[
+"[-25] Eleven trunks were packed and strapped, and there was room on the carts for four.",
+]),
+("Captain's room", &[
+"[-25] The packed bag and the fast horse are gone, as the captain always said that they would be.",
+]),
+("Portrait room", &[
+"[-25] The faces in here were out of favor already, and were left behind with some satisfaction.",
+]),
+("Steward's office", &[
+"[-25] The keys are on their hooks, every one, with a receipt for them made out to nobody.",
+]),
+("Linen closet", &[
+"[-25] Sheets, starched and folded, with bags of lavender between them. Nobody loots sheets.",
+]),
+("Pantry", &[
+"[-25] Jam, in quantity. The looters had come for other things and were sorry afterward.",
+]),
+("Throne room", &[
+"[-25] The throne of {us} is under a sheet, and somebody has pinned a price to the sheet.",
+
+        "[10+] The steps are here, and the holes where the throne was bolted down. {us} was ruled from this spot until {fall}.",
+        "[2+] The throne of {us} was too heavy to steal and has been hacked at instead, for the gilt.",
     ]),
     ("Palace court", &[
-        "Saplings have lifted the paving in lines, along the drains.",
-        "Bonfires were lit here in {fall}, of papers mostly, and the ash has set like slate.",
+"[-25] Carts were loaded here day and night for a week. What fell off them is still lying where it fell.",
+
+        "[20+] Saplings have lifted the paving in lines, along the drains.",
+        "[2-60] Bonfires were lit here in {fall}, of papers mostly, and the ash has set like slate.",
     ]),
-    ("Fountain garden", &["The hedges have closed over the paths, and the fountain is a pond with an opinion about where it ends."]),
-    ("Gate passage", &["The gate was opened from the inside in {fall}. The bar is still leaning where somebody stood it."]),
-    ("Guardroom", &["The guard went off duty in {fall} and hung the keys up. They are rusted together on the hook."]),
-    ("Library", &["Mice have eaten {us} from the first ruler to the ninth, and are partway through the laws."]),
-    ("Banquet hall", &["The great table was sawn up to get it out, and the sawdust is still in the cracks of the floor."]),
-    ("Great kitchen", &["A spit long enough for an ox lies across the hearth, with a wren's nest on the handle."]),
-    ("Council chamber", &["The last council of {us} sat here in {fall}. One chair is pushed back farther than the others."]),
-    ("Palace chapel", &["The rulers of {us} are still listed on the wall, in gold as far as somebody could reach."]),
-    ("Wine cellar", &["They drank what they could in {fall} and broke the rest. The floor is still purple."]),
-    ("Cistern", &["The cistern has gone on filling. The water is up to the third step, with a hat on it."]),
-    ("Old records", &["Rolls of treaties, turned to one gray block by the damp."]),
-    ("Royal bedchamber", &["The bed was cut open by people looking for money, and has been slept in since by people without any."]),
-    ("Long gallery", &["Paler squares on the wall show where the rulers of {us} hung. One portrait was left behind."]),
-    ("Treasury", &["What {us} had left in {fall} is here: a chest of coin with a face on it that nobody will take, the great seal, and a wig."]),
-    ("Map room", &["A map of {us} covers one wall, with borders it had for about a year."]),
-    ("Armory", &["Racks for two hundred spears, and one spear."]),
-    ("Barracks", &["The bunks were burned for warmth in the winter after {fall}, by the last of the garrison."]),
-    ("Records room", &["Petitions to the last ruler of {us}, in bundles, none of them opened."]),
-    ("Jailer's room", &["The register's last page says that everyone was let go. The keys to the end cell are still on the ring."]),
+    ("Fountain garden", &[
+"[-25] The hedges are a season past clipping, and the fountain has stopped, with its basin full of leaves and one live carp.",
+"[15+] The hedges have closed over the paths, and the fountain is a pond with an opinion about where it ends."]),
+    ("Gate passage", &["[-80] The gate was opened from the inside in {fall}. The bar is still leaning where somebody stood it."]),
+    ("Guardroom", &[
+"[-25] Nine breastplates hang in a row, and the tenth peg has a note of resignation on it.",
+"[10-200] The guard went off duty in {fall} and hung the keys up. They are rusted together on the hook."]),
+    ("Library", &[
+"[-25] The shelves have gaps in them, all at eye level. Whoever took the books was tall and in a hurry.",
+"[10-120] Mice have eaten {us} from the first ruler to the ninth, and are partway through the laws."]),
+    ("Banquet hall", &[
+"[-25] The table is laid for sixty, with a mouse at the head of it.",
+"[1-60] The great table was sawn up to get it out, and the sawdust is still in the cracks of the floor."]),
+    ("Great kitchen", &[
+"[-25] The fires are out, the pans are hung, and a pot of something was left to soak that nobody should look into.",
+"[3-150] A spit long enough for an ox lies across the hearth, with a wren's nest on the handle."]),
+    ("Council chamber", &["[-60] The last council of {us} sat here in {fall}. One chair is pushed back farther than the others."]),
+    ("Palace chapel", &[
+"[-25] The candles were taken and the altar was not, and the last hymn is still up on the board.",
+"[1-400] The rulers of {us} are still listed on the wall, in gold as far as somebody could reach."]),
+    ("Wine cellar", &[
+"[-25] The good wine went first, in {fall}, and in carts. The rest went on the spot, and the cups are still here.",
+"[-90] They drank what they could in {fall} and broke the rest. The floor is still purple."]),
+    ("Cistern", &[
+"[-25] The pipes still run, and the water is as clean as it ever was. A crown would be easy to lose in it, and people say that one was.",
+"[10+] The cistern has gone on filling. The water is up to the third step, with a hat on it."]),
+    ("Old records", &["[15+] Rolls of treaties, turned to one gray block by the damp."]),
+    ("Royal bedchamber", &[
+"[-25] The bed is made, and an empty jewel case is open on it.",
+"[2-50] The bed was cut open by people looking for money, and has been slept in since by people without any."]),
+    ("Long gallery", &["[-60] Paler squares on the wall show where the rulers of {us} hung. One portrait was left behind."]),
+    ("Treasury", &[
+"[-25] It is open, and that is all there is to see. The dust shows where eleven chests stood.",
+"[5-200] What {us} had left in {fall} is here: a chest of coin with a face on it that nobody will take, the great seal, and a wig."]),
+    ("Map room", &["[-100] A map of {us} covers one wall, with borders it had for about a year."]),
+    ("Armory", &["[-150] Racks for two hundred spears, and one spear."]),
+    ("Barracks", &[
+"[-25] The bunks are stripped, and a hand of cards was left face down on a drum, as if to be finished.",
+"[1+] The bunks were burned for warmth in the winter after {fall}, by the last of the garrison."]),
+    ("Records room", &["[-80] Petitions to the last ruler of {us}, in bundles, none of them opened."]),
+    ("Jailer's room", &["[-150] The register's last page says that everyone was let go. The keys to the end cell are still on the ring."]),
 ];
 
 /// How a hidden way is found.
@@ -4695,6 +5530,79 @@ const HIDDEN_WILD: [&str; 4] = [
     "Stones have been piled here by hand, by somebody on the other side.",
     "The water's old channel goes on under the rock, at the height of a crawling man.",
     "Soot on the roof runs straight into the wall.",
+];
+
+const HELD: &[&str] = &["Castle", "Palace", "Gatehouse"];
+const BURIED: &[&str] = &["Tomb", "Relic", "Battlefield"];
+const EMPTY: &[&str] = &["Ruin", "Old capital", "Plague grave"];
+
+/// How a door is shut, and where: its name, what is said at it, in the room behind it and in the room that opens it.
+type Shut = (&'static [&'static str], &'static str, &'static str, &'static str, &'static str);
+
+static LOCKS: &[Shut] = &[
+    (
+        HELD,
+        "Locked door",
+        "Iron, with a good lock. {steward} wears one key to it, and the other hangs in {where}.",
+        "The door is kept locked, and the spare key is in {where}.",
+        "The spare key to {behind} hangs behind the door here, under a hat.",
+    ),
+    (
+        HELD,
+        "Barred door",
+        "There is no lock and no handle. It is barred from inside, and the bar is lifted by a chain that comes out in {where}.",
+        "The bar on the door is worked from {where}, so that nobody in here can be made to open it.",
+        "A chain comes out of the wall at the height of a hand. Pulling it lifts the bar on the door of {behind}.",
+    ),
+    (
+        HELD,
+        "Guarded door",
+        "Two guards stand here and let nobody by without the word. It is changed each night, and written down in {where} for the officers who forget it.",
+        "The guards on the door want the night's word, which is written down in {where}.",
+        "Tonight's word for the guards at {behind} is written on a slate here: it is {elder}, crossed out, and then {kin}.",
+    ),
+    (
+        BURIED,
+        "Sealed door",
+        "A slab with no handle and five birds carved on it, each of which sinks when it is pressed. The order is painted on the wall of {where}, and any other lets go of a stone overhead.",
+        "The slab at the door moves only for the five birds, in the order that is painted in {where}.",
+        "Five birds are painted here one behind another, each of a different kind. It is the order that opens {behind}.",
+    ),
+    (
+        BURIED,
+        "Bronze door",
+        "[20+] Bronze, green, and locked. The keyhole takes three teeth, and the key went with the one who last used it, as far as {where}.",
+        "The bronze door has one key, and that is in {where}.",
+        "Someone who came later than the rest sits against the wall here with a three-toothed bronze key in one hand. It is the key to {behind}.",
+    ),
+    (
+        BURIED,
+        "Counterweight door",
+        "A stone block fills the doorway, on two chains that go up into the roof. It rises when the counterweight comes down, and that is in {where}.",
+        "A block shuts the way in, and is raised from {where}.",
+        "A stone hangs here in a net, wedged with a beam. When the beam is knocked out the stone drops, and the door of {behind} goes up.",
+    ),
+    (
+        EMPTY,
+        "Locked door",
+        "Oak, and still locked. Whoever left it so meant to come back, and hid the key in {where}.",
+        "The door was locked by the last to leave, who hid the key in {where}.",
+        "A key is under the loose stone by the wall, wrapped in a stocking. It fits the door of {behind}.",
+    ),
+    (
+        EMPTY,
+        "Wedged door",
+        "[10+] A beam has come down across the door, and no two people could shift it. A cart jack would, and there is one in {where}.",
+        "A fallen beam holds the door shut, and it wants the cart jack from {where}.",
+        "A cart jack stands in the corner, rusted but sound, strong enough to lift the beam off the door of {behind}.",
+    ),
+    (
+        EMPTY,
+        "Chained door",
+        "Someone has put a new chain on it, with a padlock, and keeps the key in {where}.",
+        "The chain on the door is new, and the key to it is in {where}.",
+        "A small bright key hangs on a nail here, by itself. It is for the chain on the door of {behind}.",
+    ),
 ];
 
 /// One thing more to be found, and where: in the first of these rooms there is, or for none named, somewhere about as far
@@ -4724,7 +5632,7 @@ static PLOTS: &[Plot] = &[
     (&["Castle"], &[
         b(Secret, &["Kitchen", "Garrison kitchen"], "One supper too many", "{cook} sends up one more supper than there are names on the garrison's roll, and has been told to say it is for the dogs."),
         b(Danger, &["Barracks", "Guardroom", "Stable"], "Two paymasters", "Half the garrison takes {rival}'s silver as well as its own, and each of them believes that he is the only one."),
-        b(Secret, &["Second chamber", "Great chamber", "Solar"], "The guest upstairs", "{guest} has been kept here under another name for four years. The door locks from outside, and the one who has the key can be talked to."),
+        b(Secret, &["Second chamber", "Great chamber", "Solar"], "The guest upstairs", "[4+] {guest} has been kept here under another name for four years. The door locks from outside, and the one who has the key can be talked to."),
         b(Treasure, &["Storeroom", "Well room", "Jailer's room"], "The ransom", "{rival} has paid already. The money came by night, was never mentioned to {ruler}, and is under the third flagstone."),
     ]),
     (&["Castle"], &[
@@ -4754,7 +5662,7 @@ static PLOTS: &[Plot] = &[
     (&["Temple"], &[
         b(Secret, &["Vestry"], "The offerings book", "The plate takes in half of what it did, and the crowd is no smaller. {steward} carries it from the nave to here alone."),
         b(Danger, &["Bell tower"], "The sawn beam", "The beam under the great bell is cut nearly through. It will be rung for {owner}'s feast day, by six men standing under it."),
-        b(Treasure, &["Mason's room", "Priests' tombs"], "The plate money", "Forty purses, one for each week, in a coffin with {steward}'s own name on the lid."),
+        b(Treasure, &["Mason's room", "Priests' tombs"], "The plate money", "[1+] Forty purses, one for each week, in a coffin with {steward}'s own name on the lid."),
     ]),
     (&["Temple"], &[
         b(Secret, &["Infirmary", "Side chapel"], "The man who asked for a bed", "{guest} came in with a wound and a story. The wound is from the inside of a shield, so he was holding the other end."),
@@ -4789,7 +5697,7 @@ static PLOTS: &[Plot] = &[
     ]),
     (&["Warehouse", "Guildhall"], &[
         b(Danger, &["Hoist loft", "Assembly hall"], "The slack chain", "The pin of the great hoist has been swapped for a wooden one, painted black."),
-        b(Secret, &["Main floor", "Records room", "Council room"], "Bay eleven", "By the book it has been empty for a year. The rent on it is paid each quarter in coins from a realm that no longer exists."),
+        b(Secret, &["Main floor", "Records room", "Council room"], "Bay eleven", "[1+] By the book it has been empty for a year. The rent on it is paid each quarter in coins from a realm that no longer exists."),
         b(Treasure, &["Bonded cellar", "Cold store", "Storeroom"], "Pepper", "One sack in the salt pile is pepper, and worth more than the building."),
     ]),
     (&["Mill"], &[
@@ -4807,6 +5715,61 @@ static PLOTS: &[Plot] = &[
         b(Danger, &["Walled garden"], "The north bed", "One plant has been dug up, roots and all, since Sunday. The label is still there and it has a skull on it."),
         b(Treasure, &["Study", "Wine cellar"], "The last bottle", "The cork is wax, and inside it is a deed to the whole of the valley, signed, sealed and older than {rival}'s."),
     ]),
+    (&["Gatehouse"], &[
+        b(Secret, &["Toll room"], "The short entry", "One wagon a week is written down as hay and pays for hay. It is very low on its axles for hay."),
+        b(Danger, &["Portcullis room"], "Greased on one side", "Only one of the portcullis grooves has been greased. Dropped in a hurry it will jam halfway, with whoever is under it."),
+        b(Treasure, &["Storeroom", "Watch store", "Stone store"], "What the hay was", "Two crates of new mail shirts, in {rival}'s size and enough for forty of {rival}'s friends."),
+    ]),
+    (&["Gatehouse"], &[
+        b(Secret, &["Holding room", "Porter's lodge"], "The traveler with no papers", "{guest} has been held here since morning, asks every hour what the time is, and has paid someone to be let go at dusk."),
+        b(Danger, &["Watch beds", "Guardroom"], "A generous barrel", "It was sent to the watch by a well-wisher, and the four who have drunk from it can't be woken."),
+        b(Treasure, &["Watch captain's room"], "The price of the gate", "It is in {steward}'s boot: half of a cut gold piece of {rival}'s, with the other half to come when the gate is opened."),
+    ]),
+    (&["Academy"], &[
+        b(Secret, &["Academy library", "Rare books"], "The borrowed page", "The same page has been cut from every copy of one book. The cuts are fresh, and made by someone left-handed."),
+        b(Secret, &["Copyists' room", "Classroom"], "A left-handed copyist", "{guest} has been paid to make the page again with one line changed. It concerns who owns the ground that the academy stands on."),
+        b(Danger, &["Specimen store", "Instrument room"], "The jar that was moved", "It holds spirit, not water, and stands now where a lamp is lit every evening at six."),
+        b(Treasure, &["Old stacks", "Robing room"], "The first copy", "[40+] It was misfiled forty years ago under sermons, page and all, and would settle it."),
+    ]),
+    (&["Academy"], &[
+        b(Danger, &["Anatomy room"], "Thursday's subject", "Under the sheet is a man who was seen in the commons on Tuesday. The marks on his neck were made by a gown cord."),
+        b(Secret, &["Scholar's room", "Commons"], "The empty place at table", "Nobody will say who used to sit here. {hand} will, for a meal somewhere else."),
+        b(Treasure, &["Bursar's office", "Star tables"], "What he had found", "A paper in the dead man's hand that proves that {owner}'s great work was written by {elder}, a page at a time."),
+    ]),
+];
+
+/// What goes on in a place while what happened there is still fresh.
+static FRESH: &[Plot] = &[
+    (&["Tomb"], &[
+        b(Secret, &["Forecourt"], "This morning's flowers", "[-20] Cut flowers, and wine poured on the stone. {second} comes every day, and would rather not be asked about it."),
+        b(Danger, &["Entrance passage"], "The last block", "[-20] It was set in a hurry and has not bonded. It weighs as much as four horses, and it moves when it is leaned on."),
+        b(Treasure, &["Painters' room", "Offering room"], "Unpaid", "[-20] {robber}, who cut the letters on the door, was never paid for them, and has put a gold plate by in a paint pot until the matter is settled."),
+    ]),
+    (&["Relic"], &[
+        b(Secret, &["Old way in"], "New turf", "[-20] The bank over the door was cut and laid back lately, and the seams still show in a dry week."),
+        b(Danger, &["Wardens' room"], "Six wardens", "[-20] {digger} and five others were told in {year} to let nobody by, and nobody has come to tell them anything else. They would like some news, and will ask for it over a drawn bow."),
+        b(Treasure, &["Weighing room", "Masons' yard"], "What it was wrapped in", "[-20] The {what} came here in cloth of gold, and the wrapping was thrown behind a stack of stone as being of no use."),
+    ]),
+    (&["Ruin"], &[
+        b(Secret, &["Market hall", "Shrine"], "The one who came back", "[-20] {second} has returned for something, sleeps here, and asks whoever comes in whether they were followed."),
+        b(Danger, &["House cellar"], "Props gone for firewood", "[-20] The cellar props were burned on the last cold night. The floor over it is holding for want of a reason not to."),
+        b(Treasure, &["Shrine", "Back room"], "Left in trust", "[-20] A box of {town}'s silver, with a receipt. The family who were to fetch it have not come yet."),
+    ]),
+    (&["Old capital"], &[
+        b(Secret, &["Guardroom", "Gate passage"], "Still on the strength", "[-20] {digger} of the old guard has stayed on, keeps the keys polished and will show people round, all but one door."),
+        b(Danger, &["Throne room", "Banquet hall"], "The chandelier", "[-20] Its rope was cut halfway through by somebody who was then called away."),
+        b(Treasure, &["Secretary's office", "Library", "Old records"], "The drawer nobody forced", "[-20] It holds the letters that show who in {us} sold the rest, and for how much. Several of them are alive."),
+    ]),
+    (&["Plague grave"], &[
+        b(Secret, &["Gravedigger's house"], "One who was not on the list", "[-20] {digger} buried a man who hadn't died of anything, for money, and has been drinking the money."),
+        b(Danger, &["Lime house"], "Live lime", "[-20] The sacks are new and the roof leaks. The next hard rain will set the whole of it boiling."),
+        b(Treasure, &["Bearers' room", "Tool room"], "The boot under the bench", "[-20] It is full of rings, and each has a paper tied to it with a street and a door."),
+    ]),
+    (&["Battlefield"], &[
+        b(Secret, &["Surgeons' tent"], "One who lived", "[-10] {guest} was left here for dead, was not, and has been living on the stores ever since."),
+        b(Danger, &["Camp"], "Wound and set", "[-20] A great crossbow still stands by the gap with its bolt in, and bindweed has begun to take up the slack."),
+        b(Treasure, &["Commander's tent"], "The field desk", "[-20] It was buried under the boards in a hurry, with the captains' pay in it, counted into bags with their names on. Most of the names are in the barrow."),
+    ]),
 ];
 
 /// What came after, in a place that a history left: who broke in, and what of them is here yet.
@@ -4814,20 +5777,20 @@ static RAIDS: &[Plot] = &[
     (&["Tomb"], &[
         b(Secret, &["Entrance passage", "Outer chamber"], "Two names in soot", "{robber} and {second}, {later}. Under it, in the same hand and shakier, is {second} on its own."),
         b(Danger, &["False tomb", "Pillared hall"], "The lid", "The false coffin's lid is hung to fall back on whoever lifts it. It has done so once, and {robber}'s boots are still sticking out."),
-        b(Treasure, &["Grave goods", "Robbers' tunnel"], "A sack by the wall", "{second} got as far as this with two gold cups and a mirror, put them down to rest, and thought better of it."),
+        b(Treasure, &["Goods chamber", "Robbers' tunnel"], "A sack by the wall", "{second} got as far as this with two gold cups and a mirror, put them down to rest, and thought better of it."),
         b(Danger, &["Robbers' tunnel"], "The bad props", "Three of the coffin boards are carrying the whole hill, and creak when a hand is laid on them."),
     ]),
     (&["Tomb"], &[
-        b(Secret, &["Forecourt"], "Fresh flowers", "Someone has left them on the step, this week, tied in the colors of {us}, which nobody has had a reason to wear for a long time."),
+        b(Secret, &["Forecourt"], "Fresh flowers", "[30+ over] Someone has left them on the step, this week, tied in the colors of {us}, which nobody has had a reason to wear for a long time."),
         b(Danger, &["Entrance passage", "Outer chamber"], "The bell cord", "A cord across the passage at knee height runs to a bell far inside. It is not old, and somebody is there to hear it."),
-        b(Treasure, &["Guardians' room", "Lower shrine"], "What the keepers keep", "A box of offerings, a roll of names going back to {year}, and enough silver to bury a ruler of {us} properly, when there is one."),
-        b(Danger, &["Household graves", "Lower landing"], "The last three guards", "Three old people live down here and still keep the watch for {dead}. They have pikes, and are not used to being asked anything."),
+        b(Treasure, &["Guardians' room", "Lower shrine"], "What the keepers keep", "[over 40+] A box of offerings, a roll of names going back to {year}, and enough silver to bury a ruler of {us} properly, when there is one."),
+        b(Danger, &["Household graves", "Lower landing"], "The last three guards", "[20+] Three old people live down here and still keep the watch for {dead}. They have pikes, and are not used to being asked anything."),
     ]),
     (&["Relic"], &[
-        b(Secret, &["Old way in", "Wardens' room"], "The seventh warden", "The duty list has six names, but there are seven cups. The seventh wrote to {them} every month, and copies of the letters are under a bunk."),
+        b(Secret, &["Old way in", "Wardens' room"], "The seventh warden", "[2+] The duty list has six names, but there are seven cups. The seventh wrote to {them} every month, and copies of the letters are under a bunk."),
         b(Danger, &["Hall of six doors", "False vault"], "The honest door", "Five of the doors are painted on solid rock, and to pull their handles lets the ceiling down a little. It has been pulled down a good way already."),
-        b(Treasure, &["Wardens' graves", "Weighing room"], "The wardens' wages", "Eleven years of pay from a realm that wasn't there any more. They seem to have paid themselves, and then not known where to spend it."),
-        b(Danger, &["Flooded chamber", "Well chamber"], "The slippery ledge", "The ledge round the water has been greased, long ago and thoroughly. {robber} is at the bottom, with a lantern."),
+        b(Treasure, &["Wardens' graves", "Weighing room"], "The wardens' wages", "[12+] Eleven years of pay from a realm that wasn't there any more. They seem to have paid themselves, and then not known where to spend it."),
+        b(Danger, &["Flooded chamber", "Well chamber"], "The slippery ledge", "[20+] The ledge round the water has been greased, long ago and thoroughly. {robber} is at the bottom, with a lantern."),
     ]),
     (&["Relic"], &[
         b(Secret, &["Old way in"], "A camp by the stair", "{robber}'s party was here in {later}: five plates, a good rope and a plan of the place with the true vault marked in the wrong corner."),
@@ -4849,37 +5812,37 @@ static RAIDS: &[Plot] = &[
         b(Secret, &["Long grave", "Burial ground"], "One grave too deep", "It was opened in {later} by {robber}, from the look of the spade, and filled in again far too carefully."),
         b(Danger, &["Closed ward", "Physicians' room"], "The sealed jars", "Whatever the physicians drew from the sick in {year} is still in here under wax. One of the seals is weeping."),
         b(Treasure, &["Bearers' room", "Gravedigger's house", "Tool room"], "The bearers' share", "Rings and buttons, a boot full. They took one from each and wrote down whose, meaning to give them back."),
-        b(Danger, &["Collapsed vault", "Bone hall"], "A roof of boards", "The grass above is held up by coffin lids. A person on it, or a loud noise under it, is about what it can bear."),
+        b(Danger, &["Collapsed vault", "Bone hall"], "A roof of boards", "[2+] The grass above is held up by coffin lids. A person on it, or a loud noise under it, is about what it can bear."),
     ]),
     (&["Battlefield"], &[
         b(Secret, &["Commander's tent"], "The second order", "Two copies of the same command lie under the boards, and one says to hold where the other says to fall back. Both have the commander's seal."),
         b(Danger, &["Sappers' gallery", "Barrow steps"], "The charge that did not go", "Pitch, straw and forty old props with an axe cut in each. It wants only one good blow, and somebody has left the axe."),
-        b(Treasure, &["Captains' chamber", "Hall of the dead"], "The odd one out", "The seventh captain wears the ring of {them} under his glove. He seems to have been on both sides, and been paid by each."),
-        b(Danger, &["The field"], "Caltrops", "Four-pointed iron spikes lie all through the long grass by the bank, as sharp as in {year}."),
+        b(Treasure, &["Captains' chamber", "Hall of the dead"], "The odd one out", "The seventh captain wears the ring of {them} under his glove. He seems to have been on both sides, and to have done well out of each."),
+        b(Danger, &["The field"], "Caltrops", "[1-100] Four-pointed iron spikes lie all through the long grass by the bank, as sharp as in {year}."),
     ]),
 ];
 
 /// Who has the place now.
 static DWELLERS: &[Plot] = &[
     (&["Ruin", "Old capital", "Tomb", "Relic"], &[
-        at(Secret, 0.05, "Snares", "Rabbit wires, set by somebody who knows how, and checked this morning."),
-        at(Danger, 0.45, "Deserters", "Seven soldiers who left {them} without asking live here under {digger}, a corporal. They are hungry, ashamed and better armed than they look."),
-        at(Treasure, 0.65, "Company property", "A drum, a pay box they have sworn not to open, and the colors of the regiment, folded."),
+        at(Secret, 0.05, "Snares", "[3+] Rabbit wires, set by somebody who knows how, and checked this morning."),
+        at(Danger, 0.45, "Deserters", "[3+] Seven soldiers who left {crown} without asking live here under {digger}, a corporal. They are hungry, ashamed and better armed than they look."),
+        at(Treasure, 0.65, "Company property", "[3+] A drum, a pay box they have sworn not to open, and the colors of the regiment, folded."),
     ]),
     (&["Ruin", "Tomb", "Relic", "Plague grave", "Battlefield"], &[
-        at(Secret, 0.1, "Muddy paws", "Tracks as broad as a spread hand come out in the evening and go in before light, always by the same side."),
-        at(Danger, 0.6, "The sow badger", "She is as big as a sheepdog, has five cubs behind her and has dug the floor away under three rooms."),
-        at(Treasure, 0.75, "Bedding", "She has lined the nest with whatever was soft: moss, a cloak and a purse with the money still in it."),
+        at(Secret, 0.1, "Muddy paws", "[25+] Tracks as broad as a spread hand come out in the evening and go in before light, always by the same side."),
+        at(Danger, 0.6, "The sow badger", "[25+] She is as big as a sheepdog, has five cubs behind her and has dug the floor away under three rooms."),
+        at(Treasure, 0.75, "Bedding", "[25+] She has lined the nest with whatever was soft: moss, a cloak and a purse with the money still in it."),
     ]),
     (&["Ruin", "Tomb", "Relic", "Old capital", "Battlefield"], &[
-        at(Secret, 0.15, "A lamp still warm", "The oil in it is good, and the wick has been trimmed by somebody with one hand steadier than the other."),
-        at(Danger, 0.5, "{digger}, who lives here", "{digger} has been digging here alone for nineteen years, has moved all the marker stones to mislead others, and no longer remembers which ones."),
-        at(Treasure, 0.7, "{digger}'s notes", "Every room is drawn to scale in forty small books, with its hiding places. The last six books are all of one room, over and over."),
+        at(Secret, 0.15, "A lamp still warm", "[20+] The oil in it is good, and the wick has been trimmed by somebody with one hand steadier than the other."),
+        at(Danger, 0.5, "{digger}, who lives here", "[20+] {digger} has been digging here alone for nineteen years, has moved all the marker stones to mislead others, and no longer remembers which ones."),
+        at(Treasure, 0.7, "{digger}'s notes", "[20+] Every room is drawn to scale in forty small books, with its hiding places. The last six books are all of one room, over and over."),
     ]),
     (&["Old capital", "Ruin", "Plague grave", "Battlefield"], &[
-        at(Secret, 0.2, "Fresh wheel marks", "A handcart comes and goes by night, light on the way in and heavy on the way out."),
-        at(Danger, 0.5, "The bone buyers", "{second} and four cousins dig up the dead and sell them by weight for the fields. They would rather not be known for it at home, and have shovels."),
-        at(Treasure, 0.6, "The sorted heap", "Buckles, rings and teeth, put aside from the bones and shared out in five piles, one smaller than the rest."),
+        at(Secret, 0.2, "Fresh wheel marks", "[2+] A handcart comes and goes by night, light on the way in and heavy on the way out."),
+        at(Danger, 0.5, "The bone buyers", "[2+] {second} and four cousins dig up the dead and sell them by weight for the fields. They would rather not be known for it at home, and have shovels."),
+        at(Treasure, 0.6, "The sorted heap", "[2+] Buckles, rings and teeth, put aside from the bones and shared out in five piles, one smaller than the rest."),
     ]),
 ];
 
@@ -5016,7 +5979,19 @@ static BEASTS: &[Beast] = &[
 ];
 
 /// A tradesman and what he sells, for a shop whose name doesn't say.
-const TRADES: [(&str, &str); 10] = [
+const TRADES: [(&str, &str); 22] = [
+    ("weaver", "blankets and plain cloth"),
+    ("dyer", "dyed wool, in every color but blue"),
+    ("potter", "pots, jugs and tiles"),
+    ("cooper", "barrels, buckets and tubs"),
+    ("tanner", "saddles and good leather"),
+    ("smith", "knives, hinges and nails"),
+    ("butcher", "sausages and smoked meat"),
+    ("brewer", "ale, by the jug"),
+    ("scribe", "ink, paper and letters written to order"),
+    ("glazier", "window glass and beads"),
+    ("mason", "carved stone, mostly saints"),
+    ("rope", "rope, twine and nets"),
     ("apothecary", "dried roots and bottled things"),
     ("chandler", "candles and lamp oil"),
     ("cloth", "bolts of cloth"),
@@ -5031,19 +6006,67 @@ const TRADES: [(&str, &str); 10] = [
 
 // ---- telling it ----
 
+/// How things stand in the year a place is come into.
+///
+/// A phrase may open with when it holds, in brackets: years since it was built or left (`20+`, `-15`, `3-80`); whose realm it
+/// was, which still stands (`alive`), has ended (`over`), had ended already when this happened (`before`) or went on for a time
+/// after (`outlived`); and which floor it is on (`up`, `ground`, `under`).
+#[derive(Clone, Copy, Debug, Default)]
+struct When {
+    age: u32,
+    since: u32,
+    /// Whether there was a realm.
+    realm: bool,
+    ended: Option<u32>,
+    level: usize,
+    ground: usize,
+}
+
+impl When {
+    /// The phrase without its conditions, where they are met.
+    fn holds<'p>(&self, phrase: &'p str) -> Option<&'p str> {
+        let Some((all, rest)) = phrase.strip_prefix('[').and_then(|p| p.split_once("] ")) else { return Some(phrase) };
+        all.split(' ').all(|c| self.is(c)).then_some(rest)
+    }
+
+    fn is(&self, condition: &str) -> bool {
+        let before = self.ended.is_some_and(|e| e <= self.since + 1);
+        match condition {
+            "alive" => self.realm && self.ended.is_none(),
+            "over" => self.ended.is_some(),
+            "before" => before,
+            "outlived" => self.realm && !before && self.ended.is_none_or(|e| e > self.since + 15),
+            "up" => self.level < self.ground,
+            "ground" => self.level == self.ground,
+            "under" => self.level > self.ground,
+            _ => {
+                if let Some(least) = condition.strip_suffix('+') {
+                    return least.parse().is_ok_and(|n: u32| self.age >= n);
+                }
+                let Some((least, most)) = condition.split_once('-') else { return false };
+                let least = if least.is_empty() { Ok(0) } else { least.parse() };
+                matches!((least, most.parse()), (Ok(a), Ok(b)) if (a..=b).contains(&self.age))
+            }
+        }
+    }
+}
+
 /// What a phrase's {words} stand for here. One that stands for nothing keeps its phrase from being used.
 struct Teller {
     slots: HashMap<&'static str, String>,
+    /// What a phrase's own conditions are asked of.
+    when: When,
     used: HashSet<&'static str>,
     dice: Dice,
 }
 
 impl Teller {
     fn tell(&self, phrase: &str, room: &str) -> Option<String> {
+        let phrase = self.when.holds(phrase)?;
         let mut text = String::with_capacity(phrase.len() + 16);
         for piece in phrase.split('{') {
             match piece.split_once('}') {
-                Some(("room", rest)) => text.extend([lower(room).as_str(), rest]),
+                Some(("room", rest)) => text.extend([said(room).as_str(), rest]),
                 Some((what, rest)) => {
                     let named = self.slots.get(what).filter(|n| !n.is_empty())?;
                     text.extend([named, rest]);
@@ -5099,6 +6122,10 @@ struct Past {
     us: String,
     them: String,
     town: String,
+    /// The year `us` ended, where it has.
+    ended: Option<u32>,
+    /// A realm that stands in the year it is come into, not `us`.
+    crown: String,
     /// When what fell to ruin was first built.
     built: Option<u32>,
 }
@@ -5111,9 +6138,10 @@ fn past(above: &World, h: &History, site: &Site) -> Past {
     if us.is_empty() {
         us = realms.iter().find(|r| said(&r.name)).map_or(String::new(), |r| r.name.clone());
     }
-    let named = realms.iter().find(|r| r.name != us && said(&r.name));
+    let named = realms.iter().find(|r| r.name != us && r.founded <= site.since && said(&r.name));
     let stood = |r: &&Realm| r.name != us && r.founded <= site.since && r.fallen.is_none_or(|f| f >= site.since);
-    let after = |r: &&Realm| r.name != us && r.fallen.is_none_or(|f| f > site.since);
+    let now = site.now.min(h.years);
+    let after = |r: &&Realm| r.name != us && r.founded <= now && r.fallen.is_none_or(|f| f > site.since);
     let them = named.or_else(|| realms.iter().rfind(stood)).or_else(|| realms.iter().find(after));
     // Whoever ended on a battlefield is the other side of it.
     let ended = |name: &str| realms.iter().any(|r| r.name == name && r.fallen == Some(site.since));
@@ -5136,7 +6164,12 @@ fn past(above: &World, h: &History, site: &Site) -> Past {
         "Old capital" => realms.iter().find(|r| r.name == us).map(|r| r.founded),
         _ => there.filter(|s| s.abandoned == Some(site.since)).map(|s| s.founded),
     };
-    Past { us, them, town, built: built.filter(|b| *b < site.since) }
+    let ended =
+        site.ended.or_else(|| realms.iter().find(|r| r.name == us).and_then(|r| r.fallen)).filter(|e| *e <= now);
+    let stands = |r: &&Realm| r.name != us && r.founded <= now && r.fallen.is_none_or(|f| f > now);
+    let crown = realms.iter().filter(stands).max_by_key(|r| (r.name == them, r.founded));
+    let crown = crown.map_or(String::new(), |r| r.name.clone());
+    Past { ended, crown, us, them, town, built: built.filter(|b| *b < site.since) }
 }
 
 /// "Thornstan II of Troneheim, the Peaceful" as those who wrote on walls had room for.
@@ -5164,7 +6197,8 @@ fn teller(d: &mut Draft, above: &World, past: &Past, now: u32) -> Teller {
     let site = d.site;
     let ruler = plainly(&site.ruler);
     let theirs = site.name.split_once("'s ").map(|n| n.0.to_string()).filter(|n| !n.starts_with("The "));
-    let court = matches!(d.kind, "Castle" | "Palace") && !ruler.is_empty();
+    let over = past.ended.is_some();
+    let court = matches!(d.kind, "Castle" | "Palace") && !ruler.is_empty() && !over;
     slots.insert("owner", if court { ruler.clone() } else { theirs.unwrap_or_else(&mut someone) });
     for who in ["kin", "steward", "cook", "hand", "guest", "elder", "rival", "robber", "second", "digger"] {
         slots.insert(who, someone());
@@ -5174,13 +6208,14 @@ fn teller(d: &mut Draft, above: &World, past: &Past, now: u32) -> Teller {
     slots.insert("dead", dead.map_or_else(&mut someone, |n| plainly(&n)));
     slots.insert(
         "ruler",
-        if ruler.is_empty() && matches!(d.kind, "Castle" | "Palace" | "Manor") {
+        if (over || ruler.is_empty()) && matches!(d.kind, "Castle" | "Palace" | "Manor") {
             slots["owner"].clone()
         } else {
             ruler
         },
     );
-    slots.insert("realm", past.us.clone());
+    slots.insert("realm", if over { String::new() } else { past.us.clone() });
+    slots.insert("crown", past.crown.clone());
     slots.insert("us", past.us.clone());
     slots.insert("them", past.them.clone());
     slots.insert("town", past.town.clone());
@@ -5188,7 +6223,7 @@ fn teller(d: &mut Draft, above: &World, past: &Past, now: u32) -> Teller {
     slots.insert("since", year(d.since));
     slots.insert("year", year(d.since));
     slots.insert("fall", d.fell.map_or(String::new(), year));
-    let late = d.later(0.35);
+    let late = d.later();
     slots.insert(
         "later",
         if late > d.fell.unwrap_or(d.since) + 1 && late <= now { late.to_string() } else { String::new() },
@@ -5203,7 +6238,10 @@ fn teller(d: &mut Draft, above: &World, past: &Past, now: u32) -> Teller {
     let sells = TRADES.iter().find(|t| site.name.to_lowercase().contains(t.0));
     let picked = d.dice.below(TRADES.len());
     slots.insert("goods", sells.unwrap_or(&TRADES[picked]).1.to_string());
-    Teller { slots, used: HashSet::new(), dice: Dice::of(d.seed, "told") }
+    let from = d.fell.unwrap_or(d.since);
+    let realm = !past.us.is_empty();
+    let when = When { age: d.age(), since: from, realm, ended: past.ended, level: d.ground, ground: d.ground };
+    Teller { slots, when, used: HashSet::new(), dice: Dice::of(d.seed, "told") }
 }
 
 /// A find before it is known which others are on its floor.
@@ -5243,13 +6281,14 @@ impl Draft<'_> {
             b.words.is_empty() || b.words.iter().any(|w| self.site.text.contains(w) || self.site.name.contains(w))
         });
         let generic: &[&'static str] = RUINED[0].1;
-        let late = told.slots["later"].parse().unwrap_or(self.since);
+        let late = told.slots["later"].parse().unwrap_or(self.fell.unwrap_or(self.since));
         for id in &standing {
             let (sort, name, level, built) = {
                 let r = self.of(*id);
                 (r.sort, r.name.clone(), r.level, r.built)
             };
             let Some(tile) = self.nook(*id, &taken) else { continue };
+            told.when.level = level;
             let own = RUINED.iter().find(|r| r.0 == sort.key).map_or(generic, |r| r.1);
             let text = match (self.kind, sort.key) {
                 ("Lair", "Den") => beast.and_then(|b| told.tell(b.den, &name)),
@@ -5257,7 +6296,10 @@ impl Draft<'_> {
                 _ if ruined => told.pick(own, &name).or_else(|| told.pick(generic, &name)),
                 _ => told.pick(sort.says, &name),
             };
-            let text = text.unwrap_or_else(|| plain(&name, self.levels[level].ground[tile], told));
+            let text = text.unwrap_or_else(|| {
+                let lived_in = self.fell.is_none() && PLOTS.iter().any(|p| p.0.contains(&self.kind));
+                plain(&name, self.levels[level].ground[tile], lived_in, told)
+            });
             taken.insert((level, tile));
             let since = self.fell.map_or(built, |f| f.max(built));
             // A room that tells of whoever came later does so from then on.
@@ -5268,6 +6310,35 @@ impl Draft<'_> {
                 find: Find { kind: Trace::Room, name, tile: tile as u32, since, text, leads: 0 },
                 next: None,
             });
+        }
+        let mut ways: Vec<usize> = (0..LOCKS.len()).filter(|i| LOCKS[*i].0.contains(&self.kind)).collect();
+        for lock in &self.locks {
+            if ways.is_empty() {
+                break;
+            }
+            let holds =
+                |i: &usize| [LOCKS[*i].2, LOCKS[*i].3, LOCKS[*i].4].iter().all(|p| told.when.holds(p).is_some());
+            let can: Vec<usize> = (0..ways.len()).filter(|i| holds(&ways[*i])).collect();
+            if can.is_empty() {
+                break;
+            }
+            let (_, name, door, behind, key) = LOCKS[ways.swap_remove(can[told.dice.below(can.len())])];
+            let at = |id: u16| standing.iter().position(|s| *s == id);
+            let (Some(b), Some(k)) = (at(lock.behind), at(lock.key)) else { continue };
+            for (phrase, from) in [(door, None), (behind, Some(b)), (key, Some(k))] {
+                let seen_from = from.map_or(lock.level, |i| out[i].level);
+                told.slots.insert("behind", self.whereabouts(lock.behind, seen_from));
+                told.slots.insert("where", self.whereabouts(lock.key, seen_from));
+                let Some(text) = told.tell(phrase, "") else { continue };
+                if let Some(i) = from {
+                    out[i].find.text = format!("{} {text}", out[i].find.text);
+                } else {
+                    let since = out[b].find.since.max(out[k].find.since);
+                    let find = Find { kind: Secret, name: name.into(), tile: lock.door as u32, since, text, leads: 0 };
+                    taken.insert((lock.level, lock.door));
+                    out.push(Told { level: lock.level, find, next: Some(k) });
+                }
+            }
         }
         for level in 0..self.levels.len() {
             for t in 0..self.g.len() {
@@ -5305,8 +6376,14 @@ impl Draft<'_> {
                 self.plots(PLOTS, many, lately, told, &mut taken, &mut out);
             }
             _ => {
-                self.plots(RAIDS, 1, late, told, &mut taken, &mut out);
-                self.plots(DWELLERS, 1, lately, told, &mut taken, &mut out);
+                let first = self.fell.unwrap_or(self.since);
+                self.plots(FRESH, 1, first.max(lately), told, &mut taken, &mut out);
+                if self.age() > 20 {
+                    if self.later() <= now {
+                        self.plots(RAIDS, 1, late, told, &mut taken, &mut out);
+                    }
+                    self.plots(DWELLERS, 1, lately, told, &mut taken, &mut out);
+                }
             }
         }
         out
@@ -5314,7 +6391,7 @@ impl Draft<'_> {
 
     /// The stories that this place has the rooms for, drawn from those written for its kind.
     fn plots(
-        &mut self,
+        &self,
         from: &'static [Plot],
         many: usize,
         since: u32,
@@ -5402,11 +6479,7 @@ impl Draft<'_> {
         let size = |id: &u16| Reverse(self.levels[level].room.iter().filter(|r| *r == id).count());
         for (year, mut ids) in years {
             ids.sort_by_cached_key(|id| (size(id), *id));
-            let named: Vec<String> = ids
-                .iter()
-                .map(|i| self.of(*i))
-                .map(|r| if r.name.contains(" Tower") { r.name.clone() } else { lower(&r.name) })
-                .collect();
+            let named: Vec<String> = ids.iter().map(|i| self.of(*i)).map(|r| said(&r.name)).collect();
             let text = match named.as_slice() {
                 _ if year <= self.since => match self.kind {
                     "Tomb" => "The door was shut on the dead and what they were given.".into(),
@@ -5449,7 +6522,7 @@ impl Draft<'_> {
     }
 
     fn plan(&mut self, above: &World, past: &Past, h: &History, floor: usize) -> (World, History) {
-        let now = h.years;
+        let now = self.now;
         let mut told = teller(self, above, past, now);
         let all = self.tell(&mut told, now);
         let floor = floor.min(self.levels.len() - 1);
@@ -5460,7 +6533,7 @@ impl Draft<'_> {
                 number.insert(i as u16 + 1, n);
             }
         }
-        let mut out = History { years: now, census_every: h.census_every, ..History::default() };
+        let mut out = History { years: h.years, census_every: h.census_every, ..History::default() };
         out.realms = self.realms(floor, &number);
         for (t, id) in self.levels[floor].room.iter().enumerate() {
             let (Some(n), true) = (number.get(id), walkable(self.levels[floor].ground[t])) else { continue };
@@ -5587,26 +6660,29 @@ const PITS: [&str; 4] = [
     "Someone has already fallen in, and helpfully left the lid open.",
 ];
 
-/// What can be said of a room when everything written for it has been said already.
-fn plain(name: &str, ground: u8, told: &mut Teller) -> String {
-    let spare: &[&'static str] = match ground {
-        CAVE | EARTH => &[
-            "Low, dry and empty, with room for a dozen people to sit down.",
-            "The walls sweat, and the footing is bad on the left.",
-            "Nothing has been in here for a long while but the draft.",
-            "A side chamber, with a heap of stones that somebody was going to do something with.",
-            "The floor is higher here, and a voice carries oddly far.",
-        ],
-        _ => &[
-            "Swept, shut up and kept for when it is needed.",
-            "Stacked with benches. Someone has cleared just enough floor to sit on.",
-            "Bare but for a stool, a lamp and a nail with nothing on it.",
-            "The plaster is new, and the smell of it is stronger than there is any need for.",
-            "It is used for whatever has no other place, and today that is a goat.",
-            "The shutters are closed, and a line of light comes in at the hinge.",
-        ],
-    };
-    told.pick(spare, name).unwrap_or_else(|| format!("The {} is much like the others, and quieter.", lower(name)))
+/// What can be said of any room, in rock or earth and in a building.
+const SPARE: [&[&str]; 2] = [
+    &[
+        "Low, dry and empty, with room for a dozen people to sit down.",
+        "The walls sweat, and the footing is bad on the left.",
+        "[20+] Nothing has been in here for a long while but the draft.",
+        "A side chamber, with a heap of stones that somebody was going to do something with.",
+        "The floor is higher here, and a voice carries oddly far.",
+    ],
+    &[
+        "Swept, shut up and kept for when it is needed.",
+        "Stacked with benches. Someone has cleared just enough floor to sit on.",
+        "Bare but for a stool, a lamp and a nail with nothing on it.",
+        "The plaster is new, and the smell of it is stronger than there is any need for.",
+        "It is used for whatever has no other place, and today that is a goat.",
+        "The shutters are closed, and a line of light comes in at the hinge.",
+    ],
+];
+
+/// What can be said of a room when everything written for it has been said already, or isn't so yet.
+fn plain(name: &str, ground: u8, lived_in: bool, told: &mut Teller) -> String {
+    let spare = if lived_in && !matches!(ground, CAVE | EARTH) { SPARE[1] } else { SPARE[0] };
+    told.pick(spare, name).unwrap_or_else(|| format!("The {} is much like the others, and quieter.", said(name)))
 }
 
 fn blank<'a>(site: &'a Site, kind: &'static str, seed: u32, since: u32, fell: Option<u32>, now: u32) -> Draft<'a> {
@@ -5631,15 +6707,21 @@ fn blank<'a>(site: &'a Site, kind: &'static str, seed: u32, since: u32, fell: Op
         now,
         kept: HashSet::new(),
         log: Vec::new(),
+        locks: Vec::new(),
     }
 }
 
 /// One floor of a site as a map, and its rooms, what is in them and the years they were built as its history. The same
 /// site is always the same place. A floor past the last is the last.
 pub fn property(above: &World, h: &History, site: &Site, floor: usize) -> (World, History) {
+    let (mut d, past) = draft(above, h, site);
+    d.plan(above, &past, h, floor)
+}
+
+fn draft<'a>(above: &World, h: &History, site: &'a Site) -> (Draft<'a>, Past) {
     let kind = kind_of(&site.kind);
     let past = past(above, h, site);
-    let now = h.years;
+    let now = site.now.min(h.years);
     let (mut since, mut fell) = (site.since.min(now), site.until.filter(|y| *y <= now && *y > site.since));
     let left = matches!(kind, "Tomb" | "Lair" | "Relic" | "Plague grave" | "Battlefield");
     if left {
@@ -5658,7 +6740,7 @@ pub fn property(above: &World, h: &History, site: &Site, floor: usize) -> (World
         .realms
         .iter()
         .find(|r| r.name == past.us)
-        .map_or(0.0, |r| f64::from(r.fallen.unwrap_or(now).saturating_sub(r.founded).min(500)) / 1000.0);
+        .map_or(0.0, |r| f64::from(site.since.saturating_sub(r.founded).min(500)) / 1000.0);
     let luck = dice.between(-0.08, 0.08);
     let grand = if site.people > 0.0 { town + luck } else { 0.25 + old + luck * 3.0 };
     let mut d = blank(site, kind, seed, since, fell, now);
@@ -5668,9 +6750,14 @@ pub fn property(above: &World, h: &History, site: &Site, floor: usize) -> (World
     if d.fell.is_some() && !matches!(kind, "Ruin" | "Old capital") {
         (0..d.levels.len()).for_each(|l| d.decay(l, 0.45, 2));
     }
+    if left && kind != "Lair" {
+        d.wear();
+    }
     d.prune();
     d.number();
-    d.plan(above, &past, h, floor)
+    d.lock_up();
+
+    (d, past)
 }
 
 #[cfg(test)]
@@ -5704,6 +6791,8 @@ mod tests {
                     tile: (i * 31 + j) as u32,
                     since: 40 * j as u32,
                     until: (j == 1).then_some(300),
+                    now: h.years,
+                    ended: None,
                     people,
                     harbor: j % 2 == 0,
                     realm: if j == 2 { String::new() } else { realm.name.clone() },
@@ -5725,7 +6814,7 @@ mod tests {
             };
             if out.iter().filter(|s| s.kind == kind).count() < 3 {
                 let (name, text) = (f.name.clone(), f.text.clone());
-                out.push(Site { kind, name, tile: f.tile, since: f.since, text, ..Site::default() });
+                out.push(Site { kind, name, tile: f.tile, since: f.since, text, now: h.years, ..Site::default() });
             }
         }
         out
@@ -5845,12 +6934,216 @@ mod tests {
         }
     }
 
+    /// Closed bodies of rock with floor all round them, which are the ways there are to walk in a ring.
+    fn rings(d: &Draft, level: usize) -> usize {
+        let ground = &d.levels[level].ground;
+        let mut seen: Vec<bool> = ground.iter().map(|g| walkable(*g)).collect();
+        let mut out = 0;
+        for t in 0..d.g.len() {
+            if std::mem::replace(&mut seen[t], true) {
+                continue;
+            }
+            let (mut body, mut i) = (vec![t], 0);
+            while i < body.len() {
+                for n in d.g.around(body[i]) {
+                    if !std::mem::replace(&mut seen[n], true) {
+                        body.push(n);
+                    }
+                }
+                i += 1;
+            }
+            // A pillar or a pool is no way round.
+            out += usize::from(body.len() > 7 && !body.iter().any(|t| d.g.on_edge(*t) || ground[*t] == WATER));
+        }
+        out
+    }
+
+    #[test]
+    fn every_lock_can_be_opened_and_none_walked_round() {
+        let mut shut: HashMap<String, (usize, usize)> = HashMap::new();
+        for seed in 1..=3 {
+            let (w, h) = lived_in(seed);
+            for site in sites(&h, seed).iter().filter(|s| s.people != 60.0) {
+                let (d, _) = draft(&w, &h, site);
+                assert!(d.opens(&d.locks), "{}: a key behind its own door", site.name);
+                let made = shut.entry(d.kind.to_string()).or_default();
+                made.0 += 1;
+                made.1 += d.locks.len().min(1);
+                for lock in &d.locks {
+                    assert_eq!(d.levels[lock.level].ground[lock.door], DOOR);
+                    let past = d.reached(&d.walk(true, &[(lock.level, lock.door)]));
+                    assert!(
+                        !past[lock.behind as usize] && past[lock.key as usize],
+                        "{}: a way round a lock",
+                        site.name
+                    );
+                    let find = |id: u16| {
+                        let r = d.of(id);
+                        let (_, lived) = property(&w, &h, site, r.level);
+                        let found = lived.finds.into_iter().find(|f| f.kind == Trace::Room && f.name == r.name);
+                        found.map_or(String::new(), |f| f.text)
+                    };
+                    assert!(find(lock.behind).contains(&said(&d.of(lock.key).name)), "{}", find(lock.behind));
+                    assert!(find(lock.key).contains(&said(&d.of(lock.behind).name)), "{}", find(lock.key));
+                }
+            }
+        }
+        for kind in ["Castle", "Tomb", "Relic", "Ruin", "Plague grave", "Battlefield", "Old capital"] {
+            let (made, locked) = shut[kind];
+            assert!(locked * 3 >= made * 2, "{kind}: {locked} of {made} have a lock");
+        }
+    }
+
+    #[test]
+    fn caves_and_cellars_have_ways_round() {
+        for seed in 1..=3 {
+            let (w, h) = lived_in(seed);
+            for site in sites(&h, seed) {
+                let (d, _) = draft(&w, &h, &site);
+                let levels: &[usize] = match d.kind {
+                    "Lair" => &[0, 1],
+                    "Ruin" | "Plague grave" | "Tomb" => &[1],
+                    "Relic" => &[0],
+                    _ => continue,
+                };
+                assert!(levels.iter().map(|l| rings(&d, *l)).sum::<usize>() > 0, "{} has no way round", site.name);
+            }
+        }
+    }
+
+    #[test]
+    fn all_that_is_told_is_true_in_the_year_it_is_entered() {
+        const SINCE: u32 = 1000;
+        const WORN: [&str; 12] = [
+            "generation",
+            "centur",
+            "rotted",
+            "gone to tar",
+            " moss",
+            "so long ago",
+            "a long time",
+            "Roots ",
+            "rusted",
+            "robbed",
+            "knee high",
+            "years after",
+        ];
+        const NEW: [&str; 9] = [
+            "still soft",
+            "have only begun",
+            "still warm",
+            "still smell",
+            "carpet",
+            "This week",
+            "Crows",
+            "new plaster",
+            "week after everyone",
+        ];
+        let (w, lived) = lived_in(7);
+        let realm =
+            |name: &str, founded, fallen| Realm { name: name.into(), founded, fallen, ..lived.realms[0].clone() };
+        for age in [0, 9, 60, 300, 900] {
+            let now = SINCE + age;
+            for fallen in [None, Some(SINCE - 1), Some(SINCE + 40)] {
+                let realms = vec![
+                    realm("Avenmoor", 700, fallen),
+                    realm("Tronvold", 600, None),
+                    realm("Later", SINCE + 500, None),
+                ];
+                let town = Settlement {
+                    name: "Kesford".into(),
+                    tile: 400,
+                    founded: 800,
+                    abandoned: Some(SINCE),
+                    harbor: false,
+                    people: Vec::new(),
+                };
+                // The history goes on for years that nobody who comes in now has seen.
+                let h =
+                    History { years: 2500, census_every: 10, realms, settlements: vec![town], ..History::default() };
+                for (kind, name) in KINDS.iter().zip([
+                    "Castle",
+                    "Palace",
+                    "Temple",
+                    "Inn",
+                    "Shop",
+                    "House",
+                    "Manor",
+                    "Warehouse",
+                    "Guildhall",
+                    "Mill",
+                    "Farm",
+                    "Gatehouse",
+                    "Academy",
+                    "Tomb of Saldino",
+                    "Ruins of Kesford",
+                    "Lair",
+                    "Crown of Avenmoor",
+                    "Kesford Plague Pits",
+                    "Kesford Palace",
+                    "Kesford Field",
+                ]) {
+                    let left =
+                        matches!(*kind, "Tomb" | "Ruin" | "Relic" | "Plague grave" | "Old capital" | "Battlefield");
+                    let site = Site {
+                        kind: kind.to_string(),
+                        name: name.into(),
+                        tile: 400,
+                        since: if *kind == "Lair" { 0 } else { SINCE },
+                        until: None,
+                        people: if left { 0.0 } else { 20_000.0 },
+                        harbor: false,
+                        realm: "Avenmoor".into(),
+                        ruler: "Saldino of Kesford, the Mourner".into(),
+                        text: String::new(),
+                        now,
+                        ended: fallen.filter(|f| *f <= now),
+                    };
+                    if fallen.is_none() && (age == 0 || age == 900) {
+                        check(&w, &h, &site);
+                    }
+                    let over = site.ended.is_some();
+                    let (mut rooms, mut dull) = (0, 0);
+                    for floor in 0..property(&w, &h, &site, 0).0.plan.map_or(0, |p| p.floors.len()) {
+                        let (_, told) = property(&w, &h, &site, floor);
+                        let events = told.events.iter().map(|e| (e.year, &e.text));
+                        for (year, text) in told.finds.iter().map(|f| (f.since, &f.text)).chain(events) {
+                            let at = format!("{kind} after {age}, realm ended {fallen:?}: {text}");
+                            assert!(year <= now, "{at}");
+                            for n in text.split(|c: char| !c.is_ascii_digit()).filter(|n| n.len() == 4) {
+                                assert!(n.parse::<u32>().is_ok_and(|n| n <= now), "{at}");
+                            }
+                            assert!(!text.contains("Later"), "{at}");
+                            assert!(!(age <= 9 && left && WORN.iter().any(|x| text.contains(x))), "{at}");
+                            assert!(!(age >= 300 && left && NEW.iter().any(|x| text.contains(x))), "{at}");
+                            assert!(!(over && !left && text.contains("Avenmoor")), "{at}");
+                            assert!(!(fallen == Some(SINCE - 1) && text.contains("paid for it")), "{at}");
+                        }
+                        let room = told.finds.iter().filter(|f| f.kind == Trace::Room);
+                        rooms += room.clone().count();
+                        dull += room
+                            .filter(|f| {
+                                f.text.contains("much like the others")
+                                    || SPARE.iter().any(|s| s.contains(&f.text.as_str()))
+                            })
+                            .count();
+                    }
+                    assert!(
+                        dull * 6 <= rooms,
+                        "{kind} after {age}: {dull} of {rooms} rooms have nothing of their own to say"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_larger_town_has_larger_places() {
         let (w, h) = lived_in(5);
         for kind in ["Castle", "Palace", "Temple", "Inn", "House", "Guildhall"] {
             let rooms = |people: f64| {
-                let site = Site { kind: kind.into(), name: kind.into(), tile: 9, people, ..Site::default() };
+                let site =
+                    Site { kind: kind.into(), name: kind.into(), tile: 9, people, now: h.years, ..Site::default() };
                 let floors = property(&w, &h, &site, 0).0.plan.map_or(0, |p| p.floors.len());
                 (0..floors).map(|f| property(&w, &h, &site, f).1.territory.len()).sum::<usize>()
             };
@@ -5876,6 +7169,7 @@ mod tests {
                     until,
                     people,
                     text: "\u{e9} {who}".into(),
+                    now: since / 2,
                     ..Site::default()
                 };
                 for (w, h) in [(&w, &h), (&nowhere, &nothing)] {
@@ -5889,7 +7183,7 @@ mod tests {
     fn every_room_and_word_a_phrase_uses_is_known() {
         let known: HashSet<&str> = SORTS.iter().map(|s| s.key).collect();
         assert_eq!(known.len(), SORTS.len());
-        let plots = [PLOTS, RAIDS, DWELLERS].into_iter().flatten();
+        let plots = [PLOTS, FRESH, RAIDS, DWELLERS].into_iter().flatten();
         let beasts = BEASTS.iter().flat_map(|b| [&b.signs, &b.danger, &b.hoard]);
         let beats: Vec<&Beat> = plots.clone().flat_map(|p| p.1).chain(beasts).collect();
         let named = SORTS.iter().flat_map(|s| s.by).chain(beats.iter().flat_map(|b| b.rooms));
@@ -5906,12 +7200,35 @@ mod tests {
             ..Site::default()
         };
         let mut d = blank(&site, "Castle", 7, 100, Some(200), 500);
-        let past = Past { us: "Us".into(), them: "Them".into(), town: "Town".into(), built: None };
+        let past = Past {
+            us: "Us".into(),
+            them: "Them".into(),
+            town: "Town".into(),
+            ended: None,
+            crown: "Third".into(),
+            built: None,
+        };
         let told = teller(&mut d, &w, &past, h.years);
         let phrases = SORTS.iter().flat_map(|s| s.says).chain(RUINED.iter().flat_map(|r| r.1));
         for phrase in phrases.copied().chain(beats.iter().flat_map(|b| [b.says, b.name])) {
-            assert!(told.tell(phrase, "Hall").is_some(), "a word nothing stands for: {phrase}");
+            let (when, words) = phrase.strip_prefix('[').and_then(|p| p.split_once("] ")).unwrap_or(("", phrase));
+            assert!(told.tell(words, "Hall").is_some(), "a word nothing stands for: {phrase}");
+            for c in when.split(' ').filter(|c| !c.is_empty()) {
+                let years = c.strip_suffix('+').is_some_and(|n| n.parse::<u32>().is_ok())
+                    || c.split_once('-')
+                        .is_some_and(|(a, b)| (a.is_empty() || a.parse::<u32>().is_ok()) && b.parse::<u32>().is_ok());
+                let known = ["alive", "over", "before", "outlived", "up", "ground", "under"];
+                assert!(years || known.contains(&c), "{phrase}");
+            }
+            // Nobody works for a realm that may be gone.
+            let theirs = ["{us}", "{them}", "{realm}"].iter().any(|r| words.contains(r));
+            let working =
+                [" pay ", "paid", "paying", "orders", "sworn", "take turns"].iter().any(|w| words.contains(w));
+            assert!(!(theirs && working) || !when.is_empty() || words.contains("{realm}"), "{phrase}");
         }
+        assert!(LOCKS.iter().flat_map(|l| l.0).all(|k| KINDS.contains(k)));
+        assert_eq!(said("Apple Tower loft"), "Apple Tower loft");
+        assert_eq!(said("Dyer's back room"), "dyer's back room");
     }
 
     #[test]

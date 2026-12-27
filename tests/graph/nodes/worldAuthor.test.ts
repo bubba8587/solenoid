@@ -185,6 +185,21 @@ describe("down into a hex", () => {
     expect(new WorldPlaceNode({ scale: "property" }).data({ world: [hall.world], place: ["1, 1"] }).world).toMatchObject({ message: expect.stringMatching(/nothing is finer/) });
   });
 
+  it("a dungeon is told from the year it is gone into, and its key says which room", () => {
+    const { out } = live();
+    const finds = out.finds as FrameValue;
+    const i = (col(finds, "Kind") as string[]).findIndex((k, n) => k === "Tomb" && (col(finds, "Since")[n] as number) < 300);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const [name, since] = [col(finds, "Find")[i], col(finds, "Since")[i]] as [string, number];
+    const key = (year: number) => new WorldPlaceNode({ scale: "property" }).data({ world: [out.world], place: [name], year: [year] }).finds;
+    const rooms = key(since + 5);
+    const at = (col(rooms, "Kind") as string[]).map((k, n) => (k === "Room" ? (col(rooms, "Room")[n] as number) : null)).filter((n) => n !== null);
+    expect(at.length).toBeGreaterThan(3);
+    expect(new Set(at).size).toBe(at.length);
+    expect(col(rooms, "What It Is")).not.toEqual(col(key(YEARS), "What It Is"));
+    expect(key(since + 5)).toEqual(rooms);
+  });
+
   it("every find says what it is, and leads to another that is there", () => {
     const { out } = live();
     const finds = nested(out.world, "Finds");
@@ -275,6 +290,6 @@ describe("a vault is never damaged", () => {
   it("a piece of a world writes no notes", () => {
     const { out } = live();
     const region = new WorldPlaceNode().data({ world: [out.world], place: ["25, 17"] });
-    expect(new WorldMapNode().data({ world: [region.world] }).notes).toMatchObject({ code: "#N/A" });
+    expect(new WorldMapNode().data({ world: [region.world] }).notes).toBeNull();
   });
 });
