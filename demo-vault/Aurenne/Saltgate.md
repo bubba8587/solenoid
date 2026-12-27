@@ -1,6 +1,5 @@
 ---
 type: settlement
-made: Stavgard
-realm: "[[Tarsk]]"
+made: Galvevento
 ---
-The map called it Stavgard. Everyone who has smelled it calls it Saltgate.
+The map called it Galvevento. Everyone who has smelled it calls it Saltgate.

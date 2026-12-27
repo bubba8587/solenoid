@@ -28,8 +28,8 @@
 .world-surface__zoom { position: absolute; display: flex; flex-direction: column; gap: 6px; }
 .world-surface__zoom .report-close:disabled { opacity: 0.45; cursor: default; }
 .world-surface .report-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.world-surface__legend { flex: none; height: 24px; margin: 2px 12px; overflow: hidden; }
-.world-surface__legend .sol-hexmap__legend { font-size: 11px; line-height: 24px; }
+.world-surface__legend { flex: none; height: 24px; margin: 2px 12px; }
+.world-surface__legend .sol-hexmap__legend { flex-wrap: nowrap; font-size: 11px; line-height: 24px; }
 .world-surface__foot { flex: none; padding: 6px 16px 8px; background: var(--surface); border-top: 1px solid var(--border); }
 .world-surface__keys { display: flex; justify-content: flex-end; align-items: flex-end; gap: 14px; margin-top: -4px; color: var(--text-dim); font-size: 11px; line-height: 14px; }
 .world-surface__keys span { display: inline-flex; align-items: flex-end; gap: 5px; }
@@ -148,6 +148,69 @@ html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom
 .world-name__was button:hover { color: var(--text); background: var(--btn-hover); }
 .world-name__was button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* Going into a hex (regions.tsx): the button, the trail back out in the title row, and the map above in small. */
+.world-goin {
+  width: 100%;
+  height: 28px;
+  margin: 2px 0 12px;
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  color: var(--accent-ink);
+  font: 600 12px/1 var(--font-sans);
+  cursor: pointer;
+}
+.world-goin--row { margin-top: -6px; background: none; border: 1px solid var(--border-strong); color: var(--text); }
+.world-goin:hover { filter: brightness(1.06); }
+.world-goin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.world-goin__refused { margin: -6px 0 12px; color: color-mix(in srgb, var(--sol-error) 70%, var(--text)); font-size: 11px; text-wrap-style: pretty; }
+.world-trail { display: flex; align-items: baseline; min-width: 0; }
+.world-trail__step { display: inline-flex; min-width: 2ch; overflow: hidden; white-space: nowrap; }
+.world-trail__step > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.world-trail__step button { padding: 0; background: none; border: none; color: var(--text-dim); font: inherit; cursor: pointer; }
+.world-trail__step button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.world-trail__step button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.world-trail__slash { margin: 0 8px; color: var(--text-muted); font-weight: 400; }
+.world-inset {
+  position: absolute;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong), var(--overlay-shadow);
+  cursor: pointer;
+}
+.world-inset:hover { box-shadow: 0 0 0 2px var(--accent), var(--overlay-shadow); }
+.world-inset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.world-inset__here { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--surface); border-radius: 2px; }
+/* A map being made: the one above stays up, and this says what is coming. */
+.world-opening {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 6px 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: linear-gradient(100deg, var(--surface) 35%, var(--surface-raised) 50%, var(--surface) 65%) 0 0 / 250% 100%;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--overlay-shadow);
+  color: var(--text);
+  animation: world-opening 1.2s ease-in-out infinite;
+}
+@keyframes world-opening { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .world-opening { animation: none; } }
+.world-find p { margin: 0 0 4px; color: var(--text-dim); line-height: 1.45; text-wrap-style: pretty; }
+.world-find h4 > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.world-find h4 .world-surface__when { font-weight: 400; font-size: 11px; }
+.world-find__lead { padding: 0; background: none; border: none; color: var(--text); font: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.world-find__lead:hover { text-decoration-color: currentColor; }
+.world-find__lead:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* The way to a thing's note in the vault. */
 .world-note {
   flex: none;
@@ -171,6 +234,7 @@ html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom
   .world-surface__seg .solenoid-segbtn, .world-surface__select.world-surface__select { height: 34px; }
   .world-surface__zoom .report-close { width: 34px; height: 34px; }
   .world-note { padding: 6px 11px; }
+  .world-goin { height: 38px; }
   .world-surface__holder { padding: 8px 6px; }
   .world-surface__event { padding: 9px 12px; }
 }

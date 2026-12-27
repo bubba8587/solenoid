@@ -10,6 +10,7 @@ import { LAKE, hexWorld, tileAt, type Box } from "./hexMapData";
 import { HexMapPainter, type MapView } from "./hexMapPaint";
 import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, type MapMode, type Scale } from "./hexMapPalette";
 import { frameOf } from "./hexMapShapes";
+import { lengthText, roundKm } from "./mapScale";
 
 /** The picture's long side, in pixels: a 13 inch print at 300 to the inch. */
 const LONG = 4000;
@@ -21,7 +22,10 @@ export interface PictureAsk {
   layer: HexMapLayer;
   year: number;
   title: string;
+  /** The map it is a part of, for a region. */
+  of?: string;
   grid: boolean;
+  finds: boolean;
   seen: { view: MapView; width: number; height: number; whole: boolean };
   /** Whose colors and typeface it takes. */
   page: Element;
@@ -39,12 +43,6 @@ export function pictureFrame({ payload, seen }: Pick<PictureAsk, "payload" | "se
   return { view: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: view.k }, width: (x1 - x0) * view.k, height: (y1 - y0) * view.k };
 }
 
-/** A round length for a scale bar, near `want` kilometers and no longer. */
-export function roundKm(want: number): number {
-  const p = 10 ** Math.floor(Math.log10(Math.max(1, want)));
-  return ([5, 2, 1].find((m) => m * p <= want) ?? 1) * p;
-}
-
 type Ctx = CanvasRenderingContext2D;
 
 interface Cartouche { width: number; height: number; draw(ctx: Ctx, x: number, y: number): void }
@@ -54,9 +52,9 @@ function cartouche(ctx: Ctx, ask: PictureAsk, k: number, size: number, mode: Map
   const font = (weight: number, px: number) => canvasFont(weight, px * u, "sans", ask.page);
   const scale: Scale | null = layerScale(hexWorld(payload), layer, mode);
   const named = layersOf(payload).find((l) => l.value === layer)?.label ?? "";
-  const line = [payload.years > 0 ? `Year ${year}` : "", scale ? "" : named].filter(Boolean).join(", ");
+  const line = [ask.of ?? "", payload.years > 0 ? `${ask.of ? "year" : "Year"} ${year}` : "", scale ? "" : ask.of ? named.toLowerCase() : named].filter(Boolean).join(", ");
   const km = roundKm((150 * u * payload.tileKm) / k), bar = (km / payload.tileKm) * k;
-  const n = (v: number) => v.toLocaleString("en-US"), kmText = `${n(km)} km`;
+  const n = (v: number) => v.toLocaleString("en-US"), kmText = lengthText(km);
   const ends = scale && [n(scale.lo), `${n(scale.hi)} ${scale.unit}`];
   const wide = (weight: number, px: number, text: string) => { ctx.font = font(weight, px); return ctx.measureText(text).width; };
   const pad = 18 * u, ramp = 130 * u;
@@ -123,7 +121,7 @@ export function quietCorner(payload: HexMapPayload, part: { view: MapView; width
 
 /** The picture itself. */
 export async function mapPicture(ask: PictureAsk): Promise<Blob> {
-  const { payload, layer, year, grid, page } = ask;
+  const { payload, layer, year, grid, finds, page } = ask;
   const part = pictureFrame(ask), { view, width, height } = part;
   const dpr = LONG / Math.max(width, height), mode = modeOn(page);
   const canvas = document.createElement("canvas");
@@ -133,10 +131,10 @@ export async function mapPicture(ask: PictureAsk): Promise<Blob> {
   if (!ctx) throw new Error("no canvas to draw on");
   const label = cartouche(ctx, ask, view.k, Math.max(width, height), mode), margin = 16;
   const at = quietCorner(payload, part, label, margin);
-  const reserve: Box = { x0: at.x - 4, y0: at.y - 4, x1: at.x + label.width + 4, y1: at.y + label.height + 4 };
+  const reserve: Box[] = [{ x0: at.x - 4, y0: at.y - 4, x1: at.x + label.width + 4, y1: at.y + label.height + 4 }];
   const painter = new HexMapPainter(hexWorld(payload), payload);
   try {
-    painter.draw(ctx, view, { layer, year, selected: null, hover: null, grid, brush: [], stroke: null },
+    painter.draw(ctx, view, { layer, year, selected: null, hover: null, grid, finds, scale: false, bare: false, brush: [], stroke: null },
       { width, height, dpr, mode, accent: themeColor("--accent", "", page), fscale: 1, reserve, within: page }, { settled: true, playing: false, margin: 0 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     label.draw(ctx, at.x, at.y);

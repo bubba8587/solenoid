@@ -12,12 +12,14 @@ use crate::error_value::ErrorCode;
 use crate::excel_functions::{value_text, V};
 use crate::frame::FrameColType;
 use crate::jsnum::trim_space;
+use crate::world::finds::finds;
 use crate::world::hex::Grid;
 use crate::world::land::{make, number_lands, rounded, Making, Paint, Shape};
 use crate::world::names::Renames;
+use crate::world::region::{region, Window};
 use crate::world::{
-    history, journey, Author, Change, Count, Event, Happening, History, Known, Landmass, Place, Realm, River, Road,
-    Settings, Settlement, Start, Wish, World, BIOMES, NONE,
+    history, journey, Author, Change, Count, Event, Find, Happening, History, Known, Landmass, Place, Realm, River,
+    Road, Settings, Settlement, Start, Trace, Wish, World, BIOMES, NONE,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -31,6 +33,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         "HexWorldNode" => Some(hex_world(c)),
         "WorldHistoryNode" => Some(world_history(c)),
         "WorldMapNode" => Some(world_map(c)),
+        "WorldRegionNode" => Some(world_region(c)),
         "JourneyNode" => Some(journey_card(c)),
         _ => None,
     }
@@ -224,6 +227,34 @@ fn places_table(w: &World, h: &History) -> Rc<Frame> {
     frame(columns)
 }
 
+const TRACES: [(Trace, &str); 8] = [
+    (Trace::Ruin, "Ruin"),
+    (Trace::Battlefield, "Battlefield"),
+    (Trace::Capital, "Old capital"),
+    (Trace::Tomb, "Tomb"),
+    (Trace::Grave, "Plague grave"),
+    (Trace::Relic, "Relic"),
+    (Trace::Lair, "Lair"),
+    (Trace::Wonder, "Wonder"),
+];
+
+fn trace_name(k: Trace) -> &'static str {
+    TRACES.iter().find(|(x, _)| *x == k).map_or("", |(_, n)| n)
+}
+
+fn finds_table(w: &World, h: &History) -> Rc<Frame> {
+    let leads = |x: &Find| (x.leads as usize).checked_sub(1).map_or(V::Null, |i| V::str(&h.finds[i].name));
+    let mut columns = vec![
+        texts("Find", h.finds.iter().map(|x| V::str(&x.name))),
+        texts("Kind", h.finds.iter().map(|x| V::str(trace_name(x.kind)))),
+    ];
+    columns.extend(place(w.grid, h.finds.iter().map(|x| x.tile)));
+    columns.push(numbers("Since", h.finds.iter().map(|x| f64::from(x.since))));
+    columns.push(texts("What It Is", h.finds.iter().map(|x| V::str(&x.text))));
+    columns.push(texts("Leads To", h.finds.iter().map(leads)));
+    frame(columns)
+}
+
 fn known_table(w: &World) -> Rc<Frame> {
     let col = |name: &str, of: fn(&Known) -> &str| {
         texts(name, w.known.iter().map(|k| if of(k).is_empty() { V::Null } else { V::str(of(k)) }))
@@ -312,6 +343,8 @@ fn world_columns(w: &World, tiles: Rc<Frame>) -> Vec<CubeColumn> {
         n("Width", w.grid.cols as f64),
         n("Height", w.grid.rows as f64),
         n("Tile Size (km)", w.tile_km),
+        n("East (km)", w.at_km.0),
+        n("South (km)", w.at_km.1),
         table_cell("Tiles", tiles),
         table_cell("Rivers", rivers_table(w)),
         table_cell("Landmasses", lands_table(w)),
@@ -334,6 +367,111 @@ fn history_columns(w: &World, h: &History) -> Vec<CubeColumn> {
         table_cell("Capitals", capitals_table(h)),
         table_cell("Roads", roads_table(h)),
         table_cell("Places", places_table(w, h)),
+        table_cell("Finds", finds_table(w, h)),
+    ]
+}
+
+/// A row per tile that opens: its plain columns, whose it is at the end, and the tables inside it. It is the same in every
+/// year, so it is made with a history and never while a year is scrubbed.
+fn tiles_cube(w: &World, h: &History, tiles: &Frame) -> Cv {
+    let plain = tiles.columns.iter().map(|x| CubeColumn {
+        name: x.name.clone(),
+        cells: x.values.iter().cloned().map(Cv::V).collect(),
+        ty: Some(x.ty),
+        format: x.format.clone(),
+    });
+    let mut columns: Vec<CubeColumn> = plain.collect();
+    let names = realm_names(h);
+    let realm = owners(w, h, h.years).iter().map(|r| Cv::V(names[*r as usize].clone())).collect();
+    columns.push(CubeColumn { name: "Realm".into(), cells: realm, ty: Some(TEXT), format: None });
+    columns.extend(inside(w, h));
+    Cv::Cube(Rc::new(Cube { columns }))
+}
+
+/// The tables inside each tile: who held it, what happened there, who lived there and what is there to find.
+fn inside(w: &World, h: &History) -> Vec<CubeColumn> {
+    let n = w.grid.len();
+    let names = realm_names(h);
+    let year = |y: u32| V::Num(f64::from(y));
+    // The rows of each tile, by the order they come in; a tile with none stays blank.
+    fn sorted<T>(n: usize, items: impl Iterator<Item = (u32, T)>) -> Vec<Vec<T>> {
+        let mut out: Vec<Vec<T>> = (0..n).map(|_| Vec::new()).collect();
+        for (t, x) in items.filter(|(t, _)| (*t as usize) < n) {
+            out[t as usize].push(x);
+        }
+        out
+    }
+    fn nested<T>(name: &str, rows: Vec<Vec<T>>, table: impl Fn(&[T]) -> Cv) -> CubeColumn {
+        let cells = rows.iter().map(|r| if r.is_empty() { Cv::NULL } else { table(r) }).collect();
+        CubeColumn { name: name.into(), cells, ty: None, format: None }
+    }
+    let held = sorted(n, h.territory.iter().map(|c| (c.tile, *c)));
+    let held = held.into_iter().map(|cs| {
+        let ends: Vec<Option<u32>> = cs.iter().skip(1).map(|c| Some(c.year)).chain([None]).collect();
+        cs.into_iter().zip(ends).filter(|(c, _)| c.realm > 0).collect::<Vec<_>>()
+    });
+    let towns = sorted(n, h.settlements.iter().map(|s| (s.tile, s)));
+    let events = sorted(n, h.events.iter().map(|e| (e.tile, e)));
+    let finds = sorted(n, h.finds.iter().map(|x| (x.tile, x)));
+    let places = sorted(n, h.places.iter().map(|p| (p.tile, p)));
+    let whole = |c: Column| CubeColumn {
+        name: c.name,
+        ty: Some(c.ty),
+        format: c.format,
+        cells: c.values.into_iter().map(Cv::V).collect(),
+    };
+    let counted = |s: &Settlement| {
+        let every = h.census_every.max(1);
+        let there = s.people.iter().enumerate().filter(|(_, p)| **p > 0.0).map(|(i, p)| (i as u32 * every, *p));
+        Cv::Frame(frame(vec![
+            numbers("Year", there.clone().map(|(y, _)| f64::from(y))),
+            numbers("People", there.map(|(_, p)| p)),
+        ]))
+    };
+    vec![
+        nested("Settlements", towns, |r| {
+            let mut columns: Vec<CubeColumn> = vec![
+                whole(texts("Settlement", r.iter().map(|s| V::str(&s.name)))),
+                whole(numbers("Founded", r.iter().map(|s| f64::from(s.founded)))),
+                whole(column("Abandoned", NUMBER, r.iter().map(|s| blank_or(s.abandoned)).collect())),
+                whole(column("Harbor", FrameColType::Logical, r.iter().map(|s| V::Bool(s.harbor)).collect())),
+            ];
+            let people = r.iter().map(|s| counted(s)).collect();
+            columns.push(CubeColumn { name: "People by Year".into(), cells: people, ty: None, format: None });
+            Cv::Cube(Rc::new(Cube { columns }))
+        }),
+        nested("Finds", finds, |r| {
+            let leads = |x: &Find| (x.leads as usize).checked_sub(1).map_or(V::Null, |i| V::str(&h.finds[i].name));
+            Cv::Frame(frame(vec![
+                texts("Find", r.iter().map(|x| V::str(&x.name))),
+                texts("Kind", r.iter().map(|x| V::str(trace_name(x.kind)))),
+                numbers("Since", r.iter().map(|x| f64::from(x.since))),
+                texts("What It Is", r.iter().map(|x| V::str(&x.text))),
+                texts("Leads To", r.iter().map(|x| leads(x))),
+            ]))
+        }),
+        nested("Places", places, |r| {
+            Cv::Frame(frame(vec![
+                texts("Place", r.iter().map(|p| V::str(&p.name))),
+                column("From", NUMBER, r.iter().map(|p| blank_or(p.from)).collect()),
+                column("To", NUMBER, r.iter().map(|p| blank_or(p.to)).collect()),
+            ]))
+        }),
+        nested("Events", events, |r| {
+            Cv::Frame(frame(vec![
+                numbers("Year", r.iter().map(|e| f64::from(e.year))),
+                texts("Event", r.iter().map(|e| V::str(happening_name(e.kind)))),
+                texts("Realm", r.iter().map(|e| names[e.realm as usize].clone())),
+                texts("What Happened", r.iter().map(|e| V::str(&e.text))),
+            ]))
+        }),
+        nested("Held By", held.collect(), |r: &[(Change, Option<u32>)]| {
+            Cv::Frame(frame(vec![
+                texts("Realm", r.iter().map(|(c, _)| names[c.realm as usize].clone())),
+                column("From", NUMBER, r.iter().map(|(c, _)| year(c.year)).collect()),
+                column("To", NUMBER, r.iter().map(|(_, to)| blank_or(*to)).collect()),
+            ]))
+        }),
     ]
 }
 
@@ -492,6 +630,10 @@ fn read_world(k: &Cube) -> Result<Read, String> {
         Some(Cv::V(V::Num(n))) if n.is_finite() && *n >= 0.0 => Ok(*n),
         _ => Err(format!("This one has no {name}")),
     };
+    let offset = |name: &str| match k.columns.iter().find(|c| c.name == name).and_then(|c| c.cells.first()) {
+        Some(Cv::V(V::Num(n))) if n.is_finite() => Ok(*n),
+        _ => Err(format!("This one has no {name}")),
+    };
     let grid = Grid { cols: one("Width")? as usize, rows: one("Height")? as usize };
     let n = grid.len();
     let t = Table::must(k, "Tiles")?;
@@ -509,6 +651,7 @@ fn read_world(k: &Cube) -> Result<Read, String> {
         seed: one("Seed")? as u32,
         grid,
         tile_km: one("Tile Size (km)")?,
+        at_km: (offset("East (km)")?, offset("South (km)")?),
         elevation: t.numbers("Elevation")?,
         temperature: t.numbers("Temperature")?,
         rainfall: t.numbers("Rainfall")?,
@@ -607,7 +750,7 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
             name: name.clone(),
             founded,
             fallen,
-            capital: capitals[i].saturating_sub(1) as usize,
+            capital: capitals[i].checked_sub(1).map_or(usize::MAX, |t| t as usize),
             seats: std::mem::take(&mut seats[i]),
             people: 0,
             parent: parents[i],
@@ -675,6 +818,21 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
         .zip(spans)
         .map(|((name, tile), (from, to))| Place { name, tile, from, to })
         .collect();
+    let x = Table::must(k, "Finds")?;
+    let names = x.words("Find")?;
+    let leads = x.which("Leads To", &by_name(names.iter()))?;
+    let finds = (x.words("Kind")?.into_iter().zip(x.places("Tile", tiles)?))
+        .zip(years(x.numbers("Since")?).zip(x.words("What It Is")?))
+        .zip(names.iter().zip(leads))
+        .map(|(((kind, tile), (since, text)), (name, leads))| Find {
+            kind: TRACES.iter().find(|(_, n)| *n == kind).map_or(Trace::Wonder, |(k, _)| *k),
+            name: name.clone(),
+            tile,
+            since,
+            text,
+            leads,
+        })
+        .collect();
     Ok(History {
         years: last,
         census_every: every,
@@ -685,6 +843,7 @@ fn read_history(k: &Cube, tiles: usize) -> Result<History, String> {
         events,
         roads,
         places,
+        finds,
         refused: Vec::new(),
     })
 }
@@ -1088,7 +1247,7 @@ fn saved_names(c: &Call) -> Result<Renames, V> {
     }
 }
 
-const HISTORY_OUTS: [&str; 5] = ["world", "realms", "settlements", "events", "census"];
+const HISTORY_OUTS: [&str; 6] = ["world", "realms", "settlements", "events", "census", "tiles"];
 
 fn world_history(c: &mut Call) -> Answer {
     let lived = (|| {
@@ -1129,6 +1288,7 @@ fn world_history(c: &mut Call) -> Answer {
             conflict: setting(c, "conflict", 50.0, 0.0, 100.0)? / 100.0,
         };
         let mut history = history::simulate(&read.world, &settings, &starts, &author);
+        history.finds = finds(&read.world, &history);
         history.places = places;
         lines.extend(history.refused.iter().map(|(i, why)| format!("{}: {why}", called[*i])));
         let there: HashSet<(&str, &str)> = (history.realms.iter().map(|r| ("realm", r.name.as_str())))
@@ -1139,7 +1299,7 @@ fn world_history(c: &mut Call) -> Answer {
         world.known.extend(known(&named, &author.names, &there, &mut lines));
         Ok(Some((world, read.tiles.clone(), history, lines)))
     })();
-    let fields = ["cachedResult", "cachedRealms", "cachedSettlements", "cachedEvents", "cachedCensus"];
+    let fields = ["cachedResult", "cachedRealms", "cachedSettlements", "cachedEvents", "cachedCensus", "cachedTiles"];
     let (world, tiles, h, lines) = match lived {
         Ok(Some(l)) => l,
         other => {
@@ -1165,9 +1325,10 @@ fn world_history(c: &mut Call) -> Answer {
         "cachedCounts",
         super::list([living, h.realms.len() as f64, standing, count(Happening::War)].map(V::Num).to_vec()),
     );
+    let inside = tiles_cube(&world, &h, &tiles);
     let cube = Rc::new(Cube { columns });
     keep(&cube, Read { world, history: Some(h), tiles });
-    let answers: Vec<Cv> = std::iter::once(Cv::Cube(cube)).chain(tables).collect();
+    let answers: Vec<Cv> = std::iter::once(Cv::Cube(cube)).chain(tables).chain([inside]).collect();
     for (f, v) in fields.iter().zip(&answers) {
         c.show(f, v.clone());
     }
@@ -1252,6 +1413,15 @@ fn payload(w: &World, h: Option<&History>, view: &View) -> Json {
         "roads": h.roads.iter().map(|r| json!({ "built": r.built, "lost": r.lost, "path": r.path })).collect::<Vec<_>>(),
         "places": h.places.iter().map(|p| json!({ "name": p.name, "tile": p.tile, "from": p.from, "to": p.to })).collect::<Vec<_>>(),
     });
+    out["finds"] = (h.finds.iter())
+        .map(|x| {
+            let leads = x.leads.checked_sub(1);
+            json!({ "kind": trace_name(x.kind), "name": x.name, "tile": x.tile, "since": x.since, "text": x.text, "leads": leads })
+        })
+        .collect();
+    if w.at_km != (0.0, 0.0) {
+        out["atKm"] = json!([w.at_km.0, w.at_km.1]);
+    }
     if w.known.iter().any(|k| !k.path.is_empty()) {
         let noted = w.known.iter().filter(|k| !k.path.is_empty());
         out["notes"] = noted.map(|k| json!({ "kind": k.kind, "name": k.name, "path": k.path })).collect();
@@ -1480,6 +1650,9 @@ fn find_place(c: &Call, key: &str, read: &Read) -> Result<Option<usize>, V> {
         if let Some(p) = h.places.iter().find(|p| p.name.to_lowercase() == folded) {
             return Ok(Some(p.tile as usize));
         }
+        if let Some(x) = h.finds.iter().find(|x| x.name.to_lowercase() == folded) {
+            return Ok(Some(x.tile as usize));
+        }
         // A name used again after a place was abandoned means the one still standing.
         let towns = h.settlements.iter().filter(|s| s.name.to_lowercase() == folded);
         if let Some(s) = towns.max_by_key(|s| s.abandoned.is_none()) {
@@ -1498,6 +1671,46 @@ fn find_place(c: &Call, key: &str, read: &Read) -> Result<Option<usize>, V> {
             c.label(key)
         ),
     ))
+}
+
+const REGION_OUTS: [&str; 2] = ["world", "tiles"];
+
+fn world_region(c: &mut Call) -> Answer {
+    let made = (|| {
+        let Some(read) = world_in(c)? else { return Ok(None) };
+        let Some(tile) = find_place(c, "place", &read)? else { return Ok(None) };
+        let across = setting(c, "across", 8.0, 1.0, 400.0)?;
+        let cols = rounded_setting(c, "cols", 72.0, 12.0, 240.0)?;
+        // As wide for its height as a map is, rows being closer together than columns.
+        let win = Window { tile, across, cols, rows: (cols * 3 / 4).max(8) };
+        Ok(Some(region(&read.world, read.history.as_ref(), win)))
+    })();
+    let (world, history) = match made {
+        Ok(Some(m)) => m,
+        other => {
+            let v = other.err().unwrap_or(V::Null);
+            c.show("cachedResult", v.clone());
+            c.show("cachedChart", V::Null);
+            c.show("cachedTiles", v.clone());
+            return Ok(REGION_OUTS.iter().map(|k| (k.to_string(), Cv::V(v.clone()))).collect());
+        }
+    };
+    let tiles = tiles_table(&world);
+    let mut columns = world_columns(&world, tiles.clone());
+    if let Some(h) = &history {
+        columns.extend(history_columns(&world, h));
+    }
+    let cube = Rc::new(Cube { columns });
+    let year = history.as_ref().map_or(0, |h| h.years);
+    let view = View { year, wired: true, layer: "terrain", route: Vec::new() };
+    let drawn = payload(&world, history.as_ref(), &view);
+    let chart = json!({ "__chart": true, "op": "hexmap", "values": null, "payload": drawn, "options": {}, "title": c.field_str("label", "") });
+    let inside = tiles_cube(&world, history.as_ref().unwrap_or(&History::default()), &tiles);
+    keep(&cube, Read { world, history, tiles: tiles.clone() });
+    c.show("cachedChart", Cv::Json(Rc::new(chart)));
+    c.show("cachedResult", Cv::Cube(cube.clone()));
+    c.show("cachedTiles", inside.clone());
+    Ok(vec![("world".into(), Cv::Cube(cube)), ("tiles".into(), inside)])
 }
 
 fn journey_card(c: &mut Call) -> Answer {

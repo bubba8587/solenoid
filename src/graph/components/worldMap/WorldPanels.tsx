@@ -5,8 +5,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HexMapEvent, HexMapPayload, HexMapSettlement } from "../../chartValue";
 import { eventsBy, hexWorld, holdings, landOf, riverOf, townStands, LAKE, ROW, type Holding } from "./hexMapData";
 import { realmColor, type MapMode } from "./hexMapPalette";
-import { peopleText, tileFacts } from "./HexMapView";
+import { FindGlyph, peopleText, tileFacts } from "./HexMapView";
 import { EditableName, NoteButton, type NotedKind, type WorldNames, type WorldNotes } from "./EditableName";
+import { found, leadOf } from "./findMarks";
 import { OWN, eventColor } from "./YearScrubber";
 
 /** The filter's choice of the author's own events alone. */
@@ -55,14 +56,18 @@ export const Chronicle = memo(function Chronicle({ payload, year, mode, onJump }
 });
 
 /** A pressed tile: its land, its town, and everyone who has held it. The names on it are the author's to change. */
-export const TilePanel = memo(function TilePanel({ payload, tile, year, mode, names, notes, onShow, onYear }: {
-  payload: HexMapPayload; tile: number | null; year: number; mode: MapMode; names?: WorldNames; notes?: WorldNotes; onShow(tile: number): void; onYear(year: number): void;
+export const TilePanel = memo(function TilePanel({ payload, tile, year, title, mode, names, notes, onRow, onGoIn, refused, onShow, onYear }: {
+  payload: HexMapPayload; tile: number | null; year: number; title: string; mode: MapMode; names?: WorldNames; notes?: WorldNotes;
+  /** Opens a tile's own row of the world's tables. */
+  onRow?(tile: number): void;
+  /** Opens the map inside a tile, where there is a way to, and why the last try at this one didn't. */
+  onGoIn?(tile: number): void; refused?: string | null; onShow(tile: number): void; onYear(year: number): void;
 }) {
   const world = hexWorld(payload);
   const rivers = useMemo(() => riverOf(payload), [payload]);
   const lands = useMemo(() => landOf(payload), [payload]);
   const held = useMemo(() => (tile === null ? [] : holdings(world, tile)), [world, tile]);
-  if (tile === null || tile >= world.tiles) return <WorldFacts payload={payload} onShow={onShow} />;
+  if (tile === null || tile >= world.tiles) return <WorldFacts payload={payload} title={title} year={year} onShow={onShow} />;
   const holds = (h: Holding) => h.from <= year && (h.to === null || h.to > year);
   const owner = held.find(holds)?.realm ?? 0;
   const f = tileFacts(payload, world, rivers, tile, year, owner);
@@ -86,7 +91,10 @@ export const TilePanel = memo(function TilePanel({ payload, tile, year, mode, na
   );
   return (
     <div key={tile} className="world-surface__scroll world-surface__tile">
-      <h3>{main ? <><EditableName key={main.founded} what="settlement" name={main.name} names={names} />{note("settlement", main.name)}</> : f.places[0]?.name ?? f.land}</h3>
+      <h3>{main ? <><EditableName key={main.founded} what="settlement" name={main.name} names={names} />{note("settlement", main.name)}</> : f.places[0]?.name ?? f.finds[0]?.name ?? f.land}</h3>
+      {onGoIn && <button type="button" className="world-goin" title="The country round this tile, on a map of its own" onClick={() => onGoIn(tile)}>Go In</button>}
+      {onRow && <button type="button" className="world-goin world-goin--row" title="Everything about this tile as a table that opens" onClick={() => onRow(tile)}>Open Row</button>}
+      {onGoIn && refused && <p className="world-goin__refused" role="alert">{refused}</p>}
       {main && people(main)}
       <dl>
         {f.realm && fact("Realm", <><i style={{ background: realmColor(mode, f.realm.color).band }} /><EditableName key={owner} what="realm" name={f.realm.name} names={names} />{note("realm", f.realm.name)}</>)}
@@ -101,6 +109,16 @@ export const TilePanel = memo(function TilePanel({ payload, tile, year, mode, na
         {fact("Feeds", f.feeds && `${f.feeds} people`)}
         {fact("Column, row", `${(tile % world.cols) + 1}, ${Math.floor(tile / world.cols) + 1}`)}
       </dl>
+      {f.finds.map((x, i) => {
+        const lead = leadOf(payload.finds, x, year, payload.years);
+        return (
+          <section key={i} className="world-find">
+            <h4><span><FindGlyph kind={x.kind} size={14} /> {x.name}</span><span className="world-surface__when">{x.kind}{payload.years > 0 && `, ${x.since}`}</span></h4>
+            <p>{x.text}</p>
+            {lead && <p>Leads to <button type="button" className="world-find__lead" onClick={() => onShow(lead.tile)}>{lead.name}</button></p>}
+          </section>
+        );
+      })}
       {notes && <button type="button" className="world-note world-note--place" title="A note in your vault that puts a place of yours here" onClick={() => notes.make("place", "", tile)}>New Place Note</button>}
       {towns.filter((s) => s !== main).map(people)}
       {payload.years > 0 && !f.wet && (
@@ -127,10 +145,10 @@ export const TilePanel = memo(function TilePanel({ payload, tile, year, mode, na
   );
 });
 
-const LONGEST = 8;
+const LONGEST = 8, FINDS = 12;
 
-/** The world itself, while no tile is picked: how much of it is land, its landmasses, and its longest rivers. */
-const WorldFacts = memo(function WorldFacts({ payload, onShow }: { payload: HexMapPayload; onShow(tile: number): void }) {
+/** The map itself, while no tile is picked: how much of it is land, its landmasses, and its longest rivers. */
+const WorldFacts = memo(function WorldFacts({ payload, title, year, onShow }: { payload: HexMapPayload; title: string; year: number; onShow(tile: number): void }) {
   const world = hexWorld(payload);
   const { tileKm } = world;
   const facts = useMemo(() => {
@@ -144,13 +162,14 @@ const WorldFacts = memo(function WorldFacts({ payload, onShow }: { payload: HexM
     return { land, peak, feeds };
   }, [world]);
   const rivers = useMemo(() => [...payload.rivers].sort((a, b) => b.path.length - a.path.length).slice(0, LONGEST), [payload.rivers]);
+  const finds = payload.finds.filter((x) => found(x, year, payload.years));
   const area = (tiles: number) => `${rounded(tiles * ROW * tileKm * tileKm)} km²`;
   const row = (name: string, value: string, tile: number, key: number) => (
     <li key={key}><button type="button" className="world-surface__holder" onClick={() => onShow(tile)}><span>{name}</span><span className="world-surface__when">{value}</span></button></li>
   );
   return (
     <div className="world-surface__scroll world-surface__tile">
-      <h3>World</h3>
+      <h3>{title}</h3>
       <dl>
         <div><dt>Land</dt><dd>{Math.round((100 * facts.land) / Math.max(1, world.tiles))}%, {area(facts.land)}</dd></div>
         <div><dt>Size</dt><dd>{rounded(world.cols * tileKm)} by {rounded(world.rows * ROW * tileKm)} km</dd></div>
@@ -158,6 +177,7 @@ const WorldFacts = memo(function WorldFacts({ payload, onShow }: { payload: HexM
         <div><dt>Feeds</dt><dd>{rounded(facts.feeds)} people</dd></div>
       </dl>
       {payload.places.length > 0 && <section><h4>Your places</h4><ol>{payload.places.map((p, i) => row(p.name, p.from === null && p.to === null ? "" : `${p.from ?? "start"} to ${p.to ?? "end"}`, p.tile, i))}</ol></section>}
+      {payload.atKm && finds.length > 0 && <section><h4>Finds</h4><ol>{finds.slice(0, FINDS).map((x, i) => row(x.name, x.kind, x.tile, i))}</ol></section>}
       {payload.lands.length > 0 && <section><h4>Landmasses</h4><ol>{payload.lands.slice(0, LONGEST).map((l, i) => row(l.name, area(l.tiles), l.tile, i))}</ol></section>}
       {rivers.length > 0 && <section><h4>Longest rivers</h4><ol>{rivers.map((r, i) => row(r.name, `${rounded(r.path.length * tileKm)} km`, r.path[Math.floor(r.path.length / 2)], i))}</ol></section>}
     </div>

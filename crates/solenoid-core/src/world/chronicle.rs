@@ -16,8 +16,8 @@ pub struct Words {
 }
 
 impl Words {
-    pub fn new(seed: u32) -> Words {
-        Words { dice: Dice::of(seed, "chronicle"), said: VecDeque::new() }
+    pub fn of(seed: u32, part: &str) -> Words {
+        Words { dice: Dice::of(seed, part), said: VecDeque::new() }
     }
 
     pub fn chance(&mut self, p: f64) -> bool {
@@ -25,7 +25,7 @@ impl Words {
     }
 
     /// One of `phrases`, passing over those used lately.
-    fn pick(&mut self, phrases: &[&'static str]) -> &'static str {
+    pub fn pick(&mut self, phrases: &[&'static str]) -> &'static str {
         let at = self.dice.below(phrases.len());
         let fresh = (0..phrases.len()).map(|i| phrases[(at + i) % phrases.len()]).find(|p| !self.said.contains(p));
         let phrase = fresh.unwrap_or(phrases[at]);
@@ -65,21 +65,13 @@ impl Sim<'_> {
         more: &str,
     ) {
         let phrase = self.words.pick(phrases);
-        let mut text = String::new();
-        for piece in phrase.split('{') {
-            let Some((what, rest)) = piece.split_once('}') else {
-                text.push_str(piece);
-                continue;
-            };
-            text.push_str(match what {
-                "us" => self.named(realm),
-                "them" => self.named(other),
-                "town" => self.town(tile),
-                "river" => self.river(tile).unwrap_or("river"),
-                _ => more,
-            });
-            text.push_str(rest);
-        }
+        let text = fill(phrase, |what| match what {
+            "us" => self.named(realm),
+            "them" => self.named(other),
+            "town" => self.town(tile),
+            "river" => self.river(tile).unwrap_or("river"),
+            _ => more,
+        });
         self.out.events.push(Event { year: self.year, kind, realm, other, tile, text, own: false });
         if matches!(kind, Happening::Conquest | Happening::Union | Happening::Collapse) {
             for (left, gone, goal) in std::mem::take(&mut self.cut_short) {
@@ -602,6 +594,18 @@ impl Sim<'_> {
             None => refusal.why,
         }
     }
+}
+
+/// A phrase with each {word} in it replaced by what `named` says it stands for.
+pub fn fill<'a>(phrase: &str, named: impl Fn(&str) -> &'a str) -> String {
+    let mut text = String::new();
+    for piece in phrase.split('{') {
+        match piece.split_once('}') {
+            Some((what, rest)) => text.extend([named(what), rest]),
+            None => text.push_str(piece),
+        }
+    }
+    text
 }
 
 /// Why a wish can't happen.

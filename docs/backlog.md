@@ -410,7 +410,11 @@ Schedule. Each comes back once its review is done.
 
 - [ ] **The vault loop in a real Obsidian**: written, renamed and read back on an in-memory vault only (`obsidianCreatesNotes.test.ts`). Wants the desktop app on a real folder, and Open Note and New Note pressed with Obsidian installed.
 - [ ] **A rename in the vault waits for a refresh**: Vault Folder reads on Refresh or its Auto-refresh minutes, so the map answers then, not at once.
-- [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card, and that size not looked at on the World surface.
+- [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card.
+- [ ] **Going in on a 300 by 200 world** takes over half a second the first time, most of it handing the world back to the core.
+- [ ] **A world moves under a saved graph** when `land.rs` changes: paint, `made` names and the example's story all hang on what a seed makes. Free now, worth freezing before the pack is released.
+- [ ] **Two levels down is bare**: a region of a region (tiles of a few hundred meters) adds only hills, and its `People Fed` rounds to 0 a tile. Wants streams, farms, woods and what a village looks like.
+- [ ] **Goods and trade** that move the history, **people** with names and lines, and a play page a hex: what is left of the third stretch's ideas.
 - [ ] **A game master's evening** played through on the example, with what annoys fixed.
 
 ## Canvas and chrome (author 2026-09-07: "not top priority")

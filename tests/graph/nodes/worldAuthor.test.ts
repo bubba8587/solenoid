@@ -1,6 +1,7 @@
 // [[B15]] leanCore, [[worldbuilding-pack]]: the author's own names, events and places in a world.
 import { beforeAll, describe, expect, it } from "vitest";
-import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode } from "../../../src/graph/nodes/world";
+import { HexWorldNode, JourneyNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "../../../src/graph/nodes/world";
+import { regionsOf } from "../../../src/graph/worldRegion";
 import { extractInit } from "../../../src/graph/nodeInit";
 import { newWorldNote } from "../../../src/graph/components/worldNav";
 import type { ChartValue, HexMapPayload } from "../../../src/graph/chartValue";
@@ -146,5 +147,63 @@ describe("the author's vault", () => {
   it("a note made from the map is one the map reads", () => {
     expect(newWorldNote("/World/", "settlement", "Ash/port", "Korlanos", [12, 9])).toEqual({ path: "World/Settlements/Ash-port.md", text: '---\ntype: settlement\nmade: "Korlanos"\ncolumn: 12\nrow: 9\n---\n' });
     expect(newWorldNote("", "place", "", "", [12, 9]).path).toBe("Places/Place at 12, 9.md");
+  });
+});
+
+describe("down into a hex", () => {
+  const spot = (out: { settlements: unknown }) => { const s = out.settlements; return { name: col(s, "Settlement")[2] as string, tile: (col(s, "Tile")[2] as number) - 1 }; };
+
+  it("a row opens into who held it, who lived there and what happened", () => {
+    const { out } = live();
+    const { name, tile } = spot(out);
+    const row = (k: string) => (out.tiles as CubeValue).columns.find((c) => c.name === k)!.cells[tile];
+    const towns = row("Settlements") as CubeValue;
+    expect(towns.columns[0].cells).toContain(name);
+    const people = towns.columns.find((c) => c.name === "People by Year")!.cells[0];
+    expect((col(people, "People") as number[]).length).toBeGreaterThan(5);
+    const held = row("Held By");
+    expect(col(held, "Realm").length).toBeGreaterThan(0);
+    // One holder after another, and the last is whose it is now.
+    const [from, to] = [col(held, "From") as number[], col(held, "To") as (number | null)[]];
+    from.slice(1).forEach((y, i) => expect(to[i]).toBeLessThanOrEqual(y));
+    if (to[to.length - 1] === null) expect(row("Realm")).toBe(col(held, "Realm")[to.length - 1]);
+  });
+
+  it("a region is a world: its towns are the world's, Journey crosses it, and it has regions", () => {
+    const { out } = live();
+    const { name } = spot(out);
+    const region = new WorldRegionNode().data({ world: [out.world], place: [name] });
+    const towns = nested(region.world, "Settlements");
+    expect(col(towns, "Settlement")).toContain(name);
+    expect(col(towns, "Settlement").length).toBeGreaterThan(5);
+    const other = col(towns, "Settlement").find((n) => n !== name) as string;
+    expect(col(new JourneyNode().data({ world: [region.world], from: [name], to: [other] }).route, "Settlement")).toContain(other);
+    const deeper = new WorldRegionNode().data({ world: [region.world], place: [name] });
+    expect(nested(deeper.world, "Settlements")).toMatchObject({ __frame: true });
+  });
+
+  it("every find says what it is, and leads to another that is there", () => {
+    const { out } = live();
+    const finds = nested(out.world, "Finds");
+    const names = col(finds, "Find") as string[];
+    expect(names.length).toBeGreaterThan(5);
+    expect(new Set(names).size).toBe(names.length);
+    col(finds, "Leads To").forEach((l, i) => { if (l) { expect(names).toContain(l); expect(l).not.toBe(names[i]); } });
+    expect(new JourneyNode().data({ world: [out.world], from: [names[0].toLowerCase()], to: ["10, 10"] }).route).not.toMatchObject({ code: "#REF!" });
+  });
+
+  it("the surface goes down with no card, and a tile's row on any level is its own", async () => {
+    const { out } = live();
+    const top = (new WorldMapNode().data({ world: [out.world] }).chart as ChartValue).payload as HexMapPayload;
+    const regions = regionsOf(() => out.world, () => out.tiles, top);
+    const { tile } = spot(out);
+    const down = await regions.open([{ tile }], 120, "terrain");
+    if (typeof down === "string") throw new Error(down);
+    expect(down).toMatchObject({ year: 120, layer: "terrain", cols: 72 });
+    expect(regions.row([], tile)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([tile + 1]);
+    expect(regions.row([{ tile }], 40)!.columns.find((c) => c.name === "Tile")!.cells).toEqual([41]);
+    expect(regions.row([], tile)!.columns.slice(3, 5).map((c) => c.name)).toContain("Settlements");
+    expect(regions.row([], tile)!.columns.every((c) => c.cells[0] !== null)).toBe(true);
+    expect(await regionsOf(() => null, () => null, top).open([{ tile }], 1, "terrain")).toMatch(/isn't there/);
   });
 });

@@ -9,12 +9,14 @@
 pub mod chance;
 mod chronicle;
 pub mod climate;
+pub mod finds;
 mod ground;
 pub mod hex;
 pub mod history;
 pub mod journey;
 pub mod land;
 pub mod names;
+pub mod region;
 mod roads;
 
 use hex::Grid;
@@ -90,6 +92,8 @@ pub struct Landmass {
 pub struct World {
     pub seed: u32,
     pub grid: Grid,
+    /// Kilometers east and south from the whole world's first tile to this one's: 0, 0 but in a region of one.
+    pub at_km: (f64, f64),
     /// Kilometers from one tile's center to the next.
     pub tile_km: f64,
     /// Meters above the sea, below it negative; a lake's is its surface's.
@@ -274,6 +278,32 @@ pub struct Known {
     pub path: String,
 }
 
+/// Something to be found in a tile, and why it is there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Find {
+    pub kind: Trace,
+    pub name: String,
+    pub tile: u32,
+    /// The year it has been there since; 0 for what was there before anyone.
+    pub since: u32,
+    pub text: String,
+    /// The find it points to, 1 the first; 0 for none.
+    pub leads: u32,
+}
+
+/// What a find is: six that history leaves and two that were always there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trace {
+    Ruin,
+    Battlefield,
+    Capital,
+    Tomb,
+    Grave,
+    Relic,
+    Lair,
+    Wonder,
+}
+
 /// A place the author put in the world: a tower, a battlefield, where the party is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
@@ -298,6 +328,7 @@ pub struct History {
     pub events: Vec<Event>,
     /// In the order they were built.
     pub roads: Vec<Road>,
+    pub finds: Vec<Find>,
     /// The author's own, untouched by what happens.
     pub places: Vec<Place>,
     /// The author's wishes that could not happen, by their place in `Author::wishes`, and why, as a sentence.

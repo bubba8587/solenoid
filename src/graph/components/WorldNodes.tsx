@@ -2,17 +2,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, SEA_TRAVEL_OPTIONS,
-  type HexWorldNode, type JourneyNode, type LandShape, type SeaTravel, type WorldHistoryNode, type WorldMapNode,
+  type HexWorldNode, type JourneyNode, type LandShape, type SeaTravel, type WorldHistoryNode, type WorldMapNode, type WorldRegionNode,
 } from "../nodes/world";
 import { isChartValue, type ChartValue, type HexMapLayer } from "../chartValue";
 import { isSolError, type SolError } from "../errorValue";
-import { isFrameValue, type FrameValue } from "../frame";
+import { isCubeValue, isFrameValue, type CubeValue, type FrameValue } from "../frame";
 import { InlineInputs } from "./inlineInput";
 import { ArgSelect, InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { CardOpenButton } from "./CardOpenButton";
 import { SegToggle } from "./SegToggle";
 import { FrameChip } from "./FrameChip";
+import { CubeChip } from "./CubeChip";
 import { MeasuredSocketRow } from "./NodeSocket";
 import { ChartFigure } from "./chartView";
 import { collapseStore } from "../collapseStore";
@@ -35,12 +36,13 @@ function usePick<K extends string, T extends string>(data: GraphNode & Record<K,
 }
 
 /** An output by its name, with its table's chip where it is one. */
-function OutputRow({ node, emit, socketKey, value }: { node: GraphNode; emit: Emit; socketKey: string; value?: FrameValue | SolError | null }) {
+function OutputRow({ node, emit, socketKey, value }: { node: GraphNode; emit: Emit; socketKey: string; value?: FrameValue | CubeValue | SolError | null }) {
   const out = node.outputs[socketKey]!;
   return (
     <MeasuredSocketRow side="output" socketKey={socketKey} nodeId={node.id} emit={emit} payload={out.socket}>
       <span className="solenoid-node__io-label">{out.label}</span>
-      {isFrameValue(value) ? <FrameChip value={value} label={`${nodeDisplayName(node)}: ${out.label}`} /> : value && isSolError(value) ? <ValueDisplay value={value} /> : null}
+      {isFrameValue(value) ? <FrameChip value={value} label={`${nodeDisplayName(node)}: ${out.label}`} />
+        : isCubeValue(value) ? <CubeChip value={value} label={`${nodeDisplayName(node)}: ${out.label}`} /> : value && isSolError(value) ? <ValueDisplay value={value} /> : null}
     </MeasuredSocketRow>
   );
 }
@@ -114,7 +116,7 @@ const HISTORY_TABLES = ["realms", "settlements", "events", "census"] as const;
 const HISTORY_WHOLE = new Set(["world", "starts", "events", "places", "notes", "seed", "years", "realms", "conflict"]);
 
 export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode>) {
-  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, events: data.cachedEvents, census: data.cachedCensus }));
+  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, events: data.cachedEvents, census: data.cachedCensus, tiles: data.cachedTiles }));
   const err = isSolError(data.cachedResult) ? data.cachedResult : null;
   const [standing, ever, towns, wars] = data.cachedCounts ?? [];
   return (
@@ -134,6 +136,7 @@ export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode
         <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
       </MeasuredSocketRow>
       {HISTORY_TABLES.map((k) => <OutputRow key={k} node={data} emit={emit} socketKey={k} value={tables[k]} />)}
+      <OutputRow node={data} emit={emit} socketKey="tiles" value={tables.tiles} />
     </NodeShell>
   );
 }
@@ -158,6 +161,26 @@ export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
       )}
       <InlineOutputRows node={data} emit={emit} rows={[{ key: "year", label: "Year", value: data.cachedYear }]} />
       {MAP_TABLES.map((k) => <OutputRow key={k} node={data} emit={emit} socketKey={k} />)}
+    </NodeShell>
+  );
+}
+
+const REGION_WHOLE = new Set(["world", "across", "cols"]);
+
+export function WorldRegionComponent({ data, emit }: NodeProps<WorldRegionNode>) {
+  const tiles = previewed(() => data.cachedTiles);
+  const collapsed = useCollapsed(data.id);
+  const w = (data.width ?? 340) - 22;
+  const lived = isChartValue(data.cachedChart) && data.cachedChart.payload?.kind === "hexmap" && data.cachedChart.payload.years > 0;
+  return (
+    <NodeShell node={data} emit={emit} hideOutputSockets>
+      {!collapsed && isChartValue(data.cachedChart) && <CardOpenButton label="Open World" onOpen={() => worldSurfaceStore.open(data.id)} />}
+      <InlineInputs node={data} emit={emit} fullWiredKeys={REGION_WHOLE} />
+      {!collapsed && <MapFigure chart={isSolError(data.cachedResult) ? data.cachedResult : data.cachedChart} width={w} height={landHeight(data.cachedChart, w, lived ? 84 : 0)} />}
+      <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
+        <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
+      </MeasuredSocketRow>
+      <OutputRow node={data} emit={emit} socketKey="tiles" value={tiles} />
     </NodeShell>
   );
 }

@@ -246,3 +246,57 @@ thing right?" So this comes before the example, and Obsidian is where the author
 | 15.7 | `demo-vault/Aurenne`; seen | |
 | 15.8 | Not done: no real folder and no real Obsidian | |
 | 16.3, 16.5 | Not done, but for the history timings above | |
+
+# The third stretch (2026-12-27): down into a hex
+
+The author: "the reason I was suggesting cubes is so that you could drill down by hex tile", and, asked whether that is a row that
+opens or a map inside a hex, "a little bit of both". So a hex is a row of a Cube that opens, and a place on the map that opens,
+and both show the same things.
+
+**What others do, and what is taken from it**
+- Red Blob Games' mapgen4 and its notes on rivers: the hard part of terrain is mountains and rivers that agree. An arXiv paper on
+  zooming (2504.08383) says it plainly: rivers can't be placed on a local map without the global one. So a local map is *led* by
+  the world above it, never generated fresh.
+- Dwarf Fortress: a world is worth exploring because its history left things in it. We have the history already.
+- The Alexandrian on hexcrawls: a hex is keyed with places, and every place has a clue to another. So finds point at each other.
+- Ours alone: it is all tables, so a hex can be filtered, charted, sent to a vault, or joined to anything.
+
+## Phase 17: a hex is a row that opens
+- [ ] 17.1 `Tiles that year` is a Cube: beside its plain columns, each hex holds tables of who held it, what happened there, its settlements and their people, its places and finds. Blank where there is nothing.
+- [ ] 17.2 The nested tables are made once a world, so scrubbing costs no more than it did; timed.
+- [ ] 17.3 Opened in the Cube popup, down a hex into its tables and back.
+- [ ] 17.4 The Tile panel and the row say the same things.
+
+## Phase 18: a hex has a map in it
+- [ ] 18.1 `World Region`: a World in, a place and how wide, and a World out, finer. World Map, Journey and another World Region take it as they take any world.
+- [ ] 18.2 Heights follow the world's, with detail that is a function of where it is, so two regions that overlap agree.
+- [ ] 18.3 The same coast, lakes, rivers by name, land, borders through the years, towns, roads, places and finds.
+- [ ] 18.4 What a finer map adds: villages where the land feeds people, and winding rivers and roads.
+- [ ] 18.5 Tests: overlap agrees, towns stay on land and in their realm, a region of a region, one at the map's edge.
+- [ ] 18.6 From the World surface: open a hex and go in, with a trail back out, the year and layer kept. No card needed.
+
+## Phase 19: something in a hex
+- [ ] 19.1 Finds, made from what happened: ruins of abandoned towns, battlefields, old capitals, tombs of fallen realms, plague graves; and natural wonders and lairs where nobody ever lived.
+- [ ] 19.2 Each has a name, a year it dates from, a sentence that says why it is there, and another find it leads to.
+- [ ] 19.3 On the map from their year on, in the Tile panel, in the Cube, and as places Journey can go to.
+
+## Phase 20: used
+- [ ] 20.1 The example goes down a level: the country round the first town, and what is there to find on the way.
+- [ ] 20.2 A game master's evening played on it; what annoys fixed. Largest size looked at. Timings.
+- [ ] 20.3 Specs, tests, notes, checks, push, CI.
+
+**Later, not now:** goods and trade that move the history; people with names and lines; a hex's own page of play notes.
+
+## What stands behind the third stretch's boxes (2026-12-27)
+
+| Box | Evidence | Short of what it says |
+|---|---|---|
+| 17.1, 17.3, 17.4 | `Tiles` on World History and World Region; `worldAuthor.test.ts`; Open Row seen in the app | It is not `Tiles that year`: nested, that made a scrub step 55 ms against about 20, so it moved to the card a history is made on |
+| 17.2 | A new year on the map, wasm, shared machine: 20 to 30 ms at 120 by 80 and 130 at 300 by 200, level with what was shipped before | The 5 ms in the first stretch's notes is the core's part alone |
+| 18.1 to 18.5 | `region.rs` tests; seen in the example. 17 ms a region in the core | |
+| 18.6 | Two levels down in the real app. 0.13 to 0.4 s the first time at 120 by 80, 0.5 to 0.7 at 300 by 200, about 2 ms again | |
+| 19.1 to 19.3 | `finds.rs` tests, 25 read through | |
+| 20.1 | The example hunts the crown of Avenmoor, a find its own history made | |
+| 20.2 | The largest world looked at, and its coasts, rivers and ranges reworked for it | The evening was not played |
+
+Beyond the plan: `land.rs` makes ragged coasts, rivers that gather and ranges that branch, at about 12% more time.

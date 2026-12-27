@@ -27,6 +27,7 @@ A world leaves Hex World as one Cube of one row ([[frame-model#The Cube value]])
 | `Capitals` | seat a realm was ruled from | World History |
 | `Roads` | tile of a road | World History |
 | `Places` | place of the author's | World History |
+| `Finds` | thing to be found | World History |
 
 - **People count from 1.** `Tile`, `Column` and `Row` start at 1 in every table, a tile being its place in reading order. The Rust and the map's payload count from 0.
 - **What a table shows is what the world is.** Heights are whole meters, warmth and river flow are to a tenth. They are rounded when the world is made, so one read back from its Cube is the same world to the bit.
@@ -66,6 +67,37 @@ What is painted on the World surface is saved on Hex World as text (`paint`, `wo
 ### Roads
 
 A settlement is joined to one or two near it as it is founded, along the easiest ground, following a road already there for as much of the way as it can. The `Roads` table has a row per tile, a road after another, with the years it was built and lost. They are drawn under the towns, and Journey takes them.
+
+### Finds
+
+What a history leaves behind, in about one land tile in twenty-five (`world/finds.rs`): the ruins of towns given up, battlefields, the halls of fallen realms, tombs, plague graves and lost relics, and lairs and wonders where nobody ever lived. **Each is there for a reason the history gives**, and says it in a sentence with the real names and years. It is there from the year it happened. Most lead to another find, one that already existed or is worded as left later, so following them is a trail through the history. They have dice of their own: adding them moves nothing that happens.
+
+## Down into a tile
+
+The author, 2026-12-27: "the reason I was suggesting cubes is so that you could drill down by hex tile", and, of a row that opens or a map inside a hex, "a little bit of both". So both, showing the same things.
+
+### A tile is a row that opens
+
+`Tiles` on World History and World Region is a Cube of a row per tile: its plain columns, whose it is at the end, and its own tables, blank where there is nothing.
+
+| Column | Each row inside is a |
+|---|---|
+| `Settlements` | settlement there has been, with `People by Year` inside it |
+| `Finds`, `Places`, `Events` | thing found, placed or that happened there |
+| `Held By` | realm that held it, from a year to a year |
+
+It is the same in every year, so it is made with the history. World Map's `Tiles that year` stays a flat table: nested, it cost ten times as much at every step of the scrubber. Open Row in the Tile panel opens the one tile's row, its tables first and its blank columns left out.
+
+### A tile has a map in it
+
+**World Region** takes a World and a place in it, and answers a World: the country round that place, finer (`world/region.rs`). Being a world like any other, it goes into World Map, Journey or another World Region.
+
+- **The world leads.** Coasts, lakes, rivers and their names, biomes, borders through the years, towns with their people, roads, places, events and finds are the world's. A river can't be placed on a local map without knowing where it runs on the whole one, so none is made up.
+- **What is added is a function of where a tile is**, in kilometers from the whole world's first tile (`East (km)`, `South (km)`), never of which region is looking. Two regions as fine as each other agree on every tile they share.
+- **A tile's own middle keeps its kind**, so no island is lost and no bay is filled, and a town never ends up in the sea or in another realm.
+- **Villages** stand where the land feeds them, some years after it is first held. They are not in the world's own tables, and are named for the whole world at once so a name is one village's.
+- **A realm is counted whole** in `Census`, however little of it is here.
+- From the World surface, Go In (or a double click) does the same with no card, a level at a time, with a trail back out. Names, paint and new notes are for the world itself, not a region of it.
 
 ## The author's hand
 

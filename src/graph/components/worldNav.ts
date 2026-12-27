@@ -4,7 +4,7 @@ import { processEdited } from "../process";
 import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { openExternal } from "../fileBridge";
 import { obsidianNewUrl, obsidianOpenUrl } from "../obsidianLinks";
-import { HexWorldNode, WorldHistoryNode, WorldMapNode } from "../nodeClasses";
+import { HexWorldNode, WorldHistoryNode, WorldMapNode, WorldRegionNode } from "../nodeClasses";
 import type { GraphNode } from "../graphModel";
 import type { HexMapPayload } from "../chartValue";
 import type { HexMapAction } from "./worldMap/HexMapView";
@@ -46,6 +46,20 @@ export const worldMaker = (nodeId: string): HexWorldNode | null => upTheWorld(no
 
 /** The World History a card's world lived, if it has one. */
 export const worldPast = (nodeId: string): WorldHistoryNode | null => upTheWorld(nodeId, (n) => n instanceof WorldHistoryNode);
+
+/** The Cube a map shows: what the nearest card up its World cable made. */
+export function worldShown(nodeId: string): unknown {
+  const card = upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldHistoryNode || n instanceof WorldRegionNode);
+  return card?.cachedResult;
+}
+
+/** The rows of its tiles, each with its own tables inside; a world with no history has none. */
+export function worldTiles(nodeId: string): unknown {
+  return upTheWorld(nodeId, (n) => n instanceof WorldHistoryNode || n instanceof WorldRegionNode)?.cachedTiles;
+}
+
+/** Whether a map shows a region, whose names and ground are the world's to change. */
+export const isRegion = (nodeId: string): boolean => upTheWorld(nodeId, (n) => n instanceof HexWorldNode || n instanceof WorldRegionNode) instanceof WorldRegionNode;
 
 type NamedThing = "land" | "river" | "realm" | "settlement";
 const LONGEST_NAME = 40;

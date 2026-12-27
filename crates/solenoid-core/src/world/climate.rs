@@ -24,7 +24,7 @@ pub fn temperature(m: &Making, height: &[f64], sea: &[bool]) -> Vec<f64> {
         .map(|t| {
             let s = libm::sin(latitude(m, t).to_radians());
             let (x, y) = m.grid.center(t);
-            let local = noise(m.seed ^ 0x7e3, x / short * 5.0, y / short * 5.0, 3) * 2.5;
+            let local = noise(m.seed ^ 0x7e3, x / short * 5.0, y / short * 5.0, 3) * 3.5;
             let up = if sea[t] { 0.0 } else { height[t].max(0.0) / 1000.0 };
             28.0 - 36.0 * s * s - 9.0 * s * s * s * s + m.warmth + local - LAPSE * up
         })
@@ -59,13 +59,20 @@ fn westerly(lat: f64) -> f64 {
 
 pub fn rainfall(m: &Making, height: &[f64], sea: &[bool]) -> Vec<f64> {
     let g = m.grid;
+    let short = (g.cols as f64).min(g.rows as f64 * ROW).max(1.0);
     let from_west = blow(m, height, sea, true);
     let from_east = blow(m, height, sea, false);
     let mut rain: Vec<f64> = (0..g.len())
         .map(|t| {
-            let lat = latitude(m, t);
+            // A wind is worked out along a row, but none keeps to one: the belts and what the winds bring both bend.
+            let (x, y) = g.center(t);
+            let bend = noise(m.seed ^ 0x5b7, x / short * 3.5, y / short * 3.5, 4);
+            let lat = latitude(m, t) + bend * 9.0;
             let w = westerly(lat);
-            (from_west[t] * w + from_east[t] * (1.0 - w)) * (0.35 + belt(lat))
+            let (col, row) = g.at(t);
+            let row = (row as f64 + bend * 0.2 * short).clamp(0.0, (g.rows - 1) as f64) as usize;
+            let from = row * g.cols + col;
+            (from_west[from] * w + from_east[from] * (1.0 - w)) * (0.35 + belt(lat))
         })
         .collect();
     // Weather wanders: a few rounds of mixing take the wind's straight lines out.
@@ -80,7 +87,6 @@ pub fn rainfall(m: &Making, height: &[f64], sea: &[bool]) -> Vec<f64> {
             rain[t] = sum / n;
         }
     }
-    let short = (g.cols as f64).min(g.rows as f64 * ROW).max(1.0);
     for (t, r) in rain.iter_mut().enumerate() {
         let (x, y) = g.center(t);
         let local = 1.0 + noise(m.seed ^ 0x4a1, x / short * 6.0, y / short * 6.0, 3) * 0.45;

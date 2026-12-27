@@ -51,3 +51,27 @@
 .sol-hexmap__ramp { width: 120px; height: 8px; border-radius: 2px; }
 .sol-hexmap__key { display: inline-flex; align-items: center; gap: 4px; }
 .sol-hexmap__key i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid; box-sizing: border-box; }
+.sol-hexmap__find { flex: none; color: var(--text); }
+.sol-hexmap__card-find { white-space: normal; }
+.sol-hexmap__card-find .sol-hexmap__card-head { white-space: nowrap; }
+.sol-hexmap__card-head b { display: inline-flex; align-items: center; gap: 5px; font-weight: inherit; }
+.sol-hexmap__card-find p { margin: 0 0 3px; color: var(--text-dim); text-wrap-style: pretty; }
+/* The finds share one key; the kinds open over it. */
+.sol-hexmap__finds { position: relative; cursor: help; }
+.sol-hexmap__finds-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 4;
+  display: none;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 16px;
+  padding: 6px 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  line-height: 1.6;
+}
+.sol-hexmap__finds:is(:hover, :focus) .sol-hexmap__finds-list { display: grid; }
+.sol-hexmap__finds:focus-visible { outline: 2px solid var(--node-accent, var(--accent)); outline-offset: -2px; }

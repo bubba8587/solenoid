@@ -35,7 +35,7 @@ function made(): HexMapPayload {
     kind: "hexmap", cols: COLS, rows: ROWS, tileKm: 20, years: YEARS, year: 0, yearWired: false, layer: "realms",
     elevation: b64(new Int16Array(TILES).map((_, t) => t - 1200)), temperature: b64(new Int8Array(TILES).fill(-7)), rainfall: zero(2), biome: b64(biome), biomes: [], feeds: zero(4), flow: zero(4), down: zero(4),
     rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10,
-    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [], roads: [], places: [],
+    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [], roads: [], places: [], finds: [],
   };
 }
 

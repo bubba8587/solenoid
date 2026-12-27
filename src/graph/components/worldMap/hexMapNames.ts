@@ -1,16 +1,18 @@
 // [[C100]] chartIsAValue, [[engineering#Performance]]: the names on a world map and the marks they belong to: the
 // author's places, the realms or the landmasses, the capitals and the towns, each where there is room. They are set down
 // on a sheet of their own, laid over the map as it is until the view, the year or the realms' shapes ask for another.
-import type { HexMapLayer, HexMapPayload } from "../../chartValue";
+import type { HexMapPayload } from "../../chartValue";
 import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
 import { ROW, Room, center, dotPeople, labelSpots, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
+import { findMark, found } from "./findMarks";
+import { roundKm, lengthText } from "./mapScale";
 import { MAP_PALETTE, cssOf, isData, mostPeople, type MapPalette } from "./hexMapPalette";
-import type { MapSheet, MapView } from "./hexMapPaint";
+import type { MapScene, MapSheet, MapView } from "./hexMapPaint";
 
 type Ctx = CanvasRenderingContext2D;
 
-type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string });
+type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string } | { kind: "find"; find: string });
 interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number }
 
 /** Widths of names already measured, by font and letter spacing. */
@@ -59,6 +61,19 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
   const { x, y, r } = m;
   const disc = (radius: number, css: string) => { ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fillStyle = css; ctx.fill(); };
   const ink = cssOf(pal.mark), ring = cssOf(pal.markRing);
+  if (m.kind === "find") {
+    const mark = findMark(m.find), shape = new Path2D(mark.d), u = r / 5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(u, u);
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.strokeStyle = cssOf(pal.halo, 0.8); ctx.lineWidth = 1.2 + 2.6 / u; ctx.stroke(shape);
+    ctx.globalAlpha = 0.86;
+    if (mark.solid) { ctx.fillStyle = ink; ctx.fill(shape); }
+    else { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.05, 0.95 / u); ctx.stroke(shape); }
+    ctx.restore();
+    return;
+  }
   if (m.kind === "place") {
     const flag = new Path2D(`M${x - r * 0.1} ${y - r * 2.7}L${x + r * 1.9} ${y - r * 2}L${x - r * 0.1} ${y - r * 1.3}Z`);
     const pole = new Path2D(`M${x} ${y}V${y - r * 2.7}`);
@@ -89,11 +104,20 @@ function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
   if (m.kind === "harbor") disc(r * 0.5, ring);
 }
 
+/** Pixels a tile from which finds are marked, and from which they are named. */
+const FINDS_FROM = 9, FIND_NAMES_FROM = 24;
+/** A town's dot is measured against at least this many people, so the villages of a region stay small. */
+const A_CITY = 20_000;
+/** Fewer people than this and a name is set a size smaller. */
+const A_TOWN = 2_000;
+
 /** While the years run, how long names stand before the next setting, and how long before one whose realm has gone from
  *  under it is seen to. */
 const STAND_MS = 450, GONE_MS = 120;
 /** A realm this much changed since its name was placed is looked at again; under it, a name would hardly move. */
 const DRIFT = 0.05;
+
+type NameScene = Pick<MapScene, "layer" | "year" | "finds" | "scale">;
 
 export class MapNames {
   readonly canvas = document.createElement("canvas");
@@ -112,7 +136,7 @@ export class MapNames {
 
   update(payload: HexMapPayload): void {
     this.payload = payload;
-    this.most = Math.max(1, mostPeople(payload.settlements));
+    this.most = Math.max(A_CITY, mostPeople(payload.settlements));
     this.key = "";
   }
 
@@ -130,8 +154,8 @@ export class MapNames {
   }
 
   /** Brings the sheet up to a view and a year. While the years run it may leave it a moment behind, and says so. */
-  refresh(view: MapView, scene: { layer: HexMapLayer; year: number }, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
-    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}`;
+  refresh(view: MapView, scene: NameScene, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
+    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}|${scene.finds}|${scene.scale}|${at.reserve?.map((b) => `${b.x0},${b.y0},${b.x1},${b.y1}`).join()}`;
     const now = performance.now(), waited = now - this.set_.time;
     if (key === this.key) {
       if (scene.year === this.set_.year) return false;
@@ -156,7 +180,7 @@ export class MapNames {
     this.drift.clear();
   }
 
-  private lay(view: MapView, scene: { layer: HexMapLayer; year: number }, at: MapSheet, owner: Uint16Array): void {
+  private lay(view: MapView, scene: NameScene, at: MapSheet, owner: Uint16Array): void {
     const { ctx, canvas, payload, world } = this, { k } = view, { width, height, fscale, dpr } = at;
     if (!ctx) return;
     const W = Math.round(width * dpr), H = Math.round(height * dpr);
@@ -167,7 +191,7 @@ export class MapNames {
 
     const sx = (x: number) => (x - view.x) * k + width / 2, sy = (y: number) => (y - view.y) * k + height / 2;
     const spotOf = (t: number): [number, number] => { const [x, y] = center(world, t); return [sx(x), sy(y)]; };
-    const data = isData(scene.layer), small = k < 5;
+    const data = isData(scene.layer), small = width < 620 && k < 5;
     const pal = MAP_PALETTE[at.mode];
     const face = canvasFont(400, 10, "sans", at.within).split("px ")[1];
     const fontOf = (weight: number, size: number) => `${weight} ${size}px ${face}`;
@@ -177,10 +201,12 @@ export class MapNames {
     const onSheet = (x: number, y: number, m = 0) => x > edge.x0 - m && y > edge.y0 - m && x < edge.x1 + m && y < edge.y1 + m;
     const boxOf = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
     const zoom = clamp(Math.sqrt(k / 8), 0.85, 1.5);
-    if (at.reserve) room.take(at.reserve);
+    for (const b of at.reserve ?? []) room.take(b);
+    const km = scene.scale ? roundKm((clamp(width * 0.12, 60, 110) * world.tileKm) / k) : 0, bar = { x: edge.x1 - 14 - (km / world.tileKm) * k, y: edge.y1 - 12, w: (km / world.tileKm) * k };
+    if (km > 0) room.take({ x0: bar.x - 8, y0: bar.y - 20, x1: edge.x1, y1: edge.y1 });
 
     /** A name beside its mark, on whichever side has room. */
-    const beside = (text: string, x: number, box: Box, size: number, weight: number): boolean => {
+    const beside = (text: string, x: number, box: Box, size: number, weight: number, alpha = 1): boolean => {
       const font = fontOf(weight, size), w = widthOf(ctx, text, font, 0), h = size / 2;
       const my = (box.y0 + box.y1) / 2;
       const sides: [number, number, CanvasTextAlign, Box][] = [
@@ -192,7 +218,7 @@ export class MapNames {
       const side = sides.find(([, , , b]) => b.x0 > edge.x0 && b.x1 < edge.x1 && b.y0 > edge.y0 && b.y1 < edge.y1 && room.free(b));
       if (!side) return false;
       room.take(side[3]);
-      names.push({ text, x: side[0], y: side[1], font, spacing: 0, align: side[2], alpha: 1, halo: 2.6 * Math.sqrt(fscale) });
+      names.push({ text, x: side[0], y: side[1], font, spacing: 0, align: side[2], alpha, halo: 2.6 * Math.sqrt(fscale) });
       return true;
     };
 
@@ -208,7 +234,7 @@ export class MapNames {
       }
       const font = fontOf(weight, size);
       const w = widthOf(ctx, text, font, spacing), box = boxOf(x, y, w + 4, size * 1.15);
-      if (!onSheet(x, y, w / 2) || !room.free(box)) return false;
+      if (box.x0 < edge.x0 || box.x1 > edge.x1 || box.y0 < edge.y0 || box.y1 > edge.y1 || !room.free(box)) return false;
       room.take(box);
       names.push({ text, x, y, font, spacing, align: "center", alpha, halo: Math.max(2.5, size * 0.22) });
       return true;
@@ -254,17 +280,20 @@ export class MapNames {
       let put = spaced(text, x, y, s.width * k, s.depth * k * 1.25, 650, alpha);
       if (!put) search: for (const share of [0.9, 0.65, 0.45]) {
         const w = s.width * k * share;
+        // A realm half off the drawing is named on the half that shows.
+        const ix = clamp(x, edge.x0 + w / 2, Math.max(edge.x0 + w / 2, edge.x1 - w / 2)), iy = clamp(y, edge.y0 + 18, edge.y1 - 18);
+        if ((ix !== x || iy !== y) && holds(ix, iy, w) && spaced(text, ix, iy, w, s.depth * k, 650, alpha)) { put = true; break; }
         for (let ring = 1; ring <= 5; ring++) for (const [ox, oy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, -0.7], [-0.7, 0.7]]) {
           const cx = x + ox * ring * step * 1.6, cy = y + oy * ring * step;
           if (holds(cx, cy, w) && spaced(text, cx, cy, w, s.depth * k, 650, alpha)) { put = true; break search; }
         }
       }
-      if (!put) unnamed.push(s.realm);
+      if (!put && onSheet(x, y)) unnamed.push(s.realm);
     }
     this.unnamed = unnamed;
 
-    let labels = small ? 4 : Math.max(3, Math.round((width * height) / (data ? 26000 : 9500)));
-    let dots = small ? capitals.size : Math.max(6, Math.round((width * height) / 2600));
+    let labels = small ? 4 : Math.max(3, Math.round(((width * height) / (data ? 26000 : 9500)) * clamp(k / 7, 0.4, 1)));
+    let dots = small ? capitals.size : Math.max(6, Math.round(((width * height) / 2600) * clamp(k / 7, 0.4, 1)));
     for (const { s, people, capital } of towns) {
       if (dots <= 0 || (data && !capital)) break;
       const [x, y] = spotOf(s.tile);
@@ -275,7 +304,24 @@ export class MapNames {
       room.take(own);
       dots--;
       marks.push({ kind: capital ? "capital" : s.harbor ? "harbor" : "town", x, y, r });
-      if (labels > 0 && beside(s.name, x, own, (capital ? 11 : 10) * fscale * clamp(zoom, 0.9, 1.2), capital ? 600 : 450)) labels--;
+      if (labels > 0 && beside(s.name, x, own, (capital ? 11 : people < A_TOWN ? 9 : 10) * fscale * clamp(zoom, 0.9, 1.2), capital ? 600 : 450)) labels--;
+    }
+
+    if (scene.finds && !data && k >= FINDS_FROM * Math.sqrt(fscale)) {
+      const r = clamp(k * 0.36, 3.6, 8.5) * Math.sqrt(fscale), here = new Map<number, number>();
+      for (const s of payload.settlements) if (townStands(s, scene.year)) here.set(s.tile, 1);
+      for (const f of payload.finds) {
+        if (f.tile >= world.tiles || !found(f, scene.year, payload.years)) continue;
+        // Beside a town, or another find, on the same tile.
+        const nth = here.get(f.tile) ?? 0, [cx, cy] = spotOf(f.tile);
+        here.set(f.tile, nth + 1);
+        const x = cx + (nth === 0 ? 0 : nth % 2 ? 1 : -1) * Math.max(k * 0.3, r * 1.7), y = cy + (nth === 0 ? 0 : Math.max(k * 0.26, r));
+        const box = boxOf(x, y, 2 * r + 2, 2 * r + 2);
+        if (!onSheet(x, y, r) || !room.free(box)) continue;
+        room.take(box);
+        marks.push({ kind: "find", find: f.kind, x, y, r });
+        if (k >= FIND_NAMES_FROM) beside(f.name, x, box, 9 * fscale, 450, 0.8);
+      }
     }
 
     // The author's places over the towns, the names over everything.
@@ -283,5 +329,12 @@ export class MapNames {
     for (const m of marks) drawMark(ctx, m, pal);
     const ink = cssOf(pal.ink), halo = cssOf(pal.halo, 0.78);
     for (const n of names) drawName(ctx, n, ink, halo);
+    if (km > 0) {
+      const line = new Path2D(`M${bar.x} ${bar.y - 5}V${bar.y}H${bar.x + bar.w}V${bar.y - 5}`);
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.strokeStyle = halo; ctx.lineWidth = 4; ctx.stroke(line);
+      ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.stroke(line);
+      drawName(ctx, { text: lengthText(km), x: bar.x + bar.w / 2, y: bar.y - 9, font: fontOf(500, 10 * fscale), spacing: 0, align: "center", alpha: 1, halo: 3 }, ink, halo);
+    }
   }
 }

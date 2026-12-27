@@ -26,12 +26,17 @@ export interface MapScene {
   hover: number | null;
   /** The hexes' outlines, over land and water. */
   grid: boolean;
+  /** What is to be found, and a scale bar low on the right. */
+  finds: boolean;
+  scale: boolean;
+  /** Land and borders alone, no name or mark: an inset. */
+  bare: boolean;
   /** The tiles under a brush, and those a stroke has just covered in the color it lays. */
   brush: readonly number[];
   stroke: { tiles: Iterable<number>; color: string } | null;
 }
 
-export interface MapSheet { width: number; height: number; dpr: number; mode: MapMode; accent: string; fscale: number; /** A part no name may lie on. */ reserve?: Box; /** Whose typeface the names take: the canvas on the page. */ within: Element }
+export interface MapSheet { width: number; height: number; dpr: number; mode: MapMode; accent: string; fscale: number; /** Parts no name may lie on. */ reserve?: readonly Box[]; /** Whose typeface the names take: the canvas on the page. */ within: Element }
 
 /** Pixels a tile from which roads are drawn: smaller, they are scratches. */
 const ROADS_FROM = 5;
@@ -131,9 +136,9 @@ export class HexMapPainter {
     const sx = (x: number) => fx(x) / dpr, sy = (y: number) => fy(y) / dpr;
     this.tileMarks(ctx, view, scene, pal, sx, sy);
     this.route(ctx, view, at.accent, pal, sx, sy);
-    const late = this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
+    const late = !scene.bare && this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.names.canvas, 0, 0);
+    if (!scene.bare) ctx.drawImage(this.names.canvas, 0, 0);
     ctx.restore();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -363,8 +368,8 @@ export class HexMapPainter {
         if (world.biome[t] !== MOUNTAIN) continue;
         const x = c + (r & 1) * 0.5, y = r * ROW, lean = (hash(t, 5) - 0.5) * 0.14;
         // Not every tile its peak, or a range reads as a pattern.
-        if (k < 20 && every === 1 && hash(t, 9) < 0.32) continue;
-        if (k < 20) { peak(x + (hash(t, 3) - 0.5) * 0.3 * every, y + 0.25 * size + (hash(t, 4) - 0.5) * 0.2, size * (0.75 + 0.5 * hash(t, 2)), lean); continue; }
+        if (k < 20 && hash(t, 9) < 0.32) continue;
+        if (k < 20) { peak(x + (hash(t, 3) - 0.5) * (every > 1 ? 0.75 * every : 0.3), y + 0.25 * size + (hash(t, 4) - 0.5) * (every > 1 ? 0.6 * every : 0.2), size * (0.75 + 0.5 * hash(t, 2)), lean); continue; }
         // Close up a tile holds a small range, its tallest in front.
         peak(x - 0.2, y + 0.04 + hash(t, 3) * 0.06, 0.4 + 0.12 * hash(t, 2), lean);
         peak(x + 0.21, y + 0.09 + hash(t, 4) * 0.05, 0.36 + 0.14 * hash(t, 6), -lean);

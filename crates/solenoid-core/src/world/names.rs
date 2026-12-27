@@ -5,13 +5,14 @@
 use super::chance::Dice;
 use std::collections::{BTreeMap, HashSet};
 
-/// The sounds of one language: how a name opens, what may come between, and how names of each kind close.
+/// The sounds of one language: how a name opens, what may come between, and how names of each kind close. A person's has nothing between.
 struct Tongue {
     open: &'static [&'static str],
     middle: &'static [&'static str],
     town: &'static [&'static str],
     realm: &'static [&'static str],
     river: &'static [&'static str],
+    person: &'static [&'static str],
 }
 
 const TONGUES: [Tongue; 9] = [
@@ -28,6 +29,7 @@ const TONGUES: [Tongue; 9] = [
         ],
         realm: &["land", "mark", "wold", "mere", "ia", "march", "shire", "gard"],
         river: &["bourne", "brook", "water", "le", "wen", "beck"],
+        person: &["a", "bert", "da", "fric", "gyth", "mund", "ric", "stan", "win", "wyn"],
     },
     // Soft and southern.
     Tongue {
@@ -39,6 +41,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["bella", "cino", "dora", "letto", "mare", "na", "nza", "rino", "sso", "tella", "vento", "zano"],
         realm: &["donia", "lia", "mora", "ria", "tania", "vera", "zia", "ndia"],
         river: &["no", "ro", "via", "delo", "mia", "senna"],
+        person: &["bella", "dino", "etta", "fredo", "lina", "mondo", "nardo", "ssa", "vina", "zio"],
     },
     // Long and cold.
     Tongue {
@@ -50,6 +53,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["anger", "dal", "fjord", "gard", "havn", "heim", "nes", "sund", "vag", "vik", "borg", "strand"],
         realm: &["heim", "mark", "rike", "land", "gard", "vold", "ness"],
         river: &["elv", "a", "strom", "foss", "vatn"],
+        person: &["bjorn", "dis", "frid", "gerd", "hild", "leif", "rik", "stein", "unn", "var"],
     },
     // Dry and open.
     Tongue {
@@ -58,6 +62,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["abad", "ah", "an", "ara", "esh", "id", "iya", "oun", "ra", "rat", "ut", "far"],
         realm: &["istan", "ar", "arah", "iyah", "madan", "wan", "bad", "hran"],
         river: &["ud", "ab", "ir", "hrin", "wadi", "rat"],
+        person: &["bir", "d", "dun", "iq", "ira", "mal", "mina", "rid", "ya", "zim"],
     },
     // Woodland, with doubled letters.
     Tongue {
@@ -69,6 +74,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["dwr", "fan", "fryn", "goch", "lyn", "mawr", "noc", "ryd", "veth", "wen", "wyth", "gor"],
         realm: &["wyn", "edd", "ion", "eth", "wy", "thwyn", "ydd"],
         river: &["fon", "wy", "dyfi", "taf", "nan"],
+        person: &["dwen", "eira", "gan", "nedd", "ric", "ron", "wen", "wenna", "wyn", "yth"],
     },
     // Hard and eastern.
     Tongue {
@@ -80,6 +86,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["dar", "gorod", "grad", "ich", "insk", "itsa", "ka", "nitz", "pol", "sk", "slav", "yets"],
         realm: &["avia", "enia", "ovia", "rus", "gora", "ynia", "eslav"],
         river: &["ava", "ina", "oga", "ets", "nitsa", "ura"],
+        person: &["ana", "gost", "imir", "islav", "ka", "milo", "mira", "ran", "voj", "yna"],
     },
     // Even and light.
     Tongue {
@@ -91,6 +98,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["da", "hama", "hara", "ji", "kawa", "machi", "moto", "saki", "shima", "sho", "ta", "zawa"],
         realm: &["shu", "koku", "kuni", "wara", "matsu", "sato"],
         river: &["gawa", "kawa", "zu", "mi", "sawa"],
+        person: &["ichi", "jiro", "ko", "maru", "mi", "nobu", "ro", "suke", "to", "yo"],
     },
     // Highland, with stops.
     Tongue {
@@ -102,6 +110,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["bamba", "cancha", "cocha", "marca", "naku", "pampa", "pata", "rani", "tambo", "wasi", "yoc", "tal"],
         realm: &["suyu", "tlan", "naku", "chan", "yan", "marka"],
         river: &["mayu", "yaku", "puri", "llo", "rimac"],
+        person: &["cta", "hua", "ima", "ka", "lco", "nqa", "poma", "qta", "ri", "yu"],
     },
     // Old and worn down.
     Tongue {
@@ -113,6 +122,7 @@ const TONGUES: [Tongue; 9] = [
         town: &["candra", "cles", "don", "gara", "nos", "phos", "polis", "ra", "rene", "ssos", "thos", "xis"],
         realm: &["caea", "donia", "lia", "ssia", "thrace", "ntis", "nea", "reon"],
         river: &["ros", "nthe", "leus", "mander", "phos"],
+        person: &["andra", "as", "cles", "don", "ippe", "mene", "nike", "phon", "rate", "tor"],
     },
 ];
 
@@ -123,6 +133,7 @@ pub enum Kind {
     Town,
     Realm,
     River,
+    Person,
 }
 
 /// The author's names, by the names they stand in for.
@@ -188,10 +199,12 @@ impl Namer {
             Kind::Town => t.town,
             Kind::Realm => t.realm,
             Kind::River => t.river,
+            Kind::Person => t.person,
         };
         let mut last = String::new();
         for _ in 0..40 {
-            let stem = join(self.dice.pick(t.open), self.dice.pick(t.middle));
+            let middle = if matches!(kind, Kind::Person) { "" } else { self.dice.pick(t.middle) };
+            let stem = join(self.dice.pick(t.open), middle);
             last = join(&stem, self.dice.pick(close));
             if (4..=14).contains(&last.chars().count()) && !self.used.contains(&last) {
                 break;
@@ -228,7 +241,7 @@ mod tests {
         let mut n = Namer::new(11, "t");
         let mut seen = HashSet::new();
         for i in 0..6000 {
-            let name = n.name(i % PEOPLES, [Kind::Town, Kind::Realm, Kind::River][i % 3]);
+            let name = n.name(i % PEOPLES, [Kind::Town, Kind::Realm, Kind::River, Kind::Person][i % 4]);
             assert!(name.chars().next().is_some_and(char::is_uppercase) && name.len() > 2, "{name}");
             assert!(seen.insert(name));
         }

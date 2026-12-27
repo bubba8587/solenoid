@@ -2,7 +2,7 @@
 //! The ground a world stands on: a land shape cut at sea level, worn by water, painted over, then drained into lakes and
 //! rivers. `make` runs every step in order.
 
-use super::chance::{noise, ridge, Dice};
+use super::chance::{noise, Dice};
 use super::climate;
 use super::hex::{Grid, ROW};
 use super::names::{Kind, Namer, Renames, PEOPLES};
@@ -61,6 +61,14 @@ pub struct Paint {
 }
 
 const HIGHEST: f64 = 4600.0;
+/// What one tile in 200 of the land stands above.
+const HIGH: f64 = 3400.0;
+/// Bays and headlands along the map's short side, at their largest.
+const COAST_BUMPS: f64 = 3.6;
+/// How fast land rises in an age of `wear`, and how fast a tile's own water cuts it.
+const RISE: f64 = 100.0;
+const CUT: f64 = 0.35;
+const AGES: usize = 8;
 const DEEPEST: f64 = 5200.0;
 /// A hollow at least this deep fills into a lake; a shallower one silts up.
 const LAKE_DEPTH: f64 = 110.0;
@@ -71,10 +79,13 @@ const RUNOFF: f64 = 0.35;
 const SECONDS: f64 = 31_557_600.0;
 
 pub fn make(m: &Making, paint: &[Paint]) -> World {
-    let mut height = heights(m);
-    for _ in 0..5 {
-        wear(m.grid, &mut height);
+    let (mut height, lift) = heights(m);
+    let mut dice = Dice::of(m.seed, "stone");
+    let soft: Vec<f64> = height.iter().map(|_| dice.between(0.6, 1.4)).collect();
+    for _ in 0..AGES {
+        wear(m.grid, &mut height, &lift, &soft);
     }
+    settle(m, &mut height);
     for p in paint {
         height[p.tile] += p.raise;
     }
@@ -92,6 +103,7 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
     let mut w = World {
         seed: m.seed,
         grid: m.grid,
+        at_km: (0.0, 0.0),
         tile_km: m.tile_km,
         elevation: height,
         temperature,
@@ -208,30 +220,47 @@ fn lumps(shape: Shape, d: &mut Dice) -> Vec<Lump> {
     out
 }
 
-/// The land shape before water: lumps with frayed edges, hills everywhere, and mountain chains that follow ridges rather
-/// than sit on the middle of the land; then cut so that `land` of the tiles stand above 0.
-fn heights(m: &Making) -> Vec<f64> {
+/// Noise from about -1 to 1 with no grain to it: each layer is twice as fine as the one before, `keep` times as strong and
+/// turned against it, so no coast or ridge runs along the lattice.
+fn grainless(seed: u32, x: f64, y: f64, layers: u32, keep: f64) -> f64 {
+    let (mut x, mut y, mut sum, mut most, mut strength) = (x, y, 0.0, 0.0, 1.0);
+    for i in 0..layers {
+        sum += strength * noise(seed.wrapping_add(i * 7919), x, y, 1);
+        most += strength;
+        strength *= keep;
+        (x, y) = (1.6 * x - 1.2 * y + 5.3, 1.2 * x + 1.6 * y - 9.1);
+    }
+    sum / most
+}
+
+/// The land shape and what lifts it: lumps with coasts frayed at every size, and mountain ranges that wander, thin into
+/// passes and spread foothills; cut so that `land` of the tiles stand above 0. Gives the heights before any wear and how
+/// fast each tile rises.
+fn heights(m: &Making) -> (Vec<f64>, Vec<f64>) {
     let g = m.grid;
     let mut dice = Dice::of(m.seed, "land");
     let lumps = lumps(m.shape, &mut dice);
     let s = dice.below(1 << 30) as u32;
     let (wide, tall) = (g.cols as f64, g.rows as f64 * ROW);
     // Features keep their size in shares of the map's short side, so a bigger map shows the same world in more detail.
-    let short = wide.min(tall).max(1.0);
+    let short = short_side(g);
+    // The coast is frayed down to bumps of three tiles, however many layers that takes.
+    let layers = (2..9).take_while(|n| f64::from(1 << n) * COAST_BUMPS * 1.5 < short).count() as u32 + 2;
     let mut raw = Vec::with_capacity(g.len());
-    let mut peaks = Vec::with_capacity(g.len());
+    let mut lift = Vec::with_capacity(g.len());
     for t in 0..g.len() {
         let (cx, cy) = g.center(t);
         let (x, y) = (cx / short * 3.0, cy / short * 3.0);
-        let fray = (noise(s, x * 1.3, y * 1.3, 4) * 0.16, noise(s ^ 77, x * 1.3, y * 1.3, 4) * 0.16);
-        let (u, v) = (cx / wide + fray.0, cy / tall + fray.1);
-        let edge = (cx.min(wide - cx) / short).min(cy.min(tall - cy) / short).max(0.0);
+        let bend = (grainless(s, x * 1.1, y * 1.1, 3, 0.5), grainless(s ^ 77, x * 1.1, y * 1.1, 3, 0.5));
+        let (u, v) = (cx / wide + bend.0 * 0.17, cy / tall + bend.1 * 0.17);
+        let edge = (cx.min(wide - cx) / short).min(cy.min(tall - cy) / short).max(0.0)
+            * (1.0 + 2.2 * (bend.0 - bend.1)).clamp(0.4, 1.8);
         let base = match m.shape {
             Shape::InlandSea => {
                 let (dx, dy) = ((u - 0.5) / 0.46, (v - 0.5) / 0.44);
                 (dx * dx + dy * dy).sqrt().min(1.6) * 0.9 - 0.4
             }
-            Shape::Shattered => 0.35 + noise(s ^ 5, x * 0.9, y * 0.9, 3) * 0.9,
+            Shape::Shattered => 0.35 + grainless(s ^ 5, x * 0.9, y * 0.9, 3, 0.5) * 0.9,
             _ => lumps.iter().fold(0.0_f64, |best, l| {
                 let (dx, dy) = ((u - l.x) / l.rx, (v - l.y) / l.ry);
                 best.max(l.high * (1.0 - (dx * dx + dy * dy) * 0.5))
@@ -239,63 +268,89 @@ fn heights(m: &Making) -> Vec<f64> {
         };
         // The sea closes round the map, but for an inland one.
         let rim = if m.shape == Shape::InlandSea { 0.0 } else { (1.0 - edge / 0.12).max(0.0) };
-        let hills = noise(s ^ 31, x * 2.2, y * 2.2, 5);
-        let chain = ridge(s ^ 13, x * 0.75, y * 0.75, 3);
-        let where_high = (0.5 + noise(s ^ 99, x * 0.5, y * 0.5, 2) * 1.6).clamp(0.0, 1.0);
-        let chain = chain * chain * chain * where_high;
-        let rough = if m.shape == Shape::Archipelago { noise(s ^ 41, x * 3.4, y * 3.4, 3) * 0.75 } else { 0.0 };
-        raw.push(base + rough + hills * 0.42 + chain * 0.35 - rim * rim * 1.6);
-        peaks.push(chain);
+        // Some coasts are torn into inlets and islands and some run smooth.
+        let torn = 0.62 + 0.5 * noise(s ^ 53, x * 0.8 + 3.7, y * 0.8, 1);
+        let coast = grainless(s ^ 31, x * COAST_BUMPS / 3.0, y * COAST_BUMPS / 3.0, layers, 0.7) * torn;
+        // Ranges are the crests of a noise read off its line, so they wander, and a finer one cuts passes in them.
+        let (rx, ry) = (x * 0.8 + bend.1 * 0.55, y * 0.8 - bend.0 * 0.55);
+        let crest = (1.0 - grainless(s ^ 13, rx, ry, 2, 0.45).abs() * 2.6).max(0.0);
+        let high = (0.42 + noise(s ^ 99, x * 0.62, y * 0.62, 2) * 1.9).clamp(0.0, 1.0);
+        let pass = (0.62 + grainless(s ^ 61, x * 3.1, y * 3.1, 2, 0.6) * 1.1).clamp(0.15, 1.0);
+        let range = crest * crest * high * (0.25 + 0.75 * crest * pass);
+        let rough = if m.shape == Shape::Archipelago { noise(s ^ 41, x * 3.4, y * 3.4, 2) * 1.1 } else { 0.0 };
+        raw.push(base + rough + coast * 1.75 + range * 0.25 - rim * rim * 1.6);
+        lift.push(range);
     }
     let mut order = raw.clone();
-    order.sort_by(f64::total_cmp);
-    let (low, high) = (order[0], order[order.len() - 1]);
+    order.sort_unstable_by(f64::total_cmp);
+    let (low, top) = (order[0], order[order.len() - 1]);
     let cut = ((1.0 - m.land) * order.len() as f64) as usize;
     let sea = order[cut.min(order.len() - 1)];
-    raw.iter()
-        .zip(&peaks)
-        .map(|(h, chain)| {
-            if *h >= sea {
-                let up = (h - sea) / (high - sea).max(1e-9);
-                (HIGHEST * (0.10 * up + 0.24 * up * up + 0.66 * chain * up.sqrt())).max(1.0)
-            } else {
-                let deep = (sea - h) / (sea - low).max(1e-9);
-                -(DEEPEST * (0.06 * deep + 0.94 * deep * deep)).max(1.0)
-            }
-        })
-        .collect()
+    for (h, lift) in raw.iter_mut().zip(&mut lift) {
+        if *h >= sea {
+            let up = (*h - sea) / (top - sea).max(1e-9);
+            // Rough ground with no slope of its own: which way the rivers run is for them to find.
+            *h = 1.0 + 40.0 * dice.roll();
+            *lift = 0.035 + 0.10 * up + *lift * up.sqrt().min(0.6) / 0.6;
+        } else {
+            let deep = (sea - *h) / (sea - low).max(1e-9);
+            *h = -(DEEPEST * (0.06 * deep + 0.94 * deep * deep)).max(1.0);
+        }
+    }
+    (raw, lift)
 }
 
-/// One season of a million years: each land tile drops toward the way its water leaves, more where more water passes, so
-/// valleys deepen into one another, and slopes slump a little toward their neighbors.
-fn wear(g: Grid, height: &mut [f64]) {
-    let (down, order) = downhill(g, height, |t| height[t] <= 0.0, 0.5).into_parts();
+fn short_side(g: Grid) -> f64 {
+    (g.cols as f64).min(g.rows as f64 * ROW).max(1.0)
+}
+
+/// An age of the world: the land rises by `lift` while its rivers cut down toward the sea, the larger the faster, so
+/// valleys gather into one another and leave ridges that branch between them. The answer is where the two come to rest
+/// against each other, worked out from the sea up (Braun and Willett's implicit scheme).
+fn wear(g: Grid, height: &mut [f64], lift: &[f64], soft: &[f64]) {
+    let Downhill { down, order, .. } = downhill(g, height, |t| height[t] <= 0.0, 0.01);
     let mut water = vec![1.0_f64; g.len()];
     for t in order.iter().rev().map(|t| *t as usize) {
         if down[t] != NONE {
             water[down[t] as usize] += water[t];
         }
     }
+    for t in order.iter().map(|t| *t as usize) {
+        let d = down[t];
+        if d != NONE {
+            let cut = CUT * soft[t] * water[t].sqrt();
+            height[t] = ((height[t] + RISE * lift[t] + cut * height[d as usize].max(0.0)) / (1.0 + cut)).max(1.0);
+        }
+    }
+}
+
+/// Stretches the worn land to a world's heights, most of it low and a little of it very high, and sinks the basins that
+/// will hold lakes.
+fn settle(m: &Making, height: &mut [f64]) {
+    let g = m.grid;
+    let mut land: Vec<f64> = height.iter().copied().filter(|h| *h > 0.0).collect();
+    if land.is_empty() {
+        return;
+    }
+    let at = land.len() * 199 / 200;
+    let top = *land.select_nth_unstable_by(at, f64::total_cmp).1;
+    let short = short_side(g);
     let before = height.to_vec();
     for t in 0..g.len() {
         if before[t] <= 0.0 {
             continue;
         }
-        let d = down[t];
-        if d != NONE {
-            let fall = (before[t] - before[d as usize].max(0.0)).max(0.0);
-            let cut = (0.06 * water[t].sqrt()).min(0.5);
-            height[t] -= fall * cut;
-        }
+        // Slopes slump a little toward their neighbors.
         let (mut sum, mut n) = (0.0, 0.0);
-        for b in g.around(t).filter(|b| before[*b] > 0.0) {
-            sum += before[b];
+        for b in g.around(t) {
+            sum += before[b].max(0.0);
             n += 1.0;
         }
-        if n > 0.0 {
-            height[t] += (sum / n - before[t]) * 0.12;
-        }
-        height[t] = height[t].max(1.0);
+        let h = if n > 0.0 { before[t] * 0.78 + sum / n * 0.22 } else { before[t] };
+        let share = h / top.max(1e-9);
+        let (x, y) = g.center(t);
+        let basin = (grainless(m.seed ^ 0x1a2e, x / short * 9.0, y / short * 9.0, 3, 0.5) - 0.42).max(0.0);
+        height[t] = (HIGH * share * (0.8 + 0.2 * share) - basin * 1500.0).clamp(1.0, HIGHEST);
     }
 }
 
@@ -331,8 +386,9 @@ fn seas(g: Grid, height: &[f64]) -> Vec<bool> {
     sea
 }
 
-/// Where every tile's water goes, and the tiles in the order the sea would climb them, so each comes after the one it runs to.
-struct Downhill {
+/// Where every tile's water goes, and the tiles in the order the sea would climb them, so each comes after the one it runs
+/// to; outlets no water reaches are left out.
+pub(super) struct Downhill {
     down: Vec<u32>,
     order: Vec<u32>,
     /// The height water stands at: the ground, or the rim of the hollow the tile is in.
@@ -340,36 +396,44 @@ struct Downhill {
 }
 
 impl Downhill {
-    fn into_parts(self) -> (Vec<u32>, Vec<u32>) {
+    pub(super) fn into_parts(self) -> (Vec<u32>, Vec<u32>) {
         (self.down, self.order)
     }
 }
 
 /// Floods upward from every outlet, lowest first, raising each hollow to its rim and a hair more a tile, so that all land
 /// drains with no loop. With no outlet at all the map's edge is one.
-fn downhill(g: Grid, height: &[f64], outlet: impl Fn(usize) -> bool, hair: f64) -> Downhill {
+pub(super) fn downhill(g: Grid, height: &[f64], outlet: impl Fn(usize) -> bool, hair: f64) -> Downhill {
     let n = g.len();
     let mut level = height.to_vec();
     let mut down = vec![NONE; n];
     let mut order = Vec::with_capacity(n);
     let mut done = vec![false; n];
+    let mut from = vec![NONE; n];
+    let mut dice = Dice::of(n as u32, "fill");
     let mut heap = BinaryHeap::new();
-    // Heights as whole millimeters: they order as the numbers do, and a tie goes to the lower tile number.
-    let key = |h: f64| (h * 1000.0) as i64;
+    // Heights as whole millimeters over the tile's number: they order as the numbers do, and a tie goes to the lower tile.
+    let key = |h: f64, t: usize| (u64::from((h * 1000.0) as i32 as u32 ^ (1 << 31)) << 32) | t as u64;
     let any = (0..n).any(&outlet);
-    for t in 0..n {
-        if if any { outlet(t) } else { g.on_edge(t) } {
-            done[t] = true;
-            heap.push(Reverse((key(level[t]), t)));
-        }
+    let is_out: Vec<bool> = (0..n).map(|t| if any { outlet(t) } else { g.on_edge(t) }).collect();
+    done.copy_from_slice(&is_out);
+    // An outlet with only outlets round it, as most of the sea is, has nothing to pass on.
+    for t in (0..n).filter(|t| is_out[*t] && g.around(*t).any(|b| !is_out[b])) {
+        heap.push(Reverse(key(level[t], t)));
     }
-    while let Some(Reverse((_, t))) = heap.pop() {
+    while let Some(Reverse(next)) = heap.pop() {
+        let t = (next & u64::from(u32::MAX)) as usize;
         order.push(t as u32);
         for b in g.around(t) {
             if !done[b] {
                 done[b] = true;
-                level[b] = height[b].max(level[t] + hair);
-                heap.push(Reverse((key(level[b]), b)));
+                // Uneven, so that water crossing a filled hollow wanders and gathers rather than running in rows.
+                let rim = level[t] + hair * dice.between(0.2, 1.8);
+                if rim > height[b] {
+                    from[b] = t as u32;
+                }
+                level[b] = height[b].max(rim);
+                heap.push(Reverse(key(level[b], b)));
             }
         }
     }
@@ -377,9 +441,10 @@ fn downhill(g: Grid, height: &[f64], outlet: impl Fn(usize) -> bool, hair: f64) 
     for (i, t) in order.iter().enumerate() {
         rank[*t as usize] = i as u32;
     }
-    // Down the steepest way among the tiles the flood reached first.
+    // Down the steepest way among the tiles the flood reached first; over a filled hollow, the way the flood came.
     for t in 0..n {
-        if if any { outlet(t) } else { g.on_edge(t) } {
+        if is_out[t] || from[t] != NONE {
+            down[t] = from[t];
             continue;
         }
         let steepest = g.around(t).filter(|b| rank[*b] < rank[t]).min_by(|a, b| level[*a].total_cmp(&level[*b]));
@@ -481,8 +546,10 @@ pub fn people_at(w: &World, tile: usize) -> usize {
 /// is a river of its own. Lakes are run through.
 fn rivers(w: &mut World, namer: &mut Namer) {
     let g = w.grid;
-    // A tile carries a river once about seven tiles of ordinary rain (800 mm) drain through it, whatever the tile's size.
-    let least = 7.0 * 800.0 * w.tile_area() * 1000.0 * RUNOFF / SECONDS;
+    // A tile carries a river once about seven tiles of ordinary rain (800 mm) drain through it, whatever the tile's size, and
+    // more on a finer map, which would else be hatched with streams.
+    let tiles = 7.0 * (short_side(g) / 69.0).max(1.0);
+    let least = tiles * 800.0 * w.tile_area() * 1000.0 * RUNOFF / SECONDS;
     let runs = |w: &World, t: usize| !w.is_sea(t) && w.flow[t] >= least;
     let mut feeders: Vec<Vec<u32>> = vec![Vec::new(); g.len()];
     let mut mouths: VecDeque<usize> = VecDeque::new();
@@ -526,7 +593,7 @@ fn rivers(w: &mut World, namer: &mut Namer) {
 }
 
 /// How many people the tile feeds: its biome, less where it is steep, more on a river, a lake or the sea.
-fn feeds(w: &World, t: usize) -> f64 {
+pub(super) fn feeds(w: &World, t: usize) -> f64 {
     if w.is_water(t) {
         return 0.0;
     }
@@ -607,6 +674,21 @@ mod tests {
                 assert!((land - 0.35).abs() < 0.03, "{shape:?} {seed}: {land}");
                 assert!(!w.rivers.is_empty(), "{shape:?} {seed} has no river");
             }
+        }
+    }
+
+    #[test]
+    fn coasts_are_ragged_and_streams_gather() {
+        for seed in 1..=3 {
+            let w = make(&making(seed, Shape::Pangaea, 200, 130), &[]);
+            let land: Vec<usize> = (0..w.grid.len()).filter(|t| !w.is_sea(*t)).collect();
+            let shore = land.iter().filter(|t| w.grid.around(**t).any(|b| w.is_sea(b))).count() as f64;
+            // A disc of the same size has a shore of about 3.8 times the square root of its tiles.
+            let round = 3.8 * (land.len() as f64).sqrt();
+            assert!(shore > 1.8 * round, "{seed}: a shore of {shore} where a disc has {round}");
+            let run = land.iter().filter(|t| w.river[**t] != 0).count() as f64 / land.len() as f64;
+            assert!((0.04..0.13).contains(&run), "{seed}: rivers on {run} of the land");
+            assert!(w.rivers.iter().any(|r| r.path.len() > 30), "{seed}: no long river");
         }
     }
 

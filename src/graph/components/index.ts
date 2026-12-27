@@ -178,7 +178,7 @@ export { AbTestComponent } from "./AbTestNode";
 export { BootstrapComponent } from "./BootstrapNode";
 export { ReorderPlannerComponent } from "./ReorderPlannerNode";
 export { DistributionPlanComponent, PlanChangesComponent } from "./DistributionNodes";
-export { HexWorldComponent, WorldHistoryComponent, WorldMapComponent, JourneyComponent } from "./WorldNodes";
+export { HexWorldComponent, WorldHistoryComponent, WorldMapComponent, WorldRegionComponent, JourneyComponent } from "./WorldNodes";
 export { InventorySimulatorComponent } from "./InventorySimulatorNode";
 export { ReorderPointComponent, OrderQuantityComponent, OneTimeOrderComponent } from "./InventoryNodes";
 

@@ -136,7 +136,7 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &A
     let mut sim = Sim {
         world,
         flood: Flood::new(n),
-        words: Words::new(settings.seed),
+        words: Words::of(settings.seed, "chronicle"),
         wish_dice: Dice::of(settings.seed, "wishes"),
         namer,
         conflict: if settings.conflict.is_finite() { settings.conflict.clamp(0.0, 1.0) } else { 0.5 },

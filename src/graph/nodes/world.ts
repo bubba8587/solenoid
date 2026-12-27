@@ -23,13 +23,13 @@ const TILE_COLUMNS: Col[] = [
 ];
 const COLUMNS: Record<string, Col[]> = {
   tiles: TILE_COLUMNS,
-  mapTiles: [...TILE_COLUMNS, ...cols("string", "Realm")],
   realms: [...cols("string", "Realm"), ...cols("number", "Founded", "Fallen"), ...cols("string", "Capital", "Broke From"), ...cols("number", "Map Color")],
   settlements: [...cols("string", "Settlement"), ...cols("number", "Tile", "Column", "Row", "Founded", "Abandoned", "People"), ...cols("logical", "Harbor")],
   events: [...cols("number", "Year"), ...cols("string", "Event", "Realm", "Other Realm"), ...cols("number", "Tile"), ...cols("string", "What Happened"), ...cols("logical", "Yours")],
   census: [...cols("number", "Year"), ...cols("string", "Realm"), ...cols("number", "Tiles", "People", "Settlements")],
   mapRealms: [...cols("string", "Realm"), ...cols("number", "Tiles", "Area", "People", "Settlements", "Founded")],
   notes: [...cols("string", "path", "type", "made", "realm", "capital"), ...cols("number", "people", "tiles", "founded", "ended", "column", "row")],
+  mapTiles: [...TILE_COLUMNS, ...cols("string", "Realm")],
   mapSettlements: [...cols("string", "Settlement", "Realm"), ...cols("number", "People", "Tile", "Column", "Row"), ...cols("logical", "Harbor"), ...cols("number", "Founded")],
   route: [...cols("number", "Tile", "Column", "Row"), ...cols("string", "Land", "Settlement", "By"), ...cols("number", "Distance", "Day")],
 };
@@ -122,6 +122,7 @@ export class WorldHistoryNode extends GraphNode {
     seed: "Any number. Each one is a different history of the same world.",
     realms: "How many realms there are to begin with, yours included. More rise and fall on their own.",
     conflict: "How ready realms are to fight. 0 is a world at peace, 50 is ordinary and 100 is hardly ever quiet.",
+    tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
     census: "Every realm's tiles, people and settlements, counted every ten years. Chart it to see them rise and fall.",
   };
   static frameHints: Record<string, FrameHint> = {
@@ -152,6 +153,7 @@ export class WorldHistoryNode extends GraphNode {
   cachedSettlements: Table = null;
   cachedEvents: Table = null;
   cachedCensus: Table = null;
+  cachedTiles: WorldCube = null;
   /** Realms standing at the end, realms in all, settlements at the end, and wars. */
   cachedCounts: number[] | null = null;
   /** The events asked for that couldn't happen, and why. */
@@ -179,14 +181,15 @@ export class WorldHistoryNode extends GraphNode {
     this.addOutput("settlements", frameOut("Settlements"));
     this.addOutput("events", frameOut("Events"));
     this.addOutput("census", frameOut("Census"));
+    this.addOutput("tiles", cubeOut("Tiles"));
   }
 
   frameShape(outKey: string): Shape | null {
     return shape(outKey);
   }
 
-  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table } {
-    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table };
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table; tiles: WorldCube } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table; tiles: WorldCube };
   }
 }
 
@@ -259,12 +262,46 @@ export const SEA_TRAVEL_OPTIONS: { value: SeaTravel; label: string; title: strin
   { value: "land", label: "Land only", title: "Never crosses water." },
 ];
 
+export class WorldRegionNode extends GraphNode {
+  static inputRoles = { across: setting(8), cols: setting(72) };
+  static socketDocs: Record<string, string> = {
+    world: `${WORLD_DOC} Another region works too.`,
+    place: "The middle of the region: a settlement, a place of yours or a find, or a column and row such as 45, 12.",
+    across: "How much of the world it covers, in that world's tiles from side to side.",
+    cols: "How many tiles the region has from side to side. More is finer.",
+    tiles: "A row per tile. Open one for its settlements, finds, places and events, and every realm that has held it.",
+  };
+  label: string;
+  literals: Record<string, number> = {};
+  stringLiterals: Record<string, string> = {};
+  cachedResult: WorldCube = null;
+  cachedTiles: WorldCube = null;
+  cachedChart: ChartValue | SolError | null = null;
+  width = 340;
+  height = 420;
+
+  constructor(init?: { label?: string }) {
+    super("WorldRegion");
+    this.label = init?.label ?? "World Region";
+    this.addInput("world", cubeIn("World"));
+    this.addInput("place", strIn("Place"));
+    this.addInput("across", numIn("Covers (tiles)"));
+    this.addInput("cols", numIn("Width (tiles)"));
+    this.addOutput("world", cubeOut("Region"));
+    this.addOutput("tiles", cubeOut("Tiles"));
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; tiles: WorldCube } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; tiles: WorldCube };
+  }
+}
+
 export class JourneyNode extends GraphNode {
   static inputRoles = { pace: setting(30) };
   static socketDocs: Record<string, string> = {
     world: WORLD_DOC,
-    from: "A settlement or a place of yours, or a column and row such as 45, 12.",
-    to: "A settlement or a place of yours, or a column and row such as 45, 12.",
+    from: "A settlement, a place of yours or a find, or a column and row such as 45, 12.",
+    to: "A settlement, a place of yours or a find, or a column and row such as 45, 12.",
     pace: "How far you get in a day on open grass. 30 is on foot and 50 on horseback. Woods, hills and swamps are slower.",
     route: "Every tile on the way, with the day you reach it. \"World Map\" draws it.",
   };

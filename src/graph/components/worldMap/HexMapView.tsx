@@ -11,6 +11,7 @@ import { FitIcon } from "../Icons";
 import { HexMapCanvas, type HexMapHandle } from "./HexMapCanvas";
 import { countedPeople, hexWorld, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
 import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
+import { FIND_MARKS, findMark, found } from "./findMarks";
 import { YearScrubber } from "./YearScrubber";
 import "../RulesPopup.css";
 import "./HexMapView.css";
@@ -76,6 +77,7 @@ export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint1
     feeds: wet ? undefined : Math.round(world.feeds[tile]).toLocaleString("en-US"),
     realm,
     capitalOf,
+    finds: payload.finds.filter((x) => x.tile === tile && found(x, year, payload.years)),
     places: payload.places.filter((p) => p.tile === tile && placeStands(p, year, payload.years)),
     settlement: s && {
       name: s.name, people: peopleText(s, payload, year),
@@ -92,6 +94,16 @@ export function useMapMode(el: { current: Element | null }): MapMode {
   return mode;
 }
 
+/** A find's mark, as the map draws it. */
+export function FindGlyph({ kind, size = 12 }: { kind: string; size?: number }) {
+  const m = findMark(kind);
+  return (
+    <svg className="sol-hexmap__find" width={size} height={size} viewBox="-6 -6 12 12" aria-hidden="true">
+      <path d={m.d} fill={m.solid ? "currentColor" : "none"} stroke={m.solid ? "none" : "currentColor"} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** The card beside the pointer. */
 export function TileCard({ payload, tile, year, owner, mode, x, y, width, height }: {
   payload: HexMapPayload; tile: number; year: number; owner: number; mode: MapMode; x: number; y: number; width: number; height: number;
@@ -105,8 +117,14 @@ export function TileCard({ payload, tile, year, owner, mode, x, y, width, height
     }}>
       {f.places.map((p) => <div key={p.name} className="sol-hexmap__card-head">{p.name}</div>)}
       {f.settlement && <div className="sol-hexmap__card-head">{f.settlement.name}<span>{f.settlement.kind}{f.settlement.people && `, ${f.settlement.people}`}</span></div>}
+      {f.finds.map((x, i) => (
+        <div key={i} className="sol-hexmap__card-find">
+          <div className="sol-hexmap__card-head"><b><FindGlyph kind={x.kind} />{x.name}</b><span>{x.kind}{payload.years > 0 && `, ${x.since}`}</span></div>
+          <p>{x.text}</p>
+        </div>
+      ))}
       {f.realm && <div className="sol-hexmap__card-realm"><i style={{ background: realmColor(mode, f.realm.color).band }} />{f.realm.name}</div>}
-      <div className={f.settlement || f.realm || f.places.length > 0 ? undefined : "sol-hexmap__card-head"}>{f.land}{f.wet ? "" : `, ${f.height}`}</div>
+      <div className={f.settlement || f.realm || f.places.length + f.finds.length > 0 ? undefined : "sol-hexmap__card-head"}>{f.land}{f.wet ? "" : `, ${f.height}`}</div>
       {f.river && <div>{f.river}</div>}
       <div>{f.wet ? `${f.height}, ${f.climate.split(",")[0]}` : f.climate}</div>
     </div>
@@ -115,8 +133,8 @@ export function TileCard({ payload, tile, year, owner, mode, x, y, width, height
 
 /** What the layer's colors mean: the land on the map, a scale with its ends, or how many realms stand and which the map
  *  had no room to name. Keys past the width are counted. */
-export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, width, fs = 1, unnamed, marks = false }: {
-  payload: HexMapPayload; layer: HexMapLayer; year: number; mode: MapMode; width: number; fs?: number; unnamed: readonly number[]; marks?: boolean;
+export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, width, fs = 1, unnamed, marks = false, finds = false }: {
+  payload: HexMapPayload; layer: HexMapLayer; year: number; mode: MapMode; width: number; fs?: number; unnamed: readonly number[]; marks?: boolean; finds?: boolean;
 }) {
   const world = hexWorld(payload);
   const scale = useMemo(() => layerScale(world, layer, mode), [world, layer, mode]);
@@ -125,6 +143,9 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
     for (const b of world.biome) if (b > LAKE) count.set(b, (count.get(b) ?? 0) + 1);
     return [...count].sort((a, b) => b[1] - a[1]).map(([b]) => b);
   }, [world]);
+  // A region's list may hold realms that never reach it.
+  const here = useMemo(() => new Set(world.changeRealm), [world]);
+  const findKinds = useMemo(() => { const has = new Set(payload.finds.map((f) => f.kind)); return FIND_MARKS.filter((m) => has.has(m.kind)).map((m) => m.kind); }, [payload.finds]);
   if (scale) {
     const n = (v: number) => v.toLocaleString("en-US");
     return (
@@ -137,12 +158,12 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
     );
   }
   const pal = MAP_PALETTE[mode];
-  const standing = layer === "realms" ? payload.realms.filter((r) => stands(r, year)).length : 0;
+  const standing = layer === "realms" ? payload.realms.filter((r, i) => here.has(i + 1) && stands(r, year)).length : 0;
   const keys = layer === "realms"
     ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band }] : []; })
     : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35) }));
   // About what a key takes at this size, so the row ends on a whole one.
-  let left = width / fs - (layer === "realms" ? 60 : 0) - (marks ? 320 : 0) - 24;
+  let left = width / fs - (layer === "realms" ? 60 : 0) - (marks ? 320 : 0) - (finds && findKinds.length > 0 ? 66 : 0) - 24;
   const shown = keys.filter((k) => (left -= k.name.length * 5.3 + 23) > 0);
   return (
     <div className="sol-hexmap__legend">
@@ -150,6 +171,12 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
       {shown.map((k, i) => <span key={i} className="sol-hexmap__key"><i style={{ background: k.fill, borderColor: k.rim }} />{k.name}</span>)}
       {shown.length < keys.length && <span title={keys.slice(shown.length).map((k) => k.name).join(", ")}>+{keys.length - shown.length}</span>}
       {marks && <MarkKeys payload={payload} mode={mode} />}
+      {finds && findKinds.length > 0 && (
+        <span className="sol-hexmap__key sol-hexmap__finds" tabIndex={0} aria-label={`Finds: ${findKinds.join(", ")}`}>
+          <FindGlyph kind={findKinds[0]} />Finds
+          <span className="sol-hexmap__finds-list">{findKinds.map((k) => <span key={k} className="sol-hexmap__key"><FindGlyph kind={k} size={14} />{k === "Capital" ? "Old capital" : k}</span>)}</span>
+        </span>
+      )}
     </div>
   );
 });

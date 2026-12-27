@@ -285,6 +285,8 @@ cables (the author, 2026-10-25).
 - **Paint**: what a person changed on the land, kept as text on Hex World. `worldPaint.ts`.
 - **Wish**: an event the author asks for (`Your Events`), carried out in its year or refused with a reason. `world::Wish`.
 - **Seat**: a capital, for as long as a realm is ruled from it. `Realm::seats`.
+- **Region**: a piece of a world drawn finer, itself a world. `world/region.rs`, `worldRegion.ts`.
+- **Find**: something a history left in a tile, and why. `world/finds.rs`.
 - **World surface**: the full window a world opens in. `WorldOverlay.tsx`, `WorldSurface.tsx` · `.world-surface`.
 
 ## The author's UI vocabulary (chrome name → code handle)

@@ -79,7 +79,7 @@
         "collapsed": false,
         "width": 340,
         "height": 170,
-        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar broke in three in 372. Ines didn't plan that, and it's the best part.",
+        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. Veymar was conquered in 343. Avenmoor came apart in 580, when its army went unpaid. Tarsk is down to its last city. Ines didn't plan any of it, and it's the best part.",
         "fieldTypes": {}
       }
     },
@@ -90,7 +90,7 @@
       "type": "FrameInputNode",
       "init": {
         "label": "Ines's realms",
-        "frameText": "[{\"name\":\"Realm\",\"type\":\"string\",\"cells\":[\"Avenmoor\",\"Tarsk\",\"Veymar\"]},{\"name\":\"Column\",\"type\":\"number\",\"cells\":[\"24\",\"62\",\"92\"]},{\"name\":\"Row\",\"type\":\"number\",\"cells\":[\"42\",\"30\",\"62\"]}]",
+        "frameText": "[{\"name\":\"Realm\",\"type\":\"string\",\"cells\":[\"Avenmoor\",\"Tarsk\",\"Veymar\"]},{\"name\":\"Column\",\"type\":\"number\",\"cells\":[\"32\",\"64\",\"97\"]},{\"name\":\"Row\",\"type\":\"number\",\"cells\":[\"42\",\"55\",\"44\"]}]",
         "lambdaKeys": [],
         "width": 240,
         "height": 280,
@@ -149,7 +149,7 @@
         "height": 420
       },
       "literals": {
-        "seed": 2
+        "seed": 12
       }
     },
     {
@@ -250,8 +250,8 @@
         "color": "amber",
         "collapsed": false,
         "width": 340,
-        "height": 170,
-        "body": "How long does the road take?\n\nThe party carries a letter from Montevezano, where Avenmoor is ruled from, to Naradal in Tarsk. **Journey** finds the quickest way, by ship where that helps, and **Map of Aurenne** draws it.",
+        "height": 200,
+        "body": "How long does the road take?\n\nThe history left the crown of Avenmoor on a roadside: it went out of Cormamare under a load of hay in 580 and never arrived. The queen of Tarsk wants it. **Journey** finds the quickest way there from Troneheim, and **Map of Aurenne** draws it.",
         "fieldTypes": {}
       }
     },
@@ -261,15 +261,15 @@
       "y": 1378,
       "type": "JourneyNode",
       "init": {
-        "label": "First journey",
+        "label": "To the crown",
         "width": 240,
         "height": 300,
         "sea": "ships"
       },
       "literals": {},
       "stringLiterals": {
-        "from": "Montevezano",
-        "to": "Naradal"
+        "from": "Troneheim",
+        "to": "Crown of Avenmoor"
       }
     },
     {
@@ -318,7 +318,7 @@
         "collapsed": false,
         "width": 340,
         "height": 230,
-        "body": "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Stavgard, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.",
+        "body": "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Galvevento, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.",
         "fieldTypes": {}
       }
     },
@@ -384,6 +384,71 @@
       }
     },
     {
+      "id": "n7",
+      "x": 1228,
+      "y": 2098,
+      "type": "NoteNode",
+      "init": {
+        "label": "The country method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 230,
+        "body": "What is out there when they arrive?\n\n**World Region** draws the country round the crown nine times finer, with the villages the big map has no room for. It's a world of its own, so **The country in 620** shows it like any other. Any hex on any map opens this way: pick it in Open World and press Go In.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "near",
+      "x": 1608,
+      "y": 2098,
+      "type": "WorldRegionNode",
+      "init": {
+        "label": "Round the crown",
+        "width": 340,
+        "height": 420
+      },
+      "literals": {},
+      "stringLiterals": {
+        "place": "Crown of Avenmoor"
+      }
+    },
+    {
+      "id": "close",
+      "x": 1988,
+      "y": 2098,
+      "type": "WorldMapNode",
+      "init": {
+        "label": "The country in 620",
+        "width": 340,
+        "height": 480,
+        "layer": "terrain"
+      },
+      "literals": {
+        "year": 620
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "g7",
+      "x": 1204,
+      "y": 2040,
+      "type": "GroupNode",
+      "init": {
+        "label": "7. The country",
+        "members": [
+          "n7",
+          "near",
+          "close"
+        ],
+        "color": "sky",
+        "collapsed": false,
+        "width": 1148,
+        "height": 760,
+        "lockedPosition": false
+      }
+    },
+    {
       "id": "n5",
       "x": 1576,
       "y": 1378,
@@ -394,7 +459,7 @@
         "collapsed": false,
         "width": 340,
         "height": 150,
-        "body": "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the shape of the story she'll tell.",
+        "body": "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's how the crown came to be lying there.",
         "fieldTypes": {}
       }
     },
@@ -513,6 +578,18 @@
       "source": "past",
       "sourceOutput": "world",
       "target": "map",
+      "targetInput": "world"
+    },
+    {
+      "source": "past",
+      "sourceOutput": "world",
+      "target": "near",
+      "targetInput": "world"
+    },
+    {
+      "source": "near",
+      "sourceOutput": "world",
+      "target": "close",
       "targetInput": "world"
     },
     {

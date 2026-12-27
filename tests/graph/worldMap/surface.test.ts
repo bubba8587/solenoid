@@ -2,7 +2,10 @@
 import { describe, it, expect } from "vitest";
 import type { HexMapPayload } from "../../../src/graph/chartValue";
 import { notePath } from "../../../src/graph/components/worldMap/EditableName";
-import { pictureFrame, quietCorner, roundKm } from "../../../src/graph/components/worldMap/mapPicture";
+import { pictureFrame, quietCorner } from "../../../src/graph/components/worldMap/mapPicture";
+import { lengthText, roundKm } from "../../../src/graph/components/worldMap/mapScale";
+import { found, leadOf } from "../../../src/graph/components/worldMap/findMarks";
+import { regionBox, tileName } from "../../../src/graph/components/worldMap/regions";
 
 const COLS = 60, ROWS = 40;
 const zero = (unit: number) => Buffer.alloc(COLS * ROWS * unit).toString("base64");
@@ -10,7 +13,7 @@ const world = (land: (c: number, r: number) => boolean): HexMapPayload => ({
   kind: "hexmap", cols: COLS, rows: ROWS, tileKm: 20, years: 0, year: 0, yearWired: false, layer: "terrain",
   elevation: zero(2), temperature: zero(1), rainfall: zero(2), feeds: zero(4), flow: zero(4), down: zero(4), biomes: [],
   biome: Buffer.from(Uint8Array.from({ length: COLS * ROWS }, (_, t) => (land(t % COLS, Math.floor(t / COLS)) ? 6 : 0))).toString("base64"),
-  rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10, changeYear: "", changeTile: "", changeRealm: "", events: [], roads: [], places: [],
+  rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10, changeYear: "", changeTile: "", changeRealm: "", events: [], roads: [], places: [], finds: [],
 });
 
 describe("a thing's note", () => {
@@ -42,6 +45,43 @@ describe("the picture", () => {
     expect(at(world((c, r) => !(c > 40 && r < 15)))[0]).toEqual({ x: f.width - 316, y: 16 });
   });
   it("measures in round lengths", () => {
-    expect([3, 74, 199, 200, 999, 0.4].map(roundKm)).toEqual([2, 50, 100, 200, 500, 1]);
+    expect([3, 74, 199, 200, 999, 0.4].map(roundKm)).toEqual([2, 50, 100, 200, 500, 0.2]);
+    expect([1200, 0.2].map(lengthText)).toEqual(["1,200 km", "200 m"]);
+  });
+});
+
+describe("finds", () => {
+  const finds = [{ kind: "Ruin", name: "Old Ost", tile: 5, since: 300, text: "", leads: 1 }, { kind: "Lair", name: "The Maw", tile: 9, since: 500, text: "", leads: null }];
+  it("are there from their year on, and all of them in a world with no years", () => {
+    expect([299, 300].map((y) => found(finds[0], y, 1000))).toEqual([false, true]);
+    expect(found(finds[1], 0, 0)).toBe(true);
+  });
+  it("lead to another once that one is there too", () => {
+    expect(leadOf(finds, finds[0], 400, 1000)).toBeUndefined();
+    expect(leadOf(finds, finds[0], 500, 1000)?.name).toBe("The Maw");
+    expect(leadOf(finds, finds[1], 900, 1000)).toBeUndefined();
+  });
+});
+
+describe("a tile gone into", () => {
+  const p: HexMapPayload = {
+    ...world(() => true), years: 1000,
+    settlements: [{ name: "Ost", tile: 5, founded: 100, abandoned: 300, harbor: false, people: [] }],
+    places: [{ name: "Tower", tile: 6, from: null, to: null }],
+    finds: [{ kind: "Ruin", name: "Old Ost", tile: 5, since: 300, text: "", leads: null }],
+  };
+  it("is called by its town, its place, its find, or where it is", () => {
+    expect(tileName(p, 5, 200)).toBe("Ost");
+    expect(tileName(p, 5, 300)).toBe("Old Ost");
+    expect(tileName(p, 6, 0)).toBe("Tower");
+    expect(tileName(p, 2 * COLS + 7, 0)).toBe("8, 3");
+  });
+  it("lies on the map above where its kilometers put it, a region of a region too", () => {
+    const inner = { ...p, tileKm: 2, atKm: [100, 60] as [number, number] };
+    const b = regionBox(p, inner);
+    expect(b.x0).toBeCloseTo(5 - 0.025, 9);
+    expect(b.x1 - b.x0).toBeCloseTo(COLS / 10, 9);
+    const b2 = regionBox(inner, { ...p, tileKm: 0.2, atKm: [104, 62] });
+    expect(b2.x0).toBeCloseTo(2 - 0.025, 9);
   });
 });
