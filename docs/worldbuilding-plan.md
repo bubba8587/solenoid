@@ -118,6 +118,32 @@ repository has is a defect here.
 - [ ] 8.4 Play a game master's week on it; fix what annoys.
 - [ ] 8.5 Read the whole diff cold; then the digest, backlog, this file.
 
+## What stands behind the first stretch's boxes (looked at one by one, 2026-12-27)
+
+The boxes are left for the author to tick. Tests are the ones the pack's spec names; "seen" is a screenshot of the real app.
+
+| Box | Evidence | Short of what it says |
+|---|---|---|
+| 0.3 | Timed: a default world's Cube is 26 ms to JavaScript, only when something reads it | |
+| 1.11, 1.14 | Seen on a Dashboard, in a Report and at 390 px; a loan table changed under a moved rate | The panel in the chart popup was not looked at |
+| 2.1 | `hex.rs` tests: neighbors, distance against a walk | Lines and rings were never needed, and are not there |
+| 2.2 to 2.10 | `world::` tests over six shapes and several seeds, land share within 3 points | Wasm and native were not compared value for value |
+| 2.11 | `nodes::world` test: written to a Cube and read back equal | |
+| 2.12, 2.13 | `nodes/world.test.ts`; the sweeps for empty fields, rows and saves | |
+| 3.1 to 3.5, 3.8 to 3.10 | `history.rs` tests, 5,900 random worlds, maps looked at for three seeds | |
+| 3.6 | Plagues | No good years |
+| 3.7 | Read through for one world | |
+| 4.1 to 4.9 | `worldMap/` tests; seen in light and dark, 340 px to a full window, Dashboard, popup, Report | The sixth layer is Farmland, not Population |
+| 5.1 to 5.6 | Seen; a stroke, its undo, and the history answering | Pinch was not tried |
+| 5.7 | Seen at 390 by 844 and 820 by 1180 | The tablet leaves the map small (14.1) |
+| 6.1 to 6.3 | `nodes/world.test.ts`; seen in the example | |
+| 7.1 to 7.3 | `packSeeds.test.ts`, `packs.test.ts`; the example seen whole | Pack examples have no gallery thumbnail, so none was made |
+| 7.4 | Specs, routing, coverage, notice | Glossary and architecture were left out, and were written in the second stretch |
+| 8.1 | 63 ms for a default world, its history and map; 3.7 ms a scrub step at the median on the largest | Not on a real graphics card |
+| 8.2 | 10,002 tests here; CI green on 588ae1a | |
+| 8.3 | Every card empty, after an error and at full size, in light mode | |
+| 8.4, 8.5 | Not done; 16.5 and 9.1 take their place | |
+
 # The second stretch (2026-12-27): the author's hand on the world
 
 The first stretch makes a world and lets a person watch it. This one lets them have a say in it. A generated world is a
@@ -173,9 +199,26 @@ tower to be on the map.
 - [ ] 14.4 Zoom, pan and pinch checked with touch events; keys for the layers.
 - [ ] 14.5 The surface at 300 by 200, in light mode, on a phone, with everything on.
 
-## Phase 15: out of the app
-- [ ] 15.1 A folder of Obsidian notes from a world: a note a settlement, with its realm and people as properties, by the cards there are. Fix what gets in the way.
-- [ ] 15.2 A Report that reads as a gazetteer of one realm.
+## Phase 15: the vault and the map are one thing
+The author, 2026-12-27: "we want tight obsidian integration using the existing surfaces. ideal situation is a vault <-> hexmap
+thing right?" So this comes before the example, and Obsidian is where the author's side of a world lives.
+
+**Who owns what**, so nothing is ever fought over:
+
+| In a note | Owned by | Going |
+|---|---|---|
+| the note's name; `type`; an event's `year`, `event`, `realm`, `other`; a place's `column`, `row`, `from`, `to`; the text | the author | vault to map |
+| `made`: the name a thing was made with, which is how a renamed note is still known | the map, once | both |
+| `realm`, `people`, `founded`, `capital`, `column`, `row` … of a realm or settlement | the map | map to vault |
+
+- [ ] 15.1 **Vault to map.** A `Notes` input on Hex World and World History takes Vault Folder's Cube. A note says what it is with `type`: `realm`, `settlement`, `river`, `landmass`, `place` or `event`. Rename a town's note in Obsidian and the town is renamed on the map.
+- [ ] 15.2 One note that can't be read (an event with no year) is said by its name and the rest go on.
+- [ ] 15.3 **Map to vault.** World Map has a `Notes` output, a row a realm and settlement, with the path of the note it already has or the one it would get, and its properties; realms as wikilinks, so Obsidian's own graph draws the world. It goes into Write to Obsidian as it is, which patches properties, leaves the text alone and writes only when Run is pressed.
+- [ ] 15.4 Round trip: written, renamed and moved in the vault, read, written again; no note doubled and no word of the author's lost.
+- [ ] 15.5 **From the surface into Obsidian.** The Tile panel shows a thing's note and opens it. A tile with none offers New Note, a link that has Obsidian make it with its place filled in, so Solenoid itself still writes nothing without Run.
+- [ ] 15.6 A gazetteer Report, and the map as a picture in a note, by the cards there are.
+- [ ] 15.7 The demo vault gets an Aurenne folder, so all of it can be tried in the browser, and the example uses it.
+- [ ] 15.8 The loop driven with the desktop's own file code against a real folder, and the notes opened in a real Obsidian if the rig runs here.
 
 ## Phase 16: finish
 - [ ] 16.1 The example uses a name, an event and a place of Ines's; reshot.
@@ -183,3 +226,23 @@ tower to be on the map.
 - [ ] 16.3 Timings again, against the first stretch's.
 - [ ] 16.4 Full checks, push, CI to the end.
 - [ ] 16.5 A game master's evening, played through; what annoyed, fixed.
+
+## What stands behind the second stretch's boxes (2026-12-27)
+
+| Box | Evidence | Short of what it says |
+|---|---|---|
+| 9.1 | Ten defects found on 588ae1a, each reproduced, all fixed. Tests for Water, half a place, uncounted towns, small rivers and huge numbers; Controls tried in the app | The popup's "not in the table" fix was not looked at |
+| 9.2, 9.3 | The table above; `chronicle.rs`, `ground.rs` and `roads.rs` split off, answers unchanged over 24 histories | |
+| 10.1 to 10.5 | `history.rs` tests and 3,000 random worlds. Neighbors with like colors 7.9% to 1.5%, wars never ended 45 to 0 | Slower: 20 to 23 ms at 120 by 80, 102 to 130 at 300 by 200 |
+| 11.1 to 11.4 | `worldAuthor.test.ts`; a realm renamed on the surface of the example | |
+| 12.1 to 12.5 | `worldAuthor.test.ts`, `chronicle.rs` tests, 19,000 random wishes | |
+| 13.1 to 13.4 | `worldAuthor.test.ts`, `journey.rs`; seen in the example | Places are an input of World History, not World Map, so Journey knows them too |
+| 14.1, 14.2 | Seen at 820 by 1180; a 4000 px PNG saved in the browser | The desktop's save dialog was not tried |
+| 14.3 | Median step 3.1 to 2.8 ms | The slowest steps did not measurably improve |
+| 14.4 | Real touch events in Chromium | Not on a device |
+| 14.5 | | A real 300 by 200 world was not looked at |
+| 15.1 to 15.5 | `obsidianCreatesNotes.test.ts` goes round the loop: write, rename, move, read, write. The example reads the demo vault | Open Note and New Note were checked as links, never against Obsidian |
+| 15.6 | The Report was run and read | It is not in the example, and the map as a picture in a note was not tried |
+| 15.7 | `demo-vault/Aurenne`; seen | |
+| 15.8 | Not done: no real folder and no real Obsidian | |
+| 16.3, 16.5 | Not done, but for the history timings above | |

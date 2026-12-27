@@ -9,7 +9,7 @@ import { type FrontmatterFieldType } from "../noteFrontmatter";
 import { isDocumentValue, type DocumentValue } from "../documentValue";
 import { isSolError, type SolError } from "../errorValue";
 import { withExactPass } from "../process";
-import { hasFs, readVaultFile, writeTextFilePath, joinPath, listMarkdownFiles, readFileText, pathExists } from "../fileBridge";
+import { hasFs, readVaultFile, writeTextFilePath, joinPath, listMarkdownFiles, readFileText, pathExists, vaultFileExists, ensureDir, dirOfPath, isInsideVault } from "../fileBridge";
 import { settingsStore } from "../settingsStore";
 import { getVaultRoot, isDemoVaultPath } from "../demoVault";
 import { connectionStore, trackInflight, scheduleConnectionRecalc } from "../connectionStore";
@@ -131,6 +131,8 @@ export class WriteObsidianNode extends GraphNode {
   target: WriteObsidianTarget;
   addMissing = true;
   writeBase = false;
+  /** Rows with no note yet: make one of its properties, or report it unreadable. */
+  createNotes = false;
   stringLiterals: Record<string, string> = { path: "", keys: "" };
   enabled = false;
   cachedDoc: DocumentValue | SolError | null = null;
@@ -155,7 +157,7 @@ export class WriteObsidianNode extends GraphNode {
     ] };
   }
 
-  constructor(init?: { label?: string; subfolder?: string; mode?: ObsidianWriteMode; stamp?: boolean; target?: WriteObsidianTarget; addMissing?: boolean; writeBase?: boolean }) {
+  constructor(init?: { label?: string; subfolder?: string; mode?: ObsidianWriteMode; stamp?: boolean; target?: WriteObsidianTarget; addMissing?: boolean; writeBase?: boolean; createNotes?: boolean }) {
     super("WriteObsidian");
     this.label = init?.label ?? "Write to Obsidian";
     this.subfolder = init?.subfolder ?? "";
@@ -164,6 +166,7 @@ export class WriteObsidianNode extends GraphNode {
     this.target = init?.target === "note" || init?.target === "properties" || init?.target === "tasks" ? init.target : "auto";
     if (init?.addMissing === false) this.addMissing = false;
     if (init?.writeBase) this.writeBase = true;
+    if (init?.createNotes) this.createNotes = true;
     this.addInput("in", documentIn("Document"));
     this.addInput("path", strIn("Path"));
     this.addInput("rows", cubeIn("Rows"));
@@ -356,6 +359,16 @@ export class WriteObsidianNode extends GraphNode {
     });
   }
 
+  /** The note at `p`, empty and new where there is none and the card makes them; null when it can't be read. */
+  private async noteToPatch(vault: string, p: string): Promise<{ text: string; isNew: boolean } | null> {
+    try { return { text: await readVaultFile(vault, p), isNew: false }; }
+    catch {
+      if (!this.createNotes || !/\.md$/i.test(p) || !isInsideVault(p)) return null;
+      // One that is there and can't be read is never written over.
+      return await vaultFileExists(vault, p) ? null : { text: "", isNew: true };
+    }
+  }
+
   private validateRows(rows: PlanRow[], sch: { constraints: Record<string, PropConstraint>; required: string[] } | null): void {
     if (!sch) return;
     for (const r of rows) {
@@ -370,11 +383,13 @@ export class WriteObsidianNode extends GraphNode {
     if (!this.planRows.length) { this.status = "error"; this.statusMessage = "Nothing to write. Connect rows."; return; }
     this.status = "previewing";
     this._mdbaseCache.clear();
+    let created = 0;
     try {
       for (const [p, rows] of this.byPath()) {
-        let text: string;
-        try { text = await readVaultFile(vault, p); }
-        catch { for (const r of rows) { r.action = "unreadable"; r.before = ""; r.reason = undefined; } continue; }
+        const note = await this.noteToPatch(vault, p);
+        if (!note) { for (const r of rows) { r.action = "unreadable"; r.before = ""; r.reason = undefined; } continue; }
+        const { text } = note;
+        if (note.isNew) created++;
         for (const r of rows) {
           if (r.held) { r.action = "refused"; r.reason = r.held; continue; }
           if (r.key === NOTE_BODY) { const { action, before } = resolveBody(text, r.value as string); r.before = before; r.action = action; r.reason = undefined; continue; }
@@ -390,7 +405,7 @@ export class WriteObsidianNode extends GraphNode {
       this.cachedPlan = propertyPlanFrame(this.planRows);
       const n = (a: string) => this.planRows.filter((r) => r.action === a).length;
       this.status = "idle";
-      this.statusMessage = `Preview: ${n("add")} to add, ${n("update")} to update, ${n("unchanged")} unchanged` +
+      this.statusMessage = `Preview: ${created ? `${created} new note${created === 1 ? "" : "s"}, ` : ""}${n("add")} to add, ${n("update")} to update, ${n("unchanged")} unchanged` +
         `${n("refused") ? `, ${n("refused")} refused` : ""}${n("unreadable") ? `, ${n("unreadable")} unreadable` : ""}`;
     } catch (e) { this.status = "error"; this.statusMessage = e instanceof Error ? e.message : String(e); }
   }
@@ -400,15 +415,15 @@ export class WriteObsidianNode extends GraphNode {
     if (!this.planRows.length) { this.status = "error"; this.statusMessage = "Nothing to write. Connect rows."; return; }
     this.status = "writing";
     this._mdbaseCache.clear();
-    let wrote = 0, changed = 0, failed = 0;
+    let wrote = 0, changed = 0, failed = 0, created = 0;
     const failures: string[] = [];
     const newTypes = new Map<string, string>();
     const cube = isCubeValue(this.cachedCube) ? this.cachedCube : null;
     try {
       for (const [p, rows] of this.byPath()) {
-        let text: string;
-        try { text = await readVaultFile(vault, p); }
-        catch { failed++; if (failures.length < 3) failures.push(`${p}: unreadable`); continue; }
+        const note = await this.noteToPatch(vault, p);
+        if (!note) { failed++; if (failures.length < 3) failures.push(`${p}: unreadable`); continue; }
+        const { text } = note;
         const sch = await this.schemaFor(vault, p);
         const patch: Record<string, PlanRow["value"]> = {};
         let touched = 0;
@@ -438,7 +453,11 @@ export class WriteObsidianNode extends GraphNode {
         if (touched === 0) continue;
         let out = Object.keys(patch).length ? patchFrontmatter(text, patch).text : text;
         if (newBody !== null) out = setBody(out, newBody);
-        try { await writeTextFilePath(await joinPath(vault, ...p.split("/")), out); wrote++; changed += touched; }
+        try {
+          const path = await joinPath(vault, ...p.split("/"));
+          if (note.isNew) { await ensureDir(await dirOfPath(path)); created++; }
+          await writeTextFilePath(path, out); wrote++; changed += touched;
+        }
         catch (e) { failed++; if (failures.length < 3) failures.push(`${p}: ${e instanceof Error ? e.message : String(e)}`); }
       }
       if (this.addMissing && newTypes.size > 0) await this.registerTypes(vault, newTypes);
@@ -450,7 +469,7 @@ export class WriteObsidianNode extends GraphNode {
         } catch { /* the .base companion is a convenience, never a write failure */ }
       }
       this.status = failed ? "error" : "ok";
-      this.statusMessage = `${changed} change${changed === 1 ? "" : "s"} across ${wrote} note${wrote === 1 ? "" : "s"}` +
+      this.statusMessage = `${changed} change${changed === 1 ? "" : "s"} across ${wrote} note${wrote === 1 ? "" : "s"}${created ? `, ${created} of them new` : ""}` +
         `${failed ? `, ${failed} failed: ${failures.join("; ")}` : ""}`;
     } catch (e) { this.status = "error"; this.statusMessage = e instanceof Error ? e.message : String(e); }
   }

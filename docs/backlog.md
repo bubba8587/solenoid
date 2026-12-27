@@ -408,11 +408,10 @@ Schedule. Each comes back once its review is done.
 
 ### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
 
-- [ ] **A realm's earlier capitals**: `Realms` and the map keep only its last one, so a realm that moved its seat has no star on the map before the move. Wants a capital per year in the history and the payload.
-- [ ] **Alike colors side by side**: a realm's color is chosen against its neighbors when it is founded and never again, so two that meet later can look alike.
-- [ ] **A war cut short** by a third realm or a collapse has no event of its own ending it.
-- [ ] **The World surface on an upright tablet** keeps the chronicle at the side, which leaves the map small in a tall column; under the map, as on a phone, would suit it better.
-- [ ] **Scrub steps** are 3.7 ms at the median and 9 ms at the 95th percentile on the largest world with software drawing; placing the labels is most of a slow one. Not timed on a real graphics card.
+- [ ] **The vault loop in a real Obsidian**: written, renamed and read back on an in-memory vault only (`obsidianCreatesNotes.test.ts`). Wants the desktop app on a real folder, and Open Note and New Note pressed with Obsidian installed.
+- [ ] **A rename in the vault waits for a refresh**: Vault Folder reads on Refresh or its Auto-refresh minutes, so the map answers then, not at once.
+- [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card, and that size not looked at on the World surface.
+- [ ] **A game master's evening** played through on the example, with what annoys fixed.
 
 ## Canvas and chrome (author 2026-09-07: "not top priority")
 

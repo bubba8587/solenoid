@@ -17,3 +17,9 @@ export function obsidianOpenUrl(vaultPath: string, relPath: string): string | nu
   if (!v || !f) return null;
   return `obsidian://open?vault=${encodeURIComponent(v)}&file=${encodeURIComponent(f)}`;
 }
+
+/** Has Obsidian itself make a note and open it; one already there is left as it is and opened. */
+export function obsidianNewUrl(vaultPath: string, relPath: string, content: string): string | null {
+  const open = obsidianOpenUrl(vaultPath, relPath);
+  return open && `${open.replace("obsidian://open?", "obsidian://new?")}&content=${encodeURIComponent(content)}`;
+}

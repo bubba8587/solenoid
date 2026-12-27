@@ -7,12 +7,15 @@
 //! function past arithmetic and `sqrt` is `libm`'s.
 
 pub mod chance;
+mod chronicle;
 pub mod climate;
+mod ground;
 pub mod hex;
 pub mod history;
 pub mod journey;
 pub mod land;
 pub mod names;
+mod roads;
 
 use hex::Grid;
 
@@ -108,6 +111,7 @@ pub struct World {
     pub feeds: Vec<f64>,
     pub rivers: Vec<River>,
     pub lands: Vec<Landmass>,
+    pub known: Vec<Known>,
 }
 
 impl World {
@@ -144,6 +148,42 @@ pub struct Start {
     pub tile: Option<u32>,
 }
 
+/// Something the author wants in the history, at a year of theirs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Wish {
+    pub year: u32,
+    /// What is to happen; `None` is a line of the chronicle and nothing more.
+    pub kind: Option<Happening>,
+    /// Who it happens to or who does it, as the author calls them; empty where nobody is named.
+    pub realm: String,
+    /// The other side, or the settlement it is about.
+    pub other: String,
+    /// The tile it is about, where the author gave one.
+    pub tile: Option<u32>,
+    /// How the author tells it; empty leaves the telling to the chronicle.
+    pub text: String,
+}
+
+/// The author's hand on a history.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Author {
+    /// Their name for a realm or settlement, by the name it is made with.
+    pub names: names::Renames,
+    /// In any order.
+    pub wishes: Vec<Wish>,
+}
+
+/// A way between two settlements, easier to travel than the ground it crosses.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Road {
+    pub built: u32,
+    /// The year it went to ruin.
+    pub lost: Option<u32>,
+    /// The tiles it was built over, unbroken land from a settlement or an older road to another: where roads already ran
+    /// part of the way, only the stretch that was missing.
+    pub path: Vec<u32>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Realm {
     pub name: String,
@@ -151,6 +191,8 @@ pub struct Realm {
     pub fallen: Option<u32>,
     /// The settlement it was ruled from last, by its place in `settlements`.
     pub capital: usize,
+    /// Each seat it was ruled from, by the year it became that and its tile, the first at its founding.
+    pub seats: Vec<(u32, u32)>,
     /// Its people, whose names it gives (`names::PEOPLES`).
     pub people: usize,
     /// The realm it broke from, 1 the first; 0 is none.
@@ -192,6 +234,8 @@ pub enum Happening {
     Collapse,
     Plague,
     Abandonment,
+    /// The author's words, about something no other kind covers.
+    Note,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -205,6 +249,8 @@ pub struct Event {
     pub tile: u32,
     /// One plain sentence, ending in a period.
     pub text: String,
+    /// The author asked for it.
+    pub own: bool,
 }
 
 /// One realm at one census.
@@ -215,6 +261,27 @@ pub struct Count {
     pub tiles: u32,
     pub people: f64,
     pub settlements: u32,
+}
+
+/// A thing the author has named or keeps a note about: what it is called, the name it was made with, and its note.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Known {
+    /// `realm`, `settlement`, `river`, `landmass`, `place` or `event`, a note's own `type`.
+    pub kind: String,
+    pub name: String,
+    pub made: String,
+    /// The note's path in the vault, blank with none.
+    pub path: String,
+}
+
+/// A place the author put in the world: a tower, a battlefield, where the party is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub name: String,
+    pub tile: u32,
+    /// The years it is there, either end open.
+    pub from: Option<u32>,
+    pub to: Option<u32>,
 }
 
 /// What happened, by change: replaying `territory` to any year gives that year's map.
@@ -229,4 +296,10 @@ pub struct History {
     pub census: Vec<Count>,
     /// In year order.
     pub events: Vec<Event>,
+    /// In the order they were built.
+    pub roads: Vec<Road>,
+    /// The author's own, untouched by what happens.
+    pub places: Vec<Place>,
+    /// The author's wishes that could not happen, by their place in `Author::wishes`, and why, as a sentence.
+    pub refused: Vec<(usize, String)>,
 }

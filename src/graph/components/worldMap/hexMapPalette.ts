@@ -11,7 +11,7 @@ import type { HexWorld } from "./hexMapData";
 export type Rgb = readonly [number, number, number];
 export type MapMode = "light" | "dark";
 
-export const rgbOf = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+const rgbOf = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 export const cssOf = ([r, g, b]: Rgb, alpha = 1): string => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${alpha})`;
 export const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -25,6 +25,7 @@ export interface MapPalette {
   lake: Rgb;
   coast: Rgb;
   river: Rgb;
+  road: Rgb;
   ink: Rgb;
   /** Behind a name, so it reads over anything. */
   halo: Rgb;
@@ -40,7 +41,7 @@ export interface MapPalette {
 const light: MapPalette = {
   biome: ["#9dbfd1", "#b9d3de", "#a9cbd9", "#f4f6f6", "#d3cfb9", "#9fbca0", "#cdd896", "#97bb7b", "#72a57f", "#e6d38c", "#6a9c62", "#f0dba3", "#dccb93", "#93bdb0", "#bda68c"].map(rgbOf),
   paper: rgbOf("#ede4cf"), deep: rgbOf("#8fb4c9"), shallow: rgbOf("#c3dae2"), lake: rgbOf("#abccda"),
-  coast: rgbOf("#4f6f80"), river: rgbOf("#6f9db6"), ink: rgbOf("#33291f"), halo: rgbOf("#fbf6e9"),
+  coast: rgbOf("#4f6f80"), river: rgbOf("#6f9db6"), road: rgbOf("#8f4a30"), ink: rgbOf("#33291f"), halo: rgbOf("#fbf6e9"),
   lit: rgbOf("#fffaf0"), shade: rgbOf("#4a3a2c"), relief: 0.5,
   mark: rgbOf("#33291f"), markRing: rgbOf("#fffaf0"),
 };
@@ -48,7 +49,7 @@ const light: MapPalette = {
 const dark: MapPalette = {
   biome: ["#14262f", "#213b47", "#26454f", "#c3cfd3", "#84826d", "#4a6857", "#7f8c50", "#527745", "#366551", "#a08d4e", "#2f6239", "#b89c61", "#8f8152", "#4b7673", "#84705c"].map(rgbOf),
   paper: rgbOf("#6d675b"), deep: rgbOf("#11212a"), shallow: rgbOf("#294855"), lake: rgbOf("#25434f"),
-  coast: rgbOf("#0a141a"), river: rgbOf("#6a9db3"), ink: rgbOf("#f4eee0"), halo: rgbOf("#1a1712"),
+  coast: rgbOf("#0a141a"), river: rgbOf("#6a9db3"), road: rgbOf("#e0ad8c"), ink: rgbOf("#f4eee0"), halo: rgbOf("#1a1712"),
   lit: rgbOf("#fff3dc"), shade: rgbOf("#0c0a08"), relief: 0.5,
   mark: rgbOf("#f7f1e3"), markRing: rgbOf("#1a1712"),
 };
@@ -135,6 +136,9 @@ export function layerScale(world: HexWorld, layer: HexMapLayer, mode: MapMode): 
     default: return null;
   }
 }
+
+/** A layer of numbers, drawn plainly under thin borders. */
+export const isData = (layer: HexMapLayer): boolean => layer !== "terrain" && layer !== "realms";
 
 const LAYERS: readonly { value: HexMapLayer; label: string }[] = [
   { value: "terrain", label: "Terrain" }, { value: "realms", label: "Realms" }, { value: "elevation", label: "Elevation" },

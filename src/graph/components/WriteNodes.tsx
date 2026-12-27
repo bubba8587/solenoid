@@ -162,7 +162,7 @@ export function WriteFileComponent({ data, emit }: NodeProps<WriteFileNodeType>)
 
 type WriteObsidianData = WriteObsidianNodeType & {
   subfolder: string; mode: ObsidianWriteMode; stamp: boolean; target: WriteObsidianTarget;
-  addMissing: boolean; writeBase: boolean; enabled: boolean; status: string; statusMessage: string; lastWritten: string;
+  addMissing: boolean; writeBase: boolean; createNotes: boolean; enabled: boolean; status: string; statusMessage: string; lastWritten: string;
   stringLiterals: Record<string, string>;
   cachedPlan: unknown;
   run(): Promise<void>; preview(): Promise<void>;
@@ -180,6 +180,7 @@ export function WriteObsidianComponent({ data, emit }: NodeProps<WriteObsidianNo
   const [mode, setMode] = useState<ObsidianWriteMode>(d.mode);
   const [stamp, setStamp] = useState(d.stamp);
   const [addMissing, setAddMissing] = useState(d.addMissing);
+  const [createNotes, setCreateNotes] = useState(d.createNotes);
   const [writeBase, setWriteBase] = useState(d.writeBase);
   const [armed, setArmed] = useState(d.enabled);
   const [status, setStatus] = useState(d.status);
@@ -196,6 +197,7 @@ export function WriteObsidianComponent({ data, emit }: NodeProps<WriteObsidianNo
   function pickMode(v: ObsidianWriteMode) { d.mode = v; setMode(v); notifyGraphChanged(); }
   function toggleArmed() { d.enabled = !d.enabled; setArmed(d.enabled); }
   function toggleStamp() { d.stamp = !d.stamp; setStamp(d.stamp); notifyGraphChanged(); }
+  function toggleCreateNotes() { d.createNotes = !d.createNotes; setCreateNotes(d.createNotes); void processEdited(d.id); }
   function toggleAddMissing() { d.addMissing = !d.addMissing; setAddMissing(d.addMissing); void processEdited(d.id); }
   function toggleWriteBase() { d.writeBase = !d.writeBase; setWriteBase(d.writeBase); notifyGraphChanged(); }
 
@@ -296,6 +298,10 @@ export function WriteObsidianComponent({ data, emit }: NodeProps<WriteObsidianNo
             <label className="sol-write__armed" title="Add + register a property the note doesn't have yet" {...stopPtr}>
               <input type="checkbox" checked={addMissing} onChange={toggleAddMissing} />
               Add missing
+            </label>
+            <label className="sol-write__armed" title="Make a note for a row whose path has none yet" {...stopPtr}>
+              <input type="checkbox" checked={createNotes} onChange={toggleCreateNotes} />
+              Create notes
             </label>
             <label className="sol-write__armed" title="Also write a <node>.base view beside the notes" {...stopPtr}>
               <input type="checkbox" checked={writeBase} onChange={toggleWriteBase} />

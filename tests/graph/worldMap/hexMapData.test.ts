@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import type { HexMapPayload, HexMapSettlement } from "../../../src/graph/chartValue";
 import {
-  Room, Territory, center, eventsBy, hexWorld, holdings, labelSpots, neighbor, peopleAt, tileAt, tilesBetween, tilesWithin,
+  Room, Territory, center, countedPeople, dotPeople, eventsBy, hexWorld, holdings, labelSpots, landOf, neighbor, placeStands, seatAt, seats, tileAt, tilesBetween, tilesWithin,
 } from "../../../src/graph/components/worldMap/hexMapData";
 import { trackMarks } from "../../../src/graph/components/worldMap/YearScrubber";
 
@@ -35,7 +35,7 @@ function made(): HexMapPayload {
     kind: "hexmap", cols: COLS, rows: ROWS, tileKm: 20, years: YEARS, year: 0, yearWired: false, layer: "realms",
     elevation: b64(new Int16Array(TILES).map((_, t) => t - 1200)), temperature: b64(new Int8Array(TILES).fill(-7)), rainfall: zero(2), biome: b64(biome), biomes: [], feeds: zero(4), flow: zero(4), down: zero(4),
     rivers: [], lands: [], realms: [], settlements: [], censusEvery: 10,
-    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [],
+    changeYear: b64(new Uint16Array(years)), changeTile: b64(new Uint32Array(tiles)), changeRealm: b64(new Uint16Array(realms)), events: [], roads: [], places: [],
   };
 }
 
@@ -136,10 +136,39 @@ describe("the realms' names", () => {
   });
 });
 
+describe("what a tile is part of", () => {
+  it("a landmass is every tile joined to its own, and water is none", () => {
+    const biome = new Uint8Array(TILES).fill(0);
+    for (const t of [130, 131, 191, 700, 701]) biome[t] = 6;
+    const p = { ...payload, biome: b64(biome), lands: [{ name: "A", tile: 130, tiles: 3 }, { name: "B", tile: 701, tiles: 2 }] };
+    const land = landOf(p);
+    expect([130, 131, 191, 700, 701, 0, 132].map((t) => land[t])).toEqual([1, 1, 1, 2, 2, 0, 0]);
+  });
+});
+
 describe("the years' lists", () => {
-  it("a town's people run between censuses, and are none outside its life", () => {
+  it("a realm is ruled from the last seat it took by then, and from none once it has fallen", () => {
+    const r = { name: "Ost", founded: 10, fallen: 90, color: 0, seats: [[10, 5], [40, 8], [60, 5]] as [number, number][] };
+    expect([9, 10, 39, 40, 60, 200].map((y) => seatAt(r, y))).toEqual([null, 5, 5, 8, 5, 5]);
+    expect([...seats([{ ...r, founded: 0, fallen: 5 }, r], 45)]).toEqual([[8, 2]]);
+    expect(seats([r], 90).size).toBe(0);
+  });
+  it("a place is there from its first year through its last, and always in a world with no years", () => {
+    const p = { name: "Tower", tile: 1, from: 20, to: 30 };
+    expect([19, 20, 30, 31].map((y) => placeStands(p, y, 100))).toEqual([false, true, true, false]);
+    expect(placeStands({ ...p, from: null, to: null }, 0, 100)).toBe(true);
+    expect(placeStands(p, 0, 0)).toBe(true);
+  });
+  it("a town's people are its last census, as the table has them, and nothing until it has been counted", () => {
+    const s: HexMapSettlement = { name: "Ost", tile: 0, founded: 12, abandoned: 45, harbor: false, people: [0, 0, 100, 300, 500, 0] };
+    expect([5, 12, 19, 20, 29, 30, 44, 45].map((y) => countedPeople(s, y, 10))).toEqual([null, null, null, 100, 100, 300, 500, null]);
+    // Founded in a census year, it is in that census; past the last census, the last one stands.
+    expect(countedPeople({ ...s, founded: 20 }, 20, 10)).toBe(100);
+    expect(countedPeople({ ...s, abandoned: null, people: [0, 0, 100] }, 57, 10)).toBe(100);
+  });
+  it("a dot's size runs between censuses, and is none outside the town's life", () => {
     const s: HexMapSettlement = { name: "Ost", tile: 0, founded: 12, abandoned: 35, harbor: false, people: [0, 0, 100, 300, 0] };
-    expect([5, 12, 20, 25, 30, 34, 35].map((y) => peopleAt(s, y, 10))).toEqual([0, 100, 100, 200, 300, 300, 0]);
+    expect([5, 12, 20, 25, 30, 34, 35].map((y) => dotPeople(s, y, 10))).toEqual([0, 100, 100, 200, 300, 300, 0]);
   });
   it("events are counted to the end of a year", () => {
     const e = [1, 4, 4, 9].map((year) => ({ year, kind: "War", realm: 1, other: 2, tile: 0, text: "" }));

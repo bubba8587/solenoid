@@ -61,6 +61,7 @@
 .sol-years__track { position: relative; flex: 1 1 auto; min-width: 0; margin: 0 9px; height: 28px; outline: none; cursor: pointer; touch-action: none; }
 .sol-years__marks { position: absolute; left: 0; top: 1px; overflow: visible; }
 .sol-years__marks path { fill: none; stroke-width: 2; }
+.sol-years__marks .sol-years__own { stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
 .sol-years__rail { position: absolute; left: 0; right: 0; top: 17px; height: 4px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
 .sol-years__past { display: block; height: 100%; background: var(--years-accent); }
 .sol-years__thumb {
@@ -105,5 +106,6 @@
   .sol-years--narrow .sol-years__word { display: none; }
   .sol-years__track { height: 36px; margin: 0 13px; }
   .sol-years__rail { top: 20px; height: 6px; border-radius: 3px; }
+  .sol-years__marks .sol-years__own { transform: translateY(6px); }
   .sol-years__thumb { top: 12px; width: 22px; height: 22px; margin-left: -11px; }
 }

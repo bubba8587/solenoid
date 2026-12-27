@@ -1,26 +1,23 @@
 // [[C100]] chartIsAValue, [[engineering#Performance]]: a world drawn on canvas. Three sheets are kept at the view's own
 // scale and laid over each other every frame: the ground, the realms, and what lies over both (slopes, mountains, rivers,
 // the sea and its coast). A year's step repaints the realms' sheet around the tiles that changed hands; a pan or a zoom
-// slides the sheets and redraws them once it rests. Names, towns and the pointer's marks go straight on the canvas.
-//
-// Everything is drawn by the triangles between three neighboring tiles' centers, never by whole hexes: a border or a coast
-// inside a triangle depends on its three tiles alone, so corners round off and a triangle repaints by itself.
+// slides the sheets and redraws them once it rests. Roads and names have sheets of their own (`hexMapNames.ts`); the
+// pointer's marks go straight on the canvas.
 import type { HexMapLayer, HexMapPayload } from "../../chartValue";
-import { canvasFont } from "../chartCore";
 import { clamp } from "../../nodes/mathUtils";
+import { ROW, CORNER, LAKE, NONE, Territory, center, neighbor, type Box, type HexWorld } from "./hexMapData";
 import {
-  ROW, CORNER, LAKE, NONE, Room, Territory, center, labelSpots, neighbor, peopleAt, stands, tileAt,
-  type Box, type HexGrid, type HexWorld, type LabelSpot,
-} from "./hexMapData";
-import { MAP_PALETTE, cssOf, layerScale, mixRgb, mostPeople, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
+  across, blend, corner, curve, frameOf, half, hash, inward, landPaths, quadPath, roundPath, runPath, sheet, slopes, spanOf, third, toward, triPath,
+  trianglesOf, zigTile, type Corner,
+} from "./hexMapShapes";
+import { MapNames } from "./hexMapNames";
+import { MAP_PALETTE, cssOf, isData, layerScale, mixRgb, realmColor, scaleShare, type MapMode, type MapPalette, type Rgb } from "./hexMapPalette";
 
 type Ctx = CanvasRenderingContext2D;
 
 /** The point at the middle of the drawing, in hex widths, and how many CSS pixels a hex width takes. */
 export interface MapView { x: number; y: number; k: number }
 
-/** The map's edge: a straight frame, half a row's zigzag trimmed off each side. */
-export const frameOf = (g: HexGrid): Box => ({ x0: -0.25, y0: -0.42, x1: g.cols - 0.25, y1: (g.rows - 1) * ROW + 0.42 });
 
 export interface MapScene {
   layer: HexMapLayer;
@@ -34,184 +31,18 @@ export interface MapScene {
   stroke: { tiles: Iterable<number>; color: string } | null;
 }
 
-export interface MapSheet { width: number; height: number; dpr: number; mode: MapMode; accent: string; fscale: number }
+export interface MapSheet { width: number; height: number; dpr: number; mode: MapMode; accent: string; fscale: number; /** A part no name may lie on. */ reserve?: Box; /** Whose typeface the names take: the canvas on the page. */ within: Element }
+
+/** Pixels a tile from which roads are drawn: smaller, they are scratches. */
+const ROADS_FROM = 5;
 
 /** Mountain, by biome number (`world/mod.rs`). */
 const MOUNTAIN = 14;
-
-const hash = (t: number, salt: number): number => {
-  let h = Math.imul(t + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  return ((h ^ (h >>> 13)) >>> 0) / 0x100000000;
-};
-
-function sheet(): { canvas: HTMLCanvasElement; ctx: Ctx } | null {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  return ctx && { canvas, ctx };
-}
-
-// ─── Triangles ─────────────────────────────────────────────────────────────────
-// Strip `s` lies between row s-1 and row s, the rows just off the map standing in with their nearest tile. Its centers,
-// taken alternately from the two rows, make one zigzag half a hex apart; triangle i is points i, i+1 and i+2 of it.
-
-const points = (g: HexGrid) => 2 * (g.cols + 2);
-/** Triangles in a strip. */
-const across = (g: HexGrid) => points(g) - 2;
-const onTop = (s: number, i: number): boolean => ((i ^ (s - 1)) & 1) === 0;
-const zigX = (i: number): number => i / 2 - 1;
-const zigY = (s: number, i: number): number => (onTop(s, i) ? s - 1 : s) * ROW;
-const zigTile = (g: HexGrid, s: number, i: number): number =>
-  clamp(onTop(s, i) ? s - 1 : s, 0, g.rows - 1) * g.cols + clamp((i >> 1) - 1, 0, g.cols - 1);
-
-/** The triangles a tile has a corner in, those of its stand-ins off the map's edge included. */
-function trianglesOf(g: HexGrid, tile: number, out: Set<number>): void {
-  const r = Math.floor(tile / g.cols), c = tile - r * g.cols, m = across(g);
-  for (let row = r === 0 ? -1 : r; row <= (r === g.rows - 1 ? g.rows : r); row++) {
-    for (let col = c === 0 ? -1 : c; col <= (c === g.cols - 1 ? g.cols : c); col++) {
-      for (const s of [row, row + 1]) {
-        if (s < 0 || s > g.rows) continue;
-        const top = s === row + 1;
-        const z = 2 * (col + 1) + (top ? (s - 1) & 1 : 1 - ((s - 1) & 1));
-        for (let i = Math.max(0, z - 2); i <= Math.min(z, m - 1); i++) out.add(s * m + i);
-      }
-    }
-  }
-}
-
-interface Span { s0: number; s1: number; i0: number; i1: number }
-const spanOf = (g: HexGrid, b: Box): Span => ({
-  s0: clamp(Math.floor(b.y0 / ROW) + 1, 0, g.rows), s1: clamp(Math.floor(b.y1 / ROW) + 1, 0, g.rows),
-  i0: clamp(Math.floor((b.x0 + 1) * 2) - 2, 0, across(g) - 1), i1: clamp(Math.ceil((b.x1 + 1) * 2), 0, across(g) - 1),
-});
-
-/** One triangle's corners and its middle, which is where three hexes meet. */
-interface Corner { x: number; y: number }
-const corner = (s: number, i: number): Corner => ({ x: zigX(i), y: zigY(s, i) });
-const half = (a: Corner, b: Corner): Corner => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const third = (a: Corner, b: Corner, c: Corner): Corner => ({ x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3 });
-/** `p` moved `d` from `from` toward `to`, which stand one apart. */
-const toward = (p: Corner, from: Corner, to: Corner, d: number): Corner => ({ x: p.x + (to.x - from.x) * d, y: p.y + (to.y - from.y) * d });
-/** The three-hex corner moved so that both borders through it sit `d` nearer to `c`. */
-const inward = (v: Corner, c: Corner, d: number): Corner => ({ x: v.x + (c.x - v.x) * 2 * d, y: v.y + (c.y - v.y) * 2 * d });
-
-/** Triangles i to j of a strip as one shape. No path here is closed: a fill closes it, and Chromium's `closePath` takes
- *  longer the longer the path already is. */
-function runPath(p: Path2D, s: number, i: number, j: number): void {
-  const a = corner(s, i), b = corner(s, i + 1), y = corner(s, j + 1), z = corner(s, j + 2);
-  p.moveTo(a.x, a.y);
-  p.lineTo(b.x, b.y);
-  if (j > i) {
-    // Around the far end by whichever of its last two points shares a row with b.
-    if (y.y === b.y) { p.lineTo(y.x, y.y); p.lineTo(z.x, z.y); } else { p.lineTo(z.x, z.y); p.lineTo(y.x, y.y); }
-  } else p.lineTo(z.x, z.y);
-}
-
-const triPath = (p: Path2D, a: Corner, b: Corner, c: Corner) => { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); p.lineTo(c.x, c.y); };
-/** The part of a triangle nearest `c`, its corner rounded off. */
-const roundPath = (p: Path2D, c: Corner, m1: Corner, v: Corner, m2: Corner) => { p.moveTo(c.x, c.y); p.lineTo(m1.x, m1.y); p.quadraticCurveTo(v.x, v.y, m2.x, m2.y); };
-const quadPath = (p: Path2D, a: Corner, b: Corner, c: Corner, d: Corner) => { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); p.lineTo(c.x, c.y); p.lineTo(d.x, d.y); };
-const curve = (p: Path2D, m1: Corner, v: Corner, m2: Corner) => { p.moveTo(m1.x, m1.y); p.quadraticCurveTo(v.x, v.y, m2.x, m2.y); };
-
-/** The land inside a span as one shape, and its shores as two lines, the sea's and the lakes'. */
-function landPaths(world: HexWorld, b: Span): { land: Path2D; coast: Path2D; banks: Path2D } {
-  const land = new Path2D(), coast = new Path2D(), banks = new Path2D();
-  const dry = (s: number, i: number) => world.biome[zigTile(world, s, i)] > LAKE;
-  for (let s = b.s0; s <= b.s1; s++) {
-    let from = -1;
-    for (let i = b.i0; i <= b.i1 + 1; i++) {
-      const wet = i > b.i1 ? 3 : Number(!dry(s, i)) + Number(!dry(s, i + 1)) + Number(!dry(s, i + 2));
-      if (wet === 0) { if (from < 0) from = i; continue; }
-      if (from >= 0) { runPath(land, s, from, i - 1); from = -1; }
-      if (wet === 3) continue;
-      // The one tile unlike the other two, and those two.
-      const odd = [0, 1, 2].find((k) => dry(s, i + k) === (wet === 2)) ?? 0;
-      const o = corner(s, i + odd), p = corner(s, i + ((odd + 1) % 3)), q = corner(s, i + ((odd + 2) % 3));
-      const v = third(o, p, q), m1 = half(o, p), m2 = half(o, q);
-      if (wet === 2) roundPath(land, o, m1, v, m2);
-      else { land.moveTo(p.x, p.y); land.lineTo(m1.x, m1.y); land.quadraticCurveTo(v.x, v.y, m2.x, m2.y); land.lineTo(q.x, q.y); }
-      const water = zigTile(world, s, i + (wet === 2 ? (odd + 1) % 3 : odd));
-      curve(world.biome[water] === LAKE ? banks : coast, m1, v, m2);
-    }
-  }
-  return { land, coast, banks };
-}
-
-// ─── Ground pictures: the whole world once, a few pixels a tile, softly blended ───────────────────────────────────────
-
-const GROUND_PIXELS = 700_000;
-
-/** Paints each pixel from the tiles around it, `power` keeping a tile's own color flat across its middle. Tiles `skip`
- *  names lend nothing, so a coast tile's color runs on under the sea. */
-function blend(world: HexWorld, colors: Uint8ClampedArray, skip: (t: number) => boolean, power: number): HTMLCanvasElement | null {
-  const f = frameOf(world), w = f.x1 - f.x0, h = f.y1 - f.y0;
-  const px = Math.min(9, Math.sqrt(GROUND_PIXELS / (w * h)));
-  const W = Math.max(1, Math.round(w * px)), H = Math.max(1, Math.round(h * px));
-  const out = sheet();
-  if (!out) return null;
-  out.canvas.width = W;
-  out.canvas.height = H;
-  const img = out.ctx.createImageData(W, H), data = img.data;
-  const no = new Uint8Array(world.tiles);
-  for (let t = 0; t < world.tiles; t++) no[t] = skip(t) ? 1 : 0;
-  const shape = new Float32Array(257);
-  for (let i = 0; i <= 256; i++) shape[i] = (i / 256) ** power;
-  for (let py = 0, at = 0; py < H; py++) {
-    const y = (f.y0 + ((py + 0.5) / H) * h) / ROW;
-    const s = Math.floor(y) + 1, fy = y - Math.floor(y), par = (s - 1) & 1;
-    for (let pxl = 0; pxl < W; pxl++, at += 4) {
-      const X = 2 * (f.x0 + ((pxl + 0.5) / W) * w + 1);
-      // The triangle with two corners on the upper row, or past its slanted side the one with two on the lower.
-      let i = par + 2 * Math.floor((X - par - fy) / 2);
-      let w2 = (X - i - fy) / 2, w1 = fy, w0 = 1 - fy - w2;
-      if (w0 < 0) { i++; w2 = (X - i - 1 + fy) / 2; w1 = 1 - fy; w0 = fy - w2; }
-      const a = zigTile(world, s, i), b = zigTile(world, s, i + 1), c = zigTile(world, s, i + 2);
-      let wa = no[a] ? 0 : shape[(clamp(w0, 0, 1) * 256) | 0], wb = no[b] ? 0 : shape[(clamp(w1, 0, 1) * 256) | 0], wc = no[c] ? 0 : shape[(clamp(w2, 0, 1) * 256) | 0];
-      const sum = wa + wb + wc;
-      if (sum <= 0) continue;
-      wa /= sum; wb /= sum; wc /= sum;
-      const A = a * 4, B = b * 4, C = c * 4;
-      data[at] = colors[A] * wa + colors[B] * wb + colors[C] * wc;
-      data[at + 1] = colors[A + 1] * wa + colors[B + 1] * wb + colors[C + 1] * wc;
-      data[at + 2] = colors[A + 2] * wa + colors[B + 2] * wb + colors[C + 2] * wc;
-      data[at + 3] = colors[A + 3] * wa + colors[B + 3] * wb + colors[C + 3] * wc;
-    }
-  }
-  out.ctx.putImageData(img, 0, 0);
-  return out.canvas;
-}
-
-/** How each tile faces the light, from the upper left: 1 full on, -1 turned away. */
-function slopes(world: HexWorld): Float32Array {
-  const out = new Float32Array(world.tiles);
-  let sum = 0, n = 0;
-  for (let t = 0; t < world.tiles; t++) {
-    if (world.biome[t] <= LAKE) continue;
-    const [x, y] = center(world, t), z = world.elevation[t];
-    let d = 0;
-    for (let s = 0; s < 6; s++) {
-      const o = neighbor(world, t, s);
-      if (o < 0) continue;
-      const [ox, oy] = center(world, o);
-      // The sea bed is no part of a slope: a cliff starts at the water.
-      d += (Math.max(0, world.elevation[o]) - z) * ((ox - x) * 0.64 + (oy - y) * 0.77);
-    }
-    out[t] = d / 3;
-    sum += Math.abs(out[t]);
-    n++;
-  }
-  const typical = n > 0 ? sum / n : 1;
-  for (let t = 0; t < world.tiles; t++) out[t] = typical > 0 ? Math.tanh(out[t] / (typical * 2.6)) : 0;
-  return out;
-}
 
 // ─── The painter ───────────────────────────────────────────────────────────────
 
 type RealmLook = "fill" | "band" | "line";
 const lookOf = (layer: HexMapLayer): RealmLook => (layer === "realms" ? "fill" : layer === "terrain" ? "band" : "line");
-
-/** A layer of numbers, drawn plainly under thin borders. */
-const isData = (layer: HexMapLayer): boolean => layer !== "terrain" && layer !== "realms";
 
 /** A path a realm, made as it is first asked for. */
 class PerRealm {
@@ -219,99 +50,57 @@ class PerRealm {
   of(realm: number): Path2D { let p = this.paths.get(realm); if (!p) this.paths.set(realm, (p = new Path2D())); return p; }
 }
 
-interface Mark { x: number; y: number; r: number; capital: boolean; harbor: boolean; realm: number }
-interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number }
-
-/** Widths of names already measured, by font and letter spacing. */
-const widths = new Map<string, number>();
-function widthOf(ctx: Ctx, text: string, font: string, spacing: number): number {
-  const key = `${font}|${spacing}|${text}`;
-  const known = widths.get(key);
-  if (known !== undefined) return known;
-  if (widths.size > 5000) widths.clear();
-  ctx.font = font;
-  const w = ctx.measureText(text).width + spacing * text.length;
-  widths.set(key, w);
-  return w;
-}
-
-/** Text with room between its letters, on a halo. Older webviews have no letter spacing of their own. */
-function drawName(ctx: Ctx, n: Name, ink: string, halo: string): void {
-  ctx.font = n.font;
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.globalAlpha = n.alpha;
-  const spaces = typeof (ctx as { letterSpacing?: string }).letterSpacing === "string";
-  const put = (draw: (t: string, x: number, y: number) => void) => {
-    if (n.spacing === 0 || spaces) {
-      if (spaces) ctx.letterSpacing = `${n.spacing}px`;
-      ctx.textAlign = n.align;
-      draw(n.text, n.align === "center" ? n.x + n.spacing / 2 : n.x, n.y);
-      if (spaces) ctx.letterSpacing = "0px";
-      return;
-    }
-    ctx.textAlign = "left";
-    let x = n.x - (n.align === "center" ? widthOf(ctx, n.text, n.font, n.spacing) / 2 : 0);
-    ctx.font = n.font;
-    for (const ch of n.text) { draw(ch, x, n.y); x += ctx.measureText(ch).width + n.spacing; }
-  };
-  ctx.strokeStyle = halo;
-  ctx.lineWidth = n.halo;
-  put((t, x, y) => ctx.strokeText(t, x, y));
-  ctx.fillStyle = ink;
-  put((t, x, y) => ctx.fillText(t, x, y));
-  ctx.globalAlpha = 1;
-}
-
-const PLAY_LABELS_MS = 180;
-
 export class HexMapPainter {
   readonly territory: Territory;
+  readonly names: MapNames;
   private pictures = new Map<string, HTMLCanvasElement | null>();
   private slope: Float32Array | null = null;
   private ground = sheet();
   private realms = sheet();
   private over = sheet();
   private static scratch: ReturnType<typeof sheet> = null;
-  /** The realms standing this year whose names found no room, largest first. */
-  unnamed: number[] = [];
   /** What the sheets hold: a part of the world at a scale, in device pixels a hex width. */
   private held: { box: Box; scale: number; k: number; ground: string; over: string } | null = null;
   private realmKey = "";
-  private spots: LabelSpot[] = [];
-  private spotsAt = { year: -2, time: 0 };
-  private most: number;
+  private ways = sheet();
+  private wayKey = "";
+  /** The years a road is built or lost, in order. */
+  private wayYears: number[] | null = null;
+  private townTiles: Set<number> | null = null;
 
   constructor(private readonly world: HexWorld, private payload: HexMapPayload) {
     this.territory = new Territory(world);
-    this.most = mostPeople(payload.settlements);
+    this.names = new MapNames(world, payload);
   }
 
   /** The same land and history under a new payload: its names, towns or route may differ. */
   update(payload: HexMapPayload): void {
     if (payload === this.payload) return;
-    if (payload.realms !== this.payload.realms) this.realmKey = "";
+    this.realmKey = this.wayKey = "";
+    this.wayYears = this.townTiles = null;
     this.payload = payload;
-    this.most = mostPeople(payload.settlements);
-    this.spotsAt = { year: -2, time: 0 };
+    this.names.update(payload);
   }
 
   /** Lets go of the sheets, which a browser would keep until it collected them. */
   dispose(): void {
-    for (const s of [this.ground, this.realms, this.over]) if (s) s.canvas.width = s.canvas.height = 0;
+    for (const s of [this.ground, this.realms, this.over, this.ways, HexMapPainter.scratch]) if (s) s.canvas.width = s.canvas.height = 0;
+    this.names.dispose();
     this.pictures.clear();
     this.held = null;
   }
 
-  draw(ctx: Ctx, view: MapView, scene: MapScene, at: MapSheet, opts: { settled: boolean; playing: boolean }): void {
+  /** One frame. True when the names were left as they stood a moment ago, to be brought up in a later one. */
+  draw(ctx: Ctx, view: MapView, scene: MapScene, at: MapSheet, opts: { settled: boolean; playing: boolean; /** How much past the view the sheets reach, for a pan to slide into. */ margin?: number }): boolean {
     const { width, height, dpr, mode } = at;
     const changed = scene.year === this.territory.year ? [] : this.territory.seek(scene.year);
-    this.hold(view, scene, at, opts.settled);
+    this.names.moved(changed, this.territory.owner);
+    this.hold(view, scene, at, opts.settled, opts.margin ?? 0.2);
     const held = this.held;
     const pal = MAP_PALETTE[mode];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    if (!held || !this.ground || !this.realms || !this.over) return;
+    if (!held || !this.ground || !this.realms || !this.over) return false;
 
     const realmKey = `${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${this.realms.canvas.width}|${lookOf(scene.layer)}`;
     if (realmKey !== this.realmKey || changed.length > 3000) { this.realmKey = realmKey; this.paintRealms(scene.layer, mode, null); }
@@ -335,13 +124,16 @@ export class HexMapPainter {
     lay(this.ground.canvas, 1);
     if (this.payload.realms.length > 0) lay(this.realms.canvas, scene.layer === "realms" ? 0.88 : scene.layer === "terrain" ? 0.85 : 0.55);
     lay(this.over.canvas, 1);
+    if (this.paintRoads(scene, mode) && this.ways) lay(this.ways.canvas, 1);
     ctx.globalAlpha = 1;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sx = (x: number) => fx(x) / dpr, sy = (y: number) => fy(y) / dpr;
     this.tileMarks(ctx, view, scene, pal, sx, sy);
     this.route(ctx, view, at.accent, pal, sx, sy);
-    this.names(ctx, view, scene, at, pal, sx, sy, opts.playing);
+    const late = this.names.refresh(view, scene, at, this.territory.owner, opts.playing);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.names.canvas, 0, 0);
     ctx.restore();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -349,10 +141,11 @@ export class HexMapPainter {
     ctx.lineWidth = Math.max(1, Math.round(dpr));
     const e = ctx.lineWidth / 2;
     ctx.strokeRect(rim.x + e, rim.y + e, rim.w - 2 * e, rim.h - 2 * e);
+    return late;
   }
 
   /** Has the sheets cover the view: at once where they don't reach or their scale is far off, else when it rests. */
-  private hold(view: MapView, scene: MapScene, at: MapSheet, settled: boolean): void {
+  private hold(view: MapView, scene: MapScene, at: MapSheet, settled: boolean, margin: number): void {
     const f = frameOf(this.world), scale = view.k * at.dpr;
     const hw = at.width / 2 / view.k, hh = at.height / 2 / view.k;
     const seen: Box = { x0: Math.max(f.x0, view.x - hw), y0: Math.max(f.y0, view.y - hh), x1: Math.min(f.x1, view.x + hw), y1: Math.min(f.y1, view.y + hh) };
@@ -366,7 +159,7 @@ export class HexMapPainter {
       if (h.over !== over) { h.over = over; this.paintOver(scene.layer, at.mode, scene.grid); }
       return;
     }
-    const mx = hw * 0.2, my = hh * 0.2;
+    const mx = hw * margin, my = hh * margin;
     const box: Box = { x0: Math.max(f.x0, seen.x0 - mx), y0: Math.max(f.y0, seen.y0 - my), x1: Math.min(f.x1, seen.x1 + mx), y1: Math.min(f.y1, seen.y1 + my) };
     this.held = { box, scale, k: view.k, ground, over };
     this.paintGround(scene.layer, at.mode);
@@ -638,6 +431,43 @@ export class HexMapPainter {
     return (this.feeder = out);
   }
 
+  /** The roads of a year on a sheet of their own, drawn again only in a year one is built or lost; false when none show. */
+  private paintRoads(scene: MapScene, mode: MapMode): boolean {
+    const { world, held, payload } = this;
+    if (!this.ways || !held || isData(scene.layer) || held.k < ROADS_FROM || payload.roads.length === 0) return false;
+    this.wayYears ??= [...new Set(payload.roads.flatMap((r) => (r.lost === null ? [r.built] : [r.built, r.lost])))].sort((a, b) => a - b);
+    let era = 0;
+    while (era < this.wayYears.length && this.wayYears[era] <= scene.year) era++;
+    if (era === 0) return false;
+    const key = `${era}|${mode}|${held.scale}|${held.box.x0}|${held.box.y0}|${held.box.x1}|${held.box.y1}`;
+    if (key === this.wayKey) return true;
+    this.wayKey = key;
+    const ctx = this.open(this.ways), { box: b, k } = held, path = new Path2D(), towns = (this.townTiles ??= new Set(payload.settlements.map((s) => s.tile)));
+    const at = (t: number): Corner => {
+      const [x, y] = center(world, t);
+      return towns.has(t) ? { x, y } : { x: x + (hash(t, 10) - 0.5) * 0.24, y: y + (hash(t, 11) - 0.5) * 0.24 };
+    };
+    for (const r of payload.roads) {
+      if (r.built > scene.year || (r.lost !== null && r.lost <= scene.year)) continue;
+      const line = r.path.map(at);
+      for (let i = 1; i < line.length; i++) {
+        const p1 = line[i - 1], p2 = line[i], p0 = line[i - 2] ?? p1, p3 = line[i + 1] ?? p2;
+        if (Math.max(p1.x, p2.x) < b.x0 - 1 || Math.min(p1.x, p2.x) > b.x1 + 1 || Math.max(p1.y, p2.y) < b.y0 - 1 || Math.min(p1.y, p2.y) > b.y1 + 1) continue;
+        path.moveTo(p1.x, p1.y);
+        path.bezierCurveTo(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6, p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6, p2.x, p2.y);
+      }
+    }
+    const pal = MAP_PALETTE[mode], w = clamp(0.45 + k * 0.06, 0.8, 2.2) / k, seen = clamp((k - ROADS_FROM) / 2.5 + 0.35, 0, 1);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = cssOf(pal.halo, 0.55 * seen);
+    ctx.lineWidth = w * 2.6;
+    ctx.stroke(path);
+    ctx.strokeStyle = cssOf(pal.road, seen);
+    ctx.lineWidth = w;
+    ctx.stroke(path);
+    return true;
+  }
+
   /** The realms' sheet: all of it, or only the triangles around the tiles that changed hands. */
   private paintRealms(layer: HexMapLayer, mode: MapMode, changed: number[] | null): void {
     if (!this.realms || !this.held || this.payload.realms.length === 0) return;
@@ -793,148 +623,4 @@ export class HexMapPainter {
       ctx.strokeStyle = accent; ctx.lineWidth = Math.max(2, w * 0.7); ctx.stroke();
     }
   }
-
-  /** The names' places for this year, worked out again at most a few times a second while the years run. */
-  private placeNames(year: number, playing: boolean): LabelSpot[] {
-    const now = performance.now();
-    if (this.spotsAt.year === year || (playing && now - this.spotsAt.time < PLAY_LABELS_MS)) return this.spots;
-    const keep = Math.abs(year - this.spotsAt.year) <= 60 ? new Map(this.spots.map((s) => [s.realm, s])) : undefined;
-    this.spots = labelSpots(this.world, this.territory.owner, this.payload.realms.length, keep);
-    this.spotsAt = { year, time: now };
-    return this.spots;
-  }
-
-  private names(ctx: Ctx, view: MapView, scene: MapScene, at: MapSheet, pal: MapPalette, sx: (x: number) => number, sy: (y: number) => number, playing: boolean): void {
-    const { payload, world } = this, { k } = view, { width, height, fscale } = at;
-    const data = isData(scene.layer);
-    const room = new Room();
-    const names: Name[] = [], marks: Mark[] = [];
-    const f = frameOf(world);
-    const edge: Box = { x0: Math.max(0, sx(f.x0)) + 2, y0: Math.max(0, sy(f.y0)) + 1, x1: Math.min(width, sx(f.x1)) - 2, y1: Math.min(height, sy(f.y1)) - 1 };
-    const onSheet = (x: number, y: number, m = 0) => x > edge.x0 - m && y > edge.y0 - m && x < edge.x1 + m && y < edge.y1 + m;
-    const boxOf = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
-    const zoom = clamp(Math.sqrt(k / 8), 0.85, 1.5);
-
-    const spaced = (text: string, x: number, y: number, room_: number, tall: number, weight: number, alpha: number): boolean => {
-      const unit = widthOf(ctx, text, canvasFont(weight, 10, "sans", ctx.canvas), 1.6) / 10;
-      const least = (small ? 8 : 9) * fscale;
-      const px = Math.min((room_ * 0.9) / unit, tall, 30 * fscale);
-      let size = Math.floor(px * 2) / 2, spacing = size * 0.16;
-      if (size < least) {
-        // Set tight at its smallest, a name may run a little over its ground's edge.
-        size = least; spacing = 0;
-        if (widthOf(ctx, text, canvasFont(weight, size, "sans", ctx.canvas), 0) > room_ * 1.25 || tall < 7) return false;
-      }
-      const font = canvasFont(weight, size, "sans", ctx.canvas);
-      const w = widthOf(ctx, text, font, spacing), box = boxOf(x, y, w + 4, size * 1.15);
-      if (!onSheet(x, y, w / 2) || !room.free(box)) return false;
-      room.take(box);
-      names.push({ text, x, y, font, spacing, align: "center", alpha, halo: Math.max(2.5, size * 0.22) });
-      return true;
-    };
-
-    // By tile. The seat is the realm's last one, so it is starred only while the realm holds it.
-    const capitals = new Map<number, number>();
-    payload.realms.forEach((r, i) => { if (stands(r, scene.year) && this.territory.owner[r.capital] === i + 1) capitals.set(r.capital, i + 1); });
-    const towns = payload.settlements.map((s) => ({ s, people: peopleAt(s, scene.year, payload.censusEvery) }))
-      .filter((t) => t.people > 0 && t.s.tile < world.tiles)
-      .sort((a, b) => Number(capitals.has(b.s.tile)) - Number(capitals.has(a.s.tile)) || b.people - a.people);
-    // On a small map the realms' names come first; on a larger one a capital's mark is kept clear of them.
-    const small = k < 5;
-    const unnamed: number[] = [];
-    if (!small) for (const t of towns) {
-      if (!capitals.has(t.s.tile)) break;
-      const [cx, cy] = center(world, t.s.tile);
-      room.take(boxOf(sx(cx), sy(cy), 9 * zoom, 9 * zoom));
-    }
-
-    if (payload.realms.length > 0 && !data) {
-      for (const s of this.placeNames(scene.year, playing)) {
-        const r = payload.realms[s.realm - 1];
-        if (!r) continue;
-        const text = r.name.toLocaleUpperCase(), x = sx(s.x), y = sy(s.y), step = Math.max(6, Math.min(14, k));
-        const alpha = scene.layer === "realms" ? 0.92 : 0.86;
-        // Beside a capital's mark in the way, wherever the realm still lies under the whole name.
-        const holds = (cx: number, cy: number, w: number) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => {
-          const t = tileAt(world, view.x + (cx + f * w - width / 2) / k, view.y + (cy - height / 2) / k);
-          return t >= 0 && this.territory.owner[t] === s.realm;
-        });
-        if (spaced(text, x, y, s.width * k, s.depth * k * 1.25, 650, alpha)) continue;
-        let put = false;
-        search: for (const share of [0.9, 0.65, 0.45]) {
-          const w = s.width * k * share;
-          for (let ring = 1; ring <= 5; ring++) for (const [ox, oy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, -0.7], [-0.7, 0.7]]) {
-            const cx = x + ox * ring * step * 1.6, cy = y + oy * ring * step;
-            if (holds(cx, cy, w) && spaced(text, cx, cy, w, s.depth * k, 650, alpha)) { put = true; break search; }
-          }
-        }
-        if (!put) unnamed.push(s.realm);
-      }
-    } else if (payload.realms.length === 0) {
-      for (const l of payload.lands) {
-        const [x, y] = center(world, l.tile);
-        const across_ = Math.sqrt(l.tiles) * k;
-        spaced(l.name.toLocaleUpperCase(), sx(x), sy(y), across_ * 1.05, across_ * 0.3, 600, 0.78);
-      }
-    }
-
-    this.unnamed = unnamed;
-    let labels = small ? 4 : Math.max(3, Math.round((width * height) / (data ? 26000 : 9500)));
-    let dots = small ? capitals.size : Math.max(6, Math.round((width * height) / 2600));
-    for (const t of towns) {
-      if (dots <= 0) break;
-      const capital = capitals.has(t.s.tile);
-      if (data && !capital) break;
-      const [cx, cy] = center(world, t.s.tile), x = sx(cx), y = sy(cy);
-      if (!onSheet(x, y, 8)) continue;
-      const r = (capital ? (small ? 2.4 : 3.4) : 1.35 + 2.2 * Math.sqrt(t.people / Math.max(1, this.most))) * zoom * Math.sqrt(fscale);
-      const own = boxOf(x, y, 2 * r + 3, 2 * r + 3);
-      if ((!capital || small) && !room.free(own)) continue;
-      room.take(own);
-      dots--;
-      marks.push({ x, y, r, capital, harbor: t.s.harbor, realm: capitals.get(t.s.tile) ?? 0 });
-      if (labels <= 0) continue;
-      const size = (capital ? 11 : 10) * fscale * clamp(zoom, 0.9, 1.2);
-      const font = canvasFont(capital ? 600 : 450, size, "sans", ctx.canvas), w = widthOf(ctx, t.s.name, font, 0);
-      const gap = r + 3;
-      const places: [number, number, CanvasTextAlign, Box][] = [
-        [x + gap, y, "left", { x0: x + gap, y0: y - size / 2, x1: x + gap + w, y1: y + size / 2 }],
-        [x - gap - w, y, "left", { x0: x - gap - w, y0: y - size / 2, x1: x - gap, y1: y + size / 2 }],
-        [x, y - gap - size / 2, "center", boxOf(x, y - gap - size / 2, w, size)],
-        [x, y + gap + size / 2, "center", boxOf(x, y + gap + size / 2, w, size)],
-      ];
-      const spot = places.find(([, , , b]) => b.x0 > edge.x0 && b.x1 < edge.x1 && b.y0 > edge.y0 && b.y1 < edge.y1 && room.free(b));
-      if (!spot) continue;
-      room.take(spot[3]);
-      labels--;
-      names.push({ text: t.s.name, x: spot[0], y: spot[1], font, spacing: 0, align: spot[2], alpha: 1, halo: 2.6 * Math.sqrt(fscale) });
-    }
-
-    for (const m of marks) drawMark(ctx, m, pal);
-    const ink = cssOf(pal.ink), halo = cssOf(pal.halo, 0.78);
-    for (const n of names) drawName(ctx, n, ink, halo);
-  }
-}
-
-/** A capital is a star in a ring, a harbor an open ring, any other town a dot. */
-export function drawMark(ctx: Ctx, m: { x: number; y: number; r: number; capital: boolean; harbor: boolean }, pal: MapPalette): void {
-  const { x, y, r } = m;
-  const disc = (radius: number, css: string) => { ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fillStyle = css; ctx.fill(); };
-  const ink = cssOf(pal.mark), ring = cssOf(pal.markRing);
-  if (m.capital) {
-    disc(r + 2, ring);
-    disc(r + 0.9, ink);
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - Math.PI / 2, d = i % 2 ? r * 0.4 : r * 0.98;
-      if (i === 0) ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); else ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
-    }
-    ctx.closePath();
-    ctx.fillStyle = ring;
-    ctx.fill();
-    return;
-  }
-  disc(r + 1.1, ring);
-  disc(r, ink);
-  if (m.harbor) disc(r * 0.5, ring);
 }

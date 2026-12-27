@@ -74,7 +74,7 @@ export function resizePaint(p: WorldPaint, cols: number, rows: number): WorldPai
 export type Brush = { tool: "raise" | "lower" | "water" | "clear" } | { tool: "biome"; biome: number; isWater: (tile: number) => boolean };
 
 /** What a stroke of Raise or Lower adds, in meters. */
-export const STROKE_METERS = 200;
+const STROKE_METERS = 200;
 /** Where Water leaves a tile, and the least height Raise lifts one out of the sea to. */
 const UNDER = -60, SHORE = 40;
 const DEEPEST = -9000, HIGHEST = 9000;

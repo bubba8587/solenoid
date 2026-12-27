@@ -3,7 +3,7 @@
 //! change where another does.
 
 use super::chance::Dice;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// The sounds of one language: how a name opens, what may come between, and how names of each kind close.
 struct Tongue {
@@ -125,10 +125,17 @@ pub enum Kind {
     River,
 }
 
+/// The author's names, by the names they stand in for.
+pub type Renames = BTreeMap<String, String>;
+
 /// Hands out names, none twice.
 pub struct Namer {
     dice: Dice,
+    /// The names made so far, whatever the author calls them, so a rename never changes what comes after.
     used: HashSet<String>,
+    renames: Renames,
+    /// The author's names, which nothing else may wear.
+    theirs: HashSet<String>,
 }
 
 fn is_vowel(c: char) -> bool {
@@ -148,7 +155,26 @@ fn join(a: &str, b: &str) -> String {
 
 impl Namer {
     pub fn new(seed: u32, part: &str) -> Namer {
-        Namer { dice: Dice::of(seed, part), used: HashSet::new() }
+        Namer { dice: Dice::of(seed, part), used: HashSet::new(), renames: Renames::new(), theirs: HashSet::new() }
+    }
+
+    /// The same names as ever, those the author changed told their way.
+    pub fn renaming(mut self, renames: &Renames) -> Namer {
+        self.theirs = renames.values().cloned().collect();
+        self.renames = renames.clone();
+        self
+    }
+
+    /// What a name that was made, or given, is told as.
+    pub fn told(&self, made: &str) -> String {
+        if let Some(theirs) = self.renames.get(made) {
+            return theirs.clone();
+        }
+        // A made name the author has given to something else steps aside.
+        if self.theirs.contains(made) {
+            return format!("{made} II");
+        }
+        made.to_string()
     }
 
     /// Takes a name out of the running, as one the author gave.
@@ -177,7 +203,7 @@ impl Namer {
             last = format!("{plain} {}", roman(n));
             n += 1;
         }
-        last
+        self.told(&last)
     }
 }
 
@@ -207,5 +233,24 @@ mod tests {
             assert!(seen.insert(name));
         }
         assert_eq!(roman(14), "XIV");
+    }
+
+    #[test]
+    fn a_rename_changes_one_name_and_none_after_it() {
+        let run = |renames: &Renames| {
+            let mut n = Namer::new(3, "t").renaming(renames);
+            (0..200).map(|i| n.name(i % PEOPLES, Kind::Town)).collect::<Vec<_>>()
+        };
+        let made = run(&Renames::new());
+        let told = run(&Renames::from([(made[5].clone(), "Ashport".into()), (made[9].clone(), made[40].clone())]));
+        for (i, (m, t)) in made.iter().zip(&told).enumerate() {
+            let want = match i {
+                5 => "Ashport".to_string(),
+                9 => made[40].clone(),
+                40 => format!("{m} II"),
+                _ => m.clone(),
+            };
+            assert_eq!(*t, want);
+        }
     }
 }

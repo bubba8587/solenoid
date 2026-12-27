@@ -1,6 +1,6 @@
 // [[C100]] chartIsAValue: a world map's payload as lists a drawing can read, who holds each tile at any year, the hex
 // geometry (the core's own, `world/hex.rs`), and where the names go. Pure: no canvas, no React.
-import type { HexMapEvent, HexMapPayload, HexMapRealm, HexMapSettlement } from "../../chartValue";
+import type { HexMapEvent, HexMapPayload, HexMapPlace, HexMapRealm, HexMapSettlement } from "../../chartValue";
 
 /** How far apart two rows are, in hex widths: √3 / 2. */
 export const ROW = Math.sqrt(3) / 2;
@@ -147,7 +147,7 @@ export interface HexGrid { cols: number; rows: number }
 
 const tables: { key: string; table: Int32Array }[] = [];
 /** Every tile's six neighbors one after another, -1 off the map, for a pass over the whole world. */
-export function neighborTable(g: HexGrid): Int32Array {
+function neighborTable(g: HexGrid): Int32Array {
   const key = `${g.cols}x${g.rows}`, known = tables.find((t) => t.key === key);
   if (known) return known.table;
   const table = new Int32Array(g.cols * g.rows * 6);
@@ -216,12 +216,19 @@ export function tilesBetween(g: HexGrid, a: number, b: number): number[] {
 /** Where a realm's name goes: centered on `tile`, on ground it holds for `width` hex widths. */
 export interface LabelSpot { realm: number; tile: number; /** Steps to the nearest tile it doesn't hold. */ depth: number; x: number; y: number; width: number; tiles: number }
 
+/** Lists as long as the world, kept between placings: a placing is asked for several times a second. */
+let lent: { tiles: number; depth: Uint16Array; queue: Uint32Array; left: Uint16Array; right: Uint16Array } | null = null;
+function lend(tiles: number) {
+  if (lent?.tiles !== tiles) lent = { tiles, depth: new Uint16Array(tiles), queue: new Uint32Array(tiles), left: new Uint16Array(tiles), right: new Uint16Array(tiles) };
+  lent.depth.fill(0); lent.left.fill(0); lent.right.fill(0);
+  return lent;
+}
+
 /** A spot for each realm's name: well inside its ground, where the ground is widest. `keep` holds the last spots, and a
  *  name stays put while its old spot is nearly as good, so names don't jump about as the years pass. */
 export function labelSpots(world: HexWorld, owner: Uint16Array, realms: number, keep?: ReadonlyMap<number, LabelSpot>): LabelSpot[] {
   const { cols, rows, tiles } = world, near = neighborTable(world);
-  const depth = new Uint16Array(tiles);
-  const queue = new Uint32Array(tiles);
+  const { depth, queue, left, right } = lend(tiles);
   let tail = 0;
   for (let t = 0; t < tiles; t++) {
     const o = owner[t];
@@ -247,7 +254,6 @@ export function labelSpots(world: HexWorld, owner: Uint16Array, realms: number, 
     if (depth[t] > deepest[o]) deepest[o] = depth[t];
   }
   // How far a tile's own row runs under one holder, to its left and to its right.
-  const left = new Uint16Array(tiles), right = new Uint16Array(tiles);
   for (let r = 0; r < rows; r++) {
     const start = r * cols;
     for (let t = start + 1; t < start + cols; t++) if (owner[t] === owner[t - 1]) left[t] = left[t - 1] + 1;
@@ -317,9 +323,18 @@ export class Room {
   }
 }
 
-/** A settlement's people at a year, between the censuses either side; 0 while it isn't there. */
-export function peopleAt(s: HexMapSettlement, year: number, every: number): number {
-  if (year < s.founded || (s.abandoned !== null && year >= s.abandoned)) return 0;
+export const townStands = (s: HexMapSettlement, year: number): boolean => year >= s.founded && (s.abandoned === null || year < s.abandoned);
+
+/** A settlement's people as they are told: the last census at or before the year, as World Map's table has it. Null when
+ *  it isn't there, or was founded since that census and hasn't been counted. */
+export function countedPeople(s: HexMapSettlement, year: number, every: number): number | null {
+  const at = Math.min(s.people.length - 1, Math.floor(year / Math.max(1, every)));
+  return at < 0 || !townStands(s, year) || s.founded > at * every ? null : s.people[at];
+}
+
+/** About how large a settlement is, between the censuses either side: the size of its dot, never a number shown. */
+export function dotPeople(s: HexMapSettlement, year: number, every: number): number {
+  if (!townStands(s, year)) return 0;
   const at = year / Math.max(1, every), i = Math.floor(at);
   const a = s.people[i] ?? s.people[s.people.length - 1] ?? 0;
   const b = s.people[i + 1] ?? a;
@@ -330,11 +345,43 @@ export function peopleAt(s: HexMapSettlement, year: number, every: number): numb
 
 export const stands = (r: HexMapRealm, year: number): boolean => year >= r.founded && (r.fallen === null || year < r.fallen);
 
+/** The tile a realm is ruled from in a year: the last seat it had taken by then. */
+export function seatAt(r: HexMapRealm, year: number): number | null {
+  let at: number | null = null;
+  for (const [from, tile] of r.seats) if (from <= year) at = tile;
+  return at;
+}
+
+/** The capitals of a year, each tile with the realm ruled from it, by its place counted from 1. */
+export function seats(realms: readonly HexMapRealm[], year: number): Map<number, number> {
+  const out = new Map<number, number>();
+  realms.forEach((r, i) => { const t = stands(r, year) ? seatAt(r, year) : null; if (t !== null) out.set(t, i + 1); });
+  return out;
+}
+
+/** Whether a place of the author's is there in a year, its first and last years included. A world with no years has it always. */
+export const placeStands = (p: HexMapPlace, year: number, years: number): boolean =>
+  years === 0 || ((p.from === null || p.from <= year) && (p.to === null || p.to >= year));
+
 /** How many events have happened by the end of a year; the list is in year order. */
 export function eventsBy(events: readonly HexMapEvent[], year: number): number {
   let lo = 0, hi = events.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (events[mid].year <= year) lo = mid + 1; else hi = mid; }
   return lo;
+}
+
+/** The landmass each tile is part of, by its place in the payload's list, counted from 1; 0 water, or an islet unnamed. */
+export function landOf(payload: HexMapPayload): Uint16Array {
+  const world = hexWorld(payload), near = neighborTable(world), out = new Uint16Array(world.tiles);
+  payload.lands.forEach((l, i) => {
+    const queue = [l.tile];
+    out[l.tile] = i + 1;
+    for (const t of queue) for (let s = 0; s < 6; s++) {
+      const n = near[t * 6 + s];
+      if (n >= 0 && out[n] === 0 && world.biome[n] > LAKE) { out[n] = i + 1; queue.push(n); }
+    }
+  });
+  return out;
 }
 
 /** The river through each tile, by its place in the payload's list, counted from 1. */

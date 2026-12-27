@@ -610,7 +610,7 @@ const RECIPES: Recipe[] = [
       card("land", [24, 460], "HexWorldNode", { label: "Aurenne" }, { lit: { seed: 1 } }),
       group("g1", [0, 200], "1. Land", "green", ["n1", "land"], 388, 870),
 
-      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar's army went unpaid in 372 and marched home, and three realms rose where it was. Ines didn't plan that, and it's the best part.", 340, 170),
+      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar broke in three in 372. Ines didn't plan that, and it's the best part.", 340, 170),
       card("mine", [448, 460], "FrameInputNode", { label: "Ines's realms" }, {
         frame: [
           { name: "Realm", cells: REALMS.map((r) => r[0]) },
@@ -626,7 +626,7 @@ const RECIPES: Recipe[] = [
       group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 870),
 
       note("n3", [1152, 258], "Map method", "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.", 700, 130),
-      card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne" }, { lit: { year: 620 } }),
+      card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne" }, { lit: { year: 620 }, str: { folder: "Aurenne" } }),
       card("big", [1532, 430], "DisplayNode", { label: "Aurenne in 620" }, { size: [980, 740] }),
       group("g3", [1128, 200], "3. Map", "blue", ["n3", "map", "big"], 1420, 1060),
 
@@ -635,6 +635,11 @@ const RECIPES: Recipe[] = [
       card("way", [828, 1378], "DisplayNode", { label: "Day by day" }, { size: [660, 330] }),
       group("g4", [0, 1320], "4. Journey", "gold", ["n4", "trip", "way"], 1512, 480),
 
+      note("n6", [24, 1998], "Notes method", "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Stavgard, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.", 340, 230),
+      card("vault", [448, 1998], "VaultFolderNode", { label: "Ines's notes", folder: "Aurenne" }),
+      card("gaz", [828, 1998], "WriteObsidianNode", { label: "Notes on Aurenne", target: "properties", createNotes: true }),
+      group("g6", [0, 1940], "6. Notes", "teal", ["n6", "vault", "gaz"], 1164, 660),
+
       note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the shape of the story she'll tell.", 340, 150),
       card("hers", [1576, 1560], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
       card("wide", [1956, 1560], "PivotNode", { label: "A column per realm", agg: "sum" }, { str: { rowFields: "Year", colFields: "Realm", values: "People" } }),
@@ -642,8 +647,8 @@ const RECIPES: Recipe[] = [
       group("g5", [1552, 1320], "5. Rise and fall", "vermilion", ["n5", "hers", "wide", "fate"], 1060, 680),
     ],
     cables: [
-      "land.world -> past.world", "mine.frame -> past.starts", "knobs.number0 -> past.conflict",
-      "past.world -> map.world", "map.chart -> big.in", "past.world -> trip.world", "knobs.number1 -> trip.pace",
+      "land.world -> past.world", "mine.frame -> past.starts", "vault.cube -> past.notes", "knobs.number0 -> past.conflict",
+      "past.world -> map.world", "map.chart -> big.in", "map.notes -> gaz.rows", "past.world -> trip.world", "knobs.number1 -> trip.pace",
       "trip.route -> map.route", "trip.route -> way.in",
       "past.census -> hers.left", "mine.frame -> hers.right", "hers.frame -> wide.frame", "wide.frame -> fate.values",
     ],

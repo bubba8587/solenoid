@@ -24,6 +24,9 @@ A world leaves Hex World as one Cube of one row ([[frame-model#The Cube value]])
 | `Territory` | tile changing hands, in year order | World History |
 | `Census` | realm and census | World History |
 | `Events` | thing worth telling | World History |
+| `Capitals` | seat a realm was ruled from | World History |
+| `Roads` | tile of a road | World History |
+| `Places` | place of the author's | World History |
 
 - **People count from 1.** `Tile`, `Column` and `Row` start at 1 in every table, a tile being its place in reading order. The Rust and the map's payload count from 0.
 - **What a table shows is what the world is.** Heights are whole meters, warmth and river flow are to a tenth. They are rounded when the world is made, so one read back from its Cube is the same world to the bit.
@@ -56,9 +59,34 @@ What is painted on the World surface is saved on Hex World as text (`paint`, `wo
 - **The first realms** settle good land spread apart, `Starting Realms` first: a name, and the column and row it starts at if given, read by position. They found over the first decades.
 - **Spread** goes by the cost of the ground: along valleys, rivers and coasts, slowly over hills, over short stretches of sea, and hardly at all into ice or deep desert.
 - **Rise and fall.** Neighbors fight as often as `Conflict (%)` says, borders move by the year, and a capital taken can end a realm. Large and old realms strain: a province breaks away, or the whole comes apart. Empty land is settled again. Plagues are rare.
-- **Only changes are stored.** `Territory` is every tile changing hands. Replaying it to a year gives that year's map, and its last year agrees with the last census.
-- **Census** every ten years, further apart past 1,000 years.
+- **Only changes are stored.** `Territory` is every tile changing hands. Replaying it to a year gives that year's map, and at a census year it agrees with that census.
+- **Census** every ten years, further apart past 2,000 so there are at most about 200. A settlement founded since the last one has no people counted yet, and reads blank.
 - **Events** are a sentence each, meant to be read as a chronicle.
+
+### Roads
+
+A settlement is joined to one or two near it as it is founded, along the easiest ground, following a road already there for as much of the way as it can. The `Roads` table has a row per tile, a road after another, with the years it was built and lost. They are drawn under the towns, and Journey takes them.
+
+## The author's hand
+
+A world that is only watched is not much use to a story. Three things are the author's to say, and World History takes them (Hex World the names of rivers and landmasses), so everything after it agrees.
+
+### Their own names
+
+A name typed over one on the World surface is saved on the card that made the thing (`renames`, by the name it was made with), and is its name everywhere: tables, chronicle, map, Journey. **A rename changes how a history is told and never what happens.** The name maker still makes the name and draws on as before; only what it answers differs (`Namer::told`). A made name the author gave to something else becomes `Bazut II`. Two things renamed the same is `#VALUE!`, since the tables know things by name.
+
+### Their own events
+
+`Your Events` reads by position: a year, the event, the realm, the other realm or a settlement (or a tile, `45, 12`), and the author's words for it.
+
+- **They really happen.** War, Collapse, Rebellion, Union, Plague, Settlement, Founding, Abandonment, Conquest, Siege and Peace are carried out in that year, and the years after follow from them. The years before are the same, tile for tile, as without them.
+- **Note**, or any word that isn't one of those, is only written in the chronicle, and has to come with words. A word a letter or two off one of them is refused with the one it looks like: taken for a note it would do nothing and look as if it had.
+- **One that can't happen** (a realm that has fallen, a name nobody has) is said on the card with its row and the reason, and the rest go on. It is not an error of the card, since moving one year in a long table must not blank the map.
+- In the `Events` table they are `Yours`, and the map tells them apart.
+
+### Their own places
+
+`Your Places` reads a name, a column and a row, then the first and last year it is there. They touch nothing in the history. They travel in the Cube as `Places`, so World Map marks them and Journey goes to one by name.
 
 ## World Map
 
@@ -74,13 +102,37 @@ A figure ([[chart-figures]], op `hexmap`) of a world and its history, with six l
 
 Open World on Hex World or World Map opens the map over the whole window, as a Dashboard opens its board ([[user-surfaces]]): the map to pan and zoom, the layers, the scrubber along the foot, the chronicle following the year, and what is known of a pressed tile. Where a Hex World is upstream (`worldMaker`), brushes raise, lower, flood and plant the land, a stroke being one step to undo.
 
+## The vault and the map
+
+The author, 2026-12-27: "we want tight obsidian integration using the existing surfaces. ideal situation is a vault <-> hexmap thing". A world's notes are read with Vault Folder and written with Write to Obsidian; the pack adds an input, an output and two buttons.
+
+| Of a note | Whose | Goes |
+|---|---|---|
+| Its name, its text, an event's `year`, `event`, `realm`, `other` and `text`, a place's `column`, `row`, `from` and `to` | the author's | vault to map |
+| `type`, and `made`, the name the thing was made with | the map's, once | both ways |
+| `realm`, `capital`, `people`, `tiles`, `founded`, `ended`, and a settlement's `column` and `row` | the map's | map to vault |
+
+Nothing is written by both sides, so nothing has to be reconciled.
+
+- **Vault to map.** `Notes` on Hex World reads notes with `type: river` or `landmass`, and on World History `realm`, `settlement`, `event` and `place`. The properties are found by name, as Vault Folder and Write to Obsidian both do. A thing goes by its note's name, and `made` says which thing it is, so renaming the note in Obsidian renames the town. An event does what a row of `Your Events` does; its words are its `text`, or else the note's name. Notes of any other `type` are left alone.
+- **A note that can't be used** is listed on the card by its path with the reason, and the rest go on. A vault is always half written.
+- **A note wins over a name typed on the map**, and the map then refuses to rename that thing and says which note to rename.
+- **Known** in the Cube holds what has a name or a note of the author's, so World Map finds a note wherever in the vault it was moved to.
+- **Map to vault.** `Vault Notes` on World Map has a row per realm and settlement there has been up to that year, with `path` first: the note it has, or the one it would get in `Notes folder`. Realms and capitals are links, so Obsidian's graph draws the world. It goes into Rows on Write to Obsidian, which leaves the text alone and writes only on Run; its **Create notes** makes those that aren't there ([[reports-and-notes#Write to Obsidian]]).
+- **From the surface.** The Tile panel opens a thing's note, or has Obsidian make one (`obsidian://new`) with its `type`, `made` and place filled in. Solenoid writes no file there.
+
+## A gazetteer
+
+There is no card for it, because the ordinary ones do it: `Settlements that year` and `Events` through Nest Join on `Tile` give each town its own events, a Report with that Cube on Records writes a page a town, and Write to Obsidian makes each page a note. Frontmatter in the Report's text becomes the note's properties. The pack's example has the Report.
+
 ## Journey
 
-The quickest way between two places, each a settlement's name in any case or a column and row such as `45, 12`. A tile takes its size times how hard its ground is to cross (`BIOMES`, open grass 1), more for a climb, at `Pace (km a day)`: 30 is on foot. A ship makes 130 km a day and costs a day to find and leave, and is taken where that is faster unless the card says land only. With no way there it is `#SOLVE!`. World Map draws the `Route` it is given, reading only its first column.
+The quickest way between two places, each a settlement's or a place's name in any case, or a column and row such as `45, 12`. A tile takes its size times how hard its ground is to cross (`BIOMES`, open grass 1), more for a climb and little on a road, at `Pace (km a day)`: 30 is on foot. A ship makes 130 km a day and costs a day to find and leave, and is taken where that is faster unless the card says land only. With no way there it is `#SOLVE!`. World Map draws the `Route` it is given, reading only its first column.
 
 ## Tests
 
 - `world::` in the Rust core: the grid's neighbors and distances, every shape's share of land, all water reaching the sea, paint, the history's own laws, and a journey's path.
 - `nodes::world`: a world and its history read back from their Cube equal, and the paint text.
+- `nodes/worldAuthor.test.ts`: names, events and places, each refusal, and the years before an event unchanged.
 - `nodes/world.test.ts`: the four cards, their refusals and saves, and World Map's tables against the changes it draws from.
 - `worldMap/`: scrubbing back and forth against a replay from the start, the paint text both ways, and labels.

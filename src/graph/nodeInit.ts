@@ -24,7 +24,7 @@ export const INIT_FIELD_ORDER = [
   "pastDays", "forecastDays",
   "country", "region", "year",
   "qrTemplate",
-  "vault", "folder", "glob", "nameFormat", "includeBody", "addMissing", "writeBase",
+  "vault", "folder", "glob", "nameFormat", "includeBody", "addMissing", "writeBase", "createNotes",
   "cubeText",
   "stamp", "split",
   "pageName",
@@ -56,7 +56,7 @@ export const INIT_FIELD_ORDER = [
 export const INIT_EXTRA_FIELD_ORDER = [
   "funcs", "filterExclude", "condConfig", "fieldTypes", "titles", "selectedKeys", "varDescriptions", "varUnits", "varRequired", "bindings",
   "keyOrder", "pivotView", "detailFields", "boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues",
-  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board", "boxStyles",
+  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board", "boxStyles", "renames",
 ] as const;
 
 /** The saved fields only the canvas reads (a card's size, fold, colour, place, text styling): a card's call leaves them
@@ -136,7 +136,7 @@ export function extractInit(src: GraphNode): Record<string, unknown> {
   }
   // A Categorize card's sort, copied the same way.
   if (Array.isArray(n.assigned) && n.assigned.length) init.assigned = (n.assigned as [string, string[]][]).map(([c, ks]) => [c, [...ks]]);
-  for (const k of ["boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues", "literalKinds"] as const) {
+  for (const k of ["boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues", "literalKinds", "renames"] as const) {
     if (n[k] && typeof n[k] === "object" && Object.keys(n[k]).length) init[k] = { ...(n[k]) };
   }
   if (n.condConfig && typeof n.condConfig === "object") {

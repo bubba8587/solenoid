@@ -5,7 +5,7 @@
 use super::chance::{noise, ridge, Dice};
 use super::climate;
 use super::hex::{Grid, ROW};
-use super::names::{Kind, Namer, PEOPLES};
+use super::names::{Kind, Namer, Renames, PEOPLES};
 use super::{Landmass, River, World, BIOMES, COAST, LAKE, NONE, OCEAN};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
@@ -48,6 +48,8 @@ pub struct Making {
     pub warmth: f64,
     /// A multiple of the ordinary rainfall.
     pub wetness: f64,
+    /// The author's names for rivers and landmasses, by the names they are made with.
+    pub names: Renames,
 }
 
 /// A tile painted by hand: meters added to the height it was made with, a biome to have whatever the climate says, or both.
@@ -79,7 +81,12 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
     let sea = seas(m.grid, &height);
     let temperature = climate::temperature(m, &height, &sea);
     let rainfall = climate::rainfall(m, &height, &sea);
-    let water = drain(m, &mut height, &sea, &rainfall);
+    // Ground a brush put under water is a lake however shallow: whoever painted it meant water.
+    let mut dug = vec![false; m.grid.len()];
+    for p in paint.iter().filter(|p| p.raise < 0.0) {
+        dug[p.tile] = height[p.tile] <= 0.0;
+    }
+    let water = drain(m, &mut height, &sea, &rainfall, &dug);
 
     let n = m.grid.len();
     let mut w = World {
@@ -97,6 +104,7 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
         feeds: vec![0.0; n],
         rivers: Vec::new(),
         lands: Vec::new(),
+        known: Vec::new(),
     };
     for (t, is_sea) in sea.iter().enumerate() {
         w.biome[t] = if *is_sea {
@@ -117,7 +125,7 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
             w.biome[p.tile] = b;
         }
     }
-    let mut namer = Namer::new(m.seed, "places");
+    let mut namer = Namer::new(m.seed, "places").renaming(&m.names);
     for (i, body) in number_lands(&mut w).iter().enumerate() {
         if body.len() >= 4 {
             w.lands[i].name = namer.name(people_at(&w, body[0]), Kind::Realm);
@@ -128,15 +136,25 @@ pub fn make(m: &Making, paint: &[Paint]) -> World {
         w.feeds[t] = feeds(&w, t);
     }
     // As a table shows them, so a world read back from its table is the world that was made.
-    let tidy = |xs: &mut [f64], per: f64| xs.iter_mut().for_each(|x| *x = (*x * per).round() / per);
+    let tidy = |xs: &mut [f64], per: f64| xs.iter_mut().for_each(|x| *x = rounded(*x, per));
     tidy(&mut w.elevation, 1.0);
     tidy(&mut w.temperature, 10.0);
     tidy(&mut w.rainfall, 1.0);
     tidy(&mut w.flow, 10.0);
     for r in &mut w.rivers {
-        r.flow = (r.flow * 10.0).round() / 10.0;
+        r.flow = rounded(r.flow, 10.0);
     }
     w
+}
+
+/// To a step of one in `per`; what would be nothing at that step keeps two figures, so a stream on a small map still flows.
+pub fn rounded(x: f64, per: f64) -> f64 {
+    let r = (x * per).round() / per;
+    if r != 0.0 || x.abs() < 1e-9 {
+        return r;
+    }
+    let fine = libm::pow(10.0, 1.0 - libm::log10(x.abs()).floor());
+    (x * fine).round() / fine
 }
 
 /// One lump of land in a shape: where it is, in shares of the map, how far it reaches, and how high it stands.
@@ -377,7 +395,7 @@ struct Water {
 }
 
 /// Fills the deep hollows into lakes, levels the shallow ones, and sends the rain down to the sea.
-fn drain(m: &Making, height: &mut [f64], sea: &[bool], rain: &[f64]) -> Water {
+fn drain(m: &Making, height: &mut [f64], sea: &[bool], rain: &[f64], dug: &[bool]) -> Water {
     let g = m.grid;
     let way = downhill(g, height, |t| sea[t], 0.02);
     let mut lake = vec![false; g.len()];
@@ -385,7 +403,8 @@ fn drain(m: &Making, height: &mut [f64], sea: &[bool], rain: &[f64]) -> Water {
         if sea[t] {
             continue;
         }
-        lake[t] = way.level[t] - height[t] > LAKE_DEPTH && (rain[t] >= LAKE_RAIN || height[t] <= 0.0);
+        let hollow = way.level[t] - height[t] > LAKE_DEPTH && (rain[t] >= LAKE_RAIN || height[t] <= 0.0);
+        lake[t] = hollow || dug[t];
         height[t] = way.level[t].max(1.0);
     }
     let area = ROW * m.tile_km * m.tile_km;
@@ -546,6 +565,7 @@ mod tests {
             south: 5.0,
             warmth: 0.0,
             wetness: 1.0,
+            names: Default::default(),
         }
     }
 

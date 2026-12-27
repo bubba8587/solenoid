@@ -20,6 +20,9 @@ export const MARKED: readonly { kind: string; slot: PaletteSlot | null; tall: nu
   { kind: "Plague", slot: "green", tall: 9 },
   { kind: "War", slot: "vermilion", tall: 6 },
 ];
+/** What the author's own events are called; on the track each has a dot under it, whatever its kind. */
+export const OWN = "Yours";
+/** Null for a kind with no mark. */
 export const eventColor = (kind: string): string | null => {
   const m = MARKED.find((e) => e.kind === kind);
   return m ? (m.slot ? resolveColor(m.slot) : "var(--text)") : null;
@@ -67,7 +70,7 @@ const Glyph = ({ d, fill }: { d: string; fill?: boolean }) => (
 const PLAY = "M7 4.5v15a.9.9 0 0 0 1.37.77l12-7.5a.9.9 0 0 0 0-1.54l-12-7.5A.9.9 0 0 0 7 4.5z";
 const PAUSE = "M6 5.5A1.5 1.5 0 0 1 7.5 4h1A1.5 1.5 0 0 1 10 5.5v13A1.5 1.5 0 0 1 8.5 20h-1A1.5 1.5 0 0 1 6 18.5zM14 5.5A1.5 1.5 0 0 1 15.5 4h1A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5z";
 
-export function YearScrubber({ years, year, events, width, onYear, onCommit, onPlaying, autoFocus = false }: {
+export function YearScrubber({ years, year, events, width, onYear, onCommit, autoFocus = false }: {
   years: number;
   year: number;
   events: readonly HexMapEvent[];
@@ -76,7 +79,6 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
   /** Each year passed over, as it moves. */
   onYear(year: number): void;
   onCommit(year: number): void;
-  onPlaying?(playing: boolean): void;
   autoFocus?: boolean;
 }) {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
@@ -89,8 +91,8 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
   const keyed = useRef(false);
   const at = useRef(year);
   at.current = year;
-  const say = useRef({ onYear, onCommit, onPlaying });
-  say.current = { onYear, onCommit, onPlaying };
+  const say = useRef({ onYear, onCommit });
+  say.current = { onYear, onCommit };
 
   useEffect(() => {
     const el = track.current;
@@ -106,7 +108,6 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
     if (on === playing) return;
     if (on && at.current >= years) go(0);
     setPlaying(on);
-    say.current.onPlaying?.(on);
     if (!on) say.current.onCommit(at.current);
   };
   const runRef = useRef(run);
@@ -132,19 +133,20 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
     (y) => { if (playing) run(false); go(y); say.current.onCommit(at.current); });
 
   const marks = useMemo(() => trackMarks(events, years, trackW), [events, years, trackW]);
+  const own = useMemo(() => [...new Set(events.filter((e) => e.own).map((e) => e.year))], [events]);
   const yearAt = (e: { clientX: number }) => {
     const r = track.current!.getBoundingClientRect();
     return clamp(Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * years), 0, years);
   };
   const share = (y: number) => `${(100 * y) / Math.max(1, years)}%`;
-  // The weightiest event near the pointer, by the marks' own order.
+  // The weightiest event near the pointer, the author's own before any, then by the marks' own order.
   const near = useMemo(() => {
     if (peek === null || trackW <= 0) return null;
     const reach = (years / trackW) * 4;
     let best: HexMapEvent | null = null, rank = Infinity;
     for (const e of events) {
       if (Math.abs(e.year - peek) > reach) continue;
-      const k = MARKED.findIndex((m) => m.kind === e.kind), score = k < 0 ? Infinity : k + Math.abs(e.year - peek) / (reach + 1);
+      const k = e.own ? -1 : MARKED.findIndex((m) => m.kind === e.kind), score = k < 0 && !e.own ? Infinity : k + Math.abs(e.year - peek) / (reach + 1);
       if (score < rank) { rank = score; best = e; }
     }
     return best;
@@ -179,7 +181,7 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
           e.currentTarget.setPointerCapture(e.pointerId);
           dragging.current = true;
           // The drag ends in one handover, so stopping play here says nothing yet.
-          if (playing) { setPlaying(false); onPlaying?.(false); }
+          if (playing) setPlaying(false);
           setPeek(yearAt(e));
           go(yearAt(e));
         }}
@@ -194,7 +196,7 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
           if (next === null) return;
           e.preventDefault();
           e.stopPropagation();
-          if (playing) { setPlaying(false); onPlaying?.(false); }
+          if (playing) setPlaying(false);
           keyed.current = true;
           go(next);
         }}
@@ -205,6 +207,7 @@ export function YearScrubber({ years, year, events, width, onYear, onCommit, onP
             const xs = marks.get(kind);
             return xs && <path key={kind} d={xs.map((x) => `M${x.toFixed(1)} 12v-${tall}`).join("")} style={{ stroke: eventColor(kind) ?? undefined }} />;
           })}
+          <path className="sol-years__own" d={own.map((y) => `M${((y * trackW) / Math.max(1, years)).toFixed(1)} 25h.01`).join("")} />
         </svg>
         <span className="sol-years__rail"><span className="sol-years__past" style={{ width: share(year) }} /></span>
         <span className="sol-years__thumb" style={{ left: share(year) }} />

@@ -361,14 +361,20 @@ export interface ControlsPayload {
   rows: ControlRow[];
   /** Why the Numbers table can't be sliders, said where they would be. */
   numbersError?: string;
+  /** The table's rows whose number is an error, so they have no slider now. */
+  numbersHeld?: string[];
 }
 /** What a world map colors its tiles by. */
 export type HexMapLayer = "terrain" | "realms" | "elevation" | "temperature" | "rainfall" | "farmland";
-/** One realm on a world map; it holds a tile as its place in the list, counted from 1. */
-export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; capital: number }
+/** One realm on a world map; it holds a tile as its place in the list, counted from 1. `seats` are the capitals it was
+ *  ruled from, each by the year it became that and its tile. */
+export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; seats: [year: number, tile: number][] }
 /** One settlement: `people` at each census from year 0 (`censusEvery` apart), 0 while it isn't there. */
 export interface HexMapSettlement { name: string; tile: number; founded: number; abandoned: number | null; harbor: boolean; people: number[] }
-export interface HexMapEvent { year: number; kind: string; realm: number; other: number; tile: number; text: string }
+export interface HexMapEvent { year: number; kind: string; realm: number; other: number; /** Null for a note about nowhere. */ tile: number | null; text: string; /** The author's own. */ own?: boolean }
+/** A place the author put on the map, there from one year to another (null open). */
+export interface HexMapPlace { name: string; tile: number; from: number | null; to: number | null }
+export interface HexMapRoad { built: number; lost: number | null; path: number[] }
 /** A world and its history ([[worldbuilding-pack#World Map]]). A tile is `row * cols + col`, on pointy-top hexes in rows, the odd
  *  ones half a hex to the right. The long lists are base64 of little-endian numbers, a tile (or a change) after another. */
 export interface HexMapPayload {
@@ -407,6 +413,10 @@ export interface HexMapPayload {
   changeTile: string;
   changeRealm: string;
   events: HexMapEvent[];
+  roads: HexMapRoad[];
+  places: HexMapPlace[];
+  /** The author's vault notes about things here; absent with none. */
+  notes?: { kind: string; name: string; path: string }[];
   /** A journey's tiles, first to last. */
   route?: number[];
 }

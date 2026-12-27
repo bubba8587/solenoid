@@ -31,6 +31,7 @@ const ISOLATED = [
   "tests/graph/localFileRace.test.ts",
   "tests/graph/noteMarkdown.test.ts",
   "tests/graph/nodes/sink.test.ts",
+  "tests/graph/obsidianCreatesNotes.test.ts",
   "tests/graph/obsidianWriteBatch.test.ts",
   "tests/graph/saveTimeStore.test.ts",
   "tests/graph/sketchExport.test.ts",

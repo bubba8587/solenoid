@@ -79,7 +79,7 @@
         "collapsed": false,
         "width": 340,
         "height": 170,
-        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar's army went unpaid in 372 and marched home, and three realms rose where it was. Ines didn't plan that, and it's the best part.",
+        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar broke in three in 372. Ines didn't plan that, and it's the best part.",
         "fieldTypes": {}
       }
     },
@@ -201,7 +201,9 @@
       "literals": {
         "year": 620
       },
-      "stringLiterals": {}
+      "stringLiterals": {
+        "folder": "Aurenne"
+      }
     },
     {
       "id": "big",
@@ -302,6 +304,82 @@
         "collapsed": false,
         "width": 1512,
         "height": 480,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n6",
+      "x": 24,
+      "y": 1998,
+      "type": "NoteNode",
+      "init": {
+        "label": "Notes method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 230,
+        "body": "Where does she write it all down?\n\nIn Obsidian. **Ines's notes** reads her Aurenne folder: a note with type: place is a flag on the map, and one with type: event goes in the chronicle. The map called one town Stavgard, and it goes by her note's name now, Saltgate. **Notes on Aurenne** goes the other way: on Run it brings every realm's and town's note up to date and leaves her own words alone.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "vault",
+      "x": 448,
+      "y": 1998,
+      "type": "VaultFolderNode",
+      "init": {
+        "label": "Ines's notes",
+        "refreshMinutes": 0,
+        "width": 260,
+        "height": 240,
+        "folder": "Aurenne",
+        "glob": "",
+        "nameFormat": "",
+        "includeBody": false,
+        "includeTasks": false,
+        "includeTables": false,
+        "includeFields": false,
+        "includeBacklinks": false
+      }
+    },
+    {
+      "id": "gaz",
+      "x": 828,
+      "y": 1998,
+      "type": "WriteObsidianNode",
+      "init": {
+        "label": "Notes on Aurenne",
+        "subfolder": "",
+        "mode": "overwrite",
+        "target": "properties",
+        "width": 262,
+        "height": 280,
+        "addMissing": true,
+        "writeBase": false,
+        "createNotes": true,
+        "stamp": false
+      },
+      "stringLiterals": {
+        "path": "",
+        "keys": ""
+      }
+    },
+    {
+      "id": "g6",
+      "x": 0,
+      "y": 1940,
+      "type": "GroupNode",
+      "init": {
+        "label": "6. Notes",
+        "members": [
+          "n6",
+          "vault",
+          "gaz"
+        ],
+        "color": "teal",
+        "collapsed": false,
+        "width": 1164,
+        "height": 660,
         "lockedPosition": false
       }
     },
@@ -420,6 +498,12 @@
       "targetInput": "starts"
     },
     {
+      "source": "vault",
+      "sourceOutput": "cube",
+      "target": "past",
+      "targetInput": "notes"
+    },
+    {
       "source": "knobs",
       "sourceOutput": "number0",
       "target": "past",
@@ -436,6 +520,12 @@
       "sourceOutput": "chart",
       "target": "big",
       "targetInput": "in"
+    },
+    {
+      "source": "map",
+      "sourceOutput": "notes",
+      "target": "gaz",
+      "targetInput": "rows"
     },
     {
       "source": "past",

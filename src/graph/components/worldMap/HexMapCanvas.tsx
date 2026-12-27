@@ -10,14 +10,17 @@ import { useAppFaces } from "../chartCore";
 import { FigureScope } from "../seriesColors";
 import { themeColor } from "../themeColor";
 import { center, hexWorld, tileAt, tilesBetween, tilesWithin } from "./hexMapData";
-import { HexMapPainter, frameOf, type MapView } from "./hexMapPaint";
-import { modeOn } from "./hexMapPalette";
+import { HexMapPainter, type MapView } from "./hexMapPaint";
+import { frameOf } from "./hexMapShapes";
+import { modeOn, type MapMode } from "./hexMapPalette";
 
 export interface HexMapHandle {
   fit(): void;
   /** Brings a tile to the middle, closer in when the whole map shows. */
   show(tile: number): void;
   zoom(factor: number): void;
+  /** What the drawing shows: its view, its size, and whether that is the whole map. */
+  seen(): { view: MapView; width: number; height: number; whole: boolean };
   /** The realm holding a tile in the year drawn, by its place counted from 1; 0 nobody. */
   ownerAt(tile: number): number;
 }
@@ -29,10 +32,14 @@ export interface MapBrush {
   /** The tiles the brush has just passed over, each time it moves. */
   onPaint(tiles: number[]): void;
   onEnd(): void;
+  /** The press turned out to be no stroke: what it laid is thrown away. */
+  onCancel(): void;
 }
 
 const CLICK_SLOP = 4;
 const REST_MS = 130;
+/** How long after the last frame names left behind by a running year are brought up. */
+const NAMES_MS = 160;
 
 export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, playing = false, width, height, fscale = 1, selected = null, brush = null, stroke = null, grid = true, onHover, onUnnamed, onPress, onFit, ref }: {
   payload: HexMapPayload;
@@ -69,6 +76,8 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   const rest = useRef(0);
   const frameReq = useRef(0);
   const told = useRef("");
+  const behind = useRef(0);
+  const ink = useRef<{ theme: number; el: Element; mode: MapMode; accent: string } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [grabbing, setGrabbing] = useState(false);
 
@@ -97,11 +106,16 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     p.update(payload);
     view.current = !view.current || whole.current ? home() : within(view.current);
     const el = scope ?? canvas;
-    p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, grid, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
-      { width, height, dpr, mode: modeOn(el), accent: themeColor("--accent", "", el), fscale }, { settled: settled.current, playing });
+    // Read once a theme: reading a color asks the page for its styles, too much for every frame.
+    if (ink.current?.theme !== theme || ink.current.el !== el) ink.current = { theme, el, mode: modeOn(el), accent: themeColor("--accent", "", el) };
+    const { mode, accent } = ink.current;
+    const late = p.draw(ctx, view.current, { layer, year, selected, hover: brush ? null : hover, grid, brush: brushTiles, stroke: stroke && brush ? { tiles: stroke, color: brush.color } : null },
+      { width, height, dpr, mode, accent, fscale, within: canvas }, { settled: settled.current, playing });
     canvasDrawn(canvas);
-    const missing = p.unnamed.join();
-    if (missing !== told.current) { told.current = missing; onUnnamed?.(p.unnamed); }
+    window.clearTimeout(behind.current);
+    if (late) behind.current = window.setTimeout(ask, NAMES_MS);
+    const missing = p.names.unnamed.join();
+    if (missing !== told.current) { told.current = missing; onUnnamed?.(p.names.unnamed); }
   };
   const latest = useRef(draw);
   latest.current = draw;
@@ -126,7 +140,7 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
   useLayoutEffect(() => { latest.current(); }, [payload, world, layer, year, playing, width, height, fscale, selected, stroke, brush, brushTiles, grid, hover, theme, faces, scope]);
-  useEffect(() => () => { cancelAnimationFrame(frameReq.current); frameReq.current = 0; window.clearTimeout(rest.current); }, []);
+  useEffect(() => () => { cancelAnimationFrame(frameReq.current); frameReq.current = 0; window.clearTimeout(rest.current); window.clearTimeout(behind.current); }, []);
   // A map of another size starts whole.
   const size = `${world.cols}x${world.rows}`;
   const sized = useRef(size);
@@ -169,9 +183,11 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
       move({ x, y, k: Math.max(v.k, Math.min(maxK, fitK * 2)) });
     },
     zoom: (factor) => zoomAt({ x: width / 2, y: height / 2 }, factor),
+    seen: () => ({ view: view.current ?? home(), width, height, whole: whole.current }),
     ownerAt: (tile) => painter.current?.territory.owner[tile] ?? 0,
   }));
 
+  const touched = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const press = useRef<{ x: number; y: number; view: MapView; moved: boolean; last: number | null; paints: boolean } | null>(null);
   const pinch = useRef<{ dist: number; k: number; at: { x: number; y: number } } | null>(null);
@@ -184,7 +200,13 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
   };
   const lift = (id: number) => {
     pointers.current.delete(id);
-    if (pinch.current) { if (pointers.current.size === 0) pinch.current = null; return; }
+    if (pinch.current) {
+      // The finger left behind carries on as a pan from where it is, as the canvas's own pinch does.
+      const [left] = pointers.current.values();
+      pinch.current = null;
+      press.current = left && pointers.current.size === 1 ? { ...left, view: view.current ?? home(), moved: true, last: null, paints: false } : null;
+      return;
+    }
     const d = press.current;
     press.current = null;
     setGrabbing(false);
@@ -218,10 +240,12 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.stopPropagation();
+        touched.current = e.pointerType === "touch";
         const el = e.currentTarget, p = spot(e);
         pointers.current.set(e.pointerId, p);
         if (pointers.current.size === 2) {
-          if (press.current?.paints) brush?.onEnd();
+          // The first finger was the start of a pinch, not a stroke.
+          if (press.current?.paints) brush?.onCancel();
           press.current = null;
           setGrabbing(false);
           // On a card a second finger is the canvas's own pinch.
@@ -260,9 +284,10 @@ export const HexMapCanvas = memo(function HexMapCanvas({ payload, layer, year, p
         if (e.pointerType !== "touch" || d) point(tile, p);
       }}
       onPointerUp={(e) => { lift(e.pointerId); if (e.pointerType === "touch") point(null, spot(e)); }}
-      onPointerCancel={(e) => { if (press.current && !press.current.paints) press.current = null; lift(e.pointerId); }}
+      onPointerCancel={(e) => { if (press.current?.paints) brush?.onCancel(); press.current = null; lift(e.pointerId); }}
       onPointerLeave={(e) => { if (!press.current) point(null, spot(e)); }}
-      onDoubleClick={(e) => { e.stopPropagation(); if (!brush) move(home()); }}
+      // Two quick taps are two tiles picked, not a way out.
+      onDoubleClick={(e) => { e.stopPropagation(); if (!brush && !touched.current) move(home()); }}
     />
   );
 });

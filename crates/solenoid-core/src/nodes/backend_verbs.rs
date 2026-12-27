@@ -830,6 +830,14 @@ fn controls(c: &mut Call) -> Answer {
     if let Cv::V(V::Err(e)) = &numbers.values {
         payload["numbersError"] = Json::String(e.message.to_string());
     }
+    if let Cv::Frame(f) = &numbers.values {
+        let in_error = f.columns[1].values.iter().zip(&f.columns[0].values).filter(|(v, _)| matches!(v, V::Err(_)));
+        let held: Vec<Json> =
+            in_error.map(|(_, n)| json!(crate::jsnum::trim_space(&crate::excel_functions::value_text(n)))).collect();
+        if !held.is_empty() {
+            payload["numbersHeld"] = Json::Array(held);
+        }
+    }
     let label = c.field_str("label", "");
     let title = if label.is_empty() { "Controls" } else { label };
     let chart =

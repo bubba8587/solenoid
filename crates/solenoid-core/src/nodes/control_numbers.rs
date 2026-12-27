@@ -28,8 +28,11 @@ pub(super) struct Numbers {
     pub outs: Vec<(String, Cv)>,
 }
 
-/// A round number at or above `x`: 1, 2 or 5 times a power of ten.
+/// A round number at or above `x`: 1, 2 or 5 times a power of ten, or the largest number there is.
 fn round_up(x: f64) -> f64 {
+    if x >= 1e308 {
+        return f64::MAX;
+    }
     if x <= 0.0 {
         return 0.0;
     }
@@ -40,7 +43,7 @@ fn round_up(x: f64) -> f64 {
     while p * 10.0 <= x {
         p *= 10.0;
     }
-    [1.0, 2.0, 5.0].into_iter().map(|m| m * p).find(|v| *v >= x).unwrap_or(p * 10.0)
+    [1.0, 2.0, 5.0].into_iter().map(|m| m * p).find(|v| *v >= x).unwrap_or(p * 10.0).min(f64::MAX)
 }
 
 /// The range and step a number moves in: what the popup set, and for the rest a range around the number the table gives,
@@ -75,7 +78,7 @@ fn range(spec: Option<&ControlSpec>, own: Option<f64>) -> (f64, f64, f64) {
         (lo, hi) = (hi, lo);
     }
     let step = spec.and_then(|s| s.step).filter(|s| *s > 0.0).unwrap_or_else(|| {
-        let fine = if hi > lo { round_up((hi - lo) / 200.0) } else { 1.0 };
+        let fine = if hi > lo { round_up(hi / 200.0 - lo / 200.0) } else { 1.0 };
         let whole = [lo, hi, at].iter().all(|v| v.fract() == 0.0) && hi - lo > 1.0;
         if whole {
             fine.max(1.0)
@@ -87,6 +90,19 @@ fn range(spec: Option<&ControlSpec>, own: Option<f64>) -> (f64, f64, f64) {
         hi = lo + step;
     }
     (lo, hi, step)
+}
+
+/// A number typed past a range nobody set widens it.
+fn widened((mut min, mut max, step): (f64, f64, f64), spec: Option<&ControlSpec>, now: Option<f64>) -> (f64, f64, f64) {
+    if let Some(n) = now {
+        if n > max && spec.is_none_or(|s| s.max.is_none()) {
+            max = round_up(n);
+        }
+        if n < min && spec.is_none_or(|s| s.min.is_none()) {
+            min = -round_up(-n);
+        }
+    }
+    (min, max, step)
 }
 
 fn style(spec: Option<&ControlSpec>) -> &'static str {
@@ -145,16 +161,7 @@ fn table(c: &Call, specs: &[ControlSpec], f: &Frame) -> Result<(Vec<Json>, Cv), 
         let spec = specs.iter().find(|s| s.kind == "number" && s.row.as_deref() == Some(&name));
         let moved = spec.and_then(|s| s.value);
         let now = moved.or(own);
-        let (mut min, mut max, step) = range(spec, own);
-        // A number typed past a range nobody set widens it.
-        if let Some(n) = now {
-            if n > max && spec.is_none_or(|s| s.max.is_none()) {
-                max = round_up(n);
-            }
-            if n < min && spec.is_none_or(|s| s.min.is_none()) {
-                min = -round_up(-n);
-            }
-        }
+        let (min, max, step) = widened(range(spec, own), spec, now);
         let mut row = json!({
             "id": format!("{ROW_ID}{name}"), "kind": "number", "style": style(spec), "label": name, "multi": false,
             "value": now, "min": min, "max": max, "step": step, "moved": moved.is_some(),
@@ -188,7 +195,7 @@ pub(super) fn numbers(c: &Call, specs: &[ControlSpec]) -> Numbers {
         } else {
             spec.label.clone()
         };
-        let (min, max, step) = range(Some(spec), spec.value);
+        let (min, max, step) = widened(range(Some(spec), None), Some(spec), spec.value);
         rows.push(json!({
             "id": spec.id, "kind": "number", "style": style(Some(spec)), "label": label, "multi": false,
             "value": spec.value, "min": min, "max": max, "step": step, "moved": false,
@@ -245,6 +252,16 @@ mod tests {
         assert_eq!(range(None, Some(0.4)), (0.0, 1.0, 0.005));
         assert_eq!(range(None, Some(-3.0)), (-10.0, 0.0, 1.0));
         assert_eq!(range(None, Some(2.5)), (0.0, 5.0, 0.05));
+        for n in [4e307, 6e307, 9.99e307, f64::MAX, -f64::MAX] {
+            let (lo, hi, step) = range(None, Some(n));
+            assert!(
+                lo <= n && n <= hi && hi.is_finite() && lo.is_finite() && step.is_finite(),
+                "{n}: {lo} {hi} {step}"
+            );
+        }
+        // One added by hand has no number but its own: dragging it never moves its range.
+        let bare = |n: f64| widened(range(None, None), None, Some(n));
+        assert_eq!((bare(51.0), bare(102.0).1), ((0.0, 100.0, 1.0), 200.0));
         for n in [1.0, 7.0, 99.0, 1e9, 3e-7, -12.5, 0.9999] {
             let (lo, hi, step) = range(None, Some(n));
             assert!(lo <= n && n <= hi && step > 0.0 && (hi - lo) / step <= 1000.0, "{n}: {lo} {hi} {step}");

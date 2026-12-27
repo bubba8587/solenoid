@@ -1,0 +1,5 @@
+/* [[worldbuilding-pack#Their own events]]: what the author asked for that couldn't be done, each with its reason. */
+.world-refused { padding: 6px 10px; font-size: 11px; line-height: 1.4; color: color-mix(in oklch, var(--sol-warn) 70%, var(--text)); }
+.world-refused span { font-weight: 600; }
+.world-refused ul { margin: 2px 0 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; color: var(--text-dim); text-wrap-style: pretty; }
+.world-refused li + li { margin-top: 4px; }

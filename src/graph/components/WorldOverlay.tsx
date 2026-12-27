@@ -7,7 +7,7 @@ import { nodeDisplayName } from "../catalogUtils";
 import { processEdited } from "../process";
 import { HexWorldNode, WorldMapNode } from "../nodeClasses";
 import { isChartValue } from "../chartValue";
-import { applyWorldAction, worldMaker } from "./worldNav";
+import { applyWorldAction, worldMaker, worldNames, worldNotes } from "./worldNav";
 
 const WorldSurface = lazy(() => import("./worldMap/WorldSurface").then((m) => ({ default: m.WorldSurface })));
 
@@ -26,6 +26,8 @@ export function WorldOverlay() {
         title={nodeDisplayName(node)}
         onClose={() => worldSurfaceStore.close()}
         onAction={node instanceof WorldMapNode ? (a) => applyWorldAction(node.id, a) : undefined}
+        names={maker ? worldNames(node.id, chart.payload) : undefined}
+        notes={worldNotes(node.id, chart.payload)}
         paint={maker ? { value: maker.paint, onChange: async (next) => { maker.paint = next; await processEdited(maker.id); } } : undefined}
       />
     </Suspense>

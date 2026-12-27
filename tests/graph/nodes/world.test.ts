@@ -17,7 +17,7 @@ const base64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).b
 describe("Hex World", () => {
   it("is one Cube with its tables inside, a row per tile", () => {
     const { world, tiles } = makeWorld();
-    expect((world as CubeValue).columns.map((c) => c.name)).toEqual(["Seed", "Width", "Height", "Tile Size (km)", "Tiles", "Rivers", "Landmasses"]);
+    expect((world as CubeValue).columns.map((c) => c.name)).toEqual(["Seed", "Width", "Height", "Tile Size (km)", "Tiles", "Rivers", "Landmasses", "Known"]);
     expect(col(tiles, "Tile")).toHaveLength(40 * 28);
     expect(names(tiles)).toEqual(names({ columns: new HexWorldNode().frameShape("tiles")!.columns }));
     const lands = new Set(col(tiles, "Land"));
@@ -124,6 +124,31 @@ describe("World Map", () => {
   });
 });
 
+describe("what the cold review found", () => {
+  it("one tile of Water is water, however low the ground round it", () => {
+    const land = (paint: string) => new HexWorldNode({ paint }).data({ seed: [2], cols: [60], rows: [40] }).tiles;
+    const plain = land("");
+    const [kind, high] = [col(plain, "Land"), col(plain, "Elevation")] as [string[], number[]];
+    const low = kind.map((_, t) => t).filter((t) => high[t] > 0 && high[t] < 60 && ![1, -1, 59, 60, 61, -59, -60, -61].some((d) => ["Ocean", "Coast"].includes(kind[t + d]))).slice(0, 6);
+    expect(low.length).toBeGreaterThan(0);
+    for (const t of low) expect(col(land(`60x40|${t}e${-60 - high[t]}`), "Land")[t]).toMatch(/Lake|Coast|Ocean/);
+  });
+  it("a starting realm with half a place is refused by name", () => {
+    const starts = { __frame: true, columns: [{ name: "R", type: "string", values: ["Tarsk"] }, { name: "C", type: "number", values: [5] }, { name: "W", type: "number", values: [null] }] };
+    expect(new WorldHistoryNode().data({ world: [makeWorld().world], starts: [starts] }).world).toMatchObject({ code: "#VALUE!", message: expect.stringMatching(/Tarsk.*a column and no row/) });
+  });
+  it("a settlement nobody has counted yet has a blank for its people", () => {
+    const t = new WorldHistoryNode().data({ world: [makeWorld().world], years: [7] }).settlements;
+    const people = col(t, "People") as (number | null)[], founded = col(t, "Founded") as number[];
+    expect(founded.some((y) => y > 0)).toBe(true);
+    people.forEach((n, i) => expect(n === null).toBe(founded[i] > 0));
+  });
+  it("a small map's rivers still flow", () => {
+    const flow = col(nested(new HexWorldNode().data({ cols: [60], rows: [40], tileKm: [0.1] }).world, "Rivers"), "Flow") as number[];
+    expect(flow.length && flow.every((f) => f > 0)).toBe(true);
+  });
+});
+
 describe("Journey", () => {
   const { world, settlements } = live(makeWorld().world);
   const go = (from: string, to: string, inputs: Record<string, unknown[]> = {}, sea?: "land") =>
@@ -141,7 +166,7 @@ describe("Journey", () => {
 
   it("takes a column and row, and says what it can't find or reach", () => {
     expect(go("1, 1", "2, 1").distance).toBe(30);
-    expect(go("Nowhere", "1, 1").route).toMatchObject({ code: "#REF!", message: expect.stringMatching(/no settlement called "Nowhere"/) });
+    expect(go("Nowhere", "1, 1").route).toMatchObject({ code: "#REF!", message: expect.stringMatching(/nothing called "Nowhere"/) });
     expect(go("1, 1", "2, 1", {}, "land").days).toMatchObject({ code: "#SOLVE!" });
     expect(go("", "1, 1").route).toBeNull();
   });

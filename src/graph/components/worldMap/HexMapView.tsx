@@ -1,15 +1,15 @@
 // [[C100]] chartIsAValue: the world map figure, the same drawing on a card, a Display, a popup, a Dashboard and a Report:
 // the map, what its colors mean, and the years to move through. Scrubbing is the drawing's own; the year goes to the card
 // that made the map once, when the scrubber says so, and nowhere where there is no way back to it or the year is wired.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { HexMapLayer, HexMapPayload } from "../../chartValue";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { HexMapLayer, HexMapPayload, HexMapSettlement } from "../../chartValue";
 import type { ChartOptions } from "../../nodes/chartOptions";
 import { appThemeStore } from "../../appTheme";
 import { IS_COARSE, stopDragStart } from "../../coarse";
 import { clamp } from "../../nodes/mathUtils";
 import { FitIcon } from "../Icons";
 import { HexMapCanvas, type HexMapHandle } from "./HexMapCanvas";
-import { hexWorld, peopleAt, riverOf, stands, LAKE, type HexWorld } from "./hexMapData";
+import { countedPeople, hexWorld, placeStands, riverOf, seatAt, stands, townStands, LAKE, type HexWorld } from "./hexMapData";
 import { MAP_PALETTE, cssOf, layerScale, layersOf, modeOn, realmColor, type MapMode } from "./hexMapPalette";
 import { YearScrubber } from "./YearScrubber";
 import "../RulesPopup.css";
@@ -24,7 +24,8 @@ export type OnHexMapAction = (a: HexMapAction) => void | Promise<unknown>;
 export function useMapSettings(payload: HexMapPayload, onAction: OnHexMapAction | undefined) {
   const [year, setYear] = useState(payload.year);
   const [layer, setLayer] = useState(payload.layer);
-  const [playing, setPlaying] = useState(false);
+  // On the move: dragged, played or stepped, until the year is handed over.
+  const [running, setRunning] = useState(false);
   const moving = useRef(false);
   const mine = useRef<number | null>(null);
   useEffect(() => {
@@ -36,10 +37,11 @@ export function useMapSettings(payload: HexMapPayload, onAction: OnHexMapAction 
   const send = useRef(onAction);
   send.current = onAction;
   const setsYear = !payload.yearWired;
-  const scrub = useCallback((y: number) => { moving.current = true; setYear(y); }, []);
+  const scrub = useCallback((y: number) => { moving.current = true; setRunning(true); setYear(y); }, []);
   // One year at a time: the newest waits for the graph to take the last one in.
   const commit = useCallback(async (y: number) => {
     moving.current = false;
+    setRunning(false);
     setYear(y);
     if (!send.current || !setsYear) return;
     const busy = mine.current !== null;
@@ -50,14 +52,21 @@ export function useMapSettings(payload: HexMapPayload, onAction: OnHexMapAction 
     } finally { mine.current = null; }
   }, [setsYear]);
   const pickLayer = useCallback((l: HexMapLayer) => { setLayer(l); void send.current?.({ layer: l }); }, []);
-  return { year, scrub, commit, layer, pickLayer, playing, setPlaying };
+  return { year, scrub, commit, layer, pickLayer, running };
+}
+
+/** How many people a settlement was last counted with, or undefined while it hasn't been. */
+export function peopleText(s: HexMapSettlement, payload: HexMapPayload, year: number): string | undefined {
+  const n = countedPeople(s, year, payload.censusEvery);
+  return n === null ? undefined : Math.round(n).toLocaleString("en-US");
 }
 
 /** What a tile is, in words, at a year. */
 export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint16Array, tile: number, year: number, owner: number) {
   const wet = world.biome[tile] <= LAKE;
-  const s = payload.settlements.find((t) => t.tile === tile && peopleAt(t, year, payload.censusEvery) > 0);
+  const s = payload.settlements.find((t) => t.tile === tile && townStands(t, year));
   const realm = owner > 0 ? payload.realms[owner - 1] : undefined;
+  const capitalOf = payload.realms.find((r) => stands(r, year) && seatAt(r, year) === tile);
   return {
     land: payload.biomes[world.biome[tile]] ?? "",
     wet,
@@ -66,9 +75,11 @@ export function tileFacts(payload: HexMapPayload, world: HexWorld, rivers: Uint1
     river: rivers[tile] > 0 && !wet ? payload.rivers[rivers[tile] - 1]?.name : undefined,
     feeds: wet ? undefined : Math.round(world.feeds[tile]).toLocaleString("en-US"),
     realm,
+    capitalOf,
+    places: payload.places.filter((p) => p.tile === tile && placeStands(p, year, payload.years)),
     settlement: s && {
-      name: s.name, people: Math.round(peopleAt(s, year, payload.censusEvery)).toLocaleString("en-US"),
-      kind: realm?.capital === tile ? "Capital" : s.harbor ? "Harbor" : "Settlement",
+      name: s.name, people: peopleText(s, payload, year),
+      kind: capitalOf ? "Capital" : s.harbor ? "Harbor" : "Settlement",
     },
   };
 }
@@ -92,9 +103,10 @@ export function TileCard({ payload, tile, year, owner, mode, x, y, width, height
       ...(x < width / 2 ? { left: x + 14 } : { right: width - x + 14 }),
       ...(y < height / 2 ? { top: y + 14 } : { bottom: height - y + 14 }),
     }}>
-      {f.settlement && <div className="sol-hexmap__card-head">{f.settlement.name}<span>{f.settlement.kind}, {f.settlement.people}</span></div>}
+      {f.places.map((p) => <div key={p.name} className="sol-hexmap__card-head">{p.name}</div>)}
+      {f.settlement && <div className="sol-hexmap__card-head">{f.settlement.name}<span>{f.settlement.kind}{f.settlement.people && `, ${f.settlement.people}`}</span></div>}
       {f.realm && <div className="sol-hexmap__card-realm"><i style={{ background: realmColor(mode, f.realm.color).band }} />{f.realm.name}</div>}
-      <div className={f.settlement || f.realm ? undefined : "sol-hexmap__card-head"}>{f.land}{f.wet ? "" : `, ${f.height}`}</div>
+      <div className={f.settlement || f.realm || f.places.length > 0 ? undefined : "sol-hexmap__card-head"}>{f.land}{f.wet ? "" : `, ${f.height}`}</div>
       {f.river && <div>{f.river}</div>}
       <div>{f.wet ? `${f.height}, ${f.climate.split(",")[0]}` : f.climate}</div>
     </div>
@@ -130,26 +142,34 @@ export const MapLegend = memo(function MapLegend({ payload, layer, year, mode, w
     ? unnamed.flatMap((i) => { const r = payload.realms[i - 1]; return r ? [{ name: r.name, fill: realmColor(mode, r.color).fill, rim: realmColor(mode, r.color).band }] : []; })
     : lands.map((b) => ({ name: payload.biomes[b] ?? "", fill: cssOf(pal.biome[b] ?? pal.paper), rim: cssOf(pal.ink, 0.35) }));
   // About what a key takes at this size, so the row ends on a whole one.
-  let left = width / fs - (layer === "realms" ? 60 : 0) - (marks ? 190 : 0) - 24;
+  let left = width / fs - (layer === "realms" ? 60 : 0) - (marks ? 320 : 0) - 24;
   const shown = keys.filter((k) => (left -= k.name.length * 5.3 + 23) > 0);
   return (
     <div className="sol-hexmap__legend">
       {layer === "realms" && <span className="sol-hexmap__legend-name">{standing === 1 ? "1 realm" : `${standing} realms`}</span>}
       {shown.map((k, i) => <span key={i} className="sol-hexmap__key"><i style={{ background: k.fill, borderColor: k.rim }} />{k.name}</span>)}
       {shown.length < keys.length && <span title={keys.slice(shown.length).map((k) => k.name).join(", ")}>+{keys.length - shown.length}</span>}
-      {marks && payload.settlements.length > 0 && <MarkKeys />}
+      {marks && <MarkKeys payload={payload} mode={mode} />}
     </div>
   );
 });
 
-function MarkKeys() {
-  return (
-    <>
-      <span className="sol-hexmap__key"><svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true"><circle cx={6} cy={6} r={5} fill="var(--text)" /><path d="M6 2.2 7 5l3 .1-2.4 1.8.9 2.8L6 8 3.5 9.7l.9-2.8L2 5.1 5 5z" fill="var(--surface)" /></svg>Capital</span>
-      <span className="sol-hexmap__key"><svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true"><circle cx={6} cy={6} r={3} fill="none" stroke="var(--text)" strokeWidth={2} /></svg>Harbor</span>
-      <span className="sol-hexmap__key"><svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true"><circle cx={6} cy={6} r={3.5} fill="var(--text)" /></svg>Town</span>
-    </>
-  );
+const KEYS: Record<"Capital" | "Harbor" | "Town" | "Road" | "Your place", ReactNode> = {
+  Capital: <><circle cx={6} cy={6} r={5} fill="var(--text)" /><path d="M6 2.2 7 5l3 .1-2.4 1.8.9 2.8L6 8 3.5 9.7l.9-2.8L2 5.1 5 5z" fill="var(--surface)" /></>,
+  Harbor: <circle cx={6} cy={6} r={3} fill="none" stroke="var(--text)" strokeWidth={2} />,
+  Town: <circle cx={6} cy={6} r={3.5} fill="var(--text)" />,
+  Road: null,
+  "Your place": <><path d="M3.5 1.5 10 4 3.5 6.5z" fill="var(--accent)" stroke="var(--text)" strokeLinejoin="round" /><path d="M3.5 1v10" stroke="var(--text)" strokeWidth={1.5} strokeLinecap="round" /></>,
+};
+
+/** The marks' own keys, for the ones this world has. */
+function MarkKeys({ payload, mode }: { payload: HexMapPayload; mode: MapMode }) {
+  const has = { Capital: payload.realms.length > 0, Harbor: payload.settlements.some((s) => s.harbor), Town: payload.settlements.length > 0, Road: payload.roads.length > 0, "Your place": payload.places.length > 0 };
+  return (Object.keys(KEYS) as (keyof typeof KEYS)[]).filter((k) => has[k]).map((k) => (
+    <span key={k} className="sol-hexmap__key">
+      <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true">{k === "Road" ? <path d="M0 8.5C4 8.5 7 4 12 4" fill="none" stroke={cssOf(MAP_PALETTE[mode].road)} strokeWidth={1.5} /> : KEYS[k]}</svg>{k}
+    </span>
+  ));
 }
 
 const LEGEND_H = 22;
@@ -167,7 +187,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<HexMapHandle>(null);
   const mode = useMapMode(box);
-  const { year, scrub, commit, layer, pickLayer, playing, setPlaying } = useMapSettings(payload, onAction);
+  const { year, scrub, commit, layer, pickLayer, running } = useMapSettings(payload, onAction);
   const [hover, setHover] = useState<{ tile: number; x: number; y: number } | null>(null);
   const [whole, setWhole] = useState(true);
   const [unnamed, setUnnamed] = useState<number[]>([]);
@@ -181,7 +201,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
   return (
     <div ref={box} className="sol-hexmap" style={{ width, ["--hexmap-fs" as string]: fscale }}>
       <div className="sol-hexmap__map" style={{ height: mapH }}>
-        <HexMapCanvas ref={map} payload={payload} layer={layer} year={year} playing={playing} width={width} height={mapH} fscale={fscale} onHover={onHover} onFit={setWhole} onUnnamed={setUnnamed} />
+        <HexMapCanvas ref={map} payload={payload} layer={layer} year={year} playing={running} width={width} height={mapH} fscale={fscale} onHover={onHover} onFit={setWhole} onUnnamed={setUnnamed} />
         <div className="sol-hexmap__tools nodrag" onPointerDown={stopDragStart}>
           {!whole && <button type="button" className="sol-hexmap__tool" title="Show the whole map" aria-label="Show the whole map" onClick={() => map.current?.fit()}><FitIcon size={12} /></button>}
           {width >= 520 && (
@@ -193,7 +213,7 @@ export const HexMapView = memo(function HexMapView({ payload, width, height, fsc
         {hover && <TileCard payload={payload} tile={hover.tile} year={year} owner={map.current?.ownerAt(hover.tile) ?? 0} mode={mode} x={hover.x} y={hover.y} width={width} height={mapH} />}
       </div>
       {legendH > 0 && <div style={{ height: legendH, overflow: "hidden" }}><MapLegend payload={payload} layer={layer} year={year} mode={mode} width={width} fs={fscale} unnamed={unnamed} marks={width >= 700} /></div>}
-      <YearScrubber years={payload.years} year={year} events={payload.events} width={width} onYear={scrub} onCommit={(y) => void commit(y)} onPlaying={setPlaying} />
+      <YearScrubber years={payload.years} year={year} events={payload.events} width={width} onYear={scrub} onCommit={(y) => void commit(y)} />
     </div>
   );
 });

@@ -5,7 +5,7 @@ import { readTextForm, parseNodeLine } from "./textForm";
 import { ctorRegistry } from "./nodeCtorRegistry";
 import { opVocabByCtor, vocabFieldOf } from "./opVocab";
 import settingChoices from "./settingChoices.json";
-import { INIT_FIELD_ORDER, INIT_EXTRA_FIELD_ORDER } from "./nodeInit";
+import { extractInit, INIT_FIELD_ORDER, INIT_EXTRA_FIELD_ORDER } from "./nodeInit";
 import { NAME_RE } from "./nodeNaming";
 import { literalFieldOf, restoreLiterals, type LiteralFieldHost } from "./literalFields";
 import {
@@ -183,10 +183,15 @@ export function validateGraph(
       (k === "internal" && typeof anyInst.snapshotInternal === "function");
     // An input's typed value is a literal, written `lit:` or `str:`. A few cards take it as a setting too (Slider's min);
     // on the rest it would load as nothing.
-    const keptByCard = (k: string, v: unknown) =>
+    const changesSave = (k: string): boolean => {
+      const { [k]: _left, ...rest } = sn.init ?? {};
+      try { return JSON.stringify(extractInit(inst!)) !== JSON.stringify(extractInit(new Ctor(rest))); } catch { return true; }
+    };
+    // Kept as it was written, or the card saves differently for having been given it.
+    const keptByCard = (k: string, v: unknown) => changesSave(k) ||
       [anyInst, anyInst.literals, anyInst.stringLiterals].some((o) => o != null && Object.is((o as Record<string, unknown>)[k], v));
     for (const [k, v] of Object.entries(sn.init ?? {})) {
-      if (inputKeys.includes(k) && !INIT_KEY_SET.has(k) && !keptByCard(k, v)) {
+      if (inputKeys.includes(k) && !keptByCard(k, v)) {
         const how = typeof v === "string" ? "str" : "lit";
         issues.push({ line: at(name), node: name, message: `${k}=${JSON.stringify(v)}: ${k} is an input on ${sn.type}, so its typed value is ${how}:${k}=${JSON.stringify(v)}. As written it would be silently ignored.` });
         continue;

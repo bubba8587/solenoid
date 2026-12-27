@@ -2,338 +2,142 @@
 //! from their seat, as cultures and states do in Azgaar's generator; here every later border comes of what went before.
 
 use super::chance::Dice;
-use super::hex::Grid;
+use super::chronicle::*;
+use super::ground::{farthest, is_harbor, Flood, Ground};
 use super::land::people_at;
 use super::names::{Kind, Namer};
-use super::{Change, Count, Event, Happening, History, Realm, Settings, Settlement, Start, World, ICE, NONE};
+use super::{Author, Change, Count, Happening, History, Realm, Settings, Settlement, Start, World, NONE};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::BinaryHeap;
 
-/// How many water tiles a ship crosses between two landings.
-const SEA_HOP: usize = 5;
 /// Years between two steps of the people on the land, and between two looks a realm takes at its borders.
 const DECADE: u32 = 10;
 /// Years over which the first realms are founded.
 const DAWN: u32 = 36;
-
-type Heap = BinaryHeap<Reverse<(u64, u32, u32)>>;
-
-/// The ways over land and short crossings of water: each tile's neighbors and what the step costs, the same both ways.
-struct Ways {
-    first: Vec<u32>,
-    steps: Vec<(u32, f64)>,
-}
-
-impl Ways {
-    fn new(world: &World) -> Ways {
-        let hops = sea_hops(world);
-        let (mut first, mut steps, mut hop) = (Vec::with_capacity(world.grid.len() + 1), Vec::new(), 0);
-        for t in 0..world.grid.len() {
-            first.push(steps.len() as u32);
-            if !world.is_water(t) {
-                let near = world.grid.around(t).filter(|n| !world.is_water(*n));
-                steps.extend(near.map(|n| (n as u32, step_cost(world, t, n))));
-            }
-            while let Some(&(from, to, water)) = hops.get(hop).filter(|h| h.0 as usize == t) {
-                debug_assert_eq!(from as usize, t);
-                steps.push((to, 2.5 + 0.8 * f64::from(water)));
-                hop += 1;
-            }
-        }
-        first.push(steps.len() as u32);
-        Ways { first, steps }
-    }
-
-    fn from(&self, tile: u32) -> &[(u32, f64)] {
-        let t = tile as usize;
-        &self.steps[self.first[t] as usize..self.first[t + 1] as usize]
-    }
-}
-
-fn step_cost(world: &World, a: usize, b: usize) -> f64 {
-    let crossing = |t: usize| world.biome[t].min(14) as usize;
-    let ground = 0.5 * (super::BIOMES[crossing(a)].crossing + super::BIOMES[crossing(b)].crossing);
-    let climb = ((world.elevation[a] - world.elevation[b]).abs() / 250.0).min(3.0);
-    let (ra, rb) = (world.river[a], world.river[b]);
-    if ra != 0 && rb != 0 && (world.down[a] as usize == b || world.down[b] as usize == a) {
-        return 0.5 * (ground + climb);
-    }
-    let ford = if (ra == 0) == (rb == 0) { 0.0 } else { 0.4 * (world.flow[a].max(world.flow[b]) / 400.0).min(1.5) };
-    ground + climb + ford
-}
-
-/// From each shore, the nearest landing on every other landmass and one across a bay, as (from, to, water tiles), sorted.
-fn sea_hops(world: &World) -> Vec<(u32, u32, u32)> {
-    let grid = world.grid;
-    let mut hops = Vec::new();
-    let mut seen = vec![NONE; grid.len()];
-    let (mut ring, mut next) = (Vec::new(), Vec::new());
-    for t in (0..grid.len()).filter(|t| !world.is_water(*t)) {
-        ring.clear();
-        ring.extend(grid.around(t).filter(|n| world.is_water(*n)));
-        let mut landings: Vec<u32> = Vec::new();
-        for water in 1..=SEA_HOP as u32 {
-            next.clear();
-            for &w in &ring {
-                for n in grid.around(w) {
-                    if seen[n] == t as u32 {
-                        continue;
-                    }
-                    seen[n] = t as u32;
-                    if world.is_water(n) {
-                        next.push(n);
-                    } else if !landings.contains(&world.land[n])
-                        && (world.land[n] != world.land[t] || grid.distance(t, n) > 3)
-                    {
-                        landings.push(world.land[n]);
-                        hops.extend([(t as u32, n as u32, water), (n as u32, t as u32, water)]);
-                    }
-                }
-            }
-            std::mem::swap(&mut ring, &mut next);
-        }
-    }
-    hops.sort_unstable();
-    hops.dedup_by_key(|h| (h.0, h.1));
-    hops
-}
-
-/// Least-cost spreading, with its working lists kept from one use to the next.
-struct Flood {
-    cost: Vec<f64>,
-    heap: Heap,
-    reached: Vec<u32>,
-}
-
-impl Flood {
-    fn new(tiles: usize) -> Flood {
-        Flood { cost: vec![f64::INFINITY; tiles], heap: Heap::new(), reached: Vec::new() }
-    }
-
-    /// Visits the tiles `inside` allows in order of cost from the nearest of `starts`, telling which start that was. It
-    /// ends when `visit` answers false.
-    fn run(
-        &mut self,
-        ways: &Ways,
-        starts: &[u32],
-        inside: impl Fn(u32) -> bool,
-        mut visit: impl FnMut(u32, f64, usize) -> bool,
-    ) {
-        for (i, &s) in starts.iter().enumerate() {
-            self.cost[s as usize] = 0.0;
-            self.reached.push(s);
-            self.heap.push(Reverse((0, s, i as u32)));
-        }
-        while let Some(Reverse((bits, t, start))) = self.heap.pop() {
-            let so_far = f64::from_bits(bits);
-            if so_far > self.cost[t as usize] {
-                continue;
-            }
-            if !visit(t, so_far, start as usize) {
-                break;
-            }
-            for &(n, step) in ways.from(t) {
-                let there = so_far + step;
-                let known = &mut self.cost[n as usize];
-                if there < *known && inside(n) {
-                    if known.is_infinite() {
-                        self.reached.push(n);
-                    }
-                    *known = there;
-                    self.heap.push(Reverse((there.to_bits(), n, start)));
-                }
-            }
-        }
-        self.heap.clear();
-        for t in self.reached.drain(..) {
-            self.cost[t as usize] = f64::INFINITY;
-        }
-    }
-}
-
-/// What the land offers, before anyone lives there.
-struct Ground {
-    ways: Ways,
-    barren: Vec<bool>,
-    /// Where settlements can stand, best first, apart from one another.
-    sites: Vec<u32>,
-    /// How good each site is, from 0 to 1.
-    worth: Vec<f64>,
-    good_land: usize,
-    /// What an ordinary step over good land costs.
-    pace: f64,
-}
-
-fn is_harbor(world: &World, tile: usize) -> bool {
-    world.grid.around(tile).any(|n| world.is_sea(n))
-}
-
-impl Ground {
-    fn new(world: &World, seed: u32, pinned: &[u32]) -> Ground {
-        let mut dice = Dice::of(seed, "ground");
-        let ways = Ways::new(world);
-        let area = world.tile_area().max(1e-9);
-        let n = world.grid.len();
-        let barren: Vec<bool> = (0..n).map(|t| world.biome[t] <= ICE || world.feeds[t] / area < 1.0).collect();
-        let good: Vec<u32> = (0..n as u32).filter(|t| !barren[*t as usize]).collect();
-        let mean = good.iter().map(|t| world.feeds[*t as usize]).sum::<f64>() / good.len().max(1) as f64;
-        let mut paces: Vec<f64> = good.iter().flat_map(|t| ways.from(*t).iter().map(|s| s.1)).collect();
-        paces.sort_unstable_by(f64::total_cmp);
-        let pace = paces.get(paces.len() / 2).copied().unwrap_or(1.5);
-
-        let mut scored: Vec<(f64, u32)> =
-            good.iter().map(|&t| (site_score(world, t as usize, mean) + dice.between(0.0, 0.5), t)).collect();
-        scored.extend(pinned.iter().map(|&t| (f64::INFINITY, t)));
-        scored.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let mut taken = vec![false; n];
-        let mut sites = Vec::new();
-        for (score, t) in scored {
-            if taken[t as usize] {
-                continue;
-            }
-            let room = if score > 2.6 { 2 } else { 3 + usize::from(score < 0.9) };
-            for near in world.grid.within(t as usize, room) {
-                taken[near] = true;
-            }
-            sites.push(t);
-        }
-        let last = sites.len().max(2) as f64 - 1.0;
-        let worth = (0..sites.len()).map(|i| 1.0 - i as f64 / last).collect();
-        Ground { ways, barren, sites, worth, good_land: good.len(), pace }
-    }
-}
-
-fn site_score(world: &World, t: usize, mean: f64) -> f64 {
-    let grid = world.grid;
-    let (mut fed, mut near, mut joins) = (world.feeds[t], 1.0, 0);
-    for n in grid.around(t).filter(|n| !world.is_water(*n)) {
-        fed += world.feeds[n];
-        near += 1.0;
-        joins += usize::from(world.river[n] != 0 && world.down[n] as usize == t);
-    }
-    let mut score = (fed / near / mean.max(1e-9)).min(2.0);
-    if world.river[t] != 0 {
-        score += 0.5 + 0.4 * (world.flow[t] / 500.0).min(1.0);
-        score += if joins > 1 { 0.4 } else { 0.0 };
-    }
-    if is_harbor(world, t) {
-        score += if world.river[t] != 0 { 0.8 } else { 0.4 };
-    }
-    score
-}
-
-/// The one of `sites` farthest from every one of `chosen`; the first when none is.
-fn farthest(grid: Grid, chosen: &[u32], sites: &[u32]) -> Option<u32> {
-    let gap = |s: u32| chosen.iter().map(|c| grid.distance(*c as usize, s as usize)).min().unwrap_or(0);
-    let mut best: Option<(usize, u32)> = None;
-    for &s in sites {
-        let g = gap(s);
-        if best.is_none_or(|b| g > b.0) {
-            best = Some((g, s));
-        }
-    }
-    best.filter(|b| b.0 > 0 || chosen.is_empty()).map(|b| b.1)
-}
+/// A realm's color until its first year closes.
+const UNPAINTED: u8 = u8::MAX;
 
 /// How a living realm stands. A fallen one keeps an empty record, so a realm's number stays its place.
-struct Standing {
-    tiles: Vec<u32>,
-    seat: u32,
+pub(super) struct Standing {
+    pub(super) tiles: Vec<u32>,
+    pub(super) seat: u32,
     /// Free tiles beside it, by their cost from the seat.
-    frontier: BinaryHeap<Reverse<(u64, u32)>>,
+    pub(super) frontier: BinaryHeap<Reverse<(u64, u32)>>,
     /// The realms it meets, and along how many steps.
-    meets: Vec<(u32, u32)>,
+    pub(super) meets: Vec<(u32, u32)>,
     /// How well it is ruled, about 1.
-    vigor: f64,
-    reign_ends: u32,
-    calm_until: u32,
+    pub(super) vigor: f64,
+    pub(super) reign_ends: u32,
+    pub(super) calm_until: u32,
     /// Realms it won't fight, and until when.
-    truces: Vec<(u32, u32)>,
-    wars: u32,
-    people: f64,
-    changed: bool,
+    pub(super) truces: Vec<(u32, u32)>,
+    /// Tiles it governs from as from its seat, though less well: landings of its armies, and seats that joined it from afar.
+    pub(super) outposts: Vec<u32>,
+    pub(super) wars: u32,
+    pub(super) people: f64,
+    pub(super) changed: bool,
     /// The year of its last survey; 0 asks for one now.
-    seen: u32,
+    pub(super) seen: u32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Siege {
+pub(super) enum Siege {
     NotYet,
     Until(u32),
     Over,
 }
 
-struct War {
-    by: u32,
-    on: u32,
-    since: u32,
-    until: u32,
+pub(super) struct War {
+    pub(super) by: u32,
+    pub(super) on: u32,
+    pub(super) since: u32,
+    pub(super) until: u32,
     /// The settlement it is fought for.
-    goal: u32,
+    pub(super) goal: u32,
     /// Tiles along the line, on both sides.
-    front: Vec<u32>,
+    pub(super) front: Vec<u32>,
     /// Tiles the attacker is up.
-    gained: i64,
-    size: usize,
-    siege: Siege,
+    pub(super) gained: i64,
+    pub(super) size: usize,
+    pub(super) siege: Siege,
 }
 
-struct Sim<'a> {
-    world: &'a World,
-    ground: Ground,
-    dice: Dice,
-    words: Dice,
-    /// The phrases used last.
-    said: VecDeque<&'static str>,
-    namer: Namer,
-    flood: Flood,
-    conflict: f64,
+impl War {
+    /// A war beginning, to last three years at least.
+    fn over(goal: u32, by: u32, on: u32, since: u32, size: usize, front: Vec<u32>) -> War {
+        War { by, on, since, until: since + 3, goal, front, gained: 0, size, siege: Siege::NotYet }
+    }
+}
+
+pub(super) struct Sim<'a> {
+    pub(super) world: &'a World,
+    pub(super) ground: Ground,
+    pub(super) dice: Dice,
+    /// What the author's wishes draw from, so that the years before one never feel it.
+    pub(super) wish_dice: Dice,
+    pub(super) words: Words,
+    pub(super) namer: Namer,
+    pub(super) flood: Flood,
+    pub(super) conflict: f64,
     /// How many realms the land carries comfortably, and the tiles each then has.
-    wanted: f64,
-    fair: f64,
-    year: u32,
-    owner: Vec<u32>,
+    pub(super) wanted: f64,
+    pub(super) fair: f64,
+    pub(super) year: u32,
+    pub(super) owner: Vec<u32>,
     /// The owner at the end of last year.
-    was: Vec<u32>,
-    touched: Vec<u32>,
+    pub(super) was: Vec<u32>,
+    pub(super) touched: Vec<u32>,
     /// The tile's place in its owner's `tiles`.
-    place: Vec<u32>,
+    pub(super) place: Vec<u32>,
     /// The cost of the way from its owner's seat, as of the last survey.
-    far: Vec<f64>,
-    people: Vec<f64>,
-    town_at: Vec<u32>,
+    pub(super) far: Vec<f64>,
+    pub(super) people: Vec<f64>,
+    pub(super) town_at: Vec<u32>,
     /// Living settlements, by their place in the history's, with their size now.
-    towns: Vec<(usize, f64)>,
+    pub(super) towns: Vec<(usize, f64)>,
     /// Sites whose first settlement has been told of.
-    told: Vec<bool>,
-    alive: Vec<u32>,
-    standing: Vec<Standing>,
-    wars: Vec<War>,
-    next_plague: u32,
-    out: History,
+    pub(super) told: Vec<bool>,
+    pub(super) alive: Vec<u32>,
+    pub(super) standing: Vec<Standing>,
+    pub(super) wars: Vec<War>,
+    /// Wars cut short by one side's fall and not yet told: who is left, who is gone and what it was over.
+    pub(super) cut_short: Vec<(u32, u32, u32)>,
+    /// Realms founded this year, whose colors wait for its borders.
+    pub(super) unpainted: Vec<u32>,
+    /// Settlements with no road yet, by tile.
+    pub(super) unlinked: Vec<u32>,
+    /// How many settlements, in the order they were founded, have stood fifty years.
+    pub(super) ripened: usize,
+    /// How many standing roads cross each tile.
+    pub(super) roads_at: Vec<u16>,
+    /// The settlements each road serves, by tile.
+    pub(super) serves: Vec<[u32; 2]>,
+    pub(super) next_plague: u32,
+    pub(super) out: History,
 }
 
-pub fn simulate(world: &World, settings: &Settings, starts: &[Start]) -> History {
+pub fn simulate(world: &World, settings: &Settings, starts: &[Start], author: &Author) -> History {
     let every = census_every(settings.years);
     let empty = History { years: settings.years, census_every: every, ..History::default() };
     let pinned = pin(world, starts);
     let ground = Ground::new(world, settings.seed, &pinned.iter().flatten().copied().collect::<Vec<_>>());
     if ground.sites.is_empty() {
-        return empty;
+        let why = "No land in this world feeds anyone, so nothing can happen in it.";
+        return History { refused: (0..author.wishes.len()).map(|i| (i, why.to_string())).collect(), ..empty };
     }
     let n = world.grid.len();
     let mut dice = Dice::of(settings.seed, "history");
     let plan = first_realms(world, &ground, settings, starts, &pinned, &mut dice);
     let wanted = plan.len().max(1) as f64;
-    let mut namer = Namer::new(settings.seed, "history");
+    let mut namer = Namer::new(settings.seed, "history").renaming(&author.names);
     for name in starts.iter().map(|s| s.name.trim()).chain(world.lands.iter().map(|l| l.name.as_str())) {
         namer.take(name);
     }
     let mut sim = Sim {
         world,
         flood: Flood::new(n),
-        words: Dice::of(settings.seed, "chronicle"),
-        said: VecDeque::new(),
+        words: Words::new(settings.seed),
+        wish_dice: Dice::of(settings.seed, "wishes"),
         namer,
         conflict: if settings.conflict.is_finite() { settings.conflict.clamp(0.0, 1.0) } else { 0.5 },
         wanted,
@@ -351,13 +155,29 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start]) -> History
         alive: Vec::new(),
         standing: Vec::new(),
         wars: Vec::new(),
+        cut_short: Vec::new(),
+        unpainted: Vec::new(),
+        unlinked: Vec::new(),
+        ripened: 0,
+        roads_at: vec![0; n],
+        serves: Vec::new(),
         next_plague: 110 + dice.below(160) as u32,
         dice,
         ground,
         out: empty,
     };
+    let mut wishes: Vec<usize> = (0..author.wishes.len()).collect();
+    wishes.sort_by_key(|i| author.wishes[*i].year);
+    let mut wishes = wishes.into_iter().peekable();
+    let mut refused = Vec::new();
     for year in 0..=settings.years {
         sim.live(year, &plan);
+        while let Some(i) = wishes.next_if(|i| author.wishes[*i].year == year) {
+            if let Err(why) = sim.grant(&author.wishes[i]) {
+                refused.push((i, why));
+            }
+        }
+        sim.close_year();
         if year % every == 0 {
             sim.take_census((year / every) as usize);
         }
@@ -365,6 +185,10 @@ pub fn simulate(world: &World, settings: &Settings, starts: &[Start]) -> History
     for (t, _) in std::mem::take(&mut sim.towns) {
         sim.out.settlements[t].people.resize((settings.years / every) as usize + 1, 0.0);
     }
+    sim.out.refused = refused.into_iter().map(|(i, why)| (i, sim.explain(why, author.wishes[i].year))).collect();
+    let late = |i: usize| format!("The history ends in {}, before {}.", settings.years, author.wishes[i].year);
+    sim.out.refused.extend(wishes.map(|i| (i, late(i))));
+    sim.out.refused.sort_by_key(|r| r.0);
     sim.out
 }
 
@@ -393,10 +217,10 @@ fn pin(world: &World, starts: &[Start]) -> Vec<Option<u32>> {
 }
 
 /// Where a first realm starts and in what year; the name is the author's, if they gave one.
-struct Seed {
-    tile: u32,
-    year: u32,
-    name: Option<String>,
+pub(super) struct Seed {
+    pub(super) tile: u32,
+    pub(super) year: u32,
+    pub(super) name: Option<String>,
 }
 
 fn first_realms(
@@ -461,10 +285,11 @@ impl Sim<'_> {
         if year >= self.next_plague {
             self.plague();
         }
-        self.close_year();
     }
 
     fn close_year(&mut self) {
+        self.paint();
+        self.build_roads();
         for t in std::mem::take(&mut self.touched) {
             let i = t as usize;
             if self.was[i] != self.owner[i] {
@@ -495,24 +320,24 @@ impl Sim<'_> {
         }
     }
 
-    fn realm(&self, r: u32) -> &Standing {
+    pub(super) fn realm(&self, r: u32) -> &Standing {
         &self.standing[r as usize - 1]
     }
 
-    fn of(&mut self, r: u32) -> &mut Standing {
+    pub(super) fn of(&mut self, r: u32) -> &mut Standing {
         &mut self.standing[r as usize - 1]
     }
 
-    fn size(&self, r: u32) -> usize {
+    pub(super) fn size(&self, r: u32) -> usize {
         self.realm(r).tiles.len()
     }
 
-    fn lives(&self, r: u32) -> bool {
+    pub(super) fn lives(&self, r: u32) -> bool {
         self.out.realms[r as usize - 1].fallen.is_none()
     }
 
     /// The settlements a realm holds, as (people, tile).
-    fn towns_of(&self, r: u32) -> Vec<(f64, u32)> {
+    pub(super) fn towns_of(&self, r: u32) -> Vec<(f64, u32)> {
         let all = self.towns.iter().map(|&(t, people)| (people, self.out.settlements[t].tile));
         all.filter(|t| self.owner[t.1 as usize] == r).collect()
     }
@@ -522,18 +347,24 @@ impl Sim<'_> {
         (1.25 * self.alive.len() as f64 / self.wanted).max(0.2)
     }
 
+    /// How far past ordinary the realms are given to peace, 0 at an ordinary readiness to fight and 1 where none fights:
+    /// what they don't settle by war they settle by marriage, by agreement or by parting.
+    fn calm(&self) -> f64 {
+        (1.0 - 2.0 * self.conflict).max(0.0)
+    }
+
     /// The fewest tiles a realm breaks away with.
-    fn least(&self) -> usize {
+    pub(super) fn least(&self) -> usize {
         (0.12 * self.fair).max(5.0) as usize
     }
 
-    fn power(&self, r: u32) -> f64 {
+    pub(super) fn power(&self, r: u32) -> f64 {
         let s = self.realm(r);
         libm::pow(s.people.max(1.0), 0.8) * s.vigor / (1.0 + 0.4 * f64::from(s.wars.max(1) - 1))
     }
 
     /// How far from its seat a realm can govern, as a cost of the way: it grows with the realm's age and the world's.
-    fn reach(&self, r: u32) -> f64 {
+    pub(super) fn reach(&self, r: u32) -> f64 {
         let age = f64::from(self.year - self.out.realms[r as usize - 1].founded);
         let grown = 0.3 + 0.7 * (1.0 - libm::exp(-age / 90.0));
         let craft = 1.25 - 0.45 * libm::exp(-f64::from(self.year) / 700.0);
@@ -544,7 +375,7 @@ impl Sim<'_> {
     // ---- land changing hands ----
 
     /// Gives a tile to a realm, or with 0 to nobody.
-    fn give(&mut self, tile: u32, to: u32) {
+    pub(super) fn give(&mut self, tile: u32, to: u32) {
         let t = tile as usize;
         let from = self.owner[t];
         if from == to {
@@ -616,8 +447,8 @@ impl Sim<'_> {
     }
 
     /// Measures a realm's land from its seat again: whom it meets, what is free beside it, and what it can't hold.
-    fn survey(&mut self, r: u32) {
-        let year = self.year;
+    pub(super) fn survey(&mut self, r: u32) {
+        let (year, reach) = (self.year, self.reach(r));
         let s = &mut self.standing[r as usize - 1];
         (s.changed, s.seen) = (false, year);
         let tiles = s.tiles.clone();
@@ -628,11 +459,14 @@ impl Sim<'_> {
             self.far[t as usize] = f64::INFINITY;
         }
         let (owner, far, ways) = (&self.owner, &mut self.far, &self.ground.ways);
+        s.outposts.retain(|t| owner[*t as usize] == r && *t != s.seat);
+        let mut starts = vec![(s.seat, 0.0)];
+        starts.extend(s.outposts.iter().map(|t| (*t, 0.5 * reach)));
         let mut farthest = 0.0;
-        self.flood.run(
+        self.flood.run_by(
             ways,
-            &[s.seat],
-            |n| owner[n as usize] == r,
+            &starts,
+            |_, n, step| if owner[n as usize] == r { step } else { f64::INFINITY },
             |t, cost, _| {
                 far[t as usize] = cost;
                 farthest = cost;
@@ -650,7 +484,7 @@ impl Sim<'_> {
         s.frontier = frontier.into();
         s.meets = meets;
         s.people = tiles.iter().map(|t| self.people[*t as usize]).sum();
-        let hold = (1.45 * self.reach(r)).max(0.88 * farthest);
+        let hold = (1.45 * reach).max(0.88 * farthest);
         for t in tiles {
             if self.owner[t as usize] != r {
                 continue;
@@ -699,24 +533,33 @@ impl Sim<'_> {
         }
     }
 
-    fn survey_soon(&mut self, r: u32) {
+    pub(super) fn survey_soon(&mut self, r: u32) {
         let s = self.of(r);
         (s.changed, s.seen) = (true, 0);
     }
 
     // ---- realms ----
 
-    fn found_first(&mut self, seed: &Seed) {
-        let r = self.found(seed.name.clone(), seed.tile, 0);
-        for n in self.world.grid.around(seed.tile as usize) {
-            let held = self.owner[n];
-            let seat = held != 0 && self.standing[held as usize - 1].seat == n as u32;
-            if !self.world.is_water(n) && !seat && !self.ground.barren[n] {
+    pub(super) fn is_seat(&self, tile: usize) -> bool {
+        let by = self.owner[tile];
+        by != 0 && self.realm(by).seat as usize == tile
+    }
+
+    pub(super) fn found_first(&mut self, seed: &Seed) {
+        let (world, asked) = (self.world, seed.tile as usize);
+        let free = |t: &usize| !world.is_water(*t) && !self.is_seat(*t);
+        // A realm the author wished for may already rule from the tile this one was to begin at.
+        let nearest = || (0..world.grid.len()).filter(free).min_by_key(|t| world.grid.distance(asked, *t));
+        let Some(seat) = Some(asked).filter(free).or_else(nearest) else { return };
+        let name = seed.name.as_ref().map(|n| self.namer.told(n));
+        let r = self.found(name, seat as u32, 0);
+        for n in world.grid.around(seat) {
+            if !world.is_water(n) && !self.is_seat(n) && !self.ground.barren[n] {
                 self.give(n as u32, r);
             }
         }
         self.survey(r);
-        self.tell_founding(r, seed.tile);
+        self.tell_founding(r, seat as u32);
     }
 
     /// A new realm holding its seat alone. Taking the seat from another realm that rules from it is the caller's to avoid.
@@ -724,17 +567,17 @@ impl Sim<'_> {
         let people = people_at(self.world, seat as usize);
         let name = name.unwrap_or_else(|| self.namer.name(people, Kind::Realm));
         if self.town_at[seat as usize] == NONE {
-            self.build(seat);
+            self.build(seat, None);
         }
-        let color = self.color(seat, parent);
         self.out.realms.push(Realm {
             name,
             founded: self.year,
             fallen: None,
             capital: self.town_at[seat as usize] as usize,
+            seats: vec![(self.year, seat)],
             people,
             parent,
-            color,
+            color: UNPAINTED,
         });
         let r = self.out.realms.len() as u32;
         self.standing.push(Standing {
@@ -746,45 +589,92 @@ impl Sim<'_> {
             reign_ends: self.year + 15 + self.dice.below(25) as u32,
             calm_until: self.year + 40,
             truces: Vec::new(),
+            outposts: Vec::new(),
             wars: 0,
             people: 0.0,
             changed: true,
             seen: 0,
         });
         self.alive.push(r);
+        self.unpainted.push(r);
         self.give(seat, r);
         self.far[seat as usize] = 0.0;
         r
     }
 
-    /// The color of 24 around a wheel that stands best apart from the living realms', the nearest counting most.
-    fn color(&self, seat: u32, parent: u32) -> u8 {
-        let mut clash = [0.0; 24];
-        for &r in &self.alive {
-            let other = self.realm(r).seat as usize;
-            let near = self.world.grid.distance(seat as usize, other) as f64 / self.fair.sqrt();
-            let weight = if r == parent { 12.0 } else { 0.4 + 6.0 / (1.0 + near * near) };
-            for (c, sum) in clash.iter_mut().enumerate() {
-                let gap = c.abs_diff(usize::from(self.out.realms[r as usize - 1].color));
-                let gap = gap.min(24 - gap) as f64;
-                *sum += weight / (0.15 + gap * gap);
+    /// Colors the realms founded this year: of the 24 around a wheel, the one that stands best apart from the realms it
+    /// borders, then from those they border, which it may come to meet, then from the rest.
+    fn paint(&mut self) {
+        for r in std::mem::take(&mut self.unpainted) {
+            let mut clash = [0.0; 24];
+            let beside = self.beside(r);
+            let next: Vec<u32> = beside.iter().flat_map(|b| self.realm(b.0).meets.iter().map(|m| m.0)).collect();
+            let seat = self.realm(r).seat as usize;
+            for &o in &self.alive {
+                let color = self.out.realms[o as usize - 1].color;
+                if color == UNPAINTED {
+                    continue;
+                }
+                let gone = self.world.grid.distance(seat, self.realm(o).seat as usize) as f64 / self.fair.sqrt();
+                let near = 1.0 / (1.0 + gone * gone);
+                let met = beside.iter().any(|b| b.0 == o);
+                let weight = if met { 60.0 } else { 1.0 + near * if next.contains(&o) { 12.0 } else { 5.0 } };
+                for (c, sum) in clash.iter_mut().enumerate() {
+                    let gap = c.abs_diff(usize::from(color));
+                    let gap = gap.min(24 - gap) as f64;
+                    *sum += weight
+                        * if gap < 1.0 {
+                            12.0
+                        } else if gap < 3.0 {
+                            4.0 - gap
+                        } else {
+                            0.3 / gap
+                        };
+                }
+            }
+            // With nobody to differ from, the seat picks, so the first realms of two worlds aren't all one color.
+            let best = (0..24).map(|i| (i + seat * 7) % 24).min_by(|a, b| clash[*a].total_cmp(&clash[*b]));
+            self.out.realms[r as usize - 1].color = best.unwrap_or(0) as u8;
+        }
+    }
+
+    /// The realms bordering one as its land lies now, and along how many steps.
+    pub(super) fn beside(&self, r: u32) -> Vec<(u32, u32)> {
+        let mut beside = Vec::new();
+        for t in &self.realm(r).tiles {
+            for (n, _) in self.ground.ways.from(*t) {
+                let by = self.owner[*n as usize];
+                if by != 0 && by != r {
+                    tally(&mut beside, by);
+                }
             }
         }
-        // With nobody to differ from, the seat picks, so the first realms of two worlds aren't all one color.
-        let turn = seat as usize * 7;
-        let best = (0..24).map(|i| (i + turn) % 24).min_by(|a, b| clash[*a].total_cmp(&clash[*b]));
-        best.unwrap_or(0) as u8
+        beside
+    }
+
+    /// Moves a realm's seat to its largest other settlement, if it has one.
+    pub(super) fn move_seat(&mut self, r: u32) -> Option<u32> {
+        let old = self.realm(r).seat;
+        let others = self.towns_of(r).into_iter().filter(|t| t.1 != old);
+        let (_, seat) = others.max_by(|a, b| a.0.total_cmp(&b.0))?;
+        self.of(r).seat = seat;
+        let realm = &mut self.out.realms[r as usize - 1];
+        realm.capital = self.town_at[seat as usize] as usize;
+        realm.seats.push((self.year, seat));
+        self.survey(r);
+        Some(seat)
     }
 
     fn fall(&mut self, r: u32) {
         self.out.realms[r as usize - 1].fallen = Some(self.year);
         self.alive.retain(|a| *a != r);
-        let ended: Vec<(u32, u32)> =
-            self.wars.iter().filter(|w| w.by == r || w.on == r).map(|w| (w.by, w.on)).collect();
-        for (by, on) in ended {
-            self.of(by).wars -= 1;
-            self.of(on).wars -= 1;
+        let ended: Vec<(u32, u32, u32)> =
+            self.wars.iter().filter(|w| w.by == r || w.on == r).map(|w| (w.by + w.on - r, r, w.goal)).collect();
+        for &(left, gone, _) in &ended {
+            self.of(left).wars -= 1;
+            self.of(gone).wars -= 1;
         }
+        self.cut_short.extend(ended);
         self.wars.retain(|w| w.by != r && w.on != r);
         let s = self.of(r);
         (s.frontier, s.meets, s.truces) = Default::default();
@@ -813,6 +703,9 @@ impl Sim<'_> {
         if year >= self.of(r).calm_until && self.dice.chance(self.strain(r, age)) {
             return self.crisis(r);
         }
+        if age > 15 && self.calm() > 0.0 && self.dice.chance(0.005 * self.calm()) {
+            self.treaty(r);
+        }
         let vigor = self.realm(r).vigor;
         let warlike = self.conflict * (0.007 + 0.016 * self.conflict) * vigor * vigor;
         if age > 15 && self.of(r).wars == 0 && year > DAWN && self.dice.chance(warlike) {
@@ -827,7 +720,8 @@ impl Sim<'_> {
         let share = size / self.ground.good_land.max(1) as f64;
         let vigor = self.realm(r).vigor.max(0.4);
         let old = 0.0006 * (f64::from(age) / 200.0).min(3.0);
-        (0.0008 * large * large + old) / (vigor * vigor * self.crowd()) + 0.08 * (share - 0.35).max(0.0)
+        (0.0008 * large * large + old) * (1.0 + self.calm()) / (vigor * vigor * self.crowd())
+            + 0.08 * (share - 0.35).max(0.0)
     }
 
     fn crisis(&mut self, r: u32) {
@@ -842,15 +736,16 @@ impl Sim<'_> {
         } else if size >= 3 * self.least() && large > 0.8 && self.dice.chance(0.2 + 0.5 * weak + 0.08 * large) {
             self.collapse(r);
         } else {
-            self.rebellion(r);
+            self.rebellion(r, None, None);
         }
     }
 
-    /// A province far from the seat breaks away with the land nearer to its own chief town.
-    fn rebellion(&mut self, r: u32) {
-        let size = self.size(r);
+    /// A province far from the seat breaks away with the land nearer to its own chief town. One the author asks for is led
+    /// from `lead`, and comes about however small it is; answers whether it did.
+    pub(super) fn rebellion(&mut self, r: u32, lead: Option<u32>, name: Option<String>) -> bool {
+        let (size, wished) = (self.size(r), lead.is_some());
         let home = self.out.realms[r as usize - 1].people;
-        let mut chief: Option<(f64, u32)> = None;
+        let mut chief = lead.map(|t| (f64::INFINITY, t));
         for (_, t) in self.towns_of(r) {
             if t == self.of(r).seat || self.far[t as usize].is_infinite() {
                 continue;
@@ -861,25 +756,27 @@ impl Sim<'_> {
                 chief = Some((pull, t));
             }
         }
-        let Some((_, seat)) = chief else { return };
+        let Some((_, seat)) = chief else { return false };
         let most = (size as f64 * self.dice.between(0.2, 0.45)) as usize;
+        let few = self.least().min(size / 4).max(1);
         let mut part = Vec::new();
         let (owner, far) = (&self.owner, &self.far);
+        let home_seat = self.realm(r).seat;
         self.flood.run(
             &self.ground.ways,
             &[seat],
-            |t| owner[t as usize] == r && far[t as usize] > 0.0,
+            |t| owner[t as usize] == r && t != home_seat,
             |t, cost, _| {
-                if cost <= far[t as usize] {
+                if cost <= far[t as usize] || (wished && part.len() < few) {
                     part.push(t);
                 }
-                part.len() < most
+                part.len() < most.max(1)
             },
         );
-        if part.len() < self.least() {
-            return;
+        if part.len() < self.least() && !wished {
+            return false;
         }
-        let new = self.found(None, seat, r);
+        let new = self.found(name, seat, r);
         self.hand_over(&part, new);
         self.survey_soon(r);
         for (a, b) in [(r, new), (new, r)] {
@@ -887,10 +784,11 @@ impl Sim<'_> {
             self.of(a).truces.push((b, until));
         }
         self.tell(Happening::Rebellion, new, r, seat, &REBELLION, "");
+        true
     }
 
     /// A realm goes to pieces: its chief towns each keep the land nearest them, and the edges go back to nobody.
-    fn collapse(&mut self, r: u32) {
+    pub(super) fn collapse(&mut self, r: u32) {
         let (size, old_seat) = (self.size(r), self.of(r).seat);
         let most = (2 + self.dice.below(3)).min(size / self.least());
         let mut held = self.towns_of(r);
@@ -951,11 +849,12 @@ impl Sim<'_> {
     /// A small realm may join a neighbor without a fight; answers whether it did.
     fn joins_a_neighbor(&mut self, r: u32) -> bool {
         let small = self.size(r) as f64 / self.fair;
-        if small > 0.3 || self.year < self.of(r).calm_until || self.of(r).wars > 0 {
+        let room = 0.3 + 0.7 * self.calm();
+        if small > room || self.year < self.of(r).calm_until || self.of(r).wars > 0 {
             return false;
         }
         let crowd = self.crowd();
-        if !self.dice.chance(0.1 * crowd * crowd * (1.0 - 2.0 * small)) {
+        if !self.dice.chance(0.1 * crowd * crowd * (1.0 - small / (room + 0.2))) {
             return false;
         }
         let mut meets = self.of(r).meets.clone();
@@ -967,7 +866,31 @@ impl Sim<'_> {
         true
     }
 
-    fn absorb(&mut self, r: u32, to: u32) {
+    /// A neighbor gives a realm some of its border country, by a marriage, a sale or a ruling both accept.
+    fn treaty(&mut self, r: u32) {
+        let mut meets = self.realm(r).meets.clone();
+        meets.retain(|m| self.lives(m.0) && self.size(m.0) >= 3 * self.least());
+        let Some(&(from, _)) = meets.get(self.dice.below(meets.len().max(1))) else { return };
+        let front = self.line(r, from);
+        if front.is_empty() || self.at_war(r, from) {
+            return;
+        }
+        let goal = self.war_goal(from, &front, 0.0);
+        let most = (self.size(from) as f64 * self.dice.between(0.08, 0.3)) as usize;
+        let mut talks = War::over(goal, r, from, self.year, self.size(from), front);
+        talks.siege = Siege::Over;
+        let mut left = most.max(3);
+        for _ in 0..8 {
+            let moved = self.advance(&mut talks, r, from, left.min(most / 4 + 1)) as usize;
+            left = left.saturating_sub(moved);
+        }
+        self.survey_soon(r);
+        self.survey_soon(from);
+        let phrases: &[&str] = if self.owner[goal as usize] == r { &TREATY_FOR_TOWN } else { &TREATY_FOR_LAND };
+        self.tell(Happening::Peace, r, from, goal, phrases, "");
+    }
+
+    pub(super) fn absorb(&mut self, r: u32, to: u32) {
         let tiles = self.of(r).tiles.clone();
         self.hand_over(&tiles, to);
         self.fall(r);
@@ -978,6 +901,14 @@ impl Sim<'_> {
         }
     }
 
+    /// Whether the land around a site is free enough for a realm to begin there.
+    pub(super) fn has_room(&self, seat: u32) -> bool {
+        let reach = (0.15 * self.fair.sqrt()) as usize + 1;
+        let near = self.world.grid.within(seat as usize, reach.min(6));
+        let free = near.iter().filter(|t| self.owner[**t] == 0 && !self.ground.barren[**t]).count();
+        5 * free >= 3 * near.len() || free >= 3 * self.least()
+    }
+
     /// Someone settles good land that no realm holds.
     fn rise(&mut self) {
         let empty: Vec<u32> = self.ground.sites.iter().copied().filter(|s| self.owner[*s as usize] == 0).collect();
@@ -985,12 +916,9 @@ impl Sim<'_> {
         if empty.is_empty() || crowd > 1.35 || !self.dice.chance((0.012 * empty.len() as f64 / crowd).min(0.35)) {
             return;
         }
-        let reach = (0.15 * self.fair.sqrt()) as usize + 1;
         for _ in 0..3 {
             let seat = empty[self.dice.below(empty.len()).min(self.dice.below(empty.len()))];
-            let near = self.world.grid.within(seat as usize, reach.min(6));
-            let free = near.iter().filter(|t| self.owner[**t] == 0 && !self.ground.barren[**t]).count();
-            if 5 * free >= 3 * near.len() || free >= 3 * self.least() {
+            if self.has_room(seat) {
                 let r = self.found(None, seat, 0);
                 self.survey(r);
                 self.tell_founding(r, seat);
@@ -1024,27 +952,31 @@ impl Sim<'_> {
         }) else {
             return;
         };
-        let ways = &self.ground.ways;
-        let on_line = |t: &u32| ways.from(*t).iter().any(|(n, _)| self.owner[*n as usize] == r);
-        let front: Vec<u32> = self.realm(on).tiles.iter().copied().filter(on_line).collect();
-        if front.is_empty() {
-            return;
+        let front = self.line(r, on);
+        if !front.is_empty() {
+            self.start_war(r, on, front, None);
         }
-        let odds = mine / self.power(on);
-        let goal = self.war_goal(on, &front, odds);
-        let until = year + 3 + self.dice.below(10) as u32;
-        let size = self.size(on);
-        self.wars.push(War { by: r, on, since: year, until, goal, front, gained: 0, size, siege: Siege::NotYet });
+    }
+
+    /// The tiles of `on` that lie against `r`'s.
+    pub(super) fn line(&self, r: u32, on: u32) -> Vec<u32> {
+        let faces = |t: &u32| self.ground.ways.from(*t).iter().any(|(n, _)| self.owner[*n as usize] == r);
+        self.realm(on).tiles.iter().copied().filter(faces).collect()
+    }
+
+    pub(super) fn at_war(&self, a: u32, b: u32) -> bool {
+        self.wars.iter().any(|w| (w.by, w.on) == (a, b) || (w.by, w.on) == (b, a))
+    }
+
+    pub(super) fn start_war(&mut self, r: u32, on: u32, front: Vec<u32>, goal: Option<u32>) {
+        let odds = self.power(r) / self.power(on);
+        let goal = goal.unwrap_or_else(|| self.war_goal(on, &front, odds));
+        let mut war = War::over(goal, r, on, self.year, self.size(on), front);
+        war.until += self.dice.below(10) as u32;
+        self.wars.push(war);
         self.of(r).wars += 1;
         self.of(on).wars += 1;
-        let river = self.river(goal).is_some() && self.words.chance(0.35);
-        let phrases: &[&str] = match () {
-            _ if kin_of(&self.out.realms, on, r) && self.words.chance(0.6) => &WAR_TO_RETAKE,
-            _ if kin_of(&self.out.realms, r, on) && self.words.chance(0.6) => &WAR_ON_PARENT,
-            _ if river => &["{us} and {them} went to war over the crossings of the {river} at {town}."],
-            _ => &WAR,
-        };
-        self.tell(Happening::War, r, on, goal, phrases, "");
+        self.tell_war(r, on, goal);
     }
 
     /// What a war is fought for: the seat, when the odds are good and it lies near enough; else a town near the border.
@@ -1066,10 +998,11 @@ impl Sim<'_> {
         for mut war in std::mem::take(&mut self.wars) {
             // A conquest earlier in the year ends the loser's other wars, those not yet fought this year included.
             if !self.lives(war.by) || !self.lives(war.on) {
-                let left = if self.lives(war.by) { war.by } else { war.on };
+                let (left, gone) = if self.lives(war.by) { (war.by, war.on) } else { (war.on, war.by) };
                 if self.lives(left) {
                     self.of(left).wars -= 1;
                 }
+                self.tell_cut_short(left, gone, war.goal);
                 continue;
             }
             if self.fight(&mut war) {
@@ -1108,7 +1041,7 @@ impl Sim<'_> {
         }
         for (won, lost) in [(by, on), (on, by)] {
             if self.size(lost) < 4 {
-                self.conquer(won, lost, war);
+                self.conquer(won, lost, Some(war));
                 return false;
             }
         }
@@ -1157,7 +1090,7 @@ impl Sim<'_> {
     }
 
     /// A siege is decided; answers whether it ended the whole war.
-    fn end_siege(&mut self, war: &mut War, luck: f64) -> bool {
+    pub(super) fn end_siege(&mut self, war: &mut War, luck: f64) -> bool {
         let (by, on, goal) = (war.by, war.on, war.goal);
         if self.owner[goal as usize] != on {
             return false;
@@ -1184,18 +1117,11 @@ impl Sim<'_> {
             let left = self.size(on) as f64 / self.fair;
             let ratio = self.power(by) / self.power(on);
             let yields = 0.25 + 0.5 * (ratio - 1.0) + 0.6 * (self.crowd() - 1.0) + 0.5 * (0.6 - left);
-            let Some((_, refuge)) = self
-                .towns_of(on)
-                .into_iter()
-                .max_by(|a, b| a.0.total_cmp(&b.0))
-                .filter(|_| !self.dice.chance(yields.clamp(0.05, 0.95)))
-            else {
-                self.conquer(by, on, war);
+            let held = !self.dice.chance(yields.clamp(0.05, 0.95));
+            let Some(refuge) = held.then(|| self.move_seat(on)).flatten() else {
+                self.conquer(by, on, Some(war));
                 return true;
             };
-            self.of(on).seat = refuge;
-            self.out.realms[on as usize - 1].capital = self.town_at[refuge as usize] as usize;
-            self.survey(on);
             let haven = self.town(refuge).to_string();
             self.tell(Happening::Siege, by, on, goal, &CAPITAL_TAKEN, &haven);
             return false;
@@ -1204,25 +1130,29 @@ impl Sim<'_> {
         false
     }
 
-    fn conquer(&mut self, won: u32, lost: u32, war: &War) {
+    /// Takes all of a realm at the end of `war`, or at one stroke where there was none.
+    pub(super) fn conquer(&mut self, won: u32, lost: u32, war: Option<&War>) {
         let seat = self.of(lost).seat;
         // `fall` ends the wars still listed; this one was taken out to be fought.
-        self.of(won).wars -= 1;
+        if war.is_some() {
+            self.of(won).wars -= 1;
+        }
         self.absorb(lost, won);
         let own = years(self.year - self.out.realms[lost as usize - 1].founded);
         let (phrases, more): (&[&str], _) = if kin_of(&self.out.realms, lost, won) {
             (&["After {more} on its own, {them} was brought back under {us}."], own)
         } else if kin_of(&self.out.realms, won, lost) {
             (&["{us} conquered {them}, the realm it had once broken away from."], own)
-        } else if won == war.on {
+        } else if war.is_some_and(|w| won == w.on) {
             (&["{them} had started the war and lost everything by it: {us} took {town} and all its lands."], own)
         } else {
-            (&CONQUEST, years(self.year - war.since))
+            // The first of them says how long the war was.
+            war.map_or((&CONQUEST[1..], own), |w| (&CONQUEST[..], years(self.year - w.since)))
         };
         self.tell(Happening::Conquest, won, lost, seat, phrases, &more);
     }
 
-    fn make_peace(&mut self, war: &War) {
+    pub(super) fn make_peace(&mut self, war: &War) {
         let (by, on) = (war.by, war.on);
         let until = self.year + 14 + self.dice.below(24) as u32;
         for (a, b) in [(by, on), (on, by)] {
@@ -1280,9 +1210,9 @@ impl Sim<'_> {
     }
 
     /// Builds a settlement on a tile with none.
-    fn build(&mut self, tile: u32) {
+    pub(super) fn build(&mut self, tile: u32, name: Option<String>) {
         let t = tile as usize;
-        let name = self.namer.name(people_at(self.world, t), Kind::Town);
+        let name = name.unwrap_or_else(|| self.namer.name(people_at(self.world, t), Kind::Town));
         self.town_at[t] = self.out.settlements.len() as u32;
         self.towns.push((self.out.settlements.len(), 60.0 + self.dice.below(200) as f64));
         self.out.settlements.push(Settlement {
@@ -1293,6 +1223,7 @@ impl Sim<'_> {
             harbor: is_harbor(self.world, t),
             people: Vec::new(),
         });
+        self.unlinked.push(tile);
     }
 
     /// Good sites fill in realms' land, and a few settlements are left behind.
@@ -1303,7 +1234,7 @@ impl Sim<'_> {
             if r == 0 || self.town_at[site as usize] != NONE || !self.dice.chance(0.03 + 0.09 * worth) {
                 continue;
             }
-            self.build(site);
+            self.build(site, None);
             let first = !std::mem::replace(&mut self.told[i], true);
             if first && (i < 45 || i % 4 == 0 && i < 160) {
                 self.tell_settlement(r, site);
@@ -1319,7 +1250,9 @@ impl Sim<'_> {
             }
         }
         for tile in left {
-            self.abandon(tile, false);
+            let old = self.year - self.out.settlements[self.town_at[tile as usize] as usize].founded >= 60;
+            let told = old && self.words.chance(60.0 / self.ground.sites.len() as f64);
+            self.abandon(tile, told, &ABANDONED);
         }
     }
 
@@ -1332,7 +1265,8 @@ impl Sim<'_> {
         self.people[tile as usize] *= 0.6;
     }
 
-    fn abandon(&mut self, tile: u32, plague: bool) {
+    /// Leaves a settlement empty, telling of it if `told`.
+    pub(super) fn abandon(&mut self, tile: u32, told: bool, phrases: &[&'static str]) {
         let t = self.town_at[tile as usize] as usize;
         let Some(at) = self.towns.iter().position(|x| x.0 == t) else { return };
         self.towns.remove(at);
@@ -1341,12 +1275,10 @@ impl Sim<'_> {
         self.out.settlements[t].abandoned = Some(self.year);
         self.out.settlements[t].people.resize(censuses, 0.0);
         let lived = self.year - self.out.settlements[t].founded;
-        let worth_telling = lived >= 60 && self.words.chance(60.0 / self.ground.sites.len() as f64);
-        if !plague && !worth_telling {
-            return;
+        self.ruin_roads();
+        if told {
+            self.tell(Happening::Abandonment, self.owner[tile as usize], 0, tile, phrases, &years(lived));
         }
-        let phrases: &[&str] = if plague { &["{town} was left empty by the plague."] } else { &ABANDONED };
-        self.tell(Happening::Abandonment, self.owner[tile as usize], 0, tile, phrases, &years(lived));
     }
 
     fn plague(&mut self) {
@@ -1359,6 +1291,11 @@ impl Sim<'_> {
             return;
         }
         let port = *self.dice.pick(from);
+        self.sicken(port);
+    }
+
+    /// A plague breaks out in a settlement and spreads along the ways from it.
+    pub(super) fn sicken(&mut self, port: u32) {
         let range = self.fair.sqrt() * self.ground.pace * self.dice.between(0.8, 2.2);
         let toll = self.dice.between(0.25, 0.5);
         let (people, town_at) = (&mut self.people, &self.town_at);
@@ -1390,78 +1327,11 @@ impl Sim<'_> {
         }
         let share = ["one in five", "a quarter", "a third", "nearly half"][(((toll - 0.2) / 0.08) as usize).min(3)];
         // The first of them comes by sea.
-        let phrases = if harbors.is_empty() { &PLAGUE[1..] } else { &PLAGUE[..] };
+        let phrases = if is_harbor(self.world, port as usize) { &PLAGUE[..] } else { &PLAGUE[1..] };
         self.tell(Happening::Plague, self.owner[port as usize], 0, port, phrases, share);
         for tile in emptied.into_iter().take(2) {
-            self.abandon(tile, true);
+            self.abandon(tile, true, &["{town} was left empty by the plague."]);
         }
-    }
-
-    // ---- the chronicle ----
-
-    fn town(&self, tile: u32) -> &str {
-        let standing = self.out.settlements.get(self.town_at[tile as usize] as usize);
-        let last = || self.out.settlements.iter().rev().find(|s| s.tile == tile);
-        standing.or_else(last).map_or("the border", |s| s.name.as_str())
-    }
-
-    fn river(&self, tile: u32) -> Option<&str> {
-        let r = self.world.river[tile as usize] as usize;
-        self.world.rivers.get(r.checked_sub(1)?).map(|r| r.name.as_str())
-    }
-
-    /// Writes an event down in one of `phrases`, passing over those used lately: {us} is the realm, {them} the other,
-    /// {town} and {river} those of the tile, {more} whatever else the phrases say.
-    fn tell(&mut self, kind: Happening, realm: u32, other: u32, tile: u32, phrases: &[&'static str], more: &str) {
-        let at = self.words.below(phrases.len());
-        let fresh = (0..phrases.len()).map(|i| phrases[(at + i) % phrases.len()]).find(|p| !self.said.contains(p));
-        let phrase = fresh.unwrap_or(phrases[at]);
-        if self.said.len() > 12 {
-            self.said.pop_front();
-        }
-        self.said.push_back(phrase);
-        let named = |r: u32| self.out.realms.get((r as usize).wrapping_sub(1)).map_or("", |r| r.name.as_str());
-        let mut text = String::new();
-        for piece in phrase.split('{') {
-            let Some((what, rest)) = piece.split_once('}') else {
-                text.push_str(piece);
-                continue;
-            };
-            text.push_str(match what {
-                "us" => named(realm),
-                "them" => named(other),
-                "town" => self.town(tile),
-                "river" => self.river(tile).unwrap_or("river"),
-                _ => more,
-            });
-            text.push_str(rest);
-        }
-        self.out.events.push(Event { year: self.year, kind, realm, other, tile, text });
-    }
-
-    fn tell_founding(&mut self, r: u32, seat: u32) {
-        let phrases: &[&str] = match () {
-            _ if self.river(seat).is_some() && self.words.chance(0.5) => &FOUNDED_ON_RIVER,
-            _ if is_harbor(self.world, seat as usize) && self.words.chance(0.6) => &FOUNDED_ON_COAST,
-            _ => &FOUNDED,
-        };
-        self.tell(Happening::Founding, r, 0, seat, phrases, "");
-    }
-
-    fn tell_settlement(&mut self, r: u32, tile: u32) {
-        let harbor = is_harbor(self.world, tile as usize);
-        let phrases: &[&str] = match self.river(tile).is_some() {
-            true if self.words.chance(0.7) => {
-                if harbor {
-                    &PORT_ON_RIVER
-                } else {
-                    &TOWN_ON_RIVER
-                }
-            }
-            _ if harbor && self.words.chance(0.7) => &PORT,
-            _ => &TOWN,
-        };
-        self.tell(Happening::Settlement, r, 0, tile, phrases, "");
     }
 }
 
@@ -1474,192 +1344,35 @@ fn tally(counts: &mut Vec<(u32, u32)>, what: u32) {
 }
 
 /// Whether `child` broke away from `parent`.
-fn kin_of(realms: &[Realm], child: u32, parent: u32) -> bool {
+pub(super) fn kin_of(realms: &[Realm], child: u32, parent: u32) -> bool {
     realms[child as usize - 1].parent == parent
 }
 
-fn years(n: u32) -> String {
-    if n < 2 {
-        "a year".to_string()
-    } else {
-        format!("{n} years")
-    }
-}
-
-/// "A", "A and B" or "A, B and C".
-fn listed(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-// ---- the chronicle's phrases (`Sim::tell`) ----
-
-const FOUNDED: [&str; 5] = [
-    "{us} was founded at {town}.",
-    "The clans around {town} chose a common ruler and called their country {us}.",
-    "A hall was raised at {town}, the first seat of {us}.",
-    "Herders and farmers around {town} swore to defend one another, and {us} began.",
-    "A captain named by no king took {town} for his own and called the land {us}.",
-];
-const FOUNDED_ON_RIVER: [&str; 3] = [
-    "The villages along the {river} joined under one ruler at {town}, and {us} began.",
-    "{us} grew up around {town}, where the {river} could be crossed.",
-    "The families who shared the water of the {river} made {town} the seat of {us}.",
-];
-const FOUNDED_ON_COAST: [&str; 3] = [
-    "The fishing towns around {town} joined together as {us}.",
-    "Ships landed settlers at {town}, and {us} was founded.",
-    "Traders at the harbor of {town} raised a fleet and a flag, and {us} began.",
-];
-const TOWN: [&str; 5] = [
-    "Settlers from {us} founded {town}.",
-    "{town} was founded where two roads of {us} met.",
-    "A market town, {town}, was given its charter by {us}.",
-    "{us} cleared the land around {town} and gave it to old soldiers.",
-    "Pilgrims in {us} built a shrine at {town}, and a town grew around it.",
-];
-const TOWN_ON_RIVER: [&str; 4] = [
-    "A bridge over the {river} grew into the town of {town}.",
-    "Farmers from {us} settled {town} on the {river}.",
-    "Mills on the {river} drew people to {town}.",
-    "{us} built {town} to guard a ford on the {river}.",
-];
-const PORT: [&str; 4] = [
-    "{us} opened a harbor at {town}.",
-    "Fishermen from {us} made their winter camp at {town} a town.",
-    "{us} built {town} to have a port of its own on that coast.",
-    "A lighthouse went up at {town}, and ships from {us} began to call there.",
-];
-const PORT_ON_RIVER: [&str; 3] = [
-    "{us} built the port of {town} on the {river}.",
-    "Boats from the {river} met ships from the sea at {town}, the newest port of {us}.",
-    "Merchants from {us} founded {town} where the {river} meets the sea.",
-];
-const WAR: [&str; 10] = [
-    "{us} went to war with {them} over {town}.",
-    "Riders from {us} raided {town}, and {them} answered with an army.",
-    "{us} claimed {town} by an old marriage and invaded {them}.",
-    "The murder of an envoy from {us} at {town} brought war with {them}.",
-    "{us} crossed the border of {them} at harvest and made for {town}.",
-    "A quarrel over tolls at {town} became a war between {us} and {them}.",
-    "{us} declared war on {them} and marched on {town}.",
-    "{them} refused to hand back {town}, and {us} came to take it.",
-    "Exiles from {town} talked {us} into a war with {them}.",
-    "{us} wanted the fields around {town}, and sent an army into {them} to get them.",
-];
-const WAR_TO_RETAKE: [&str; 3] = [
-    "{us} marched to take back {them}, which it had never stopped calling its own.",
-    "{us} sent an army to {town} to end the independence of {them}.",
-    "{us} demanded that {them} return to its old obedience, and went to war when it would not.",
-];
-const WAR_ON_PARENT: [&str; 3] = [
-    "{us} went to war with {them}, its old master.",
-    "{us} invaded {them}, saying that {town} should have been its own from the start.",
-    "Old grudges sent {us} to war against {them}, the realm it came from.",
-];
-const SIEGE_FAILED: [&str; 5] = [
-    "{town} held out behind its walls until the army of {us} ran out of bread.",
-    "{us} besieged {town}, but fever in the camp broke the siege.",
-    "A relief army from {them} drove {us} from the walls of {town}.",
-    "{town} would not open its gates, and {us} went home empty-handed.",
-    "Winter came before {town} gave in, and {us} burned its siege engines and left.",
-];
-const TOWN_TAKEN: [&str; 5] = [
-    "{town} fell to {us} after a long siege.",
-    "{us} starved {town} into surrender.",
-    "The walls of {town} were breached, and {us} took the town from {them}.",
-    "{town} opened its gates to {us} and was spared.",
-    "{us} cut off the water of {town} and took it from {them} within a month.",
-];
-const CAPITAL_TAKEN: [&str; 3] = [
-    "{town} fell to {us}, and the court of {them} fled to {more}.",
-    "{us} took {town}, the capital of {them}, which ruled from {more} from then on.",
-    "The gates of {town} were opened at night, and {them} lost its capital to {us} and moved it to {more}.",
-];
-const CONQUEST: [&str; 6] = [
-    "{us} took {town}, and {them} was no more.",
-    "{them} fell to {us} after {more} of war.",
-    "The last ruler of {them} gave up the keys of {town}, and the land passed to {us}.",
-    "{us} conquered {them} and sent its own governor to {town}.",
-    "With {town} taken, the lords of {them} knelt to {us}.",
-    "{us} pulled down the walls of {town}, and {them} was divided among its officers.",
-];
-const PEACE_AS_BEFORE: [&str; 5] = [
-    "{us} and {them} made peace after {more}, with the border where it had been.",
-    "Neither {us} nor {them} could win, and they agreed to stop.",
-    "{us} and {them} swore peace, with nothing to show for {more} of war.",
-    "Worn out, {us} and {them} went back to their old border.",
-    "{us} and {them} traded prisoners at {town} and called the war over.",
-];
-const PEACE_FOR_TOWN: [&str; 4] = [
-    "{them} gave up {town} to {us} for peace.",
-    "Peace left {town} and the country around it to {us}.",
-    "{us} and {them} made peace after {more}, and {us} kept {town}.",
-    "{them} signed a treaty that gave {town} to {us}.",
-];
-const PEACE_FOR_LAND: [&str; 5] = [
-    "{us} and {them} made peace, and the new border favored {more}.",
-    "The war over {town} ended with {more} the stronger.",
-    "{us} and {them} made peace, and the loser's border country went to {more}.",
-    "{us} and {them} laid down their arms, with {more} holding most of what had been fought over.",
-    "Envoys from {us} and {them} drew a new border, much of it where {more} wanted it.",
-];
-const REBELLION: [&str; 7] = [
-    "{town} rose against {them}, and the country around it became {us}.",
-    "The governors at {town} stopped sending their taxes to {them} and called their province {us}.",
-    "{us} broke away from {them} under the lords of {town}.",
-    "After three bad harvests {town} threw out the officers of {them}, and {us} was born.",
-    "A disputed succession in {them} left {town} to crown its own heir, the first ruler of {us}.",
-    "The far provinces of {them} swore a new oath at {town} and took the name {us}.",
-    "A new tax was read out at {town}, and by winter {us} was free of {them}.",
-];
-const CUT_OFF: [&str; 2] = [
-    "Cut off from the rest of {them}, {us} chose a ruler of its own at {town}.",
-    "With the road to {them} lost, the people around {town} founded {us}.",
-];
-const DIVIDED: [&str; 4] = [
-    "{us} broke into {more}.",
-    "The last ruler at {town} died without an heir, and {us} was divided into {more}.",
-    "Years of quarreling at {town} ended {us}, and its generals set up {more}.",
-    "The army of {us} went unpaid and marched home, and {more} rose in its place.",
-];
-const WITHERED: [&str; 3] = [
-    "The court at {town} stood empty, and {us} was no more.",
-    "{us} faded away as its people drifted off or stopped answering to {town}.",
-    "No one came to be crowned at {town}, and the lands of {us} went back to their villages.",
-];
-const JOINED: [&str; 4] = [
-    "The heirs of {them} and {us} married, and the two were ruled as one.",
-    "{them} swore loyalty to {us} in return for its protection.",
-    "The council at {town} voted to join {us}, and {them} came to an end.",
-    "The last ruler of {them} left the crown to {us}.",
-];
-const PLAGUE: [&str; 4] = [
-    "A sickness came ashore at {town} and killed {more} of the people it reached.",
-    "The spotted fever broke out in {town} and spread along every road for three summers.",
-    "The gray death began at {town}, and {more} of the people there died of it.",
-    "Plague struck {town} and the lands around it, and fields went unplowed for a generation.",
-];
-const ABANDONED: [&str; 5] = [
-    "The last families left {town}, {more} after it was founded.",
-    "The wells at {town} went bad, and the town was abandoned.",
-    "{town} burned and was not rebuilt.",
-    "Trade found another road, and {town} was given up to the weeds.",
-    "The young people of {town} moved away, and after {more} nobody was left.",
-];
-
 #[cfg(test)]
 mod tests {
+    use super::super::hex::Grid;
     use super::super::land::{make, Making, Shape};
+    use super::super::{Event, Wish};
     use super::*;
 
     fn world(seed: u32, shape: Shape, cols: usize, rows: usize) -> World {
         let grid = Grid { cols, rows };
         let (land, north, south, warmth, wetness) = (0.35, 65.0, 5.0, 0.0, 1.0);
-        make(&Making { seed, grid, tile_km: 30.0, shape, land, north, south, warmth, wetness }, &[])
+        make(
+            &Making {
+                seed,
+                grid,
+                tile_km: 30.0,
+                shape,
+                land,
+                north,
+                south,
+                warmth,
+                wetness,
+                names: Default::default(),
+            },
+            &[],
+        )
     }
 
     fn settings(seed: u32, years: u32, realms: usize, conflict: f64) -> Settings {
@@ -1703,7 +1416,8 @@ mod tests {
 
         assert!(h.events.is_sorted_by_key(|e| e.year));
         for e in &h.events {
-            assert!(e.year <= h.years && number(e.realm) && number(e.other) && (e.tile as usize) < w.grid.len());
+            assert!(e.year <= h.years && number(e.realm) && number(e.other));
+            assert!((e.tile as usize) < w.grid.len() || (e.kind == Happening::Note && e.tile == NONE));
             assert!(e.text.ends_with('.') && !e.text.contains(['{', '}', '!', '\u{2014}']), "{}", e.text);
         }
         for (i, r) in h.realms.iter().enumerate() {
@@ -1716,6 +1430,9 @@ mod tests {
                 assert!(h.events.iter().filter(of).any(|e| e.year == fallen && end.contains(&e.kind)), "{}", r.name);
             }
         }
+        check_seats(h);
+        check_wars(h);
+        check_roads(w, h);
         for s in &h.settlements {
             assert_eq!(s.people.len(), (h.years / h.census_every) as usize + 1);
             for (i, people) in s.people.iter().enumerate() {
@@ -1726,19 +1443,54 @@ mod tests {
         }
     }
 
+    fn check_seats(h: &History) {
+        for r in &h.realms {
+            assert_eq!(r.seats[0].0, r.founded);
+            assert!(r.seats.is_sorted_by_key(|s| s.0) && r.seats.iter().all(|s| r.fallen.is_none_or(|f| s.0 <= f)));
+            assert_eq!(r.seats.last().map(|s| s.1), Some(h.settlements[r.capital].tile), "{}", r.name);
+        }
+    }
+
+    /// Every war told as begun is told as ended, or is still being fought at the end.
+    fn check_wars(h: &History) {
+        let pair = |e: &Event| (e.realm.min(e.other), e.realm.max(e.other));
+        for (i, war) in h.events.iter().enumerate().filter(|e| e.1.kind == Happening::War) {
+            let ends = |e: &&Event| {
+                matches!(e.kind, Happening::Peace | Happening::Conquest | Happening::Union) && pair(e) == pair(war)
+            };
+            let both_stand = [war.realm, war.other].iter().all(|r| h.realms[*r as usize - 1].fallen.is_none());
+            let ended = h.events[i + 1..].iter().find(ends);
+            assert!(ended.is_some() || (both_stand && war.year + 25 > h.years), "{} in {}", war.text, war.year);
+        }
+    }
+
+    /// A road is unbroken land from a settlement or an older road to a settlement or an older road.
+    fn check_roads(w: &World, h: &History) {
+        assert!(h.roads.is_sorted_by_key(|r| r.built));
+        for (i, road) in h.roads.iter().enumerate() {
+            assert!(road.path.len() > 1 && road.path.iter().all(|t| !w.is_water(*t as usize)));
+            assert!(road.path.windows(2).all(|p| w.grid.distance(p[0] as usize, p[1] as usize) == 1));
+            assert!(road.lost.is_none_or(|l| l >= road.built && l <= h.years));
+            for end in [road.path[0], road.path[road.path.len() - 1]] {
+                let town = h.settlements.iter().any(|s| s.tile == end && s.founded <= road.built);
+                assert!(town || h.roads[..i].iter().any(|r| r.path.contains(&end)), "a road from nowhere at {end}");
+            }
+        }
+    }
+
     #[test]
     fn a_history_replays_to_its_own_census() {
         let shapes = [Shape::Continents, Shape::Archipelago, Shape::InlandSea];
         for (seed, shape) in (1..).zip(shapes) {
             let w = world(seed, shape, 60, 40);
-            check(&w, &simulate(&w, &settings(seed, 1000, 9, 0.5), &[]));
+            check(&w, &simulate(&w, &settings(seed, 1000, 9, 0.5), &[], &Author::default()));
         }
     }
 
     #[test]
     fn the_seed_decides_it() {
         let w = world(5, Shape::Continents, 60, 40);
-        let run = |seed| simulate(&w, &settings(seed, 300, 8, 0.5), &[]);
+        let run = |seed| simulate(&w, &settings(seed, 300, 8, 0.5), &[], &Author::default());
         assert_eq!(run(1), run(1));
         assert_ne!(run(1).territory, run(2).territory);
     }
@@ -1747,7 +1499,7 @@ mod tests {
     fn realms_rise_and_fall_without_one_taking_everything() {
         for seed in 1..=4 {
             let w = world(seed, Shape::Continents, 90, 60);
-            let h = simulate(&w, &settings(seed, 1000, 12, 0.5), &[]);
+            let h = simulate(&w, &settings(seed, 1000, 12, 0.5), &[], &Author::default());
             let land = (0..w.grid.len()).filter(|t| !w.is_water(*t)).count() as f64;
             let mut long = 0;
             for year in (100..=1000).step_by(10) {
@@ -1770,7 +1522,7 @@ mod tests {
         let start = |name: &str, tile| Start { name: name.to_string(), tile };
         let starts =
             [start("Sunken Court", Some(sea)), start("Hollow", None), start("", Some(shore)), start("Far", Some(NONE))];
-        let h = simulate(&w, &settings(2, 200, 6, 0.5), &starts);
+        let h = simulate(&w, &settings(2, 200, 6, 0.5), &starts, &Author::default());
         check(&w, &h);
         let realm = |name: &str| h.realms.iter().find(|r| r.name == name).unwrap();
         assert_eq!(
@@ -1786,7 +1538,7 @@ mod tests {
     #[test]
     fn odd_settings_still_make_a_history() {
         let w = world(3, Shape::Shattered, 40, 30);
-        let start = simulate(&w, &settings(3, 0, 6, 0.5), &[]);
+        let start = simulate(&w, &settings(3, 0, 6, 0.5), &[], &Author::default());
         check(&w, &start);
         assert!(start.realms.len() == 6 && start.realms.iter().all(|r| r.founded == 0));
         assert_eq!(start.census.len(), 6);
@@ -1799,16 +1551,16 @@ mod tests {
             (600, 8, 1.0),
             (300, 8, f64::NAN),
         ] {
-            check(&w, &simulate(&w, &settings(3, years, realms, conflict), &[]));
+            check(&w, &simulate(&w, &settings(3, years, realms, conflict), &[], &Author::default()));
         }
-        let long = simulate(&w, &settings(3, 5000, 6, 0.5), &[]);
+        let long = simulate(&w, &settings(3, 5000, 6, 0.5), &[], &Author::default());
         check(&w, &long);
         assert!(long.years / long.census_every <= 200);
-        let calm = simulate(&w, &settings(3, 600, 8, 0.0), &[]);
+        let calm = simulate(&w, &settings(3, 600, 8, 0.0), &[], &Author::default());
         assert!(!calm.events.iter().any(|e| matches!(e.kind, Happening::War | Happening::Siege | Happening::Conquest)));
         for (cols, rows) in [(1, 1), (2, 1), (1, 9), (4, 4)] {
             let w = world(1, Shape::Island, cols, rows);
-            check(&w, &simulate(&w, &settings(1, 200, 5, 1.0), &[]));
+            check(&w, &simulate(&w, &settings(1, 200, 5, 1.0), &[], &Author::default()));
         }
     }
 
@@ -1816,10 +1568,224 @@ mod tests {
     fn land_that_feeds_nobody_has_no_history() {
         let mut w = world(4, Shape::Continents, 30, 20);
         w.feeds.fill(0.0);
-        let h = simulate(&w, &settings(4, 500, 12, 0.5), &[]);
+        let h = simulate(&w, &settings(4, 500, 12, 0.5), &[], &Author::default());
         assert_eq!(h, History { years: 500, census_every: 10, ..History::default() });
         w.biome.fill(super::super::OCEAN);
         let drowned = Start { name: "Atlantis".to_string(), tile: Some(7) };
-        assert!(simulate(&w, &settings(4, 500, 12, 0.5), &[drowned]).realms.is_empty());
+        assert!(simulate(&w, &settings(4, 500, 12, 0.5), &[drowned], &Author::default()).realms.is_empty());
+    }
+
+    fn wish(year: u32, kind: Happening, realm: &str, other: &str) -> Wish {
+        Wish { year, kind: Some(kind), realm: realm.into(), other: other.into(), ..Wish::default() }
+    }
+
+    fn with(wishes: Vec<Wish>) -> Author {
+        Author { wishes, ..Author::default() }
+    }
+
+    /// A world, its history with no wishes, and that history with them, checked and the same up to the first one's year.
+    fn wished(wishes: Vec<Wish>) -> (World, History, History) {
+        let w = world(1, Shape::Continents, 90, 60);
+        let set = settings(1, 700, 12, 0.5);
+        let plain = simulate(&w, &set, &[], &Author::default());
+        let first = wishes.iter().map(|w| w.year).min().unwrap_or(0);
+        let h = simulate(&w, &set, &[], &with(wishes));
+        check(&w, &h);
+        assert!(plain.territory.iter().filter(|c| c.year < first).eq(h.territory.iter().filter(|c| c.year < first)));
+        assert!(plain.events.iter().filter(|e| e.year < first).eq(h.events.iter().filter(|e| e.year < first)));
+        assert!(plain.census.iter().filter(|c| c.year < first).eq(h.census.iter().filter(|c| c.year < first)));
+        (w, plain, h)
+    }
+
+    /// Names of the realms standing in the middle of the plain history's year 300, largest first.
+    fn standing() -> Vec<String> {
+        let (_, h, _) = wished(Vec::new());
+        let mut counts: Vec<&Count> = h.census.iter().filter(|c| c.year == 300).collect();
+        counts.sort_by_key(|c| std::cmp::Reverse(c.tiles));
+        let lasting = counts.into_iter().map(|c| &h.realms[c.realm as usize - 1]);
+        lasting.filter(|r| r.fallen.is_none_or(|f| f > 301)).map(|r| r.name.clone()).collect()
+    }
+
+    fn own(h: &History) -> Vec<&Event> {
+        h.events.iter().filter(|e| e.own).collect()
+    }
+
+    fn id(h: &History, name: &str) -> u32 {
+        h.realms.iter().rposition(|r| r.name == name).unwrap() as u32 + 1
+    }
+
+    #[test]
+    fn a_wish_of_every_kind_happens_in_its_year() {
+        let names = standing();
+        let (a, b) = (names[0].as_str(), names[1].as_str());
+        for kind in [
+            Happening::War,
+            Happening::Siege,
+            Happening::Conquest,
+            Happening::Union,
+            Happening::Collapse,
+            Happening::Rebellion,
+            Happening::Plague,
+            Happening::Settlement,
+            Happening::Founding,
+            Happening::Abandonment,
+        ] {
+            let (realm, other) = match kind {
+                Happening::Rebellion | Happening::Settlement => (a, "Lastholm"),
+                Happening::Founding => ("Lastholm", ""),
+                Happening::Collapse | Happening::Plague => (a, ""),
+                Happening::Abandonment => ("", ""),
+                _ => (a, b),
+            };
+            let mut one = Wish { text: "It was so.".into(), ..wish(300, kind, &realm.to_uppercase(), other) };
+            if kind == Happening::Rebellion || kind == Happening::Founding || kind == Happening::Settlement {
+                one.realm = realm.into();
+            }
+            if kind == Happening::Abandonment {
+                let (_, plain, _) = wished(Vec::new());
+                let seat = plain.realms[id(&plain, a) as usize - 1].seats.iter().rfind(|s| s.0 < 300).unwrap().1;
+                one.tile = Some(seat);
+            }
+            let (_, _, h) = wished(vec![one]);
+            assert_eq!(h.refused, [], "{kind:?}");
+            let told = own(&h);
+            assert_eq!(told.len(), 1, "{kind:?}");
+            assert_eq!((told[0].year, told[0].text.as_str()), (300, "It was so."));
+            assert!(told[0].kind == kind || (kind == Happening::Siege && told[0].kind == Happening::Conquest));
+            let fell = |n: &str| h.realms[id(&h, n) as usize - 1].fallen == Some(300);
+            match kind {
+                Happening::War => assert_eq!((told[0].realm, told[0].other), (id(&h, a), id(&h, b))),
+                Happening::Conquest => assert!(fell(b) && !fell(a)),
+                Happening::Union => assert!(fell(a) && !fell(b)),
+                Happening::Collapse => assert!(fell(a)),
+                Happening::Rebellion => {
+                    let new = &h.realms[id(&h, "Lastholm") as usize - 1];
+                    assert_eq!((new.founded, new.parent), (300, id(&h, a)));
+                }
+                Happening::Founding => assert_eq!(h.realms[id(&h, "Lastholm") as usize - 1].founded, 300),
+                Happening::Settlement => {
+                    assert!(h.settlements.iter().any(|s| s.name == "Lastholm" && s.founded == 300));
+                }
+                Happening::Abandonment => {
+                    assert!(h.settlements.iter().any(|s| s.tile == told[0].tile && s.abandoned == Some(300)));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn a_war_wished_for_is_ended_by_a_wish_and_a_note_changes_nothing() {
+        let names = standing();
+        // The two farthest down the list needn't meet, so this may take a landing.
+        let (a, b) = (names[0].as_str(), names[names.len() - 1].as_str());
+        let (_, _, h) = wished(vec![wish(301, Happening::Peace, b, a), wish(300, Happening::War, a, b)]);
+        assert_eq!(h.refused, []);
+        let told: Vec<_> = own(&h).iter().map(|e| (e.year, e.kind)).collect();
+        assert_eq!(told, [(300, Happening::War), (301, Happening::Peace)]);
+
+        let note = Wish { year: 300, realm: a.into(), text: "A comet was seen.".into(), ..Wish::default() };
+        let nowhere = Wish { year: 310, text: "Winter lasted.".into(), ..Wish::default() };
+        let (_, plain, h) = wished(vec![note, nowhere]);
+        assert_eq!(plain.territory, h.territory);
+        assert_eq!(h.events.iter().filter(|e| !e.own).cloned().collect::<Vec<_>>(), plain.events);
+        assert_eq!((own(&h)[0].kind, own(&h)[0].realm), (Happening::Note, id(&h, a)));
+        assert_eq!((own(&h)[1].realm, own(&h)[1].tile), (0, NONE));
+    }
+
+    #[test]
+    fn a_wish_that_cannot_happen_says_why() {
+        let names = standing();
+        let (_, plain, _) = wished(Vec::new());
+        let gone = plain.realms.iter().find(|r| r.fallen.is_some_and(|f| f < 300)).unwrap();
+        let later = plain.realms.iter().find(|r| r.founded > 310 && r.parent != 0).unwrap();
+        let slip: String = names[0].chars().rev().skip(1).collect::<Vec<_>>().into_iter().rev().collect();
+        let sea = (0..5400).find(|t| world(1, Shape::Continents, 90, 60).is_water(*t)).unwrap() as u32;
+        let (_, _, h) = wished(vec![
+            wish(300, Happening::War, &gone.name, &names[0]),
+            wish(300, Happening::Collapse, &slip, ""),
+            wish(300, Happening::War, &names[0], &names[0]),
+            wish(300, Happening::Peace, &names[0], "Nobodyland"),
+            wish(900, Happening::Collapse, &names[0], ""),
+            Wish { tile: Some(sea), ..wish(300, Happening::Founding, "Atlantis", "") },
+            wish(300, Happening::Founding, &names[1], ""),
+            wish(300, Happening::War, "", &names[1]),
+        ]);
+        let why: Vec<&str> = h.refused.iter().map(|r| r.1.as_str()).collect();
+        let fell = gone.fallen.unwrap();
+        assert_eq!(h.refused.iter().map(|r| r.0).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(why[0], format!("{} fell in {fell}, so it can't go to war in 300.", gone.name));
+        assert_eq!(why[1], format!("No realm called {slip} stood in 300. Did you mean {}?", names[0]));
+        assert_eq!(why[2], format!("The other side can't be {} too.", names[0]));
+        assert_eq!(why[3], "No realm or settlement called Nobodyland stood in 300.");
+        assert_eq!(why[4], "The history ends in 700, before 900.");
+        assert!(why[5].starts_with("There is water at column "));
+        assert_eq!(why[6], format!("{} already stood in 300. Give the new realm another name.", names[1]));
+        assert_eq!(why[7], "Name the realm that is to go to war.");
+        assert!(own(&h).is_empty() && h.territory == plain.territory);
+
+        let (_, _, h) = wished(vec![wish(305, Happening::Collapse, &later.name, "")]);
+        let founded = later.founded;
+        assert_eq!(
+            h.refused[0].1,
+            format!("{} wasn't founded until {founded}, so it can't collapse in 305.", later.name)
+        );
+    }
+
+    #[test]
+    fn a_rename_is_told_everywhere_and_changes_nothing() {
+        let w = world(1, Shape::Continents, 90, 60);
+        let set = settings(1, 700, 12, 0.5);
+        let start = [Start { name: "Oldmark".into(), tile: None }];
+        let plain = simulate(&w, &set, &start, &Author::default());
+        let town = plain.settlements[3].name.clone();
+        let names = [("Oldmark".to_string(), "Vale".to_string()), (town, "Harrow".to_string())].into();
+        let author = Author { names, wishes: vec![wish(100, Happening::Union, "Oldmark", "")] };
+        let h = simulate(&w, &set, &start, &author);
+        check(&w, &h);
+        assert_eq!((h.realms[0].name.as_str(), h.settlements[3].name.as_str()), ("Vale", "Harrow"));
+        assert_eq!(h.territory, plain.territory);
+        assert!(h.events.iter().all(|e| !e.text.contains("Oldmark")));
+        assert_eq!(h.refused[0].1, "No realm called Oldmark stood in 100.");
+    }
+
+    #[test]
+    fn a_world_at_peace_still_changes() {
+        for seed in 1..=3 {
+            let w = world(seed, Shape::Continents, 90, 60);
+            let h = simulate(&w, &settings(seed, 900, 12, 0.0), &[], &Author::default());
+            let at = |year| {
+                let mut owner = vec![0; w.grid.len()];
+                h.territory.iter().filter(|c| c.year <= year).for_each(|c| owner[c.tile as usize] = c.realm);
+                owner
+            };
+            let (early, late) = (at(400), at(900));
+            let held = late.iter().filter(|o| **o != 0).count();
+            assert!(early.iter().zip(&late).filter(|(a, b)| a != b).count() * 2 > held);
+        }
+    }
+
+    #[test]
+    fn neighbors_seldom_look_alike() {
+        let (mut alike, mut pairs) = (0, 0);
+        for seed in 1..=6 {
+            let w = world(seed, Shape::Continents, 90, 60);
+            let h = simulate(&w, &settings(seed, 1000, 12, 0.5), &[], &Author::default());
+            let mut owner = vec![0u32; w.grid.len()];
+            let mut changes = h.territory.iter().peekable();
+            for year in (0..=1000).step_by(50) {
+                while let Some(c) = changes.next_if(|c| c.year <= year) {
+                    owner[c.tile as usize] = c.realm;
+                }
+                let beside = |t: usize| w.grid.around(t).map(move |n| (t, n));
+                let meets = (0..owner.len()).flat_map(beside).map(|(a, b)| (owner[a], owner[b]));
+                for (a, b) in meets.filter(|(a, b)| 0 < *a && a < b).collect::<std::collections::BTreeSet<_>>() {
+                    let gap = h.realms[a as usize - 1].color.abs_diff(h.realms[b as usize - 1].color);
+                    alike += usize::from(gap.min(24 - gap) < 3);
+                    pairs += 1;
+                }
+            }
+        }
+        assert!(alike * 25 < pairs, "{alike} of {pairs}");
     }
 }

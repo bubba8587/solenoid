@@ -277,6 +277,16 @@ cables (the author, 2026-10-25).
   there is no side map. **FlowSurface** is the one React component both canvases
   render ([[B3]] sameNodeEverywhere).
 
+## Worlds (the Worldbuilding pack, `../tree/specs/computation/worldbuilding-pack.md`)
+
+- **World**: a Cube of one row whose cells are tables (Tiles, Realms, Territory …). `nodes/world.rs`.
+- **Territory**: the list of tiles changing hands, the only record of who held what; a year's map is its replay. `History::territory`.
+- **Chronicle**: the events as sentences, in the `Events` table and beside the map. `world/chronicle.rs`.
+- **Paint**: what a person changed on the land, kept as text on Hex World. `worldPaint.ts`.
+- **Wish**: an event the author asks for (`Your Events`), carried out in its year or refused with a reason. `world::Wish`.
+- **Seat**: a capital, for as long as a realm is ruled from it. `Realm::seats`.
+- **World surface**: the full window a world opens in. `WorldOverlay.tsx`, `WorldSurface.tsx` · `.world-surface`.
+
 ## The author's UI vocabulary (chrome name → code handle)
 
 Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; this is term → handle.

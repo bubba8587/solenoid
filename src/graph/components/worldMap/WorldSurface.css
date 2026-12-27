@@ -25,7 +25,7 @@
 .world-surface__main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .world-surface__stage { position: relative; flex: 1 1 auto; min-height: 0; margin: 12px 12px 0; }
 .world-surface__stage > canvas { position: absolute; inset: 0; }
-.world-surface__zoom { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.world-surface__zoom { position: absolute; display: flex; flex-direction: column; gap: 6px; }
 .world-surface__zoom .report-close:disabled { opacity: 0.45; cursor: default; }
 .world-surface .report-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .world-surface__legend { flex: none; height: 24px; margin: 2px 12px; overflow: hidden; }
@@ -33,6 +33,7 @@
 .world-surface__foot { flex: none; padding: 6px 16px 8px; background: var(--surface); border-top: 1px solid var(--border); }
 .world-surface__keys { display: flex; justify-content: flex-end; align-items: flex-end; gap: 14px; margin-top: -4px; color: var(--text-dim); font-size: 11px; line-height: 14px; }
 .world-surface__keys span { display: inline-flex; align-items: flex-end; gap: 5px; }
+.world-surface__keys .world-surface__own { margin-bottom: 4px; }
 .world-surface__keys i { width: 2px; margin-bottom: 1px; }
 
 .world-surface__side {
@@ -54,8 +55,8 @@
   left: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: 4.5ch 3px 1fr;
-  gap: 10px;
+  grid-template-columns: 4.5ch 6px 3px 1fr;
+  gap: 6px;
   padding: 6px 12px;
   background: none;
   border: none;
@@ -65,6 +66,10 @@
   cursor: pointer;
 }
 .world-surface__event i { border-radius: 2px; }
+.world-surface__event b { padding-top: 5px; }
+/* The author's own event: a dot by its line in the chronicle, under its year on the track. */
+.world-surface__own { display: block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.world-surface__event .world-surface__what { padding-left: 4px; }
 .world-surface__event--ahead { color: var(--text-muted); }
 .world-surface__event--ahead i { opacity: 0.4; }
 .world-surface__event--now { background: var(--surface-raised); }
@@ -80,6 +85,8 @@
 .world-surface__tile dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; box-shadow: inset 0 -1px 0 var(--border); }
 .world-surface__tile dt { color: var(--text-dim); }
 .world-surface__tile dd { margin: 0; text-align: right; }
+.world-surface__tile dd i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.world-surface__tile h3 + section { margin-bottom: 14px; }
 .world-surface__tile ol { margin: 0 -6px; padding: 0; list-style: none; }
 .world-surface__none { margin: 0; color: var(--text-muted); }
 .world-surface__holder {
@@ -106,20 +113,64 @@
 .world-surface__growth-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .world-surface__growth-now { fill: none; stroke: var(--text-dim); stroke-width: 1; }
 
-/* Narrow: the panel goes under the map. */
-@media (max-width: 760px) {
-  .world-surface__body { flex-direction: column; }
-  .world-surface__main { flex: 1 1 60%; }
-  .world-surface__stage { margin: 0; }
-  .world-surface__side { flex: 1 1 40%; border-left: none; border-top: 1px solid var(--border); padding-top: 8px; }
-  .world-surface__foot { padding: 6px 12px 4px; }
-  .world-surface__bar { justify-content: flex-start; padding: 6px 12px; }
-  .world-surface__seg .solenoid-segbtn { padding: 0 8px; }
-  html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom); }
+/* The panel under the map: a phone, or a tablet held upright. */
+.world-surface--stacked .world-surface__body { flex-direction: column; }
+.world-surface--stacked .world-surface__main { flex: 1 1 60%; }
+.world-surface--stacked .world-surface__stage { margin: 0; }
+.world-surface--stacked .world-surface__side { flex: 1 1 40%; border-left: none; border-top: 1px solid var(--border); padding-top: 8px; }
+.world-surface--stacked .world-surface__foot { padding: 6px 12px 4px; }
+.world-surface--stacked .world-surface__bar { justify-content: flex-start; padding: 6px 12px; }
+.world-surface--stacked .world-surface__seg .solenoid-segbtn { padding: 0 8px; }
+html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom); }
+
+/* A name that is the author's to change (EditableName.tsx). */
+.world-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; max-width: 100%; }
+.world-surface__tile dd .world-name { justify-content: flex-end; max-width: 230px; vertical-align: baseline; }
+.world-name__field {
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  margin: -2px -5px;
+  padding: 1px 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
 }
+.world-name__field:hover { border-color: var(--border); background: var(--surface-sunken); }
+.world-name__field:focus { outline: none; border-color: var(--accent); background: var(--surface-sunken); }
+.world-name__field[aria-invalid="true"] { border-color: var(--sol-error); }
+.world-name__was, .world-name__refused { flex-basis: 100%; font-size: 11px; font-weight: 400; line-height: 1.5; color: var(--text-muted); }
+.world-name__refused { color: color-mix(in srgb, var(--sol-error) 70%, var(--text)); text-wrap-style: pretty; }
+.world-name__was button { display: inline-flex; vertical-align: middle; margin-left: 4px; padding: 2px; background: none; border: none; border-radius: 50%; color: var(--text-muted); cursor: pointer; }
+.world-name__was button:hover { color: var(--text); background: var(--btn-hover); }
+.world-name__was button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The way to a thing's note in the vault. */
+.world-note {
+  flex: none;
+  margin-left: 8px;
+  padding: 1px 7px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font: 400 11px/1.4 var(--font-sans);
+  vertical-align: baseline;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.world-note:hover { color: var(--text); background: var(--btn-hover); border-color: var(--border-strong); }
+.world-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.world-note--place { margin: 10px 0 0; padding: 3px 10px; }
+.world-surface__tile :is(h3, h4) { display: flex; align-items: baseline; justify-content: space-between; }
+
 @media (pointer: coarse) {
   .world-surface__seg .solenoid-segbtn, .world-surface__select.world-surface__select { height: 34px; }
   .world-surface__zoom .report-close { width: 34px; height: 34px; }
+  .world-note { padding: 6px 11px; }
   .world-surface__holder { padding: 8px 6px; }
   .world-surface__event { padding: 9px 12px; }
 }

@@ -23,6 +23,7 @@ import { worldSurfaceStore } from "../worldSurfaceStore";
 import { applyWorldAction, landShapeHeight } from "./worldNav";
 import type { GraphNode } from "../graphModel";
 import type { Emit } from "./nodeKit";
+import "./WorldNodes.css";
 
 const useCollapsed = (id: string) => useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(id));
 
@@ -61,12 +62,24 @@ function Tally({ label, count, title }: { label: string; count: number | null; t
   );
 }
 
+/** What the author asked for that this world can't do, each with its reason. */
+function Refused({ lines }: { lines: string[] | null }) {
+  if (!lines) return null;
+  return (
+    <div className="world-refused">
+      <span>{lines.length === 1 ? "1 thing left out" : `${lines.length} things left out`}</span>
+      <ul className="nowheel">{lines.map((why) => <li key={why}>{why}</li>)}</ul>
+    </div>
+  );
+}
+
 const landHeight = (chart: ChartValue | SolError | null, width: number, extra: number): number =>
   (isChartValue(chart) && chart.payload?.kind === "hexmap" ? landShapeHeight(chart.payload, width) + extra : 170);
 
 const SIZE = ["seed", "cols", "rows", "land"];
 const CLIMATE = ["tileKm", "north", "south", "warmth", "wetness"];
-const WORLD_WHOLE = new Set([...SIZE, ...CLIMATE]);
+const NOTES = ["notes"];
+const WORLD_WHOLE = new Set([...SIZE, ...CLIMATE, ...NOTES]);
 
 export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
   const collapsed = useCollapsed(data.id);
@@ -84,8 +97,10 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
           <InlineInputs node={data} emit={emit} keys={CLIMATE} fullWiredKeys={WORLD_WHOLE} />
         </CardSection>
       )}
+      {!collapsed && <InlineInputs node={data} emit={emit} keys={NOTES} fullWiredKeys={WORLD_WHOLE} />}
       {!collapsed && <MapFigure chart={err ?? data.cachedChart} width={w} height={landHeight(data.cachedChart, w, 0)} />}
       <Tally label="Painted tiles" count={data.cachedPainted} title="Tiles painted by hand" />
+      <Refused lines={data.cachedRefused} />
       <Tally label="Painted tiles off the map" count={data.cachedOff} title="Painted when the map was bigger. They come back if it grows again, unless you paint again first." />
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
         <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
@@ -96,7 +111,7 @@ export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
 }
 
 const HISTORY_TABLES = ["realms", "settlements", "events", "census"] as const;
-const HISTORY_WHOLE = new Set(["world", "starts", "seed", "years", "realms", "conflict"]);
+const HISTORY_WHOLE = new Set(["world", "starts", "events", "places", "notes", "seed", "years", "realms", "conflict"]);
 
 export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode>) {
   const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, events: data.cachedEvents, census: data.cachedCensus }));
@@ -112,6 +127,7 @@ export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode
           <Tally label="Realms in all" count={ever ?? null} title="Every realm there has been" />
           <Tally label="Settlements at the end" count={towns ?? null} title="Settlements still standing in the last year" />
           <Tally label="Wars" count={wars ?? null} title="Wars fought" />
+          <Refused lines={data.cachedRefused} />
         </>
       )}
       <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
@@ -122,7 +138,7 @@ export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode
   );
 }
 
-const MAP_TABLES = ["tiles", "realms", "settlements"];
+const MAP_TABLES = ["tiles", "realms", "settlements", "notes"];
 const MAP_WHOLE = new Set(["world", "route"]);
 
 export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {

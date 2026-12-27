@@ -106,8 +106,10 @@ function readNumber(text: string, unit: string | undefined): number | null {
   let t = text.replace(/[,\s]/g, "").replace(/^[-+]?[$€£¥]/, (m) => m.replace(/[$€£¥]/, ""));
   if (unit) t = t.replace(unit.replace(/\s/g, ""), "");
   const pct = t.endsWith("%");
-  const n = Number(pct ? t.slice(0, -1) : t);
-  return Number.isFinite(n) ? (pct ? n / 100 : n) : null;
+  const digits = pct ? t.slice(0, -1) : t;
+  const n = Number(digits);
+  // Number("") is 0, and an empty field is no number.
+  return digits !== "" && Number.isFinite(n) ? (pct ? n / 100 : n) : null;
 }
 
 /** One end of a range: blank is open, a date reads as the app reads dates, a number as typed (commas, a currency sign,
@@ -152,6 +154,8 @@ function Range({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
 /** A number while it's dragged: the handle follows at once, and the graph takes the newest value each time it is done
  *  with the last, so a slow graph falls behind the hand without queueing. */
 function useLiveNumber(row: ControlRow, act: OnControlAction) {
+  const shown = useRef(row);
+  shown.current = row;
   const [live, setLive] = useState<number | null>(null);
   const queue = useRef<{ busy: boolean; next: number | null; held: boolean }>({ busy: false, next: null, held: false });
   const alive = useRef(true);
@@ -164,6 +168,7 @@ function useLiveNumber(row: ControlRow, act: OnControlAction) {
     setLive(v);
     if (q.busy) return;
     q.busy = true;
+    const before = shown.current;
     try {
       while (q.next !== null) {
         const n = q.next;
@@ -172,14 +177,16 @@ function useLiveNumber(row: ControlRow, act: OnControlAction) {
       }
     } finally {
       q.busy = false;
-      if (alive.current && !q.held) setLive(null);
+      // In manual calculation the panel hasn't caught up: the number stays where it was put until it does.
+      if (alive.current && !q.held && shown.current !== before) setLive(null);
     }
   };
+  useEffect(() => { if (!queue.current.busy && !queue.current.held) setLive(null); }, [row]);
   return {
     value: live ?? row.value ?? null,
     send: (v: number) => { void send(v); },
     hold: () => { queue.current.held = true; },
-    release: () => { queue.current.held = false; if (!queue.current.busy) setLive(null); },
+    release: () => { queue.current.held = false; },
   };
 }
 
@@ -192,15 +199,38 @@ const NUMBERS_SHOWN = 8;
 /** A number by its name: a slider or a dial, its value typed as well as dragged, and a way back once it is moved off its
  *  table's. */
 function NumberControl({ row, act }: { row: ControlRow; act: OnControlAction }) {
-  const min = row.min ?? 0, max = row.max ?? 100, step = row.step ?? 1;
   const live = useLiveNumber(row, act);
+  // The range the drag began in: one worked out from the number would move under the hand.
+  const own = { min: row.min ?? 0, max: row.max ?? 100, step: row.step ?? 1 };
+  const [heldRange, setHeldRange] = useState<typeof own | null>(null);
+  const { min, max, step } = heldRange ?? own;
+  const hold = () => { live.hold(); setHeldRange(own); };
+  const release = () => { live.release(); setHeldRange(null); };
+  const slider = useRef<HTMLInputElement>(null);
+  const press = useRef({ hold, release });
+  press.current = { hold, release };
+  // On the window, since a card stops the press before the slider hears of it (`cardStopsPress`).
+  useEffect(() => {
+    let down = false;
+    const start = (e: PointerEvent) => { if (e.target === slider.current && slider.current) { down = true; press.current.hold(); } };
+    const end = () => { if (down) { down = false; press.current.release(); } };
+    window.addEventListener("pointerdown", start, true);
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
+    return () => {
+      window.removeEventListener("pointerdown", start, true);
+      window.removeEventListener("pointerup", end, true);
+      window.removeEventListener("pointercancel", end, true);
+    };
+  }, []);
   const at = live.value;
   const show = (v: number) => cellText(v, row, "number");
   const field = useDraftCommit<number | null>(
     at,
     (v) => (v === null ? "" : show(v)),
     (t) => {
-      if (at !== null && t.trim() === show(at).trim()) return at;
+      // Emptied, it goes back to what it was: a row is reset by its button.
+      if (!t.trim() || (at !== null && t.trim() === show(at).trim())) return at;
       return readNumber(t, cellUnitOf({ type: "number", unit: row.unit })) ?? INVALID_DRAFT;
     },
     (v) => { if (v !== null) live.send(v); },
@@ -235,7 +265,7 @@ function NumberControl({ row, act }: { row: ControlRow; act: OnControlAction }) 
     return (
       <div className="sol-controls__number sol-controls__number--dial">
         <span className="sol-controls__label" title={row.label}>{row.label}</span>
-        <Dial share={share} zero={zero} blank={at === null} aria={aria} onKeyDown={onKeyDown} hold={live.hold} release={live.release}
+        <Dial share={share} zero={zero} blank={at === null} aria={aria} onKeyDown={onKeyDown} hold={hold} release={release}
           onShare={(s) => move(min + s * (max - min))} />
         <span className="sol-controls__number-foot">{value}{reset}</span>
       </div>
@@ -248,10 +278,9 @@ function NumberControl({ row, act }: { row: ControlRow; act: OnControlAction }) 
         {reset}
         {value}
       </span>
-      <input type="range" className={`sol-controls__slider${at === null ? " sol-controls__slider--blank" : ""}`} {...aria}
+      <input ref={slider} type="range" className={`sol-controls__slider${at === null ? " sol-controls__slider--blank" : ""}`} {...aria}
         min={min} max={max} step="any" value={at === null ? min : clamp(at, min, max)}
         style={{ ["--a" as string]: thumbAt(Math.min(zero, share)), ["--b" as string]: thumbAt(Math.max(zero, share)) }}
-        onPointerDown={live.hold} onPointerUp={live.release} onPointerCancel={live.release}
         onKeyDown={onKeyDown} onChange={(e) => move(Number(e.target.value))} />
     </div>
   );

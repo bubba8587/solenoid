@@ -71,7 +71,9 @@ export function ControlsPopup() {
   const byHand = shown.filter((r) => !String(r.id).startsWith(NUMBER_ROW));
   const fromTable = shown.filter((r) => String(r.id).startsWith(NUMBER_ROW));
   // Set up here for a row the table no longer has: kept, in case the row comes back, and removable.
-  const lost = list.filter((c) => c.kind === "number" && c.row !== undefined && !fromTable.some((r) => r.id === NUMBER_ROW + c.row));
+  const refused = isChartValue(chart) && chart.payload?.kind === "controls" ? chart.payload.numbersError : undefined;
+  const inError = new Set(isChartValue(chart) && chart.payload?.kind === "controls" ? chart.payload.numbersHeld : []);
+  const lost = refused ? [] : list.filter((c) => c.kind === "number" && c.row !== undefined && !inError.has(c.row) && !fromTable.some((r) => r.id === NUMBER_ROW + c.row));
   const range = (r: ControlRow) => {
     const spec = specOf(r);
     return (
@@ -117,7 +119,8 @@ export function ControlsPopup() {
         ))}
       </RulesSection>
       <RulesSection title="Numbers" action={{ label: "Add Number", onClick: addNumber }}>
-        {shown.length === 0 && lost.length === 0 && <div className="sol-rules__empty">No numbers. Connect a table of names and numbers to "Numbers" for a slider per row, or add one here.</div>}
+        {refused && <div className="sol-rules__empty">{refused}</div>}
+        {!refused && shown.length === 0 && lost.length === 0 && <div className="sol-rules__empty">No numbers. Connect a table of names and numbers to "Numbers" for a slider per row, or add one here.</div>}
         {byHand.map((r, i) => {
           const c = specOf(r);
           return c && (

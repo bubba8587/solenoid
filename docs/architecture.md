@@ -173,6 +173,7 @@ mindmap
 | `templateValue.ts` | `toTemplateValue` flattens frames/cubes to rows and date serials to ISO text by SOURCE socket type: what Knap reads for a value |
 | `reportStore.ts` + `reportExport.ts` | Report chrome seam (open/docked state) and the static HTML export (document-valued refs render as embed blocks) |
 | `dashboardStore.ts` + `components/DashboardOverlay.tsx` | The Dashboard's open state and its full-canvas grid of boxes, each value drawn by the Report's embed renderer |
+| `worldSurfaceStore.ts` + `components/WorldOverlay.tsx`, `worldNav.ts`, `components/worldMap/` | The World surface's open state and mounting, the way from a map back to the cards that made it, and the map itself: decoding, drawing, scrubbing, painting (`../tree/specs/computation/worldbuilding-pack.md`) |
 
 ### Typing / sockets / units
 
@@ -512,6 +513,7 @@ are `../tree/specs/computation/graph-core.md`.
 | `frame.rs`, `frame_backend.rs`, `frame_verbs.rs`, `frame_fns.rs` | The frame model, the backend holding frames by handle, the verbs, and the frame computations no formula shares |
 | `decision.rs`, `planners.rs`, `ladder.rs`, `card_helpers.rs` | Decision Matrix and Allocator, the planners and models (Payoff Planner, Group Cost Settle, amortization, K-Means, PCA, logistic regression), the Choice Ladder, and what the Record card shares with the Table popup |
 | `csv.rs`, `providers.rs`, `plan_files.rs` | CSV text read and written, the data providers' replies read, the plan-file readers' JSON (over `solenoid-schedule`) |
+| `world/` | The Worldbuilding pack's generator, with no card in sight: hex grid, land, climate, names, history and its chronicle, journeys; `nodes/world.rs` binds it to the cards and the Cube |
 | `value_kinds.rs`, `error_value.rs`, `date_serial.rs`, `spelled.rs` | Value kinds, error values, a serial day formatted, the closed name sets that cross the wire as text |
 | `nodes/` | The card bodies, one module per family (`mod.rs` routes `engine_node`; `kit.rs` the broadcasters and guards; `columnar.rs` cells on the columnar wire), `../tree/specs/computation/node-bodies.md` |
 

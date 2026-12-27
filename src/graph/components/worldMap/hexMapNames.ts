@@ -1,0 +1,287 @@
+// [[C100]] chartIsAValue, [[engineering#Performance]]: the names on a world map and the marks they belong to: the
+// author's places, the realms or the landmasses, the capitals and the towns, each where there is room. They are set down
+// on a sheet of their own, laid over the map as it is until the view, the year or the realms' shapes ask for another.
+import type { HexMapLayer, HexMapPayload } from "../../chartValue";
+import { canvasFont } from "../chartCore";
+import { clamp } from "../../nodes/mathUtils";
+import { ROW, Room, center, dotPeople, labelSpots, placeStands, seats, tileAt, townStands, type Box, type HexWorld, type LabelSpot } from "./hexMapData";
+import { MAP_PALETTE, cssOf, isData, mostPeople, type MapPalette } from "./hexMapPalette";
+import type { MapSheet, MapView } from "./hexMapPaint";
+
+type Ctx = CanvasRenderingContext2D;
+
+type Mark = { x: number; y: number; r: number } & ({ kind: "town" | "harbor" | "capital" } | { kind: "place"; color: string });
+interface Name { text: string; x: number; y: number; font: string; spacing: number; align: CanvasTextAlign; alpha: number; halo: number }
+
+/** Widths of names already measured, by font and letter spacing. */
+const widths = new Map<string, number>();
+function widthOf(ctx: Ctx, text: string, font: string, spacing: number): number {
+  const key = `${font}|${spacing}|${text}`;
+  const known = widths.get(key);
+  if (known !== undefined) return known;
+  if (widths.size > 5000) widths.clear();
+  ctx.font = font;
+  const w = ctx.measureText(text).width + spacing * text.length;
+  widths.set(key, w);
+  return w;
+}
+
+/** Text with room between its letters, on a halo. Older webviews have no letter spacing of their own. */
+function drawName(ctx: Ctx, n: Name, ink: string, halo: string): void {
+  ctx.font = n.font;
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.globalAlpha = n.alpha;
+  const spaces = typeof (ctx as { letterSpacing?: string }).letterSpacing === "string";
+  const put = (draw: (t: string, x: number, y: number) => void) => {
+    if (n.spacing === 0 || spaces) {
+      if (spaces) ctx.letterSpacing = `${n.spacing}px`;
+      ctx.textAlign = n.align;
+      draw(n.text, n.align === "center" ? n.x + n.spacing / 2 : n.x, n.y);
+      if (spaces) ctx.letterSpacing = "0px";
+      return;
+    }
+    ctx.textAlign = "left";
+    let x = n.x - (n.align === "center" ? widthOf(ctx, n.text, n.font, n.spacing) / 2 : 0);
+    ctx.font = n.font;
+    for (const ch of n.text) { draw(ch, x, n.y); x += ctx.measureText(ch).width + n.spacing; }
+  };
+  ctx.strokeStyle = halo;
+  ctx.lineWidth = n.halo;
+  put((t, x, y) => ctx.strokeText(t, x, y));
+  ctx.fillStyle = ink;
+  put((t, x, y) => ctx.fillText(t, x, y));
+  ctx.globalAlpha = 1;
+}
+
+/** A capital is a star in a ring, a harbor an open ring, any other town a dot, and a place of the author's a flag. */
+function drawMark(ctx: Ctx, m: Mark, pal: MapPalette): void {
+  const { x, y, r } = m;
+  const disc = (radius: number, css: string) => { ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fillStyle = css; ctx.fill(); };
+  const ink = cssOf(pal.mark), ring = cssOf(pal.markRing);
+  if (m.kind === "place") {
+    const flag = new Path2D(`M${x - r * 0.1} ${y - r * 2.7}L${x + r * 1.9} ${y - r * 2}L${x - r * 0.1} ${y - r * 1.3}Z`);
+    const pole = new Path2D(`M${x} ${y}V${y - r * 2.7}`);
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.strokeStyle = ring; ctx.lineWidth = r * 0.4 + 3; ctx.stroke(pole); ctx.stroke(flag);
+    disc(r * 0.42 + 1.4, ring);
+    ctx.strokeStyle = ink; ctx.lineWidth = r * 0.4; ctx.stroke(pole);
+    ctx.lineWidth = r * 0.32; ctx.stroke(flag);
+    ctx.fillStyle = m.color; ctx.fill(flag);
+    disc(r * 0.42, ink);
+    return;
+  }
+  if (m.kind === "capital") {
+    disc(r + 2, ring);
+    disc(r + 0.9, ink);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2, d = i % 2 ? r * 0.4 : r * 0.98;
+      if (i === 0) ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); else ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.fillStyle = ring;
+    ctx.fill();
+    return;
+  }
+  disc(r + 1.1, ring);
+  disc(r, ink);
+  if (m.kind === "harbor") disc(r * 0.5, ring);
+}
+
+/** While the years run, how long names stand before the next setting, and how long before one whose realm has gone from
+ *  under it is seen to. */
+const STAND_MS = 450, GONE_MS = 120;
+/** A realm this much changed since its name was placed is looked at again; under it, a name would hardly move. */
+const DRIFT = 0.05;
+
+export class MapNames {
+  readonly canvas = document.createElement("canvas");
+  private readonly ctx = this.canvas.getContext("2d");
+  /** The realms standing this year whose names found no room, largest first. */
+  unnamed: number[] = [];
+  private key = "";
+  private set_ = { year: -1, time: 0 };
+  private spots: LabelSpot[] = [];
+  /** Who held each tile when the names were placed, and how many tiles each realm has won or lost since. */
+  private placed: Uint16Array | null = null;
+  private drift = new Map<number, number>();
+  private most = 1;
+
+  constructor(private readonly world: HexWorld, private payload: HexMapPayload) { this.update(payload); }
+
+  update(payload: HexMapPayload): void {
+    this.payload = payload;
+    this.most = Math.max(1, mostPeople(payload.settlements));
+    this.key = "";
+  }
+
+  dispose(): void { this.canvas.width = this.canvas.height = 0; }
+
+  /** Tiles that have just changed hands. */
+  moved(tiles: readonly number[], owner: Uint16Array): void {
+    if (!this.placed) return;
+    for (const t of tiles) {
+      const now = owner[t], then = this.placed[t];
+      if (now === then) continue;
+      this.drift.set(now, (this.drift.get(now) ?? 0) + 1);
+      this.drift.set(then, (this.drift.get(then) ?? 0) + 1);
+    }
+  }
+
+  /** Brings the sheet up to a view and a year. While the years run it may leave it a moment behind, and says so. */
+  refresh(view: MapView, scene: { layer: HexMapLayer; year: number }, at: MapSheet, owner: Uint16Array, playing: boolean): boolean {
+    const key = `${view.x}|${view.y}|${view.k}|${scene.layer}|${at.width}|${at.height}|${at.dpr}|${at.mode}|${at.accent}|${at.fscale}`;
+    const now = performance.now(), waited = now - this.set_.time;
+    if (key === this.key) {
+      if (scene.year === this.set_.year) return false;
+      const gone = this.spots.some((s) => owner[s.tile] !== s.realm);
+      if (playing && waited < (gone ? GONE_MS : STAND_MS)) return true;
+    }
+    if (this.payload.realms.length > 0) this.place(owner, playing, Math.abs(scene.year - this.set_.year) <= 60);
+    this.key = key;
+    this.set_ = { year: scene.year, time: now };
+    this.lay(view, scene, at, owner);
+    return false;
+  }
+
+  private place(owner: Uint16Array, playing: boolean, near: boolean): void {
+    if (this.placed && this.drift.size === 0) return;
+    if (this.placed && playing) {
+      const size = new Map(this.spots.map((s) => [s.realm, s.tiles]));
+      if (![...this.drift].some(([r, n]) => r > 0 && n > Math.max(3, DRIFT * (size.get(r) ?? 0)))) return;
+    }
+    this.spots = labelSpots(this.world, owner, this.payload.realms.length, near && this.placed ? new Map(this.spots.map((s) => [s.realm, s])) : undefined);
+    if (this.placed) this.placed.set(owner); else this.placed = owner.slice();
+    this.drift.clear();
+  }
+
+  private lay(view: MapView, scene: { layer: HexMapLayer; year: number }, at: MapSheet, owner: Uint16Array): void {
+    const { ctx, canvas, payload, world } = this, { k } = view, { width, height, fscale, dpr } = at;
+    if (!ctx) return;
+    const W = Math.round(width * dpr), H = Math.round(height * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const sx = (x: number) => (x - view.x) * k + width / 2, sy = (y: number) => (y - view.y) * k + height / 2;
+    const spotOf = (t: number): [number, number] => { const [x, y] = center(world, t); return [sx(x), sy(y)]; };
+    const data = isData(scene.layer), small = k < 5;
+    const pal = MAP_PALETTE[at.mode];
+    const face = canvasFont(400, 10, "sans", at.within).split("px ")[1];
+    const fontOf = (weight: number, size: number) => `${weight} ${size}px ${face}`;
+    const room = new Room();
+    const names: Name[] = [], marks: Mark[] = [];
+    const edge: Box = { x0: Math.max(0, sx(-0.25)) + 2, y0: Math.max(0, sy(-0.42)) + 1, x1: Math.min(width, sx(world.cols - 0.25)) - 2, y1: Math.min(height, sy((world.rows - 1) * ROW + 0.42)) - 1 };
+    const onSheet = (x: number, y: number, m = 0) => x > edge.x0 - m && y > edge.y0 - m && x < edge.x1 + m && y < edge.y1 + m;
+    const boxOf = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
+    const zoom = clamp(Math.sqrt(k / 8), 0.85, 1.5);
+    if (at.reserve) room.take(at.reserve);
+
+    /** A name beside its mark, on whichever side has room. */
+    const beside = (text: string, x: number, box: Box, size: number, weight: number): boolean => {
+      const font = fontOf(weight, size), w = widthOf(ctx, text, font, 0), h = size / 2;
+      const my = (box.y0 + box.y1) / 2;
+      const sides: [number, number, CanvasTextAlign, Box][] = [
+        [box.x1 + 1.5, my, "left", { x0: box.x1 + 1.5, y0: my - h, x1: box.x1 + 1.5 + w, y1: my + h }],
+        [box.x0 - 1.5 - w, my, "left", { x0: box.x0 - 1.5 - w, y0: my - h, x1: box.x0 - 1.5, y1: my + h }],
+        [x, box.y0 - 1.5 - h, "center", boxOf(x, box.y0 - 1.5 - h, w, size)],
+        [x, box.y1 + 1.5 + h, "center", boxOf(x, box.y1 + 1.5 + h, w, size)],
+      ];
+      const side = sides.find(([, , , b]) => b.x0 > edge.x0 && b.x1 < edge.x1 && b.y0 > edge.y0 && b.y1 < edge.y1 && room.free(b));
+      if (!side) return false;
+      room.take(side[3]);
+      names.push({ text, x: side[0], y: side[1], font, spacing: 0, align: side[2], alpha: 1, halo: 2.6 * Math.sqrt(fscale) });
+      return true;
+    };
+
+    /** A name across its ground, as large as the ground allows; false where it finds no room. */
+    const spaced = (text: string, x: number, y: number, wide: number, tall: number, weight: number, alpha: number): boolean => {
+      const unit = widthOf(ctx, text, fontOf(weight, 10), 1.6) / 10;
+      const least = (small ? 8 : 9) * fscale;
+      let size = Math.floor(Math.min((wide * 0.9) / unit, tall, 30 * fscale) * 2) / 2, spacing = size * 0.16;
+      if (size < least) {
+        // Set tight at its smallest, a name may run a little over its ground's edge.
+        size = least; spacing = 0;
+        if (widthOf(ctx, text, fontOf(weight, size), 0) > wide * 1.25 || tall < 7) return false;
+      }
+      const font = fontOf(weight, size);
+      const w = widthOf(ctx, text, font, spacing), box = boxOf(x, y, w + 4, size * 1.15);
+      if (!onSheet(x, y, w / 2) || !room.free(box)) return false;
+      room.take(box);
+      names.push({ text, x, y, font, spacing, align: "center", alpha, halo: Math.max(2.5, size * 0.22) });
+      return true;
+    };
+
+    for (const p of payload.places) {
+      if (p.tile >= world.tiles || !placeStands(p, scene.year, payload.years)) continue;
+      const [x, y] = spotOf(p.tile);
+      if (!onSheet(x, y, 8)) continue;
+      const r = (small ? 3.6 : 4.4) * zoom * Math.sqrt(fscale);
+      const box: Box = { x0: x - r, y0: y - r * 3, x1: x + r * 2.6, y1: y + r * 0.7 };
+      room.take(box);
+      marks.push({ kind: "place", x, y, r, color: at.accent });
+      beside(p.name, x, box, 11 * fscale * clamp(zoom, 0.9, 1.2), 650);
+    }
+
+    const capitals = seats(payload.realms, scene.year);
+    const towns = payload.settlements.filter((s) => s.tile < world.tiles && townStands(s, scene.year)).map((s) => ({ s, people: dotPeople(s, scene.year, payload.censusEvery), capital: capitals.has(s.tile) }))
+      .sort((a, b) => Number(b.capital) - Number(a.capital) || b.people - a.people);
+    // On a small map the realms' names come first; on a larger one a capital's mark is kept clear of them.
+    if (!small) for (const t of towns) {
+      if (!t.capital) break;
+      const [x, y] = spotOf(t.s.tile);
+      room.take(boxOf(x, y, 9 * zoom, 9 * zoom));
+    }
+
+    const unnamed: number[] = [];
+    if (payload.realms.length === 0) {
+      for (const l of payload.lands) {
+        const [x, y] = spotOf(l.tile), wide = Math.sqrt(l.tiles) * k;
+        spaced(l.name.toLocaleUpperCase(), x, y, wide * 1.05, wide * 0.3, 600, 0.78);
+      }
+    } else if (!data) for (const s of this.spots) {
+      const r = payload.realms[s.realm - 1];
+      if (!r || owner[s.tile] !== s.realm) continue;
+      const text = r.name.toLocaleUpperCase(), x = sx(s.x), y = sy(s.y), step = Math.max(6, Math.min(14, k));
+      const alpha = scene.layer === "realms" ? 0.92 : 0.86;
+      // Beside a capital's mark in the way, wherever the realm still lies under the whole name.
+      const holds = (cx: number, cy: number, w: number) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => {
+        const t = tileAt(world, view.x + (cx + f * w - width / 2) / k, view.y + (cy - height / 2) / k);
+        return t >= 0 && owner[t] === s.realm;
+      });
+      let put = spaced(text, x, y, s.width * k, s.depth * k * 1.25, 650, alpha);
+      if (!put) search: for (const share of [0.9, 0.65, 0.45]) {
+        const w = s.width * k * share;
+        for (let ring = 1; ring <= 5; ring++) for (const [ox, oy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, -0.7], [-0.7, 0.7]]) {
+          const cx = x + ox * ring * step * 1.6, cy = y + oy * ring * step;
+          if (holds(cx, cy, w) && spaced(text, cx, cy, w, s.depth * k, 650, alpha)) { put = true; break search; }
+        }
+      }
+      if (!put) unnamed.push(s.realm);
+    }
+    this.unnamed = unnamed;
+
+    let labels = small ? 4 : Math.max(3, Math.round((width * height) / (data ? 26000 : 9500)));
+    let dots = small ? capitals.size : Math.max(6, Math.round((width * height) / 2600));
+    for (const { s, people, capital } of towns) {
+      if (dots <= 0 || (data && !capital)) break;
+      const [x, y] = spotOf(s.tile);
+      if (!onSheet(x, y, 8)) continue;
+      const r = (capital ? (small ? 2.4 : 3.4) : 1.35 + 2.2 * Math.sqrt(people / this.most)) * zoom * Math.sqrt(fscale);
+      const own = boxOf(x, y, 2 * r + 3, 2 * r + 3);
+      if ((!capital || small) && !room.free(own)) continue;
+      room.take(own);
+      dots--;
+      marks.push({ kind: capital ? "capital" : s.harbor ? "harbor" : "town", x, y, r });
+      if (labels > 0 && beside(s.name, x, own, (capital ? 11 : 10) * fscale * clamp(zoom, 0.9, 1.2), capital ? 600 : 450)) labels--;
+    }
+
+    // The author's places over the towns, the names over everything.
+    marks.sort((a, b) => Number(a.kind === "place") - Number(b.kind === "place"));
+    for (const m of marks) drawMark(ctx, m, pal);
+    const ink = cssOf(pal.ink), halo = cssOf(pal.halo, 0.78);
+    for (const n of names) drawName(ctx, n, ink, halo);
+  }
+}

@@ -1,7 +1,10 @@
 // [[C100]] chartIsAValue
 import { getOwningEditor } from "../activeGraph";
 import { processEdited } from "../process";
-import { HexWorldNode, WorldMapNode } from "../nodeClasses";
+import { getVaultRoot, isDemoVaultPath } from "../demoVault";
+import { openExternal } from "../fileBridge";
+import { obsidianNewUrl, obsidianOpenUrl } from "../obsidianLinks";
+import { HexWorldNode, WorldHistoryNode, WorldMapNode } from "../nodeClasses";
 import type { GraphNode } from "../graphModel";
 import type { HexMapPayload } from "../chartValue";
 import type { HexMapAction } from "./worldMap/HexMapView";
@@ -25,17 +28,53 @@ export function worldMapTarget(nodeId: string): string | null {
   return null;
 }
 
-/** The Hex World a card's world was made by: up the World cables, through any World History between. */
-export function worldMaker(nodeId: string): HexWorldNode | null {
+/** The nearest card of a kind a card's world came through: up the World cables. */
+function upTheWorld<T extends GraphNode>(nodeId: string, is: (n: GraphNode) => n is T): T | null {
   const editor = getOwningEditor(nodeId);
   let cur: GraphNode | undefined = editor?.getNode(nodeId);
   for (let hops = 0; editor && cur && hops <= MAX_WALK; hops++) {
-    if (cur instanceof HexWorldNode) return cur;
+    if (is(cur)) return cur;
     const at: string = cur.id;
     const up = editor.getConnections().find((c) => c.target === at && c.targetInput === "world");
     cur = up && editor.getNode(up.source);
   }
   return null;
+}
+
+/** The Hex World a card's world was made by, through any World History between. */
+export const worldMaker = (nodeId: string): HexWorldNode | null => upTheWorld(nodeId, (n) => n instanceof HexWorldNode);
+
+/** The World History a card's world lived, if it has one. */
+export const worldPast = (nodeId: string): WorldHistoryNode | null => upTheWorld(nodeId, (n) => n instanceof WorldHistoryNode);
+
+type NamedThing = "land" | "river" | "realm" | "settlement";
+const LONGEST_NAME = 40;
+
+/** The author's names on the World surface: what a thing was made as, and a change to it, kept on the card that made it.
+ *  Answers why a name can't be had, else null. */
+export function worldNames(mapId: string, p: HexMapPayload) {
+  const cards = (): (HexWorldNode | WorldHistoryNode | null)[] => [worldMaker(mapId), worldPast(mapId)];
+  const keeper = (what: NamedThing) => (what === "land" || what === "river" ? worldMaker(mapId) : worldPast(mapId));
+  const madeOf = (renames: Record<string, string>, name: string) => Object.keys(renames).find((k) => renames[k] === name);
+  return {
+    made: (name: string): string | undefined => cards().map((c) => c && madeOf(c.renames, name)).find((n) => !!n) ?? undefined,
+    async rename(what: NamedThing, from: string, to: string): Promise<string | null> {
+      const card = keeper(what);
+      if (!card) return "There is no card upstream to keep the name";
+      const name = to.trim();
+      const made = madeOf(card.renames, from) ?? from;
+      if (name === from) return null;
+      const note = p.notes?.find((x) => x.kind === (what === "land" ? "landmass" : what) && x.name === from);
+      if (note) return `Its note names it. Rename ${note.path} in Obsidian`;
+      if (name.length > LONGEST_NAME) return `A name has at most ${LONGEST_NAME} letters`;
+      const taken = [...p.realms, ...p.settlements, ...p.rivers, ...p.lands].some((x) => x.name.toLowerCase() === name.toLowerCase() && x.name !== from);
+      if (name && name !== made && taken) return `Something is already called ${name}`;
+      const { [made]: _was, ...rest } = card.renames;
+      card.renames = !name || name === made ? rest : { ...rest, [made]: name };
+      await processEdited(card.id);
+      return null;
+    },
+  };
 }
 
 /** A year picked or a layer changed, wherever the map is drawn: the card's own setting moves and everything after it
@@ -49,4 +88,30 @@ export async function applyWorldAction(mapId: string, a: HexMapAction): Promise<
   const wired = editor.getConnections().some((c) => c.target === mapId && c.targetInput === "year");
   if (a.year !== undefined && !wired && node.literals.year !== a.year) { node.literals.year = a.year; changed = true; }
   if (changed) await processEdited(mapId);
+}
+
+const NOTE_FOLDER = { realm: "Realms", settlement: "Settlements", river: "Rivers", landmass: "Landmasses", place: "Places" } as const;
+
+/** What a new note about something on the map starts with: enough for the map to know it again when it is renamed. */
+export function newWorldNote(folder: string, kind: keyof typeof NOTE_FOLDER, name: string, made: string, at: [number, number]): { path: string; text: string } {
+  const [column, row] = at;
+  const called = (name || `Place at ${column}, ${row}`).replace(/[<>:"|?*/\\]/g, "-");
+  const props = [`type: ${kind}`, ...(kind === "place" ? [] : [`made: ${JSON.stringify(made)}`]), ...(kind === "place" || kind === "settlement" ? [`column: ${column}`, `row: ${row}`] : [])];
+  return { path: [folder.trim().replace(/^\/+|\/+$/g, ""), NOTE_FOLDER[kind], `${called}.md`].filter(Boolean).join("/"), text: `---\n${props.join("\n")}\n---\n` };
+}
+
+/** Opening and making vault notes from the World surface; undefined with no vault of the person's own. */
+export function worldNotes(mapId: string, p: HexMapPayload) {
+  const vault = getVaultRoot().trim();
+  if (!vault || isDemoVaultPath(vault)) return undefined;
+  const go = (url: string | null) => { if (url) void openExternal(url); };
+  return {
+    open: (path: string) => go(obsidianOpenUrl(vault, path)),
+    make(kind: keyof typeof NOTE_FOLDER, name: string, tile: number) {
+      const map = getOwningEditor(mapId)?.getNode(mapId);
+      const folder = map instanceof WorldMapNode ? map.stringLiterals.folder ?? "World" : "World";
+      const note = newWorldNote(folder, kind, name, worldNames(mapId, p).made(name) ?? name, [tile % p.cols + 1, Math.floor(tile / p.cols) + 1]);
+      go(obsidianNewUrl(vault, note.path, note.text));
+    },
+  };
 }
