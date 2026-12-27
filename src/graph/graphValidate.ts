@@ -181,7 +181,16 @@ export function validateGraph(
       INIT_KEY_SET.has(k) || k in anyInst || litKeys.includes(k) || strKeys.includes(k) || inputKeys.includes(k) ||
       (k === "valueKeys" && (typeof anyInst.addValueInput === "function" || typeof anyInst.addValuePair === "function")) ||
       (k === "internal" && typeof anyInst.snapshotInternal === "function");
-    for (const k of Object.keys(sn.init ?? {})) {
+    // An input's typed value is a literal, written `lit:` or `str:`. A few cards take it as a setting too (Slider's min);
+    // on the rest it would load as nothing.
+    const keptByCard = (k: string, v: unknown) =>
+      [anyInst, anyInst.literals, anyInst.stringLiterals].some((o) => o != null && Object.is((o as Record<string, unknown>)[k], v));
+    for (const [k, v] of Object.entries(sn.init ?? {})) {
+      if (inputKeys.includes(k) && !INIT_KEY_SET.has(k) && !keptByCard(k, v)) {
+        const how = typeof v === "string" ? "str" : "lit";
+        issues.push({ line: at(name), node: name, message: `${k}=${JSON.stringify(v)}: ${k} is an input on ${sn.type}, so its typed value is ${how}:${k}=${JSON.stringify(v)}. As written it would be silently ignored.` });
+        continue;
+      }
       if (!initOk(k)) {
         const candidates = new Set<string>([...INIT_KEY_SET, ...litKeys, ...strKeys]);
         issues.push({ line: at(name), node: name, message: `unknown init field "${k}"${nearest(k, candidates)}: ${sn.type} carries no such field, so this value would be silently ignored.` });

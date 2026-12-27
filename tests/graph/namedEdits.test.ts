@@ -136,6 +136,7 @@ const VIEW_NAMES_ELSEWHERE: Record<string, { counts: Record<string, number>; why
   "nodes/qr.rs": { counts: { height: 1 }, why: "a key of the image it makes" },
   "nodes/sched.rs": { counts: { color: 2 }, why: "a key of a task row on its input" },
   "nodes/visual.rs": { counts: { color: 10 }, why: "a chart option read from its inputs" },
+  "nodes/world.rs": { counts: { color: 1 }, why: "a key of a realm in the map it draws" },
   "nodes/widgets.rs": { counts: { color: 2, height: 1 }, why: "the color cards' output and a chart payload's key" },
 };
 

@@ -1,0 +1,158 @@
+// [[worldbuilding-pack#World Map]], [[C100]] chartIsAValue: the world map's own colors. The land and the sea are a fixed atlas palette, one for a
+// light ground and one for a dark; a layer of numbers takes the app's colormaps; the realms are 24 steps of one lightness
+// band round the hue circle.
+import type { HexMapLayer, HexMapPayload } from "../../chartValue";
+import { colormapRgb } from "../../colormaps";
+import { oklchToHex } from "../../palette";
+import { iterMax } from "../../nodes/mathUtils";
+import { themeColor } from "../themeColor";
+import type { HexWorld } from "./hexMapData";
+
+export type Rgb = readonly [number, number, number];
+export type MapMode = "light" | "dark";
+
+export const rgbOf = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+export const cssOf = ([r, g, b]: Rgb, alpha = 1): string => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${alpha})`;
+export const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+export interface MapPalette {
+  /** By biome number, the water's three first. */
+  biome: readonly Rgb[];
+  /** Land with nothing said about it, under the realms. */
+  paper: Rgb;
+  deep: Rgb;
+  shallow: Rgb;
+  lake: Rgb;
+  coast: Rgb;
+  river: Rgb;
+  ink: Rgb;
+  /** Behind a name, so it reads over anything. */
+  halo: Rgb;
+  /** Where the light falls on a slope, and where it doesn't. */
+  lit: Rgb;
+  shade: Rgb;
+  /** How strongly slopes are drawn. */
+  relief: number;
+  mark: Rgb;
+  markRing: Rgb;
+}
+
+const light: MapPalette = {
+  biome: ["#9dbfd1", "#b9d3de", "#a9cbd9", "#f4f6f6", "#d3cfb9", "#9fbca0", "#cdd896", "#97bb7b", "#72a57f", "#e6d38c", "#6a9c62", "#f0dba3", "#dccb93", "#93bdb0", "#bda68c"].map(rgbOf),
+  paper: rgbOf("#ede4cf"), deep: rgbOf("#8fb4c9"), shallow: rgbOf("#c3dae2"), lake: rgbOf("#abccda"),
+  coast: rgbOf("#4f6f80"), river: rgbOf("#6f9db6"), ink: rgbOf("#33291f"), halo: rgbOf("#fbf6e9"),
+  lit: rgbOf("#fffaf0"), shade: rgbOf("#4a3a2c"), relief: 0.5,
+  mark: rgbOf("#33291f"), markRing: rgbOf("#fffaf0"),
+};
+
+const dark: MapPalette = {
+  biome: ["#14262f", "#213b47", "#26454f", "#c3cfd3", "#84826d", "#4a6857", "#7f8c50", "#527745", "#366551", "#a08d4e", "#2f6239", "#b89c61", "#8f8152", "#4b7673", "#84705c"].map(rgbOf),
+  paper: rgbOf("#6d675b"), deep: rgbOf("#11212a"), shallow: rgbOf("#294855"), lake: rgbOf("#25434f"),
+  coast: rgbOf("#0a141a"), river: rgbOf("#6a9db3"), ink: rgbOf("#f4eee0"), halo: rgbOf("#1a1712"),
+  lit: rgbOf("#fff3dc"), shade: rgbOf("#0c0a08"), relief: 0.5,
+  mark: rgbOf("#f7f1e3"), markRing: rgbOf("#1a1712"),
+};
+
+export const MAP_PALETTE: Record<MapMode, MapPalette> = { light, dark };
+
+/** The colors a realm is drawn in: its ground, the band inside its border, and the border line. */
+export interface RealmColor { fill: string; band: string; line: string }
+
+// Once round the wheel in order, every other step a tier darker: a history picks a realm's number far from its
+// neighbors' (`Realm::color`, `world/mod.rs`), so numbers alike must be hues alike.
+const REALM_HUES = Array.from({ length: 24 }, (_, i) => ({ hue: i * 15 + 25, tier: i % 2 }));
+const REALM_TIERS = {
+  light: { fill: [[0.83, 0.085], [0.72, 0.105]], drop: 0.15, line: 0.33 },
+  dark: { fill: [[0.62, 0.095], [0.5, 0.1]], drop: -0.13, line: 0.22 },
+} as const;
+
+const realmColors = (mode: MapMode): RealmColor[] => REALM_HUES.map(({ hue, tier }) => {
+  const t = REALM_TIERS[mode], [L, C] = t.fill[tier];
+  return { fill: oklchToHex(L, C, hue), band: oklchToHex(L - t.drop, C * 1.25, hue), line: oklchToHex(t.line, 0.05, hue) };
+});
+
+const REALMS: Record<MapMode, RealmColor[]> = { light: realmColors("light"), dark: realmColors("dark") };
+
+export const realmColor = (mode: MapMode, color: number): RealmColor => REALMS[mode][((color % 24) + 24) % 24];
+
+/** A layer of numbers: where a value sits on its colormap, and what its legend says. */
+export interface Scale { lo: number; hi: number; unit: string; name: string; color: (t: number) => Rgb; value: (tile: number) => number }
+
+const MAPS: Partial<Record<HexMapLayer, Record<MapMode, string>>> = {
+  temperature: { light: "RdYlBu_r", dark: "RdYlBu_r" },
+  rainfall: { light: "YlGnBu", dark: "YlGnBu" },
+};
+
+/** Heights as an atlas tints them, from the lowland's green to bare rock; two atlases, the light one's lowland palest. */
+const HEIGHTS: Record<MapMode, Rgb[]> = {
+  light: ["#a9c79a", "#cfd99f", "#efe2ab", "#dfbf85", "#c1956a", "#a2796a", "#efeae6"].map(rgbOf),
+  dark: ["#48664c", "#6c7a50", "#93895a", "#93734d", "#7e5843", "#75605c", "#cfcac6"].map(rgbOf),
+};
+const HARVEST: Record<MapMode, Rgb[]> = {
+  light: ["#efe7d2", "#e6dba0", "#c8cc72", "#8fb055", "#4f8a45", "#24603a"].map(rgbOf),
+  dark: ["#3f3b33", "#5a5638", "#77793f", "#8f9f4b", "#a9c862", "#d6ec9b"].map(rgbOf),
+};
+
+const along = (stops: readonly Rgb[], t: number): Rgb => {
+  const u = Math.max(0, Math.min(1, t)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(u));
+  return mixRgb(stops[i], stops[i + 1], u - i);
+};
+
+/** The value a share `q` of the land sits under, so one freak peak doesn't flatten the rest. */
+function landQuantile(world: HexWorld, value: (t: number) => number, q: number): number {
+  const all: number[] = [];
+  for (let t = 0; t < world.tiles; t++) if (world.biome[t] > 2) all.push(value(t));
+  if (all.length === 0) return 0;
+  all.sort((a, b) => a - b);
+  return all[Math.min(all.length - 1, Math.floor(q * all.length))];
+}
+
+const roundUp = (v: number): number => {
+  if (v <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8].find((m) => m * p >= v) ?? 10) * p;
+};
+
+/** People a square kilometer a tile feeds: the tile's own count says as much about its size as its soil. */
+const density = (world: HexWorld) => { const area = Math.max(1e-9, (Math.sqrt(3) / 2) * world.tileKm ** 2); return (t: number) => world.feeds[t] / area; };
+
+export function layerScale(world: HexWorld, layer: HexMapLayer, mode: MapMode): Scale | null {
+  const map = MAPS[layer]?.[mode];
+  // A pale colormap glares on a dark page, so there it is laid on a shade down.
+  const dim = mode === "dark" ? 0.82 : 1;
+  const named = (t: number): Rgb => { const c = colormapRgb(map ?? "viridis", t) ?? [128, 128, 128]; return [c[0] * dim, c[1] * dim, c[2] * dim]; };
+  switch (layer) {
+    case "elevation": return { name: "Elevation", unit: "m", lo: 0, hi: roundUp(landQuantile(world, (t) => world.elevation[t], 0.995)), color: (t) => along(HEIGHTS[mode], t), value: (t) => world.elevation[t] };
+    case "temperature": {
+      const far = Math.max(10, roundUp(Math.max(Math.abs(landQuantile(world, (t) => world.temperature[t], 0.01) - 10), Math.abs(landQuantile(world, (t) => world.temperature[t], 0.99) - 10))));
+      return { name: "Temperature", unit: "°C", lo: 10 - far, hi: 10 + far, color: named, value: (t) => world.temperature[t] };
+    }
+    case "rainfall": return { name: "Rainfall", unit: "mm", lo: 0, hi: roundUp(landQuantile(world, (t) => world.rainfall[t], 0.99)), color: named, value: (t) => world.rainfall[t] };
+    case "farmland": {
+      const v = density(world);
+      return { name: "Feeds", unit: "people/km²", lo: 0, hi: roundUp(landQuantile(world, v, 0.99)), color: (t) => along(HARVEST[mode], t), value: v };
+    }
+    default: return null;
+  }
+}
+
+const LAYERS: readonly { value: HexMapLayer; label: string }[] = [
+  { value: "terrain", label: "Terrain" }, { value: "realms", label: "Realms" }, { value: "elevation", label: "Elevation" },
+  { value: "temperature", label: "Temperature" }, { value: "rainfall", label: "Rainfall" }, { value: "farmland", label: "Farmland" },
+];
+
+/** A world nobody lives in has no realms to color. */
+export const layersOf = (p: HexMapPayload) => (p.realms.length > 0 ? LAYERS : LAYERS.filter((l) => l.value !== "realms"));
+
+export const scaleShare = (s: Scale, v: number): number => (s.hi > s.lo ? (v - s.lo) / (s.hi - s.lo) : 0.5);
+
+/** The most people any settlement ever had, so a town's mark means the same size all through the years. */
+export const mostPeople = (lists: readonly { people: number[] }[]): number => iterMax(lists.map((s) => iterMax(s.people)));
+
+/** Light or dark by the ground a figure stands on, so an HTML Page's own colors decide there. */
+export function modeOn(el: Element): MapMode {
+  const css = themeColor("--surface", "", el);
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(css), rgb = /([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(css);
+  const c = hex ? hex.slice(1).map((h) => parseInt(h, 16)) : rgb ? rgb.slice(1).map(Number) : null;
+  return c && 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] <= 128 ? "dark" : "light";
+}

@@ -1,0 +1,265 @@
+// [[B15]] leanCore; the Worldbuilding pack, tree/specs/computation/worldbuilding-pack.md.
+import { GraphNode } from "../graphModel";
+import { nodeOnCore } from "../nodeOnCore";
+import { chartOut, cubeIn, cubeOut, frameIn, frameOut, numIn, numOut, strIn } from "./shared";
+import { LEFT_OUT, setting } from "../inputRoles";
+import type { ChartValue, HexMapLayer } from "../chartValue";
+import type { ChartOptions } from "./chartOptions";
+import type { CubeValue, FrameValue } from "../frame";
+import type { SolError } from "../errorValue";
+import type { Shape } from "../frameShape";
+import type { FrameHint } from "../frameHint";
+
+type Table = FrameValue | SolError | null;
+type WorldCube = CubeValue | SolError | null;
+type Col = { name: string; type: "string" | "number" | "logical" };
+const cols = (type: Col["type"], ...names: string[]): Col[] => names.map((name) => ({ name, type }));
+
+/** The columns of a world's tables, as the core names them (`nodes/world.rs`). */
+const TILE_COLUMNS: Col[] = [
+  ...cols("number", "Tile", "Column", "Row"), ...cols("string", "Land"),
+  ...cols("number", "Elevation", "Temperature", "Rainfall", "People Fed"), ...cols("string", "Landmass", "River"),
+  ...cols("number", "Flow", "Flows To"),
+];
+const COLUMNS: Record<string, Col[]> = {
+  tiles: TILE_COLUMNS,
+  mapTiles: [...TILE_COLUMNS, ...cols("string", "Realm")],
+  realms: [...cols("string", "Realm"), ...cols("number", "Founded", "Fallen"), ...cols("string", "Capital", "Broke From"), ...cols("number", "Map Color")],
+  settlements: [...cols("string", "Settlement"), ...cols("number", "Tile", "Column", "Row", "Founded", "Abandoned", "People"), ...cols("logical", "Harbor")],
+  events: [...cols("number", "Year"), ...cols("string", "Event", "Realm", "Other Realm"), ...cols("number", "Tile"), ...cols("string", "What Happened")],
+  census: [...cols("number", "Year"), ...cols("string", "Realm"), ...cols("number", "Tiles", "People", "Settlements")],
+  mapRealms: [...cols("string", "Realm"), ...cols("number", "Tiles", "Area", "People", "Settlements", "Founded")],
+  mapSettlements: [...cols("string", "Settlement", "Realm"), ...cols("number", "People", "Tile", "Column", "Row"), ...cols("logical", "Harbor"), ...cols("number", "Founded")],
+  route: [...cols("number", "Tile", "Column", "Row"), ...cols("string", "Land", "Settlement", "By"), ...cols("number", "Distance", "Day")],
+};
+const shape = (table: string): Shape | null => (COLUMNS[table] ? { columns: COLUMNS[table] } : null);
+
+const LAND_SHAPE_META = {
+  continents: { label: "Continents" },
+  pangaea: { label: "One continent" },
+  archipelago: { label: "Archipelago" },
+  island: { label: "Large island" },
+  inlandsea: { label: "Inland sea" },
+  shattered: { label: "Scattered lands" },
+} satisfies Record<string, { label: string }>;
+export type LandShape = keyof typeof LAND_SHAPE_META;
+export const LAND_SHAPE_OPTIONS = Object.entries(LAND_SHAPE_META).map(([value, m]) => ({ value: value as LandShape, label: m.label }));
+
+const WORLD_DOC = "The \"World\" from \"Hex World\" or \"World History\".";
+
+export class HexWorldNode extends GraphNode {
+  static inputRoles = {
+    seed: setting(1), cols: setting(120), rows: setting(80), land: setting(35), tileKm: setting(30),
+    north: setting(65), south: setting(5), warmth: setting(0), wetness: setting(100),
+  };
+  static socketDocs: Record<string, string> = {
+    seed: "Any number. Each one is a different world, and the same one with the same settings is always the same world.",
+    land: "How much of the map is above the sea.",
+    tileKm: "How far it is from the middle of one tile to the next.",
+    north: "The latitude of the map's top edge, from 90 at the north pole to -90 at the south.",
+    south: "The latitude of the map's bottom edge. For a southern land, make both negative.",
+    warmth: "Degrees added everywhere. Try -8 for an ice age.",
+    wetness: "100 is an ordinary world, 50 a dry one and 200 a wet one.",
+    world: "The whole world as one Cube: its tiles, rivers and landmasses are the tables inside.",
+    tiles: "A row per tile: where it is, its land and climate, and how many people it could feed.",
+  };
+  label: string;
+  shape: LandShape;
+  /** The tiles painted by hand (`worldPaint.ts`). */
+  paint: string;
+  literals: Record<string, number> = {};
+  cachedResult: WorldCube = null;
+  cachedChart: ChartValue | SolError | null = null;
+  /** Tiles painted by hand, and those that fell off a map made smaller since. */
+  cachedPainted: number | null = null;
+  cachedOff: number | null = null;
+  width = 340;
+  height = 460;
+
+  constructor(init?: { label?: string; shape?: LandShape; paint?: string }) {
+    super("HexWorld");
+    this.label = init?.label ?? "Hex World";
+    this.shape = init?.shape && init.shape in LAND_SHAPE_META ? init.shape : "continents";
+    this.paint = init?.paint ?? "";
+    this.addInput("seed", numIn("Seed"));
+    this.addInput("cols", numIn("Width (tiles)"));
+    this.addInput("rows", numIn("Height (tiles)"));
+    this.addInput("land", numIn("Land (%)"));
+    this.addInput("tileKm", numIn("Tile size (km)"));
+    this.addInput("north", numIn("Top latitude"));
+    this.addInput("south", numIn("Bottom latitude"));
+    this.addInput("warmth", numIn("Added warmth (°C)"));
+    this.addInput("wetness", numIn("Rainfall (%)"));
+    this.addOutput("world", cubeOut("World"));
+    this.addOutput("tiles", frameOut("Tiles"));
+  }
+
+  frameShape(outKey: string): Shape | null {
+    return outKey === "tiles" ? shape("tiles") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; tiles: Table } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; tiles: Table };
+  }
+}
+
+export class WorldHistoryNode extends GraphNode {
+  static inputRoles = { seed: setting(1), years: setting(1000), realms: setting(12), conflict: setting(50) };
+  static socketDocs: Record<string, string> = {
+    world: WORLD_DOC,
+    starts: "Realms of your own: a name, and the column and row it starts at. Leave the place blank and it settles somewhere good.",
+    seed: "Any number. Each one is a different history of the same world.",
+    realms: "How many realms there are to begin with, yours included. More rise and fall on their own.",
+    conflict: "How ready realms are to fight. 0 is a world at peace, 50 is ordinary and 100 is hardly ever quiet.",
+    events: "What happened and when, a sentence a row.",
+    census: "Every realm's tiles, people and settlements, counted every ten years. Chart it to see them rise and fall.",
+  };
+  static frameHints: Record<string, FrameHint> = {
+    starts: { columns: [
+      { name: "Realm", type: "string", cells: ["Avenmoor", "Tarsk", "Veymar"] },
+      { name: "Column", type: "number", cells: [32, 88, 60] },
+      { name: "Row", type: "number", cells: [24, 40, 51] },
+    ] },
+  };
+  label: string;
+  literals: Record<string, number> = {};
+  cachedResult: WorldCube = null;
+  cachedRealms: Table = null;
+  cachedSettlements: Table = null;
+  cachedEvents: Table = null;
+  cachedCensus: Table = null;
+  /** Realms standing at the end, realms in all, settlements at the end, and wars. */
+  cachedCounts: number[] | null = null;
+  width = 240;
+  height = 420;
+
+  constructor(init?: { label?: string }) {
+    super("WorldHistory");
+    this.label = init?.label ?? "World History";
+    this.addInput("world", cubeIn("World"));
+    this.addInput("starts", frameIn("Starting Realms"));
+    this.addInput("seed", numIn("Seed"));
+    this.addInput("years", numIn("Years"));
+    this.addInput("realms", numIn("Realm count"));
+    this.addInput("conflict", numIn("Conflict (%)"));
+    this.addOutput("world", cubeOut("World"));
+    this.addOutput("realms", frameOut("Realms"));
+    this.addOutput("settlements", frameOut("Settlements"));
+    this.addOutput("events", frameOut("Events"));
+    this.addOutput("census", frameOut("Census"));
+  }
+
+  frameShape(outKey: string): Shape | null {
+    return shape(outKey);
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table } {
+    return nodeOnCore(this, inputs) as { world: WorldCube; realms: Table; settlements: Table; events: Table; census: Table };
+  }
+}
+
+const LAYER_META = {
+  realms: { label: "Realms" },
+  terrain: { label: "Terrain" },
+  elevation: { label: "Elevation" },
+  temperature: { label: "Temperature" },
+  rainfall: { label: "Rainfall" },
+  farmland: { label: "Farmland" },
+} satisfies Record<HexMapLayer, { label: string }>;
+export const MAP_LAYER_OPTIONS = Object.entries(LAYER_META).map(([value, m]) => ({ value: value as HexMapLayer, label: m.label }));
+
+export class WorldMapNode extends GraphNode {
+  static inputRoles = { year: setting(LEFT_OUT, "last") };
+  static socketDocs: Record<string, string> = {
+    world: WORLD_DOC,
+    year: "The year to show. The scrubber under the map sets it.",
+    route: "The \"Route\" from \"Journey\", drawn on the map. Only the first column is read, the number of each tile.",
+    options: "key=value pairs separated by semicolons, or a Chart Builder. Reads title and fontsize.",
+    chart: "The map with its scrubber, for a Dashboard or a Report.",
+    tiles: "Every tile, with the realm that holds it that year.",
+    realms: "The realms standing that year, with their tiles and people.",
+    settlements: "The settlements standing that year, and whose they are.",
+  };
+  static frameHints: Record<string, FrameHint> = {
+    route: { columns: [{ name: "Tile", type: "number", cells: [4312, 4313, 4434] }] },
+  };
+  label: string;
+  layer: HexMapLayer;
+  literals: Record<string, number> = {};
+  stringLiterals: Record<string, string> = {};
+  chartOptions: ChartOptions = {};
+  cachedChart: ChartValue | SolError | null = null;
+  cachedYear: number | null = null;
+  width = 340;
+  height = 480;
+
+  constructor(init?: { label?: string; layer?: HexMapLayer }) {
+    super("WorldMap");
+    this.label = init?.label ?? "World Map";
+    this.layer = init?.layer && init.layer in LAYER_META ? init.layer : "realms";
+    this.addInput("world", cubeIn("World"));
+    this.addInput("year", numIn("Year"));
+    this.addInput("route", frameIn("Route"));
+    this.addInput("options", strIn("Options"));
+    this.addOutput("chart", chartOut("Map"));
+    this.addOutput("year", numOut("Year"));
+    this.addOutput("tiles", frameOut("Tiles that year"));
+    this.addOutput("realms", frameOut("Realms that year"));
+    this.addOutput("settlements", frameOut("Settlements that year"));
+  }
+
+  frameShape(outKey: string): Shape | null {
+    return outKey === "tiles" ? shape("mapTiles") : outKey === "realms" ? shape("mapRealms") : outKey === "settlements" ? shape("mapSettlements") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { chart: ChartValue | SolError | null; year: number | SolError | null; tiles: Table; realms: Table; settlements: Table } {
+    return nodeOnCore(this, inputs) as { chart: ChartValue | SolError | null; year: number | SolError | null; tiles: Table; realms: Table; settlements: Table };
+  }
+}
+
+export type SeaTravel = "ships" | "land";
+export const SEA_TRAVEL_OPTIONS: { value: SeaTravel; label: string; title: string }[] = [
+  { value: "ships", label: "Ships where faster", title: "Takes a ship when that saves time. Finding one and landing takes a day." },
+  { value: "land", label: "Land only", title: "Never crosses water." },
+];
+
+export class JourneyNode extends GraphNode {
+  static inputRoles = { pace: setting(30) };
+  static socketDocs: Record<string, string> = {
+    world: WORLD_DOC,
+    from: "A settlement, or a column and row such as 45, 12.",
+    to: "A settlement, or a column and row such as 45, 12.",
+    pace: "How far you get in a day on open grass. 30 is on foot and 50 on horseback. Woods, hills and swamps are slower.",
+    route: "Every tile on the way, with the day you reach it. \"World Map\" draws it.",
+  };
+  label: string;
+  sea: SeaTravel;
+  literals: Record<string, number> = {};
+  stringLiterals: Record<string, string> = {};
+  cachedResult: Table = null;
+  cachedDistance: number | SolError | null = null;
+  cachedDays: number | SolError | null = null;
+  width = 240;
+  height = 300;
+
+  constructor(init?: { label?: string; sea?: SeaTravel }) {
+    super("Journey");
+    this.label = init?.label ?? "Journey";
+    this.sea = init?.sea === "land" ? "land" : "ships";
+    this.addInput("world", cubeIn("World"));
+    this.addInput("from", strIn("From"));
+    this.addInput("to", strIn("To"));
+    this.addInput("pace", numIn("Pace (km a day)"));
+    this.addOutput("route", frameOut("Route"));
+    this.addOutput("distance", numOut("Distance (km)"));
+    this.addOutput("days", numOut("Days"));
+  }
+
+  frameShape(outKey: string): Shape | null {
+    return outKey === "route" ? shape("route") : null;
+  }
+
+  data(inputs: Record<string, unknown[] | undefined> = {}): { route: Table; distance: number | SolError | null; days: number | SolError | null } {
+    return nodeOnCore(this, inputs) as { route: Table; distance: number | SolError | null; days: number | SolError | null };
+  }
+}

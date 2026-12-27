@@ -1,0 +1,125 @@
+/* The World surface (WorldSurface.tsx). Its frame, header and place in the stack are the Dashboard's (.dashboard-overlay). */
+.world-surface { color: var(--text); font-size: 12px; }
+.world-surface__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.world-surface__brushes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.world-surface__seg.solenoid-seg { width: auto; }
+.world-surface__seg .solenoid-segbtn { height: 26px; padding: 0 10px; font-size: 12px; }
+.world-surface__seg .solenoid-segbtn:focus-visible { position: relative; z-index: 2; outline: 2px solid var(--accent); outline-offset: 1px; }
+.world-surface__size { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.world-surface__select.world-surface__select { height: 26px; max-width: none; border-color: var(--border-strong); }
+.world-surface__select.world-surface__select:focus { border-color: var(--accent); }
+.world-surface__view { display: flex; align-items: center; gap: 14px; }
+.world-surface__check { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+.world-surface__check input { margin: 0; accent-color: var(--accent); }
+
+.world-surface__body { flex: 1 1 auto; min-height: 0; display: flex; }
+.world-surface__main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.world-surface__stage { position: relative; flex: 1 1 auto; min-height: 0; margin: 12px 12px 0; }
+.world-surface__stage > canvas { position: absolute; inset: 0; }
+.world-surface__zoom { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.world-surface__zoom .report-close:disabled { opacity: 0.45; cursor: default; }
+.world-surface .report-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.world-surface__legend { flex: none; height: 24px; margin: 2px 12px; overflow: hidden; }
+.world-surface__legend .sol-hexmap__legend { font-size: 11px; line-height: 24px; }
+.world-surface__foot { flex: none; padding: 6px 16px 8px; background: var(--surface); border-top: 1px solid var(--border); }
+.world-surface__keys { display: flex; justify-content: flex-end; align-items: flex-end; gap: 14px; margin-top: -4px; color: var(--text-dim); font-size: 11px; line-height: 14px; }
+.world-surface__keys span { display: inline-flex; align-items: flex-end; gap: 5px; }
+.world-surface__keys i { width: 2px; margin-bottom: 1px; }
+
+.world-surface__side {
+  flex: 0 0 320px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.world-surface__tabs, .world-surface__filter { flex: none; margin: 0 12px; }
+.world-surface__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.world-surface__empty { margin: 24px 12px; color: var(--text-muted); text-align: center; }
+.world-surface__event {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 4.5ch 3px 1fr;
+  gap: 10px;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: 400 12px/1.4 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.world-surface__event i { border-radius: 2px; }
+.world-surface__event--ahead { color: var(--text-muted); }
+.world-surface__event--ahead i { opacity: 0.4; }
+.world-surface__event--now { background: var(--surface-raised); }
+.world-surface__event:hover { background: var(--btn-hover); }
+.world-surface :is(.world-surface__event, .world-surface__holder):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.world-surface__what { text-wrap-style: pretty; }
+.world-surface__when { font-family: var(--font-mono); color: var(--text-dim); text-align: right; white-space: nowrap; }
+
+.world-surface__tile { padding: 0 12px 16px; }
+.world-surface__tile h3 { margin: 4px 0 8px; font-size: 16px; font-weight: 600; color: var(--text-bright); }
+.world-surface__tile h4 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
+.world-surface__tile dl { margin: 0; }
+.world-surface__tile dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; box-shadow: inset 0 -1px 0 var(--border); }
+.world-surface__tile dt { color: var(--text-dim); }
+.world-surface__tile dd { margin: 0; text-align: right; }
+.world-surface__tile ol { margin: 0 -6px; padding: 0; list-style: none; }
+.world-surface__none { margin: 0; color: var(--text-muted); }
+.world-surface__holder {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  font: 400 12px/1.4 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.world-surface__holder i { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--border-strong); }
+.world-surface__holder .world-surface__when { margin-left: auto; font-size: 11px; }
+.world-surface__holder:hover { background: var(--btn-hover); }
+.world-surface__holder--now { background: var(--surface-raised); font-weight: 600; }
+.world-surface__growth { display: block; width: 100%; height: 48px; margin-top: 8px; }
+.world-surface__growth path { vector-effect: non-scaling-stroke; }
+.world-surface__growth-fill { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.world-surface__growth-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.world-surface__growth-now { fill: none; stroke: var(--text-dim); stroke-width: 1; }
+
+/* Narrow: the panel goes under the map. */
+@media (max-width: 760px) {
+  .world-surface__body { flex-direction: column; }
+  .world-surface__main { flex: 1 1 60%; }
+  .world-surface__stage { margin: 0; }
+  .world-surface__side { flex: 1 1 40%; border-left: none; border-top: 1px solid var(--border); padding-top: 8px; }
+  .world-surface__foot { padding: 6px 12px 4px; }
+  .world-surface__bar { justify-content: flex-start; padding: 6px 12px; }
+  .world-surface__seg .solenoid-segbtn { padding: 0 8px; }
+  html.is-mobile .world-surface__side { padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (pointer: coarse) {
+  .world-surface__seg .solenoid-segbtn, .world-surface__select.world-surface__select { height: 34px; }
+  .world-surface__zoom .report-close { width: 34px; height: 34px; }
+  .world-surface__holder { padding: 8px 6px; }
+  .world-surface__event { padding: 9px 12px; }
+}

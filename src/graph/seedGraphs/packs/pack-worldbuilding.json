@@ -1,0 +1,489 @@
+{
+  "v": 2,
+  "order": 5160,
+  "label": "Worldbuilding: a campaign in the year 620",
+  "group": "Packs",
+  "nodes": [
+    {
+      "id": "head",
+      "x": 0,
+      "y": 0,
+      "type": "NoteNode",
+      "init": {
+        "label": "Ines's campaign",
+        "color": "amber",
+        "collapsed": false,
+        "width": 620,
+        "height": 130,
+        "body": "Ines runs a tabletop game for five friends. It starts in the year 620, in a world nobody at the table knows yet, her included. She needs a map, a past that explains the present, and an answer when a player asks how far it is.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "n1",
+      "x": 24,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "Land method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 170,
+        "body": "What does the world look like?\n\n**Hex World** makes it from a seed: another number is another world. Open World is where she paints. Raise a mountain in the way of the rain, and the land behind it dries out.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "land",
+      "x": 24,
+      "y": 460,
+      "type": "HexWorldNode",
+      "init": {
+        "label": "Aurenne",
+        "width": 340,
+        "height": 460,
+        "shape": "continents",
+        "paint": ""
+      },
+      "literals": {
+        "seed": 1
+      }
+    },
+    {
+      "id": "g1",
+      "x": 0,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "1. Land",
+        "members": [
+          "n1",
+          "land"
+        ],
+        "color": "green",
+        "collapsed": false,
+        "width": 388,
+        "height": 870,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n2",
+      "x": 448,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "History method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 170,
+        "body": "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar's army went unpaid in 372 and marched home, and three realms rose where it was. Ines didn't plan that, and it's the best part.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "mine",
+      "x": 448,
+      "y": 460,
+      "type": "FrameInputNode",
+      "init": {
+        "label": "Ines's realms",
+        "frameText": "[{\"name\":\"Realm\",\"type\":\"string\",\"cells\":[\"Avenmoor\",\"Tarsk\",\"Veymar\"]},{\"name\":\"Column\",\"type\":\"number\",\"cells\":[\"24\",\"62\",\"92\"]},{\"name\":\"Row\",\"type\":\"number\",\"cells\":[\"42\",\"30\",\"62\"]}]",
+        "lambdaKeys": [],
+        "width": 240,
+        "height": 280,
+        "layoutHidden": false,
+        "cardLayoutHidden": false,
+        "dateOrder": "",
+        "valueKeys": []
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "knobs",
+      "x": 448,
+      "y": 700,
+      "type": "ControlsNode",
+      "init": {
+        "label": "World settings",
+        "width": 260,
+        "height": 220,
+        "controlList": [
+          {
+            "id": 0,
+            "kind": "number",
+            "style": "slider",
+            "label": "Conflict (%)",
+            "value": 50,
+            "min": 0,
+            "max": 100,
+            "step": 5
+          },
+          {
+            "id": 1,
+            "kind": "number",
+            "style": "slider",
+            "label": "Pace (km a day)",
+            "value": 30,
+            "min": 10,
+            "max": 80,
+            "step": 5
+          }
+        ],
+        "valueKeys": [
+          "data",
+          "numbers"
+        ]
+      }
+    },
+    {
+      "id": "past",
+      "x": 828,
+      "y": 460,
+      "type": "WorldHistoryNode",
+      "init": {
+        "label": "History of Aurenne",
+        "width": 240,
+        "height": 420
+      },
+      "literals": {
+        "seed": 2
+      }
+    },
+    {
+      "id": "g2",
+      "x": 424,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "2. History",
+        "members": [
+          "n2",
+          "mine",
+          "knobs",
+          "past"
+        ],
+        "color": "purple",
+        "collapsed": false,
+        "width": 668,
+        "height": 870,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n3",
+      "x": 1152,
+      "y": 258,
+      "type": "NoteNode",
+      "init": {
+        "label": "Map method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 700,
+        "height": 130,
+        "body": "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "map",
+      "x": 1152,
+      "y": 430,
+      "type": "WorldMapNode",
+      "init": {
+        "label": "Map of Aurenne",
+        "width": 340,
+        "height": 480,
+        "layer": "realms"
+      },
+      "literals": {
+        "year": 620
+      },
+      "stringLiterals": {}
+    },
+    {
+      "id": "big",
+      "x": 1532,
+      "y": 430,
+      "type": "DisplayNode",
+      "init": {
+        "label": "Aurenne in 620",
+        "unitSuffix": "none",
+        "width": 220,
+        "height": 150
+      },
+      "size": {
+        "w": 980,
+        "h": 740
+      }
+    },
+    {
+      "id": "g3",
+      "x": 1128,
+      "y": 200,
+      "type": "GroupNode",
+      "init": {
+        "label": "3. Map",
+        "members": [
+          "n3",
+          "map",
+          "big"
+        ],
+        "color": "blue",
+        "collapsed": false,
+        "width": 1420,
+        "height": 1060,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n4",
+      "x": 24,
+      "y": 1378,
+      "type": "NoteNode",
+      "init": {
+        "label": "Journey method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 170,
+        "body": "How long does the road take?\n\nThe party carries a letter from Montevezano, where Avenmoor is ruled from, to Naradal in Tarsk. **Journey** finds the quickest way, by ship where that helps, and **Map of Aurenne** draws it.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "trip",
+      "x": 448,
+      "y": 1378,
+      "type": "JourneyNode",
+      "init": {
+        "label": "First journey",
+        "width": 240,
+        "height": 300,
+        "sea": "ships"
+      },
+      "literals": {},
+      "stringLiterals": {
+        "from": "Montevezano",
+        "to": "Naradal"
+      }
+    },
+    {
+      "id": "way",
+      "x": 828,
+      "y": 1378,
+      "type": "DisplayNode",
+      "init": {
+        "label": "Day by day",
+        "unitSuffix": "none",
+        "width": 220,
+        "height": 150
+      },
+      "size": {
+        "w": 660,
+        "h": 330
+      }
+    },
+    {
+      "id": "g4",
+      "x": 0,
+      "y": 1320,
+      "type": "GroupNode",
+      "init": {
+        "label": "4. Journey",
+        "members": [
+          "n4",
+          "trip",
+          "way"
+        ],
+        "color": "gold",
+        "collapsed": false,
+        "width": 1512,
+        "height": 480,
+        "lockedPosition": false
+      }
+    },
+    {
+      "id": "n5",
+      "x": 1576,
+      "y": 1378,
+      "type": "NoteNode",
+      "init": {
+        "label": "Rise and fall method",
+        "color": "amber",
+        "collapsed": false,
+        "width": 340,
+        "height": 150,
+        "body": "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the shape of the story she'll tell.",
+        "fieldTypes": {}
+      }
+    },
+    {
+      "id": "hers",
+      "x": 1576,
+      "y": 1560,
+      "type": "JoinNode",
+      "init": {
+        "label": "Census of Ines's realms",
+        "how": "inner",
+        "asofDirection": "backward",
+        "width": 210,
+        "height": 290
+      },
+      "literals": {},
+      "stringLiterals": {
+        "leftKey": "Realm",
+        "rightKey": "Realm"
+      }
+    },
+    {
+      "id": "wide",
+      "x": 1956,
+      "y": 1560,
+      "type": "PivotNode",
+      "init": {
+        "label": "A column per realm",
+        "rowTotalDepth": 0,
+        "colTotalDepth": 0,
+        "rowSort": null,
+        "colSort": null,
+        "relativeTo": 0,
+        "width": 220,
+        "height": 300,
+        "agg": "sum",
+        "exportTotals": false,
+        "funcs": {},
+        "filterExclude": {},
+        "valueKeys": [
+          "frame",
+          "rowFields",
+          "colFields",
+          "values",
+          "filter"
+        ]
+      },
+      "stringLiterals": {
+        "rowFields": "Year",
+        "colFields": "Realm",
+        "values": "People"
+      }
+    },
+    {
+      "id": "fate",
+      "x": 2216,
+      "y": 1378,
+      "type": "ChartNode",
+      "init": {
+        "label": "People of Ines's realms",
+        "op": "line",
+        "width": 300,
+        "height": 240
+      },
+      "stringLiterals": {
+        "options": "xlabel=Year; ylabel=People"
+      }
+    },
+    {
+      "id": "g5",
+      "x": 1552,
+      "y": 1320,
+      "type": "GroupNode",
+      "init": {
+        "label": "5. Rise and fall",
+        "members": [
+          "n5",
+          "hers",
+          "wide",
+          "fate"
+        ],
+        "color": "vermilion",
+        "collapsed": false,
+        "width": 1060,
+        "height": 680,
+        "lockedPosition": false
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "land",
+      "sourceOutput": "world",
+      "target": "past",
+      "targetInput": "world"
+    },
+    {
+      "source": "mine",
+      "sourceOutput": "frame",
+      "target": "past",
+      "targetInput": "starts"
+    },
+    {
+      "source": "knobs",
+      "sourceOutput": "number0",
+      "target": "past",
+      "targetInput": "conflict"
+    },
+    {
+      "source": "past",
+      "sourceOutput": "world",
+      "target": "map",
+      "targetInput": "world"
+    },
+    {
+      "source": "map",
+      "sourceOutput": "chart",
+      "target": "big",
+      "targetInput": "in"
+    },
+    {
+      "source": "past",
+      "sourceOutput": "world",
+      "target": "trip",
+      "targetInput": "world"
+    },
+    {
+      "source": "knobs",
+      "sourceOutput": "number1",
+      "target": "trip",
+      "targetInput": "pace"
+    },
+    {
+      "source": "trip",
+      "sourceOutput": "route",
+      "target": "map",
+      "targetInput": "route"
+    },
+    {
+      "source": "trip",
+      "sourceOutput": "route",
+      "target": "way",
+      "targetInput": "in"
+    },
+    {
+      "source": "past",
+      "sourceOutput": "census",
+      "target": "hers",
+      "targetInput": "left"
+    },
+    {
+      "source": "mine",
+      "sourceOutput": "frame",
+      "target": "hers",
+      "targetInput": "right"
+    },
+    {
+      "source": "hers",
+      "sourceOutput": "frame",
+      "target": "wide",
+      "targetInput": "frame"
+    },
+    {
+      "source": "wide",
+      "sourceOutput": "frame",
+      "target": "fate",
+      "targetInput": "values"
+    }
+  ]
+}

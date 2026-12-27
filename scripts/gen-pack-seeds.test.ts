@@ -122,6 +122,9 @@ const SENT: [string, string, number, string][] = [
   ["Nashville", "Forks", 200, "2026-02-27"], ["Nashville", "Fryers", 2, "2026-03-10"],
 ];
 
+/** Ines's realms, and the column and row each starts at. */
+const REALMS: [string, number, number][] = [["Avenmoor", 24, 42], ["Tarsk", 62, 30], ["Veymar", 92, 62]];
+
 /** A group box around the cards named. */
 const group = (id: string, at: [number, number], label: string, color: string, members: string[], width: number, height: number): Spec =>
   ({ id, at, cls: "GroupNode", init: { label, members, color, width, height } });
@@ -594,6 +597,55 @@ const RECIPES: Recipe[] = [
       "plan.plan -> board.plan", "board.chart -> big.in",
       "plan.locations -> joined.left", "sites.frame -> joined.right", "joined.frame -> map.frame",
       "plan.sends -> sendlist.in", "plan.orders -> buylist.in",
+    ],
+  },
+  {
+    pack: "worldbuilding",
+    label: "Worldbuilding: a campaign in the year 620",
+    // Placed by hand in reading order, so the seed needs no tune afterwards.
+    nodes: [
+      note("head", [0, 0], "Ines's campaign", "Ines runs a tabletop game for five friends. It starts in the year 620, in a world nobody at the table knows yet, her included. She needs a map, a past that explains the present, and an answer when a player asks how far it is.", 620, 130),
+
+      note("n1", [24, 258], "Land method", "What does the world look like?\n\n**Hex World** makes it from a seed: another number is another world. Open World is where she paints. Raise a mountain in the way of the rain, and the land behind it dries out.", 340, 170),
+      card("land", [24, 460], "HexWorldNode", { label: "Aurenne" }, { lit: { seed: 1 } }),
+      group("g1", [0, 200], "1. Land", "green", ["n1", "land"], 388, 870),
+
+      note("n2", [448, 258], "History method", "Who lives there, and what happened to them?\n\nThree realms are hers, and **World History** finds places for the rest. By 620 Avenmoor and Tarsk still stand. Veymar's army went unpaid in 372 and marched home, and three realms rose where it was. Ines didn't plan that, and it's the best part.", 340, 170),
+      card("mine", [448, 460], "FrameInputNode", { label: "Ines's realms" }, {
+        frame: [
+          { name: "Realm", cells: REALMS.map((r) => r[0]) },
+          { name: "Column", cells: REALMS.map((r) => r[1]) },
+          { name: "Row", cells: REALMS.map((r) => r[2]) },
+        ],
+      }),
+      card("knobs", [448, 700], "ControlsNode", { label: "World settings", controlList: [
+        { id: 0, kind: "number", style: "slider", label: "Conflict (%)", value: 50, min: 0, max: 100, step: 5 },
+        { id: 1, kind: "number", style: "slider", label: "Pace (km a day)", value: 30, min: 10, max: 80, step: 5 },
+      ] }),
+      card("past", [828, 460], "WorldHistoryNode", { label: "History of Aurenne" }, { lit: { seed: 2 } }),
+      group("g2", [424, 200], "2. History", "purple", ["n2", "mine", "knobs", "past"], 668, 870),
+
+      note("n3", [1152, 258], "Map method", "What does the map show in 620?\n\n**World Map** is set to the first night of the game. Drag the year back to see how the borders got there, or press play. The tables under it are for the year it's on.", 700, 130),
+      card("map", [1152, 430], "WorldMapNode", { label: "Map of Aurenne" }, { lit: { year: 620 } }),
+      card("big", [1532, 430], "DisplayNode", { label: "Aurenne in 620" }, { size: [980, 740] }),
+      group("g3", [1128, 200], "3. Map", "blue", ["n3", "map", "big"], 1420, 1060),
+
+      note("n4", [24, 1378], "Journey method", "How long does the road take?\n\nThe party carries a letter from Montevezano, where Avenmoor is ruled from, to Naradal in Tarsk. **Journey** finds the quickest way, by ship where that helps, and **Map of Aurenne** draws it.", 340, 170),
+      card("trip", [448, 1378], "JourneyNode", { label: "First journey" }, { str: { from: "Montevezano", to: "Naradal" } }),
+      card("way", [828, 1378], "DisplayNode", { label: "Day by day" }, { size: [660, 330] }),
+      group("g4", [0, 1320], "4. Journey", "gold", ["n4", "trip", "way"], 1512, 480),
+
+      note("n5", [1576, 1378], "Rise and fall method", "How did her realms do?\n\nThe census counts every realm every ten years. Kept to her three, it's the shape of the story she'll tell.", 340, 150),
+      card("hers", [1576, 1560], "JoinNode", { label: "Census of Ines's realms", how: "inner" }, { str: { leftKey: "Realm", rightKey: "Realm" } }),
+      card("wide", [1956, 1560], "PivotNode", { label: "A column per realm", agg: "sum" }, { str: { rowFields: "Year", colFields: "Realm", values: "People" } }),
+      chart("fate", [2216, 1378], "People of Ines's realms", "line", "xlabel=Year; ylabel=People"),
+      group("g5", [1552, 1320], "5. Rise and fall", "vermilion", ["n5", "hers", "wide", "fate"], 1060, 680),
+    ],
+    cables: [
+      "land.world -> past.world", "mine.frame -> past.starts", "knobs.number0 -> past.conflict",
+      "past.world -> map.world", "map.chart -> big.in", "past.world -> trip.world", "knobs.number1 -> trip.pace",
+      "trip.route -> map.route", "trip.route -> way.in",
+      "past.census -> hers.left", "mine.frame -> hers.right", "hers.frame -> wide.frame", "wide.frame -> fate.values",
     ],
   },
 ];

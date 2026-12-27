@@ -1,0 +1,166 @@
+// tree/specs/computation/worldbuilding-pack.md: the Hex World, World History, World Map and Journey cards.
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  LAND_SHAPE_OPTIONS, MAP_LAYER_OPTIONS, SEA_TRAVEL_OPTIONS,
+  type HexWorldNode, type JourneyNode, type LandShape, type SeaTravel, type WorldHistoryNode, type WorldMapNode,
+} from "../nodes/world";
+import { isChartValue, type ChartValue, type HexMapLayer } from "../chartValue";
+import { isSolError, type SolError } from "../errorValue";
+import { isFrameValue, type FrameValue } from "../frame";
+import { InlineInputs } from "./inlineInput";
+import { ArgSelect, InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nodeKit";
+import { CardSection, useRowsInUse } from "./CardSection";
+import { CardOpenButton } from "./CardOpenButton";
+import { SegToggle } from "./SegToggle";
+import { FrameChip } from "./FrameChip";
+import { MeasuredSocketRow } from "./NodeSocket";
+import { ChartFigure } from "./chartView";
+import { collapseStore } from "../collapseStore";
+import { nodeDisplayName } from "../catalogUtils";
+import { previewed } from "../listPreview";
+import { processEdited } from "../process";
+import { worldSurfaceStore } from "../worldSurfaceStore";
+import { applyWorldAction, landShapeHeight } from "./worldNav";
+import type { GraphNode } from "../graphModel";
+import type { Emit } from "./nodeKit";
+
+const useCollapsed = (id: string) => useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(id));
+
+/** A pick saved on the card and applied at once. */
+function usePick<K extends string, T extends string>(data: GraphNode & Record<K, T>, field: K): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(data[field]);
+  useEffect(() => setValue(data[field]), [data, field, data[field]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [value, (next) => { (data as Record<K, T>)[field] = next; setValue(next); void processEdited(data.id); }];
+}
+
+/** An output by its name, with its table's chip where it is one. */
+function OutputRow({ node, emit, socketKey, value }: { node: GraphNode; emit: Emit; socketKey: string; value?: FrameValue | SolError | null }) {
+  const out = node.outputs[socketKey]!;
+  return (
+    <MeasuredSocketRow side="output" socketKey={socketKey} nodeId={node.id} emit={emit} payload={out.socket}>
+      <span className="solenoid-node__io-label">{out.label}</span>
+      {isFrameValue(value) ? <FrameChip value={value} label={`${nodeDisplayName(node)}: ${out.label}`} /> : value && isSolError(value) ? <ValueDisplay value={value} /> : null}
+    </MeasuredSocketRow>
+  );
+}
+
+/** The card's own map, or why there is none. */
+function MapFigure({ chart, width, height, onAction }: { chart: ChartValue | SolError | null; width: number; height: number; onAction?: Parameters<typeof ChartFigure>[0]["worldAction"] }) {
+  if (isChartValue(chart)) return <ChartFigure value={chart} width={width} height={height} worldAction={onAction} />;
+  return <ValueDisplay value={chart} />;
+}
+
+/** A count said only when there is one. */
+function Tally({ label, count, title }: { label: string; count: number | null; title: string }) {
+  if (!count) return null;
+  return (
+    <div className="solenoid-node__io-row" title={title}>
+      <span className="solenoid-node__io-label">{label}</span>
+      <span className="solenoid-node__io-wired">{count.toLocaleString("en-US")}</span>
+    </div>
+  );
+}
+
+const landHeight = (chart: ChartValue | SolError | null, width: number, extra: number): number =>
+  (isChartValue(chart) && chart.payload?.kind === "hexmap" ? landShapeHeight(chart.payload, width) + extra : 170);
+
+const SIZE = ["seed", "cols", "rows", "land"];
+const CLIMATE = ["tileKm", "north", "south", "warmth", "wetness"];
+const WORLD_WHOLE = new Set([...SIZE, ...CLIMATE]);
+
+export function HexWorldComponent({ data, emit }: NodeProps<HexWorldNode>) {
+  const collapsed = useCollapsed(data.id);
+  const climateUsed = useRowsInUse(data, CLIMATE);
+  const [shape, setShape] = usePick<"shape", LandShape>(data, "shape");
+  const err = isSolError(data.cachedResult) ? data.cachedResult : null;
+  const w = (data.width ?? 340) - 22;
+  return (
+    <NodeShell node={data} emit={emit} hideOutputSockets>
+      {!collapsed && isChartValue(data.cachedChart) && <CardOpenButton label="Open World" onOpen={() => worldSurfaceStore.open(data.id)} />}
+      {!collapsed && <ArgSelect value={shape} onChange={setShape} options={LAND_SHAPE_OPTIONS} />}
+      <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : SIZE} fullWiredKeys={WORLD_WHOLE} />
+      {!collapsed && (
+        <CardSection label="Scale and climate" collapsible defaultOpen={climateUsed} sockets={{ node: data, emit, keys: CLIMATE }}>
+          <InlineInputs node={data} emit={emit} keys={CLIMATE} fullWiredKeys={WORLD_WHOLE} />
+        </CardSection>
+      )}
+      {!collapsed && <MapFigure chart={err ?? data.cachedChart} width={w} height={landHeight(data.cachedChart, w, 0)} />}
+      <Tally label="Painted tiles" count={data.cachedPainted} title="Tiles painted by hand" />
+      <Tally label="Painted tiles off the map" count={data.cachedOff} title="Painted when the map was bigger. They come back if it grows again, unless you paint again first." />
+      <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
+        <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
+      </MeasuredSocketRow>
+      <OutputRow node={data} emit={emit} socketKey="tiles" />
+    </NodeShell>
+  );
+}
+
+const HISTORY_TABLES = ["realms", "settlements", "events", "census"] as const;
+const HISTORY_WHOLE = new Set(["world", "starts", "seed", "years", "realms", "conflict"]);
+
+export function WorldHistoryComponent({ data, emit }: NodeProps<WorldHistoryNode>) {
+  const tables = previewed(() => ({ realms: data.cachedRealms, settlements: data.cachedSettlements, events: data.cachedEvents, census: data.cachedCensus }));
+  const err = isSolError(data.cachedResult) ? data.cachedResult : null;
+  const [standing, ever, towns, wars] = data.cachedCounts ?? [];
+  return (
+    <NodeShell node={data} emit={emit} hideOutputSockets>
+      <InlineInputs node={data} emit={emit} fullWiredKeys={HISTORY_WHOLE} />
+      <div className="solenoid-node__section-divider" />
+      {err ? <ValueDisplay value={err} /> : (
+        <>
+          <Tally label="Realms at the end" count={standing ?? null} title="Realms still standing in the last year" />
+          <Tally label="Realms in all" count={ever ?? null} title="Every realm there has been" />
+          <Tally label="Settlements at the end" count={towns ?? null} title="Settlements still standing in the last year" />
+          <Tally label="Wars" count={wars ?? null} title="Wars fought" />
+        </>
+      )}
+      <MeasuredSocketRow side="output" socketKey="world" nodeId={data.id} emit={emit} payload={data.outputs.world!.socket}>
+        <span className="solenoid-node__io-label">{data.outputs.world!.label}</span>
+      </MeasuredSocketRow>
+      {HISTORY_TABLES.map((k) => <OutputRow key={k} node={data} emit={emit} socketKey={k} value={tables[k]} />)}
+    </NodeShell>
+  );
+}
+
+const MAP_TABLES = ["tiles", "realms", "settlements"];
+const MAP_WHOLE = new Set(["world", "route"]);
+
+export function WorldMapComponent({ data, emit }: NodeProps<WorldMapNode>) {
+  const collapsed = useCollapsed(data.id);
+  const [layer, setLayer] = usePick<"layer", HexMapLayer>(data, "layer");
+  const w = (data.width ?? 340) - 22;
+  const lived = isChartValue(data.cachedChart) && data.cachedChart.payload?.kind === "hexmap" && data.cachedChart.payload.years > 0;
+  return (
+    <NodeShell node={data} emit={emit} hideOutputSockets>
+      {!collapsed && isChartValue(data.cachedChart) && <CardOpenButton label="Open World" onOpen={() => worldSurfaceStore.open(data.id)} />}
+      {!collapsed && <ArgSelect value={layer} onChange={setLayer} options={MAP_LAYER_OPTIONS} />}
+      <InlineInputs node={data} emit={emit} fullWiredKeys={MAP_WHOLE} />
+      {collapsed ? null : (
+        <MeasuredSocketRow side="output" socketKey="chart" nodeId={data.id} emit={emit} payload={data.outputs.chart!.socket} hero>
+          <MapFigure chart={data.cachedChart} width={w} height={landHeight(data.cachedChart, w, lived ? 84 : 24)} onAction={(a) => applyWorldAction(data.id, a)} />
+        </MeasuredSocketRow>
+      )}
+      <InlineOutputRows node={data} emit={emit} rows={[{ key: "year", label: "Year", value: data.cachedYear }]} />
+      {MAP_TABLES.map((k) => <OutputRow key={k} node={data} emit={emit} socketKey={k} />)}
+    </NodeShell>
+  );
+}
+
+const JOURNEY_WHOLE = new Set(["world"]);
+
+export function JourneyComponent({ data, emit }: NodeProps<JourneyNode>) {
+  const collapsed = useCollapsed(data.id);
+  const [sea, setSea] = usePick<"sea", SeaTravel>(data, "sea");
+  const route = previewed(() => data.cachedResult);
+  return (
+    <NodeShell node={data} emit={emit} hideOutputSockets>
+      <InlineInputs node={data} emit={emit} fullWiredKeys={JOURNEY_WHOLE} />
+      {!collapsed && <SegToggle value={sea} onChange={setSea} options={SEA_TRAVEL_OPTIONS} />}
+      <OutputRow node={data} emit={emit} socketKey="route" value={route} />
+      <InlineOutputRows node={data} emit={emit} rows={[
+        { key: "distance", label: "Distance (km)", value: data.cachedDistance },
+        { key: "days", label: "Days", value: data.cachedDays },
+      ]} />
+    </NodeShell>
+  );
+}

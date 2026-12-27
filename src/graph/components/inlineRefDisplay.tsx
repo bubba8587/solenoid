@@ -41,6 +41,7 @@ import { renderNoteMarkdown } from "../noteMarkdown";
 import { recordNavTarget, stepRecordRow } from "./recordNav";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
 import { controlsTarget, applyControlAction } from "./controlsNav";
+import { worldMapTarget, applyWorldAction, landShapeHeight } from "./worldNav";
 import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
@@ -160,6 +161,7 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
   const recordId = sourceId && value.op === "record" ? recordNavTarget(sourceId) : null;
   const ladderId = sourceId && value.op === "ladder" ? ladderTarget(sourceId) : null;
   const controlsId = sourceId && value.op === "controls" ? controlsTarget(sourceId) : null;
+  const worldId = sourceId && value.op === "hexmap" ? worldMapTarget(sourceId) : null;
   const ref = useRef<HTMLSpanElement>(null);
   const [w, setW] = useState(0);
   const [h, setH] = useState(0);
@@ -182,11 +184,12 @@ function ChartBody({ value: given, fontScale, fill, sourceId, query = "" }: { va
         ? <ChartFigure
             value={{ ...value, title: undefined, options: value.options ? { ...value.options, title: undefined } : value.options }}
             width={width || 320}
-            height={fill && h > 0 ? h : 200}
+            height={fill && h > 0 ? h : value.payload?.kind === "hexmap" ? landShapeHeight(value.payload, width || 320) + 84 : 200}
             fontScale={scaled}
             recordNav={recordId ? (delta: number) => { void stepRecordRow(recordId, delta); } : undefined}
             valueFormat={sourceId && value.op === "kpi" ? resolveRefAnnotation(sourceId, "value") : undefined}
             ladderAction={ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined}
+            worldAction={worldId ? (a) => applyWorldAction(worldId, a) : undefined}
             controlAction={controlsId ? (a: ControlAction) => applyControlAction(controlsId, a) : undefined}
           />
         : null}

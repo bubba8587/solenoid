@@ -17,11 +17,12 @@ import { DATA_SCIENCE_PACK } from "./packs/datascience";
 import { PROBABILITY_PACK } from "./packs/probability";
 import { INVENTORY_PACK } from "./packs/inventory";
 import { DISTRIBUTION_PACK } from "./packs/distribution";
+import { WORLDBUILDING_PACK } from "./packs/worldbuilding";
 import type { Pack, PackPlacement } from "./packs/packShared";
 
 export type { Pack, PackPlacement, FormulaPackEntry } from "./packs/packShared";
 
-export const PACK_GROUP_ORDER = ["Everyday", "Analysis", "Science & Engineering"];
+export const PACK_GROUP_ORDER = ["Everyday", "Analysis", "Science & Engineering", "Stories & Games"];
 
 export const BUILTIN_PACKS: Pack[] = [
   GEOMETRY_PACK,
@@ -40,6 +41,7 @@ export const BUILTIN_PACKS: Pack[] = [
   SETS_PACK,
   EARTHSKY_PACK,
   CHEMISTRY_PACK,
+  WORLDBUILDING_PACK,
 ];
 
 // Re-homes nodes already in NODE_CATALOG, unlike `nodes`, which adds pack-only ones.

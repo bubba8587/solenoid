@@ -362,15 +362,63 @@ export interface ControlsPayload {
   /** Why the Numbers table can't be sliders, said where they would be. */
   numbersError?: string;
 }
+/** What a world map colors its tiles by. */
+export type HexMapLayer = "terrain" | "realms" | "elevation" | "temperature" | "rainfall" | "farmland";
+/** One realm on a world map; it holds a tile as its place in the list, counted from 1. */
+export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; capital: number }
+/** One settlement: `people` at each census from year 0 (`censusEvery` apart), 0 while it isn't there. */
+export interface HexMapSettlement { name: string; tile: number; founded: number; abandoned: number | null; harbor: boolean; people: number[] }
+export interface HexMapEvent { year: number; kind: string; realm: number; other: number; tile: number; text: string }
+/** A world and its history ([[worldbuilding-pack#World Map]]). A tile is `row * cols + col`, on pointy-top hexes in rows, the odd
+ *  ones half a hex to the right. The long lists are base64 of little-endian numbers, a tile (or a change) after another. */
+export interface HexMapPayload {
+  kind: "hexmap";
+  cols: number;
+  rows: number;
+  tileKm: number;
+  /** The last year, 0 with no history, and the year the card is set to. */
+  years: number;
+  year: number;
+  /** The year comes from another card, so the scrubber looks around and doesn't set it. */
+  yearWired: boolean;
+  layer: HexMapLayer;
+  /** Meters, Int16. */
+  elevation: string;
+  /** °C, Int8. */
+  temperature: string;
+  /** mm a year, Uint16. */
+  rainfall: string;
+  /** Uint8, a place in `biomes`; 0 Ocean, 1 Coastal water and 2 Lake are the water. */
+  biome: string;
+  biomes: string[];
+  /** People a tile feeds, Uint32. */
+  feeds: string;
+  /** Cubic meters a second where a river runs, else 0, Uint32. */
+  flow: string;
+  /** The tile a river's water runs to, Uint32, 4294967295 none. */
+  down: string;
+  rivers: { name: string; path: number[] }[];
+  lands: { name: string; tile: number; tiles: number }[];
+  realms: HexMapRealm[];
+  settlements: HexMapSettlement[];
+  censusEvery: number;
+  /** Tiles changing hands in year order: the year Uint16, the tile Uint32, the realm Uint16 (0 nobody). */
+  changeYear: string;
+  changeTile: string;
+  changeRealm: string;
+  events: HexMapEvent[];
+  /** A journey's tiles, first to last. */
+  route?: number[];
+}
 export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload
   | ContourPayload | WaterfallPayload | CandlePayload | BoxplotPayload
   | CalHeatPayload | HeatmapPayload | QuiverPayload | RecordPayload | OverlayPayload
-  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | LocationBoardPayload | ControlsPayload | FacetPayload;
+  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | LocationBoardPayload | ControlsPayload | HexMapPayload | FacetPayload;
 
 const CHART_SPECIAL_OPS = [
   "kpi", "scale", "proportion", "sankey", "surface", "contour", "waterfall",
-  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "locboard", "controls",
+  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "locboard", "controls", "hexmap",
 ] as const;
 
 export type ChartValueOp = ChartOp | (typeof CHART_SPECIAL_OPS)[number];

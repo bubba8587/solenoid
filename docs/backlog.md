@@ -406,6 +406,14 @@ Schedule. Each comes back once its review is done.
 - [ ] **Bring the Unit Flow example back**: restore or rebuild it from `../backups/unit-flow.seed.json` and `../backups/unitFlowSeed.test.ts` (outside the repo) with Value Inputs; the test pinned unit-flow's captioned behaviors A to J.
 - [ ] **A Python option for the Script card?** (open question for the author, 2026-10-31; [[script-sandbox]]): JavaScript stays the default (no download, runs natively in the browser's sandboxed worker, and the Rust port gives no reason to change it). Python through Pyodide would suit spreadsheet and data users who know Python better than JS, at the cost of a large download loaded only when used, a slow first start and slower runs; as an option on the card or a pack, never a replacement. An embedded language (Rhai, Lua) would be sandboxed by construction but almost nobody knows one. A foreign document's scripts wait for a Run press whatever the language (`../tree/specs/computation/script-sandbox.md` § A document someone else wrote).
 
+### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
+
+- [ ] **A realm's earlier capitals**: `Realms` and the map keep only its last one, so a realm that moved its seat has no star on the map before the move. Wants a capital per year in the history and the payload.
+- [ ] **Alike colors side by side**: a realm's color is chosen against its neighbors when it is founded and never again, so two that meet later can look alike.
+- [ ] **A war cut short** by a third realm or a collapse has no event of its own ending it.
+- [ ] **The World surface on an upright tablet** keeps the chronicle at the side, which leaves the map small in a tall column; under the map, as on a phone, would suit it better.
+- [ ] **Scrub steps** are 3.7 ms at the median and 9 ms at the 95th percentile on the largest world with software drawing; placing the labels is most of a slow one. Not timed on a real graphics card.
+
 ## Canvas and chrome (author 2026-09-07: "not top priority")
 
 - [ ] **The Value input's type switch is misaligned** (author 2026-12-15, screenshot): the `#` button beside the entry box is shorter than the box, so their tops line up but the button's bottom stops short of the box's. It should match the entry's height (or center on it), in both modes.

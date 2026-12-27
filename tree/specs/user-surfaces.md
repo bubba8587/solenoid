@@ -6,7 +6,7 @@ tags: [spec, hub]
 
 # Spec: User surfaces
 
-Serves [[A1]] visualGraphCalculator, [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue, and [[B20]] mobileFriendly. This spec maps the four surfaces where work happens in Solenoid: the main canvas, composite inner canvases, full-window boards (the Report overlay and the Dashboard board), and object popups. It defines each surface's role, how navigation moves between them, what remains consistent across all of them, and which spec owns each subsystem's detailed mechanics.
+Serves [[A1]] visualGraphCalculator, [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue, and [[B20]] mobileFriendly. This spec maps the four surfaces where work happens in Solenoid: the main canvas, composite inner canvases, full-window boards (the Report overlay, the Dashboard board and the World surface), and object popups. It defines each surface's role, how navigation moves between them, what remains consistent across all of them, and which spec owns each subsystem's detailed mechanics.
 
 ## The map
 
@@ -18,12 +18,14 @@ flowchart TD
     inner["Composite inner canvas<br>one level per open composite;<br>opens everything the main canvas does"]
     report["Report overlay<br>a Report's source and preview, or a Note"]
     board["Dashboard board<br>a Dashboard's boxes"]
+    world["World surface<br>a world's map and years"]
     popups["Object popups<br>Table, Cube and chart popups"]
     hud["HUD column<br>pins, alerts, problems, comments"]
 
     main <-->|"Edit contents / breadcrumb, Escape"| inner
     main -->|"the Document chip"| report
     main -->|"Open Dashboard"| board
+    main -->|"Open World"| world
     main -->|"a chip, or a Display's expand button"| popups
     report -->|"a chip in the preview"| popups
     popups -->|"Go to Source"| main
@@ -36,6 +38,7 @@ flowchart TD
 | Composite inner canvas | Users build the subgraph inside a Composite node using the same canvas surface. | Edit contents on a Composite node's card or its context menu | Clicking a breadcrumb level, or pressing Escape to step up one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
 | Report overlay | Users write a Report node's Knap template and read its rendered document, or read a Note node. | The Document chip on a Report or Note node | Pressing Escape, clicking the close button, or clicking the backdrop | [[reports-and-notes#The overlay]] |
 | Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[dashboards-and-html-pages#Dashboards]] |
+| World surface | Users explore a world's map and years, and paint its land. | Open World on a Hex World or World Map card | Pressing Escape or clicking Close | [[worldbuilding-pack#The World surface]] |
 | Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or a Display node's expand button | Pressing Escape, clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
 
 ## What covers what
@@ -51,7 +54,7 @@ block-beta
     columns 3
     a["transient context menus"]:3
     b["object popups"]:3
-    c["Report overlay, Dashboard board, Function Reference"]:3
+    c["Report overlay, Dashboard board, World surface, Function Reference"]:3
     d["app chrome: the Header, the Navigator, the HUD column, the bottom bar"]:3
     e["composite inner canvas (covers the canvas region only)"]:3
     f["main canvas"]:3

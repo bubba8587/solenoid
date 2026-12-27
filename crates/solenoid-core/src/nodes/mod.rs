@@ -49,6 +49,7 @@ mod values;
 mod verbs;
 mod visual;
 mod widgets;
+mod world;
 
 pub use docs::{column_unit_parts, tag_fc_unit, TableUnit};
 #[cfg(target_arch = "wasm32")]
@@ -424,6 +425,7 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
         .or_else(|| queue::run(kind, c))
         .or_else(|| reorder::run(kind, c))
         .or_else(|| distribution_plan::run(kind, c))
+        .or_else(|| world::run(kind, c))
         .or_else(|| improve::run(kind, c))
         .or_else(|| solver::run(kind, c))
 }
@@ -566,6 +568,7 @@ pub const DIRECT: &[&str] = &[
     "HeadNode",
     "HeadersNode",
     "HeatmapNode",
+    "HexWorldNode",
     "HistogramNode",
     "HrZonesNode",
     "HypothesisTestNode",
@@ -583,6 +586,7 @@ pub const DIRECT: &[&str] = &[
     "IsaAtmosphereNode",
     "IspmtNode",
     "JoinNode",
+    "JourneyNode",
     "KMeansNode",
     "KpiNode",
     "LambdaNode",
@@ -743,6 +747,8 @@ pub const DIRECT: &[&str] = &[
     "WindowNode",
     "WorkdaysNode",
     "WorldClockNode",
+    "WorldHistoryNode",
+    "WorldMapNode",
     "WrapTextNode",
     "XLookupNode",
     "XMatchNode",

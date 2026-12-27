@@ -77,6 +77,13 @@ describe("validateGraph — semantics", () => {
     expect(issue?.message).toContain("`value`");
   });
 
+  it("refuses an input's typed value written as a setting, which would load as nothing", () => {
+    const { issues } = validateText(`A: ArithmeticNode op="add" a=4\nB: SliderInputNode min=4\nC: TextTransformNode text="hi"\n---\n{}`);
+    expect(issues.map((i) => i.line)).toEqual([1, 3]);
+    expect(issues[0].message).toContain("lit:a=4");
+    expect(issues[1].message).toContain('str:text="hi"');
+  });
+
   it("suggests the nearest input key and lists the real ones", () => {
     const { issues } = validateText(`A: ValueInputNode value="1"\nB: DisplayNode inn<-A.value\n---\n{}`);
     const issue = issues.find((i) => i.message.includes('no input "inn"'));

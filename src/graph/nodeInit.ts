@@ -50,6 +50,7 @@ export const INIT_FIELD_ORDER = [
   "runScripts",
   "stat",
   "salesPer", "counted",
+  "shape", "layer", "paint", "sea",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [

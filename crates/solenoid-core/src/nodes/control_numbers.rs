@@ -48,7 +48,8 @@ fn round_up(x: f64) -> f64 {
 fn range(spec: Option<&ControlSpec>, own: Option<f64>) -> (f64, f64, f64) {
     let at = own.unwrap_or(0.0);
     let size = at.abs();
-    let share = size > 0.0 && size <= 1.0 && at.fract() != 0.0;
+    // A share of something goes up to the whole of it; a small one, an interest rate say, to a range it can be set in.
+    let share = (0.25..1.0).contains(&size);
     let reach = if size == 0.0 {
         100.0
     } else if share {
@@ -240,7 +241,8 @@ mod tests {
     fn a_range_is_round_and_holds_its_number() {
         assert_eq!(range(None, None), (0.0, 100.0, 1.0));
         assert_eq!(range(None, Some(1450.0)), (0.0, 5000.0, 50.0));
-        assert_eq!(range(None, Some(0.065)), (0.0, 1.0, 0.005));
+        assert_eq!(range(None, Some(0.065)), (0.0, 0.2, 0.001));
+        assert_eq!(range(None, Some(0.4)), (0.0, 1.0, 0.005));
         assert_eq!(range(None, Some(-3.0)), (-10.0, 0.0, 1.0));
         assert_eq!(range(None, Some(2.5)), (0.0, 5.0, 0.05));
         for n in [1.0, 7.0, 99.0, 1e9, 3e-7, -12.5, 0.9999] {

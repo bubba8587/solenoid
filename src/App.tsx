@@ -12,6 +12,7 @@ import { MobileControls } from "./graph/MobileControls";
 import { FunctionReference } from "./graph/components/FunctionReference";
 import { ReportOverlay } from "./graph/components/ReportOverlay";
 import { DashboardOverlay } from "./graph/components/DashboardOverlay";
+import { WorldOverlay } from "./graph/components/WorldOverlay";
 import { HtmlPageOverlay } from "./graph/components/HtmlPageOverlay";
 import { InspectorPanel } from "./graph/components/InspectorPanel";
 import { PresentationOverlay } from "./graph/components/PresentationOverlay";
@@ -136,6 +137,7 @@ function MainApp() {
       <FunctionReference />
       <ReportOverlay />
       <DashboardOverlay />
+      <WorldOverlay />
       <HtmlPageOverlay />
       <InspectorPanel />
       <FlowCompositeOverlay />

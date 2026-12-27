@@ -1,0 +1,232 @@
+//! [[B15]] leanCore: the Worldbuilding pack's worlds, made with no card in sight (`nodes/world.rs` binds them): a hex grid
+//! of land and water (`land.rs`), its climate and what grows there (`climate.rs`), names (`names.rs`) and the history its
+//! peoples live out (`history.rs`). The order of steps, the hills and ranges of a land shape and the travel costs of a
+//! biome follow Azgaar's Fantasy Map Generator (MIT, `THIRD-PARTY-NOTICES.md`); the code is this repository's own.
+//!
+//! Everything is a function of its settings and seed, the same natively and in wasm: chance is `chance::Dice`, and any
+//! function past arithmetic and `sqrt` is `libm`'s.
+
+pub mod chance;
+pub mod climate;
+pub mod hex;
+pub mod history;
+pub mod journey;
+pub mod land;
+pub mod names;
+
+use hex::Grid;
+
+/// No tile, where a tile's number is asked for.
+pub const NONE: u32 = u32::MAX;
+
+/// What a biome is to whoever lives on it or crosses it.
+pub struct Biome {
+    pub name: &'static str,
+    /// How many people a square kilometer feeds, at its best, farmed by hand.
+    pub feeds: f64,
+    /// How hard a tile is to cross, against open grass at 1.
+    pub crossing: f64,
+}
+
+pub const OCEAN: u8 = 0;
+pub const COAST: u8 = 1;
+pub const LAKE: u8 = 2;
+pub const ICE: u8 = 3;
+pub const TUNDRA: u8 = 4;
+pub const TAIGA: u8 = 5;
+pub const GRASSLAND: u8 = 6;
+pub const FOREST: u8 = 7;
+pub const RAINFOREST: u8 = 8;
+pub const SAVANNA: u8 = 9;
+pub const JUNGLE: u8 = 10;
+pub const DESERT: u8 = 11;
+pub const STEPPE: u8 = 12;
+pub const WETLAND: u8 = 13;
+pub const MOUNTAIN: u8 = 14;
+
+const fn biome(name: &'static str, feeds: f64, crossing: f64) -> Biome {
+    Biome { name, feeds, crossing }
+}
+
+/// By number, as `World::biome` holds them and the map draws them. Water comes first (`World::is_water`).
+pub const BIOMES: [Biome; 15] = [
+    biome("Ocean", 0.0, 10.0),
+    biome("Coastal water", 0.0, 6.0),
+    biome("Lake", 0.0, 6.0),
+    biome("Ice", 0.0, 8.0),
+    biome("Tundra", 0.4, 3.0),
+    biome("Taiga", 2.0, 2.2),
+    biome("Grassland", 22.0, 1.0),
+    biome("Forest", 18.0, 1.6),
+    biome("Rainforest", 9.0, 2.4),
+    biome("Savanna", 11.0, 1.1),
+    biome("Jungle", 6.0, 3.0),
+    biome("Desert", 0.3, 2.0),
+    biome("Steppe", 4.0, 1.1),
+    biome("Wetland", 5.0, 2.8),
+    biome("Mountain", 0.8, 4.5),
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct River {
+    pub name: String,
+    /// From its spring to the last land tile before the water it runs into, or the tile where it joins another river.
+    pub path: Vec<u32>,
+    /// Cubic meters a second at the mouth.
+    pub flow: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Landmass {
+    pub name: String,
+    pub tiles: usize,
+}
+
+/// A world with nobody in it. Each list has an entry per tile.
+#[derive(Clone, Debug, PartialEq)]
+pub struct World {
+    pub seed: u32,
+    pub grid: Grid,
+    /// Kilometers from one tile's center to the next.
+    pub tile_km: f64,
+    /// Meters above the sea, below it negative; a lake's is its surface's.
+    pub elevation: Vec<f64>,
+    /// The year's mean, °C.
+    pub temperature: Vec<f64>,
+    /// Millimeters a year.
+    pub rainfall: Vec<f64>,
+    pub biome: Vec<u8>,
+    /// Cubic meters a second through the tile, on land and lakes.
+    pub flow: Vec<f64>,
+    /// The tile its water runs to; `NONE` in the sea.
+    pub down: Vec<u32>,
+    /// Its river, 1 the first in `rivers`; 0 is none.
+    pub river: Vec<u32>,
+    /// Its landmass, 1 the first in `lands`, the largest; 0 is water.
+    pub land: Vec<u32>,
+    /// How many people it feeds at its best: its biome, its water and its coast.
+    pub feeds: Vec<f64>,
+    pub rivers: Vec<River>,
+    pub lands: Vec<Landmass>,
+}
+
+impl World {
+    pub fn is_water(&self, tile: usize) -> bool {
+        self.biome[tile] <= LAKE
+    }
+
+    pub fn is_sea(&self, tile: usize) -> bool {
+        self.biome[tile] <= COAST
+    }
+
+    /// A tile's area in square kilometers.
+    pub fn tile_area(&self) -> f64 {
+        hex::ROW * self.tile_km * self.tile_km
+    }
+}
+
+/// How a history runs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub seed: u32,
+    /// The last year; the first is 0.
+    pub years: u32,
+    /// How many realms there are at the start, `starts` among them.
+    pub realms: usize,
+    /// How ready realms are to fight, 0 never to 1 constantly; 0.5 is ordinary.
+    pub conflict: f64,
+}
+
+/// A realm the author names, at a tile or wherever suits it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Start {
+    pub name: String,
+    pub tile: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Realm {
+    pub name: String,
+    pub founded: u32,
+    pub fallen: Option<u32>,
+    /// The settlement it was ruled from last, by its place in `settlements`.
+    pub capital: usize,
+    /// Its people, whose names it gives (`names::PEOPLES`).
+    pub people: usize,
+    /// The realm it broke from, 1 the first; 0 is none.
+    pub parent: u32,
+    /// Which of the map's 24 colors, chosen apart from its neighbors' when it was founded.
+    pub color: u8,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settlement {
+    pub name: String,
+    pub tile: u32,
+    pub founded: u32,
+    pub abandoned: Option<u32>,
+    pub harbor: bool,
+    /// People at each census (`History::census_every`), from year 0 on; 0 before it is founded and after it is abandoned.
+    pub people: Vec<f64>,
+}
+
+/// A tile changing hands: `realm` 0 is nobody's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Change {
+    pub year: u32,
+    pub tile: u32,
+    pub realm: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Happening {
+    Founding,
+    Settlement,
+    War,
+    Peace,
+    Siege,
+    Conquest,
+    /// A realm that joins another without a war; `other` is the one that ends.
+    Union,
+    Rebellion,
+    Collapse,
+    Plague,
+    Abandonment,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Event {
+    pub year: u32,
+    pub kind: Happening,
+    /// The realm it happened to or that did it, 1 the first; 0 is none.
+    pub realm: u32,
+    /// The other side; 0 is none.
+    pub other: u32,
+    pub tile: u32,
+    /// One plain sentence, ending in a period.
+    pub text: String,
+}
+
+/// One realm at one census.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Count {
+    pub year: u32,
+    pub realm: u32,
+    pub tiles: u32,
+    pub people: f64,
+    pub settlements: u32,
+}
+
+/// What happened, by change: replaying `territory` to any year gives that year's map.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct History {
+    pub years: u32,
+    pub census_every: u32,
+    pub realms: Vec<Realm>,
+    pub settlements: Vec<Settlement>,
+    /// In year order; within a year, in the order it happened, a tile at most once.
+    pub territory: Vec<Change>,
+    pub census: Vec<Count>,
+    /// In year order.
+    pub events: Vec<Event>,
+}

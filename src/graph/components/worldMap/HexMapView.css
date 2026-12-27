@@ -1,0 +1,53 @@
+/* The world map figure (HexMapView.tsx). The map's own colors are hexMapPalette.ts's; everything around it is the app's. */
+.sol-hexmap { position: relative; }
+.sol-hexmap__map { position: relative; }
+.sol-hexmap__canvas:focus-visible { outline: 2px solid var(--node-accent, var(--accent)); outline-offset: -2px; }
+/* Clear of the card's Expand button, which holds the corner. */
+.sol-hexmap__tools { position: absolute; right: 28px; top: 4px; display: flex; gap: 4px; align-items: center; }
+.sol-hexmap__tool, .sol-hexmap__layer.sol-hexmap__layer {
+  height: 20px;
+  background-color: var(--surface);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 400 11px/1 var(--font-sans);
+  cursor: pointer;
+}
+.sol-hexmap__tool { display: inline-flex; align-items: center; justify-content: center; width: 20px; padding: 0; }
+.sol-hexmap__layer.sol-hexmap__layer { padding: 0 20px 0 6px; }
+.sol-hexmap__tool:hover, .sol-hexmap__layer:hover { color: var(--text); border-color: var(--border-strong); }
+.sol-hexmap__tool:focus-visible, .sol-hexmap__layer:focus-visible { outline: 2px solid var(--node-accent, var(--accent)); outline-offset: 1px; }
+.sol-hexmap__card {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 110px;
+  max-width: 240px;
+  padding: 5px 8px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.sol-hexmap__card-head { display: flex; gap: 10px; justify-content: space-between; color: var(--text); font-weight: 600; }
+.sol-hexmap__card-head span { color: var(--text-dim); font-weight: 400; }
+.sol-hexmap__card-realm { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.sol-hexmap__card-realm i { width: 8px; height: 8px; border-radius: 2px; }
+.sol-hexmap__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 10px;
+  font-size: calc(10px * var(--hexmap-fs, 1));
+  line-height: calc(22px * var(--hexmap-fs, 1));
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.sol-hexmap__legend-name { color: var(--text); }
+.sol-hexmap__ramp { width: 120px; height: 8px; border-radius: 2px; }
+.sol-hexmap__key { display: inline-flex; align-items: center; gap: 4px; }
+.sol-hexmap__key i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid; box-sizing: border-box; }

@@ -6,6 +6,14 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
+Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).
+- **Numbers in Controls** ([[controls#Numbers]]): a table of names and numbers wired into Numbers is a slider or dial per row and leaves by Values as set; one added by hand has its own output. Only the first two columns are read, because a Decision Matrix's weights table is one of these and its third column is no minimum.
+- **The Worldbuilding pack** ([[worldbuilding-pack]]): Hex World, World History, World Map and Journey over `crates/solenoid-core/src/world/`. A world is one Cube with its tables nested. History is simulated year by year and kept as tiles changing hands, so the map scrubs with no recalculation. The World surface paints the land, and rivers, rain and history answer.
+- **Timings through the app's path (wasm):** a 120 by 80 world, a thousand years and its map in 63 ms; another year on the map 5 ms; the whole Cube to JavaScript 26 ms. At 300 by 200: 328, 26 and 87 ms.
+- **`validate-graph` passed an input's value written as a setting** (`ArithmeticNode a=4`), which loads as nothing and answered 0. It refuses it now and prints the `lit:` form.
+- **A fresh cloud container lacks `wasm-bindgen`** still: `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
+
 ### SESSION DIGEST (2026-12-23: a second cut of tests that guard nothing; cloud session)
 - **Ten tests of TypeScript nothing in `src/` called** (`typedColumn`, `getColumn`, `flatCubeToFrame`, `columnNamesOf`) went, then the functions, with `columnNotFound` and `cellToBool`, which only they used. The core's `typed_column`, `get_column` and `flat_cube_frame` do the work, and the specs name them now. Tests read a Frame's column through `tests/graph/frameKit.ts`.
 - **25 card-answer tests** whose every call is a frozen case answering the same went too, by `answer-tests.mjs`'s checks run per test, each read first. Frame Append's stays: the fixture freezes `body()`, not the async shell around it.
