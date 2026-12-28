@@ -75,7 +75,7 @@ The Inventory Simulator node replays a demand list, one number per sales period,
   - Whole-number demand gets a whole-number reorder point.
   - When even the highest reorder point misses, the answer is `#SOLVE!`, naming the best share it reached.
   - The found level fits the history it was given. It is not a forecast.
-- **Refusals:** a blank in the demand list is `#VALUE!` naming its position, since a period with no sales is 0. A number below 0, an order size of 0 and a `Target in-stock rate` outside 0 to 1 are `#DOMAIN!`. The list holds at most 20,000 periods.
+- **Refusals:** a blank in the demand list is `#VALUE!` naming its position, since a period with no sales is 0. A number below 0, an order size of 0, a stock check interval of 0 and a `Target in-stock rate` outside 0 to 1 are `#DOMAIN!`. A stock check interval that isn't a whole number of sales periods is `#VALUE!` ([[error-values]]). The list holds at most 20,000 periods.
 
 ### Units
 

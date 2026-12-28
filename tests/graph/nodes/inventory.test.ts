@@ -97,7 +97,7 @@ describe("Inventory Simulator", () => {
     same("week", qty(21, "day"), 3);
     same("month", qty(10, "day"), 1);
     expect(at("week", { lead: 1, review: qty(14, "day") }).reorder).toBe(at("week", { lead: 1, review: 2 }).reorder);
-    expect(code(at("week", { lead: 1, review: qty(10, "day") }).reorder)).toBe("#DOMAIN!");
+    expect(code(at("week", { lead: 1, review: qty(10, "day") }).reorder)).toBe("#VALUE!");
     expect(why(at("day", { lead: qty(7, "kg") }).reorder)).toContain("takes a time, such as 7 day, not kg");
   });
 
@@ -113,7 +113,8 @@ describe("Inventory Simulator", () => {
     expect(code(card([5, -1], { lead: 1, amount: 10 }).out.days)).toBe("#DOMAIN!");
     expect(code(card([solDate(45000)], { lead: 1, amount: 10 }).out.days)).toBe("#VALUE!");
     expect(code(card(steady, { lead: 1, amount: 0 }).out.days)).toBe("#DOMAIN!");
-    expect(code(card(steady, { lead: 1, amount: 20, review: 1.5 }).out.days)).toBe("#DOMAIN!");
+    expect(code(card(steady, { lead: 1, amount: 20, review: 1.5 }).out.days)).toBe("#VALUE!");
+    expect(code(card(steady, { lead: 1, amount: 20, review: 0 }).out.days)).toBe("#DOMAIN!");
     expect(code(card(steady, { lead: 1, amount: 20, target: 95 }).out.days)).toBe("#DOMAIN!");
     // Filling to one week's demand can't cover a two-week wait.
     const short = card(steady, { lead: 14, max: 70 }, { mode: "upto" }).out.reorder;

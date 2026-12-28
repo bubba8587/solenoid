@@ -84,6 +84,8 @@ mindmap
 | `#AMBIGUOUS!` | a date string that could be interpreted as either D/M or M/D (`parse_date` in the core's `excel_criteria.rs`, through `parseDate` in `nodes/dateSerial.ts`) | Solenoid only |
 | `#ERROR!` | an unexpected internal failure; the guard's catch-all | Err:517 |
 
+An input that takes only whole numbers answers a fraction with `#VALUE!`, since a fraction is the right type and not a value the input can use, and a number outside its range with `#DOMAIN!`. A function that Excel has follows Excel instead: it drops the fraction where Excel does (`FACT(2.5)` is 2), and answers `#DOMAIN!` where Excel answers `#NUM!` (the bitwise functions).
+
 Error-catching behavior follows three rules:
 
 - The IFERROR node catches every error code, whereas the IFNA and ISNA nodes match only `#N/A`.

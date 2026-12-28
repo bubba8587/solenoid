@@ -382,8 +382,9 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
         Some((n, m)) => period.count(n, &m, &c.label("review"))?,
         None => 1.0,
     };
-    if review < 1.0 || review != review.trunc() {
-        return Err(err(ErrorCode::Domain, format!("\"{}\" takes a whole number, 1 or more", c.label("review"))));
+    if review <= 0.0 || review != review.trunc() {
+        let code = if review <= 0.0 { ErrorCode::Domain } else { ErrorCode::Value };
+        return Err(err(code, format!("\"{}\" takes a whole number, 1 or more", c.label("review"))));
     }
     let rule = Rule {
         demand: &demand,
