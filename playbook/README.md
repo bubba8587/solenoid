@@ -120,6 +120,10 @@ Adding a card has its own chain, the `add-node` skill.
 **The file.** The front matter holds the trigger, the scope and the ring. The table holds the steps, and the notes under
 it what an agent needs that the table can't say. A step that ends the chain ends it for that item only.
 
+**A Prove covers only what the chain has learned**: every area in a Prove or Review step was Observed or Searched in an
+earlier step (author 2026-12-28: "it wouldn't make much sense to try and Prove things that you haven't actually
+Learned").
+
 **What a chain may change** isn't written down twice: it is the areas of its Balance and Refine steps, since Toroid's
 Learn processes change nothing. `node scripts/playbook.mjs changes <chain>` prints them.
 

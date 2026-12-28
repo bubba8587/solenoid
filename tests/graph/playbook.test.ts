@@ -55,15 +55,20 @@ describe("the playbook's chains", () => {
   it.each(chains.map((c) => [c.name, c] as const))("%s uses Toroid's processes and areas, in an order it allows", (_name, c) => {
     for (const fact of ["trigger", "scope", "ring"]) expect(c.facts[fact], fact).toBeTruthy();
     expect(c.steps.length).toBeGreaterThan(0);
-    const before = new Set<string>();
+    const before = new Set<string>(), learned = new Set<string>();
     for (const s of c.steps) {
       for (const p of s.processes) expect(parentOf.has(p), `${p} is no Toroid process`).toBe(true);
       const parents = s.processes.map((p) => parentOf.get(p) as string);
       for (const a of s.areas) expect(areaNames).toContain(a);
       for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${rule.process} needs ${n} first`).toBe(true);
+      // "it wouldn't make much sense to try and Prove things that you haven't actually Learned" (author 2026-12-28)
+      if (parents.includes("Prove")) expect(s.areas.filter((a) => !learned.has(a)), `${s.processes.join(", ")} covers areas never Observed or Searched`).toEqual([]);
       // "a Decide limited to the Queue"
       if (s.processes.includes("Triage")) expect(s.areas).toEqual(["Queue"]);
-      if (!/\bends the chain\b/i.test(s.config)) parents.forEach((p) => before.add(p));
+      if (!/\bends the chain\b/i.test(s.config)) {
+        parents.forEach((p) => before.add(p));
+        if (parents.includes("Observe") || parents.includes("Search")) s.areas.forEach((a) => learned.add(a));
+      }
     }
   });
 });
