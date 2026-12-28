@@ -89,8 +89,10 @@ Anyone who files an item puts it where it belongs if they know:
 
 **The test.** An item waits on the author if any of these is true, and is ready if none is:
 
-1. It moves an answer a saved graph already gives, and neither the author's words nor a ratified leaf names the new
-   answer. An unratified leaf isn't a yes.
+1. It changes what a function answers for the same inputs, in a formula or on its card, and neither the author's words
+   nor a ratified leaf names the new answer. An unratified leaf isn't a yes. A seed graph's numbers don't count: "I don't
+   care about changing saved answers on a seed graph. I do care about changing saved answers on any given function"
+   (author 2026-12-28).
 2. It changes a ratified leaf, or one above ring C.
 3. The author kept it: their words say to ask, to wait, or that the choice is theirs.
 4. It settles what the product is or how it looks, where no leaf, spec, `DESIGN.md` rule or sibling card already answers.

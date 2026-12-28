@@ -22,8 +22,8 @@ ring: C
 | Review | Queue, Playbook | By the session that launched the chain. Every item is accounted for, and every item that stopped waiting on the author is read against the test |
 
 - **An unratified leaf is an agent's intent, never the author's yes.** It can tell you how to do the work. It can't
-  release an item that moves a saved answer: that takes a ratified leaf that names the answer, or the author's own
-  words. Check `ratified_by` in the leaf; don't infer it.
+  release an item that changes what a function answers: that takes a ratified leaf that names the answer, or the
+  author's own words. An item that only moves a seed graph's numbers never waits. Check `ratified_by` in the leaf; don't infer it.
 - **"The author's call" in an item may be an agent's phrase.** A dated quote is the author's. Without one, the other lines
   of the test decide.
 - **Sort, don't solve.** Fix nothing, and never answer the author's question. Add a lean only if the item holds one.

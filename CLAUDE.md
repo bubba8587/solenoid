@@ -160,7 +160,9 @@ Write outcomes, not narratives: what stands, where it's enforced, what would reo
 - Formula gotchas: `e`, `pi`, `tau`, `phi` are constants; default date format `DD-MMM-YYYY` ([[C44]] dateSerials);
   units come from the FC or Convert ([[C25]] firstClassUnits).
 - An audit that finds defensible but worse behavior fixes it by default. A free speedup is taken without asking.
-- **A change that moves an answer a saved graph already gives is the author's call**, and so is every item in
+- **A change to what a function answers for the same inputs is the author's call**, typed in a formula or run by its card.
+  A seed graph's own numbers are not: "the seed graphs are not tightly constructed" (author 2026-12-28), so change a seed
+  freely. The author's call too is every item in
   `docs/needs-author.md`, however much it reads like a plain bug: try it, write what the try showed on the item, and leave the behavior as it was (INDEX's whole column, 2026-11-09).
 - **A table's example preview means the card reads it by position**, whatever its headers. Names are matched only where the
   card gives a person a way to pick them ([[node-classes#Frame input labels]]).
