@@ -201,3 +201,35 @@ the decision tree (`dte.md`).
   measured from live DOM geometry (off-screen subtrees don't compute descendant layout →
   cable endpoints jump at the viewport edge). Headless card metrics (`v2.0/22`, step 1)
   would lift that objection — re-evaluate after it, before virtualization.
+- **Arranging, what is left** (author 2026-12-01: "fine for now"). Snapped boxes show nothing at rest; a mark on a
+  shared edge would say which neighbors move together. The board-edge band (14 px into each item of the board) wins over
+  a stack drop aimed at a box's bottom edge in that item. A slow height drag on snapped boxes flashed its handle; the
+  fix (no hover lighting mid-drag, smooth per-frame edge scrolling) is unconfirmed with a real mouse.
+  *Parked: the author, 2026-12-01, "fine for now". Reopen on the author's word (`Chain: triage`, 2026-12-28).*
+- **The formula highlighter paints a called λ socket (`λ1(`) as an unknown function** (`identClass`,
+  formulaSyntax.ts). No surface shows it today (the popup's formula field is a plain input); fix it the day a
+  highlighted editor edits a Frame Input column formula.
+  *Parked by its own trigger: the day a highlighted editor edits a Frame Input column formula (`Chain: triage`, 2026-12-28).*
+- **Array literals** (`{1, 2, 3}`, Excel's) don't parse in a formula, so a list argument's empty slot can't fall back to a typed list (`p7-walk.md` § Open).
+  *Parked: the author, 2026-09-26, "let's defer in-array constants indefinitely until Excel nested syntax reaches stable channel". Same as Array constants and nested arrays, above (`Chain: triage`, 2026-12-28).*
+- **A list read as a column** (the author, 2026-09-26): if TAKE/DROP ever need to count a list's items as rows,
+  that is a toggle on the card plus a formula argument, never an exception in [[D85]] columnsStayColumns.
+  *Parked by its own trigger: TAKE or DROP needing to count a list's items as rows (`Chain: triage`, 2026-12-28).*
+- **Probe a first-time-empty answer for its type** (parked; reopen if wildcards staying untyped until a result arrives feels bad): when an output that has never carried a value answers empty, run the card once on one sample value per wired input's family and type the socket from that, in place of the source's declared type ([[socket-lattice#Requirements]]).
+  *Parked by its own words (`Chain: triage`, 2026-12-28).*
+- **Knap for dynamic write paths / content** (author, parked): use Knap to template a Write to
+  Obsidian `path` or the written body from wired values — the successor to the removed `{{date}}`
+  grammar, now that `path` is a plain wireable string.
+  *Parked by the author, as the item says. Reopen on the author's word (`Chain: triage`, 2026-12-28).*
+- **Solver balancing wastes below the peak** (offered 2026-12-14, author: not now). Minimax gives no credit under the peak: the service seed balanced by Operator cut the busiest from 738 to 680 drive hours but raised the total 36% (4,193.6 → 5,691.9; OP-07 97 → 577). Two pieces: list each group's total in Constraints (the rows balancing already adds, hidden today), and a second pass holding the peak and minimizing the goal's total.
+  *Parked: the author said not now (2026-12-14). Reopen on the author's word (`Chain: triage`, 2026-12-28).*
+- **Type Check's ISNULL duplicates its ISBLANK** since ISBLANK tests per cell (2026-11-02); the author kept ISNULL for now. Dropping it breaks saves that use `isnull` ([[B7]] preAlphaBreakFreely) and renames the error table's "detect missing" (`tree/specs/values/error-values.md`).
+  *Parked: the author kept ISNULL for now (2026-11-02). Reopen on the author's word (`Chain: triage`, 2026-12-28).*
+- **Formal proofs for small kernels with Anneal** (google/anneal, read 2026-12-10; alpha, "a useful oracle for program bugginess" but not yet for correctness): Lean 4 specs and proofs checked against the Rust, `cargo anneal verify` printing what's proven and what's assumed. Its main target, `unsafe`, doesn't apply (every crate is `#![forbid(unsafe_code)]`); its other use, proving a function right for every input, does. Not for the formula core at large (hand-written proofs out of line, rebroken by every body change; the conformance suite covers that ground far cheaper). Worth trying on a small, stable kernel whose silent bug would poison many answers: the date affine math first (`date_serial.rs`, serial ↔ civil date across 01-Jan-0001 onward, without Excel's fictitious 29-Feb-1900; `tree/specs/values/date-values.md`), then unit conversion and rounding. An experiment for `bleeding-edge` once Anneal leaves alpha (author agreed 2026-12-10), and behind the outside references: the author would rather the project be proven by others' answers (Excel's own outputs, the function workbooks' round trip, reference calendars) than by proofs it writes for itself, since a Lean spec is still Solenoid's own claim.
+  *Parked by its own trigger, Anneal leaving alpha, which the author agreed to on 2026-12-10 (`Chain: triage`, 2026-12-28).*
+- **Updates carry no signature of our own** (`../tree/specs/platform/desktop-updates.md` § Putting it in place): a signing key once the app has users beyond the author.
+  *Parked by its own trigger: the first users beyond the author (`Chain: triage`, 2026-12-28).*
+- **Public changelog page (parked, author wants it later).** Would live at `/changelog` off
+  `docs/release-notes-features.md` + the What's New slides. Deferred so it does not just mirror
+  GitHub Releases; revisit when there is a reason it earns its own surface.
+  *Parked by the author, as the item says. Reopen when the page has a reason of its own (`Chain: triage`, 2026-12-28).*
