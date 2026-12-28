@@ -148,6 +148,29 @@ it and pushes.
 `Run: <items>, <minutes>, <tokens>`, so `git log --grep='^Chain: docs'`
 lists its runs, and work that later had to be undone can be traced to the chain that did it.
 
+## Lines
+
+Work runs side by side when it changes different files. A line is a set of files one worker can have to itself, drawn
+from what a month of commits collided on (467 commits to 2026-12-28), not from topics.
+
+| Line | Changes | Runs at once |
+|---|---|---|
+| Engine | `crates/` | One: every change rebuilds one compiled module, and a build needs the machine and the disk |
+| Shells | `src-tauri/`, `obsidian-plugin/` | One on each of the two |
+| Site | `src/graph/landing/`, `prerender/`, `public/`, `src/logo/`, `scripts/demo-video/`, `assets/` | One |
+| App | `src/`, `packages/`, `demo-vault/` | Several, on different cards or surfaces |
+| Paper | `docs/`, `tree/`, `playbook/`, `scripts/`, `tools/`, `.claude/`, `.github/` | Several, on different pages or tools |
+
+- **A file has one holder.** The run that changes a file holds it until its work is merged. Nobody claims anything: git
+  knows what each live worktree has changed, and the hook refuses another run's edit to it (`node scripts/playbook.mjs
+  holder <file>`). It sees worktrees on one machine, not another session's branch.
+- **An item sits on the first line in the table that it has to change.** A new function with its card is Engine, though it
+  touches the App too. Its spec, its tests and its seed go with it and don't put it on another line.
+- **Lines meet only at assembly**, which the merging session does once per merge, never each run: `npm run build:wasm`,
+  `node scripts/prerender-site.mjs` and the frozen fixtures under `fixtures/core/`. A run builds them to test with and
+  leaves them out of its commit. Two runs that both changed them would otherwise have nothing git can merge.
+- **The session log merges itself:** `docs/dev-notes.md` keeps both sides' lines (`.gitattributes`).
+
 ## Running it like a factory
 
 "We DO want to engineer chains like a factory- engineering for time, bottlenecks, things that are independently

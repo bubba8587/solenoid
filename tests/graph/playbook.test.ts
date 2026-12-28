@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 // @ts-expect-error a plain ES module the hooks run too
-import { areaNames, areaRows, areasOf, chain, chainNames, matcher, parentOf, patterns, processes, rows, section, ticked } from "../../scripts/playbook.mjs";
+import { areaNames, areaRows, areasOf, chain, chainNames, lineOf, matcher, parentOf, patterns, processes, rows, section, ticked } from "../../scripts/playbook.mjs";
 
 const ROOT = path.resolve(__dirname, "../..");
 interface Step { processes: string[]; areas: string[]; config: string }
@@ -94,5 +94,13 @@ describe("the hook that holds a chain's agent to its areas", () => {
   it("leaves every other session alone", () => {
     expect(guard(undefined, "src/graph/release.ts").status).toBe(0);
     expect(guard("general-purpose", "src/graph/release.ts").status).toBe(0);
+  });
+});
+
+describe("the playbook's lines of work", () => {
+  it("puts every source file on one line", () => {
+    const roots = /^(crates|src|src-tauri|obsidian-plugin|packages|docs|tree|playbook|scripts|tools|public|prerender|assets|demo-vault)\//;
+    expect(tracked.filter((f) => roots.test(f) && !lineOf(f))).toEqual([]);
+    expect([lineOf("src/graph/landing/LandingPage.tsx"), lineOf("src/graph/nodeCatalog.ts"), lineOf("crates/solenoid-core/src/sort.rs")]).toEqual(["Site", "App", "Engine"]);
   });
 });

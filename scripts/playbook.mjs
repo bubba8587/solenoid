@@ -3,7 +3,9 @@
 //
 //   node scripts/playbook.mjs area <file>...    which of Toroid's areas a file is in
 //   node scripts/playbook.mjs changes <chain>   the areas a chain may change
+//   node scripts/playbook.mjs line <file>...    the line of work a change to these files is on
 //   node scripts/playbook.mjs overlap <a> <b>   the areas where two chains can get in each other's way
+//   node scripts/playbook.mjs holder <file>...  the unmerged worktree that has changed a file, if any
 //   node scripts/playbook.mjs guard             a Claude Code hook: reads the event on stdin, exits 2 to refuse it
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -44,6 +46,10 @@ export function matcher(p) {
 }
 export const areaRows = rows(section("Areas"));
 export const patterns = areaRows.flatMap(([, area, files]) => ticked(files).map((p) => ({ area, p, test: matcher(p) })));
+/** The lines of work and the files each has to itself; a file several lines' folders hold is the longest match's. */
+export const lineRows = rows(section("Lines"));
+const linePatterns = lineRows.flatMap(([line, files]) => ticked(files).map((p) => ({ line, p, test: matcher(p) })));
+export const lineOf = (file) => linePatterns.filter((x) => x.test(file)).sort((a, b) => b.p.length - a.p.length)[0]?.line;
 /** The areas a file is in: one, unless the map has a hole or two rows claim it equally. */
 export function areasOf(file) {
   const hits = patterns.filter((x) => x.test(file)).sort((a, b) => tier(b.p) - tier(a.p) || b.p.length - a.p.length);
@@ -67,16 +73,37 @@ export function overlap(a, b) {
   return [...new Set([...a.changes.filter((x) => touches(b).has(x)), ...b.changes.filter((x) => touches(a).has(x))])];
 }
 
-/** What the hook refuses: a chain's agent changing a file outside the areas its own steps change. */
+/** Files git merges by keeping both sides, which no run needs to itself. */
+const mergesItself = (cwd, file) => execFileSync("git", ["check-attr", "merge", "--", file], { cwd, encoding: "utf8" }).trim().endsWith(": union");
+
+/** The other worktree holding a file: one that has changed it and hasn't been merged. */
+export function holderOf(file, cwd = ROOT) {
+  const git = (at, ...args) => { try { return execFileSync("git", args, { cwd: at, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trimEnd(); } catch { return ""; } };
+  if (mergesItself(cwd, file)) return null;
+  const here = git(cwd, "rev-parse", "--show-toplevel");
+  const [main, ...linked] = git(cwd, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
+  for (const w of linked) {
+    if (w === here || !existsSync(w)) continue;
+    const base = git(w, "merge-base", "HEAD", git(main, "rev-parse", "HEAD"));
+    if (base && (git(w, "diff", "--name-only", base, "--", file) || git(w, "ls-files", "--others", "--exclude-standard", "--", file))) return w;
+  }
+  return null;
+}
+
+/** What the hook refuses: an agent in its own worktree changing a file another live worktree holds, and a chain's agent
+ *  changing a file outside the areas its own steps change. */
 function guard() {
   const event = JSON.parse(readFileSync(0, "utf8"));
-  if (!event.agent_type || !existsSync(path.join(ROOT, `playbook/chains/${event.agent_type}.md`))) return;
+  if (!event.agent_type) return;
+  const isChain = existsSync(path.join(ROOT, `playbook/chains/${event.agent_type}.md`));
   const git = (...args) => execFileSync("git", args, { cwd: event.cwd, encoding: "utf8" }).trimEnd();
   const top = git("rev-parse", "--show-toplevel");
+  const linked = git("rev-parse", "--absolute-git-dir") !== git("rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (!isChain && !linked) return;
   let files;
   if (event.hook_event_name === "SubagentStop") {
     // Only a linked worktree holds this agent's work alone. Its first reflog entry is the commit it began from.
-    if (git("rev-parse", "--absolute-git-dir") === git("rev-parse", "--path-format=absolute", "--git-common-dir")) return;
+    if (!linked) return;
     const began = git("reflog", "show", "--format=%H", "HEAD").split("\n").pop();
     files = [...git("diff", "--name-only", began).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")].filter(Boolean);
   } else {
@@ -91,6 +118,11 @@ function guard() {
     }
     files = [rel];
   }
+  if (isChain && linked && event.hook_event_name !== "SubagentStop") for (const f of files) {
+    const holder = holderOf(f, top);
+    if (holder) fail(`${f} is held by another run, ${path.basename(holder)}, which has changed it and isn't merged. Leave it, do what doesn't need it, and say in your report what waits on it.`);
+  }
+  if (!isChain) return;
   const { changes } = chain(event.agent_type);
   const outside = files.filter((f) => !areasOf(f).some((a) => changes.includes(a)));
   if (outside.length)
@@ -102,7 +134,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "area") for (const f of args) console.log(`${f}: ${areasOf(f).join(" or ") || "no area"}`);
   else if (cmd === "changes") console.log(chain(args[0]).changes.join(", "));
+  else if (cmd === "holder") for (const f of args) console.log(`${f}: ${holderOf(f) ?? "free"}`);
+  else if (cmd === "line") console.log(lineRows.map(([l]) => l).find((l) => args.some((f) => lineOf(f) === l)) ?? "no line");
   else if (cmd === "overlap") console.log(overlap(chain(args[0]), chain(args[1])).join(", ") || "nowhere");
   else if (cmd === "guard") guard();
-  else { console.error("area <file>... | changes <chain> | overlap <a> <b> | guard"); process.exit(1); }
+  else { console.error("area <file>... | changes <chain> | line <file>... | holder <file>... | overlap <a> <b> | guard"); process.exit(1); }
 }

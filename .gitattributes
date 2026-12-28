@@ -23,3 +23,6 @@ tests/** linguist-detectable=false
 crates/*/tests/** linguist-detectable=false
 crates/*/benches/** linguist-detectable=false
 crates/*/src/tests.rs linguist-detectable=false
+
+# Every session adds its digest at the top, so two branches always collide there: keep both.
+docs/dev-notes.md merge=union
