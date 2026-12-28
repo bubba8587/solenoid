@@ -11,19 +11,25 @@ ring: C
 | Observe | Functional code, UX/User Flow, Tests | The pushed range: what a user, a formula or another module would now see differently |
 | Search | Decisions, Specs, Docs, Queue, Playbook | Every place that describes what changed: `docs/README.md` routes a file to its spec; grep the card, setting and function names |
 | Prove | Specs, Docs, Queue | Which statements are now false, or finished, with the code line that shows it. None: end of chain |
-| Add | Queue | The code breaks a decision, or a rule a spec states on purpose: a line in `docs/backlog.md` saying both sides. Ends the chain for that item |
+| Add | Queue | What this chain can't settle, as a line in `docs/backlog.md` saying both sides: code that breaks a decision or a rule a spec states on purpose, a new rule older code doesn't keep, wrong wording in the app or in a code comment. Ends the chain for that item |
 | Decide | Specs, Docs, Queue | The smallest edit that makes each false statement true |
 | Revise, Prune | Specs, Docs, Queue | Correct the statement; delete a backlog line the code has finished |
-| Review | Specs, Docs, Queue | A fresh agent, given the diff and the range but not your reasons |
+| Review | Specs, Docs, Queue | By the session that launched the chain, before it merges, against the code and not your reasons |
 
+- **Read the range by path**, leaving out merges and what is generated (`src/graph/engineWasm/`, `fixtures/`,
+  `src/graph/seedGraphs/`, `prerender/`). Read each spec it touched whole: a commit often updates one section and
+  contradicts another.
 - **A false statement, or no edit.** Wording, order and style are not this chain's. A change no doc mentions needs a
-  sentence only where the spec claims to list such things in full.
+  sentence only where a list or table reads as complete. A false statement older than the range, met on the way, is
+  corrected if you can show the code line.
 - **Code is not automatically right.** Before making a spec match the code, ask whether the spec's sentence is a rule. If
   the pushed commit set out to change that rule, its message says so. If it doesn't, that is the Add step.
+- **The Queue's lines.** A line half finished is narrowed to what is left. One under "Needs the author's call" goes only if
+  the code settled it. A plan's box is ticked only when what it says is built and a test covers it.
 - **Never touch** a ratified leaf, a dated quote of the author's, `docs/archive/`, or another session's digest in
   `docs/dev-notes.md`. Decisions are for the `intent` chain: a leaf that looks wrong goes to the Queue.
-- **The Review** asks one question of each changed sentence: is the new one true, and does it still say every rule, number
-  and exception the old one did? Put back what it finds lost.
+- **The Review** asks of each changed sentence: is the new one true, and does it still say every rule, number and
+  exception the old one did? It puts back what was lost.
 - **Finish** by running `docsPointers`, `specDiagrams` and `rules` in `tests/graph/`, then commit with `Chain: docs` as a
   trailer. Don't push. Report, in a few lines: what was false and is now true, what went to the Queue, and what you
   checked and left alone. If nothing was false, say so and commit nothing.

@@ -47,7 +47,7 @@ A world leaves Hex World as one Cube of one row ([[frame-model#The Cube value]])
 A world is a function of its settings and its seed, the same natively and in wasm: chance is seeded (`chance::Dice`), and past plain arithmetic only `libm` is used. `land::make` runs the steps in order:
 
 1. **Shape.** Six land shapes, cut at the height that leaves the asked share of tiles above the sea, so `Land (%)` 35 is 35%. Mountains follow ridge lines rather than the middle of the land.
-2. **Wear.** Five rounds of water cutting downhill, more where more passes, and slopes slumping.
+2. **Wear.** Eight rounds of water cutting downhill, more where more passes, and slopes slumping.
 3. **Paint** (below), so that everything after it answers to it.
 4. **Climate.** Warmth by latitude and height. Rain by wind: the trades and the polar winds blow from the east and the westerlies from the west, each filling over the sea and dropping its water on land, most where the ground rises, so a range has a dry side.
 5. **Water.** Every hollow is filled to its rim and all land drains to the sea with no loop. A deep hollow is a lake where enough rain falls, and a salt flat where it doesn't. A tile is on a river once about seven tiles of ordinary rain drain through it, whatever the tile's size.

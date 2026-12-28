@@ -10,6 +10,9 @@ specific item.
 - **The playbook** ([`playbook/`](../playbook/README.md)): Toroid's 13 areas mapped to files, agent provenance as the default,
   ratification for files as well as leaves, and a file per chain, the unit an agent runs. `playbook.test.ts` holds it to
   the repository. The app-side idea is parked in [`deferrals.md`](deferrals.md).
+- **The Docs chain's trials** (by general agents in worktrees, no trigger yet): the worldbuilding push had false or missing
+  statements in two specs; the day's inventory pushes had none, and turned up a rule older functions don't keep. 308k and
+  179k tokens, three and a half minutes each. A subagent here can't launch another, so the launching session reviews.
 
 ### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
 Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).

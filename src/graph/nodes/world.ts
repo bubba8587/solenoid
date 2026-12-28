@@ -250,7 +250,7 @@ export interface KeptThing {
 export type NotesOf = "kept" | "all";
 export const NOTES_OF_OPTIONS: { value: NotesOf; label: string; title: string }[] = [
   { value: "kept", label: "Kept", title: "What you kept on the map, and what has a note already" },
-  { value: "all", label: "Everything", title: "Every realm and settlement up to that year" },
+  { value: "all", label: "Everything", title: "Every realm, settlement and religion up to that year" },
 ];
 
 export class WorldMapNode extends GraphNode {
