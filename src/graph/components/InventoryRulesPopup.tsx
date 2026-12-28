@@ -14,6 +14,10 @@ import { RulesPopup, RulesSection, RulesRow, RulesSeg } from "./RulesPopup";
 export const pointGiven = (node: InventorySimulatorNode, wired: Set<string>): boolean =>
   wired.has("point") || node.literals.point !== undefined;
 
+/** Whether refills fill to a max the card is given, so the order quantity does nothing. */
+export const maxGiven = (node: InventorySimulatorNode, wired: Set<string>): boolean =>
+  node.mode === "upto" && (wired.has("max") || node.literals.max !== undefined);
+
 /** The rules the popup sets, as the card lists them, under the popup's own names; the numbers stay in their fields. */
 export function inventoryRuleSteps(node: InventorySimulatorNode, given: boolean): { name: string; value: string }[] {
   const chosen = <T extends string>(options: { value: T; label: string }[], v: T) => options.find((o) => o.value === v)!.label.toLowerCase();
@@ -51,7 +55,7 @@ export function InventoryRulesPopup() {
         </RulesRow>
       </RulesSection>
       <RulesSection title="Orders and shortages">
-        <RulesRow label="Order size" help={<>“Refill to max stock” orders the difference between your max and what you have, counting what&apos;s already on the way.</>}>
+        <RulesRow label="Order size" help={<>“Refill to max stock” orders the difference between your max and what you have, counting what&apos;s already on the way. Leave “Max stock” blank on the card to use your reorder point plus one order quantity.</>}>
           <RulesSeg label="Order size" value={node.mode} options={ORDER_POLICY_OPTIONS} onChange={(v) => set({ mode: v })} />
         </RulesRow>
         <RulesRow label="Out-of-stock outcome" help="“Late sale” means the customer waits for the next delivery. “Lost sale” means they leave.">

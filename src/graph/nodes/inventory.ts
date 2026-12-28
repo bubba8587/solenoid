@@ -59,6 +59,7 @@ export class InventorySimulatorNode extends GraphNode {
   static inputRoles = {
     point: setting(LEFT_OUT, "lowest possible"),
     target: setting(0.95),
+    max: setting(LEFT_OUT, "point + quantity"),
     review: setting(1),
     start: setting(LEFT_OUT, "full stock"),
   };
@@ -66,11 +67,12 @@ export class InventorySimulatorNode extends GraphNode {
     demand: "How many units people wanted each day, week, or month, oldest first, counting any sales you missed because you'd run out.",
     lead: "How long an order takes to reach you, or a list of past lead times for the orders to use in turn.",
     point: "When what you have plus what's on the way drops to this number, it's time to order more.",
-    amount: "How many you order at a time, or with \"Refill to max stock\", the most you'd keep.",
+    amount: "How many you order at a time, such as the answer from Order Quantity (EOQ).",
     target: "The share of the time you want to have enough, such as 0.95 for 95%.",
     order_cost: "What you pay each time you order, such as shipping, leaving out the price of the goods.",
     holding: "What it costs to keep one unit on the shelf for one day, week, or month.",
     shortage: "What it costs you each time someone wants a unit and you don't have it.",
+    max: "The most you'd keep, such as what fits on the shelf. It's only used with \"Refill to max stock\", and left blank, it's your reorder point plus one order quantity.",
     review: "How often you look at your stock to see if it's time to order: with days, 1 is every day and 7 is once a week.",
     start: "How many you have before the first sale.",
     days: "What you received and ordered, what customers wanted, and what was left, where stock below 0 is what you still owe.",
@@ -109,11 +111,12 @@ export class InventorySimulatorNode extends GraphNode {
     this.addInput("demand", listIn(""));
     this.addInput("lead", numListIn(""));
     this.addInput("point", numIn("Reorder point"));
-    this.addInput("amount", numIn(""));
+    this.addInput("amount", numIn("Order quantity"));
     this.addInput("target", numIn("Target in-stock rate"));
     this.addInput("order_cost", numIn("Cost per order"));
     this.addInput("holding", numIn(""));
     this.addInput("shortage", numIn("Shortage cost"));
+    this.addInput("max", numIn("Max stock"));
     this.addInput("review", numIn(""));
     this.addInput("start", numIn("Starting stock"));
     this.addOutput("days", frameOut(""));
@@ -137,7 +140,6 @@ export class InventorySimulatorNode extends GraphNode {
     const named: Record<string, string> = {
       demand: `${often} demand`,
       lead: `Lead time (${per}s)`,
-      amount: this.mode === "upto" ? "Max stock" : "Order quantity",
       holding: `${often} storage cost per unit`,
       review: `Check stock every [X] ${per}s`,
       days: `${often} stock`,

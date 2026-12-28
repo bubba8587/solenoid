@@ -13,21 +13,25 @@ import { previewed } from "../listPreview";
 import { isFrameValue } from "../frame";
 import { readChipPopupStyle } from "./chipStyle";
 import { inventoryRules } from "../inventoryRulesStore";
-import { inventoryRuleSteps, pointGiven } from "./InventoryRulesPopup";
+import { inventoryRuleSteps, maxGiven, pointGiven } from "./InventoryRulesPopup";
 import { StockStrip } from "./StockStrip";
 
 const COSTS = ["order_cost", "holding", "shortage"];
-const TIMING = ["review", "start"];
-const WHOLE = new Set(["demand", "lead", "amount", "point", "target", ...COSTS, ...TIMING]);
+const STOCK = ["max", "review", "start"];
+const WHOLE = new Set(["demand", "lead", "amount", "point", "target", ...COSTS, ...STOCK]);
 const OUTPUTS = ["reorder", "filled", "cycles", "average", "cost"] as const;
 
 export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
   useSyncExternalStore(inventoryRules.subscribe, inventoryRules.version);
   const connected = useConnectedInputs(data.id);
   const costsUsed = useRowsInUse(data, COSTS);
-  const timingUsed = useRowsInUse(data, TIMING);
+  const stockUsed = useRowsInUse(data, STOCK);
   // A given reorder point leaves the target with nothing to find; it stays, under a caption saying so (DESIGN.md § Card sections).
   const given = pointGiven(data, connected);
+  const refill = data.mode === "upto";
+  const row = (key: string, idle?: string) => (
+    <div style={idle ? { opacity: 0.45 } : undefined} title={idle}><InlineInputs node={data} emit={emit} keys={[key]} fullWiredKeys={WHOLE} /></div>
+  );
   // Collapsed, one InlineInputs carries every input, so the card draws one pill.
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
   const days = previewed(() => data.cachedResult);
@@ -36,8 +40,10 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
   };
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
-      <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : ["demand", "lead", "amount", "point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
+      <InlineInputs node={data} emit={emit} keys={collapsed ? undefined : ["demand", "lead"]} fullWiredKeys={WHOLE} />
       {!collapsed && <>
+      {row("amount", maxGiven(data, connected) ? "Not used while “Max stock” is set" : undefined)}
+      <InlineInputs node={data} emit={emit} keys={["point", ...(given ? [] : ["target"])]} fullWiredKeys={WHOLE} />
       {given && (
         <CardSection label="Reorder point search only">
           <div style={{ opacity: 0.45 }}><InlineInputs node={data} emit={emit} keys={["target"]} fullWiredKeys={WHOLE} /></div>
@@ -46,8 +52,9 @@ export function InventorySimulatorComponent({ data, emit }: NodeProps<Node>) {
       <CardSection label="Costs" collapsible defaultOpen={costsUsed} sockets={{ node: data, emit, keys: COSTS }}>
         <InlineInputs node={data} emit={emit} keys={COSTS} fullWiredKeys={WHOLE} />
       </CardSection>
-      <CardSection label="Stock checks and starting stock" collapsible defaultOpen={timingUsed} sockets={{ node: data, emit, keys: TIMING }}>
-        <InlineInputs node={data} emit={emit} keys={TIMING} fullWiredKeys={WHOLE} />
+      <CardSection label="Stock" collapsible defaultOpen={stockUsed || refill} sockets={{ node: data, emit, keys: STOCK }}>
+        {row("max", refill ? undefined : "Only used with “Refill to max stock”")}
+        <InlineInputs node={data} emit={emit} keys={["review", "start"]} fullWiredKeys={WHOLE} />
       </CardSection>
       </>}
       <CardOpenButton label="Edit Rules" onOpen={(el) => inventoryRules.open({ node: data, title: `${nodeDisplayName(data)}: Rules`, accent: readChipPopupStyle(el).accent })} />

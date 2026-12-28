@@ -57,6 +57,7 @@ The Inventory Simulator node replays a demand list, one number per sales period,
 - **A period in order:** deliveries arrive, stock is checked and an order goes out, then demand comes in. An order placed in period `t` with a lead time of `L` arrives before the demand of period `t + L`, so it covers `L` periods of demand, as the textbook reorder point has it. A lead time that ends partway through a period rounds up.
 - **When it orders:** on every period that is a multiple of the X in `Check stock every [X] days`, when stock on hand plus stock on the way, less what is owed, is at or below the reorder point.
 - **How much it orders:** `Fixed quantity` orders the fewest whole order quantities that bring that position back above the reorder point. `Refill to max stock` orders the difference up to `Max stock`.
+- **The max:** `Max stock` and `Order quantity` are two inputs, since an order quantity such as EOQ's is a size and a max is a level that has to cover the lead time. While `Max stock` is empty, a refill fills to the reorder point plus one order quantity, and in a reorder point search the max moves with the point. A given max leaves the order quantity unread, and `Fixed quantity` leaves the max unread.
 - **Running out:** with `Late sale`, demand past the stock is owed and `Stock Left` goes below 0. With `Lost sale`, the sale is lost and `Stock Left` stays at 0. Both count it in `Shortage`.
 - **Lead times:** a list is used one per order, in turn, and starts over when it runs out.
 - **Starting stock:** left empty, the replay starts full, at the reorder point plus one order quantity, or at the max.
@@ -74,7 +75,7 @@ The Inventory Simulator node replays a demand list, one number per sales period,
 
 ### Units
 
-- Demand, the order size, the reorder point and the starting stock share one unit, and the stock Frame, `Reorder point` and `Average stock` carry it. A plain number takes that unit.
+- Demand, the order size, the max, the reorder point and the starting stock share one unit, and the stock Frame, `Reorder point` and `Average stock` carry it. A plain number takes that unit.
 - A lead time or a stock check interval with a time unit converts to the sales period, a month being a twelfth of 365.25 days. A plain number already counts periods. Any other unit is `#UNIT!`.
 - `Target in-stock rate` is a plain number; one with a unit is `#UNIT!`.
 - The costs are money, or money per unit of demand for the storage and shortage costs, and `Total cost, excluding goods` carries that money.
@@ -83,7 +84,7 @@ The Inventory Simulator node replays a demand list, one number per sales period,
 
 - The card keeps every number and every answer. The four choices (`Sales period length`, `Order size`, `Out-of-stock outcome`, `In-stock rate measure`) are in the Edit Rules popup ([[config-popups]]), and the card lists the ones in force under the same names. The numbers aren't repeated in the list.
 - With a reorder point given there is nothing to find, so `Target in-stock rate` moves under a `Reorder point search only` caption, the measure leaves the list, and the popup says why.
-- Costs, and Stock checks and starting stock, are collapsible sections, open once one of their inputs is in use. A collapsed card draws every input behind one pill.
+- Costs and Stock (`Max stock`, `Check stock every [X] days`, `Starting stock`) are collapsible sections, open once one of their inputs is in use, and Stock with `Refill to max stock` too. An input the rules leave unread (`Max stock` with `Fixed quantity`, `Order quantity` once a refill has its max) stays in place, dimmed, and its tooltip says why. A collapsed card draws every input behind one pill.
 - The strip draws stock over time with the reorder point as a dashed line and marks the periods that ran short in red.
 - `Demand met` and `On-time restocks` show as percents and stay fractions.
 

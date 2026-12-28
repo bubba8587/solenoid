@@ -43,6 +43,12 @@ flowchart LR
 
 A cable referencing a deleted socket is unsafe, and a cable remaining on a hidden socket creates an invisible wire.
 
+## An input that changes its meaning
+
+A mode switch may rename an input only where whatever was wired in still applies, such as "Daily demand" becoming "Weekly demand". Where the new mode asks for a different quantity, it is a different input under its own key, and the old cable never feeds it. The old input is pruned if the mode removes it, or stays in place, dimmed and unread.
+
+- *Why:* a cable kept through a change of meaning answers the wrong question without an error. Inventory Simulator's order quantity once became its max stock on a switch to `Refill to max stock`, so an EOQ of 28 read as a ceiling of 28 ([[inventory-pack#Inventory Simulator]]).
+
 ## Who must use it
 
 The pruning rule applies to node classes and pack code as well as UI components; for example, Computed Column's side-socket reconciliation runs inside a node class. An automated source check scans every file under `src/graph/components`, `src/graph/nodes`, and `src/graph/packs` and fails on any direct `.removeConnection(` call outside a sanctioned allowlist. A companion check fails if any sanctioned file no longer exists or no longer calls `removeConnection`, preventing the allowlist from going stale.

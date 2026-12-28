@@ -29,9 +29,12 @@ struct Rule<'a> {
     demand: &'a [f64],
     /// Each order's lead time in turn, the list starting over when it runs out.
     leads: &'a [usize],
-    /// The order quantity, or the level ordered up to.
+    /// The order quantity; 0 where `max` is given, which leaves it unread.
     amount: f64,
+    /// An order fills the stock back to its max, where otherwise it is whole order quantities.
     up_to: bool,
+    /// The level a refill fills to; `None` is one order quantity above the reorder point.
+    max: Option<f64>,
     /// Demand past the stock is lost, where otherwise it waits for a delivery.
     lost: bool,
     review: usize,
@@ -60,8 +63,12 @@ struct Tally {
 }
 
 impl Rule<'_> {
+    fn full(&self, point: f64) -> f64 {
+        self.max.unwrap_or(point + self.amount)
+    }
+
     fn opening(&self, point: f64) -> f64 {
-        self.start.unwrap_or(if self.up_to { self.amount } else { point + self.amount })
+        self.start.unwrap_or(self.full(point))
     }
 
     /// Each period in the order a stockroom sees it: deliveries arrive, stock is reviewed and an order goes out, demand
@@ -71,7 +78,7 @@ impl Rule<'_> {
         let n = self.demand.len();
         let mut due = vec![0.0; n];
         let total: f64 = self.demand.iter().sum();
-        let tiny = EPS * (total / n as f64 + self.amount);
+        let tiny = EPS * (total / n as f64 + self.max.unwrap_or(self.amount));
         let mut net = self.opening(point);
         let (mut on_order, mut orders, mut placed) = (0.0, 0.0, 0usize);
         let (mut held, mut short_units) = (0.0, 0.0);
@@ -89,7 +96,7 @@ impl Rule<'_> {
             let position = net + on_order;
             if t % self.review == 0 && position <= point + tiny {
                 ordered = if self.up_to {
-                    (self.amount - position).max(0.0)
+                    (self.full(point) - position).max(0.0)
                 } else {
                     // As many order quantities as bring the position back above the reorder point.
                     self.amount * (((point - position) / self.amount + EPS).floor() + 1.0).max(1.0)
@@ -151,11 +158,7 @@ impl Rule<'_> {
             sum += self.demand[t] - self.demand[t - window];
             most = most.max(sum);
         }
-        if self.up_to {
-            most.min(self.amount)
-        } else {
-            most
-        }
+        self.max.map_or(most, |max| most.min(max))
     }
 
     /// The lowest reorder point from which every higher one tried meets the target too. A replay's score can dip as the
@@ -163,7 +166,8 @@ impl Rule<'_> {
     /// lower one that happens to pass.
     fn find(&self, meets: &dyn Fn(&Tally) -> bool) -> Result<f64, Tally> {
         let whole = |x: f64| x == x.trunc();
-        let units = self.demand.iter().all(|&d| whole(d)) && whole(self.amount) && self.start.is_none_or(whole);
+        let units = self.demand.iter().all(|&d| whole(d))
+            && [Some(self.amount), self.max, self.start].into_iter().flatten().all(whole);
         let top = if units { self.ceiling().ceil() } else { self.ceiling() };
         let at_top = self.play(top, None);
         if !meets(&at_top) {
@@ -321,10 +325,13 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
         raw.push((n, m));
     }
     let leads = items(c.read("lead"))?;
-    let amount = quantity(c, "amount")?;
-    let (Some((amount, amount_m)), false, false) = (amount, raw.is_empty(), leads.is_empty()) else {
+    let up_to = c.field_str("mode", "fixed") == "upto";
+    let max = if up_to { setting(c, "max", V::Undef)? } else { None };
+    // A max says how much to order by itself, so the order quantity goes unread.
+    let amount = if max.is_some() { None } else { quantity(c, "amount")? };
+    if raw.is_empty() || leads.is_empty() || (max.is_none() && amount.is_none()) {
         return Ok(None);
-    };
+    }
     if raw.len() > MAX_PERIODS {
         return Err(err(ErrorCode::Domain, format!("\"{}\" takes at most {MAX_PERIODS} numbers", c.label("demand"))));
     }
@@ -344,8 +351,7 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     }
     let point = setting(c, "point", V::Undef)?;
     let start = setting(c, "start", V::Undef)?;
-    unit = meet(&unit, &amount_m, &c.label("amount"))?;
-    for (key, q) in [("point", &point), ("start", &start)] {
+    for (key, q) in [("amount", &amount), ("max", &max), ("point", &point), ("start", &start)] {
         if let Some((_, m)) = q {
             unit = meet(&unit, m, &c.label(key))?;
         }
@@ -353,23 +359,24 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     // Every quantity as the shared unit shows it, a plain number already in it.
     let shown = |n: f64, m: &Measure| if m.plain() { n } else { unit.shown(n) };
     let demand: Vec<f64> = raw.iter().map(|(n, m)| shown(*n, m)).collect();
-    let amount = shown(amount, &amount_m);
+    let amount = amount.map(|(n, m)| shown(n, &m));
+    let max = max.map(|(n, m)| shown(n, &m));
     let point = point.map(|(n, m)| shown(n, &m));
     let start = start.map(|(n, m)| shown(n, &m));
-    if amount <= 0.0 {
-        return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number above 0", c.label("amount"))));
+    for (key, v) in [("amount", amount), ("max", max)] {
+        if v.is_some_and(|v| v <= 0.0) {
+            return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number above 0", c.label(key))));
+        }
     }
     for (key, v) in [("point", point), ("start", start)] {
         if v.is_some_and(|v| v < 0.0) {
             return Err(err(ErrorCode::Domain, format!("\"{}\" takes a number of 0 or more", c.label(key))));
         }
     }
-    let up_to = c.field_str("mode", "fixed") == "upto";
-    if up_to && point.is_some_and(|p| p > amount) {
-        return Err(err(
-            ErrorCode::Domain,
-            format!("\"{}\" can't be above \"{}\"", c.label("point"), c.label("amount")),
-        ));
+    if let (Some(p), Some(m)) = (point, max)
+        && p > m
+    {
+        return Err(err(ErrorCode::Domain, format!("\"{}\" can't be above \"{}\"", c.label("point"), c.label("max"))));
     }
     let review = match setting(c, "review", V::Num(1.0))? {
         Some((n, m)) => period.count(n, &m, &c.label("review"))?,
@@ -381,8 +388,9 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
     let rule = Rule {
         demand: &demand,
         leads: &waits,
-        amount,
+        amount: amount.unwrap_or(0.0),
         up_to,
+        max,
         lost: c.field_str("how", "wait") == "lost",
         review: (review as usize).min(demand.len()),
         start,
@@ -408,7 +416,7 @@ fn replay(c: &mut Call) -> Result<Option<[Cv; 6]>, V> {
             let by_cycle = c.field_str("goal", "filled") == "cycles";
             let score = move |t: &Tally| if by_cycle { t.cycles } else { t.filled.unwrap_or(1.0) };
             rule.find(&|t| score(t) >= target - EPS).map_err(|t| {
-                let lift = match (start.is_some(), up_to) {
+                let lift = match (start.is_some(), max.is_some()) {
                     (true, _) => "Raise \"Starting stock\"",
                     (false, true) => "Raise \"Max stock\"",
                     (false, false) => "A shorter lead time would help",
@@ -518,7 +526,7 @@ mod tests {
     use super::*;
 
     fn rule<'a>(demand: &'a [f64], leads: &'a [usize], amount: f64) -> Rule<'a> {
-        Rule { demand, leads, amount, up_to: false, lost: false, review: 1, start: None }
+        Rule { demand, leads, amount, up_to: false, max: None, lost: false, review: 1, start: None }
     }
 
     /// Demand 10 a day, lead time 3, 40 at a time, reorder at 30: the order placed on the morning the shelf holds 30
@@ -555,7 +563,7 @@ mod tests {
             for up_to in [false, true] {
                 for review in [1, 5] {
                     let demand: Vec<f64> = Vec::from_fn(200, |_| (rng() * 20.0).floor());
-                    let r = Rule { up_to, lost, review, ..rule(&demand, &[2, 6, 0], 90.0) };
+                    let r = Rule { up_to, max: up_to.then_some(90.0), lost, review, ..rule(&demand, &[2, 6, 0], 90.0) };
                     let mut d = Run::default();
                     let t = r.play(35.0, Some(&mut d));
                     let mut stock = r.opening(35.0);
@@ -581,9 +589,10 @@ mod tests {
     #[test]
     fn the_found_level_holds_from_there_up() {
         let mut rng = crate::planners::mulberry32(3);
-        for (up_to, review) in [(false, 1), (true, 1), (false, 7), (true, 7)] {
+        let ways = [(false, None), (true, None), (true, Some(400.0))];
+        for ((up_to, max), review) in ways.into_iter().flat_map(|w| [(w, 1), (w, 7)]) {
             let demand: Vec<f64> = Vec::from_fn(365, |_| (rng() * 30.0).floor());
-            let r = Rule { up_to, review, ..rule(&demand, &[5, 8], 400.0) };
+            let r = Rule { up_to, max, review, ..rule(&demand, &[5, 8], 400.0) };
             for cycles in [false, true] {
                 let meets = |t: &Tally| (if cycles { t.cycles } else { t.filled.unwrap() }) >= 0.95;
                 let point = r.find(&meets).ok().unwrap();
@@ -597,7 +606,7 @@ mod tests {
     #[test]
     fn a_review_a_week_apart_orders_only_then() {
         let mut d = Run::default();
-        let r = Rule { review: 7, up_to: true, ..rule(&[4.0; 28], &[2], 60.0) };
+        let r = Rule { review: 7, up_to: true, max: Some(60.0), ..rule(&[4.0; 28], &[2], 0.0) };
         r.play(60.0, Some(&mut d));
         assert_eq!(
             d.ordered.iter().enumerate().filter(|&(_, &q)| q > 0.0).map(|(i, _)| i).collect::<Vec<_>>(),

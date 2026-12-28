@@ -46,8 +46,21 @@ describe("Inventory Simulator", () => {
   });
 
   it("fills to a level, and orders only on the periods it checks", () => {
-    const { col } = card(Array(9).fill(5), { lead: 1, amount: 50, point: 50, review: 4 }, { mode: "upto" });
+    const { col } = card(Array(9).fill(5), { lead: 1, max: 50, point: 50, review: 4 }, { mode: "upto" });
     expect(col("Units Ordered").values).toEqual([0, 0, 0, 0, 20, 0, 0, 0, 20]);
+  });
+
+  it("fills to one order quantity above the reorder point until it has a max", () => {
+    const at = (typed: Record<string, number>, mode = "upto", wired = {}) => card(steady, { lead: 3, ...typed }, { mode }, wired).out;
+    expect(at({ amount: 40, point: 30 })).toEqual(at({ max: 70, point: 30 }));
+    // Finding the point too, the max moves with it.
+    expect(card(steady, { lead: 3, amount: 40 }, { mode: "upto", goal: "cycles" }).out).toMatchObject({ reorder: 30, filled: 1 });
+    expect(at({ amount: 40 }, "upto", { max: null })).toEqual(at({ amount: 40 }));
+    // Each is unread where the other says how much to order.
+    expect(at({ max: 70, amount: 0, point: 30 })).toEqual(at({ max: 70, point: 30 }));
+    expect(at({ amount: 40, max: 5, point: 30 }, "fixed")).toEqual(at({ amount: 40, point: 30 }, "fixed"));
+    expect(why(at({ max: 20, point: 30 }).reorder)).toBe("\"Reorder point\" can't be above \"Max stock\"");
+    expect(code(at({ max: 0 }).reorder)).toBe("#DOMAIN!");
   });
 
   it("takes a list of past lead times in turn", () => {
@@ -103,7 +116,7 @@ describe("Inventory Simulator", () => {
     expect(code(card(steady, { lead: 1, amount: 20, review: 1.5 }).out.days)).toBe("#DOMAIN!");
     expect(code(card(steady, { lead: 1, amount: 20, target: 95 }).out.days)).toBe("#DOMAIN!");
     // Filling to one week's demand can't cover a two-week wait.
-    const short = card(steady, { lead: 14, amount: 70 }, { mode: "upto" }).out.reorder;
+    const short = card(steady, { lead: 14, max: 70 }, { mode: "upto" }).out.reorder;
     expect(code(short)).toBe("#SOLVE!");
     expect(why(short)).toContain("Raise \"Max stock\"");
   });
@@ -118,9 +131,8 @@ describe("Inventory Simulator", () => {
   it("keeps its rules through a save, and lists them in plain words", () => {
     const n = new InventorySimulatorNode({ how: "lost", goal: "cycles" });
     n.setRules({ mode: "upto", salesPer: "week" });
-    expect(n.inputs.amount!.label).toBe("Max stock");
     const back = new InventorySimulatorNode(extractInit(n) as never);
-    expect([back.mode, back.how, back.goal, back.salesPer, back.inputs.amount!.label]).toEqual(["upto", "lost", "cycles", "week", "Max stock"]);
+    expect([back.mode, back.how, back.goal, back.salesPer]).toEqual(["upto", "lost", "cycles", "week"]);
     expect(["demand", "lead", "holding", "shortage", "review"].map((k) => back.inputs[k]!.label)).toEqual([
       "Weekly demand", "Lead time (weeks)", "Weekly storage cost per unit", "Shortage cost", "Check stock every [X] weeks"]);
     expect(back.outputs.days!.label).toBe("Weekly stock");
