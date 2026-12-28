@@ -62,7 +62,7 @@ describe("the playbook's chains", () => {
       for (const a of s.areas) expect(areaNames).toContain(a);
       for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${rule.process} needs ${n} first`).toBe(true);
       // "it wouldn't make much sense to try and Prove things that you haven't actually Learned" (author 2026-12-28)
-      if (s.processes.includes("Prove")) expect(s.areas.filter((a) => !learned.has(a)), `${s.processes.join(", ")} covers areas never Observed or Searched`).toEqual([]);
+      if (parents.includes("Prove")) expect(s.areas.filter((a) => !learned.has(a)), `${s.processes.join(", ")} covers areas never Observed or Searched`).toEqual([]);
       // "a Decide limited to the Queue"
       if (s.processes.includes("Triage")) expect(s.areas).toEqual(["Queue"]);
       if (!/\bends the chain\b/i.test(s.config)) {
