@@ -5,10 +5,14 @@ import { isSolError } from "../../src/graph/errorValue";
 import { readFileSync, readdirSync } from "fs";
 import { ARG_ROLES, applyRole, setting, required, picks, LEFT_OUT } from "../../src/graph/inputRoles";
 import { isFunctionName, FUNCTION_ARITY } from "../../src/graph/excelFunctions";
+import { initPackFormulas } from "../../src/graph/formulaExtensions";
 import { FLAT_CATALOG } from "../../src/graph/catalogUtils";
 import { TableSelectNode } from "../../src/graph/nodes/matrix";
 import { RoundNNode } from "../../src/graph/nodes/scalar";
 import { ListIndexNode } from "../../src/graph/nodes/list";
+
+// A pack's functions have an arity only once its formulas are declared.
+initPackFormulas();
 
 const ev = (expr: string, env: Record<string, unknown> = {}) => compileEvaluator(expr)!(env);
 const blank = [null as unknown as number];
