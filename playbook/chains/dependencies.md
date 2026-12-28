@@ -15,7 +15,7 @@ ring: C
 | Decide | Dependencies | Agent: minors and patches in range |
 | Add | Queue | A new major, or a new package that ships in the app: `docs/needs-author.md`. Ends the chain |
 | Upgrade | Dependencies | The npm lockfile and every Cargo one that has it |
-| Observe | Tests | The tests around what uses it |
+| Observe | Functional code | It installs, compiles and starts. The `tests` chain covers the rest, so take one package to a merge |
 | Fix | Functional code | Only what the upgrade broke |
 | Revert | Dependencies | If the fix would change how the app behaves |
 | Revise | Queue | The walk's date, what was taken and what was held, and why |

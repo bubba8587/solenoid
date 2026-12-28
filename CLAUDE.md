@@ -73,9 +73,18 @@ same short graph> --out <card>` prints a card's answer and `-- --formula '<formu
 seconds, no browser. With the dev server up, `.dev/current-graph.json` is the author's live canvas: read it before
 rebuilding a chain they describe. No component render tests (vitest runs in `node`).
 
-## Testing: run what the change touches, let CI run the rest (author 2026-11-04)
-Pick by layer, not by habit. CI (`Test`, `Engine test`) and the author's machine run everything; check GitHub after a
-push and fix what it finds.
+## Testing: one chain's job, not yours (author 2026-12-28)
+"stop running tests completely on frontline development agents": if you are building or fixing something, you run none,
+write none and change none.
+- **Check that it compiles:** `npx tsrs`; for Rust, `bash scripts/check-rust.sh <core|graph|schedule|parquet>`.
+- **Look at what you made:** `run-graph` for a value, `shot-graph` for a picture (§ Verifying UI changes).
+- **Hand over the check:** a line in `docs/queue/tests.md` saying what must hold. If a function's answer moved on purpose,
+  say so in the commit, with the author's words that allow it.
+- **The session that merges** does the assembly (`playbook/README.md` § Lines) and pushes. GitHub runs everything.
+
+The `tests` chain (`playbook/chains/tests.md`) reads the result with `node scripts/test-health.mjs`. The rest of this
+section is how it runs and refreezes them. The one exception is work on a chain, a script, a spec or a doc: whoever does
+it runs the few tests that read those (`docsPointers`, `playbook`, `rules`), which take seconds.
 - **TypeScript:** `npx tsrs`, the test files you touched, then their bucket(s): `node scripts/test-bucket.mjs <domain>`
   (`--list` shows them; `tests/buckets.mjs` files every test). The full `npx vitest run` only for a change that crosses
   tiers, once per push, not after every follow-up fix. It takes about 40 seconds in a cloud session. Wait for its exit code

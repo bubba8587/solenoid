@@ -21,6 +21,9 @@ specific item.
 - **The engine's jam is the compiled module in git, not the build** (measured 2026-12-28): 2.4 minutes cold, 48 s after a
   real edit to the core, one sample each on four cores. The module was in 104 commits in a month (132 MB). Neighboring Rust
   commits share a file 94% of the time, 64% without the module, 43% counting source code only.
+- **Tests belong to one chain** (`playbook/chains/tests.md`): frontline agents run and change none, and the guard hook
+  refuses them. `scripts/test-health.mjs` reads GitHub's checks and bisects a TypeScript failure; on 2026-12-28's own
+  break it named `a6eb532e`, which the commits since the last green run didn't include. The chain's agent hasn't run yet.
 - **The Worldbuilding pack came out of `develop`** (author: "it's not core to the app. it was only for fun"): it had made the engine
   21% bigger, 24% compressed, for everyone. What it brought the rest of the app stayed: the sliders' ranges, Write to
   Obsidian's new notes, Vault Folder's return, and big Cubes kept in the core as they cross to JavaScript.

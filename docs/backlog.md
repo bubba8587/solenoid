@@ -15,6 +15,7 @@ The items are in one file per line of work, so runs on different lines never hol
 | [`queue/shells.md`](queue/shells.md) | The desktop app or the Obsidian plugin |
 | [`queue/site.md`](queue/site.md) | The website or the demo video |
 | [`queue/app.md`](queue/app.md) | The app's TypeScript and styles, and no Rust |
+| [`queue/tests.md`](queue/tests.md) | A test, which only the `tests` chain does |
 | [`queue/paper.md`](queue/paper.md) | Specs, docs, the tree, scripts |
 
 What stays here belongs to no one line: what nobody has sorted, the leaves the code breaks, the cards held back for the

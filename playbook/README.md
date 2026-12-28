@@ -111,6 +111,9 @@ free when that code has moved since. Most items don't yet.
 An item is parked only on the author's word, or when it names a trigger of its own that hasn't fired ("once the app has
 users beyond the author"). Nobody invents a trigger to park one.
 
+**Nothing is released past the last green run**, and what the `tests` chain files at the top of a line's file is done before
+anything else on that line.
+
 ## Chains
 
 A chain is a trigger and a sequence of processes, each with its areas and config. Whoever runs it, an agent, an
@@ -122,6 +125,7 @@ automation or a person, runs that one chain from start to end. Each is a file in
 | [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
 | [`triage`](chains/triage.md) | The author asks for a sort | Its own agent |
 | [`clear`](chains/clear.md) | The author or a session asks, once `scripts/queue-moved.mjs` lists items | Its own agent, one per Queue file |
+| [`tests`](chains/tests.md) | `scripts/test-health.mjs` says something is red, or checks are asked for | Its own agent |
 | [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
 | [`docs`](chains/docs.md) | The author or a session asks, with a range of commits | Its own agent |
 
@@ -162,6 +166,7 @@ from what a month of commits collided on (467 commits to 2026-12-28), not from t
 | Shells | `src-tauri/`, `obsidian-plugin/` | One on each of the two |
 | Site | `src/graph/landing/`, `prerender/`, `public/`, `src/logo/`, `scripts/demo-video/`, `assets/` | One |
 | App | `src/`, `packages/`, `demo-vault/` | Several, on different cards or surfaces |
+| Tests | `tests/`, `fixtures/`, `packages/**/*.test.ts`, `crates/*/tests/**` | One, the `tests` chain. Nobody else edits a test |
 | Paper | `docs/`, `tree/`, `playbook/`, `scripts/`, `tools/`, `.claude/`, `.github/` | Several, on different pages or tools |
 
 - **The Queue has a file per line,** `docs/queue/`, so a run on one line never holds another's. `node scripts/playbook.mjs
@@ -170,10 +175,11 @@ from what a month of commits collided on (467 commits to 2026-12-28), not from t
   knows what each live worktree has changed, and the hook refuses another run's edit to it (`node scripts/playbook.mjs
   holder <file>`). It sees worktrees on one machine, not another session's branch.
 - **An item sits on the first line in the table that it has to change.** A new function with its card is Engine, though it
-  touches the App too. Its spec, its tests and its seed go with it and don't put it on another line.
-- **Lines meet only at assembly**, which the merging session does once per merge, never each run: `npm run build:wasm`,
-  `node scripts/prerender-site.mjs` and the frozen fixtures under `fixtures/core/`. A run builds them to test with and
-  leaves them out of its commit. Two runs that both changed them would otherwise have nothing git can merge.
+  touches the App too. Its spec and its seed go with it and don't put it on another line. The check it needs
+  is an item in `docs/queue/tests.md`.
+- **Lines meet only at assembly**, which the merging session does once per merge, never each run: `npm run build:wasm` and
+  `node scripts/prerender-site.mjs`. A run leaves both out of its commit. Two runs that both changed them would otherwise
+  have nothing git can merge. The frozen answers in `fixtures/` are the `tests` chain's.
 - **The session log merges itself:** `docs/dev-notes.md` keeps both sides' lines (`.gitattributes`).
 
 ## Running it like a factory

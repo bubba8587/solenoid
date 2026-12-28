@@ -90,7 +90,8 @@ export function holderOf(file, cwd = ROOT) {
   return null;
 }
 
-/** What the hook refuses: an agent in its own worktree changing a file another live worktree holds, and a chain's agent
+/** What the hook refuses: an agent in its own worktree changing a file another live worktree holds, anyone's but the
+ *  tests chain changing a test, and a chain's agent
  *  changing a file outside the areas its own steps change. */
 function guard() {
   const event = JSON.parse(readFileSync(0, "utf8"));
@@ -117,6 +118,10 @@ function guard() {
       fail(`${file} is in the main checkout. Work in your own worktree, ${top}.`);
     }
     files = [rel];
+  }
+  if (linked && event.agent_type !== "tests") {
+    const tests = files.filter((f) => lineOf(f) === "Tests");
+    if (tests.length) fail(`Only the tests chain edits a test or a frozen answer: ${tests.join(", ")}. Put it back, and say what must hold in docs/queue/tests.md.`);
   }
   if (linked && event.hook_event_name !== "SubagentStop") for (const f of files) {
     const holder = holderOf(f, top);

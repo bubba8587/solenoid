@@ -84,8 +84,7 @@ a hand-written component.
 
 - `extractInit` saves only the names in **`INIT_FIELD_ORDER`** (`nodeInit.ts`). Reuse a name that fits (`op`, `mode`);
   append a new one, never reorder. **A setting left off the list neither saves nor reaches the Rust body, and nothing
-  says so.** After adding one: `node scripts/setting-choices.mjs`, then
-  `FREEZE_CORE=text-form npx vitest run tests/graph/coreTextForm.test.ts`.
+  says so.** After adding one: `node scripts/setting-choices.mjs`. The `tests` chain refreezes the text form.
 - Type a fixed choice as a union (`"after" | "before"`), never `string`: the validator and the AI grounding read it.
 - A field that isn't saved on purpose is classified in `persistenceSweep.test.ts`.
 - `literals` and `stringLiterals` are declared only on a class whose card edits those values, since the declaration is
@@ -118,10 +117,8 @@ would, and follow what the person has to retype or copy. If something annoys you
 
 Then, per `CLAUDE.md` § Testing:
 
-1. `bash scripts/check-rust.sh core`, and `cargo test --release --lib --test nodes --test conformance` in the crate.
-   Check each moved answer against the change before refreezing it.
-2. `npm run build:wasm` once, then `npx tsrs`.
-3. The full `npx vitest run`: a card crosses tiers, and the sweeps (`emptyFieldKinds.test.ts`,
-   `formulaNodeCoverage.test.ts`, `persistenceSweep.test.ts`, `socketConnect.test.ts`, `uiCopy.test.ts`) are what catch
-   a missing declaration.
-4. `node scripts/prerender-site.mjs` after a pack description or a seed label.
+1. `bash scripts/check-rust.sh core`, `npm run build:wasm` to look at it with, and `npx tsrs`.
+2. Read your diff against the list above, field by field. The sweeps that catch a missing declaration
+   (`emptyFieldKinds.test.ts`, `formulaNodeCoverage.test.ts`, `persistenceSweep.test.ts`, `socketConnect.test.ts`,
+   `uiCopy.test.ts`) run after the merge, and what they find comes back to you as the first item on your line.
+3. A line in `docs/queue/tests.md` for each thing the card must go on doing, with an input and its answer.

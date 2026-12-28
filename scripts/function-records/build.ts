@@ -26,7 +26,7 @@ export function candidateSources(): string[] {
   walk("crates/solenoid-core/tests", (p) => p.endsWith(".rs"));
   walk("crates/solenoid-core/src", (p) => p.endsWith(".rs") && readFileSync(join(ROOT, p), "utf8").includes("#[cfg(test)]"));
   walk("tree/specs", (p) => p.endsWith(".md") && !p.endsWith("function-records.md"));
-  out.push("docs/node-coverage.md", "docs/backlog.md", ...["engine", "shells", "site", "app", "paper"].map((l) => `docs/queue/${l}.md`));
+  out.push("docs/node-coverage.md", "docs/backlog.md", ...["engine", "shells", "site", "app", "tests", "paper"].map((l) => `docs/queue/${l}.md`));
   return out.sort();
 }
 
