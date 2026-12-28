@@ -110,9 +110,11 @@ code does. Biggest first.
 
 ## Charts
 
+Checked against the code 2026-12-28, Recharts coverage included (`Chain: clear`): none left unproven.
+
 - [ ] **A chart option nobody reads is dropped in silence** (found 2026-12-22): `colr=red`, or a color that isn't one, draws the
   default with no word, where [[B28]] wysiwygValues would have the card say so. Wants one notice on the card naming the option.
-- [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log axis reads `100000000` where 10⁸ or 100M would, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
+- [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log x axis (`xscale=log`) reads `100000000` where the y axis beside it reads `100M`, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
 - [ ] **Nothing lists what a chart renderer reads**, so an option a renderer reads but the builder doesn't offer goes unnoticed (Merge Plots over XY reading `opts.alpha` was the one found, fixed 2026-10-05). A per-op `RENDERER_READS` table beside the targets, with `reads ⊆ keys` tested. Tried 2026-11-21 by reading every renderer against `CHART_BUILDER_TARGETS`, with no code changed. Column, Bar, Line, Area, Pie, Radar, Radial, Funnel, Scatter, XY Line and Bubble, in one series and in several, read only the options they offer. The gaps: **Merge Plots over category plots** offers aspect, yscale, xmin, xmax and maxgap, which only its XY form (`XYView`) reads, so on a category overlay (`OverlayView`) they are silently ignored (choice: keep them and document the data-dependent exception, or split Merge Plots into category and XY targets). And a TS-only table would be incomplete, because the core reads options too: XY Line's `marker` (`marker_for` in `visual.rs`), and Merge Plots copies each XY source's markersize, linewidth, alpha and marker onto its series (`merge_xy`). The table needs a core half, or each op's reads have to be declared once and checked on both sides. Not yet read: the heatmap, calendar heatmap, contour, surface and quiver views. The other direction, an offered option that nothing reads, is tested for the Recharts figures (`chartOptionsRead.test.ts`).
   *Ready: keeping Merge Plots whole or splitting it is a choice alone; no line of the landing test holds, so an agent picks (the test is agent-made; its rank isn't listed) (`Chain: triage`, 2026-12-28).*
@@ -125,7 +127,7 @@ Audited against recharts 3.10.1; only `chartRender.tsx` imports it. Each item la
 - [ ] **Line and Area (remaining):** `baseValue` (fill to a value, not zero); range areas from a `[lo, hi]` pair (confidence bands); `layout="vertical"` for Line and Area. (`curve` and `connect_nulls` landed.)
 - [ ] **Bars (remaining):** floating and range bars from a `[lo, hi]` pair; a `background` track; `minPointSize`, `maxBarSize`, `barGap`, `barCategoryGap`. (`bar_radius` landed.)
 - [ ] **Pie (remaining):** `cornerRadius`, nested rings (several `Pie`s), `activeShape` hover pop-out. (`inner_radius`, `start_angle`, `end_angle`, `pad_angle` landed.)
-- [ ] **Axes (remaining):** `sqrt`, `pow` and `symlog` scales beside linear and log; ticks inside the plot (`mirror`); `unit` suffixes. (`reversed`, `tick_angle`, `xscale` landed.)
+- [ ] **Axes (remaining):** `sqrt`, `pow` and `symlog` scales beside linear and log; ticks inside the plot (`mirror`). (`reversed`, `tick_angle`, `xscale` landed.)
 - [ ] **Value labels:** `LabelList` on Line, Area, pie slices and a stack's slices (Column and Bar label their bars through `annot` since 2026-12-01; Funnel, XY `annotate` and `pielabels` draw their own); the `Label` component for positioned axis and reference text.
 - [ ] **Legend (remaining):** swatch `iconType`. (`legend_pos` landed.)
 - [ ] **ErrorBar** whiskers on bars, lines and scatter points, from error columns.
