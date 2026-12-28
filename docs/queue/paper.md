@@ -27,6 +27,12 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
+- [ ] **A Tests chain, and no test runs on the frontline** (author 2026-12-28: "stop running tests completely on frontline
+  development agents. tests COULD become solely the domain of a Tests chain agent that runs on a schedule"). Started from
+  chat until the author turns automations on. To work out in its chain file: what a frontline chain still does
+  (`npx tsrs` or `cargo check`, and a look at the thing it built), what the chain covers per run (every merge since its
+  last green one), and how it finds which merge broke a test (bisect, and an item on that line). It changes CLAUDE.md
+  § Testing and the test steps in `fix-bug`, `docs`, `triage`, `clear` and `dependencies`.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.
