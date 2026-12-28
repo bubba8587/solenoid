@@ -47,7 +47,7 @@ A cable referencing a deleted socket is unsafe, and a cable remaining on a hidde
 
 A mode switch may rename an input only where whatever was wired in still applies, such as "Daily demand" becoming "Weekly demand". Where the new mode asks for a different quantity, it is a different input under its own key, and the old cable never feeds it. The old input is pruned if the mode removes it, or stays in place, dimmed and unread.
 
-- *Why:* a cable kept through a change of meaning answers the wrong question without an error. Inventory Simulator's order quantity once became its max stock on a switch to `Refill to max stock`, so an EOQ of 28 read as a ceiling of 28 ([[inventory-pack#Inventory Simulator]]).
+- *Why:* a cable kept through a change of meaning answers the wrong question without an error. An order quantity of 28 read as a max stock of 28 would cap the stock at one order, so Inventory Simulator keeps `Order quantity` and `Max stock` as two inputs ([[inventory-pack#Inventory Simulator]]).
 
 ## Who must use it
 
