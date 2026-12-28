@@ -105,6 +105,9 @@ A choice alone isn't a reason to wait: an agent at ring C picks among options an
 size, or being hard. An item that is part work and part question is two items. One that can't start until another item
 is done sits with that item and says so.
 
+**Name the file.** An item about code names a file or a function in backticks, so `node scripts/queue-moved.mjs` can say for
+free when that code has moved since. Most items don't yet.
+
 An item is parked only on the author's word, or when it names a trigger of its own that hasn't fired ("once the app has
 users beyond the author"). Nobody invents a trigger to park one.
 
@@ -118,7 +121,7 @@ automation or a person, runs that one chain from start to end. Each is a file in
 | [`fix-bug`](chains/fix-bug.md) | A bug in the Queue, or one the author reports | The session |
 | [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
 | [`triage`](chains/triage.md) | The author asks for a sort | Its own agent |
-| [`clear`](chains/clear.md) | The author or a session asks, naming sections | Its own agent, one per section |
+| [`clear`](chains/clear.md) | The author or a session asks, once `scripts/queue-moved.mjs` lists items | Its own agent, one per Queue file |
 | [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
 | [`docs`](chains/docs.md) | The author or a session asks, with a range of commits | Its own agent |
 
@@ -185,5 +188,8 @@ automatable" (author 2026-12-28).
 - **Merging is one at a time**, by the session: it Reviews one run, merges it, then takes the next.
 - **The author is the narrowest point**, so a chain spends agents' time to save the author's. It brings a question with
   what was tried, the options and a lean, and never one that recorded intent already answers.
+- **A script goes before an agent.** What git or a search can answer costs nothing. Two Clear runs over whole sections
+  spent 200,000 tokens each and found nothing finished; the script that now goes first finds the few items worth
+  a look.
 - **Measure before changing a chain.** The `Run:` lines say what a chain costs per item; undone work says what it gets
   wrong.
