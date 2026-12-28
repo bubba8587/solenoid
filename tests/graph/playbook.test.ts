@@ -61,6 +61,8 @@ describe("the playbook's chains", () => {
       const parents = s.processes.map((p) => parentOf.get(p) as string);
       for (const a of s.areas) expect(areaNames).toContain(a);
       for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${rule.process} needs ${n} first`).toBe(true);
+      // "a Decide limited to the Queue"
+      if (s.processes.includes("Triage")) expect(s.areas).toEqual(["Queue"]);
       if (!/\bends the chain\b/i.test(s.config)) parents.forEach((p) => before.add(p));
     }
   });

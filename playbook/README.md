@@ -89,14 +89,16 @@ Anyone who files an item puts it where it belongs if they know:
 
 **The test.** An item waits on the author if any of these is true, and is ready if none is:
 
-1. It moves an answer a saved graph already gives, and the author hasn't said yes.
+1. It moves an answer a saved graph already gives, and neither the author's words nor a ratified leaf names the new
+   answer. An unratified leaf isn't a yes.
 2. It changes a ratified leaf, or one above ring C.
 3. The author kept it: their words say to ask, to wait, or that the choice is theirs.
 4. It settles what the product is or how it looks, where no leaf, spec, `DESIGN.md` rule or sibling card already answers.
 5. It needs the author's accounts, hardware or licenses, or it publishes something.
 
 A choice alone isn't a reason to wait: an agent at ring C picks among options and records the pick in the spec. Nor is
-size, or being hard. An item that is part work and part question is two items.
+size, or being hard. An item that is part work and part question is two items. One that can't start until another item
+is done sits with that item and says so.
 
 ## Chains
 
@@ -107,7 +109,7 @@ automation or a person, runs that one chain from start to end. Each is a file in
 |---|---|---|
 | [`fix-bug`](chains/fix-bug.md) | A bug in the Queue, or one the author reports | The session |
 | [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
-| [`triage`](chains/triage.md) | The author asks for a sort, or Unsorted has filled up | Its own agent |
+| [`triage`](chains/triage.md) | The author asks for a sort | Its own agent |
 | [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
 | [`docs`](chains/docs.md) | The author or a session asks, with a range of commits | Its own agent |
 
@@ -117,8 +119,11 @@ Adding a card has its own chain, the `add-node` skill.
 it what an agent needs that the table can't say. A step that ends the chain ends it for that item only.
 
 **What a chain may change** isn't written down twice: it is the areas of its Balance and Refine steps, since Toroid's
-Learn processes change nothing. `node scripts/playbook.mjs changes <chain>` prints them. What a step adds or rewrites is
-agent-made, and what it leaves alone keeps its label.
+Learn processes change nothing. `node scripts/playbook.mjs changes <chain>` prints them.
+
+**How each process handles provenance.** Learn processes leave it alone. A Decide records its own: an agent's is
+agent-made and unratified, and says what it rests on. What a Balance or Refine step adds or rewrites is agent-made, and
+what it leaves alone keeps its label, the author's quotes included.
 
 **A chain with its own agent** has a file of the same name in `.claude/agents/`, which only tells Claude how to launch it
 and points back here. It works in its own worktree. Two hooks in `.claude/settings.json` refuse an edit outside the
