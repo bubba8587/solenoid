@@ -186,6 +186,17 @@ describe("the stock formulas' cards", () => {
     expect((ask(new ReorderPointNode() as never, { average_demand: 100, demand_stdev: 20, lead_time: 9, lead_time_stdev: 2 }) as Record<string, number>).safety).toBeCloseTo(343.4555, 3);
   });
 
+  it("Reorder Point's distribution answers as the formula's, saves, and keeps units", () => {
+    const n = new ReorderPointNode({ demandDistribution: "gamma" });
+    const typed = { average_demand: 100, demand_stdev: 20, lead_time: 9 };
+    const formula = (new ExpressionNode({ expr: 'REORDERPOINT(100, 20, 9, 0.95, 0, "gamma")' }) as unknown as { data: (i: object) => { result: number } }).data({}).result;
+    expect(ask(n as never, typed).reorder).toBe(formula);
+    expect(new ReorderPointNode(extractInit(n) as never).demandDistribution).toBe("gamma");
+    const kg = ask(new ReorderPointNode({ demandDistribution: "gamma" }) as never, { lead_time: 9 }, { average_demand: qty(100, "kg"), demand_stdev: qty(20, "kg") }).reorder as { value: number };
+    expect(display(kg)).toBe("kg");
+    expect(kg.value).toBeCloseTo(formula, 6);
+  });
+
   it("a column of items answers an item at a time, a blank one blank", () => {
     const out = ask(new ReorderPointNode() as never, { demand_stdev: 0, in_stock_rate: 0.9 }, { average_demand: [10, 20, null], lead_time: [3, 4, 5] });
     expect(out.reorder).toEqual([30, 80, null]);

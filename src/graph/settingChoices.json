@@ -1436,6 +1436,12 @@
    "test"
   ]
  },
+ "ReorderPointNode": {
+  "demandDistribution": [
+   "gamma",
+   "normal"
+  ]
+ },
  "ReplaceValuesNode": {
   "mode": [
    "cell",

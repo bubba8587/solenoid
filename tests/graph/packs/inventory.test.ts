@@ -28,6 +28,22 @@ describe("the Inventory pack's formulas", () => {
     expect(num("REORDERPOINT(40, 0, 7, 0.95)")).toBe(280);
   });
 
+  it("a gamma demand is the gamma quantile at the same mean and spread", () => {
+    // Mean 900 and standard deviation 60: shape 225, scale 4.
+    expect(num('REORDERPOINT(100, 20, 9, 0.95, 0, "gamma")')).toBeCloseTo(num("GAMMA.INV(0.95, 225, 4)"), 6);
+    expect(num('REORDERPOINT(100, 20, 9, 0.95, 2, "Gamma") - SAFETYSTOCK(100, 20, 9, 0.95, 2, "Gamma")')).toBeCloseTo(900, 6);
+    // Lumpy sales need more room at a high target.
+    expect(num('REORDERPOINT(1.57, 3.45, 10, 0.99, 0, "gamma")')).toBeGreaterThan(num("REORDERPOINT(1.57, 3.45, 10, 0.99)") + 9);
+    // A quantity in thousandths answers the same, however large.
+    expect(num('REORDERPOINT(1.57e9, 3.45e9, 10, 0.99, 0, "gamma") / 1e9')).toBeCloseTo(num('REORDERPOINT(1.57, 3.45, 10, 0.99, 0, "gamma")'), 6);
+    // Demand that never varies, or hardly does, is the normal answer.
+    expect(num('REORDERPOINT(40, 0, 7, 0.95, 0, "gamma")')).toBe(280);
+    for (const sd of [0.12, 0.13]) expect(num(`REORDERPOINT(40, ${sd}, 7, 0.95, 0, "gamma")`)).toBeCloseTo(num(`REORDERPOINT(40, ${sd}, 7, 0.95)`), 2);
+    expect(num('REORDERPOINT(0, 3, 7, 0.95, 0, "gamma")')).toBe(0);
+    expect(num('REORDERPOINT(100, 20, 9, 0.95, 0, "normal")')).toBe(num("REORDERPOINT(100, 20, 9, 0.95)"));
+    expect(code('REORDERPOINT(100, 20, 9, 0.95, 0, "poisson")')).toBe("#VALUE!");
+  });
+
   it("the order quantity balances ordering against holding", () => {
     expect(num("ORDERQUANTITY(1200, 50, 2)")).toBeCloseTo(244.949, 3);
     // At the best quantity the year's ordering and holding costs are equal.

@@ -31,6 +31,7 @@ export const INIT_FIELD_ORDER = [
   "scanBy", "skipCells", "indexAxes",
   "byCol", "exactlyOnce",
   "typedKeys",
+  "demandDistribution",
   "choices",
   "layout",
   "margin", "direction",

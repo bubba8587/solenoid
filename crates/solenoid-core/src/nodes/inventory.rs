@@ -500,6 +500,7 @@ fn reorder_point(c: &mut Call) -> Answer {
             "lead_time_stdev",
             read_in_declared_unit(&read_role(c, "lead_time_stdev", &Role::Setting(V::Num(0.0))), "day"),
         ),
+        ("demand_distribution", V::Str(c.field_str("demandDistribution", "normal").into())),
     ];
     let (reorder, safety) = (function_value("REORDERPOINT", &args), function_value("SAFETYSTOCK", &args));
     c.show("cachedReorder", reorder.clone());
