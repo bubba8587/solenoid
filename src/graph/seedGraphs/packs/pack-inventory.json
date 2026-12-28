@@ -178,8 +178,8 @@
         "color": "amber",
         "collapsed": false,
         "width": 340,
-        "height": 260,
-        "body": "How low can helmets get before Rosa orders more? Here's the textbook way to work it out.\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** gives the number to order at: what she'll sell while she waits, plus some extra. The extra is the \"Safety stock\".\n\nRosa checks her stock once a day, so she'll often notice a little late. That's why half a day is added to the lead time.",
+        "height": 200,
+        "body": "How low can helmets get before Rosa orders more? Here's the textbook way to work it out.\n\nA delivery takes 10 days, and she wants 95% of them to arrive before she runs out. **Reorder Point** gives the number to order at: what she'll sell while she waits, plus some extra. The extra is the \"Safety stock\".",
         "fieldTypes": {}
       }
     },
@@ -244,8 +244,8 @@
     },
     {
       "id": "lead",
-      "x": 404,
-      "y": 1690,
+      "x": 680,
+      "y": 1522,
       "type": "ValueInputNode",
       "init": {
         "label": "Lead time (days)",
@@ -274,25 +274,9 @@
       }
     },
     {
-      "id": "late",
-      "x": 680,
-      "y": 1540,
-      "type": "ArithmeticNode",
-      "init": {
-        "label": "Lead time plus half a day",
-        "op": "add",
-        "width": 180,
-        "height": 200
-      },
-      "literals": {
-        "a": 0,
-        "b": 0.5
-      }
-    },
-    {
       "id": "service",
       "x": 680,
-      "y": 1755,
+      "y": 1690,
       "type": "ValueInputNode",
       "init": {
         "label": "Target in-stock rate",
@@ -362,7 +346,6 @@
           "mean",
           "sd",
           "lead",
-          "late",
           "service",
           "point",
           "pointUp"
@@ -370,14 +353,14 @@
         "color": "blue",
         "collapsed": false,
         "width": 1454,
-        "height": 849,
+        "height": 784,
         "lockedPosition": false
       }
     },
     {
       "id": "n2",
       "x": 24,
-      "y": 2047,
+      "y": 1982,
       "type": "NoteNode",
       "init": {
         "label": "Order quantity method",
@@ -392,7 +375,7 @@
     {
       "id": "size",
       "x": 960,
-      "y": 2047,
+      "y": 1982,
       "type": "OrderQuantityNode",
       "init": {
         "label": "Order Quantity (EOQ)",
@@ -407,7 +390,7 @@
     {
       "id": "sizeWhole",
       "x": 1250,
-      "y": 2090,
+      "y": 2025,
       "type": "RoundNNode",
       "init": {
         "label": "Whole-helmet order quantity",
@@ -423,7 +406,7 @@
     {
       "id": "g2",
       "x": 0,
-      "y": 1989,
+      "y": 1924,
       "type": "GroupNode",
       "init": {
         "label": "3. Helmet order quantity",
@@ -508,7 +491,7 @@
     {
       "id": "n5",
       "x": 24,
-      "y": 2463,
+      "y": 2398,
       "type": "NoteNode",
       "init": {
         "label": "Glove order method",
@@ -523,7 +506,7 @@
     {
       "id": "winters",
       "x": 404,
-      "y": 2540,
+      "y": 2475,
       "type": "ListInputNode",
       "init": {
         "label": "Winter glove sales (pairs)",
@@ -541,7 +524,7 @@
     {
       "id": "wmean",
       "x": 680,
-      "y": 2463,
+      "y": 2398,
       "type": "AggregateNode",
       "init": {
         "label": "Average winter glove sales",
@@ -553,7 +536,7 @@
     {
       "id": "wsd",
       "x": 680,
-      "y": 2658,
+      "y": 2593,
       "type": "AggregateNode",
       "init": {
         "label": "Winter glove sales standard deviation",
@@ -565,7 +548,7 @@
     {
       "id": "buy",
       "x": 960,
-      "y": 2463,
+      "y": 2398,
       "type": "OneTimeOrderNode",
       "init": {
         "label": "One-Time Order (Newsvendor)",
@@ -581,7 +564,7 @@
     {
       "id": "buyWhole",
       "x": 1250,
-      "y": 2533,
+      "y": 2468,
       "type": "RoundNNode",
       "init": {
         "label": "Glove order (pairs)",
@@ -597,7 +580,7 @@
     {
       "id": "g5",
       "x": 0,
-      "y": 2405,
+      "y": 2340,
       "type": "GroupNode",
       "init": {
         "label": "5. Winter glove order",
@@ -667,12 +650,6 @@
       "targetInput": "list"
     },
     {
-      "source": "lead",
-      "sourceOutput": "value",
-      "target": "late",
-      "targetInput": "a"
-    },
-    {
       "source": "mean",
       "sourceOutput": "result",
       "target": "point",
@@ -685,8 +662,8 @@
       "targetInput": "demand_stdev"
     },
     {
-      "source": "late",
-      "sourceOutput": "result",
+      "source": "lead",
+      "sourceOutput": "value",
       "target": "point",
       "targetInput": "lead_time"
     },

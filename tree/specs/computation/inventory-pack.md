@@ -46,7 +46,7 @@ Each stock node runs its function in the Rust core (`function_value` in `nodes/f
 - **Reorder Point is one node with two outputs:** the two functions take the same five arguments, and a safety stock is part of its reorder point ([[B11]] maximalMerge).
 - **Settings:** `Target in-stock rate` falls back to 0.95, and `Lead time standard deviation` and `Leftover value` to 0, on the card and in the function's empty slot alike ([[input-roles]]). With any other input empty, the answer is blank.
 - **What the in-stock rate means:** the chance that a delivery arrives before the stock runs out, which is Inventory Simulator's `On-time restocks`, not its `Demand met`.
-- **Checking once a day:** the formula assumes stock is watched all the time. When stock is checked once a day, it is already below the reorder point by the time an order goes out, so fewer deliveries arrive in time than the target asks. Adding half a day to the lead time makes up most of the gap for a steady item. The `Lead time (days)` tooltip says so and the example does it.
+- **Checking once a day:** the formula assumes stock is watched all the time. When stock is checked once a day, it is already below the reorder point by the time an order goes out, so fewer deliveries arrive in time than the target asks. Adding half a day to the lead time makes up most of the gap for a steady item. The `Lead time (days)` tooltip says so. The example leaves it out: it moves the helmet reorder point by one and restocks on time no more often.
 - **Units:** a safety stock, reorder point or one-time order carries the demand's unit, and an order quantity carries the unit its arithmetic gives. The Reorder Point node reads a lead time with a time unit in days, as its label says. A function doesn't say which period its numbers cover, so a lead time with a unit is `#UNIT!` there.
 - **Refusals:** an in-stock rate outside 0 to 1 (exclusive), a number below 0, or a cost outside the leftover value to the price is `#DOMAIN!`. A storage cost of 0 is `#DIV/0!`.
 
@@ -97,6 +97,6 @@ The labels are for someone who runs a shop and has never studied inventory or st
 Rosa runs a bike shop and does its ordering. Every node in the pack is on the canvas, with its numbers in its fields or wired in from ordinary cards. No Expression or Computed Column stands in for one (`packSeeds.test.ts` checks every pack's example).
 
 - Each group is one question, its note asks it, and its last card answers it: what the whole shop needs to order today and what that costs with each supplier, the reorder point for helmets, how many to order at a time, whether that reorder point holds up against last year's sales, and how many winter gloves to buy.
-- Helmets sell in bursts, so Reorder Point's answer (35) restocks on time 81% of the time where 95% was asked, and Inventory Simulator finds 42. Reorder Planner finds 42 from the till's export on its own. Today's stock of 38 sits between 35 and 42, so the choice of card changes the answer.
+- Helmets sell in bursts, so Reorder Point's answer (34) restocks on time 81% of the time where 95% was asked, and Inventory Simulator finds 42. Reorder Planner finds 42 from the till's export on its own. Today's stock of 38 sits between 34 and 42, so the choice of card changes the answer.
 
 The recipe is in `scripts/gen-pack-seeds.test.ts`, with every card placed by hand there.
