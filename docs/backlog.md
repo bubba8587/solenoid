@@ -263,6 +263,8 @@ Schedule. Each comes back once its review is done.
   *Ready: the author's words, 2026-12-09 (rank 3): reserving column names is "a bad bad horrible antipattern" (`Chain: triage`, 2026-12-28).*
 
 ### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
+*Checked 2026-12-28 (`Chain: clear`): nothing finished. Unproven: the game master's evening, which [`worldbuilding-plan.md`](worldbuilding-plan.md) says its maker played once, before religions, quests and Keep, with no record of what annoyed; and the scrub steps on a real graphics card, which a cloud session doesn't have.*
+
 - [ ] **A kept realm's borders** don't carry to another history: the realm, its towns and its kept rulers are there, its wars are others.
 - [ ] **World History is slow to answer**: about 0.4 s at 120 by 80 and 3 s at 300 by 200, nearly all of it the tile Cube made and handed to JavaScript though only Open Row and the `Tiles` output read it. It wants a Cube that crosses when something asks (`kept_cube`, `values.rs`).
 - [ ] **The same quests and creeds come round again**: 110 quests in 27 kinds and 16 kinds of religion; one year reads fresh, centuries of scrubbing don't.
