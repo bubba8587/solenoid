@@ -4,8 +4,7 @@ import type { ChartShape } from "./chartCore";
 import { tickUnit, niceBounds, facetGrid, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { TornadoBar } from "./chartRender";
-import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, HexMapPayload, FacetPayload } from "../chartValue";
-import type { OnHexMapAction } from "./worldMap/HexMapView";
+import type { ChartRef, ChartValue, ScalePayload, OverlayPayload, XYPayload, UsMapPayload, FacetPayload } from "../chartValue";
 import { KpiCard, BulletBar, RecordCardView } from "./chartCards";
 import type { FormatAnnotation } from "../formatAnnotationStore";
 import { SurfaceView } from "./SurfaceView";
@@ -38,7 +37,6 @@ const XYViewInner = lazy(() => import("./chartRender").then((m) => ({ default: m
 const MultiSeriesViewInner = lazy(() => import("./chartRender").then((m) => ({ default: m.MultiSeriesView })));
 const OverlayViewInner = lazy(() => import("./chartRender").then((m) => ({ default: m.OverlayView })));
 const UsMapViewInner = lazy(() => import("./usMapView").then((m) => ({ default: m.UsMapView })));
-const HexMapViewInner = lazy(() => import("./worldMap/HexMapView").then((m) => ({ default: m.HexMapView })));
 const GanttFigureInner = lazy(() => import("@solenoid/gantt-react").then((m) => ({ default: m.GanttFigure })));
 
 const GANTT_EXPORT_W = 1000;
@@ -125,14 +123,6 @@ function UsMapView(props: { payload: UsMapPayload; options: ChartOptions; width:
   );
 }
 
-function HexMapView(props: { payload: HexMapPayload; options: ChartOptions; width: number; height: number; fscale?: number; onAction?: OnHexMapAction }) {
-  return (
-    <Suspense fallback={box(props.width, props.height)}>
-      <HexMapViewInner {...props} />
-    </Suspense>
-  );
-}
-
 function GanttView({ payload, width, height, virtualize, fontScale }: {
   payload: GanttPayload; width: number; height: number; virtualize?: boolean; fontScale?: number;
 }) {
@@ -156,8 +146,6 @@ type FigureProps = {
   ladderAction?: (a: LadderAction) => void;
   /** A Controls panel picks on its node when the surface knows the node. */
   controlAction?: OnControlAction;
-  /** A world map sets its card's year and layer when the surface knows the node. */
-  worldAction?: OnHexMapAction;
   virtualize?: boolean;
   /** A KPI card's number format, from its Value input. */
   valueFormat?: FormatAnnotation;
@@ -208,7 +196,7 @@ export const ChartFigure = memo(function ChartFigure(props: FigureProps) {
   );
 });
 
-const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, ladderAction, controlAction, worldAction, virtualize, valueFormat }: FigureProps) {
+const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, ladderAction, controlAction, virtualize, valueFormat }: FigureProps) {
   const fscale = (fontScale ?? 1) * ((value.options?.fontsize ?? 10) / 10);
   // Before any early return: a conditional hook here black-screens the app.
   const seriesColors = useSeriesColors();
@@ -220,7 +208,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
         <ChartTitle text={title} fs={fscale} />
         <FigureBody
           value={{ ...value, options: { ...value.options, title: undefined } }}
-          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} worldAction={worldAction} virtualize={virtualize} valueFormat={valueFormat}
+          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} virtualize={virtualize} valueFormat={valueFormat}
         />
       </div>
     );
@@ -272,8 +260,6 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
     return <LocationBoardView payload={value.payload} width={width} height={height} fscale={fscale} />;
   if (value.op === "usmap" && value.payload?.kind === "usmap")
     return <UsMapView payload={value.payload} options={value.options} width={width} height={height} fscale={fscale} />;
-  if (value.op === "hexmap" && value.payload?.kind === "hexmap")
-    return <HexMapView payload={value.payload} options={value.options} width={width} height={height} fscale={fscale} onAction={worldAction} />;
   if (value.op === "scatter" || value.op === "xyline" || value.op === "bubble") return EMPTY_FIGURE;
   return renderSeries(value, value.op as ChartShape, width, height, axes, fontScale);
 });

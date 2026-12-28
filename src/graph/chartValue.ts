@@ -364,98 +364,15 @@ export interface ControlsPayload {
   /** The table's rows whose number is an error, so they have no slider now. */
   numbersHeld?: string[];
 }
-/** What a world map colors its tiles by. */
-export type HexMapLayer = "terrain" | "realms" | "faiths" | "elevation" | "temperature" | "rainfall" | "farmland";
-/** One realm on a world map; it holds a tile as its place in the list, counted from 1. `seats` are the capitals it was
- *  ruled from, each by the year it became that and its tile. */
-export interface HexMapRealm { name: string; founded: number; fallen: number | null; color: number; seats: [year: number, tile: number][]; rulers: HexMapRuler[] }
-/** One settlement: `people` at each census from year 0 (`censusEvery` apart), 0 while it isn't there. */
-export interface HexMapSettlement { name: string; tile: number; founded: number; abandoned: number | null; harbor: boolean; people: number[] }
-/** Who ruled a realm: a name, from a year to a year (null at the end of the history), and how it ended, a few words. */
-export interface HexMapRuler { name: string; from: number; to: number | null; end: string }
-export interface HexMapEvent { year: number; kind: string; realm: number; other: number; /** Null for a note about nowhere. */ tile: number | null; text: string; /** The author's own. */ own?: boolean }
-/** A place the author put on the map, there from one year to another (null open). */
-export interface HexMapPlace { name: string; tile: number; from: number | null; to: number | null }
-/** Something to be found, there since a year; `leads` is the find it points to by its place in the list, or null. */
-export interface HexMapFind { kind: string; name: string; tile: number; since: number; text: string; leads: number | null }
-/** Something somebody wants done, from one year to another (null open): asked at `tile`, leading to `goal`. */
-export interface HexMapQuest { name: string; from: number; to: number | null; giver: string; tile: number; goal: number; about: string; text: string; against: string; otherwise: string; secret: string; reward: string; own: boolean }
-/** A religion: its holy place, the one it broke from (1 the first, 0 none), and its believers at each census. */
-export interface HexMapFaith { name: string; founded: number; faded: number | null; /** Null off a map cut from the world. */ tile: number | null; founder: string; god: string; parent: number; color: number; creed: string[]; people: number[] }
-export interface HexMapRoad { built: number; lost: number | null; path: number[] }
-/** A world and its history ([[worldbuilding-pack#World Map]]). A tile is `row * cols + col`, on pointy-top hexes in rows, the odd
- *  ones half a hex to the right. The long lists are base64 of little-endian numbers, a tile (or a change) after another. */
-export interface HexMapPayload {
-  kind: "hexmap";
-  cols: number;
-  rows: number;
-  tileKm: number;
-  /** The last year, 0 with no history, and the year the card is set to. */
-  years: number;
-  year: number;
-  /** The year comes from another card, so the scrubber looks around and doesn't set it. */
-  yearWired: boolean;
-  layer: HexMapLayer;
-  /** Meters, Int16. */
-  elevation: string;
-  /** °C, Int8. */
-  temperature: string;
-  /** mm a year, Uint16. */
-  rainfall: string;
-  /** Uint8, a place in `biomes`; 0 Ocean, 1 Coastal water and 2 Lake are the water. */
-  biome: string;
-  biomes: string[];
-  /** People a tile feeds, Uint32. */
-  feeds: string;
-  /** Cubic meters a second where a river runs, else 0, Uint32. */
-  flow: string;
-  /** The tile a river's water runs to, Uint32, 4294967295 none. */
-  down: string;
-  rivers: { name: string; path: number[] }[];
-  lands: { name: string; tile: number; tiles: number }[];
-  realms: HexMapRealm[];
-  settlements: HexMapSettlement[];
-  censusEvery: number;
-  /** Tiles changing hands in year order: the year Uint16, the tile Uint32, the realm Uint16 (0 nobody). */
-  changeYear: string;
-  changeTile: string;
-  changeRealm: string;
-  /** The religions, and tiles turning from one to another, packed as the realms' changes are: a faith by its place counted
-   *  from 1, 0 none. Absent in a world without them. */
-  faiths?: HexMapFaith[];
-  quests?: HexMapQuest[];
-  beliefYear?: string;
-  beliefTile?: string;
-  beliefFaith?: string;
-  events: HexMapEvent[];
-  roads: HexMapRoad[];
-  places: HexMapPlace[];
-  finds: HexMapFind[];
-  /** What each tile gives, base64 of a byte a tile: its place in `goodNames`, 0 for nothing. */
-  goods: string;
-  goodNames: string[];
-  /** Set on one floor of a building or a dungeon: its realms are its rooms, and `floors` run from the top down. */
-  plan?: { kind: string; name: string; floor: number; floors: string[] };
-  /** Set on the map of a town: its realms are its districts, and its walls each go round a set of tiles from a year on. */
-  town?: { name: string; walls: { built: number; tiles: number[] }[] };
-  /** Set on a region of a world: kilometers from the whole world's first tile to this one's. */
-  atKm?: [number, number];
-  /** The author's vault notes about things here; absent with none. */
-  notes?: { kind: string; name: string; path: string }[];
-  /** What each thing told by another name was made as: renamed, or standing aside for one that was. */
-  made?: Record<string, string>;
-  /** A journey's tiles, first to last. */
-  route?: number[];
-}
 export type ChartPayload =
   | KpiPayload | ScalePayload | ProportionPayload | SankeyPayload | SurfacePayload
   | ContourPayload | WaterfallPayload | CandlePayload | BoxplotPayload
   | CalHeatPayload | HeatmapPayload | QuiverPayload | RecordPayload | OverlayPayload
-  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | LocationBoardPayload | ControlsPayload | HexMapPayload | FacetPayload;
+  | XYPayload | GanttPayload | LadderPayload | ForecastPayload | UsMapPayload | LocationBoardPayload | ControlsPayload | FacetPayload;
 
 const CHART_SPECIAL_OPS = [
   "kpi", "scale", "proportion", "sankey", "surface", "contour", "waterfall",
-  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "locboard", "controls", "hexmap",
+  "candle", "boxplot", "calheat", "heatmap", "quiver", "record", "overlay", "gantt", "ladder", "forecast", "usmap", "locboard", "controls",
 ] as const;
 
 export type ChartValueOp = ChartOp | (typeof CHART_SPECIAL_OPS)[number];

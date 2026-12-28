@@ -109,14 +109,6 @@ Checked against the code 2026-12-28, Recharts coverage included (`Chain: clear`)
 - [ ] **Cards that only call a function:** Ordinal Suffix (Common Excel Timesavers) is a locked Expression whose whole formula is `ORDINAL(n)`, and Spell Number's ordinal mode is the direct card for the same answer. Drop Ordinal Suffix from the pack and its example, then empty the list in `packSeeds.test.ts`.
 - [ ] **Custom pack format and loading**: write down the file format of a custom pack and load the folder Settings already shows, so a pack saved there shows its cards in the Add menu. Waits on file access.
 
-### Worldbuilding (2026-12-27, from the agents that built it and a look at each surface)
-
-Checked against the code 2026-12-28: all four open, none unproven.
-
-- [ ] **Slow scrub steps** on a 300 by 200 world: the median is 2.8 ms, the slowest no better than before; not timed on a real graphics card.
-- [ ] **Zooming or panning a large town** repaints all of it when it comes to rest, and its houses take about a second to fill in the first time.
-- [ ] **A game master's evening** played through on the example, with what annoys fixed.
-
 ## Canvas and chrome (author 2026-09-07: "not top priority")
 
 - [ ] **The Value input's type switch is misaligned** (author 2026-12-15, screenshot): the `#` button beside the entry box is shorter than the box, so their tops line up but the button's bottom stops short of the box's. It should match the entry's height (or center on it), in both modes.

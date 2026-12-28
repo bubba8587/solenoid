@@ -30,14 +30,12 @@ import { isSolError } from "../errorValue";
 import { recordNavTarget, stepRecordRow } from "./recordNav";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
 import { controlsTarget, applyControlAction } from "./controlsNav";
-import { worldMapTarget, applyWorldAction } from "./worldNav";
-import type { HexMapAction } from "./worldMap/HexMapView";
 import type { ControlAction, OnControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { nodeDisplayName } from "../catalogUtils";
 
 // Only for a definite size: measuring a content-driven card feeds back (chart size to card size) and oscillates.
-function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlAction, worldAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void; controlAction?: OnControlAction; worldAction?: (a: HexMapAction) => void | Promise<unknown> }) {
+function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlAction }: { value: ChartValue; fontScale?: number; recordNav?: (delta: number) => void; ladderAction?: (a: LadderAction) => void; controlAction?: OnControlAction }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 210, h: 130 });
   useLayoutEffect(() => {
@@ -57,7 +55,7 @@ function MeasuredChart({ value, fontScale, recordNav, ladderAction, controlActio
     // A Record scrolls in its box. Its gutter is kept whether or not the bar shows: a bar taking width as it appears would
     // re-lay the cards narrower and shorter, the bar would go, the width come back, and the bar flash on and off.
     <div ref={ref} className={value.op === "record" ? "nowheel" : undefined} style={{ width: "100%", height: "100%", overflow: value.op === "record" ? "auto" : "hidden", scrollbarGutter: value.op === "record" ? "stable" : undefined }}>
-      <ChartFigure value={value} width={size.w} height={size.h} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} worldAction={worldAction} />
+      <ChartFigure value={value} width={size.w} height={size.h} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} />
     </div>
   );
 }
@@ -87,8 +85,6 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
   const ladderAct = ladderId ? (a: LadderAction) => { void applyLadderAction(ladderId, a); } : undefined;
   const controlsId = isChartValue(v) && v.op === "controls" ? controlsTarget(data.id) : null;
   const controlAct = controlsId ? (a: ControlAction) => applyControlAction(controlsId, a) : undefined;
-  const worldId = isChartValue(v) && v.op === "hexmap" ? worldMapTarget(data.id) : null;
-  const worldAct = worldId ? (a: HexMapAction) => applyWorldAction(worldId, a) : undefined;
   const isFrame = isFrameValue(v);
   const isCube = isCubeValue(v);
   // Object-valued figures must not reach the number formatter, which calls .toFixed.
@@ -138,8 +134,8 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
         ) : (
           <div style={{ position: "relative", width: sized ? "100%" : undefined, height: sized ? "100%" : undefined }}>
             {sized
-              ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} worldAction={worldAct} />
-              : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} worldAction={worldAct} />}
+              ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />
+              : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />}
             <ChartExpandButton value={v} op={v.op as ChartShape} axes series={[]} title={v.title || nodeDisplayName(data)} />
           </div>
         )

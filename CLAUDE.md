@@ -49,6 +49,8 @@ From the author's own corrections (2026-12-22 and 23, most of them while the Inv
   A cloud checkout can start far behind: `git fetch origin develop` and `git status -sb` before the first edit.
 - **`bleeding-edge`** builds Solenoid on the newest of everything; its leaves and specs live only on that branch.
   Never merge it into a work branch: port a finding with `node .github/bleeding-edge/port.mjs <commit>`.
+- **`worldbuilding`** holds the Worldbuilding pack (hex worlds, their history and maps), taken out of `develop` on 2026-12-28:
+  "it's not core to the app. it was only for fun" (author). Never merge it back without the author's word.
 - **Releasing** (on the author's word, "let's get X out"): `node scripts/release-version.mjs X.Y.Z` on `develop` (every
   version file, the cards' `NEXT_RELEASE` marks frozen, the next guess set), the What's New deck
   (`src/graph/whatsNewSlides.ts`), then merge `develop` → `main` and tag `vX.Y.Z`; `desktop-build.yml` publishes the

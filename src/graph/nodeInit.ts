@@ -51,13 +51,12 @@ export const INIT_FIELD_ORDER = [
   "runScripts",
   "stat",
   "salesPer", "counted",
-  "shape", "layer", "paint", "relief", "reliefName", "sea", "scale", "notesOf",
 ] as const;
 
 export const INIT_EXTRA_FIELD_ORDER = [
   "funcs", "filterExclude", "condConfig", "fieldTypes", "titles", "selectedKeys", "varDescriptions", "varUnits", "varRequired", "bindings",
   "keyOrder", "pivotView", "detailFields", "boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues",
-  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board", "boxStyles", "renames", "kept",
+  "literalKinds", "cellEdits", "calcPlace", "assigned", "limitList", "controlList", "board", "boxStyles",
 ] as const;
 
 /** The saved fields only the canvas reads (a card's size, fold, colour, place, text styling): a card's call leaves them
@@ -128,8 +127,6 @@ export function extractInit(src: GraphNode): Record<string, unknown> {
   for (const k of ["rowSort", "colSort"] as const) if (init[k] && typeof init[k] === "object") init[k] = { ...(init[k]) };
   if (Array.isArray(n.calcPlace) && n.calcPlace.length) init.calcPlace = (n.calcPlace as unknown[][]).map((p) => [...p]);
   if (Array.isArray(n.limitList) && n.limitList.length) init.limitList = (n.limitList as object[]).map((l) => ({ ...l }));
-  // What was kept from a World Map.
-  if (Array.isArray(n.kept) && n.kept.length) init.kept = (n.kept as object[]).map((k) => ({ ...k }));
   const board = n.board as { items?: unknown[] } | undefined;
   if (board && Array.isArray(board.items) && board.items.length) init.board = JSON.parse(JSON.stringify(board));
   if (n.boxStyles && typeof n.boxStyles === "object" && Object.keys(n.boxStyles).length) init.boxStyles = JSON.parse(JSON.stringify(n.boxStyles));
@@ -139,7 +136,7 @@ export function extractInit(src: GraphNode): Record<string, unknown> {
   }
   // A Categorize card's sort, copied the same way.
   if (Array.isArray(n.assigned) && n.assigned.length) init.assigned = (n.assigned as [string, string[]][]).map(([c, ks]) => [c, [...ks]]);
-  for (const k of ["boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues", "literalKinds", "renames"] as const) {
+  for (const k of ["boxColors", "boxViews", "refViews", "regionMarks", "regionLabels", "regionValues", "literalKinds"] as const) {
     if (n[k] && typeof n[k] === "object" && Object.keys(n[k]).length) init[k] = { ...(n[k]) };
   }
   if (n.condConfig && typeof n.condConfig === "object") {

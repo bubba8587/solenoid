@@ -201,7 +201,6 @@
    "funnel",
    "gantt",
    "heatmap",
-   "hexmap",
    "histogram",
    "histogram2d",
    "kpi",
@@ -997,16 +996,6 @@
    "top"
   ]
  },
- "HexWorldNode": {
-  "shape": [
-   "archipelago",
-   "continents",
-   "inlandsea",
-   "island",
-   "pangaea",
-   "shattered"
-  ]
- },
  "HistogramNode": {
   "mode": [
    "1d",
@@ -1107,12 +1096,6 @@
    "outer",
    "right",
    "semi"
-  ]
- },
- "JourneyNode": {
-  "sea": [
-   "land",
-   "ships"
   ]
  },
  "LinestNode": {
@@ -1955,29 +1938,6 @@
   "op": [
    "networkdays",
    "workday"
-  ]
- },
- "WorldMapNode": {
-  "layer": [
-   "elevation",
-   "faiths",
-   "farmland",
-   "rainfall",
-   "realms",
-   "temperature",
-   "terrain"
-  ],
-  "notesOf": [
-   "all",
-   "kept"
-  ]
- },
- "WorldPlaceNode": {
-  "scale": [
-   "country",
-   "property",
-   "province",
-   "town"
   ]
  },
  "WriteFileNode": {

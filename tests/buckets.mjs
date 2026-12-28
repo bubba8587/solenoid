@@ -24,7 +24,6 @@ export const RULES = [
 
   // ── figures: charts, the Gantt and the scheduler, records ──
   ["figures", /^packages\/gantt-layout\//],
-  ["figures", /^tests\/graph\/(worldMap\/|worldRelief\.test)/],
   ["figures", /(^|\/)(chart\w*|numberControl|timelineAndCharts|usMap\w*|locationBoard\w*|heatmap|sparklineFormula|gantt\w*|scheduleCpm|recordViews|recordNav|recordCardsFromPopup|displayPeekCoverage|displayPopupCoverage|fcLambdaChart|reportExport|reportRefViews|svgLayer|rasterAtlas|vectorOrient|valueDisplayAnnotation|chipStyle|categoryColor|dataBar|palette|paletteDiagrams)\.test\./],
 
   // ── integrations: Obsidian, files, the network, scripts, AI ──

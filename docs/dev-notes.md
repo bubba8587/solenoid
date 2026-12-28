@@ -21,15 +21,14 @@ specific item.
 - **The engine's jam is the compiled module in git, not the build** (measured 2026-12-28): 2.4 minutes cold, 48 s after a
   real edit to the core, one sample each on four cores. The module was in 104 commits in a month (132 MB). Neighboring Rust
   commits share a file 94% of the time, 64% without the module, 43% counting source code only.
+- **The Worldbuilding pack came out of `develop`** (author: "it's not core to the app. it was only for fun"): it had made the engine
+  21% bigger, 24% compressed, for everyone. What it brought the rest of the app stayed: the sliders' ranges, Write to
+  Obsidian's new notes, Vault Folder's return, and big Cubes kept in the core as they cross to JavaScript.
 
-### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
-Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).
+### SESSION DIGEST (2026-12-27: number controls; cloud session)
+The Worldbuilding pack built the same day is on the `worldbuilding` branch (CLAUDE.md § Branch model).
 - **Numbers in Controls** ([[controls#Numbers]]): a table of names and numbers wired into Numbers is a slider or dial per row and leaves by Values as set; one added by hand has its own output. Only the first two columns are read, because a Decision Matrix's weights table is one of these and its third column is no minimum.
-- **The Worldbuilding pack** ([[worldbuilding-pack]]): Hex World, World History, World Map and Journey over `crates/solenoid-core/src/world/`. A world is one Cube with its tables nested. History is simulated year by year and kept as tiles changing hands, so the map scrubs with no recalculation. The World surface paints the land, and rivers, rain and history answer.
-- **Five levels** ([[worldbuilding-pack#Five levels, and nothing past them]]): World, Country, Province, Town, Property, by the World Place card or on the World surface (`worldLevels.ts`). Each is cut from the one above, a tile of it part of one hex. Rulers and goods are in the history. A tile is also a Cube row with its own tables.
-- **The vault and the map** ([[worldbuilding-pack#The vault and the map]]): notes read through Vault Folder name realms, towns, rivers and lands and add events and places; World Map's Vault Notes go back through Write to Obsidian, which can now create notes. What the author wrote is true and never touched, what they keep from the map (Keep, `worldKeep.ts`) is a note that starts with its story and is there in any other history; played through in a real Obsidian, seed changed and all.
-- **Religions, quests, rulers written, and a land of one's own** ([[worldbuilding-pack#Religions and quests]], [[worldbuilding-pack#A land of your own]]): each named thing is a note both ways; a picture makes the land; Save Picture gives a 16-bit heightmap. A Vault Folder reads again when the window comes back and something changed (`vaultReturn.ts`, [[vault-read#Coming back to the app]]).
-- **Timings through the app's path (wasm):** a 120 by 80 world, a thousand years and its map in 63 ms; another year on the map 5 ms; the whole Cube to JavaScript 26 ms. At 300 by 200: 328, 26 and 87 ms.
+- **Write to Obsidian can make notes** ([[reports-and-notes#Write to Obsidian]]), and a Vault Folder reads again when the window comes back and something changed (`vaultReturn.ts`, [[vault-read#Coming back to the app]]).
 - **`validate-graph` passed an input's value written as a setting** (`ArithmeticNode a=4`), which loads as nothing and answered 0. It refuses it now and prints the `lit:` form.
 - **A fresh cloud container lacks `wasm-bindgen`** still: `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
 

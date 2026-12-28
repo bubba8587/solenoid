@@ -1,6 +1,6 @@
 // [[B1]] obsidianBet
 import { describe, it, expect } from "vitest";
-import { vaultName, obsidianFileParam, obsidianOpenUrl, obsidianNewUrl } from "../../src/graph/obsidianLinks";
+import { vaultName, obsidianFileParam, obsidianOpenUrl } from "../../src/graph/obsidianLinks";
 
 describe("obsidianOpenUrl (bundle D)", () => {
   it("vault = the folder's base name; file = vault-relative, forward slashes, no .md", () => {
@@ -14,10 +14,5 @@ describe("obsidianOpenUrl (bundle D)", () => {
       .toBe("obsidian://open?vault=Second%20Brain&file=Projects%2FWebsite%20launch");
     expect(obsidianOpenUrl("", "a.md")).toBeNull();
     expect(obsidianOpenUrl("C:/v", "")).toBeNull();
-  });
-  it("a new note carries its text", () => {
-    expect(obsidianNewUrl("C:/v/Second Brain", "World/Tower.md", "---\ntype: place\n---\n"))
-      .toBe("obsidian://new?vault=Second%20Brain&file=World%2FTower&content=---%0Atype%3A%20place%0A---%0A");
-    expect(obsidianNewUrl("", "a.md", "x")).toBeNull();
   });
 });

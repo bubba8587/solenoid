@@ -385,11 +385,6 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 - [ ] **A whole folder as one table, on the desktop:** untested in a desktop build (the folder walk runs on Tauri's `readDir` there).
   The rest is in [`queue/app.md`](queue/app.md) § Sources.
 
-### Cards, packs and seeds
-
-**Play the vault loop through in the desktop app on your machine.**
-- [ ] **The vault loop on the author's own machine**: written and read back in a real Obsidian on Linux through the video rig's file bridge (2026-12-27); not yet in the desktop app with its own file access, nor Open Note and New Note pressed there.
-
 ### Site and demo video
 
 **Read the site's copy.**

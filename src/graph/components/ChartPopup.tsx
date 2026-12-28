@@ -13,7 +13,6 @@ import { recordNavTarget, recordFilterTarget, setRecordQuery, stepRecordRow } fr
 import { ganttMatching } from "./ganttFilter";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
 import { controlsTarget, applyControlAction } from "./controlsNav";
-import { worldMapTarget, applyWorldAction } from "./worldNav";
 import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { ganttSvg, type GanttPayload } from "@solenoid/gantt-layout";
@@ -116,8 +115,8 @@ export function ChartPopup() {
   if (!state) return null;
   const isGantt = state.value?.op === "gantt";
   const ganttPayload = isGantt && state.value?.payload?.kind === "gantt" ? (state.value.payload as GanttPayload) : null;
-  // A ladder grows downward like a Gantt, and a map is better large, so both open as tall.
-  const isTall = isGantt || state.value?.op === "ladder" || state.value?.op === "hexmap";
+  // A ladder grows downward like a Gantt, so it opens as tall.
+  const isTall = isGantt || state.value?.op === "ladder";
   const initialCard = (() => { const f = chartSize(isTall ? MAX_H_GANTT : MAX_H); return { w: f.w + FIG_PAD * 2, h: f.h + FIG_PAD * 2 + CARD_CHROME }; })();
   const cardStyle = popupCardVars(state);
   const resizable = { min: isGantt ? { w: 520, h: 300 } : { w: 260, h: 200 }, initial: initialCard };
@@ -154,7 +153,6 @@ export function ChartPopup() {
         if (fresh && chartPopup.get()?.pinNodeId === state.pinNodeId) chartPopup.open({ ...state, value: fresh });
       }
     : undefined;
-  const worldId = state.value?.op === "hexmap" && state.pinNodeId ? worldMapTarget(state.pinNodeId) : null;
   const ladderId = state.value?.op === "ladder" && state.pinNodeId ? ladderTarget(state.pinNodeId) : null;
   const ladderAct = ladderId
     ? (a: LadderAction) => {
@@ -195,7 +193,6 @@ export function ChartPopup() {
             recordNav={recordStep}
             ladderAction={ladderAct}
             controlAction={controlAct}
-            worldAction={worldId ? (a) => applyWorldAction(worldId, a) : undefined}
             virtualize={isGantt}
           />
         ) : !state.series || state.series.length === 0 ? (
