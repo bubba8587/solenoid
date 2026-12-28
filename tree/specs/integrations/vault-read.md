@@ -135,7 +135,7 @@ A Vault Folder reads its notes again when one has been changed, added or removed
 - **Memory-only storage:** The Vault Folder node holds its Cube in memory only and never saves it into the project file, ensuring shared documents carry no private note text; reopening the document reads the vault again.
 - **Stale-read cancellation:** Any read superseded by a newer one (triggered by changing the folder, Filter, name format, "From each note" checkboxes, or vault setting while it runs) is discarded so a slow read never overwrites fresh results.
 - **Failure handling:** A failed read clears the Cube and displays the error on the Vault Folder card.
-- **Refresh triggers:** Notes edited in Obsidian do not update the Cube until the Vault Folder node refreshes—via its Refresh button, its "refresh every N minutes" interval, or reopening the document.
+- **Refresh triggers:** Notes edited in Obsidian do not update the Cube until the Vault Folder node refreshes—via its Refresh button, its "refresh every N minutes" interval, reopening the document, or, with no interval set, coming back to the app or writing notes from it ([[#Coming back to the app]]).
 
 Tests:
 

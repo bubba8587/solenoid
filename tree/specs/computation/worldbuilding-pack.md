@@ -29,6 +29,10 @@ A world leaves Hex World as one Cube of one row ([[frame-model#The Cube value]])
 | `Rulers` | reign | World History |
 | `Places` | place of the author's | World History |
 | `Finds` | thing to be found | World History |
+| `Religions` | religion there has ever been | World History |
+| `Religion Growth` | religion and census | World History |
+| `Beliefs` | tile changing faith, in year order | World History |
+| `Quests` | quest there has ever been | World History |
 | `Walls` | tile inside a town's walls | World Place |
 | `Floors` | floor of a building | World Place |
 
@@ -126,8 +130,8 @@ A name typed over one on the World surface is saved on the card that made the th
 
 `Your Events` reads by position: a year, the event, the realm, the other realm or a settlement (or a tile, `45, 12`), and the author's words for it.
 
-- **They really happen.** War, Collapse, Rebellion, Union, Plague, Settlement, Founding, Abandonment, Conquest, Siege and Peace are carried out in that year, and the years after follow from them. The years before are the same, tile for tile, as without them.
-- **Note**, or any word that isn't one of those, is only written in the chronicle, and has to come with words. A word a letter or two off one of them is refused with the one it looks like: taken for a note it would do nothing and look as if it had.
+- **They really happen.** War, Collapse, Rebellion, Union, Plague, Settlement, Founding, Abandonment, Conquest, Siege and Peace are carried out in that year, and the years after follow from them. The years before are the same, tile for tile, as without them. Revelation, Schism and Conversion are carried out too, on the world's religions, and leave its realms as they were ([[#Religions and quests]]).
+- **Note**, or any word that isn't one of those, is only written in the chronicle, though a religion may begin from it, and has to come with words. A word a letter or two off one of them is refused with the one it looks like: taken for a note it would do nothing and look as if it had.
 - **One that can't happen** (a realm that has fallen, a name nobody has) is said on the card with its row and the reason, and the rest go on. It is not an error of the card, since moving one year in a long table must not blank the map.
 - In the `Events` table they are `Yours`, and the map tells them apart.
 
@@ -137,7 +141,7 @@ A name typed over one on the World surface is saved on the card that made the th
 
 ## World Map
 
-A figure ([[chart-figures]], op `hexmap`) of a world and its history, with six layers: Realms, Terrain, Elevation, Temperature, Rainfall and Farmland.
+A figure ([[chart-figures]], op `hexmap`) of a world and its history, with seven layers: Realms, Faiths, Terrain, Elevation, Temperature, Rainfall and Farmland.
 
 - **The scrubber** moves the map without recalculating. The figure holds every change and steps between years by applying them forward or back (`hexMapData.ts`), painting only the tiles that changed. The card's `Year` is set, and everything after it recalculates, once: on release, on pause, or on a year typed.
 - **Year** is the last year while it is empty. A year from another card, such as a slider on Controls, is followed. The scrubber then looks around and sets nothing. A year past the history is its last one, and the Year output says which was drawn.
@@ -188,11 +192,11 @@ Notes are read with Vault Folder and written with Write to Obsidian; the pack ad
 
 ### Back: what you keep stays
 
-- **Keep**, on the World surface, on anything with a name: a realm, a town or village, a ruler, a find, an event, a river, a land, a place, a building with its key. It is saved on World Map (`kept`) with its story as it was seen.
+- **Keep**, on the World surface, on anything with a name: a realm, a town or village, a ruler, a religion, a find, a quest, an event, a river, a land, a place, a building with its key. It is saved on World Map (`kept`) with its story as it was seen.
 - **A kept thing is known by what it was made as** (`keptAs`), not by what it is called: a building with its town, since every town has a market square, and an event by its sentence.
-- **`Vault Notes`** on World Map has a row for each thing kept that has no note yet, and for each realm and town whose note the map made; `Everything` gives every realm and settlement up to that year. `path` is the note it has, or one in `Notes folder`.
+- **`Vault Notes`** on World Map has a row for each thing kept that has no note yet, and for each realm, town and religion whose note the map made; `Everything` gives every realm, settlement and religion up to that year. `path` is the note it has, or one in `Notes folder`.
 - **A note starts with its story** (`note-start`: its rulers, what happened, what it left, the names in it as links) when Write to Obsidian makes it, and that text is the author's from then on: written once, never over.
-- **A note the author wrote is never touched**, not a property. In one the map made, a realm's and a town's counts (`people`, `realm`, `ruler`, `column` ...) are brought up to date at each Run, by name (`note-keys`), so a property the author adds is safe; every other kind is written once. A note found at a path nobody read is left alone, and the answer says so.
+- **A note the author wrote is never touched**, not a property. In one the map made, a realm's, a town's and a religion's own properties (`people`, `realm`, `ruler`, `column`, `creed` ...) are brought up to date at each Run, by name (`note-keys`), so a property the author adds is safe; every other kind is written once. A note found at a path nobody read is left alone, and the answer says so.
 - **Writing changes nothing**: a vault read again after it is written makes the same world, to the letter (`obsidianCreatesNotes.test.ts`).
 - Nothing is written but by Run or by Put in Vault, which runs the same armed card.
 - Two names that come to one file (a file can't hold `: ? / "`, and many disks keep no case) get two files, the second numbered, and a name keeps the characters its file lost.
