@@ -103,9 +103,8 @@ is parked there.
 
 ## Process
 
-- **`playbook.md`** — how work runs here, by the author's Toroid framework: which files make up each of its 13 areas,
-  who made what, what ratifying means, and the step-by-step chains for a bug, a question of intent and a dependency
-  walk. The framework is vendored at `../toroid-rules/framework.json`.
+- **`../playbook/README.md`** — how work runs here, by the author's Toroid framework: which files make up each of its 13
+  areas, who made what, what ratifying means, and the chains agents run, one file each in `../playbook/chains/`.
 - **`../CLAUDE.md`** — the standing orders for a model working here, and **`../.claude/skills/`** — how to do the
   recurring jobs (add a card, build a graph, screenshot one, film). `docsPointers.test.ts` checks the files, scripts
   and code names they cite.

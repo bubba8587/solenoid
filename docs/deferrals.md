@@ -133,7 +133,7 @@ the decision tree (`dte.md`).
 
 ## Parked features (revisit only if the trigger returns)
 
-- **A Software Factory pack:** Toroid's areas and process chains ([`playbook.md`](playbook.md)) as cards, so a chain is laid
+- **A Software Factory pack:** Toroid's areas and process chains ([the playbook](../playbook/README.md)) as cards, so a chain is laid
   out on the canvas and a broken one (a Decide with no Search before it) is an error. The author, 2026-12-28: "might be nice
   for the future". Reopen on the author's word.
 

@@ -47,7 +47,7 @@ why: the house rules for writing spec prose govern how a spec reads, not what th
 tree/specs/floors/spec-prose.md
 
 why: the playbook governs how people and agents work here, not what the product does; playbook.test.ts pins it
-docs/playbook.md
+playbook
 
 why: licences and the product pitch are reader on-ramps, not system descriptions (author's rule 2026-09-18)
 LICENSE

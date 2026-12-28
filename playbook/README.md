@@ -3,8 +3,8 @@
 [Toroid](https://github.com/bubba8587/toroid) breaks a software project into 13 areas and 11 processes, chained
 together per job. This is Solenoid's Playbook, the area Toroid leaves each project to write: which files make up each
 area, who made them, what ratifying means, and the chains agents follow. The framework itself (what an area owns, what
-each process may do) is in `toroid-rules/framework.json`, a copy of upstream at `845ed8a`. Never edit the copy: a change
-goes to the Toroid repo and the file is copied over again. [`dte.md`](dte.md) governs the Decisions area.
+each process may do) is in `playbook/framework.json`, a copy of upstream at `845ed8a`. Never edit the copy: a change
+goes to the Toroid repo and the file is copied over again. [`dte.md`](../docs/dte.md) governs the Decisions area.
 
 `tests/graph/playbook.test.ts` holds this page to the repository: every tracked file has exactly one area, and every
 chain uses Toroid's own processes in an order Toroid allows.
@@ -16,14 +16,14 @@ match a file, an exact path wins, then a pattern with a `*`, then a folder; the 
 
 | # | Area | Files | Its rules |
 |---|---|---|---|
-| 1 | Decisions | `tree/decisions/`, `docs/out-of-scope.md` | [`dte.md`](dte.md), `dte-rules/PROTOCOL.md` |
+| 1 | Decisions | `tree/decisions/`, `docs/out-of-scope.md` | [`dte.md`](../docs/dte.md), `dte-rules/PROTOCOL.md` |
 | 2 | Specs | `tree/specs/`, `docs/architecture.md`, `docs/subsystem-invariants.md`, `docs/socket-reference.md`, `docs/node-coverage.md`, `docs/pack-architecture.md` | `tree/specs/floors/spec-prose.md` |
 | 3 | UX/User Flow | `src/**/*.tsx`, `src/graph/help/`, `src/graph/landing/`, `src/graph/seedGraphs/`, `src/graph/showcase/`, `demo-vault/` | `DESIGN.md` (§7 for wording), `tree/specs/floors/components.md` |
 | 4 | Functional code | `src/`, `crates/`, `src-tauri/`, `obsidian-plugin/`, `packages/` | `tree/specs/floors/engineering.md`, `tree/specs/floors/node-classes.md`, `tree/specs/floors/stores.md` |
 | 5 | Tests | `tests/`, `fixtures/`, `**/*.test.*`, `crates/*/tests/**`, `crates/*/benches/**` | `CLAUDE.md` § Testing |
-| 6 | Playbook | `CLAUDE.md`, `.claude/`, `.mcp.json`, `docs/playbook.md`, `docs/dte.md`, `docs/README.md`, `docs/agent-coordination.md`, `dte.cfg`, `dte-rules/`, `toroid-rules/` | This page |
-| 7 | Audit | `.dtecoverage`, `.dteignore`, `deny.toml`, `docs/settings-audit.md`, `docs/canvas-frame-cost-findings.md`, `.github/workflows/fuzz.yml`, `.github/workflows/rust-supply-chain.yml` | [`dte.md`](dte.md) § Coverage |
-| 8 | Dependencies | `package.json`, `package-lock.json`, `**/Cargo.toml`, `**/Cargo.lock`, `.cargo/`, `rust-toolchain.toml`, `crates/vendor/`, `THIRD-PARTY-NOTICES.md`, `public/third-party-licenses-rust.txt`, `docs/knap-upstream.md`, `.github/bleeding-edge/`, `.github/workflows/bleeding-edge.yml` | [`backlog.md`](backlog.md) § Dependencies |
+| 6 | Playbook | `CLAUDE.md`, `.claude/`, `.mcp.json`, `docs/dte.md`, `docs/README.md`, `docs/agent-coordination.md`, `dte.cfg`, `dte-rules/`, `playbook/` | This page |
+| 7 | Audit | `.dtecoverage`, `.dteignore`, `deny.toml`, `docs/settings-audit.md`, `docs/canvas-frame-cost-findings.md`, `.github/workflows/fuzz.yml`, `.github/workflows/rust-supply-chain.yml` | [`dte.md`](../docs/dte.md) § Coverage |
+| 8 | Dependencies | `package.json`, `package-lock.json`, `**/Cargo.toml`, `**/Cargo.lock`, `.cargo/`, `rust-toolchain.toml`, `crates/vendor/`, `THIRD-PARTY-NOTICES.md`, `public/third-party-licenses-rust.txt`, `docs/knap-upstream.md`, `.github/bleeding-edge/`, `.github/workflows/bleeding-edge.yml` | [`backlog.md`](../docs/backlog.md) § Dependencies |
 | 9 | Pure Visuals | `DESIGN.md`, `src/**/*.css`, `obsidian-plugin/**/*.css`, `src/logo/`, `public/favicon.svg`, `public/icons/`, `src-tauri/icons/`, `tools/solenoid-theme/` | `DESIGN.md` |
 | 10 | Builds and releases | `.github/`, `index.html`, `page.html`, `public/`, `prerender/`, `src/graph/engineWasm/`, `src/graph/release.ts`, `src/graph/whatsNewSlides.ts`, `docs/release-notes*.md`, `tsconfig*.json`, `vite.config.ts`, `vitest.config.ts`, `vercel.json`, `.gitattributes`, `.gitignore` | `CLAUDE.md` § Branch model |
 | 11 | Tools/scripts | `scripts/`, `tools/` | `CLAUDE.md` § Environment |
@@ -35,7 +35,7 @@ says when a release goes out. Everything else is the working agent's, at its rin
 
 **What runs on its own.** Every push runs the `Test` workflow, and the Rust ones when Rust changes. On a schedule, from
 `main`: bleeding-edge upgrades daily, deep fuzzing and the Rust supply-chain check on Mondays. No agent runs on a
-schedule; every chain below starts when someone starts it.
+schedule yet; a chain's file says what starts it.
 
 ## Provenance
 
@@ -47,7 +47,7 @@ label holds for whole files and isn't written in them. The author's guidance is 
 |---|---|
 | `tree/decisions/` | Each leaf's own: `ratified_by` and its History |
 | `crates/vendor/` | Outside source, with our changes listed in `crates/vendor/interim/PATCHES.md` |
-| `dte-rules/`, `tools/dte.py`, `toroid-rules/` | Copied from the author's own projects, which hold their provenance; never edited here |
+| `dte-rules/`, `tools/dte.py`, `playbook/framework.json` | Copied from the author's own projects, which hold their provenance; never edited here |
 
 - **A few copy strings are the author's own words** and aren't marked. Don't go looking for them. If the author says a
   string is theirs, treat it as human-made from then on.
@@ -69,7 +69,7 @@ When recorded intent disagrees, the higher of these wins, and the conflict is re
 There is one status, ratified, and only the author gives it, by naming the thing: "ratify C24", "ratify the value
 semantics spec". Agreeing with a proposal or choosing an option ratifies nothing.
 
-- **A leaf** is ratified as [`dte.md`](dte.md) § Solenoid practice says.
+- **A leaf** is ratified as [`dte.md`](../docs/dte.md) § Solenoid practice says.
 - **Any other file** gets a row in the table above with its path, "Ratified by the author" and the date, in the commit
   that acts on the instruction. No file has one yet.
 - **A ratified thing is locked to agents.** Changing its content, moving it or deleting it takes the author's
@@ -77,59 +77,29 @@ semantics spec". Agreeing with a proposal or choosing an option ratifies nothing
 
 ## Chains
 
-Each step is a Toroid process over the areas it touches. The Learn processes (Observe, Search, Ponder, Prove) change
-nothing. What a step adds or rewrites is agent-made, and what it leaves alone keeps its label. A step that ends the
-chain ends it for that item only.
+A chain is a trigger and a sequence of processes, each with its areas and config. Whoever runs it, an agent, an
+automation or a person, runs that one chain from start to end. Each is a file in `playbook/chains/`:
 
-### Fix a bug
-
-**Trigger:** a bug in the Queue, or one the author reports. **Scope:** function side only. **Ring:** C
-
-| Process | Areas | Config |
+| Chain | Starts on | Run by |
 |---|---|---|
-| Search | Queue, Decisions, Specs | The file's row in `docs/README.md`, then the governing leaf, its parents and its spec |
-| Observe | Functional code, Tests | Reproduce it: `run-graph` for a value, the `shot-graph` skill for a picture |
-| Prove | Functional code, Specs | Say which side is wrong |
-| Add | Queue | If the intent is wrong or missing: an inbox item. Ends the chain |
-| Add | Queue | If the fix moves an answer a saved graph already gives: what a try showed, under "Needs the author's call". Ends the chain |
-| Decide | Functional code | How to fix it, within the governing leaf |
-| Add | Tests | The check that would have caught it |
-| Fix | Functional code | The intent stays as it is |
-| Observe | Tests | The tests around the change pass, then CI runs the rest after the push |
-| Prune | Queue | Delete the item's line |
-
-There is no Review step because the frozen answers and the test suite are the standing proof. A change they can't judge,
-such as how something looks, goes to the author.
-
-### Settle a question of intent
-
-**Trigger:** an outbox item, or an answer from the author. **Scope:** intent side only. **Ring:** C
-
-| Process | Areas | Config |
-|---|---|---|
-| Search | Decisions, Specs | `dte.py show` for its parents, `dte.py blast` for everything it touches |
-| Decide | Decisions, Specs | Leaf or spec, by `docs/dte.md`. At ring C or deeper, or as the author said |
-| Add | Queue | Anything above ring C, or ratified, that the author hasn't ruled on: an inbox item. Ends the chain |
-| Add, Revise, Replace | Decisions, Specs | Records who decided |
-| Add | Queue | The code work this creates |
-| Observe | Audit | `dte.py validate` prints `OK` |
-| Prune | Queue | `dte.py outbox --done` |
-
-### Walk the dependencies
-
-**Trigger:** the author asks for a walk. **Scope:** one package at a time. **Ring:** C
-
-| Process | Areas | Config |
-|---|---|---|
-| Observe | Dependencies | What is newer, and public for at least a week |
-| Search | Decisions, Specs, Queue | Any pin or hold on the package, with its reason |
-| Ponder, Predict | Dependencies | From the release notes, what could break here |
-| Decide | Dependencies | Agent: minors and patches in range |
-| Add | Queue | A new major, or a new package that ships in the app: ask the author. Ends the chain |
-| Upgrade | Dependencies | The npm lockfile and every Cargo one that has it |
-| Observe | Tests | The tests around what uses it |
-| Fix | Functional code | Only what the upgrade broke |
-| Revert | Dependencies | If the fix would change how the app behaves |
-| Revise | Queue | The walk's date, what was taken and what was held, and why |
+| [`fix-bug`](chains/fix-bug.md) | A bug in the Queue, or one the author reports | The session |
+| [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
+| [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
+| [`docs`](chains/docs.md) | A push to `develop` (not wired yet: launch it by hand) | Its own agent |
 
 Adding a card has its own chain, the `add-node` skill.
+
+**The file.** The front matter holds the trigger, the scope and the ring. The table holds the steps, and the notes under
+it what an agent needs that the table can't say. A step that ends the chain ends it for that item only.
+
+**What a chain may change** isn't written down twice: it is the areas of its Balance and Refine steps, since Toroid's
+Learn processes change nothing. `node scripts/playbook.mjs changes <chain>` prints them. What a step adds or rewrites is
+agent-made, and what it leaves alone keeps its label.
+
+**A chain with its own agent** has a file of the same name in `.claude/agents/`, which only tells Claude how to launch it
+and points back here. It works in its own worktree. Two hooks in `.claude/settings.json` refuse an edit outside the
+chain's areas, and check everything it changed when it finishes. The session that launched it reads the result, merges
+it and pushes.
+
+**The record** is the commit message. A chain's commit ends with `Chain: <name>`, so `git log --grep='^Chain: docs'`
+lists its runs, and work that later had to be undone can be traced to the chain that did it.

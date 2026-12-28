@@ -29,6 +29,7 @@ const instructions = [
   path.join(ROOT, "CLAUDE.md"),
   ...fs.readdirSync(path.join(ROOT, ".claude/skills")).map((d) => path.join(ROOT, ".claude/skills", d, "SKILL.md")),
   ...mdFiles(path.join(ROOT, ".claude/commands")).map((f) => path.join(ROOT, ".claude/commands", f)),
+  ...mdFiles(path.join(ROOT, ".claude/agents")).map((f) => path.join(ROOT, ".claude/agents", f)),
 ];
 const v2Docs = mdFiles(path.join(DOCS, "v2.0")).map((f) => path.join(DOCS, "v2.0", f));
 const scanned = [
@@ -37,6 +38,8 @@ const scanned = [
   ...instructions,
   path.join(ROOT, "DESIGN.md"),
   path.join(ARCHIVE, "README.md"),
+  path.join(ROOT, "playbook/README.md"),
+  ...mdFiles(path.join(ROOT, "playbook/chains")).map((f) => path.join(ROOT, "playbook/chains", f)),
 ];
 
 // Backticked `path/to/file.md` and markdown-link (path/to/file.md) citations.

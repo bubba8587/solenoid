@@ -7,9 +7,9 @@ first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
 ### SESSION DIGEST (2026-12-28: Toroid runs the repo; cloud session)
-- **The playbook** ([`playbook.md`](playbook.md)): Toroid's 13 areas mapped to files, agent provenance as the default, ratification for
-  files as well as leaves, and three chains. `playbook.test.ts` fails a tracked file with no area. The framework is a copy in
-  `toroid-rules/`; the app-side idea is parked in [`deferrals.md`](deferrals.md).
+- **The playbook** ([`playbook/`](../playbook/README.md)): Toroid's 13 areas mapped to files, agent provenance as the default,
+  ratification for files as well as leaves, and a file per chain, the unit an agent runs. `playbook.test.ts` holds it to
+  the repository. The app-side idea is parked in [`deferrals.md`](deferrals.md).
 
 ### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
 Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).

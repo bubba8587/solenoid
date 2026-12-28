@@ -1,75 +1,35 @@
-// [[A1]] visualGraphCalculator. The practice it pins: docs/playbook.md.
+// [[A1]] visualGraphCalculator. The practice it pins: playbook/README.md.
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+// @ts-expect-error a plain ES module the hooks run too
+import { areaNames, areaRows, areasOf, chain, chainNames, matcher, parentOf, patterns, processes, rows, section, ticked } from "../../scripts/playbook.mjs";
 
 const ROOT = path.resolve(__dirname, "../..");
-const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
-
-interface Process { name: string; bounds: unknown[] }
-interface Framework {
-  areas: { name: string }[];
-  processes: { domains: { processes: Process[] }[] };
-  childForms: { forms: { name: string; parent: string }[] };
-}
-const toroid = JSON.parse(read("toroid-rules/framework.json")) as Framework;
-const areaNames = toroid.areas.map((a) => a.name);
-const processes = toroid.processes.domains.flatMap((d) => d.processes);
-const parentOf = new Map([...processes.map((p) => [p.name, p.name] as const), ...toroid.childForms.forms.map((f) => [f.name, f.parent] as const)]);
-
-const playbook = read("docs/playbook.md");
-const section = (title: string) => {
-  const body = playbook.split(/^## /m).find((s) => s.startsWith(`${title}\n`));
-  if (!body) throw new Error(`docs/playbook.md has no section "${title}"`);
-  return body;
-};
-const rows = (text: string) =>
-  text.split("\n").filter((l) => l.startsWith("|")).slice(2).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
-const ticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-
+interface Step { processes: string[]; areas: string[]; config: string }
+interface Chain { name: string; facts: Record<string, string>; steps: Step[]; changes: string[] }
+const chains = (chainNames as string[]).map((n) => chain(n) as Chain);
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
-
-/** An exact path beats a pattern with a `*`, which beats a folder. */
-const tier = (p: string) => (p.includes("*") ? 1 : p.endsWith("/") ? 0 : 2);
-function matcher(p: string): (file: string) => boolean {
-  if (tier(p) === 2) return (f) => f === p;
-  if (tier(p) === 0) return (f) => f.startsWith(p);
-  const source = p.split(/(\*\*\/|\*\*|\*)/).map((part) =>
-    part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"),
-  ).join("");
-  const re = new RegExp(`^${source}$`);
-  return (f) => re.test(f);
-}
-
-const areaRows = rows(section("Areas"));
-const patterns = areaRows.flatMap(([, area, files]) => ticked(files).map((p) => ({ area, p, test: matcher(p) })));
 
 describe("the playbook's area map", () => {
   it("lists Toroid's areas in Toroid's order", () => {
-    expect(areaRows.map(([n, area]) => [n, area])).toEqual(areaNames.map((a, i) => [String(i + 1), a]));
+    expect(areaRows.map(([n, area]: string[]) => [n, area])).toEqual(areaNames.map((a: string, i: number) => [String(i + 1), a]));
   });
 
   it("gives every tracked file exactly one area", () => {
-    const wrong: string[] = [];
-    for (const f of tracked) {
-      const hits = patterns.filter((x) => x.test(f)).sort((a, b) => tier(b.p) - tier(a.p) || b.p.length - a.p.length);
-      if (!hits.length) wrong.push(`${f}: no area`);
-      const tied = hits.filter((h) => tier(h.p) === tier(hits[0].p) && h.p.length === hits[0].p.length);
-      if (new Set(tied.map((h) => h.area)).size > 1) wrong.push(`${f}: ${tied.map((h) => `${h.area} (${h.p})`).join(" or ")}`);
-    }
-    expect(wrong).toEqual([]);
+    const wrong = tracked.map((f) => [f, areasOf(f) as string[]] as const).filter(([, a]) => a.length !== 1);
+    expect(wrong.map(([f, a]) => `${f}: ${a.join(" or ") || "no area"}`)).toEqual([]);
   });
 
   it("names no path that is gone", () => {
-    const exceptions = rows(section("Provenance")).flatMap(([what]) => ticked(what));
-    const all = [...patterns, ...exceptions.map((p) => ({ p, test: matcher(p) }))];
+    const exceptions = rows(section("Provenance")).flatMap(([what]: string[]) => ticked(what) as string[]);
+    const all = [...patterns, ...exceptions.map((p: string) => ({ p, test: matcher(p) }))] as { p: string; test: (f: string) => boolean }[];
     expect(all.filter((x) => !tracked.some(x.test)).map((x) => x.p)).toEqual([]);
   });
 });
 
 describe("the playbook's chains", () => {
-  const chains = section("Chains").split(/^### /m).slice(1).map((c) => ({ name: c.slice(0, c.indexOf("\n")), steps: rows(c) }));
   // The two processes Toroid puts after others, with the words that say so.
   const AFTER = [
     { process: "Decide", needs: ["Search"], bound: "Comes after a Search." },
@@ -77,20 +37,51 @@ describe("the playbook's chains", () => {
   ];
 
   it("Toroid still orders the processes this suite checks", () => {
-    for (const a of AFTER) expect(processes.find((p) => p.name === a.process)?.bounds).toContain(a.bound);
+    for (const a of AFTER) expect(processes.find((p: { name: string }) => p.name === a.process)?.bounds).toContain(a.bound);
   });
 
-  it.each(chains.map((c) => [c.name, c.steps] as const))("%s uses Toroid's processes and areas, in an order it allows", (_name, steps) => {
-    expect(steps.length).toBeGreaterThan(0);
-    const before = new Set<string>();
-    for (const [names, areas, config] of steps) {
-      const parents = names.split(", ").map((n) => {
-        expect(parentOf.has(n), `${n} is no Toroid process`).toBe(true);
-        return parentOf.get(n)!;
-      });
-      for (const a of areas.split(", ")) expect(areaNames).toContain(a);
-      for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${names} needs ${n} first`).toBe(true);
-      if (!/\bends the chain\b/i.test(config)) parents.forEach((p) => before.add(p));
+  it("the playbook lists every chain, and each agent runs one", () => {
+    const listed = rows(section("Chains")).map(([c]: string[]) => c.match(/\(chains\/(.+)\.md\)/)?.[1]);
+    expect(listed.sort()).toEqual([...chainNames].sort());
+    for (const f of fs.readdirSync(path.join(ROOT, ".claude/agents"))) {
+      const name = f.replace(/\.md$/, "");
+      expect(chainNames).toContain(name);
+      const text = fs.readFileSync(path.join(ROOT, ".claude/agents", f), "utf8");
+      expect(text).toContain(`name: ${name}\n`);
+      expect(text).toContain(`playbook/chains/${name}.md`);
     }
+  });
+
+  it.each(chains.map((c) => [c.name, c] as const))("%s uses Toroid's processes and areas, in an order it allows", (_name, c) => {
+    for (const fact of ["trigger", "scope", "ring"]) expect(c.facts[fact], fact).toBeTruthy();
+    expect(c.steps.length).toBeGreaterThan(0);
+    const before = new Set<string>();
+    for (const s of c.steps) {
+      for (const p of s.processes) expect(parentOf.has(p), `${p} is no Toroid process`).toBe(true);
+      const parents = s.processes.map((p) => parentOf.get(p) as string);
+      for (const a of s.areas) expect(areaNames).toContain(a);
+      for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${rule.process} needs ${n} first`).toBe(true);
+      if (!/\bends the chain\b/i.test(s.config)) parents.forEach((p) => before.add(p));
+    }
+  });
+});
+
+describe("the hook that holds a chain's agent to its areas", () => {
+  const guard = (agent_type: string | undefined, file_path: string) =>
+    spawnSync(process.execPath, [path.join(ROOT, "scripts/playbook.mjs"), "guard"], {
+      input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: ROOT, agent_type, tool_input: { file_path: path.join(ROOT, file_path) } }),
+      encoding: "utf8",
+    });
+
+  it("refuses the docs agent an edit to code or a decision, and allows a spec", () => {
+    expect(guard("docs", "tree/specs/values/value-semantics.md").status).toBe(0);
+    expect(guard("docs", "src/graph/release.ts").status).toBe(2);
+    expect(guard("docs", "src/graph/release.ts").stderr).toContain("Builds and releases");
+    expect(guard("docs", "tree/decisions/A/A1.md").status).toBe(2);
+  });
+
+  it("leaves every other session alone", () => {
+    expect(guard(undefined, "src/graph/release.ts").status).toBe(0);
+    expect(guard("general-purpose", "src/graph/release.ts").status).toBe(0);
   });
 });
