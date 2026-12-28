@@ -6,6 +6,11 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-28: Toroid runs the repo; cloud session)
+- **The playbook** ([`playbook.md`](playbook.md)): Toroid's 13 areas mapped to files, agent provenance as the default, ratification for
+  files as well as leaves, and three chains. `playbook.test.ts` fails a tracked file with no area. The framework is a copy in
+  `toroid-rules/`; the app-side idea is parked in [`deferrals.md`](deferrals.md).
+
 ### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
 Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).
 - **Numbers in Controls** ([[controls#Numbers]]): a table of names and numbers wired into Numbers is a slider or dial per row and leaves by Values as set; one added by hand has its own output. Only the first two columns are read, because a Decision Matrix's weights table is one of these and its third column is no minimum.

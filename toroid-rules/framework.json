@@ -1,0 +1,198 @@
+{
+  "title": "Toroid",
+  "tagline": "A logical framework for software factories",
+  "about": "Toroid is an effort to break down the nebulous concept of “software factories” into 13 areas and 11 distinct processes for you to chain together for your own creations.",
+  "intro": "A software project breaks into 13 areas, listed in order of importance. They’re a map, not a staff list: humans move their focus between them, and agents can walk from one to another during a job. Each area has its own owner, rules and scheduled automations, recorded in the Playbook. Some areas hold intent (what should be true—such as Decisions, Specs and UX/User Flow); others hold function (what implements and checks it—such as Functional code and Tests).",
+  "areas": [
+    { "name": "Decisions", "owns": "What was chosen and why", "example": "Choices made, options rejected",
+      "link": { "url": "https://github.com/bubba8587/decision-tree-engineering", "name": "Decision Tree Engineering (DTE)", "text": "Toroid recommends Decision Tree Engineering (DTE) to structure hierarchical decisions. It includes the Python tools you can vendor into your repo." } },
+    { "name": "Specs", "owns": "How each part of the product is meant to work, in enough detail to rebuild it", "example": "A feature’s behavior, architecture, file formats, rules every part follows" },
+    { "name": "UX/User Flow", "owns": "What users or agents see, read and do in the product, independent of code or theme", "example": "Flows, screens, CLI commands, API surfaces, labels, error messages, help" },
+    { "name": "Functional code", "owns": "How the product works underneath", "example": "Logic, calculations, saving and loading" },
+    { "name": "Tests", "owns": "What the product gets checked against", "example": "Acceptance checks, benchmarks, old sample files" },
+    { "name": "Playbook", "owns": "How humans and agents work in the project", "example": "Skills, instructions, permissions, ratification rules, guardrails, budgets, area owners" },
+    { "name": "Audit", "owns": "Meta-level checks and findings across areas", "example": "Commit-log provenance checks, security findings, areas out of sync, unowned work" },
+    { "name": "Dependencies", "owns": "What the product relies on but doesn’t control", "example": "Packages, tax rates" },
+    { "name": "Pure Visuals", "owns": "How the product looks: whatever a retheme throws out", "example": "Color, type, spacing, icon and animation style" },
+    { "name": "Builds and releases", "owns": "How the product gets built, and what’s in each version", "example": "Build setup, CI workflows, version contents" },
+    { "name": "Tools/scripts", "owns": "What helps build the product but never ships", "example": "Generators, one-off scripts" },
+    { "name": "Docs", "owns": "Recorded information that doesn’t live elsewhere", "example": "Research, background, how-tos" },
+    { "name": "Queue", "owns": "Actionable content", "example": "Features, bugs, testable predictions" }
+  ],
+  "operations": {
+    "title": "Operations and usage",
+    "text": "This software factory framework is intended for building and maintaining software products. It does not cover those products’ deployment, service or other aspects of live operations. Your operations should send any relevant items to the factory’s Queue or Docs areas."
+  },
+  "processes": {
+    "title": "Processes",
+    "text": "Eleven processes, in four domains, can happen across the areas: Learn, Choose, Balance and Refine.",
+    "domains": [
+      {
+        "name": "Learn",
+        "text": "processes produce findings and change nothing, including provenance.",
+        "processes": [
+          {
+            "name": "Observe",
+            "text": "Establishes what is true.",
+            "bounds": ["Does not care about what *should* be true (Search).", "Human/agent provenance is irrelevant. Only the truth of the observation matters."],
+            "suggested": []
+          },
+          {
+            "name": "Search",
+            "text": "Establishes what *should* be true.",
+            "bounds": [
+              "Does not care about what *is* true (Observe).",
+              { "text": "Findings are ranked by provenance:", "ranks": ["Human-ratified decisions, the ultimate arbiter of what should be true", "Other human-ratified artifacts", "Unratified human", "Unratified agent intent", "Other unratified agent artifacts", "Unratified outside source"] },
+              "Within a rank, Docs and Queue come last."
+            ],
+            "suggested": ["report conflicts, even when the ranking settles them."]
+          },
+          {
+            "name": "Ponder",
+            "text": "Establishes what *could* be true.",
+            "bounds": ["Needs no recorded intent.", "Its findings are speculation until Observed or Decided."],
+            "suggested": ["direct its output, such as predict, compare or brainstorm."]
+          },
+          {
+            "name": "Prove",
+            "text": "Establishes whether what is true matches what should be true, and why.",
+            "bounds": ["Needs both an Observe and a Search."],
+            "suggested": ["use a different agent from the one that did the work.", "cut Prove out of routine process chains by Proving tests and components once and then reusing them."]
+          }
+        ]
+      },
+      {
+        "name": "Choose",
+        "text": "produces intent.",
+        "processes": [
+          {
+            "name": "Decide",
+            "text": "Establishes what should be true from now on.",
+            "bounds": ["Comes after a Search.", "Must record its own provenance.", "A human Decide can also directly Revise the provenance of other artifacts, such as ratifying an agent’s spec."],
+            "suggested": ["bound each Decide by its area and context, including who can make it."]
+          }
+        ]
+      },
+      {
+        "name": "Balance",
+        "text": "processes add and remove artifacts. New content carries the provenance of whoever made it, and existing content keeps its own.",
+        "processes": [
+          { "name": "Add", "text": "Creates new artifacts.", "bounds": [], "suggested": ["chain after Observe and Search, to find any existing artifact that already does it."] },
+          { "name": "Prune", "text": "Removes unneeded artifacts.", "bounds": [], "suggested": ["chain after Prove, to confirm it’s unneeded.", "chain after a human Decide when removing human-made content."] },
+          { "name": "Deduplicate", "text": "Merges redundant artifacts.", "bounds": [], "suggested": [] },
+          { "name": "Split", "text": "Separates multipurpose artifacts into single-purpose artifacts.", "bounds": [], "suggested": [] },
+          { "name": "Replace", "text": "Swaps an artifact for a different one.", "bounds": [], "suggested": ["include in an automated chain with Observe and Search, to catch outdated or superseded artifacts."] }
+        ]
+      },
+      {
+        "name": "Refine",
+        "text": "processes alter artifacts. New content carries the provenance of whoever made it, and existing content keeps its own.",
+        "processes": [
+          {
+            "name": "Revise",
+            "text": "Alters an artifact’s content, form or location.",
+            "bounds": [],
+            "suggested": [
+              "Set whether the result may change. If not, chain into Prove to confirm it didn’t.",
+              "Scope each Revise to one side: function (code, tests) or intent (specs, decisions).",
+              "If intent has levels, limit a Revise to its own level and below.",
+              "Limit its Search to the intent its scope needs. A function Revise needs its spec and any broader specs that govern it.",
+              "Add problems outside its scope to the Queue instead of revising them.",
+              "Chain after a human Decide when changing human-ratified content."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "childForms": {
+    "title": "Child forms",
+    "text": "A child form is a process with a preset configuration.",
+    "forms": [
+      { "name": "Predict", "parent": "Ponder", "text": "a Ponder whose output is testable predictions" },
+      { "name": "Review", "parent": "Prove", "text": "a Prove by someone other than whoever did the work" },
+      { "name": "Ratify", "parent": "Decide", "text": "a human Decide that changes nothing but provenance" },
+      { "name": "Triage", "parent": "Decide", "text": "a Decide limited to the Queue" },
+      { "name": "Fork", "parent": "Add", "text": "an Add that starts as a copy of an existing artifact" },
+      { "name": "Upgrade", "parent": "Replace", "text": "a Replace with a newer version of the same artifact" },
+      { "name": "Revert", "parent": "Replace", "text": "a Replace with an earlier version of the same artifact" },
+      { "name": "Append", "parent": "Revise", "text": "a Revise with the existing content locked" },
+      { "name": "Fix", "parent": "Revise", "text": "a Revise with the intent locked" },
+      { "name": "Reorganize", "parent": "Revise", "text": "a Revise with the result locked" },
+      { "name": "Move", "parent": "Revise", "text": "a Revise where only the location changes" }
+    ]
+  },
+  "rules": {
+    "title": "The hard rules",
+    "rules": [
+      {
+        "rule": "Artifacts carry provenance labels, and every process must define how it handles provenance.",
+        "text": "An artifact is any item in an area. They carry provenance labels (agent, human, outside source - all 3 can be human-ratified or not). Granularity is set in the Playbook, defaulting to whole-file provenance."
+      },
+      {
+        "rule": "Your Playbook must define your ratification rules.",
+        "text": "Ratification is a flag: your Playbook sets who can ratify, how, and what ratification entails. By default in Toroid and DTE, there is one universal human-ratified status and ratified artifacts are locked to agents."
+      }
+    ]
+  },
+  "chains": {
+    "title": "Example process chains",
+    "text": "A process chain is a trigger and a sequence of processes, each with its areas and configuration.",
+    "chains": [
+      {
+        "name": "Dependencies agent",
+        "facts": [["Trigger", "schedule"]],
+        "steps": [
+          ["Observe", "Dependencies, Functional code", ""],
+          ["Search", "Decisions, Specs, Queue", ""],
+          ["Ponder, Predict", "Dependencies", "Compare alternatives, predict what breaks"],
+          ["Decide", "Dependencies", "Agent: minor versions, unused packages"],
+          ["Add, Revise", "Queue", "Anything needing a human Decide. Ends the chain for that item"],
+          ["Add, Prune, Deduplicate, Replace", "Dependencies", "Only what the agent Decided"],
+          ["Fix", "Functional code", "Limited to what the change broke"],
+          ["Review", "Tests, Specs", ""]
+        ],
+        "branch": {
+          "name": "Upgrade branch",
+          "steps": [
+            ["Observe", "a newer version exists"],
+            ["Search", "Decisions, Specs for any pin or rule on this dependency"],
+            ["Ponder", "its release notes, for anything that affects the project"],
+            ["Upgrade", "on a trial copy"],
+            ["Observe", "Proven tests still pass"],
+            ["Nothing new and all pass", "keep it, end of chain"],
+            ["Anything else", "back to the full chain, at Decide"]
+          ]
+        }
+      },
+      {
+        "name": "Fix agent, using Decision Tree Engineering (DTE)",
+        "text": "DTE keeps decisions in rings, with A at the core. Each ring answers to the ones above it.",
+        "facts": [["Trigger", "bug in the Queue"], ["Scope", "function side only"], ["Ring", "C"]],
+        "steps": [
+          ["Search", "Queue, Decisions, Specs", "Only the governing decision, its parents and its spec"],
+          ["Observe", "Functional code, Tests", "Reproduce the bug"],
+          ["Prove", "Functional code, Specs", "Must say which side is wrong"],
+          ["Add", "Queue (DTE inbox)", "If the intent is wrong or missing. Ends the chain"],
+          ["Decide", "Functional code", "How to fix it, within the governing decision"],
+          ["Add", "Tests", "The check that would have caught it"],
+          ["Fix", "Functional code", "Cites the decision it serves"],
+          ["Review", "Tests, Specs", "Checks against the governing ring and its parent"],
+          ["Revise", "Queue", "Close the item"]
+        ]
+      },
+      {
+        "name": "Intent agent, using DTE",
+        "facts": [["Trigger", "DTE inbox item"], ["Scope", "intent side only"], ["Ring", "C"]],
+        "steps": [
+          ["Search", "Decisions, Specs", "Its parents, plus everything the change would affect"],
+          ["Decide", "Decisions", "Ring C or deeper"],
+          ["Add, Revise", "Queue", "Anything above Ring C, or human-ratified, needs a human. Ends the chain"],
+          ["Add, Revise, Replace", "Decisions, Specs", "Records who decided"],
+          ["Add", "Queue", "The function work this creates"],
+          ["Revise", "Queue", "Close the DTE inbox item"]
+        ]
+      }
+    ]
+  }
+}

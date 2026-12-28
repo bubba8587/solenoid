@@ -128,6 +128,9 @@ make the clean change, update seeds and tests, prune what's outdated.
   option or mechanism, and every choice in its design, goes in its spec. Add a leaf, unasked, when a product decision
   is made: the author overrides conventional wisdom, or answers a genuinely contested, high-stakes question you put to
   them. Extend an existing leaf when the work changes what it says (`docs/dte.md` § What is a leaf and what is a spec). A hook has an agent check each new leaf against that section (`.claude/settings.json`).
+- **`docs/playbook.md`**: how work runs, by the author's Toroid framework. Follow its chain for a bug, an outbox item or a
+  dependency walk; it also says whose work each file is (an agent's, unless listed) and what ratifying locks. A new
+  top-level file or folder gets an area there.
 - **Specs** (`tree/specs/`, indexed by `docs/subsystem-invariants.md`): read a subsystem's spec in full before touching
   it. Five floor specs govern whole classes of files: `tree/specs/floors/components.md`, `tree/specs/floors/engineering.md`,
   `tree/specs/floors/node-classes.md`, `tree/specs/floors/spec-prose.md`, and `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:

@@ -133,6 +133,10 @@ the decision tree (`dte.md`).
 
 ## Parked features (revisit only if the trigger returns)
 
+- **A Software Factory pack:** Toroid's areas and process chains ([`playbook.md`](playbook.md)) as cards, so a chain is laid
+  out on the canvas and a broken one (a Decide with no Search before it) is an error. The author, 2026-12-28: "might be nice
+  for the future". Reopen on the author's word.
+
 - **Known leads parked by the author (2026-10-05):**
   - *Desktop window close:* Linux verified 2026-11-06 (develop `2d1eeaa83`): the app's own close button closes the window
     and a draft typed but not committed survives the relaunch. Windows (overlay title bar, Alt+F4) still unverified.
