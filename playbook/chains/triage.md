@@ -13,7 +13,7 @@ ring: C
 | Search | Playbook, Decisions, Specs, Tests, Docs, Queue | The landing test, and whatever recorded intent answers an item, each with its rank from `playbook/README.md` § Provenance. Report conflicts |
 | Triage | Queue | Agent, ring C. One place for each part of an item, by the test in `playbook/README.md` § Where an item lands |
 | Split | Queue | An item whose parts got different places becomes one item per place, each pointing at the other |
-| Move | Queue | To its place, whole, under the heading of its area |
+| Move | Queue | To its place, whole, under the heading of its product area. A ready item goes to the file of its line (`playbook/README.md` § Lines) |
 | Append | Queue | Existing words locked. For the author: the question, above the item. For the rest: a note only where a leaf, a spec or the author's words settled it, naming that thing and its rank |
 | Add | Queue | Anything wrong met on the way: a new item in § Unsorted |
 | Observe | Queue, Tests | The Queue as it now stands: items counted against the count before, and `docsPointers` in `tests/graph/` passing |

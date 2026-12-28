@@ -16,6 +16,7 @@ ring: C
 | Prune | Queue | Only what was Proven finished |
 | Revise | Queue | What was Proven half finished, narrowed to what is left; a detail Proven wrong, corrected. The author's quotes locked |
 | Append | Queue | One line under the section's heading, `Checked against the code <date>`, naming the items checked and any left unproven |
+| Add | Queue | A bug met on the way: a new item in the file you hold |
 | Observe | Queue, Tests | The section as it now stands, and `docsPointers` in `tests/graph/` passing |
 | Review | Queue, Functional code, UX/User Flow, Tests, Tools/scripts, Builds and releases | By the session that launched the chain: every item pruned or narrowed, against the code |
 
@@ -26,5 +27,5 @@ ring: C
 - **A doc that says something was done** is not proof that it was.
 - **A leaf the code breaks** that turns out kept: prune the line, and report the leaf's *Unenforced:* bullet, which the
   session removes.
-- **Stay in your section.** Other runs of this chain may be on the sections beside it. Edit no other line.
+- **Hold one Queue file.** Other runs of this chain have the others.
 - **Commit**, and don't push. Report the counts per verdict, and the evidence for each item pruned or narrowed.

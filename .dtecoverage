@@ -59,6 +59,8 @@ PRODUCT.md
 why: queues, proposals and history keep their homes; an index points, it does not govern
 docs/deferrals.md
 docs/needs-author.md
+docs/backlog.md
+docs/queue
 docs/pack-composite-plans.md
 docs/release-notes-features.md
 docs/release-notes-1.6.md

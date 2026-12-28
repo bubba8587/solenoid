@@ -118,7 +118,7 @@ function guard() {
     }
     files = [rel];
   }
-  if (isChain && linked && event.hook_event_name !== "SubagentStop") for (const f of files) {
+  if (linked && event.hook_event_name !== "SubagentStop") for (const f of files) {
     const holder = holderOf(f, top);
     if (holder) fail(`${f} is held by another run, ${path.basename(holder)}, which has changed it and isn't merged. Leave it, do what doesn't need it, and say in your report what waits on it.`);
   }

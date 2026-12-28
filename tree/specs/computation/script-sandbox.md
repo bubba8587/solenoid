@@ -71,7 +71,7 @@ Although formulas exclude Frames and Cubes ([[C15]] matricesInFormulas), Script 
 `scriptArgToJs` converts inputs into the same shapes `coerceScriptResult` accepts so scripts compose cleanly:
 
 - **Frames:** A Frame converts to an array of `{name: value}` row objects. Lazy Frames and head-N previews materialize in full via the preview's `__ref` handle first so data is never silently truncated. Date columns and date-typed inputs convert to JavaScript `Date` objects (UTC midnight for whole days) so dates never arrive as serials ([[C137]] datesNeverSerials), and returned `Date` objects convert back to dates. Unit-locked columns pass as their stored typed magnitudes.
-- **Cubes:** A Cube converts to an array of rows whose cells may hold nested row arrays (materialized nested Frames or Cubes) or lists. Unit cells currently unwrap to display magnitudes; Script is unit-blind today, which is a tracked gap rather than a rule ([[C25]] firstClassUnits; `backlog.md` § Units and formatting, cards that strip units).
+- **Cubes:** A Cube converts to an array of rows whose cells may hold nested row arrays (materialized nested Frames or Cubes) or lists. Unit cells currently unwrap to display magnitudes; Script is unit-blind today, which is a tracked gap rather than a rule ([[C25]] firstClassUnits; `docs/queue/engine.md` § Units and formatting, cards that strip units).
 - **Unsupported objects:** A LAMBDA, chart, or document has no script representation and returns `#TYPE!` ("A script reads data values; a lambda has no script form", or the matching chart/document wording) before the worker runs.
 - **Other values:** Scalars, lists, and tables pass through unchanged.
 

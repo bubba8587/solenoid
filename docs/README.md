@@ -72,7 +72,9 @@ is parked there.
 ## Work queue (forward-looking — verify against code; these rot)
 
 - **`needs-author.md`** — the open items that wait on the author: questions, things to look at, things only they can do.
-- **`backlog.md`** — OPEN items an agent can do, and what nobody has sorted yet; **the single source of truth for tasks.**
+- **`queue/`** — OPEN items an agent can do, one file per line of work (`../playbook/README.md` § Lines), so two runs
+  never hold the same file.
+- **`backlog.md`** — the queue's index, what nobody has sorted yet, and the leaves the code breaks; **the single source of truth for tasks.**
   Landed items get DELETED (git + digests are the record). The next release's cut is in `1.7-plan.md`
   and the 2.0 arcs are in `2.0-plan.md`. The author's open calls,
   the risks and the release tail live here.

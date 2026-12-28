@@ -145,7 +145,7 @@ the decision tree (`dte.md`).
     (`withExactPass`) leaves the canvas on exact values until the next edit, and the table popup's Copy/Export CSV
     export the sampled table it shows.
   - *Pack follow-ups:* inputs in units with no unit id (coulomb, farad, henry, tesla, weber, mAh, years, bpm) stay
-    undeclared and results come back bare (`backlog.md` § Units and formatting, preset units); Forecast (ETS) needs a confidence
+    undeclared and results come back bare (`docs/queue/engine.md` § Units and formatting, preset units); Forecast (ETS) needs a confidence
     socket (D73); FORECAST.ETS ignores `data_completion` and `aggregation`; DECOMPOSE, FUZZYMATCH, RANDDIST,
     SHARPE/SORTINO and REGEX case options unchecked against their cards; Antoine has no per-substance range check.
   - *Node showcase* (`flow/StaticFlowStage.tsx`): a hand-built React Flow surface beside `FlowSurface`'s `locked` +

@@ -170,7 +170,7 @@ What the prototype does not do: no pages, no disk tree, and no drag on touch.
 
 1. **A document is one file**, its pages inside it.
 2. **On desktop a new document is a file at once**, Untitled in the selected folder, kept by autosave. Not built yet
-   (backlog § Workspace tree).
+   (`docs/queue/app.md` § Workspace tree).
 3. **The pane keeps overlaying the canvas**; no push dock.
 4. **Graph files stay `.json`.**
 5. **Page folders: skipped** until pages exist.

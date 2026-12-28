@@ -136,7 +136,8 @@ make the clean change, update seeds and tests, prune what's outdated.
   `tree/specs/floors/node-classes.md`, `tree/specs/floors/spec-prose.md`, and `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:
   `tree/specs/values/value-semantics.md` § Reading an input; before changing an answer that differs from Excel:
   `tree/specs/computation/excel-divergences.md`.
-- **Queue:** `docs/backlog.md` (open items an agent can do), `docs/needs-author.md` (what waits on the author; the test
+- **Queue:** `docs/queue/` (open items an agent can do, a file per line of work), `docs/backlog.md` (its index, and what
+  nobody has sorted), `docs/needs-author.md` (what waits on the author; the test
   for which is `playbook/README.md` § Where an item lands), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),
   `docs/deferrals.md`, `docs/dev-notes.md` (open problems, session digests). Finished docs live in `docs/archive/`.
 - **Comments are the last resort** (`tree/specs/floors/engineering.md` § Comments): read it before writing comment prose.

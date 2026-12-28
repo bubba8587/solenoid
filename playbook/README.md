@@ -28,7 +28,7 @@ match a file, an exact path wins, then a pattern with a `*`, then a folder; the 
 | 10 | Builds and releases | `.github/`, `index.html`, `page.html`, `public/`, `prerender/`, `src/graph/engineWasm/`, `src/graph/release.ts`, `src/graph/whatsNewSlides.ts`, `docs/release-notes*.md`, `tsconfig*.json`, `vite.config.ts`, `vitest.config.ts`, `vercel.json`, `.gitattributes`, `.gitignore` | `CLAUDE.md` § Branch model |
 | 11 | Tools/scripts | `scripts/`, `tools/` | `CLAUDE.md` § Environment |
 | 12 | Docs | `docs/`, `README.md`, `PRODUCT.md`, `LICENSE`, `assets/` | `CLAUDE.md` § Doc maintenance |
-| 13 | Queue | `docs/backlog.md`, `docs/needs-author.md`, `docs/deferrals.md`, `docs/*-plan.md`, `docs/pack-composite-plans.md`, `docs/p7-walk.md`, `docs/self-hosting.md`, `docs/v2.0/`, `tree/decisions/inbox/`, `tree/decisions/outbox/` | `CLAUDE.md` § Doc maintenance |
+| 13 | Queue | `docs/backlog.md`, `docs/queue/`, `docs/needs-author.md`, `docs/deferrals.md`, `docs/*-plan.md`, `docs/pack-composite-plans.md`, `docs/p7-walk.md`, `docs/self-hosting.md`, `docs/v2.0/`, `tree/decisions/inbox/`, `tree/decisions/outbox/` | `CLAUDE.md` § Doc maintenance |
 
 **Who decides.** The author ratifies, holds ring A, answers what [`needs-author.md`](../docs/needs-author.md) asks, and
 says when a release goes out. Everything else is the working agent's, at its ring.
@@ -84,7 +84,7 @@ Anyone who files an item puts it where it belongs if they know:
 
 | Place | What lands there |
 |---|---|
-| `docs/backlog.md`, under its area | **Ready.** An agent can finish it without a word from the author |
+| `docs/queue/<line>.md`, under its product area | **Ready.** An agent can finish it without a word from the author. Which file: § Lines |
 | `docs/needs-author.md` | **Waits on the author**: a question to answer, a thing to look at, or a thing only they can do |
 | `docs/backlog.md` § Unsorted | Nobody has worked out which. The `triage` chain empties it |
 | `docs/deferrals.md` | Parked, with what would reopen it |
@@ -158,12 +158,14 @@ from what a month of commits collided on (467 commits to 2026-12-28), not from t
 
 | Line | Changes | Runs at once |
 |---|---|---|
-| Engine | `crates/` | One: every change rebuilds one compiled module, and a build needs the machine and the disk |
+| Engine | `crates/` | One at a merge, since every change rebuilds one compiled module; runs on different Rust files can go at once if none commits it |
 | Shells | `src-tauri/`, `obsidian-plugin/` | One on each of the two |
 | Site | `src/graph/landing/`, `prerender/`, `public/`, `src/logo/`, `scripts/demo-video/`, `assets/` | One |
 | App | `src/`, `packages/`, `demo-vault/` | Several, on different cards or surfaces |
 | Paper | `docs/`, `tree/`, `playbook/`, `scripts/`, `tools/`, `.claude/`, `.github/` | Several, on different pages or tools |
 
+- **The Queue has a file per line,** `docs/queue/`, so a run on one line never holds another's. `node scripts/playbook.mjs
+  line <file>` says which line a change is on.
 - **A file has one holder.** The run that changes a file holds it until its work is merged. Nobody claims anything: git
   knows what each live worktree has changed, and the hook refuses another run's edit to it (`node scripts/playbook.mjs
   holder <file>`). It sees worktrees on one machine, not another session's branch.
@@ -191,5 +193,11 @@ automatable" (author 2026-12-28).
 - **A script goes before an agent.** What git or a search can answer costs nothing. Two Clear runs over whole sections
   spent 200,000 tokens each and found nothing finished; the script that now goes first finds the few items worth
   a look.
-- **Measure before changing a chain.** The `Run:` lines say what a chain costs per item; undone work says what it gets
+- **Setup is paid on every turn.** An agent file that lists only the tools its chain needs started at 16,000 tokens; a
+  general agent on the same day started at 62,000, and re-reads them each turn. Give every chain its own agent file.
+- **A run re-reads everything it has read, each turn,** so re-reading was a third or more of what seven runs cost. Fewer,
+  fuller turns and a smaller batch both cut it; too small a batch pays setup for almost nothing (4 items cost 106,000
+  weighted tokens each, 18 cost 26,000).
+- **Measure before changing a chain.** `node scripts/chain-cost.mjs <transcript> --items <n>` prints the `Run:` line and where
+  the tokens went. The `Run:` lines say what a chain costs per item; undone work says what it gets
   wrong.

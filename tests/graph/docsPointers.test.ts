@@ -33,6 +33,7 @@ const instructions = [
 ];
 const v2Docs = mdFiles(path.join(DOCS, "v2.0")).map((f) => path.join(DOCS, "v2.0", f));
 const scanned = [
+  ...mdFiles(path.join(DOCS, "queue")).map((f) => path.join(DOCS, "queue", f)),
   ...liveDocs,
   ...v2Docs,
   ...instructions,

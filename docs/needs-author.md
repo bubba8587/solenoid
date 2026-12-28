@@ -23,7 +23,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Where a card goes blank or lenient and its formula gives Excel's error, should the card give the error too? (Doubt: A5 and C17, both ratified, point to yes, but neither names these answers.)**
 - [ ] **Cards that don't answer as their formula:** Still real: DOLLARDE/FR, BINOM.DIST.RANGE, CHISQ.TEST and ISPMT blank where the formula errors; ACCRINT and PRICEDISC codes; CEILING and FLOOR lenient on a mismatched sign or zero significance.
-  Found by the card-to-formula checks, [`backlog.md`](backlog.md) § Formulas and functions.
+  Found by the card-to-formula checks, [`queue/app.md`](queue/app.md) § Formulas and functions.
 
 **Where functions quietly read a blank as 0 or skip an error, does each stay as it is, or follow the rule that a blank is missing?**
 - [ ] **[[C24]] arraySemantics vs the quiet readings.** AND, OR and XOR over a list skip blanks in a formula where the
@@ -33,7 +33,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
   GROUPBY. Errors and text a display drops: 
   Proportion and Sankey read null as 0, the bordered grid fill turns an error cell into a filled number, Categorize
   skips an error item, a malformed web reply reads as empty.
-  *Two figures that hide an error are in [`backlog.md`](backlog.md) § The decision tree.*
+  *Two figures that hide an error are in [`queue/app.md`](queue/app.md) § The decision tree.*
 
 **When a function refuses a list of dates, is it one error for the call, or one per item?**
 - [ ] A refused date call answers one `#TYPE!` where a broadcast once answered one per item; decide whether the refusal should broadcast.
@@ -68,7 +68,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Should UNIQUE over a plain list drop repeated items, or keep treating the list as one row?**
 - [ ] **UNIQUE over a list:** Whether a list should dedupe its items by rows is the author's call (D85 is contested).
-  D85 is not ratified. Found rebuilding a board, [`backlog.md`](backlog.md) § Dashboard.
+  D85 is not ratified. Found rebuilding a board, [`queue/app.md`](queue/app.md) § Dashboard.
 
 **EWMA is a core card and Smooth is in the Signals & Grids pack. Which one do they become, and where does it live?**
 - [ ] **EWMA as a Smooth op** ([[B11]] maximalMerge): both smooth a series, so they belong on one card, but EWMA is core and Smooth sits in the Signals & Grids pack (off by default); the merge needs the author to pick the home.
@@ -84,7 +84,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Should XLOOKUP and XMATCH accept Excel's binary search modes, ±2, and scan the list anyway?**
 - [ ] **Binary search modes:** The author's call against the ruling that refuses binary search (formula-functions.md § XLOOKUP and XMATCH): Excel's ±2 is a speed hint that answers as a full scan does on sorted data and is undefined on unsorted data, so accepting it and scanning anyway would match 169 of Excel's 208 recorded binary-mode answers (the other 39 are approximate matches over mixed kinds) without building a binary search.
-  Read closer to Excel, [`backlog.md`](backlog.md) § Engine and tooling.
+  Read closer to Excel, [`queue/engine.md`](queue/engine.md) § Engine and tooling.
 
 ### Units and formatting
 
@@ -125,7 +125,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
   empty); an Alert's boolean mode fires only on exactly 1 where [[C133]] logicalIsZeroOrOne reads any nonzero number
   as TRUE; a composite's hidden ports compute from a default no one can see ([[C28]] literalsIffEditable); motion
   graphics rebuild cards in three.js ([[B3]] sameNodeEverywhere has no exception); [[C114]] cardsView's reopen condition fired (authored card layouts);
-  *The parts that change only wording, or add a socket, are in [`backlog.md`](backlog.md) § The decision tree. C136 is under Tables.*
+  *The parts that change only wording, or add a socket, are in [`queue/engine.md`](queue/engine.md) § The decision tree. C136 is under Tables.*
 
 **B15 and B18 were reworded on 2026-12-02. For each, does the new wording stand, or the one before?**
 - [ ] **[[B15]] leanCore and [[B18]] safeToShare, reworded by the 2026-12-02 copy sweep** (`d15cd46b3`). The next day's audit
@@ -142,7 +142,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 **Should a lookup on a Date column, and Schedule's plan cells, stop reading a plain number or text as a date?**
 - [ ] **[[D114]] dateIsAKind, the readings that change an answer.** A lookup on a Date column reads plain digits as a date (`lookup_needle`, against [[D123]] typedCriteria
   too); Schedule's plan cells take a serial or text as a date.
-  The display half is in [`backlog.md`](backlog.md) § The decision tree. D114 and D123 say yes, but neither is ratified.
+  The display half is in [`queue/app.md`](queue/app.md) § The decision tree. D114 and D123 say yes, but neither is ratified.
 
 ### Platforms
 
@@ -249,7 +249,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 - [ ] **Notes and Reports**: Escape in a Note or Report body does nothing yet; whether it saves
   and leaves, an exception to [[B19]] spreadsheetHabits, is the inbox item `escape-in-long-text`; a Note pin reads unreadable text as blank and "yes" as FALSE
   ([[C58]] tableInputRawText, [[B28]] wysiwygValues), as TaskNotes blanks an impossible date.
-  *The bare `{{ name }}` half is in [`backlog.md`](backlog.md) § Obsidian and TaskNotes.*
+  *The bare `{{ name }}` half is in [`queue/app.md`](queue/app.md) § Obsidian and TaskNotes.*
 
 **When a note has its own `date` or `created` property, does it win over the file's, fill in only where the file's is blank, or get its own column?**
 - [ ] **A note's own `date` property never reaches Vault Folder's Cube** (found 2026-11-09 writing `tree/specs/integrations/vault-read.md`; the author's call, since it moves an answer): a frontmatter key named like a file column (`date`, `name`, `path`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`) is skipped with no notice, and the file column keeps its own value. So a note with `date: 2026-03-04` shows a blank `date` unless its file name spells one, and `created: 2024-01-01` is lost to the file system's time. `date` and `created` are common Obsidian properties. Options: the property wins over the file column when present; or the property fills the file column only where it is blank; or the property lands in a second column (`date (property)`). Also `created` and `modified` read as UTC where TaskNotes' dates read as the local wall clock ([[C44]] dateSerials).
@@ -266,11 +266,11 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Should Vault Folder order its rows by character code, the same on every machine, instead of by the computer's language?**
 - [ ] **[[C59]] byteStringOrder, Vault Folder's rows:** Vault Folder orders its rows, which are data, by `localeCompare`.
-  The leaf (not ratified) says yes; it would change the order the card answers in. The rest is in [`backlog.md`](backlog.md) § The decision tree.
+  The leaf (not ratified) says yes; it would change the order the card answers in. The rest is in [`queue/paper.md`](queue/paper.md) § The decision tree.
 
 **Should a new Vault Folder card start with Tasks on? And should ticking a task off also write its completion date, `✅ YYYY-MM-DD`? (Doubt: both change what a card gives or writes from now on, not a saved answer.)**
 - [ ] **The body as data, two choices:** whether Tasks should be on for a new card is the author's call; writing a completion date beside the mark is not built (the author's call: should a tick write the Tasks plugin's `✅ YYYY-MM-DD`?).
-  The rest is in [`backlog.md`](backlog.md) § Obsidian and TaskNotes.
+  The rest is in [`queue/app.md`](queue/app.md) § Obsidian and TaskNotes.
 
 ### Cards, packs and seeds
 
@@ -314,7 +314,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **When Web Source can't read what it fetched, should it answer an error, as Local File does, instead of a blank?**
 - [ ] **Web Source's failures:** Web Source answers blank with the card's status in error for a workbook it can't read, where Local File answers the error itself; every Web Source failure does, so it is one call for the card.
-  From the workbook reader's item, [`backlog.md`](backlog.md) § Risks.
+  From the workbook reader's item, [`queue/engine.md`](queue/engine.md) § Risks.
 
 ### Charts
 
@@ -347,7 +347,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Should people be able to follow Solenoid by RSS or email, besides Bluesky?**
 - [ ] **No way to follow along but Bluesky:** an RSS feed of releases or an email signup. (A changelog page is parked in [`deferrals.md`](deferrals.md).)
-  From the site review, [`backlog.md`](backlog.md) § Site and demo video.
+  From the site review, [`queue/site.md`](queue/site.md) § Site and demo video.
 
 ## Look: something built that needs the author's eye
 
@@ -373,7 +373,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 - [ ] **Sideways phone: verify on the S25+ (2026-10-04, untestable headless):** the scale watchdog against the right-side
   cut-off, the fullscreen chrome zoom and its 18px corner inset ([[layout-chrome#Phones in landscape]]). 
   Also on the phone: a pinch whose leftover finger lifts on a card no longer selects it (fixed by reading, untested headless).
-  *The open asks are in [`backlog.md`](backlog.md) § Canvas and chrome.*
+  *The open asks are in [`queue/app.md`](queue/app.md) § Canvas and chrome.*
 
 ### Sources
 
@@ -383,7 +383,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Try reading a folder pattern in Local File on the desktop app, or say an agent may build the desktop app to try it.**
 - [ ] **A whole folder as one table, on the desktop:** untested in a desktop build (the folder walk runs on Tauri's `readDir` there).
-  The rest is in [`backlog.md`](backlog.md) § Sources.
+  The rest is in [`queue/app.md`](queue/app.md) § Sources.
 
 ### Cards, packs and seeds
 
@@ -413,11 +413,11 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Run the next function workbook in Excel and commit what it answers.**
 - [ ] **The next Excel round trip:** an agent adds the cases first: basis 1 across a 29 February, and the 30 cases that were too large.
-  The work before it is in [`backlog.md`](backlog.md) § Formulas and functions and § Engine and tooling.
+  The work before it is in [`queue/paper.md`](queue/paper.md) § Formulas and functions and § Engine and tooling.
 
 **Run the REGEX cases in a current Excel 365.**
 - [ ] **The REGEX cases:** run the 388 REGEX cases in a current Excel 365, which has the functions the workbook round's Excel lacked (they're `untestable` only for that version; it also settles REGEXTEST's 2 bugs).
-  From Honest ways to read closer to Excel, [`backlog.md`](backlog.md) § Engine and tooling.
+  From Honest ways to read closer to Excel, [`queue/engine.md`](queue/engine.md) § Engine and tooling.
 
 ### The decision tree
 
@@ -497,7 +497,7 @@ specs.
 
 **Publish the command-line runner to npm: your account and the package's name.**
 - [ ] **Headless runner, the npm package:** publish it to npm (author's account and package name; a package.json for dist-cli/ with `bin`).
-  The `package.json` is an agent's to write once you give the name. The rest is in [`backlog.md`](backlog.md) § Engine and tooling.
+  The `package.json` is an agent's to write once you give the name. The rest is in [`queue/paper.md`](queue/paper.md) § Engine and tooling.
 
 ### Cards, packs and seeds
 

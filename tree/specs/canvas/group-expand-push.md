@@ -22,7 +22,7 @@ A collapsed group renders as a compact card. Expanding it back to full size woul
 - **Collapsed group boxes:** A collapsed group uses its compact card size, because its members and their FCs are hidden.
 - **Coupled movement:** Moving a group moves all of its members and every FC docked to those members; moving a loose node moves every FC docked to it.
 - **Shared box state:** Every pass reads and mutates the same in-memory box map, and the cumulative displacements apply once at the end, because `view.moveNode` is asynchronous and DOM positions would be stale between passes.
-- **Setting gate:** The expand push runs only when the `groupPush` setting ("Auto-arrange groups on expand") is enabled. Currently, disabling `groupPush` also skips the No-Overlap Pass on expand, which violates the LayoutFx no-overlap invariant ([[#LayoutFx]]); running the No-Overlap Pass even when the setting is off is tracked in `docs/backlog.md` § Canvas and chrome.
+- **Setting gate:** The expand push runs only when the `groupPush` setting ("Auto-arrange groups on expand") is enabled. Currently, disabling `groupPush` also skips the No-Overlap Pass on expand, which violates the LayoutFx no-overlap invariant ([[#LayoutFx]]); running the No-Overlap Pass even when the setting is off is tracked in `docs/queue/app.md` § Canvas and chrome.
 
 Tests: `pushWorldDockedFc.test.ts` verifies that a neighbor underneath a host's docked FC on either side is separated, and that a neighbor underneath a member's protruding FC on an open group is also separated.
 

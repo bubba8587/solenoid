@@ -16,7 +16,11 @@ specific item.
 - **The Queue is sorted** by the `triage` chain (`playbook/chains/triage.md`): `backlog.md` is what an agent can finish alone,
   `needs-author.md` what waits on the author. A first sort was thrown away: it released changes to what functions answer on
   unratified leaves, because the chain's Search didn't rank what it found. The second missed one finished item (C3's palette)
-  and didn't check the Recharts, Worldbuilding and performance lines one by one, so check a line before building it.
+  and didn't check the Recharts, Worldbuilding and performance lines one by one, so check a line before building it. It is
+  one file per line of work now (`docs/queue/`), and `clear` starts from `scripts/queue-moved.mjs`.
+- **The engine's jam is the compiled module in git, not the build** (measured 2026-12-28): 2.4 minutes cold, 48 s after a
+  real edit to the core, one sample each on four cores. The module was in 104 commits in a month (132 MB). Neighboring Rust
+  commits share a file 94% of the time, 64% without the module, 43% counting source code only.
 
 ### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
 Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).
