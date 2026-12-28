@@ -128,15 +128,16 @@ make the clean change, update seeds and tests, prune what's outdated.
   option or mechanism, and every choice in its design, goes in its spec. Add a leaf, unasked, when a product decision
   is made: the author overrides conventional wisdom, or answers a genuinely contested, high-stakes question you put to
   them. Extend an existing leaf when the work changes what it says (`docs/dte.md` § What is a leaf and what is a spec). A hook has an agent check each new leaf against that section (`.claude/settings.json`).
-- **`playbook/README.md`**: how work runs, by the author's Toroid framework. A bug, an outbox item, a dependency walk or a
-  docs pass has a chain in `playbook/chains/`: follow it. The playbook also says whose work each file is (an agent's,
+- **`playbook/README.md`**: how work runs, by the author's Toroid framework. A bug, an outbox item, a dependency walk, a docs
+  pass or sorting the Queue has a chain in `playbook/chains/`: follow it. The playbook also says whose work each file is (an agent's,
   unless listed) and what ratifying locks. A new top-level file or folder gets an area there.
 - **Specs** (`tree/specs/`, indexed by `docs/subsystem-invariants.md`): read a subsystem's spec in full before touching
   it. Five floor specs govern whole classes of files: `tree/specs/floors/components.md`, `tree/specs/floors/engineering.md`,
   `tree/specs/floors/node-classes.md`, `tree/specs/floors/spec-prose.md`, and `tree/specs/floors/stores.md`. Bars and overlays: `tree/specs/canvas/layout-chrome.md`. Before writing a `data()`:
   `tree/specs/values/value-semantics.md` § Reading an input; before changing an answer that differs from Excel:
   `tree/specs/computation/excel-divergences.md`.
-- **Queue:** `docs/backlog.md` (open items only), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),
+- **Queue:** `docs/backlog.md` (open items an agent can do), `docs/needs-author.md` (what waits on the author; the test
+  for which is `playbook/README.md` § Where an item lands), the release plans (`docs/1.7-plan.md`, `docs/2.0-plan.md`),
   `docs/deferrals.md`, `docs/dev-notes.md` (open problems, session digests). Finished docs live in `docs/archive/`.
 - **Comments are the last resort** (`tree/specs/floors/engineering.md` § Comments): read it before writing comment prose.
 - **Skills:** `add-node` for any new card, op or function (`nodeCatalog.ts` is the source of truth), `build-graph` for a
@@ -159,9 +160,8 @@ Write outcomes, not narratives: what stands, where it's enforced, what would reo
 - Formula gotchas: `e`, `pi`, `tau`, `phi` are constants; default date format `DD-MMM-YYYY` ([[C44]] dateSerials);
   units come from the FC or Convert ([[C25]] firstClassUnits).
 - An audit that finds defensible but worse behavior fixes it by default. A free speedup is taken without asking.
-- **A change that moves an answer a saved graph already gives is the author's call**, and so is every backlog line
-  under a "needs the author's call" heading, however much it reads like a plain bug: try it, write what the try showed
-  on the backlog line, and leave the behavior as it was (INDEX's whole column, 2026-11-09).
+- **A change that moves an answer a saved graph already gives is the author's call**, and so is every item in
+  `docs/needs-author.md`, however much it reads like a plain bug: try it, write what the try showed on the item, and leave the behavior as it was (INDEX's whole column, 2026-11-09).
 - **A table's example preview means the card reads it by position**, whatever its headers. Names are matched only where the
   card gives a person a way to pick them ([[node-classes#Frame input labels]]).
 - **No mixed-type columns or lists**, ever: don't add a branch, a test or a caveat for one

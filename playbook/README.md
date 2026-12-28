@@ -28,14 +28,14 @@ match a file, an exact path wins, then a pattern with a `*`, then a folder; the 
 | 10 | Builds and releases | `.github/`, `index.html`, `page.html`, `public/`, `prerender/`, `src/graph/engineWasm/`, `src/graph/release.ts`, `src/graph/whatsNewSlides.ts`, `docs/release-notes*.md`, `tsconfig*.json`, `vite.config.ts`, `vitest.config.ts`, `vercel.json`, `.gitattributes`, `.gitignore` | `CLAUDE.md` § Branch model |
 | 11 | Tools/scripts | `scripts/`, `tools/` | `CLAUDE.md` § Environment |
 | 12 | Docs | `docs/`, `README.md`, `PRODUCT.md`, `LICENSE`, `assets/` | `CLAUDE.md` § Doc maintenance |
-| 13 | Queue | `docs/backlog.md`, `docs/deferrals.md`, `docs/*-plan.md`, `docs/pack-composite-plans.md`, `docs/p7-walk.md`, `docs/self-hosting.md`, `docs/v2.0/`, `tree/decisions/inbox/`, `tree/decisions/outbox/` | `CLAUDE.md` § Doc maintenance |
+| 13 | Queue | `docs/backlog.md`, `docs/needs-author.md`, `docs/deferrals.md`, `docs/*-plan.md`, `docs/pack-composite-plans.md`, `docs/p7-walk.md`, `docs/self-hosting.md`, `docs/v2.0/`, `tree/decisions/inbox/`, `tree/decisions/outbox/` | `CLAUDE.md` § Doc maintenance |
 
-**Who decides.** The author ratifies, holds ring A, answers what the backlog lists under "Needs the author's call", and
+**Who decides.** The author ratifies, holds ring A, answers what [`needs-author.md`](../docs/needs-author.md) asks, and
 says when a release goes out. Everything else is the working agent's, at its ring.
 
 **What runs on its own.** Every push runs the `Test` workflow, and the Rust ones when Rust changes. On a schedule, from
 `main`: bleeding-edge upgrades daily, deep fuzzing and the Rust supply-chain check on Mondays. No agent runs on a
-schedule yet; a chain's file says what starts it.
+schedule: every chain is started from chat (the author, 2026-12-28).
 
 ## Provenance
 
@@ -75,6 +75,29 @@ semantics spec". Agreeing with a proposal or choosing an option ratifies nothing
 - **A ratified thing is locked to agents.** Changing its content, moving it or deleting it takes the author's
   instruction naming it. Something wrong in it goes to the author as a question.
 
+## Where an item lands
+
+Anyone who files an item puts it where it belongs if they know:
+
+| Place | What lands there |
+|---|---|
+| `docs/backlog.md`, under its area | **Ready.** An agent can finish it without a word from the author |
+| `docs/needs-author.md` | **Waits on the author**: a question to answer, a thing to look at, or a thing only they can do |
+| `docs/backlog.md` § Unsorted | Nobody has worked out which. The `triage` chain empties it |
+| `docs/deferrals.md` | Parked, with what would reopen it |
+| `tree/decisions/inbox/` | A proposed change to a decision above ring C |
+
+**The test.** An item waits on the author if any of these is true, and is ready if none is:
+
+1. It moves an answer a saved graph already gives, and the author hasn't said yes.
+2. It changes a ratified leaf, or one above ring C.
+3. The author kept it: their words say to ask, to wait, or that the choice is theirs.
+4. It settles what the product is or how it looks, where no leaf, spec, `DESIGN.md` rule or sibling card already answers.
+5. It needs the author's accounts, hardware or licenses, or it publishes something.
+
+A choice alone isn't a reason to wait: an agent at ring C picks among options and records the pick in the spec. Nor is
+size, or being hard. An item that is part work and part question is two items.
+
 ## Chains
 
 A chain is a trigger and a sequence of processes, each with its areas and config. Whoever runs it, an agent, an
@@ -84,8 +107,9 @@ automation or a person, runs that one chain from start to end. Each is a file in
 |---|---|---|
 | [`fix-bug`](chains/fix-bug.md) | A bug in the Queue, or one the author reports | The session |
 | [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
+| [`triage`](chains/triage.md) | The author asks for a sort, or Unsorted has filled up | Its own agent |
 | [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
-| [`docs`](chains/docs.md) | A push to `develop` (not wired yet: launch it by hand) | Its own agent |
+| [`docs`](chains/docs.md) | The author or a session asks, with a range of commits | Its own agent |
 
 Adding a card has its own chain, the `add-node` skill.
 

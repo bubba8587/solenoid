@@ -1,12 +1,17 @@
 # Solenoid — Backlog
 
-**Open items only, kept terse.** When an item lands, delete its line: git history and the dev-notes digests are the
+**Open items an agent can do, kept terse.** What waits on the author is in [`needs-author.md`](needs-author.md); the test
+for which is which is in [the playbook](../playbook/README.md) § Where an item lands. When an item lands, delete its line: git history and the dev-notes digests are the
 record. 1.6.2 shipped 2026-11-13; the next cut is proposed in [`1.7-plan.md`](1.7-plan.md). The structural arcs are
 [`2.0-plan.md`](2.0-plan.md) and `v2.0/`; parked items with no plan, [`deferrals.md`](deferrals.md); ruled-out ideas,
 [`out-of-scope.md`](out-of-scope.md); settled calls, the decision tree ([`dte.md`](dte.md)).
 
 Sections run from what binds first (a leaf the code breaks, an open author call, a real risk) to the product areas,
 then the platforms, then what only the author can do.
+
+## Unsorted
+
+An item nobody has placed yet. The `triage` chain empties this.
 
 ## Leaves the code breaks
 

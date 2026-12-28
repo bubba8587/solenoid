@@ -1,5 +1,5 @@
 ---
-trigger: a push to develop
+trigger: asked for from chat, with a range of commits
 scope: what the pushed commits made untrue, and nothing else
 ring: C
 ---
@@ -11,7 +11,7 @@ ring: C
 | Observe | Functional code, UX/User Flow, Tests | The pushed range: what a user, a formula or another module would now see differently |
 | Search | Decisions, Specs, Docs, Queue, Playbook | Every place that describes what changed: `docs/README.md` routes a file to its spec; grep the card, setting and function names |
 | Prove | Specs, Docs, Queue | Which statements are now false, or finished, with the code line that shows it. None: end of chain |
-| Add | Queue | What this chain can't settle, as a line in `docs/backlog.md` saying both sides: code that breaks a decision or a rule a spec states on purpose, a new rule older code doesn't keep, wrong wording in the app or in a code comment. Ends the chain for that item |
+| Add | Queue | What this chain can't settle, as an item saying both sides, placed by `playbook/README.md` § Where an item lands: code that breaks a decision or a rule a spec states on purpose, a new rule older code doesn't keep, wrong wording in the app or in a code comment. Ends the chain for that item |
 | Decide | Specs, Docs, Queue | The smallest edit that makes each false statement true |
 | Revise, Prune | Specs, Docs, Queue | Correct the statement; delete a backlog line the code has finished |
 | Review | Specs, Docs, Queue | By the session that launched the chain, before it merges, against the code and not your reasons |
@@ -24,7 +24,7 @@ ring: C
   corrected if you can show the code line.
 - **Code is not automatically right.** Before making a spec match the code, ask whether the spec's sentence is a rule. If
   the pushed commit set out to change that rule, its message says so. If it doesn't, that is the Add step.
-- **The Queue's lines.** A line half finished is narrowed to what is left. One under "Needs the author's call" goes only if
+- **The Queue's lines.** A line half finished is narrowed to what is left. One in `docs/needs-author.md` goes only if
   the code settled it. A plan's box is ticked only when what it says is built and a test covers it.
 - **Never touch** a ratified leaf, a dated quote of the author's, `docs/archive/`, or another session's digest in
   `docs/dev-notes.md`. Decisions are for the `intent` chain: a leaf that looks wrong goes to the Queue.
