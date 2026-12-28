@@ -343,7 +343,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 **Should the website's light/dark button leave the app's own mode alone?**
 - [ ] **C3 brandGoldChrome, the site's own light and dark.** Open for the author: the site's light/dark toggle (`siteNav.tsx`) writes the app's own saved mode,
   so switching the site switches the app; the leaf says "the page's light / dark mode", so ask whether the site keeps its own.
-  The rest of C3 is ready: [`backlog.md`](backlog.md) § Leaves the code breaks.
+  The palette half of C3 is built (`56ca955b`).
 
 **Should people be able to follow Solenoid by RSS or email, besides Bluesky?**
 - [ ] **No way to follow along but Bluesky:** an RSS feed of releases or an email signup. (A changelog page is parked in [`deferrals.md`](deferrals.md).)

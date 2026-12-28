@@ -60,7 +60,7 @@ Every Cube produced by the Vault Folder node starts with the same eleven file co
 
 Following the file columns, the Vault Folder node appends one column per frontmatter key in order of first appearance down the rows. Notes without a given key receive a blank cell in that column.
 
-- **Built-in name collisions:** Frontmatter keys that share a name with a file column never create a duplicate column. Frontmatter `tags` merges into the `tags` file column. Frontmatter keys named `path`, `name`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`, `date`, `note-body`, `note-tasks`, `note-tables`, or `backlinks` are ignored so the file columns keep their own values; as a result, a note's own `date: 2026-03-04` property does not enter the Cube. This behavior is an open gap (`docs/backlog.md` § Needs the author's call) with no test pinning it.
+- **Built-in name collisions:** Frontmatter keys that share a name with a file column never create a duplicate column. Frontmatter `tags` merges into the `tags` file column. Frontmatter keys named `path`, `name`, `folder`, `ext`, `size`, `created`, `modified`, `links`, `embeds`, `date`, `note-body`, `note-tasks`, `note-tables`, or `backlinks` are ignored so the file columns keep their own values; as a result, a note's own `date: 2026-03-04` property does not enter the Cube. This behavior is an open gap (`docs/needs-author.md` § Answer, Obsidian and TaskNotes) with no test pinning it.
 
 Each property column's shape and data type come from the first source in this order that declares the key:
 

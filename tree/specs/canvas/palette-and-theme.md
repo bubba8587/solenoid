@@ -299,7 +299,7 @@ Tests:
 
 `syncNativeAccent(hex)` sets the Windows 11 window border to the accent via the Tauri command `set_window_border` (`{ r, g, b }`). It does nothing on web, the Rust command does nothing off Windows 11, and failed calls are ignored.
 
-Marketing pages wrap content in `.sol-landing`, overriding `--accent`, `--accent-soft`, `--accent-mid`, and `--accent-ink` with brand coil gold regardless of the visitor's chosen accent ([[C3]] brandGoldChrome). Node and socket colors on scene canvases read their own variables and still reflect the visitor's palette; enforcing the Default palette across marketing chrome and scenes alike remains open work tracked in `backlog.md` § Leaves the code breaks.
+Marketing pages wrap content in `.sol-landing`, overriding `--accent`, `--accent-soft`, `--accent-mid`, and `--accent-ink` with brand coil gold regardless of the visitor's chosen accent ([[C3]] brandGoldChrome). On a site page the theme starts in site mode (`_site`, `appTheme.ts`): the Default palette and the gold accent, for the chrome and the scenes' node and socket colors alike, whatever palette and accent the app saved. Only light or dark is shared with the app.
 
 ## Palette-derived color for charts and chips
 

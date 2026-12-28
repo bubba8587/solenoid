@@ -13,6 +13,10 @@ specific item.
 - **The Docs chain's trials** (by general agents in worktrees, no trigger yet): the worldbuilding push had false or missing
   statements in two specs; the day's inventory pushes had none, and turned up a rule older functions don't keep. 308k and
   179k tokens, three and a half minutes each. A subagent here can't launch another, so the launching session reviews.
+- **The Queue is sorted** by the `triage` chain (`playbook/chains/triage.md`): `backlog.md` is what an agent can finish alone,
+  `needs-author.md` what waits on the author. A first sort was thrown away: it released changes to what functions answer on
+  unratified leaves, because the chain's Search didn't rank what it found. The second missed one finished item (C3's palette)
+  and didn't check the Recharts, Worldbuilding and performance lines one by one, so check a line before building it.
 
 ### SESSION DIGEST (2026-12-27: number controls and the Worldbuilding pack; cloud session)
 Plan and its open boxes: [`worldbuilding-plan.md`](worldbuilding-plan.md).
@@ -48,7 +52,7 @@ Driven in the real Linux build (tauri-driver, WebKitWebDriver, Xvfb); Windows on
 - **Updates** (`../tree/specs/platform/desktop-updates.md`): Main and Preview tracks; the workflow names a build before making it. The first build that can update itself is the first one published after this.
 - **Group drags** move the members React Flow doesn't list as dragged, whatever is selected ([[group-expand-push#Groups are React Flow sub-flows]]); a pasted group's members kept their old model positions.
 - **List Input's Text rows take an item per line** (`ItemLinesField`; [[literal-input-editors#List Input is not one of them]]); what a card saves is unchanged, so no saved answer moved.
-- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas wait on the author (`backlog.md` § Tables, notes and cubes).
+- **A copied list keeps its items** (`listCopyText`, a line each), and spreadsheet cells paste into a list field as items; right-clicking an object copies it as its own Input card (`objectCopy.ts`: the same value, free of its host, "if you're imagining something more complex, don't"); spreadsheet cells onto the canvas wait on the author (`needs-author.md` § Answer, Tables, pivots and the Frame popup).
 - **No mixed columns, anywhere** (author: "There's none! We don't allow them!"; "our rules explicitly forbid guessing at types"): a list of two kinds in an undeclared Cube column is `#TYPE!` ([[frame-model#The Cube value]]), and the table popup lost its mixed-list handling.
 - **Join takes several keys** ([[frame-verbs#join]]): Left keys and Right keys are lists, paired by place, and a row matches where every pair does. In an as-of join the last pair is the nearest one. A graph with one key answers as before. Nest Join and Reconcile still take one key.
 

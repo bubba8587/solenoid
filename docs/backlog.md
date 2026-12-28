@@ -13,23 +13,10 @@ site and the dependencies.
 
 An item nobody has placed yet. The `triage` chain empties this.
 
-- [ ] **Pointers the sort of 2026-12-28 left behind**, outside the files it may change: `tree/specs/integrations/vault-read.md`
-  sends a note's own `date` property to § Needs the author's call, and `docs/dev-notes.md` sends pasted spreadsheet cells to
-  § Tables, notes and cubes. Both are in [`needs-author.md`](needs-author.md) § Answer now, under Obsidian and TaskNotes, and under Tables.
-  `src/graph/packs.ts` and `tests/graph/packSeeds.test.ts` still read right.
-- [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
-  `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
-  functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.
-
 ## Leaves the code breaks
 
 Each line is a leaf whose rule the code doesn't keep yet. The leaf carries an `*Unenforced:*` bullet pointing here ([dte.md](dte.md) § Solenoid practice). Highest stakes first; delete a line when the code keeps the rule, and delete the leaf's bullet with it.
 
-- [ ] **C3 brandGoldChrome** (the marketing pages wear gold and the Default palette): `.sol-landing` overrides only the four
-  accent variables, so a visitor's own palette (a cream workbench, say) reaches the site's chrome, its socket colors and
-  the scenes' node colors. Pin the Default palette on the marketing pages, chrome and scenes alike, without touching the
-  palette the app saved.
-  *The light/dark question is in [`needs-author.md`](needs-author.md) § Answer, Site and demo video; the palette work doesn't wait on it (`Chain: triage`, 2026-12-28).*
 - [ ] **C25 firstClassUnits** (a temperature difference stays a difference): subtracting two °C or °F readings, and a spread over readings (STDEV, GROUPBY's), should give Δ°C or Δ°F. Today it gives K, and converting that to °C shows −263.15 °C. Needs Δ°C and Δ°F units that convert by scale and add back to a reading.
   *Waits on the author: it changes an answer. The question is in [`needs-author.md`](needs-author.md) § Answer, Units and formatting (`Chain: triage`, 2026-12-28).*
 - [ ] **C25 firstClassUnits and C17 shareImpl** (a formula and its card agree about units; found 2026-12-22 in the 1.7
@@ -330,6 +317,9 @@ Schedule. Each comes back once its review is done.
 
 ## Engine and tooling
 
+- [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
+  `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
+  functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.
 - [ ] **Two silent slips in the text form** (found 2026-12-16 drafting a coverage variant of service-territory):
   a JSON setting with spaces in it (`limitList=[{"of": "", …}]`, as `json.dumps` writes it) loses its whole line,
   and `validate-graph` then reports the cables into it (`cable Solve.plan -> Plan.frame names no node "Solve"`), not
