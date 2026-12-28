@@ -3,7 +3,7 @@
 [Toroid](https://github.com/bubba8587/toroid) breaks a software project into 13 areas and 11 processes, chained
 together per job. This is Solenoid's Playbook, the area Toroid leaves each project to write: which files make up each
 area, who made them, what ratifying means, and the chains agents follow. The framework itself (what an area owns, what
-each process may do) is in `playbook/framework.json`, a copy of upstream at `845ed8a`. Never edit the copy: a change
+each process may do) is in `playbook/framework.json`, a copy of upstream at `425eba7`. Never edit the copy: a change
 goes to the Toroid repo and the file is copied over again. [`dte.md`](../docs/dte.md) governs the Decisions area.
 
 `tests/graph/playbook.test.ts` holds this page to the repository: every tracked file has exactly one area, and every
