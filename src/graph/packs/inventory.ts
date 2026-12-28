@@ -31,7 +31,7 @@ export const INVENTORY_PACK: Pack = {
     { path: PATH, entry: {
       type: "inv-reorder-point", added: NEXT_RELEASE, label: "Reorder Point",
       fx: ["REORDERPOINT", "SAFETYSTOCK"],
-      description: "Calculates when to order more: the stock you'll sell while you wait for a delivery, plus some extra to be safe. Assumes demand is usually close to the average, with highs and lows equally likely (a bell curve). \"Inventory Simulator\" tests the answer on your real sales.",
+      description: "Calculates when to order more: the stock you'll sell while you wait for a delivery, plus some extra to be safe. \"Normal\" assumes highs and lows are equally likely (a bell curve), and \"Gamma\" leaves room for a few very big days. Neither one knows about busy seasons. \"Inventory Simulator\" tests the answer on your real sales.",
       create: () => new ReorderPointNode(),
       keywords: "safety stock buffer cushion spare rop when to order replenish min level trigger lead time variability service level",
     } },

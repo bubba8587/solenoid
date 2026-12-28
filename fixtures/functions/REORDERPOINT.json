@@ -3,5 +3,8 @@
 {"formula":"REORDERPOINT(100, 20, 9, 0.95, 2)","env":[],"excel":"","ours":"num:1243.4555205533318","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
 {"formula":"REORDERPOINT(40, 0, 7, 0.95)","env":[],"excel":"","ours":"num:280","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
 {"formula":"REORDERPOINT(100, -1, 9, 0.95)","env":[],"excel":"","ours":"err:#DOMAIN! \"REORDERPOINT takes numbers of 0 or more\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
-{"formula":"REORDERPOINT(100, \"20\", 9, 0.95)","env":[],"excel":"","ours":"err:#VALUE! \"REORDERPOINT needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
+{"formula":"REORDERPOINT(100, \"20\", 9, 0.95)","env":[],"excel":"","ours":"err:#VALUE! \"REORDERPOINT needs a number\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, 20, 9, 0.95, 0, \"gamma\")","env":[],"excel":"","ours":"num:1000.9124203732474","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, 20, 9, 1)","env":[],"excel":"","ours":"err:#DOMAIN! \"The in-stock rate has to be more than 0 and less than 1, such as 0.95 for 95%\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"},
+{"formula":"REORDERPOINT(100, 20, 9, 0.95, 0, \"poisson\")","env":[],"excel":"","ours":"err:#VALUE! \"Unknown distribution \"\"poisson\"\". Use normal or gamma\"","truth":"","verdict":"extends","cite":"A Solenoid function with no Excel counterpart, so only Solenoid answers here"}
 ]

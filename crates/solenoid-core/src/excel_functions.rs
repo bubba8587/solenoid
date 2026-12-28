@@ -3721,8 +3721,8 @@ const REFUSED: &[(&str, Refused)] = &[
     ("STANDARDATMOSPHERE", nums(&[0])),
     ("ANTOINE", nums(&[1])),
     ("TRIANGLESOLVER", every()),
-    ("SAFETYSTOCK", every()),
-    ("REORDERPOINT", every()),
+    ("SAFETYSTOCK", nums(&[0, 1, 2, 3, 4])),
+    ("REORDERPOINT", nums(&[0, 1, 2, 3, 4])),
     ("ORDERQUANTITY", every()),
     ("ONETIMEORDER", every()),
 ];

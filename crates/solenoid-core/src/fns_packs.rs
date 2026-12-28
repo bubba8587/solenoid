@@ -455,8 +455,8 @@ pub fn call(name: &str, a: &[V]) -> V {
     }
 }
 
-/// The Inventory pack's formulas (`tree/specs/computation/inventory-pack.md` § The formulas); the last argument of
-/// the five-argument ones is optional and reads 0.
+/// The Inventory pack's formulas (`tree/specs/computation/inventory-pack.md` § The formulas); the fifth argument is
+/// optional and reads 0, and `SAFETYSTOCK` and `REORDERPOINT` take the demand's distribution sixth.
 fn inventory(name: &str, a: &[V]) -> V {
     let given = if name == "ORDERQUANTITY" { 3 } else { 4 };
     let mut x = [0.0; 5];
@@ -499,13 +499,41 @@ fn inventory(name: &str, a: &[V]) -> V {
                 return domain(&format!("{name} takes numbers of 0 or more"));
             }
             if !(service > 0.0 && service < 1.0) {
-                return domain("The in-stock rate is a fraction between 0 and 1, such as 0.95 for 95%");
+                return domain("The in-stock rate has to be more than 0 and less than 1, such as 0.95 for 95%");
             }
+            let gamma = match lower_or(arg(a, 5), "normal").as_str() {
+                "normal" => false,
+                "gamma" => true,
+                other => {
+                    let m = format!("Unknown distribution \"{other}\". Use normal or gamma");
+                    return err(ErrorCode::Value, m);
+                }
+            };
             let spread = (lead * sd * sd + demand * demand * lead_sd * lead_sd).sqrt();
-            let safety = crate::dists::norm_s_inv(service) * spread;
-            V::Num(if name == "SAFETYSTOCK" { safety } else { demand * lead + safety })
+            let mean = demand * lead;
+            let safety = if gamma {
+                gamma_level(mean, spread, service) - mean
+            } else {
+                crate::dists::norm_s_inv(service) * spread
+            };
+            V::Num(if name == "SAFETYSTOCK" { safety } else { mean + safety })
         }
     }
+}
+
+/// The level a gamma distribution of this mean and standard deviation stays under with chance `p`.
+fn gamma_level(mean: f64, sd: f64, p: f64) -> f64 {
+    if sd == 0.0 || mean == 0.0 {
+        return mean;
+    }
+    let shape = (mean / sd) * (mean / sd);
+    // Past this shape the two curves agree to a thousandth of a standard deviation, and the gamma's sum is slow to settle.
+    if shape > 1e6 {
+        return mean + crate::dists::norm_s_inv(p) * sd;
+    }
+    // Solved at scale 1, so a quantity in grams answers as the same one in kilograms does.
+    let top = shape + 40.0 * shape.sqrt() + 750.0;
+    crate::dists::bisection_inv(|x| crate::dists::gamma_cdf(x, shape, 1.0), p, 0.0, top) * (sd * sd / mean)
 }
 
 /// `ELEMENT`: an element by atomic number, symbol or name, and one of the Element card's properties (mass when left

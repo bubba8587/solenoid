@@ -312,7 +312,8 @@
       "init": {
         "label": "Reorder Point",
         "width": 240,
-        "height": 260
+        "height": 300,
+        "demandDistribution": "normal"
       },
       "literals": {}
     },

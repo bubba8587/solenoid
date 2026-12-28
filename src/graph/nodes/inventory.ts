@@ -167,6 +167,13 @@ export class InventorySimulatorNode extends GraphNode {
 // The stock formulas' cards: each runs its functions, so a card and a formula give one answer ([[C17]] shareImpl), and a
 // column of items answers an item at a time.
 
+/** The shape demand over the lead time is taken to have ([[inventory-pack#The stock nodes and their functions]]). */
+export type DemandDistribution = "normal" | "gamma";
+export const DEMAND_DISTRIBUTION_OPTIONS: { value: DemandDistribution; label: string }[] = [
+  { value: "normal", label: "Normal (steady sales)" },
+  { value: "gamma", label: "Gamma (lumpy sales)" },
+];
+
 type Answer = Quantity | (number | UnitCell | SolError | null)[];
 
 export class ReorderPointNode extends GraphNode {
@@ -183,14 +190,16 @@ export class ReorderPointNode extends GraphNode {
 
   label: string;
   literals: Record<string, number> = {};
+  demandDistribution: DemandDistribution;
   cachedReorder: Answer = null;
   cachedSafety: Answer = null;
   width = 240;
-  height = 260;
+  height = 300;
 
-  constructor(init?: { label?: string }) {
+  constructor(init?: { label?: string; demandDistribution?: DemandDistribution }) {
     super("ReorderPoint");
     this.label = init?.label ?? "Reorder Point";
+    this.demandDistribution = pick(init?.demandDistribution, DEMAND_DISTRIBUTION_OPTIONS);
     this.addInput("average_demand", numListIn("Average daily demand"));
     this.addInput("demand_stdev", numListIn("Daily demand standard deviation"));
     this.addInput("lead_time", numListIn("Lead time (days)"));
