@@ -1,6 +1,7 @@
 ---
 trigger: the author asks for a walk
 scope: one package at a time
+batch: one package
 ring: C
 ---
 

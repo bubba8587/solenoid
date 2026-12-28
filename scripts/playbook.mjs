@@ -3,6 +3,7 @@
 //
 //   node scripts/playbook.mjs area <file>...    which of Toroid's areas a file is in
 //   node scripts/playbook.mjs changes <chain>   the areas a chain may change
+//   node scripts/playbook.mjs overlap <a> <b>   the areas where two chains can get in each other's way
 //   node scripts/playbook.mjs guard             a Claude Code hook: reads the event on stdin, exits 2 to refuse it
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -19,6 +20,7 @@ export const processes = toroid.processes.domains.flatMap((d) => d.processes);
 export const parentOf = new Map([...processes.map((p) => [p.name, p.name]), ...toroid.childForms.forms.map((f) => [f.name, f.parent])]);
 /** The processes that touch artifacts: Learn changes nothing, and what a Decide settles is recorded by the step after it. */
 const CHANGING = new Set(toroid.processes.domains.filter((d) => d.name === "Balance" || d.name === "Refine").flatMap((d) => d.processes.map((p) => p.name)));
+const LEARNING = new Set(toroid.processes.domains.filter((d) => d.name === "Learn").flatMap((d) => d.processes.map((p) => p.name)));
 
 export function section(title) {
   const body = read("playbook/README.md").split(/^## /m).find((s) => s.startsWith(`${title}\n`));
@@ -56,7 +58,13 @@ export function chain(name) {
   const facts = Object.fromEntries(fm[1].split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
   const steps = rows(text.slice(fm[0].length)).map(([names, areas, config]) => ({ processes: names.split(", "), areas: areas.split(", "), config }));
   const changes = [...new Set(steps.filter((s) => s.processes.some((p) => CHANGING.has(parentOf.get(p)))).flatMap((s) => s.areas))];
-  return { name, facts, steps, changes };
+  const learns = [...new Set(steps.filter((s) => s.processes.some((p) => LEARNING.has(parentOf.get(p)))).flatMap((s) => s.areas))];
+  return { name, facts, steps, changes, learns };
+}
+/** The areas one of two chains changes and the other learns from or changes. */
+export function overlap(a, b) {
+  const touches = (c) => new Set([...c.changes, ...c.learns]);
+  return [...new Set([...a.changes.filter((x) => touches(b).has(x)), ...b.changes.filter((x) => touches(a).has(x))])];
 }
 
 /** What the hook refuses: a chain's agent changing a file outside the areas its own steps change. */
@@ -94,6 +102,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "area") for (const f of args) console.log(`${f}: ${areasOf(f).join(" or ") || "no area"}`);
   else if (cmd === "changes") console.log(chain(args[0]).changes.join(", "));
+  else if (cmd === "overlap") console.log(overlap(chain(args[0]), chain(args[1])).join(", ") || "nowhere");
   else if (cmd === "guard") guard();
-  else { console.error("area <file>... | changes <chain> | guard"); process.exit(1); }
+  else { console.error("area <file>... | changes <chain> | overlap <a> <b> | guard"); process.exit(1); }
 }

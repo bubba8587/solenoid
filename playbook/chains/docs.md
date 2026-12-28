@@ -1,6 +1,7 @@
 ---
 trigger: asked for from chat, with a range of commits
 scope: what the pushed commits made untrue, and nothing else
+batch: one range of commits, a day of work at most
 ring: C
 ---
 
@@ -9,11 +10,12 @@ ring: C
 | Process | Areas | Config |
 |---|---|---|
 | Observe | Functional code, UX/User Flow, Tests | The pushed range: what a user, a formula or another module would now see differently |
-| Search | Decisions, Specs, Docs, Queue, Playbook | Every place that describes what changed: `docs/README.md` routes a file to its spec; grep the card, setting and function names |
+| Search | Decisions, Specs, Docs, Queue, Playbook | Every place that describes what changed: `docs/README.md` routes a file to its spec; grep the card, setting and function names. Each with its rank from `playbook/README.md` § Provenance |
 | Prove | Specs, Docs, Queue | Which statements are now false, or finished, with the code line that shows it. None: end of chain |
 | Add | Queue | What this chain can't settle, as an item saying both sides, placed by `playbook/README.md` § Where an item lands: code that breaks a decision or a rule a spec states on purpose, a new rule older code doesn't keep, wrong wording in the app or in a code comment. Ends the chain for that item |
 | Decide | Specs, Docs, Queue | The smallest edit that makes each false statement true |
 | Revise, Prune | Specs, Docs, Queue | Correct the statement; delete a backlog line the code has finished |
+| Observe | Specs, Docs, Queue, Tests | The changed pages as they now stand, with `docsPointers`, `specDiagrams` and `rules` in `tests/graph/` passing |
 | Review | Specs, Docs, Queue | By the session that launched the chain, before it merges, against the code and not your reasons |
 
 - **Read the range by path**, leaving out merges and what is generated (`src/graph/engineWasm/`, `fixtures/`,
@@ -30,6 +32,5 @@ ring: C
   `docs/dev-notes.md`. Decisions are for the `intent` chain: a leaf that looks wrong goes to the Queue.
 - **The Review** asks of each changed sentence: is the new one true, and does it still say every rule, number and
   exception the old one did? It puts back what was lost.
-- **Finish** by running `docsPointers`, `specDiagrams` and `rules` in `tests/graph/`, then commit with `Chain: docs` as a
-  trailer. Don't push. Report, in a few lines: what was false and is now true, what went to the Queue, and what you
+- **Commit**, and don't push. Report, in a few lines: what was false and is now true, what went to the Queue, and what you
   checked and left alone. If nothing was false, say so and commit nothing.

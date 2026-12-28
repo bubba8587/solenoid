@@ -1,6 +1,7 @@
 ---
 trigger: an outbox item, or an answer from the author
 scope: intent side only
+batch: one item
 ring: C
 ---
 

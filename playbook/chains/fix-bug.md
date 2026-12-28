@@ -1,6 +1,7 @@
 ---
 trigger: a bug in the Queue, or one the author reports
 scope: function side only
+batch: one bug
 ring: C
 ---
 

@@ -36,6 +36,8 @@ describe("the playbook's chains", () => {
     { process: "Prove", needs: ["Observe", "Search"], bound: "Needs both an Observe and a Search." },
   ];
 
+  const changing = new Set(["Add", "Prune", "Deduplicate", "Split", "Replace", "Revise"]);
+
   it("Toroid still orders the processes this suite checks", () => {
     for (const a of AFTER) expect(processes.find((p: { name: string }) => p.name === a.process)?.bounds).toContain(a.bound);
   });
@@ -53,7 +55,7 @@ describe("the playbook's chains", () => {
   });
 
   it.each(chains.map((c) => [c.name, c] as const))("%s uses Toroid's processes and areas, in an order it allows", (_name, c) => {
-    for (const fact of ["trigger", "scope", "ring"]) expect(c.facts[fact], fact).toBeTruthy();
+    for (const fact of ["trigger", "scope", "batch", "ring"]) expect(c.facts[fact], fact).toBeTruthy();
     expect(c.steps.length).toBeGreaterThan(0);
     const before = new Set<string>(), learned = new Set<string>();
     for (const s of c.steps) {
@@ -62,9 +64,11 @@ describe("the playbook's chains", () => {
       for (const a of s.areas) expect(areaNames).toContain(a);
       for (const rule of AFTER) if (parents.includes(rule.process)) for (const n of rule.needs) expect(before.has(n), `${rule.process} needs ${n} first`).toBe(true);
       // "it wouldn't make much sense to try and Prove things that you haven't actually Learned" (author 2026-12-28)
-      if (parents.includes("Prove")) expect(s.areas.filter((a) => !learned.has(a)), `${s.processes.join(", ")} covers areas never Observed or Searched`).toEqual([]);
+      if (parents.includes("Prove")) expect(s.areas.filter((a) => !learned.has(a)), `${s.processes.join(", ")} covers areas not Observed or Searched since they last changed`).toEqual([]);
       // "a Decide limited to the Queue"
       if (s.processes.includes("Triage")) expect(s.areas).toEqual(["Queue"]);
+      // A step that changes an area leaves what was learned of it out of date.
+      if (s.processes.some((p) => changing.has(parentOf.get(p) as string))) s.areas.forEach((a) => learned.delete(a));
       if (!/\bends the chain\b/i.test(s.config)) {
         parents.forEach((p) => before.add(p));
         if (parents.includes("Observe") || parents.includes("Search")) s.areas.forEach((a) => learned.add(a));

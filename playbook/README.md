@@ -53,6 +53,8 @@ label holds for whole files and isn't written in them. The author's guidance is 
   string is theirs, treat it as human-made from then on.
 - **New content carries the label of whoever made it**, so an agent's work needs no label. The author's words kept in a
   doc are quoted and dated ("author 2026-11-04"), which makes the quote human and leaves the text around it agent-made.
+- **What the author said, in an agent's words, is the agent's.** Only a quote is the author's. A paraphrase tells you to
+  look for the quote or ask.
 - **Text copied from outside** says where it came from. A whole outside file gets a row above.
 
 When recorded intent disagrees, the higher of these wins, and the conflict is reported either way:
@@ -60,7 +62,8 @@ When recorded intent disagrees, the higher of these wins, and the conflict is re
 1. A ratified leaf.
 2. Anything else the author ratified.
 3. The author's unratified words, a dated quote included.
-4. Unratified leaves, the ring nearest A first, then specs, then `CLAUDE.md` and the skills.
+4. Unratified leaves, the ring nearest A first, then specs and `DESIGN.md`, then the playbook (this page, `docs/dte.md`,
+   `CLAUDE.md`, the skills).
 5. Other agent work: code, tests, then docs and the queue.
 6. An outside source.
 
@@ -102,6 +105,9 @@ A choice alone isn't a reason to wait: an agent at ring C picks among options an
 size, or being hard. An item that is part work and part question is two items. One that can't start until another item
 is done sits with that item and says so.
 
+An item is parked only on the author's word, or when it names a trigger of its own that hasn't fired ("once the app has
+users beyond the author"). Nobody invents a trigger to park one.
+
 ## Chains
 
 A chain is a trigger and a sequence of processes, each with its areas and config. Whoever runs it, an agent, an
@@ -112,17 +118,19 @@ automation or a person, runs that one chain from start to end. Each is a file in
 | [`fix-bug`](chains/fix-bug.md) | A bug in the Queue, or one the author reports | The session |
 | [`intent`](chains/intent.md) | An outbox item, or an answer from the author | The session |
 | [`triage`](chains/triage.md) | The author asks for a sort | Its own agent |
+| [`clear`](chains/clear.md) | The author or a session asks, naming sections | Its own agent, one per section |
 | [`dependencies`](chains/dependencies.md) | The author asks for a walk | The session |
 | [`docs`](chains/docs.md) | The author or a session asks, with a range of commits | Its own agent |
 
 Adding a card has its own chain, the `add-node` skill.
 
-**The file.** The front matter holds the trigger, the scope and the ring. The table holds the steps, and the notes under
+**The file.** The front matter holds the trigger, the scope, the batch and the ring. The table holds the steps, and the notes under
 it what an agent needs that the table can't say. A step that ends the chain ends it for that item only.
 
 **A Prove covers only what the chain has learned**: every area in a Prove step, or a Review, which is one, was Observed or Searched in an
 earlier step (author 2026-12-28: "it wouldn't make much sense to try and Prove things that you haven't actually
-Learned").
+Learned"), and not changed since: after a step
+changes an area, the chain Observes it again before it Proves anything there.
 
 **What a chain may change** isn't written down twice: it is the areas of its Balance and Refine steps, since Toroid's
 Learn processes change nothing. `node scripts/playbook.mjs changes <chain>` prints them.
@@ -136,5 +144,23 @@ and points back here. It works in its own worktree. Two hooks in `.claude/settin
 chain's areas, and check everything it changed when it finishes. The session that launched it reads the result, merges
 it and pushes.
 
-**The record** is the commit message. A chain's commit ends with `Chain: <name>`, so `git log --grep='^Chain: docs'`
+**The record** is the commit message. A chain's commit ends with `Chain: <name>` and, once the session knows it,
+`Run: <items>, <minutes>, <tokens>`, so `git log --grep='^Chain: docs'`
 lists its runs, and work that later had to be undone can be traced to the chain that did it.
+
+## Running it like a factory
+
+"We DO want to engineer chains like a factory- engineering for time, bottlenecks, things that are independently
+automatable" (author 2026-12-28).
+
+- **One chain, one job.** A chain that does two is slow at both and skimps on one: the first Triage also checked whether
+  250 items were finished, and left whole sections unchecked.
+- **A batch is what one run finishes well**, and is in the front matter. More work is more runs, never a bigger batch.
+- **What can run side by side comes from Toroid.** Learn steps change nothing, so any number run at once. Two runs clash only
+  where one changes an area the other learns or changes: `node scripts/playbook.mjs overlap <chain> <chain>` prints where.
+  Two that overlap only in the Queue run together if they have different items.
+- **Merging is one at a time**, by the session: it Reviews one run, merges it, then takes the next.
+- **The author is the narrowest point**, so a chain spends agents' time to save the author's. It brings a question with
+  what was tried, the options and a lean, and never one that recorded intent already answers.
+- **Measure before changing a chain.** The `Run:` lines say what a chain costs per item; undone work says what it gets
+  wrong.
