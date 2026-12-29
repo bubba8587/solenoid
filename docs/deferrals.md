@@ -133,6 +133,27 @@ the decision tree (`dte.md`).
 
 ## Parked features (revisit only if the trigger returns)
 
+- **Functions for visual and sample tables** (author 2026-12-29: "all decent ideas ... backlog these for later"; brainstormed, none
+  signed off, every name but BADGE a placeholder). Reopen when the author picks some. The start was the crew sample's Photo
+  column (`demo-vault/Data/crew.csv`, `products.csv`): 600 characters of base64 a row for initials on a color. A picture
+  function returns a `data:image/svg+xml` string as `SPARKLINE` does ([[formula-functions#Lists]]), which a table cell and a
+  card's Image slot already draw. Each one also needs its card ([[D73]] nodeCoversFormula).
+  - *Settled so far:* `BADGE(x, [color])` is "probably the route": initials of a name, or an emoji, on a colored tile, the
+    color grown from the text when left out, from the active palette. No icon set is bundled; emoji and Unicode do that job. The
+    author wants functions, not automatic card behavior (an emoji column read as the picture, initials drawn unasked) or a
+    sample-table maker.
+  - *Pictures in a cell:* `BULLET(value, target, [max])`, a bar with a target tick; `STACKBAR(list)`, one bar split into shares;
+    `SPAN(start, end, from, to)`, a row's dates in the whole range; `STRIP(list, x)`, where this row falls among all of them;
+    `CHANGE(now, before)`, an arrow and percent, green or red (TREND is taken); `RING(share)`; `HEATSTRIP(list)`; `QR(text)`;
+    `BARCODE(text)`; `PATTERN(text)`, a pattern grown from any text.
+  - *Colors:* `COLORFOR(text)`, one color per text, to feed the rest; `INKFOR(color)`, black or white, whichever reads on it;
+    `COLORMIX(a, b, share)`.
+  - *Words:* `PLURAL(n, word)`, "1 order" and "3 orders"; `AGO(date)`, "3 days ago".
+  - *Sample data, the same answer for the same seed:* `FAKE(kind, seed)`, a name, city, company, product or email from small
+    bundled lists; `RANDFOR(seed, low, high)`; `RANDWALK(count, seed)`, a believable series to chart; `LOREM(words, seed)`.
+  - *The first picks offered:* BADGE, COLORFOR, BULLET, STACKBAR, FAKE. The number column's Bar and Tint marks already cover
+    much of HEATSTRIP and COLORMIX. Keep the word lists small: engine size is what took the Worldbuilding pack out.
+
 - **A Software Factory pack:** Toroid's areas and process chains ([the playbook](../playbook/README.md)) as cards, so a chain is laid
   out on the canvas and a broken one (a Decide with no Search before it) is an error. The author, 2026-12-28: "might be nice
   for the future". Reopen on the author's word.
