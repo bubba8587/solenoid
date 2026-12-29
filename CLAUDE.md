@@ -81,6 +81,8 @@ write none and change none.
 - **Hand over the check:** a line in `docs/queue/tests.md` saying what must hold. If a function's answer moved on purpose,
   say so in the commit, with the author's words that allow it.
 - **The session that merges** does the assembly (`playbook/README.md` § Lines) and pushes. GitHub runs everything.
+- **Push and move on.** Waiting on GitHub's result is running the tests yourself with extra steps (author 2026-12-29): no polling, and
+  no Tests agent before a push unless the author asks. Say it's pushed and that the tests haven't reported; the chain picks up a red.
 
 The `tests` chain (`playbook/chains/tests.md`) reads the result with `node scripts/test-health.mjs`. The rest of this
 section is how it runs and refreezes them. The one exception is work on a chain, a script, a spec or a doc: whoever does
