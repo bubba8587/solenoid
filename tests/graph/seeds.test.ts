@@ -1,4 +1,6 @@
-// [[C10]] socketLattice, [[save-format#A save loses nothing quietly]]
+// [[C10]] socketLattice, [[save-format#A save loses nothing quietly]], [[group-expand-push#Who is a member]],
+// [[components#Card chrome]]
+import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeAll } from "vitest";
 import { GraphNode, GraphSocket } from "../../src/graph/graphModel";
 import * as Nodes from "../../src/graph/nodeClasses";
@@ -18,6 +20,7 @@ type SavedNode = {
   init?: Record<string, unknown>;
   literals?: Record<string, number>;
   stringLiterals?: Record<string, string>;
+  collapsed?: boolean;
 };
 type SavedConnection = { source: string; sourceOutput: string; target: string; targetInput: string };
 type SavedStandoff = { a: { nodeId: string; anchor: string }; b: { nodeId: string; anchor: string }; min: number; max: number };
@@ -41,6 +44,104 @@ function dataTypeOf(port: Port | undefined): string | null {
   const s = port?.socket;
   return s instanceof SolenoidSocket ? s.dataType : null;
 }
+
+const componentSources = import.meta.glob("../../src/graph/components/*.tsx", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
+const iconFaceCss = readFileSync("src/graph/components/IconFace.css", "utf8");
+
+/** The classes whose collapsed card is an icon box, read off the components. One missed here gets the wider, stricter range. */
+const ICON_BOX_TYPES = new Set(Object.values(componentSources).flatMap((src) =>
+  src.split(/^(?=export )/m).flatMap((chunk) => {
+    const name = /^export (?:function|const) (\w+)Component\b/.exec(chunk)?.[1];
+    return name && /iconCollapse=\{\{|= make\w*NodeComponent\b[\s\S]*\bicon:/.test(chunk) ? [`${name}Node`] : [];
+  })));
+
+type OpenSize = { width?: number; height?: number };
+type Range = { min: number; max: number };
+
+/** Where a card's center can be. An open card has one size. A collapsed one is as wide as its text, which only a browser
+ *  measures, so it gets every size it can be drawn at: an icon box (IconFace.css, borders in), else anything from the
+ *  smallest collapse up to the widest (CollapsedCell.css) or the open card. */
+function centerRange(sn: SavedNode, open: OpenSize | undefined): { x: Range; y: Range } {
+  const { x, y } = sn as unknown as { x: number; y: number };
+  const w = (sn.init?.width as number) ?? open?.width ?? 180;
+  const h = (sn.init?.height as number) ?? open?.height ?? 100;
+  const [wide, tall] = !sn.collapsed ? [[w, w], [h, h]]
+    : ICON_BOX_TYPES.has(sn.type) ? [[56, 164], [40, 61]]
+    : [[56, Math.max(w, 224)], [40, Math.max(h, 61)]];
+  return { x: { min: x + wide[0] / 2, max: x + wide[1] / 2 }, y: { min: y + tall[0] / 2, max: y + tall[1] / 2 } };
+}
+
+/** A member whose center can fall outside its group, and a bystander whose center can fall inside an open one. */
+function groupProblems(nodes: SavedNode[], openSize: (id: string) => OpenSize | undefined): string[] {
+  const centers = new Map<string, { x: Range; y: Range }>();
+  const groups: { id: string; x: Range; y: Range; members: string[]; collapsed: boolean }[] = [];
+  for (const sn of nodes) {
+    const members = sn.init?.members as string[] | undefined;
+    if (!Array.isArray(members)) { centers.set(sn.id, centerRange(sn, openSize(sn.id))); continue; }
+    const { x, y } = sn as unknown as { x: number; y: number };
+    const open = openSize(sn.id);
+    const w = (sn.init?.width as number) ?? open?.width ?? 180;
+    const h = (sn.init?.height as number) ?? open?.height ?? 100;
+    groups.push({ id: sn.id, x: { min: x, max: x + w }, y: { min: y, max: y + h }, members, collapsed: sn.init?.collapsed === true });
+  }
+  const within = (a: Range, b: Range) => a.min >= b.min && a.max <= b.max;
+  const meets = (a: Range, b: Range) => a.max >= b.min && a.min <= b.max;
+  const span = (r: Range) => (r.min === r.max ? `${Math.round(r.min)}` : `${Math.round(r.min)}..${Math.round(r.max)}`);
+  const at = (c: { x: Range; y: Range }) => `(${span(c.x)},${span(c.y)})`;
+
+  const problems: string[] = [];
+  const owner = new Map<string, string>();
+  for (const grp of groups) {
+    for (const m of grp.members) {
+      if (owner.has(m)) problems.push(`${m} is in two groups (${owner.get(m)} and ${grp.id})`);
+      owner.set(m, grp.id);
+      const c = centers.get(m);
+      if (!c) continue; // dangling — caught by the resolve test
+      if (!within(c.x, grp.x) || !within(c.y, grp.y)) problems.push(`member ${m} center ${at(c)} outside group ${grp.id} box`);
+    }
+  }
+  // Bystanders: a non-member center inside an EXPANDED group's box gets
+  // absorbed by the next reconcile. (Collapsed groups render small, and
+  // expand-push clears neighbors, so only expanded boxes are landmines.)
+  for (const grp of groups.filter((x) => !x.collapsed)) {
+    for (const [id, c] of centers) {
+      if (grp.members.includes(id)) continue;
+      if (meets(c.x, grp.x) && meets(c.y, grp.y)) problems.push(`non-member ${id} center ${at(c)} inside group ${grp.id} box — will be absorbed on reconcile`);
+    }
+  }
+  return problems;
+}
+
+describe("the group box check", () => {
+  const group = { id: "g", type: "GroupNode", x: 0, y: 0, init: { width: 400, height: 300, members: ["m"] } };
+  const check = (id: string, x: number, y: number, collapsed: boolean, type = "FilterFrameNode") =>
+    groupProblems([group, { id, type, x, y, collapsed } as SavedNode], () => ({ width: 180, height: 240 }));
+
+  it("measures a collapsed card at its drawn size and an open one at its full size", () => {
+    expect(check("m", 100, 220, true)).toEqual([]);
+    expect(check("m", 100, 220, false)).toHaveLength(1);
+  });
+
+  it("still catches a collapsed member outside its group, past any edge", () => {
+    for (const [x, y] of [[-40, 100], [330, 100], [100, -30], [100, 275]]) expect(check("m", x, y, true), `${x},${y}`).toHaveLength(1);
+  });
+
+  it("still catches a collapsed bystander inside a group, and leaves one outside alone", () => {
+    for (const [x, y] of [[100, 100], [-40, 100], [370, 100], [100, 275]]) expect(check("other", x, y, true), `${x},${y}`).toHaveLength(1);
+    expect(check("other", 420, 100, true)).toEqual([]);
+  });
+
+  it("holds a collapsed card that is no icon box to every size up to its open one", () => {
+    expect(check("m", 100, 220, true, "ChartNode")).toHaveLength(1);
+    expect(check("m", 100, 100, true, "ChartNode")).toEqual([]);
+  });
+
+  it("knows the icon boxes and the size they are drawn at", () => {
+    for (const t of ["FilterFrameNode", "GetColumnNode", "AggregateNode", "ArithmeticNode", "NotNode"]) expect(ICON_BOX_TYPES.has(t), t).toBe(true);
+    for (const t of ["ChartNode", "DisplayNode"]) expect(ICON_BOX_TYPES.has(t), t).toBe(false);
+    for (const rule of ["min-width: 56px", "max-width: 160px", "padding: 4px 14px", "height: 32px", "line-height: 14px", "margin-bottom: 3px"]) expect(iconFaceCss).toContain(rule);
+  });
+});
 
 // The menu fields are mandatory: a seed without them falls into an unlabeled
 // alphabetical tail (the pre-grouping menu), and duplicate orders make the
@@ -174,50 +275,7 @@ for (const [path, mod] of Object.entries(seedModules)) {
     // member whose center sits outside its own box) silently rewires
     // membership the first time the user drags or autofits.
     it("group boxes contain exactly their members' centers", () => {
-      type Box = { x: number; y: number; w: number; h: number };
-      const nodeBoxes = new Map<string, Box>();
-      const groups: { id: string; box: Box; members: string[]; collapsed: boolean }[] = [];
-
-      for (const sn of g.nodes) {
-        const inst = byId.get(sn.id) as unknown as { width?: number; height?: number };
-        const w = (sn.init?.width as number) ?? inst?.width ?? 180;
-        const h = (sn.init?.height as number) ?? inst?.height ?? 100;
-        const x = (sn as unknown as { x: number }).x;
-        const y = (sn as unknown as { y: number }).y;
-        const members = sn.init?.members as string[] | undefined;
-        if (Array.isArray(members)) {
-          groups.push({ id: sn.id, box: { x, y, w, h }, members, collapsed: sn.init?.collapsed === true });
-        } else {
-          nodeBoxes.set(sn.id, { x, y, w, h });
-        }
-      }
-
-      const problems: string[] = [];
-      const owner = new Map<string, string>();
-      for (const grp of groups) {
-        for (const m of grp.members) {
-          if (owner.has(m)) problems.push(`${m} is in two groups (${owner.get(m)} and ${grp.id})`);
-          owner.set(m, grp.id);
-          const b = nodeBoxes.get(m);
-          if (!b) continue; // dangling — caught by the resolve test
-          const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-          const inside = cx >= grp.box.x && cx <= grp.box.x + grp.box.w &&
-                         cy >= grp.box.y && cy <= grp.box.y + grp.box.h;
-          if (!inside) problems.push(`member ${m} center (${Math.round(cx)},${Math.round(cy)}) outside group ${grp.id} box`);
-        }
-      }
-      // Bystanders: a non-member center inside an EXPANDED group's box gets
-      // absorbed by the next reconcile. (Collapsed groups render small, and
-      // expand-push clears neighbors, so only expanded boxes are landmines.)
-      for (const grp of groups.filter((x) => !x.collapsed)) {
-        for (const [id, b] of nodeBoxes) {
-          if (grp.members.includes(id)) continue;
-          const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-          const inside = cx >= grp.box.x && cx <= grp.box.x + grp.box.w &&
-                         cy >= grp.box.y && cy <= grp.box.y + grp.box.h;
-          if (inside) problems.push(`non-member ${id} center (${Math.round(cx)},${Math.round(cy)}) inside group ${grp.id} box — will be absorbed on reconcile`);
-        }
-      }
+      const problems = groupProblems(g.nodes, (id) => byId.get(id) as unknown as OpenSize | undefined);
       expect(problems, problems.join("\n")).toEqual([]);
     });
 

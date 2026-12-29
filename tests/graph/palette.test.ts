@@ -2,7 +2,7 @@
 // [[palette-and-theme#Accent-adaptive ramps]], [[palette-and-theme#Derived chrome tokens]], [[palette-and-theme#The gray swatch's neutral cycle]],
 // [[palette-and-theme#The Custom palette]], [[palette-and-theme#Which palette is in effect]], [[palette-and-theme#Accent helpers]]
 import { describe, it, expect, afterEach } from "vitest";
-import { SOCKET_VARS, BUILTIN_PALETTES, BUILTIN_CHROME, CHROME_HOME, CHROME_KEYS, type ChromeKey, type PaletteName, type PaletteSlot, CHROME_VARS, DERIVED_CHROME_VARS, DEFAULT_CHROME, adaptChrome, bandChroma, CHROME_TINT_BAND, chromeCssVars, hexToOklch, PALETTE_NAMES, COLOR_PALETTE, paletteStore, reportPaletteStore, resolveColor, resolveAccent, NEUTRAL_HEX, NEUTRAL_WHITE, NEUTRAL_DARK, nextNeutral, isNeutralShade, PALETTE, themeAccent, contrastInk, tint, veil, TINT, VEIL_ALPHA } from "../../src/graph/palette";
+import { SOCKET_VARS, BUILTIN_PALETTES, BUILTIN_CHROME, CHROME_HOME, CHROME_KEYS, type ChromeKey, type PaletteName, type PaletteSlot, CHROME_VARS, DERIVED_CHROME_VARS, DEFAULT_CHROME, adaptChrome, bandChroma, CHROME_TINT_BAND, chromeCssVars, hexToOklch, PALETTE_NAMES, COLOR_PALETTE, paletteStore, reportPaletteStore, resolveColor, resolveAccent, NEUTRAL_HEX, NEUTRAL_WHITE, NEUTRAL_DARK, nextNeutral, isNeutralShade, PALETTE, themeAccent, contrastInk, tint, veil, groupVeil, TINT, VEIL_ALPHA, GROUP_ALPHA } from "../../src/graph/palette";
 
 // WCAG luminance and contrast, shared by the structure checks and the accent-adaptive suite.
 const chan = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255;
@@ -614,6 +614,16 @@ describe("tints and veils (DESIGN.md § Tints)", () => {
     for (let i = 0; i < 3; i++) {
       const laid = VEIL_ALPHA * Number(m[i + 1]) + (1 - VEIL_ALPHA) * chan(ground, i) * 255;
       expect(Math.abs(laid - chan(wash, i) * 255)).toBeLessThan(1.5);
+    }
+  });
+
+  it("a Group's body is the veil's color, fainter", () => {
+    expect(GROUP_ALPHA).toBeLessThan(VEIL_ALPHA);
+    const parts = (v: string) => /^rgba\((\d+, \d+, \d+), ([\d.]+)\)$/.exec(v)!.slice(1);
+    for (const [mode, canvas] of [["dark", "#0b0b0b"], ["light", "#f4f5f7"]] as const) {
+      const [color, alpha] = parts(groupVeil("#22c55e", canvas, mode));
+      expect(color, mode).toBe(parts(veil("#22c55e", canvas, mode))[0]);
+      expect(Number(alpha), mode).toBe(GROUP_ALPHA);
     }
   });
 

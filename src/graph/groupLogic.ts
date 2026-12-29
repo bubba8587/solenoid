@@ -152,7 +152,7 @@ export async function autofitGroupBox(
 }
 
 /** The No-Overlap Pass inside each open group that holds one of `placed` ([[group-expand-push#LayoutFx]]): its members pull
- *  apart, the placed ones holding still where they can, and the box grows over a member pushed past its edge. The
+ *  apart, the placed ones holding still where they can, and the box grows over a member past its edge, pushed there or placed there (a card opened onto empty space). The
  *  top-level pass that follows separates a grown group from its neighbors. */
 export async function settleMemberOverlaps(editor: Editor, view: View, placed: ReadonlySet<string>): Promise<void> {
   for (const g of editor.getNodes()) {
@@ -172,7 +172,7 @@ export async function settleMemberOverlaps(editor: Editor, view: View, placed: R
         if (fp) await view.moveNode(fc.id, { x: fp.x + d.dx, y: fp.y + d.dy });
       }
     }
-    if (disp.size) await autofitGroupBox(view, g, { growOnly: true });
+    await autofitGroupBox(view, g, { growOnly: true });
   }
 }
 
