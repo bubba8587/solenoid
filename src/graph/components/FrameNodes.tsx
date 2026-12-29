@@ -549,7 +549,7 @@ export function ColumnsComponent({ data, emit }: NodeProps<ColumnsNodeType>) {
   const [op, setOp] = useNodeField(data, "op");
   const named = csvList(typedText(data, "columns")).filter(Boolean).join(", ");
   return (
-    <NodeShell node={data} emit={emit} iconCollapse={{ icon: pickColumnsIcon(op), value: previewed(() => data.cachedResult), note: named && `${COLUMNS_OP_META[op].label} ${named}` }}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: pickColumnsIcon(op), value: previewed(() => data.cachedResult), hover: named }}>
       <InlineInputs node={data} emit={emit} labelFor={(k) => (k === "columns" ? COLUMNS_OP_META[op].label : (data.inputs[k]?.label ?? k))} />
       <OpSelect value={op} onChange={setOp} options={COLUMNS_OP_OPTIONS} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />

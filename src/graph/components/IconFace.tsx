@@ -22,6 +22,8 @@ export interface IconCollapse {
   operands?: readonly string[];
   /** The setting that says what the card does (a sort's column), captioned until the card is renamed. */
   note?: string;
+  /** What the card does where that is too long to caption (a list of columns): the tooltip only. */
+  hover?: string;
   /** The label the card is born with, where that differs from its catalog name; it is no rename. */
   stock?: string;
 }
@@ -74,7 +76,7 @@ export function IconFace({ node, face }: { node: ShellNode; face: IconCollapse }
   const label = (node.label ?? "").trim();
   const renamed = label !== "" && label !== nodeName(node) && label !== face.stock;
   const caption = renamed ? label : face.note;
-  const title = [nodeDisplayName(node), face.note].filter(Boolean).join(": ");
+  const title = [nodeDisplayName(node), face.note ?? face.hover].filter(Boolean).join(": ");
   return (
     <div
       className="solenoid-node__collapsed-only sol-icon"
