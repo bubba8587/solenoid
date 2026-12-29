@@ -8,7 +8,7 @@
       "id": "note0",
       "type": "NoteNode",
       "x": -69,
-      "y": 1034,
+      "y": 1055,
       "init": {
         "label": "Tasks: list and tracked time",
         "body": "# The same tasks, from the files and from the plugin\n\nA tasks folder read as a **Vault Folder** already gives each task's title, status, priority, due and tags: they are frontmatter, straight from the files. **TaskNotes** is for what lives only in the plugin. Here it sums each task's timeEntries into minutes tracked, a total the files can't give you.\n\nThe third group scores the unfinished tasks through a **Decision Matrix**: a short estimate and time already tracked both count (a negative weight means lower is better), every task gets a score, and the podium is the answer.\n\nWith no vault folder or TaskNotes URL set in Settings, both readers use the bundled sample, so this runs anywhere.",
@@ -21,7 +21,7 @@
       "id": "vfLive",
       "type": "VaultFolderNode",
       "x": 420,
-      "y": 1092,
+      "y": 1113,
       "init": {
         "label": "Vault Folder",
         "folder": "Tasks"
@@ -31,7 +31,7 @@
       "id": "listDisplay",
       "type": "DisplayNode",
       "x": 749,
-      "y": 1192,
+      "y": 1213,
       "init": {
         "label": "Task list"
       }
@@ -40,7 +40,7 @@
       "id": "tnLive",
       "type": "TaskNotesNode",
       "x": -45,
-      "y": 1640,
+      "y": 1661,
       "init": {
         "label": "TaskNotes",
         "provider": "tasks"
@@ -50,7 +50,7 @@
       "id": "rollup",
       "type": "CubeRollupNode",
       "x": 284,
-      "y": 1692,
+      "y": 1713,
       "init": {
         "label": "Sum timeEntries minutes",
         "agg": "sum"
@@ -65,7 +65,7 @@
       "id": "minDisplay",
       "type": "DisplayNode",
       "x": 613,
-      "y": 1724,
+      "y": 1745,
       "init": {
         "label": "Minutes per task"
       }
@@ -74,7 +74,7 @@
       "id": "grp-list",
       "type": "GroupNode",
       "x": 396,
-      "y": 1034,
+      "y": 1055,
       "init": {
         "label": "The list, from the files",
         "members": [
@@ -91,7 +91,7 @@
       "id": "grp-time",
       "type": "GroupNode",
       "x": -69,
-      "y": 1582,
+      "y": 1603,
       "init": {
         "label": "Tracked time, from TaskNotes",
         "members": [
@@ -109,7 +109,7 @@
       "id": "open",
       "type": "FilterFrameNode",
       "x": 1280,
-      "y": 1640,
+      "y": 1661,
       "init": {
         "label": "status is not done",
         "condConfig": {
@@ -132,7 +132,7 @@
       "id": "weights",
       "type": "FrameInputNode",
       "x": 1280,
-      "y": 2010,
+      "y": 2031,
       "init": {
         "label": "Weights",
         "frameText": "[{\"name\": \"Criterion\", \"type\": \"string\", \"values\": [\"timeEstimate\", \"trackedMinutes\", \"archived\"]}, {\"name\": \"Weight\", \"type\": \"number\", \"values\": [-1, 2, 0]}, {\"name\": \"Norm\", \"type\": \"string\", \"values\": [\"Rank\", \"Rank\", \"\"]}]"
@@ -141,8 +141,8 @@
     {
       "id": "dm",
       "type": "DecisionMatrixNode",
-      "x": 1619,
-      "y": 1873,
+      "x": 1629,
+      "y": 1755,
       "init": {
         "label": "Decision Matrix",
         "normalize": "max",
@@ -152,8 +152,8 @@
     {
       "id": "select",
       "type": "PickColumnsNode",
-      "x": 1948,
-      "y": 1983,
+      "x": 1958,
+      "y": 1865,
       "init": {
         "label": "Keep path, Score"
       },
@@ -164,8 +164,8 @@
     {
       "id": "chart",
       "type": "ChartNode",
-      "x": 2277,
-      "y": 1988,
+      "x": 2287,
+      "y": 1870,
       "init": {
         "label": "Podium",
         "op": "bar"
@@ -178,7 +178,7 @@
       "id": "grp-score",
       "type": "GroupNode",
       "x": 1256,
-      "y": 1582,
+      "y": 1603,
       "init": {
         "label": "Which task next?",
         "members": [
@@ -188,8 +188,8 @@
           "select",
           "chart"
         ],
-        "width": 1389,
-        "height": 744,
+        "width": 1399,
+        "height": 662,
         "color": "violet"
       }
     }

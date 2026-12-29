@@ -36,6 +36,9 @@ title first) and saves a PNG cropped to the nodes. One run takes about 6 seconds
 - **`--local key=value`** sets a raw `localStorage` entry before load, for a preference kept outside the settings store (`--local solenoid.cableShape=spline`).
 - **`--setting key=value`** opens with an app setting (its `settingsStore` key, a JSON value), e.g. `--setting wasmEngine=false`
   for the JavaScript engine. A button by its text: `--click "button::-p-text(Refresh)"`.
+- **A graph with a Geocode, Weather, Web Source or Data Feed card calls a public service every time it loads**, and so do
+  `tune-seeds.mjs` and `site-shots.mjs` on it (Garden Dashboard and What's New call Open-Meteo). Load one as few times as the
+  job needs, use another seed for a check that isn't about it, and never retry a 429: leave that seed for later (author 2026-12-29).
 - Read the printed text before the PNG: it often answers the question without an image.
 - **Only need the values?** `npm run -s run-graph -- <graph.json> --out <card name>` runs the same short graph with no
   browser and prints that card's outputs as plain JSON, whole lists and tables included (`--raw` for the engine's own values) (`--set <input card>=<value>` types

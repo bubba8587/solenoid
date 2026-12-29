@@ -64,7 +64,7 @@
       "id": "solver",
       "type": "CompositeNode",
       "x": -588,
-      "y": 318,
+      "y": 312,
       "init": {
         "label": "Sudoku solver: drill in!",
         "runMode": "simulation",
@@ -570,8 +570,8 @@
     {
       "id": "solDisp",
       "type": "DisplayNode",
-      "x": -257,
-      "y": 420,
+      "x": -255,
+      "y": 489,
       "init": {
         "label": "Solution"
       }
@@ -579,8 +579,8 @@
     {
       "id": "okDisp",
       "type": "DisplayNode",
-      "x": -257,
-      "y": 547,
+      "x": -255,
+      "y": 616,
       "init": {
         "label": "Solved"
       }

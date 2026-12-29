@@ -3,6 +3,15 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Tidy
+
+- [ ] **A second Tidy can move a group that has a Note on a standoff** (found 2026-12-29, Personal Finance). When the Note
+  isn't centered on its group, the solve after the layout (`settleStandoffNetwork`, `FlowCanvas.tsx`) splits the correction
+  and shifts the group off the place ELK gave it by half the offset; the next Tidy puts it back. [[auto-arrange-tidy#Cleanup]]
+  says a second pass moves nothing. See it: `node scripts/tune-seeds.mjs personal-finance` twice from the committed seed
+  moves four groups 1 to 6px on the second run. The cable-lane options didn't cause it: the old ones, started from the new
+  layout, move three groups up to 8px. Not checked: why the solve after Autofit leaves the Note off center.
+
 ## The decision tree
 
 ### Where the code or a spec has moved past a leaf (found 2026-12-02, checking every spec against the tree)

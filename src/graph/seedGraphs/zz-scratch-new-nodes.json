@@ -7,8 +7,8 @@
     {
       "id": "src_a",
       "type": "ListInputNode",
-      "x": 5780,
-      "y": 6385,
+      "x": 4945,
+      "y": 6651,
       "init": {
         "label": "Data A",
         "valueKeys": [
@@ -22,8 +22,8 @@
     {
       "id": "src_breaks",
       "type": "ListInputNode",
-      "x": 5780,
-      "y": 6706,
+      "x": 4945,
+      "y": 6861,
       "init": {
         "label": "Breaks",
         "valueKeys": [
@@ -37,8 +37,8 @@
     {
       "id": "src_va",
       "type": "ListInputNode",
-      "x": 5780,
-      "y": 5632,
+      "x": 4945,
+      "y": 5818,
       "init": {
         "label": "Vector A",
         "valueKeys": [
@@ -52,8 +52,8 @@
     {
       "id": "src_vb",
       "type": "ListInputNode",
-      "x": 5780,
-      "y": 5892,
+      "x": 4945,
+      "y": 6027,
       "init": {
         "label": "Vector B",
         "valueKeys": [
@@ -67,8 +67,8 @@
     {
       "id": "n_shift",
       "type": "ShiftNode",
-      "x": 6071,
-      "y": 6307,
+      "x": 5244,
+      "y": 6470,
       "init": {
         "label": "Shift",
         "wrap": "wrap"
@@ -80,8 +80,8 @@
     {
       "id": "n_pct",
       "type": "DiffNode",
-      "x": 6071,
-      "y": 6126,
+      "x": 5244,
+      "y": 6261,
       "init": {
         "label": "DIFF (% mode)",
         "op": "percent"
@@ -90,8 +90,8 @@
     {
       "id": "n_z",
       "type": "NormalizeNode",
-      "x": 6071,
-      "y": 6524,
+      "x": 5244,
+      "y": 6679,
       "init": {
         "label": "Normalize (z mode)",
         "mode": "zscore"
@@ -100,8 +100,8 @@
     {
       "id": "n_bin",
       "type": "BinNode",
-      "x": 6071,
-      "y": 6718,
+      "x": 5244,
+      "y": 6873,
       "init": {
         "label": "Bin"
       }
@@ -109,8 +109,8 @@
     {
       "id": "n_comb",
       "type": "CombinationsNode",
-      "x": 6066,
-      "y": 5654,
+      "x": 5228,
+      "y": 5789,
       "init": {
         "label": "Combinations",
         "mode": "combinations"
@@ -122,8 +122,8 @@
     {
       "id": "n_outer",
       "type": "TableOuterNode",
-      "x": 6066,
-      "y": 5913,
+      "x": 5228,
+      "y": 6048,
       "init": {
         "label": "Outer"
       }
@@ -131,8 +131,8 @@
     {
       "id": "d_shift",
       "type": "DisplayNode",
-      "x": 6340,
-      "y": 6352,
+      "x": 5513,
+      "y": 6507,
       "init": {
         "label": "Shifted"
       }
@@ -140,8 +140,8 @@
     {
       "id": "d_pct",
       "type": "DisplayNode",
-      "x": 6340,
-      "y": 6141,
+      "x": 5513,
+      "y": 6297,
       "init": {
         "label": "% change"
       }
@@ -149,8 +149,8 @@
     {
       "id": "d_z",
       "type": "DisplayNode",
-      "x": 6340,
-      "y": 6513,
+      "x": 5513,
+      "y": 6668,
       "init": {
         "label": "z-scores"
       }
@@ -158,8 +158,8 @@
     {
       "id": "d_bin",
       "type": "DisplayNode",
-      "x": 6340,
-      "y": 6772,
+      "x": 5513,
+      "y": 6927,
       "init": {
         "label": "bins"
       }
@@ -167,8 +167,8 @@
     {
       "id": "d_comb",
       "type": "DisplayNode",
-      "x": 6395,
-      "y": 5721,
+      "x": 5557,
+      "y": 5856,
       "init": {
         "label": "combinations"
       }
@@ -176,8 +176,8 @@
     {
       "id": "d_outer",
       "type": "DisplayNode",
-      "x": 6395,
-      "y": 5959,
+      "x": 5557,
+      "y": 6094,
       "init": {
         "label": "outer product"
       }
@@ -185,8 +185,8 @@
     {
       "id": "src_vc",
       "type": "ListInputNode",
-      "x": 6892,
-      "y": 4674,
+      "x": 6052,
+      "y": 4807,
       "init": {
         "label": "Vector C",
         "valueKeys": [
@@ -200,8 +200,8 @@
     {
       "id": "src_px",
       "type": "ListInputNode",
-      "x": 6892,
-      "y": 5102,
+      "x": 6052,
+      "y": 5234,
       "init": {
         "label": "x",
         "valueKeys": [
@@ -215,8 +215,8 @@
     {
       "id": "src_py",
       "type": "ListInputNode",
-      "x": 6892,
-      "y": 5311,
+      "x": 6052,
+      "y": 5443,
       "init": {
         "label": "y (x^2)",
         "valueKeys": [
@@ -230,8 +230,8 @@
     {
       "id": "src_rle",
       "type": "ListInputNode",
-      "x": 6892,
-      "y": 4871,
+      "x": 6052,
+      "y": 5003,
       "init": {
         "label": "Repeats",
         "valueKeys": [
@@ -245,8 +245,8 @@
     {
       "id": "n_ewma",
       "type": "EwmaNode",
-      "x": 7395,
-      "y": 4471,
+      "x": 6052,
+      "y": 4600,
       "init": {
         "label": "EWMA"
       },
@@ -257,8 +257,8 @@
     {
       "id": "n_conv",
       "type": "ConvolveNode",
-      "x": 6892,
-      "y": 4459,
+      "x": 6555,
+      "y": 4588,
       "init": {
         "label": "Convolve"
       }
@@ -266,8 +266,8 @@
     {
       "id": "n_cross",
       "type": "CrossNode",
-      "x": 7161,
-      "y": 4708,
+      "x": 6321,
+      "y": 4840,
       "init": {
         "label": "Cross Product"
       }
@@ -275,8 +275,8 @@
     {
       "id": "n_poly",
       "type": "PolyfitNode",
-      "x": 7175,
-      "y": 5154,
+      "x": 6335,
+      "y": 5286,
       "init": {
         "label": "Poly Fit"
       },
@@ -287,8 +287,8 @@
     {
       "id": "n_trapz",
       "type": "TrapzNode",
-      "x": 7175,
-      "y": 5366,
+      "x": 6335,
+      "y": 5495,
       "init": {
         "label": "Integrate"
       },
@@ -299,8 +299,8 @@
     {
       "id": "n_rle",
       "type": "RleNode",
-      "x": 7161,
-      "y": 4917,
+      "x": 6321,
+      "y": 5049,
       "init": {
         "label": "Run Lengths"
       }
@@ -309,7 +309,7 @@
       "id": "n_between",
       "type": "BetweenNode",
       "x": 523,
-      "y": 2321,
+      "y": 2185,
       "init": {
         "label": "Between"
       },
@@ -323,7 +323,7 @@
       "id": "n_isclose",
       "type": "IsCloseNode",
       "x": 523,
-      "y": 2515,
+      "y": 2379,
       "init": {
         "label": "Is Close"
       },
@@ -336,8 +336,8 @@
     {
       "id": "d_ewma",
       "type": "DisplayNode",
-      "x": 7664,
-      "y": 4459,
+      "x": 6321,
+      "y": 4588,
       "init": {
         "label": "ewma"
       }
@@ -345,8 +345,8 @@
     {
       "id": "d_conv",
       "type": "DisplayNode",
-      "x": 7161,
-      "y": 4492,
+      "x": 6824,
+      "y": 4663,
       "init": {
         "label": "convolution"
       }
@@ -354,8 +354,8 @@
     {
       "id": "d_cross",
       "type": "DisplayNode",
-      "x": 7430,
-      "y": 4750,
+      "x": 6590,
+      "y": 4882,
       "init": {
         "label": "cross"
       }
@@ -363,8 +363,8 @@
     {
       "id": "d_poly",
       "type": "DisplayNode",
-      "x": 7444,
-      "y": 5208,
+      "x": 6604,
+      "y": 5340,
       "init": {
         "label": "fitted y"
       }
@@ -372,8 +372,8 @@
     {
       "id": "d_trapz",
       "type": "DisplayNode",
-      "x": 7444,
-      "y": 5408,
+      "x": 6604,
+      "y": 5558,
       "init": {
         "label": "integral"
       }
@@ -381,8 +381,8 @@
     {
       "id": "d_rle",
       "type": "DisplayNode",
-      "x": 7490,
-      "y": 4942,
+      "x": 6650,
+      "y": 5074,
       "init": {
         "label": "run lengths"
       }
@@ -391,7 +391,7 @@
       "id": "d_between",
       "type": "DisplayNode",
       "x": 792,
-      "y": 2384,
+      "y": 2248,
       "init": {
         "label": "5 in [1,10]?"
       }
@@ -400,7 +400,7 @@
       "id": "d_isclose",
       "type": "DisplayNode",
       "x": 792,
-      "y": 2578,
+      "y": 2442,
       "init": {
         "label": "close?"
       }
@@ -408,8 +408,8 @@
     {
       "id": "src_c",
       "type": "ListInputNode",
-      "x": 6877,
-      "y": 6693,
+      "x": 6037,
+      "y": 6843,
       "init": {
         "label": "Data C (one outlier)",
         "valueKeys": [
@@ -423,8 +423,8 @@
     {
       "id": "src_rank",
       "type": "ListInputNode",
-      "x": 7380,
-      "y": 5733,
+      "x": 6540,
+      "y": 5789,
       "init": {
         "label": "Rank B",
         "valueKeys": [
@@ -438,8 +438,8 @@
     {
       "id": "src_epoch",
       "type": "ValueInputNode",
-      "x": 966,
-      "y": 3271,
+      "x": 24,
+      "y": 3150,
       "init": {
         "label": "Unix seconds",
         "op": "number",
@@ -453,8 +453,8 @@
     {
       "id": "agg_ptp",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 7114,
+      "x": 6385,
+      "y": 7260,
       "init": {
         "label": "PTP (max−min)",
         "op": "ptp"
@@ -463,8 +463,8 @@
     {
       "id": "d_ptp",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 7160,
+      "x": 6684,
+      "y": 7303,
       "init": {
         "label": "PTP (max−min)"
       }
@@ -472,8 +472,8 @@
     {
       "id": "agg_iqr",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 7303,
+      "x": 6385,
+      "y": 7446,
       "init": {
         "label": "IQR",
         "op": "iqr"
@@ -482,8 +482,8 @@
     {
       "id": "d_iqr",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 7349,
+      "x": 6684,
+      "y": 7489,
       "init": {
         "label": "IQR"
       }
@@ -491,8 +491,8 @@
     {
       "id": "agg_mad",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 6048,
+      "x": 6385,
+      "y": 6209,
       "init": {
         "label": "MAD",
         "op": "mad"
@@ -501,8 +501,8 @@
     {
       "id": "d_mad",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 6094,
+      "x": 6684,
+      "y": 6252,
       "init": {
         "label": "MAD"
       }
@@ -510,8 +510,8 @@
     {
       "id": "agg_sem",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 6237,
+      "x": 6385,
+      "y": 6395,
       "init": {
         "label": "SEM",
         "op": "sem"
@@ -520,8 +520,8 @@
     {
       "id": "d_sem",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 6283,
+      "x": 6684,
+      "y": 6438,
       "init": {
         "label": "SEM"
       }
@@ -529,8 +529,8 @@
     {
       "id": "agg_cv",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 6736,
+      "x": 6385,
+      "y": 6888,
       "init": {
         "label": "CV",
         "op": "cv"
@@ -539,8 +539,8 @@
     {
       "id": "d_cv",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 6782,
+      "x": 6684,
+      "y": 6931,
       "init": {
         "label": "CV"
       }
@@ -548,8 +548,8 @@
     {
       "id": "agg_rms",
       "type": "AggregateNode",
-      "x": 7226,
-      "y": 6925,
+      "x": 6385,
+      "y": 7074,
       "init": {
         "label": "RMS",
         "op": "rms"
@@ -558,8 +558,8 @@
     {
       "id": "d_rms",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 6971,
+      "x": 6684,
+      "y": 7117,
       "init": {
         "label": "RMS"
       }
@@ -567,8 +567,8 @@
     {
       "id": "cor_spearman",
       "type": "CorrelNode",
-      "x": 7657,
-      "y": 5849,
+      "x": 6825,
+      "y": 6013,
       "init": {
         "label": "SPEARMAN",
         "op": "spearman"
@@ -577,8 +577,8 @@
     {
       "id": "d_spearman",
       "type": "DisplayNode",
-      "x": 7926,
-      "y": 5916,
+      "x": 7094,
+      "y": 6077,
       "init": {
         "label": "spearman"
       }
@@ -586,8 +586,8 @@
     {
       "id": "cor_kendall",
       "type": "CorrelNode",
-      "x": 7657,
-      "y": 5632,
+      "x": 6825,
+      "y": 5799,
       "init": {
         "label": "KENDALL",
         "op": "kendall"
@@ -596,8 +596,8 @@
     {
       "id": "d_kendall",
       "type": "DisplayNode",
-      "x": 7926,
-      "y": 5699,
+      "x": 7094,
+      "y": 5863,
       "init": {
         "label": "kendall"
       }
@@ -605,8 +605,8 @@
     {
       "id": "bin_q",
       "type": "BinNode",
-      "x": 6877,
-      "y": 5632,
+      "x": 6037,
+      "y": 5789,
       "init": {
         "label": "Bin (quartiles)",
         "mode": "quantiles"
@@ -618,8 +618,8 @@
     {
       "id": "d_binq",
       "type": "DisplayNode",
-      "x": 7146,
-      "y": 5686,
+      "x": 6306,
+      "y": 5843,
       "init": {
         "label": "bucket 1..4"
       }
@@ -627,8 +627,8 @@
     {
       "id": "outl",
       "type": "OutliersNode",
-      "x": 7196,
-      "y": 6426,
+      "x": 6355,
+      "y": 6581,
       "init": {
         "label": "Outliers (IQR)",
         "method": "iqr"
@@ -637,8 +637,8 @@
     {
       "id": "d_outl_flags",
       "type": "DisplayNode",
-      "x": 7525,
-      "y": 6461,
+      "x": 6684,
+      "y": 6614,
       "init": {
         "label": "Value / Outlier"
       }
@@ -646,8 +646,8 @@
     {
       "id": "ep_from",
       "type": "EpochNode",
-      "x": 1235,
-      "y": 3306,
+      "x": 293,
+      "y": 3162,
       "init": {
         "op": "from",
         "unit": "s"
@@ -656,8 +656,8 @@
     {
       "id": "d_epfrom",
       "type": "DisplayNode",
-      "x": 1548,
-      "y": 3174,
+      "x": 576,
+      "y": 3032,
       "init": {
         "label": "date"
       }
@@ -665,8 +665,8 @@
     {
       "id": "trunc",
       "type": "DateTruncNode",
-      "x": 1548,
-      "y": 3298,
+      "x": 576,
+      "y": 3156,
       "init": {
         "label": "Truncate (month)",
         "unit": "month"
@@ -675,8 +675,8 @@
     {
       "id": "d_trunc",
       "type": "DisplayNode",
-      "x": 1847,
-      "y": 3365,
+      "x": 845,
+      "y": 3220,
       "init": {
         "label": "month start"
       }
@@ -684,8 +684,8 @@
     {
       "id": "ep_to",
       "type": "EpochNode",
-      "x": 1563,
-      "y": 3511,
+      "x": 576,
+      "y": 3366,
       "init": {
         "label": "Date → Epoch (ms)",
         "op": "to",
@@ -695,8 +695,8 @@
     {
       "id": "d_epto",
       "type": "DisplayNode",
-      "x": 1847,
-      "y": 3563,
+      "x": 845,
+      "y": 3418,
       "init": {
         "label": "epoch ms"
       }
@@ -704,8 +704,8 @@
     {
       "id": "hav",
       "type": "ExpressionNode",
-      "x": 1663,
-      "y": 2321,
+      "x": 1044,
+      "y": 2185,
       "init": {
         "label": "Haversine London→Paris km",
         "expr": "2*6371.0088*ASIN(SQRT(SIN((lat2-lat1)*PI()/360)^2+COS(lat1*PI()/180)*COS(lat2*PI()/180)*SIN((lon2-lon1)*PI()/360)^2))"
@@ -720,8 +720,8 @@
     {
       "id": "d_hav",
       "type": "DisplayNode",
-      "x": 1992,
-      "y": 2514,
+      "x": 1373,
+      "y": 2396,
       "init": {
         "label": "≈343.5 km"
       }
@@ -729,8 +729,8 @@
     {
       "id": "src_frame",
       "type": "FrameInputNode",
-      "x": 2099,
-      "y": 3235,
+      "x": 2890,
+      "y": 3135,
       "init": {
         "label": "Sales table",
         "frameText": "[{\"name\": \"Region\", \"type\": \"string\", \"values\": [\"N\", \"S\", \"E\", \"W\", \"N\", \"S\", \"E\", \"W\"]}, {\"name\": \"Sales\", \"type\": \"number\", \"values\": [120, 95, 140, 80, 130, null, 150, 90]}, {\"name\": \"Ads\", \"type\": \"number\", \"values\": [10, 8, 12, 6, 11, 7, 13, 7]}, {\"name\": \"Returns\", \"type\": \"number\", \"values\": [5, 9, 3, 12, 4, 10, 2, 11]}]"
@@ -739,8 +739,8 @@
     {
       "id": "desc",
       "type": "DescribeNode",
-      "x": 2437,
-      "y": 3174,
+      "x": 3236,
+      "y": 3194,
       "init": {
         "label": "Describe"
       }
@@ -748,8 +748,8 @@
     {
       "id": "d_desc",
       "type": "DisplayNode",
-      "x": 2766,
-      "y": 3194,
+      "x": 3575,
+      "y": 3032,
       "init": {
         "label": "describe"
       }
@@ -757,8 +757,8 @@
     {
       "id": "corrm",
       "type": "CorrMatrixNode",
-      "x": 2437,
-      "y": 3408,
+      "x": 3236,
+      "y": 3428,
       "init": {
         "label": "Correlation Matrix",
         "method": "pearson"
@@ -767,8 +767,8 @@
     {
       "id": "d_corrm",
       "type": "DisplayNode",
-      "x": 2766,
-      "y": 3456,
+      "x": 3575,
+      "y": 3605,
       "init": {
         "label": "corr matrix"
       }
@@ -776,8 +776,8 @@
     {
       "id": "amort",
       "type": "AmortizationNode",
-      "x": 2244,
-      "y": 2321,
+      "x": 2344,
+      "y": 2185,
       "init": {
         "label": "Amortization (12 × 0.5%)"
       },
@@ -791,8 +791,8 @@
     {
       "id": "d_amort",
       "type": "DisplayNode",
-      "x": 2573,
-      "y": 2345,
+      "x": 2673,
+      "y": 2206,
       "init": {
         "label": "schedule"
       }
@@ -800,8 +800,8 @@
     {
       "id": "src_g1",
       "type": "ListInputNode",
-      "x": 4966,
-      "y": 5027,
+      "x": 3159,
+      "y": 5271,
       "init": {
         "label": "Group 1",
         "valueKeys": [
@@ -815,8 +815,8 @@
     {
       "id": "src_g2",
       "type": "ListInputNode",
-      "x": 4966,
-      "y": 5256,
+      "x": 3159,
+      "y": 5480,
       "init": {
         "label": "Group 2",
         "valueKeys": [
@@ -830,8 +830,8 @@
     {
       "id": "src_groups",
       "type": "TableInputNode",
-      "x": 4067,
-      "y": 4967,
+      "x": 4021,
+      "y": 4853,
       "init": {
         "label": "Groups (3 columns)",
         "tableText": "6.9, 8.3, 8.0\n5.4, 6.8, 10.5\n5.8, 7.8, 8.1\n4.6, 9.2, 6.9\n4.0, 6.5, 9.3"
@@ -840,8 +840,8 @@
     {
       "id": "src_2x2",
       "type": "TableInputNode",
-      "x": 4067,
-      "y": 4727,
+      "x": 3144,
+      "y": 4853,
       "init": {
         "label": "2×2 counts",
         "tableText": "3, 1\n1, 3"
@@ -850,8 +850,8 @@
     {
       "id": "ht_mannwhitney",
       "type": "HypothesisTestNode",
-      "x": 5259,
-      "y": 4929,
+      "x": 3457,
+      "y": 5266,
       "init": {
         "label": "Mann–Whitney U",
         "op": "mannwhitney"
@@ -860,8 +860,8 @@
     {
       "id": "d_mannwhitney",
       "type": "DisplayNode",
-      "x": 5528,
-      "y": 4996,
+      "x": 3726,
+      "y": 5330,
       "init": {
         "label": "p-value"
       }
@@ -869,8 +869,8 @@
     {
       "id": "ht_wilcoxon",
       "type": "HypothesisTestNode",
-      "x": 5259,
-      "y": 5146,
+      "x": 3457,
+      "y": 5480,
       "init": {
         "label": "Wilcoxon signed-rank",
         "op": "wilcoxon"
@@ -879,8 +879,8 @@
     {
       "id": "d_wilcoxon",
       "type": "DisplayNode",
-      "x": 5528,
-      "y": 5223,
+      "x": 3726,
+      "y": 5554,
       "init": {
         "label": "p-value"
       }
@@ -888,8 +888,8 @@
     {
       "id": "ht_ks",
       "type": "HypothesisTestNode",
-      "x": 5259,
-      "y": 5376,
+      "x": 3457,
+      "y": 5707,
       "init": {
         "label": "KS (2-sample)",
         "op": "ks"
@@ -898,8 +898,8 @@
     {
       "id": "d_ks",
       "type": "DisplayNode",
-      "x": 5528,
-      "y": 5443,
+      "x": 3726,
+      "y": 5771,
       "init": {
         "label": "p-value"
       }
@@ -907,8 +907,8 @@
     {
       "id": "ht_anova",
       "type": "HypothesisTestNode",
-      "x": 4403,
-      "y": 5118,
+      "x": 4364,
+      "y": 5098,
       "init": {
         "label": "ANOVA",
         "op": "anova"
@@ -917,8 +917,8 @@
     {
       "id": "d_anova",
       "type": "DisplayNode",
-      "x": 4732,
-      "y": 5164,
+      "x": 4693,
+      "y": 5141,
       "init": {
         "label": "p-value"
       }
@@ -926,8 +926,8 @@
     {
       "id": "ht_kruskal",
       "type": "HypothesisTestNode",
-      "x": 4403,
-      "y": 4929,
+      "x": 4364,
+      "y": 4912,
       "init": {
         "label": "Kruskal–Wallis",
         "op": "kruskal"
@@ -936,8 +936,8 @@
     {
       "id": "d_kruskal",
       "type": "DisplayNode",
-      "x": 4732,
-      "y": 4975,
+      "x": 4693,
+      "y": 4955,
       "init": {
         "label": "p-value"
       }
@@ -945,8 +945,8 @@
     {
       "id": "ht_fisher",
       "type": "HypothesisTestNode",
-      "x": 4396,
-      "y": 4758,
+      "x": 3473,
+      "y": 4886,
       "init": {
         "label": "Fisher exact",
         "op": "fisher"
@@ -955,8 +955,8 @@
     {
       "id": "d_fisher",
       "type": "DisplayNode",
-      "x": 4725,
-      "y": 4804,
+      "x": 3802,
+      "y": 4929,
       "init": {
         "label": "p-value"
       }
@@ -964,8 +964,8 @@
     {
       "id": "ht_prop",
       "type": "HypothesisTestNode",
-      "x": 4585,
-      "y": 4459,
+      "x": 3662,
+      "y": 4588,
       "init": {
         "label": "Two-proportion z",
         "op": "proptest"
@@ -980,8 +980,8 @@
     {
       "id": "d_prop",
       "type": "DisplayNode",
-      "x": 4854,
-      "y": 4578,
+      "x": 3931,
+      "y": 4704,
       "init": {
         "label": "p-value"
       }
@@ -989,8 +989,8 @@
     {
       "id": "ht_binom",
       "type": "HypothesisTestNode",
-      "x": 4082,
-      "y": 4459,
+      "x": 3159,
+      "y": 4588,
       "init": {
         "label": "Binomial test",
         "op": "binomtest"
@@ -1004,8 +1004,8 @@
     {
       "id": "d_binom",
       "type": "DisplayNode",
-      "x": 4351,
-      "y": 4547,
+      "x": 3428,
+      "y": 4673,
       "init": {
         "label": "p-value"
       }
@@ -1013,8 +1013,8 @@
     {
       "id": "src_A",
       "type": "TableInputNode",
-      "x": 4368,
-      "y": 3512,
+      "x": 3975,
+      "y": 3362,
       "init": {
         "label": "A (symmetric 3×3)",
         "tableText": "4, 1, 2\n1, 3, 0\n2, 0, 5"
@@ -1023,8 +1023,8 @@
     {
       "id": "src_b",
       "type": "ListInputNode",
-      "x": 4428,
-      "y": 4021,
+      "x": 4035,
+      "y": 3828,
       "init": {
         "label": "b",
         "valueKeys": [
@@ -1038,8 +1038,8 @@
     {
       "id": "src_sig",
       "type": "ListInputNode",
-      "x": 24,
-      "y": 3270,
+      "x": 7202,
+      "y": 2280,
       "init": {
         "label": "Signal (5 Hz sine + 1)",
         "valueKeys": [
@@ -1053,8 +1053,8 @@
     {
       "id": "md_trace",
       "type": "MatDetNode",
-      "x": 4732,
-      "y": 3174,
+      "x": 4336,
+      "y": 3032,
       "init": {
         "op": "trace"
       }
@@ -1062,8 +1062,8 @@
     {
       "id": "d_trace",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 3220,
+      "x": 4670,
+      "y": 3075,
       "init": {
         "label": "TRACE"
       }
@@ -1071,8 +1071,8 @@
     {
       "id": "md_rank",
       "type": "MatDetNode",
-      "x": 4732,
-      "y": 3363,
+      "x": 4336,
+      "y": 3218,
       "init": {
         "op": "rank"
       }
@@ -1080,8 +1080,8 @@
     {
       "id": "d_rank",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 3409,
+      "x": 4670,
+      "y": 3261,
       "init": {
         "label": "MATRIXRANK"
       }
@@ -1089,8 +1089,8 @@
     {
       "id": "md_norm",
       "type": "MatDetNode",
-      "x": 4732,
-      "y": 3552,
+      "x": 4336,
+      "y": 3404,
       "init": {
         "op": "norm"
       }
@@ -1098,8 +1098,8 @@
     {
       "id": "d_norm",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 3598,
+      "x": 4670,
+      "y": 3447,
       "init": {
         "label": "NORM"
       }
@@ -1107,8 +1107,8 @@
     {
       "id": "solve",
       "type": "MatSolveNode",
-      "x": 4732,
-      "y": 4054,
+      "x": 4336,
+      "y": 3861,
       "init": {
         "label": "Solve A·x = b"
       }
@@ -1116,8 +1116,8 @@
     {
       "id": "d_solve",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 4078,
+      "x": 4670,
+      "y": 3885,
       "init": {
         "label": "x"
       }
@@ -1125,8 +1125,8 @@
     {
       "id": "eigen",
       "type": "MatEigenNode",
-      "x": 4732,
-      "y": 3796,
+      "x": 4336,
+      "y": 3590,
       "init": {
         "label": "Eigen (symmetric)"
       }
@@ -1134,8 +1134,8 @@
     {
       "id": "d_eigv",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 3748,
+      "x": 4670,
+      "y": 3575,
       "init": {
         "label": "eigenvalues"
       }
@@ -1143,8 +1143,8 @@
     {
       "id": "d_eigvec",
       "type": "DisplayNode",
-      "x": 5067,
-      "y": 3891,
+      "x": 4670,
+      "y": 3718,
       "init": {
         "label": "eigenvectors"
       }
@@ -1152,8 +1152,8 @@
     {
       "id": "spec",
       "type": "SpectrumNode",
-      "x": 293,
-      "y": 3314,
+      "x": 7471,
+      "y": 2325,
       "init": {
         "label": "Spectrum (FFT)"
       },
@@ -1164,8 +1164,8 @@
     {
       "id": "d_spec",
       "type": "DisplayNode",
-      "x": 622,
-      "y": 3174,
+      "x": 7800,
+      "y": 2185,
       "init": {
         "label": "bin 5 → 3 at 5 Hz"
       }
@@ -1173,8 +1173,8 @@
     {
       "id": "src_typos",
       "type": "ListInputNode",
-      "x": 6292,
-      "y": 2533,
+      "x": 1097,
+      "y": 3241,
       "init": {
         "label": "Typos",
         "valueKeys": [
@@ -1189,8 +1189,8 @@
     {
       "id": "src_cities",
       "type": "ListInputNode",
-      "x": 6292,
-      "y": 2772,
+      "x": 1097,
+      "y": 3499,
       "init": {
         "label": "Cities",
         "valueKeys": [
@@ -1205,8 +1205,8 @@
     {
       "id": "sim",
       "type": "TextSimilarityNode",
-      "x": 6292,
-      "y": 2321,
+      "x": 1097,
+      "y": 3032,
       "init": {
         "label": "Text Similarity (ratio)",
         "method": "ratio"
@@ -1219,8 +1219,8 @@
     {
       "id": "d_sim",
       "type": "DisplayNode",
-      "x": 6561,
-      "y": 2398,
+      "x": 1366,
+      "y": 3106,
       "init": {
         "label": "1 − 3/7"
       }
@@ -1228,8 +1228,8 @@
     {
       "id": "fuzzy",
       "type": "FuzzyMatchNode",
-      "x": 6568,
-      "y": 2646,
+      "x": 1383,
+      "y": 3300,
       "init": {
         "label": "Fuzzy Match",
         "method": "ratio"
@@ -1241,8 +1241,8 @@
     {
       "id": "d_fuzzy_m",
       "type": "DisplayNode",
-      "x": 6842,
-      "y": 2656,
+      "x": 1662,
+      "y": 3377,
       "init": {
         "label": "best match"
       }
@@ -1250,8 +1250,8 @@
     {
       "id": "d_fuzzy_s",
       "type": "DisplayNode",
-      "x": 6842,
-      "y": 2817,
+      "x": 1662,
+      "y": 3538,
       "init": {
         "label": "score"
       }
@@ -1259,8 +1259,8 @@
     {
       "id": "src_series",
       "type": "ListInputNode",
-      "x": 3105,
-      "y": 2321,
+      "x": 4935,
+      "y": 2185,
       "init": {
         "label": "Monthly series (36)",
         "valueKeys": [
@@ -1274,8 +1274,8 @@
     {
       "id": "ets",
       "type": "EtsForecastNode",
-      "x": 3374,
-      "y": 2353,
+      "x": 5204,
+      "y": 2213,
       "init": {
         "label": "Forecast (ETS)"
       },
@@ -1287,8 +1287,8 @@
     {
       "id": "d_ets_f",
       "type": "DisplayNode",
-      "x": 3708,
-      "y": 2336,
+      "x": 5543,
+      "y": 2271,
       "init": {
         "label": "Forecast / Interval"
       }
@@ -1296,8 +1296,8 @@
     {
       "id": "d_ets_s",
       "type": "DisplayNode",
-      "x": 3708,
-      "y": 2586,
+      "x": 5543,
+      "y": 2521,
       "init": {
         "label": "season used"
       }
@@ -1305,8 +1305,8 @@
     {
       "id": "src_win",
       "type": "FrameInputNode",
-      "x": 6626,
-      "y": 3368,
+      "x": 4989,
+      "y": 3194,
       "init": {
         "label": "Sales by region/month",
         "frameText": "[{\"name\": \"Region\", \"type\": \"string\", \"values\": [\"N\", \"S\", \"N\", \"S\", \"N\", \"S\"]}, {\"name\": \"Month\", \"type\": \"number\", \"values\": [1, 1, 2, 2, 3, 3]}, {\"name\": \"Sales\", \"type\": \"number\", \"values\": [120, 95, 140, 80, 130, 110]}]"
@@ -1315,8 +1315,8 @@
     {
       "id": "win_cumsum",
       "type": "WindowNode",
-      "x": 6999,
-      "y": 3174,
+      "x": 5363,
+      "y": 3032,
       "init": {
         "label": "Window: running sum",
         "agg": "cumsum"
@@ -1330,8 +1330,8 @@
     {
       "id": "src_win_keys",
       "type": "ListInputNode",
-      "x": 6686,
-      "y": 3724,
+      "x": 5049,
+      "y": 3457,
       "init": {
         "label": "Partition keys",
         "valueKeys": [
@@ -1346,8 +1346,8 @@
     {
       "id": "d_win_cumsum",
       "type": "DisplayNode",
-      "x": 7328,
-      "y": 3303,
+      "x": 5692,
+      "y": 3158,
       "init": {
         "label": "YTD per region"
       }
@@ -1355,8 +1355,8 @@
     {
       "id": "win_share",
       "type": "WindowNode",
-      "x": 6999,
-      "y": 3581,
+      "x": 5363,
+      "y": 3436,
       "init": {
         "label": "Window: share of group",
         "agg": "share"
@@ -1370,8 +1370,8 @@
     {
       "id": "d_win_share",
       "type": "DisplayNode",
-      "x": 7328,
-      "y": 3710,
+      "x": 5692,
+      "y": 3562,
       "init": {
         "label": "share of region"
       }
@@ -1379,8 +1379,8 @@
     {
       "id": "win_rank",
       "type": "WindowNode",
-      "x": 6999,
-      "y": 3988,
+      "x": 5363,
+      "y": 3840,
       "init": {
         "label": "Window: rank by Sales",
         "agg": "rank"
@@ -1394,8 +1394,8 @@
     {
       "id": "d_win_rank",
       "type": "DisplayNode",
-      "x": 7328,
-      "y": 4117,
+      "x": 5692,
+      "y": 3966,
       "init": {
         "label": "rank within region"
       }
@@ -1403,8 +1403,8 @@
     {
       "id": "src_gamma",
       "type": "ListInputNode",
-      "x": 5386,
-      "y": 3734,
+      "x": 6051,
+      "y": 3694,
       "init": {
         "label": "Sample (gamma-ish)",
         "valueKeys": [
@@ -1418,8 +1418,8 @@
     {
       "id": "fitd",
       "type": "FitDistributionNode",
-      "x": 5655,
-      "y": 3762,
+      "x": 6320,
+      "y": 3722,
       "init": {
         "label": "Fit Distribution"
       }
@@ -1427,8 +1427,8 @@
     {
       "id": "d_fit_rank",
       "type": "DisplayNode",
-      "x": 5994,
-      "y": 3632,
+      "x": 6659,
+      "y": 3592,
       "init": {
         "label": "ranking"
       }
@@ -1436,8 +1436,8 @@
     {
       "id": "d_fit_best",
       "type": "DisplayNode",
-      "x": 5994,
-      "y": 3882,
+      "x": 6659,
+      "y": 3842,
       "init": {
         "label": "best"
       }
@@ -1445,8 +1445,8 @@
     {
       "id": "d_fit_params",
       "type": "DisplayNode",
-      "x": 5994,
-      "y": 4010,
+      "x": 6659,
+      "y": 3970,
       "init": {
         "label": "params"
       }
@@ -1454,8 +1454,8 @@
     {
       "id": "dsample",
       "type": "DistributionsNode",
-      "x": 5386,
-      "y": 3174,
+      "x": 6051,
+      "y": 3032,
       "init": {
         "label": "Distribution: sample",
         "op": "gamma",
@@ -1470,8 +1470,8 @@
     {
       "id": "d_dsample",
       "type": "DisplayNode",
-      "x": 5661,
-      "y": 3212,
+      "x": 6332,
+      "y": 3172,
       "init": {
         "label": "200 gamma draws"
       },
@@ -1480,8 +1480,8 @@
     {
       "id": "fit2",
       "type": "FitDistributionNode",
-      "x": 5661,
-      "y": 3337,
+      "x": 6332,
+      "y": 3297,
       "init": {
         "label": "Fit the draws"
       }
@@ -1489,8 +1489,8 @@
     {
       "id": "d_fit2",
       "type": "DisplayNode",
-      "x": 5990,
-      "y": 3447,
+      "x": 6661,
+      "y": 3407,
       "init": {
         "label": "best family of the draws"
       }
@@ -1498,8 +1498,8 @@
     {
       "id": "t_unaccent",
       "type": "TextTransformNode",
-      "x": 5730,
-      "y": 2492,
+      "x": 5835,
+      "y": 2353,
       "init": {
         "label": "UNACCENT",
         "op": "unaccent"
@@ -1511,8 +1511,8 @@
     {
       "id": "d_unaccent",
       "type": "DisplayNode",
-      "x": 5999,
-      "y": 2538,
+      "x": 6104,
+      "y": 2396,
       "init": {
         "label": "Creme Brulee a Zurich"
       }
@@ -1520,8 +1520,8 @@
     {
       "id": "t_slug",
       "type": "TextTransformNode",
-      "x": 5730,
-      "y": 2321,
+      "x": 5835,
+      "y": 2185,
       "init": {
         "label": "SLUGIFY",
         "op": "slugify"
@@ -1533,8 +1533,8 @@
     {
       "id": "d_slug",
       "type": "DisplayNode",
-      "x": 5999,
-      "y": 2367,
+      "x": 6104,
+      "y": 2228,
       "init": {
         "label": "hello-world-ete-2026"
       }
@@ -1542,8 +1542,8 @@
     {
       "id": "t_pad",
       "type": "PadTextNode",
-      "x": 5730,
-      "y": 2857,
+      "x": 5835,
+      "y": 2715,
       "init": {
         "label": "Pad Text (left, zeros)",
         "side": "left"
@@ -1559,8 +1559,8 @@
     {
       "id": "d_pad",
       "type": "DisplayNode",
-      "x": 5999,
-      "y": 2951,
+      "x": 6104,
+      "y": 2809,
       "init": {
         "label": "000042"
       }
@@ -1568,8 +1568,8 @@
     {
       "id": "t_trunc",
       "type": "TruncateTextNode",
-      "x": 5730,
-      "y": 2663,
+      "x": 5835,
+      "y": 2521,
       "init": {
         "label": "Truncate Text"
       },
@@ -1584,8 +1584,8 @@
     {
       "id": "d_trunc_t",
       "type": "DisplayNode",
-      "x": 5999,
-      "y": 2726,
+      "x": 6104,
+      "y": 2584,
       "init": {
         "label": "The quick brown…"
       }
@@ -1593,8 +1593,8 @@
     {
       "id": "a_argsort",
       "type": "ArgMinMaxNode",
-      "x": 6892,
-      "y": 7574,
+      "x": 6052,
+      "y": 7714,
       "init": {
         "label": "ARGSORT",
         "op": "argsort"
@@ -1603,8 +1603,8 @@
     {
       "id": "d_argsort",
       "type": "DisplayNode",
-      "x": 7161,
-      "y": 7601,
+      "x": 6321,
+      "y": 7739,
       "init": {
         "label": "positions that sort Data A"
       }
@@ -1612,8 +1612,8 @@
     {
       "id": "a_between",
       "type": "BetweenNode",
-      "x": 6892,
-      "y": 7742,
+      "x": 6052,
+      "y": 7879,
       "init": {
         "label": "Between 10 and 15"
       },
@@ -1625,8 +1625,8 @@
     {
       "id": "a_which",
       "type": "ArgMinMaxNode",
-      "x": 7161,
-      "y": 7786,
+      "x": 6321,
+      "y": 7925,
       "init": {
         "label": "WHICH",
         "op": "which"
@@ -1635,8 +1635,8 @@
     {
       "id": "d_which",
       "type": "DisplayNode",
-      "x": 7430,
-      "y": 7822,
+      "x": 6590,
+      "y": 7959,
       "init": {
         "label": "positions in [10,15]"
       }
@@ -1644,8 +1644,8 @@
     {
       "id": "src_prices",
       "type": "ListInputNode",
-      "x": 2152,
-      "y": 4821,
+      "x": 24,
+      "y": 4922,
       "init": {
         "label": "Prices",
         "valueKeys": [
@@ -1659,8 +1659,8 @@
     {
       "id": "ret_log",
       "type": "ReturnsNode",
-      "x": 2452,
-      "y": 4665,
+      "x": 322,
+      "y": 4771,
       "init": {
         "op": "log"
       }
@@ -1668,8 +1668,8 @@
     {
       "id": "d_ret_log",
       "type": "DisplayNode",
-      "x": 2721,
-      "y": 4657,
+      "x": 593,
+      "y": 4784,
       "init": {
         "label": "log returns"
       }
@@ -1677,8 +1677,8 @@
     {
       "id": "ret_dd",
       "type": "ReturnsNode",
-      "x": 2452,
-      "y": 4459,
+      "x": 322,
+      "y": 4588,
       "init": {
         "op": "drawdown"
       }
@@ -1686,8 +1686,8 @@
     {
       "id": "d_ret_dd",
       "type": "DisplayNode",
-      "x": 2721,
-      "y": 4478,
+      "x": 593,
+      "y": 4605,
       "init": {
         "label": "drawdown"
       }
@@ -1695,8 +1695,8 @@
     {
       "id": "ret_mdd",
       "type": "ReturnsNode",
-      "x": 2452,
-      "y": 5277,
+      "x": 322,
+      "y": 5351,
       "init": {
         "op": "maxdrawdown"
       }
@@ -1704,8 +1704,8 @@
     {
       "id": "d_ret_mdd",
       "type": "DisplayNode",
-      "x": 2721,
-      "y": 5323,
+      "x": 593,
+      "y": 5394,
       "init": {
         "label": "max drawdown"
       }
@@ -1713,8 +1713,8 @@
     {
       "id": "ret_simple",
       "type": "ReturnsNode",
-      "x": 2452,
-      "y": 5068,
+      "x": 322,
+      "y": 5168,
       "init": {
         "op": "simple"
       }
@@ -1722,8 +1722,8 @@
     {
       "id": "ret_sharpe",
       "type": "ReturnsNode",
-      "x": 2721,
-      "y": 5078,
+      "x": 593,
+      "y": 5152,
       "init": {
         "op": "sharpe"
       },
@@ -1735,8 +1735,8 @@
     {
       "id": "d_ret_sharpe",
       "type": "DisplayNode",
-      "x": 2990,
-      "y": 5156,
+      "x": 862,
+      "y": 5227,
       "init": {
         "label": "annualised Sharpe"
       }
@@ -1744,8 +1744,8 @@
     {
       "id": "ret_cagr",
       "type": "ReturnsNode",
-      "x": 2452,
-      "y": 4851,
+      "x": 322,
+      "y": 4954,
       "init": {
         "op": "cagr"
       },
@@ -1757,8 +1757,8 @@
     {
       "id": "d_ret_cagr",
       "type": "DisplayNode",
-      "x": 2721,
-      "y": 4918,
+      "x": 593,
+      "y": 5018,
       "init": {
         "label": "CAGR (252/yr)"
       }
@@ -1766,8 +1766,8 @@
     {
       "id": "src_sizes",
       "type": "FrameInputNode",
-      "x": 3398,
-      "y": 3446,
+      "x": 1914,
+      "y": 3280,
       "init": {
         "label": "Sizes",
         "frameText": "[{\"name\": \"Size\", \"type\": \"string\", \"values\": [\"S\", \"M\", \"L\"]}]"
@@ -1776,8 +1776,8 @@
     {
       "id": "src_colors",
       "type": "FrameInputNode",
-      "x": 3398,
-      "y": 3722,
+      "x": 1914,
+      "y": 3528,
       "init": {
         "label": "Colors",
         "frameText": "[{\"name\": \"Color\", \"type\": \"string\", \"values\": [\"red\", \"blue\"]}, {\"name\": \"Code\", \"type\": \"number\", \"values\": [1, 2]}]"
@@ -1786,8 +1786,8 @@
     {
       "id": "j_cross",
       "type": "JoinNode",
-      "x": 3737,
-      "y": 3607,
+      "x": 2259,
+      "y": 3352,
       "init": {
         "label": "Cross join",
         "how": "cross"
@@ -1796,8 +1796,8 @@
     {
       "id": "d_crossjoin",
       "type": "DisplayNode",
-      "x": 4066,
-      "y": 3724,
+      "x": 2588,
+      "y": 3466,
       "init": {
         "label": "every size x every color (6 rows)"
       }
@@ -1805,8 +1805,8 @@
     {
       "id": "src_week",
       "type": "FrameInputNode",
-      "x": 3398,
-      "y": 3174,
+      "x": 1914,
+      "y": 3032,
       "init": {
         "label": "Week index",
         "frameText": "[{\"name\": \"Week\", \"type\": \"number\", \"values\": [1, 2, 3]}]"
@@ -1815,8 +1815,8 @@
     {
       "id": "bind_cols",
       "type": "BindColumnsNode",
-      "x": 3737,
-      "y": 3332,
+      "x": 2259,
+      "y": 3077,
       "init": {
         "label": "Bind Columns"
       }
@@ -1824,8 +1824,8 @@
     {
       "id": "d_bind",
       "type": "DisplayNode",
-      "x": 4066,
-      "y": 3387,
+      "x": 2588,
+      "y": 3132,
       "init": {
         "label": "Week | Size (side by side)"
       }
@@ -1833,8 +1833,8 @@
     {
       "id": "h_sha",
       "type": "HashNode",
-      "x": 7109,
-      "y": 2632,
+      "x": 6412,
+      "y": 2493,
       "init": {
         "label": "Hash (SHA-256)",
         "algorithm": "sha256"
@@ -1846,8 +1846,8 @@
     {
       "id": "d_hsha",
       "type": "DisplayNode",
-      "x": 7378,
-      "y": 2678,
+      "x": 6681,
+      "y": 2536,
       "init": {
         "label": "sha256 hex"
       }
@@ -1855,8 +1855,8 @@
     {
       "id": "h_md5",
       "type": "HashNode",
-      "x": 7109,
-      "y": 2461,
+      "x": 6412,
+      "y": 2325,
       "init": {
         "label": "Hash (MD5)",
         "algorithm": "md5"
@@ -1868,8 +1868,8 @@
     {
       "id": "d_hmd5",
       "type": "DisplayNode",
-      "x": 7378,
-      "y": 2507,
+      "x": 6681,
+      "y": 2368,
       "init": {
         "label": "900150983cd24fb0d6963f7d28e17f72"
       }
@@ -1877,8 +1877,8 @@
     {
       "id": "b64e",
       "type": "UrlEncodeNode",
-      "x": 7109,
-      "y": 2803,
+      "x": 6412,
+      "y": 2661,
       "init": {
         "op": "base64"
       },
@@ -1889,8 +1889,8 @@
     {
       "id": "b64d",
       "type": "UrlEncodeNode",
-      "x": 7378,
-      "y": 2821,
+      "x": 6681,
+      "y": 2679,
       "init": {
         "op": "unbase64"
       }
@@ -1898,8 +1898,8 @@
     {
       "id": "d_b64",
       "type": "DisplayNode",
-      "x": 7647,
-      "y": 2842,
+      "x": 6950,
+      "y": 2700,
       "init": {
         "label": "round trip"
       }
@@ -1907,8 +1907,8 @@
     {
       "id": "uuid1",
       "type": "UuidNode",
-      "x": 7094,
-      "y": 2321,
+      "x": 6397,
+      "y": 2185,
       "init": {
         "label": "UUID"
       }
@@ -1916,8 +1916,8 @@
     {
       "id": "d_uuid",
       "type": "DisplayNode",
-      "x": 7363,
-      "y": 2329,
+      "x": 6666,
+      "y": 2207,
       "init": {
         "label": "new on F9"
       }
@@ -1925,8 +1925,8 @@
     {
       "id": "src_names",
       "type": "ListInputNode",
-      "x": 3277,
-      "y": 4528,
+      "x": 1149,
+      "y": 4634,
       "init": {
         "label": "Names",
         "valueKeys": [
@@ -1941,8 +1941,8 @@
     {
       "id": "tmpl",
       "type": "TemplateNode",
-      "x": 3546,
-      "y": 4559,
+      "x": 1418,
+      "y": 4688,
       "init": {
         "label": "Template",
         "sideVars": [
@@ -1957,8 +1957,8 @@
     {
       "id": "d_tmpl",
       "type": "DisplayNode",
-      "x": 3815,
-      "y": 4459,
+      "x": 1687,
+      "y": 4588,
       "init": {
         "label": "one line per name"
       }
@@ -1966,8 +1966,8 @@
     {
       "id": "src_noisy",
       "type": "ListInputNode",
-      "x": 24,
-      "y": 4930,
+      "x": 7291,
+      "y": 3343,
       "init": {
         "label": "Noisy signal",
         "valueKeys": [
@@ -1981,8 +1981,8 @@
     {
       "id": "sm_sg",
       "type": "SmoothNode",
-      "x": 369,
-      "y": 5118,
+      "x": 7632,
+      "y": 3670,
       "init": {
         "op": "savgol"
       },
@@ -1994,8 +1994,8 @@
     {
       "id": "d_sm_sg",
       "type": "DisplayNode",
-      "x": 668,
-      "y": 5053,
+      "x": 7946,
+      "y": 3626,
       "init": {
         "label": "savgol 5/2"
       }
@@ -2003,8 +2003,8 @@
     {
       "id": "sm_lo",
       "type": "SmoothNode",
-      "x": 369,
-      "y": 5588,
+      "x": 7632,
+      "y": 3937,
       "init": {
         "op": "lowess"
       },
@@ -2015,8 +2015,8 @@
     {
       "id": "d_sm_lo",
       "type": "DisplayNode",
-      "x": 668,
-      "y": 5484,
+      "x": 7946,
+      "y": 4057,
       "init": {
         "label": "lowess 0.5"
       }
@@ -2024,8 +2024,8 @@
     {
       "id": "sm_ga",
       "type": "SmoothNode",
-      "x": 369,
-      "y": 4554,
+      "x": 7632,
+      "y": 3121,
       "init": {
         "op": "gaussian"
       },
@@ -2036,8 +2036,8 @@
     {
       "id": "d_sm_ga",
       "type": "DisplayNode",
-      "x": 668,
-      "y": 4459,
+      "x": 7946,
+      "y": 3032,
       "init": {
         "label": "gaussian σ1.5"
       }
@@ -2045,8 +2045,8 @@
     {
       "id": "pk",
       "type": "FindPeaksNode",
-      "x": 339,
-      "y": 4808,
+      "x": 7602,
+      "y": 3360,
       "init": {
         "label": "Find Peaks"
       },
@@ -2057,8 +2057,8 @@
     {
       "id": "d_pk_pos",
       "type": "DisplayNode",
-      "x": 668,
-      "y": 4908,
+      "x": 7946,
+      "y": 3481,
       "init": {
         "label": "Position / Height"
       }
@@ -2066,8 +2066,8 @@
     {
       "id": "src_season",
       "type": "ListInputNode",
-      "x": 4000,
-      "y": 2321,
+      "x": 3995,
+      "y": 2185,
       "init": {
         "label": "Quarterly sales (3 yrs)",
         "valueKeys": [
@@ -2081,8 +2081,8 @@
     {
       "id": "decomp",
       "type": "DecomposeNode",
-      "x": 4269,
-      "y": 2341,
+      "x": 4264,
+      "y": 2208,
       "init": {
         "label": "Decompose",
         "model": "additive"
@@ -2094,8 +2094,8 @@
     {
       "id": "d_dc_t",
       "type": "DisplayNode",
-      "x": 4598,
-      "y": 2323,
+      "x": 4593,
+      "y": 2187,
       "init": {
         "label": "Trend / Seasonal / Residual"
       }
@@ -2103,8 +2103,8 @@
     {
       "id": "src_coef",
       "type": "ListInputNode",
-      "x": 4940,
-      "y": 2321,
+      "x": 3205,
+      "y": 2185,
       "init": {
         "label": "x³ − 6x² + 11x − 6",
         "valueKeys": [
@@ -2118,8 +2118,8 @@
     {
       "id": "proots",
       "type": "PolyRootsNode",
-      "x": 5209,
-      "y": 2362,
+      "x": 3474,
+      "y": 2225,
       "init": {
         "label": "Polynomial Roots"
       }
@@ -2127,8 +2127,8 @@
     {
       "id": "d_proots",
       "type": "DisplayNode",
-      "x": 5478,
-      "y": 2424,
+      "x": 3743,
+      "y": 2287,
       "init": {
         "label": "roots 1, 2, 3"
       }
@@ -2136,8 +2136,8 @@
     {
       "id": "src_coef2",
       "type": "ListInputNode",
-      "x": 4940,
-      "y": 2543,
+      "x": 3205,
+      "y": 2406,
       "init": {
         "label": "x³ − 1",
         "valueKeys": [
@@ -2151,8 +2151,8 @@
     {
       "id": "proots2",
       "type": "PolyRootsNode",
-      "x": 5209,
-      "y": 2583,
+      "x": 3474,
+      "y": 2446,
       "init": {
         "label": "Polynomial Roots"
       }
@@ -2160,8 +2160,8 @@
     {
       "id": "d_proots2",
       "type": "DisplayNode",
-      "x": 5478,
-      "y": 2595,
+      "x": 3743,
+      "y": 2458,
       "init": {
         "label": "1 and a conjugate pair"
       }
@@ -2169,8 +2169,8 @@
     {
       "id": "src_pts",
       "type": "FrameInputNode",
-      "x": 927,
-      "y": 5323,
+      "x": 1939,
+      "y": 5349,
       "init": {
         "label": "Points (3 blobs)",
         "frameText": "[{\"name\": \"x\", \"type\": \"number\", \"values\": [1, 1.2, 0.8, 5, 5.2, 4.8, 1.1, 4.9, 9, 9.3, 8.8]}, {\"name\": \"y\", \"type\": \"number\", \"values\": [1, 0.8, 1.1, 5, 4.9, 5.1, 1.2, 5.3, 2, 2.2, 1.9]}]"
@@ -2179,8 +2179,8 @@
     {
       "id": "km",
       "type": "KMeansNode",
-      "x": 1272,
-      "y": 5586,
+      "x": 2294,
+      "y": 5756,
       "init": {
         "label": "K-Means"
       },
@@ -2191,8 +2191,8 @@
     {
       "id": "d_km_l",
       "type": "DisplayNode",
-      "x": 1606,
-      "y": 5567,
+      "x": 2632,
+      "y": 5802,
       "init": {
         "label": "cluster per row"
       }
@@ -2200,8 +2200,8 @@
     {
       "id": "d_km_c",
       "type": "DisplayNode",
-      "x": 1606,
-      "y": 5728,
+      "x": 2632,
+      "y": 5963,
       "init": {
         "label": "centers"
       }
@@ -2209,8 +2209,8 @@
     {
       "id": "pca1",
       "type": "PcaNode",
-      "x": 1272,
-      "y": 5146,
+      "x": 2294,
+      "y": 5370,
       "init": {
         "label": "PCA"
       }
@@ -2218,8 +2218,8 @@
     {
       "id": "d_pca_s",
       "type": "DisplayNode",
-      "x": 1606,
-      "y": 5056,
+      "x": 2632,
+      "y": 5291,
       "init": {
         "label": "scores"
       }
@@ -2227,8 +2227,8 @@
     {
       "id": "d_pca_e",
       "type": "DisplayNode",
-      "x": 1606,
-      "y": 5411,
+      "x": 2632,
+      "y": 5646,
       "init": {
         "label": "explained variance"
       }
@@ -2236,8 +2236,8 @@
     {
       "id": "src_study",
       "type": "FrameInputNode",
-      "x": 927,
-      "y": 4488,
+      "x": 1939,
+      "y": 4588,
       "init": {
         "label": "Hours studied → pass",
         "frameText": "[{\"name\": \"hours\", \"type\": \"number\", \"values\": [0.5, 0.75, 1, 1.25, 1.5, 1.75, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 4, 4.25, 4.5, 4.75, 5, 5.5]}, {\"name\": \"pass\", \"type\": \"number\", \"values\": [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1]}]"
@@ -2246,8 +2246,8 @@
     {
       "id": "logit",
       "type": "LogisticNode",
-      "x": 1256,
-      "y": 4542,
+      "x": 2268,
+      "y": 4643,
       "init": {
         "label": "Logistic Regression"
       },
@@ -2258,8 +2258,8 @@
     {
       "id": "d_logit_c",
       "type": "DisplayNode",
-      "x": 1595,
-      "y": 4459,
+      "x": 2616,
+      "y": 4694,
       "init": {
         "label": "intercept −4.08, slope 1.50"
       }
@@ -2267,8 +2267,8 @@
     {
       "id": "d_logit_p",
       "type": "DisplayNode",
-      "x": 1595,
-      "y": 4625,
+      "x": 2616,
+      "y": 4860,
       "init": {
         "label": "P(pass) per row"
       }
@@ -2276,8 +2276,8 @@
     {
       "id": "grp_list_transforms",
       "type": "GroupNode",
-      "x": 5756,
-      "y": 5574,
+      "x": 4921,
+      "y": 5731,
       "init": {
         "label": "List transforms",
         "members": [
@@ -2300,15 +2300,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 847,
-        "height": 1339
+        "width": 844,
+        "height": 1337
       }
     },
     {
       "id": "grp_signals_vectors",
       "type": "GroupNode",
-      "x": 6868,
-      "y": 4401,
+      "x": 6028,
+      "y": 4530,
       "init": {
         "label": "Signals & vectors",
         "members": [
@@ -2332,14 +2332,14 @@
         "color": "gold",
         "collapsed": false,
         "width": 1004,
-        "height": 1135
+        "height": 1163
       }
     },
     {
       "id": "grp_tolerance_checks",
       "type": "GroupNode",
       "x": 499,
-      "y": 2263,
+      "y": 2127,
       "init": {
         "label": "Tolerance checks",
         "members": [
@@ -2357,8 +2357,8 @@
     {
       "id": "grp_robust_stats",
       "type": "GroupNode",
-      "x": 6853,
-      "y": 5574,
+      "x": 6013,
+      "y": 5731,
       "init": {
         "label": "Robust stats",
         "members": [
@@ -2387,15 +2387,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 1281,
-        "height": 1904
+        "width": 1289,
+        "height": 1887
       }
     },
     {
       "id": "grp_dates_epochs",
       "type": "GroupNode",
-      "x": 942,
-      "y": 3116,
+      "x": 0,
+      "y": 2974,
       "init": {
         "label": "Dates & epochs",
         "members": [
@@ -2409,15 +2409,15 @@
         ],
         "color": "pink",
         "collapsed": false,
-        "width": 1113,
-        "height": 578
+        "width": 1053,
+        "height": 575
       }
     },
     {
       "id": "grp_haversine",
       "type": "GroupNode",
-      "x": 1639,
-      "y": 2263,
+      "x": 1020,
+      "y": 2127,
       "init": {
         "label": "Haversine",
         "members": [
@@ -2427,14 +2427,14 @@
         "color": "teal",
         "collapsed": false,
         "width": 561,
-        "height": 429
+        "height": 454
       }
     },
     {
       "id": "grp_profiling",
       "type": "GroupNode",
-      "x": 2075,
-      "y": 3116,
+      "x": 2866,
+      "y": 2974,
       "init": {
         "label": "Profiling",
         "members": [
@@ -2446,15 +2446,15 @@
         ],
         "color": "violet",
         "collapsed": false,
-        "width": 1279,
-        "height": 530
+        "width": 1065,
+        "height": 804
       }
     },
     {
       "id": "grp_amortization",
       "type": "GroupNode",
-      "x": 2220,
-      "y": 2263,
+      "x": 2320,
+      "y": 2127,
       "init": {
         "label": "Amortization",
         "members": [
@@ -2464,14 +2464,14 @@
         "color": "green",
         "collapsed": false,
         "width": 841,
-        "height": 444
+        "height": 441
       }
     },
     {
       "id": "grp_hypothesis_tests",
       "type": "GroupNode",
-      "x": 4043,
-      "y": 4401,
+      "x": 3120,
+      "y": 4530,
       "init": {
         "label": "Hypothesis tests",
         "members": [
@@ -2498,15 +2498,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 1693,
-        "height": 1178
+        "width": 1781,
+        "height": 1377
       }
     },
     {
       "id": "grp_window_functions",
       "type": "GroupNode",
-      "x": 6602,
-      "y": 3116,
+      "x": 4965,
+      "y": 2974,
       "init": {
         "label": "Window functions",
         "members": [
@@ -2521,15 +2521,15 @@
         ],
         "color": "violet",
         "collapsed": false,
-        "width": 1041,
-        "height": 1265
+        "width": 1042,
+        "height": 1256
       }
     },
     {
       "id": "grp_matrix_ops",
       "type": "GroupNode",
-      "x": 4344,
-      "y": 3116,
+      "x": 3951,
+      "y": 2974,
       "init": {
         "label": "Matrix ops",
         "members": [
@@ -2549,15 +2549,15 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 998,
-        "height": 1109
+        "width": 994,
+        "height": 1058
       }
     },
     {
       "id": "grp_spectrum",
       "type": "GroupNode",
-      "x": 0,
-      "y": 3116,
+      "x": 7178,
+      "y": 2127,
       "init": {
         "label": "Spectrum",
         "members": [
@@ -2574,8 +2574,8 @@
     {
       "id": "grp_fuzzy_text",
       "type": "GroupNode",
-      "x": 6268,
-      "y": 2263,
+      "x": 1073,
+      "y": 2974,
       "init": {
         "label": "Fuzzy text",
         "members": [
@@ -2589,15 +2589,15 @@
         ],
         "color": "lime",
         "collapsed": false,
-        "width": 782,
-        "height": 701
+        "width": 797,
+        "height": 769
       }
     },
     {
       "id": "grp_forecast",
       "type": "GroupNode",
-      "x": 3081,
-      "y": 2263,
+      "x": 4911,
+      "y": 2127,
       "init": {
         "label": "Forecast",
         "members": [
@@ -2608,15 +2608,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 875,
-        "height": 437
+        "width": 880,
+        "height": 508
       }
     },
     {
       "id": "grp_distribution_fitting",
       "type": "GroupNode",
-      "x": 5362,
-      "y": 3116,
+      "x": 6027,
+      "y": 2974,
       "init": {
         "label": "Distribution fitting",
         "members": [
@@ -2633,14 +2633,14 @@
         "color": "blue",
         "collapsed": false,
         "width": 1220,
-        "height": 1023
+        "height": 1125
       }
     },
     {
       "id": "grp_text_transforms",
       "type": "GroupNode",
-      "x": 5706,
-      "y": 2263,
+      "x": 5811,
+      "y": 2127,
       "init": {
         "label": "Text transforms",
         "members": [
@@ -2656,14 +2656,14 @@
         "color": "lime",
         "collapsed": false,
         "width": 542,
-        "height": 833
+        "height": 827
       }
     },
     {
       "id": "grp_positions",
       "type": "GroupNode",
-      "x": 6868,
-      "y": 7516,
+      "x": 6028,
+      "y": 7656,
       "init": {
         "label": "Positions",
         "members": [
@@ -2676,14 +2676,14 @@
         "color": "gold",
         "collapsed": false,
         "width": 770,
-        "height": 442
+        "height": 438
       }
     },
     {
       "id": "grp_returns_risk",
       "type": "GroupNode",
-      "x": 2128,
-      "y": 4401,
+      "x": 0,
+      "y": 4530,
       "init": {
         "label": "Returns & risk",
         "members": [
@@ -2703,14 +2703,14 @@
         "color": "green",
         "collapsed": false,
         "width": 1070,
-        "height": 1051
+        "height": 993
       }
     },
     {
       "id": "grp_combine_frames",
       "type": "GroupNode",
-      "x": 3374,
-      "y": 3116,
+      "x": 1890,
+      "y": 2974,
       "init": {
         "label": "Combine frames",
         "members": [
@@ -2724,15 +2724,15 @@
         ],
         "color": "violet",
         "collapsed": false,
-        "width": 950,
-        "height": 881
+        "width": 956,
+        "height": 770
       }
     },
     {
       "id": "grp_codecs_ids",
       "type": "GroupNode",
-      "x": 7070,
-      "y": 2263,
+      "x": 6373,
+      "y": 2127,
       "init": {
         "label": "Codecs & ids",
         "members": [
@@ -2749,14 +2749,14 @@
         "color": "lime",
         "collapsed": false,
         "width": 785,
-        "height": 700
+        "height": 694
       }
     },
     {
       "id": "grp_template",
       "type": "GroupNode",
-      "x": 3253,
-      "y": 4401,
+      "x": 1125,
+      "y": 4530,
       "init": {
         "label": "Template",
         "members": [
@@ -2773,8 +2773,8 @@
     {
       "id": "grp_smoothing_peaks",
       "type": "GroupNode",
-      "x": 0,
-      "y": 4401,
+      "x": 7267,
+      "y": 2974,
       "init": {
         "label": "Smoothing & peaks",
         "members": [
@@ -2790,15 +2790,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 883,
+        "width": 894,
         "height": 1536
       }
     },
     {
       "id": "grp_seasonal_decomposition",
       "type": "GroupNode",
-      "x": 3976,
-      "y": 2263,
+      "x": 3971,
+      "y": 2127,
       "init": {
         "label": "Seasonal decomposition",
         "members": [
@@ -2815,8 +2815,8 @@
     {
       "id": "grp_polynomial_roots",
       "type": "GroupNode",
-      "x": 4916,
-      "y": 2263,
+      "x": 3181,
+      "y": 2127,
       "init": {
         "label": "Polynomial roots",
         "members": [
@@ -2830,14 +2830,14 @@
         "color": "sky",
         "collapsed": false,
         "width": 770,
-        "height": 505
+        "height": 504
       }
     },
     {
       "id": "grp_multivariate",
       "type": "GroupNode",
-      "x": 903,
-      "y": 4401,
+      "x": 1915,
+      "y": 4530,
       "init": {
         "label": "Multivariate",
         "members": [
@@ -2855,15 +2855,15 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 1205,
-        "height": 1500
+        "width": 1185,
+        "height": 1606
       }
     },
     {
       "id": "n_wrap",
       "type": "WrapTextNode",
       "x": 15,
-      "y": 2263,
+      "y": 2127,
       "init": {
         "label": "Wrap Text"
       },
@@ -2878,7 +2878,7 @@
       "id": "d_wrap",
       "type": "DisplayNode",
       "x": 282,
-      "y": 2278,
+      "y": 2142,
       "init": {
         "label": "Wrapped lines"
       }
@@ -2886,8 +2886,8 @@
     {
       "id": "n_hist2d",
       "type": "HistogramNode",
-      "x": 6868,
-      "y": 7996,
+      "x": 6028,
+      "y": 8132,
       "init": {
         "label": "Histogram",
         "mode": "2d"
@@ -2900,8 +2900,8 @@
     {
       "id": "n_ode",
       "type": "OdeIntegrateNode",
-      "x": 1035,
-      "y": 2263,
+      "x": 1616,
+      "y": 2127,
       "init": {
         "label": "ODE Integrate"
       },
@@ -2918,8 +2918,8 @@
     {
       "id": "d_ode",
       "type": "ChartNode",
-      "x": 1362,
-      "y": 2341,
+      "x": 1943,
+      "y": 2207,
       "init": {
         "label": "y(t): dy/dt = y",
         "op": "line"

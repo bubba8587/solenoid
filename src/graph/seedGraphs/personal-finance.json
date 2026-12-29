@@ -8,7 +8,7 @@
       "id": "note-title",
       "type": "NoteNode",
       "x": -1858,
-      "y": -1106,
+      "y": 152,
       "init": {
         "label": "Personal Finance dashboard",
         "body": "# Your money, as a graph\nThree CSVs (transactions, accounts, budgets) flow in from the demo vault at left; everything to the right is **computed live**. Drag any slider and the pivots, gauges, projections and alerts recompute. Each group ships its headline numbers through a **Conduit** as one **Ribbon** into the Dashboard. A **Display** chip opens the table; **Ctrl+/** opens the function reference.",
@@ -22,7 +22,7 @@
       "id": "note-data",
       "type": "NoteNode",
       "x": 327,
-      "y": 483,
+      "y": 1502,
       "init": {
         "label": "1 · Data sources",
         "body": "# From the demo vault\nEach **Local File** reads a CSV and types every column automatically. It stores the file name, not the data; **Data ▸ Refresh** re-reads. With no data folder set in Settings, it reads the demo vault's copies.",
@@ -36,7 +36,7 @@
       "id": "ws-tx",
       "type": "LocalFileNode",
       "x": 245,
-      "y": 931,
+      "y": 1950,
       "init": {
         "label": "Transactions",
         "fileName": "transactions.csv"
@@ -46,7 +46,7 @@
       "id": "ws-acct",
       "type": "LocalFileNode",
       "x": 524,
-      "y": 931,
+      "y": 1950,
       "init": {
         "label": "Accounts",
         "fileName": "accounts.csv"
@@ -56,7 +56,7 @@
       "id": "ws-bud",
       "type": "LocalFileNode",
       "x": 245,
-      "y": 1254,
+      "y": 2273,
       "init": {
         "label": "Budgets",
         "fileName": "budgets.csv"
@@ -65,8 +65,8 @@
     {
       "id": "note-cash",
       "type": "NoteNode",
-      "x": 3762,
-      "y": 5378,
+      "x": 3476,
+      "y": 4121,
       "init": {
         "label": "2 · Cash flow this quarter",
         "body": "# Income vs. expenses\n**SUMIFS** works straight off the transactions frame: one node sums `Amount` where `Amount > 0` (income), a second where `< 0` (spend). Criteria rows work exactly like Excel's SUMIFS, no intermediate lists. **Savings rate** = net ÷ income drives a gauge and an alert; drag the target slider to trip it.",
@@ -79,8 +79,8 @@
     {
       "id": "col-amt",
       "type": "GetColumnNode",
-      "x": 3844,
-      "y": 5735,
+      "x": 3558,
+      "y": 4535,
       "init": {
         "label": "Amount",
         "readAs": "number"
@@ -92,8 +92,8 @@
     {
       "id": "red-net",
       "type": "AggregateNode",
-      "x": 4233,
-      "y": 5774,
+      "x": 3939,
+      "y": 4883,
       "init": {
         "label": "Net cash flow",
         "op": "sum"
@@ -102,8 +102,8 @@
     {
       "id": "disp-net",
       "type": "DisplayNode",
-      "x": 4571,
-      "y": 5817,
+      "x": 4263,
+      "y": 4926,
       "init": {
         "label": "Net cash flow"
       }
@@ -111,8 +111,8 @@
     {
       "id": "sumif-in",
       "type": "SumIfsNode",
-      "x": 3844,
-      "y": 6275,
+      "x": 3558,
+      "y": 5026,
       "init": {
         "label": "Income (Amount > 0)",
         "op": "sumifs",
@@ -134,8 +134,8 @@
     {
       "id": "disp-in",
       "type": "DisplayNode",
-      "x": 4203,
-      "y": 6390,
+      "x": 3909,
+      "y": 5176,
       "init": {
         "label": "Income (3 mo)"
       }
@@ -143,8 +143,8 @@
     {
       "id": "sumif-out",
       "type": "SumIfsNode",
-      "x": 3844,
-      "y": 6603,
+      "x": 3558,
+      "y": 5354,
       "init": {
         "label": "Spend (Amount < 0)",
         "op": "sumifs",
@@ -166,8 +166,8 @@
     {
       "id": "disp-out",
       "type": "DisplayNode",
-      "x": 4203,
-      "y": 6905,
+      "x": 3909,
+      "y": 5590,
       "init": {
         "label": "Expenses (3 mo)"
       }
@@ -175,8 +175,8 @@
     {
       "id": "expr-rate",
       "type": "ExpressionNode",
-      "x": 4203,
-      "y": 6570,
+      "x": 3909,
+      "y": 5305,
       "init": {
         "label": "Savings rate",
         "expr": "(income + expense) / income"
@@ -185,8 +185,8 @@
     {
       "id": "gauge-rate",
       "type": "GaugeNode",
-      "x": 4571,
-      "y": 6595,
+      "x": 4263,
+      "y": 5440,
       "init": {
         "label": "Savings rate"
       },
@@ -197,8 +197,8 @@
     {
       "id": "sld-savetarget",
       "type": "SliderInputNode",
-      "x": 3904,
-      "y": 6023,
+      "x": 3618,
+      "y": 4774,
       "init": {
         "label": "Target savings rate %",
         "value": 20
@@ -212,8 +212,8 @@
     {
       "id": "expr-savet",
       "type": "ArithmeticNode",
-      "x": 4271,
-      "y": 6168,
+      "x": 3978,
+      "y": 5079,
       "init": {
         "label": "Target (fraction)",
         "op": "div"
@@ -226,8 +226,8 @@
     {
       "id": "alert-rate",
       "type": "AlertNode",
-      "x": 4571,
-      "y": 6260,
+      "x": 4263,
+      "y": 5185,
       "init": {
         "label": "Low-savings watch"
       },
@@ -241,8 +241,8 @@
     {
       "id": "cd-cash",
       "type": "ConduitNode",
-      "x": 4571,
-      "y": 6116,
+      "x": 4263,
+      "y": 5054,
       "init": {
         "angle": 0,
         "seq": 1
@@ -251,8 +251,8 @@
     {
       "id": "note-pivot",
       "type": "NoteNode",
-      "x": 5352,
-      "y": -1084,
+      "x": 4904,
+      "y": 175,
       "init": {
         "label": "3 · Spending pivot",
         "body": "# GROUPBY as a pivot table\nA **Slicer** drops the income rows, then **GROUPBY** (the frame verb) collapses the rest to one row per **Category**. The grouped-table chip opens it; **Get Column** pulls the totals out for the chart (absolute spend) and a second GROUPBY counts transactions.",
@@ -265,8 +265,8 @@
     {
       "id": "slicer-exp",
       "type": "SlicerNode",
-      "x": 5434,
-      "y": -547,
+      "x": 4986,
+      "y": 480,
       "init": {
         "label": "Expenses only",
         "selectedColumn": "Category",
@@ -286,8 +286,8 @@
     {
       "id": "gbf-spend",
       "type": "GroupByFrameNode",
-      "x": 5863,
-      "y": -351,
+      "x": 5420,
+      "y": 851,
       "init": {
         "label": "Spend by category",
         "agg": "sum"
@@ -300,8 +300,8 @@
     {
       "id": "col-ptotal",
       "type": "GetColumnNode",
-      "x": 6203,
-      "y": -375,
+      "x": 5763,
+      "y": 867,
       "init": {
         "label": "Category totals",
         "readAs": "number"
@@ -313,8 +313,8 @@
     {
       "id": "abs-spend",
       "type": "MathFXNode",
-      "x": 6562,
-      "y": -335,
+      "x": 6122,
+      "y": 907,
       "init": {
         "label": "Magnitude",
         "op": "abs"
@@ -323,8 +323,8 @@
     {
       "id": "disp-pivot",
       "type": "DisplayNode",
-      "x": 6203,
-      "y": -136,
+      "x": 5763,
+      "y": 1106,
       "init": {
         "label": "Spend by category"
       }
@@ -332,8 +332,8 @@
     {
       "id": "chart-cat",
       "type": "ChartNode",
-      "x": 6861,
-      "y": -389,
+      "x": 6421,
+      "y": 854,
       "init": {
         "label": "Spending by category",
         "op": "column"
@@ -342,8 +342,8 @@
     {
       "id": "gbf-cnt",
       "type": "GroupByFrameNode",
-      "x": 5863,
-      "y": -796,
+      "x": 5420,
+      "y": 501,
       "init": {
         "label": "Count by category",
         "agg": "count"
@@ -356,8 +356,8 @@
     {
       "id": "col-pcnt",
       "type": "GetColumnNode",
-      "x": 6203,
-      "y": -669,
+      "x": 5763,
+      "y": 628,
       "init": {
         "label": "Counts",
         "readAs": "number"
@@ -369,8 +369,8 @@
     {
       "id": "spark-cnt",
       "type": "SparklineNode",
-      "x": 6532,
-      "y": -631,
+      "x": 6092,
+      "y": 667,
       "init": {
         "label": "# transactions",
         "op": "column"
@@ -379,8 +379,8 @@
     {
       "id": "note-acct",
       "type": "NoteNode",
-      "x": 1179,
-      "y": -821,
+      "x": 982,
+      "y": 195,
       "init": {
         "label": "4 · Net worth",
         "body": "# Assets − liabilities\nLiabilities are stored as negative balances, so net worth is **SUM(Balance)**. **SUMIFS** splits by sign straight off the accounts frame: `Balance > 0` for assets, `< 0` for debt, and the split holds in any account order. **GROUPBY** (the frame verb) collapses accounts to one row per **Type** for the chart; the class-totals chip opens the grouped table. The gauge tracks the goal slider and the alert watches the emergency fund.",
@@ -393,8 +393,8 @@
     {
       "id": "col-bal",
       "type": "GetColumnNode",
-      "x": 1630,
-      "y": -241,
+      "x": 1472,
+      "y": 880,
       "init": {
         "label": "Balance",
         "readAs": "number"
@@ -406,8 +406,8 @@
     {
       "id": "red-nw",
       "type": "AggregateNode",
-      "x": 2039,
-      "y": -202,
+      "x": 1882,
+      "y": 919,
       "init": {
         "label": "Net worth",
         "op": "sum"
@@ -416,8 +416,8 @@
     {
       "id": "disp-nw",
       "type": "DisplayNode",
-      "x": 2435,
-      "y": -158,
+      "x": 2269,
+      "y": 1056,
       "init": {
         "label": "Net worth"
       }
@@ -425,8 +425,8 @@
     {
       "id": "gauge-nw",
       "type": "GaugeNode",
-      "x": 2704,
-      "y": -9,
+      "x": 2538,
+      "y": 1112,
       "init": {
         "label": "Toward goal"
       },
@@ -437,8 +437,8 @@
     {
       "id": "ratio-nw",
       "type": "ArithmeticNode",
-      "x": 2472,
-      "y": 63,
+      "x": 2306,
+      "y": 1184,
       "init": {
         "label": "Progress",
         "op": "div"
@@ -448,8 +448,8 @@
     {
       "id": "slider-goal",
       "type": "SliderInputNode",
-      "x": 2119,
-      "y": -16,
+      "x": 1962,
+      "y": 1105,
       "init": {
         "label": "Net-worth goal",
         "value": 120000
@@ -463,8 +463,8 @@
     {
       "id": "sumif-assets",
       "type": "SumIfsNode",
-      "x": 2059,
-      "y": 223,
+      "x": 1902,
+      "y": 1344,
       "init": {
         "label": "Assets (Balance > 0)",
         "op": "sumifs",
@@ -486,8 +486,8 @@
     {
       "id": "sumif-liab",
       "type": "SumIfsNode",
-      "x": 1630,
-      "y": 369,
+      "x": 1472,
+      "y": 1471,
       "init": {
         "label": "Debt (Balance < 0)",
         "op": "sumifs",
@@ -509,8 +509,8 @@
     {
       "id": "expr-debt",
       "type": "ArithmeticNode",
-      "x": 2093,
-      "y": 551,
+      "x": 1936,
+      "y": 1672,
       "init": {
         "label": "Liabilities",
         "op": "mul"
@@ -523,8 +523,8 @@
     {
       "id": "gbf-type",
       "type": "GroupByFrameNode",
-      "x": 1261,
-      "y": 35,
+      "x": 1064,
+      "y": 603,
       "init": {
         "label": "By asset class",
         "agg": "sum"
@@ -537,8 +537,8 @@
     {
       "id": "col-tbal",
       "type": "GetColumnNode",
-      "x": 1630,
-      "y": 697,
+      "x": 1472,
+      "y": 1799,
       "init": {
         "label": "Class totals",
         "readAs": "number"
@@ -550,8 +550,8 @@
     {
       "id": "chart-type",
       "type": "ChartNode",
-      "x": 1959,
-      "y": 667,
+      "x": 1802,
+      "y": 1769,
       "init": {
         "label": "Assets vs liabilities",
         "op": "column"
@@ -560,8 +560,8 @@
     {
       "id": "disp-type",
       "type": "DisplayNode",
-      "x": 1630,
-      "y": -407,
+      "x": 1472,
+      "y": 714,
       "init": {
         "label": "Class totals"
       }
@@ -569,8 +569,8 @@
     {
       "id": "alert-nw",
       "type": "AlertNode",
-      "x": 2435,
-      "y": -413,
+      "x": 2269,
+      "y": 801,
       "init": {
         "label": "Emergency-fund watch"
       },
@@ -584,8 +584,8 @@
     {
       "id": "cd-acct",
       "type": "ConduitNode",
-      "x": 2435,
-      "y": 511,
+      "x": 2269,
+      "y": 1505,
       "init": {
         "angle": 0,
         "seq": 2
@@ -595,7 +595,7 @@
       "id": "note-assump",
       "type": "NoteNode",
       "x": 387,
-      "y": 3217,
+      "y": 2638,
       "init": {
         "label": "Assumptions (your numbers)",
         "body": "# Stray inputs\nHand-entered values that appear in no CSV. They feed the projections and alerts; change one and the right side recomputes.",
@@ -609,7 +609,7 @@
       "id": "in-emerg",
       "type": "SliderInputNode",
       "x": 380,
-      "y": 3775,
+      "y": 3196,
       "init": {
         "label": "Emergency-fund target $",
         "value": 15000
@@ -624,7 +624,7 @@
       "id": "in-takehome",
       "type": "ValueInputNode",
       "x": 584,
-      "y": 3605,
+      "y": 3026,
       "init": {
         "label": "Monthly take-home $",
         "op": "number",
@@ -639,7 +639,7 @@
       "id": "in-years",
       "type": "ValueInputNode",
       "x": 365,
-      "y": 3605,
+      "y": 3026,
       "init": {
         "label": "Years to retire",
         "op": "number",
@@ -653,8 +653,8 @@
     {
       "id": "note-proj",
       "type": "NoteNode",
-      "x": 3221,
-      "y": 3555,
+      "x": 2925,
+      "y": 2635,
       "init": {
         "label": "5 · Retirement what-if",
         "body": "# Retirement projection\n**TVM (FV)** grows today's net worth plus monthly contributions at the assumed return; that is the headline number. The **year-by-year** curve broadcasts the same FV formula across a **SEQUENCE** of years, one Expression over a list, so its last point equals the headline. Drag **Contribution** or **Return** and the projection updates.",
@@ -667,8 +667,8 @@
     {
       "id": "sld-contrib",
       "type": "SliderInputNode",
-      "x": 3313,
-      "y": 4880,
+      "x": 3017,
+      "y": 3548,
       "init": {
         "label": "Monthly contribution $",
         "value": 600
@@ -682,8 +682,8 @@
     {
       "id": "sld-return",
       "type": "SliderInputNode",
-      "x": 3313,
-      "y": 4417,
+      "x": 3017,
+      "y": 3309,
       "init": {
         "label": "Annual return %",
         "value": 7
@@ -697,8 +697,8 @@
     {
       "id": "expr-pmt",
       "type": "ArithmeticNode",
-      "x": 3637,
-      "y": 4977,
+      "x": 3346,
+      "y": 3645,
       "init": {
         "label": "Contribution (outflow)",
         "op": "mul"
@@ -711,8 +711,8 @@
     {
       "id": "expr-mrate",
       "type": "ExpressionNode",
-      "x": 3582,
-      "y": 4424,
+      "x": 3291,
+      "y": 3389,
       "init": {
         "label": "Monthly rate",
         "expr": "ret / 100 / 12"
@@ -721,8 +721,8 @@
     {
       "id": "expr-nper",
       "type": "ArithmeticNode",
-      "x": 3750,
-      "y": 4090,
+      "x": 3459,
+      "y": 3292,
       "init": {
         "label": "Months",
         "op": "mul"
@@ -735,8 +735,8 @@
     {
       "id": "expr-pv",
       "type": "ArithmeticNode",
-      "x": 3723,
-      "y": 3993,
+      "x": 3432,
+      "y": 3195,
       "init": {
         "label": "Today (outflow)",
         "op": "mul"
@@ -749,8 +749,8 @@
     {
       "id": "tvm-fv",
       "type": "TvmNode",
-      "x": 3972,
-      "y": 4054,
+      "x": 3667,
+      "y": 3073,
       "init": {
         "label": "Projected nest egg",
         "paymentTiming": "end"
@@ -759,8 +759,8 @@
     {
       "id": "disp-proj",
       "type": "DisplayNode",
-      "x": 4333,
-      "y": 4275,
+      "x": 4018,
+      "y": 3350,
       "init": {
         "label": "Projected nest egg"
       }
@@ -768,8 +768,8 @@
     {
       "id": "gauge-proj",
       "type": "GaugeNode",
-      "x": 4800,
-      "y": 4035,
+      "x": 4488,
+      "y": 3180,
       "init": {
         "label": "Toward target"
       },
@@ -780,8 +780,8 @@
     {
       "id": "ratio-proj",
       "type": "ArithmeticNode",
-      "x": 4428,
-      "y": 4107,
+      "x": 4113,
+      "y": 3252,
       "init": {
         "label": "Progress",
         "op": "div"
@@ -791,8 +791,8 @@
     {
       "id": "sld-target",
       "type": "SliderInputNode",
-      "x": 4032,
-      "y": 4459,
+      "x": 3727,
+      "y": 3462,
       "init": {
         "label": "Retirement target $",
         "value": 1000000
@@ -806,8 +806,8 @@
     {
       "id": "alert-proj",
       "type": "AlertNode",
-      "x": 4333,
-      "y": 4440,
+      "x": 4018,
+      "y": 3515,
       "init": {
         "label": "Off-track watch"
       },
@@ -821,8 +821,8 @@
     {
       "id": "seq-years",
       "type": "SeriesNode",
-      "x": 3642,
-      "y": 5074,
+      "x": 3351,
+      "y": 3742,
       "init": {
         "label": "Growth horizon (months)",
         "op": "sequence"
@@ -835,8 +835,8 @@
     {
       "id": "tvm-traj",
       "type": "TvmNode",
-      "x": 3972,
-      "y": 4711,
+      "x": 3667,
+      "y": 3714,
       "init": {
         "label": "Projected balance curve",
         "paymentTiming": "end"
@@ -845,8 +845,8 @@
     {
       "id": "spark-growth",
       "type": "SparklineNode",
-      "x": 4389,
-      "y": 4880,
+      "x": 4074,
+      "y": 3758,
       "init": {
         "label": "Growth trajectory",
         "op": "line"
@@ -855,8 +855,8 @@
     {
       "id": "cd-proj",
       "type": "ConduitNode",
-      "x": 4800,
-      "y": 4570,
+      "x": 4488,
+      "y": 3684,
       "init": {
         "angle": 0,
         "seq": 5
@@ -865,8 +865,8 @@
     {
       "id": "fc-proj",
       "type": "FormatControllerNode",
-      "x": 4516,
-      "y": 4296,
+      "x": 4201,
+      "y": 3371,
       "init": {
         "label": "$",
         "hostNodeId": "disp-proj",
@@ -888,8 +888,8 @@
     {
       "id": "note-mort",
       "type": "NoteNode",
-      "x": 3363,
-      "y": 2117,
+      "x": 3034,
+      "y": 1302,
       "init": {
         "label": "6 · Mortgage stress-test",
         "body": "# Mortgage stress test\n**TVM (PMT)** turns a loan, rate and term into a monthly payment; **CUMIPMT** totals lifetime interest. The **Alert** trips when the payment exceeds 28% of take-home pay.",
@@ -902,8 +902,8 @@
     {
       "id": "sld-loan",
       "type": "SliderInputNode",
-      "x": 3774,
-      "y": 2739,
+      "x": 3445,
+      "y": 1978,
       "init": {
         "label": "Home loan $",
         "value": 350000
@@ -917,8 +917,8 @@
     {
       "id": "sld-apr",
       "type": "SliderInputNode",
-      "x": 3445,
-      "y": 2481,
+      "x": 3116,
+      "y": 1720,
       "init": {
         "label": "Mortgage APR %",
         "value": 6.25
@@ -932,8 +932,8 @@
     {
       "id": "in-term",
       "type": "ValueInputNode",
-      "x": 3445,
-      "y": 3106,
+      "x": 3116,
+      "y": 2150,
       "init": {
         "label": "Term (years)",
         "op": "number",
@@ -947,8 +947,8 @@
     {
       "id": "in-endbal",
       "type": "ValueInputNode",
-      "x": 3774,
-      "y": 3270,
+      "x": 3445,
+      "y": 2314,
       "init": {
         "label": "End balance",
         "op": "number",
@@ -962,8 +962,8 @@
     {
       "id": "expr-mapr",
       "type": "ExpressionNode",
-      "x": 3714,
-      "y": 2488,
+      "x": 3385,
+      "y": 1727,
       "init": {
         "label": "Monthly rate",
         "expr": "apr / 100 / 12"
@@ -972,8 +972,8 @@
     {
       "id": "expr-mnper",
       "type": "ArithmeticNode",
-      "x": 3798,
-      "y": 3173,
+      "x": 3469,
+      "y": 2217,
       "init": {
         "label": "Payments",
         "op": "mul"
@@ -986,8 +986,8 @@
     {
       "id": "tvm-pmt",
       "type": "TvmNode",
-      "x": 4078,
-      "y": 2948,
+      "x": 3743,
+      "y": 2102,
       "init": {
         "label": "Monthly payment",
         "paymentTiming": "end"
@@ -996,8 +996,8 @@
     {
       "id": "expr-absp",
       "type": "ArithmeticNode",
-      "x": 4407,
-      "y": 3154,
+      "x": 4078,
+      "y": 2235,
       "init": {
         "label": "Payment (positive)",
         "op": "mul"
@@ -1010,8 +1010,8 @@
     {
       "id": "disp-pmt",
       "type": "DisplayNode",
-      "x": 4638,
-      "y": 2994,
+      "x": 4303,
+      "y": 2074,
       "init": {
         "label": "Monthly payment"
       }
@@ -1019,8 +1019,8 @@
     {
       "id": "cumipmt",
       "type": "PaymentBreakdownNode",
-      "x": 4090,
-      "y": 2620,
+      "x": 3755,
+      "y": 1774,
       "init": {
         "label": "Interest (signed)",
         "op": "cumipmt",
@@ -1030,8 +1030,8 @@
     {
       "id": "expr-absint",
       "type": "ArithmeticNode",
-      "x": 4420,
-      "y": 2802,
+      "x": 4091,
+      "y": 1956,
       "init": {
         "label": "Total interest",
         "op": "mul"
@@ -1044,8 +1044,8 @@
     {
       "id": "disp-int",
       "type": "DisplayNode",
-      "x": 4638,
-      "y": 2768,
+      "x": 4303,
+      "y": 1922,
       "init": {
         "label": "Total interest"
       }
@@ -1053,8 +1053,8 @@
     {
       "id": "expr-aff",
       "type": "ArithmeticNode",
-      "x": 4413,
-      "y": 3389,
+      "x": 4084,
+      "y": 2332,
       "init": {
         "label": "Affordable (28%)",
         "op": "mul"
@@ -1067,8 +1067,8 @@
     {
       "id": "alert-afford",
       "type": "AlertNode",
-      "x": 4638,
-      "y": 3276,
+      "x": 4303,
+      "y": 2356,
       "init": {
         "label": "Affordability watch"
       },
@@ -1082,8 +1082,8 @@
     {
       "id": "cd-mort",
       "type": "ConduitNode",
-      "x": 4638,
-      "y": 3146,
+      "x": 4303,
+      "y": 2226,
       "init": {
         "angle": 0,
         "seq": 3
@@ -1092,8 +1092,8 @@
     {
       "id": "fc-pmt",
       "type": "FormatControllerNode",
-      "x": 4821,
-      "y": 3002,
+      "x": 4486,
+      "y": 2082,
       "init": {
         "label": "$",
         "hostNodeId": "disp-pmt",
@@ -1115,8 +1115,8 @@
     {
       "id": "fc-int",
       "type": "FormatControllerNode",
-      "x": 4821,
-      "y": 2776,
+      "x": 4486,
+      "y": 1930,
       "init": {
         "label": "$",
         "hostNodeId": "disp-int",
@@ -1138,8 +1138,8 @@
     {
       "id": "note-bud",
       "type": "NoteNode",
-      "x": 3327,
-      "y": 1020,
+      "x": 2994,
+      "y": 218,
       "init": {
         "label": "7 · Budget vs actual",
         "body": "# Spend vs. the Budgets CSV\nThe **Slicer** keeps the rows for the category you pick (try Groceries), summed into the quarter's spend. The same category's `MonthlyBudget` comes from the **Budgets CSV**, tripled for the quarter; no number is hand-typed. The **Alert** trips the moment spend passes budget.",
@@ -1152,8 +1152,8 @@
     {
       "id": "slicer",
       "type": "SlicerNode",
-      "x": 3409,
-      "y": 1620,
+      "x": 3076,
+      "y": 806,
       "init": {
         "label": "Pick category",
         "selectedColumn": "Category",
@@ -1166,8 +1166,8 @@
     {
       "id": "col-gamt",
       "type": "GetColumnNode",
-      "x": 3818,
-      "y": 1665,
+      "x": 3485,
+      "y": 851,
       "init": {
         "label": "Amount",
         "readAs": "number"
@@ -1179,8 +1179,8 @@
     {
       "id": "red-g",
       "type": "AggregateNode",
-      "x": 4147,
-      "y": 1704,
+      "x": 3814,
+      "y": 890,
       "init": {
         "label": "Category spend",
         "op": "sum"
@@ -1189,8 +1189,8 @@
     {
       "id": "expr-gabs",
       "type": "ArithmeticNode",
-      "x": 4418,
-      "y": 1779,
+      "x": 4085,
+      "y": 965,
       "init": {
         "label": "Spend (positive)",
         "op": "mul"
@@ -1203,8 +1203,8 @@
     {
       "id": "disp-g",
       "type": "DisplayNode",
-      "x": 4635,
-      "y": 1965,
+      "x": 4302,
+      "y": 1150,
       "init": {
         "label": "Spent (3 mo)"
       }
@@ -1212,8 +1212,8 @@
     {
       "id": "slicer-bud",
       "type": "SlicerNode",
-      "x": 3409,
-      "y": 1362,
+      "x": 3076,
+      "y": 548,
       "init": {
         "label": "Same category",
         "selectedColumn": "Category",
@@ -1226,8 +1226,8 @@
     {
       "id": "col-bud",
       "type": "GetColumnNode",
-      "x": 3818,
-      "y": 1407,
+      "x": 3485,
+      "y": 593,
       "init": {
         "label": "MonthlyBudget",
         "readAs": "number"
@@ -1239,8 +1239,8 @@
     {
       "id": "red-bud",
       "type": "AggregateNode",
-      "x": 4147,
-      "y": 1446,
+      "x": 3814,
+      "y": 632,
       "init": {
         "label": "Monthly budget",
         "op": "sum"
@@ -1249,8 +1249,8 @@
     {
       "id": "expr-qbud",
       "type": "ArithmeticNode",
-      "x": 4416,
-      "y": 1521,
+      "x": 4083,
+      "y": 707,
       "init": {
         "label": "Quarterly budget",
         "op": "mul"
@@ -1263,8 +1263,8 @@
     {
       "id": "disp-bud",
       "type": "DisplayNode",
-      "x": 4635,
-      "y": 1337,
+      "x": 4302,
+      "y": 613,
       "init": {
         "label": "Budget (3 mo)"
       }
@@ -1272,8 +1272,8 @@
     {
       "id": "alert-g",
       "type": "AlertNode",
-      "x": 4635,
-      "y": 1710,
+      "x": 4302,
+      "y": 895,
       "init": {
         "label": "Over-budget watch"
       },
@@ -1287,8 +1287,8 @@
     {
       "id": "cd-bud",
       "type": "ConduitNode",
-      "x": 4635,
-      "y": 1489,
+      "x": 4302,
+      "y": 765,
       "init": {
         "angle": 0,
         "seq": 4
@@ -1297,8 +1297,8 @@
     {
       "id": "fc-bud",
       "type": "FormatControllerNode",
-      "x": 4818,
-      "y": 1345,
+      "x": 4485,
+      "y": 621,
       "init": {
         "label": "$",
         "hostNodeId": "disp-bud",
@@ -1321,7 +1321,7 @@
       "id": "note-v12",
       "type": "NoteNode",
       "x": -728,
-      "y": -1106,
+      "y": 152,
       "init": {
         "label": "9 · Bridge, calendar & cleanup",
         "body": "# Bridge, calendar, fill-down\nThe **Waterfall** steps through monthly income and expenses and computes the Total bar automatically. The **Calendar** shades each January day by daily spend so streaks and spikes stand out. Below, a report-style table lists each **Category** once; **Fill Down** populates the blank rows so **GROUPBY** totals them accurately.",
@@ -1335,7 +1335,7 @@
       "id": "fi-bridge",
       "type": "FrameInputNode",
       "x": -511,
-      "y": -751,
+      "y": 507,
       "init": {
         "label": "Monthly budget bridge",
         "frameText": "[{\"name\":\"Item\",\"type\":\"string\",\"cells\":[\"Income\",\"Rent\",\"Groceries\",\"Transport\",\"Subscriptions\",\"Dining\",\"Savings transfer\"]},{\"name\":\"Delta\",\"type\":\"number\",\"cells\":[\"5200\",\"-1650\",\"-520\",\"-180\",\"-95\",\"-240\",\"-800\"]}]"
@@ -1345,7 +1345,7 @@
       "id": "wf-bridge",
       "type": "WaterfallNode",
       "x": -182,
-      "y": -713,
+      "y": 545,
       "init": {
         "label": "Where the month went"
       }
@@ -1354,7 +1354,7 @@
       "id": "fi-daily",
       "type": "FrameInputNode",
       "x": -1219,
-      "y": -751,
+      "y": 507,
       "init": {
         "label": "Daily spend · Jan 2026",
         "frameText": "[{\"name\":\"Date\",\"type\":\"date\",\"cells\":[\"2026-01-01\",\"2026-01-02\",\"2026-01-03\",\"2026-01-04\",\"2026-01-05\",\"2026-01-06\",\"2026-01-07\",\"2026-01-08\",\"2026-01-09\",\"2026-01-10\",\"2026-01-11\",\"2026-01-12\",\"2026-01-13\",\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\",\"2026-01-21\",\"2026-01-22\",\"2026-01-23\",\"2026-01-24\",\"2026-01-25\",\"2026-01-26\",\"2026-01-27\",\"2026-01-28\",\"2026-01-29\",\"2026-01-30\"]},{\"name\":\"Spend\",\"type\":\"number\",\"cells\":[\"84\",\"23\",\"61\",\"132\",\"18\",\"42\",\"55\",\"37\",\"71\",\"145\",\"96\",\"12\",\"48\",\"33\",\"27\",\"88\",\"156\",\"64\",\"21\",\"39\",\"74\",\"58\",\"92\",\"173\",\"81\",\"15\",\"44\",\"67\",\"52\",\"118\"]}]"
@@ -1364,7 +1364,7 @@
       "id": "cal-daily",
       "type": "CalendarHeatmapNode",
       "x": -890,
-      "y": -702,
+      "y": 556,
       "init": {
         "label": "Spending calendar"
       }
@@ -1373,7 +1373,7 @@
       "id": "fi-report",
       "type": "FrameInputNode",
       "x": -1219,
-      "y": -397,
+      "y": 861,
       "init": {
         "label": "Report-shaped spend",
         "frameText": "[{\"name\":\"Category\",\"type\":\"string\",\"cells\":[\"Housing\",\"\",\"\",\"Food\",\"\",\"\",\"Transport\",\"\"]},{\"name\":\"Item\",\"type\":\"string\",\"cells\":[\"Rent\",\"Insurance\",\"Repairs\",\"Groceries\",\"Dining out\",\"Coffee\",\"Fuel\",\"Transit\"]},{\"name\":\"Amount\",\"type\":\"number\",\"cells\":[\"1650\",\"120\",\"85\",\"520\",\"240\",\"60\",\"110\",\"70\"]}]"
@@ -1383,7 +1383,7 @@
       "id": "fill-cat",
       "type": "FillBlanksNode",
       "x": -890,
-      "y": -348,
+      "y": 910,
       "init": {
         "label": "Fill Down → Category"
       },
@@ -1395,7 +1395,7 @@
       "id": "gb-cat",
       "type": "GroupByFrameNode",
       "x": -561,
-      "y": -286,
+      "y": 972,
       "init": {
         "label": "Sum by category",
         "agg": "sum"
@@ -1408,8 +1408,8 @@
     {
       "id": "note-dash",
       "type": "NoteNode",
-      "x": 6073,
-      "y": 1428,
+      "x": 5629,
+      "y": 1422,
       "init": {
         "label": "8 · One-glance dashboard",
         "body": "# Bundled KPIs arrive as ribbons\nThe cash-flow, net-worth, mortgage and budget groups each ship their headline numbers through an in-group **Conduit**; the lanes travel together as one **Ribbon** and fan out into these readouts. A Conduit fans its lanes; a trunk grabs the whole ribbon.",
@@ -1422,8 +1422,8 @@
     {
       "id": "d-cash-net",
       "type": "DisplayNode",
-      "x": 5820,
-      "y": 1856,
+      "x": 5376,
+      "y": 1850,
       "init": {
         "label": "Net cash flow"
       }
@@ -1431,8 +1431,8 @@
     {
       "id": "d-cash-in",
       "type": "DisplayNode",
-      "x": 6054,
-      "y": 1856,
+      "x": 5610,
+      "y": 1850,
       "init": {
         "label": "Income"
       }
@@ -1440,8 +1440,8 @@
     {
       "id": "d-cash-out",
       "type": "DisplayNode",
-      "x": 6288,
-      "y": 1856,
+      "x": 5844,
+      "y": 1850,
       "init": {
         "label": "Expenses"
       }
@@ -1449,8 +1449,8 @@
     {
       "id": "d-cash-rate",
       "type": "DisplayNode",
-      "x": 6288,
-      "y": 1966,
+      "x": 5844,
+      "y": 1960,
       "init": {
         "label": "Savings rate"
       }
@@ -1458,8 +1458,8 @@
     {
       "id": "d-proj",
       "type": "DisplayNode",
-      "x": 6227,
-      "y": 2100,
+      "x": 5783,
+      "y": 2094,
       "init": {
         "label": "Projected nest egg"
       }
@@ -1467,8 +1467,8 @@
     {
       "id": "d-acct-nw",
       "type": "DisplayNode",
-      "x": 6522,
-      "y": 1856,
+      "x": 6078,
+      "y": 1850,
       "init": {
         "label": "Net worth"
       }
@@ -1476,8 +1476,8 @@
     {
       "id": "d-acct-assets",
       "type": "DisplayNode",
-      "x": 5820,
-      "y": 1966,
+      "x": 5376,
+      "y": 1960,
       "init": {
         "label": "Assets"
       }
@@ -1485,8 +1485,8 @@
     {
       "id": "d-acct-liab",
       "type": "DisplayNode",
-      "x": 5820,
-      "y": 2100,
+      "x": 5376,
+      "y": 2094,
       "init": {
         "label": "Liabilities"
       }
@@ -1494,8 +1494,8 @@
     {
       "id": "d-mort-pmt",
       "type": "DisplayNode",
-      "x": 5820,
-      "y": 2247,
+      "x": 5376,
+      "y": 2241,
       "init": {
         "label": "Mortgage payment"
       }
@@ -1503,8 +1503,8 @@
     {
       "id": "d-mort-int",
       "type": "DisplayNode",
-      "x": 6227,
-      "y": 2247,
+      "x": 5783,
+      "y": 2241,
       "init": {
         "label": "Lifetime interest"
       }
@@ -1512,8 +1512,8 @@
     {
       "id": "d-bud-spent",
       "type": "DisplayNode",
-      "x": 6054,
-      "y": 1966,
+      "x": 5610,
+      "y": 1960,
       "init": {
         "label": "Groceries spent"
       }
@@ -1521,8 +1521,8 @@
     {
       "id": "d-bud-bud",
       "type": "DisplayNode",
-      "x": 5820,
-      "y": 2394,
+      "x": 5376,
+      "y": 2388,
       "init": {
         "label": "Groceries budget"
       }
@@ -1530,8 +1530,8 @@
     {
       "id": "fc-d-rate",
       "type": "FormatControllerNode",
-      "x": 6471,
-      "y": 1974,
+      "x": 6027,
+      "y": 1968,
       "init": {
         "label": "%",
         "hostNodeId": "d-cash-rate",
@@ -1553,8 +1553,8 @@
     {
       "id": "fc-d-proj",
       "type": "FormatControllerNode",
-      "x": 6410,
-      "y": 2121,
+      "x": 5966,
+      "y": 2115,
       "init": {
         "label": "$",
         "hostNodeId": "d-proj",
@@ -1576,8 +1576,8 @@
     {
       "id": "fc-d-liab",
       "type": "FormatControllerNode",
-      "x": 6003,
-      "y": 2108,
+      "x": 5559,
+      "y": 2102,
       "init": {
         "label": "$",
         "hostNodeId": "d-acct-liab",
@@ -1599,8 +1599,8 @@
     {
       "id": "fc-d-pmt",
       "type": "FormatControllerNode",
-      "x": 6003,
-      "y": 2268,
+      "x": 5559,
+      "y": 2262,
       "init": {
         "label": "$",
         "hostNodeId": "d-mort-pmt",
@@ -1622,8 +1622,8 @@
     {
       "id": "fc-d-int",
       "type": "FormatControllerNode",
-      "x": 6410,
-      "y": 2268,
+      "x": 5966,
+      "y": 2262,
       "init": {
         "label": "$",
         "hostNodeId": "d-mort-int",
@@ -1645,8 +1645,8 @@
     {
       "id": "fc-d-bbud",
       "type": "FormatControllerNode",
-      "x": 6003,
-      "y": 2415,
+      "x": 5559,
+      "y": 2409,
       "init": {
         "label": "$",
         "hostNodeId": "d-bud-bud",
@@ -1668,8 +1668,8 @@
     {
       "id": "note-advisor",
       "type": "NoteNode",
-      "x": 7829,
-      "y": 1000,
+      "x": 7212,
+      "y": 2558,
       "init": {
         "label": "10 · The advisor's letter",
         "body": "# Live report\nThis **Report** uses a Knap template: bare `{{ name }}` tags embed formatted values from the dashboard's **Format Controllers** (such as $1,234) alongside live charts. Conditional `if` blocks compare the underlying numbers so the summary updates immediately when any slider moves.",
@@ -1682,8 +1682,8 @@
     {
       "id": "expr-outflow",
       "type": "ArithmeticNode",
-      "x": 7673,
-      "y": 1564,
+      "x": 7058,
+      "y": 3173,
       "init": {
         "label": "Outflows (positive)",
         "op": "mul"
@@ -1696,8 +1696,8 @@
     {
       "id": "disp-outflow",
       "type": "DisplayNode",
-      "x": 7877,
-      "y": 1537,
+      "x": 7262,
+      "y": 3145,
       "init": {
         "label": "Outflows (3 mo)"
       }
@@ -1705,8 +1705,8 @@
     {
       "id": "cd-adv",
       "type": "ConduitNode",
-      "x": 7969,
-      "y": 1675,
+      "x": 7354,
+      "y": 3316,
       "init": {
         "angle": 0,
         "seq": 6
@@ -1715,8 +1715,8 @@
     {
       "id": "report-adv",
       "type": "ReportNode",
-      "x": 8161,
-      "y": 1438,
+      "x": 7541,
+      "y": 2996,
       "init": {
         "label": "Advisor's letter",
         "width": 260,
@@ -1728,7 +1728,7 @@
       "id": "grp-data",
       "type": "GroupNode",
       "x": 221,
-      "y": 873,
+      "y": 1892,
       "init": {
         "label": "Data sources",
         "members": [
@@ -1745,8 +1745,8 @@
     {
       "id": "grp-cash",
       "type": "GroupNode",
-      "x": 3820,
-      "y": 5677,
+      "x": 3534,
+      "y": 4477,
       "init": {
         "label": "Cash flow",
         "members": [
@@ -1766,15 +1766,15 @@
         ],
         "color": "green",
         "collapsed": true,
-        "width": 959,
-        "height": 1342
+        "width": 937,
+        "height": 1229
       }
     },
     {
       "id": "grp-pivot",
       "type": "GroupNode",
-      "x": 5410,
-      "y": -854,
+      "x": 4962,
+      "y": 422,
       "init": {
         "label": "Spending pivot",
         "members": [
@@ -1790,15 +1790,15 @@
         ],
         "color": "gold",
         "collapsed": true,
-        "width": 1819,
-        "height": 996
+        "width": 1827,
+        "height": 962
       }
     },
     {
       "id": "grp-acct",
       "type": "GroupNode",
-      "x": 1237,
-      "y": -471,
+      "x": 1040,
+      "y": 545,
       "init": {
         "label": "Net worth",
         "members": [
@@ -1820,15 +1820,15 @@
         ],
         "color": "violet",
         "collapsed": true,
-        "width": 1675,
-        "height": 1476
+        "width": 1706,
+        "height": 1562
       }
     },
     {
       "id": "grp-assump",
       "type": "GroupNode",
       "x": 341,
-      "y": 3547,
+      "y": 2968,
       "init": {
         "label": "Assumptions",
         "members": [
@@ -1845,8 +1845,8 @@
     {
       "id": "grp-proj",
       "type": "GroupNode",
-      "x": 3289,
-      "y": 3935,
+      "x": 2993,
+      "y": 3015,
       "init": {
         "label": "Retirement projection",
         "members": [
@@ -1870,15 +1870,15 @@
         ],
         "color": "green",
         "collapsed": true,
-        "width": 1719,
-        "height": 1405
+        "width": 1703,
+        "height": 1068
       }
     },
     {
       "id": "grp-mort",
       "type": "GroupNode",
-      "x": 3421,
-      "y": 2423,
+      "x": 3092,
+      "y": 1662,
       "init": {
         "label": "Mortgage stress-test",
         "members": [
@@ -1902,15 +1902,15 @@
         ],
         "color": "vermilion",
         "collapsed": true,
-        "width": 1589,
-        "height": 1094
+        "width": 1583,
+        "height": 935
       }
     },
     {
       "id": "grp-bud",
       "type": "GroupNode",
-      "x": 3385,
-      "y": 1279,
+      "x": 3052,
+      "y": 490,
       "init": {
         "label": "Budget vs actual",
         "members": [
@@ -1931,14 +1931,14 @@
         "color": "amber",
         "collapsed": true,
         "width": 1622,
-        "height": 800
+        "height": 774
       }
     },
     {
       "id": "grp-v12",
       "type": "GroupNode",
       "x": -1243,
-      "y": -809,
+      "y": 449,
       "init": {
         "label": "Bridge, calendar & cleanup",
         "members": [
@@ -1959,8 +1959,8 @@
     {
       "id": "grp-dash",
       "type": "GroupNode",
-      "x": 5796,
-      "y": 1798,
+      "x": 5352,
+      "y": 1792,
       "init": {
         "label": "Dashboard",
         "members": [
@@ -1992,8 +1992,8 @@
     {
       "id": "grp-advisor",
       "type": "GroupNode",
-      "x": 7649,
-      "y": 1380,
+      "x": 7034,
+      "y": 2938,
       "init": {
         "label": "Advisor report",
         "members": [
@@ -2004,7 +2004,7 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 780,
+        "width": 775,
         "height": 840
       }
     }

@@ -8,7 +8,7 @@
       "id": "hdr",
       "type": "NoteNode",
       "x": -365,
-      "y": 1958,
+      "y": 2080,
       "init": {
         "label": "Computed columns: define a column, don't type it",
         "body": "A table column is **Data** (literal cells) or, with its type set to **Fx**, a **formula** (a row-wise expression stored on the column). A LAMBDA wired in from outside is named in the formula: `λ1` alone, or `λ1(@price, @qty)`. Excel's table rule applies: `@price` is *this row's* cell (`[@Price]`), a bare `price` is the *whole column* (`[Price]`), so `@price * @qty` multiplies this row's two, and `@revenue / SUM(revenue)` is a share of the total. For names a variable can't spell, the brackets do both: `@[Unit Price]` is this row, `[Unit Price]` the whole column. Open the Sales table (click its chip) to see each column's formula; the chip's **ƒ** marks a table with defined columns.\n\nThe last group is the array form: **BYROW** and **MAP** take a LAMBDA as their argument and run it over a table, one row or one cell at a time.",
@@ -21,7 +21,7 @@
       "id": "rule",
       "type": "LambdaNode",
       "x": -182,
-      "y": 2560,
+      "y": 2690,
       "init": {
         "label": "Margin rule: its param names the column",
         "expr": "revenue * 0.25",
@@ -32,7 +32,7 @@
       "id": "sales",
       "type": "FrameInputNode",
       "x": 147,
-      "y": 2541,
+      "y": 2663,
       "init": {
         "label": "Sales",
         "frameText": "[{\"name\":\"price\",\"type\":\"number\",\"cells\":[\"120\",\"80\",\"45\",\"200\"]},{\"name\":\"qty\",\"type\":\"number\",\"cells\":[\"3\",\"7\",\"12\",\"2\"]},{\"name\":\"revenue\",\"type\":\"number\",\"cells\":[],\"expr\":\"@price * @qty\"},{\"name\":\"margin\",\"type\":\"number\",\"cells\":[],\"expr\":\"λ1\"},{\"name\":\"share\",\"type\":\"number\",\"cells\":[],\"expr\":\"@revenue / SUM(revenue)\"}]",
@@ -45,7 +45,7 @@
       "id": "noteA",
       "type": "NoteNode",
       "x": -182,
-      "y": 2346,
+      "y": 2468,
       "init": {
         "label": "Three defined columns in one table",
         "body": "`revenue` is a **Formula** column, `@price * @qty`, stored on the column itself. `margin` is a **λ** column bound to the wired Margin rule: `LAMBDA(revenue, revenue * 0.25)`, whose parameter binds to *this row's* cell of the column it names. That's the λ's per-row interface. `share` mixes both reference kinds: `@revenue / SUM(revenue)`, this row's revenue over the whole column's total. Computed columns reference each other freely; evaluation is in dependency order.",
@@ -58,7 +58,7 @@
       "id": "scale",
       "type": "ListInputNode",
       "x": 684,
-      "y": 2221,
+      "y": 2343,
       "init": {
         "label": "Scale: one value per row",
         "valueKeys": [
@@ -74,7 +74,7 @@
       "id": "cc",
       "type": "ComputedColumnNode",
       "x": 953,
-      "y": 2238,
+      "y": 2361,
       "init": {
         "label": "Computed Column",
         "expr": "@revenue * @scale",
@@ -91,7 +91,7 @@
       "id": "out",
       "type": "DisplayNode",
       "x": 1282,
-      "y": 2399,
+      "y": 2519,
       "init": {
         "label": "Sales + scaled"
       }
@@ -100,7 +100,7 @@
       "id": "noteB",
       "type": "NoteNode",
       "x": 669,
-      "y": 2016,
+      "y": 2138,
       "init": {
         "label": "@ over a wired list",
         "body": "Mid-pipeline, the **Computed Column** node adds `scaled = @revenue * @scale`. `revenue` is a column; `scale` isn't. An `@name` matching no column becomes a side input on this node, and the wired list is read **row by row** (it must line up: 4 values for 4 rows; a mismatch is a per-row `#SHAPE!`). A scalar wired there would read the same every row.",
@@ -113,7 +113,7 @@
       "id": "grp-defined",
       "type": "GroupNode",
       "x": -206,
-      "y": 2288,
+      "y": 2410,
       "init": {
         "label": "Defined columns",
         "members": [
@@ -124,14 +124,14 @@
         "color": "green",
         "collapsed": false,
         "width": 621,
-        "height": 592
+        "height": 623
       }
     },
     {
       "id": "grp-cc",
       "type": "GroupNode",
       "x": 645,
-      "y": 1958,
+      "y": 2080,
       "init": {
         "label": "Computed Column",
         "members": [
@@ -143,14 +143,14 @@
         "color": "amber",
         "collapsed": false,
         "width": 1076,
-        "height": 687
+        "height": 685
       }
     },
     {
       "id": "lh-temps",
       "type": "TableInputNode",
       "x": -341,
-      "y": 1367,
+      "y": 1277,
       "init": {
         "label": "Temperatures °F (week × day)",
         "tableText": "82, 84, 80, 79, 85\n88, 90, 92, 89, 91\n86, 88, 84, 83, 85\n70, 72, 75, 73, 71"
@@ -159,8 +159,8 @@
     {
       "id": "lh-hotmask",
       "type": "ByAxisNode",
-      "x": 0,
-      "y": 1219,
+      "x": 14,
+      "y": 1294,
       "init": {
         "label": "BYROW: hot week? (avg > 85)",
         "op": "row"
@@ -172,8 +172,8 @@
     {
       "id": "lh-tocelsius",
       "type": "MapTableNode",
-      "x": 0,
-      "y": 1577,
+      "x": 14,
+      "y": 1674,
       "init": {
         "label": "MAP: °F → °C"
       },
@@ -185,7 +185,7 @@
       "id": "lh-grp",
       "type": "GroupNode",
       "x": -365,
-      "y": 1161,
+      "y": 1219,
       "init": {
         "label": "LAMBDA as an argument",
         "members": [
@@ -193,15 +193,15 @@
           "lh-hotmask",
           "lh-tocelsius"
         ],
-        "width": 633,
-        "height": 777,
+        "width": 647,
+        "height": 841,
         "color": "gold"
       }
     },
     {
       "id": "lh-heat",
-      "x": 330,
-      "y": 1170,
+      "x": 352,
+      "y": 1111,
       "type": "HeatmapNode",
       "init": {
         "label": "The week at a glance",

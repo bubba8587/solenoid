@@ -8,7 +8,7 @@
       "id": "cats",
       "type": "ListInputNode",
       "x": -3753,
-      "y": -1491,
+      "y": -1653,
       "init": {
         "label": "Categories",
         "valueKeys": [
@@ -22,7 +22,7 @@
     {
       "id": "pie",
       "type": "ChartNode",
-      "x": -3449,
+      "x": -3437,
       "y": -1360,
       "init": {
         "label": "Share (pie)",
@@ -32,7 +32,7 @@
     {
       "id": "radar",
       "type": "ChartNode",
-      "x": -3449,
+      "x": -3437,
       "y": -1036,
       "init": {
         "label": "Profile (radar)",
@@ -42,7 +42,7 @@
     {
       "id": "radial",
       "type": "ChartNode",
-      "x": -3449,
+      "x": -3437,
       "y": -2008,
       "init": {
         "label": "Levels (radial)",
@@ -52,7 +52,7 @@
     {
       "id": "funnel",
       "type": "ChartNode",
-      "x": -3449,
+      "x": -3437,
       "y": -1684,
       "init": {
         "label": "Stages (funnel)",
@@ -176,7 +176,7 @@
     {
       "id": "ls_x",
       "type": "SeriesNode",
-      "x": -4928,
+      "x": -4946,
       "y": -648,
       "init": {
         "label": "Angles 0–2π",
@@ -191,7 +191,7 @@
     {
       "id": "sin",
       "type": "MathFXNode",
-      "x": -4629,
+      "x": -4647,
       "y": -596,
       "init": {
         "label": "sin",
@@ -201,8 +201,8 @@
     {
       "id": "spark_wave",
       "type": "SparklineNode",
-      "x": -4288,
-      "y": -560,
+      "x": -4324,
+      "y": -559,
       "init": {
         "label": "Wave (line)",
         "op": "line"
@@ -226,7 +226,7 @@
     {
       "id": "spark_data",
       "type": "SparklineNode",
-      "x": -5340,
+      "x": -5358,
       "y": -613,
       "init": {
         "label": "Sales (column)",
@@ -280,8 +280,8 @@
     {
       "id": "color_a",
       "type": "ColorPickerNode",
-      "x": -4928,
-      "y": -234,
+      "x": -4946,
+      "y": -233,
       "init": {
         "label": "Line color",
         "mode": "hsv",
@@ -296,7 +296,7 @@
     {
       "id": "cb_a",
       "type": "ChartBuilderNode",
-      "x": -4659,
+      "x": -4677,
       "y": -385,
       "init": {
         "label": "Style: sine",
@@ -317,8 +317,8 @@
     {
       "id": "chart_a",
       "type": "ChartNode",
-      "x": -4288,
-      "y": -54,
+      "x": -4324,
+      "y": -378,
       "init": {
         "label": "Sine (styled line)",
         "op": "line"
@@ -361,8 +361,8 @@
     {
       "id": "chart_b",
       "type": "ChartNode",
-      "x": -5340,
-      "y": -154,
+      "x": -5358,
+      "y": -432,
       "init": {
         "label": "Sales (styled column)",
         "op": "column"
@@ -407,7 +407,7 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 696,
+        "width": 708,
         "height": 1340
       }
     },
@@ -516,7 +516,7 @@
     {
       "id": "grp-sine",
       "type": "GroupNode",
-      "x": -4952,
+      "x": -4970,
       "y": -706,
       "init": {
         "label": "Sine wave",
@@ -530,7 +530,7 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 1032,
+        "width": 1014,
         "height": 1112
       }
     },
@@ -550,7 +550,7 @@
         ],
         "color": "teal",
         "collapsed": false,
-        "width": 1028,
+        "width": 1010,
         "height": 995
       }
     },

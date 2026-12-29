@@ -8,7 +8,7 @@
       "id": "noteIntro",
       "type": "NoteNode",
       "x": 0,
-      "y": -80,
+      "y": -180,
       "init": {
         "label": "Tasks joined to their projects",
         "color": "amber",
@@ -22,8 +22,8 @@
     {
       "id": "tasks",
       "type": "VaultFolderNode",
-      "x": 0,
-      "y": 260,
+      "x": 15,
+      "y": 70,
       "init": {
         "label": "Tasks",
         "refreshMinutes": 0,
@@ -38,8 +38,8 @@
     {
       "id": "projects",
       "type": "VaultFolderNode",
-      "x": 0,
-      "y": 730,
+      "x": 1323,
+      "y": 831,
       "init": {
         "label": "Projects",
         "refreshMinutes": 0,
@@ -54,8 +54,8 @@
     {
       "id": "open",
       "type": "FilterFrameNode",
-      "x": 470,
-      "y": 260,
+      "x": 342,
+      "y": 199,
       "init": {
         "label": "Open tasks",
         "combine": "and",
@@ -80,8 +80,8 @@
     {
       "id": "perProject",
       "type": "UnnestNode",
-      "x": 940,
-      "y": 260,
+      "x": 669,
+      "y": 318,
       "init": {
         "label": "One row per project",
         "width": 190,
@@ -94,8 +94,8 @@
     {
       "id": "named",
       "type": "ComputedColumnNode",
-      "x": 1410,
-      "y": 260,
+      "x": 996,
+      "y": 349,
       "init": {
         "label": "Project name",
         "expr": "LINKNAME(@projects)",
@@ -111,8 +111,8 @@
     {
       "id": "minutes",
       "type": "GroupByFrameNode",
-      "x": 1880,
-      "y": 260,
+      "x": 1323,
+      "y": 482,
       "init": {
         "label": "Open minutes by project",
         "totalDepth": 0,
@@ -128,8 +128,8 @@
     {
       "id": "joined",
       "type": "JoinNode",
-      "x": 2350,
-      "y": 260,
+      "x": 1705,
+      "y": 885,
       "init": {
         "label": "With each project's note",
         "how": "left",
@@ -145,8 +145,8 @@
     {
       "id": "board",
       "type": "PickColumnsNode",
-      "x": 2820,
-      "y": 260,
+      "x": 2099,
+      "y": 1020,
       "init": {
         "label": "Board",
         "op": "keep",
@@ -160,8 +160,8 @@
     {
       "id": "plot",
       "type": "ChartNode",
-      "x": 2350,
-      "y": 730,
+      "x": 1672,
+      "y": 534,
       "init": {
         "label": "Open work by project",
         "op": "bar",

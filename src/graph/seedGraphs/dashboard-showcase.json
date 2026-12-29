@@ -8,7 +8,7 @@
       "id": "monthly",
       "type": "FrameInputNode",
       "x": 243,
-      "y": 848,
+      "y": 1551,
       "init": {
         "label": "Monthly sales",
         "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"cells\":[\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\",\"Jul\",\"Aug\",\"Sep\",\"Oct\",\"Nov\",\"Dec\"]},{\"name\":\"Revenue\",\"type\":\"number\",\"cells\":[\"42000\",\"45500\",\"43800\",\"51200\",\"54900\",\"58300\",\"61000\",\"59800\",\"63400\",\"67900\",\"71200\",\"78500\"],\"unit\":\"usd\"},{\"name\":\"Costs\",\"type\":\"number\",\"cells\":[\"31000\",\"32400\",\"33100\",\"35800\",\"36200\",\"38900\",\"40100\",\"39700\",\"41500\",\"43800\",\"45200\",\"48900\"],\"unit\":\"usd\"}]"
@@ -18,7 +18,7 @@
       "id": "channels",
       "type": "FrameInputNode",
       "x": 24,
-      "y": 1107,
+      "y": 1810,
       "init": {
         "label": "Channels",
         "frameText": "[{\"name\":\"Channel\",\"type\":\"string\",\"cells\":[\"Direct\",\"Partners\",\"Online\",\"Retail\"]},{\"name\":\"Share\",\"type\":\"number\",\"cells\":[\"38\",\"27\",\"24\",\"11\"]}]"
@@ -28,7 +28,7 @@
       "id": "stages",
       "type": "FrameInputNode",
       "x": 303,
-      "y": 1107,
+      "y": 1810,
       "init": {
         "label": "Pipeline",
         "frameText": "[{\"name\":\"Stage\",\"type\":\"string\",\"cells\":[\"Leads\",\"Qualified\",\"Proposal\",\"Won\"]},{\"name\":\"Deals\",\"type\":\"number\",\"cells\":[\"420\",\"210\",\"96\",\"41\"]}]"
@@ -38,7 +38,7 @@
       "id": "target",
       "type": "ValueInputNode",
       "x": 24,
-      "y": 848,
+      "y": 1551,
       "init": {
         "label": "Annual target",
         "op": "number",
@@ -49,8 +49,8 @@
     {
       "id": "revcol",
       "type": "GetColumnNode",
-      "x": 731,
-      "y": 787,
+      "x": 719,
+      "y": 802,
       "init": {
         "label": "Revenue",
         "stat": "sum"
@@ -62,8 +62,8 @@
     {
       "id": "costcol",
       "type": "GetColumnNode",
-      "x": 731,
-      "y": 1099,
+      "x": 719,
+      "y": 1114,
       "init": {
         "label": "Costs"
       },
@@ -74,8 +74,8 @@
     {
       "id": "margin",
       "type": "ExpressionNode",
-      "x": 1081,
-      "y": 1080,
+      "x": 1069,
+      "y": 1095,
       "init": {
         "label": "Margin",
         "expr": "(SUM(rev) - SUM(cost)) / SUM(rev)"
@@ -84,8 +84,8 @@
     {
       "id": "latest",
       "type": "ListIndexNode",
-      "x": 1590,
-      "y": 588,
+      "x": 1584,
+      "y": 696,
       "init": {
         "label": "Latest month"
       },
@@ -96,8 +96,8 @@
     {
       "id": "prior",
       "type": "TakeDropNode",
-      "x": 1198,
-      "y": 603,
+      "x": 1186,
+      "y": 618,
       "init": {
         "label": "Last two months",
         "op": "take"
@@ -110,8 +110,8 @@
     {
       "id": "attain",
       "type": "ArithmeticNode",
-      "x": 1081,
-      "y": 842,
+      "x": 1069,
+      "y": 857,
       "init": {
         "label": "Share of target",
         "op": "div"
@@ -120,8 +120,8 @@
     {
       "id": "status",
       "type": "IfNode",
-      "x": 1859,
-      "y": 1219,
+      "x": 1853,
+      "y": 1234,
       "init": {
         "label": "Status",
         "literalKinds": {
@@ -137,8 +137,8 @@
     {
       "id": "fmt-margin",
       "type": "FormatControllerNode",
-      "x": 1324,
-      "y": 1245,
+      "x": 1312,
+      "y": 1260,
       "init": {
         "label": "Format",
         "hostNodeId": "margin",
@@ -154,8 +154,8 @@
     {
       "id": "fmt-attain",
       "type": "FormatControllerNode",
-      "x": 1264,
-      "y": 936,
+      "x": 1252,
+      "y": 951,
       "init": {
         "label": "Format",
         "hostNodeId": "attain",
@@ -171,8 +171,8 @@
     {
       "id": "trend",
       "type": "ChartNode",
-      "x": 2240,
-      "y": 1160,
+      "x": 2216,
+      "y": 944,
       "init": {
         "label": "Revenue vs costs",
         "op": "line"
@@ -181,8 +181,8 @@
     {
       "id": "mix",
       "type": "ProportionNode",
-      "x": 2634,
-      "y": 1160,
+      "x": 2610,
+      "y": 944,
       "init": {
         "label": "Channel mix",
         "op": "treemap"
@@ -191,8 +191,8 @@
     {
       "id": "funnel",
       "type": "ChartNode",
-      "x": 2708,
-      "y": 854,
+      "x": 2684,
+      "y": 638,
       "init": {
         "label": "Deal funnel",
         "op": "funnel"
@@ -201,8 +201,8 @@
     {
       "id": "kpi",
       "type": "KpiNode",
-      "x": 2240,
-      "y": 854,
+      "x": 2216,
+      "y": 638,
       "init": {
         "label": "December"
       }
@@ -210,8 +210,8 @@
     {
       "id": "gauge",
       "type": "GaugeNode",
-      "x": 2474,
-      "y": 854,
+      "x": 2450,
+      "y": 638,
       "init": {
         "label": "Target",
         "mode": "dial"
@@ -224,8 +224,8 @@
     {
       "id": "detail",
       "type": "RecordNode",
-      "x": 3028,
-      "y": 1160,
+      "x": 3004,
+      "y": 944,
       "init": {
         "label": "Month detail",
         "op": "detail"
@@ -237,8 +237,8 @@
     {
       "id": "summary",
       "type": "ReportNode",
-      "x": 2412,
-      "y": 1617,
+      "x": 2389,
+      "y": 1401,
       "init": {
         "label": "Summary",
         "body": "### The year so far\n\nRevenue reached **{{ revenue }}**, {{ attainment }} of the annual target, at a **{{ margin }}** margin. December alone brought in {{ december }}.\n\nDirect still brings the largest share of sales. Partners and Online run close behind it, and Retail holds about a tenth.\n\nThe pipeline wins about one lead in ten, so most of next year's growth has to come from qualifying more of them."
@@ -247,8 +247,8 @@
     {
       "id": "board",
       "type": "DashboardNode",
-      "x": 3506,
-      "y": 1038,
+      "x": 3514,
+      "y": 377,
       "init": {
         "label": "Sales board",
         "boxColors": {
@@ -338,7 +338,7 @@
       "id": "grp-data",
       "type": "GroupNode",
       "x": 0,
-      "y": 790,
+      "y": 1493,
       "init": {
         "label": "Data",
         "members": [
@@ -356,8 +356,8 @@
     {
       "id": "grp-model",
       "type": "GroupNode",
-      "x": 707,
-      "y": 530,
+      "x": 695,
+      "y": 560,
       "init": {
         "label": "Model",
         "members": [
@@ -375,15 +375,15 @@
         ],
         "color": "violet",
         "collapsed": false,
-        "width": 1360,
-        "height": 929
+        "width": 1366,
+        "height": 914
       }
     },
     {
       "id": "grp-figures",
       "type": "GroupNode",
-      "x": 2216,
-      "y": 796,
+      "x": 2192,
+      "y": 580,
       "init": {
         "label": "Figures",
         "members": [
@@ -403,8 +403,8 @@
     {
       "id": "prior1",
       "type": "ListIndexNode",
-      "x": 1590,
-      "y": 772,
+      "x": 1584,
+      "y": 880,
       "init": {
         "label": "Month before"
       },
@@ -415,8 +415,8 @@
     {
       "id": "status-test",
       "type": "ComparisonNode",
-      "x": 1590,
-      "y": 1165,
+      "x": 1584,
+      "y": 1180,
       "init": {
         "label": "Margin at least 30%",
         "op": "gte"

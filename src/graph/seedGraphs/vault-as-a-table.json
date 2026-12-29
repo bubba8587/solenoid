@@ -51,7 +51,7 @@
       "id": "planDisplay",
       "type": "DisplayNode",
       "x": 1422,
-      "y": 1576,
+      "y": 1595,
       "init": {
         "label": "The plan"
       }
@@ -96,7 +96,7 @@
         "color": "green",
         "collapsed": false,
         "width": 906,
-        "height": 477
+        "height": 502
       }
     },
     {

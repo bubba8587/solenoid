@@ -19,7 +19,7 @@
       "id": "ts-ledger",
       "type": "CubeInputNode",
       "x": 404,
-      "y": 1706,
+      "y": 1585,
       "init": {
         "label": "Expenses (ledger)",
         "cubeText": "[\n  {\"Item\": \"Cabin\",        \"Amount\": 600, \"Paid by\": \"Ada\",          \"For\": [\"Ada\", \"Bo\", \"Cy\", \"Di\", \"Eve\"]},\n  {\"Item\": \"Flights\",      \"Amount\": 500, \"Paid by\": \"Bo\",           \"For\": [\"Ada\", \"Bo\", \"Cy\", \"Di\", \"Eve\"]},\n  {\"Item\": \"Rental car\",   \"Amount\": 300, \"Paid by\": \"Cy\",           \"For\": [\"Ada\", \"Bo\", \"Cy\", \"Di\", \"Eve\"]},\n  {\"Item\": \"Groceries\",    \"Amount\": 150, \"Paid by\": \"Di\",           \"For\": [\"Ada\", \"Bo\", \"Cy\", \"Di\", \"Eve\"]},\n  {\"Item\": \"Dinner out\",   \"Amount\": 200, \"Paid by\": \"Eve\",          \"For\": [\"Ada\", \"Bo\", \"Cy\", \"Di\", \"Eve\"]},\n  {\"Item\": \"Kayaks\",       \"Amount\": 90,  \"Paid by\": [\"Ada\", \"Di\"], \"For\": [\"Bo\", \"Cy\", \"Di\"]},\n  {\"Item\": \"Coffee\",       \"Amount\": 40,  \"Paid by\": \"Cy\",           \"For\": [\"Ada\", \"Cy\"]},\n  {\"Item\": \"Eve's ticket\", \"Amount\": 60,  \"Paid by\": \"Bo\",           \"For\": [\"Eve\"]}\n]"
@@ -29,7 +29,7 @@
       "id": "ts-settle",
       "type": "SettleNode",
       "x": 733,
-      "y": 1687,
+      "y": 1566,
       "init": {
         "label": "Group Cost Settle",
         "mode": "transactions",
@@ -39,7 +39,7 @@
     {
       "id": "ts-sankey",
       "type": "SankeyNode",
-      "x": 1071,
+      "x": 1080,
       "y": 1870,
       "init": {
         "label": "Money flow"
@@ -48,7 +48,7 @@
     {
       "id": "ts-netDisplay",
       "type": "DisplayNode",
-      "x": 1071,
+      "x": 1080,
       "y": 1537,
       "init": {
         "label": "Net positions"
@@ -71,7 +71,7 @@
           "ts-sankey",
           "ts-netDisplay"
         ],
-        "width": 1139,
+        "width": 1148,
         "height": 715,
         "color": "violet"
       }
@@ -90,7 +90,7 @@
       "id": "dp-extra",
       "type": "ValueInputNode",
       "x": 84,
-      "y": 2663,
+      "y": 2535,
       "init": {
         "label": "Extra per month",
         "op": "number",

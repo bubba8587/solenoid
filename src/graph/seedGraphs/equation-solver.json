@@ -8,7 +8,7 @@
       "id": "note-head",
       "type": "NoteNode",
       "x": -316,
-      "y": 3475,
+      "y": 3387,
       "init": {
         "label": "One equation, any direction",
         "body": "An **Equation** node has no fixed output: every variable is an input *and* an output. Leave exactly one unwired and it solves for it; wire them all and **Check** answers TRUE/FALSE. Edit any equation below or unwire a different variable to change what gets solved.",
@@ -20,7 +20,7 @@
       "id": "n-dist",
       "type": "ValueInputNode",
       "x": 468,
-      "y": 3551,
+      "y": 3199,
       "init": {
         "label": "Distance km",
         "op": "number",
@@ -35,7 +35,7 @@
       "id": "n-time",
       "type": "ValueInputNode",
       "x": 468,
-      "y": 3758,
+      "y": 3374,
       "init": {
         "label": "Time h",
         "op": "number",
@@ -49,8 +49,8 @@
     {
       "id": "eq-speed",
       "type": "EquationNode",
-      "x": 742,
-      "y": 3583,
+      "x": 746,
+      "y": 3187,
       "init": {
         "label": "d = s·t (find speed)",
         "expr": "d = s * t"
@@ -59,8 +59,8 @@
     {
       "id": "disp-speed",
       "type": "DisplayNode",
-      "x": 1071,
-      "y": 3718,
+      "x": 1075,
+      "y": 3263,
       "init": {
         "label": "Speed km/h"
       }
@@ -68,8 +68,8 @@
     {
       "id": "n-speed2",
       "type": "ValueInputNode",
-      "x": 903,
-      "y": 3155,
+      "x": 468,
+      "y": 3568,
       "init": {
         "label": "Speed km/h",
         "op": "number",
@@ -83,8 +83,8 @@
     {
       "id": "n-time2",
       "type": "ValueInputNode",
-      "x": 903,
-      "y": 3362,
+      "x": 468,
+      "y": 3743,
       "init": {
         "label": "Time h",
         "op": "number",
@@ -98,8 +98,8 @@
     {
       "id": "eq-dist",
       "type": "EquationNode",
-      "x": 1178,
-      "y": 3167,
+      "x": 748,
+      "y": 3531,
       "init": {
         "label": "d = s·t (find distance)",
         "expr": "d = s * t"
@@ -108,8 +108,8 @@
     {
       "id": "disp-dist",
       "type": "DisplayNode",
-      "x": 1507,
-      "y": 3260,
+      "x": 1077,
+      "y": 3582,
       "init": {
         "label": "Distance km"
       }
@@ -118,7 +118,7 @@
       "id": "note-directions",
       "type": "NoteNode",
       "x": 468,
-      "y": 3155,
+      "y": 3037,
       "init": {
         "label": "Same equation, twice",
         "body": "Both cards hold the identical `d = s * t`. The top one gets distance and time, so **s** comes out; the bottom one gets speed and time, so **d** does. No rearranging.",
@@ -130,7 +130,7 @@
       "id": "n-hyp",
       "type": "ValueInputNode",
       "x": 1154,
-      "y": 1329,
+      "y": 1505,
       "init": {
         "label": "Hypotenuse c",
         "op": "number",
@@ -145,7 +145,7 @@
       "id": "n-lega",
       "type": "ValueInputNode",
       "x": 1154,
-      "y": 1536,
+      "y": 1680,
       "init": {
         "label": "Leg a",
         "op": "number",
@@ -159,8 +159,8 @@
     {
       "id": "eq-pyth",
       "type": "EquationNode",
-      "x": 1429,
-      "y": 1382,
+      "x": 1434,
+      "y": 1493,
       "init": {
         "label": "Pythagoras, backwards",
         "expr": "c = SQRT(a^2 + b^2)"
@@ -169,8 +169,8 @@
     {
       "id": "disp-legb",
       "type": "DisplayNode",
-      "x": 1758,
-      "y": 1558,
+      "x": 1763,
+      "y": 1595,
       "init": {
         "label": "Leg b"
       }
@@ -179,7 +179,7 @@
       "id": "note-invert",
       "type": "NoteNode",
       "x": 1154,
-      "y": 1169,
+      "y": 1333,
       "init": {
         "label": "Functions invert too",
         "body": "The solver peels the algebra step by step. Here it squares away the SQRT, then subtracts a². EXP/LN, LOG, trig and % invert the same way. Roots take the principal branch: b = 12, not −12.",
@@ -191,7 +191,7 @@
       "id": "n-pv",
       "type": "ValueInputNode",
       "x": -292,
-      "y": 2234,
+      "y": 2276,
       "init": {
         "label": "Start value",
         "op": "number",
@@ -206,7 +206,7 @@
       "id": "n-fv",
       "type": "ValueInputNode",
       "x": -292,
-      "y": 2027,
+      "y": 2101,
       "init": {
         "label": "Target value",
         "op": "number",
@@ -221,7 +221,7 @@
       "id": "n-years",
       "type": "ValueInputNode",
       "x": -292,
-      "y": 2441,
+      "y": 2451,
       "init": {
         "label": "Years",
         "op": "number",
@@ -235,8 +235,8 @@
     {
       "id": "eq-growth",
       "type": "EquationNode",
-      "x": -11,
-      "y": 2150,
+      "x": -12,
+      "y": 2234,
       "init": {
         "label": "Compound growth",
         "expr": "fv = pv * (1 + r) ^ n"
@@ -245,8 +245,8 @@
     {
       "id": "disp-rate",
       "type": "DisplayNode",
-      "x": 318,
-      "y": 2338,
+      "x": 317,
+      "y": 2340,
       "init": {
         "label": "Rate to double"
       }
@@ -255,7 +255,7 @@
       "id": "note-growth",
       "type": "NoteNode",
       "x": -292,
-      "y": 1867,
+      "y": 1941,
       "init": {
         "label": "The rule of 72, exactly",
         "body": "\"What growth rate doubles my money in 10 years?\" is a solve-for-the-exponent-base question. Excel needs RATE() or Goal Seek for this. The answer, ≈ 0.0718, is where the rule of 72 comes from.",
@@ -267,7 +267,7 @@
       "id": "n-cubic",
       "type": "ValueInputNode",
       "x": 304,
-      "y": 1378,
+      "y": 1515,
       "init": {
         "label": "Right side",
         "op": "number",
@@ -282,7 +282,7 @@
       "id": "eq-cubic",
       "type": "EquationNode",
       "x": 573,
-      "y": 1319,
+      "y": 1483,
       "init": {
         "label": "x³ + x = 10",
         "expr": "x^3 + x = c"
@@ -292,7 +292,7 @@
       "id": "disp-root",
       "type": "DisplayNode",
       "x": 902,
-      "y": 1400,
+      "y": 1529,
       "init": {
         "label": "Root x"
       }
@@ -301,7 +301,7 @@
       "id": "note-numeric",
       "type": "NoteNode",
       "x": 304,
-      "y": 1169,
+      "y": 1333,
       "init": {
         "label": "When algebra can't",
         "body": "x appears twice, so no rearrangement isolates it. The node switches to root-finding on LHS − RHS and returns x = 2. If no real root exists, it says so with **#SOLVE!**.",
@@ -313,7 +313,7 @@
       "id": "eq-quad",
       "type": "EquationNode",
       "x": -277,
-      "y": 1339,
+      "y": 1503,
       "init": {
         "label": "x² − 36 = 0",
         "expr": "x^2 - 36 = 0"
@@ -323,7 +323,7 @@
       "id": "disp-quad",
       "type": "DisplayNode",
       "x": 52,
-      "y": 1408,
+      "y": 1544,
       "init": {
         "label": "Both roots"
       }
@@ -332,7 +332,7 @@
       "id": "note-quad",
       "type": "NoteNode",
       "x": -292,
-      "y": 1169,
+      "y": 1333,
       "init": {
         "label": "Quadratics keep both roots",
         "body": "A relation that is quadratic in the unknown, however it's arranged, solves with the quadratic formula and outputs **every real root** as a list: [−6, 6] here, never just the positive branch. A repeated root comes out as one value; no real root is **#SOLVE!**.",
@@ -343,8 +343,8 @@
     {
       "id": "n-ta",
       "type": "ValueInputNode",
-      "x": 1005,
-      "y": 1867,
+      "x": 1004,
+      "y": 1941,
       "init": {
         "label": "Side a",
         "op": "number",
@@ -358,8 +358,8 @@
     {
       "id": "n-tb",
       "type": "ValueInputNode",
-      "x": 1005,
-      "y": 2074,
+      "x": 1004,
+      "y": 2116,
       "init": {
         "label": "Side b",
         "op": "number",
@@ -373,8 +373,8 @@
     {
       "id": "n-tc",
       "type": "ValueInputNode",
-      "x": 1005,
-      "y": 2281,
+      "x": 1004,
+      "y": 2291,
       "init": {
         "label": "Hypotenuse c",
         "op": "number",
@@ -388,8 +388,8 @@
     {
       "id": "eq-check-true",
       "type": "EquationNode",
-      "x": 1286,
-      "y": 2003,
+      "x": 1284,
+      "y": 2079,
       "init": {
         "label": "3-4-5 triangle?",
         "expr": "a^2 + b^2 = c^2"
@@ -398,8 +398,8 @@
     {
       "id": "disp-true",
       "type": "DisplayNode",
-      "x": 1615,
-      "y": 2187,
+      "x": 1613,
+      "y": 2174,
       "init": {
         "label": "Right-angled?"
       }
@@ -407,8 +407,8 @@
     {
       "id": "n-fa",
       "type": "ValueInputNode",
-      "x": 570,
-      "y": 2470,
+      "x": 569,
+      "y": 2448,
       "init": {
         "label": "Side a",
         "op": "number",
@@ -422,8 +422,8 @@
     {
       "id": "n-fb",
       "type": "ValueInputNode",
-      "x": 570,
-      "y": 2677,
+      "x": 569,
+      "y": 2623,
       "init": {
         "label": "Side b",
         "op": "number",
@@ -437,8 +437,8 @@
     {
       "id": "n-fc",
       "type": "ValueInputNode",
-      "x": 570,
-      "y": 2884,
+      "x": 569,
+      "y": 2798,
       "init": {
         "label": "Hypotenuse c",
         "op": "number",
@@ -452,8 +452,8 @@
     {
       "id": "eq-check-false",
       "type": "EquationNode",
-      "x": 851,
-      "y": 2606,
+      "x": 849,
+      "y": 2586,
       "init": {
         "label": "7-8-11 triangle?",
         "expr": "a^2 + b^2 = c^2"
@@ -462,8 +462,8 @@
     {
       "id": "disp-false",
       "type": "DisplayNode",
-      "x": 1180,
-      "y": 2790,
+      "x": 1178,
+      "y": 2681,
       "init": {
         "label": "Right-angled?"
       }
@@ -471,8 +471,8 @@
     {
       "id": "note-check",
       "type": "NoteNode",
-      "x": 570,
-      "y": 1867,
+      "x": 569,
+      "y": 1941,
       "init": {
         "label": "All knowns → a check",
         "body": "With every variable wired, there is nothing left to solve, so **Check** turns into a TRUE/FALSE test with a float-safe tolerance. 3-4-5 passes; 7-8-11 misses (49 + 64 ≠ 121).",
@@ -483,8 +483,8 @@
     {
       "id": "list-dist",
       "type": "ListInputNode",
-      "x": 2025,
-      "y": 1329,
+      "x": 2030,
+      "y": 1493,
       "init": {
         "label": "Distances km",
         "valueKeys": [
@@ -498,8 +498,8 @@
     {
       "id": "n-time3",
       "type": "ValueInputNode",
-      "x": 2025,
-      "y": 1594,
+      "x": 2030,
+      "y": 1702,
       "init": {
         "label": "Time h",
         "op": "number",
@@ -513,8 +513,8 @@
     {
       "id": "eq-broadcast",
       "type": "EquationNode",
-      "x": 2299,
-      "y": 1416,
+      "x": 2309,
+      "y": 1510,
       "init": {
         "label": "Solve a whole column",
         "expr": "d = s * t"
@@ -523,8 +523,8 @@
     {
       "id": "disp-speeds",
       "type": "DisplayNode",
-      "x": 2628,
-      "y": 1548,
+      "x": 2638,
+      "y": 1584,
       "init": {
         "label": "Speeds km/h"
       }
@@ -532,8 +532,8 @@
     {
       "id": "note-broadcast",
       "type": "NoteNode",
-      "x": 2010,
-      "y": 1169,
+      "x": 2015,
+      "y": 1333,
       "init": {
         "label": "Solving broadcasts",
         "body": "Wire a list into a known and the solved variable comes out as a list: three distances over the same 2 h give three speeds. The rearranged form is an ordinary formula underneath, so it maps like one.",
@@ -545,7 +545,7 @@
       "id": "grp-directions",
       "type": "GroupNode",
       "x": 444,
-      "y": 3097,
+      "y": 2979,
       "init": {
         "label": "Same equation, twice",
         "members": [
@@ -561,15 +561,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 1271,
-        "height": 865
+        "width": 841,
+        "height": 925
       }
     },
     {
       "id": "grp-invert",
       "type": "GroupNode",
       "x": 1130,
-      "y": 1111,
+      "y": 1275,
       "init": {
         "label": "Functions invert",
         "members": [
@@ -581,15 +581,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 836,
-        "height": 650
+        "width": 841,
+        "height": 566
       }
     },
     {
       "id": "grp-growth",
       "type": "GroupNode",
       "x": -316,
-      "y": 1809,
+      "y": 1883,
       "init": {
         "label": "Rule of 72",
         "members": [
@@ -602,15 +602,15 @@
         ],
         "color": "purple",
         "collapsed": false,
-        "width": 842,
-        "height": 825
+        "width": 841,
+        "height": 729
       }
     },
     {
       "id": "grp-numeric",
       "type": "GroupNode",
       "x": 280,
-      "y": 1111,
+      "y": 1275,
       "init": {
         "label": "When algebra can't",
         "members": [
@@ -622,14 +622,14 @@
         "color": "teal",
         "collapsed": false,
         "width": 830,
-        "height": 521
+        "height": 428
       }
     },
     {
       "id": "grp-quad",
       "type": "GroupNode",
       "x": -316,
-      "y": 1111,
+      "y": 1275,
       "init": {
         "label": "Both roots",
         "members": [
@@ -640,14 +640,14 @@
         "color": "lime",
         "collapsed": false,
         "width": 576,
-        "height": 472
+        "height": 410
       }
     },
     {
       "id": "grp-check",
       "type": "GroupNode",
-      "x": 546,
-      "y": 1809,
+      "x": 545,
+      "y": 1883,
       "init": {
         "label": "All knowns make a check",
         "members": [
@@ -665,15 +665,15 @@
         ],
         "color": "pink",
         "collapsed": false,
-        "width": 1277,
-        "height": 1268
+        "width": 1276,
+        "height": 1076
       }
     },
     {
       "id": "grp-broadcast",
       "type": "GroupNode",
-      "x": 1986,
-      "y": 1111,
+      "x": 1991,
+      "y": 1275,
       "init": {
         "label": "Solving broadcasts",
         "members": [
@@ -685,8 +685,8 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 850,
-        "height": 678
+        "width": 855,
+        "height": 588
       }
     }
   ],

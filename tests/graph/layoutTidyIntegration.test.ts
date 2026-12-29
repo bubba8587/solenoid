@@ -1,7 +1,8 @@
-// [[A1]] visualGraphCalculator, [[auto-arrange-tidy#The three Tidy knobs]], [[auto-arrange-tidy#Building the ELK graph]]
-import { describe, it, expect } from "vitest";
+// [[A1]] visualGraphCalculator, [[auto-arrange-tidy#The three Tidy knobs]], [[auto-arrange-tidy#Building the ELK graph]], [[auto-arrange-tidy#Cable lanes]]
+import { afterEach, describe, it, expect } from "vitest";
 import ELK from "elkjs";
-import { ELK_ROOT_OPTIONS, tidyLayoutOptions, tidyLayerSplitFor, type TidyDirection, type TidyDensity, type TidyWidthCap } from "../../src/graph/tidyArrange";
+import { ELK_ROOT_OPTIONS, elkTidyLayout, tidyLayoutOptions, tidyLayerSplitFor, type TidyDirection, type TidyDensity, type TidyWidthCap } from "../../src/graph/tidyArrange";
+import { settingsStore } from "../../src/graph/settingsStore";
 
 // Drives elkjs directly with the app's own ELK_ROOT_OPTIONS and tidyLayoutOptions.
 
@@ -125,4 +126,92 @@ describe("width cap wraps a fat layer (layerUnzipping), no overlaps", () => {
       expect(firstOverlap(capped.rects)).toBeNull();
     }
   });
+});
+
+describe("Tidy makes no room for cable lanes", () => {
+  afterEach(() => settingsStore.set("tidyDirection", "right"));
+
+  /** The app's own `elkTidyLayout` over plain cards (`[width, height]` by name) and cables written "card.socket". */
+  async function tidy(
+    cards: Record<string, readonly [number, number]>,
+    cables: ReadonlyArray<readonly [from: string, to: string]>,
+    direction: TidyDirection = "right",
+    density: TidyDensity = "normal",
+  ): Promise<Record<string, Rect>> {
+    settingsStore.set("tidyDirection", direction);
+    const nodes = Object.entries(cards).map(([id, [width, height]]) => {
+      const sockets = (ends: string[]) => Object.fromEntries(
+        [...new Set(ends.filter((e) => e.startsWith(`${id}.`)).map((e) => e.slice(id.length + 1)))].map((k, index) => [k, { index }]));
+      return { id, width, height, inputs: sockets(cables.map((c) => c[1])), outputs: sockets(cables.map((c) => c[0])) };
+    });
+    const connections = cables.map(([from, to], i) => {
+      const [source, sourceOutput] = from.split("."), [target, targetInput] = to.split(".");
+      return { id: `e${i}`, source, sourceOutput, target, targetInput };
+    });
+    const at: Record<string, Rect> = {};
+    await elkTidyLayout(elk as unknown as Parameters<typeof elkTidyLayout>[0], {
+      nodes: nodes as unknown as Parameters<typeof elkTidyLayout>[1]["nodes"],
+      connections,
+      options: tidyLayoutOptions({ direction, density, widthCap: 0 }),
+      translate: (id, x, y) => { at[id] = { id, x, y, w: cards[id][0], h: cards[id][1] }; },
+    });
+    expect(Object.keys(at)).toHaveLength(nodes.length);
+    expect(firstOverlap(Object.values(at))).toBeNull();
+    return at;
+  }
+
+  // HTML Showcase's Invoice group: "Awaiting payment" reads This customer's orders and feeds the page's first input.
+  it("a card feeding a far column's first input stays near its source, not at the top of the group", async () => {
+    const at = await tidy(
+      {
+        orders: [244, 303], customer: [184, 137], number: [184, 137], issued: [184, 137], mine: [139, 59],
+        awaiting: [244, 201], products: [244, 305], lines: [127, 59], total: [244, 201], rawTax: [117, 42],
+        tax: [101, 59], due: [75, 59], page: [244, 380],
+      },
+      [
+        ["awaiting.summary", "page.unpaid"], ["number.value", "page.number"], ["issued.value", "page.issued"],
+        ["customer.value", "page.customer"], ["lines.frame", "page.lines"], ["total.summary", "page.subtotal"],
+        ["tax.result", "page.tax"], ["due.result", "page.due"],
+        ["orders.frame", "mine.frame"], ["customer.value", "mine.value0"], ["mine.frame", "awaiting.frame"],
+        ["mine.frame", "lines.left"], ["products.frame", "lines.right"], ["mine.frame", "total.frame"],
+        ["total.summary", "rawTax.a"], ["rawTax.result", "tax.value"], ["total.summary", "due.a"], ["tax.result", "due.b"],
+      ],
+    );
+    const middle = (r: Rect) => r.y + r.h / 2;
+    const apart = Math.abs(middle(at.awaiting) - middle(at.mine));
+    expect(apart, "farther from its source than one card and a gap").toBeLessThan(at.awaiting.h + 38);
+  });
+
+  // Tall cards on either side of the lanes, so their column alone sets the gap.
+  const TALL = 300;
+  async function gapAroundLanes(lanes: number, direction: TidyDirection, density: TidyDensity): Promise<number> {
+    const down = direction === "down";
+    const tall = down ? [TALL, 180] as const : [180, TALL] as const;
+    const at = await tidy(
+      { first: tall, second: tall, src: [180, 100], sink: [180, 100] },
+      [
+        ["src.a", "first.in"], ["first.out", "sink.first"],
+        ...Array.from({ length: lanes }, (_, i) => ["src.b", `sink.lane${i}`] as const),
+        ["src.c", "second.in"], ["second.out", "sink.last"],
+      ],
+      direction, density,
+    );
+    return (down ? Math.abs(at.first.x - at.second.x) : Math.abs(at.first.y - at.second.y)) - TALL;
+  }
+
+  for (const direction of ["right", "down"] as const) {
+    it(`${direction.toUpperCase()}: two cards with a cable's lane between them stand at the density's card gap`, async () => {
+      for (const [density, gap] of [["compact", 24], ["normal", 38], ["airy", 56]] as const) {
+        const got = await gapAroundLanes(1, direction, density);
+        expect(got, density).toBeGreaterThanOrEqual(gap);
+        expect(got, density).toBeLessThanOrEqual(gap + 1); // ELK draws a cable 1px thick
+      }
+    });
+
+    // ELK still adds 3px a lane at an edge gap of 0; its own default edge gap adds 11.
+    it(`${direction.toUpperCase()}: more cables from the same output widen that gap by no more than 3px each`, async () => {
+      const one = await gapAroundLanes(1, direction, "normal");
+      expect(await gapAroundLanes(4, direction, "normal")).toBeLessThanOrEqual(one + 3 * 3);
+    });
+  }
 });

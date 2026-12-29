@@ -8,7 +8,7 @@
       "id": "note0",
       "type": "NoteNode",
       "x": -156,
-      "y": 216,
+      "y": 211,
       "init": {
         "label": "Kitchen remodel from TaskNotes",
         "body": "# Kitchen remodel, from your tasks\n\n**TaskNotes** reads every task off the plugin's API. Filter keeps the ones whose projects contain \"Kitchen remodel\". Computed Column turns each task's timeEstimate into a Duration in days. **Schedule** works out Start, Finish and the critical path, and the **Gantt** draws it, as Mermaid text and as the figure.\n\nWith no TaskNotes URL set in Settings, the node reads a bundled sample of tasks, so this runs anywhere.",
@@ -21,7 +21,7 @@
       "id": "tasknotes",
       "type": "TaskNotesNode",
       "x": -156,
-      "y": -36,
+      "y": -17,
       "init": {
         "label": "TaskNotes",
         "provider": "tasks"
@@ -31,7 +31,7 @@
       "id": "kitchen",
       "type": "FilterFrameNode",
       "x": 347,
-      "y": -36,
+      "y": -17,
       "init": {
         "label": "projects contains Kitchen remodel",
         "condConfig": {
@@ -54,7 +54,7 @@
       "id": "days",
       "type": "ComputedColumnNode",
       "x": 676,
-      "y": 56,
+      "y": 80,
       "init": {
         "label": "Duration = timeEstimate ÷ 8h",
         "expr": "@timeEstimate / 480",
@@ -69,7 +69,7 @@
       "id": "start",
       "type": "ValueInputNode",
       "x": 706,
-      "y": 456,
+      "y": 477,
       "init": {
         "label": "Project start",
         "op": "date",
@@ -83,8 +83,8 @@
     {
       "id": "schedule",
       "type": "ScheduleNode",
-      "x": 1018,
-      "y": 225,
+      "x": 1020,
+      "y": 193,
       "init": {
         "label": "Schedule",
         "mode": "working"
@@ -93,8 +93,8 @@
     {
       "id": "gantt",
       "type": "MermaidNode",
-      "x": 1362,
-      "y": 563,
+      "x": 1364,
+      "y": 531,
       "init": {
         "label": "Gantt"
       },
@@ -105,8 +105,8 @@
     {
       "id": "finishDisplay",
       "type": "DisplayNode",
-      "x": 1362,
-      "y": 439,
+      "x": 1364,
+      "y": 407,
       "init": {
         "label": "Project finish"
       }
@@ -115,7 +115,7 @@
       "id": "grp-source",
       "type": "GroupNode",
       "x": -180,
-      "y": -94,
+      "y": -75,
       "init": {
         "label": "From TaskNotes",
         "members": [
@@ -125,14 +125,14 @@
         "color": "amber",
         "collapsed": false,
         "width": 448,
-        "height": 544
+        "height": 520
       }
     },
     {
       "id": "grp-build",
       "type": "GroupNode",
       "x": 323,
-      "y": -94,
+      "y": -75,
       "init": {
         "label": "Filter → Duration → Schedule → Gantt",
         "members": [
@@ -147,15 +147,15 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 2096,
-        "height": 927
+        "width": 2098,
+        "height": 876
       }
     },
     {
       "id": "ganttFigure",
       "type": "GanttNode",
-      "x": 1362,
-      "y": 159,
+      "x": 1364,
+      "y": 127,
       "init": {
         "label": "Gantt figure"
       },
@@ -166,8 +166,8 @@
     {
       "id": "ganttDisplay",
       "type": "DisplayNode",
-      "x": 1691,
-      "y": 111,
+      "x": 1693,
+      "y": 79,
       "size": {
         "w": 700,
         "h": 360

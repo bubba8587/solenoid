@@ -8,7 +8,7 @@
       "id": "n-start",
       "type": "NoteNode",
       "x": -593,
-      "y": 1107,
+      "y": 1111,
       "init": {
         "label": "Start here",
         "body": "# Power features tour\nEach cluster shows a feature that is easy to miss. Drag the sliders, click the Conduit, and right-click pairs of nodes and selected cables. **Ctrl+/** opens the full Reference.",
@@ -22,7 +22,7 @@
       "id": "note-lambda",
       "type": "NoteNode",
       "x": -99,
-      "y": 747,
+      "y": 751,
       "init": {
         "label": "Lambdas",
         "body": "# λ as a value\nThe **LAMBDA** node packages a formula. `rate` isn't a parameter, so it became a wired input whose live value is baked into the λ; Excel would write LET. Wire the λ into MAP or REDUCE and it replaces their inline formula; parameters bind by position. Drag the Rate slider and everything downstream follows.",
@@ -36,7 +36,7 @@
       "id": "slider-rate",
       "type": "SliderInputNode",
       "x": -84,
-      "y": 1385,
+      "y": 1390,
       "init": {
         "label": "Rate",
         "value": 3
@@ -51,7 +51,7 @@
       "id": "lambda-1",
       "type": "LambdaNode",
       "x": 185,
-      "y": 1384,
+      "y": 1389,
       "init": {
         "label": "× rate",
         "params": "value",
@@ -65,7 +65,7 @@
       "id": "range-1",
       "type": "SeriesNode",
       "x": 245,
-      "y": 1017,
+      "y": 1021,
       "init": {
         "label": "1 to 6",
         "op": "range"
@@ -80,7 +80,7 @@
       "id": "map-1",
       "type": "MapTableNode",
       "x": 535,
-      "y": 1353,
+      "y": 1357,
       "init": {
         "label": "MAP through λ"
       },
@@ -93,7 +93,7 @@
       "id": "disp-map",
       "type": "DisplayNode",
       "x": 864,
-      "y": 1515,
+      "y": 1519,
       "init": {
         "label": "Scaled list",
         "unitSuffix": "none"
@@ -103,7 +103,7 @@
       "id": "reduce-1",
       "type": "ReduceLambdaNode",
       "x": 535,
-      "y": 1046,
+      "y": 1050,
       "init": {
         "label": "Sum of squares"
       },
@@ -118,7 +118,7 @@
       "id": "disp-reduce",
       "type": "DisplayNode",
       "x": 864,
-      "y": 1180,
+      "y": 1184,
       "init": {
         "label": "Σ x²",
         "unitSuffix": "none"
@@ -127,8 +127,8 @@
     {
       "id": "note-conduit",
       "type": "NoteNode",
-      "x": 656,
-      "y": 86,
+      "x": 1848,
+      "y": 171,
       "init": {
         "label": "Conduits & Ribbons",
         "body": "# Bundle cables\nThree sensor cables enter the **Conduit** and travel on as one wide **Ribbon** into the collapsed group. The Conduit fans its lanes (its toolbar rotates or **Extends** the run); the trunk selects the whole ribbon. Or select several cables and right-click → **Insert Conduit**.",
@@ -141,8 +141,8 @@
     {
       "id": "in-sa",
       "type": "ValueInputNode",
-      "x": 361,
-      "y": 86,
+      "x": 1559,
+      "y": 83,
       "init": {
         "label": "Sensor A",
         "op": "number",
@@ -156,8 +156,8 @@
     {
       "id": "in-sb",
       "type": "ValueInputNode",
-      "x": 361,
-      "y": -88,
+      "x": 1559,
+      "y": -91,
       "init": {
         "label": "Sensor B",
         "op": "number",
@@ -171,8 +171,8 @@
     {
       "id": "in-sc",
       "type": "ValueInputNode",
-      "x": 361,
-      "y": -262,
+      "x": 1559,
+      "y": -265,
       "init": {
         "label": "Sensor C",
         "op": "number",
@@ -186,8 +186,8 @@
     {
       "id": "conduit-1",
       "type": "ConduitNode",
-      "x": 671,
-      "y": -26,
+      "x": 1863,
+      "y": 59,
       "init": {
         "label": "Conduit",
         "angle": 0
@@ -196,8 +196,8 @@
     {
       "id": "grp-mon",
       "type": "GroupNode",
-      "x": 1189,
-      "y": -84,
+      "x": 2381,
+      "y": 1,
       "init": {
         "label": "Monitoring",
         "members": [
@@ -214,8 +214,8 @@
     {
       "id": "disp-a",
       "type": "DisplayNode",
-      "x": 1213,
-      "y": -26,
+      "x": 2405,
+      "y": 59,
       "init": {
         "label": "Sensor A",
         "unitSuffix": "none"
@@ -224,8 +224,8 @@
     {
       "id": "disp-b",
       "type": "DisplayNode",
-      "x": 1213,
-      "y": 84,
+      "x": 2405,
+      "y": 169,
       "init": {
         "label": "Sensor B",
         "unitSuffix": "none"
@@ -234,8 +234,8 @@
     {
       "id": "disp-c",
       "type": "DisplayNode",
-      "x": 1213,
-      "y": 194,
+      "x": 2405,
+      "y": 279,
       "init": {
         "label": "Sensor C",
         "unitSuffix": "none"
@@ -244,8 +244,8 @@
     {
       "id": "note-standoff",
       "type": "NoteNode",
-      "x": 1131,
-      "y": 282,
+      "x": 2323,
+      "y": 367,
       "init": {
         "label": "Standoffs",
         "body": "# Keep things apart\nThe pale bar links this note to the Monitoring group: a **Standoff**. Drags, tidies, and group expansion keep the two between its min and max distance; the bar slants to show slack. Make one: select exactly two items → right-click → **Link with Standoff**.",
@@ -259,7 +259,7 @@
       "id": "note-units",
       "type": "NoteNode",
       "x": -569,
-      "y": -204,
+      "y": -207,
       "init": {
         "label": "Units",
         "body": "# Units travel with the value\n**Convert** turns miles into kilometers, and from there the *value itself* carries km. The Display and its docked **Format** controller pick the unit up and lock to it: you can re-format the number but never mislabel the unit. Convert is the authority in any chain of formats.",
@@ -273,7 +273,7 @@
       "id": "in-trip",
       "type": "ValueInputNode",
       "x": -569,
-      "y": 68,
+      "y": 65,
       "init": {
         "label": "Marathon (mi)",
         "op": "number",
@@ -288,7 +288,7 @@
       "id": "conv-1",
       "type": "ConvertNode",
       "x": -300,
-      "y": 56,
+      "y": 53,
       "init": {
         "label": "mi → km",
         "fromUnit": "mi",
@@ -299,7 +299,7 @@
       "id": "disp-km",
       "type": "DisplayNode",
       "x": -31,
-      "y": 191,
+      "y": 188,
       "init": {
         "label": "Distance",
         "unitSuffix": "none"
@@ -309,7 +309,7 @@
       "id": "fc-km",
       "type": "FormatControllerNode",
       "x": 152,
-      "y": 199,
+      "y": 196,
       "init": {
         "label": "Format",
         "hostNodeId": "disp-km",
@@ -333,8 +333,8 @@
     {
       "id": "note-switch",
       "type": "NoteNode",
-      "x": 1554,
-      "y": -204,
+      "x": 385,
+      "y": -207,
       "init": {
         "label": "Live controls",
         "body": "# Switch + Expression\nName each slot on the **Input Switch** as a labeled choice, then switch scenarios without rewiring. In **Many** mode (below), it collects the checked inputs into a **Cube**. The **Expression** node creates an input socket for every variable in its formula (`monthly` here), and the formula opens in a typeset editor.",
@@ -347,8 +347,8 @@
     {
       "id": "in-a",
       "type": "ValueInputNode",
-      "x": 1554,
-      "y": 56,
+      "x": 385,
+      "y": 53,
       "init": {
         "label": "Plan A (monthly)",
         "op": "number",
@@ -362,8 +362,8 @@
     {
       "id": "in-b2",
       "type": "ValueInputNode",
-      "x": 1554,
-      "y": 333,
+      "x": 385,
+      "y": 228,
       "init": {
         "label": "Plan B (monthly)",
         "op": "number",
@@ -377,8 +377,8 @@
     {
       "id": "switch-1",
       "type": "CableSwitchNode",
-      "x": 1862,
-      "y": 68,
+      "x": 693,
+      "y": 65,
       "init": {
         "label": "Scenario",
         "activeIndex": 0,
@@ -391,8 +391,8 @@
     {
       "id": "expr-1",
       "type": "ExpressionNode",
-      "x": 2171,
-      "y": 113,
+      "x": 1002,
+      "y": 110,
       "init": {
         "label": "Yearly cost",
         "expr": "12 * monthly"
@@ -404,8 +404,8 @@
     {
       "id": "disp-year",
       "type": "DisplayNode",
-      "x": 2500,
-      "y": 205,
+      "x": 1331,
+      "y": 202,
       "init": {
         "label": "Per year",
         "unitSuffix": "none"
@@ -414,8 +414,8 @@
     {
       "id": "in-c",
       "type": "ValueInputNode",
-      "x": 1554,
-      "y": 508,
+      "x": 385,
+      "y": 403,
       "init": {
         "label": "Plan C (monthly)",
         "op": "number",
@@ -429,8 +429,8 @@
     {
       "id": "switch-many",
       "type": "CableSwitchNode",
-      "x": 1842,
-      "y": 320,
+      "x": 673,
+      "y": 317,
       "init": {
         "label": "All plans",
         "activeIndex": 0,
@@ -451,7 +451,7 @@
       "id": "grp-lambda",
       "type": "GroupNode",
       "x": -123,
-      "y": 689,
+      "y": 693,
       "init": {
         "label": "Lambdas",
         "members": [
@@ -473,8 +473,8 @@
     {
       "id": "grp-conduit",
       "type": "GroupNode",
-      "x": 632,
-      "y": -84,
+      "x": 1824,
+      "y": 1,
       "init": {
         "label": "Conduits and Ribbons",
         "members": [
@@ -491,7 +491,7 @@
       "id": "grp-units",
       "type": "GroupNode",
       "x": -593,
-      "y": -262,
+      "y": -265,
       "init": {
         "label": "Units",
         "members": [
@@ -510,8 +510,8 @@
     {
       "id": "grp-switch",
       "type": "GroupNode",
-      "x": 1530,
-      "y": -262,
+      "x": 361,
+      "y": -265,
       "init": {
         "label": "Live controls",
         "members": [
@@ -527,7 +527,7 @@
         "color": "purple",
         "collapsed": false,
         "width": 1178,
-        "height": 931
+        "height": 848
       }
     }
   ],

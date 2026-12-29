@@ -8,7 +8,7 @@
       "id": "hdr",
       "type": "NoteNode",
       "x": -249,
-      "y": 2573,
+      "y": 2559,
       "init": {
         "label": "Null & Logical: the value model",
         "body": "This canvas tours the value model: a first-class **null**, a dedicated **logical** type, and **per-cell errors** that stay inside lists. Null represents missing data; it renders as `null` and aggregators skip it. Logicals are TRUE/FALSE on blue sockets and coerce to 1/0 in math. Each cluster demonstrates one rule.\n\n**Expect** validates a frame in place: a range check flags readings outside 0 to 50 or missing values without halting downstream nodes.",
@@ -21,7 +21,7 @@
       "id": "nA",
       "type": "NoteNode",
       "x": 575,
-      "y": 2353,
+      "y": 2343,
       "init": {
         "label": "A · Aggregators skip null",
         "body": "The `vals` column has a **blank cell** in row 2, imported as **null**. SUM = 8 and AVERAGE = 8/3, dividing by the 3 present values. The list holds `1, null, 3, 4`.",
@@ -34,7 +34,7 @@
       "id": "fiA",
       "type": "FrameInputNode",
       "x": 840,
-      "y": 2523,
+      "y": 2427,
       "init": {
         "label": "CSV (blank cell in vals)",
         "frameText": "vals, tag\n1, a\n, b\n3, c\n4, d"
@@ -44,7 +44,7 @@
       "id": "gcA",
       "type": "GetColumnNode",
       "x": 1169,
-      "y": 2592,
+      "y": 2489,
       "init": {
         "label": "Get \"vals\"",
         "readAs": "number"
@@ -56,8 +56,8 @@
     {
       "id": "dAlist",
       "type": "DisplayNode",
-      "x": 1518,
-      "y": 2728,
+      "x": 1521,
+      "y": 2712,
       "init": {
         "label": "the list → 1, null, 3, 4"
       }
@@ -65,8 +65,8 @@
     {
       "id": "aggSum",
       "type": "AggregateNode",
-      "x": 1518,
-      "y": 2866,
+      "x": 1521,
+      "y": 2850,
       "init": {
         "label": "SUM → 8",
         "op": "sum"
@@ -75,8 +75,8 @@
     {
       "id": "aggAvg",
       "type": "AggregateNode",
-      "x": 1518,
-      "y": 2353,
+      "x": 1521,
+      "y": 2343,
       "init": {
         "label": "AVERAGE → 8/3",
         "op": "avg"
@@ -85,8 +85,8 @@
     {
       "id": "isnA",
       "type": "IsTestNode",
-      "x": 1518,
-      "y": 2542,
+      "x": 1521,
+      "y": 2529,
       "init": {
         "label": "ISNULL → F,T,F,F",
         "op": "isnull"
@@ -96,7 +96,7 @@
       "id": "nB",
       "type": "NoteNode",
       "x": -225,
-      "y": 1236,
+      "y": 1241,
       "init": {
         "label": "B · Comparison → real TRUE/FALSE",
         "body": "`5 > 3` outputs a **logical** (blue socket), displayed as **TRUE**. Into ×10 it coerces to 1 → **10**, preserving the spreadsheet multiply-by-condition idiom. **AND** also outputs a logical, coercing `b=1` from number to TRUE.",
@@ -109,7 +109,7 @@
       "id": "s5",
       "type": "ValueInputNode",
       "x": 40,
-      "y": 1236,
+      "y": 1338,
       "init": {
         "label": "5",
         "op": "number",
@@ -124,7 +124,7 @@
       "id": "s3",
       "type": "ValueInputNode",
       "x": 40,
-      "y": 1443,
+      "y": 1513,
       "init": {
         "label": "3",
         "op": "number",
@@ -138,8 +138,8 @@
     {
       "id": "cmpB",
       "type": "ComparisonNode",
-      "x": 318,
-      "y": 1394,
+      "x": 320,
+      "y": 1344,
       "init": {
         "label": "A > B",
         "op": "gt"
@@ -148,8 +148,8 @@
     {
       "id": "dCmp",
       "type": "DisplayNode",
-      "x": 605,
-      "y": 1292,
+      "x": 606,
+      "y": 1241,
       "init": {
         "label": "TRUE (logical)"
       }
@@ -157,8 +157,8 @@
     {
       "id": "mulB",
       "type": "ArithmeticNode",
-      "x": 605,
-      "y": 1420,
+      "x": 606,
+      "y": 1369,
       "init": {
         "label": "× 10  (coerces TRUE→1)",
         "op": "mul"
@@ -171,8 +171,8 @@
     {
       "id": "dMul",
       "type": "DisplayNode",
-      "x": 874,
-      "y": 1496,
+      "x": 875,
+      "y": 1443,
       "init": {
         "label": "→ 10"
       }
@@ -180,8 +180,8 @@
     {
       "id": "andB",
       "type": "BooleanOpNode",
-      "x": 605,
-      "y": 1650,
+      "x": 606,
+      "y": 1596,
       "init": {
         "label": "AND (b=1 coerces to TRUE)",
         "op": "and"
@@ -190,8 +190,8 @@
     {
       "id": "dAnd",
       "type": "DisplayNode",
-      "x": 874,
-      "y": 1737,
+      "x": 875,
+      "y": 1681,
       "init": {
         "label": "AND → TRUE (logical)"
       }
@@ -199,8 +199,8 @@
     {
       "id": "nC",
       "type": "NoteNode",
-      "x": 2555,
-      "y": 425,
+      "x": 2561,
+      "y": 467,
       "init": {
         "label": "C · Per-cell errors stay in the list",
         "body": "Lists now carry errors per element. `1 / [1,0,2]` → `1, #DIV/0!, 0.5`. Casting `[\"1\",\"abc\",\"3\"]` to number → `1, #VALUE!, 3`. The good cells compute around the bad one.",
@@ -212,8 +212,8 @@
     {
       "id": "llC",
       "type": "ListInputNode",
-      "x": 2570,
-      "y": 887,
+      "x": 2576,
+      "y": 915,
       "init": {
         "label": "[1, 0, 2]",
         "valueKeys": [
@@ -227,8 +227,8 @@
     {
       "id": "exprC",
       "type": "ExpressionNode",
-      "x": 2839,
-      "y": 949,
+      "x": 2845,
+      "y": 929,
       "init": {
         "label": "1 / x",
         "expr": "1 / x"
@@ -237,8 +237,8 @@
     {
       "id": "dExpr",
       "type": "DisplayNode",
-      "x": 3168,
-      "y": 1014,
+      "x": 3174,
+      "y": 1012,
       "init": {
         "label": "1, #DIV/0!, 0.5"
       }
@@ -246,8 +246,8 @@
     {
       "id": "tspC",
       "type": "TextSplitNode",
-      "x": 2570,
-      "y": 675,
+      "x": 2576,
+      "y": 717,
       "init": {
         "label": "split \"1,abc,3\""
       },
@@ -259,8 +259,8 @@
     {
       "id": "castC",
       "type": "CastNode",
-      "x": 2839,
-      "y": 699,
+      "x": 2845,
+      "y": 727,
       "init": {
         "label": "Cast → Number",
         "op": "number"
@@ -269,8 +269,8 @@
     {
       "id": "dCast",
       "type": "DisplayNode",
-      "x": 3108,
-      "y": 760,
+      "x": 3114,
+      "y": 788,
       "init": {
         "label": "1, #VALUE!, 3"
       }
@@ -279,7 +279,7 @@
       "id": "nD",
       "type": "NoteNode",
       "x": 962,
-      "y": 425,
+      "y": 467,
       "init": {
         "label": "D · Test node: null vs unwired",
         "body": "A 1×1 Table into ISNULL → `[[FALSE]]`. An **unwired** ISNULL is NOT null: there is nothing to test, so it shows a blank.",
@@ -292,7 +292,7 @@
       "id": "tiD",
       "type": "TableInputNode",
       "x": 728,
-      "y": 675,
+      "y": 717,
       "init": {
         "label": "1×1 Table [1]",
         "tableText": "1"
@@ -302,7 +302,7 @@
       "id": "isnD",
       "type": "IsTestNode",
       "x": 1057,
-      "y": 698,
+      "y": 742,
       "init": {
         "label": "ISNULL (click the chip!)",
         "op": "isnull"
@@ -312,7 +312,7 @@
       "id": "dIsnD",
       "type": "DisplayNode",
       "x": 1386,
-      "y": 734,
+      "y": 776,
       "init": {
         "label": "[[FALSE]]: no crash"
       }
@@ -321,7 +321,7 @@
       "id": "isnU",
       "type": "IsTestNode",
       "x": 743,
-      "y": 425,
+      "y": 467,
       "init": {
         "label": "ISNULL (UNWIRED) → blank",
         "op": "isnull"
@@ -331,7 +331,7 @@
       "id": "nE",
       "type": "NoteNode",
       "x": -225,
-      "y": 590,
+      "y": 632,
       "init": {
         "label": "E · Empty Table Input stays editable",
         "body": "Its text is just a comma, so there are no numeric cells and the value is `null`. It keeps an **editable 1×1 chip** and an \"empty\" hint.",
@@ -344,7 +344,7 @@
       "id": "tiE",
       "type": "TableInputNode",
       "x": -225,
-      "y": 425,
+      "y": 467,
       "init": {
         "label": "just a comma",
         "tableText": ","
@@ -353,8 +353,8 @@
     {
       "id": "nF",
       "type": "NoteNode",
-      "x": 1820,
-      "y": 2353,
+      "x": 1823,
+      "y": 2343,
       "init": {
         "label": "F · Kleene logic + Filter on missing data",
         "body": "This cluster reuses the null-bearing `vals` from A. **`> 2`** evaluates element-wise to `FALSE, null, TRUE, TRUE` under three-valued Kleene logic (comparing a missing value yields **unknown**). **Filter `> 1`** keeps only TRUE rows, like SQL WHERE, dropping the unknown row → `3, 4`.",
@@ -366,8 +366,8 @@
     {
       "id": "cmpF",
       "type": "ComparisonNode",
-      "x": 2100,
-      "y": 2353,
+      "x": 2103,
+      "y": 2343,
       "init": {
         "label": "vals > 2",
         "op": "gt"
@@ -380,8 +380,8 @@
     {
       "id": "dCmpF",
       "type": "DisplayNode",
-      "x": 2369,
-      "y": 2401,
+      "x": 2372,
+      "y": 2389,
       "init": {
         "label": "FALSE, null, TRUE, TRUE"
       }
@@ -389,8 +389,8 @@
     {
       "id": "filF",
       "type": "FilterNode",
-      "x": 1835,
-      "y": 2623,
+      "x": 1838,
+      "y": 2613,
       "init": {
         "label": "Filter vals > 1",
         "condConfig": {
@@ -410,8 +410,8 @@
     {
       "id": "dFilF",
       "type": "DisplayNode",
-      "x": 2104,
-      "y": 2702,
+      "x": 2107,
+      "y": 2693,
       "init": {
         "label": "keeps 3, 4 (null row dropped)"
       }
@@ -419,8 +419,8 @@
     {
       "id": "noteG",
       "type": "NoteNode",
-      "x": 1126,
-      "y": 1236,
+      "x": 1127,
+      "y": 1241,
       "init": {
         "label": "G · Coalesce / Fill: opt into treating a gap",
         "body": "The `vals` column is `1, null, 3, null, 5`. Each **Fill** mode explicitly replaces missing gaps. Per-cell errors pass through untouched because Fill targets missing values only.",
@@ -432,7 +432,7 @@
     {
       "id": "fiG",
       "type": "FrameInputNode",
-      "x": 1681,
+      "x": 1682,
       "y": 1521,
       "init": {
         "label": "CSV (gaps in g)",
@@ -442,8 +442,8 @@
     {
       "id": "gcG",
       "type": "GetColumnNode",
-      "x": 2010,
-      "y": 1590,
+      "x": 2011,
+      "y": 1583,
       "init": {
         "label": "Get \"g\" → 1,null,3,null,5",
         "readAs": "number"
@@ -455,8 +455,8 @@
     {
       "id": "llElseG",
       "type": "ListInputNode",
-      "x": 2070,
-      "y": 1958,
+      "x": 2071,
+      "y": 2033,
       "init": {
         "label": "Else [9,9,9,9,9]",
         "valueKeys": [
@@ -470,8 +470,8 @@
     {
       "id": "fillConstG",
       "type": "FillNode",
-      "x": 2370,
-      "y": 1621,
+      "x": 2371,
+      "y": 1620,
       "init": {
         "label": "Fill 0 → 1,0,3,0,5",
         "op": "constant"
@@ -480,8 +480,8 @@
     {
       "id": "dfillConstG",
       "type": "DisplayNode",
-      "x": 2639,
-      "y": 1688,
+      "x": 2640,
+      "y": 1685,
       "init": {
         "label": "→ 1, 0, 3, 0, 5"
       }
@@ -489,8 +489,8 @@
     {
       "id": "fillFfillG",
       "type": "FillNode",
-      "x": 2370,
-      "y": 1835,
+      "x": 2371,
+      "y": 1831,
       "init": {
         "label": "Forward fill → 1,1,3,3,5",
         "op": "ffill"
@@ -499,8 +499,8 @@
     {
       "id": "dfillFfillG",
       "type": "DisplayNode",
-      "x": 2639,
-      "y": 1891,
+      "x": 2640,
+      "y": 1884,
       "init": {
         "label": "→ 1, 1, 3, 3, 5"
       }
@@ -508,8 +508,8 @@
     {
       "id": "fillDropG",
       "type": "FillNode",
-      "x": 2370,
-      "y": 1236,
+      "x": 2371,
+      "y": 1241,
       "init": {
         "label": "Drop → 1,3,5",
         "op": "drop"
@@ -518,8 +518,8 @@
     {
       "id": "dfillDropG",
       "type": "DisplayNode",
-      "x": 2639,
-      "y": 1282,
+      "x": 2640,
+      "y": 1285,
       "init": {
         "label": "→ 1, 3, 5"
       }
@@ -527,8 +527,8 @@
     {
       "id": "fillInterpG",
       "type": "FillNode",
-      "x": 2370,
-      "y": 1422,
+      "x": 2371,
+      "y": 1424,
       "init": {
         "label": "Interpolate → 1,2,3,4,5",
         "op": "interpolate"
@@ -537,8 +537,8 @@
     {
       "id": "dfillInterpG",
       "type": "DisplayNode",
-      "x": 2639,
-      "y": 1478,
+      "x": 2640,
+      "y": 1477,
       "init": {
         "label": "→ 1, 2, 3, 4, 5"
       }
@@ -546,8 +546,8 @@
     {
       "id": "fillCoalG",
       "type": "FillNode",
-      "x": 2370,
-      "y": 2034,
+      "x": 2371,
+      "y": 2027,
       "init": {
         "label": "Coalesce(else 9) → 1,9,3,9,5",
         "op": "coalesce"
@@ -556,8 +556,8 @@
     {
       "id": "dfillCoalG",
       "type": "DisplayNode",
-      "x": 2639,
-      "y": 2132,
+      "x": 2640,
+      "y": 2122,
       "init": {
         "label": "→ 1, 9, 3, 9, 5"
       }
@@ -566,7 +566,7 @@
       "id": "noteH",
       "type": "NoteNode",
       "x": 1638,
-      "y": 425,
+      "y": 467,
       "init": {
         "label": "H · IS-checks are per-cell on a 2-D table",
         "body": "The table is `[[1, null], [null, 4]]`. **ISNUMBER** and **ISNULL** evaluate **per cell** across the grid; open the chip to inspect the result. ISNUMBER returns FALSE for `null` while ISNULL flags it TRUE.",
@@ -579,7 +579,7 @@
       "id": "tiH",
       "type": "TableInputNode",
       "x": 1638,
-      "y": 656,
+      "y": 637,
       "init": {
         "label": "Table [[1,null],[null,4]]",
         "tableText": "1,\n,4"
@@ -588,8 +588,8 @@
     {
       "id": "isnumH",
       "type": "IsTestNode",
-      "x": 1974,
-      "y": 595,
+      "x": 1980,
+      "y": 671,
       "init": {
         "label": "ISNUMBER → [[T,F],[F,T]]",
         "op": "isnumber"
@@ -598,8 +598,8 @@
     {
       "id": "isnullH",
       "type": "IsTestNode",
-      "x": 1974,
-      "y": 781,
+      "x": 1980,
+      "y": 854,
       "init": {
         "label": "ISNULL → [[F,T],[T,F]]",
         "op": "isnull"
@@ -608,8 +608,8 @@
     {
       "id": "dIsnumH",
       "type": "DisplayNode",
-      "x": 2303,
-      "y": 631,
+      "x": 2309,
+      "y": 705,
       "init": {
         "label": "[[T,F],[F,T]]"
       }
@@ -617,8 +617,8 @@
     {
       "id": "dIsnullH",
       "type": "DisplayNode",
-      "x": 2303,
-      "y": 817,
+      "x": 2309,
+      "y": 888,
       "init": {
         "label": "[[F,T],[T,F]]"
       }
@@ -626,8 +626,8 @@
     {
       "id": "hdr-errors",
       "type": "NoteNode",
-      "x": 2621,
-      "y": 2353,
+      "x": 2624,
+      "y": 2343,
       "init": {
         "label": "Error codes",
         "body": "Each row intentionally triggers one error code and passes it through a **Display** (red badge) into an **ISERROR** check explaining the code and recovery path.",
@@ -639,8 +639,8 @@
     {
       "id": "p_div",
       "type": "ArithmeticNode",
-      "x": 3571,
-      "y": 2353,
+      "x": 3574,
+      "y": 2343,
       "init": {
         "label": "#DIV/0!  ·  1 ÷ 0",
         "op": "div"
@@ -653,8 +653,8 @@
     {
       "id": "d_div",
       "type": "DisplayNode",
-      "x": 3840,
-      "y": 2420,
+      "x": 3843,
+      "y": 2408,
       "init": {
         "label": "Display"
       }
@@ -662,8 +662,8 @@
     {
       "id": "c_div",
       "type": "IsTestNode",
-      "x": 4109,
-      "y": 2363,
+      "x": 4112,
+      "y": 2354,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -672,8 +672,8 @@
     {
       "id": "p_dom",
       "type": "MathFXNode",
-      "x": 2636,
-      "y": 2685,
+      "x": 2639,
+      "y": 2672,
       "init": {
         "label": "#DOMAIN!  ·  √(−4)",
         "op": "sqrt"
@@ -685,8 +685,8 @@
     {
       "id": "d_dom",
       "type": "DisplayNode",
-      "x": 2905,
-      "y": 2731,
+      "x": 2908,
+      "y": 2716,
       "init": {
         "label": "Display"
       }
@@ -694,8 +694,8 @@
     {
       "id": "c_dom",
       "type": "IsTestNode",
-      "x": 3174,
-      "y": 2663,
+      "x": 3177,
+      "y": 2650,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -704,8 +704,8 @@
     {
       "id": "p_rng",
       "type": "CombinatoricsNode",
-      "x": 4343,
-      "y": 2353,
+      "x": 4346,
+      "y": 2343,
       "init": {
         "label": "#OVERFLOW!  ·  200!",
         "op": "fact"
@@ -718,8 +718,8 @@
     {
       "id": "d_rng",
       "type": "DisplayNode",
-      "x": 4612,
-      "y": 2420,
+      "x": 4615,
+      "y": 2408,
       "init": {
         "label": "Display"
       }
@@ -727,8 +727,8 @@
     {
       "id": "c_rng",
       "type": "IsTestNode",
-      "x": 4881,
-      "y": 2356,
+      "x": 4884,
+      "y": 2346,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -737,8 +737,8 @@
     {
       "id": "p_syn",
       "type": "ExpressionNode",
-      "x": 3393,
-      "y": 2665,
+      "x": 3396,
+      "y": 2650,
       "init": {
         "label": "#SYNTAX!",
         "expr": "1 +* 1"
@@ -747,8 +747,8 @@
     {
       "id": "d_syn",
       "type": "DisplayNode",
-      "x": 3722,
-      "y": 2734,
+      "x": 3725,
+      "y": 2739,
       "init": {
         "label": "Display"
       }
@@ -756,8 +756,8 @@
     {
       "id": "c_syn",
       "type": "IsTestNode",
-      "x": 3991,
-      "y": 2663,
+      "x": 3994,
+      "y": 2670,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -766,8 +766,8 @@
     {
       "id": "s_val",
       "type": "ValueInputNode",
-      "x": 2621,
-      "y": 3000,
+      "x": 4213,
+      "y": 2655,
       "init": {
         "label": "\"abc\"",
         "op": "string",
@@ -781,8 +781,8 @@
     {
       "id": "p_val",
       "type": "CastNode",
-      "x": 2890,
-      "y": 3033,
+      "x": 4482,
+      "y": 2650,
       "init": {
         "label": "#VALUE!  ·  CAST(\"abc\"→#)",
         "op": "number"
@@ -791,8 +791,8 @@
     {
       "id": "d_val",
       "type": "DisplayNode",
-      "x": 3159,
-      "y": 3104,
+      "x": 4751,
+      "y": 2721,
       "init": {
         "label": "Display"
       }
@@ -800,8 +800,8 @@
     {
       "id": "c_val",
       "type": "IsTestNode",
-      "x": 3428,
-      "y": 3036,
+      "x": 5020,
+      "y": 2655,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -810,8 +810,8 @@
     {
       "id": "s_na",
       "type": "ValueInputNode",
-      "x": 2621,
-      "y": 3370,
+      "x": 3665,
+      "y": 3342,
       "init": {
         "label": "5 meters",
         "op": "number",
@@ -825,8 +825,8 @@
     {
       "id": "p_na",
       "type": "ConvertNode",
-      "x": 2890,
-      "y": 3380,
+      "x": 3934,
+      "y": 3331,
       "init": {
         "label": "#N/A  ·  m → kg",
         "fromUnit": "m",
@@ -836,8 +836,8 @@
     {
       "id": "d_na",
       "type": "DisplayNode",
-      "x": 3159,
-      "y": 3530,
+      "x": 4203,
+      "y": 3472,
       "init": {
         "label": "Display"
       }
@@ -845,8 +845,8 @@
     {
       "id": "c_na",
       "type": "IsTestNode",
-      "x": 3428,
-      "y": 3463,
+      "x": 4472,
+      "y": 3406,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -855,8 +855,8 @@
     {
       "id": "s_conv",
       "type": "ListInputNode",
-      "x": 2636,
-      "y": 3785,
+      "x": 2639,
+      "y": 3331,
       "init": {
         "label": "All-positive cash flows",
         "valueKeys": [
@@ -870,8 +870,8 @@
     {
       "id": "p_conv",
       "type": "IRRNode",
-      "x": 2905,
-      "y": 3874,
+      "x": 2908,
+      "y": 3378,
       "init": {
         "label": "#CONV!  ·  IRR"
       }
@@ -879,8 +879,8 @@
     {
       "id": "d_conv",
       "type": "DisplayNode",
-      "x": 3174,
-      "y": 3916,
+      "x": 3177,
+      "y": 3420,
       "init": {
         "label": "Display"
       }
@@ -888,8 +888,8 @@
     {
       "id": "c_conv",
       "type": "IsTestNode",
-      "x": 3443,
-      "y": 3837,
+      "x": 3446,
+      "y": 3343,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -898,8 +898,8 @@
     {
       "id": "s_ref",
       "type": "ListInputNode",
-      "x": 3662,
-      "y": 3000,
+      "x": 2639,
+      "y": 3004,
       "init": {
         "label": "A 3-item list",
         "valueKeys": [
@@ -913,8 +913,8 @@
     {
       "id": "p_ref",
       "type": "ListIndexNode",
-      "x": 3931,
-      "y": 3097,
+      "x": 2908,
+      "y": 3059,
       "init": {
         "label": "#REF!  ·  INDEX #99"
       },
@@ -925,8 +925,8 @@
     {
       "id": "d_ref",
       "type": "DisplayNode",
-      "x": 4200,
-      "y": 3139,
+      "x": 3177,
+      "y": 3101,
       "init": {
         "label": "Display"
       }
@@ -934,8 +934,8 @@
     {
       "id": "c_ref",
       "type": "IsTestNode",
-      "x": 4469,
-      "y": 3079,
+      "x": 3446,
+      "y": 3043,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -944,8 +944,8 @@
     {
       "id": "s_shp",
       "type": "TableInputNode",
-      "x": 4210,
-      "y": 2663,
+      "x": 3665,
+      "y": 3004,
       "init": {
         "label": "A 2×3 table (non-square)",
         "tableText": "1, 2, 3\n4, 5, 6"
@@ -954,8 +954,8 @@
     {
       "id": "p_shp",
       "type": "MatDetNode",
-      "x": 4539,
-      "y": 2685,
+      "x": 3994,
+      "y": 3028,
       "init": {
         "label": "#SHAPE!  ·  determinant needs a square matrix",
         "op": "mdeterm"
@@ -964,8 +964,8 @@
     {
       "id": "d_shp",
       "type": "DisplayNode",
-      "x": 4868,
-      "y": 2740,
+      "x": 4323,
+      "y": 3081,
       "init": {
         "label": "Display"
       }
@@ -973,8 +973,8 @@
     {
       "id": "c_shp",
       "type": "IsTestNode",
-      "x": 5137,
-      "y": 2680,
+      "x": 4592,
+      "y": 3023,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -983,8 +983,8 @@
     {
       "id": "s_nam",
       "type": "LambdaNode",
-      "x": 3647,
-      "y": 3396,
+      "x": 2624,
+      "y": 3756,
       "init": {
         "label": "LAMBDA with a bad name",
         "params": "x, 2y",
@@ -994,8 +994,8 @@
     {
       "id": "p_nam",
       "type": "MapTableNode",
-      "x": 3976,
-      "y": 3370,
+      "x": 2953,
+      "y": 3725,
       "init": {
         "label": "#NAME?  ·  MAP"
       }
@@ -1003,8 +1003,8 @@
     {
       "id": "d_nam",
       "type": "DisplayNode",
-      "x": 4305,
-      "y": 3507,
+      "x": 3282,
+      "y": 3880,
       "init": {
         "label": "Display"
       }
@@ -1012,8 +1012,8 @@
     {
       "id": "c_nam",
       "type": "IsTestNode",
-      "x": 4634,
-      "y": 3454,
+      "x": 3551,
+      "y": 3814,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -1023,7 +1023,7 @@
       "id": "cyc_cond",
       "type": "ConduitNode",
       "x": 3445,
-      "y": 709,
+      "y": 802,
       "init": {
         "label": "loop back",
         "angle": 180
@@ -1032,8 +1032,8 @@
     {
       "id": "cyc_a",
       "type": "ArithmeticNode",
-      "x": 3622,
-      "y": 675,
+      "x": 3626,
+      "y": 721,
       "init": {
         "label": "#CIRC!  ·  A = B + 0",
         "op": "add"
@@ -1046,8 +1046,8 @@
     {
       "id": "cyc_b",
       "type": "ArithmeticNode",
-      "x": 3891,
-      "y": 710,
+      "x": 3897,
+      "y": 721,
       "init": {
         "label": "B = A + 0  (loop!)",
         "op": "add"
@@ -1060,8 +1060,8 @@
     {
       "id": "d_circ",
       "type": "DisplayNode",
-      "x": 4164,
-      "y": 776,
+      "x": 4172,
+      "y": 786,
       "init": {
         "label": "Display"
       }
@@ -1069,8 +1069,8 @@
     {
       "id": "c_circ",
       "type": "IsTestNode",
-      "x": 4433,
-      "y": 705,
+      "x": 4441,
+      "y": 717,
       "init": {
         "label": "ISERROR",
         "op": "iserror"
@@ -1079,8 +1079,8 @@
     {
       "id": "note_circ",
       "type": "NoteNode",
-      "x": 3420,
-      "y": 425,
+      "x": 3426,
+      "y": 467,
       "init": {
         "label": "Circular reference",
         "body": "A feeds B and B feeds A: a loop with no starting value. The return cable arcs over the top through the flipped **Conduit**. Both nodes, and everything downstream, read **#CIRC!**.",
@@ -1092,8 +1092,8 @@
     {
       "id": "oneB",
       "type": "ValueInputNode",
-      "x": 318,
-      "y": 1660,
+      "x": 320,
+      "y": 1629,
       "init": {
         "label": "1",
         "op": "number",
@@ -1108,7 +1108,7 @@
       "id": "grp-a",
       "type": "GroupNode",
       "x": 551,
-      "y": 2295,
+      "y": 2285,
       "init": {
         "label": "A · Aggregators skip null",
         "members": [
@@ -1122,15 +1122,15 @@
         ],
         "color": "gold",
         "collapsed": false,
-        "width": 1175,
-        "height": 746
+        "width": 1178,
+        "height": 737
       }
     },
     {
       "id": "grp-b",
       "type": "GroupNode",
       "x": -249,
-      "y": 1178,
+      "y": 1183,
       "init": {
         "label": "B · Comparisons emit logicals",
         "members": [
@@ -1147,15 +1147,15 @@
         ],
         "color": "blue",
         "collapsed": false,
-        "width": 1331,
-        "height": 716
+        "width": 1332,
+        "height": 654
       }
     },
     {
       "id": "grp-c",
       "type": "GroupNode",
-      "x": 2531,
-      "y": 367,
+      "x": 2537,
+      "y": 409,
       "init": {
         "label": "C · Per-cell errors",
         "members": [
@@ -1170,14 +1170,14 @@
         "color": "purple",
         "collapsed": false,
         "width": 845,
-        "height": 791
+        "height": 754
       }
     },
     {
       "id": "grp-d",
       "type": "GroupNode",
       "x": 704,
-      "y": 367,
+      "y": 409,
       "init": {
         "label": "D · Null vs unwired",
         "members": [
@@ -1190,14 +1190,14 @@
         "color": "teal",
         "collapsed": false,
         "width": 890,
-        "height": 503
+        "height": 502
       }
     },
     {
       "id": "grp-e",
       "type": "GroupNode",
       "x": -249,
-      "y": 367,
+      "y": 409,
       "init": {
         "label": "E · Empty Table Input",
         "members": [
@@ -1213,8 +1213,8 @@
     {
       "id": "grp-f",
       "type": "GroupNode",
-      "x": 1796,
-      "y": 2295,
+      "x": 1799,
+      "y": 2285,
       "init": {
         "label": "F · Kleene logic and Filter",
         "members": [
@@ -1227,14 +1227,14 @@
         "color": "pink",
         "collapsed": false,
         "width": 781,
-        "height": 581
+        "height": 583
       }
     },
     {
       "id": "grp-g",
       "type": "GroupNode",
-      "x": 1102,
-      "y": 1178,
+      "x": 1103,
+      "y": 1183,
       "init": {
         "label": "G · Coalesce and Fill",
         "members": [
@@ -1256,14 +1256,14 @@
         "color": "sky",
         "collapsed": false,
         "width": 1745,
-        "height": 1097
+        "height": 1082
       }
     },
     {
       "id": "grp-h",
       "type": "GroupNode",
       "x": 1614,
-      "y": 367,
+      "y": 409,
       "init": {
         "label": "H · IS-checks per cell",
         "members": [
@@ -1276,15 +1276,15 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 897,
-        "height": 586
+        "width": 903,
+        "height": 614
       }
     },
     {
       "id": "grp-errors",
       "type": "GroupNode",
-      "x": 2597,
-      "y": 2295,
+      "x": 2600,
+      "y": 2285,
       "init": {
         "label": "Error codes",
         "members": [
@@ -1328,15 +1328,15 @@
         ],
         "color": "vermilion",
         "collapsed": false,
-        "width": 2748,
-        "height": 1913
+        "width": 2628,
+        "height": 1852
       }
     },
     {
       "id": "grp-circ",
       "type": "GroupNode",
-      "x": 3396,
-      "y": 367,
+      "x": 3402,
+      "y": 409,
       "init": {
         "label": "Circular reference",
         "members": [
@@ -1349,15 +1349,15 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 1245,
-        "height": 679
+        "width": 1247,
+        "height": 646
       }
     },
     {
       "id": "tq-fi-sensors",
       "type": "FrameInputNode",
       "x": 87,
-      "y": 523,
+      "y": 576,
       "init": {
         "label": "Sensor readings",
         "frameText": "Sensor, Temp\nA, 21\nB, \nC, 45\nD, 88"
@@ -1367,7 +1367,7 @@
       "id": "tq-exp",
       "type": "ExpectNode",
       "x": 416,
-      "y": 425,
+      "y": 467,
       "init": {
         "label": "Temp 0–50 °C?",
         "checkNotNull": true,
@@ -1382,7 +1382,7 @@
       "id": "tq-grp",
       "type": "GroupNode",
       "x": 63,
-      "y": 367,
+      "y": 409,
       "init": {
         "label": "Expect: a range and null check",
         "members": [

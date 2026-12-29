@@ -8,7 +8,7 @@
       "id": "in_a",
       "type": "ValueInputNode",
       "x": -16,
-      "y": 1165,
+      "y": 772,
       "init": {
         "label": "Leg a",
         "op": "number",
@@ -23,7 +23,7 @@
       "id": "in_b",
       "type": "ValueInputNode",
       "x": -16,
-      "y": 1372,
+      "y": 947,
       "init": {
         "label": "Leg b",
         "op": "number",
@@ -37,8 +37,8 @@
     {
       "id": "ex_c",
       "type": "ExpressionNode",
-      "x": 260,
-      "y": 1272,
+      "x": 264,
+      "y": 756,
       "init": {
         "label": "Pythagoras  c",
         "expr": "SQRT(a^2 + b^2)"
@@ -47,8 +47,8 @@
     {
       "id": "disp_c",
       "type": "DisplayNode",
-      "x": 589,
-      "y": 1360,
+      "x": 593,
+      "y": 863,
       "init": {
         "label": "Hypotenuse c"
       }
@@ -56,8 +56,8 @@
     {
       "id": "in_qa",
       "type": "ValueInputNode",
-      "x": -16,
-      "y": 2635,
+      "x": 1185,
+      "y": 1698,
       "init": {
         "label": "a",
         "op": "number",
@@ -71,8 +71,8 @@
     {
       "id": "in_qb",
       "type": "ValueInputNode",
-      "x": -16,
-      "y": 2221,
+      "x": 1185,
+      "y": 1348,
       "init": {
         "label": "b",
         "op": "number",
@@ -86,8 +86,8 @@
     {
       "id": "in_qc",
       "type": "ValueInputNode",
-      "x": -16,
-      "y": 2428,
+      "x": 1185,
+      "y": 1523,
       "init": {
         "label": "c",
         "op": "number",
@@ -101,8 +101,8 @@
     {
       "id": "ex_disc",
       "type": "ExpressionNode",
-      "x": 270,
-      "y": 2395,
+      "x": 1468,
+      "y": 1462,
       "init": {
         "label": "Discriminant",
         "expr": "b^2 - 4*a*c"
@@ -111,8 +111,8 @@
     {
       "id": "ex_r1",
       "type": "ExpressionNode",
-      "x": 624,
-      "y": 2250,
+      "x": 1819,
+      "y": 1328,
       "init": {
         "label": "Quadratic root +",
         "expr": "(-b + SQRT(disc)) / (2*a)"
@@ -121,8 +121,8 @@
     {
       "id": "ex_r2",
       "type": "ExpressionNode",
-      "x": 624,
-      "y": 2532,
+      "x": 1819,
+      "y": 1635,
       "init": {
         "label": "Quadratic root -",
         "expr": "(-b - SQRT(disc)) / (2*a)"
@@ -131,8 +131,8 @@
     {
       "id": "disp_r1",
       "type": "DisplayNode",
-      "x": 953,
-      "y": 2359,
+      "x": 2148,
+      "y": 1456,
       "init": {
         "label": "Root x₁"
       }
@@ -140,8 +140,8 @@
     {
       "id": "disp_r2",
       "type": "DisplayNode",
-      "x": 953,
-      "y": 2641,
+      "x": 2148,
+      "y": 1763,
       "init": {
         "label": "Root x₂"
       }
@@ -149,8 +149,8 @@
     {
       "id": "ex_phi",
       "type": "ExpressionNode",
-      "x": 2019,
-      "y": 1213,
+      "x": -16,
+      "y": 1328,
       "init": {
         "label": "Golden ratio φ",
         "expr": "(1 + SQRT(5)) / 2"
@@ -159,8 +159,8 @@
     {
       "id": "ex_check",
       "type": "ExpressionNode",
-      "x": 2411,
-      "y": 1317,
+      "x": 384,
+      "y": 1545,
       "init": {
         "label": "Identity φ²−φ−1",
         "expr": "x^2 - x - 1"
@@ -169,8 +169,8 @@
     {
       "id": "disp_phi",
       "type": "DisplayNode",
-      "x": 2355,
-      "y": 1165,
+      "x": 327,
+      "y": 1393,
       "init": {
         "label": "φ ≈ 1.618…"
       }
@@ -178,8 +178,8 @@
     {
       "id": "disp_check",
       "type": "DisplayNode",
-      "x": 2797,
-      "y": 1385,
+      "x": 769,
+      "y": 1631,
       "init": {
         "label": "Should be 0"
       }
@@ -187,8 +187,8 @@
     {
       "id": "in_n",
       "type": "ValueInputNode",
-      "x": 1005,
-      "y": 1346,
+      "x": 1009,
+      "y": 974,
       "init": {
         "label": "n (large)",
         "op": "number",
@@ -202,8 +202,8 @@
     {
       "id": "ex_e",
       "type": "ExpressionNode",
-      "x": 1274,
-      "y": 1363,
+      "x": 1278,
+      "y": 961,
       "init": {
         "label": "Euler limit (1+1/n)ⁿ",
         "expr": "(1 + 1/n)^n"
@@ -212,8 +212,8 @@
     {
       "id": "ex_etrue",
       "type": "ExpressionNode",
-      "x": 1005,
-      "y": 1165,
+      "x": 1009,
+      "y": 756,
       "init": {
         "label": "True e",
         "expr": "EXP(1)"
@@ -222,8 +222,8 @@
     {
       "id": "disp_e",
       "type": "DisplayNode",
-      "x": 1603,
-      "y": 1430,
+      "x": 1607,
+      "y": 1047,
       "init": {
         "label": "Limit → e"
       }
@@ -231,8 +231,8 @@
     {
       "id": "disp_etrue",
       "type": "DisplayNode",
-      "x": 1334,
-      "y": 1212,
+      "x": 1338,
+      "y": 821,
       "init": {
         "label": "e ≈ 2.71828…"
       }
@@ -240,8 +240,8 @@
     {
       "id": "in_terms",
       "type": "ValueInputNode",
-      "x": 1006,
-      "y": 1833,
+      "x": -16,
+      "y": 2314,
       "init": {
         "label": "Terms",
         "op": "number",
@@ -255,8 +255,8 @@
     {
       "id": "seq",
       "type": "SeriesNode",
-      "x": 1275,
-      "y": 1856,
+      "x": 253,
+      "y": 2315,
       "init": {
         "label": "k = 1…terms",
         "op": "sequence"
@@ -265,8 +265,8 @@
     {
       "id": "ex_recip",
       "type": "ExpressionNode",
-      "x": 1544,
-      "y": 1922,
+      "x": 522,
+      "y": 2373,
       "init": {
         "label": "1 / k²",
         "expr": "1 / k^2"
@@ -275,8 +275,8 @@
     {
       "id": "red",
       "type": "AggregateNode",
-      "x": 1873,
-      "y": 1965,
+      "x": 851,
+      "y": 2437,
       "init": {
         "label": "Σ 1/k²",
         "op": "sum"
@@ -285,8 +285,8 @@
     {
       "id": "ex_basel",
       "type": "ExpressionNode",
-      "x": 1006,
-      "y": 1653,
+      "x": -16,
+      "y": 2109,
       "init": {
         "label": "Basel target π²/6",
         "expr": "PI()^2 / 6"
@@ -295,8 +295,8 @@
     {
       "id": "disp_basel",
       "type": "DisplayNode",
-      "x": 2142,
-      "y": 2005,
+      "x": 1120,
+      "y": 2474,
       "init": {
         "label": "Partial sum"
       }
@@ -304,8 +304,8 @@
     {
       "id": "disp_basel_true",
       "type": "DisplayNode",
-      "x": 1335,
-      "y": 1703,
+      "x": 313,
+      "y": 2178,
       "init": {
         "label": "π²/6 ≈ 1.6449…"
       }
@@ -313,8 +313,8 @@
     {
       "id": "in_sn",
       "type": "ValueInputNode",
-      "x": -16,
-      "y": 1754,
+      "x": 2023,
+      "y": 774,
       "init": {
         "label": "n",
         "op": "number",
@@ -328,8 +328,8 @@
     {
       "id": "ex_stir",
       "type": "ExpressionNode",
-      "x": 261,
-      "y": 1653,
+      "x": 2310,
+      "y": 756,
       "init": {
         "label": "Stirling √(2πn)(n/e)ⁿ",
         "expr": "SQRT(2*PI()*n) * (n/EXP(1))^n"
@@ -338,8 +338,8 @@
     {
       "id": "ex_fact",
       "type": "ExpressionNode",
-      "x": 261,
-      "y": 1885,
+      "x": 2310,
+      "y": 1013,
       "init": {
         "label": "Exact n!",
         "expr": "FACT(n)"
@@ -348,8 +348,8 @@
     {
       "id": "disp_stir",
       "type": "DisplayNode",
-      "x": 590,
-      "y": 1725,
+      "x": 2639,
+      "y": 847,
       "init": {
         "label": "Stirling approx"
       }
@@ -357,8 +357,8 @@
     {
       "id": "disp_fact",
       "type": "DisplayNode",
-      "x": 590,
-      "y": 1956,
+      "x": 2639,
+      "y": 1103,
       "init": {
         "label": "n! exact"
       }
@@ -366,8 +366,8 @@
     {
       "id": "fc_c",
       "type": "FormatControllerNode",
-      "x": 772,
-      "y": 1368,
+      "x": 776,
+      "y": 871,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_c",
@@ -383,8 +383,8 @@
     {
       "id": "fc_r1",
       "type": "FormatControllerNode",
-      "x": 1136,
-      "y": 2367,
+      "x": 2331,
+      "y": 1464,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_r1",
@@ -400,8 +400,8 @@
     {
       "id": "fc_r2",
       "type": "FormatControllerNode",
-      "x": 1136,
-      "y": 2649,
+      "x": 2331,
+      "y": 1771,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_r2",
@@ -417,8 +417,8 @@
     {
       "id": "fc_phi",
       "type": "FormatControllerNode",
-      "x": 2538,
-      "y": 1173,
+      "x": 510,
+      "y": 1401,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_phi",
@@ -434,8 +434,8 @@
     {
       "id": "fc_check",
       "type": "FormatControllerNode",
-      "x": 2980,
-      "y": 1393,
+      "x": 952,
+      "y": 1639,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_check",
@@ -451,8 +451,8 @@
     {
       "id": "fc_e",
       "type": "FormatControllerNode",
-      "x": 1786,
-      "y": 1438,
+      "x": 1790,
+      "y": 1055,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_e",
@@ -468,8 +468,8 @@
     {
       "id": "fc_etrue",
       "type": "FormatControllerNode",
-      "x": 1517,
-      "y": 1220,
+      "x": 1521,
+      "y": 829,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_etrue",
@@ -485,8 +485,8 @@
     {
       "id": "fc_basel",
       "type": "FormatControllerNode",
-      "x": 2325,
-      "y": 2013,
+      "x": 1303,
+      "y": 2482,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_basel",
@@ -502,8 +502,8 @@
     {
       "id": "fc_basel_true",
       "type": "FormatControllerNode",
-      "x": 1518,
-      "y": 1724,
+      "x": 496,
+      "y": 2199,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_basel_true",
@@ -519,8 +519,8 @@
     {
       "id": "fc_stir",
       "type": "FormatControllerNode",
-      "x": 773,
-      "y": 1733,
+      "x": 2822,
+      "y": 855,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_stir",
@@ -536,8 +536,8 @@
     {
       "id": "fc_fact",
       "type": "FormatControllerNode",
-      "x": 773,
-      "y": 1977,
+      "x": 2822,
+      "y": 1124,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_fact",
@@ -554,7 +554,7 @@
       "id": "grp_pyth",
       "type": "GroupNode",
       "x": -40,
-      "y": 1107,
+      "y": 698,
       "init": {
         "label": "Pythagorean theorem  ·  a²+b²=c²",
         "members": [
@@ -566,15 +566,15 @@
         ],
         "color": "sky",
         "collapsed": false,
-        "width": 1001,
-        "height": 458
+        "width": 1005,
+        "height": 410
       }
     },
     {
       "id": "grp_quad",
       "type": "GroupNode",
-      "x": -40,
-      "y": 2163,
+      "x": 1161,
+      "y": 1270,
       "init": {
         "label": "Quadratic formula  ·  x = (−b ± √(b²−4ac)) / 2a",
         "members": [
@@ -591,15 +591,15 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 1365,
-        "height": 665
+        "width": 1359,
+        "height": 658
       }
     },
     {
       "id": "grp_golden",
       "type": "GroupNode",
-      "x": 1995,
-      "y": 1107,
+      "x": -40,
+      "y": 1270,
       "init": {
         "label": "Golden ratio  ·  φ = (1+√5)/2",
         "members": [
@@ -612,15 +612,15 @@
         ],
         "color": "pink",
         "collapsed": false,
-        "width": 1174,
-        "height": 422
+        "width": 1181,
+        "height": 512
       }
     },
     {
       "id": "grp_euler",
       "type": "GroupNode",
-      "x": 981,
-      "y": 1107,
+      "x": 985,
+      "y": 698,
       "init": {
         "label": "Euler's number  ·  e = lim (1+1/n)ⁿ",
         "members": [
@@ -635,14 +635,14 @@
         "color": "green",
         "collapsed": false,
         "width": 994,
-        "height": 468
+        "height": 500
       }
     },
     {
       "id": "grp_basel",
       "type": "GroupNode",
-      "x": 982,
-      "y": 1595,
+      "x": -40,
+      "y": 2051,
       "init": {
         "label": "Basel problem  ·  Σ 1/k² = π²/6",
         "members": [
@@ -659,14 +659,14 @@
         "color": "amber",
         "collapsed": false,
         "width": 1532,
-        "height": 548
+        "height": 561
       }
     },
     {
       "id": "grp_stir",
       "type": "GroupNode",
-      "x": -40,
-      "y": 1595,
+      "x": 1999,
+      "y": 698,
       "init": {
         "label": "Stirling's approximation  ·  n! ≈ √(2πn)(n/e)ⁿ",
         "members": [
@@ -680,15 +680,15 @@
         ],
         "color": "green",
         "collapsed": false,
-        "width": 1002,
-        "height": 502
+        "width": 1012,
+        "height": 552
       }
     },
     {
       "id": "note-solenoid",
       "type": "NoteNode",
-      "x": 1875,
-      "y": 2221,
+      "x": 490,
+      "y": 2690,
       "init": {
         "label": "The namesake",
         "body": "A solenoid: field **B = μ₀ n I** inside the coil, flux **Φ = B·A**, inductance **μ₀N²A/ℓ**. This is the formula chain the app is named after.",
@@ -699,8 +699,8 @@
     {
       "id": "in_N",
       "type": "ValueInputNode",
-      "x": 1369,
-      "y": 2221,
+      "x": -16,
+      "y": 2690,
       "init": {
         "label": "Turns N",
         "op": "number",
@@ -714,8 +714,8 @@
     {
       "id": "in_L",
       "type": "ValueInputNode",
-      "x": 1588,
-      "y": 2221,
+      "x": 203,
+      "y": 2690,
       "init": {
         "label": "Length ℓ (m)",
         "op": "number",
@@ -729,8 +729,8 @@
     {
       "id": "in_I",
       "type": "ValueInputNode",
-      "x": 1369,
-      "y": 2410,
+      "x": -16,
+      "y": 2847,
       "init": {
         "label": "Current I (A)",
         "op": "number",
@@ -744,8 +744,8 @@
     {
       "id": "in_r",
       "type": "ValueInputNode",
-      "x": 1588,
-      "y": 2410,
+      "x": 203,
+      "y": 2847,
       "init": {
         "label": "Radius r (m)",
         "op": "number",
@@ -759,8 +759,8 @@
     {
       "id": "ex_n",
       "type": "ExpressionNode",
-      "x": 1890,
-      "y": 2361,
+      "x": 505,
+      "y": 2830,
       "init": {
         "label": "Turn density n (1/m)",
         "expr": "N / L"
@@ -769,8 +769,8 @@
     {
       "id": "ex_A",
       "type": "ExpressionNode",
-      "x": 2219,
-      "y": 2715,
+      "x": 834,
+      "y": 3171,
       "init": {
         "label": "Core area A (m²)",
         "expr": "PI() * r^2"
@@ -779,8 +779,8 @@
     {
       "id": "ex_B",
       "type": "ExpressionNode",
-      "x": 2219,
-      "y": 2411,
+      "x": 834,
+      "y": 2892,
       "init": {
         "label": "Field B = μ₀ n I (T)",
         "expr": "(4 * PI() * 1e-7) * n * I"
@@ -789,8 +789,8 @@
     {
       "id": "ex_Lind",
       "type": "ExpressionNode",
-      "x": 2567,
-      "y": 2714,
+      "x": 1180,
+      "y": 3233,
       "init": {
         "label": "Inductance μ₀N²A/ℓ (H)",
         "expr": "(4 * PI() * 1e-7) * N^2 * A / L"
@@ -799,8 +799,8 @@
     {
       "id": "ex_flux",
       "type": "ExpressionNode",
-      "x": 2567,
-      "y": 2460,
+      "x": 1180,
+      "y": 2954,
       "init": {
         "label": "Flux Φ = B A (Wb)",
         "expr": "B * A"
@@ -809,8 +809,8 @@
     {
       "id": "ex_energy",
       "type": "ExpressionNode",
-      "x": 2896,
-      "y": 2789,
+      "x": 1509,
+      "y": 3321,
       "init": {
         "label": "Energy ½L I² (J)",
         "expr": "0.5 * Lind * I^2"
@@ -819,8 +819,8 @@
     {
       "id": "ex_link",
       "type": "ExpressionNode",
-      "x": 2896,
-      "y": 2488,
+      "x": 1509,
+      "y": 2994,
       "init": {
         "label": "Flux linkage NΦ (Wb)",
         "expr": "N * flux"
@@ -829,8 +829,8 @@
     {
       "id": "disp_B",
       "type": "DisplayNode",
-      "x": 3243,
-      "y": 2516,
+      "x": 1856,
+      "y": 2985,
       "init": {
         "label": "Magnetic field (T)"
       }
@@ -838,8 +838,8 @@
     {
       "id": "disp_flux",
       "type": "DisplayNode",
-      "x": 3243,
-      "y": 2674,
+      "x": 1856,
+      "y": 3143,
       "init": {
         "label": "Magnetic flux (Wb)"
       }
@@ -847,8 +847,8 @@
     {
       "id": "disp_Lind",
       "type": "DisplayNode",
-      "x": 3243,
-      "y": 2225,
+      "x": 1856,
+      "y": 2694,
       "init": {
         "label": "Inductance (H)"
       }
@@ -856,8 +856,8 @@
     {
       "id": "disp_energy",
       "type": "DisplayNode",
-      "x": 3243,
-      "y": 2370,
+      "x": 1856,
+      "y": 2839,
       "init": {
         "label": "Stored energy (J)"
       }
@@ -865,8 +865,8 @@
     {
       "id": "fc_B",
       "type": "FormatControllerNode",
-      "x": 3426,
-      "y": 2525,
+      "x": 2039,
+      "y": 2994,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_B",
@@ -883,8 +883,8 @@
     {
       "id": "fc_flux",
       "type": "FormatControllerNode",
-      "x": 3426,
-      "y": 2683,
+      "x": 2039,
+      "y": 3152,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_flux",
@@ -901,8 +901,8 @@
     {
       "id": "fc_Lind",
       "type": "FormatControllerNode",
-      "x": 3426,
-      "y": 2221,
+      "x": 2039,
+      "y": 2690,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_Lind",
@@ -919,8 +919,8 @@
     {
       "id": "fc_energy",
       "type": "FormatControllerNode",
-      "x": 3426,
-      "y": 2366,
+      "x": 2039,
+      "y": 2835,
       "init": {
         "label": "Format",
         "hostNodeId": "disp_energy",
@@ -937,8 +937,8 @@
     {
       "id": "grp_in",
       "type": "GroupNode",
-      "x": 1345,
-      "y": 2163,
+      "x": -40,
+      "y": 2632,
       "init": {
         "label": "Coil parameters",
         "members": [
@@ -950,14 +950,14 @@
         "color": "sky",
         "collapsed": false,
         "width": 451,
-        "height": 440
+        "height": 376
       }
     },
     {
       "id": "grp_res",
       "type": "GroupNode",
-      "x": 3219,
-      "y": 2163,
+      "x": 1832,
+      "y": 2632,
       "init": {
         "label": "Results",
         "members": [
@@ -979,8 +979,8 @@
     {
       "id": "grp_coil",
       "type": "GroupNode",
-      "x": 1851,
-      "y": 2163,
+      "x": 466,
+      "y": 2632,
       "init": {
         "label": "Solenoid formula chain",
         "members": [
@@ -995,14 +995,14 @@
         ],
         "color": "purple",
         "collapsed": false,
-        "width": 1313,
-        "height": 866
+        "width": 1311,
+        "height": 954
       }
     },
     {
       "id": "basel_running",
-      "x": 2600,
-      "y": 1610,
+      "x": 1562,
+      "y": 1981,
       "type": "RunningNode",
       "init": {
         "label": "Partial sums",
@@ -1016,8 +1016,8 @@
     },
     {
       "id": "basel_chart",
-      "x": 2880,
-      "y": 1610,
+      "x": 1829,
+      "y": 1948,
       "type": "ChartNode",
       "init": {
         "label": "Creeping toward π²/6",

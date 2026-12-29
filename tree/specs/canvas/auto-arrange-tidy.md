@@ -118,8 +118,8 @@ Enabling `tidyWidthCap` activates ELK layer unzipping (requiring elkjs 0.11+; th
 
 ELK routes cables around cards, so it holds a clear lane through every column a cable skips and moves cards to make room. In this app cables go behind cards (author 2026-12-29), so Tidy keeps ELK from spending space on lanes, with three options and no layout code of its own:
 
-- **`elk.spacing.edgeEdge = 0`:** any number of lanes share one line.
-- **`elk.spacing.edgeNode` = half of `elk.spacing.nodeNode`:** two cards with lanes between them stand at the normal card gap, neither wider nor closer, at every density.
+- **`elk.spacing.edgeEdge = 0`:** lanes from one output lie on one line, give or take 3px each.
+- **`elk.spacing.edgeNode` = half of `elk.spacing.nodeNode`:** two cards with one lane between them stand at the normal card gap, neither wider nor closer, at every density. Lanes from separate outputs still add about a socket's spacing (16px) each, since network simplex keeps them level with their sockets.
 - **`elk.layered.nodePlacement.strategy = NETWORK_SIMPLEX`:** ELK's default (Brandes-Köpf) keeps a long cable straight at any cost, which threw a card to the top of its group to sit level with its lane (HTML Showcase's Invoice, "Awaiting payment"). Network simplex places cards by how far their cables climb. The price: a card feeding several others can sit level with one of them rather than centered on all.
 
 Which column a card gets, and the order within a column, are ELK's as before.

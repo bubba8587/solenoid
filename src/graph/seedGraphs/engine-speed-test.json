@@ -8,7 +8,7 @@
       "id": "note-head",
       "type": "NoteNode",
       "x": 0,
-      "y": 23,
+      "y": 30,
       "init": {
         "label": "How fast is the engine?",
         "color": "amber",
@@ -20,7 +20,7 @@
       "id": "in-rows",
       "type": "ValueInputNode",
       "x": 0,
-      "y": 193,
+      "y": 215,
       "init": {
         "label": "Rows",
         "op": "number",
@@ -35,7 +35,7 @@
       "id": "crunch",
       "type": "CompositeNode",
       "x": 267,
-      "y": 207,
+      "y": 200,
       "init": {
         "label": "Build, group, sort",
         "runMode": "manual",
