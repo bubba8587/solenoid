@@ -4,6 +4,20 @@ Items that have to change the Rust under `crates/`. Runs on different Rust files
 none of them commits the compiled module, which the merge builds once. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Formats
+
+- [ ] **A Format Controller on a formula takes the type of the table behind it** (found 2026-12-29): the Dashboard seed's
+  `fmt-margin` sits on Margin, `(SUM(rev) - SUM(cost)) / SUM(rev)`, a single ratio, and is typed `frame`. `concrete`
+  (`crates/solenoid-graph/src/fc.rs`) walks back through every input of any card whose output is a wildcard, so it passes
+  the Expression and both Get Columns and stops at the Frame. `tree/specs/values/format-model.md` § The FC card (Type resolution) has it
+  walk through wildcard passthroughs only, which a formula and a Get Column aren't; by that the answer is `trueany`. Not
+  checked: what a person sees differently on the card.
+  To see it: `fixtures/core/fc-reconcile.json.gz`, `dashboard-showcase#0` and `#2` say `frame`. `#1` is frozen as `frame`
+  and answers `trueany` today, because df7efc64 (2026-12-14) took a card out of the seed, which moved the cables along, and that
+  variant, which drops every third cable, now cuts both ways back to the Frame. The core didn't move: it answers `frame`
+  for the seed before that commit and `trueany` after. The old record is kept on purpose; `#1` isn't in
+  the sampled run, so nothing fails on it. A fix refreezes the suite.
+
 ## The decision tree
 
 ### Where the code or a spec has moved past a leaf (found 2026-12-02, checking every spec against the tree)

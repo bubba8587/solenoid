@@ -48,6 +48,21 @@ describe("the No-Overlap Pass inside a group", () => {
     expect(group.position!.x).toBe(0);
   });
 
+  it("leaves the box alone for a card opened inside it, however near the edge", async () => {
+    const { editor, view, group, first } = await scene({ x: 198, y: 138 }, { x: 40, y: 60 });
+    await settleMemberOverlaps(editor, view, new Set([first.id]));
+    expect(first.position).toEqual({ x: 198, y: 138 });
+    expect([group.position, group.width, group.height]).toEqual([{ x: 0, y: 0 }, 300, 200]);
+  });
+
+  it("grows the box over a card opened past its edge, though it pushed nothing", async () => {
+    const { editor, view, group, first, second } = await scene({ x: 240, y: 60 }, { x: 40, y: 60 });
+    await settleMemberOverlaps(editor, view, new Set([first.id]));
+    expect([first.position, second.position]).toEqual([{ x: 240, y: 60 }, { x: 40, y: 60 }]);
+    expect(group.position!.x + group.width).toBeGreaterThanOrEqual(340);
+    expect(group.height).toBe(200);
+  });
+
   it("leaves a group alone when none of its members was placed, or nothing overlaps", async () => {
     const stacked = await scene({ x: 40, y: 60 }, { x: 40, y: 70 });
     await settleMemberOverlaps(stacked.editor, stacked.view, new Set(["someone-else"]));
