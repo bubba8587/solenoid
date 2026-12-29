@@ -324,10 +324,11 @@ export function categoryAxisWidth(ticks: Iterable<string>, width: number, fs: nu
  * A line's points thinned to each of `buckets` index spans' lowest and highest point, kept in index order, so a
  * series far denser than its pixels draws the same envelope (every spike included) from 2 × `buckets` points.
  * Every span gives exactly two (a flat span repeats its point), since a category axis spaces points by count.
+ * Up to `dense` points a span draw as they are.
  */
-export function minMaxDecimate<P extends { v: number }>(series: P[], buckets: number): P[] {
+export function minMaxDecimate<P extends { v: number }>(series: P[], buckets: number, dense = 4): P[] {
   const n = series.length;
-  if (buckets < 1 || n <= buckets * 4) return series;
+  if (buckets < 1 || n <= buckets * dense) return series;
   const out: P[] = [];
   for (let b = 0; b < buckets; b++) {
     const lo = Math.floor((b * n) / buckets), hi = Math.floor(((b + 1) * n) / buckets);
@@ -347,11 +348,11 @@ export function minMaxDecimate<P extends { v: number }>(series: P[], buckets: nu
  * series' lowest and highest row, topped up to two distinct rows per series, so every span gives the same count of
  * distinct rows and a category axis keeps its spacing. A span
  * where a series is blank gives a blank row for it, so a gap wider than a pixel stays a gap. Null when the series are
- * not dense enough to thin.
+ * not dense enough to thin: up to `dense` rows a series in each span.
  */
-export function envelopeRows(series: readonly (readonly (number | null)[])[], n: number, buckets: number): number[] | null {
+export function envelopeRows(series: readonly (readonly (number | null)[])[], n: number, buckets: number, dense = 4): number[] | null {
   const k = series.length;
-  if (buckets < 1 || k === 0 || n <= buckets * k * 4) return null;
+  if (buckets < 1 || k === 0 || n <= buckets * k * dense) return null;
   const out: number[] = [];
   const picks: number[] = [];
   for (let b = 0; b < buckets; b++) {
@@ -374,6 +375,24 @@ export function envelopeRows(series: readonly (readonly (number | null)[])[], n:
     for (const r of [...set].sort((a, b2) => a - b2)) out.push(r);
   }
   return out;
+}
+
+/**
+ * One series' bars, thinned once there are more than two a pixel of `room`, to one a pixel: each is its own element, so
+ * thousands freeze the page and draw nothing a reader could tell apart.
+ */
+export function thinBars<P extends { v: number }>(series: P[], room: number): P[] {
+  return minMaxDecimate(series, Math.floor(room / 2), 4);
+}
+
+/**
+ * The rows of a chart of several series' bars that keep each of `tracks`' envelope: null while the bars, `beside` one
+ * another in each row (1 for a pile), are no more than two a pixel of `room`, or one a pixel for a pile.
+ */
+export function barRows(tracks: readonly (readonly (number | null)[])[], n: number, room: number, beside: number, piled: boolean): number[] | null {
+  const kept = room / beside;
+  if (n <= kept * (piled ? 1 : 2)) return null;
+  return envelopeRows(tracks, n, Math.max(1, Math.floor(kept / (2 * tracks.length))), 2);
 }
 
 const FACET_GAP = 10;

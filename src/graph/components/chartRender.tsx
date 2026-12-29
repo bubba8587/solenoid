@@ -4,7 +4,7 @@ import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, Cartesia
 import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, minMaxDecimate, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, minMaxDecimate, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -181,7 +181,8 @@ export function ChartView({
   const brushOn = axes && opts?.brush === true && (op === "line" || op === "area" || op === "column") && nRows > 2;
   const [rangeLo, rangeHi, setRange] = useRowRange(nRows);
   const inRange = brushOn ? given.filter((d) => d.i >= rangeLo && d.i <= rangeHi) : given;
-  const series = op === "line" || op === "area" ? minMaxDecimate(inRange, width) : inRange;
+  const series = op === "line" || op === "area" ? minMaxDecimate(inRange, width)
+    : op === "column" ? thinBars(inRange, width) : op === "bar" ? thinBars(inRange, height) : inRange;
   const paint = (i: number) => seriesColors[i % seriesColors.length];
   // A Pie, Funnel or Radial slice spotlights on a click, as a legend entry does on a multi-series chart.
   const { dim: sliceDim, pick: pickSlice } = useSeriesSpotlight(series.map((d) => String(d.i)));
@@ -654,9 +655,14 @@ export function MultiSeriesView({
   const yAxisId = (j: number) => (onPrimary(j) ? 0 : "right");
   const stackOffset = stack === "percent" ? "expand" as const : stack && op !== "area" ? "sign" as const : undefined;
   const shown = Array.from({ length: vHi - vLo + 1 }, (_, k) => vLo + k);
-  const thin = op === "line" || op === "area"
-    ? envelopeRows(cols.map((c) => c.slice(vLo, vHi + 1)), shown.length, Math.round(width - leftW - rightW))
-    : null;
+  const inView = cols.map((c) => c.slice(vLo, vHi + 1));
+  // A pile shows as its two ends, so those are what thinning keeps; piled to 100% every end is level, and its parts are.
+  const ends = (up: boolean) => shown.map((_, k) => inView.reduce((sum, c) => sum + (up ? Math.max(0, c[k] ?? 0) : Math.min(0, c[k] ?? 0)), 0));
+  const barTracks = () => (stack === "stacked" ? [ends(true), ends(false)] : inView);
+  const thin = op === "line" || op === "area" ? envelopeRows(inView, shown.length, Math.round(width - leftW - rightW))
+    : op === "column" || op === "bar"
+      ? barRows(barTracks(), shown.length, op === "bar" ? height : width - leftW - rightW, stack ? 1 : series.length, !!stack)
+      : null;
   const kept = thin ? thin.map((r) => r + vLo) : brushOn ? shown : null;
   const data = (kept ?? shown).map((i) => {
     const o: Record<string, number | null> = { i };
@@ -820,7 +826,8 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const n = series.reduce((m, s) => Math.max(m, s.values.length), 0);
   const cols = series.map((s) => Array.from({ length: n }, (_, i) => num(s.values[i])));
-  const kept = series.every((s) => s.kind === "line" || s.kind === "area") ? envelopeRows(cols, n, Math.round(width)) : null;
+  const bars = series.filter((s) => s.kind === "column" || s.kind === "bar").length;
+  const kept = bars ? barRows(cols, n, width, bars, false) : envelopeRows(cols, n, Math.round(width));
   const data = (kept ?? Array.from({ length: n }, (_, i) => i)).map((i) => {
     const o: Record<string, number | null> = { i };
     cols.forEach((c, j) => { o[`s${j}`] = c[i]; });
