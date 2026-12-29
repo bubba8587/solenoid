@@ -571,8 +571,10 @@ const GROUP_TOTAL_OPTIONS = [
 export function GroupByFrameComponent({ data, emit }: NodeProps<GroupByFrameNodeType>) {
   const [agg, setAgg] = useNodeField(data, "agg");
   const [totalDepth, setTotalDepth] = useNodeField(data, "totalDepth");
+  const keys = typedText(data, "keys");
+  const groupNote = keys && `${AGG_OP_META[agg].label} by ${keys}`;
   return (
-    <NodeShell node={data} emit={emit} iconCollapse={{ icon: GROUP_ICON, value: previewed(() => data.cachedResult), note: typedText(data, "keys"), stock: "GROUPBY" }}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: GROUP_ICON, value: previewed(() => data.cachedResult), note: groupNote, stock: "GROUPBY" }}>
       <InlineInputs node={data} emit={emit} />
       <ArgSelect value={agg} options={AGG_OP_OPTIONS} onChange={setAgg} />
       <ArgSelect value={String(totalDepth)} options={GROUP_TOTAL_OPTIONS} onChange={(v) => setTotalDepth(Number(v))} />

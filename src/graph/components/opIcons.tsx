@@ -7,30 +7,33 @@ import type { FrameSortDir } from "../nodeClasses";
 import type { JoinHow } from "../frameOps";
 
 const SIZE = 20;
-const draw = (children: ReactNode) => <Svg size={SIZE} strokeWidth={2.2}>{children}</Svg>;
+const draw = (children: ReactNode, strokeWidth = 2.2) => <Svg size={SIZE} strokeWidth={strokeWidth}>{children}</Svg>;
+/** A sign that stands beside a number, as heavy as its digits (`IconFace.css`). */
+const SIGN_STROKE = 2.7;
+const sign = (children: ReactNode) => draw(children, SIGN_STROKE);
 
 const ARITHMETIC: Partial<Record<ArithmeticOp, ReactNode>> = {
-  add: draw(<path d="M5 12h14M12 5v14" />),
-  sub: draw(<path d="M5 12h14" />),
-  mul: draw(<path d="M18 6 6 18M6 6l12 12" />),
-  div: draw(<><circle cx="12" cy="5.5" r="1.2" fill="currentColor" /><path d="M5 12h14" /><circle cx="12" cy="18.5" r="1.2" fill="currentColor" /></>),
-  pow: draw(<path d="m6 14 6-7 6 7" />),
+  add: sign(<path d="M5 12h14M12 5v14" />),
+  sub: sign(<path d="M5 12h14" />),
+  mul: sign(<path d="M18 6 6 18M6 6l12 12" />),
+  div: sign(<><circle cx="12" cy="5.5" r="1" fill="currentColor" /><path d="M5 12h14" /><circle cx="12" cy="18.5" r="1" fill="currentColor" /></>),
+  pow: sign(<path d="m6 14 6-7 6 7" />),
 };
 export const arithmeticIcon = (op: ArithmeticOp): ReactNode => ARITHMETIC[op] ?? ARITHMETIC_OP_META[op].label;
 
 const COMPARISON: Record<ComparisonOp, ReactNode> = {
-  gt: draw(<path d="m7 5 10 7-10 7" />),
-  gte: draw(<path d="m7 3 10 6-10 6M7 20h10" />),
-  lt: draw(<path d="M17 5 7 12l10 7" />),
-  lte: draw(<path d="M17 3 7 9l10 6M7 20h10" />),
-  eq: <EqualIcon size={SIZE} strokeWidth={2.2} />,
-  neq: <EqualNotIcon size={SIZE} strokeWidth={2.2} />,
+  gt: sign(<path d="m7 5 10 7-10 7" />),
+  gte: sign(<path d="m7 3 10 6-10 6M7 20h10" />),
+  lt: sign(<path d="M17 5 7 12l10 7" />),
+  lte: sign(<path d="M17 3 7 9l10 6M7 20h10" />),
+  eq: <EqualIcon size={SIZE} strokeWidth={SIGN_STROKE} />,
+  neq: <EqualNotIcon size={SIZE} strokeWidth={SIGN_STROKE} />,
 };
 export const comparisonIcon = (op: ComparisonOp): ReactNode => COMPARISON[op] ?? COMPARISON_OP_META[op].symbol;
 
 const MATH_FN: Partial<Record<MathFnOp, ReactNode>> = {
   abs: "|x|",
-  sqrt: draw(<path d="M3 12h3.3a1 1 0 0 1 .9.7l2.3 7.9a.5.5 0 0 0 1 0L13.8 4.8a1 1 0 0 1 1-.8H21" />),
+  sqrt: sign(<path d="M3 12h3.3a1 1 0 0 1 .9.7l2.3 7.9a.5.5 0 0 0 1 0L13.8 4.8a1 1 0 0 1 1-.8H21" />),
   exp: <span>e<sup>x</sup></span>,
 };
 export const mathFnIcon = (op: MathFnOp): ReactNode => MATH_FN[op] ?? MATH_FN_OP_META[op].label;
