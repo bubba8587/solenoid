@@ -1,5 +1,5 @@
 // [[obsidian-plugin]]
-import { tint, veil } from "../../../src/graph/palette";
+import { tint, veil, groupVeil } from "../../../src/graph/palette";
 import { lastSurface, lastCanvas } from "../../../src/graph/themeVars";
 import { obsidianMode, themeVersion } from "../shadow";
 
@@ -14,10 +14,10 @@ export function headerBand(hex: string): string {
   return tint(hex, lastSurface[mode], "header", mode);
 }
 
-/** A color's see-through Wash on the canvas, as the app's: a Note's, a Presentation's or a Group's body. */
+/** A color's see-through Wash on the canvas, as the app's: a Group's body. */
 export function canvasVeil(hex: string): string {
   const mode = obsidianMode();
-  return veil(hex, lastCanvas[mode], mode);
+  return groupVeil(hex, lastCanvas[mode], mode);
 }
 
 /** A color's Wash at a card's brightness, see-through, as the app's: a Note's or a Presentation's body. */

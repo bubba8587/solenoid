@@ -441,7 +441,7 @@ export function FilterFrameComponent({ data, emit }: NodeProps<FilterFrameNodeTy
   }
 
   return (
-    <NodeShell node={data} emit={emit} hideOutputSockets iconCollapse={{ icon: FILTER_ICON, value: previewed(() => data.cachedResult), note: filterNote(), stock: "Frame Filter" }}>
+    <NodeShell node={data} emit={emit} hideOutputSockets iconCollapse={{ icon: FILTER_ICON, value: previewed(() => data.cachedResult), hover: filterNote(), stock: "Frame Filter" }}>
       {collapsed ? (
         <CollapsedInputPill node={data} emit={emit} keys={["frame", ...pairs.flat()]} />
       ) : (
@@ -575,7 +575,7 @@ export function GroupByFrameComponent({ data, emit }: NodeProps<GroupByFrameNode
   const keys = typedText(data, "keys");
   const groupNote = keys && `${AGG_OP_META[agg].label} by ${keys}`;
   return (
-    <NodeShell node={data} emit={emit} iconCollapse={{ icon: GROUP_ICON, value: previewed(() => data.cachedResult), note: groupNote, stock: "GROUPBY" }}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: GROUP_ICON, value: previewed(() => data.cachedResult), hover: groupNote, stock: "GROUPBY" }}>
       <InlineInputs node={data} emit={emit} />
       <ArgSelect value={agg} options={AGG_OP_OPTIONS} onChange={setAgg} />
       <ArgSelect value={String(totalDepth)} options={GROUP_TOTAL_OPTIONS} onChange={(v) => setTotalDepth(Number(v))} />

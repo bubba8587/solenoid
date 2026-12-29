@@ -198,6 +198,14 @@ export function veil(hex: string, ground: string, mode: "dark" | "light", under 
   return remember(key, `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`);
 }
 
+/** How much of its Wash a Group's body lays on the canvas: under VEIL_ALPHA, so it stops short of the full Wash. */
+export const GROUP_ALPHA = 0.42;
+
+/** A Group's body: the canvas's veil, thinner. */
+export function groupVeil(hex: string, canvas: string, mode: "dark" | "light"): string {
+  return veil(hex, canvas, mode).replace(`, ${VEIL_ALPHA})`, `, ${GROUP_ALPHA})`);
+}
+
 export function socketArrayShade(hex: string): string {
   const t = parseHex(hex);
   if (!t) return hex;

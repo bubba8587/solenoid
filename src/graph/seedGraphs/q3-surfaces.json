@@ -10,7 +10,7 @@
    "type": "FrameInputNode",
    "name": "Orders",
    "x": 0,
-   "y": 0,
+   "y": 60,
    "init": {
     "label": "Orders",
     "frameText": "[{\"name\":\"Month\",\"type\":\"string\",\"values\":[\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Apr\",\"Apr\",\"Apr\",\"May\",\"May\",\"May\",\"Jun\",\"Jun\",\"Jun\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\",\"Jul\",\"Jul\",\"Jul\",\"Aug\",\"Aug\",\"Aug\",\"Sep\",\"Sep\",\"Sep\"]},{\"name\":\"Quarter\",\"type\":\"string\",\"values\":[\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q2\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\",\"Q3\"]},{\"name\":\"Region\",\"type\":\"string\",\"values\":[\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"North\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"South\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\",\"West\"]},{\"name\":\"Owner\",\"type\":\"string\",\"values\":[\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ana\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Ben\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\",\"Chidi\"]},{\"name\":\"Channel\",\"type\":\"string\",\"values\":[\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\",\"Direct\",\"Online\",\"Partner\"]},{\"name\":\"Bookings\",\"type\":\"number\",\"values\":[\"32\",\"45\",\"41\",\"36\",\"47\",\"46\",\"42\",\"58\",\"51\",\"39\",\"31\",\"37\",\"40\",\"42\",\"42\",\"47\",\"43\",\"50\",\"59\",\"57\",\"57\",\"68\",\"65\",\"61\",\"70\",\"79\",\"65\",\"32\",\"35\",\"47\",\"36\",\"55\",\"33\",\"46\",\"65\",\"63\",\"34\",\"35\",\"33\",\"46\",\"46\",\"30\",\"52\",\"41\",\"71\",\"50\",\"77\",\"54\",\"82\",\"95\",\"92\",\"117\",\"80\",\"85\"]}]"
@@ -20,7 +20,7 @@
    "id": "Filters",
    "type": "ControlsNode",
    "name": "Filters",
-   "x": 460,
+   "x": 300,
    "y": 0,
    "init": {
     "label": "Filters",
@@ -47,9 +47,10 @@
   {
    "id": "ThisQ",
    "type": "FilterFrameNode",
+   "collapsed": true,
    "name": "ThisQ",
-   "x": 920,
-   "y": 0,
+   "x": 660,
+   "y": 70,
    "init": {
     "label": "Q3 orders",
     "condConfig": {
@@ -71,9 +72,10 @@
   {
    "id": "LastQ",
    "type": "FilterFrameNode",
+   "collapsed": true,
    "name": "LastQ",
-   "x": 920,
-   "y": 360,
+   "x": 660,
+   "y": 330,
    "init": {
     "label": "Q2 orders",
     "condConfig": {
@@ -95,9 +97,10 @@
   {
    "id": "ByMonth",
    "type": "GroupByFrameNode",
+   "collapsed": true,
    "name": "ByMonth",
-   "x": 920,
-   "y": 720,
+   "x": 900,
+   "y": 1140,
    "init": {
     "label": "Bookings by month",
     "agg": "sum"
@@ -111,8 +114,8 @@
    "id": "ByRegion",
    "type": "GroupByFrameNode",
    "name": "ByRegion",
-   "x": 1380,
-   "y": 0,
+   "x": 880,
+   "y": 480,
    "init": {
     "label": "By region",
     "agg": "sum"
@@ -126,8 +129,8 @@
    "id": "Total",
    "type": "GetColumnNode",
    "name": "Total",
-   "x": 1380,
-   "y": 360,
+   "x": 880,
+   "y": 0,
    "init": {
     "label": "Q3 bookings",
     "stat": "sum",
@@ -141,8 +144,8 @@
    "id": "TotalFmt",
    "type": "FormatControllerNode",
    "name": "TotalFmt",
-   "x": 1840,
-   "y": 0,
+   "x": 1200,
+   "y": 60,
    "init": {
     "label": "Q3 bookings",
     "format": "decimal",
@@ -153,9 +156,10 @@
   {
    "id": "Prior",
    "type": "GetColumnNode",
+   "collapsed": true,
    "name": "Prior",
-   "x": 1380,
-   "y": 720,
+   "x": 900,
+   "y": 330,
    "init": {
     "label": "Q2 bookings",
     "stat": "sum",
@@ -169,7 +173,7 @@
    "id": "Growth",
    "type": "ExpressionNode",
    "name": "Growth",
-   "x": 2300,
+   "x": 1480,
    "y": 0,
    "init": {
     "label": "Growth",
@@ -179,9 +183,10 @@
   {
    "id": "RegionNames",
    "type": "GetColumnNode",
+   "collapsed": true,
    "name": "RegionNames",
-   "x": 1840,
-   "y": 360,
+   "x": 1220,
+   "y": 590,
    "init": {
     "label": "Regions",
     "readAs": "text"
@@ -193,9 +198,10 @@
   {
    "id": "RegionTotals",
    "type": "GetColumnNode",
+   "collapsed": true,
    "name": "RegionTotals",
-   "x": 1840,
-   "y": 720,
+   "x": 1220,
+   "y": 480,
    "init": {
     "label": "Region totals",
     "readAs": "number"
@@ -208,8 +214,8 @@
    "id": "Best",
    "type": "ExpressionNode",
    "name": "Best",
-   "x": 2300,
-   "y": 360,
+   "x": 1480,
+   "y": 330,
    "init": {
     "label": "Best region",
     "expr": "XLOOKUP(MAX(b), b, r)"
@@ -219,8 +225,8 @@
    "id": "Trend",
    "type": "ChartNode",
    "name": "Trend",
-   "x": 1380,
-   "y": 1080,
+   "x": 1400,
+   "y": 1050,
    "init": {
     "label": "Bookings by month",
     "op": "column"
@@ -230,8 +236,8 @@
    "id": "Mix",
    "type": "ChartNode",
    "name": "Mix",
-   "x": 1840,
-   "y": 1080,
+   "x": 1400,
+   "y": 690,
    "init": {
     "label": "Region mix",
     "op": "pie"
@@ -241,8 +247,8 @@
    "id": "Company",
    "type": "ValueInputNode",
    "name": "Company",
-   "x": 0,
-   "y": 360,
+   "x": 1480,
+   "y": 1410,
    "init": {
     "label": "Company",
     "op": "string",
@@ -253,8 +259,8 @@
    "id": "Quarter",
    "type": "ValueInputNode",
    "name": "Quarter",
-   "x": 0,
-   "y": 720,
+   "x": 1480,
+   "y": 1570,
    "init": {
     "label": "Quarter",
     "op": "string",
@@ -265,8 +271,8 @@
    "id": "Page",
    "type": "HtmlPageNode",
    "name": "Page",
-   "x": 2760,
-   "y": 0,
+   "x": 1960,
+   "y": 920,
    "init": {
     "label": "Quarterly one-pager",
     "fileName": "pages/quarterly.html",
@@ -287,8 +293,8 @@
    "id": "Review",
    "type": "ReportNode",
    "name": "Review",
-   "x": 2760,
-   "y": 360,
+   "x": 1960,
+   "y": 460,
    "init": {
     "label": "Q3 review",
     "body": "# Quarterly review\n\n{{ company }} booked **{{ total }}** units in {{ quarter }}, a change of {{ growth }} on the quarter before. {{ best }} booked the most.\n\n{{ trend }}\n\n### By region\n\n{{ regions }}\n",
@@ -307,8 +313,8 @@
    "id": "Board",
    "type": "DashboardNode",
    "name": "Board",
-   "x": 2760,
-   "y": 720,
+   "x": 1960,
+   "y": 0,
    "init": {
     "label": "Q3 board",
     "board": {

@@ -1,5 +1,5 @@
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette";
+import { resolveAccent, paletteStore, initPalette, tint, veil, groupVeil } from "./palette";
 import { themeVars, lastSurface, lastCanvas, type ThemeMode } from "./themeVars";
 import { createNotifier } from "./storeKit";
 import { syncNativeAccent } from "./nativeAccent";
@@ -83,10 +83,9 @@ export function headerBand(hex: string): string {
   return tint(hex, lastSurface[_mode], "header", _mode);
 }
 
-/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Note's, a Presentation's
- *  or a Group's body. Memoized in `veil`. */
+/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Group's body. */
 export function canvasVeil(hex: string): string {
-  return veil(hex, lastCanvas[_mode], _mode);
+  return groupVeil(hex, lastCanvas[_mode], _mode);
 }
 
 /** A color's Wash at a card's brightness, see-through: a Note's or a Presentation's body, which is a card, not a stretch
