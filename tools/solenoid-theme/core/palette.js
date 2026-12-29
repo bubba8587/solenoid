@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (aa2fabf9396a) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (be2a72ce2492) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -197,6 +197,14 @@ export function veil(hex        , ground        , mode                  , under 
   if (!g || !t) return hex;
   const [r, gr, b] = t.map((v, i) => Math.round(Math.min(255, Math.max(0, (v - (1 - VEIL_ALPHA) * g[i]) / VEIL_ALPHA))));
   return remember(key, `rgba(${r}, ${gr}, ${b}, ${VEIL_ALPHA})`);
+}
+
+/** How much of its Wash a Group's body lays on the canvas: under VEIL_ALPHA, so it stops short of the full Wash. */
+export const GROUP_ALPHA = 0.42;
+
+/** A Group's body: the canvas's veil, thinner. */
+export function groupVeil(hex        , canvas        , mode                  )         {
+  return veil(hex, canvas, mode).replace(`, ${VEIL_ALPHA})`, `, ${GROUP_ALPHA})`);
 }
 
 export function socketArrayShade(hex        )         {

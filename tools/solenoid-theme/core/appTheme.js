@@ -1,6 +1,6 @@
-// GENERATED from src/graph/appTheme.ts (cc901ade9823) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/appTheme.ts (861b139e1adb) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
-import { resolveAccent, paletteStore, initPalette, tint, veil } from "./palette.js";
+import { resolveAccent, paletteStore, initPalette, tint, veil, groupVeil } from "./palette.js";
 import { themeVars, lastSurface, lastCanvas,                } from "./themeVars.js";
 import { createNotifier } from "./storeKit.js";
 import { syncNativeAccent } from "./nativeAccent.js";
@@ -84,10 +84,9 @@ export function headerBand(hex        )         {
   return tint(hex, lastSurface[_mode], "header", _mode);
 }
 
-/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Note's, a Presentation's
- *  or a Group's body. Memoized in `veil`. */
+/** A color's Wash (DESIGN.md § Tints) on the canvas, see-through so the canvas's dots show: a Group's body. */
 export function canvasVeil(hex        )         {
-  return veil(hex, lastCanvas[_mode], _mode);
+  return groupVeil(hex, lastCanvas[_mode], _mode);
 }
 
 /** A color's Wash at a card's brightness, see-through: a Note's or a Presentation's body, which is a card, not a stretch
