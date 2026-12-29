@@ -62,7 +62,7 @@ import { RecordLayoutField } from "./RecordLayoutField";
 import { XLookupNode, type LookupDirection } from "../nodes/frame";
 import { suggestFrameLayout } from "../cardLayout";
 import { CloseIcon } from "./CloseIcon";
-import { COLUMN_ICON, FILTER_ICON, GROUP_ICON, joinIcon, sortIcon } from "./opIcons";
+import { APPEND_ICON, BIND_ICON, COLUMN_ICON, FILTER_ICON, GROUP_ICON, joinIcon, pickColumnsIcon, sortIcon } from "./opIcons";
 import { ErrorChip } from "./ErrorChip";
 import { openEditFramePopup } from "./editFramePopup";
 import { HEAD_OP_META, HEADER_OP_META, BLANK_ROW_OP_META, COLUMNS_OP_META, lambdaSocketName } from "../nodes/frame";
@@ -547,8 +547,9 @@ const COLUMNS_OP_OPTIONS = (Object.entries(COLUMNS_OP_META) as [ColumnsOp, { lab
 
 export function ColumnsComponent({ data, emit }: NodeProps<ColumnsNodeType>) {
   const [op, setOp] = useNodeField(data, "op");
+  const named = csvList(typedText(data, "columns")).filter(Boolean).join(", ");
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: pickColumnsIcon(op), value: previewed(() => data.cachedResult), note: named && `${COLUMNS_OP_META[op].label} ${named}` }}>
       <InlineInputs node={data} emit={emit} labelFor={(k) => (k === "columns" ? COLUMNS_OP_META[op].label : (data.inputs[k]?.label ?? k))} />
       <OpSelect value={op} onChange={setOp} options={COLUMNS_OP_OPTIONS} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
@@ -688,7 +689,7 @@ export function UnnestComponent({ data, emit }: NodeProps<UnnestNodeType>) {
 
 export function AppendComponent({ data, emit }: NodeProps<AppendNodeType>) {
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: APPEND_ICON, value: previewed(() => data.cachedResult), stock: "Append" }}>
       <ExtensibleInputs node={data} emit={emit} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
     </NodeShell>
@@ -697,7 +698,7 @@ export function AppendComponent({ data, emit }: NodeProps<AppendNodeType>) {
 
 export function BindColumnsComponent({ data, emit }: NodeProps<BindColumnsNodeType>) {
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: BIND_ICON, value: previewed(() => data.cachedResult), stock: "Bind Columns" }}>
       <ExtensibleInputs node={data} emit={emit} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
     </NodeShell>

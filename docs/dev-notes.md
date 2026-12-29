@@ -7,8 +7,8 @@ first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
 ### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
-- Eleven operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
-  Boolean, NOT, Math FX, Aggregate, Filter, Sort, Join, Group By, Get Column. Another card joins by passing `iconCollapse`.
+- Fifteen operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
+  Boolean, NOT, Math FX, Aggregate, Filter, Sort, Join, Group By, Get Column, Keep and Drop Columns, Append, Bind Columns, Transpose. Another card joins by passing `iconCollapse`.
 - The boxes show no answer, on the author's word; an error reddens the box.
 - Known gap: a Boolean box doesn't show an unwired input's checkbox, as its old collapse didn't.
 

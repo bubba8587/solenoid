@@ -23,6 +23,7 @@ import {
 import { InlineInputs } from "./inlineInput";
 import { ExtensibleInputs } from "./ExtensibleInputs";
 import { TableDisplay } from "./TableDisplay";
+import { transposeIcon } from "./opIcons";
 import { FrameDisplay } from "./FrameDisplay";
 import { isFrameValue } from "../frame";
 import { SegToggle } from "./SegToggle";
@@ -159,8 +160,9 @@ export function TableTransposeComponent({ data, emit }: NodeProps<TableTranspose
     await getOwningView(data.id)?.rerenderNode(data.id);
     setOpField(next);
   }
+  const turned = mode === "table" && op === "rot90";
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: transposeIcon(turned ? op : "transpose"), value: data.cachedResult, operands: turned ? ["turns"] : undefined, stock: "TRANSPOSE" }}>
       {mode === "table" && <OpSelect value={op} onChange={(o) => void pickOp(o)} options={TABLE_TRANSPOSE_OPS} />}
       <SegToggle value={mode} options={TRANSPOSE_MODES} onChange={(next) => { setMode(next); void applyShapeMode(data, next); }} />
       <InlineInputs node={data} emit={emit} />

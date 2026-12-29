@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Svg, EqualIcon, EqualNotIcon } from "./Icons";
 import { ARITHMETIC_OP_META, COMPARISON_OP_META, MATH_FN_OP_META, REDUCE_OP_META, type ArithmeticOp, type ComparisonOp, type MathFnOp, type ReduceOp } from "../nodeClasses";
 import type { FrameSortDir } from "../nodeClasses";
+import type { ColumnsOp, TableTransposeOp } from "../nodeClasses";
 import type { JoinHow } from "../frameOps";
 
 const SIZE = 20;
@@ -55,10 +56,30 @@ export const GROUP_ICON = draw(<path d="M3 5h6M3 12h6M3 19h6M13 4c4 0 1.5 8 5 8-
 
 export const COLUMN_ICON = draw(<><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M9 4h6v16H9z" fill="currentColor" /></>);
 
-const LEFT_DISC = "M9 5.500a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13z";
-const RIGHT_DISC = "M15 5.500a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13z";
-const OVERLAP = "M12 6.230A6.5 6.5 0 0 1 12 17.770A6.5 6.5 0 0 1 12 6.230z";
-const LEFT_ONLY = "M12 6.230A6.5 6.5 0 1 0 12 17.770A6.5 6.5 0 0 1 12 6.230z";
+const large = (children: ReactNode) => <Svg size={24} strokeWidth={1.8}>{children}</Svg>;
+
+/** Three columns, the outer two staying: the middle is a ghost under Keep and struck out under Drop. */
+export const pickColumnsIcon = (op: ColumnsOp): ReactNode => large(<>
+  <path d="M2.5 4h3v16h-3zM18.5 4h3v16h-3z" fill="currentColor" />
+  {op === "drop" ? <path d="m9 9 6 6M15 9l-6 6" /> : <path d="M9.5 4h5v16h-5z" strokeWidth="1.4" strokeDasharray="2 2.7" />}
+</>);
+
+/** A table with its header, and the one added to it filled in: below for Append, beside for Bind Columns. */
+export const APPEND_ICON = large(<><path d="M4 3h16v9H4zM4 6.5h16" /><path d="M4 16h16v5H4z" fill="currentColor" /></>);
+export const BIND_ICON = large(<><path d="M2.5 4H12v16H2.5zM2.5 8.5H12" /><path d="M16 4h5.5v16H16z" fill="currentColor" /></>);
+
+/** Transpose: one arrow bent round the grid's corner, a head down its rows and a head along its columns. */
+const TRANSPOSE_ICON = large(<>
+  <path d="M9.5 9.5H21V21H9.5zM15.25 9.5V21M9.5 15.25H21" />
+  <path d="M4 19V6a2 2 0 0 1 2-2h13M1.5 16.5 4 19l2.5-2.5M16.5 1.5 19 4l-2.5 2.5" />
+</>);
+const ROTATE_ICON = large(<><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /><path d="M10.5 10.5h3.5V14h-3.5z" fill="currentColor" /></>);
+export const transposeIcon = (op: TableTransposeOp): ReactNode => (op === "rot90" ? ROTATE_ICON : TRANSPOSE_ICON);
+
+const LEFT_DISC = "M9 5.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13z";
+const RIGHT_DISC = "M15 5.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13z";
+const OVERLAP = "M12 6.23A6.5 6.5 0 0 1 12 17.77A6.5 6.5 0 0 1 12 6.23z";
+const LEFT_ONLY = "M12 6.23A6.5 6.5 0 1 0 12 17.77A6.5 6.5 0 0 1 12 6.23z";
 const JOIN_FILL: Partial<Record<JoinHow, readonly string[]>> = {
   inner: [OVERLAP], semi: [OVERLAP], left: [LEFT_DISC], right: [RIGHT_DISC], outer: [LEFT_DISC, RIGHT_DISC], anti: [LEFT_ONLY],
 };
