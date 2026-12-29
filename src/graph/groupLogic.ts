@@ -172,8 +172,13 @@ export async function settleMemberOverlaps(editor: Editor, view: View, placed: R
         if (fp) await view.moveNode(fc.id, { x: fp.x + d.dx, y: fp.y + d.dy });
       }
     }
-    await autofitGroupBox(view, g, { growOnly: true });
+    if (disp.size || boxes.some((b) => placed.has(b.id) && crossesEdge(view, g, b))) await autofitGroupBox(view, g, { growOnly: true });
   }
+}
+
+function crossesEdge(view: View, g: GroupNode, b: PushBox): boolean {
+  const p = view.position(g.id);
+  return !!p && (b.x < p.x || b.y < p.y || b.x + b.w > p.x + g.width || b.y + b.h > p.y + g.height);
 }
 
 export async function autofitGroupWithHistory(editor: Editor, view: View, group: GroupNode): Promise<void> {
