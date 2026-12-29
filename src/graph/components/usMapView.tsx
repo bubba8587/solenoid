@@ -10,7 +10,7 @@ import {
   usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, regionShape, inState, clusterPins,
   type Box, type PlacedPin,
 } from "../geo/usMapLayout";
-import { legendEntries, legendLines } from "../geo/usMapLegend";
+import { LEGEND_H, legendEntries, legendFit, legendMaxLines } from "../geo/usMapLegend";
 import { useChartColors } from "./chartCore";
 import { FigureScope, useSeriesColors } from "./seriesColors";
 import { themeColor } from "./themeColor";
@@ -20,7 +20,6 @@ import { ChartTitle, titleHeight } from "./chartTitle";
 import { formatScalar } from "./format";
 import { FitIcon } from "./Icons";
 
-const LEGEND_H = 16;
 const NOTE_H = 14;
 const PIN_R = 3.2;
 /** Pin diameters in px across the size column's range, unless `size_min` and `size_max` say otherwise. */
@@ -97,8 +96,10 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
 
   const title = options.title?.trim();
   const cats = payload.cCats ?? payload.groups;
-  const legend = legendEntries(payload);
-  const legendH = legendLines(payload, width, fscale) * LEGEND_H * fscale;
+  const legendAll = legendEntries(payload);
+  const legendRoom = legendFit(payload, width, fscale, legendMaxLines(width, height, fscale));
+  const legend = legendAll.slice(0, legendRoom.shown);
+  const legendH = legendRoom.lines * LEGEND_H * fscale;
   const notes = off + payload.skipped > 0 ? `${off + payload.skipped} off the map` : "";
   const topH = title ? titleHeight(fscale) : 0;
   const mapH = Math.max(40, height - topH - legendH - (notes ? NOTE_H * fscale : 0));
@@ -470,6 +471,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
                 <svg width={9} height={9} viewBox="-5 -5 10 10" style={{ display: "block" }}><path d={shapePath(SHAPES[e.index % SHAPES.length], 3.2)} fill={ink} /></svg>{e.label || "(blank)"}
               </span>
             ))}
+          {legend.length < legendAll.length && <span>+{legendAll.length - legend.length} more</span>}
         </div>
       )}
       {notes && <div style={{ height: NOTE_H * fscale, fontSize: fs, color: ink, textAlign: "center" }}>{notes}</div>}
