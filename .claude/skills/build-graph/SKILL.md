@@ -72,7 +72,7 @@ It's the first thing someone sees of the cards, so it's judged as a product, not
   `GEN_PACK_SEEDS=<pack> npx vitest run scripts/gen-pack-seeds.test.ts`. Any other seed is a JSON save in
   `src/graph/seedGraphs/`.
 - **A seed's layout is the tidy's**: `node scripts/tune-seeds.mjs <id>`, never positions placed by hand (author 2026-12-29).
-  A layout it gets wrong is a finding about the tidy.
+  It sorts cards into columns, so a cable passing behind a card or a box sitting low beside a tall column is normal.
 - **Collapse a small step whose answer the next card already shows** (a Sum feeding a Report), then tidy. It is a judgment
   per card, not every card with a cable out (author 2026-12-29).
 - **Shoot it, then read the picture**: overlaps, cut-off labels, crossing cables, a figure with nothing in it. Then the
