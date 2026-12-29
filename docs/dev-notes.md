@@ -6,6 +6,11 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
+- Eleven operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
+  Boolean, NOT, Math FX, Aggregate, Filter, Sort, Join, Group By, Get Column. Another card joins by passing `iconCollapse`.
+- Known gap: a Boolean box doesn't show an unwired input's checkbox, as its old collapse didn't.
+
 ### SESSION DIGEST (2026-12-28: Toroid runs the repo; cloud session)
 - **The playbook** ([`playbook/`](../playbook/README.md)): Toroid's 13 areas mapped to files, agent provenance as the default,
   ratification for files as well as leaves, and a file per chain, the unit an agent runs. `playbook.test.ts` holds it to

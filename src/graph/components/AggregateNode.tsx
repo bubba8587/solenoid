@@ -3,6 +3,7 @@ import { REDUCE_OP_META } from "../nodeClasses";
 import { useState } from "react";
 import { InlineInputs } from "./inlineInput";
 import { NodeShell, OpSelect, ValueDisplay, type NodeProps } from "./nodeKit";
+import { reduceIcon } from "./opIcons";
 import { getOwningEditor, getOwningView } from "../activeGraph";
 import { retypeInputCables } from "../fcReconcile";
 import { processEdited } from "../process";
@@ -36,7 +37,7 @@ export function AggregateComponent({ data, emit }: NodeProps<AggregateNodeType>)
   const [op, setOpState] = useState<ReduceOp>(data.op);
   const setOp = (v: ReduceOp) => { setOpState(v); void applyAggregateOp(data, v); };
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: reduceIcon(op), value: data.cachedResult }}>
       <InlineInputs node={data} emit={emit} />
       <OpSelect value={op} onChange={setOp} options={OPS} />
       <ValueDisplay value={data.cachedResult} />

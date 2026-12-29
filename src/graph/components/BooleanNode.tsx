@@ -19,7 +19,7 @@ export function BooleanComponent({ data, emit }: NodeProps<BooleanOpNodeType>) {
   useEffect(() => { setOp(data.op); }, [data.op]);
 
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: BOOLEAN_OP_META[op].label, value: data.cachedResult }}>
       <ExtensibleInputs node={data} emit={emit} valueKeys={data.valueInputKeys()} />
       <OpSelect
         value={op}

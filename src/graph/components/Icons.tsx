@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 
 type IconProps = { size?: number; strokeWidth?: number; style?: CSSProperties };
 
-const Svg = ({ size = 14, strokeWidth = 1.6, style, children }: IconProps & { children: React.ReactNode }) => (
+export const Svg = ({ size = 14, strokeWidth = 1.6, style, children }: IconProps & { children: React.ReactNode }) => (
   <svg
     viewBox="0 0 24 24"
     width={size}

@@ -2,6 +2,7 @@ import type { MathFXNode as MathFXNodeType, MathFnOp, AngleMode } from "../nodeC
 import { MATH_FN_OP_META, isTrigOp } from "../nodeClasses";
 import { InlineInputs } from "./inlineInput";
 import { NodeShell, OpSelect, ValueDisplay, useNodeField, type NodeProps } from "./nodeKit";
+import { mathFnIcon } from "./opIcons";
 import { SegToggle } from "./SegToggle";
 
 const OPS = (Object.keys(MATH_FN_OP_META) as MathFnOp[]).map((op) => ({
@@ -20,7 +21,7 @@ export function MathFnComponent({ data, emit }: NodeProps<MathFXNodeType>) {
   const [op, setOp] = useNodeField(data, "op");
   const [angleMode, setAngleMode] = useNodeField(data, "angleMode");
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: mathFnIcon(op), value: data.cachedResult, operands: Object.keys(data.inputs) }}>
       <InlineInputs node={data} emit={emit} />
       <OpSelect value={op} onChange={setOp} options={OPS} />
       {isTrigOp(op) && (

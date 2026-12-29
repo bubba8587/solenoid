@@ -44,7 +44,7 @@ cables (the author, 2026-10-25).
   (`isolate.ts`, `isolateStore.ts`)
 - **Pin**: a value lifted out of the graph onto a persistent HUD overlay.
   (`pinStore.ts`, `PinLayer.tsx`)
-- **Collapse**: shrinking a node's body to just its result box (per-node chevron).
+- **Collapse**: shrinking a node's body to just its result box (per-node chevron); an operation shrinks to an icon box.
   (`collapseStore.ts`)
 - **Snap to grid**: dropped nodes round to the 24px background-dot grid.
   (`gridSnapStore.ts`, `DOT_SPACING`)

@@ -16,6 +16,8 @@ import { NodeCard, HEADER_TAP_SLOP } from "./NodeCard";
 import { useHeaderHeightVar } from "./useHeaderHeightVar";
 import { LazySelect } from "./LazySelect";
 import { NodeSocket, MeasuredSocketRow } from "./NodeSocket";
+import { IconFace, IconSockets, type IconCollapse } from "./IconFace";
+import { collapseStore } from "../collapseStore";
 import { useDraftCommit } from "./inlineInput";
 import { describeNode, nodeName, nodeTypeName } from "../catalogUtils";
 import { descriptionText } from "../descriptionMd";
@@ -274,6 +276,7 @@ export function NodeShell({
   collapsible = true,
   squareCollapse = false,
   cellCollapse = false,
+  iconCollapse,
   className,
   accentOverride,
   nonScrollingBody = false,
@@ -292,6 +295,8 @@ export function NodeShell({
   /** Collapsed, the card is its value cell alone (`CollapsedCell`, which the card renders while collapsed): a square
    *  collapse whose mini is the cell. */
   cellCollapse?: boolean;
+  /** Collapsed, the card is an icon box (`IconFace`) drawn by the shell in place of `children`, sockets included. */
+  iconCollapse?: IconCollapse;
   className?: string;
   accentOverride?: string;
   /** A figure body scales rather than scrolls, so a sized card must not trap the wheel (`nowheel`). */
@@ -355,9 +360,13 @@ export function NodeShell({
 
   useHeaderHeightVar(headerRef);
 
+  const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(node.id));
+  const face = collapsed ? iconCollapse : undefined;
+  const minified = cellCollapse ? "sol-cell-collapse" : face ? "sol-icon-collapse" : undefined;
+
   return (
     <NodeFormatContext.Provider value={node.id}>
-      <NodeCard selected={node.selected} node={node} collapsible={collapsible} squareCollapse={squareCollapse || cellCollapse} className={cellCollapse ? `sol-cell-collapse${className ? ` ${className}` : ""}` : className} accentOverride={accentOverride}>
+      <NodeCard selected={node.selected} node={node} collapsible={collapsible} squareCollapse={squareCollapse || cellCollapse || !!face} className={minified ? `${minified}${className ? ` ${className}` : ""}` : className} accentOverride={accentOverride}>
         <div className="solenoid-node__header" ref={headerRef} title={headerTooltip(node)}>
           {editing ? (
             <textarea
@@ -399,8 +408,8 @@ export function NodeShell({
         )}
         <CommentIndicator nodeId={node.id} />
         <div className="solenoid-node__content">
-          {leading}
-          {hideOutputSockets !== true && <PortSockets node={node} emit={emit} side="output" skip={hideOutputSockets || undefined} />}
+          {!face && leading}
+          {face ? <IconSockets node={node} emit={emit} /> : hideOutputSockets !== true && <PortSockets node={node} emit={emit} side="output" skip={hideOutputSockets || undefined} />}
           <div
             ref={bodyRef}
             className={[
@@ -408,7 +417,7 @@ export function NodeShell({
               capped && "solenoid-node__body--capped",
               ((sized && !nonScrollingBody) || (capped && overflowing)) && "nowheel",
             ].filter(Boolean).join(" ")}
-          >{children}</div>
+          >{face ? <IconFace node={node} face={face} /> : children}</div>
           {nodeResizable(node as unknown as GraphNode) && <ResizeHandle nodeId={node.id} />}
         </div>
         {semanticZoomSetting && (

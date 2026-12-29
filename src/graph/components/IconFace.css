@@ -1,0 +1,87 @@
+/* The icon collapse (`NodeShell iconCollapse`, `IconFace`): collapsed, an operation is its icon in a box with its header's
+   tint and stroke. The row is 32px in a 4px pad, which `IconFace.tsx` counts on to place paired sockets (ROW_CENTER). */
+.sol-icon-collapse.solenoid-node--collapsed {
+  width: max-content;
+  min-width: 56px;
+  max-width: 160px;
+}
+.sol-icon-collapse.solenoid-node--collapsed.solenoid-node--grouped {
+  border-width: 1px;
+}
+.sol-icon-collapse.solenoid-node--collapsed .solenoid-node__body {
+  padding: 4px 14px;
+  background: color-mix(in srgb, var(--node-accent, var(--surface)) var(--header-tint), var(--surface));
+  border-radius: 6px;
+}
+.sol-icon-collapse.solenoid-node--collapsed .solenoid-node__frame-body,
+:root[data-theme="light"] .sol-icon-collapse.solenoid-node--collapsed .solenoid-node__frame-body,
+.sol-icon-collapse.solenoid-node--collapsed:hover .solenoid-node__frame-body {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 5px;
+  fill: none;
+  stroke: var(--node-accent, var(--accent));
+  stroke-width: 2px;
+}
+/* An operation is always a source to drag from, so its output never hides as a glance card's does. */
+.sol-icon-collapse.solenoid-node--collapsed.solenoid-node--output-unwired [data-socket-side="output"] {
+  opacity: 1;
+}
+.solenoid-node--collapsed .sol-icon {
+  flex-direction: column;
+  max-width: 100%;
+}
+.sol-icon__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  max-width: 100%;
+}
+.sol-icon__glyph {
+  display: flex;
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--node-accent, var(--text)) var(--mix-ink), var(--text));
+}
+.sol-icon__glyph sup {
+  font-size: 10px;
+  line-height: 1;
+}
+.sol-icon__operand {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sol-icon__caption {
+  max-width: 100%;
+  margin-bottom: 3px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sol-icon .solenoid-node__display-value {
+  max-width: 100%;
+  min-height: 0;
+  margin-bottom: 3px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: auto;
+}

@@ -62,6 +62,7 @@ import { RecordLayoutField } from "./RecordLayoutField";
 import { XLookupNode, type LookupDirection } from "../nodes/frame";
 import { suggestFrameLayout } from "../cardLayout";
 import { CloseIcon } from "./CloseIcon";
+import { COLUMN_ICON, FILTER_ICON, GROUP_ICON, joinIcon, sortIcon } from "./opIcons";
 import { ErrorChip } from "./ErrorChip";
 import { openEditFramePopup } from "./editFramePopup";
 import { HEAD_OP_META, HEADER_OP_META, BLANK_ROW_OP_META, COLUMNS_OP_META, lambdaSocketName } from "../nodes/frame";
@@ -69,6 +70,12 @@ import { CubeDisplay } from "./CubeDisplay";
 import { isCubeValue } from "../frame";
 import { parseFrameSource, frameSourceToText, isFrameValue, frameRowCount, type FrameSourceColumn, type FrameValue, type CubeValue } from "../frame";
 import type { SolError } from "../errorValue";
+
+/** A text field's typed entry for an icon box's caption, or undefined while a cable drives it or it is empty. */
+function typedText(node: { id: string; stringLiterals?: Record<string, string> }, key: string): string | undefined {
+  if (getOwningEditor(node.id)?.connectionsInto(node.id).some((c) => c.targetInput === key)) return undefined;
+  return node.stringLiterals?.[key]?.trim() || undefined;
+}
 
 function FrameOrCubeDisplay({ value, label }: { value: FrameValue | CubeValue | SolError | null; label?: string }) {
   return isCubeValue(value)
@@ -317,7 +324,7 @@ const SORT_DIR_OPTIONS: { value: FrameSortDir; label: string; title: string }[] 
 export function SortFrameComponent({ data, emit }: NodeProps<SortFrameNodeType>) {
   const [dir, setDir] = useNodeField(data, "dir");
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: sortIcon(dir), value: previewed(() => data.cachedResult), note: typedText(data, "column"), stock: "Frame Sort" }}>
       <InlineInputs node={data} emit={emit} />
       <SegToggle value={dir} options={SORT_DIR_OPTIONS} onChange={setDir} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
@@ -354,6 +361,8 @@ const FILTER_OP_OPTIONS_WITH_LIST: { value: FilterOp; label: string }[] = [
   { value: "listContainsAll", label: "list contains all" },
   { value: "listEmpty", label: "list is empty" },
 ];
+
+const FILTER_OP_SIGN: Partial<Record<FilterOp, string>> = { gt: ">", gte: "≥", lt: "<", lte: "≤", eq: "=", neq: "≠" };
 
 export const VALUELESS_OPS: ReadonlySet<FilterOp> = VALUELESS_FILTER_OPS;
 
@@ -405,6 +414,18 @@ export function FilterFrameComponent({ data, emit }: NodeProps<FilterFrameNodeTy
     void processGraph(data.id);
   };
 
+  /** One condition as typed, or how many there are. */
+  function filterNote(): string | undefined {
+    if (pairs.length !== 1) return `${pairs.length} conditions`;
+    const [colKey, valKey] = pairs[0];
+    const column = typedText(data, colKey);
+    if (!column) return undefined;
+    const c = rowCfg(colKey.slice(6));
+    const word = FILTER_OP_SIGN[c.op] ?? FILTER_OP_OPTIONS_WITH_LIST.find((o) => o.value === c.op)?.label ?? c.op;
+    if (VALUELESS_OPS.has(c.op)) return `${column} ${word}`;
+    return `${column} ${word} ${typedText(data, valKey) ?? "…"}`;
+  }
+
   async function addPair() {
     data.addValuePair();
     await getOwningView(data.id)?.rerenderNode(data.id);
@@ -420,7 +441,7 @@ export function FilterFrameComponent({ data, emit }: NodeProps<FilterFrameNodeTy
   }
 
   return (
-    <NodeShell node={data} emit={emit} hideOutputSockets>
+    <NodeShell node={data} emit={emit} hideOutputSockets iconCollapse={{ icon: FILTER_ICON, value: previewed(() => data.cachedResult), note: filterNote(), stock: "Frame Filter" }}>
       {collapsed ? (
         <CollapsedInputPill node={data} emit={emit} keys={["frame", ...pairs.flat()]} />
       ) : (
@@ -504,7 +525,7 @@ export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
   const [asofDirection, setAsofDirection] = useNodeField(data, "asofDirection");
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: joinIcon(how), value: previewed(() => data.cachedResult), note: String(JOIN_HOW_OPTIONS.find((o) => o.value === how)?.label ?? how), stock: "Join" }}>
       {/* Collapsed, one InlineInputs carries every input, so the card shows one pill, not one per group. */}
       {collapsed ? <InlineInputs node={data} emit={emit} keys={["left", "right", "leftKey", "rightKey", "tolerance"]} /> : <>
       <InlineInputs node={data} emit={emit} keys={["left", "right"]} />
@@ -551,7 +572,7 @@ export function GroupByFrameComponent({ data, emit }: NodeProps<GroupByFrameNode
   const [agg, setAgg] = useNodeField(data, "agg");
   const [totalDepth, setTotalDepth] = useNodeField(data, "totalDepth");
   return (
-    <NodeShell node={data} emit={emit}>
+    <NodeShell node={data} emit={emit} iconCollapse={{ icon: GROUP_ICON, value: previewed(() => data.cachedResult), note: typedText(data, "keys"), stock: "GROUPBY" }}>
       <InlineInputs node={data} emit={emit} />
       <ArgSelect value={agg} options={AGG_OP_OPTIONS} onChange={setAgg} />
       <ArgSelect value={String(totalDepth)} options={GROUP_TOTAL_OPTIONS} onChange={(v) => setTotalDepth(Number(v))} />
@@ -1104,7 +1125,7 @@ export function GetColumnComponent({ data, emit }: NodeProps<GetColumnNodeType>)
   const statOptions = STATS_BY_TYPE[readType].map((s) => ({ value: s, label: FOOTER_STAT_LABEL[s] }));
 
   return (
-    <NodeShell node={data} emit={emit} hideOutputSockets>
+    <NodeShell node={data} emit={emit} hideOutputSockets iconCollapse={{ icon: COLUMN_ICON, value: data.cachedResult, note: typedText(data, "name"), stock: "Get Column" }}>
       <InlineInputs node={data} emit={emit} />
       <SegToggle
         value={readAs}

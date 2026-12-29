@@ -172,6 +172,7 @@ results get retried and settled rulings relapse.
 | `documentStore.ts`, `documentStoreCore.ts` | [[save-format#A save loses nothing quietly]]; `../tree/specs/documents/per-doc-autosave-persistence.md` |
 | `persistence.ts` (load gate, literal maps), `literalFields.ts`, `crates/solenoid-core/src/nodes/fields.rs`, `components/inlineInput.tsx` (`KeyedField`, `LogicalCheck`), `ExtensibleInputs.tsx`, `PairedExtensibleInputs.tsx` | [[C28]] literalsIffEditable; `../tree/specs/documents/inline-literal-maps.md` (§ One field per input, § Wildcard slots) |
 | `components/CollapsedCell.tsx` + `.css`, `NodeShell cellCollapse` | `../tree/specs/floors/components.md` § Card chrome (Cell collapse) |
+| `components/IconFace.tsx` + `.css`, `components/opIcons.tsx`, `NodeShell iconCollapse` | `../tree/specs/floors/components.md` § Card chrome (Icon collapse) |
 | `flow/FlowCompositeOverlay.tsx`, `flow/drillStack.ts`, drill-in lifecycle | [[C77]] compositeIsSubgraph; `../tree/specs/canvas/composite-drill-in-mount-lifecycle.md` |
 | `sockets.ts`, `crates/solenoid-graph/src/lattice.rs`, `trueAnyAdopt.ts` | `../tree/specs/values/socket-lattice.md` (the spec); `socket-reference.md`; [[C10]] socketLattice |
 | `nodes/cube.ts` | [[C10]] socketLattice; `../tree/specs/values/socket-lattice.md` (the Cube is the recursive lattice supremum) |

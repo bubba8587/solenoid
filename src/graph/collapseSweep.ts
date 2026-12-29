@@ -137,7 +137,8 @@ function measure(nodeId: string, ports: { inputs: string[]; outputs: string[] },
       if (Math.abs(x - edge) > 10) out.push(`output ${key}: ${Math.round(x - edge)}px off the right edge`);
       return;
     }
-    if (ports.inputs.length >= 2) {
+    // An icon box draws two inputs as two dots.
+    if (ports.inputs.length > (card.classList.contains("sol-icon-collapse") ? 2 : 1)) {
       if (pills.length === 0) out.push(`input ${key}: no pill for ${ports.inputs.length} inputs`);
       else if (!pills.some((p) => inside(x, y, boxOf(p.getBoundingClientRect()), 4))) out.push(`input ${key}: not under the pill${onPill ? "" : " (not a pill socket)"}`);
     } else {
