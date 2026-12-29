@@ -113,7 +113,6 @@ import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
-import { RowCountNote } from "./RowCountNote";
 import { ColumnPickerField, useFeedShape } from "./ColumnPickerField";
 import { STATS_BY_TYPE, FOOTER_STAT_LABEL, footerStatFor, type FooterColType } from "./tableFooterStats";
 import { cableValueStore } from "../cableValueStore";
@@ -521,16 +520,20 @@ const ASOF_DIRECTION_OPTIONS: { value: AsofDirection; label: string; title: stri
   { value: "nearest", label: "≈", title: "Whichever right key is closest" },
 ];
 
-const unmatchedTitle = (how: JoinHow, other: string) =>
-  `Rows with no match in the ${other} table${how === "inner" ? ", so they aren't in the result" : `. Their ${other} columns are blank`}. ${how === "asof" ? "" : "If they should match, check the spelling and the capital letters."}`.trim();
+/** The rows a person might not expect, on one line: "2 left and 1 right unmatched, 1 repeated". Null when there are none. */
+function joinNote(data: JoinNodeType): string | null {
+  const unmatched = [[data.cachedLeftUnmatched, "left"], [data.cachedRightUnmatched, "right"]].filter(([n]) => n).map(([n, side]) => `${n} ${side}`);
+  const repeated = data.cachedLeftRepeated || data.cachedRightRepeated;
+  return [unmatched.length && `${unmatched.join(" and ")} unmatched`, repeated && `${repeated} repeated`].filter(Boolean).join(", ") || null;
+}
 
-const repeatedTitle = (other: string) =>
-  `Rows that match more than one row in the ${other} table, so they're in the result once for each. A total counts them every time.`;
+const JOIN_NOTE_TITLE = "Unmatched rows have no match in the other table: check the spelling and the capital letters. Repeated rows match more than one, so they're in the result once for each and a total counts them every time.";
 
 export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
   const [how, setHow] = useNodeField(data, "how");
   const [asofDirection, setAsofDirection] = useNodeField(data, "asofDirection");
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
+  const note = joinNote(data);
   return (
     <NodeShell node={data} emit={emit} iconCollapse={{ icon: joinIcon(how), value: previewed(() => data.cachedResult), note: String(JOIN_HOW_OPTIONS.find((o) => o.value === how)?.label ?? how), stock: "Join" }}>
       {/* Collapsed, one InlineInputs carries every input, so the card shows one pill, not one per group. */}
@@ -542,10 +545,7 @@ export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
       </>}
       <ArgSelect value={how} options={JOIN_HOW_OPTIONS} onChange={setHow} />
       {how === "asof" && <SegToggle value={asofDirection} options={ASOF_DIRECTION_OPTIONS} onChange={setAsofDirection} />}
-      <RowCountNote label="Unmatched left rows" count={data.cachedLeftUnmatched} title={unmatchedTitle(how, "right")} />
-      <RowCountNote label="Unmatched right rows" count={data.cachedRightUnmatched} title={unmatchedTitle(how, "left")} />
-      <RowCountNote label="Repeated left rows" count={data.cachedLeftRepeated} title={repeatedTitle("right")} />
-      <RowCountNote label="Repeated right rows" count={data.cachedRightRepeated} title={repeatedTitle("left")} />
+      {!collapsed && note && <div className="solenoid-node__text-empty" title={JOIN_NOTE_TITLE}>{note}</div>}
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
     </NodeShell>
   );

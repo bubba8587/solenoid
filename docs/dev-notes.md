@@ -10,7 +10,7 @@ specific item.
 - Group bodies are fainter: `GROUP_ALPHA` 0.2, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
 - **Tidy ignores cable lanes** ([[auto-arrange-tidy#Cable lanes]]): three ELK options, no layout code. Every seed is laid out with it but Tiny Transformer (arranged by hand in two rows) and Garden Dashboard (needs its forecast loaded to size its group; Open-Meteo had rate-limited the session).
-- **Join says which rows didn't match and which came out more than once**, in labeled count rows above its result (`RowCountNote`, shared with Distribution Plan; `tree/specs/computation/frame-verbs.md` § join, Row counts).
+- **Join says which rows didn't match and which came out more than once**, in one small line above its result (`tree/specs/computation/frame-verbs.md` § join, Row counts).
 - **An emoji counts as one character** in LEN, LEFT, MID, RIGHT, FIND, SEARCH and REPLACE: only Excel's latest compatibility version, never the older ones ([[B16]] oneFormulaSurface, extended by the author).
 - HTML Showcase and Personal Finance: 28 Expressions became Arithmetic, SUMIFS, COUNTIFS, Aggregate and Round cards; every number shown is unchanged.
 - Sixteen operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
