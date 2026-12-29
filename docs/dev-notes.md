@@ -9,6 +9,7 @@ specific item.
 ### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
 - Group bodies are fainter: `GROUP_ALPHA` 0.42, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
+- HTML Showcase and Personal Finance: 23 one-step Expressions became Arithmetic, SUMIFS and COUNTIFS cards; every number shown is unchanged.
 - Fifteen operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
   Boolean, NOT, Math FX, Aggregate, Filter, Sort, Join, Group By, Get Column, Keep and Drop Columns, Append, Bind Columns, Transpose. Another card joins by passing `iconCollapse`.
 - The boxes show no answer, on the author's word; an error reddens the box.

@@ -98,7 +98,7 @@ n("disp-out","DisplayNode",      -640, 100, { label: "Expenses (3 mo)" });
 n("expr-rate","ExpressionNode",-680,  380, { label: "Savings rate", expr: "(income + expense) / income" });
 n("gauge-rate","GaugeNode",    -420,  360, { label: "Savings rate" }, { literals: { value: 0 } });
 n("sld-savetarget","SliderInputNode", -420, 560, { label: "Target savings rate %", value: 20 }, { literals: { min: 0, max: 60, step: 1 } });
-n("expr-savet","ExpressionNode",-680, 560, { label: "Target (fraction)", expr: "t / 100" });
+n("expr-savet","ArithmeticNode",-680, 560, { label: "Target (fraction)", op: "div" }, { literals: { b: 100 }, collapsed: true });
 n("alert-rate","AlertNode",    -160,  360, { label: "Low-savings watch" }, { literals: { value: 50, low: 0.2, high: 1, target: 0 } });
 n("cd-cash", "ConduitNode",    -260,  540, { angle: 0, seq: 1 });
 const GRP_CASH = ["col-amt","red-net","disp-net","sumif-in","disp-in","sumif-out","disp-out","expr-rate","gauge-rate","sld-savetarget","expr-savet","alert-rate","cd-cash"];
@@ -114,7 +114,7 @@ c("sumif-in","result","expr-rate","income");
 c("sumif-out","result","expr-rate","expense");
 c("expr-rate","result","gauge-rate","value");
 c("expr-rate","result","alert-rate","value");
-c("sld-savetarget","value","expr-savet","t");
+c("sld-savetarget","value","expr-savet","a");
 c("expr-savet","result","alert-rate","low");
 c("red-net","result","cd-cash","in_0");
 c("sumif-in","result","cd-cash","in_1");
@@ -159,13 +159,13 @@ n("col-bal", "GetColumnNode", 60,  860, { label: "Balance", readAs: "number" }, 
 n("red-nw",  "AggregateNode",   340,  820, { label: "Net worth", op: "sum" });
 n("disp-nw", "DisplayNode",  620,  800, { label: "Net worth" });
 n("gauge-nw","GaugeNode",    620, 1020, { label: "Toward goal" }, { literals: { value: 0 } });
-n("ratio-nw","ExpressionNode", 430, 1180, { label: "Progress", expr: "nw / goal" });
+n("ratio-nw","ArithmeticNode", 430, 1180, { label: "Progress", op: "div" }, { collapsed: true });
 n("slider-goal","SliderInputNode", 60, 1340, { label: "Net-worth goal", value: 120000 }, { literals: { min: 50000, max: 250000, step: 5000 } });
 // SUMIFS (conditional aggregate over one frame) + the frame GROUPBY
 // (keys+values through GetColumn). Coords in the TUNED frame.
 n("sumif-assets","SumIfsNode", 1250, 1110, { label: "Assets (Balance > 0)", op: "sumifs", condConfig: { "0": { op: "gt" } }, valueKeys: ["column0"] }, { stringLiterals: { values: "Balance", column0: "Balance", value0: "0" } });
 n("sumif-liab", "SumIfsNode",  1050, 1680, { label: "Debt (Balance < 0)", op: "sumifs", condConfig: { "0": { op: "lt" } }, valueKeys: ["column0"] }, { stringLiterals: { values: "Balance", column0: "Balance", value0: "0" } });
-n("expr-debt","ExpressionNode",    860, 1540, { label: "Liabilities", expr: "-l" });
+n("expr-debt","ArithmeticNode",    860, 1540, { label: "Liabilities", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("gbf-type", "GroupByFrameNode",  881, 2042, { label: "By asset class", agg: "sum" }, { stringLiterals: { keys: "Type", column: "Balance" } });
 n("col-tbal", "GetColumnNode",     881, 2270, { label: "Class totals", readAs: "number" }, { stringLiterals: { name: "Balance" } });
 n("chart-type","ChartNode",  620, 1260, { label: "Assets vs liabilities", op: "column" });
@@ -177,12 +177,12 @@ const GRP_ACCT = ["col-bal","red-nw","disp-nw","gauge-nw","ratio-nw","slider-goa
 c("ws-acct","frame","col-bal","frame");
 c("col-bal","values","red-nw","list");
 c("red-nw","result","disp-nw","in");
-c("red-nw","result","ratio-nw","nw");
-c("slider-goal","value","ratio-nw","goal");
+c("red-nw","result","ratio-nw","a");
+c("slider-goal","value","ratio-nw","b");
 c("ratio-nw","result","gauge-nw","value");
 c("ws-acct","frame","sumif-assets","frame");
 c("ws-acct","frame","sumif-liab","frame");
-c("sumif-liab","result","expr-debt","l");
+c("sumif-liab","result","expr-debt","a");
 c("ws-acct","frame","gbf-type","frame");
 c("gbf-type","frame","disp-type","in");
 c("gbf-type","frame","col-tbal","frame");
@@ -212,14 +212,14 @@ note("note-proj", 1420, -560,
   "green", 400, 220);
 n("sld-contrib","SliderInputNode", 1420, -360, { label: "Monthly contribution $", value: 600 }, { literals: { min: 0, max: 3000, step: 50 } });
 n("sld-return", "SliderInputNode", 1420,  -60, { label: "Annual return %", value: 7 }, { literals: { min: 0, max: 15, step: 0.5 } });
-n("expr-pmt",  "ExpressionNode", 1700, -360, { label: "Contribution (outflow)", expr: "-contrib" });
+n("expr-pmt","ArithmeticNode", 1700, -360, { label: "Contribution (outflow)", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("expr-mrate","ExpressionNode", 1700,  -60, { label: "Monthly rate", expr: "ret / 100 / 12" });
-n("expr-nper", "ExpressionNode", 1960, -360, { label: "Months", expr: "years * 12" });
-n("expr-pv",   "ExpressionNode", 1960, -120, { label: "Today (outflow)", expr: "-nw" });
+n("expr-nper","ArithmeticNode", 1960, -360, { label: "Months", op: "mul" }, { literals: { b: 12 }, collapsed: true });
+n("expr-pv","ArithmeticNode", 1960, -120, { label: "Today (outflow)", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("tvm-fv",    "TvmNode",        2220, -260, { label: "Projected nest egg", paymentTiming: "end" });
 n("disp-proj", "DisplayNode",    2480, -300, { label: "Projected nest egg" });
 n("gauge-proj","GaugeNode",      2480,  -60, { label: "Toward target" }, { literals: { value: 0 } });
-n("ratio-proj","ExpressionNode", 2340,  100, { label: "Progress", expr: "fv / target" });
+n("ratio-proj","ArithmeticNode", 2340,  100, { label: "Progress", op: "div" }, { collapsed: true });
 n("sld-target","SliderInputNode",2220,  200, { label: "Retirement target $", value: 1000000 }, { literals: { min: 100000, max: 3000000, step: 50000 } });
 n("alert-proj","AlertNode",      2480,  200, { label: "Off-track watch" }, { literals: { value: 50, low: 0, high: 1000000000000, target: 0 } });
 n("seq-years","SeriesNode",      1960,  440, { label: "Growth horizon (months)", op: "sequence" }, { literals: { start: 12, step: 12 } });
@@ -231,17 +231,17 @@ n("spark-growth","SparklineNode", 2520,  440, { label: "Growth trajectory", op: 
 n("cd-proj", "ConduitNode",       3620,  700, { angle: 0, seq: 5 });
 const GRP_PROJ = ["sld-contrib","sld-return","expr-pmt","expr-mrate","expr-nper","expr-pv","tvm-fv","disp-proj","gauge-proj","ratio-proj","sld-target","alert-proj","seq-years","tvm-traj","spark-growth","cd-proj"];
 
-c("sld-contrib","value","expr-pmt","contrib");
+c("sld-contrib","value","expr-pmt","a");
 c("sld-return","value","expr-mrate","ret");
-c("in-years","value","expr-nper","years");
-c("red-nw","result","expr-pv","nw");
+c("in-years","value","expr-nper","a");
+c("red-nw","result","expr-pv","a");
 c("expr-mrate","result","tvm-fv","rate");
 c("expr-nper","result","tvm-fv","nper");
 c("expr-pmt","result","tvm-fv","pmt");
 c("expr-pv","result","tvm-fv","pv");
 c("tvm-fv","fv","disp-proj","in");
-c("tvm-fv","fv","ratio-proj","fv");
-c("sld-target","value","ratio-proj","target");
+c("tvm-fv","fv","ratio-proj","a");
+c("sld-target","value","ratio-proj","b");
 c("ratio-proj","result","gauge-proj","value");
 c("tvm-fv","fv","alert-proj","value");
 c("sld-target","value","alert-proj","low");
@@ -273,33 +273,33 @@ n("in-term",  "ValueInputNode", 1420, 1420, { label: "Term (years)", op: "number
 // input column between sld-apr and in-term.
 n("in-endbal","ValueInputNode", 2216, 1900, { label: "End balance", op: "number", value: "0", width: 180 }, FOLDED_INPUT);
 n("expr-mapr","ExpressionNode",  1700, 1140, { label: "Monthly rate", expr: "apr / 100 / 12" });
-n("expr-mnper","ExpressionNode", 1700, 1420, { label: "Payments", expr: "term * 12" });
+n("expr-mnper","ArithmeticNode", 1700, 1420, { label: "Payments", op: "mul" }, { literals: { b: 12 }, collapsed: true });
 n("tvm-pmt",  "TvmNode",         1960,  980, { label: "Monthly payment", paymentTiming: "end" });
-n("expr-absp","ExpressionNode",  2240,  980, { label: "Payment (positive)", expr: "-pmt" });
+n("expr-absp","ArithmeticNode",  2240,  980, { label: "Payment (positive)", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("disp-pmt", "DisplayNode",     2520,  980, { label: "Monthly payment" });
 n("cumipmt",  "PaymentBreakdownNode", 1960, 1280, { label: "Interest (signed)", op: "cumipmt", paymentTiming: "end" });
-n("expr-absint","ExpressionNode",2240, 1280, { label: "Total interest", expr: "-i" });
+n("expr-absint","ArithmeticNode",2240, 1280, { label: "Total interest", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("disp-int", "DisplayNode",     2520, 1280, { label: "Total interest" });
-n("expr-aff", "ExpressionNode",  2240, 1540, { label: "Affordable (28%)", expr: "0.28 * take" });
+n("expr-aff","ArithmeticNode",  2240, 1540, { label: "Affordable (28%)", op: "mul" }, { literals: { b: 0.28 }, collapsed: true });
 n("alert-afford","AlertNode",    2520, 1540, { label: "Affordability watch" }, { literals: { value: 50, low: 0, high: 100, target: 0 } });
 n("cd-mort", "ConduitNode",      2800, 1080, { angle: 0, seq: 3 });
 const GRP_MORT = ["sld-loan","sld-apr","in-term","in-endbal","expr-mapr","expr-mnper","tvm-pmt","expr-absp","disp-pmt","cumipmt","expr-absint","disp-int","expr-aff","alert-afford","cd-mort"];
 
 c("sld-apr","value","expr-mapr","apr");
-c("in-term","value","expr-mnper","term");
+c("in-term","value","expr-mnper","a");
 c("expr-mapr","result","tvm-pmt","rate");
 c("expr-mnper","result","tvm-pmt","nper");
 c("sld-loan","value","tvm-pmt","pv");
 c("in-endbal","value","tvm-pmt","fv");
-c("tvm-pmt","pmt","expr-absp","pmt");
+c("tvm-pmt","pmt","expr-absp","a");
 c("expr-absp","result","disp-pmt","in");
 c("expr-mapr","result","cumipmt","rate");
 c("expr-mnper","result","cumipmt","nper");
 c("sld-loan","value","cumipmt","pv");
 c("expr-mnper","result","cumipmt","end");
-c("cumipmt","result","expr-absint","i");
+c("cumipmt","result","expr-absint","a");
 c("expr-absint","result","disp-int","in");
-c("in-takehome","value","expr-aff","take");
+c("in-takehome","value","expr-aff","a");
 c("expr-absp","result","alert-afford","value");
 c("expr-aff","result","alert-afford","high");
 c("expr-absp","result","cd-mort","in_0");
@@ -316,12 +316,12 @@ note("note-bud", 1420, 1860,
 n("slicer",  "SlicerNode",     1420, 2060, { label: "Pick category", selectedColumn: "Category", selectedValues: ["Groceries"], multiSelect: true });
 n("col-gamt","GetColumnNode",  1700, 2060, { label: "Amount", readAs: "number" }, { stringLiterals: { name: "Amount" } });
 n("red-g",   "AggregateNode",     1960, 2060, { label: "Category spend", op: "sum" });
-n("expr-gabs","ExpressionNode",2220, 2060, { label: "Spend (positive)", expr: "-spend" });
+n("expr-gabs","ArithmeticNode",2220, 2060, { label: "Spend (positive)", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("disp-g",  "DisplayNode",    2480, 2040, { label: "Spent (3 mo)" });
 n("slicer-bud","SlicerNode",   1420, 2320, { label: "Same category", selectedColumn: "Category", selectedValues: ["Groceries"], multiSelect: true });
 n("col-bud", "GetColumnNode",  1700, 2320, { label: "MonthlyBudget", readAs: "number" }, { stringLiterals: { name: "MonthlyBudget" } });
 n("red-bud", "AggregateNode",     1960, 2320, { label: "Monthly budget", op: "sum" });
-n("expr-qbud","ExpressionNode",2220, 2320, { label: "Quarterly budget", expr: "m * 3" });
+n("expr-qbud","ArithmeticNode",2220, 2320, { label: "Quarterly budget", op: "mul" }, { literals: { b: 3 }, collapsed: true });
 n("disp-bud","DisplayNode",    2480, 2300, { label: "Budget (3 mo)" });
 n("alert-g", "AlertNode",      2760, 2160, { label: "Over-budget watch" }, { literals: { value: 50, low: 0, high: 100, target: 0 } });
 n("cd-bud",  "ConduitNode",    3020, 2200, { angle: 0, seq: 4 });
@@ -330,12 +330,12 @@ const GRP_BUD = ["slicer","col-gamt","red-g","expr-gabs","disp-g","slicer-bud","
 c("ws-tx","frame","slicer","frame");
 c("slicer","result","col-gamt","frame");
 c("col-gamt","values","red-g","list");
-c("red-g","result","expr-gabs","spend");
+c("red-g","result","expr-gabs","a");
 c("expr-gabs","result","disp-g","in");
 c("ws-bud","frame","slicer-bud","frame");
 c("slicer-bud","result","col-bud","frame");
 c("col-bud","values","red-bud","list");
-c("red-bud","result","expr-qbud","m");
+c("red-bud","result","expr-qbud","a");
 c("expr-qbud","result","disp-bud","in");
 c("expr-gabs","result","alert-g","value");
 c("expr-qbud","result","alert-g","high");
@@ -473,7 +473,7 @@ const REPORT_BODY = [
 ].join("\n");
 // The raw spend sum is negative; the letter wants "$12,400 went out", so flip it
 // and give it its own Display + docked FC (the seed's formatting pattern).
-n("expr-outflow","ExpressionNode", 4460, -620, { label: "Outflows (positive)", expr: "-spend" });
+n("expr-outflow","ArithmeticNode", 4460, -620, { label: "Outflows (positive)", op: "mul" }, { literals: { b: -1 }, collapsed: true });
 n("disp-outflow","DisplayNode",    4760, -600, { label: "Outflows (3 mo)" });
 // The letter's intake conduit: the dashboard FCs' formatted scalars converge
 // into one trunk at the group's edge instead of eight separate cables fanning
@@ -486,7 +486,7 @@ n("cd-adv", "ConduitNode",         4460, -380, { angle: 0, seq: 6 });
 n("report-adv","ReportNode",       5040,  100, { label: "Advisor's letter", width: 260, height: 150, body: REPORT_BODY });
 const GRP_ADVISOR = ["expr-outflow","disp-outflow","cd-adv","report-adv"];
 
-c("sumif-out","result","expr-outflow","spend");
+c("sumif-out","result","expr-outflow","a");
 c("expr-outflow","result","disp-outflow","in");
 // The verdict operands ride the source groups' EXIT CONDUITS straight into the
 // Report, where the letter's `{% if %}` blocks compare them (rate/target,

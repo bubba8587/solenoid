@@ -71,6 +71,9 @@ It's the first thing someone sees of the cards, so it's judged as a product, not
 - **A pack's example** is a recipe in `scripts/gen-pack-seeds.test.ts`; write it out with
   `GEN_PACK_SEEDS=<pack> npx vitest run scripts/gen-pack-seeds.test.ts`. Any other seed is a JSON save in
   `src/graph/seedGraphs/`.
+- **An Expression is for a formula no card is** (author 2026-12-29): one step is its own card (`budget - spent` is Subtract,
+  `years * 12` is Multiply with a typed 12, `SUMIFS(…)` is the SUMIFS card, which reads the table and needs no Get Column).
+  Keep an Expression for two or more steps, or where the formula is what the seed shows.
 - **A seed's layout is the tidy's**: `node scripts/tune-seeds.mjs <id>`, never positions placed by hand (author 2026-12-29).
   It sorts cards into columns, so a cable passing behind a card or a box sitting low beside a tall column is normal.
 - **Collapse a small step whose answer the next card already shows** (a Sum feeding a Report), then tidy. It is a judgment
