@@ -1494,10 +1494,43 @@ pub fn cross_join_frames(left: &FrameValue, right: &FrameValue) -> FrameValue {
     frame(out)
 }
 
+/// How one side's rows fared in a join: the rows with no match, and the rows with several, each in the output once per
+/// match.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SideMatches {
+    pub unmatched: usize,
+    pub repeated: usize,
+}
+
+impl SideMatches {
+    /// Over `rows` rows, given the row each matched pair holds on this side.
+    fn of(rows: usize, matched: impl Iterator<Item = usize>) -> Self {
+        let mut matches = vec![0u32; rows];
+        for i in matched {
+            matches[i] += 1;
+        }
+        SideMatches {
+            unmatched: matches.iter().filter(|&&n| n == 0).count(),
+            repeated: matches.iter().filter(|&&n| n > 1).count(),
+        }
+    }
+}
+
+/// Both sides' matches, left then right; `None` for a join whose output is one side's own rows (semi, anti) or every
+/// pairing (cross).
+pub type JoinMatches = Option<(SideMatches, SideMatches)>;
+
+type Joined = Res<(FrameValue, JoinMatches)>;
+
 pub fn join_frames(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Res<FrameValue> {
+    join_frames_counted(left, right, opts).map(|(joined, _)| joined)
+}
+
+/// `join_frames`, with how many rows matched.
+pub fn join_frames_counted(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Joined {
     let how = opts.how.known().map_err(|how| sol_error(ErrorCode::Value, format!("unknown join how \"{how}\"")))?;
     if how == JoinHow::Cross {
-        return Ok(cross_join_frames(left, right));
+        return Ok((cross_join_frames(left, right), None));
     }
     if opts.left_keys.is_empty() && opts.right_keys.is_empty() {
         return join_whole_rows(left, right, how);
@@ -1544,7 +1577,7 @@ pub fn join_frames(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Re
     let rcols: Vec<&FrameColumn> = named.iter().map(|(_, r)| require_column(right, r)).collect::<Res<_>>()?;
     let (ln, rn) = (frame_row_count(left), frame_row_count(right));
     if how == JoinHow::Asof {
-        return assemble_join_output(left, right, &named, &asof_pairs((&lcols, ln), (&rcols, rn), opts)?);
+        return joined(left, right, &named, &asof_pairs((&lcols, ln), (&rcols, rn), opts)?);
     }
     // One key needs no list built per row.
     if let ([lk], [rk]) = (lcols.as_slice(), rcols.as_slice()) {
@@ -1561,17 +1594,27 @@ fn equality_join<K: std::hash::Hash + Eq>(
     named: &[(&str, &str)],
     lkeys: &[Option<K>],
     rkeys: &[Option<K>],
-) -> Res<FrameValue> {
+) -> Joined {
     if matches!(how, JoinHow::Semi | JoinHow::Anti) {
-        return Ok(reorder_rows(left, &semi_rows(how == JoinHow::Semi, lkeys, rkeys)));
+        return Ok((reorder_rows(left, &semi_rows(how == JoinHow::Semi, lkeys, rkeys)), None));
     }
-    assemble_join_output(left, right, named, &equality_pairs(how, lkeys, rkeys))
+    joined(left, right, named, &equality_pairs(how, lkeys, rkeys))
+}
+
+/// The output of a join's pairs, and the matches they hold.
+fn joined(left: &FrameValue, right: &FrameValue, keys: &[(&str, &str)], pairs: &[Pair]) -> Joined {
+    let matched = || pairs.iter().filter_map(|&(l, r)| l.zip(r));
+    let matches = (
+        SideMatches::of(frame_row_count(left), matched().map(|(l, _)| l)),
+        SideMatches::of(frame_row_count(right), matched().map(|(_, r)| r)),
+    );
+    Ok((assemble_join_output(left, right, keys, pairs)?, Some(matches)))
 }
 
 /// A join with no key matches whole rows: on every column the two frames share by name, so column order never matters,
 /// each cell compared as Distinct compares it. A shared column's two sides must share a type, and units convert as a
 /// key's do. Columns on one side only never decide a match and ride along as in a key join.
-fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow) -> Res<FrameValue> {
+fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow) -> Joined {
     if how == JoinHow::Asof {
         return Err(sol_error(ErrorCode::Value, "An as-of join needs a key column".to_string()));
     }

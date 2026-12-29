@@ -113,6 +113,7 @@ import { SegToggle } from "./SegToggle";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { RowCountNote } from "./RowCountNote";
 import { ColumnPickerField, useFeedShape } from "./ColumnPickerField";
 import { STATS_BY_TYPE, FOOTER_STAT_LABEL, footerStatFor, type FooterColType } from "./tableFooterStats";
 import { cableValueStore } from "../cableValueStore";
@@ -520,6 +521,12 @@ const ASOF_DIRECTION_OPTIONS: { value: AsofDirection; label: string; title: stri
   { value: "nearest", label: "≈", title: "Whichever right key is closest" },
 ];
 
+const unmatchedTitle = (how: JoinHow, other: string) =>
+  `Rows with no match in the ${other} table${how === "inner" ? ", so they aren't in the result" : `. Their ${other} columns are blank`}. ${how === "asof" ? "" : "If they should match, check the spelling and the capital letters."}`.trim();
+
+const repeatedTitle = (other: string) =>
+  `Rows that match more than one row in the ${other} table, so they're in the result once for each. A total counts them every time.`;
+
 export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
   const [how, setHow] = useNodeField(data, "how");
   const [asofDirection, setAsofDirection] = useNodeField(data, "asofDirection");
@@ -535,6 +542,10 @@ export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
       </>}
       <ArgSelect value={how} options={JOIN_HOW_OPTIONS} onChange={setHow} />
       {how === "asof" && <SegToggle value={asofDirection} options={ASOF_DIRECTION_OPTIONS} onChange={setAsofDirection} />}
+      <RowCountNote label="Unmatched left rows" count={data.cachedLeftUnmatched} title={unmatchedTitle(how, "right")} />
+      <RowCountNote label="Unmatched right rows" count={data.cachedRightUnmatched} title={unmatchedTitle(how, "left")} />
+      <RowCountNote label="Repeated left rows" count={data.cachedLeftRepeated} title={repeatedTitle("right")} />
+      <RowCountNote label="Repeated right rows" count={data.cachedRightRepeated} title={repeatedTitle("left")} />
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
     </NodeShell>
   );

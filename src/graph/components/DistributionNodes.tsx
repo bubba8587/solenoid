@@ -14,6 +14,7 @@ import { previewed } from "../listPreview";
 import { isFrameValue, type FrameValue } from "../frame";
 import type { SolError } from "../errorValue";
 import { LocationBars } from "./LocationBars";
+import { RowCountNote } from "./RowCountNote";
 import { appThemeStore } from "../appTheme";
 import { stripStyle } from "./probabilityPlot";
 import { SupplyBox } from "./SupplyBox";
@@ -29,17 +30,6 @@ function TableOutput({ node, emit, socketKey, value }: { node: DistributionPlanN
       {isFrameValue(value) ? <FrameChip value={value} label={`${nodeDisplayName(node)}: ${out.label}`} />
         : value ? <ValueDisplay value={value} /> : <span className="solenoid-node__io-wired">—</span>}
     </MeasuredSocketRow>
-  );
-}
-
-/** A count of rows the card left out, drawn only when there are any. */
-function LeftOut({ label, count, title }: { label: string; count: number | null; title: string }) {
-  if (!count) return null;
-  return (
-    <div className="solenoid-node__io-row" title={title}>
-      <span className="solenoid-node__io-label">{label}</span>
-      <span className="solenoid-node__io-wired">{count}</span>
-    </div>
   );
 }
 
@@ -74,21 +64,21 @@ export function DistributionPlanComponent({ data, emit }: NodeProps<Distribution
         { key: "atRisk", label: "At-risk locations", value: data.cachedAtRisk },
         { key: "late", label: "Late locations", value: data.cachedLate },
       ]} />
-      <LeftOut label="Locations without items" count={data.cachedEmpty}
+      <RowCountNote label="Locations without items" count={data.cachedEmpty}
         title={"Locations in \"Location Needs\" with no item amounts yet, so they aren't in the plan."} />
-      <LeftOut label="Overdue supplier orders" count={data.cachedOverdue}
+      <RowCountNote label="Overdue supplier orders" count={data.cachedOverdue}
         title={"Orders past their arrival day. If one came in, delete its row and add it to \"Warehouse Stock\". If it's late, put in the new day."} />
-      <LeftOut label="Supplier orders without a day" count={data.cachedUndated}
+      <RowCountNote label="Supplier orders without a day" count={data.cachedUndated}
         title={"Orders with no arrival day. The plan can't tell if they'll make it, so it counts them as here today."} />
-      <LeftOut label="Items with more sent than in stock" count={data.cachedOversent}
+      <RowCountNote label="Items with more sent than in stock" count={data.cachedOversent}
         title={"More went out than \"Warehouse Stock\" says you had. If you got more in, add it to the count."} />
-      <LeftOut label="Unmatched supplier orders" count={data.cachedUnasked}
+      <RowCountNote label="Unmatched supplier orders" count={data.cachedUnasked}
         title={"Orders for an item that isn't in \"Location Needs\" or \"Warehouse Stock\". They aren't counted, so check the spelling."} />
-      <LeftOut label="Unmatched shipping times" count={data.cachedUntimed}
+      <RowCountNote label="Unmatched shipping times" count={data.cachedUntimed}
         title={"Rows in \"Shipping Times\" for a location that isn't in \"Location Needs\". They don't do anything, so check the spelling."} />
-      <LeftOut label="Unmatched shipments" count={data.cachedUnmatched}
+      <RowCountNote label="Unmatched shipments" count={data.cachedUnmatched}
         title={"Shipments of something that location doesn't need, or to a location that isn't in \"Location Needs\". They aren't counted, so check the spelling."} />
-      <LeftOut label="Items not in stock table" count={data.cachedUnstocked}
+      <RowCountNote label="Items not in stock table" count={data.cachedUnstocked}
         title={"Items a location needs that aren't in \"Warehouse Stock\". They count as none in stock, so check the spelling."} />
     </NodeShell>
   );

@@ -339,6 +339,11 @@ export class JoinNode extends GraphNode {
   how: JoinHow;
   asofDirection: AsofDirection;
   cachedResult: FrameValue | SolError | null = null;
+  /** Rows with no match and rows with several, for the side the join keeps; null where the count says nothing. */
+  cachedLeftUnmatched: number | null = null;
+  cachedLeftRepeated: number | null = null;
+  cachedRightUnmatched: number | null = null;
+  cachedRightRepeated: number | null = null;
   stringLiterals: Record<string, string> = { leftKey: "", rightKey: "" };
   literals: Record<string, number> = {};
   width = 210; height = 290;
