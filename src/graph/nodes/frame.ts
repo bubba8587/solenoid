@@ -327,6 +327,17 @@ export class FilterFrameNode extends GraphNode {
 
 // ─── JOIN ──────────────────────────────────────────────────────────────────────
 
+/** The core's `JoinReport` (`join_report.rs`). */
+export interface JoinGroup {
+  reason: "blank" | "error" | "missing" | "apart" | "far" | "repeated";
+  column?: string;
+  rows: number;
+  items: { text: string; rows: number; twin?: string; matches?: number }[];
+  more: number;
+}
+export interface JoinSideReport { unmatched: number; repeated: number; groups: JoinGroup[] }
+export interface JoinReport { left: JoinSideReport | null; right: JoinSideReport | null }
+
 export class JoinNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     leftKey: "With both keys blank, rows match whole: on every column both frames share by name, in any order, a blank matching a blank. With several keys, a row matches when every one does. A blank or error key never matches any row, and the two columns of a pair must share one type. In an as-of join the last key is the nearest one, and any before it must match exactly.",
@@ -339,11 +350,8 @@ export class JoinNode extends GraphNode {
   how: JoinHow;
   asofDirection: AsofDirection;
   cachedResult: FrameValue | SolError | null = null;
-  /** Rows with no match and rows with several, for the side the join keeps; null where the count says nothing. */
-  cachedLeftUnmatched: number | null = null;
-  cachedLeftRepeated: number | null = null;
-  cachedRightUnmatched: number | null = null;
-  cachedRightRepeated: number | null = null;
+  /** What the join did with each side's rows; null for a join that keeps or pairs whole sides, and for no answer. */
+  cachedReport: JoinReport | null = null;
   stringLiterals: Record<string, string> = { leftKey: "", rightKey: "" };
   literals: Record<string, number> = {};
   width = 210; height = 290;

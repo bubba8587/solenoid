@@ -43,6 +43,7 @@ pub mod frame_ref;
 pub mod frame_verbs;
 pub mod grid_filters;
 pub mod hash_ops;
+pub mod join_report;
 pub mod jsnum;
 pub mod ladder;
 pub mod lp;

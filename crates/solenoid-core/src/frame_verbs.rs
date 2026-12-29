@@ -17,6 +17,7 @@ use crate::error_value::{sol_error, ErrorCode, SolError};
 use crate::frame::{
     frame_row_count, make_headers, same_column_unit, ColumnUnit, FrameCell, FrameColType, FrameColumn, FrameValue,
 };
+use crate::join_report::{join_report, JoinReport};
 use crate::jsnum::{
     compare_text, js_string, lower_text, number_to_string, round_half_up, to_number, trim_space, trunc_count, truthy,
 };
@@ -1494,46 +1495,26 @@ pub fn cross_join_frames(left: &FrameValue, right: &FrameValue) -> FrameValue {
     frame(out)
 }
 
-/// How one side's rows fared in a join: the rows with no match, and the rows with several, each in the output once per
-/// match.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SideMatches {
-    pub unmatched: usize,
-    pub repeated: usize,
-}
-
-impl SideMatches {
-    /// Over `rows` rows, given the row each matched pair holds on this side.
-    fn of(rows: usize, matched: impl Iterator<Item = usize>) -> Self {
-        let mut matches = vec![0u32; rows];
-        for i in matched {
-            matches[i] += 1;
-        }
-        SideMatches {
-            unmatched: matches.iter().filter(|&&n| n == 0).count(),
-            repeated: matches.iter().filter(|&&n| n > 1).count(),
-        }
-    }
-}
-
-/// Both sides' matches, left then right; `None` for a join whose output is one side's own rows (semi, anti) or every
-/// pairing (cross).
-pub type JoinMatches = Option<(SideMatches, SideMatches)>;
-
-type Joined = Res<(FrameValue, JoinMatches)>;
+/// A join's output, and its report where one was asked for: none for a join whose output is one side's own rows (semi,
+/// anti) or every pairing (cross).
+type Joined = Res<(FrameValue, Option<JoinReport>)>;
 
 pub fn join_frames(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Res<FrameValue> {
-    join_frames_counted(left, right, opts).map(|(joined, _)| joined)
+    join_with(left, right, opts, false).map(|(joined, _)| joined)
 }
 
-/// `join_frames`, with how many rows matched.
-pub fn join_frames_counted(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Joined {
+/// `join_frames`, with what it did with each side's rows.
+pub fn join_frames_reported(left: &FrameValue, right: &FrameValue, opts: &JoinOpts) -> Joined {
+    join_with(left, right, opts, true)
+}
+
+fn join_with(left: &FrameValue, right: &FrameValue, opts: &JoinOpts, report: bool) -> Joined {
     let how = opts.how.known().map_err(|how| sol_error(ErrorCode::Value, format!("unknown join how \"{how}\"")))?;
     if how == JoinHow::Cross {
         return Ok((cross_join_frames(left, right), None));
     }
     if opts.left_keys.is_empty() && opts.right_keys.is_empty() {
-        return join_whole_rows(left, right, how);
+        return join_whole_rows(left, right, how, report);
     }
     let (nl, nr) = (opts.left_keys.len(), opts.right_keys.len());
     if nl != nr {
@@ -1577,20 +1558,21 @@ pub fn join_frames_counted(left: &FrameValue, right: &FrameValue, opts: &JoinOpt
     let rcols: Vec<&FrameColumn> = named.iter().map(|(_, r)| require_column(right, r)).collect::<Res<_>>()?;
     let (ln, rn) = (frame_row_count(left), frame_row_count(right));
     if how == JoinHow::Asof {
-        return joined(left, right, &named, &asof_pairs((&lcols, ln), (&rcols, rn), opts)?);
+        let reported = report.then_some((how, false));
+        return joined(left, right, &named, &asof_pairs((&lcols, ln), (&rcols, rn), opts)?, reported);
     }
     // One key needs no list built per row.
     if let ([lk], [rk]) = (lcols.as_slice(), rcols.as_slice()) {
-        return equality_join(left, right, how, &named, &column_keys(lk, ln), &column_keys(rk, rn));
+        return equality_join(left, right, (how, report), &named, &column_keys(lk, ln), &column_keys(rk, rn));
     }
-    equality_join(left, right, how, &named, &joined_keys(&lcols, ln), &joined_keys(&rcols, rn))
+    equality_join(left, right, (how, report), &named, &joined_keys(&lcols, ln), &joined_keys(&rcols, rn))
 }
 
 /// Every join but the as-of and the cross, once each side's rows have their keys.
 fn equality_join<K: std::hash::Hash + Eq>(
     left: &FrameValue,
     right: &FrameValue,
-    how: JoinHow,
+    (how, report): (JoinHow, bool),
     named: &[(&str, &str)],
     lkeys: &[Option<K>],
     rkeys: &[Option<K>],
@@ -1598,23 +1580,25 @@ fn equality_join<K: std::hash::Hash + Eq>(
     if matches!(how, JoinHow::Semi | JoinHow::Anti) {
         return Ok((reorder_rows(left, &semi_rows(how == JoinHow::Semi, lkeys, rkeys)), None));
     }
-    joined(left, right, named, &equality_pairs(how, lkeys, rkeys))
+    joined(left, right, named, &equality_pairs(how, lkeys, rkeys), report.then_some((how, false)))
 }
 
-/// The output of a join's pairs, and the matches they hold.
-fn joined(left: &FrameValue, right: &FrameValue, keys: &[(&str, &str)], pairs: &[Pair]) -> Joined {
-    let matched = || pairs.iter().filter_map(|&(l, r)| l.zip(r));
-    let matches = (
-        SideMatches::of(frame_row_count(left), matched().map(|(l, _)| l)),
-        SideMatches::of(frame_row_count(right), matched().map(|(_, r)| r)),
-    );
-    Ok((assemble_join_output(left, right, keys, pairs)?, Some(matches)))
+/// The output of a join's pairs; `report` asks for the report too, by the join's kind and whether it matched whole rows.
+fn joined(
+    left: &FrameValue,
+    right: &FrameValue,
+    keys: &[(&str, &str)],
+    pairs: &[Pair],
+    report: Option<(JoinHow, bool)>,
+) -> Joined {
+    let report = report.map(|(how, whole)| join_report(left, right, keys, pairs, how, whole));
+    Ok((assemble_join_output(left, right, keys, pairs)?, report))
 }
 
 /// A join with no key matches whole rows: on every column the two frames share by name, so column order never matters,
 /// each cell compared as Distinct compares it. A shared column's two sides must share a type, and units convert as a
 /// key's do. Columns on one side only never decide a match and ride along as in a key join.
-fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow) -> Joined {
+fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow, report: bool) -> Joined {
     if how == JoinHow::Asof {
         return Err(sol_error(ErrorCode::Value, "An as-of join needs a key column".to_string()));
     }
@@ -1652,7 +1636,10 @@ fn join_whole_rows(left: &FrameValue, right: &FrameValue, how: JoinHow) -> Joine
     let lkeys = row_keys(&lcols, frame_row_count(left));
     let rkeys = row_keys(&rcols, frame_row_count(right));
     let keys: Vec<(&str, &str)> = names.iter().map(|n| (*n, *n)).collect();
-    equality_join(left, right, how, &keys, &lkeys, &rkeys)
+    if matches!(how, JoinHow::Semi | JoinHow::Anti) {
+        return equality_join(left, right, (how, report), &keys, &lkeys, &rkeys);
+    }
+    joined(left, right, &keys, &equality_pairs(how, &lkeys, &rkeys), report.then_some((how, true)))
 }
 
 // ─── Reshape ────────────────────────────────────────────────────────────────────
@@ -1925,7 +1912,7 @@ pub(crate) fn format_frame_cell(ty: FrameColType, v: &FrameCell) -> String {
 
 /// A pivot key's text in its column's own date pattern where it has one (a month field's `Jan 2026`), else as
 /// `format_frame_cell` writes it.
-fn key_text(col: &FrameColumn, v: &FrameCell) -> String {
+pub(crate) fn key_text(col: &FrameColumn, v: &FrameCell) -> String {
     let pattern = col
         .format
         .as_ref()

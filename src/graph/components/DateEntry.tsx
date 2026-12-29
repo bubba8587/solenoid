@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { jsDateToSerial, readDate, formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/date";
 import { isSolError } from "../errorValue";
 import { settingsStore } from "../settingsStore";
-import { useDismissOnOutside } from "./useDismissOnOutside";
+import { InfoButton } from "./InfoButton";
 import { CalendarIcon } from "./CalendarIcon";
 import { isEnter } from "../enterKey";
 
@@ -26,10 +26,6 @@ export function DateEntry({ raw, onCommit }: { raw: string; onCommit: (text: str
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(raw);
   const canceled = useRef(false);
-  const [infoOpen, setInfoOpen] = useState(false);
-  const infoBtnRef = useRef<HTMLButtonElement>(null);
-  const infoPopRef = useRef<HTMLDivElement>(null);
-  useDismissOnOutside(infoOpen, () => setInfoOpen(false), [infoBtnRef, infoPopRef]);
   useEffect(() => { if (!editing) setDraft(raw); }, [raw, editing]);
 
   const commit = onCommit;
@@ -60,38 +56,14 @@ export function DateEntry({ raw, onCommit }: { raw: string; onCommit: (text: str
         onMouseDown={stop}
       />
       {relativeAllowed && (
-        <button
-          ref={infoBtnRef}
-          type="button"
-          className="solenoid-date-input__picker"
-          title="Supported formats"
-          aria-label="Supported date formats"
-          onPointerDown={stop}
-          onMouseDown={stop}
-          onClick={() => setInfoOpen((o) => !o)}
-          style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 2, color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}
-        >
-          {/* Lucide "info" (ISC). */}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
-          </svg>
-        </button>
-      )}
-      {infoOpen && (
-        <div
-          ref={infoPopRef}
-          className="nowheel"
-          onPointerDown={stop}
-          onMouseDown={stop}
-          style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 20, minWidth: 128, padding: "6px 9px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 6, boxShadow: "0 4px 14px rgba(0,0,0,0.32)" }}
-        >
-          <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-bright)", marginBottom: 5 }}>Supported Formats</div>
+        <InfoButton title="Supported date formats" className="solenoid-date-input__picker">
+          <div style={{ fontWeight: 600, color: "var(--text-bright)", marginBottom: 5 }}>Supported Formats</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             {FORMAT_EXAMPLES.map((ex) => (
-              <span key={ex} style={{ fontSize: 11, fontFamily: "var(--font-mono, monospace)", color: "var(--text)" }}>{ex}</span>
+              <span key={ex} style={{ fontFamily: "var(--font-mono, monospace)", color: "var(--text)" }}>{ex}</span>
             ))}
           </div>
-        </div>
+        </InfoButton>
       )}
       <button
         type="button"

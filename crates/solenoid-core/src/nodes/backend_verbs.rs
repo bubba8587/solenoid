@@ -14,9 +14,10 @@ use crate::excel_functions::{value_text, V};
 use crate::frame::{case_twin, column_not_found, FrameCell, FrameColType, FrameValue};
 use crate::frame_ref::FrameRef;
 use crate::frame_verbs::{
-    append_frames, bind_columns, compile_filter, join_frames_counted, pivot_frame_calc, split_pivot_totals, FilterOp,
-    JoinMatches, JoinOpts, PivotCalc, PivotSpec,
+    append_frames, bind_columns, compile_filter, join_frames_reported, pivot_frame_calc, split_pivot_totals, FilterOp,
+    JoinOpts, PivotCalc, PivotSpec,
 };
+use crate::join_report::JoinReport;
 use crate::jsnum::{number_to_string, trim_space};
 use crate::string_order::compare_strings;
 use serde_json::{json, Map, Value as Json};
@@ -157,27 +158,15 @@ fn key_names(c: &Call, key: &str, label: &str) -> Result<Option<Vec<String>>, V>
     Ok(Some(names))
 }
 
-/// Join, and the counts its card shows: the matches of the side whose rows the join keeps (the left, or a right join's
-/// right), and the right rows an inner or outer join found no match for.
+/// Join, and the report its card's note and panel read.
 fn join(c: &mut Call) -> Answer {
-    let mut matches = None;
-    let answer = joined(c, &mut matches);
-    let how = c.field_str("how", "inner").to_string();
-    let by_right = how == "right";
-    let count = |shown: bool, n: usize| if shown { V::Num(n as f64) } else { V::Null };
-    let (left, right) = matches.unwrap_or_default();
-    let counted = matches.is_some();
-    c.show("cachedLeftUnmatched", count(counted && !by_right, left.unmatched));
-    c.show("cachedLeftRepeated", count(counted && !by_right, left.repeated));
-    c.show(
-        "cachedRightUnmatched",
-        count(counted && matches!(how.as_str(), "right" | "inner" | "outer"), right.unmatched),
-    );
-    c.show("cachedRightRepeated", count(counted && by_right, right.repeated));
+    let mut report = None;
+    let answer = joined(c, &mut report);
+    c.show("cachedReport", report.map_or(Cv::NULL, |r| Cv::Json(Rc::new(json!(r)))));
     answer
 }
 
-fn joined(c: &Call, matches: &mut JoinMatches) -> Answer {
+fn joined(c: &Call, report: &mut Option<JoinReport>) -> Answer {
     let left = first(c, "left");
     let right = first(c, "right");
     let lk = key_names(c, "leftKey", "The left key")?;
@@ -211,12 +200,16 @@ fn joined(c: &Call, matches: &mut JoinMatches) -> Answer {
         let ((l, l_nested), (r, r_nested)) = (join_side(&left, ROW_LEFT)?, join_side(&right, ROW_RIGHT)?);
         let opts: JoinOpts = serde_json::from_value(opts)
             .map_err(|e| V::err(sol_error(ErrorCode::Error, format!("bad argument \"opts\": {e}"))))?;
-        let counted = join_frames_counted(&l, &r, &opts);
-        *matches = counted.as_ref().map_or(None, |(_, m)| *m);
+        let made = join_frames_reported(&l, &r, &opts);
+
         if l_nested.is_empty() && r_nested.is_empty() {
-            return Ok(answered(counted.map(|(joined, _)| joined)));
+            return Ok(answered(made.map(|(joined, r)| {
+                *report = r;
+                joined
+            })));
         }
-        let (joined, _) = counted.map_err(V::err)?;
+        let (joined, r) = made.map_err(V::err)?;
+        *report = r;
         Ok(with_nested(&from_core(&joined), &l_nested, &r_nested))
     })();
     one("frame", out.unwrap_or_else(Cv::V))

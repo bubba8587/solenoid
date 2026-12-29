@@ -110,6 +110,7 @@ import { ArrayChip } from "./ArrayChip";
 import { readChipPopupStyle } from "./chipStyle";
 import { NodeShell, ValueDisplay, OpSelect, ArgSelect, InlineOutputRows, useNodeField, MarkdownDiv, type NodeProps, type OpOption, type Emit } from "./nodeKit";
 import { SegToggle } from "./SegToggle";
+import { JoinNote } from "./JoinNote";
 import { TypeIcon } from "./TypeIcon";
 import { CardSection, useRowsInUse } from "./CardSection";
 import { MeasuredSocketRow } from "./NodeSocket";
@@ -520,20 +521,10 @@ const ASOF_DIRECTION_OPTIONS: { value: AsofDirection; label: string; title: stri
   { value: "nearest", label: "≈", title: "Whichever right key is closest" },
 ];
 
-/** The rows a person might not expect, on one line: "2 left and 1 right unmatched, 1 repeated". Null when there are none. */
-function joinNote(data: JoinNodeType): string | null {
-  const unmatched = [[data.cachedLeftUnmatched, "left"], [data.cachedRightUnmatched, "right"]].filter(([n]) => n).map(([n, side]) => `${n} ${side}`);
-  const repeated = data.cachedLeftRepeated || data.cachedRightRepeated;
-  return [unmatched.length && `${unmatched.join(" and ")} unmatched`, repeated && `${repeated} repeated`].filter(Boolean).join(", ") || null;
-}
-
-const JOIN_NOTE_TITLE = "Unmatched rows have no match in the other table: check the spelling and the capital letters. Repeated rows match more than one, so they're in the result once for each and a total counts them every time.";
-
 export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
   const [how, setHow] = useNodeField(data, "how");
   const [asofDirection, setAsofDirection] = useNodeField(data, "asofDirection");
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(data.id));
-  const note = joinNote(data);
   return (
     <NodeShell node={data} emit={emit} iconCollapse={{ icon: joinIcon(how), value: previewed(() => data.cachedResult), note: String(JOIN_HOW_OPTIONS.find((o) => o.value === how)?.label ?? how), stock: "Join" }}>
       {/* Collapsed, one InlineInputs carries every input, so the card shows one pill, not one per group. */}
@@ -545,7 +536,7 @@ export function JoinComponent({ data, emit }: NodeProps<JoinNodeType>) {
       </>}
       <ArgSelect value={how} options={JOIN_HOW_OPTIONS} onChange={setHow} />
       {how === "asof" && <SegToggle value={asofDirection} options={ASOF_DIRECTION_OPTIONS} onChange={setAsofDirection} />}
-      {!collapsed && note && <div className="solenoid-node__text-empty" title={JOIN_NOTE_TITLE}>{note}</div>}
+      {!collapsed && <JoinNote report={data.cachedReport} />}
       <FrameOrCubeDisplay value={previewed(() => data.cachedResult)} label={nodeDisplayName(data)} />
     </NodeShell>
   );

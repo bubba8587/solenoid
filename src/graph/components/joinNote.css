@@ -1,0 +1,36 @@
+.solenoid-join-note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+/* The button's own padding would make the line taller than its text. */
+.solenoid-join-note > .solenoid-node__info-btn { margin-block: -2px; }
+
+.solenoid-join-note__head {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.solenoid-join-note__item + .solenoid-join-note__head { margin-top: 7px; }
+.solenoid-join-note__reason {
+  margin-top: 3px;
+  color: var(--text-dim);
+}
+.solenoid-join-note__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.solenoid-join-note__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+.solenoid-join-note__count {
+  flex: none;
+  max-width: 60%;
+  color: var(--text-muted);
+}
