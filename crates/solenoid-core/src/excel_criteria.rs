@@ -98,10 +98,27 @@ enum Value {
     Str(Rc<str>),
 }
 
-/// One unit of a wildcard pattern, matched over UTF-16 code units as a non-unicode JS regex does.
+/// What a wildcard's `?` takes one of: a UTF-16 unit in a criterion, a whole character in SEARCH.
+pub trait WildUnit: Copy + PartialEq + From<u8> {
+    fn fold(self) -> Self;
+}
+
+impl WildUnit for u16 {
+    fn fold(self) -> Self {
+        canonicalize(self)
+    }
+}
+
+impl WildUnit for char {
+    fn fold(self) -> Self {
+        u16::try_from(u32::from(self)).ok().and_then(|u| char::from_u32(canonicalize(u).into())).unwrap_or(self)
+    }
+}
+
+/// One unit of a wildcard pattern.
 #[derive(Clone, Copy)]
-enum Wild {
-    Unit(u16),
+enum Wild<U> {
+    Unit(U),
     One,
     Any,
 }
@@ -109,7 +126,7 @@ enum Wild {
 struct Criterion {
     op: Op,
     value: Value,
-    wild: Option<Vec<Wild>>,
+    wild: Option<Vec<Wild<u16>>>,
     /// A text value lowered once, for the comparison every cell makes.
     lowered: String,
     /// Text compares as written: the SUMIFS card's Match case.
@@ -121,19 +138,19 @@ const PREFIX: [(&str, Op); 6] =
 
 /// A wildcard pattern compiled: `?` one unit, `*` any run, `~` takes the next unit literally; and whether it has a
 /// wildcard.
-fn wildcard_tokens(pattern: &[u16]) -> (Vec<Wild>, bool) {
+fn wildcard_tokens<U: WildUnit>(pattern: &[U]) -> (Vec<Wild<U>>, bool) {
     let (mut out, mut has_wild, mut i) = (Vec::with_capacity(pattern.len()), false, 0);
     while i < pattern.len() {
         let ch = pattern[i];
-        if ch == u16::from(b'~') && i + 1 < pattern.len() {
+        if ch == U::from(b'~') && i + 1 < pattern.len() {
             out.push(Wild::Unit(pattern[i + 1]));
             i += 2;
             continue;
         }
-        if ch == u16::from(b'*') {
+        if ch == U::from(b'*') {
             out.push(Wild::Any);
             has_wild = true;
-        } else if ch == u16::from(b'?') {
+        } else if ch == U::from(b'?') {
             out.push(Wild::One);
             has_wild = true;
         } else {
@@ -145,13 +162,13 @@ fn wildcard_tokens(pattern: &[u16]) -> (Vec<Wild>, bool) {
 }
 
 /// None without a wildcard.
-fn wildcard_pattern(pattern: &[u16]) -> Option<Vec<Wild>> {
+fn wildcard_pattern(pattern: &[u16]) -> Option<Vec<Wild<u16>>> {
     let (out, has_wild) = wildcard_tokens(pattern);
     has_wild.then_some(out)
 }
 
 /// SEARCH's case-blind wildcard match: where the leftmost match starts.
-pub fn wild_search(find: &[u16], text: &[u16]) -> Option<usize> {
+pub fn wild_search(find: &[char], text: &[char]) -> Option<usize> {
     let (mut tokens, _) = wildcard_tokens(find);
     tokens.push(Wild::Any);
     (0..=text.len()).find(|&i| wild_matches(&tokens, &text[i..], false))
@@ -175,8 +192,8 @@ fn canonicalize(u: u16) -> u16 {
 }
 
 /// `^source$` with the `i` flag, as a glob: backtrack to the last `*` on a miss.
-fn wild_matches(pattern: &[Wild], text: &[u16], match_case: bool) -> bool {
-    let fold = |u: u16| if match_case { u } else { canonicalize(u) };
+fn wild_matches<U: WildUnit>(pattern: &[Wild<U>], text: &[U], match_case: bool) -> bool {
+    let fold = |u: U| if match_case { u } else { u.fold() };
     let (mut p, mut t) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while t < text.len() {

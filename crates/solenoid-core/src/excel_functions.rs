@@ -410,15 +410,6 @@ pub(crate) fn text_of(v: &V) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// The text's length in UTF-16 units, JS's `length`.
-pub(crate) fn utf16_len(s: &str) -> usize {
-    if s.is_ascii() {
-        s.len()
-    } else {
-        s.encode_utf16().count()
-    }
-}
-
 /// A string answer, `v` itself where the text didn't change.
 fn same_or(v: &V, t: std::borrow::Cow<'_, str>) -> V {
     match t {
@@ -734,15 +725,10 @@ fn from_utf16(units: &[u16]) -> String {
     String::from_utf16_lossy(units)
 }
 
-/// A cut `start..end` over UTF-16 units widened so it never halves a character: a start between a surrogate pair's
-/// halves moves back to take the whole character, an end between them moves on. Positions still count units, as
-/// Excel's LEN does (`LEN("😀")` is 2), but `LEFT("😀x", 1)` is the whole smiley, as Excel answers it.
-fn whole_chars(t: &[u16], start: usize, end: usize) -> (usize, usize) {
-    let inside =
-        |i: usize| i > 0 && i < t.len() && (0xd800..0xdc00).contains(&t[i - 1]) && (0xdc00..0xe000).contains(&t[i]);
-    let start = if inside(start) { start - 1 } else { start };
-    let end = if inside(end) { end + 1 } else { end };
-    (start, end.max(start))
+/// The characters LEN counts and LEFT, MID, FIND and their kind place by: one each, an emoji too, as Excel's current
+/// compatibility version counts them ([[B16]] oneFormulaSurface).
+fn chars_of(v: &V) -> Vec<char> {
+    text_of(v).chars().collect()
 }
 
 /// `ToIntegerOrInfinity`, clamped to `0..=len` (`substring`'s reading of an index).
@@ -4306,10 +4292,10 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
         F::VAR_P => aggregate(Stat::VarP, &nums_of(a)),
         // The empty product is 1 (mathlib `Finset.prod_empty`; [[D125]] aggregatesOfNothing).
         F::PRODUCT => aggregate(Stat::Product, &nums_of(a)),
-        F::LEN => V::Num(utf16_len(&text_of(arg(a, 0))) as f64),
+        F::LEN => V::Num(text_of(arg(a, 0)).chars().count() as f64),
         F::CONCAT | F::CONCATENATE => V::str(&a.iter().map(to_str).collect::<String>()),
         F::MID => {
-            let t = utf16(&to_str(arg(a, 0)));
+            let t = chars_of(arg(a, 0));
             let (s, n) = (to_num(arg(a, 1)).trunc(), to_num(arg(a, 2)).trunc());
             if s.is_nan() || n.is_nan() {
                 return value_err("MID");
@@ -4318,8 +4304,8 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 return V::err(sol_error(ErrorCode::Value, "MID starts at 1 or later and takes 0 or more characters"));
             }
             let start = clamp_index(s - 1.0, t.len());
-            let (start, end) = whole_chars(&t, start, clamp_index(s - 1.0 + n, t.len()).max(start));
-            V::str(&from_utf16(&t[start..end]))
+            let end = clamp_index(s - 1.0 + n, t.len()).max(start);
+            V::str(&t[start..end].iter().collect::<String>())
         }
         F::LEFT | F::RIGHT => {
             // Excel refuses any count below 0, -0.5 included, before it truncates the count.
@@ -4332,19 +4318,19 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 return num_chars.clone();
             }
             let text = match parse_string(&text) {
-                Ok(t) => utf16(&t),
+                Ok(t) => t.chars().collect::<Vec<char>>(),
                 Err(e) => return e,
             };
             let n = match parse_number(if matches!(num_chars, V::Undef) { &V::Num(1.0) } else { num_chars }) {
                 V::Num(n) => n.trunc(),
                 e => return if arm == F::LEFT { V::Fx(FxError::Value) } else { e },
             };
-            let (start, end) = if arm == F::LEFT {
-                whole_chars(&text, 0, clamp_index(n, text.len()))
+            let taken = if arm == F::LEFT {
+                &text[..clamp_index(n, text.len())]
             } else {
-                whole_chars(&text, clamp_index(text.len() as f64 - n, text.len()), text.len())
+                &text[clamp_index(text.len() as f64 - n, text.len())..]
             };
-            V::str(&from_utf16(&text[start..end]))
+            V::str(&taken.iter().collect::<String>())
         }
         F::UPPER | F::LOWER | F::TRIM => {
             if arm == F::LOWER && a.len() != 1 {
@@ -4691,7 +4677,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if a.len() < 4 {
                 return V::Fx(FxError::Value);
             }
-            let (old, new) = (to_str(arg(a, 0)), to_str(arg(a, 3)));
+            let (old, new) = (chars_of(arg(a, 0)), to_str(arg(a, 3)));
             let (at, len) = (to_num(arg(a, 1)).trunc(), to_num(arg(a, 2)).trunc());
             if at.is_nan() || len.is_nan() {
                 return value_err("REPLACE");
@@ -4702,13 +4688,9 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                     "REPLACE starts at 1 or later and replaces 0 or more characters",
                 ));
             }
-            let old = utf16(&old);
             let from = (at as usize - 1).min(old.len());
-            let (from, to) = whole_chars(&old, from, (from as f64 + len).min(old.len() as f64) as usize);
-            let mut out = old[..from].to_vec();
-            out.extend(utf16(&new));
-            out.extend_from_slice(&old[to..]);
-            V::str(&from_utf16(&out))
+            let to = (from as f64 + len).min(old.len() as f64) as usize;
+            V::str(&old[..from].iter().copied().chain(new.chars()).chain(old[to..].iter().copied()).collect::<String>())
         }
         F::DATEDIF => {
             use crate::date_ops::{date_diff, date_diff_op_for_unit};
@@ -5320,7 +5302,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 if s < 1.0 {
                     return V::err(sol_error(ErrorCode::Value, "SEARCH starts at 1 or later"));
                 }
-                if s > utf16(&to_str(arg(a, 1))).len() as f64 + 1.0 {
+                if s > chars_of(arg(a, 1)).len() as f64 + 1.0 {
                     return V::err(sol_error(ErrorCode::Value, "SEARCH starts past the end of the text"));
                 }
             }
@@ -5328,7 +5310,7 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
             if s.is_nan() {
                 return value_err("SEARCH");
             }
-            let (f, w) = (utf16(&to_str(arg(a, 0))), utf16(&to_str(arg(a, 1))));
+            let (f, w) = (chars_of(arg(a, 0)), chars_of(arg(a, 1)));
             if f.is_empty() {
                 return V::Num(s);
             }
@@ -5420,15 +5402,14 @@ fn arm_value(arm: F, name: &str, a: &[V]) -> V {
                 if s < 1.0 {
                     return V::err(sol_error(ErrorCode::Value, "FIND starts at 1 or later"));
                 }
-                if s > utf16(&to_str(arg(a, 1))).len() as f64 + 1.0 {
+                if s > chars_of(arg(a, 1)).len() as f64 + 1.0 {
                     return V::err(sol_error(ErrorCode::Value, "FIND starts past the end of the text"));
                 }
             }
             if a.len() < 2 {
                 return V::Fx(FxError::NotAvailable);
             }
-            // Positions count UTF-16 units, as Excel's do; the search starts at `start` (1 by default).
-            let (find, within) = (utf16(&to_str(&a[0])), utf16(&to_str(&a[1])));
+            let (find, within) = (chars_of(&a[0]), chars_of(&a[1]));
             let from = if matches!(start, V::Null | V::Undef) { 0 } else { to_num(start).trunc() as usize - 1 };
             let hit = (from..=within.len().saturating_sub(find.len()))
                 .find(|&i| i + find.len() <= within.len() && within[i..i + find.len()] == find[..]);

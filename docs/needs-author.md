@@ -410,6 +410,12 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 - [ ] **The next Excel round trip:** an agent adds the cases first: basis 1 across a 29 February, and the 30 cases that were too large.
   The work before it is in [`queue/paper.md`](queue/paper.md) § Formulas and functions and § Engine and tooling.
 
+**In a current Excel 365 (Formulas › Calculation Options › Compatibility Version 2), what do these answer?**
+- [ ] **How the latest Excel counts emoji** (2026-12-29; the author's laptop has an older Excel): Solenoid answers by Microsoft's
+  description, whose one worked example is `LEN("😀")` = 1. Ours: `LEFT("😔😄a",2)` 😔😄, `MID("😊a😊b",2,1)` a,
+  `FIND("b","😊a😊b")` 4, `SEARCH("?b","😊b")` 1, `REPLACE("😊ab",2,1,"x")` 😊xb, `LEN("👨‍👩‍👧")` 5. Also whether
+  `COUNTIF(range,"?")` counts a cell holding 😊: Microsoft doesn't list COUNTIF, so a `?` there still takes half an emoji.
+
 **Run the REGEX cases in a current Excel 365.**
 - [ ] **The REGEX cases:** run the 388 REGEX cases in a current Excel 365, which has the functions the workbook round's Excel lacked (they're `untestable` only for that version; it also settles REGEXTEST's 2 bugs).
   From Honest ways to read closer to Excel, [`queue/engine.md`](queue/engine.md) § Engine and tooling.

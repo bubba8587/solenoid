@@ -76,7 +76,7 @@ The Rust core is the sole evaluator — there is no fallback path to JavaScript:
 
 - Unrecognized date strings never fall back to `Date.parse`: `DATEVALUE` returns an error and criteria treat them as plain text.
 - Iteration caps, nesting limits, and regex bounds return explicit errors; unknown function names return `#NAME?`.
-- Text is always valid UTF-8/UTF-16: string slicing never splits a surrogate pair (`from_utf16` in `excel_functions.rs` and `text_ops.rs`, matching Excel's `LEFT`, so `LEFT("a😀b", 2) & RIGHT("a😀b", 2)` returns `"a😀😀b"`), and lone surrogates crossing into WASM become `U+FFFD` via `toWellFormed` (`coreValues.ts`), so `Distinct` collapses distinct lone surrogates to one `U+FFFD`.
+- Text is always valid UTF-8/UTF-16: slicing cuts between whole characters (`chars_of` in `excel_functions.rs`, `from_utf16` in `text_ops.rs`), and lone surrogates crossing into WASM become `U+FFFD` via `toWellFormed` (`coreValues.ts`), so `Distinct` collapses distinct lone surrogates to one `U+FFFD`.
 - Formulas receiving unsupported unit values return `#VALUE!` (unit-aware cards run their wrappers in `unit_expression.rs` and `unit_fold.rs`).
 - Wired `LAMBDA`s cross the boundary with both numeric captures (`readValues`) and unit-tagged captures (`capturedValues`) for computed-column unit planning (`nodes/columns.rs`).
 
