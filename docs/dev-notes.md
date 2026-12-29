@@ -7,7 +7,7 @@ first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
 ### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
-- Group bodies are fainter: `GROUP_ALPHA` 0.42, where a Note keeps 0.6 (DESIGN.md § Tints).
+- Group bodies are fainter: `GROUP_ALPHA` 0.2, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
 - **Tidy ignores cable lanes** ([[auto-arrange-tidy#Cable lanes]]): three ELK options, no layout code. No seed is laid out again with it yet.
 - HTML Showcase and Personal Finance: 28 Expressions became Arithmetic, SUMIFS, COUNTIFS, Aggregate and Round cards; every number shown is unchanged.

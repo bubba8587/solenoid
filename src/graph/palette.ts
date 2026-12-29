@@ -199,7 +199,7 @@ export function veil(hex: string, ground: string, mode: "dark" | "light", under 
 }
 
 /** How much of its Wash a Group's body lays on the canvas: under VEIL_ALPHA, so it stops short of the full Wash. */
-export const GROUP_ALPHA = 0.42;
+export const GROUP_ALPHA = 0.2;
 
 /** A Group's body: the canvas's veil, thinner. */
 export function groupVeil(hex: string, canvas: string, mode: "dark" | "light"): string {

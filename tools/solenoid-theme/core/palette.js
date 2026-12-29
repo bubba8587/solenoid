@@ -1,4 +1,4 @@
-// GENERATED from src/graph/palette.ts (be2a72ce2492) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
+// GENERATED from src/graph/palette.ts (9a79f61a70c9) by tools/solenoid-theme/sync.mjs. Edit the source in Solenoid, then sync.
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { createNotifier, createToggleStore, readSaved, writeSaved } from "./storeKit.js";
 import { colormapRgb } from "./colormaps.js";
@@ -200,7 +200,7 @@ export function veil(hex        , ground        , mode                  , under 
 }
 
 /** How much of its Wash a Group's body lays on the canvas: under VEIL_ALPHA, so it stops short of the full Wash. */
-export const GROUP_ALPHA = 0.42;
+export const GROUP_ALPHA = 0.2;
 
 /** A Group's body: the canvas's veil, thinner. */
 export function groupVeil(hex        , canvas        , mode                  )         {
