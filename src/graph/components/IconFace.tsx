@@ -43,8 +43,8 @@ function typedOperand(node: ShellNode & InlineNode, key: string): string {
   return emptyFieldShown(node.constructor.name, key, roles?.[key], (node as { op?: string }).op)?.shown ?? "";
 }
 
-/** The icon box's sockets, drawn outside the body: two on an edge are two dots in the card's own order, since A − B is not
- *  B − A; three or more inputs share the pill. */
+/** The icon box's sockets, drawn outside the body: two or more inputs share the pill, as on any
+ *  collapsed card, and two outputs are two dots. */
 export function IconSockets({ node, emit }: { node: ShellNode; emit: Emit }) {
   const inputs = Object.keys(node.inputs).filter((k) => node.inputs[k]);
   const outputs = Object.keys(node.outputs).filter((k) => node.outputs[k]);
@@ -62,7 +62,7 @@ export function IconSockets({ node, emit }: { node: ShellNode; emit: Emit }) {
   return (
     <>
       {dots("output", outputs)}
-      {inputs.length > 2 ? <CollapsedInputPill node={node} emit={emit} keys={inputs} /> : dots("input", inputs)}
+      {inputs.length >= 2 ? <CollapsedInputPill node={node} emit={emit} keys={inputs} /> : dots("input", inputs)}
     </>
   );
 }
