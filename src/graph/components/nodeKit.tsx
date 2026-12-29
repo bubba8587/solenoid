@@ -362,7 +362,7 @@ export function NodeShell({
 
   const collapsed = useSyncExternalStore(collapseStore.subscribe, () => collapseStore.get(node.id));
   const face = collapsed ? iconCollapse : undefined;
-  const minified = cellCollapse ? "sol-cell-collapse" : face ? "sol-icon-collapse" : undefined;
+  const minified = cellCollapse ? "sol-cell-collapse" : face ? `sol-icon-collapse${isSolError(face.value) ? " sol-icon-collapse--error" : ""}` : undefined;
 
   return (
     <NodeFormatContext.Provider value={node.id}>

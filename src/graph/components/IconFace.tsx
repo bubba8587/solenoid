@@ -1,24 +1,22 @@
 // [[B11]] maximalMerge, [[C28]] literalsIffEditable. Mechanics: tree/specs/floors/components.md § Card chrome (Icon collapse).
-import { useSyncExternalStore, type ReactNode } from "react";
-import { getOwningEditor } from "../activeGraph";
-import { connectionVersionStore } from "../graphSignals";
+import type { ReactNode } from "react";
 import { nodeDisplayName, nodeName } from "../catalogUtils";
 import { emptyFieldShown } from "../emptySlots";
 import { drawnFieldOf, keyedKindOf } from "../literalFields";
 import { rolesOf } from "../nodes/shared";
 import { isSolError } from "../errorValue";
+import { errorTip } from "./ErrorChip";
 import { formatScalar } from "./format";
 import { CollapsedInputPill } from "./CollapsedInputPill";
 import { NodeSocket } from "./NodeSocket";
 import { useConnectedInputs, type InlineNode } from "./inlineInput";
-import { ValueDisplay, type Emit, type ShellNode } from "./nodeKit";
-import type { DisplayValue } from "./valueDisplayFormat";
+import type { Emit, ShellNode } from "./nodeKit";
 import "./IconFace.css";
 
 /** What a card hands `NodeShell` to collapse into an icon box. */
 export interface IconCollapse {
   icon: ReactNode;
-  /** The card's answer, shown while no cable reads it, and always when it is an error. */
+  /** The card's answer: never shown (expand the card to read it), but an error reddens the box. */
   value: unknown;
   /** Inputs whose typed value stands beside the icon, in reading order: one goes after it, two go either side. */
   operands?: readonly string[];
@@ -71,22 +69,23 @@ export function IconSockets({ node, emit }: { node: ShellNode; emit: Emit }) {
 
 export function IconFace({ node, face }: { node: ShellNode; face: IconCollapse }) {
   const connected = useConnectedInputs(node.id);
-  const read = useSyncExternalStore(connectionVersionStore.subscribe, () =>
-    !!getOwningEditor(node.id)?.getConnections().some((c) => c.source === node.id));
   const operands = (face.operands ?? []).map((k) => (connected.has(k) ? "" : typedOperand(node as ShellNode & InlineNode, k)));
   const [before, after] = operands.length > 1 ? operands : ["", operands[0] ?? ""];
   const label = (node.label ?? "").trim();
   const renamed = label !== "" && label !== nodeName(node) && label !== face.stock;
   const caption = renamed ? label : face.note;
+  const title = [nodeDisplayName(node), face.note].filter(Boolean).join(": ");
   return (
-    <div className="solenoid-node__collapsed-only sol-icon" title={[nodeDisplayName(node), face.note].filter(Boolean).join(": ")}>
+    <div
+      className="solenoid-node__collapsed-only sol-icon"
+      title={isSolError(face.value) ? `${title}\n\n${face.value.code} ${errorTip(face.value)}` : title}
+    >
       <div className="solenoid-node__figure sol-icon__row">
         {before && <span className="sol-icon__operand">{before}</span>}
         <span className="sol-icon__glyph">{face.icon}</span>
         {after && <span className="sol-icon__operand">{after}</span>}
       </div>
       {caption && <div className="sol-icon__caption">{caption}</div>}
-      {(!read || isSolError(face.value)) && <ValueDisplay value={face.value as DisplayValue} copy={false} />}
     </div>
   );
 }

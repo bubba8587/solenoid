@@ -74,14 +74,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sol-icon .solenoid-node__display-value {
-  max-width: 100%;
-  min-height: 0;
-  margin-bottom: 3px;
-  padding: 0;
-  background: none;
-  border: none;
-  font-size: 13px;
-  text-align: center;
+/* An error keeps the box's shape and turns it red; the code is in the tooltip. The square collapse makes a mini inert, and
+   this one's tooltip must answer the pointer. */
+.sol-icon-collapse--error.solenoid-node--collapsed .solenoid-node__body {
+  background: color-mix(in srgb, var(--sol-error) 18%, var(--surface));
+}
+.sol-icon-collapse--error.sol-icon-collapse.solenoid-node--collapsed .solenoid-node__frame-body,
+:root[data-theme="light"] .sol-icon-collapse--error.sol-icon-collapse.solenoid-node--collapsed .solenoid-node__frame-body,
+.sol-icon-collapse--error.sol-icon-collapse.solenoid-node--collapsed:hover .solenoid-node__frame-body {
+  stroke: var(--sol-error);
+}
+.sol-icon-collapse--error .sol-icon__glyph {
+  color: var(--sol-error);
+}
+.sol-icon-collapse.solenoid-node--square-collapse.solenoid-node--collapsed .sol-icon {
   pointer-events: auto;
 }

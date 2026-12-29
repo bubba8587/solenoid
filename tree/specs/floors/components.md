@@ -115,7 +115,8 @@ Card styling lives in `nodeCard.css`, and socket sizing lives in `socket.css`, d
   - **Icon collapse** (`NodeShell iconCollapse`, `IconFace`, icons in `opIcons.tsx`; Arithmetic, Comparison, Boolean, NOT, Math FX, Aggregate, Filter, Sort, Join, Group By, Get Column) is a square collapse for operations: the op's icon in a box with the header's tint and stroke, 56 to 160 px wide. An op with no widely read sign shows its function's name instead. The shell draws the whole face and its sockets in place of the card's children, so the card passes only an icon, its value, and what to say:
     - A typed operand stands beside the icon (`× 0.9`), before it for A and after it for B, on the cards that name `operands`.
     - One caption line shows the card's name once it is renamed, else its `note` (a filter's condition, a sort's column, a join's kind). The tooltip carries both.
-    - The value shows while no cable reads the card, and always when it is an error.
+    - The answer never shows, even when nothing reads the card: these sit inside chains, and expanding the card is how a person inspects a value (author 2026-12-29). An error turns the box red, with its code in the tooltip.
+    - Sockets sit on the icon's row, not the box's middle. A box that ever shows an answer puts its output socket on the answer's row (author 2026-12-29).
     - Two inputs, or two outputs, are two dots in the card's order, because A − B is not B − A; three or more inputs share the pill. The output stays visible unwired.
 - **Repeated glyphs:** Glyphs repeated on every card (chevron, copy button, resize grip) render as masked `::before` shapes rather than inline SVGs to reduce per-card DOM overhead.
 - **Semantic zoom CSS:** Semantic zoom hides the card body with `visibility` rather than `display` so socket rows keep their measured positions, and draws the node's name at 28 px (clamped to 3 lines) over the card.
