@@ -273,8 +273,26 @@ fn upper_keeps_eszett_and_cuts_keep_characters_whole() {
     assert_eq!(text("UPPER(\"straße\")"), "STRAßE");
     assert_eq!(text("LEFT(\"😀x\", 1)"), "😀");
     assert_eq!(text("RIGHT(\"x😀\", 1)"), "😀");
-    assert_eq!(text("MID(\"a😀b\", 3, 2)"), "😀b");
-    assert_eq!(num("LEN(\"😀\")"), 2.0);
+    assert_eq!(text("MID(\"a😀b\", 2, 2)"), "😀b");
+    assert_eq!(text("MID(\"a😀b\", 3, 2)"), "b");
+    assert_eq!(num("LEN(\"😀\")"), 1.0);
+}
+
+/// [[B16]] oneFormulaSurface: lengths and positions as Excel's latest compatibility version counts them.
+#[test]
+fn text_functions_count_an_emoji_as_one_character() {
+    assert_eq!(num("LEN(\"😄\")"), 1.0);
+    assert_eq!(num("LEN(\"👍🏽\")"), 2.0);
+    assert_eq!(text("LEFT(\"😔😄a\", 2)"), "😔😄");
+    assert_eq!(text("RIGHT(\"a😔😄\", 1)"), "😄");
+    assert_eq!(text("MID(\"😊a😊b\", 2, 1)"), "a");
+    assert_eq!(num("FIND(\"b\", \"😊a😊b\")"), 4.0);
+    assert_eq!(num("FIND(\"😊\", \"😊a😊b\", 2)"), 3.0);
+    assert!(is_error("FIND(\"b\", \"😊b\", 4)"));
+    assert_eq!(num("SEARCH(\"?b\", \"😊b\")"), 1.0);
+    assert_eq!(num("SEARCH(\"B\", \"😊a😊b\")"), 4.0);
+    assert!(is_error("SEARCH(\"b\", \"😊b\", 4)"));
+    assert_eq!(text("REPLACE(\"😊ab\", 2, 1, \"x\")"), "😊xb");
 }
 
 fn code(src: &str) -> String {
@@ -374,7 +392,7 @@ fn everyday_answers_match_excel() {
         ("SEARCH(\"a?c\", \"xabc\")", 2.0),
         ("CODE(\"é\")", 233.0),
         ("UNICODE(\"😀\")", 128_512.0),
-        ("LEN(\"😀\")", 2.0),
+        ("LEN(\"😀\")", 1.0),
         ("DATE(2024, 2, 30)", 45_352.0),
         ("DATEDIF(DATE(2024, 1, 31), DATE(2024, 2, 29), \"m\")", 0.0),
         ("WEEKNUM(DATE(2024, 1, 1), 21)", 1.0),

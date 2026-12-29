@@ -1,4 +1,4 @@
-// [[C130]] rustCore, [[D99]] rustIsSpec
+// [[C130]] rustCore, [[D99]] rustIsSpec, [[frame-verbs#join]]
 // The cards whose verb reads whole frames at once (Join, Append, Bind Columns) or a ref's schema and columns (Table
 // Size, Slicer, PIVOTBY), driven through data() over values and refs alike.
 import { describe, it, expect } from "vitest";
@@ -12,6 +12,11 @@ import { parseListLiteral } from "../../src/graph/listLiterals";
 import type { ControlsPayload } from "../../src/graph/chartValue";
 import { makeCube, type FrameValue } from "../../src/graph/frame";
 import { pivotLayoutOf } from "../../src/graph/pivotLayout";
+import { joinNoteText } from "../../src/graph/components/JoinNote";
+import { joinFrames } from "./coreVerbs";
+import type { FrameColumn } from "../../src/graph/frame";
+import type { JoinReport } from "../../src/graph/nodes/frame";
+import type { JoinHow } from "../../src/graph/frameOps";
 
 const sales: FrameValue = {
   __frame: true,
@@ -149,6 +154,128 @@ describe.each([["Append", AppendNode], ["Bind Columns", BindColumnsNode]] as con
   it("three frames, values and refs", async () => {
     const out = await run({ f0: [sales], f1: [await lazy(sales)], f2: [sales] }, ["f0", "f1", "f2"]);
     expect((await shown(out))?.columns.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Join's report", () => {
+  const strings = (name: string, values: (string | null)[]): FrameColumn => ({ name, type: "string", values });
+  const numbers = (name: string, values: (number | null)[], display?: string): FrameColumn =>
+    ({ name, type: "number", values, ...(display && { unit: { dim: { length: 1 }, display } }) });
+  const table = (...columns: FrameColumn[]): FrameValue => ({ __frame: true, columns });
+
+  const orders = table(strings("Customer", ["Ann", "Bo", "Cy", "ann"]), numbers("Order", [1, 2, 3, 4]));
+  const customers = table(strings("Customer", ["Ann", "Ann", "Bo", "Di"]), numbers("Row", [1, 2, 3, 4]));
+  const keepsLeft = {
+    unmatched: 2,
+    repeated: 1,
+    groups: [
+      { reason: "missing", column: "Customer", rows: 2, items: [{ text: "Cy", rows: 1 }, { text: "ann", rows: 1, twin: "Ann" }], more: 0 },
+      { reason: "repeated", rows: 1, items: [{ text: "Ann", rows: 1, matches: 2 }], more: 0 },
+    ],
+  };
+  const di = { unmatched: 1, repeated: 0, groups: [{ reason: "missing", column: "Customer", rows: 1, items: [{ text: "Di", rows: 1 }], more: 0 }] };
+
+  const run = (n: JoinNode, keys: string[], left: FrameValue | null, right: FrameValue | null, more: Record<string, unknown[]> = {}) =>
+    n.data({ left: [left], right: [right], ...(keys.length > 0 && { leftKey: [keys] }), ...more } as Parameters<JoinNode["data"]>[0]);
+  const report = (init: ConstructorParameters<typeof JoinNode>[0], keys: string[], left: FrameValue, right: FrameValue, more?: Record<string, unknown[]>) => {
+    const n = new JoinNode(init);
+    run(n, keys, left, right, more);
+    return n.cachedReport;
+  };
+
+  it.each<[JoinHow, JoinReport | null]>([
+    ["left", { left: keepsLeft, right: null } as JoinReport],
+    ["inner", { left: keepsLeft, right: di } as JoinReport],
+    ["outer", { left: keepsLeft, right: di } as JoinReport],
+    ["right", { left: null, right: di } as JoinReport],
+    ["semi", null],
+    ["anti", null],
+    ["cross", null],
+  ])("%s counts the sides whose rows it keeps, and changes no answer", async (how, want) => {
+    const n = new JoinNode({ how });
+    const out = await shown(run(n, ["Customer"], orders, customers).frame);
+    expect(n.cachedReport).toEqual(want);
+    expect(out).toEqual(joinFrames(orders, customers, { leftKeys: ["Customer"], rightKeys: ["Customer"], how }));
+  });
+
+  it("a right join tells the right rows it repeats", () => {
+    expect(report({ how: "right" }, ["Customer"], customers, orders)).toEqual({ left: null, right: keepsLeft });
+  });
+
+  it("an error or an unwired side clears the last report", () => {
+    const n = new JoinNode({ how: "left" });
+    const good = () => { run(n, ["Customer"], orders, customers); expect(n.cachedReport).not.toBeNull(); };
+    good();
+    run(n, ["Nope"], orders, customers);
+    expect(n.cachedReport).toBeNull();
+    good();
+    expect(() => run(n, [], orders, customers, { rightKey: [["Customer"]] })).toThrow();
+    expect(n.cachedReport).toBeNull();
+    good();
+    n.data({ left: [orders], leftKey: [["Customer"]] } as Parameters<JoinNode["data"]>[0]);
+    expect(n.cachedReport).toBeNull();
+    good();
+    run(n, ["Customer"], null, customers);
+    expect(n.cachedReport).toBeNull();
+  });
+
+  it("with two keys, each row is told once, by the first reason that holds", () => {
+    const left = table(strings("Region", ["East", "North", "West", "East"]), strings("Month", ["Jan", "Jan", "Feb", null]));
+    const right = table(strings("Region", ["East", "East", "West", "East"]), strings("Month", ["Jan", "Jan", "Jan", "Feb"]));
+    expect(report({ how: "left" }, ["Region", "Month"], left, right)).toEqual({
+      left: {
+        unmatched: 3,
+        repeated: 1,
+        groups: [
+          { reason: "blank", column: "Month", rows: 1, items: [{ text: "East", rows: 1 }], more: 0 },
+          { reason: "missing", column: "Region", rows: 1, items: [{ text: "North", rows: 1 }], more: 0 },
+          { reason: "apart", rows: 1, items: [{ text: "West, Feb", rows: 1 }], more: 0 },
+          { reason: "repeated", rows: 1, items: [{ text: "East, Jan", rows: 1, matches: 2 }], more: 0 },
+        ],
+      },
+      right: null,
+    });
+  });
+
+  it("a blank only key has nothing to list, and blanks match when whole rows do", () => {
+    const [left, right] = [table(strings("k", ["a", null, null])), table(strings("k", ["a", null]))];
+    expect(report({ how: "left" }, ["k"], left, right)?.left).toEqual({
+      unmatched: 2, repeated: 0, groups: [{ reason: "blank", column: "k", rows: 2, items: [], more: 0 }],
+    });
+    expect(report({ how: "left" }, [], left, right)?.left).toEqual({ unmatched: 0, repeated: 0, groups: [] });
+    expect(report({ how: "left" }, [], left, table(strings("k", ["a"])))?.left?.groups).toEqual([
+      { reason: "missing", column: "k", rows: 2, items: [{ text: "(blank)", rows: 2 }], more: 0 },
+    ]);
+  });
+
+  it("an as-of row past the tolerance is far, with no column at fault", () => {
+    const [left, right] = [table(numbers("t", [0, 2, 9])), table(numbers("t", [1]))];
+    expect(report({ how: "asof" }, ["t"], left, right, { tolerance: [3] })).toEqual({
+      left: { unmatched: 2, repeated: 0, groups: [{ reason: "far", rows: 2, items: [{ text: "0", rows: 1 }, { text: "9", rows: 1 }], more: 0 }] },
+      right: null,
+    });
+  });
+
+  it("lists the 8 commonest values and counts the rest", () => {
+    const left = table(strings("k", [..."abcdefghij", "j", "j", "i"]));
+    const group = report({ how: "left" }, ["k"], left, table(strings("k", ["z"])))?.left?.groups[0];
+    expect(group?.items.map((i) => [i.text, i.rows])).toEqual([["j", 3], ["i", 2], ...[..."abcdef"].map((k) => [k, 1])]);
+    expect(group).toMatchObject({ rows: 13, more: 2 });
+  });
+
+  it("a twin differs in capitals or outer spaces, and a right key shows in the left key's unit", () => {
+    const names = report({ how: "left" }, ["k"], table(strings("k", ["ZOË", "Bo"])), table(strings("k", [" zoë ", "Bob"])));
+    expect(names?.left?.groups[0].items).toEqual([{ text: "ZOË", rows: 1, twin: " zoë " }, { text: "Bo", rows: 1 }]);
+    const lengths = report({ how: "right" }, ["d"], table(numbers("d", [2], "km")), table(numbers("d", [2000, 5000], "m")));
+    expect(lengths?.right?.groups[0].items).toEqual([{ text: "5", rows: 1 }]);
+  });
+
+  it("the note sums both sides and leaves out a zero", () => {
+    const side = (unmatched: number, repeated: number) => ({ unmatched, repeated, groups: [] });
+    expect(joinNoteText({ left: side(2, 1), right: side(3, 0) })).toBe("5 unmatched, 1 repeated");
+    expect(joinNoteText({ left: null, right: side(1, 4) })).toBe("1 unmatched, 4 repeated");
+    expect(joinNoteText({ left: side(0, 2), right: null })).toBe("2 repeated");
+    expect(joinNoteText({ left: side(0, 0), right: side(0, 0) })).toBe("");
   });
 });
 

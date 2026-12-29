@@ -87,6 +87,27 @@ fn utf16_order_is_a_total_order() {
 }
 
 #[test]
+fn a_text_cut_in_two_joins_back() {
+    let mut r = rng();
+    for _ in 0..cases() / 10 {
+        let t = any_text(&mut r);
+        let (len, n) = (t.chars().count(), r.usize(0..8));
+        let answer = |src: &str| {
+            let mut env = Env::default();
+            env.insert("t".into(), V::str(&t));
+            env.insert("n".into(), V::Num(n as f64));
+            formula(src, env).expect("parses")
+        };
+        for (src, want) in [("LEN(t)", len), ("LEN(LEFT(t, n))", n.min(len)), ("LEN(RIGHT(t, n))", n.min(len))] {
+            assert!(matches!(answer(src), V::Num(x) if x == want as f64), "{src} on {t:?}, {n}");
+        }
+        for src in ["LEFT(t, n) & MID(t, n + 1, LEN(t))", "REPLACE(t, n + 1, 0, \"\")"] {
+            assert!(matches!(answer(src), V::Str(s) if *s == *t), "{src} on {t:?}, {n}");
+        }
+    }
+}
+
+#[test]
 fn stable_sort_is_a_stable_permutation_in_order() {
     let mut r = rng();
     for _ in 0..cases() / 20 {
