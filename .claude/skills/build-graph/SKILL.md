@@ -73,7 +73,8 @@ It's the first thing someone sees of the cards, so it's judged as a product, not
   `src/graph/seedGraphs/`.
 - **An Expression is for a formula no card is** (author 2026-12-29): one step is its own card (`budget - spent` is Subtract,
   `years * 12` is Multiply with a typed 12, `SUMIFS(…)` is the SUMIFS card, which reads the table and needs no Get Column).
-  Keep an Expression for two or more steps, or where the formula is what the seed shows.
+  A ROUND around one step is that card into a Round card. Keep an Expression for a real formula, or where the formula is
+  what the seed shows.
 - **A seed's layout is the tidy's**: `node scripts/tune-seeds.mjs <id>`, never positions placed by hand (author 2026-12-29).
   It sorts cards into columns, so a cable passing behind a card or a box sitting low beside a tall column is normal.
 - **Collapse a small step whose answer the next card already shows** (a Sum feeding a Report), then tidy. It is a judgment
