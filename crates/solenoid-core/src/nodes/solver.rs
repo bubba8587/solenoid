@@ -31,8 +31,8 @@ pub fn run(kind: &str, c: &mut Call) -> Option<Answer> {
 }
 
 /// The dense engine is for tables, not models: at most this many options and limits, and a tableau of at most this many
-/// cells (25 million, 200 MB).
-const MAX_OPTIONS: usize = 5000;
+/// cells (25 million, 200 MB), which is what refuses most programs too large to solve.
+const MAX_OPTIONS: usize = 25_000;
 const MAX_LIMITS: usize = 2000;
 const MAX_CELLS: usize = 25_000_000;
 /// Assignment's grid, and Pareto's options, at most this many a side.
@@ -596,7 +596,10 @@ fn solver(c: &mut Call) -> Answer {
     let minimize = c.field_str("goal", "max") == "min";
     let rows = f.columns.iter().map(|c| c.values.len()).max().unwrap_or(0);
     if rows > MAX_OPTIONS {
-        return fail(c, err(ErrorCode::Domain, format!("The Solver takes at most {MAX_OPTIONS} options")));
+        return fail(
+            c,
+            err(ErrorCode::Domain, format!("The Solver takes at most {MAX_OPTIONS} options, and this has {rows}")),
+        );
     }
     let col = |name: &str| position(&f, name);
     let named = |name: &str, what: &str| -> Result<usize, V> {

@@ -10,6 +10,7 @@ specific item.
 - Group bodies are fainter: `GROUP_ALPHA` 0.2, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
 - **Tidy ignores cable lanes** ([[auto-arrange-tidy#Cable lanes]]): three ELK options, no layout code. Every seed is laid out with it but Tiny Transformer (arranged by hand in two rows) and Garden Dashboard (needs its forecast loaded to size its group; Open-Meteo had rate-limited the session).
+- **The Solver takes 25,000 options** (was 5,000; `MAX_OPTIONS` in `nodes/solver.rs`): a one-operator-per-site assignment of about 16,000 options, each operator held to a number of sites, answers Optimal in 2 to 3 s natively. A capacity in an amount that differs by site mostly stops at the work budget at that size, with a poor plan or none; reopen the engine for that (sparse simplex, a better first plan) only when a real graph needs it.
 - **Join says when rows didn't match or came out more than once**, in one small line whose (i) lists the values by reason (`tree/specs/computation/frame-verbs.md` § join, Row counts).
 - **An emoji counts as one character** in LEN, LEFT, MID, RIGHT, FIND, SEARCH and REPLACE: only Excel's latest compatibility version, never the older ones ([[B16]] oneFormulaSurface, extended by the author).
 - HTML Showcase and Personal Finance: 28 Expressions became Arithmetic, SUMIFS, COUNTIFS, Aggregate and Round cards; every number shown is unchanged.

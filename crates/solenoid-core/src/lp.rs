@@ -55,6 +55,8 @@ pub const MAX_NODES: usize = 20_000;
 /// with the best plan found, rather than freezing the app.
 pub const WORK_BUDGET: u64 = 15_000_000_000;
 const MAX_PIVOTS: usize = 50_000;
+/// The solved programs kept hold at most this many cells between them (80 MB).
+const MAX_KEPT: usize = 10_000_000;
 
 /// Solves the program: the relaxation by simplex, then whole-number variables by depth-first branch and bound on the
 /// most fractional one, pruning by the relaxation's bound.
@@ -142,9 +144,13 @@ pub fn solve_scaled(p: &Program, scale: Option<&[f64]>) -> Outcome {
         return out;
     }
     let out = solve_scaled_uncached(p, scale);
+    let cells = |p: &Program| p.rows.len() * p.c.len();
+    if cells(p) > MAX_KEPT {
+        return out;
+    }
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
-        if c.len() >= 8 {
+        while c.len() >= 8 || c.iter().map(|e| cells(&e.1)).sum::<usize>() + cells(p) > MAX_KEPT {
             c.remove(0);
         }
         c.push((key, p.clone(), scale.map(ToOwned::to_owned), out.clone()));
