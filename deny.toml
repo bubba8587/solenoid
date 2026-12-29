@@ -16,6 +16,9 @@ ignore = [
   "RUSTSEC-2026-0195",
   # calamine .xls/.xlsb/.ods DoS: solenoid-core only opens .xlsx/.xlsm workbooks via calamine::Xlsx.
   "RUSTSEC-2026-0628",
+  # zbus: a stray message can cut the Linux desktop build off from D-Bus. The fix, 5.19.1, is out but younger than the
+  # week every crate waits (.cargo/config.toml). From 2027-01-04: `cargo update -p zbus --precise 5.19.1`, then drop this.
+  "RUSTSEC-2026-0724",
 ]
 
 [licenses]
