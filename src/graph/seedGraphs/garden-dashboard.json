@@ -8,7 +8,7 @@
       "id": "geocode",
       "type": "GeocodeNode",
       "x": 49,
-      "y": 262,
+      "y": 300,
       "init": {
         "label": "Boise"
       },
@@ -20,7 +20,7 @@
       "id": "weather",
       "type": "WeatherNode",
       "x": 378,
-      "y": 262,
+      "y": 281,
       "init": {
         "label": "Boise weather",
         "unit": "C",
@@ -32,7 +32,7 @@
       "id": "note-a",
       "type": "NoteNode",
       "x": 34,
-      "y": 92,
+      "y": 111,
       "init": {
         "label": "Where & the weather",
         "body": "Type a place. Geocode turns it into latitude, longitude and a time zone, and Weather pulls the daily forecast. Allow the document to connect in Settings, Data, and it fills in.",
@@ -46,7 +46,7 @@
       "id": "today",
       "type": "TodayNowNode",
       "x": 725,
-      "y": 358,
+      "y": 281,
       "init": {
         "label": "Today",
         "op": "today"
@@ -56,8 +56,8 @@
       "id": "filterPast",
       "type": "FilterFrameNode",
       "collapsed": true,
-      "x": 1031,
-      "y": 328,
+      "x": 1028,
+      "y": 295,
       "init": {
         "label": "Days behind",
         "condConfig": {
@@ -79,8 +79,8 @@
       "id": "colPast",
       "type": "GetColumnNode",
       "collapsed": true,
-      "x": 1205,
-      "y": 324,
+      "x": 1202,
+      "y": 291,
       "init": {
         "label": "Rain (behind)",
         "readAs": "number"
@@ -92,8 +92,9 @@
     {
       "id": "aggPast",
       "type": "AggregateNode",
-      "x": 1384,
-      "y": 262,
+      "collapsed": true,
+      "x": 1381,
+      "y": 283,
       "init": {
         "label": "Rain last 14 days",
         "op": "sum"
@@ -103,8 +104,8 @@
       "id": "filterFuture",
       "type": "FilterFrameNode",
       "collapsed": true,
-      "x": 1032,
-      "y": 514,
+      "x": 1029,
+      "y": 392,
       "init": {
         "label": "Days ahead",
         "condConfig": {
@@ -126,8 +127,8 @@
       "id": "colFuture",
       "type": "GetColumnNode",
       "collapsed": true,
-      "x": 1207,
-      "y": 510,
+      "x": 1204,
+      "y": 388,
       "init": {
         "label": "Rain (ahead)",
         "readAs": "number"
@@ -139,8 +140,9 @@
     {
       "id": "aggFuture",
       "type": "AggregateNode",
-      "x": 1384,
-      "y": 448,
+      "collapsed": true,
+      "x": 1381,
+      "y": 380,
       "init": {
         "label": "Rain next 7 days",
         "op": "sum"
@@ -150,7 +152,7 @@
       "id": "note-b",
       "type": "NoteNode",
       "x": 725,
-      "y": 92,
+      "y": 111,
       "init": {
         "label": "Rain math",
         "body": "Split the forecast at today into past and upcoming days, then total the rain in each to compute custom watering thresholds directly from forecast data.",
@@ -163,8 +165,8 @@
     {
       "id": "note-c",
       "type": "NoteNode",
-      "x": 1890,
-      "y": 92,
+      "x": 1814,
+      "y": 111,
       "init": {
         "label": "The dashboard",
         "body": "A docked Report reads the two totals; the Alert watches the coming week's rain. Weather's refresh button brings in the newest forecast.",
@@ -177,8 +179,8 @@
     {
       "id": "report",
       "type": "ReportNode",
-      "x": 1671,
-      "y": 329,
+      "x": 1595,
+      "y": 348,
       "init": {
         "label": "Watering call",
         "width": 300,
@@ -189,8 +191,8 @@
     {
       "id": "alert",
       "type": "AlertNode",
-      "x": 1671,
-      "y": 92,
+      "x": 1595,
+      "y": 111,
       "init": {
         "label": "Water the garden?"
       },
@@ -205,7 +207,7 @@
       "id": "grp-where",
       "type": "GroupNode",
       "x": 10,
-      "y": 34,
+      "y": 53,
       "init": {
         "label": "Where & the weather",
         "members": [
@@ -223,7 +225,7 @@
       "id": "grp-rain",
       "type": "GroupNode",
       "x": 701,
-      "y": 34,
+      "y": 53,
       "init": {
         "label": "Rain math",
         "members": [
@@ -238,15 +240,15 @@
         ],
         "color": "amber",
         "collapsed": false,
-        "width": 891,
-        "height": 586
+        "width": 815,
+        "height": 422
       }
     },
     {
       "id": "grp-dash",
       "type": "GroupNode",
-      "x": 1647,
-      "y": 34,
+      "x": 1571,
+      "y": 53,
       "init": {
         "label": "The dashboard",
         "members": [
