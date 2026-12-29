@@ -192,6 +192,13 @@ the decision tree (`dte.md`).
   list cells. The functions go onto existing kernels ([[C17]] shareImpl): FLATTEN on Unnest's
   list path (`unnestCube`), HAS on Is In, HASANY/HASALL on Sets (`applySetOp`). The braces syntax
   hint in `excelFormula.ts` stays until then.
+  It comes as Excel's Compatibility Version 3 (2026-12-29: Beta only, "behavior may change", no date), so
+  [[B16]] oneFormulaSurface asks for its answers once it is in the stable channel. What Microsoft says will move: a formula
+  that made an array of arrays answered `#CALC!` or a cut-down result and will answer the whole thing. Here that is every
+  `#SHAPE!` for a list where one value was due: TEXTSPLIT over a list, and MAP, BYROW, BYCOL, SCAN and MAKEARRAY whose
+  LAMBDA answers a list. Signatures: `FLATTEN(array, [pad_value], [levels])`, `HAS(array, value)`, `HASANY(array, values)`,
+  `HASALL(array, values)`. Microsoft lists no other function that changes, but says "some existing formulas return
+  different results", so reread its Compatibility Versions page (it stops at Version 2 today) before building.
 - **UI-scale toggle (Default / Larger)** — subsumes all per-panel resize asks; don't build
   per-panel resize. **Moveable / resizable / hideable toolbar chrome** is the same
   customization slice (`archive/1.4-plan.md` F3 HOLD; `tree/specs/canvas/layout-chrome.md` shows the cost).
