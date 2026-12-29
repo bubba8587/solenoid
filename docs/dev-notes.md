@@ -9,6 +9,7 @@ specific item.
 ### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
 - Group bodies are fainter: `GROUP_ALPHA` 0.42, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
+- **Tidy ignores cable lanes** ([[auto-arrange-tidy#Cable lanes]]): three ELK options, no layout code. No seed is laid out again with it yet.
 - HTML Showcase and Personal Finance: 28 Expressions became Arithmetic, SUMIFS, COUNTIFS, Aggregate and Round cards; every number shown is unchanged.
 - Sixteen operation cards collapse to an icon box ([[components#Card chrome]], Icon collapse): Arithmetic, Comparison,
   Boolean, NOT, Math FX, Round, Aggregate, Filter, Sort, Join, Group By, Get Column, Keep and Drop Columns, Append, Bind Columns, Transpose. Another card joins by passing `iconCollapse`.

@@ -58,7 +58,7 @@ Every size measurement in the movement stack (Tidy, group push, standoffs, splic
 
 `elkTidyLayout` and `makeEnsureElk` in `tidyArrange.ts` construct the ELK graph and apply positions through a `translate` callback. Because elkjs is a large bundle, `makeEnsureElk` loads it lazily on the first Tidy; a failed load clears the cache so subsequent attempts retry, and a surface destroyed mid-load returns null.
 
-- **Root options:** `ELK_ROOT_OPTIONS` sets `elk.algorithm = layered` and `elk.edgeRouting = POLYLINE` without `elk.hierarchyHandling`. ELK receives a flat graph in which each group is a single rectangle; enabling `INCLUDE_CHILDREN` disables ELK's disconnected-component packing, which would stack unconnected cards and collapsed groups into one tall column instead of packing them into a compact block. Both `elkTidyLayout` and the integration test import `ELK_ROOT_OPTIONS` and `tidyLayerSplitFor` directly so production and test configurations cannot drift ([[engineering#One declaration per fact]]).
+- **Root options:** `ELK_ROOT_OPTIONS` sets `elk.algorithm = layered`, `elk.edgeRouting = POLYLINE` and the lane options ([[#Cable lanes]]) without `elk.hierarchyHandling`. ELK receives a flat graph in which each group is a single rectangle; enabling `INCLUDE_CHILDREN` disables ELK's disconnected-component packing, which would stack unconnected cards and collapsed groups into one tall column instead of packing them into a compact block. Both `elkTidyLayout` and the integration test import `ELK_ROOT_OPTIONS` and `tidyLayerSplitFor` directly so production and test configurations cannot drift ([[engineering#One declaration per fact]]).
 - **Card ports and edges:** Each card becomes an ELK child with `portConstraints: FIXED_POS` and ports sorted by socket index. Included ports cover all currently visible sockets (`presentSocketStore`) plus any socket referenced by an edge (since ELK throws on missing ports); unrendered cards expose all declared sockets. Restricting ports to visible sockets prevents multi-mode cards like Chart Builder from reserving inflated dimensions for hidden fields. Edges connect port IDs formatted as `${nodeId}_${key}_${side}`, falling back to the node itself when a socket key is empty.
 - **Docked Format Controllers:** Docked FCs are visual adornments rather than layout nodes. They are omitted from ELK, and inline cables passing through them are bridged (`host → FC → consumer` becomes `host → consumer`) so graph topology remains intact.
 - **Edge filtering and remapping:** ELK receives only edges whose endpoints are both in the layout targets (preventing ELK errors on dangling edges). Edges targeting group members are remapped to node-level edges on the group, and edges targeting standoff cluster followers are remapped to the cluster leader.
@@ -104,7 +104,7 @@ Ports are positioned at matching offsets on both sides of each card so connected
 | Setting | ELK option | Values |
 |---|---|---|
 | `tidyDirection` | `elk.direction` | `right` → RIGHT, `down` → DOWN (ports and anchor transpose with it) |
-| `tidyDensity` | `elk.layered.spacing.nodeNodeBetweenLayers` / `elk.spacing.nodeNode` | compact 36 / 24, normal 55 / 38, airy 80 / 56 |
+| `tidyDensity` | `elk.layered.spacing.nodeNodeBetweenLayers` / `elk.spacing.nodeNode` | compact 36 / 24, normal 55 / 38, airy 80 / 56 (`elk.spacing.edgeNode` is half the second, [[#Cable lanes]]) |
 | `tidyWidthCap` | layer unzipping | off, 2, 3, or 4 cards per layer |
 
 Enabling `tidyWidthCap` activates ELK layer unzipping (requiring elkjs 0.11+; the project uses 0.12):
@@ -113,6 +113,16 @@ Enabling `tidyWidthCap` activates ELK layer unzipping (requiring elkjs 0.11+; th
 - **Per-card split:** Every card receives `elk.layered.layerUnzipping.layerSplit` through the port preset's per-node `options` hook because ELK ignores that option on the root.
 - **Per-layout calculation:** `elkTidyLayout` computes `tidyLayerSplitFor(nodeCount, cap) = ceil(nodeCount / cap)` with a minimum of 1 (or omitted when off) fresh for each layout, so every caller—including the landing page scene—receives an isolated value. Using the total node count (since per-layer widths are unknown before ELK runs) safely over-splits multi-layer graphs: any layer of width W satisfies W ≤ nodeCount and therefore W / split ≤ cap.
 - **Tests:** `layoutTidyIntegration.test.ts` verifies each knob's ELK option mapping, `tidyLayerSplitFor` rounding and floor behavior, and wrapping of a nine-card fan under RIGHT and DOWN without exceeding the cap or creating overlaps.
+
+## Cable lanes
+
+ELK routes cables around cards, so it holds a clear lane through every column a cable skips and moves cards to make room. In this app cables go behind cards (author 2026-12-29), so Tidy keeps ELK from spending space on lanes, with three options and no layout code of its own:
+
+- **`elk.spacing.edgeEdge = 0`:** any number of lanes share one line.
+- **`elk.spacing.edgeNode` = half of `elk.spacing.nodeNode`:** two cards with lanes between them stand at the normal card gap, neither wider nor closer, at every density.
+- **`elk.layered.nodePlacement.strategy = NETWORK_SIMPLEX`:** ELK's default (Brandes-Köpf) keeps a long cable straight at any cost, which threw a card to the top of its group to sit level with its lane (HTML Showcase's Invoice, "Awaiting payment"). Network simplex places cards by how far their cables climb. The price: a card feeding several others can sit level with one of them rather than centered on all.
+
+Which column a card gets, and the order within a column, are ELK's as before.
 
 ## Flipped cards
 

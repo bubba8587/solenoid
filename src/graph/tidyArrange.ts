@@ -110,9 +110,12 @@ const TIDY_DENSITY_SPACING: Record<TidyDensity, readonly [number, number]> = {
   airy:    [80, 56],
 };
 
+// ELK keeps a clear lane past every column a cable skips; here cables go behind cards ([[auto-arrange-tidy#Cable lanes]]).
 export const ELK_ROOT_OPTIONS = {
   "elk.algorithm": "layered",
   "elk.edgeRouting": "POLYLINE",
+  "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+  "elk.spacing.edgeEdge": "0",
 } as const;
 
 // Forced model order puts a flipped card last in its layer only under INCLUDE_CHILDREN (pinned by the flipped-sink
@@ -133,6 +136,7 @@ export function tidyLayoutOptions(s: {
     "elk.direction": s.direction === "down" ? "DOWN" : "RIGHT",
     "elk.layered.spacing.nodeNodeBetweenLayers": String(betweenLayers),
     "elk.spacing.nodeNode": String(nodeNode),
+    "elk.spacing.edgeNode": String(nodeNode / 2),
   };
   if (s.widthCap > 0) {
     opts["elk.layered.layerUnzipping.strategy"] = "ALTERNATING";
