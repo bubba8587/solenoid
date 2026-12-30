@@ -8,9 +8,9 @@ import { formatScalar } from "./format";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SCALE_H, SeriesLegend, SideScale, asideRows, legendCap, legendSide, rowInsets, scaleWidth } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, isCombined, type Combined, type Part } from "./combineSmall";
+import { combineSmall, drawnSizes, isCombined, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, leastBoxSide, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, leastStrip, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -988,13 +988,8 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
   const combinedPanel = useCombinedPanel({ total, nameOf, text, onDrill });
   if (all.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
   const colorOf = combinedColor(drawn, colors);
-  // A combined piece under the least size is a square over the corner, since a layout of whole rows would make it a sliver.
-  // The boxes under it keep their true areas, and the largest is laid out last, so the corner is always its own.
-  const side = leastBoxSide(width * height);
-  const thin = drawn.find((d): d is Combined => isCombined(d) && (d.v / total) * width * height < side * side);
-  const boxes = thin ? drawn.filter((d) => d !== thin) : drawn;
-  if (thin) boxes.push(...boxes.splice(boxes.reduce((big, d, k) => (d.v > boxes[big].v ? k : big), 0), 1));
-  const data = boxes.map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d.v }));
+  const sizes = drawnSizes(drawn, leastStrip(width, height));
+  const data = drawn.map((d, k) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: sizes[k] }));
   return (
     <div style={{ width, height, position: "relative" }}>
       {/* recharts 3 passes geometry only to a function `content`; an element collapses every cell to 0×0. */}
@@ -1009,11 +1004,6 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
         }}>
         <Tooltip isAnimationActive={false} content={<PartTooltip total={total} nameOf={nameOf} text={text} />} />
       </Treemap>
-      {thin && (
-        <div className="nodrag" title={`${thin.name}: ${text(thin.v)}, ${shareText(thin.v / total)}`}
-          style={{ position: "absolute", right: 0, bottom: 0, width: side, height: side, boxSizing: "border-box", background: combinedFill(null), border: "1px solid var(--surface)", cursor: "pointer" }}
-          onClick={(e) => { e.stopPropagation(); combinedPanel.press(e, thin); }} />
-      )}
       <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
         items={() => all.map((d) => ({ name: nameOf(d.i), value: text(d.v), color: colors[d.i % (colors.length || 1)] }))} />
       {combinedPanel.panel}

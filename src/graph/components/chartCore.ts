@@ -371,10 +371,10 @@ export const smallBox = (area: number) => (share: number): boolean => share * ar
 export const smallSquare = (share: number): boolean => share * 100 < 0.5;
 
 /** The least share a combined piece is drawn at (`drawnSizes`), never past a twentieth: a slice 6 px at the rim, one of a
- *  waffle's squares, a treemap's square 20 px a side (`leastBoxSide`). */
+ *  waffle's squares, a treemap's strip 6 px thick even along the longer side. */
 const LEAST_MOST = 0.05;
 export const leastSlice = (radius: number, turn = 1): number => Math.min(LEAST_MOST, 6 / (2 * Math.PI * radius * turn));
-export const leastBoxSide = (area: number): number => Math.min(20, Math.sqrt(LEAST_MOST * area));
+export const leastStrip = (width: number, height: number): number => Math.min(LEAST_MOST, 6 / Math.min(width, height));
 export const LEAST_SQUARE = 0.01;
 
 const FACET_GAP = 10;
