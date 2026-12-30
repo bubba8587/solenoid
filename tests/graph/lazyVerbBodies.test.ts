@@ -138,9 +138,22 @@ describe("a lazy verb plans over refs", () => {
     expect(await n.data({ frame: [sales] })).toEqual({ frame: sales, dropped: null });
     n.stringLiterals.column0 = "Amount";
     n.stringLiterals.value0 = "60";
+    n.condConfig["0"] = { op: "gt" };
     const out = await n.data({ frame: [sales] });
     expect((await readFrame(out.frame as FrameRef) as FrameValue).columns[2].values).toEqual([100, 100, 200, 75]);
     expect((await readFrame(out.dropped as FrameRef) as FrameValue).columns[2].values).toEqual([50, null]);
+  });
+
+  it("a new filter row tests \"equals\", with no test named or with the card's own ([[frame-verbs]] § Filter)", async () => {
+    const amounts = async (n: FilterFrameNode) => ((await readFrame((await n.data({ frame: [sales] })).frame as FrameRef)) as FrameValue).columns[2].values;
+    const n = card(new FilterFrameNode());
+    n.stringLiterals.column0 = "Amount";
+    n.stringLiterals.value0 = "100";
+    expect(n.condConfig).toEqual({ 0: { op: "eq" } });
+    expect(await amounts(n)).toEqual([100, 100]);
+    // The core's own answer to a row with no test, which no card has but a hand-made one.
+    n.condConfig = {};
+    expect(await amounts(n)).toEqual([100, 100]);
   });
 
   it("runs a Cube's verb on its cells", async () => {

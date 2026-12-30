@@ -29,6 +29,14 @@ describe("a card with its defaults left out", () => {
     expect(shorter / cards).toBeGreaterThan(0.8);
   });
 
+  it("says what a card does even at its default, a filter's test among it", () => {
+    const line = (l: string) => shortCard(readTextForm(`${l}\n---\n{"v":2}\n`).nodes[0]).init;
+    expect(line("T: ArithmeticNode").op).toBe("mul");
+    expect(line('F: FilterFrameNode str:column0="Region" str:value0="West"').condConfig).toEqual({ 0: { op: "eq" } });
+    // A filter saved as "greater than" reads back as one.
+    expect(line('F: FilterFrameNode str:column0="N" str:value0="60" condConfig={"0":{"op":"gt"}}').condConfig).toEqual({ 0: { op: "gt" } });
+  });
+
   it("a graph of short cards fills in to the graph itself, a card already held staying as written", () => {
     for (const [id, g] of saves) {
       const back = withDefaults({ ...g, nodes: g.nodes.map(shortCard) }, { ...g, nodes: [] });

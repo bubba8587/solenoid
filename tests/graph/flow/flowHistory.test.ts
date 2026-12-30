@@ -177,4 +177,17 @@ describe("a graph from outside that can't load ([[canvas-interactions#Undo histo
     await flowHistory.redo();
     expect((h.doc as SavedGraph).nodes[0].init).toEqual({ value: "3" });
   });
+
+  it("costs no step when the history is full", async () => {
+    h.doc = doc("a", "0");
+    flowHistory.reset();
+    for (let i = 1; i <= 100; i++) { h.doc = doc("a", String(i)); flowHistory.recordNow(); }
+    const steps = () => flowHistory._stack().map((e) => e.snap.nodes.join());
+    const before = steps();
+    expect(before).toHaveLength(80);
+    h.refuse = true;
+    expect(await flowHistory.take(doc("a", "x"))).toBe(false);
+    expect(steps()).toEqual(before);
+    expect(flowHistory._state()).toEqual({ depth: 80, index: 79 });
+  });
 });

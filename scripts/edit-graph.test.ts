@@ -2,7 +2,9 @@
 // `solenoid edit`: an edit checked, merged with what the person changed since, placed and run, in one answer. What the
 // server does with it on disk is `claude-plugin-smoke.mjs`'s and `agent-edit-rig.mjs`'s.
 import { describe, it, expect, afterEach } from "vitest";
-import { editGraph, type EditRequest } from "./edit-graph";
+import { CUT, editGraph, readableText, type EditRequest } from "./edit-graph";
+import { parseFrameSource } from "../src/graph/frame";
+import { SEEDS } from "../src/graph/seeds";
 import { readTextForm } from "../src/graph/textForm";
 import type { SavedGraph, SavedNode } from "../src/graph/persistence";
 import { holdAllScripts } from "../src/graph/scriptGate";
@@ -53,6 +55,14 @@ describe("an edit to a saved graph", () => {
     expect(card(g!, "Total").literals).toMatchObject({ b: 2 });
   });
 
+  it("refuses to clear a setting, a field or an input the card doesn't have", async () => {
+    await expect(edit(bill(), { change: { Price: { valeu: null } } })).rejects.toThrow(/Price has no setting "valeu".*value/);
+    for (const key of ["lit:zz", "str:zz", "zz<-"]) await expect(edit(bill(), { change: { Total: { [key]: null } } }), key).rejects.toThrow('Total has no input "zz"');
+    const { graph: g } = await edit(bill(), { change: { Price: { value: null }, Total: { "a<-": null } } });
+    expect(card(g!, "Price").init.value).toBe("0");
+    expect(g!.connections.map((c) => c.targetInput)).toEqual(["b"]);
+  });
+
   it("a new error is told first, with its reason", async () => {
     const { told } = await edit(bill(), { change: { Qty: { value: "0" }, Total: { op: "div" } } });
     expect(told).toMatch(/^New errors, the first one causing the rest:\nTotal: #DIV\/0! /);
@@ -75,11 +85,13 @@ describe("what the person changed since the model read it", () => {
     expect(told).not.toMatch(/^Qty: ValueInputNode/m);
   });
 
-  it("refuses the same setting changed by both, and says what the person has now", async () => {
-    const r = await edit(bill(), { change: { Price: { value: "7" } } }, set(bill(), "Price", "50"));
-    expect(r.graph).toBeUndefined();
-    expect(r.refused).toMatch(/The person changed Price/);
-    expect(r.told).toContain('value="50"');
+  it("where both set one thing theirs stands, the rest goes in, and the answer says so", async () => {
+    const { graph: g, told, refused } = await edit(bill(), { change: { Price: { value: "7" }, Qty: { value: "5" } } }, set(bill(), "Price", "50"));
+    expect(refused).toBeUndefined();
+    expect([card(g!, "Price").init.value, card(g!, "Qty").init.value]).toEqual(["50", "5"]);
+    expect(told).toMatch(/^Left out: your change to Price, /);
+    expect(told).toContain('value="50"');
+    expect(told).toContain("Total: 200 → 250");
   });
 
   it("refuses to put back or build on a card they removed", async () => {
@@ -123,5 +135,105 @@ describe("where added cards land", () => {
     expect(covered(g!, ["A", "Loose", "Loop1", "Loop2"])).toEqual([]);
     expect(card(g!, "A").x).toBeGreaterThanOrEqual(660);
     expect(card(g!, "Loose").y).toBeGreaterThanOrEqual(640);
+  });
+});
+
+describe("undoing edits the person went on from", () => {
+  it("takes the edits out, keeps the person's change, and brings the edits back", async () => {
+    const g = (price: string, times: number, more = "") => graph(`P: ValueInputNode value="${price}"\nT: ArithmeticNode op="mul" lit:b=${times} a<-P.value${more}`);
+    const more = "\nN: ArithmeticNode a<-T.result", ask = (base: SavedGraph, now: SavedGraph, back: SavedGraph) =>
+      editGraph({ base: JSON.stringify(base), now: JSON.stringify(now), back: JSON.stringify(back) }, {});
+    const now = g("5", 9, more);
+    const undone = (await ask(g("1", 9, more), now, g("1", 2))).graph!;
+    expect(undone.nodes.map((n) => n.id)).toEqual(["P", "T"]);
+    expect([card(undone, "P").init.value, card(undone, "T").literals!.b]).toEqual(["5", 2]);
+    const again = (await ask(undone, undone, now)).graph!;
+    expect(again.nodes.map((n) => n.id)).toEqual(["P", "T", "N"]);
+    expect([card(again, "P").init.value, card(again, "T").literals!.b]).toEqual(["5", 9]);
+  });
+});
+
+describe("rows of a Frame Input's own table", () => {
+  const table = [
+    { name: "Region", type: "string", values: ["West", "East", " west", ""] },
+    { name: "Day", type: "date", values: ["2026-01-05", "2026-02-01", "2026-01-05", ""] },
+    { name: "Amount", type: "number", values: ["1200", "50.0", "7", ""] },
+    { name: "Twice", type: "number", expr: "@Amount * 2", values: [] },
+  ];
+  const sales = () => graph(`S: FrameInputNode frameText=${JSON.stringify(JSON.stringify(table))}\nV: ValueInputNode`);
+  const rows = async (asked: object) => {
+    const { graph: g } = await edit(sales(), { rows: { S: asked } });
+    const cols = parseFrameSource(card(g!, "S").init.frameText as string);
+    expect(cols.map((c) => c.expr)).toEqual([undefined, undefined, undefined, "@Amount * 2"]);
+    return cols.slice(0, 3).map((c) => c.cells);
+  };
+  const amounts = async (where: object) => (await rows({ set: [{ where, to: { Amount: 1 } }] }))[2];
+
+  it("rows are found in the table as it was read, then set, removed and added, blank where nothing is given", async () => {
+    expect(await rows({ set: [{ row: 1, to: { Amount: 2 } }, { row: 4, to: { Region: "N" } }], remove: [2, { Region: "west" }], add: [{ Region: 'A,"b"\nc' }, { Amount: 3 }] }))
+      .toEqual([["N", 'A,"b"\nc', ""], ["", "", ""], ["", "", "3"]]);
+    const swap = await rows({ set: [{ where: { Region: "East" }, to: { Region: "West" } }, { where: { Region: "West" }, to: { Region: "East" } }] });
+    expect(swap[0]).toEqual(["East", "West", "East", ""]);
+  });
+
+  it("where finds every row holding all it names: text whatever its case, a number by value, a date however written", async () => {
+    expect(await amounts({ Region: "WEST" })).toEqual(["1", "50.0", "1", ""]);
+    expect(await amounts({ Region: "West", Amount: 7 })).toEqual(["1200", "50.0", "1", ""]);
+    expect(await amounts({ Amount: 50 })).toEqual(["1200", "1", "7", ""]);
+    expect(await amounts({ Amount: "1,200" })).toEqual(["1", "50.0", "7", ""]);
+    expect(await amounts({ Day: "1 Feb 2026" })).toEqual(["1200", "1", "7", ""]);
+    expect(await amounts({ Region: null })).toEqual(["1200", "50.0", "7", "1"]);
+  });
+
+  it("refuses what would land wrong", async () => {
+    for (const [asked, says] of [
+      [{ set: [{ where: { Region: "North" }, to: { Amount: 1 } }] }, 'No row of S holds Region "North"'],
+      [{ set: [{ where: { Regoin: "West" }, to: { Amount: 1 } }] }, 'no typed column "Regoin"'],
+      [{ add: [{ Amt: 1 }] }, 'no column "Amt"'],
+      [{ add: [{ Amount: "lots" }] }, '"Amount" holds numbers, and "lots" isn\'t one'],
+      [{ add: [{ Day: "soon" }] }, '"Day" holds dates'],
+      [{ add: [{ Twice: 4 }] }, '"Twice" is computed'],
+      [{ remove: [5] }, "rows 1 to 4, and 5 is none"],
+      [{ remove: [0] }, "rows 1 to 4, and 0 is none"],
+      [{ remove: [{}] }, "Say what the rows of S hold"],
+    ] as const) await expect(edit(sales(), { rows: { S: asked as never } }), says).rejects.toThrow(says);
+    await expect(edit(sales(), { rows: { V: { add: [{ A: 1 }] } } })).rejects.toThrow("V holds no table of its own");
+  });
+});
+
+describe("a question put to a saved graph", () => {
+  it("answers the asked cards alone, with a value typed in for it, and gives no graph to save", async () => {
+    const Q = 'Q: ArithmeticNode op="add" a<-Total.result lit:b=1';
+    expect(await edit(bill(), { ask: true, cards: [Q] })).toEqual({ told: '{\n  "Q": {"result":101}\n}' });
+    expect((await edit(bill(), { ask: true, cards: [Q], change: { Qty: { value: "2" } }, out: ["Total", "Q"] })).told).toBe('{\n  "Total": {"result":50},\n  "Q": {"result":51}\n}');
+    expect((await edit(bill(), { ask: true, cards: ["Q: ArithmeticNode a<-Totl.result"] })).refused).toContain("Totl");
+  });
+});
+
+describe("a graph as a model reads it", () => {
+  const long = () => graph(`S: FrameInputNode frameText=${JSON.stringify("Name,N\n" + Array.from({ length: 900 }, (_, i) => `row ${i},${i}`).join("\n"))}\nN: NoteNode body=${JSON.stringify("x".repeat(4000))}`);
+
+  it("every example is under 60,000 characters", () => {
+    expect(Object.entries(SEEDS).filter(([, s]) => readableText(s.graph).length >= 60_000).map(([id]) => id)).toEqual([]);
+  });
+
+  it("a long table is its size, columns and first rows; named, a card is whole", () => {
+    const text = readableText(long());
+    expect(text).toMatch(/a table of 900 rows, starting .*row 4.*Columns: Name \(string\), N \(number\)/);
+    expect(text).not.toContain("row 5");
+    expect(text.length).toBeLessThan(1000);
+    const whole = readableText(long(), ["S"]);
+    expect(whole).toContain("row 899,899");
+    expect(whole).not.toContain(CUT);
+    expect(() => readableText(long(), ["Zed"])).toThrow('No card is named "Zed"');
+  });
+
+  it("a cut value sent back is refused, as a card or as a setting", async () => {
+    const [n, s] = readableText(long()).split("\n");
+    for (const cards of [[n], [s]]) {
+      expect(cards[0]).toContain(CUT);
+      await expect(edit(long(), { cards })).rejects.toThrow("which would lose the rest of it");
+    }
+    await expect(edit(long(), { change: { N: { body: `${CUT}4000 characters, starting xxx\u27e7` } } })).rejects.toThrow("which would lose the rest of it");
   });
 });

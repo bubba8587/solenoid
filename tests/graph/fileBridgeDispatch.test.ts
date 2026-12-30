@@ -6,13 +6,39 @@ import { readFileSync } from "node:fs";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", async (orig) => ({ ...(await orig<object>()), invoke: (...a: unknown[]) => invoke(...a) }));
 
-const { readBinaryFilePath, writeBinaryFilePath, setFsProvider } = await import("../../src/graph/fileBridge");
+const { readBinaryFilePath, writeBinaryFilePath, writeTextFilePath, setFsProvider } = await import("../../src/graph/fileBridge");
 type Provider = Parameters<typeof setFsProvider>[0];
 
 const TREE = "content://com.android.externalstorage.documents/tree/primary%3ADocs";
 const desk = { readBinary: vi.fn(), writeBinary: vi.fn() };
 
 afterEach(() => { invoke.mockReset(); desk.readBinary.mockReset(); desk.writeBinary.mockReset(); setFsProvider(null); });
+
+describe("a text file is written whole or not at all ([[mcp-server#Editing a saved graph]])", () => {
+  it("a rename refused at first is tried again, and only the file is left", async () => {
+    vi.useFakeTimers();
+    const files = new Map<string, string>();
+    let tries = 0;
+    const seen: (string | undefined)[] = [];
+    setFsProvider({
+      writeTextFile: async (p: string, text: string) => { files.set(p, text); },
+      rename: async (from: string, to: string) => {
+        seen.push(files.get("/d/a.json"));
+        if (++tries < 4) throw new Error("EPERM");
+        files.set(to, files.get(from)!); files.delete(from);
+      },
+    } as unknown as Provider);
+    files.set("/d/a.json", "old");
+    try {
+      const written = writeTextFilePath("/d/a.json", "new", "/d/a.json.7.tmp");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await written;
+    } finally { vi.useRealTimers(); }
+    // The old text stands until the rename takes.
+    expect(seen).toEqual(["old", "old", "old", "old"]);
+    expect([...files]).toEqual([["/d/a.json", "new"]]);
+  });
+});
 
 describe("binary files go through the path's own files", () => {
   it("a granted folder's image is read and written through Android, not the desktop's files", async () => {

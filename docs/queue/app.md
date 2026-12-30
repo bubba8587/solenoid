@@ -3,6 +3,31 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Changes from outside the app (found 2026-12-30 by the `tests` chain's second pass, on a472acec)
+
+Each needs its test with the fix: none is written, since it would be red. Graphs are in the text form, filled in by `fullCard`.
+
+- [ ] **A merge can feed one input twice, or leave a kept card unplugged** (`mergeGraphs`, `graphMerge.ts`; [[workspace-tree#Changes on both sides]]:
+  "Those cards are kept as the person has them"). `V` is a Value Input:
+  - Fed twice: `A: V`, `B: V`, `T: ArithmeticNode a<-A.value`. The person sets A's value; the other side removes A and wires `a<-B.value`.
+    A comes back with its old cable and B's is added, so `T.a` has two. `fed` holds only the person's new cables, not the ones a card
+    that came back brings.
+  - Unplugged: `A: V`, `T: ArithmeticNode a<-A.value`. The person sets T's `lit:b=5`; the other side removes both cards. T is kept and A
+    isn't, so T answers from an empty input. An AI app clearing a few cards while the person sets one of them is all it takes.
+  - The same, when the other side removes A and sets T's `lit:b=7`: the clash names T alone, which has lost its cable.
+- [ ] **A cable into an input the other side's edit took away is kept, with no clash** (`crossed`, `graphMerge.ts`). It looks at a card's
+  type and operation, and a formula and a list of rows decide inputs too: `E: ExpressionNode expr="a+b"`, the person cables `b`, the other side sets
+  `expr="a*2"`; `E: ConcatNode valueKeys=["v0","v1","v2"]`, the person cables `v2`, the other side takes the row out. A load drops the cable.
+- [ ] **A Conduit in a file with no `seq` still reads as the person's change.** `fullCard` leaves the number out now, and the app's own copy has
+  one (`seq: 1`, `label: "Conduit 1"`), so on a graph `save_graph` made:
+  - An AI app can't change or remove it: `solenoid edit` with `remove: ["C"]` keeps C and tells the model the person had changed it. In the
+    app the same merge brings C back once the person has edited any other card.
+  - Every outside change marks the Conduit and all it feeds as asking again (`changedCards`), whatever it changed.
+- [ ] **Three small ones:** allowing the network from Settings leaves its notice up, and the next ask puts a second beside it (`allowNetwork`,
+  `connectionStore.ts`; `allowScripts` takes its own down). A rename that is never allowed leaves `<file>.json.tmp` in the person's folder (`writeTextFileAtomic`,
+  `fileBridge.ts`). After a load that fails at 80 steps, the second step is counted at its full size (`flowHistory.take` puts back
+  `steps[0].ownBytes`, and `push` changed `steps[1]`), so a big document drops its oldest steps sooner.
+
 ## Tidy
 
 - [ ] **A second Tidy can move a group that has a Note on a standoff** (found 2026-12-29, Personal Finance). When the Note

@@ -27,6 +27,19 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
+- [ ] **The MCP server and `solenoid edit`, second pass** (found 2026-12-30 by the `tests` chain; `scripts/mcp.ts`, `scripts/edit-graph.ts`;
+  [[mcp-server]]):
+  - Rows left out are told as done. The person set a cell of `S` since, so an `add` to S is left out, and the answer says both "Left out: your
+    change to S" and "S: 1 row added at the end" (`edit.rows` in `editGraph`).
+  - `rows` with both `row` and `where` follows `where` and says nothing of `row`: `{"row": 2, "where": {"Region": "West"}, "to": {…}}` changes every West row
+    and not row 2.
+  - `run_graph` with a `file`, `cards` and `set` on a Slider is refused ("value is a number, so write value=5"), since `set` is sent as text; without
+    `cards` the same `set` works.
+  - A named card too long to send answers its first rows under "Name a card in out for all of it", which is what was done. The spec says it is refused.
+  - An undo is refused when the graph had a fault before the edits that the edits mended, and the person has gone on since: the old fault counts as
+    a new mistake.
+  - `--access` naming a link that points into the graphs folder, at a file not there yet, starts. The person has to make the link.
+  - The spec says a refused rename is tried for two seconds and then fails with that reason. It is tried for one, and then the file is written in place.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.
