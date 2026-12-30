@@ -463,12 +463,47 @@ pub fn source_columns(text: &str) -> Vec<(String, FrameColType, Vec<String>)> {
         .collect()
 }
 
-/// `csvToFrame` in the columnar hand-off: a file's text, its delimiter guessed, as typed columns. Each column's cells
+/// A file's text with its delimiter as `delim`: each run of spaces one, those at a line's ends none, when it is a
+/// space, since text laid out in columns pads them. A quoted cell keeps its spaces.
+fn padded(text: &str, delim: u8) -> Cow<'_, str> {
+    if delim != b' ' {
+        return Cow::Borrowed(text);
+    }
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    // Each pass is one cell and the spaces or line break after it; every index sits beside an ASCII byte.
+    while i < b.len() {
+        let line_start = out.is_empty() || out.ends_with('\n');
+        let cell = i + b[i..].iter().take_while(|&&c| c == b' ').count();
+        if cell > i && !line_start && !matches!(b.get(cell), None | Some(b'\n')) {
+            out.push(' ');
+        }
+        let mut end = if b.get(cell) == Some(&b'"') { closing_quote(b, cell).unwrap_or(b.len()) } else { cell };
+        while end < b.len() && b[end] != b' ' && b[end] != b'\n' {
+            end += 1;
+        }
+        if b.get(end) == Some(&b'\n') {
+            end += 1;
+        }
+        out.push_str(&text[cell..end]);
+        i = end;
+    }
+    Cow::Owned(out)
+}
+
+/// `frame_columnar_by` over commas.
+pub fn frame_columnar(text: &str, dates: FileDates) -> (Columnar, usize) {
+    frame_columnar_by(text, b',', dates)
+}
+
+/// `csvToFrame` in the columnar hand-off: a file's text, its cells parted by `delim`, as typed columns. Each column's cells
 /// follow its schema entry; a column that isn't text is followed by its trimmed source text (`raw`), a schema entry
 /// marked `raw`. A text column's source is its cells, a blank as "".
-pub fn frame_columnar(text: &str, dates: FileDates) -> (Columnar, usize) {
+pub fn frame_columnar_by(text: &str, delim: u8, dates: FileDates) -> (Columnar, usize) {
     let normalized = normalize_newlines(text);
-    let rows = rows_of(&normalized, CsvOptions { detect_delimiter: true, keep_blank_lines: false });
+    let mut rows = read(&padded(&normalized, delim), delim, false, None);
+    rows.drop_blank_rows();
     let mut out = Columnar::default();
     if rows.is_empty() {
         return (out, 0);
@@ -611,13 +646,12 @@ fn closing_quote(b: &[u8], i: usize) -> Option<usize> {
 }
 
 /// The line of the first quote that takes in lines it shouldn't: one that opens a cell and never closes, or closes on
-/// a later line with text straight after it. `text` is a file's, its delimiter guessed.
-pub fn broken_quote(text: &str) -> Option<usize> {
+/// a later line with text straight after it. `text` is a file's.
+pub fn broken_quote(text: &str, delim: u8) -> Option<usize> {
     if !text.contains('"') {
         return None;
     }
     let t = &*normalize_newlines(text);
-    let delim = guess_delimiter(t, false).unwrap_or(b',');
     let b = t.as_bytes();
     let line = |i: usize| 1 + b[..i].iter().filter(|&&c| c == b'\n').count();
     let mut i = t.len() - t.strip_prefix('\u{feff}').unwrap_or(t).len();

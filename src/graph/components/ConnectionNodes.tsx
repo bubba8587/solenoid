@@ -58,6 +58,7 @@ import { getOwningView } from "../activeGraph";
 import { FX_MODE_META, type FxMode } from "../nodeClasses";
 import { previewed } from "../listPreview";
 import { isEnter } from "../enterKey";
+import { DELIMITER_OPTIONS, type CsvDelimiter } from "../csvDelimiter";
 import { DateOrderToggle } from "./DateOrderToggle";
 import { tablePopup } from "../tablePopupStore";
 import { openFramePopup } from "../valuePopup";
@@ -102,6 +103,19 @@ function RefreshIntervalField({ node }: { node: { id: string; refreshMinutes: nu
         onPointerDown={stopDragStart}
         onMouseDown={(e) => e.stopPropagation()}
       />
+    </label>
+  );
+}
+
+/** What parts a CSV's cells, for a file that doesn't use commas. */
+function DelimiterField<N extends { id: string; edited(): void; delimiter: CsvDelimiter }>({ node }: { node: N }) {
+  const [delimiter, setDelimiter] = useNodeField(node, "delimiter");
+  return (
+    <label className="sol-conn__field" title="What separates the cells in a CSV. Inside double quotes it is part of the cell. With Space, several in a row count as one.">
+      <span className="sol-conn__label">Delimiter</span>
+      <LazySelect className="sol-conn__select" value={delimiter} onChange={(e) => setDelimiter(e.target.value as N["delimiter"])} {...stopDrag}>
+        {DELIMITER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </LazySelect>
     </label>
   );
 }
@@ -242,7 +256,8 @@ export function WebSourceComponent({ data, emit }: NodeProps<WebSourceNodeType>)
         />
         <WorkbookTablePick node={data} />
         <ConnectionStatusRow nodeId={data.id} onRefresh={() => void refreshConnection(data.id)} />
-        <ConnOptions node={data} set={data.dateOrder !== "" || data.shortYears}>
+        <ConnOptions node={data} set={data.delimiter !== "comma" || data.dateOrder !== "" || data.shortYears}>
+          <DelimiterField node={data} />
           <div className="sol-conn__field" title="How the source writes dates in numbers alone, such as 1/2/2026. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
             <span className="sol-conn__label">Dates</span>
             <DateOrderToggle node={data} />
@@ -462,7 +477,7 @@ export function LocalFileComponent({ data, emit }: NodeProps<LocalFileNodeType>)
         <WorkbookTablePick node={data} />
         <ConnectionStatusRow nodeId={data.id} onRefresh={refresh} />
         {folder && (desktop || isDemoVaultPath(folder)) && (
-          <CardSection label="Options" collapsible defaultOpen={pattern !== "" || data.dateOrder !== "" || data.shortYears || data.refreshMinutes > 0}>
+          <CardSection label="Options" collapsible defaultOpen={pattern !== "" || data.delimiter !== "comma" || data.dateOrder !== "" || data.shortYears || data.refreshMinutes > 0}>
           <label className="sol-conn__field" title="Reads every file whose name matches, stacked as one table with a File column. * stands for anything, **/ for any subfolder.">
             <span className="sol-conn__label">All matching</span>
             <input
@@ -474,6 +489,7 @@ export function LocalFileComponent({ data, emit }: NodeProps<LocalFileNodeType>)
               onPointerDown={stopDragStart} onMouseDown={(e) => e.stopPropagation()}
             />
           </label>
+          <DelimiterField node={data} />
           <div className="sol-conn__field" title="How the file writes dates in numbers alone, such as 1/2/2026. Auto reads only ISO dates as dates; MDY or DMY reads those columns as dates too.">
             <span className="sol-conn__label">Dates</span>
             <DateOrderToggle node={data} />

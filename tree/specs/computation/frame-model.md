@@ -152,7 +152,7 @@ Four distinct entry paths infer or coerce Frame column types, each with its own 
 
 ### Reading CSV text
 
-All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore), built on BurntSushi's `csv` crate (`rust-csv`). Solenoid layers newline normalization, delimiter detection, blank-line handling, and column typing on top. Except for Parquet files (below), every text-table entry point uses this parser: Web Source, Local File CSV and plan files, data feed presets, Frame Input CSV text, Table Input and list literal text, and the Table popup's CSV view.
+All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore), built on BurntSushi's `csv` crate (`rust-csv`). Solenoid layers newline normalization, blank-line handling, and column typing on top. Except for Parquet files (below), every text-table entry point uses this parser: Web Source, Local File CSV and plan files, data feed presets, Frame Input CSV text, Table Input and list literal text, and the Table popup's CSV view.
 
 - **Row parsing (`parseCsvRows(text, opts)`):**
   - Newlines `\r\n` and `\r` normalize to `\n` first (including inside quoted fields), and any leading BOM is stripped.
@@ -160,12 +160,14 @@ All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore)
   - Malformed quotes follow the `csv` crate's behavior: characters after a closing quote up to the next delimiter or newline append to the field (`"a" ,b` parses as `a ` and `b`; `"a"b"c"` parses as `ab"c"`), and an unclosed quote consumes the rest of the input with `""` unescaped to `"`.
 - **Broken quotes (`broken_quote`):** `csvToFrame` throws `BrokenCsv`, naming the line, where a quote never closes, or closes on a later line with text straight after it, since the rows it took in can't be told apart. Local File answers it as an error value and a folder names the file among those that didn't read; Web Source shows it as its status. A file picker's preview, a file's start, isn't checked (`partial`).
 - **Encodings (`decodeText` in `textDecode.ts`):** Local File and plan files decode by byte-order mark, then as unmarked UTF-16 when every other byte is mostly zero, then as UTF-8, then as Windows-1252 when more bytes fail UTF-8 than read as accented text. A web response also honors the charset its Content-Type names. Other legacy encodings (Shift-JIS, Windows-1251) aren't told from Windows-1252.
-- **Delimiter detection (`detectDelimiter`):**
-  - When `detectDelimiter` is off, the delimiter is always `,`, even if the text contains semicolons.
-  - When `detectDelimiter` is enabled (file ingestion), the parser tests `,`, tab, `|`, `;`, record separator, and unit separator over the first ten parsed rows of each candidate: the candidate with the lowest total row-to-row change in field count wins, ties break in favor of the larger mean field count, candidates averaging under two fields are disqualified, and `,` is the fallback if none qualify. (No maintained sniffer crate fits: `csv-sniffer` is unmaintained, and `qsv-sniffer` targets qsv, requires a seekable reader, and adds regex and date-parser dependencies.)
+- **Delimiter (`csvDelimiter.ts`):** a comma, unless the person picks Tab, Semicolon, Space or Pipe under Local File's or Web Source's Options (`delimiter`). It is never guessed (author 2026-12-30: "dont guess at delimiter"; [[B28]] wysiwygValues).
+  - Picking a delimiter changes only where cells split. Numbers stay in the US form, so with Space the line `1,234 99.00 9,99` is three cells, and `9,99` is no number.
+  - With Space, a run of spaces is one delimiter and spaces at a line's ends are none, as text laid out in columns needs (`padded`). A quoted cell keeps its spaces.
+  - A header that still holds a tab, a semicolon or a pipe after a split on commas puts a note on the card naming the setting (`delimiterHint`); the read stands.
+  - A folder read as one table uses one delimiter for all its files. The file picker's preview reads commas.
 - **Blank lines (`keepBlankLines`):** When `keepBlankLines` is set (literal sources where typed blank rows are meaningful data), each empty line becomes a row containing one empty field, while a trailing newline terminates the final row without adding an extra row. When unset, rows whose fields are all whitespace are dropped.
 - **Typed Frames (`csvToFrame`):**
-  - `csvToFrame` parses rows with delimiter detection on and blank lines skipped.
+  - `csvToFrame` parses rows by its `delimiter` with blank lines skipped.
   - The trimmed first row names columns via `makeHeaders`, and each column is typed with `inferColumn`'s text rules.
   - The Frame returns across the columnar binary boundary (`engine_csv_frame` in `binary.rs`), appending each non-text column's trimmed source text as `raw` while text columns reuse their cells as `raw`. Row arrays cross the same binary path (`engine_csv_rows`) so large files cross once and return as typed buffers.
 - **Writing CSV (`unparseCsv`):** The Sink's CSV writer outputs the header row followed by each data row padded or truncated to the header width (or unmodified without a header), terminates every line including the last with `\r\n`, quotes fields containing `,`, `"`, `\r`, or `\n` (doubling internal `"`), encodes a single-empty-field row as `""` so it round-trips as a row, and still emits the header line when there are zero data rows.
@@ -174,7 +176,7 @@ All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore)
 - **Tests:**
   - `coreCsv.test.ts` snapshots `parseCsvRows`, typed Frames, Frame Input CSV sources, and Sink writes over a seeded generator and repository CSV files in `fixtures/core/csv-rows`, `csv-frames`, `csv-sources`, and `csv-unparse` (re-record with `FREEZE_CORE=csv-rows,csv-frames,csv-sources,csv-unparse`), with a subset also run in WebAssembly.
   - `csv.rs` (in `solenoid-core`) replays every frozen case natively.
-  - `csv.test.ts` covers `parseCsvRows`, delimiter detection, `csvFieldSpans`, and `joinCsvRows`.
+  - `csv.test.ts` covers `parseCsvRows`, `csvFieldSpans`, and `joinCsvRows`.
 
 ### Reading Parquet
 

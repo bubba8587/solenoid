@@ -1079,34 +1079,38 @@ export function empty_field(_class, op, key) {
  * @param {string} text
  * @param {string} order
  * @param {boolean} short_years
+ * @param {string} delimiter
  * @returns {string}
  */
-export function engine_csv_frame(text, order, short_years) {
-    let deferred4_0;
-    let deferred4_1;
+export function engine_csv_frame(text, order, short_years, delimiter) {
+    let deferred5_0;
+    let deferred5_1;
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        const val3 = +short_years;
-        let ptr0, len0, ptr1, len1;
+        const val4 = +short_years;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
         try {
             ptr0 = passStringToWasm0(text, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             len0 = WASM_VECTOR_LEN;
             ptr1 = passStringToWasm0(order, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(delimiter, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            len2 = WASM_VECTOR_LEN;
         } catch (e) {
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 1, 1); }
             if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 1, 1); }
             if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
             throw e;
         }
-        wasm.engine_csv_frame(retptr, ptr0, len0, ptr1, len1, val3);
+        wasm.engine_csv_frame(retptr, ptr0, len0, ptr1, len1, val4, ptr2, len2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        deferred4_0 = r0;
-        deferred4_1 = r1;
+        deferred5_0 = r0;
+        deferred5_1 = r1;
         return getStringFromWasm0(r0, r1);
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export3(deferred4_0, deferred4_1, 1);
+        wasm.__wbindgen_export3(deferred5_0, deferred5_1, 1);
     }
 }
 
@@ -2466,7 +2470,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_10142(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_10183(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -2572,8 +2576,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1111, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_10140);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1108, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_10181);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -2601,14 +2605,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_10142(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_10142(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_10183(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_10183(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_10140(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_10181(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_10140(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_10181(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

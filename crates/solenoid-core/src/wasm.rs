@@ -95,10 +95,11 @@ pub fn engine_read_bin(handle: &str, column: Option<String>, limit: Option<u32>)
 /// Stages `csvToFrame`'s typed columns for the `take_*` calls and answers their schema (`csv::frame_columnar`).
 #[cfg(not(feature = "plugin"))]
 #[wasm_bindgen]
-pub fn engine_csv_frame(text: &str, order: &str, short_years: bool) -> String {
+pub fn engine_csv_frame(text: &str, order: &str, short_years: bool, delimiter: &str) -> String {
     let order = crate::excel_criteria::DateOrder::parse(order).unwrap_or_default();
-    let broken = crate::csv::broken_quote(text);
-    let (out, rows) = crate::csv::frame_columnar(text, crate::csv::FileDates { order, short_years });
+    let delim = delimiter.bytes().next().unwrap_or(b',');
+    let broken = crate::csv::broken_quote(text, delim);
+    let (out, rows) = crate::csv::frame_columnar_by(text, delim, crate::csv::FileDates { order, short_years });
     let schema = serde_json::json!({ "columns": out.schema, "rowCount": rows, "brokenQuote": broken });
     STAGED.with(|s| *s.borrow_mut() = out);
     reply(Ok(schema))

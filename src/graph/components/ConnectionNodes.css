@@ -97,6 +97,10 @@
   line-height: 1.2;
   text-wrap-style: balance;
 }
+.sol-conn__field > .sol-conn__select { flex: 1 1 0; width: auto; min-width: 0; }
+/* A toggle can't narrow, so beside a wide label column its own label gives way and it ends on the fields' right edge. */
+.sol-conn__field:not([data-io-fit]):has(> .solenoid-seg) > .sol-conn__label { min-width: 0; }
+.sol-conn__field > .solenoid-seg { margin-left: auto; }
 /* A run of checkboxes, two to a row. */
 .sol-conn__checks {
   display: grid;

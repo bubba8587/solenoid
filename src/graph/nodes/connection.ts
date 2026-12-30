@@ -34,6 +34,7 @@ import { AppendNode } from "./frame";
 import { solError, isSolError, type SolError } from "../errorValue";
 import { planFileToPlan, csvPlanToCube } from "../planImport";
 import type { ChartValue } from "../chartValue";
+import { delimiterHint, isCsvDelimiter, type CsvDelimiter } from "../csvDelimiter";
 import { isDateOrder, type DateOrder } from "../dateOrder";
 
 // ─── External-data connection nodes ─────────────────────────────────────────────
@@ -62,12 +63,12 @@ function pickedColumnTypes(raw: unknown): Record<string, FrameColType> {
   return out;
 }
 
-function remoteTextToFrame(text: string, contentType: string, url: string, order = "", shortYears = false): FrameValue {
+function remoteTextToFrame(text: string, contentType: string, url: string, order = "", shortYears = false, delimiter: CsvDelimiter = "comma"): FrameValue {
   const looksJson =
     /json/i.test(contentType) ||
     /\.json(\?|$)/i.test(url) ||
     /^\s*[[{]/.test(text);
-  return looksJson ? jsonToFrame(text) : csvToFrame(text, order, shortYears);
+  return looksJson ? jsonToFrame(text) : csvToFrame(text, order, shortYears, delimiter);
 }
 
 /** An Excel workbook by its name or address (`.xlsx`, `.xlsm`). */
@@ -107,6 +108,8 @@ export class WebSourceNode extends GraphNode {
   dateOrder: DateOrder;
   /** A two-digit year is Excel's: 3/15/27 is 2027. Off, a date needs a four-digit year ([[C44]] dateSerials). */
   shortYears: boolean;
+  /** What parts a CSV's cells. */
+  delimiter: CsvDelimiter;
   /** Column types the user picked in the popup, by column name, over the ones the source reads as. */
   columnTypes: Record<string, FrameColType> = {};
   /** The types the source read as before `columnTypes`, so picking that type again drops the pick. */
@@ -117,7 +120,7 @@ export class WebSourceNode extends GraphNode {
   private lastKey: string | undefined;
   private inflightKey: string | undefined;
 
-  constructor(init?: { label?: string; url?: string; refreshMinutes?: number; dateOrder?: DateOrder; shortYears?: boolean; columnTypes?: Record<string, FrameColType>; tableName?: string }) {
+  constructor(init?: { label?: string; url?: string; refreshMinutes?: number; dateOrder?: DateOrder; shortYears?: boolean; delimiter?: CsvDelimiter; columnTypes?: Record<string, FrameColType>; tableName?: string }) {
     super("WebSource");
     this.label = init?.label ?? "Web Source";
     this.url = init?.url ?? "";
@@ -125,6 +128,7 @@ export class WebSourceNode extends GraphNode {
     this.refreshMinutes = init?.refreshMinutes ?? 0;
     this.dateOrder = isDateOrder(init?.dateOrder) ? init.dateOrder : "";
     this.shortYears = init?.shortYears === true;
+    this.delimiter = isCsvDelimiter(init?.delimiter) ? init.delimiter : "comma";
     this.columnTypes = pickedColumnTypes(init?.columnTypes);
     this.addOutput("frame", frameOut("Frame"));
   }
@@ -132,7 +136,7 @@ export class WebSourceNode extends GraphNode {
   data(): { frame: FrameValue | null } {
     connectionStore.autoRefresh(this.id, this.refreshMinutes);
     const ref = this.url.trim();
-    const key = connectionStore.key(this.id, `${ref}\u0000${this.dateOrder}\u0000${this.shortYears}\u0000${JSON.stringify(this.columnTypes)}\u0000${this.tableName}`);
+    const key = connectionStore.key(this.id, `${ref}\u0000${this.dateOrder}\u0000${this.shortYears}\u0000${this.delimiter}\u0000${JSON.stringify(this.columnTypes)}\u0000${this.tableName}`);
     if (key === this.lastKey) { this.inflightKey = key; return { frame: this.cachedResult }; }
     if (ref !== "" && !requestNetwork(this.id, undefined, ref)) return { frame: this.cachedResult };
     if (this.inflightKey !== key) {
@@ -159,7 +163,7 @@ export class WebSourceNode extends GraphNode {
         const { text: body, contentType } = await fetchText(ref, { from: this.id });
         // A workbook behind an address with no extension (a share link) is fetched again as the bytes it is.
         if (looksLikeZip(body)) bytes = (await fetchBytes(ref, { from: this.id })).bytes;
-        else asRead = remoteTextToFrame(body, contentType, ref, this.dateOrder, this.shortYears);
+        else asRead = remoteTextToFrame(body, contentType, ref, this.dateOrder, this.shortYears, this.delimiter);
       }
       if (this.inflightKey !== key) return { frame: this.cachedResult };
       this.xlsxTables = [];
@@ -176,6 +180,7 @@ export class WebSourceNode extends GraphNode {
       }
       if (!asRead) throw new Error("Nothing to read");
       this.readTypes = Object.fromEntries(asRead.columns.map((c) => [c.name, c.type]));
+      const hint = bytes ? null : delimiterHint(asRead.columns[0]?.name, this.delimiter);
       const frame = retypeColumns(asRead, this.columnTypes, this.dateOrder, this.shortYears);
       this.cachedResult = frame;
       this.lastKey = key;
@@ -184,6 +189,7 @@ export class WebSourceNode extends GraphNode {
         rows: frameRowCount(frame),
         cols: frame.columns.length,
         fetchedAt: Date.now(),
+        ...(hint ? { message: hint } : {}),
       });
       return { frame };
     } catch (e) {
@@ -342,7 +348,7 @@ function digitText(c: FrameColumn): boolean {
 /** Every file read and stacked into one table, a first column naming each row's file ([[B11]] maximalMerge):
  *  columns meet by name as Append's do, and a file that doesn't read is named in `failed` while the rest load.
  *  Null once `stale` says a newer read took over. */
-async function readFilesAsOne(folder: string, files: string[], stale: () => boolean, order: string, shortYears: boolean, types: Record<string, FrameColType> = {}, tableName = ""): Promise<{ frame: FrameValue | SolError; perFile: CubeValue | null; failed: string[]; readTypes: Record<string, FrameColType>; tables: XlsxTableInfo[] } | null> {
+async function readFilesAsOne(folder: string, files: string[], stale: () => boolean, order: string, shortYears: boolean, delimiter: CsvDelimiter, types: Record<string, FrameColType> = {}, tableName = ""): Promise<{ frame: FrameValue | SolError; perFile: CubeValue | null; failed: string[]; readTypes: Record<string, FrameColType>; tables: XlsxTableInfo[] } | null> {
   const readTypes: Record<string, FrameColType> = {};
   // Every Table the workbooks among the files hold, by name, for the card's picker.
   const tables: XlsxTableInfo[] = [];
@@ -359,7 +365,7 @@ async function readFilesAsOne(folder: string, files: string[], stale: () => bool
     try {
       const asRead = /\.parquet$/i.test(rel) ? await readParquetFrame(folder, rel)
         : isWorkbookName(rel) ? workbookTable(await readFileBytes(folder, rel))
-          : csvToFrame(await readDataText(folder, rel), order, shortYears);
+          : csvToFrame(await readDataText(folder, rel), order, shortYears, delimiter);
       if (isSolError(asRead)) failed.push(`${rel} (${asRead.message})`);
       else sources.push({ file: rel, table: asRead });
     } catch (e) {
@@ -409,6 +415,8 @@ export class LocalFileNode extends GraphNode {
   dateOrder: DateOrder;
   /** A two-digit year is Excel's: 3/15/27 is 2027. Off, a date needs a four-digit year ([[C44]] dateSerials). */
   shortYears: boolean;
+  /** What parts a CSV's cells. */
+  delimiter: CsvDelimiter;
   /** Column types the user picked in the popup, by column name, over the ones the file reads as. */
   columnTypes: Record<string, FrameColType> = {};
   /** The types the file read as before `columnTypes`, so picking that type again drops the pick. */
@@ -429,7 +437,7 @@ export class LocalFileNode extends GraphNode {
   private inflightKey: string | undefined;
   private inflight: Promise<{ frame: FrameValue | SolError | null; plan: CubeValue | null }> | undefined;
 
-  constructor(init?: { label?: string; fileName?: string; refreshMinutes?: number; dateOrder?: DateOrder; shortYears?: boolean; columnTypes?: Record<string, FrameColType>; tableName?: string }) {
+  constructor(init?: { label?: string; fileName?: string; refreshMinutes?: number; dateOrder?: DateOrder; shortYears?: boolean; delimiter?: CsvDelimiter; columnTypes?: Record<string, FrameColType>; tableName?: string }) {
     super("LocalFile");
     this.label = init?.label ?? "Local File";
     this.fileName = init?.fileName ?? "";
@@ -437,6 +445,7 @@ export class LocalFileNode extends GraphNode {
     this.refreshMinutes = init?.refreshMinutes ?? 0;
     this.dateOrder = isDateOrder(init?.dateOrder) ? init.dateOrder : "";
     this.shortYears = init?.shortYears === true;
+    this.delimiter = isCsvDelimiter(init?.delimiter) ? init.delimiter : "comma";
     if (init?.columnTypes && typeof init.columnTypes === "object") {
       this.columnTypes = pickedColumnTypes(init.columnTypes);
     }
@@ -457,7 +466,7 @@ export class LocalFileNode extends GraphNode {
     connectionStore.autoRefresh(this.id, this.refreshMinutes);
     const folder = getCsvFolder();
     const name = this.fileName.trim();
-    const key = connectionStore.key(this.id, `${folder}\u0000${name}\u0000${this.dateOrder}\u0000${this.shortYears}\u0000${JSON.stringify(this.columnTypes)}\u0000${this.tableName}`);
+    const key = connectionStore.key(this.id, `${folder}\u0000${name}\u0000${this.dateOrder}\u0000${this.shortYears}\u0000${this.delimiter}\u0000${JSON.stringify(this.columnTypes)}\u0000${this.tableName}`);
     if (key === this.lastKey) return { frame: this.cachedResult, plan: this.cachedPlan, files: this.cachedFiles };
     if (this.inflightKey !== key || !this.inflight) {
       this.inflightKey = key;
@@ -502,7 +511,7 @@ export class LocalFileNode extends GraphNode {
         const files = await listLocalFilesMatching(folder, name);
         if (stale()) return superseded;
         if (files.length === 0) return fail(`No CSV, Parquet or Excel file matches ${name}`);
-        const read = await readFilesAsOne(folder, files, stale, this.dateOrder, this.shortYears, this.columnTypes, this.tableName);
+        const read = await readFilesAsOne(folder, files, stale, this.dateOrder, this.shortYears, this.delimiter, this.columnTypes, this.tableName);
         if (!read) return superseded;
         this.xlsxTables = read.tables;
         this.readTypes = read.readTypes;
@@ -559,7 +568,8 @@ export class LocalFileNode extends GraphNode {
         });
         return { frame: null, plan: plan.cube };
       }
-      const asRead = csvToFrame(await readDataText(folder, name), this.dateOrder, this.shortYears);
+      const asRead = csvToFrame(await readDataText(folder, name), this.dateOrder, this.shortYears, this.delimiter);
+      const hint = delimiterHint(asRead.columns[0]?.name, this.delimiter);
       if (stale()) return superseded;
       this.readTypes = Object.fromEntries(asRead.columns.map((c) => [c.name, c.type]));
       const frame = retypeColumns(asRead, this.columnTypes, this.dateOrder, this.shortYears);
@@ -571,6 +581,7 @@ export class LocalFileNode extends GraphNode {
         rows: frameRowCount(frame),
         cols: frame.columns.length,
         fetchedAt: Date.now(),
+        ...(hint ? { message: hint } : {}),
       });
       return { frame, plan: this.cachedPlan };
     } catch (e) {

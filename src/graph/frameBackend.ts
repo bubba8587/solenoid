@@ -13,6 +13,7 @@ import type { LambdaValue } from "./lambdaValue";
 import { ipcInvoke } from "./ipcBridge";
 import { loadWasmEngine, wasmEngineLoaded, wasmInvoke, wasmInvokeSync, wasmSourceBin, wasmReadBin, wasmCsvFrame, wasmXlsxFrame, wasmXlsxTables, onCore, guarded } from "./engineWasm";
 import { frameRefRead, frameRefPreview, frameRefThen } from "./engineWasm/solenoid_graph.js";
+import { DELIMITERS, type CsvDelimiter } from "./csvDelimiter";
 import { encodeBinary, decodeBinary, binaryFromBytes } from "./binaryCells";
 
 /** A lazy frame as JavaScript holds it: the id the core keeps it under, for as long as this object lives. */
@@ -85,13 +86,13 @@ export class BrokenCsv extends Error {
   }
 }
 
-/** A CSV file's text as a typed frame, read on the core ([[engineering#Untrusted content]]): its delimiter guessed, blank
+/** A CSV file's text as a typed frame, read on the core ([[engineering#Untrusted content]]): its cells parted by `delimiter`, never a guessed one, blank
  *  lines skipped, the first row the header, each column's trimmed text kept as `raw`. */
 /** `order` (MDY, DMY, YMD; blank for Auto) types a column of dates written in numbers alone Date, read in that order;
  *  `shortYears` reads a two-digit year as Excel does. */
 /** Throws `BrokenCsv` where a quote swallows the lines after it, unless the text is only a file's start (`partial`). */
-export function csvToFrame(text: string, order = "", shortYears = false, partial = false): FrameValue {
-  const read = wasmCsvFrame(text, order, shortYears);
+export function csvToFrame(text: string, order = "", shortYears = false, delimiter: CsvDelimiter = "comma", partial = false): FrameValue {
+  const read = wasmCsvFrame(text, order, shortYears, DELIMITERS[delimiter]);
   if (read.brokenQuote !== null && !partial) throw new BrokenCsv(read.brokenQuote);
   const columns = decodeBinary(read);
   for (const c of columns) c.raw ??= c.values.map((v) => (v === null ? "" : (v as string)));
