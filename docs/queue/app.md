@@ -76,7 +76,7 @@ Checked against the code 2026-12-28, Recharts coverage included (`Chain: clear`)
   `FrameNodes.tsx`), the previews on Import XML and Vault Folder (`ConnectionNodes.tsx`,
   `sol-conn__preview-more`), Describe's samples (`DescribeProfile.tsx`), and in `chartCanvasViews.tsx` the Heatmap's
   `N of M rows` and Calendar Heatmap's `last N wk`.
-- [ ] **Five chart cards have no Expand button** (found 2026-12-30): Histogram, KPI, Gauge, Sankey and Surface draw a bare
+- [ ] **Four chart cards have no Expand button** (found 2026-12-30): Histogram, KPI, Gauge and Surface draw a bare
   `ChartFigure`. `tree/specs/computation/chart-figure-catalog.md` § The figure nodes says every card that draws a chart carries one, then lists
   cards these aren't among. Either wrap them in `ExpandableFigure`, as Chart is, or say there which go without and why.
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
