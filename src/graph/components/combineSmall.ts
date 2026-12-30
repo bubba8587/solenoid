@@ -27,11 +27,13 @@ export function combineSmall(parts: readonly Part[], small: (share: number) => b
   if (sum(tiny) <= total * HALF) return { drawn: [...kept, make(tiny, 0, named([...tiny].sort((a, b) => b.v - a.v)))], combined: tiny.length };
   const ranked = [...tiny].sort((a, b) => b.v - a.v || a.i - b.i);
   const groups: Part[][] = [[]];
+  const runs = new Map<string, number>();
+  for (const p of ranked) runs.set(text(p.v), (runs.get(text(p.v)) ?? 0) + p.v);
   let held = 0;
   for (const p of ranked) {
     const group = groups[groups.length - 1];
-    // Equal values stay together unless they alone outgrow two pieces, since the names are the values.
-    const cut = held >= total * SPLIT && group.length > 1 && (text(p.v) !== text(group[group.length - 1].v) || held >= total * SPLIT * 2);
+    // Equal values stay in one piece, since the names are the values, unless they alone are past half the whole.
+    const cut = held >= total * SPLIT && group.length > 1 && (text(p.v) !== text(group[group.length - 1].v) || runs.get(text(p.v))! > total * HALF);
     if (cut) { groups.push([]); held = 0; }
     groups[groups.length - 1].push(p);
     held += p.v;

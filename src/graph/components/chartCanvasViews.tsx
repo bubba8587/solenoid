@@ -15,7 +15,7 @@ import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
 import { legendRows, smallSquare, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
 import { combineSmall, isCombined } from "./combineSmall";
-import { combinedFill, combinedShade, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
+import { COMBINED_SHADE, combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
   ProportionPayload, QuiverPayload, ContourPayload,
@@ -953,10 +953,11 @@ export function WaffleView({ payload, width, height, colors, fscale = 1, onExpan
   const squares = waffleSquares(drawn.map((d) => d.v));
   // One share fills in the accent and needs no names; several are told apart by theirs.
   const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) ? [{ name: d.name, k }] : payload.names[d.i] ? [{ name: payload.names[d.i], k }] : []));
-  const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(drawn[k]) : colors[drawn[k].i % colors.length]);
+  const colorOf = combinedColor(drawn, colors);
+  const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(colorOf(drawn[k])) : colors[drawn[k].i % colors.length]);
   const rows = named.length ? legendRows(named.map((n) => n.name), width, fscale, legendCap(width, height)) : 0;
   const h = height - rows * LEGEND_ROW_H;
-  const ref = useThemedCanvas((c) => drawWaffle(c, squares, (k, ink) => (lone ? ink.accent : isCombined(drawn[k]) ? ink.dim : color(k)), (k) => (isCombined(drawn[k]) ? combinedShade(drawn[k]) : 1), width, h));
+  const ref = useThemedCanvas((c) => drawWaffle(c, squares, (k, ink) => (lone ? ink.accent : isCombined(drawn[k]) ? colorOf(drawn[k]) ?? ink.dim : color(k)), (k) => (isCombined(drawn[k]) && !colorOf(drawn[k]) ? COMBINED_SHADE : 1), width, h));
   if (payload.values.length === 0) return <Empty />;
   /** The piece whose square is under the pointer. */
   const at = (e: React.MouseEvent<HTMLElement>) => {

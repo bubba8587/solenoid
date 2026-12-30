@@ -1,14 +1,24 @@
 // [[C100]] chartIsAValue; tree/specs/computation/chart-figures.md § Combined pieces.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Combined, Part } from "./combineSmall";
+import { isCombined, type Combined, type Part } from "./combineSmall";
 import { ItemList } from "./MoreButton";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 
-/** A combined piece is gray, being no one category's color; pieces split by rank step from light to dark, so neighbors
- *  can be told apart. The strength of the theme's dim ink in it. */
-export const combinedShade = (p: Part): number => 0.62 - 0.4 * (((-1 - p.i) % 8) / 7);
-export const combinedFill = (p: Part): string => `color-mix(in srgb, var(--text-dim) ${Math.round(combinedShade(p) * 100)}%, var(--surface))`;
+/** How strong the theme's dim ink is in a lone combined piece's gray. */
+export const COMBINED_SHADE = 0.62;
+const COMBINED_FILL = `color-mix(in srgb, var(--text-dim) ${COMBINED_SHADE * 100}%, var(--surface))`;
+
+/** The colors of `drawn`'s combined pieces. One beside named pieces is gray, being no category of its own (null here, for
+ *  a canvas to mix); several, split by size, take the palette's colors the named ones left. */
+export function combinedColor(drawn: readonly Part[], colors: readonly string[]): (p: Part) => string | null {
+  if (drawn.filter(isCombined).length < 2) return () => null;
+  const used = new Set(drawn.filter((p) => !isCombined(p)).map((p) => p.i % colors.length));
+  const free = colors.filter((_, k) => !used.has(k));
+  const from = free.length ? free : colors;
+  return (p) => from[(-1 - p.i) % from.length];
+}
+export const combinedFill = (color: string | null): string => color ?? COMBINED_FILL;
 
 /** Opens a combined piece as a figure of its own; `from` is the element pressed. */
 export type OnDrill = (piece: Combined, nameOf: (i: number) => string, from: Element | null) => void;
@@ -34,7 +44,8 @@ export function useCombinedPanel({ total, nameOf, text, onDrill }: {
   }, [open]);
   const piece = open?.piece;
   return {
-    press: (at, p) => setOpen({ x: at.clientX, y: at.clientY, piece: p, from: at.target instanceof Element ? at.target : null }),
+    // The card, not the piece pressed, which the press redraws.
+    press: (at, p) => setOpen({ x: at.clientX, y: at.clientY, piece: p, from: at.target instanceof Element ? at.target.closest(".solenoid-node") ?? at.target : null }),
     panel: open && piece && createPortal(
       <div ref={ref} className="sol-more-panel" role="dialog" aria-label={piece.name}
         style={{ left: Math.max(8, Math.min(open.x, window.innerWidth - 268)), top: Math.max(8, Math.min(open.y + 4, window.innerHeight - 308)), width: 260, maxHeight: 300, display: "flex", flexDirection: "column" }}

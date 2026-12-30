@@ -8,7 +8,7 @@ import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
 import { combineSmall, isCombined, type Part } from "./combineSmall";
-import { combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
+import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
@@ -342,6 +342,7 @@ export function ChartView({
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
     const { drawn: slices, combined } = combineSmall(all, smallSlice(r), (n) => tickWithUnit(compactTick(n), unit));
     more = combined;
+    const colorOf = combinedColor(slices, seriesColors);
     items = listed(all);
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
@@ -385,7 +386,7 @@ export function ChartView({
         <Pie data={slices} dataKey="v" nameKey="i" cx="50%" cy="50%" innerRadius={innerR} outerRadius={r} startAngle={startAngle} endAngle={endAngle} paddingAngle={padAngle} stroke="var(--surface)" isAnimationActive={false}
              label={labeled ? pieLabel : undefined} labelLine={false}
              onClick={(_e, k, ev) => { const d = slices[k]; if (d && isCombined(d)) combinedPanel.press(ev, d); else pickSlice(d?.i ?? -1); }}>
-          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(d) : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
+          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </Pie>
         <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={tickFmt} text={pieText} />} />
       </PieChart>
@@ -985,6 +986,7 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
   const { drawn, combined } = combineSmall(all, smallBox(width * height), compactTick);
   const combinedPanel = useCombinedPanel({ total, nameOf, text, onDrill });
   if (all.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+  const colorOf = combinedColor(drawn, colors);
   const data = drawn.map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d.v }));
   return (
     <div style={{ width, height, position: "relative" }}>
@@ -994,7 +996,7 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
           const { i } = props as unknown as Part;
           const piece = i < 0 ? drawn.find((d) => d.i === i) : undefined;
           return (
-            <TreemapCell {...props} fscale={fscale} fill={piece ? combinedFill(piece) : colors[(i ?? 0) % (colors.length || 1)] || "var(--accent)"}
+            <TreemapCell {...props} fscale={fscale} fill={piece ? combinedFill(colorOf(piece)) : colors[(i ?? 0) % (colors.length || 1)] || "var(--accent)"}
               onPress={piece && isCombined(piece) ? (e) => { e.stopPropagation(); combinedPanel.press(e, piece); } : undefined} />
           );
         }}>
