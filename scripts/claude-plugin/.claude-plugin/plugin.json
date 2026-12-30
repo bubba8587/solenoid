@@ -1,7 +1,7 @@
 {
   "name": "solenoid",
   "version": "0.0.0",
-  "description": "Build a calculation as a Solenoid graph: typed cards a person can open, check and change. Runs on this computer, in Cowork and Claude Code.",
+  "description": "Build a calculation as a Solenoid graph: typed cards a person can open, check and change. Runs on this computer.",
   "author": { "name": "The Solenoid Authors" },
   "homepage": "https://solenoid-ngc.com",
   "license": "MIT",
