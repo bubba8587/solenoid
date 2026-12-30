@@ -112,7 +112,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
     <div ref={root} style={{ position: "relative", width: W, height: H, margin: "0 auto", top: strip }}>
       {hidden > 0 && !told && (
         <div style={{ position: "absolute", left: 0, top: L.headerH + L.rows * rowH, height: rowH, display: "flex", alignItems: "center" }}>
-          <MoreButton n={hidden} fs={fs} title="Show every location" onOpen={() => onMore(root.current)} />
+          <MoreButton n={hidden} fs={fs} expands title="Show every location" onOpen={() => onMore(root.current)} />
         </div>
       )}
       <svg width={W} height={H} style={{ display: "block", fontFamily: "inherit" }} role="img" aria-label={`${p.locations.length} locations by ${p.items.length} items`}>

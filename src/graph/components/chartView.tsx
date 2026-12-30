@@ -394,8 +394,8 @@ function FacetView({ value, payload, width, height: figH, axes, fontScale }: { v
       {title && <ChartTitle text={title} fs={fs} />}
       {grid}
       {shown < n && !told && (
-        <div className="sol-record__more" style={{ marginTop: 0 }}>
-          <MoreButton n={n - shown} title="Show every panel" onOpen={() => expandFigure(value, root.current, hostId)} />
+        <div className="sol-record__more" style={{ marginTop: 0, display: "flex", justifyContent: "flex-end" }}>
+          <MoreButton n={n - shown} expands title="Show every panel" onOpen={() => expandFigure(value, root.current, hostId)} />
         </div>
       )}
     </div>

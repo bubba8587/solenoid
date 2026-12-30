@@ -51,8 +51,7 @@ export function ChartExpandButton({ title, op, axes, series, opts, signColors, l
         else chartPopup.open({ title, op, axes, series, opts, signColors, labels, accent, pinNodeId: hostId ?? undefined });
       }}
     >
-      <ExpandIcon />
-      {more > 0 && moreText(more)}
+      <ExpandIcon>{more > 0 ? moreText(more) : undefined}</ExpandIcon>
     </button>
   );
 }

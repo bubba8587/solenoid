@@ -5,22 +5,35 @@ import { createPortal } from "react-dom";
 import { FullFigure, LeftOutSlot, moreText } from "./figureRoom";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { useHangUnder } from "./columnHeadControls";
+import "./ExpressionNode.css"; // .solenoid-expr__expand
 import "./moreButton.css";
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
-export const ExpandIcon = ({ size = 11 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-    <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
-  </svg>
-);
-
-/** `n` more, in a bigger view the press opens. */
-export function MoreButton({ n, fs = 1, title, onOpen }: { n: number; fs?: number; title: string; onOpen: () => void }) {
+/** The Expand icon: four corners. Holding `children` (a count), it opens down the middle and its two sides stand either
+ *  side of them. */
+export function ExpandIcon({ children }: { children?: ReactNode }) {
+  const side = (d: string, box: string) => (
+    <svg width={children ? 4 : 5.5} height={11} viewBox={box} fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true" style={{ display: "block", flex: "none" }}>
+      <path d={d} />
+    </svg>
+  );
   return (
-    <button type="button" className="sol-more-btn nodrag" style={{ fontSize: 9 * fs }} title={title}
+    <>
+      {side("M9 4H4v5M9 20H4v-5", children ? "2 0 8.7 24" : "0 0 12 24")}
+      {children}
+      {side("M15 4h5v5M15 20h5v-5", children ? "13.3 0 8.7 24" : "12 0 12 24")}
+    </>
+  );
+}
+
+/** `n` more: the press draws them here, or, where it `expands`, opens the figure bigger and looks like Expand. */
+export function MoreButton({ n, fs = 1, title, onOpen, expands }: { n: number; fs?: number; title: string; onOpen: () => void; expands?: boolean }) {
+  return (
+    <button type="button" className={`${expands ? "solenoid-expr__expand solenoid-expr__expand--more" : "sol-more-btn"} nodrag`}
+      style={{ fontSize: 9 * fs, ...(expands ? { position: "static" } : null) }} title={title}
       onPointerDown={stop} onMouseDown={stop} onDoubleClick={stop} onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-      {moreText(n)}
+      {expands ? <ExpandIcon>{moreText(n)}</ExpandIcon> : moreText(n)}
     </button>
   );
 }
@@ -84,7 +97,7 @@ export function FigureMore({ n, fs, top, items, title, onExpand }: {
   return (
     <div ref={ref} style={{ position: "absolute", top, right: 2, lineHeight: 1, zIndex: 1 }}>
       {items ? <MoreList n={n} fs={fs} title={title}><ItemList items={items} /></MoreList>
-        : <MoreButton n={n} fs={fs} title={title} onOpen={() => onExpand?.(ref.current)} />}
+        : <MoreButton n={n} fs={fs} title={title} expands onOpen={() => onExpand?.(ref.current)} />}
     </div>
   );
 }

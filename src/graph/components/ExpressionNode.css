@@ -73,19 +73,17 @@
   cursor: pointer;
   transition: opacity 80ms ease, color 80ms ease;
 }
-/* The button of a figure that left things out, saying how many. */
+/* The button of a figure that left things out: its corners part to hold the count. */
 .solenoid-expr__expand--more {
-  width: auto;
-  gap: 4px;
-  padding: 0 7px 0 5px;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 3px;
   font-family: var(--font-sans);
   font-size: 9px;
-  line-height: 1;
+  line-height: 11px;
   white-space: nowrap;
-  color: var(--text-dim);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 45%, var(--surface));
+  color: var(--text);
   opacity: 1;
 }
 .solenoid-expr__expand:hover {
