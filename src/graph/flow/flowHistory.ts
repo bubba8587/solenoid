@@ -3,7 +3,8 @@ import { serializeGraph, loadGraph, scheduleAutosave, offerCapture } from "../pe
 import type { SavedGraph } from "../persistence";
 import { getView, isGraphRebuilding, withGraphRebuild } from "../process";
 import { describeGraphDelta, sameLanding } from "./flowHistoryDigest";
-import { applyGraphDelta, withDefaults } from "../graphDelta";
+import { applyGraphDelta } from "../graphDelta";
+import { withDefaults } from "../graphDefaults";
 import { perfEnabled } from "../perfProbe";
 
 const MAX_DEPTH = 80;
@@ -175,7 +176,10 @@ export const flowHistory = {
     const top = _stack[_index];
     if (!top) return null;
     const before = _topGraph ?? graphOf(top.snap);
-    const graph = withDefaults(outside, serializeGraph() ?? before);
+    // A file's save time is no part of the canvas, and one written elsewhere may not say which packs it was made with.
+    const { savedAt: _at, ...file } = outside;
+    const graph = withDefaults({ ...file, packs: file.packs ?? before.packs }, serializeGraph() ?? before);
+    if (!graph.packs) delete graph.packs;
     const { snap, ownBytes } = snapshotOf(graph, top.snap);
     let label = "Changed outside Solenoid";
     try { label = describeGraphDelta(before, graph); } catch { /* a label is cosmetic */ }

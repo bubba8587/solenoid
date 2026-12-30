@@ -134,6 +134,8 @@ export interface RunOptions {
   solve?: boolean;
   /** Values typed into input cards before the run, by the card's name. */
   set?: Record<string, string>;
+  /** Key the answers by the cards' names in the document, not their titles. */
+  byName?: boolean;
   /** Run it as a document someone else wrote: its scripts and network wait. */
   untrusted?: boolean;
   /** The only cards to print, by name; every card when empty. */
@@ -310,7 +312,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   for (const sn of g.nodes) {
     const node = byId.get(sn.id);
     if (!node) continue;
-    const label = ((node as unknown as { label?: string }).label ?? "").trim() || sn.name || sn.type;
+    const label = (opts.byName && (sn.name ?? sn.id)) || ((node as unknown as { label?: string }).label ?? "").trim() || sn.name || sn.type;
     const n = (seen.get(label) ?? 0) + 1;
     seen.set(label, n);
     const key = n === 1 ? label : `${label} #${n}`;

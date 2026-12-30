@@ -81,15 +81,31 @@ Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDo
 *(built; desktop; `desktopDocs.ts`)* The file is the user's to change with anything. Solenoid never writes over a change it hasn't read.
 
 - **Telling a change:** each document keeps a stamp of its file as this app last wrote or read it (`fileStamp`: its time, a hash of its text, a fingerprint of the graph). A different time makes the app read the file; the same text only updates the stamp, so a sync tool touching a file is no change.
-- **When it looks:** before every write, autosave and Ctrl+S alike; every two seconds at the open document's file while the window shows; and at every document's file at startup and when the window gets the focus back.
+- **When it looks:** before every write, autosave and Ctrl+S alike; every 750 ms at the open document's file while the window shows; and at every document's file at startup and when the window gets the focus back.
 - **No edits here:** the document takes the file's version. When the document is open, the canvas takes it as one undo step ([[canvas-interactions#Undo history]]), with a notice that says undo takes it back.
-- **Edits on both sides:** a dialog asks for Use the File, Keep Both (the edits here become a second document, "Budget (my edits)") or Keep Mine. Escape and a press outside keep both, so no way of closing it loses anything. Nothing is written to that file until it is answered; other documents save on.
+- **Edits on both sides** are merged ([[workspace-tree#Changes on both sides]]). When they can't be, a dialog asks for Use the File, Keep Both (the edits here become a second document, "Budget (my edits)") or Keep Mine. Escape and a press outside keep both, so no way of closing it loses anything. Nothing is written to that file until it is answered; other documents save on.
 - **A file that isn't a graph now:** left alone, since a program may be halfway through writing it. If the next look finds the same text, one notice says nothing is being saved there and offers Overwrite.
 - **A deleted file** is written again at the next edit.
 - **Trust:** what comes in is a document someone else may have written, as an opened file is, so it asks again before it uses the network or runs a script ([[B18]] safeToShare).
 - **A library from before stamps** takes a file as changed only when it is over a minute newer than the last save and differs.
 
 Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, Escape, a touched file and a half-written one.
+
+### Changes on both sides
+
+`mergeGraphs` (`graphMerge.ts`) takes the graph both sides started from, the person's and the other's, and makes one graph with every change of both. The app starts from what it last wrote to or read from the file (kept for the session, so a file changed while the app was closed asks when the document has unsaved edits too); the MCP server starts from what the model last read ([[mcp-server#Editing a saved graph]]).
+
+- **Setting by setting.** Two changes to one card both stand when they set different things: a title here, a typed value there. A change of what a card does (its type or operation) moves its other settings with it, so only a title can change beside one.
+- **Cables, group members, pins, comments, standoffs and Frame formats** merge entry by entry.
+- **Where a card sits** is the person's, when both moved it. Measured sizes count as no change.
+- **What can't both stand:** one setting set to two things, one input fed two ways, and a card one side removed and the other changed or cabled to. Those cards are kept as the person has them. In the AI app's folder that settles it, with a notice; anywhere else the other side may be the person too, on another machine, so the dialog asks.
+- The canvas takes the merged graph as one undo step, and the file is written again with it.
+
+A change that comes in lights up the cards it touched, and its notice names them and offers to show them (`outsideChange.ts`). A field being typed in keeps its text and focus unless its own card changed.
+
+### New graphs in the AI app's folder
+
+A graph the AI app saves is offered in a notice with an Open button, those saved while Solenoid was closed at the next start (`agentFolder.ts`).
 
 ## Files opened from the system
 

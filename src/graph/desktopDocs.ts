@@ -13,13 +13,20 @@ import {
 } from "./fileBridge";
 import { pushNotice, dismissNotice } from "./noticeStore";
 import { requestChoice } from "./confirmStore";
+import { withDefaults } from "./graphDefaults";
+import { mergeGraphs } from "./graphMerge";
+import { showOutsideChange } from "./outsideChange";
+import { isAgentFile, tellAgentFolder } from "./agentFolder";
 
 /** Desktop only: Android keeps documents in a folder the user granted, by its own rules. */
 export const diskBacked = (): boolean => isDesktop() && !isAndroidApp();
 
 const DELAY = 800;
 /** How often the open document's file is looked at while the window shows. */
-const WATCH_EVERY = 2000;
+const WATCH_EVERY = 750;
+
+/** What each document's file holds, as last written or read: where a change on both sides started from. */
+const inFile = new Map<string, SavedGraph>();
 
 type FileDoc = ReturnType<typeof documentStore.fileWork>[number];
 const docOf = (id: string): FileDoc | undefined => documentStore.fileWork().find((d) => d.id === id);
@@ -94,6 +101,7 @@ async function writeDoc(d: FileDoc): Promise<boolean> {
     if (fresh) documentStore.bindToPath(d.id, fresh);
     // Saved as of the copy written: an edit made while the pass awaited is newer and goes next pass.
     documentStore.markFileSaved(d.id, d.updatedAt, await stampOf(path, text, d.graph));
+    inFile.set(d.id, d.graph);
     failed.delete(d.id);
     return true;
   } catch (e) {
@@ -177,7 +185,11 @@ function clearUnreadable(id: string): void {
 async function readOutside(d: FileDoc): Promise<Outside | null> {
   if (!d.filePath) return null;
   const mtime = await fileTime(d.filePath);
-  if (mtime === null || mtime === d.fileStamp?.mtime) return null;
+  if (mtime === null) return null;
+  if (mtime === d.fileStamp?.mtime) {
+    if (!isStale(d)) inFile.set(d.id, d.graph);
+    return null;
+  }
   let text: string;
   try { text = await readTextFilePath(d.filePath); } catch { return null; }
   const hash = textHash(text);
@@ -214,14 +226,32 @@ async function settle(d: FileDoc, out: Outside): Promise<boolean> {
     return false;
   }
   clearUnreadable(d.id);
-  const base = d.fileStamp?.print;
-  const edited = isStale(d) && (base === undefined || graphFingerprint(d.graph) !== base);
-  if (edited) { held.add(d.id); return true; }
   const open = d.id === documentStore.currentId();
-  const took = await documentStore.takeFile(d.id, out.graph, out.stamp);
-  if (took && open) {
-    pushNotice(took === "step" ? `“${d.name}” was changed outside Solenoid. Undo takes it back.` : `Reloaded “${d.name}”: its file changed outside Solenoid.`, "info");
+  // Nothing awaits between this capture and the take, so an edit made while the file was read is in it. A field being
+  // typed in stays open: the take leaves the cards it doesn't change alone.
+  if (open && !documentStore.captureCurrent({ keepDrafts: true })) return false;
+  const mine = docOf(d.id) ?? d;
+  const print = mine.fileStamp?.print;
+  const edited = isStale(mine) && (print === undefined || graphFingerprint(mine.graph) !== print);
+  // Another program may leave a card's defaults out, which would read as a change to every one of its settings.
+  const full = (g: SavedGraph) => withDefaults(g, mine.graph);
+  let graph = full(out.graph);
+  let kept = 0;
+  if (edited) {
+    const base = inFile.get(d.id);
+    const merged = base && mergeGraphs(full(base), mine.graph, graph);
+    // In its own folder the AI app gives way; anywhere else the other side may be the person too, so they are asked.
+    if (!merged || (merged.clash.length && !isAgentFile(d.filePath))) { held.add(d.id); return true; }
+    graph = merged.graph;
+    kept = merged.clash.length;
   }
+  const took = await documentStore.takeFile(d.id, graph, out.stamp);
+  if (!took) return false;
+  inFile.set(d.id, out.graph);
+  // The file lacks what was edited here, so it is written again.
+  if (edited) { documentStore.markFileSaved(d.id, 0, out.stamp); schedule(); }
+  if (open && took === "step") showOutsideChange(d.name, mine.graph, graph, kept > 0);
+  else if (open) pushNotice(`Reloaded “${d.name}”: its file changed outside Solenoid.`, "info");
   return false;
 }
 
@@ -252,7 +282,7 @@ async function askWhose(id: string): Promise<void> {
         const copy = documentStore.keepCopy(id);
         if (copy) pushNotice(`Your edits are in “${copy}”.`, "info");
       }
-      await documentStore.takeFile(id, out.graph, out.stamp);
+      if (await documentStore.takeFile(id, out.graph, out.stamp)) inFile.set(id, out.graph);
     });
   } finally {
     held.delete(id);
@@ -269,8 +299,8 @@ export async function checkFiles(ids: string[]): Promise<void> {
       let d = docOf(id);
       if (!d?.filePath || held.has(id)) continue;
       if (!(await readOutside(d))) continue;
-      // Edits on the canvas since the last autosave count; the capture commits an open field as a switch does.
-      if (id === documentStore.currentId() && !documentStore.captureCurrent()) continue;
+      // Edits on the canvas since the last autosave count.
+      if (id === documentStore.currentId() && !documentStore.captureCurrent({ keepDrafts: true })) continue;
       d = docOf(id);
       const out = d && (await readOutside(d));
       if (d && out && (await settle(d, out))) conflicts.push(id);
@@ -393,5 +423,8 @@ export function startDesktopDocs(): void {
   });
   void checkFiles(all()).then(schedule);
   window.addEventListener("focus", () => void checkFiles(all()));
-  setInterval(() => { if (document.visibilityState === "visible") void checkFiles(open()); }, WATCH_EVERY);
+  setInterval(() => {
+    if (document.visibilityState === "visible") void checkFiles(open());
+    void tellAgentFolder(docOf(documentStore.currentId() ?? "")?.filePath);
+  }, WATCH_EVERY);
 }

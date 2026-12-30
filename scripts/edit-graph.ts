@@ -1,0 +1,272 @@
+// [[B13]] aiInScope, [[mcp-server#Editing a saved graph]]. `solenoid edit <request.json>`: an edit checked, merged with what the person
+// changed meanwhile, placed and run, in one process. It writes nothing: the result is printed for the server to save.
+import { readFileSync } from "node:fs";
+import type { SavedConnection, SavedGraph, SavedNode } from "../src/graph/persistence";
+import { validateGraph, formatIssues, hardIssues } from "../src/graph/graphValidate";
+import { parseNodeLine, readTextForm, writeTextForm } from "../src/graph/textForm";
+import { withImpliedRows } from "../src/graph/textFormRows";
+import { fullCard, shortCard } from "../src/graph/graphDefaults";
+import { cableKey, mergeGraphs, sameCard } from "../src/graph/graphMerge";
+import { plainValue, runGraph, type RunOptions } from "./run-graph";
+
+export interface EditRequest {
+  /** The saved graph as the model read it, and as the file holds it now. */
+  base: string;
+  now: string;
+  cards?: string[];
+  change?: Record<string, Record<string, unknown>>;
+  remove?: string[];
+}
+export interface EditResult { graph?: SavedGraph; refused?: string; told: string }
+
+const MAX_TOLD = 6000;
+const MAX_VALUE = 400;
+const MAX_ANSWERS = 40;
+
+/** The save as the text form spells it, so its cards' ids are their names, with every default filled in: the app
+ *  writes them all, so a card saved without them would read as one the person changed. */
+function canonical(json: string): SavedGraph {
+  const g = readTextForm(writeTextForm(JSON.parse(json) as SavedGraph));
+  return { ...g, nodes: g.nodes.map(fullCard) };
+}
+
+/** The graph for a model to read: settings that repeat a card's defaults, measured sizes and the layout left out. */
+export function shortText(g: SavedGraph): string {
+  const { nodes, connections, v, comments, frameFormats, meta } = g;
+  const text = writeTextForm({ v, nodes: nodes.map((n) => ({ ...shortCard(n), size: undefined, sections: undefined, collapsed: undefined, flipped: undefined })), connections, comments, frameFormats, meta } as SavedGraph);
+  const [cards, sidecar] = text.split("\n---\n");
+  const { positions: _p, ...rest } = JSON.parse(sidecar) as Record<string, unknown>;
+  return `${cards.replace(/ (lit|str):\{\}/g, "")}\n---\n${JSON.stringify(rest)}\n`;
+}
+
+function parseCards(lines: string[]): { nodes: SavedNode[]; connections: SavedConnection[] } {
+  const nodes: SavedNode[] = [], connections: SavedConnection[] = [];
+  for (const line of lines) {
+    if (line.includes("\n")) throw new Error(`One card per entry: "${line.slice(0, 60)}…" holds a line break.`);
+    const p = parseNodeLine(line);
+    nodes.push({ id: p.name, name: p.name, type: p.type, x: 0, y: 0, init: p.init, ...(p.hasLiterals ? { literals: p.literals } : {}), ...(p.hasStringLiterals ? { stringLiterals: p.stringLiterals } : {}) });
+    for (const c of p.conns) connections.push({ source: c.sourceName, sourceOutput: c.sourceOutput, target: p.name, targetInput: c.targetInput });
+  }
+  return { nodes, connections };
+}
+
+/** Settings set on a card in the text form's own spelling: `value`, `lit:b`, `str:column`, and `a<-` for a cable. */
+function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>): void {
+  const i = g.nodes.findIndex((n) => n.id === name);
+  if (i === -1) throw new Error(`No card is named "${name}".`);
+  const node = structuredClone(g.nodes[i]);
+  for (const [key, value] of Object.entries(fields)) {
+    const map = /^(lit|str):(.+)$/.exec(key);
+    if (key.endsWith("<-")) {
+      const input = key.slice(0, -2);
+      g.connections = g.connections.filter((c) => c.target !== name || c.targetInput !== input);
+      const from = value === null || value === "" ? [] : Array.isArray(value) ? value : [value];
+      for (const end of from) {
+        const m = /^([A-Za-z_]\w*)\.(.+)$/.exec(String(end));
+        if (!m) throw new Error(`${name}.${key} takes a card's output, such as "Total.result", or null to unplug it.`);
+        g.connections.push({ source: m[1], sourceOutput: m[2], target: name, targetInput: input });
+      }
+    } else if (map) {
+      const field = map[1] === "lit" ? "literals" : "stringLiterals";
+      if (value !== null && typeof value !== (map[1] === "lit" ? "number" : "string")) throw new Error(`${name}.${key} takes ${map[1] === "lit" ? "a number" : "text"}.`);
+      const next = { ...(node[field] as Record<string, unknown> | undefined) };
+      if (value === null) delete next[map[2]]; else next[map[2]] = value;
+      (node as unknown as Record<string, unknown>)[field] = next;
+    } else if (value === null) delete (node.init as Record<string, unknown>)[key];
+    else node.init = { ...node.init, [key]: value };
+  }
+  g.nodes[i] = node;
+}
+
+function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string> } {
+  const g: SavedGraph = { ...base, nodes: [...base.nodes], connections: [...base.connections] };
+  const put = parseCards(req.cards ?? []);
+  const added: string[] = [];
+  for (const card of put.nodes) {
+    const i = g.nodes.findIndex((n) => n.id === card.id);
+    if (i === -1) { g.nodes.push(card); added.push(card.id); continue; }
+    const was = g.nodes[i];
+    const sizes = Object.fromEntries(["width", "height"].filter((k) => was.init && k in was.init).map((k) => [k, was.init![k]]));
+    g.nodes[i] = { ...was, type: card.type, init: { ...sizes, ...card.init }, literals: card.literals, stringLiterals: card.stringLiterals };
+  }
+  const names = new Set(put.nodes.map((n) => n.id));
+  g.connections = [...g.connections.filter((c) => !names.has(c.target)), ...put.connections];
+  for (const [name, fields] of Object.entries(req.change ?? {})) patchCard(g, name, fields);
+  const gone = new Set(req.remove ?? []);
+  for (const name of gone) if (!g.nodes.some((n) => n.id === name)) throw new Error(`No card is named "${name}".`);
+  const inDoubt = g.connections.find((c) => gone.has(c.source) && !gone.has(c.target) && !names.has(c.target) && !(`${c.targetInput}<-` in (req.change?.[c.target] ?? {})));
+  if (inDoubt) throw new Error(`${inDoubt.target} takes ${inDoubt.source}.${inDoubt.sourceOutput}, which would go. Rewire ${inDoubt.target} in the same edit, or set its "${inDoubt.targetInput}<-" to null.`);
+  g.nodes = g.nodes.filter((n) => !gone.has(n.id)).map((n) => {
+    const members = n.init?.members;
+    return gone.size && Array.isArray(members) && members.some((m) => gone.has(m as string)) ? { ...n, init: { ...n.init, members: members.filter((m) => !gone.has(m as string)) } } : n;
+  });
+  g.connections = g.connections.filter((c) => !gone.has(c.source) && !gone.has(c.target));
+  const touched = new Set([...names, ...Object.keys(req.change ?? {})]);
+  return { graph: withImpliedRows(g), added, touched };
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+
+const box = (n: SavedNode): Box => {
+  const init = n.init as { width?: number; height?: number } | undefined;
+  return { x: n.x, y: n.y, w: n.size?.w ?? init?.width ?? 240, h: n.size?.h ?? init?.height ?? 300 };
+};
+const GAP = 40;
+const BESIDE = 80;
+
+/** Lays cards out in columns by how far down the cables they are, from 0, 0. Returns the block's size. */
+function layBlock(g: SavedGraph, block: SavedNode[]): { w: number; h: number } {
+  const ids = new Set(block.map((n) => n.id));
+  const inner = g.connections.filter((c) => ids.has(c.source) && ids.has(c.target));
+  const column = new Map(block.map((n) => [n.id, 0]));
+  // Bounded by the cards there are, since a loop would push its own members along forever.
+  for (let pass = 1; pass < block.length; pass++) for (const c of inner) column.set(c.target, Math.min(block.length - 1, Math.max(column.get(c.target)!, column.get(c.source)! + 1)));
+  // A card nothing here feeds sits just before the first one it feeds.
+  for (const n of block) {
+    const next = inner.filter((c) => c.source === n.id).map((c) => column.get(c.target)!);
+    if (next.length && !inner.some((c) => c.target === n.id)) column.set(n.id, Math.max(0, Math.min(...next) - 1));
+  }
+  let x = 0, h = 0;
+  for (const col of [...new Set(column.values())].sort((a, b) => a - b)) {
+    const cards = block.filter((n) => column.get(n.id) === col);
+    let y = 0;
+    for (const n of cards) { n.x = x; n.y = y; y += box(n).h + GAP; }
+    h = Math.max(h, y - GAP);
+    x += Math.max(...cards.map((n) => box(n).w)) + BESIDE;
+  }
+  return { w: x - BESIDE, h };
+}
+
+/** The free place for a block nearest to where it would go, over the edges of what is there. */
+function freePlace(at: { x: number; y: number }, size: { w: number; h: number }, taken: Box[], onRight: boolean): { x: number; y: number } {
+  const clear = (x: number, y: number) => !taken.some((b) => x < b.x + b.w + GAP && b.x < x + size.w + GAP && y < b.y + b.h + GAP && b.y < y + size.h + GAP);
+  const xs = [at.x, ...taken.flatMap((b) => [b.x + b.w + BESIDE, b.x - size.w - BESIDE])];
+  const ys = [at.y, ...taken.flatMap((b) => [b.y + b.h + GAP, b.y - size.h - GAP])];
+  let best: { x: number; y: number } | null = null, least = Infinity;
+  for (const x of xs) for (const y of ys) {
+    // Cables run left to right, so a place on the wrong side of what feeds the block counts as further.
+    const wrongSide = onRight ? Math.max(0, at.x - x) : Math.max(0, x - at.x);
+    const far = Math.abs(x - at.x) + Math.abs(y - at.y) + 2 * wrongSide;
+    if (far < least && clear(x, y)) { best = { x, y }; least = far; }
+  }
+  return best ?? { x: at.x, y: Math.max(at.y, ...taken.map((b) => b.y + b.h)) + BESIDE };
+}
+
+/** Puts added cards on the canvas: those cabled to each other as one block, beside the card already there that feeds
+ *  it most (past that card's group), else beside what it feeds, else under everything, covering nothing. */
+export function placeAdded(g: SavedGraph, added: string[]): void {
+  const waiting = new Set(added.filter((id) => g.nodes.some((n) => n.id === id)));
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  while (waiting.size) {
+    const ids = new Set([[...waiting][0]]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const c of g.connections) for (const [a, b] of [[c.source, c.target], [c.target, c.source]]) if (ids.has(a) && waiting.has(b) && !ids.has(b)) { ids.add(b); grew = true; }
+    }
+    const block = [...ids].map((id) => byId.get(id)!);
+    const size = layBlock(g, block);
+    const placed = g.nodes.filter((n) => !waiting.has(n.id));
+    const outer = (n: SavedNode) => placed.find((p) => p.type === "GroupNode" && (p.init?.members as string[] | undefined)?.includes(n.id)) ?? n;
+    const most = (ends: string[]) => {
+      const count = new Map<string, number>();
+      for (const id of ends) if (!waiting.has(id)) count.set(id, (count.get(id) ?? 0) + 1);
+      return byId.get([...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "");
+    };
+    const from = most(g.connections.filter((c) => ids.has(c.target)).map((c) => c.source));
+    const to = most(g.connections.filter((c) => ids.has(c.source)).map((c) => c.target));
+    const taken = placed.map(box);
+    let at = { x: 0, y: 0 };
+    if (from) { const o = box(outer(from)); at = { x: o.x + o.w + BESIDE, y: from.y }; }
+    else if (to) at = { x: outer(to).x - size.w - BESIDE, y: to.y };
+    else if (placed.length) at = { x: Math.min(...taken.map((b) => b.x)), y: Math.max(...taken.map((b) => b.y + b.h)) + BESIDE };
+    const spot = freePlace(at, size, taken, !!from);
+    for (const n of block) { n.x = Math.round(n.x + spot.x); n.y = Math.round(n.y + spot.y); waiting.delete(n.id); }
+  }
+}
+
+/** What the person changed since `base`, in words and in the cards' own lines. */
+function theirChanges(base: SavedGraph, now: SavedGraph): string {
+  const was = new Map(base.nodes.map((n) => [n.id, n]));
+  const has = new Set(now.nodes.map((n) => n.id));
+  const removed = base.nodes.filter((n) => !has.has(n.id)).map((n) => n.id);
+  const old = new Set(base.connections.map(cableKey)), current = new Set(now.connections.map(cableKey));
+  const rewired = new Set([...now.connections.filter((c) => !old.has(cableKey(c))), ...base.connections.filter((c) => !current.has(cableKey(c)))].map((c) => c.target));
+  const changed = now.nodes.filter((n) => { const b = was.get(n.id); return !b || !sameCard(b, n) || rewired.has(n.id); }).map((n) => n.id);
+  const lines = changed.length ? shortText(now).split("\n---\n")[0].split("\n").filter((l) => changed.includes(l.slice(0, l.indexOf(":")))).join("\n") : "";
+  return [
+    removed.length && `Since you read it, the person removed ${removed.join(", ")}. Don't put ${removed.length === 1 ? "it" : "them"} back unless they ask.`,
+    changed.length && (lines.length > MAX_TOLD ? `Since you read it, the person changed ${changed.join(", ")}. Read the graph again to see how.` : `Since you read it, the person changed these cards, which now read:\n${lines}`),
+  ].filter(Boolean).join("\n");
+}
+
+/** A value small enough to read at a glance: a table or a long list as its size and its first rows. */
+function glance(v: unknown): string {
+  if (Array.isArray(v) && v.length > 3) {
+    const rows = typeof v[0] === "object";
+    const first = JSON.stringify(v.slice(0, rows ? 2 : 5)).slice(0, MAX_VALUE);
+    return `${v.length} ${rows ? "rows" : "values"}, starting ${first}`;
+  }
+  const s = JSON.stringify(v) ?? "nothing";
+  return s.length > MAX_VALUE ? `${s.slice(0, MAX_VALUE)}…` : s;
+}
+
+type Answers = Record<string, unknown>;
+const errorOf = (v: unknown): string | undefined => (v && typeof v === "object" && "error" in v ? `${(v as { error: string }).error} ${(v as { message?: string }).message ?? ""}`.trim() : undefined);
+
+/** The answers that moved between two runs, a card a line, errors first. */
+function answersTold(before: Answers, after: Answers, g: SavedGraph, added: string[]): string {
+  // A Format Controller repeats what it is docked to.
+  const repeats = new Set(g.nodes.filter((n) => n.type === "FormatControllerNode").map((n) => n.id));
+  // A note's text carries an id made anew each run.
+  const text = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (k === "sourceId" ? undefined : x));
+  const errors: string[] = [], moved: string[] = [];
+  const isDrawn = (v: unknown) => !!v && typeof v === "object" && Object.keys(v).some((k) => k.startsWith("__"));
+  for (const [card, value] of Object.entries(after)) {
+    if (repeats.has(card)) continue;
+    const was = (before[card] ?? {}) as Answers;
+    for (const [out, v] of Object.entries((value ?? {}) as Answers)) {
+      if (text(v) === text(was[out]) && !added.includes(card)) continue;
+      const name = Object.keys(value as Answers).length > 1 ? `${card}.${out}` : card;
+      const error = errorOf(v);
+      if (error) { if (errorOf(was[out]) !== error) errors.push(`${name}: ${error}`); }
+      else if (isDrawn(v)) moved.push(`${name}: redrawn`);
+      else if (v !== null || (was[out] ?? null) !== null) moved.push(card in before ? `${name}: ${glance(was[out] ?? null)} → ${glance(v)}` : `${name}: ${glance(v)}`);
+    }
+  }
+  const cut = (list: string[]) => (list.length > MAX_ANSWERS ? [...list.slice(0, MAX_ANSWERS), `and ${list.length - MAX_ANSWERS} more`] : list).join("\n");
+  return [
+    errors.length && `New errors, the first one causing the rest:\n${cut(errors)}`,
+    moved.length ? `Answers now:\n${cut(moved)}` : "No answer changed.",
+  ].filter(Boolean).join("\n\n");
+}
+
+export async function editGraph(req: EditRequest, opts: RunOptions): Promise<EditResult> {
+  const base = canonical(req.base);
+  const now = req.now === req.base ? base : canonical(req.now);
+  const theirs = now === base ? "" : theirChanges(base, now);
+  const edit = apply(base, req);
+  // A card's own mistake is told before a clash, against the graph the model read.
+  const own = hardIssues(validateGraph(edit.graph)), wrong = new Set(hardIssues(validateGraph(base)).map((i) => i.message));
+  const mistakes = own.filter((i) => !wrong.has(i.message));
+  if (mistakes.length) return { refused: formatIssues(mistakes), told: theirs };
+  // Filled in only once checked: building a card drops a setting it doesn't have, and the misspelling with it.
+  const made = { ...edit.graph, nodes: edit.graph.nodes.map((n) => (edit.touched.has(n.id) ? fullCard(n) : n)) };
+  const { graph, clash } = now === base ? { graph: made, clash: [] } : mergeGraphs(base, now, made);
+  if (clash.length) return { refused: `The person changed ${clash.join(", ")} after you read the graph, and your edit touches the same thing. Keep what they did. Redo the edit around it, or ask them if the two can't both stand.`, told: theirs };
+  const hard = hardIssues(validateGraph(graph)).filter((i) => !wrong.has(i.message));
+  if (hard.length) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
+  placeAdded(graph, edit.added);
+  const run = async (g: SavedGraph): Promise<Answers> => plainValue(await runGraph(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true })) as Answers;
+  let answers: string;
+  try {
+    const before = await run(now);
+    answers = answersTold(before, await run(graph), graph, edit.added);
+  } catch (e) { answers = `It couldn't be run: ${e instanceof Error ? e.message : String(e)}`; }
+  return { graph, told: [theirs, answers].filter(Boolean).join("\n\n") };
+}
+
+export async function main(args: string[]): Promise<void> {
+  const req = JSON.parse(readFileSync(args[0], "utf8")) as EditRequest;
+  const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+  console.log(JSON.stringify(await editGraph(req, { vault: after("--vault"), data: after("--data") })));
+}

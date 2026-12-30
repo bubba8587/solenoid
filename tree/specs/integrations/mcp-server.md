@@ -27,16 +27,27 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 - **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value. `run_graph` names those cards in a note of their own ahead of the answers, and `solenoid run` prints the same note on stderr.
 - **`save_graph` never replaces a file.** `edit_graph` is the one way to change a saved graph.
 
+## Reading a saved graph
+
+- **Only what was chosen.** `read_graph` leaves out the layout, the sizes cards were measured at, and every setting that repeats the card's default (`shortCard`, `graphDefaults.ts`), which is half to two thirds of a small graph. A card whose short form wouldn't build the same card again is given whole, so the text runs to the same answers as the save.
+- **What is open.** `list_graphs` names the graph open in Solenoid and the cards selected in it, and `read_graph` with no file reads that one, so "this graph" and "this card" mean something. The app writes them to `_solenoid/open.json` inside the graphs folder (`agentFolder.ts`) when they change and every 30 seconds; the server takes an older word than 75 seconds as the app closed. Of a document kept anywhere else the file says only that it isn't in the folder. The app looks for the folder at `Solenoid/Claude` in the Documents folder, and in `Documents` under the home folder, which differ when Documents is synced.
+- **`_solenoid`** is made by the server at its start and holds that file and the previous copies. `list_graphs` passes over it.
+
 ## Editing a saved graph
 
-`edit_graph` takes whole card lines to change or add, and names of cards to remove. Every other card, the layout and the rest of the sidecar stay as they are. The desktop app watches the file of its open document, so the change shows on the canvas within about two seconds as one undo step ([[workspace-tree#A file changed outside the app]], [[canvas-interactions#Undo history]]).
+`edit_graph` takes settings to change on cards already there (`change`, in the text form's own spelling, a cable as `"a<-"`), whole card lines to add or replace (`cards`), and names of cards to take out (`remove`). Every other card, the layout and the side tables stay as they are. `solenoid edit` (`scripts/edit-graph.ts`) checks, merges, places and runs the edit in one process, and the server saves what it answers.
 
-- **The person's changes win.** The server keeps each graph as the model last read it and compares it with the file card by card before it writes. A person's change to other cards is kept beside the edit. When the person changed or removed a card the edit names, nothing is saved, and the model is told what the person did and not to put a removed card back. Where a card sits and its measured size count as no change.
+- **It answers with what moved.** The graph is run before and after, and every answer that differs is told, new errors first, long tables by their size and first rows. The model checks its own work without another call.
+- **The person's changes win.** The server keeps each graph as the model last read it. What the person changed since is merged with the edit ([[workspace-tree#Changes on both sides]]) and told. When both changed the same setting, or the person removed a card the edit needs, nothing is saved, and the model is told what the person did and not to put a removed card back.
 - **No lock.** The file is compared again just before it is replaced; a save that landed meanwhile sends the edit back to the start, three times at most. The few milliseconds left are covered by the app's undo step. A lock would hold the person up, and would stay behind if either side stopped.
-- **Unsaved edits in the app** are the app's to protect: it asks which version to keep before it writes or takes a file changed on both sides.
-- **One previous copy per graph,** in `.previous` inside the graphs folder: the graph as the person last had it, before the model's run of edits. The model's further edits don't replace it. `undo_edits` swaps the copy with the file, and refuses when the file isn't as the server's last edit left it.
-- **An added card** goes right of the cards that feed it, else left of those it feeds, else under everything, moved down until it covers no other card.
+- **On screen within a second.** The app looks at the open document's file every 750 ms and takes a change as one undo step ([[canvas-interactions#Undo history]]).
+- **One previous copy per graph,** in `_solenoid/previous`: the graph as the person last had it, before the model's run of edits. The model's further edits don't replace it. `undo_edits` swaps the copy with the file, and refuses when the file isn't as the server's last edit left it.
+- **Added cards land as a block.** Those cabled to each other are laid out in columns along their cables, and the block goes to the nearest free place beside the card that feeds it most, past that card's group; else beside what it feeds; else under everything (`placeAdded`).
 - The replacement is written beside the file and renamed over it, so no reader finds half a graph.
+
+## Trying it whole
+
+`scripts/agent-edit-rig.mjs` runs the desktop app and the server on one graph file on Linux, a person's side and an AI app's side, and checks every promise above on the canvas and on disk. Its header says what it needs.
 
 ## What a run can reach
 

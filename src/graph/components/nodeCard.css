@@ -1583,13 +1583,17 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 }
 
 @keyframes solenoid-flash-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sol-error) 0%, transparent); }
-  15%, 55% { box-shadow: 0 0 8px 2px color-mix(in srgb, var(--sol-error) 55%, transparent); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--flash-color, var(--sol-error)) 0%, transparent); }
+  15%, 55% { box-shadow: 0 0 8px 2px color-mix(in srgb, var(--flash-color, var(--sol-error)) 55%, transparent); }
 }
 /* The class lands on the node wrapper, which has no radius of its own, so the halo borrows the card's. */
 .solenoid-node-flash {
   border-radius: 6px;
   animation: solenoid-flash-pulse 1s ease-in-out;
+}
+.solenoid-node-flash--changed {
+  --flash-color: var(--accent);
+  animation-duration: 2.4s;
 }
 
 .solenoid-mermaid-source,

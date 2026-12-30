@@ -1,0 +1,45 @@
+// [[mcp-server#Reading a saved graph]], [[canvas-interactions#Undo history]], [[A1]] visualGraphCalculator
+import type { SavedGraph, SavedNode } from "./persistence";
+import { ctorRegistry } from "./nodeCtorRegistry";
+import { CompositeNode } from "./nodeClasses";
+import { restoreLiterals } from "./literalFields";
+import { readTextForm, writeTextForm } from "./textForm";
+import { savedNodeBody } from "./savedNodeBody";
+import { chosenInit, sameCard } from "./graphMerge";
+import { USER_SIZED } from "./flow/flowHistoryDigest";
+
+/** `sn` with every setting its card holds spelled out, as a save spells it; a card this build lacks stays as it is. */
+export function fullCard(sn: SavedNode): SavedNode {
+  const Ctor = ctorRegistry().get(sn.type);
+  if (!Ctor) return sn;
+  const node = new Ctor({ ...sn.init });
+  if (node instanceof CompositeNode) return sn;
+  restoreLiterals(node, sn);
+  const { init, literals, stringLiterals } = savedNodeBody(node);
+  return { ...sn, init, ...(literals ? { literals } : {}), ...(stringLiterals ? { stringLiterals } : {}) };
+}
+
+/** A graph written by hand or by an agent leaves the defaults out, and a delta compares what is saved. A card `current`
+ *  already holds as written stays so. It passes through the text form, as every save does, so its fields come in one
+ *  order. */
+export function withDefaults(g: SavedGraph, current: SavedGraph): SavedGraph {
+  const held = new Set(current.nodes.map((n) => JSON.stringify(n)));
+  return readTextForm(writeTextForm({ ...g, nodes: g.nodes.map((sn) => (held.has(JSON.stringify(sn)) ? sn : fullCard(sn))) }));
+}
+
+/** `sn` with the settings that only repeat the card's defaults left out, or as it is where the rest wouldn't build the
+ *  same card again. */
+export function shortCard(sn: SavedNode): SavedNode {
+  const Ctor = ctorRegistry().get(sn.type);
+  if (!Ctor) return sn;
+  const init = chosenInit(sn);
+  const op = init.op !== undefined ? { op: init.op } : {};
+  const plain = chosenInit(fullCard({ ...sn, init: op, literals: undefined, stringLiterals: undefined }));
+  const said = Object.fromEntries(Object.entries(init).filter(([k, v]) => k === "op" || JSON.stringify(v) !== JSON.stringify(plain[k])));
+  const map = (m: object | undefined) => (m && Object.keys(m).length ? m : undefined);
+  const short = { ...sn, init: said, literals: map(sn.literals), stringLiterals: map(sn.stringLiterals) } as SavedNode;
+  if (!short.literals) delete short.literals;
+  if (!short.stringLiterals) delete short.stringLiterals;
+  if (USER_SIZED.has(sn.type)) for (const k of ["width", "height"]) if (sn.init && k in sn.init) (short.init as Record<string, unknown>)[k] = sn.init[k];
+  return sameCard(fullCard(short), fullCard(sn)) ? short : sn;
+}

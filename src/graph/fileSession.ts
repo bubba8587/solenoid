@@ -139,10 +139,10 @@ export async function saveToDisk(opts: { forceDialog?: boolean } = {}): Promise<
   }
 }
 
-export async function openFromDisk(): Promise<void> {
+export async function openFromDisk(startIn?: string): Promise<void> {
   let res: { path: string | null; content: string } | null;
   try {
-    res = await openTextFileDialog(diskBacked() ? await docsRoot().catch(() => undefined) : undefined);
+    res = await openTextFileDialog(startIn ?? (diskBacked() ? await docsRoot().catch(() => undefined) : undefined));
   } catch (e) {
     console.error("[solenoid] open failed", e);
     pushNotice("Couldn't open the file picker.", "error", 0);

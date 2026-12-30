@@ -1,3 +1,4 @@
+// [[B13]] aiInScope, [[mcp-server#The Claude plugin]]
 // `node scripts/claude-plugin-smoke.mjs <unpacked plugin>`: starts the server as the Claude desktop app does, from
 // `.mcp.json` with nothing filled in but the plugin's own folder, then runs, saves and reads back a graph.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";

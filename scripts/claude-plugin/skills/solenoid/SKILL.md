@@ -23,15 +23,22 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 5. **`run_graph`**, naming the cards you need in `out`. `set` answers a what-if without rewriting the graph.
 6. **`save_graph`** when the person wants to keep it, and say where it went.
 
-**To change a saved graph,** open in Solenoid or not: `read_graph`, then `edit_graph` with only the card lines that change, the new ones, and the names to remove. An open graph shows it within a couple of seconds, and Ctrl+Z there takes it back. If the person changed the same card meanwhile, the edit is refused: keep what they did. Never put back a card they deleted unless they ask. `undo_edits` puts the graph back as they last had it.
+## Change a saved graph
 
-You see what is saved to the file, not what is selected or half typed. A graph kept elsewhere has to be saved into the graphs folder first.
+`list_graphs` says which graph is open in Solenoid and which cards are selected: that is what "this graph" and "this card" mean. `read_graph` with no file reads the open one.
+
+- **`edit_graph` takes only what changes.** Use `change` for settings and cables on cards already there, `{"Price": {"value": "30"}, "Total": {"lit:b": 2, "a<-": "Price.value"}}`, `cards` for new ones, `remove` for names. New cards are placed for you.
+- **It answers with what moved.** Check those numbers against what was asked before saying it's done, and tell the person the ones they care about.
+- **An open graph shows the edit within a second,** and Ctrl+Z there takes it back. So make an edit that was asked for without asking again. Ask first only when the request could mean two different things.
+- **The person's changes win.** If they changed the same thing meanwhile, the edit is refused and says what they did: keep it. Never put back a card they deleted unless they ask.
+- `undo_edits` puts the graph back as they last had it.
+- A graph kept outside the folder can't be reached. They can move it into the Claude folder in Solenoid's Navigator.
 
 One formula and nothing to keep: `calculate`.
 
 ## What trips people up
 
-- **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`.
+- **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled number in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`.
 - **A table** is a `FrameInputNode` whose `frameText` is a JSON string of columns, `[{"name","type","values":[…]}]`, dates as `"YYYY-MM-DD"`.
 - **A Value Input keeps its entry as text:** `value="3"`, never `value=3`.
 - **A name a formula doesn't know becomes an input that reads 0.** Write a column as `@Price`, so a wrong one answers `#REF!`.

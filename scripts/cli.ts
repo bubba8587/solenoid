@@ -13,6 +13,7 @@ import { main as cards } from "./ai-grounding";
 import { main as validate } from "./validate-graph";
 import { main as run } from "./run-graph";
 import { main as mcp } from "./mcp";
+import { main as edit } from "./edit-graph";
 
 const USAGE = `solenoid: build and run Solenoid graphs without the app
 
@@ -39,6 +40,7 @@ export async function main(args: string[]): Promise<void> {
   else if (command === "cards") cards(rest);
   else if (command === "validate") validate(rest);
   else if (command === "run") await run(rest);
+  else if (command === "edit") await edit(rest);
   // A bare graph file runs, as the bundle did when it was the runner alone.
   else await run(args);
 }

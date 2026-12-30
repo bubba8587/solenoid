@@ -57,11 +57,13 @@ export function flyToNodes(nodeIds: string[]): void {
 }
 
 const FLASH_CLASS = "solenoid-node-flash";
+const CHANGED_CLASS = "solenoid-node-flash--changed";
 const FLASH_MS = 1000;
+const CHANGED_MS = 2400;
 const _flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** A node inside a collapsed group lights up the group box. */
-function flashNode(nodeId: string): void {
+/** A node inside a collapsed group lights up the group box. `changed` lights it as news, not as a problem. */
+export function flashNode(nodeId: string, changed = false): void {
   const editor = getOwningEditor(nodeId);
   const view = getOwningView(nodeId);
   if (!editor || !view) return;
@@ -71,14 +73,15 @@ function flashNode(nodeId: string): void {
 
   el.classList.remove(FLASH_CLASS);
   void el.offsetWidth; // restart the CSS animation if re-triggered mid-flash
+  el.classList.toggle(CHANGED_CLASS, changed);
   el.classList.add(FLASH_CLASS);
 
   const prev = _flashTimers.get(targetId);
   if (prev) clearTimeout(prev);
   _flashTimers.set(targetId, setTimeout(() => {
-    el.classList.remove(FLASH_CLASS);
+    el.classList.remove(FLASH_CLASS, CHANGED_CLASS);
     _flashTimers.delete(targetId);
-  }, FLASH_MS));
+  }, changed ? CHANGED_MS : FLASH_MS));
 }
 
 export function flyToNodeAndFlash(nodeId: string): void {

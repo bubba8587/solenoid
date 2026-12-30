@@ -352,8 +352,13 @@ export async function documentsDir(): Promise<string> {
   try {
     return await documentDir();
   } catch {
-    return join(await homeDir(), "Documents");
+    return homeDocumentsDir();
   }
+}
+
+/** `Documents` under the home folder, which a synced Documents folder (OneDrive) is not. */
+export async function homeDocumentsDir(): Promise<string> {
+  return join(await homeDir(), "Documents");
 }
 
 export function joinPath(...parts: string[]): Promise<string> {
