@@ -48,3 +48,15 @@ export function combineSmall(parts: readonly Part[], small: (share: number) => b
   });
   return { drawn, combined: tiny.length };
 }
+
+/** What each of `drawn` is drawn as: its value, but a combined piece under `least` of the whole takes `least`, so it can
+ *  be seen and pressed. The other pieces share what is left in their true proportions. */
+export function drawnSizes(drawn: readonly Part[], least: number): number[] {
+  const total = drawn.reduce((sum, p) => sum + p.v, 0);
+  const thin = drawn.map((p) => isCombined(p) && p.v < least * total);
+  const count = thin.filter(Boolean).length;
+  if (count === 0 || count * least >= 1) return drawn.map((p) => p.v);
+  const rest = drawn.reduce((sum, p, k) => (thin[k] ? sum : sum + p.v), 0);
+  // The others keep their values; the thin ones are sized so that each is `least` of the new whole.
+  return drawn.map((p, k) => (thin[k] ? (least * rest) / (1 - count * least) : p.v));
+}
