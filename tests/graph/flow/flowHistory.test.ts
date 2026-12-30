@@ -8,12 +8,14 @@ const h = vi.hoisted(() => ({
   view: null as unknown,
   loads: [] as Array<{ doc: unknown; gated: boolean }>,
   onLoad: null as null | (() => void),
+  refuse: false,
 }));
 
 vi.mock("../../../src/graph/persistence", () => ({
   serializeGraph: () => (h.doc ? structuredClone(h.doc) : null),
   loadGraph: async (g: unknown) => {
     h.loads.push({ doc: g, gated: h.rebuilding > 0 });
+    if (h.refuse) return false;
     h.doc = g;
     h.onLoad?.();
     return true;
@@ -22,7 +24,8 @@ vi.mock("../../../src/graph/persistence", () => ({
   offerCapture: () => {},
 }));
 
-vi.mock("../../../src/graph/process", () => ({
+vi.mock("../../../src/graph/process", async (orig) => ({
+  ...(await orig<typeof import("../../../src/graph/process")>()),
   getView: () => h.view,
   isGraphRebuilding: () => h.rebuilding > 0,
   withGraphRebuild: async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -46,6 +49,7 @@ beforeEach(() => {
   h.view = null;
   h.loads = [];
   h.onLoad = null;
+  h.refuse = false;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -156,5 +160,21 @@ describe("a big graph keeps its undo depth", () => {
     const restored = h.doc as SavedGraph;
     expect((restored.nodes[1].init as { value: number }).value).toBe(19);
     expect((restored.nodes[0].init as { frameText: string }).frameText).toBe(big);
+  });
+});
+
+describe("a graph from outside that can't load ([[canvas-interactions#Undo history]])", () => {
+  it("leaves the steps as they were, the ones redo goes to included", async () => {
+    h.doc = doc("a", "1");
+    flowHistory.reset();
+    for (const v of ["2", "3"]) { h.doc = doc("a", v); flowHistory.recordNow(); }
+    await flowHistory.undo();
+    const before = { ...flowHistory._state(), steps: flowHistory._stack().map((e) => e.snap.nodes.join()) };
+    h.refuse = true;
+    expect(await flowHistory.take(doc("a", "9"))).toBe(false);
+    h.refuse = false;
+    expect({ ...flowHistory._state(), steps: flowHistory._stack().map((e) => e.snap.nodes.join()) }).toEqual(before);
+    await flowHistory.redo();
+    expect((h.doc as SavedGraph).nodes[0].init).toEqual({ value: "3" });
   });
 });

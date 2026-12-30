@@ -27,6 +27,16 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
+- [ ] **The MCP server and `solenoid edit`, three gaps** (found 2026-12-30 by the `tests` chain; `scripts/mcp.ts`,
+  `scripts/edit-graph.ts`; [[mcp-server]]):
+  - `--access` is let inside the graphs folder when its name starts with two dots (`<graphs>/..access.json`, since the check is
+    `startsWith("..")`) or when its path goes through a link into the folder. The person names it at the start, so the
+    plugin isn't open to this.
+  - A link inside the allowed data folder is read wherever it points: with `data/l.csv` linked to `../out/s.csv`, a Local
+    File card on `l.csv` answers the outside file's rows. Node's `--permission` follows links, so either the spec's "every
+    read outside" is too strong or the run has to check. A run can't make a link itself.
+  - `edit_graph` takes a misspelled setting when its value is null: `{"Price": {"valeu": null}}`, `"lit:zz": null` and
+    `"zz<-": null` save and say "No answer changed". A misspelled one with a value is refused.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.

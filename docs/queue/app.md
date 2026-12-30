@@ -3,6 +3,43 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Changes from outside the app (found 2026-12-30 by the `tests` chain; the code is a358fc79 and 218b6a95)
+
+Each needs its test with the fix: none is written, since it would be red. A graph below is in the text form, filled in by `fullCard`.
+
+- [ ] **A column's format changed from outside passes the trust check** (security; `changedCards`, `outsideTrust.ts`). It
+  compares cards and cables, and a column's format sits in the graph's `frameFormats`, where a unit changes what every card
+  after it computes. [[workspace-tree#Trust after a change]] says every card the change can reach asks again. See it: `F: FrameInputNode
+  frameText="D,Km\nx,5\ny,6"`, `S: SortFrameNode frame<-F.frame str:column="Km"`, `C: GetColumnNode frame<-S.frame str:name="Km"`,
+  `T: ExpressionNode expr="SUM(v)" v<-C.values`; the other version adds only `frameFormats: [{ nodeId: "S", column: "Km",
+  ann: { unit: "km", format: "auto" } }]`. T goes from 11 to 11 km and `withTrustOf` marks no card, so a script or a fetch on T
+  runs on it under the old permission.
+- [ ] **After one Allow or Run, a card that must ask again raises no notice** (`_prompted` in `connectionStore.ts` and
+  `scriptGate.ts`, cleared only when a graph loads whole; an outside change now lands by delta). The card does wait. A script shows
+  its Run button; a network card says only "Waiting for permission", with Allow in Settings ▸ Data. See it: mark a card
+  with `foreignCardStore.set`, `requestNetwork` it, press the notice's Allow, mark and request it again: no notice.
+  [[workspace-tree#Trust after a change]] says it asks again; `tree/specs/computation/live-connections.md` § The network gate says the notice shows once per document, so
+  one of the two specs changes too.
+- [ ] **A merge loses the person's work on a card the other side removed** (`mergeGraphs`, `graphMerge.ts`;
+  [[workspace-tree#Changes on both sides]]: "Those cards are kept as the person has them"). In the AI app's folder no one is asked,
+  and the notice says "What you had changed yourself stays". From `A: ValueInputNode value="1"`, `B: ArithmeticNode`:
+  - The person cables A into B and the other side removes A: the clash names A, and A and the cable are both gone.
+  - With `a<-A.value` already on B, the person sets B's `lit:b=5` and the other side removes B: B is kept, its cable from A isn't.
+- [ ] **A merge drops a change with no clash** (`graphMerge.ts`; the spec: "one graph with every change of both"):
+  - A setting the other side cleared comes back when the person changed something else on the card, since a cleared one is
+    left out of the save and `{ ...person.init, ...init }` puts it back: `E: ExpressionNode expr="a+1" varUnits={"a":"km"}`, the person
+    sets `label`, the other side takes `varUnits` off.
+  - A cable the person added to an input the other side's new operation doesn't have: `S: SeriesNode op="range"`, the person
+    cables into `step`, the other side sets `op="linspace"`. The merge holds a cable to no input, which a load drops.
+  - A comment or a column format both sides changed is there twice, the comment under one id; a palette both changed is the
+    person's, and a comment put on a card the other side removed goes with it. Nothing is said of any.
+  - A card only the other side folded, flipped or opened a section of stays as it was.
+- [ ] **A Conduit in a file with no `seq` reads as changed by both sides** (`withDefaults` gives it a new number each time
+  it is filled in). `save_graph` leaves `seq` out, so the first merge of such a file is a clash on every Conduit in it. See it: merge
+  `C: ConduitNode` with itself, each side through `withDefaults`.
+- [ ] **A file that can't load costs the oldest undo step when the history is full** (`flowHistory.take`): 80 steps, a
+  load that fails, 79 left. [[canvas-interactions#Undo history]] says the step is dropped, nothing more. Small.
+
 ## Tidy
 
 - [ ] **A second Tidy can move a group that has a Note on a standoff** (found 2026-12-29, Personal Finance). When the Note

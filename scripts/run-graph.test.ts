@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { runGraph, formulaGraph, plainValue } from "./run-graph";
 // @ts-expect-error a plain .mjs script, untyped
 import { expand } from "./shot-graph-expand.mjs";
+import { holdAllScripts } from "../src/graph/scriptGate";
+import { docMetaStore } from "../src/graph/docMetaStore";
 import type { FrameValue } from "../src/graph/frame";
 import gettingStarted from "../src/graph/seedGraphs/getting-started.json";
 import tableVerbs from "../src/graph/seedGraphs/table-verbs.json";
@@ -121,5 +123,39 @@ describe("run-graph (headless CLI)", () => {
     expect((await run("TEXTJOIN(\"-\", TRUE, w)", { w: '["a","b"]' })).result).toBe("a-b");
     expect(() => formulaGraph("x + 1", { x: "1", y: "2" })).toThrow(/no variable "y"/);
     expect(() => formulaGraph("x + 1", { x: "[[1],[{}]]" })).toThrow(/numbers or text/);
+  });
+});
+
+describe("what a run holds ([[mcp-server#What a run can reach]])", () => {
+  const graph = () => ({
+    nodes: [
+      { id: "S", name: "S", type: "ScriptNode", init: { expr: "() => 7" } },
+      { id: "Box", name: "Box", type: "CompositeNode", init: { internal: { nodes: [{ id: "In", name: "In", type: "ScriptNode", init: { expr: "() => 7" } }], connections: [] } } },
+      { id: "W", name: "W", type: "ImportHtmlNode", init: { url: "https://example.com" } },
+    ],
+    connections: [],
+    meta: { scriptsAllowed: true, networkAllowed: true },
+  });
+  const run = async (opts: Parameters<typeof runGraph>[1]) => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetched = vi.fn(() => Promise.reject(new Error("no network here")));
+    vi.stubGlobal("fetch", fetched);
+    try {
+      const out = await runGraph(graph(), { byName: true, ...opts });
+      return { script: (out.S as { result: unknown }).result, notes: said.mock.calls.flat().join("\n"), fetched: fetched.mock.calls.length };
+    } finally { said.mockRestore(); vi.unstubAllGlobals(); holdAllScripts(false); docMetaStore.setDocMeta(null); }
+  };
+
+  it("someone else's graph: no script and no fetch, whatever its own meta allows, each named", async () => {
+    const r = await run({ untrusted: true });
+    expect(r).toMatchObject({ script: null, fetched: 0 });
+    expect(r.notes).toMatch(/Not run: S \(a script\), .*\(a script\), W \(the network\)/);
+  });
+
+  it("the user's own: its scripts are held, one inside a composite too, until they ask for them", async () => {
+    const held = await run({ holdScripts: true });
+    expect(held.script).toBeNull();
+    expect(held.notes).toMatch(/Not run: S \(a script\), .*\(a script\)\..*--scripts/);
+    expect((await run({})).script).toBe(7);
   });
 });

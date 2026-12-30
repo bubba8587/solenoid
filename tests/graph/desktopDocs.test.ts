@@ -16,7 +16,7 @@ const _mem = new Map<string, string>();
 let clockTick = 1_000_000;
 /** Another program writing a file: its text and a new time. */
 const outside = (p: string, text: string) => { disk.files.set(p, text); disk.times.set(p, Date.now() + ++clockTick * 1000); };
-const disk = { files: new Map<string, string>(), times: new Map<string, number>(), refuse: false, dirs: new Set<string>(), fail: false, onCheck: null as null | ((path: string) => boolean) };
+const disk = { files: new Map<string, string>(), times: new Map<string, number>(), refuse: false, dirs: new Set<string>(), reads: [] as string[], fail: false, onCheck: null as null | ((path: string) => boolean) };
 vi.mock("../../src/graph/fileBridge", async (orig) => ({
   ...(await orig<typeof import("../../src/graph/fileBridge")>()),
   isDesktop: () => true,
@@ -27,7 +27,9 @@ vi.mock("../../src/graph/fileBridge", async (orig) => ({
   dirOfPath: async (p: string) => p.slice(0, p.lastIndexOf("/")),
   pathExists: async (p: string) => { if (disk.onCheck?.(p)) disk.onCheck = null; return disk.files.has(p) || [...disk.files.keys()].some((f) => f.startsWith(`${p}/`)); },
   fileTime: async (p: string) => disk.times.get(p) ?? null,
-  readTextFilePath: async (p: string) => { const t = disk.files.get(p); if (t === undefined) throw new Error("gone"); return t; },
+  listVaultFiles: async (root: string, _depth: number, keep: (name: string) => boolean) =>
+    [...disk.files.keys()].filter((p) => p.startsWith(`${root}/`) && keep(p.slice(p.lastIndexOf("/") + 1))).map((p) => p.slice(root.length + 1)),
+  readTextFilePath: async (p: string) => { disk.reads.push(p); const t = disk.files.get(p); if (t === undefined) throw new Error("gone"); return t; },
   readBinaryFilePath: async (p: string) => new TextEncoder().encode(disk.files.get(p)!),
   writeBinaryFilePath: async (p: string, b: Uint8Array) => { disk.files.set(p, new TextDecoder().decode(b)); },
   renamePath: async (a: string, b: string) => {
@@ -57,6 +59,7 @@ const { noticeStore } = await import("../../src/graph/noticeStore");
 const { confirmStore, answerConfirm, dismissConfirm } = await import("../../src/graph/confirmStore");
 const { CURRENT_SAVE_VERSION } = await import("../../src/graph/persistenceCore");
 const { syncFiles, fileStem, checkFiles, renameDocument, moveDocument, renameFolder, flushToFiles } = await import("../../src/graph/desktopDocs");
+const { diskFiles, startDiskFiles } = await import("../../src/graph/diskFiles");
 
 const fileOf = (name: string) => documentStore.fileWork().find((d) => d.name === name)?.filePath;
 
@@ -147,16 +150,23 @@ describe("every kept desktop document is a file", () => {
   });
 });
 
-const graphOf = (...ids: string[]) => ({ v: CURRENT_SAVE_VERSION, nodes: ids.map((id) => ({ id, type: "NoteNode", x: 0, y: 0, init: { label: id } })), connections: [] });
+const graphOf = (...ids: string[]) => ({ v: CURRENT_SAVE_VERSION, nodes: ids.map((id) => ({ id, name: id, type: "NoteNode", x: 0, y: 0, init: { label: id } })), connections: [] });
 const nodesOf = (text: string) => (JSON.parse(text).nodes as { id: string }[]).map((n) => n.id);
 const docCalled = (name: string) => documentStore.fileWork().find((d) => d.name === name)!;
 const notices = () => noticeStore.get().map((n) => n.message);
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
+/** One card both sides can set, and any others beside it. */
+const valueOf = (value: string, ...ids: string[]) => {
+  const g = graphOf(...ids);
+  return { ...g, nodes: [{ id: "price", name: "price", type: "ValueInputNode", x: 0, y: 0, init: { value } }, ...g.nodes] };
+};
+const priceIn = (g: { nodes: { id: string; init?: object }[] }) => (g.nodes.find((n) => n.id === "price")?.init as { value?: string } | undefined)?.value;
+
 /** A saved document named `name`, open, holding one card, and its file. */
-async function opened(name: string, folder = ""): Promise<{ id: string; path: string }> {
+async function opened(name: string, folder = "", graph: object = graphOf("mine")): Promise<{ id: string; path: string }> {
   settingsStore.set("docsFolder", "/data/docs");
-  live.g = graphOf("mine");
+  live.g = graph;
   documentStore.saveAs(name);
   const id = documentStore.currentId()!;
   if (folder) documentStore.moveToFolder(id, folder);
@@ -164,10 +174,11 @@ async function opened(name: string, folder = ""): Promise<{ id: string; path: st
   return { id, path: docCalled(name).filePath! };
 }
 /** The open document edited on the canvas, a moment after its last save. */
-function edit(...ids: string[]): void {
+function edit(...ids: string[]): void { editTo(graphOf(...ids)); }
+function editTo(graph: object): void {
   const at = Date.now() + ++clockTick;
   const now = vi.spyOn(Date, "now").mockReturnValue(at);
-  live.g = graphOf(...ids);
+  live.g = graph;
   documentStore.captureCurrent();
   now.mockRestore();
 }
@@ -181,8 +192,9 @@ describe("a file changed outside the app ([[workspace-tree#A file changed outsid
     expect(live.g).toMatchObject({ nodes: [{ id: "theirs" }, { id: "more" }] });
     expect(nodesOf(disk.files.get(path)!)).toEqual(["theirs", "more"]);
     expect(notices()).toContain("Reloaded “Watched”: its file changed outside Solenoid.");
-    // What comes in is someone else's until the user says otherwise.
-    expect(docCalled("Watched").graph.meta?.foreign).toBe(true);
+    // The document stays the user's own; the cards that came in ask ([[workspace-tree#Trust after a change]]).
+    expect(docCalled("Watched").graph.meta?.foreign).toBeUndefined();
+    expect(docCalled("Watched").graph.nodes.every((n) => n.foreign?.scripts && n.foreign.network && n.foreign.elsewhere)).toBe(true);
     // And an edit afterwards saves over it as usual, with no question.
     edit("theirs", "more", "again");
     await syncFiles();
@@ -199,36 +211,56 @@ describe("a file changed outside the app ([[workspace-tree#A file changed outsid
     expect(live.g).toMatchObject({ nodes: [{ id: "mine" }] });
   });
 
-  for (const [choice, file, copy] of [["confirm", ["theirs"], false], ["alt", ["theirs"], true], ["cancel", ["mine", "edit"], false]] as const) {
-    it(`edited on both sides, it waits for an answer: ${choice}`, async () => {
+  for (const [choice, file, copy] of [["confirm", "7", false], ["alt", "7", true], ["cancel", "5", false]] as const) {
+    it(`one setting set on both sides, it waits for an answer: ${choice}`, async () => {
       const name = `Both ${choice}`;
-      const { path } = await opened(name);
-      edit("mine", "edit");
-      outside(path, JSON.stringify(graphOf("theirs")));
+      const { path } = await opened(name, "", valueOf("1"));
+      editTo(valueOf("5", "edit"));
+      outside(path, JSON.stringify(valueOf("7")));
+      const inFile = () => priceIn(JSON.parse(disk.files.get(path)!));
       await syncFiles();
-      expect(nodesOf(disk.files.get(path)!)).toEqual(["theirs"]);
+      expect(inFile()).toBe("7");
       expect(confirmStore.get()?.message).toContain(name);
       // Nothing is written while the question is up.
       await syncFiles();
-      expect(nodesOf(disk.files.get(path)!)).toEqual(["theirs"]);
+      expect(inFile()).toBe("7");
       answerConfirm(choice);
       await settle(); await settle(); await syncFiles(); await settle();
       await syncFiles();
-      expect(nodesOf(disk.files.get(path)!)).toEqual([...file]);
+      expect(inFile()).toBe(file);
+      expect(nodesOf(disk.files.get(path)!)).toEqual(choice === "cancel" ? ["price", "edit"] : ["price"]);
       const kept = docCalled(`${name} (my edits)`);
       expect(!!kept).toBe(copy);
-      if (kept) expect(kept.graph.nodes.map((n) => n.id)).toEqual(["mine", "edit"]);
+      if (kept) {
+        expect(kept.graph.nodes.map((n) => n.id)).toEqual(["price", "edit"]);
+        expect(priceIn(kept.graph)).toBe("5");
+      }
     });
   }
 
   it("Escape keeps both versions", async () => {
-    const { path } = await opened("Escaped");
-    edit("mine", "edit");
-    outside(path, JSON.stringify(graphOf("theirs")));
+    const { path } = await opened("Escaped", "", valueOf("1"));
+    editTo(valueOf("5"));
+    outside(path, JSON.stringify(valueOf("7")));
     await syncFiles();
     dismissConfirm();
     await settle(); await settle(); await syncFiles();
-    expect(docCalled("Escaped (my edits)")).toBeTruthy();
+    expect(priceIn(docCalled("Escaped (my edits)").graph)).toBe("5");
+    expect(priceIn(docCalled("Escaped").graph)).toBe("7");
+  });
+
+  it("different cards changed on each side merge with no question, on canvas, in the library and on file", async () => {
+    const { path } = await opened("Merged", "", valueOf("1", "gone"));
+    editTo(valueOf("5", "gone", "edit"));
+    outside(path, JSON.stringify(valueOf("1", "theirs")));
+    await syncFiles();
+    expect(confirmStore.get()).toBeNull();
+    await settle(); await syncFiles();
+    for (const g of [live.g as ReturnType<typeof valueOf>, docCalled("Merged").graph, JSON.parse(disk.files.get(path)!)]) {
+      expect(priceIn(g)).toBe("5");
+      expect(g.nodes.map((n: { id: string }) => n.id).sort()).toEqual(["edit", "price", "theirs"]);
+    }
+    expect(docCalled("Merged (my edits)")).toBeUndefined();
   });
 
   it("a file touched but not changed asks nothing and loads nothing", async () => {
@@ -338,5 +370,50 @@ describe("fileStem", () => {
     expect(fileStem("CON")).toBe("CON doc");
     expect(fileStem("nul.txt")).toBe("nul.txt doc");
     expect(fileStem("Console")).toBe("Console");
+  });
+});
+
+describe("files no document holds ([[workspace-tree#Files no document holds yet]])", () => {
+  const GRAPH = '{"v":2,"nodes":[],"connections":[]}';
+  const listed = () => diskFiles.list().map((f) => `${f.folder}|${f.name}`).sort();
+  /** The app's next look at the folder. */
+  const look = () => vi.advanceTimersByTimeAsync(4_100);
+
+  it("lists graphs in their folders; leaves out other JSON, the server's own files, held and hidden ones", async () => {
+    settingsStore.set("docsFolder", "/docs");
+    documentStore.saveAs("Held");
+    const held = documentStore.currentId()!;
+    documentStore.bindToPath(held, "/docs/held.json");
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    try {
+      for (const p of ["a", "Claude/Deep/b", "Claude/_solenoid/previous/b", "held"]) outside(`/docs/${p}.json`, GRAPH);
+      outside("/docs/package.json", '{"name":"x","nodes":3}');
+      outside("/docs/half.json", '{"v":2,"nodes":[');
+      startDiskFiles();
+      await look();
+      expect(listed()).toEqual(["Claude/Deep|b", "|a"]);
+
+      // Each version of a file is read once, and a file finished later comes in.
+      disk.reads = [];
+      await look();
+      expect(disk.reads).toEqual([]);
+      outside("/docs/half.json", GRAPH);
+      await look();
+      expect(disk.reads).toEqual(["/docs/half.json"]);
+      expect(listed()).toEqual(["Claude/Deep|b", "|a", "|half"]);
+
+      // Taken out of Solenoid, it stays out until it is opened again.
+      diskFiles.hide(["/docs/a.json"]);
+      await look();
+      expect(listed()).toEqual(["Claude/Deep|b", "|half"]);
+      diskFiles.unhide("/docs/a.json");
+      await look();
+      expect(listed()).toEqual(["Claude/Deep|b", "|a", "|half"]);
+
+      // One a document takes goes at once, before the next look.
+      documentStore.bindToPath(held, "/docs/a.json");
+      expect(listed()).toEqual(["Claude/Deep|b", "|half"]);
+    } finally { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });

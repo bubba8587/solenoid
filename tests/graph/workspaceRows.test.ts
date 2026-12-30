@@ -25,6 +25,20 @@ describe("libraryRows", () => {
     expect(projects.expandable).toBe(false);
   });
 
+  it("a file no document holds sits in its folder by name, and a folder only it fills shows", () => {
+    const files = [
+      { path: "/d/Finance/Budget 9b.json", name: "Budget 9b", folder: "Finance" },
+      { path: "/d/New/Deep/Plan.json", name: "Plan", folder: "New/Deep" },
+    ];
+    const rows = libraryRows(docs, folders, new Set(["Finance", "New", "New/Deep"].map(folderKey)), false, files);
+    expect(show(rows)).toEqual([
+      "folder:Finance", "  folder:2026", "  doc:Budget 9*", "  doc:Budget 9b", "  doc:Budget 10",
+      "folder:New", "  folder:Deep", "    doc:Plan", "folder:Projects", "doc:Notes",
+    ]);
+    expect(rows.find((r) => r.label === "Plan")).toMatchObject({ filePath: "/d/New/Deep/Plan.json", expandable: false });
+    expect(rows.find((r) => r.label === "Plan")!.docId).toBeUndefined();
+  });
+
   it("only the open document folds an outline, and only in the one-tree layout", () => {
     const exp = new Set([folderKey("Finance")]);
     const stacked = libraryRows(docs, folders, exp, false).find((r) => r.key === docKey("2"))!;
