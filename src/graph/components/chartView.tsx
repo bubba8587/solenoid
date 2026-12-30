@@ -21,7 +21,8 @@ import { registerChartSvgProvider } from "../canvasCapture";
 import { useHostNodeId } from "./nodeContext";
 import { COUNT_STRIP_H, FullFigure, LeftOutSlot, roomyFontsize } from "./figureRoom";
 import { MoreButton, useLeftOut, type OnExpand } from "./MoreButton";
-import { expandFigure } from "./expandFigure";
+import { drillFigure, expandFigure } from "./expandFigure";
+import type { OnDrill } from "./CombinedPanel";
 import { ChartTitle, titleHeight, UNTITLED_FIGURES } from "./chartTitle";
 import {
   WaterfallView, CandleView, BoxplotView, CalHeatView, HeatmapView, WaffleView, QuiverView, ContourView,
@@ -52,6 +53,7 @@ function box(width: number | string, height: number): ReactNode {
 
 type ChartViewProps = {
   onExpand?: OnExpand;
+  onDrill?: OnDrill;
   op: ChartShape;
   series: { i: number; v: number }[];
   width: number;
@@ -74,7 +76,7 @@ export function ChartView(props: ChartViewProps) {
   );
 }
 
-function TreemapView(props: { names: string[]; values: number[]; width: number; height: number; fscale?: number }) {
+function TreemapView(props: { names: string[]; values: number[]; width: number; height: number; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill }) {
   return (
     <Suspense fallback={box(props.width, props.height)}>
       <TreemapViewInner {...props} />
@@ -210,6 +212,11 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
   // Before any early return: a conditional hook here black-screens the app.
   const seriesColors = useSeriesColors();
   const hostId = useHostNodeId();
+  const full = useContext(FullFigure);
+  const onExpand: OnExpand = (from) => expandFigure(value, from, hostId);
+  const share = value.payload?.kind === "proportion" ? value.payload : null;
+  const drillShare: OnDrill | undefined = share ? (piece, nameOf, from) =>
+    drillFigure(value, { ...value, payload: { ...share, names: piece.rows.map((d) => nameOf(d.i)), values: piece.rows.map((d) => d.v) } }, piece.name, full, from, hostId) : undefined;
   const title = value.options?.title?.trim();
   if (title && UNTITLED_FIGURES.has(value.op)) {
     const th = titleHeight(fscale);
@@ -232,8 +239,8 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
       : <BulletBar payload={value.payload} width={width} fscale={fscale} />;
   if (value.op === "proportion" && value.payload?.kind === "proportion")
     return value.payload.layout === "treemap"
-      ? <TreemapView names={value.payload.names} values={value.payload.values} width={width} height={height} fscale={fscale} />
-      : <WaffleView payload={value.payload} width={width} height={height} colors={seriesColors} fscale={fscale} />;
+      ? <TreemapView names={value.payload.names} values={value.payload.values} width={width} height={height} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />
+      : <WaffleView payload={value.payload} width={width} height={height} colors={seriesColors} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />;
   if (value.op === "sankey" && value.payload?.kind === "sankey")
     return <SankeyView sources={value.payload.sources} targets={value.payload.targets} values={value.payload.values} width={width} height={height} fscale={fscale} />;
   if (value.op === "surface" && value.payload?.kind === "surface")
@@ -271,19 +278,20 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
   if (value.op === "usmap" && value.payload?.kind === "usmap")
     return <UsMapView payload={value.payload} options={value.options} width={width} height={height} fscale={fscale} />;
   if (value.op === "scatter" || value.op === "xyline" || value.op === "bubble") return EMPTY_FIGURE;
-  return renderSeries(value, value.op as ChartShape, width, height, axes, (from) => expandFigure(value, from, hostId), fontScale);
+  return renderSeries(value, value.op as ChartShape, width, height, axes, onExpand, fontScale, (piece, nameOf, from) =>
+    drillFigure(value, { ...value, values: piece.rows.map((d) => d.v), labels: piece.rows.map((d) => nameOf(d.i)) }, piece.name, full, from, hostId));
 });
 
 const EMPTY_FIGURE = <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
 
-function renderSeries(value: ChartValue, op: ChartShape, width: number, height: number, axes: boolean, onExpand: OnExpand, fontScale?: number) {
+function renderSeries(value: ChartValue, op: ChartShape, width: number, height: number, axes: boolean, onExpand: OnExpand, fontScale?: number, onDrill?: OnDrill) {
   if (value.series && value.series.length >= 2 && MULTI_SERIES_OPS.has(op)) {
     if (!value.series.some((s) => toSeries(s.values).length > 0)) return EMPTY_FIGURE;
     return <MultiSeriesView op={op} series={value.series} labels={value.labels} width={width} height={height} axes={axes} opts={value.options} fontScale={fontScale} refs={value.refs} unit={tickUnit(value.unit)} axisFormat={value.axisFormat} range2={value.range2} onExpand={onExpand} />;
   }
   const series = partSlices(op, toSeries(value.values));
   if (series.length === 0) return EMPTY_FIGURE;
-  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={value.options} labels={value.labels} fontScale={fontScale} refs={value.refs} unit={tickUnit(value.unit)} axisFormat={value.axisFormat} onExpand={onExpand} />;
+  return <ChartView op={op} series={series} width={width} height={height} axes={axes} opts={value.options} labels={value.labels} fontScale={fontScale} refs={value.refs} unit={tickUnit(value.unit)} axisFormat={value.axisFormat} onExpand={onExpand} onDrill={onDrill} />;
 }
 
 export function GaugeArc(props: { pct: number; track: string; size: number }) {

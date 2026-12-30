@@ -7,7 +7,9 @@ import { formatScalar } from "./format";
 import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, pieSlices, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { combineSmall, isCombined, type Part } from "./combineSmall";
+import { combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -67,6 +69,19 @@ function tipValue(v: unknown): string {
 }
 
 const TIP = <Tooltip isAnimationActive={false} cursor={{ stroke: "rgba(128,128,128,0.5)", fill: "rgba(128,128,128,0.12)" }} content={<ChartTooltip />} />;
+
+/** A piece of a whole: its name, value and share. */
+function PartTooltip({ active, payload, total, nameOf, text }: { active?: boolean; payload?: { payload?: unknown }[]; total: number; nameOf: (i: number) => string; text: (v: number) => string }) {
+  const p = payload?.[0]?.payload as Part | undefined;
+  if (!active || !p || typeof p.v !== "number") return null;
+  const name = isCombined(p) ? p.name : nameOf(p.i);
+  return (
+    <div style={{ fontSize: 11, padding: "2px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)" }}>
+      {name && <div style={{ fontWeight: 600 }}>{name}</div>}
+      {text(p.v)}, {shareText(p.v / total)}
+    </div>
+  );
+}
 
 function SliceTooltip({ active, payload }: { active?: boolean; payload?: { value?: number }[] }) {
   if (!active || !payload || !payload.length) return null;
@@ -161,8 +176,9 @@ function barLabelPad(values: Iterable<number | null | undefined>, text: (v: numb
 }
 
 export function ChartView({
-  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit, axisFormat, onExpand,
+  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit, axisFormat, onExpand, onDrill,
 }: {
+  onDrill?: OnDrill;
   onExpand?: OnExpand;
   op: ChartShape;
   series: { i: number; v: number }[];
@@ -272,6 +288,9 @@ export function ChartView({
   const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
   const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
 
+  const whole = op === "pie" ? partSlices(op, series).reduce((sum, d) => sum + d.v, 0) : 0;
+  const pieText = (n: number) => tickWithUnit(String(tipValue(n)), unit);
+  const combinedPanel = useCombinedPanel({ total: whole, nameOf: tickFmt, text: pieText, onDrill });
   // What the figure left out: bars open it bigger; a part of a whole is listed with its value.
   let more = axes && bars && !brushOn ? inRange.length - series.length : 0;
   let items: (() => { name: string; value: string; color?: string }[]) | undefined;
@@ -321,8 +340,8 @@ export function ChartView({
     const labeled = !!labels && pieMode !== "off";
     const pad = !labeled ? 6 : pieMode === "inside" ? Math.min(16, width * 0.07) : Math.min(30, width * 0.12);
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
-    const { slices, merged } = pieSlices(all, r);
-    more = merged;
+    const { drawn: slices, combined } = combineSmall(all, smallSlice(r));
+    more = combined;
     items = listed(all);
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
@@ -334,7 +353,8 @@ export function ChartView({
     const pieLabel = (p: { cx?: number; cy?: number; midAngle?: number; outerRadius?: number; index?: number; percent?: number; payload?: unknown }) => {
       const cx = p.cx ?? 0, cy = p.cy ?? 0, mid = p.midAngle ?? 0, outerR = p.outerRadius ?? 0, index = p.index ?? 0;
       const rowI = (p.payload as { i?: number } | undefined)?.i ?? slices[index]?.i ?? index;
-      const name = sanitizeChartLabel(tickFmt(rowI), cap);
+      const piece = slices[index];
+      const name = piece && isCombined(piece) ? piece.name : sanitizeChartLabel(tickFmt(rowI), cap);
       const pct = p.percent ?? 0;
       if (!name || pct < 0.03) return null;
       const cos = Math.cos(-mid * RADIAN), sin = Math.sin(-mid * RADIAN);
@@ -363,10 +383,11 @@ export function ChartView({
     chart = (
       <PieChart width={width} height={chartH}>
         <Pie data={slices} dataKey="v" nameKey="i" cx="50%" cy="50%" innerRadius={innerR} outerRadius={r} startAngle={startAngle} endAngle={endAngle} paddingAngle={padAngle} stroke="var(--surface)" isAnimationActive={false}
-             label={labeled ? pieLabel : undefined} labelLine={false} onClick={(_e, k) => pickSlice(slices[k]?.i ?? -1)}>
-          {slices.map((d) => <Cell key={d.i} fill={d.i < 0 ? grid : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
+             label={labeled ? pieLabel : undefined} labelLine={false}
+             onClick={(_e, k, ev) => { const d = slices[k]; if (d && isCombined(d)) combinedPanel.press(ev, d); else pickSlice(d?.i ?? -1); }}>
+          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(d) : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </Pie>
-        {SLICE_TIP}
+        <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={tickFmt} text={pieText} />} />
       </PieChart>
     );
   } else if (op === "radar") {
@@ -473,12 +494,13 @@ export function ChartView({
     );
   }
   const moreBtn = <FigureMore n={more} fs={fs} top={titleH} items={items} title={items ? "Show every value" : "Show every bar"} onExpand={onExpand} />;
-  if (!title && more <= 0) return chart;
+  if (!title && more <= 0 && !combinedPanel.panel) return chart;
   return (
     <div style={{ width, position: "relative" }}>
       {title && <ChartTitle text={title} fs={fs} />}
       {chart}
       {moreBtn}
+      {combinedPanel.panel}
     </div>
   );
 }
@@ -938,34 +960,50 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs, onE
 }
 
 type TreemapCellProps = {
-  x?: number; y?: number; width?: number; height?: number;
-  index?: number; name?: string; colors?: string[]; fscale?: number;
+  x?: number; y?: number; width?: number; height?: number; name?: string; fscale?: number;
+  fill: string; onPress?: (e: MouseEvent) => void;
 };
-function TreemapCell({ x = 0, y = 0, width = 0, height = 0, index = 0, name = "", colors = [], fscale = 1 }: TreemapCellProps) {
-  const fill = colors[index % (colors.length || 1)] || "var(--accent)";
+function TreemapCell({ x = 0, y = 0, width = 0, height = 0, name = "", fscale = 1, fill, onPress }: TreemapCellProps) {
   return (
-    <g>
+    <g onClick={onPress} style={onPress ? { cursor: "pointer" } : undefined}>
       <rect x={x} y={y} width={width} height={height} fill={fill} stroke="var(--surface)" strokeWidth={1} />
       {width > 46 * fscale && height > 20 * fscale ? (
-        <text x={x + 5} y={y + 5 + 10 * fscale} fontSize={10 * fscale} fill="#fff" style={{ pointerEvents: "none" }}>{name}</text>
+        <text x={x + 5} y={y + 5 + 10 * fscale} fontSize={10 * fscale} fill="#fff" style={{ pointerEvents: "none" }}>{clipText(name, Math.floor((width - 8) / (5.6 * fscale)))}</text>
       ) : null}
     </g>
   );
 }
 
-export function TreemapView({ names, values, width, height, fscale = 1 }: {
-  names: string[]; values: number[]; width: number; height: number; fscale?: number;
+export function TreemapView({ names, values, width, height, fscale = 1, onExpand, onDrill }: {
+  names: string[]; values: number[]; width: number; height: number; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill;
 }) {
   const colors = useSeriesColors();
-  const data = names
-    .map((n, i) => ({ name: n || `#${i + 1}`, size: Math.max(0, values[i] ?? 0) }))
-    .filter((d) => d.size > 0);
-  if (data.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+  const nameOf = (i: number) => names[i] || `#${i + 1}`;
+  const text = (v: number) => String(tipValue(v));
+  const all = names.map((_, i) => ({ i, v: Math.max(0, values[i] ?? 0) })).filter((d) => d.v > 0);
+  const total = all.reduce((sum, d) => sum + d.v, 0);
+  const { drawn, combined } = combineSmall(all, smallBox(width * height));
+  const combinedPanel = useCombinedPanel({ total, nameOf, text, onDrill });
+  if (all.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+  const data = drawn.map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d.v }));
   return (
-    // recharts 3 passes geometry only to a function `content`; an element collapses every cell to 0×0.
-    <Treemap width={width} height={height} data={data} dataKey="size" isAnimationActive={false} content={(props) => <TreemapCell {...props} colors={colors} fscale={fscale} />}>
-      {SLICE_TIP}
-    </Treemap>
+    <div style={{ width, height, position: "relative" }}>
+      {/* recharts 3 passes geometry only to a function `content`; an element collapses every cell to 0×0. */}
+      <Treemap width={width} height={height} data={data} dataKey="size" isAnimationActive={false}
+        content={(props) => {
+          const { i } = props as unknown as Part;
+          const piece = i < 0 ? drawn.find((d) => d.i === i) : undefined;
+          return (
+            <TreemapCell {...props} fscale={fscale} fill={piece ? combinedFill(piece) : colors[(i ?? 0) % (colors.length || 1)] || "var(--accent)"}
+              onPress={piece && isCombined(piece) ? (e) => { e.stopPropagation(); combinedPanel.press(e, piece); } : undefined} />
+          );
+        }}>
+        <Tooltip isAnimationActive={false} content={<PartTooltip total={total} nameOf={nameOf} text={text} />} />
+      </Treemap>
+      <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
+        items={() => all.map((d) => ({ name: nameOf(d.i), value: text(d.v), color: colors[d.i % (colors.length || 1)] }))} />
+      {combinedPanel.panel}
+    </div>
   );
 }
 

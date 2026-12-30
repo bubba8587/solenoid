@@ -16,6 +16,8 @@ interface ChartPopupState {
   signColors?: { pos: string; neg: string };
   accent?: string;
   pinNodeId?: string;
+  /** The levels drilled through to get here, the whole figure first: each one's name and figure. */
+  trail?: { label: string; value: ChartValue }[];
 }
 
 export const chartPopup = createValueStore<ChartPopupState>();

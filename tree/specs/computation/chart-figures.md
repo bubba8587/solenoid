@@ -347,6 +347,16 @@ Tests:
 
 - `fcLambdaChart.test.ts` verifies that a Format Controller's view-as and chart text scale reach a downstream Display through the real node resolution chain.
 
+## Combined pieces
+
+Pie, Treemap and Waffle draw parts of one whole, so the parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): a pie's slice under 2 px at its rim, a treemap's box under 256 px², a waffle's under half a square. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
+
+- **One alone never combines:** it keeps its name, color and true size, since combining it would only hide its name.
+- **Two or more** are one piece, last, named by its count (`12 smaller`, so it can't clash with a row called Other) and at its true size, however small.
+- **Past half the whole** they split by rank into pieces of about an eighth (`Ranked 1 to 35`), stepping from light gray to dark. One gray pie would say nothing, and drilling into it would show the same pie again; split, each level always holds fewer than the last.
+- **A press** opens a panel with its total, its share and everything in it, and **Drill In** (`useCombinedPanel`). That opens those rows as the same kind of figure in the popup, under the Cube popup's trail (`few pie ▸ 12 smaller`): a press on a level goes back to it, and Escape goes up one (`drillFigure`, `drillBack`, the popup store's `trail`). A bigger figure combines fewer, and a combined piece drills in turn.
+- **Hover** names any piece with its value and share.
+
 ## What a figure shows at its size
 
 One rule for every figure (`figureRoom.ts`, author 2026-12-29): a card's figure keeps its plot, and a wide one, 480 px or more (Expand, a big Display or Dashboard box), shows everything. Size decides it, never which surface it is on.
@@ -356,7 +366,7 @@ One rule for every figure (`figureRoom.ts`, author 2026-12-29): a card's figure 
 - **Type:** `fontsize` holds up to a 25th of the figure's width, never under the default 10, so a size picked for a Dashboard doesn't crowd a card (`roomyFontsize`, applied once in `ChartFigure`).
 - **What is left out is one press away** (DESIGN.md § Buttons). A figure tells the Expand button beside it how many (`useLeftOut`, `ExpandableFigure`), whose four corners part around `+12 more`; with no Expand beside it (a Dashboard box, a report) it draws a button of its own in the same corner (`FigureMore`). A figure with no headroom keeps a 17 px strip clear for the count. In the popup (`FullFigure`) everything is reachable in place:
   - Columns and bars too many to draw turn the range slider on by themselves, as they do on any wide figure, and the plot fits the rows it picks.
-  - Pie, Radial, Funnel and Radar list every value; Facet panels and Location Board locations scroll.
+  - Pie, Treemap, Waffle, Radial, Funnel and Radar list every value; Facet panels and Location Board locations scroll.
   - Records draw 300, and 300 more a press (`setRecordsShown`, the `shown` value the core reads over `show`; a card draws 60); the card gets its own number back when the popup closes.
   - A legend's `+12 more` lists the whole legend in place, its names still spotlighting, and Plan Changes lists every change. A Location Board past the core's 400 locations says how many it has instead.
 

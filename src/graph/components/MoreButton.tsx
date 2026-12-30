@@ -103,7 +103,7 @@ export function FigureMore({ n, fs, top, items, title, onExpand }: {
 }
 
 const LIST_PAGE = 200;
-function ItemList({ items }: { items: () => { name: string; value: string; color?: string }[] }) {
+export function ItemList({ items }: { items: () => { name: string; value: string; color?: string }[] }) {
   const [all] = useState(items);
   const [shown, setShown] = useState(LIST_PAGE);
   return (

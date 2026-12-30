@@ -12,7 +12,10 @@ import type { ChartOptions } from "../nodes/chartOptions";
 import { serialToJsDate } from "../nodes/date";
 import { compactTick, canvasFont, niceTicks, tickWithUnit, useAppFaces } from "./chartCore";
 import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
-import { legendRows, useChartColors } from "./chartCore";
+import { legendRows, smallSquare, useChartColors } from "./chartCore";
+import { FigureMore, type OnExpand } from "./MoreButton";
+import { combineSmall, isCombined } from "./combineSmall";
+import { combinedFill, combinedShade, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
   ProportionPayload, QuiverPayload, ContourPayload,
@@ -548,46 +551,37 @@ function drawHeatmap(canvas: HTMLCanvasElement, p: HeatmapPayload, o: ChartOptio
 
 // ─── Waffle ────────────────────────────────────────────────────────────────────
 
-function drawWaffle(canvas: HTMLCanvasElement, p: ProportionPayload, W: number, H: number, colors: string[]) {
+/** How many of the hundred squares each value fills, the leftovers of rounding down going to the largest remainders. A
+ *  lone value from 0 to 1 is a share itself. */
+function waffleSquares(values: readonly number[]): number[] {
+  if (values.length === 1 && values[0] >= 0 && values[0] <= 1) return [Math.round(values[0] * 100)];
+  const total = values.reduce((a, b) => a + (Number.isFinite(b) && b > 0 ? b : 0), 0);
+  if (total <= 0) return values.map(() => 0);
+  const raw = values.map((v) => (Number.isFinite(v) && v > 0 ? (v / total) * 100 : 0));
+  const floors = raw.map(Math.floor);
+  let rem = 100 - floors.reduce((a, b) => a + b, 0);
+  const order = raw.map((v, i) => ({ i, f: v - Math.floor(v) })).sort((a, b) => b.f - a.f);
+  for (const { i } of order) { if (rem <= 0) break; floors[i]++; rem--; }
+  return floors;
+}
+
+function drawWaffle(canvas: HTMLCanvasElement, squares: readonly number[], paint: (k: number, ink: ReturnType<typeof themeInk>) => string, strength: (k: number) => number, W: number, H: number) {
   const ctx = setupCanvas(canvas, W, H);
   if (!ctx) return;
   const ink = themeInk(canvas);
-  const vals = p.values.filter((v) => Number.isFinite(v) && v > 0);
-  if (p.values.length === 0) return;
-
-  let counts: Array<{ n: number; color: string; name: string }> = [];
-  const single = p.values.length === 1 && p.values[0] >= 0 && p.values[0] <= 1;
-  if (single) {
-    counts = [{ n: Math.round(p.values[0] * 100), color: ink.accent, name: p.names[0] ?? "" }];
-  } else {
-    const total = vals.reduce((a, b) => a + b, 0);
-    if (total <= 0) return;
-    const raw = p.values.map((v) => (Number.isFinite(v) && v > 0 ? (v / total) * 100 : 0));
-    const floors = raw.map(Math.floor);
-    let rem = 100 - floors.reduce((a, b) => a + b, 0);
-    const order = raw.map((v, i) => ({ i, f: v - Math.floor(v) })).sort((a, b) => b.f - a.f);
-    for (const { i } of order) { if (rem <= 0) break; floors[i]++; rem--; }
-    counts = floors.map((n, i) => ({ n, color: colors[i % colors.length], name: p.names[i] ?? "" }));
-  }
-
   const side = Math.min(W, H);
   const cell = side / 10;
   const gap = Math.max(0.75, cell * 0.12);
-  const ox = (W - side) / 2, oy = 0;
-
+  const ox = (W - side) / 2;
   let k = 0;
-  for (const c of counts) {
-    for (let j = 0; j < c.n && k < 100; j++, k++) {
-      const col = k % 10, row = 9 - Math.floor(k / 10);
-      ctx.fillStyle = c.color;
-      ctx.fillRect(ox + col * cell, oy + row * cell, cell - gap, cell - gap);
-    }
-  }
-  for (; k < 100; k++) {
-    const col = k % 10, row = 9 - Math.floor(k / 10);
-    ctx.fillStyle = ink.sunken;
-    ctx.fillRect(ox + col * cell, oy + row * cell, cell - gap, cell - gap);
-  }
+  const put = (fill: string, alpha = 1) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    ctx.fillRect(ox + (k % 10) * cell, (9 - Math.floor(k / 10)) * cell, cell - gap, cell - gap);
+    k++;
+  };
+  squares.forEach((n, p) => { for (let j = 0; j < n && k < 100; j++) put(paint(p, ink), strength(p)); });
+  while (k < 100) put(ink.sunken);
 }
 
 // ─── Vector field (quiver) ─────────────────────────────────────────────────────
@@ -948,18 +942,44 @@ export function HeatmapView({ payload, options, width, height, fscale = 1 }: { p
   );
 }
 
-export function WaffleView({ payload, width, height, colors, fscale = 1 }: { payload: ProportionPayload; width: number; height: number; colors: string[]; fscale?: number }) {
+export function WaffleView({ payload, width, height, colors, fscale = 1, onExpand, onDrill }: { payload: ProportionPayload; width: number; height: number; colors: string[]; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill }) {
   const { axis } = useChartColors();
+  const lone = payload.values.length === 1;
+  const nameOf = (i: number) => payload.names[i] || `#${i + 1}`;
+  const all = payload.values.map((v, i) => ({ i, v: Number.isFinite(v) && v > 0 ? v : 0 })).filter((d) => lone || d.v > 0);
+  const total = all.reduce((sum, d) => sum + d.v, 0);
+  const { drawn, combined } = lone ? { drawn: all, combined: 0 } : combineSmall(all, smallSquare);
+  const combinedPanel = useCombinedPanel({ total, nameOf, text: formatScalar, onDrill });
+  const squares = waffleSquares(drawn.map((d) => d.v));
   // One share fills in the accent and needs no names; several are told apart by theirs.
-  const named = payload.values.length > 1 ? payload.values.flatMap((v, i) => (v > 0 && payload.names[i] ? [{ name: payload.names[i], i }] : [])) : [];
+  const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) ? [{ name: d.name, k }] : payload.names[d.i] ? [{ name: payload.names[d.i], k }] : []));
+  const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(drawn[k]) : colors[drawn[k].i % colors.length]);
   const rows = named.length ? legendRows(named.map((n) => n.name), width, fscale, legendCap(width, height)) : 0;
   const h = height - rows * LEGEND_ROW_H;
-  const ref = useThemedCanvas((c) => drawWaffle(c, payload, width, h, colors));
+  const ref = useThemedCanvas((c) => drawWaffle(c, squares, (k, ink) => (lone ? ink.accent : isCombined(drawn[k]) ? ink.dim : color(k)), (k) => (isCombined(drawn[k]) ? combinedShade(drawn[k]) : 1), width, h));
   if (payload.values.length === 0) return <Empty />;
+  /** The piece whose square is under the pointer. */
+  const at = (e: React.MouseEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - box.left) * (width / box.width), py = (e.clientY - box.top) * (h / box.height);
+    const side = Math.min(width, h), col = Math.floor((px - (width - side) / 2) / (side / 10)), row = 9 - Math.floor(py / (side / 10));
+    if (col < 0 || col > 9 || row < 0 || row > 9) return undefined;
+    let k = row * 10 + col;
+    return drawn.find((_, p) => (k -= squares[p]) < 0);
+  };
   return (
-    <div style={{ width, height }}>
-      <canvas ref={ref} style={{ width, height: h, display: "block" }} />
-      {rows > 0 && <SeriesLegend series={named} paint={(k) => colors[named[k].i % colors.length]} fs={fscale} color={axis} width={width} rows={rows} />}
+    <div style={{ width, height, position: "relative" }}>
+      <canvas ref={ref} className="nodrag" style={{ width, height: h, display: "block" }}
+        onMouseMove={(e) => {
+          const d = at(e);
+          e.currentTarget.style.cursor = d && isCombined(d) ? "pointer" : "";
+          e.currentTarget.title = !d ? "" : lone ? shareText(d.v) : `${isCombined(d) ? d.name : nameOf(d.i)}: ${formatScalar(d.v)}, ${shareText(d.v / total)}`;
+        }}
+        onClick={(e) => { const d = at(e); if (d && isCombined(d)) { e.stopPropagation(); combinedPanel.press(e, d); } }} />
+      {rows > 0 && <SeriesLegend series={named} paint={(j) => color(named[j].k)} fs={fscale} color={axis} width={width} rows={rows} />}
+      <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
+        items={() => all.map((d) => ({ name: nameOf(d.i), value: formatScalar(d.v), color: colors[d.i % colors.length] }))} />
+      {combinedPanel.panel}
     </div>
   );
 }

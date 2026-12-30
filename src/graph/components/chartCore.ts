@@ -376,7 +376,7 @@ export function envelopeRows(series: readonly (readonly (number | null)[])[], n:
 /** The narrowest a bar is drawn, its share of the gap included: any thinner and it can't be told from its neighbors. */
 const BAR_PX = 2;
 /** The same for a radar's spokes at the rim, a radial bar's ring and a funnel's stage; a pie's slice by its rim. */
-const SPOKE_PX = 4, RING_PX = 4, STAGE_PX = 12, SLICE_PX = 2;
+const SPOKE_PX = 4, RING_PX = 4, STAGE_PX = 12, SLICE_PX = 2, BOX_PX2 = 256;
 
 /** Whether `rows` rows of `beside` bars each fit `room` px at a readable width. */
 export const barsFit = (rows: number, room: number, beside = 1): boolean => rows * beside * BAR_PX <= room;
@@ -400,14 +400,11 @@ export const spokeRoom = (radius: number): number => (2 * Math.PI * radius * BAR
 export const ringsFit = (radius: number): number => Math.max(1, Math.floor((radius * 0.74) / RING_PX));
 export const stagesFit = (height: number): number => Math.max(1, Math.floor(height / STAGE_PX));
 
-/** A pie's slices at `radius`: those too thin to see are one last slice, `i` -1, when there are two or more of them. */
-export function pieSlices(slices: { i: number; v: number }[], radius: number): { slices: { i: number; v: number }[]; merged: number } {
-  const total = slices.reduce((sum, d) => sum + d.v, 0);
-  const thin = (d: { v: number }) => (d.v / total) * 2 * Math.PI * radius < SLICE_PX;
-  const small = slices.filter(thin);
-  if (small.length < 2) return { slices, merged: 0 };
-  return { slices: [...slices.filter((d) => !thin(d)), { i: -1, v: small.reduce((sum, d) => sum + d.v, 0) }], merged: small.length };
-}
+/** Whether a share of a whole is too small to see: a pie's slice by its rim, a treemap's box by its area, and a waffle's
+ *  by its hundred squares, where less than half of one rounds to none. */
+export const smallSlice = (radius: number) => (share: number): boolean => share * 2 * Math.PI * radius < SLICE_PX;
+export const smallBox = (area: number) => (share: number): boolean => share * area < BOX_PX2;
+export const smallSquare = (share: number): boolean => share * 100 < 0.5;
 
 const FACET_GAP = 10;
 /** The smallest panel that still shows a plot under its title. */

@@ -7,6 +7,8 @@ import { formatAnnotationStore } from "../formatAnnotationStore";
 import { ChartView, ChartFigure } from "./chartView";
 import { facetHeight } from "./chartCore";
 import { FullFigure } from "./figureRoom";
+import { drillBack } from "./expandFigure";
+import "./TablePopup.css"; // .cube-popup__crumbs
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { clamp } from "../nodes/mathUtils";
@@ -191,6 +193,7 @@ export function ChartPopup() {
     <PopupShell
       title={state.title}
       onClose={() => chartPopup.close()}
+      onEscape={state.trail ? () => drillBack(state.trail!.length - 2) : undefined}
       cardStyle={cardStyle}
       filter={filterId || ganttPayload
         ? {
@@ -205,6 +208,18 @@ export function ChartPopup() {
       pinNodeId={state.pinNodeId}
       resizable={resizable}
     >
+      {state.trail && (
+        <div className="cube-popup__crumbs">
+          {state.trail.map((level, i, all) => (
+            <span key={i}>
+              {i > 0 && <span className="cube-popup__crumb-sep"> ▸ </span>}
+              {i === all.length - 1
+                ? <span className="cube-popup__crumb cube-popup__crumb--here">{level.label}</span>
+                : <button type="button" className="cube-popup__crumb" onClick={() => drillBack(i)}>{level.label}</button>}
+            </span>
+          ))}
+        </div>
+      )}
       <div ref={figRef} className="sol-popup__scroll" style={stacked ? { padding: FIG_PAD, overflow: "auto" } : { padding: FIG_PAD, display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden" }}>
         <FullFigure.Provider value={true}>
         {drawn ? (
