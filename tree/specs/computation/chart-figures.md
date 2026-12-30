@@ -349,9 +349,9 @@ Tests:
 
 ## Combined pieces
 
-Pie, Treemap and Waffle draw parts of one whole, so the parts too small to see are one piece (`combineSmall.ts`; author 2026-12-30): a pie's slice under 2 px at its rim, a treemap's box under 256 px², a waffle's under half a square. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
+Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): a pie's slice under 2 px at its rim, a treemap's box under 256 px², a waffle's under half a square. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
 
-- **One alone never combines:** it keeps its name, color and true size, since combining it would only hide its name.
+- **One alone is gray too** (author 2026-12-30), at the least size below, since it is as hard to see as several. It goes by its own name (`pieceName`), and its panel gives its value and share with no Drill In. Gray so says one thing: too small to draw to scale.
 - **Two or more** are one gray piece, last: gray, since it is no category of its own.
 - **A least size** (`drawnSizes`; author 2026-12-30: "a false minimum size"): a combined piece too small to see or press is drawn bigger than it is, 6 px at a pie's rim, one square of a waffle, a strip 6 px thick or more in a treemap. The pixels hold whatever share of the whole they take (author 2026-12-30: "physical pixels have to override any % requirement"). The other pieces share what is left in their true proportions.
 - **A treemap's strip** (`edgeStrip`) runs along the short edge of the largest box. That box is laid out with the strip's area added to its own, so no box loses any and none is covered (a square laid over a corner was "not acceptable"). A combined piece with room for 6 px along the figure's longer side has a box of its own at its true size.

@@ -4,18 +4,21 @@ export interface Part { i: number; v: number }
 /** Several of a whole's pieces drawn as one: `rows` in their own order, `i` below zero. */
 export interface Combined extends Part { name: string; rows: Part[] }
 export const isCombined = (p: Part): p is Combined => p.i < 0;
+/** What a piece goes by: a combined one of a single part by that part's name. */
+export const pieceName = (p: Part, nameOf: (i: number) => string): string =>
+  !isCombined(p) ? nameOf(p.i) : p.rows.length === 1 ? nameOf(p.rows[0].i) : p.name;
 
 /** The most of a whole one combined piece holds before it splits, and what each piece of the split then holds. */
 const HALF = 0.5, SPLIT = 0.125;
 
-/** `parts` with the ones `small` by their share of the whole combined, last. One alone stays as it is, since combining it
- *  would only hide its name. Past half the whole they are split by size into about eighths, each piece named by its values as
+/** `parts` with the ones `small` by their share of the whole combined, last. One alone is a piece of its own kind,
+ *  since it is as hard to see, and goes by its own name (`pieceName`). Past half the whole they are split by size into about eighths, each piece named by its values as
  *  `text` writes them and its count, so that opening one always shows fewer than were there. */
 export function combineSmall(parts: readonly Part[], small: (share: number) => boolean, text: (v: number) => string): { drawn: Part[]; combined: number } {
   const total = parts.reduce((sum, p) => sum + p.v, 0);
   if (!(total > 0)) return { drawn: [...parts], combined: 0 };
   const tiny = parts.filter((p) => small(p.v / total));
-  if (tiny.length < 2) return { drawn: [...parts], combined: 0 };
+  if (tiny.length === 0) return { drawn: [...parts], combined: 0 };
   const kept = parts.filter((p) => !small(p.v / total));
   const sum = (rows: readonly Part[]) => rows.reduce((s, p) => s + p.v, 0);
   const make = (rows: Part[], k: number, name: string): Combined => ({ i: -1 - k, v: sum(rows), name, rows: rows.sort((a, b) => a.i - b.i) });

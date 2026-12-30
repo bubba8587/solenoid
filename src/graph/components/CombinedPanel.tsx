@@ -1,7 +1,7 @@
 // [[C100]] chartIsAValue; tree/specs/computation/chart-figures.md § Combined pieces.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { isCombined, type Combined, type Part } from "./combineSmall";
+import { isCombined, pieceName, type Combined, type Part } from "./combineSmall";
 import { ItemList } from "./MoreButton";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { useEscapeLayer } from "./escapeLayers";
@@ -45,26 +45,30 @@ export function useCombinedPanel({ total, nameOf, text, onDrill }: {
     return () => window.removeEventListener("wheel", away, true);
   }, [open]);
   const piece = open?.piece;
+  // One part alone is all there is to it: no list, and nothing to drill into.
+  const lone = piece?.rows.length === 1;
   return {
     // The card, not the piece pressed, which the press redraws.
     press: (at, p) => setOpen({ x: at.clientX, y: at.clientY, piece: p, from: at.target instanceof Element ? at.target.closest(".solenoid-node") ?? at.target : null }),
     panel: open && piece && createPortal(
-      <div ref={ref} className="sol-more-panel" role="dialog" aria-label={piece.name}
+      <div ref={ref} className="sol-more-panel" role="dialog" aria-label={pieceName(piece, nameOf)}
         style={{ left: Math.max(8, Math.min(open.x, window.innerWidth - 268)), top: Math.max(8, Math.min(open.y + 4, window.innerHeight - 308)), width: 260, maxHeight: 300, display: "flex", flexDirection: "column" }}
         onPointerDown={stop} onMouseDown={stop} onClick={stop}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "none", paddingBottom: 4, borderBottom: "1px solid var(--border)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "none", ...(lone ? null : { paddingBottom: 4, borderBottom: "1px solid var(--border)" }) }}>
           <div style={{ lineHeight: 1.35 }}>
-            <div style={{ fontWeight: 600, color: "var(--text-bright)" }}>{piece.name}</div>
-            <div style={{ color: "var(--text-dim)" }}>{text(piece.v)} total, {shareText(piece.v / total)}</div>
+            <div style={{ fontWeight: 600, color: "var(--text-bright)" }}>{pieceName(piece, nameOf)}</div>
+            <div style={{ color: "var(--text-dim)" }}>{text(piece.v)}{lone ? "" : " total"}, {shareText(piece.v / total)}</div>
           </div>
-          {onDrill && (
+          {onDrill && !lone && (
             <button type="button" className="sol-more-btn" style={{ marginLeft: "auto", fontSize: 11 }} title="Open these as a chart of their own"
               onClick={() => { setOpen(null); onDrill(piece, nameOf, open.from); }}>Drill In</button>
           )}
         </div>
-        <div style={{ overflowY: "auto", paddingTop: 4 }}>
-          <ItemList key={piece.i} items={() => piece.rows.map((r) => ({ name: nameOf(r.i), value: text(r.v) }))} />
-        </div>
+        {!lone && (
+          <div style={{ overflowY: "auto", paddingTop: 4 }}>
+            <ItemList key={piece.i} items={() => piece.rows.map((r) => ({ name: nameOf(r.i), value: text(r.v) }))} />
+          </div>
+        )}
       </div>,
       document.body,
     ),
