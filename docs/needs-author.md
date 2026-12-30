@@ -98,6 +98,18 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 **Four formulas with units answer differently from their card, or pass a conflict quietly. Is each lean right: SIN(30°) is 0.5, a unit conflict in an IF's condition is an error, a result whose unit can't be worked out is `#UNIT!`, and MOD refuses two currencies?**
 - [ ] **C25 firstClassUnits and C17 shareImpl, a formula and its card agree about units.** The item, with each case, is in [`backlog.md`](backlog.md) § Leaves the code breaks. C17 is ratified and says the two give one answer, but not which one; C25 is not ratified. `MOD(5 usd, 5 eur)` answered 0 when run (2026-12-28).
 
+**Should a complex function whose answer isn't finite give an error, as every other function does?**
+- [ ] **`IMDIV("1","0")` is no error** (run 2026-12-30, off IronCalc 0.10's fixes): IMDIV by 0, IMCSC, IMCSCH and IMCOT of 0,
+  `IMEXP("800")`, `IMTAN("1000i")`, `IMPOWER("1E200",2)` and `IMPRODUCT("1E200","1E200")` answer a complex number of
+  infinities or NaN, so ISERROR is FALSE and IFERROR passes it on; `IMPOWER("0",-1)` answers 0. IronCalc reports Excel's `#NUM!` for the
+  three at 0. Lean: `#DIV/0!` for a division by 0, else `#OVERFLOW!` or `#DOMAIN!`, as `EXP(1000)` and IMLN of 0 already do (`fns_complex.rs`).
+
+**Should the loan functions keep their digits when the rate is nearly 0?**
+- [ ] **PMT, PV, FV, NPER, IPMT and PPMT lose digits near a rate of 0** (run 2026-12-30): over 360 periods on 100,000, PMT at a rate of
+  1E-9 is right to 7 digits, at 1E-13 it is -277.99998 for -277.77778, at 1E-15 it is -250.2, and at 1E-16 it is
+  `#DOMAIN!`. No real loan has such a rate; a solver or a rate worked out by subtraction can. `log1p` and `expm1` in `fx_pmt` and
+  its kin (`excel_functions.rs`) fix it and move ordinary answers only past the 10th digit or so (not measured).
+
 **Should SUM of dollars and euros be `#UNIT!`, as `+` already is? Run 2026-12-28: `SUM(5 usd, 5 eur)` answers 10 and `5 usd + 5 eur` answers `#UNIT!`.**
 - [ ] **[[C25]] firstClassUnits: two currencies combine in a formula SUM** (`tree/specs/values/unit-flow.md`: codes drop at a function
   call) where the cards refuse it, against C17 shareImpl too. Not yet confirmed in the engine; a `#UNIT!` there would
@@ -411,7 +423,11 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
   Excel, with MOD, which is built on INT.
 
 **Run the next function workbook in Excel and commit what it answers.**
-- [ ] **The next Excel round trip:** an agent adds the cases first: basis 1 across a 29 February, and the 30 cases that were too large.
+- [ ] **The next Excel round trip:** an agent adds the cases first: basis 1 across a 29 February, and the 30 cases that were too large, and
+  what IronCalc 0.10 fixed that no record tries (2026-12-30): HOUR, MINUTE and SECOND 0.4 s before the hour (`1/24-0.4/86400` is
+  0, 59 and 59 here, while TEXT says `01:00:00`), and at 12:29:59.6; `TIME(1,32768,0)`; LARGE and SMALL at k 1.5, 2.5, 0.5
+  and TRUE; the IM functions at 0 and past 1E308; PMT, FV and PV at a rate of 1E-12; `CHISQ.INV(0,3)`, `F.INV(0,2,3)`, `BETA.INV(0,2,3)`; `SKEW.P` of two
+  numbers; SORT (it has no cases at all).
   The work before it is in [`queue/paper.md`](queue/paper.md) § Formulas and functions and § Engine and tooling.
 
 **In a current Excel 365 (Formulas › Calculation Options › Compatibility Version 2), what do these answer?**

@@ -134,7 +134,8 @@ export function formulaGraph(expr: string, set: Record<string, string> = {}): Sa
   const typeOf = (cells: unknown[]) => (cells.every((c) => typeof c === "number") ? "number" : "string");
   const cell = (c: unknown) => {
     if (typeof c !== "number" && typeof c !== "string") throw new Error("a list holds numbers or text");
-    return String(c);
+    // Quoted as CSV, so text keeps its own commas, quotes and line breaks.
+    return typeof c === "string" ? `"${c.replace(/"/g, '""')}"` : String(c);
   };
   for (const [name, text] of Object.entries(set)) {
     if (!new RegExp(`(^|[^\\w.])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w(])`).test(expr)) {
