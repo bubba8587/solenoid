@@ -18,15 +18,15 @@ import { CardSection, useRowsInUse } from "./CardSection";
 import { sectionFoldStore } from "../sectionFoldStore";
 import { ChartFigure } from "./chartView";
 import type { ChartValue } from "../chartValue";
-import { ChartExpandButton } from "./ChartExpandButton";
+import { ExpandableFigure } from "./ChartExpandButton";
 import { nodeDisplayName } from "../catalogUtils";
 
 const LAYOUT = "Layout";
 const FIG_H = 220;
 
 // The figure takes the width its scroll box offers, not the card's: a vertical scrollbar narrows it (Display measures the same way).
-function RecordFigure({ value, step, fallback, children }: {
-  value: ChartValue; step?: (delta: number) => void; fallback: number; children: ReactNode;
+function RecordFigure({ value, step, fallback, title }: {
+  value: ChartValue; step?: (delta: number) => void; fallback: number; title: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(fallback);
@@ -41,8 +41,9 @@ function RecordFigure({ value, step, fallback, children }: {
   }, []);
   return (
     <div ref={ref} className="solenoid-record__figure nowheel">
-      <ChartFigure value={value} width={w} height={FIG_H} recordNav={step} />
-      {children}
+      <ExpandableFigure title={title} op="column" axes={false} series={[]} value={value}>
+        <ChartFigure value={value} width={w} height={FIG_H} recordNav={step} />
+      </ExpandableFigure>
     </div>
   );
 }
@@ -146,9 +147,7 @@ function RecordCardComponent({ data, emit, op, children }: NodeProps<RecordNodeT
       <div className="solenoid-node__section-divider" />
       {/* The figure draws in the card as other charts do, scrolling inside its box; Detail pages with its own pager. */}
       {!collapsed && hasBoxes && cv ? (
-        <RecordFigure value={cv} fallback={(data.width ?? 240) - 22} step={op === "detail" && total > 1 ? step : undefined}>
-          <ChartExpandButton title={nodeDisplayName(data)} op="column" axes={false} series={[]} value={cv} />
-        </RecordFigure>
+        <RecordFigure value={cv} fallback={(data.width ?? 240) - 22} step={op === "detail" && total > 1 ? step : undefined} title={nodeDisplayName(data)} />
       ) : !collapsed && <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>}
       {cv && (
         <div className="solenoid-node__collapsed-only solenoid-node__display-value solenoid-node__display-value--chip">

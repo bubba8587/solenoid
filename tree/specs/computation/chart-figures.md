@@ -354,7 +354,11 @@ One rule for every figure (`figureRoom.ts`, author 2026-12-29): a card's figure 
 - **Legends:** at most a quarter of the figure's height on a card and half when wide (`legendMaxRows`).
 - **Names beside points** (`annotate` on XY figures): past 20 they draw only when wide; the hover card always has them.
 - **Type:** `fontsize` holds up to a 25th of the figure's width, never under the default 10, so a size picked for a Dashboard doesn't crowd a card (`roomyFontsize`, applied once in `ChartFigure`).
-- **What is left out is one press away** (`MoreButton.tsx`, DESIGN.md § Buttons): a legend's `+12 more` lists the whole legend, its names still spotlighting; Facet panels and Location Board locations open the popup, which scrolls through all of them; Plan Changes lists every change. Record views hold back past the first 60: the button opens the popup, which draws 300 and adds 300 a press (`setRecordsShown`, the `shown` value the core reads over `show`), and the card gets its own number back when the popup closes. A Location Board past the core's 400 locations says how many it has instead.
+- **What is left out is one press away** (DESIGN.md § Buttons). A figure tells the Expand button beside it how many (`useLeftOut`, `ExpandableFigure`), which then reads `+12 more`; with no Expand beside it (a Dashboard box, a report) it draws a button of its own in the same corner (`FigureMore`). A figure with no headroom keeps a 17 px strip clear for the count. In the popup (`FullFigure`) everything is reachable in place:
+  - Columns and bars too many to draw turn the range slider on by themselves, as they do on any wide figure, and the plot fits the rows it picks.
+  - Pie, Radial, Funnel and Radar list every value; Facet panels and Location Board locations scroll.
+  - Records draw 300, and 300 more a press (`setRecordsShown`, the `shown` value the core reads over `show`; a card draws 60); the card gets its own number back when the popup closes.
+  - A legend's `+12 more` lists the whole legend in place, its names still spotlighting, and Plan Changes lists every change. A Location Board past the core's 400 locations says how many it has instead.
 
 ## Errors and empty inputs
 

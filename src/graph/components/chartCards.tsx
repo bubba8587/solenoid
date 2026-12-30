@@ -13,7 +13,8 @@ import { cellUnitAnnotation } from "../unitColumn";
 import { MasonryGallery, type Track } from "./MasonryGallery";
 import { stopDragStart } from "../coarse";
 import { AutoCard, cardChipColors } from "./AutoCard";
-import { MoreButton } from "./MoreButton";
+import { MoreButton, useLeftOut } from "./MoreButton";
+import { COUNT_STRIP_H } from "./figureRoom";
 import "./chartCards.css";
 
 function fscaleStyle(fscale: number | undefined): React.CSSProperties | undefined {
@@ -243,16 +244,19 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy,
 }) {
   // Tile size and clamp reach every view: the size sets the no-layout columns' and Board lanes' minimum width.
   const size = payload.size ?? "m";
+  const held = (payload.more ?? 0) + (payload.lanes ?? []).reduce((n, l) => n + (l.more ?? 0), 0);
+  const told = useLeftOut(held);
   const outer = {
     ...(width ? { width } : undefined),
     ...fscaleStyle(fscale),
+    ...(told && held > 0 && !title ? { paddingTop: COUNT_STRIP_H } : undefined),
     "--record-tile": `${RECORD_TILE_MIN[size]}px`,
     "--record-lane": `${RECORD_LANE_MIN[size]}px`,
     "--record-list": `${RECORD_LIST_MIN[size]}px`,
   } as React.CSSProperties;
   const figClass = payload.clamp ? "sol-record-fig sol-record-fig--clamp" : "sol-record-fig";
   const titleLine = title ? <div className="sol-record-figtitle">{title}</div> : null;
-  const moreLine = <MoreLine n={payload.more} fs={fscale} onMore={onMore} />;
+  const moreLine = !told && <MoreLine n={payload.more} fs={fscale} onMore={onMore} />;
   if (payload.view === "cards") {
     return (
       <div className={figClass} style={outer}>
@@ -294,7 +298,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy,
               </div>
               {lane.cards.length === 0 && !lane.more && <div className="sol-record-lane__none">None</div>}
               {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} style={payload.style} />)}
-              <MoreLine n={lane.more} fs={fscale} onMore={onMore} />
+              {!told && <MoreLine n={lane.more} fs={fscale} onMore={onMore} />}
             </div>
           ))}
         </div>

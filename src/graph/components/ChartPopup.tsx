@@ -6,6 +6,7 @@ import { appThemeStore } from "../appTheme";
 import { formatAnnotationStore } from "../formatAnnotationStore";
 import { ChartView, ChartFigure } from "./chartView";
 import { facetHeight } from "./chartCore";
+import { FullFigure } from "./figureRoom";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { clamp } from "../nodes/mathUtils";
@@ -205,6 +206,7 @@ export function ChartPopup() {
       resizable={resizable}
     >
       <div ref={figRef} className="sol-popup__scroll" style={stacked ? { padding: FIG_PAD, overflow: "auto" } : { padding: FIG_PAD, display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden" }}>
+        <FullFigure.Provider value={true}>
         {drawn ? (
           <ChartFigure
             value={drawn}
@@ -232,6 +234,7 @@ export function ChartPopup() {
             fontScale={fontScale}
           />
         )}
+        </FullFigure.Provider>
       </div>
     </PopupShell>
   );

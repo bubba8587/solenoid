@@ -5,7 +5,7 @@ import { ExtensibleInputs } from "./ExtensibleInputs";
 import { InlineInputs } from "./inlineInput";
 import { ChartFigure } from "./chartView";
 import { ChartChip } from "./ChartChip";
-import { ChartExpandButton } from "./ChartExpandButton";
+import { ExpandableFigure } from "./ChartExpandButton";
 import { ErrorChip } from "./ErrorChip";
 import { collapseStore } from "../collapseStore";
 import { formatAnnotationStore } from "../formatAnnotationStore";
@@ -43,8 +43,9 @@ export function MergePlotsComponent({ data, emit }: NodeProps<MergePlotsNodeType
           <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>
         ) : !collapsed && cv ? (
           <>
-            <ChartFigure value={cv} width={W} height={H} fontScale={fontScale} />
-            <ChartExpandButton title={cv.title ?? nodeDisplayName(data)} value={cv} op="line" axes series={[]} />
+            <ExpandableFigure title={cv.title ?? nodeDisplayName(data)} value={cv} op="line" axes series={[]}>
+              <ChartFigure value={cv} width={W} height={H} fontScale={fontScale} />
+            </ExpandableFigure>
           </>
         ) : null}
       </div>

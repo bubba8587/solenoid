@@ -1,5 +1,6 @@
 // [[C100]] chartIsAValue; tree/specs/computation/chart-figures.md § What a figure shows at its size. The one rule for how much a
 // figure draws: a card's keeps its plot, and a wide one (Expand, a big Display or Dashboard box) shows everything.
+import { createContext } from "react";
 
 /** From this width a figure is one to read, not glance at. */
 const WIDE = 480;
@@ -7,6 +8,16 @@ const WIDE = 480;
 const CARD_NAMES = 20;
 
 export const isWide = (width: number): boolean => width >= WIDE;
+
+/** True in the chart popup, which has nowhere bigger to open: a figure shows everything in place there, on a phone too. */
+export const FullFigure = createContext(false);
+
+/** The strip a figure with no headroom keeps clear above itself while its Expand button wears a count. */
+export const COUNT_STRIP_H = 17;
+
+/** Where a figure says how many things it left out, when it sits beside an Expand button (`ExpandableFigure`); null where
+ *  it draws its own button for them. */
+export const LeftOutSlot = createContext<((n: number) => void) | null>(null);
 
 /** The legend rows a figure gives up at `rowH` a row: a quarter of its height on a card, half when it is wide. */
 export const legendMaxRows = (width: number, height: number, rowH: number): number =>

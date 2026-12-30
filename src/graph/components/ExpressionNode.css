@@ -73,6 +73,21 @@
   cursor: pointer;
   transition: opacity 80ms ease, color 80ms ease;
 }
+/* The button of a figure that left things out, saying how many. */
+.solenoid-expr__expand--more {
+  width: auto;
+  gap: 4px;
+  padding: 0 7px 0 5px;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-dim);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  opacity: 1;
+}
 .solenoid-expr__expand:hover {
   opacity: 1;
   color: color-mix(in srgb, var(--node-accent, var(--accent)) 60%, var(--text));

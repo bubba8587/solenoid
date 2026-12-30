@@ -1,12 +1,13 @@
 // [[C100]] chartIsAValue
 import { formatNumberSpec } from "../numberSpec";
 import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, getNiceTickValues, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
-import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
+import { useContext, type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
 import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
-import { drawsNames, roomyFontsize } from "./figureRoom";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, minMaxDecimate, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
+import { FigureMore, type OnExpand } from "./MoreButton";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, pieSlices, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -160,8 +161,9 @@ function barLabelPad(values: Iterable<number | null | undefined>, text: (v: numb
 }
 
 export function ChartView({
-  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit, axisFormat,
+  op, series: given, width, height, axes, opts, signColors, labels, fontScale, refs, unit, axisFormat, onExpand,
 }: {
+  onExpand?: OnExpand;
   op: ChartShape;
   series: { i: number; v: number }[];
   width: number;
@@ -180,11 +182,16 @@ export function ChartView({
   const seriesColors = useSeriesColors();
   // `brush`: the plot draws the rows the slider picks, thinned anew. Rows are label positions, which skip blanks.
   const nRows = Math.max(labels?.length ?? 0, given.length ? given[given.length - 1].i + 1 : 0);
-  const brushOn = axes && opts?.brush === true && (op === "line" || op === "area" || op === "column") && nRows > 2;
+  const full = useContext(FullFigure) || isWide(width);
+  const bars = op === "column" || op === "bar";
+  const barRoom = op === "bar" ? height : width;
+  // Bars too many to draw: where there is nowhere bigger to open, the slider reaches every one.
+  const brushOn = axes && nRows > 2 && ((opts?.brush === true && (op === "line" || op === "area" || op === "column")) || (bars && full && !barsFit(given.length, barRoom)));
   const [rangeLo, rangeHi, setRange] = useRowRange(nRows);
   const inRange = brushOn ? given.filter((d) => d.i >= rangeLo && d.i <= rangeHi) : given;
-  const series = op === "line" || op === "area" ? minMaxDecimate(inRange, width)
-    : op === "column" ? thinBars(inRange, width) : op === "bar" ? thinBars(inRange, height) : inRange;
+  // A sparkline's bars, with no axes, go down to a pixel.
+  const series = op === "line" || op === "area" ? minMaxDecimate(inRange, width) : bars ? thinBars(inRange, barRoom, axes ? undefined : 1)
+    : op === "radar" ? thinBars(inRange, spokeRoom(Math.min(width, height) * 0.36)) : inRange;
   const paint = (i: number) => seriesColors[i % seriesColors.length];
   // A Pie, Funnel or Radial slice spotlights on a click, as a legend entry does on a multi-series chart.
   const { dim: sliceDim, pick: pickSlice } = useSeriesSpotlight(series.map((d) => String(d.i)));
@@ -265,6 +272,12 @@ export function ChartView({
   const colRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [opts.bar_radius, opts.bar_radius, 0, 0] : undefined;
   const barRadius: [number, number, number, number] | undefined = opts?.bar_radius ? [0, opts.bar_radius, opts.bar_radius, 0] : undefined;
 
+  // What the figure left out: bars open it bigger; a part of a whole is listed with its value.
+  let more = axes && bars && !brushOn ? inRange.length - series.length : 0;
+  let items: (() => { name: string; value: string; color?: string }[]) | undefined;
+  const listed = (rows: readonly { i: number; v: number }[], colored = true) => () =>
+    rows.map((d) => ({ name: tickFmt(d.i), value: String(tipValue(d.v)), color: colored ? paint(d.i) : undefined }));
+
   let chart;
   if (op === "line") {
     chart = (
@@ -303,11 +316,14 @@ export function ChartView({
       </BarChart>
     );
   } else if (op === "pie") {
-    const slices = partSlices(op, series);
+    const all = partSlices(op, series);
     const pieMode = opts?.pielabels ?? "outside";
     const labeled = !!labels && pieMode !== "off";
     const pad = !labeled ? 6 : pieMode === "inside" ? Math.min(16, width * 0.07) : Math.min(30, width * 0.12);
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
+    const { slices, merged } = pieSlices(all, r);
+    more = merged;
+    items = listed(all);
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
     const endAngle = opts?.end_angle ?? startAngle + 360;
@@ -348,12 +364,14 @@ export function ChartView({
       <PieChart width={width} height={chartH}>
         <Pie data={slices} dataKey="v" nameKey="i" cx="50%" cy="50%" innerRadius={innerR} outerRadius={r} startAngle={startAngle} endAngle={endAngle} paddingAngle={padAngle} stroke="var(--surface)" isAnimationActive={false}
              label={labeled ? pieLabel : undefined} labelLine={false} onClick={(_e, k) => pickSlice(slices[k]?.i ?? -1)}>
-          {slices.map((d) => <Cell key={d.i} fill={paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
+          {slices.map((d) => <Cell key={d.i} fill={d.i < 0 ? grid : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </Pie>
         {SLICE_TIP}
       </PieChart>
     );
   } else if (op === "radar") {
+    more = inRange.length - series.length;
+    items = listed(inRange, false);
     chart = (
       <RadarChart width={width} height={chartH} data={series} cx="50%" cy="50%" outerRadius="72%">
         {(opts?.grid ?? true) && <PolarGrid stroke={grid} />}
@@ -367,7 +385,11 @@ export function ChartView({
     );
   } else if (op === "radialbar") {
     // recharts colors a ring by the `fill` on its row.
-    const rings = partSlices(op, series).map((d) => ({ ...d, name: sanitizeChartLabel(tickFmt(d.i)), fill: paint(d.i) }));
+    const all = partSlices(op, series);
+    const drawn = all.slice(0, ringsFit(Math.min(width, chartH) / 2));
+    more = all.length - drawn.length;
+    items = listed(all);
+    const rings = drawn.map((d) => ({ ...d, name: sanitizeChartLabel(tickFmt(d.i)), fill: paint(d.i) }));
     const rows = labels ? legendRows(rings.map((d) => d.name), width, fs, legendCap(width, chartH)) : 0;
     chart = (
       <>
@@ -381,9 +403,14 @@ export function ChartView({
       </>
     );
   } else if (op === "funnel") {
-    const stages = partSlices(op, series);
+    const all = partSlices(op, series);
+    const stages = all.slice(0, stagesFit(chartH));
+    // A funnel fills its box to the corner the count sits in.
+    const top = all.length > stages.length && !title ? COUNT_STRIP_H : 5;
+    more = all.length - stages.length;
+    items = listed(all);
     chart = (
-      <FunnelChart width={width} height={chartH}>
+      <FunnelChart width={width} height={chartH} margin={{ top, right: 5, bottom: 5, left: 5 }}>
         {SLICE_TIP}
         <Funnel dataKey="v" data={stages} isAnimationActive={false} onClick={(_e: unknown, k: number) => pickSlice(stages[k]?.i ?? -1)}>
           <LabelList position="right" dataKey="v" fill={axis} stroke="none" fontSize={10 * fs} />
@@ -445,11 +472,13 @@ export function ChartView({
       </div>
     );
   }
-  if (!title) return chart;
+  const moreBtn = <FigureMore n={more} fs={fs} top={titleH} items={items} title={items ? "Show every value" : "Show every bar"} onExpand={onExpand} />;
+  if (!title && more <= 0) return chart;
   return (
-    <div style={{ width }}>
-      <ChartTitle text={title} fs={fs} />
+    <div style={{ width, position: "relative" }}>
+      {title && <ChartTitle text={title} fs={fs} />}
       {chart}
+      {moreBtn}
     </div>
   );
 }
@@ -546,8 +575,9 @@ function axisSides(right: readonly boolean[]): { dual: boolean; flip: boolean } 
 }
 
 export function MultiSeriesView({
-  op, series, labels, width: figW, height, axes, opts, fontScale, refs, unit, axisFormat, range2,
+  op, series, labels, width: figW, height, axes, opts, fontScale, refs, unit, axisFormat, range2, onExpand,
 }: {
+  onExpand?: OnExpand;
   op: ChartShape;
   series: { name: string; values: (number | null)[] }[];
   labels?: (string | number)[];
@@ -588,7 +618,12 @@ export function MultiSeriesView({
   const cols = series.map((s) => Array.from({ length: n }, (_, i) => num(s.values[i])));
   // `brush`: the plot draws the rows the slider picks, thinned anew, so zooming in shows them all,
   // and the value axes fit those rows.
-  const brushOn = axes && opts?.brush === true && (op === "line" || op === "area" || op === "column") && n > 2;
+  const full = useContext(FullFigure) || isWide(figW);
+  const bars = op === "column" || op === "bar";
+  // The bars side by side in a row; a pile is one.
+  const beside = opts?.stacked ? 1 : series.length;
+  const brushOn = axes && n > 2 && ((opts?.brush === true && (op === "line" || op === "area" || op === "column"))
+    || (bars && full && !barsFit(n, op === "bar" ? height : width, beside)));
   const [rangeLo, rangeHi, setRange] = useRowRange(n);
   const vLo = brushOn ? rangeLo : 0;
   const vHi = brushOn ? rangeHi : n - 1;
@@ -633,8 +668,8 @@ export function MultiSeriesView({
   const barTracks = () => (stack === "stacked" ? [ends(true), ends(false)] : inView);
   const thin = op === "line" || op === "area" ? envelopeRows(inView, shown.length, Math.round(width - leftW - rightW))
     : op === "column" || op === "bar"
-      ? barRows(barTracks(), shown.length, op === "bar" ? height : width - leftW - rightW, stack ? 1 : series.length, !!stack)
-      : null;
+      ? barRows(barTracks(), shown.length, op === "bar" ? height : width - leftW - rightW, beside)
+      : op === "radar" ? barRows(inView, shown.length, spokeRoom(Math.min(width, height) * 0.34), 1) : null;
   const kept = thin ? thin.map((r) => r + vLo) : brushOn ? shown : null;
   const data = (kept ?? shown).map((i) => {
     const o: Record<string, number | null> = { i };
@@ -766,7 +801,11 @@ export function MultiSeriesView({
   }
 
   return (
-    <div style={{ width: figW, height }} onPointerDown={chartControlPress} onMouseDown={chartControlPress}>
+    <div style={{ width: figW, height, position: "relative" }} onPointerDown={chartControlPress} onMouseDown={chartControlPress}>
+      {(bars || op === "radar") && thin && !brushOn && axes && (
+        <FigureMore n={shown.length - thin.length} fs={fs} top={titleH} title="Show every row" onExpand={onExpand}
+          items={op === "radar" ? () => shown.map((i) => ({ name: tickFmt(i), value: cols.map((c) => String(tipValue(c[i] ?? undefined))).join(", ") })) : undefined} />
+      )}
       {title && <ChartTitle text={title} fs={fs} />}
       {legendPos === "top" && legend}
       {legendAside
@@ -783,7 +822,8 @@ export function MultiSeriesView({
   );
 }
 
-export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
+export function OverlayView({ payload, width, height, opts, fontScale, refs, onExpand }: {
+  onExpand?: OnExpand;
   payload: OverlayPayload;
   width: number; height: number; opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[];
 }) {
@@ -799,8 +839,14 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const n = series.reduce((m, s) => Math.max(m, s.values.length), 0);
   const cols = series.map((s) => Array.from({ length: n }, (_, i) => num(s.values[i])));
   const bars = series.filter((s) => s.kind === "column" || s.kind === "bar").length;
-  const kept = bars ? barRows(cols, n, width, bars, false) : envelopeRows(cols, n, Math.round(width));
-  const data = (kept ?? Array.from({ length: n }, (_, i) => i)).map((i) => {
+  const full = useContext(FullFigure) || isWide(width);
+  const [rangeLo, rangeHi, setRange] = useRowRange(n);
+  const brushOn = bars > 0 && full && n > 2 && !barsFit(n, width, bars);
+  const shown = Array.from({ length: brushOn ? rangeHi - rangeLo + 1 : n }, (_, k) => k + (brushOn ? rangeLo : 0));
+  const inView = brushOn ? cols.map((c) => c.slice(rangeLo, rangeHi + 1)) : cols;
+  const thin = bars ? barRows(inView, shown.length, width, bars) : envelopeRows(cols, n, Math.round(width));
+  const kept = thin ? thin.map((r) => shown[r]) : brushOn ? shown : null;
+  const data = (kept ?? shown).map((i) => {
     const o: Record<string, number | null> = { i };
     cols.forEach((c, j) => { o[`s${j}`] = c[i]; });
     return o;
@@ -836,8 +882,8 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const lineEdge = banded ? 8 : edgeRoom(tickFmt((payload.labels?.length ?? n) - 1), fs);
   const margin = { top: PLOT_TOP, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: xLabel ? 18 : 4, left: banded ? 0 : Math.max(0, edgeRoom(tickFmt(0), fs) - leftW) };
   const legendN = legendRows(series.map((_, j) => legendName(j)), width - leftW - rightW - margin.right, fs, legendCap(width, height));
-  const refEls = refMarks(refs, snapAt(categoryAt(payload.labels), kept), { axis, fs, xLo: 0, xHi: Math.max(1, (payload.labels?.length ?? 1) - 1), pw: width - leftW - rightW - margin.right - margin.left });
-  const chartH = height - titleH - legendN * LEGEND_ROW_H;
+  const refEls = refMarks(refs, snapAt(categoryAt(payload.labels), kept), { axis, fs, xLo: brushOn ? rangeLo : 0, xHi: brushOn ? Math.max(rangeLo + 1, rangeHi) : Math.max(1, (payload.labels?.length ?? 1) - 1), pw: width - leftW - rightW - margin.right - margin.left });
+  const chartH = height - titleH - legendN * LEGEND_ROW_H - (brushOn ? BRUSH_H : 0);
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
@@ -875,12 +921,17 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
 
   // The canvas's node drag starts on mousedown and would steal the legend's click.
   const legendPress = (e: SyntheticEvent) => {
-    if ((e.target as Element | null)?.closest?.(".sol-chart-legend")) e.stopPropagation();
+    if ((e.target as Element | null)?.closest?.(".sol-chart-legend, .sol-chart-brush")) e.stopPropagation();
   };
   return (
-    <div style={{ width, height }} onPointerDown={legendPress} onMouseDown={legendPress}>
+    <div style={{ width, height, position: "relative" }} onPointerDown={legendPress} onMouseDown={legendPress}>
       {title && <ChartTitle text={title} fs={fs} />}
       {chart}
+      {bars > 0 && thin && !brushOn && <FigureMore n={n - thin.length} fs={fs} top={titleH} title="Show every row" onExpand={onExpand} />}
+      {brushOn && (
+        <RangeSlider cols={cols} n={n} width={width} insetLeft={leftW + margin.left} insetRight={margin.right + rightW}
+          lo={rangeLo} hi={rangeHi} onRange={setRange} tickFmt={tickFmt} stroke={grid} paint={paint} />
+      )}
       {legend}
     </div>
   );

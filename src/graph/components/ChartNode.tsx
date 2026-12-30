@@ -7,7 +7,7 @@ import { NodeSocket } from "./NodeSocket";
 import { InlineInputs } from "./inlineInput";
 import { ChartFigure, toSeries, type ChartShape } from "./chartView";
 import { facetCardHeight } from "./chartCore";
-import { ChartExpandButton } from "./ChartExpandButton";
+import { ExpandableFigure } from "./ChartExpandButton";
 import { ChartChip } from "./ChartChip";
 import { ErrorChip } from "./ErrorChip";
 import { collapseStore } from "../collapseStore";
@@ -90,8 +90,9 @@ export function ChartComponent({ data, emit }: NodeProps<ChartNodeType>) {
           <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>
         ) : !collapsed && (
           <>
-            <ChartFigure value={cv} width={W} height={figH} fontScale={fontScale} />
-            <ChartExpandButton title={opts.title || nodeDisplayName(data)} op={op as ChartShape} axes series={series} opts={opts} labels={data.cachedLabels ?? undefined} value={cv} />
+            <ExpandableFigure title={opts.title || nodeDisplayName(data)} op={op as ChartShape} axes series={series} opts={opts} labels={data.cachedLabels ?? undefined} value={cv}>
+              <ChartFigure value={cv} width={W} height={figH} fontScale={fontScale} />
+            </ExpandableFigure>
           </>
         )}
       </div>

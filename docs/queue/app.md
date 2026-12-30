@@ -172,4 +172,3 @@ Checked against the code 2026-12-28: all four open, none unproven.
   "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's
   list; it should refuse it with the nearest name, as it does an unknown setting value.
   *Ready: it is a check in a tool, and no line of the landing test holds, so an agent picks (the test is agent-made; its rank isn't listed) (`Chain: triage`, 2026-12-28).*
-- [ ] **Pie, Radar, Radial and Funnel draw every value** (found 2026-12-29 fixing Column): a list of 21,000 hangs the app on Funnel and freezes it 5 to 10 s on the others. They can't be thinned; past some count the card should say there are too many to draw, in the words other figures use for it.

@@ -373,22 +373,40 @@ export function envelopeRows(series: readonly (readonly (number | null)[])[], n:
   return out;
 }
 
-/**
- * One series' bars, thinned once there are more than two a pixel of `room`, to one a pixel: each is its own element, so
- * thousands freeze the page and draw nothing a reader could tell apart.
- */
-export function thinBars<P extends { v: number }>(series: P[], room: number): P[] {
-  return minMaxDecimate(series, Math.floor(room / 2), 4);
+/** The narrowest a bar is drawn, its share of the gap included: any thinner and it can't be told from its neighbors. */
+const BAR_PX = 2;
+/** The same for a radar's spokes at the rim, a radial bar's ring and a funnel's stage; a pie's slice by its rim. */
+const SPOKE_PX = 4, RING_PX = 4, STAGE_PX = 12, SLICE_PX = 2;
+
+/** Whether `rows` rows of `beside` bars each fit `room` px at a readable width. */
+export const barsFit = (rows: number, room: number, beside = 1): boolean => rows * beside * BAR_PX <= room;
+
+/** One series' bars at no less than `px` each: past that, each span keeps its lowest and highest. Each bar is its own
+ *  element, so thousands would freeze the page besides. */
+export function thinBars<P extends { v: number }>(series: P[], room: number, px = BAR_PX): P[] {
+  return minMaxDecimate(series, Math.max(1, Math.floor(room / px / 2)), 2);
 }
 
-/**
- * The rows of a chart of several series' bars that keep each of `tracks`' envelope: null while the bars, `beside` one
- * another in each row (1 for a pile), are no more than two a pixel of `room`, or one a pixel for a pile.
- */
-export function barRows(tracks: readonly (readonly (number | null)[])[], n: number, room: number, beside: number, piled: boolean): number[] | null {
-  const kept = room / beside;
-  if (n <= kept * (piled ? 1 : 2)) return null;
-  return envelopeRows(tracks, n, Math.max(1, Math.floor(kept / (2 * tracks.length))), 2);
+/** The rows of a chart of several series' bars, `beside` one another in each row (1 for a pile), that keep each of
+ *  `tracks`' envelope once the bars would be too narrow; null while they fit. */
+export function barRows(tracks: readonly (readonly (number | null)[])[], n: number, room: number, beside: number): number[] | null {
+  if (barsFit(n, room, beside)) return null;
+  return envelopeRows(tracks, n, Math.max(1, Math.floor(room / (beside * BAR_PX) / (2 * tracks.length))), 2);
+}
+
+/** The px a radar `radius` across its spokes' ends has for them, as `barRows` counts room. */
+export const spokeRoom = (radius: number): number => (2 * Math.PI * radius * BAR_PX) / SPOKE_PX;
+/** The rings a radial bar `radius` px out holds between its hole and its rim, and the stages a funnel this tall does. */
+export const ringsFit = (radius: number): number => Math.max(1, Math.floor((radius * 0.74) / RING_PX));
+export const stagesFit = (height: number): number => Math.max(1, Math.floor(height / STAGE_PX));
+
+/** A pie's slices at `radius`: those too thin to see are one last slice, `i` -1, when there are two or more of them. */
+export function pieSlices(slices: { i: number; v: number }[], radius: number): { slices: { i: number; v: number }[]; merged: number } {
+  const total = slices.reduce((sum, d) => sum + d.v, 0);
+  const thin = (d: { v: number }) => (d.v / total) * 2 * Math.PI * radius < SLICE_PX;
+  const small = slices.filter(thin);
+  if (small.length < 2) return { slices, merged: 0 };
+  return { slices: [...slices.filter((d) => !thin(d)), { i: -1, v: small.reduce((sum, d) => sum + d.v, 0) }], merged: small.length };
 }
 
 const FACET_GAP = 10;

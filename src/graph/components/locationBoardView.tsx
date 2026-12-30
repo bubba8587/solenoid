@@ -1,10 +1,11 @@
 // [[C100]] chartIsAValue; tree/specs/computation/distribution-pack.md § Location Board
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { LocationBoardPayload } from "../chartValue";
 import { appThemeStore } from "../appTheme";
 import { boardLayout, clip } from "./locationBoardLayout";
 import { useSeriesSpotlight } from "./chartCore";
-import { MoreButton } from "./MoreButton";
+import { COUNT_STRIP_H, FullFigure, LeftOutSlot } from "./figureRoom";
+import { MoreButton, useLeftOut } from "./MoreButton";
 import { SupplyBox } from "./SupplyBox";
 import { ON_SITE, SUPPLY_STATUSES, shortDay, spansYears } from "./supplyStatus";
 
@@ -15,7 +16,7 @@ const hold = (e: { stopPropagation(): void }) => e.stopPropagation();
 const whole = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-US") : String(Math.round(n * 100) / 100));
 const short = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : whole(n));
 
-export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1, onMore }: {
+export function LocationBoardView({ payload: p, width: W, height: boxH, fscale = 1, onMore }: {
   payload: LocationBoardPayload; width: number; height: number; fscale?: number; onMore: (from: Element | null) => void;
 }) {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
@@ -25,11 +26,17 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1,
   // One spotlight over the locations, the items and the statuses, in that order: a click keeps one and fades the rest.
   const nLoc = p.locations.length, nItem = p.items.length;
   const { on, pick } = useSeriesSpotlight([...p.locations.map((n) => `location ${n}`), ...p.items.map((n) => `item ${n}`), ...SUPPLY_STATUSES]);
-  if (!p.locations.length || W <= 0 || H <= 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
-
   const used = SUPPLY_STATUSES.map((_, s) => s).filter((s) => p.status.some((row) => row.includes(s)));
   const years = spansYears(p.due);
-  const L = boardLayout({ locations: p.locations, items: p.items, years, legend: used.map((s) => SUPPLY_STATUSES[s]!), W, H, fscale });
+  const lay = (height: number) => boardLayout({ locations: p.locations, items: p.items, years, legend: used.map((s) => SUPPLY_STATUSES[s]!), W, H: height, fscale });
+  const beside = useContext(LeftOutSlot) !== null && !useContext(FullFigure);
+  const draws = p.locations.length > 0 && W > 0 && boxH > 0;
+  const strip = beside && draws && lay(boxH).rows < p.locations.length ? COUNT_STRIP_H : 0;
+  const H = boxH - strip;
+  const L = lay(Math.max(1, H));
+  const told = useLeftOut(draws ? p.locations.length - L.rows : 0);
+  if (!draws) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+
   const { fs, rowH, x0, cellW } = L;
   const hidden = p.locations.length - L.rows;
   // Past the core's 400 the board has no rows to show.
@@ -102,8 +109,8 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1,
   let ly = L.headerH + (L.rows + (hidden > 0 ? 1 : 0)) * rowH + 6;
   const legendAt = beyond ? 14 * fs : 0;
   return (
-    <div ref={root} style={{ position: "relative", width: W, height: H, margin: "0 auto" }}>
-      {hidden > 0 && (
+    <div ref={root} style={{ position: "relative", width: W, height: H, margin: "0 auto", top: strip }}>
+      {hidden > 0 && !told && (
         <div style={{ position: "absolute", left: 0, top: L.headerH + L.rows * rowH, height: rowH, display: "flex", alignItems: "center" }}>
           <MoreButton n={hidden} fs={fs} title="Show every location" onOpen={() => onMore(root.current)} />
         </div>

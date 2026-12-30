@@ -16,7 +16,7 @@ import { calendarHeight, periodHeight } from "./heatmapLayout";
 import { boardCardHeight } from "./locationBoardLayout";
 import { LEGEND_H, mapLegendFit } from "../geo/usMapLegend";
 import { ChartChip } from "./ChartChip";
-import { ChartExpandButton } from "./ChartExpandButton";
+import { ExpandableFigure } from "./ChartExpandButton";
 import { nodeDisplayName } from "../catalogUtils";
 import { OpToggle, SegToggle } from "./SegToggle";
 import { collapseStore } from "../collapseStore";
@@ -53,8 +53,9 @@ function makeFigureComponent<N extends FigureNode>(
           ? (
             // Expands to the chart popup, as every chart card does.
             <div style={{ position: "relative" }}>
-              <ChartFigure value={cv} width={figW} height={typeof figHeight === "number" ? figHeight : figHeight(cv, figW)} />
-              <ChartExpandButton title={cv.title || nodeDisplayName(data)} value={cv} op="line" axes series={[]} />
+              <ExpandableFigure title={cv.title || nodeDisplayName(data)} value={cv} op="line" axes series={[]}>
+                <ChartFigure value={cv} width={figW} height={typeof figHeight === "number" ? figHeight : figHeight(cv, figW)} />
+              </ExpandableFigure>
             </div>
           )
           : !(collapsed && cv) && <div className="solenoid-node__display-value solenoid-node__display-value--empty" title={err?.message}>{err ? err.code : "—"}</div>}

@@ -13,7 +13,7 @@ import { getOwningEditor } from "../activeGraph";
 import { CubeDisplay } from "./CubeDisplay";
 import { ChartFigure, type ChartShape } from "./chartView";
 import { ChartChip } from "./ChartChip";
-import { ChartExpandButton } from "./ChartExpandButton";
+import { ExpandableFigure } from "./ChartExpandButton";
 import { ValueExpandButton } from "./ValueExpandButton";
 import { popOutKindFor } from "../valuePopup";
 import { MermaidView } from "./MermaidView";
@@ -133,10 +133,11 @@ export function DisplayComponent({ data, emit }: NodeProps<DisplayNodeType>) {
           <div className="solenoid-node__display-value solenoid-node__display-value--chip"><ChartChip value={v} /></div>
         ) : (
           <div style={{ position: "relative", width: sized ? "100%" : undefined, height: sized ? "100%" : undefined }}>
-            {sized
-              ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />
-              : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />}
-            <ChartExpandButton value={v} op={v.op as ChartShape} axes series={[]} title={v.title || nodeDisplayName(data)} />
+            <ExpandableFigure value={v} op={v.op as ChartShape} axes series={[]} title={v.title || nodeDisplayName(data)}>
+              {sized
+                ? <MeasuredChart value={v} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />
+                : <ChartFigure value={v} width={v.op === "record" ? 280 : 210} height={130} fontScale={ann?.chartFontScale} recordNav={recordStep} ladderAction={ladderAct} controlAction={controlAct} />}
+            </ExpandableFigure>
           </div>
         )
       ) : isMermaid ? (
