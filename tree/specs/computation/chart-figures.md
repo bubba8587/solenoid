@@ -347,6 +347,15 @@ Tests:
 
 - `fcLambdaChart.test.ts` verifies that a Format Controller's view-as and chart text scale reach a downstream Display through the real node resolution chain.
 
+## What a figure shows at its size
+
+One rule for every figure (`figureRoom.ts`, author 2026-12-29): a card's figure keeps its plot, and a wide one, 480 px or more (Expand, a big Display or Dashboard box), shows everything. Size decides it, never which surface it is on.
+
+- **Legends:** at most a quarter of the figure's height on a card and half when wide (`legendMaxRows`).
+- **Names beside points** (`annotate` on XY figures): past 20 they draw only when wide; the hover card always has them.
+- **Type:** `fontsize` holds up to a 25th of the figure's width, never under the default 10, so a size picked for a Dashboard doesn't crowd a card (`roomyFontsize`, applied once in `ChartFigure`).
+- **What is left out is one press away** (`MoreButton.tsx`, DESIGN.md § Buttons): a legend's `+12 more` lists the whole legend, its names still spotlighting; Facet panels and Location Board locations open the popup, which scrolls through all of them; Plan Changes lists every change. Record views hold back past the first 60: the button opens the popup, which draws 300 and adds 300 a press (`setRecordsShown`, the `shown` value the core reads over `show`), and the card gets its own number back when the popup closes. A Location Board past the core's 400 locations says how many it has instead.
+
 ## Errors and empty inputs
 
 Every figure node except Chart uses the error guard's short-circuit ([[compute-pass]]): any top-level `SolError` on an input becomes the `chart` output without running `data()`, and the guard writes that error to `cachedChart` while clearing `cachedPayload` so cards never display stale figures. Chart runs on errors, rendering nothing for a `SolError` on Data and falling back to inline card text for a `SolError` on Options. Node-generated errors:

@@ -1,9 +1,10 @@
 // [[C100]] chartIsAValue; tree/specs/computation/distribution-pack.md § Location Board
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { LocationBoardPayload } from "../chartValue";
 import { appThemeStore } from "../appTheme";
 import { boardLayout, clip } from "./locationBoardLayout";
 import { useSeriesSpotlight } from "./chartCore";
+import { MoreButton } from "./MoreButton";
 import { SupplyBox } from "./SupplyBox";
 import { ON_SITE, SUPPLY_STATUSES, shortDay, spansYears } from "./supplyStatus";
 
@@ -14,11 +15,12 @@ const hold = (e: { stopPropagation(): void }) => e.stopPropagation();
 const whole = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-US") : String(Math.round(n * 100) / 100));
 const short = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : whole(n));
 
-export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 }: {
-  payload: LocationBoardPayload; width: number; height: number; fscale?: number;
+export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1, onMore }: {
+  payload: LocationBoardPayload; width: number; height: number; fscale?: number; onMore: (from: Element | null) => void;
 }) {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
   const mode = appThemeStore.getMode();
+  const root = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ r: number; i: number } | null>(null);
   // One spotlight over the locations, the items and the statuses, in that order: a click keeps one and fades the rest.
   const nLoc = p.locations.length, nItem = p.items.length;
@@ -29,7 +31,9 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 
   const years = spansYears(p.due);
   const L = boardLayout({ locations: p.locations, items: p.items, years, legend: used.map((s) => SUPPLY_STATUSES[s]!), W, H, fscale });
   const { fs, rowH, x0, cellW } = L;
-  const hidden = (p.totalLocations ?? p.locations.length) - L.rows;
+  const hidden = p.locations.length - L.rows;
+  // Past the core's 400 the board has no rows to show.
+  const beyond = !hidden && p.totalLocations && p.totalLocations > p.locations.length ? `First ${p.locations.length} of ${p.totalLocations} locations` : null;
   const rows = p.locations.slice(0, L.rows);
   const gridW = L.bars ? cellW : cellW * p.items.length;
   const text = 10 * fs;
@@ -96,8 +100,14 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 
   })() : null;
 
   let ly = L.headerH + (L.rows + (hidden > 0 ? 1 : 0)) * rowH + 6;
+  const legendAt = beyond ? 14 * fs : 0;
   return (
-    <div style={{ position: "relative", width: W, height: H, margin: "0 auto" }}>
+    <div ref={root} style={{ position: "relative", width: W, height: H, margin: "0 auto" }}>
+      {hidden > 0 && (
+        <div style={{ position: "absolute", left: 0, top: L.headerH + L.rows * rowH, height: rowH, display: "flex", alignItems: "center" }}>
+          <MoreButton n={hidden} fs={fs} title="Show every location" onOpen={() => onMore(root.current)} />
+        </div>
+      )}
       <svg width={W} height={H} style={{ display: "block", fontFamily: "inherit" }} role="img" aria-label={`${p.locations.length} locations by ${p.items.length} items`}>
         {!L.bars && p.items.map((name, i) => {
           const cx = x0 + (i + 0.5) * cellW;
@@ -129,10 +139,10 @@ export function LocationBoardView({ payload: p, width: W, height: H, fscale = 1 
             </g>
           );
         })}
-        {hidden > 0 && <text x={0} y={mid(L.rows)} fontSize={text * 0.92} fill="var(--text-muted)">{`+ ${hidden} more ${hidden === 1 ? "location" : "locations"}`}</text>}
+        {beyond && <text x={0} y={ly + 2 * fs} fontSize={text * 0.92} fill="var(--text-muted)">{beyond}</text>}
         {L.legendRows.map((ids, k) => {
           let x = 0;
-          const y = ly;
+          const y = ly + legendAt;
           ly += 15 * fs;
           return ids.map((id) => {
             const s = used[id]!, at = x, name = SUPPLY_STATUSES[s]!;

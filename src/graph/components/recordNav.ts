@@ -46,6 +46,18 @@ export async function setRecordQuery(recordId: string, query: string): Promise<C
   return rec.cachedChart;
 }
 
+/** The Record or Cards card draws at least `count` records (a Board's to a lane), or its own number when null. */
+export async function setRecordsShown(recordId: string, count: number | null): Promise<ChartValue | null> {
+  const rec = getOwningEditor(recordId)?.getNode(recordId);
+  if (!isRecordLike(rec)) return null;
+  const next = count === null ? undefined : String(count);
+  if (rec.stringLiterals.shown === next) return rec.cachedChart;
+  if (next) rec.stringLiterals.shown = next;
+  else delete rec.stringLiterals.shown;
+  await processGraph(recordId);
+  return rec.cachedChart;
+}
+
 export async function stepRecordRow(recordId: string, delta: number): Promise<ChartValue | null> {
   const editor = getOwningEditor(recordId);
   const rec = editor?.getNode(recordId);

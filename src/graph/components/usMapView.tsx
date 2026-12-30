@@ -10,7 +10,9 @@ import {
   usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, regionShape, inState, clusterPins,
   type Box, type PlacedPin,
 } from "../geo/usMapLayout";
-import { LEGEND_H, legendEntries, legendFit, legendMaxLines } from "../geo/usMapLegend";
+import { LEGEND_H, legendEntries, mapLegendFit } from "../geo/usMapLegend";
+import { legendMaxRows } from "./figureRoom";
+import { MoreList } from "./MoreButton";
 import { useChartColors } from "./chartCore";
 import { FigureScope, useSeriesColors } from "./seriesColors";
 import { themeColor } from "./themeColor";
@@ -97,7 +99,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const title = options.title?.trim();
   const cats = payload.cCats ?? payload.groups;
   const legendAll = legendEntries(payload);
-  const legendRoom = legendFit(payload, width, fscale, legendMaxLines(width, height, fscale));
+  const legendRoom = mapLegendFit(payload, width, fscale, legendMaxRows(width, height, LEGEND_H * fscale));
   const legend = legendAll.slice(0, legendRoom.shown);
   const legendH = legendRoom.lines * LEGEND_H * fscale;
   const notes = off + payload.skipped > 0 ? `${off + payload.skipped} off the map` : "";
@@ -323,6 +325,19 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
     />
   );
 
+  const entry = (e: (typeof legendAll)[number]) => e.kind === "color"
+    ? (
+      <span key={`c${e.index}`} className="nodrag" onClick={(ev) => { ev.stopPropagation(); narrow({ kind: "cat", name: e.label }); }}
+        style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", opacity: filter?.kind === "cat" && filter.name !== e.label ? 0.45 : 1 }}>
+        <span style={{ width: 7, height: 7, borderRadius: "50%", background: colorOf(e.index) }} />{e.label || "(blank)"}
+      </span>
+    )
+    : (
+      <span key={`s${e.index}`} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+        <svg width={9} height={9} viewBox="-5 -5 10 10" style={{ display: "block" }}><path d={shapePath(SHAPES[e.index % SHAPES.length], 3.2)} fill={ink} /></svg>{e.label || "(blank)"}
+      </span>
+    );
+
   const zoomed = view.w < home.w - 0.5 || filter != null;
   const fs = 9 * fscale;
   const chip = { fontSize: fs, padding: "0 5px", lineHeight: 1.5, background: "var(--surface)", color: "var(--text-dim)", border: "1px solid var(--border)", borderRadius: 3, cursor: "pointer" } as const;
@@ -459,19 +474,12 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
               <span>{formatScalar(payload.cRange[1])}</span>
             </span>
           )}
-          {legend.map((e) => e.kind === "color"
-            ? (
-              <span key={`c${e.index}`} className="nodrag" onClick={(ev) => { ev.stopPropagation(); narrow({ kind: "cat", name: e.label }); }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", opacity: filter?.kind === "cat" && filter.name !== e.label ? 0.45 : 1 }}>
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: colorOf(e.index) }} />{e.label || "(blank)"}
-              </span>
-            )
-            : (
-              <span key={`s${e.index}`} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                <svg width={9} height={9} viewBox="-5 -5 10 10" style={{ display: "block" }}><path d={shapePath(SHAPES[e.index % SHAPES.length], 3.2)} fill={ink} /></svg>{e.label || "(blank)"}
-              </span>
-            ))}
-          {legend.length < legendAll.length && <span>+{legendAll.length - legend.length} more</span>}
+          {legend.map(entry)}
+          {legend.length < legendAll.length && (
+            <MoreList n={legendAll.length - legend.length} fs={fscale} title="Show the whole legend">
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>{legendAll.map(entry)}</div>
+            </MoreList>
+          )}
         </div>
       )}
       {notes && <div style={{ height: NOTE_H * fscale, fontSize: fs, color: ink, textAlign: "center" }}>{notes}</div>}

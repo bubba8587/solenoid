@@ -150,6 +150,10 @@ interface RecordDeck {
 }
 /** A Record or Cards figure other than Detail is a stack of boxes taller than its frame, not a drawing that scales: a
  *  surface scrolls it from its top. Detail scrolls inside its own grid. */
+export function holdsRecordsBack(v: ChartValue | null | undefined): boolean {
+  return v?.payload?.kind === "record" && (!!v.payload.more || !!v.payload.lanes?.some((l) => l.more));
+}
+
 export function stacksRecords(v: ChartValue | null | undefined): boolean {
   return v?.op === "record" && v.payload?.kind === "record" && v.payload.view !== "detail";
 }

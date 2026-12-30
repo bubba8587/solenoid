@@ -34,6 +34,6 @@ export function ChartChip({ value, label, pinNodeId, size = "sm" }: {
 
 /** What the chip calls its value: a chart, except a value that isn't one, named as its card names it (a Controls
  *  panel). */
-function chipNoun(value: ChartValue): string {
+export function chipNoun(value: ChartValue): string {
   return value.op === "controls" ? "Controls" : "Chart";
 }

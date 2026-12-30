@@ -11,6 +11,8 @@ import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
 import type { ChartOptions } from "../nodes/chartOptions";
 import { serialToJsDate } from "../nodes/date";
 import { compactTick, canvasFont, niceTicks, tickWithUnit, useAppFaces } from "./chartCore";
+import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
+import { legendRows, useChartColors } from "./chartCore";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
   ProportionPayload, QuiverPayload, ContourPayload,
@@ -546,7 +548,7 @@ function drawHeatmap(canvas: HTMLCanvasElement, p: HeatmapPayload, o: ChartOptio
 
 // ─── Waffle ────────────────────────────────────────────────────────────────────
 
-function drawWaffle(canvas: HTMLCanvasElement, p: ProportionPayload, W: number, H: number, colors: string[], fs: number) {
+function drawWaffle(canvas: HTMLCanvasElement, p: ProportionPayload, W: number, H: number, colors: string[]) {
   const ctx = setupCanvas(canvas, W, H);
   if (!ctx) return;
   const ink = themeInk(canvas);
@@ -568,9 +570,7 @@ function drawWaffle(canvas: HTMLCanvasElement, p: ProportionPayload, W: number, 
     counts = floors.map((n, i) => ({ n, color: colors[i % colors.length], name: p.names[i] ?? "" }));
   }
 
-  const legend = !single && counts.some((c) => c.name);
-  const legendH = legend ? Math.round(12 * fs) : 0;
-  const side = Math.min(W, H - legendH);
+  const side = Math.min(W, H);
   const cell = side / 10;
   const gap = Math.max(0.75, cell * 0.12);
   const ox = (W - side) / 2, oy = 0;
@@ -587,23 +587,6 @@ function drawWaffle(canvas: HTMLCanvasElement, p: ProportionPayload, W: number, 
     const col = k % 10, row = 9 - Math.floor(k / 10);
     ctx.fillStyle = ink.sunken;
     ctx.fillRect(ox + col * cell, oy + row * cell, cell - gap, cell - gap);
-  }
-  if (legend) {
-    ctx.font = tickFont(fs, ctx.canvas);
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    let x = ox;
-    const y = side + legendH / 2 + 1;
-    for (const c of counts.slice(0, 4)) {
-      if (!c.name) continue;
-      ctx.fillStyle = c.color;
-      ctx.fillRect(x, y - 3, 6, 6);
-      ctx.fillStyle = ink.dim;
-      const t = fitLabel(ctx, c.name, 52 * fs);
-      ctx.fillText(t, x + 8, y);
-      x += 8 + ctx.measureText(t).width + 8;
-      if (x > ox + side - 20) break;
-    }
   }
 }
 
@@ -966,9 +949,19 @@ export function HeatmapView({ payload, options, width, height, fscale = 1 }: { p
 }
 
 export function WaffleView({ payload, width, height, colors, fscale = 1 }: { payload: ProportionPayload; width: number; height: number; colors: string[]; fscale?: number }) {
-  const ref = useThemedCanvas((c) => drawWaffle(c, payload, width, height, colors, fscale));
+  const { axis } = useChartColors();
+  // One share fills in the accent and needs no names; several are told apart by theirs.
+  const named = payload.values.length > 1 ? payload.values.flatMap((v, i) => (v > 0 && payload.names[i] ? [{ name: payload.names[i], i }] : [])) : [];
+  const rows = named.length ? legendRows(named.map((n) => n.name), width, fscale, legendCap(width, height)) : 0;
+  const h = height - rows * LEGEND_ROW_H;
+  const ref = useThemedCanvas((c) => drawWaffle(c, payload, width, h, colors));
   if (payload.values.length === 0) return <Empty />;
-  return <canvas ref={ref} style={{ width, height, display: "block" }} />;
+  return (
+    <div style={{ width, height }}>
+      <canvas ref={ref} style={{ width, height: h, display: "block" }} />
+      {rows > 0 && <SeriesLegend series={named} paint={(k) => colors[named[k].i % colors.length]} fs={fscale} color={axis} width={width} rows={rows} />}
+    </div>
+  );
 }
 
 export function QuiverView({ payload, options, width, height }: { payload: QuiverPayload; options: ChartOptions; width: number; height: number }) {

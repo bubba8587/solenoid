@@ -1,9 +1,11 @@
 // [[C100]] chartIsAValue
 import { formatNumberSpec } from "../numberSpec";
-import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, getNiceTickValues, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
+import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, RadialBarChart, RadialBar, PolarAngleAxis, PolarGrid, PolarRadiusAxis, RadarChart, Radar, PieChart, Pie, ScatterChart, Scatter, FunnelChart, Funnel, LabelList, Cell, Treemap, Sankey, ComposedChart, Symbols, Brush, ReferenceLine, ReferenceArea, ReferenceDot, getNiceTickValues, usePlotArea, useXAxisScale, useYAxisScale, useXAxisInverseScale, useYAxisInverseScale } from "recharts";
 import { type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
+import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
+import { drawsNames, roomyFontsize } from "./figureRoom";
 import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, clipText, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, minMaxDecimate, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
@@ -364,16 +366,19 @@ export function ChartView({
       </RadarChart>
     );
   } else if (op === "radialbar") {
-    // recharts reads a radial legend's `name` and `fill` off the chart data.
+    // recharts colors a ring by the `fill` on its row.
     const rings = partSlices(op, series).map((d) => ({ ...d, name: sanitizeChartLabel(tickFmt(d.i)), fill: paint(d.i) }));
+    const rows = labels ? legendRows(rings.map((d) => d.name), width, fs, legendCap(width, chartH)) : 0;
     chart = (
-      <RadialBarChart width={width} height={chartH} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
+      <>
+      <RadialBarChart width={width} height={chartH - rows * LEGEND_ROW_H} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
         <RadialBar dataKey="v" background={{ fill: grid }} cornerRadius={3} isAnimationActive={false} onClick={(_e, k) => pickSlice(rings[k]?.i ?? -1)}>
           {rings.map((d) => <Cell key={d.i} fill={d.fill} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </RadialBar>
-        {labels && <Legend verticalAlign="bottom" height={LEGEND_H} iconSize={8} wrapperStyle={{ fontSize: 9 * fs, color: axis }} />}
         {SLICE_TIP}
       </RadialBarChart>
+      {labels && <SeriesLegend series={rings} paint={(k) => rings[k].fill} dim={(k) => sliceDim(rings[k].i)} onPick={(k) => pickSlice(rings[k].i)} fs={fs} color={axis} width={width} rows={rows} />}
+      </>
     );
   } else if (op === "funnel") {
     const stages = partSlices(op, series);
@@ -470,39 +475,6 @@ function MultiTooltip({ active, payload, label, tickFmt, rawFromNorm }: {
           <span style={{ color: "var(--text-dim)" }}>{p.name}</span>
           <span style={{ marginLeft: "auto" }}>{tipValue(shown(p) ?? undefined)}</span>
         </div>
-      ))}
-    </div>
-  );
-}
-
-const LEGEND_H = 16;
-const MULTI_LEGEND_H = 18;
-// A legend takes at most a quarter of its figure's height, so a card-sized chart keeps its plot.
-const legendCap = (height: number) => Math.max(1, Math.floor(height / 4 / MULTI_LEGEND_H));
-
-function SeriesLegend({ series, paint, dim, onPick, fs, color, insetLeft, insetRight, isLine, rows = 1, aside }: {
-  series: { name: string }[];
-  paint: (j: number) => string;
-  dim: (j: number) => number;
-  onPick: (j: number) => void;
-  fs: number; color: string; insetLeft: number; insetRight: number; isLine: (j: number) => boolean;
-  rows?: number;
-  /** A legend beside the plot: one name to a line in this box. */
-  aside?: { width: number; height: number };
-}) {
-  const text = { fontSize: 9 * fs, color, lineHeight: 1, overflow: "hidden", cursor: "pointer", userSelect: "none" } as const;
-  return (
-    <div
-      className="sol-chart-legend nodrag"
-      style={aside
-        ? { ...text, ...aside, boxSizing: "border-box", padding: "0 4px", display: "flex", flexDirection: "column", justifyContent: series.length * MULTI_LEGEND_H > aside.height ? "flex-start" : "center" }
-        : { ...text, height: rows * MULTI_LEGEND_H, paddingLeft: insetLeft, paddingRight: insetRight, display: "flex", flexWrap: "wrap", alignItems: "center", alignContent: "flex-start", justifyContent: "center", columnGap: 10, rowGap: 0 }}
-    >
-      {series.map((s, j) => (
-        <span key={j} onClick={() => onPick(j)} style={{ display: "inline-flex", alignItems: "center", gap: 4, height: MULTI_LEGEND_H, whiteSpace: "nowrap", opacity: dim(j), ...(aside ? { flex: "none", maxWidth: "100%" } : null) }}>
-          <span aria-hidden="true" style={{ width: 8, height: isLine(j) ? 2 : 8, borderRadius: isLine(j) ? 1 : 2, background: paint(j), flex: "none" }} />
-          {aside ? <span style={{ overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.4 }}>{s.name}</span> : s.name}
-        </span>
       ))}
     </div>
   );
@@ -703,18 +675,18 @@ export function MultiSeriesView({
   const catW = op === "bar" ? categoryAxisWidth(data.map((d) => tickFmt(d.i as number)), width, fs, !!yLabel) : 0;
   const legendInsetLeft = op === "radar" ? 0 : op === "bar" ? catW : leftW + margin.left;
   const legendInsetRight = op === "radar" ? 0 : margin.right + rightW;
-  const legendN = legendAside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendInsetRight, fs, legendCap(height));
+  const legendN = legendAside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendInsetRight, fs, legendCap(figW, height));
   const refCtx = { axis, fs, reversed, xLo: vLo, xHi: Math.max(vLo + 1, vHi), pw: width - legendInsetLeft - legendInsetRight };
   const refAt = snapAt(categoryAt(labels), kept);
   const refEls = refMarks(refs, refAt, refCtx);
   const refElsSwap = refMarks(refs, refAt, { ...refCtx, swap: true });
-  const chartH = height - titleH - legendN * MULTI_LEGEND_H - (brushOn ? BRUSH_H : 0);
+  const chartH = height - titleH - legendN * LEGEND_ROW_H - (brushOn ? BRUSH_H : 0);
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
       aside={legendAside ? { width: legendW, height: chartH } : undefined}
       insetLeft={legendInsetLeft} insetRight={legendInsetRight}
-      isLine={() => op === "line"}
+      width={width} isLine={() => op === "line"}
       onPick={pick}
     />
   );
@@ -863,14 +835,14 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs }: {
   const banded = series.some((s) => s.kind === "column" || s.kind === "bar");
   const lineEdge = banded ? 8 : edgeRoom(tickFmt((payload.labels?.length ?? n) - 1), fs);
   const margin = { top: PLOT_TOP, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: xLabel ? 18 : 4, left: banded ? 0 : Math.max(0, edgeRoom(tickFmt(0), fs) - leftW) };
-  const legendN = legendRows(series.map((_, j) => legendName(j)), width - leftW - rightW - margin.right, fs, legendCap(height));
+  const legendN = legendRows(series.map((_, j) => legendName(j)), width - leftW - rightW - margin.right, fs, legendCap(width, height));
   const refEls = refMarks(refs, snapAt(categoryAt(payload.labels), kept), { axis, fs, xLo: 0, xHi: Math.max(1, (payload.labels?.length ?? 1) - 1), pw: width - leftW - rightW - margin.right - margin.left });
-  const chartH = height - titleH - legendN * MULTI_LEGEND_H;
+  const chartH = height - titleH - legendN * LEGEND_ROW_H;
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
       insetLeft={leftW + margin.left} insetRight={margin.right + rightW}
-      isLine={(j) => series[j]?.kind === "line"}
+      width={width} isLine={(j) => series[j]?.kind === "line"}
       onPick={pick}
     />
   );
@@ -1264,8 +1236,8 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   const yGuess = valueTicks(yVals, ["auto", "auto"]).ticks;
   const yAxisW = valueAxisWidth(yGuess.length > 1 ? [...yGuess, ...niceTicks(yGuess[0], yGuess[yGuess.length - 1], 4)] : yGuess, fs, !!yLabel, valueTickFormat(yVals));
   const legendW = width - yAxisW - margin.right;
-  const seriesRows = multi ? legendRows(series.map((s) => s.name), legendW, fs, legendCap(height)) : catLegend ? legendRows(cats!, legendW, fs, legendCap(height)) : 0;
-  const chartH = height - (title ? titleHeight(fs) : 0) - (seriesRows + (cRange ? 1 : 0)) * MULTI_LEGEND_H;
+  const seriesRows = multi ? legendRows(series.map((s) => s.name), legendW, fs, legendCap(width, height)) : catLegend ? legendRows(cats!, legendW, fs, legendCap(width, height)) : 0;
+  const chartH = height - (title ? titleHeight(fs) : 0) - (seriesRows + (cRange ? 1 : 0)) * LEGEND_ROW_H;
   const xAxisH = xLabel ? 28 : 30;
 
   const ext = (vals: number[], lo?: number, hi?: number): [number, number] =>
@@ -1365,7 +1337,7 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     if (mode === "markers") run.dots = thinXY(run.rows, px, py, "dots");
     run.rows = thinXY(run.rows, px, py, mode === "markers" ? "line" : mode);
   }
-  const anyText = pts.some((p) => p.text);
+  const anyText = drawsNames(pts.filter((p) => p.text).length, width) && pts.some((p) => p.text);
   const curve = opts?.curve ?? "linear";
   const refAt = (v: number | string) => xcats ? (typeof v === "string" && xcats.includes(v) ? xcats.indexOf(v) : null) : typeof v === "number" ? v : null;
   const refX = (refs ?? []).flatMap((r) => [r.x, r.x2]).map((v) => (v === undefined ? null : refAt(v))).filter((v): v is number => v !== null);
@@ -1420,7 +1392,7 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
     if ((e.target as Element | null)?.closest?.(".sol-chart-legend")) e.stopPropagation();
   };
   const colorbar = cRange && (
-    <div style={{ height: MULTI_LEGEND_H, paddingLeft: yAxisW, paddingRight: margin.right, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 9 * fs, color: axis, whiteSpace: "nowrap", overflow: "hidden" }}>
+    <div style={{ height: LEGEND_ROW_H, paddingLeft: yAxisW, paddingRight: margin.right, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 9 * fs, color: axis, whiteSpace: "nowrap", overflow: "hidden" }}>
       {names.c && <span>{names.c}</span>}
       <span>{compactTick(cRange[0])}</span>
       <span aria-hidden="true" style={{ width: 60, height: 7, borderRadius: 2, flex: "none", background: `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => rampCss(t, opts?.cmap)).join(", ")})` }} />
@@ -1434,14 +1406,14 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
       {multi && (
         <SeriesLegend
           series={series} paint={paint} dim={dim} fs={fs} color={axis} rows={seriesRows}
-          insetLeft={yAxisW} insetRight={margin.right} isLine={() => series.some((s) => s.line !== "none")}
+          width={width} insetLeft={yAxisW} insetRight={margin.right} isLine={() => series.some((s) => s.line !== "none")}
           onPick={pick}
         />
       )}
       {catLegend && (
         <SeriesLegend
-          series={cats!.map((name) => ({ name }))} paint={(k) => colors[k % colors.length]} dim={() => 1} fs={fs} color={axis} rows={seriesRows}
-          insetLeft={yAxisW} insetRight={margin.right} isLine={() => false} onPick={() => {}}
+          series={cats!.map((name) => ({ name }))} paint={(k) => colors[k % colors.length]} fs={fs} color={axis} rows={seriesRows}
+          width={width} insetLeft={yAxisW} insetRight={margin.right}
         />
       )}
       {colorbar}
@@ -1722,7 +1694,7 @@ export function RegionsFigure({ chart, cuts, points, marks, labels, width, heigh
   const curves = useMemo(() => [...(chart.op === "xyline" ? [] : cuts.curves), ...cuts.tails], [chart.op, cuts]);
   return (
     <XYView
-      payload={payload} width={width} height={height} opts={chart.options} fontScale={fontScale} refs={refs}
+      payload={payload} width={width} height={height} opts={{ ...chart.options, fontsize: roomyFontsize(chart.options?.fontsize, width) }} fontScale={fontScale} refs={refs}
       under={<RegionShade cutsText={cutsText} marks={marks} paint={paint} hoverAt={hoverAt} curves={curves} cellsRef={cellsRef} />}
       over={<RegionPick cutsText={cutsText} points={points} paint={paint} onHover={hoverAt.set} onToggle={onToggle} cellsRef={cellsRef} />}
       extent={extent}

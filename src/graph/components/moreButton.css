@@ -1,0 +1,40 @@
+.sol-more-btn {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 0.7em;
+  line-height: 1.5;
+  font-family: inherit;
+  font-style: normal;
+  white-space: nowrap;
+  color: var(--text-dim);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sol-more-btn:hover,
+.sol-more-btn[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--btn-hover);
+}
+.sol-more-btn:focus-visible { outline: none; border-color: var(--node-accent, var(--accent)); }
+
+/* With the table popup's header panels (.table-popup__helppanel). */
+.sol-more-panel {
+  position: fixed;
+  z-index: 9600;
+  box-sizing: border-box;
+  max-width: 320px;
+  max-height: min(360px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-pop);
+}

@@ -1,5 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull
 // Must stay recharts-free: a helper imported from here must not drag recharts into the main bundle.
+import { legendFit, type EntrySize } from "./figureRoom";
 import { themeColor } from "./themeColor";
 import { useContext, useState, useSyncExternalStore } from "react";
 import { FigureScope, SERIES_SLOTS } from "./seriesColors";
@@ -198,17 +199,12 @@ export function dateTicks(lo: number, hi: number, count: number): { ticks: numbe
   return { ticks, byYear };
 }
 
-/** How many rows a series legend takes across `width` px: each entry is an 8 px swatch, a 4 px gap and its text at
- *  about 5.4 · fs px a character, entries 10 px apart. Rows are counted ahead of drawing so the plot can give up their
- *  height without jumping, and are capped at `maxRows` so a small figure keeps its plot; entries past the cap are clipped. */
+/** What a series legend's entry takes at type scale `fs`: an 8 px swatch, a 4 px gap and its text, entries 10 px apart. */
+export const seriesEntry = (fs: number): EntrySize => ({ char: 5.4 * fs, pad: 12, gap: 10 });
+
+/** How many rows a series legend takes across `width` px, at most `maxRows`; the entries past them sit behind its button. */
 export function legendRows(names: readonly string[], width: number, fs: number, maxRows = Infinity): number {
-  let rows = 1, used = 0;
-  for (const n of names) {
-    const w = 12 + n.length * 5.4 * fs;
-    if (used > 0 && used + 10 + w > width) { rows++; used = w; }
-    else used += (used > 0 ? 10 : 0) + w;
-  }
-  return Math.max(1, Math.min(rows, maxRows));
+  return legendFit(names, width, seriesEntry(fs), maxRows).rows;
 }
 
 /** Log-axis ticks inside [lo, hi] (both above zero): 1, 2 and 5 of each decade, or only the 1s past four decades. */

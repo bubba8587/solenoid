@@ -1,5 +1,7 @@
 // [[C100]] chartIsAValue; tree/specs/computation/distribution-pack.md § Location Board: the grid's geometry at any size.
 
+import { SUPPLY_STATUSES } from "./supplyStatus";
+
 export interface BoardLayout {
   fs: number;
   nameW: number; dateW: number; totalW: number;
@@ -66,6 +68,14 @@ export function boardLayout(a: {
     rowH = Math.min(MAX_ROW * fs, tall / (rows + 1));
   }
   return { fs, nameW, dateW, totalW, headerH, legendH, legendRows, x0, cellW: bars ? room : cellW, rowH, rows: Math.min(rows, count), slant, bars };
+}
+
+/** The height at which a board shows every location, for the popup, which scrolls. */
+export function boardFullHeight(p: { locations: readonly string[]; items: readonly string[] }, W: number, fscale = 1): number {
+  const tall = boardLayout({ ...p, years: true, legend: SUPPLY_STATUSES, W, H: 100_000, fscale });
+  const label = longest(p.items) * CHAR * tall.fs;
+  const header = tall.slant ? label * 0.71 + 10 * tall.fs : tall.headerH;
+  return Math.ceil(header + tall.legendH + p.locations.length * MIN_ROW * 1.2 * tall.fs);
 }
 
 /** The height a card's board needs to show every location, up to a tall card's. */

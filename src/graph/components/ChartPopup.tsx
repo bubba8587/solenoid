@@ -9,14 +9,15 @@ import { facetHeight } from "./chartCore";
 import { PopupSkeleton, useAfterPaint } from "./PopupSkeleton";
 import { PopupShell, popupCardVars } from "./PopupShell";
 import { clamp } from "../nodes/mathUtils";
-import { recordNavTarget, recordFilterTarget, setRecordQuery, stepRecordRow } from "./recordNav";
+import { recordNavTarget, recordFilterTarget, setRecordQuery, setRecordsShown, stepRecordRow } from "./recordNav";
 import { ganttMatching } from "./ganttFilter";
 import { ladderTarget, applyLadderAction } from "./ladderNav";
 import { controlsTarget, applyControlAction } from "./controlsNav";
 import type { ControlAction } from "./ControlsView";
 import type { LadderAction } from "../nodes/ladderOps";
 import { ganttSvg, type GanttPayload } from "@solenoid/gantt-layout";
-import { stacksRecords } from "../chartValue";
+import { holdsRecordsBack, stacksRecords } from "../chartValue";
+import { boardFullHeight } from "./locationBoardLayout";
 
 const MAX_W = 1000;
 const MAX_H = 380;
@@ -31,6 +32,8 @@ function chartSize(maxH = MAX_H) {
 }
 /** A facet panel's height in the popup, which scrolls through more rows than it holds. */
 const FACET_PANEL_H = 130;
+/** How many records the popup draws, and how many more each press of its button adds. */
+const RECORDS_PAGE = 300;
 const FIG_PAD = 16;    // the figure region's inline padding, each side
 const CARD_CHROME = 40; // header height + the card's own top/bottom border
 
@@ -77,6 +80,22 @@ export function ChartPopup() {
     setQuery("");
     if (!filterId) return;
     return () => { void setRecordQuery(filterId, ""); };
+  }, [filterId, filterKey]);
+  // The popup draws more records than a card, and the button under them draws more again; the card gets its own number
+  // back when it closes.
+  const shownCount = useRef(RECORDS_PAGE);
+  const showRecords = (count: number) => {
+    if (!filterId) return;
+    shownCount.current = count;
+    void setRecordsShown(filterId, count).then((fresh) => {
+      if (fresh && recordFilterTarget(chartPopup.get()?.pinNodeId ?? "") === filterId) chartPopup.open({ ...chartPopup.get()!, value: fresh });
+    });
+  };
+  const holdsBack = holdsRecordsBack(state?.value);
+  useEffect(() => {
+    if (!filterId) return;
+    if (holdsBack) showRecords(RECORDS_PAGE);
+    return () => { void setRecordsShown(filterId, null); };
   }, [filterId, filterKey]);
   const onFilter = (next: string) => {
     setQuery(next);
@@ -164,7 +183,9 @@ export function ChartPopup() {
 
   // A stack scrolls from its top, where centering would push its first rows out of reach.
   const facetH = facetHeight(figValue, w, FACET_PANEL_H);
-  const stacked = stacksRecords(figValue) || (facetH !== null && facetH > h);
+  const board = figValue?.op === "locboard" && figValue.payload?.kind === "locboard" ? figValue.payload : null;
+  const fullH = facetH ?? (board ? boardFullHeight(board, w, fontScale) : 0);
+  const stacked = stacksRecords(figValue) || fullH > h;
   return (
     <PopupShell
       title={state.title}
@@ -188,9 +209,10 @@ export function ChartPopup() {
           <ChartFigure
             value={drawn}
             width={w}
-            height={Math.max(h, facetH ?? 0)}
+            height={Math.max(h, fullH)}
             fontScale={fontScale}
             recordNav={recordStep}
+            recordMore={filterId ? () => showRecords(shownCount.current + RECORDS_PAGE) : undefined}
             ladderAction={ladderAct}
             controlAction={controlAct}
             virtualize={isGantt}

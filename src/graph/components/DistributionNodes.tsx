@@ -8,6 +8,7 @@ import { InlineOutputRows, NodeShell, ValueDisplay, type NodeProps } from "./nod
 import { CardSection } from "./CardSection";
 import { FrameChip } from "./FrameChip";
 import { MeasuredSocketRow } from "./NodeSocket";
+import { MoreList } from "./MoreButton";
 import { collapseStore } from "../collapseStore";
 import { nodeDisplayName } from "../catalogUtils";
 import { previewed } from "../listPreview";
@@ -118,23 +119,24 @@ export function PlanChangesComponent({ data, emit }: NodeProps<PlanChangesNode>)
     table: data.cachedResult, summary: data.cachedSummary, lines: data.cachedLines ?? [], old: data.cachedOld ?? [], now: data.cachedNew ?? [],
   }));
   const more = lines.length - LISTED;
+  const change = (line: string, i: number) => (
+    <div key={i} style={{ display: "flex", gap: 7 }}>
+      <span style={{ display: "flex", gap: 3, alignItems: "center", height: "1.4em", flex: "none" }}>
+        <Swatch status={old[i] ?? null} mode={mode} />
+        <span style={{ color: "var(--text-dim)" }}>→</span>
+        <Swatch status={now[i] ?? null} mode={mode} />
+      </span>
+      <span>{line}</span>
+    </div>
+  );
   return (
     <NodeShell node={data} emit={emit} hideOutputSockets>
       <InlineInputs node={data} emit={emit} fullWiredKeys={CHANGES_WHOLE} />
       {!collapsed && typeof summary === "string" && (
         <div style={{ ...stripStyle, height: "auto", width: "auto", padding: "6px 8px", display: "flex", flexDirection: "column", gap: 6, fontSize: 11, lineHeight: 1.4 }}>
           {lines.length === 0 && <div style={{ color: "var(--text-muted)" }}>No changes</div>}
-          {lines.slice(0, LISTED).map((line, i) => (
-            <div key={i} style={{ display: "flex", gap: 7 }}>
-              <span style={{ display: "flex", gap: 3, alignItems: "center", height: "1.4em", flex: "none" }}>
-                <Swatch status={old[i] ?? null} mode={mode} />
-                <span style={{ color: "var(--text-dim)" }}>→</span>
-                <Swatch status={now[i] ?? null} mode={mode} />
-              </span>
-              <span>{line}</span>
-            </div>
-          ))}
-          {more > 0 && <div style={{ color: "var(--text-muted)" }}>{`+ ${more} more in "Changes"`}</div>}
+          {lines.slice(0, LISTED).map(change)}
+          {more > 0 && <div><MoreList n={more} fs={1.1} title="Show every change">{lines.map(change)}</MoreList></div>}
         </div>
       )}
       <TableOutput node={data} emit={emit} socketKey="changes" value={table} />

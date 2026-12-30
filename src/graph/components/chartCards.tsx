@@ -1,7 +1,7 @@
 // [[B11]] maximalMerge, [[C100]] chartIsAValue, [[C114]] cardsView
 import { CellImage } from "./cubeCell";
 import { CategoryChip } from "./CategoryChip";
-import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
+import { useMemo, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { appThemeStore } from "../appTheme";
 import { paletteStore, resolveColor } from "../palette";
 import { boxTintVars, namedColor } from "./boxTint";
@@ -13,6 +13,7 @@ import { cellUnitAnnotation } from "../unitColumn";
 import { MasonryGallery, type Track } from "./MasonryGallery";
 import { stopDragStart } from "../coarse";
 import { AutoCard, cardChipColors } from "./AutoCard";
+import { MoreButton } from "./MoreButton";
 import "./chartCards.css";
 
 function fscaleStyle(fscale: number | undefined): React.CSSProperties | undefined {
@@ -228,13 +229,15 @@ const RECORD_TILE_MIN: Record<RecordSize, number> = { s: 110, m: 150, l: 200 };
 const RECORD_LANE_MIN: Record<RecordSize, number> = { s: 140, m: 180, l: 240 };
 const RECORD_LIST_MIN: Record<RecordSize, number> = { s: 160, m: 220, l: 300 };
 
-/** The records a view holds back, and the option that draws them. */
-function MoreLine({ n }: { n?: number }) {
-  return n ? <div className="sol-record__more" title={'Add "show=all" to "Options" to draw every record.'}>+{n} more</div> : null;
+/** The records a view holds back, behind a button that draws them. */
+function MoreLine({ n, fs, onMore }: { n?: number; fs?: number; onMore: (from: Element) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  return n ? <div ref={ref} className="sol-record__more"><MoreButton n={n} fs={fs} title="Show more records" onOpen={() => ref.current && onMore(ref.current)} /></div> : null;
 }
 
-export function RecordCardView({ payload, width, fscale, title, onStep, colorBy }: {
+export function RecordCardView({ payload, width, fscale, title, onStep, colorBy, onMore }: {
   payload: RecordPayload; width?: number; fscale?: number; title?: string; onStep?: (delta: number) => void;
+  onMore: (from: Element) => void;
   /** Cards only: the column whose cell colors each card (the options' `c`). */
   colorBy?: string;
 }) {
@@ -249,7 +252,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
   } as React.CSSProperties;
   const figClass = payload.clamp ? "sol-record-fig sol-record-fig--clamp" : "sol-record-fig";
   const titleLine = title ? <div className="sol-record-figtitle">{title}</div> : null;
-  const moreLine = <MoreLine n={payload.more} />;
+  const moreLine = <MoreLine n={payload.more} fs={fscale} onMore={onMore} />;
   if (payload.view === "cards") {
     return (
       <div className={figClass} style={outer}>
@@ -291,7 +294,7 @@ export function RecordCardView({ payload, width, fscale, title, onStep, colorBy 
               </div>
               {lane.cards.length === 0 && !lane.more && <div className="sol-record-lane__none">None</div>}
               {lane.cards.map((ci) => <RecordGrid key={ci} fields={payload.cards[ci] ?? []} cols={payload.cols} flow={payload.flow} style={payload.style} />)}
-              <MoreLine n={lane.more} />
+              <MoreLine n={lane.more} fs={fscale} onMore={onMore} />
             </div>
           ))}
         </div>

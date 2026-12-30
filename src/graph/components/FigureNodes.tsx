@@ -14,7 +14,7 @@ import { ChartFigure } from "./chartView";
 import { facetCardHeight } from "./chartCore";
 import { calendarHeight, periodHeight } from "./heatmapLayout";
 import { boardCardHeight } from "./locationBoardLayout";
-import { LEGEND_H, legendFit } from "../geo/usMapLegend";
+import { LEGEND_H, mapLegendFit } from "../geo/usMapLegend";
 import { ChartChip } from "./ChartChip";
 import { ChartExpandButton } from "./ChartExpandButton";
 import { nodeDisplayName } from "../catalogUtils";
@@ -160,7 +160,7 @@ export const UsMapComponent = makeFigureComponent<UsMapNode>(
     const p = cv.payload?.kind === "usmap" ? cv.payload : null;
     const map = Math.round(w * (p?.scope === "all50" ? 0.63 : 0.6));
     // The legend is a quarter of the figure at most, so a third of the map above it.
-    const legend = p ? legendFit(p, w, 1, Math.max(1, Math.floor(map / 3 / LEGEND_H))).lines * LEGEND_H : 0;
+    const legend = p ? mapLegendFit(p, w, 1, Math.max(1, Math.floor(map / 3 / LEGEND_H))).lines * LEGEND_H : 0;
     return map + (cv.options.title ? 16 : 0) + legend;
   },
   (p) => p?.kind === "usmap",

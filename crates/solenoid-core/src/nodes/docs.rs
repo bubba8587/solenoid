@@ -1383,6 +1383,12 @@ fn record(c: &mut Call, op: &str) -> Answer {
         }
         t.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 1.0).map(|n| n as usize)
     });
+    // The popup's button for more, past what `show` or the first few draw.
+    let asked = match c.unwired("shown") {
+        V::Str(s) => s.parse::<usize>().ok(),
+        _ => None,
+    };
+    let show = show.max(asked);
     let drawn = &order[..order.len().min(show.unwrap_or(RECORD_CARD_CAP))];
     let mut cards: Vec<Json> = Vec::new();
     let mut lanes: Option<Vec<Json>> = None;

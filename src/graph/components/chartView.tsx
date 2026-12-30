@@ -1,5 +1,5 @@
 // [[B3]] sameNodeEverywhere, [[C100]] chartIsAValue
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChartShape } from "./chartCore";
 import { tickUnit, niceBounds, facetGrid, toSeries, partSlices, figurePoints, HEAVY_FIGURE_POINTS } from "./chartCore";
 import type { ChartOptions } from "../nodes/chartOptions";
@@ -19,6 +19,9 @@ import type { LadderAction } from "../nodes/ladderOps";
 import { ControlsView, type OnControlAction } from "./ControlsView";
 import { registerChartSvgProvider } from "../canvasCapture";
 import { useHostNodeId } from "./nodeContext";
+import { roomyFontsize } from "./figureRoom";
+import { MoreButton } from "./MoreButton";
+import { expandFigure } from "./expandFigure";
 import { ChartTitle, titleHeight, UNTITLED_FIGURES } from "./chartTitle";
 import {
   WaterfallView, CandleView, BoxplotView, CalHeatView, HeatmapView, WaffleView, QuiverView, ContourView,
@@ -142,6 +145,8 @@ type FigureProps = {
   value: ChartValue; width: number; height: number; axes?: boolean;
   fontScale?: number;
   recordNav?: (delta: number) => void;
+  /** Draws more of a Record figure's records in place; without it the button for the rest opens the popup. */
+  recordMore?: () => void;
   /** A Choice Ladder's figure can change its node's choices when the surface knows the node. */
   ladderAction?: (a: LadderAction) => void;
   /** A Controls panel picks on its node when the surface knows the node. */
@@ -180,7 +185,10 @@ function useSettledSize(width: number, height: number, heavy: boolean): { w: num
 
 // [[engineering#Performance]]: a resize of a heavy figure costs a transform per frame, and one redraw when it stops.
 export const ChartFigure = memo(function ChartFigure(props: FigureProps) {
-  const { value, width, height } = props;
+  const { value: given, width, height } = props;
+  // Type picked for a big figure shrinks to what this one has room for.
+  const fontsize = roomyFontsize(given.options?.fontsize, width);
+  const value = useMemo(() => (fontsize === given.options?.fontsize ? given : { ...given, options: { ...given.options, fontsize } }), [given, fontsize]);
   const drawMs = useRef(0);
   const heavy = value.op !== "gantt" && (figurePoints(value) > HEAVY_FIGURE_POINTS || drawMs.current > SLOW_DRAW_MS);
   const { w, h } = useSettledSize(width, height, heavy);
@@ -190,16 +198,17 @@ export const ChartFigure = memo(function ChartFigure(props: FigureProps) {
   return (
     <div style={stretched ? { width, height, overflow: "hidden" } : { display: "contents" }}>
       <div style={stretched ? { width: w, height: h, transform: `scale(${width / w}, ${height / h})`, transformOrigin: "0 0", willChange: "transform" } : { display: "contents" }}>
-        <FigureBody {...props} width={w} height={h} />
+        <FigureBody {...props} value={value} width={w} height={h} />
       </div>
     </div>
   );
 });
 
-const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, ladderAction, controlAction, virtualize, valueFormat }: FigureProps) {
+const FigureBody = memo(function FigureBody({ value, width, height, axes = true, fontScale, recordNav, recordMore, ladderAction, controlAction, virtualize, valueFormat }: FigureProps) {
   const fscale = (fontScale ?? 1) * ((value.options?.fontsize ?? 10) / 10);
   // Before any early return: a conditional hook here black-screens the app.
   const seriesColors = useSeriesColors();
+  const hostId = useHostNodeId();
   const title = value.options?.title?.trim();
   if (title && UNTITLED_FIGURES.has(value.op)) {
     const th = titleHeight(fscale);
@@ -208,7 +217,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
         <ChartTitle text={title} fs={fscale} />
         <FigureBody
           value={{ ...value, options: { ...value.options, title: undefined } }}
-          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} ladderAction={ladderAction} controlAction={controlAction} virtualize={virtualize} valueFormat={valueFormat}
+          width={width} height={Math.max(0, height - th)} axes={axes} fontScale={fontScale} recordNav={recordNav} recordMore={recordMore} ladderAction={ladderAction} controlAction={controlAction} virtualize={virtualize} valueFormat={valueFormat}
         />
       </div>
     );
@@ -243,7 +252,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
   if (value.op === "quiver" && value.payload?.kind === "quiver")
     return <QuiverView payload={value.payload} options={value.options} width={width} height={height} />;
   if (value.op === "record" && value.payload?.kind === "record")
-    return <RecordCardView payload={value.payload} width={width} fscale={fscale} title={value.options?.title} onStep={recordNav} colorBy={value.options?.c} />;
+    return <RecordCardView payload={value.payload} width={width} fscale={fscale} title={value.options?.title} onStep={recordNav} colorBy={value.options?.c} onMore={recordMore ?? ((from) => expandFigure(value, from, hostId))} />;
   if (value.payload?.kind === "xy")
     return <XYView payload={value.payload} width={width} height={height} opts={value.options} fontScale={fontScale} refs={value.refs} />;
   if (value.op === "overlay" && value.payload?.kind === "overlay")
@@ -257,7 +266,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
   if (value.op === "forecast" && value.payload?.kind === "forecast")
     return <ForecastView payload={value.payload} width={width} height={height} fscale={fscale} />;
   if (value.op === "locboard" && value.payload?.kind === "locboard")
-    return <LocationBoardView payload={value.payload} width={width} height={height} fscale={fscale} />;
+    return <LocationBoardView payload={value.payload} width={width} height={height} fscale={fscale} onMore={(from) => expandFigure(value, from, hostId)} />;
   if (value.op === "usmap" && value.payload?.kind === "usmap")
     return <UsMapView payload={value.payload} options={value.options} width={width} height={height} fscale={fscale} />;
   if (value.op === "scatter" || value.op === "xyline" || value.op === "bubble") return EMPTY_FIGURE;
@@ -320,6 +329,8 @@ const FACET_AXED = new Set<string>(["column", "bar", "line", "area", "scatter", 
  *  data, titled by the group and on one value range unless the options set the axis. Panels past the ones that fit are
  *  counted, and the popup shows them all. */
 function FacetView({ value, payload, width, height: figH, axes, fontScale }: { value: ChartValue; payload: FacetPayload; width: number; height: number; axes: boolean; fontScale?: number }) {
+  const root = useRef<HTMLDivElement>(null);
+  const hostId = useHostNodeId();
   const n = payload.panels.length;
   if (n === 0) return EMPTY_FIGURE;
   // A Waterfall's title strip is already drawn over the figure.
@@ -368,10 +379,14 @@ function FacetView({ value, payload, width, height: figH, axes, fontScale }: { v
   );
   if (!title && shown === n) return grid;
   return (
-    <div style={{ width }}>
+    <div ref={root} style={{ width }}>
       {title && <ChartTitle text={title} fs={fs} />}
       {grid}
-      {shown < n && <div className="sol-record__more" style={{ marginTop: 0, lineHeight: "14px" }}>+{n - shown} more</div>}
+      {shown < n && (
+        <div className="sol-record__more" style={{ marginTop: 0 }}>
+          <MoreButton n={n - shown} title="Show every panel" onOpen={() => expandFigure(value, root.current, hostId)} />
+        </div>
+      )}
     </div>
   );
 }
