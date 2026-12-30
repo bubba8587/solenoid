@@ -14,8 +14,8 @@ export async function startAgentBridge(): Promise<void> {
     running.set(ticket, stop);
     void (async () => {
       // The tools, their schemas and the worker load with the first call: a person without the plugin never does.
-      const { answerAgent } = await import("./agentTools");
-      const answer = await answerAgent(call, stop.signal, () => invoke("agent_to_front"));
+      const answer = await import("./agentTools").then(({ answerAgent }) => answerAgent(call, stop.signal, () => invoke("agent_to_front")))
+        .catch((e: unknown) => ({ ok: false, text: e instanceof Error ? e.message : String(e) }));
       running.delete(ticket);
       await invoke("agent_answer", { ticket, answer });
     })().catch((e) => { console.error("[solenoid] answering the AI app failed", e); });

@@ -19,6 +19,8 @@ type ConfirmChoice = "confirm" | "alt" | "cancel";
 type Pending = ConfirmOptions & { resolve: (choice: ConfirmChoice) => void };
 
 let _pending: Pending | null = null;
+/** Unprompted questions waiting for the one on screen: they never answer it, and nothing the user asks for answers them. */
+let _waiting: Pending[] = [];
 const { notify, subscribe } = createNotifier();
 
 export function requestConfirm(opts: ConfirmOptions | string): Promise<boolean> {
@@ -29,7 +31,9 @@ export function requestConfirm(opts: ConfirmOptions | string): Promise<boolean> 
 /** A dialog with a third button (`altLabel`): which of the three the user answered. */
 export function requestChoice(options: ConfirmOptions): Promise<ConfirmChoice> {
   return new Promise<ConfirmChoice>((resolve) => {
-    _pending?.resolve(_pending.dismissAs ?? "cancel");
+    if (_pending && options.unprompted) { _waiting.push({ ...options, resolve }); return; }
+    if (_pending?.unprompted) _waiting.unshift(_pending);
+    else _pending?.resolve(_pending.dismissAs ?? "cancel");
     _pending = { ...options, resolve };
     notify();
   });
@@ -37,7 +41,8 @@ export function requestChoice(options: ConfirmOptions): Promise<ConfirmChoice> {
 
 export function answerConfirm(answer: boolean | ConfirmChoice) {
   const p = _pending;
-  _pending = null;
+  _pending = _waiting[0] ?? null;
+  _waiting = _waiting.slice(1);
   notify();
   p?.resolve(answer === true ? "confirm" : answer === false ? "cancel" : answer);
 }

@@ -86,10 +86,12 @@ async function restore(entry: Entry): Promise<boolean> {
     } else _topGraph = null;
     if (perfEnabled()) console.log(`[perf] undo total=${(performance.now() - t0).toFixed(1)}ms${applied ? "" : " (whole load)"}`);
     scheduleAutosave();
-    return ok;
   } finally {
     _restoring = false;
   }
+  // What the person did while the step's pass ran is a step of its own.
+  if (ok) flowHistory.recordNow();
+  return ok;
 }
 
 /** Adds a step after the current one, dropping the redo tail and then the oldest steps past the limits. */

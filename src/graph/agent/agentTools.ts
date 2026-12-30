@@ -2,8 +2,9 @@
 // An AI app's calls answered in the app: on the document as it stands on screen, worked out in the worker.
 import { requestConfirm } from "../confirmStore";
 import { diskBacked, stampOf } from "../desktopDocs";
-import { diskFiles } from "../diskFiles";
+import { diskFiles, type DiskFile } from "../diskFiles";
 import { documentStore } from "../documentStore";
+import { sameLanding } from "../flow/flowHistoryDigest";
 import { readTextFilePath } from "../fileBridge";
 import { nodeNameStore } from "../nodeNameStore";
 import { pushNotice } from "../noticeStore";
@@ -26,7 +27,7 @@ const replied = ({ ok, text, notes }: AgentReply): ToolAnswer => ({ ok, text: [.
 
 // ── Which graph ──
 
-interface Place { id: string; name: string; open: boolean }
+interface Place { id: string; name: string; open: boolean; /** In the AI app's folder. */ shared: boolean }
 const inFolder = (folder: string): boolean => folder === AGENT_FOLDER || folder.startsWith(`${AGENT_FOLDER}/`);
 
 /** The document open, wherever it is kept, and those in the AI app's folder. */
@@ -35,7 +36,7 @@ function places(): Place[] {
   const docs = documentStore.list().filter((d) => d.id === current || inFolder(d.folder));
   // An example on screen is no document of the person's yet, but it is what they are looking at.
   if (current && !docs.some((d) => d.id === current)) docs.unshift({ id: current, name: documentStore.currentName(), folder: "", current: true, updatedAt: 0, unsaved: false });
-  return docs.map((d) => ({ id: d.id, name: inFolder(d.folder) ? `${d.folder}/${d.name}`.slice(AGENT_FOLDER.length + 1) : d.name, open: d.id === current }));
+  return docs.map((d) => ({ id: d.id, name: inFolder(d.folder) ? `${d.folder}/${d.name}`.slice(AGENT_FOLDER.length + 1) : d.name, open: d.id === current, shared: inFolder(d.folder) }));
 }
 const unopened = () => diskFiles.list().filter((f) => inFolder(f.folder)).map((f) => ({ ...f, name: `${f.folder}/${f.name}`.slice(AGENT_FOLDER.length + 1) }));
 
@@ -55,20 +56,24 @@ const listTold = (): string => {
 async function placeOf(said: string | undefined): Promise<Place | null> {
   if (!said?.trim()) return places().find((p) => p.open) ?? null;
   const bare = (n: string) => n.replace(/\\/g, "/").replace(/\.json$/i, "").trim().toLowerCase();
-  const fits = <T extends { name: string }>(all: T[]): T | null => {
-    const want = bare(said), whole = all.filter((p) => bare(p.name) === want), hits = whole.length ? whole : all.filter((p) => bare(p.name).split("/").pop() === want);
-    return hits.length === 1 ? hits[0] : null;
-  };
-  const known = fits(places());
-  if (known) return known;
-  const file = fits(unopened());
-  if (!file) return null;
-  // A file no document holds gets its document, and the canvas stays where it was.
-  const text = await readTextFilePath(file.path), graph = JSON.parse(text) as SavedGraph;
-  const { id } = documentStore.addGraph(graph, file.name.split("/").pop()!, file.folder, { path: file.path, stamp: await stampOf(file.path, text, graph) });
+  const own = `${AGENT_FOLDER.toLowerCase()}/`, whole = bare(said), inOwn = whole.startsWith(own), want = inOwn ? whole.slice(own.length) : whole;
+  const all: (Place | DiskFile)[] = [...places().filter((p) => !inOwn || p.shared), ...unopened()];
+  const exact = all.filter((p) => bare(p.name) === want), hits = exact.length ? exact : all.filter((p) => bare(p.name).split("/").pop() === want);
+  if (hits.length !== 1) return null;
+  const [hit] = hits;
+  if (!("path" in hit)) return hit;
+  // A file no document holds gets its document, and the canvas stays where it was. Two calls at once share it.
+  const adopting = taking.get(hit.path) ?? adopt(hit).finally(() => { taking.delete(hit.path); });
+  taking.set(hit.path, adopting);
+  const id = await adopting;
   return places().find((p) => p.id === id) ?? null;
 }
-const unknown = (said: string | undefined): ToolAnswer => refuse(said ? `No one graph here is called "${said}".\n${openTold()}\n${listTold()}` : openTold());
+const taking = new Map<string, Promise<string>>();
+async function adopt(file: DiskFile): Promise<string> {
+  const text = await readTextFilePath(file.path), graph = JSON.parse(text) as SavedGraph, stamp = await stampOf(file.path, text, graph);
+  return documentStore.documentAt(file.path)?.id ?? documentStore.addGraph(graph, file.name.split("/").pop()!, file.folder, { path: file.path, stamp }).id;
+}
+const unknown = (said: string | undefined): ToolAnswer => refuse(said ? `No one graph here is called "${said}". The one open is reached by leaving file out.\n${openTold()}\n${listTold()}` : openTold());
 
 /** A document's graph now, edits not yet saved included. */
 function textOf(p: Place): string | null {
@@ -95,7 +100,10 @@ async function change(p: Place, verb: string, ask: (now: string) => Omit<EditReq
       return refuse(`Nothing was ${verb}.\n${reply.text}`);
     }
     if (signal.aborted) return refuse(`Nothing was ${verb}: cancelled.`);
-    p = places().find((q) => q.id === p.id) ?? p;
+    // The person may have opened another, moved this one out of the folder or turned Claude off while it was worked out.
+    const still = places().find((q) => q.id === p.id);
+    if (!still || settingsStore.get("claudeConnects") !== "on") return refuse(`Nothing was ${verb}: "${p.name}" is no longer open in Solenoid or in the ${AGENT_FOLDER} folder, or the person has turned Claude off.`);
+    p = still;
     if (textOf(p) !== now) continue;
     const graph = JSON.parse(reply.graph) as SavedGraph, was = JSON.parse(now) as SavedGraph;
     if (!(await documentStore.takeEdit(p.id, graph))) return refuse(`Nothing was ${verb}: Solenoid is busy with another graph. Try again in a moment.`);
@@ -134,9 +142,9 @@ const ANSWERS: Answers = {
     const r = await change(p, "saved", (now) => ({ base: shown.get(p.id) ?? now, ...asked, then: ask }), signal, (now, after) => {
       // Ten edits in a row leave one way back: to the graph as the person last had it.
       const last = edits.get(p.id);
-      edits.set(p.id, { before: last && last.after === now && !last.undone ? last.before : now, after, undone: false });
+      edits.set(p.id, { before: last && !last.undone && sameLanding(JSON.parse(now) as SavedGraph, JSON.parse(last.after) as SavedGraph) ? last.before : now, after, undone: false });
     });
-    return r.ok ? say(`${p.name} is changed${p.open ? ", on screen" : ""}.\n\n${r.text}`) : r;
+    return r.ok ? say(`${p.name} is changed${places().some((q) => q.id === p.id && q.open) ? ", on screen" : ""}.\n\n${r.text}`) : r;
   },
 
   async undo_edits({ file }, signal) {
@@ -154,13 +162,18 @@ const ANSWERS: Answers = {
     const wanted = parts.pop();
     if (!wanted) return refuse("Give the graph a name.");
     if (parts[0]?.toLowerCase() === AGENT_FOLDER.toLowerCase()) parts.shift();
-    const { id, name } = documentStore.addGraph(JSON.parse(checked.graph) as SavedGraph, wanted, [AGENT_FOLDER, ...parts].join("/"));
+    if (settingsStore.get("claudeConnects") !== "on") return refuse("Nothing was saved: the person has turned Claude off.");
+    const folder = [AGENT_FOLDER, ...parts].join("/"), known = [...places().map((p) => p.name.split("/").pop()!), ...unopened().map((f) => f.name.split("/").pop()!)].map((n) => n.toLowerCase());
+    // A file no document holds has its name too.
+    let free = wanted;
+    for (let n = 2; known.includes(free.toLowerCase()); n++) free = `${wanted} ${n}`;
+    const { id, name } = documentStore.addGraph(JSON.parse(checked.graph) as SavedGraph, free, folder);
     shown.set(id, checked.graph);
     // Over an example nobody has touched it takes the screen; over the person's own work it waits to be asked for.
-    const show = documentStore.onUntouchedExample();
-    if (show) await documentStore.open(id);
-    else pushNotice(`Claude made “${name}”.`, "info", 20_000, { label: "Open", onClick: () => { void documentStore.open(id); } });
-    return say(`Saved as "${name}" in the ${AGENT_FOLDER} folder${name === wanted ? "" : `, since "${wanted}" was taken`}. ${show ? "It's on screen." : "Solenoid offers to open it."}${checked.text === "OK" ? "" : `\n\n${checked.text}`}`);
+    if (documentStore.captureCurrent({ keepDrafts: true }) && documentStore.onUntouchedExample()) await documentStore.open(id);
+    const show = documentStore.currentId() === id;
+    if (!show) pushNotice(`Claude made “${name}”.`, "info", 20_000, { label: "Open", onClick: () => { void documentStore.open(id); } });
+    return say(`Saved as "${name}" in the ${AGENT_FOLDER} folder${known.includes(wanted.toLowerCase()) ? `, since "${wanted}" was taken` : ""}. ${show ? "It's on screen." : "Solenoid offers to open it."}${checked.text === "OK" ? "" : `\n\n${checked.text}`}`);
   },
 
   async run_graph({ graph, file, cards, out, set }, signal) {
@@ -207,10 +220,10 @@ export async function answerAgent(call: { tool?: unknown; input?: unknown }, sig
   const name = call.tool as ToolName;
   if (typeof call.tool !== "string" || !Object.prototype.hasOwnProperty.call(TOOLS, call.tool)) return refuse(`This Solenoid has no tool "${String(call.tool)}". The plugin may be newer than the app.`);
   if (!(await allowed(toFront))) return refuse("The person hasn't allowed Claude to use Solenoid. They can, under Settings ▸ Claude in Solenoid.");
-  warmAgentEngine();
   const input = TOOLS[name].input.safeParse(call.input ?? {});
   if (!input.success) return refuse(input.error.issues.map((i) => `${i.path.join(".") || name}: ${i.message}`).join("\n"));
   try {
+    warmAgentEngine();
     return await (ANSWERS[name] as (i: unknown, s: AbortSignal) => Promise<ToolAnswer>)(input.data, signal);
   } catch (e) {
     console.error(`[solenoid] ${name} failed`, e);

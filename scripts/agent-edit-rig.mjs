@@ -1,7 +1,7 @@
 // [[B13]] aiInScope
 // `node scripts/agent-edit-rig.mjs [--shots <folder>]`: the desktop app and the Claude plugin's launcher together, a
 // person on one side and an AI app on the other ([[mcp-server#Trying it whole]]). Linux, with the app built for development
-// (`npm run desktop:debug`), `npm run claude-plugin:build` run, Xvfb and WebKitWebDriver (webkit2gtk-driver).
+// (`npm run desktop:debug`), `npm run claude-plugin:build` and `npm run build:cli` run, Xvfb and WebKitWebDriver (webkit2gtk-driver).
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -66,7 +66,7 @@ try {
         /** A person did what follows: the app counts a change as theirs only after a press or a key. */
         const act = () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
         return await (async (...args) => { ${body} })(...args);
-      })().then((v) => done({ v }), (e) => done({ e: String(e && e.stack || e) }));` });
+      })().then((v) => done({ v }), (e) => done({ e: String(e) + " " + String(e && e.stack) }));` });
     if (r.e) throw new Error(r.e);
     return r.v;
   };
@@ -232,6 +232,66 @@ try {
   await until("an edit lands while the person types", `return card("Show").label === "Due"`);
   check("the field being typed in keeps its text and the focus", await app(`return document.activeElement === window.__typing && window.__typing.value === "77"`), await app(`const a = document.activeElement; return [window.__typing.value, window.__typing.isConnected, a && a.tagName, a && a.className].join(" ")`));
   await shot("4-typing");
+  // What the person does while an edit's own pass waits on a file.
+  const folder = path.join(home, "data");
+  fs.mkdirSync(folder);
+  for (const [f, n] of [["a.csv", 1], ["b.csv", 2]]) fs.writeFileSync(path.join(folder, f), `N\n${n}\n`);
+  const during = await app(`
+    act(); const { settingsStore } = await at("settingsStore"); settingsStore.set("csvFolder", args[0]);
+    documentStore.addGraph({ v: 2, nodes: [{ id: "File", name: "File", type: "LocalFileNode", x: 0, y: 0, init: { fileName: "a.csv" } }, { id: "Typed", name: "Typed", type: "ValueInputNode", x: 400, y: 0, init: { value: "1" } }], connections: [] }, "Slow", "Claude");
+    const id = documentStore.list().find((d) => d.name === "Slow").id;
+    await documentStore.open(id); await new Promise((r) => setTimeout(r, 1500));
+    documentStore.captureCurrent({ keepDrafts: true });
+    const next = structuredClone(documentStore.graphOf(id)); next.nodes.find((n) => n.id === "File").init.fileName = "b.csv";
+    const f = await at("fileBridge"); let slow = 0;
+    const late = (read) => async (...a) => { slow++; await new Promise((r) => setTimeout(r, 300)); f.setFsProvider(null); const p = read(...a); f.setFsProvider(held); return p; };
+    const now = (read) => (...a) => { f.setFsProvider(null); const p = read(...a); f.setFsProvider(held); return p; };
+    const held = { readBinary: late(f.readBinaryFilePath), readTextFile: late(f.readTextFilePath), exists: now(f.pathExists), stat: now(f.statPath), readDir: now(f.readDirPath), join: now(f.joinPath), dirname: now(f.dirOfPath) };
+    f.setFsProvider(held);
+    const taken = documentStore.takeEdit(id, next); let done = false; void taken.then(() => { done = true; });
+    await new Promise((r) => setTimeout(r, 150));
+    const midway = !done; const n = card("Typed"); n.value = "99"; n.edited?.(); void processGraph();
+    await taken; f.setFsProvider(null); await new Promise((r) => setTimeout(r, 300));
+    documentStore.captureCurrent({ keepDrafts: true });
+    const saved = documentStore.graphOf(id).nodes.find((n) => n.id === "Typed").init.value, typed = card("Typed").value, file = card("File").fileName;
+    await flowHistory.undo(); const back = [card("Typed").value, card("File").fileName];
+    await flowHistory.undo(); return JSON.stringify({ slow: slow > 0, midway, typed, file, saved, back, first: [card("Typed").value, card("File").fileName] });`, folder);
+  check("a value typed while an edit waits on a file stays, as a step of its own", during === '{"slow":true,"midway":true,"typed":"99","file":"b.csv","saved":"99","back":["1","b.csv"],"first":["1","a.csv"]}', during);
+
+  // A run of edits comes back whole, though its new cards were measured between them.
+  await tool("save_graph", { file: "Runs", graph: SHOP });
+  await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Runs").id); return true;`);
+  await wait(1000);
+  await tool("edit_graph", { cards: ['Tax: ArithmeticNode op="mul" a<-Total.result lit:b=0.08'] }); await wait(1500);
+  await tool("edit_graph", { cards: ['Tip: ArithmeticNode op="mul" a<-Total.result lit:b=0.2'] }); await wait(1500);
+  await tool("undo_edits");
+  check("undo_edits takes the whole run back", await app(`return !card("Tax") && !card("Tip") && !!card("Total")`));
+
+  // Two graphs of one name, one of them a file no document holds; and two calls at once naming it.
+  const plan = (n) => `P: ValueInputNode value="${n}"\n---\n{"v":2}\n`;
+  await tool("save_graph", { file: "Q1/Plan", graph: plan(1) }); await wait(2500);
+  fs.writeFileSync(path.join(graphs, "Plan.json"), fs.readFileSync(path.join(graphs, "Q1/Plan.json"), "utf8").replace('"value":"1"', '"value":"7"').replace('"value": "1"', '"value": "7"'));
+  await until("the file is seen", `const { diskFiles } = await at("diskFiles"); return diskFiles.list().some((f) => f.name === "Plan")`, 12000);
+  const plans = await Promise.all([tool("read_graph", { file: "Claude/Plan" }), tool("read_graph", { file: "Plan" })]);
+  check("the nearer name is the one meant, and two calls at once share it", plans.every((r) => /value="7"/.test(r.text)) && await app(`return documentStore.list().filter((d) => d.name.startsWith("Plan")).length === 2`), plans.map((r) => r.text.split("\n")[0]).join(" | "));
+
+  // The person moves the document out of reach, or turns Claude off, while an edit is worked out.
+  await app(`const { runAgentJob } = await at("agent/agentEngine"); void runAgentJob({ do: "formula", formula: "SUM(MAP(SEQUENCE(1500), LAMBDA(a, SUM(MAP(SEQUENCE(1500), LAMBDA(b, SQRT(a*b)))))))" }); return true;`);
+  const late = tool("edit_graph", { change: { Price: { value: "77" } } });
+  await wait(60);
+  await app(`act(); const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeConnects", "off"); return true;`);
+  const lateAnswer = await late;
+  check("an edit under way when Claude is turned off doesn't land", lateAnswer.refused && await app(`return card("Price").value === "25"`), lateAnswer.text.split("\n")[0]);
+
+  // The question waits for a dialog the person has open, and outlives one put over it.
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeConnects", "ask"); const { requestConfirm } = await at("confirmStore"); window.__own = "open"; void requestConfirm("Mine?").then((v) => { window.__own = v; }); return true;`);
+  const asked = tool("list_graphs"); await wait(500);
+  const waits = await app(`return confirmStore.get().message + window.__own`);
+  await app(`const { answerConfirm, requestConfirm } = await at("confirmStore"); answerConfirm(true); await new Promise((r) => setTimeout(r, 50)); void requestConfirm("Another?"); return true;`);
+  const over = await app(`return [window.__own, confirmStore.get().message].join()`);
+  await app(`const { answerConfirm } = await at("confirmStore"); answerConfirm(false); await new Promise((r) => setTimeout(r, 50)); answerConfirm(true); return true;`);
+  check("its question never answers another, nor another it", waits === "Mine?open" && over === "true,Another?" && !(await asked).refused, `${waits} / ${over}`);
+
   // A graph that never ends stops, and the window never stutters.
   const slow = client.callTool({ name: "calculate", arguments: { formula: "SUM(MAP(SEQUENCE(30000), LAMBDA(a, SUM(MAP(SEQUENCE(30000), LAMBDA(b, SQRT(a*b)))))))" } }, { timeout: 2500 }).catch(() => "stopped");
   await wait(600);

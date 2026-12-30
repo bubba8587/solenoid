@@ -168,7 +168,8 @@ export function isEmptyDelta(d: GraphDelta): boolean {
 /** Moves the live main canvas to `target` by its delta, and answers the canvas's save as it landed (the read-back, so
  *  the history keeps it without serializing again). `null`, with nothing changed, when only a whole load gets there:
  *  no canvas, a card type this build lacks, a save the delta can't express; and `null` after the apply when the
- *  read-back isn't `target`, which the caller answers with a whole load, so undo never lands somewhere else. */
+ *  read-back isn't `target`, which the caller answers with a whole load, so undo never lands somewhere else. The
+ *  canvas as the changes left it counts too: the pass can wait on a file, and what the person does meanwhile stays. */
 export async function applyGraphDelta(target: SavedGraph): Promise<SavedGraph | null> {
   const editor = getEditor();
   const view = getView();
@@ -198,6 +199,7 @@ export async function applyGraphDelta(target: SavedGraph): Promise<SavedGraph | 
 
   const dirty = new Set<string>();
   const created: GraphNode[] = [];
+  let applied: SavedGraph | null = null;
   let cablesChanged = delta.cablesAdded.length + delta.cablesRemoved.length > 0;
 
   await withGraphRebuild(async () => {
@@ -331,6 +333,7 @@ export async function applyGraphDelta(target: SavedGraph): Promise<SavedGraph | 
     if (delta.patched.length) reconcileTypesAfterEdit(editor, view);
     syncGroupCollapse(editor, view);
 
+    applied = serializeGraph();
     // One pass over what the changes reach: each changed card's reach is cleared, everything else keeps its caches.
     // Inside the scope, as a load's pass is, so an undo computes in Manual too, as the whole load it replaces did.
     if (dirty.size > 0) {
@@ -357,9 +360,10 @@ export async function applyGraphDelta(target: SavedGraph): Promise<SavedGraph | 
     const t3 = performance.now();
     console.log(`[perf] undo delta  patched=${delta.patched.length} rebuilt=${delta.rebuilt.length}${delta.rebuilt.length ? ` (${delta.rebuilt.slice(0, 3).map((n) => n.type).join(", ")})` : ""} added=${delta.added.length} removed=${delta.removed.length} ` +
       `moved=${delta.moved.length} cables=${delta.cablesAdded.length}+/${delta.cablesRemoved.length}-  serialize=${(t1 - t0).toFixed(1)}ms ` +
-      `apply+pass=${(t2 - t1).toFixed(1)}ms  check=${(t3 - t2).toFixed(1)}ms${hit ? "" : "  MISSED"}`);
+      `apply+pass=${(t2 - t1).toFixed(1)}ms  check=${(t3 - t2).toFixed(1)}ms${hit ? "" : "  CHANGED MEANWHILE OR MISSED"}`);
   }
   if (hit) return landed;
+  if (applied && sameLanding(applied, target)) return applied;
   if (import.meta.env?.DEV && landed) {
     const want = new Map(target.nodes.map((n) => [n.id, JSON.stringify(n)]));
     const off = landed.nodes.filter((n) => want.get(n.id) !== JSON.stringify(n)).map((n) => ({ got: n, want: want.get(n.id) }));

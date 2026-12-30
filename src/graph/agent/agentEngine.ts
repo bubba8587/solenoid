@@ -26,7 +26,8 @@ async function held(path: unknown): Promise<string> {
   const roots = [vault, data].filter((f) => f !== undefined);
   const within = (all: string[], at: string) => all.some((r) => at === r || pathUnder(r, at) !== null);
   if (p.split(/[\\/]/).includes("..") || !within(roots, p)) throw new Error("the person hasn't allowed that folder");
-  const [at, ...real] = await Promise.all([p, ...roots].map(realPath));
+  // One folder that is gone, such as an unplugged drive, is no reason to refuse the other.
+  const [at, real] = await Promise.all([realPath(p), Promise.all(roots.map((r) => realPath(r).catch(() => null))).then((all) => all.filter((r) => r !== null))]);
   if (!within(real, at)) throw new Error("it is a link to a file outside the folder");
   return p;
 }
@@ -78,8 +79,13 @@ export function warmAgentEngine(): void {
   const now = JSON.stringify(readableFolders());
   // What one set of folders let a run read is no part of the next one's.
   if (worker && !current && folders !== now) retire();
-  folders = now;
-  worker ??= spawn();
+  if (!worker) { worker = spawn(); folders = now; }
+  if (!current) rest();
+}
+
+function rest(): void {
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (!current) retire(); }, IDLE_MS);
 }
 
 async function next(): Promise<void> {
@@ -87,8 +93,8 @@ async function next(): Promise<void> {
   const j = queue.shift();
   if (!j) return;
   if (j.signal?.aborted) { j.resolve(failed("Cancelled.")); void next(); return; }
+  try { warmAgentEngine(); } catch (e) { j.resolve(failed(`Solenoid's engine didn't start: ${e instanceof Error ? e.message : String(e)}`)); void next(); return; }
   clearTimeout(idle);
-  warmAgentEngine();
   const w = worker!, id = ++seq;
   let timer = setTimeout(() => { stop("Solenoid's engine didn't start."); }, START_MS);
   const stop = (why: string) => { if (worker === w) retire(); current?.end(failed(why)); };
@@ -98,7 +104,7 @@ async function next(): Promise<void> {
     j.signal?.removeEventListener("abort", abort);
     current = null;
     j.resolve(r);
-    idle = setTimeout(() => { if (!current) retire(); }, IDLE_MS);
+    rest();
     void next();
   } };
   j.signal?.addEventListener("abort", abort, { once: true });
