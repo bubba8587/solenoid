@@ -948,7 +948,7 @@ export function WaffleView({ payload, width, height, colors, fscale = 1, onExpan
   const nameOf = (i: number) => payload.names[i] || `#${i + 1}`;
   const all = payload.values.map((v, i) => ({ i, v: Number.isFinite(v) && v > 0 ? v : 0 })).filter((d) => lone || d.v > 0);
   const total = all.reduce((sum, d) => sum + d.v, 0);
-  const { drawn, combined } = lone ? { drawn: all, combined: 0 } : combineSmall(all, smallSquare);
+  const { drawn, combined } = lone ? { drawn: all, combined: 0 } : combineSmall(all, smallSquare, compactTick);
   const combinedPanel = useCombinedPanel({ total, nameOf, text: formatScalar, onDrill });
   const squares = waffleSquares(drawn.map((d) => d.v));
   // One share fills in the accent and needs no names; several are told apart by theirs.

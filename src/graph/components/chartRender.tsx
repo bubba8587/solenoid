@@ -340,7 +340,7 @@ export function ChartView({
     const labeled = !!labels && pieMode !== "off";
     const pad = !labeled ? 6 : pieMode === "inside" ? Math.min(16, width * 0.07) : Math.min(30, width * 0.12);
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
-    const { drawn: slices, combined } = combineSmall(all, smallSlice(r));
+    const { drawn: slices, combined } = combineSmall(all, smallSlice(r), (n) => tickWithUnit(compactTick(n), unit));
     more = combined;
     items = listed(all);
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
@@ -982,7 +982,7 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
   const text = (v: number) => String(tipValue(v));
   const all = names.map((_, i) => ({ i, v: Math.max(0, values[i] ?? 0) })).filter((d) => d.v > 0);
   const total = all.reduce((sum, d) => sum + d.v, 0);
-  const { drawn, combined } = combineSmall(all, smallBox(width * height));
+  const { drawn, combined } = combineSmall(all, smallBox(width * height), compactTick);
   const combinedPanel = useCombinedPanel({ total, nameOf, text, onDrill });
   if (all.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
   const data = drawn.map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d.v }));

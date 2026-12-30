@@ -352,9 +352,9 @@ Tests:
 Pie, Treemap and Waffle draw parts of one whole, so the parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): a pie's slice under 2 px at its rim, a treemap's box under 256 px², a waffle's under half a square. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
 
 - **One alone never combines:** it keeps its name, color and true size, since combining it would only hide its name.
-- **Two or more** are one piece, last, named by its count (`12 smaller`, so it can't clash with a row called Other) and at its true size, however small.
-- **Past half the whole** they split by rank into pieces of about an eighth (`Ranked 1 to 35`), stepping from light gray to dark. One gray pie would say nothing, and drilling into it would show the same pie again; split, each level always holds fewer than the last.
-- **A press** opens a panel with its total, its share and everything in it, and **Drill In** (`useCombinedPanel`). That opens those rows as the same kind of figure in the popup, under the Cube popup's trail (`few pie ▸ 12 smaller`): a press on a level goes back to it, and Escape goes up one (`drillFigure`, `drillBack`, the popup store's `trail`). A bigger figure combines fewer, and a combined piece drills in turn.
+- **Two or more** are one piece, last, at its true size, however small. A combined piece is named by its values and its count, `0.5 to 4 (30)`, or `7 (30)` where they are all the same (author 2026-12-30): it says what is in it, and can't clash with a row called Other.
+- **Past half the whole** they split by size into pieces of about an eighth, equal values kept together unless they alone fill a quarter; pieces that would then share a name are numbered (`7 (125) #2`). They step from light gray to dark. One gray pie would say nothing, and drilling into it would show the same pie again; split, each level always holds fewer than the last.
+- **A press** opens a panel with its total, its share and everything in it, and **Drill In** (`useCombinedPanel`). That opens those rows as the same kind of figure in the popup, under the Cube popup's trail (`Sales ▸ 0.5 to 4 (30)`): a press on a level goes back to it, and Escape goes up one (`drillFigure`, `drillBack`, the popup store's `trail`). A bigger figure combines fewer, and a combined piece drills in turn.
 - **Hover** names any piece with its value and share.
 
 ## What a figure shows at its size
