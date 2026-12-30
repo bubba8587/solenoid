@@ -15,7 +15,7 @@ import { compactTick, niceTicks, tickWithUnit } from "./chartCore";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SeriesLegend, asideRows, legendCap, legendSide, rowInsets } from "./SeriesLegend";
 import { LEAST_SQUARE, legendRows, smallSquare, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, isCombined } from "./combineSmall";
+import { combineSmall, drawnSizes, isCombined, pieceName } from "./combineSmall";
 import { COMBINED_SHADE, combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
@@ -947,7 +947,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
   const combinedPanel = useCombinedPanel({ total, nameOf, text: formatScalar, onDrill });
   const squares = waffleSquares(lone ? drawn.map((d) => d.v) : drawnSizes(drawn, LEAST_SQUARE));
   // One share fills in the accent and needs no names; several are told apart by theirs.
-  const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) ? [{ name: d.name, k }] : payload.names[d.i] ? [{ name: payload.names[d.i], k }] : []));
+  const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) || payload.names[d.i] ? [{ name: pieceName(d, nameOf), k }] : []));
   const colorOf = combinedColor(drawn, colors);
   const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(colorOf(drawn[k])) : colors[drawn[k].i % colors.length]);
   const side = legendSide(options.legend_pos, named.map((n) => n.name), figW, fscale, { rows: asideRows(height) });
@@ -973,7 +973,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
         onMouseMove={(e) => {
           const d = at(e);
           e.currentTarget.style.cursor = d && isCombined(d) ? "pointer" : "";
-          e.currentTarget.title = !d ? "" : lone ? shareText(d.v) : `${isCombined(d) ? d.name : nameOf(d.i)}: ${formatScalar(d.v)}, ${shareText(d.v / total)}`;
+          e.currentTarget.title = !d ? "" : lone ? shareText(d.v) : `${pieceName(d, nameOf)}: ${formatScalar(d.v)}, ${shareText(d.v / total)}`;
         }}
         onClick={(e) => { const d = at(e); if (d && isCombined(d)) { e.stopPropagation(); combinedPanel.press(e, d); } }} />
       </LegendAround>

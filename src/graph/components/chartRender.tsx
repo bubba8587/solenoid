@@ -8,7 +8,7 @@ import { formatScalar } from "./format";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SCALE_H, SeriesLegend, SideScale, asideRows, legendCap, legendSide, rowInsets, scaleWidth } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, edgeStrip, isCombined, type Part } from "./combineSmall";
+import { combineSmall, drawnSizes, edgeStrip, isCombined, pieceName, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
@@ -75,7 +75,7 @@ const TIP = <Tooltip isAnimationActive={false} cursor={{ stroke: "rgba(128,128,1
 function PartTooltip({ active, payload, over, total, nameOf, text }: { active?: boolean; payload?: { payload?: unknown }[]; over?: Part | null; total: number; nameOf: (i: number) => string; text: (v: number) => string }) {
   const p = over ?? (payload?.[0]?.payload as Part | undefined);
   if (!active || !p || typeof p.v !== "number") return null;
-  const name = isCombined(p) ? p.name : nameOf(p.i);
+  const name = pieceName(p, nameOf);
   return (
     <div style={{ fontSize: 11, padding: "2px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)" }}>
       {name && <div style={{ fontWeight: 600 }}>{name}</div>}
@@ -360,7 +360,7 @@ export function ChartView({
       const cx = p.cx ?? 0, cy = p.cy ?? 0, mid = p.midAngle ?? 0, outerR = p.outerRadius ?? 0, index = p.index ?? 0;
       const rowI = (p.payload as { i?: number } | undefined)?.i ?? slices[index]?.i ?? index;
       const piece = slices[index];
-      const name = piece && isCombined(piece) ? piece.name : sanitizeChartLabel(tickFmt(rowI), cap);
+      const name = piece && isCombined(piece) && piece.rows.length > 1 ? piece.name : sanitizeChartLabel(piece ? pieceName(piece, tickFmt) : tickFmt(rowI), cap);
       const pct = p.percent ?? 0;
       if (!name || pct < 0.03) return null;
       const cos = Math.cos(-mid * RADIAN), sin = Math.sin(-mid * RADIAN);
@@ -991,7 +991,7 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
   const colorOf = combinedColor(drawn, colors);
   const edge = edgeStrip(drawn, width, height, LEAST_PX);
   const data = drawn.filter((d) => d !== edge?.strip)
-    .map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d === edge?.host ? d.v + edge.size : d.v }));
+    .map((d) => ({ ...d, name: pieceName(d, nameOf), size: d === edge?.host ? d.v + edge.size : d.v }));
   return (
     <div style={{ width, height, position: "relative" }}>
       {/* recharts 3 passes geometry only to a function `content`; an element collapses every cell to 0×0. */}
