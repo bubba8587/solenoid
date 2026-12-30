@@ -1,21 +1,31 @@
 // [[mcp-server#Reading a saved graph]], [[canvas-interactions#Undo history]], [[A1]] visualGraphCalculator
+import type { GraphNode } from "./graphModel";
 import type { SavedGraph, SavedNode } from "./persistence";
 import { ctorRegistry } from "./nodeCtorRegistry";
 import { CompositeNode } from "./nodeClasses";
 import { restoreLiterals } from "./literalFields";
 import { readTextForm, writeTextForm } from "./textForm";
 import { savedNodeBody } from "./savedNodeBody";
-import { chosenInit, sameCard } from "./graphMerge";
-import { USER_SIZED } from "./flow/flowHistoryDigest";
+import { chosenInit, USER_SIZED } from "./flow/flowHistoryDigest";
+import { sameCard } from "./graphMerge";
+
+/** The card a save describes, or null where this build lacks its type. */
+export function buildCard(sn: SavedNode): GraphNode | null {
+  const Ctor = ctorRegistry().get(sn.type);
+  if (!Ctor) return null;
+  const node = new Ctor({ ...sn.init });
+  restoreLiterals(node, sn);
+  return node;
+}
 
 /** `sn` with every setting its card holds spelled out, as a save spells it; a card this build lacks stays as it is. */
 export function fullCard(sn: SavedNode): SavedNode {
-  const Ctor = ctorRegistry().get(sn.type);
-  if (!Ctor) return sn;
-  const node = new Ctor({ ...sn.init });
-  if (node instanceof CompositeNode) return sn;
-  restoreLiterals(node, sn);
+  const node = buildCard(sn);
+  if (!node || node instanceof CompositeNode) return sn;
   const { init, literals, stringLiterals } = savedNodeBody(node);
+  // A Conduit numbers itself as it is made: a number the save doesn't give is no setting to fill in.
+  const again = savedNodeBody(buildCard(sn)!).init;
+  for (const k of Object.keys(init)) if (!(k in (sn.init ?? {})) && JSON.stringify(init[k]) !== JSON.stringify(again[k])) delete init[k];
   return { ...sn, init, ...(literals ? { literals } : {}), ...(stringLiterals ? { stringLiterals } : {}) };
 }
 
@@ -33,8 +43,7 @@ const ALWAYS_SAID: ReadonlySet<string> = new Set(["op", "condConfig"]);
 /** `sn` with the settings that only repeat the card's defaults left out, or as it is where the rest wouldn't build the
  *  same card again. */
 export function shortCard(sn: SavedNode): SavedNode {
-  const Ctor = ctorRegistry().get(sn.type);
-  if (!Ctor) return sn;
+  if (!ctorRegistry().has(sn.type)) return sn;
   const init = chosenInit(sn), whole = chosenInit(fullCard(sn));
   for (const k of ALWAYS_SAID) if (!(k in init) && whole[k] !== undefined && JSON.stringify(whole[k]) !== "{}") init[k] = whole[k];
   const op = init.op !== undefined ? { op: init.op } : {};

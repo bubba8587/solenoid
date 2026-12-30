@@ -328,18 +328,28 @@ export async function readTextFilePath(path: string): Promise<string> {
   return fs().readTextFile(path);
 }
 
-async function writeTextFileAtomic(path: string, content: string): Promise<void> {
-  const tmp = `${path}.tmp`;
+/** Windows refuses to rename over a file while another program has it open, which an AI app's server or a sync tool does
+ *  for a moment, so the rename is tried for a second before the file is written in place. */
+const RENAME_TRIES = 20;
+const RENAME_WAIT_MS = 50;
+
+async function writeTextFileAtomic(path: string, content: string, tmp = `${path}.tmp`): Promise<void> {
   try {
     await fs().writeTextFile(tmp, content);
-    await fs().rename(tmp, path);
+    for (let tries = 1; ; tries++) {
+      try { await fs().rename(tmp, path); return; } catch (e) {
+        if (tries >= RENAME_TRIES) throw e;
+        await new Promise((go) => setTimeout(go, RENAME_WAIT_MS));
+      }
+    }
   } catch {
     await fs().writeTextFile(path, content);
   }
 }
 
-export async function writeTextFilePath(path: string, content: string): Promise<void> {
-  await writeTextFileAtomic(path, content);
+/** `tmp` is where the new text waits; two programs writing one file each need their own. */
+export async function writeTextFilePath(path: string, content: string, tmp?: string): Promise<void> {
+  await writeTextFileAtomic(path, content, tmp);
 }
 
 export function dirOfPath(path: string): Promise<string> {

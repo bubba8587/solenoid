@@ -1,45 +1,38 @@
 // [[B13]] aiInScope, [[workspace-tree#Changes on both sides]]
 import type { SavedConnection, SavedGraph, SavedNode } from "./persistence";
-import { SETTLED_INIT, USER_SIZED } from "./flow/flowHistoryDigest";
+import { chosenInit, connKey } from "./flow/flowHistoryDigest";
 
 type Fields = Record<string, unknown>;
 
 const text = (v: unknown): string => JSON.stringify(v ?? null, (_k, x: unknown) =>
   x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
 const same = (a: unknown, b: unknown): boolean => text(a) === text(b);
-
-export const cableKey = (c: SavedConnection): string => [c.source, c.sourceOutput, c.target, c.targetInput].join("\u0000");
 const inputKey = (c: SavedConnection): string => [c.target, c.targetInput].join("\u0000");
-
-/** The settings of a card a person or an agent chose: not the size it was measured at, nor a type the graph settles. */
-export function chosenInit(n: SavedNode): Fields {
-  const init = { ...(n.init ?? {}) };
-  if (!USER_SIZED.has(n.type)) { delete init.width; delete init.height; }
-  for (const k of SETTLED_INIT[n.type] ?? []) delete init[k];
-  return init;
-}
 
 /** Whether two saves of a card differ in anything chosen, where it sits aside. */
 export const sameCard = (a: SavedNode, b: SavedNode): boolean =>
   a.type === b.type && same(chosenInit(a), chosenInit(b)) && same(a.literals ?? {}, b.literals ?? {}) && same(a.stringLiterals ?? {}, b.stringLiterals ?? {});
 
 /** One list both sides added to and took from: the person's, with the other's changes made to it. */
-function mergeEntries<T>(base: T[], person: T[], other: T[], key: (t: T) => string): T[] {
-  const was = new Set(base.map(key)), has = new Set(person.map(key)), theirs = new Set(other.map(key));
-  return [...person.filter((e) => !was.has(key(e)) || theirs.has(key(e))), ...other.filter((e) => !was.has(key(e)) && !has.has(key(e)))];
+function mergeNames(base: string[], person: string[], other: string[]): string[] {
+  const was = new Set(base), has = new Set(person), theirs = new Set(other);
+  return [...person.filter((e) => !was.has(e) || theirs.has(e)), ...other.filter((e) => !was.has(e) && !has.has(e))];
 }
+
+/** The person's value where they changed it, else the other side's. */
+const picked = <T>(base: T, person: T, other: T): T => (same(person, base) ? other : person);
 
 /** Field by field; null when both sides set one field to different things. */
 function mergeFields(base: Fields, person: Fields, other: Fields): Fields | null {
-  const out: Fields = { ...person };
-  for (const k of new Set([...Object.keys(base), ...Object.keys(other)])) {
-    if (same(other[k], base[k]) || same(other[k], person[k])) continue;
+  const out: Fields = {};
+  for (const k of new Set([...Object.keys(person), ...Object.keys(other)])) {
     if (k === "members" && [base[k], person[k], other[k]].every(Array.isArray)) {
-      out[k] = mergeEntries(base[k] as string[], person[k] as string[], other[k] as string[], String);
+      out[k] = mergeNames(base[k] as string[], person[k] as string[], other[k] as string[]);
       continue;
     }
-    if (!same(person[k], base[k])) return null;
-    if (k in other) out[k] = other[k]; else delete out[k];
+    if (!same(person[k], base[k]) && !same(other[k], base[k]) && !same(person[k], other[k])) return null;
+    const from = same(person[k], base[k]) ? other : person;
+    if (k in from) out[k] = from[k];
   }
   return out;
 }
@@ -49,27 +42,95 @@ const reshaped = (a: SavedNode, b: SavedNode): boolean => a.type !== b.type || !
 const titleAside = (n: SavedNode): SavedNode => ({ ...n, init: { ...n.init, label: undefined } });
 
 function mergeCard(base: SavedNode, person: SavedNode, other: SavedNode): SavedNode | null {
-  const place = person.x !== base.x || person.y !== base.y ? person : other;
-  const look = {
-    ...("size" in person && !same(person.size, base.size) ? { size: person.size } : other.size ? { size: other.size } : {}),
-    x: place.x, y: place.y,
+  const at = person.x !== base.x || person.y !== base.y ? person : other;
+  const looks: Partial<SavedNode> = {
+    x: at.x, y: at.y,
+    size: picked(base.size, person.size, other.size), collapsed: picked(base.collapsed, person.collapsed, other.collapsed),
+    flipped: picked(base.flipped, person.flipped, other.flipped), sections: picked(base.sections, person.sections, other.sections),
+    // Who wrote a card is the person's side to say, whatever the other side's file says of it.
+    foreign: person.foreign,
   };
-  if (sameCard(base, other)) return { ...person, ...look };
-  // Who wrote a card is the person's side to say, whatever the other side's file says of it.
-  if (sameCard(base, person)) return { ...other, foreign: person.foreign, ...look };
-  if (reshaped(base, other) && !sameCard(titleAside(base), titleAside(person))) return null;
-  if (reshaped(base, person) && !sameCard(titleAside(base), titleAside(other))) return null;
-  const init = mergeFields(chosenInit(base), chosenInit(person), chosenInit(other));
-  const literals = mergeFields(base.literals ?? {}, person.literals ?? {}, other.literals ?? {});
-  const stringLiterals = mergeFields(base.stringLiterals ?? {}, person.stringLiterals ?? {}, other.stringLiterals ?? {});
-  if (!init || !literals || !stringLiterals) return null;
-  return {
-    ...person, ...look, type: person.type === base.type ? other.type : person.type,
-    // The person's own order of settings, so a card the merge leaves alone reads the same.
-    init: { ...person.init, ...init },
-    ...(person.literals || other.literals ? { literals: literals as Record<string, number> } : {}),
-    ...(person.stringLiterals || other.stringLiterals ? { stringLiterals: stringLiterals as Record<string, string> } : {}),
-  };
+  let card: SavedNode;
+  if (sameCard(base, other)) card = person;
+  else if (sameCard(base, person)) card = other;
+  else {
+    if (reshaped(base, other) && !sameCard(titleAside(base), titleAside(person))) return null;
+    if (reshaped(base, person) && !sameCard(titleAside(base), titleAside(other))) return null;
+    const init = mergeFields(chosenInit(base), chosenInit(person), chosenInit(other));
+    const literals = mergeFields(base.literals ?? {}, person.literals ?? {}, other.literals ?? {});
+    const stringLiterals = mergeFields(base.stringLiterals ?? {}, person.stringLiterals ?? {}, other.stringLiterals ?? {});
+    if (!init || !literals || !stringLiterals) return null;
+    // What isn't chosen (a measured size, a settled type) stays the person's, and settings keep the person's order.
+    const chosen = chosenInit(person);
+    const kept = Object.fromEntries(Object.entries(person.init ?? {}).filter(([k]) => !(k in chosen) || k in init));
+    card = {
+      ...person, type: picked(base.type, person.type, other.type), init: { ...kept, ...init },
+      ...(person.literals || other.literals ? { literals: literals as Record<string, number> } : {}),
+      ...(person.stringLiterals || other.stringLiterals ? { stringLiterals: stringLiterals as Record<string, string> } : {}),
+    };
+  }
+  const out = { ...card, ...looks } as unknown as Fields;
+  for (const k of Object.keys(looks)) if (out[k] === undefined) delete out[k];
+  return out as unknown as SavedNode;
+}
+
+/** The lists that hang on cards, and what tells one entry from another. */
+const HUNG: Readonly<Record<string, (e: Fields) => string>> = {
+  comments: (e) => text(e.id),
+  pins: (e) => text([e.nodeId, e.outputKey]),
+  frameFormats: (e) => text([e.nodeId, e.column]),
+  standoffs: (e) => text([e.a, e.b]),
+};
+const cardsOf = (e: Fields): string[] => [e.nodeId, (e.a as Fields | undefined)?.nodeId, (e.b as Fields | undefined)?.nodeId].filter((id): id is string => typeof id === "string");
+const listOf = (g: SavedGraph, k: string): Fields[] => ((g as unknown as Fields)[k] ?? []) as Fields[];
+
+/** The entries `now` has that `was` doesn't hold just so. */
+function newEntries(was: SavedGraph, now: SavedGraph, k: string): Fields[] {
+  const held = new Set(listOf(was, k).map(text));
+  return listOf(now, k).filter((e) => !held.has(text(e)));
+}
+
+/** The cards of `now` that can answer differently than in `was`: new, set, wired or column-formatted differently. */
+export function changedCards(was: SavedGraph, now: SavedGraph): string[] {
+  const before = new Map(was.nodes.map((n) => [n.id, n]));
+  const old = new Set(was.connections.map(connKey)), current = new Set(now.connections.map(connKey));
+  const moved = new Set([
+    ...now.connections.filter((c) => !old.has(connKey(c))), ...was.connections.filter((c) => !current.has(connKey(c))),
+  ].map((c) => c.target));
+  for (const e of [...newEntries(was, now, "frameFormats"), ...newEntries(now, was, "frameFormats")]) for (const id of cardsOf(e)) moved.add(id);
+  // Cables into one input are read in their order.
+  const orders = (g: SavedGraph) => { const m = new Map<string, string[]>(); for (const c of g.connections) m.set(c.target, [...(m.get(c.target) ?? []), connKey(c)]); return m; };
+  const from = orders(was), to = orders(now);
+  return now.nodes.filter((n) => {
+    const b = before.get(n.id);
+    return !b || moved.has(n.id) || !sameCard(b, n) || inputsOrder(from.get(n.id)) !== inputsOrder(to.get(n.id));
+  }).map((n) => n.id);
+}
+/** A card's cables grouped by input, the order kept within each and none between them. */
+const inputsOrder = (keys: string[] = []): string => {
+  const by = new Map<string, string[]>();
+  for (const k of keys) { const input = k.slice(k.lastIndexOf("\u0000") + 1); by.set(input, [...(by.get(input) ?? []), k]); }
+  return text(Object.fromEntries(by));
+};
+
+/** The cards of `now` a side set, cabled, commented on or formatted since `was`. */
+function touchedCards(was: SavedGraph, now: SavedGraph): Set<string> {
+  const before = new Map(was.nodes.map((n) => [n.id, n]));
+  const old = new Set(was.connections.map(connKey));
+  return new Set([
+    ...now.nodes.filter((n) => { const b = before.get(n.id); return !b || !sameCard(b, n); }).map((n) => n.id),
+    ...now.connections.filter((c) => !old.has(connKey(c))).flatMap((c) => [c.source, c.target]),
+    ...Object.keys(HUNG).flatMap((k) => newEntries(was, now, k).flatMap(cardsOf)),
+  ]);
+}
+
+function mergeHung(k: string, base: SavedGraph, person: SavedGraph, other: SavedGraph): Fields[] {
+  const byKey = (g: SavedGraph) => new Map(listOf(g, k).map((e) => [HUNG[k](e), e]));
+  const was = byKey(base), has = byKey(person), theirs = byKey(other);
+  return [...new Set([...has.keys(), ...theirs.keys()])].flatMap((key) => {
+    const e = picked(was.get(key), has.get(key), theirs.get(key));
+    return e ? [e] : [];
+  });
 }
 
 export interface Merged {
@@ -84,49 +145,56 @@ export interface Merged {
 export function mergeGraphs(base: SavedGraph, person: SavedGraph, other: SavedGraph): Merged {
   const byId = (g: SavedGraph) => new Map(g.nodes.map((n) => [n.id, n]));
   const was = byId(base), theirs = byId(other), has = byId(person);
+  const byPerson = touchedCards(base, person), byOther = touchedCards(base, other);
+  const old = new Set(base.connections.map(connKey)), theirCables = new Set(other.connections.map(connKey));
+  const mine = person.connections.filter((c) => !old.has(connKey(c))), added = other.connections.filter((c) => !old.has(connKey(c)));
+  const cabled = (cables: SavedConnection[], id: string) => cables.some((c) => c.target === id);
+
   const clash = new Set<string>();
+  /** Cards kept just as the person has them, cables in and all; and of those, the ones the other side removed. */
+  const whole = new Set<string>(), revived = new Set<string>();
   const nodes: SavedNode[] = [];
   for (const p of person.nodes) {
     const b = was.get(p.id), o = theirs.get(p.id);
     if (!b) {
-      if (o && !sameCard(p, o)) clash.add(p.id);
+      if (o && !sameCard(p, o)) { clash.add(p.id); whole.add(p.id); }
       nodes.push(p);
     } else if (!o) {
-      if (!sameCard(b, p)) { clash.add(p.id); nodes.push(p); }
+      if (!byPerson.has(p.id)) continue;
+      clash.add(p.id); whole.add(p.id); revived.add(p.id);
+      nodes.push(p);
     } else {
-      const merged = mergeCard(b, p, o);
-      if (!merged) clash.add(p.id);
+      // An operation brings its own inputs, so a cable made for the old ones goes with the side that made it.
+      const crossed = (reshaped(b, o) && cabled(mine, p.id)) || (reshaped(b, p) && cabled(added, p.id));
+      const merged = crossed ? null : mergeCard(b, p, o);
+      if (!merged) { clash.add(p.id); whole.add(p.id); }
       nodes.push(merged ?? p);
     }
   }
   for (const o of other.nodes) {
     if (has.has(o.id)) continue;
-    const b = was.get(o.id);
-    if (!b) nodes.push(o);
-    else if (!sameCard(b, o)) clash.add(o.id);
+    if (!was.has(o.id)) nodes.push(o);
+    else if (byOther.has(o.id)) clash.add(o.id);
   }
 
   const live = new Set(nodes.map((n) => n.id));
-  const old = new Set(base.connections.map(cableKey));
-  const added = (g: SavedGraph) => g.connections.filter((c) => !old.has(cableKey(c)));
-  const personInto = new Map(added(person).map((c) => [inputKey(c), cableKey(c)]));
-  const lost = new Set<string>();
-  for (const c of added(other)) {
-    const there = personInto.get(inputKey(c));
-    if (there !== undefined && there !== cableKey(c)) { clash.add(c.target); lost.add(cableKey(c)); }
+  const fed = new Map(mine.map((c) => [inputKey(c), connKey(c)]));
+  const cables = person.connections.filter((c) =>
+    !old.has(connKey(c)) || theirCables.has(connKey(c)) || whole.has(c.target) || revived.has(c.source));
+  const have = new Set(person.connections.map(connKey));
+  for (const c of added) {
+    if (have.has(connKey(c)) || whole.has(c.target)) continue;
+    if (fed.has(inputKey(c))) { clash.add(c.target); continue; }
+    for (const end of [c.source, c.target]) if (!live.has(end)) clash.add(end);
+    cables.push(c);
   }
-  for (const c of [...added(person), ...added(other)]) for (const end of [c.source, c.target]) if (!live.has(end)) clash.add(end);
-  const connections = mergeEntries(base.connections, person.connections, other.connections, cableKey)
-    .filter((c) => live.has(c.source) && live.has(c.target) && !lost.has(cableKey(c)));
 
-  const graph: SavedGraph = { ...person, nodes, connections };
+  const graph: SavedGraph = { ...person, nodes, connections: cables.filter((c) => live.has(c.source) && live.has(c.target)) };
   const b = base as unknown as Fields, p = person as unknown as Fields, o = other as unknown as Fields, out = graph as unknown as Fields;
-  const refs = (e: Fields): unknown[] => [e.nodeId, (e.a as Fields | undefined)?.nodeId, (e.b as Fields | undefined)?.nodeId].filter((id) => id !== undefined);
   for (const k of new Set([...Object.keys(p), ...Object.keys(o)])) {
     if (["nodes", "connections", "savedAt", "v"].includes(k)) continue;
-    if (["standoffs", "pins", "comments", "frameFormats"].includes(k)) {
-      const list = (g: Fields) => (g[k] ?? []) as Fields[];
-      const entries = mergeEntries(list(b), list(p), list(o), text).filter((e) => refs(e).every((id) => live.has(id as string)));
+    if (k in HUNG) {
+      const entries = mergeHung(k, base, person, other).filter((e) => cardsOf(e).every((id) => live.has(id)));
       if (entries.length) out[k] = entries; else delete out[k];
     } else if (same(p[k], b[k]) && !same(o[k], b[k])) {
       if (k in o) out[k] = o[k]; else delete out[k];

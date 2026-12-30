@@ -1,6 +1,6 @@
 // [[C114]] cardsView, [[table-popup#The Cards view]]
 import { describe, it, expect } from "vitest";
-import { freeSpotRightOf } from "../../src/graph/recordCardsFromPopup";
+import { freeSpotRightOf } from "../../src/graph/freeSpot";
 
 describe("freeSpotRightOf: where Add Record: Cards puts the new node", () => {
   const host = { x: 0, y: 0, w: 240, h: 200 };

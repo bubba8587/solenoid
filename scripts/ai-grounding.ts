@@ -2,11 +2,16 @@
 //   npm run ai-grounding [-- --out <file>]
 //   npm run -s ai-grounding -- --guide           the text form's grammar and the socket types, without the cards
 //   npm run -s ai-grounding -- --list            every card, one line each: its class, name and first sentence
+//   npm run -s ai-grounding -- --search loan     the cards the Add menu's search finds, best first
 //   npm run -s ai-grounding -- --card join sort  only the cards whose class or name holds one of those words
 
 import { writeFileSync } from "node:fs";
 import { isEntry } from "./entry";
+import { flattenLeaves, searchLeaves } from "../src/graph/catalogSearch";
+import { NODE_CATALOG } from "../src/graph/nodeCatalog";
 import { buildGroundingSpec } from "../src/graph/aiGrounding";
+
+const MAX_FOUND = 25;
 
 export function main(args: string[]): void {
   const text = buildGroundingSpec();
@@ -25,15 +30,30 @@ export function main(args: string[]): void {
     ? args.flatMap((a, i) => (a === "--card" ? args.slice(i + 1, ((end) => (end === -1 ? undefined : end))(args.findIndex((b, j) => j > i && b.startsWith("--")))) : []))
     : null;
 
-  if (args.includes("--guide")) {
+  const line = (card: string): string => {
+    const [heading, ...body] = card.split("\n");
+    const about = body.find((l) => l !== "" && !l.startsWith("- ")) ?? "";
+    return `${heading.slice(5)}${about ? `: ${about.split(/(?<=\.)\s/)[0]}` : ""}`;
+  };
+  const search = after("--search");
+
+  if (search) {
+    // The Add menu's own search, so a word finds here what it finds there.
+    const byClass = new Map(cards.map((card) => [/`(\w+)`/.exec(card)?.[1] ?? "", card]));
+    const shown = new Map<string, string>();
+    for (const leaf of searchLeaves(flattenLeaves(NODE_CATALOG), search.join(" "))) {
+      const cls = leaf.create().constructor.name, card = byClass.get(cls);
+      if (!card || shown.has(cls)) continue;
+      const own = line(card);
+      shown.set(cls, own.includes(leaf.label) ? own : `${own} (found as ${leaf.label})`);
+      if (shown.size === MAX_FOUND) break;
+    }
+    console.log(shown.size ? [...shown.values()].join("\n") : `No card is found for "${search.join(" ")}". Try another word for it.`);
+  } else if (args.includes("--guide")) {
     // The format alone: the text form's grammar, the socket types and the structured settings, without the cards.
     console.log(text.split(/\n(?=## Node classes)/)[0].trimEnd());
   } else if (args.includes("--list")) {
-    for (const card of cards) {
-      const [heading, ...body] = card.split("\n");
-      const about = body.find((line) => line !== "" && !line.startsWith("- ")) ?? "";
-      console.log(`${heading.slice(5)}${about ? `: ${about.split(/(?<=\.)\s/)[0]}` : ""}`);
-    }
+    for (const card of cards) console.log(line(card));
   } else if (wanted) {
     const hits = cards.filter((card) => wanted.some((word) => card.split("\n")[0].toLowerCase().includes(word.toLowerCase())));
     if (hits.length === 0) {

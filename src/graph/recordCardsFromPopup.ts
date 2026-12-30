@@ -11,26 +11,7 @@ import { flyToNodeAndFlash } from "./flyToNode";
 import { CardsNode } from "./nodeClasses";
 import type { SolenoidConnection } from "./schemes";
 import { setRecordCardsAction } from "./tablePopupStore";
-
-const GAP = 80;
-const STEP = 40;
-const NEW_W = 240;
-const NEW_H = 220;
-
-type Box = { x: number; y: number; w: number; h: number };
-const hits = (a: Box, b: Box) => a.x < b.x + b.w + 20 && b.x < a.x + a.w + 20 && a.y < b.y + b.h + 20 && b.y < a.y + a.h + 20;
-
-/** The first clear spot scanning down the column right of `from`, then the next columns over; deterministic. */
-export function freeSpotRightOf(from: Box, taken: readonly Box[]): { x: number; y: number } {
-  for (let col = 0; col < 12; col++) {
-    const x = from.x + from.w + GAP + col * (NEW_W + GAP);
-    for (let i = 0; i < 40; i++) {
-      const cand = { x, y: from.y + i * STEP, w: NEW_W, h: NEW_H };
-      if (!taken.some((b) => hits(cand, b))) return { x: cand.x, y: cand.y };
-    }
-  }
-  return { x: from.x + from.w + GAP, y: from.y };
-}
+import { freeSpotRightOf, type Box } from "./freeSpot";
 
 /** The host's output carrying the frame the popup shows: `frame` when several do, else the first; null when none does. */
 function frameOutputOf(hostId: string): string | null {

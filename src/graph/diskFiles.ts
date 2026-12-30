@@ -4,6 +4,7 @@
 import { diskBacked, docsRoot } from "./desktopDocs";
 import { documentStore } from "./documentStore";
 import { fileTime, joinPath, listVaultFiles, readTextFilePath } from "./fileBridge";
+import { readsAsGraph } from "./persistenceCore";
 import { createNotifier } from "./storeKit";
 
 export interface DiskFile { path: string; name: string; folder: string }
@@ -25,11 +26,7 @@ const hide = (paths: string[]): void => { try { localStorage.setItem(HIDDEN_KEY,
 async function isGraph(path: string): Promise<boolean> {
   const time = await fileTime(path), known = _isGraph.get(path);
   if (known && known.time === time) return known.graph;
-  let graph = false;
-  try {
-    const g = JSON.parse(await readTextFilePath(path)) as { nodes?: unknown; connections?: unknown } | null;
-    graph = Array.isArray(g?.nodes) && Array.isArray(g.connections);
-  } catch { /* half written, or not JSON */ }
+  const graph = await readTextFilePath(path).then(readsAsGraph, () => false);
   _isGraph.set(path, { time, graph });
   return graph;
 }

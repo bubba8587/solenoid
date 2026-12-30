@@ -3,7 +3,7 @@ import type { SavedGraph, SavedNode, SavedConnection } from "../persistence";
 
 const nodeName = (n: SavedNode | undefined): string => n?.name || n?.type || "a node";
 
-const connKey = (c: SavedConnection): string =>
+export const connKey = (c: SavedConnection): string =>
   `${c.source}\u0000${c.sourceOutput}\u0000${c.target}\u0000${c.targetInput}`;
 
 function editBody(n: SavedNode): string {
@@ -27,6 +27,14 @@ export function withoutSettled(type: string, init: Record<string, unknown> | und
   const out = { ...init };
   for (const k of drop) delete out[k];
   return out;
+}
+
+/** The settings of a card a person or an agent chose: not the size it was measured at, nor a type the graph settles. */
+export function chosenInit(n: SavedNode): Record<string, unknown> {
+  const init = withoutSettled(n.type, n.init);
+  if (USER_SIZED.has(n.type)) return init;
+  const { width: _w, height: _h, ...rest } = init;
+  return rest;
 }
 
 export function sameIgnoringDims(prev: SavedGraph, next: SavedGraph): boolean {

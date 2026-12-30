@@ -61,6 +61,8 @@ export function requestScript(id: string, card: { edited(): void }): boolean {
 export async function allowScripts(): Promise<void> {
   if (docMetaStore.isForeign()) docMetaStore.setScriptsAllowed(true);
   foreignCardStore.allow("scripts");
+  // A script a later change makes wait is a new question.
+  _prompted = false;
   const cards = [..._waiting.values()];
   _waiting.clear();
   if (_notice !== undefined) { dismissNotice(_notice); _notice = undefined; }

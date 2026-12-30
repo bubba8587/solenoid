@@ -4,7 +4,7 @@ import { displayNameOf } from "./nodeNamer";
 import { nodeNameStore } from "./nodeNameStore";
 import { dismissNotice, pushNotice } from "./noticeStore";
 import type { SavedGraph } from "./persistence";
-import { changedCards } from "./outsideTrust";
+import { changedCards } from "./graphMerge";
 import { getEditor } from "./process";
 
 let _notice: number | undefined;

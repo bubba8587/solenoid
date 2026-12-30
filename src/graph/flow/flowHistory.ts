@@ -183,13 +183,14 @@ export const flowHistory = {
     const { snap, ownBytes } = snapshotOf(graph, top.snap);
     let label = "Changed outside Solenoid";
     try { label = describeGraphDelta(before, graph); } catch { /* a label is cosmetic */ }
-    const redo = _stack.slice(_index + 1);
+    const steps = _stack.slice(), at = _index, oldest = { ..._stack[0] };
     const entry: Entry = { snap, ownBytes, time: Date.now(), label };
     push(entry);
     if (await restore(entry)) return true;
     // The load put the earlier graph back, so the step never happened.
-    _stack = [..._stack.slice(0, -1), ...redo];
-    _index = _stack.length - redo.length - 1;
+    steps[0].ownBytes = oldest.ownBytes;
+    _stack = steps;
+    _index = at;
     _topGraph = null;
     return false;
   },

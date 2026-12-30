@@ -267,6 +267,8 @@ export function askNetwork(key: string): void {
 export function allowNetwork(): void {
   if (docMetaStore.isForeign()) docMetaStore.setNetworkAllowed(true);
   foreignCardStore.allow("network");
+  // A card a later change makes wait is a new question.
+  _prompted = false;
   _gated.clear();
   for (const card of _gatedCards.values()) card.edited();
   _gatedCards.clear();

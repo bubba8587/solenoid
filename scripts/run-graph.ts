@@ -16,7 +16,7 @@
 // named on stderr.
 // `npm run build:cli` bundles it into dist-cli/ as `solenoid run` (`cli.ts`), which needs only Node.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { isEntry } from "./entry";
 import { promises as nodeFs } from "node:fs";
 import nodePath from "node:path";
@@ -124,6 +124,18 @@ export const nodeFsProvider: FsProvider = {
   writeBinary: (p, bytes) => nodeFs.writeFile(p, bytes),
 };
 
+/** The provider for a run that may read only these folders: Node's own permission follows a link out of them. */
+function confined(roots: string[]): FsProvider {
+  const real = roots.map((r) => realpathSync(r));
+  const held = <A extends unknown[], T>(read: (p: string, ...rest: A) => Promise<T>) => async (p: string, ...rest: A): Promise<T> => {
+    const at = await nodeFs.realpath(p);
+    if (!real.some((r) => at === r || at.startsWith(r + nodePath.sep))) throw new Error("it is a link to a file outside the folder");
+    return read(p, ...rest);
+  };
+  const { readTextFile, readDir, stat, readBinary } = nodeFsProvider;
+  return { ...nodeFsProvider, readTextFile: held(readTextFile), readDir: held(readDir), stat: held(stat), readBinary: held(readBinary) };
+}
+
 export interface RunOptions {
   vault?: string;
   /** The data folder Local File reads from. */
@@ -220,8 +232,10 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   if (opts.untrusted) globalThis.fetch = () => Promise.reject(new Error("The network is off in this run."));
   docMetaStore.setDocMeta(opts.untrusted ? { ...g.meta, foreign: true, networkAllowed: false, scriptsAllowed: false } : g.meta ?? null);
   holdAllScripts(!!opts.holdScripts || !!opts.untrusted);
-  if (opts.vault) { setFsProvider(nodeFsProvider); settingsStore.set("obsidianVault", opts.vault); }
-  if (opts.data) { setFsProvider(nodeFsProvider); settingsStore.set("csvFolder", nodePath.resolve(opts.data)); }
+  const folders = [opts.vault, opts.data].filter((f) => f !== undefined);
+  if (folders.length) setFsProvider(opts.untrusted ? confined(folders) : nodeFsProvider);
+  if (opts.vault) { settingsStore.set("obsidianVault", opts.vault); }
+  if (opts.data) { settingsStore.set("csvFolder", nodePath.resolve(opts.data)); }
   if (opts.tasknotes) settingsStore.set("taskNotesUrl", opts.tasknotes);
   // A hand-written graph names its rows without `valueKeys`, in JSON as in the text form.
   g = withImpliedRows(g as unknown as Parameters<typeof withImpliedRows>[0]) as unknown as SavedGraph;

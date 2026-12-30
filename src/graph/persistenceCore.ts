@@ -113,3 +113,8 @@ export function mapNodeRefs(init: Record<string, unknown>, map: (id: string) => 
   }
   return out;
 }
+
+/** Whether a file's text is a graph save, among whatever other JSON sits beside it. */
+export function readsAsGraph(text: string): boolean {
+  try { return validateSavedGraph(JSON.parse(text)).ok; } catch { return false; }
+}

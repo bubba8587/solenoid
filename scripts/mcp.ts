@@ -1,7 +1,6 @@
 // [[B13]] aiInScope, [[B18]] safeToShare, [[mcp-server]]
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +8,9 @@ import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { version } from "../package.json";
+import { listVaultFiles, setFsProvider, writeTextFilePath } from "../src/graph/fileBridge";
+import { readsAsGraph } from "../src/graph/persistenceCore";
+import { nodeFsProvider } from "./run-graph";
 import { CUT, type EditRequest, type EditResult } from "./edit-graph";
 
 const TIMEOUT_MS = 60_000;
@@ -117,20 +119,12 @@ function inside(root: string, name: string, own = false): string {
   return file;
 }
 
-function graphFiles(root: string): string[] {
-  return readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((f) => f.endsWith(".json") && !f.split(path.sep).some((part) => part.startsWith(".") || part === "node_modules" || part === OWN))
-    .filter((f) => {
-      try {
-        const file = inside(root, f);
-        return statSync(file).isFile() && Array.isArray((JSON.parse(readFileSync(file, "utf8")) as { nodes?: unknown } | null)?.nodes);
-      } catch { return false; }
-    })
-    .sort();
+async function graphFiles(root: string): Promise<string[]> {
+  const found = await listVaultFiles(root, 6, (name) => name.endsWith(".json"));
+  return found.filter((f) => { try { return readsAsGraph(readFileSync(inside(root, f), "utf8")); } catch { return false; } });
 }
 
-const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
-/** Each saved graph's file as this server last showed or wrote it, and the hash of what it last wrote, by path. */
+/** Each saved graph's file as this server last showed or wrote it, and what it last wrote, by path. */
 const shown = new Map<string, string>();
 const written = new Map<string, string>();
 /** Those whose last change was an undo, so the next undo is a redo. */
@@ -160,34 +154,22 @@ function openTold(open: Open | null): string {
   return `Open in Solenoid now: ${open.file}${open.selected.length ? ` (selected: ${open.selected.join(", ")})` : ""}`;
 }
 
-const BUSY = new Set(["EPERM", "EACCES", "EBUSY"]);
-
-/** Written beside and renamed over, so the app never reads half a file. Windows refuses the rename while any program
- *  has the file open, as the app does for a moment on every look, so it is tried for up to two seconds. */
+/** The app's own way of replacing a file, with a waiting name of this server's own. */
 async function replaceFile(at: string, text: string): Promise<void> {
   mkdirSync(path.dirname(at), { recursive: true });
-  const part = path.join(path.dirname(at), `.${path.basename(at)}.${process.pid}.tmp`);
-  try {
-    writeFileSync(part, text);
-    for (let tries = 0; ; tries++) {
-      try { renameSync(part, at); return; } catch (e) {
-        if (!BUSY.has((e as NodeJS.ErrnoException).code ?? "") || tries >= 40) throw e;
-        await new Promise((go) => setTimeout(go, 50));
-      }
-    }
-  } catch (e) {
-    rmSync(part, { force: true });
+  const tmp = `${at}.${process.pid}.tmp`;
+  try { await writeTextFilePath(at, text, tmp); } catch (e) {
     throw new Error(`Nothing was saved: "${path.basename(at)}" couldn't be written (${(e as Error).message}). Another program may be holding it.`);
-  }
+  } finally { rmSync(tmp, { force: true }); }
 }
 
 /** Puts `text` where `was` stood, and keeps `was` as the one previous copy unless it was this server's own work: ten
  *  edits in a row leave the graph as the person last had it. */
 async function replaceGraph(root: string, at: string, was: string, text: string): Promise<void> {
-  if (written.get(at) !== hashOf(was)) await replaceFile(previousOf(root, at), was);
+  if (written.get(at) !== was) await replaceFile(previousOf(root, at), was);
   await replaceFile(at, text);
   await replaceFile(editedOf(root, at), text);
-  written.set(at, hashOf(text));
+  written.set(at, text);
   shown.set(at, text);
   undone.delete(at);
 }
@@ -208,19 +190,12 @@ function makeServer(folders: Folders): McpServer {
 
   server.registerTool("find_cards", {
     title: "Find cards",
-    description: "Lists the cards whose name, class or description holds every word of the search, one line each. An empty search lists them all (about 40 KB).",
+    description: "Finds cards as Solenoid's own Add menu does, best first: by name, by Excel function, by what they do, typos forgiven. An empty search lists them all (about 40 KB).",
     inputSchema: z.object({ search: z.string().describe("Words such as \"join\", \"loan payment\" or \"chart\". Fewer words find more.") }),
     annotations: reads,
   }, async ({ search }, ctx) => {
-    const ran = await solenoid(["cards", "--list"], here, ctx.mcpReq.signal);
-    if (ran.code !== 0) return answer(ran, "");
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    const lines = ran.out.split("\n");
-    const holding = (some: boolean) => lines.filter((l) => words[some ? "some" : "every"]((w) => l.toLowerCase().includes(w)));
-    const all = words.length ? holding(false) : lines;
-    if (all.length) return say(all.join("\n"));
-    const any = holding(true);
-    return say(any.length ? `No card holds every word. These hold one of them:\n${any.join("\n")}` : `No card holds ${words.map((w) => `"${w}"`).join(" or ")}. Try another word for it.`);
+    const ran = await solenoid(["cards", ...(search.trim() ? ["--search", ...search.trim().split(/\s+/).map((w) => w.replace(/^-+/, "")).filter(Boolean)] : ["--list"])], here, ctx.mcpReq.signal);
+    return answer(ran, "");
   });
 
   server.registerTool("read_cards", {
@@ -301,7 +276,7 @@ function makeServer(folders: Folders): McpServer {
       description: "The Solenoid graphs in the person's graphs folder, and which one is open in Solenoid with which cards selected: what \"this graph\" and \"this card\" mean.",
       annotations: reads,
     }, async () => {
-      const files = graphFiles(root);
+      const files = await graphFiles(root);
       const { vault, data } = readable(folders);
       const may = `Cards can read ${vault ? `the Obsidian vault${data ? " and the data folder" : ", not the data folder"}` : data ? "the data folder, not the Obsidian vault" : "neither the Obsidian vault nor the data folder; the person can allow them in Solenoid under Settings ▸ Claude"}.`;
       return say([openTold(openNow(root)), may, files.length ? files.join("\n") : "No graphs in the folder yet."].filter(Boolean).join("\n\n"));
@@ -399,7 +374,7 @@ function makeServer(folders: Folders): McpServer {
         await replaceFile(at, text);
         await replaceFile(previous, now);
         await replaceFile(edited, text);
-        written.set(at, hashOf(text));
+        written.set(at, text);
         shown.set(at, text);
         const returned = undone.delete(at);
         if (!returned) undone.add(at);
@@ -427,7 +402,7 @@ function makeServer(folders: Folders): McpServer {
           }
         }
         shown.set(at, ran.out);
-        written.set(at, hashOf(ran.out));
+        written.set(at, ran.out);
         return say(`Saved ${at}${at === asked ? "" : `, since "${path.relative(root, asked)}" was taken. To change that one, use edit_graph`}. Open it in Solenoid with File ▸ Open.${ran.err ? `\n\n${ran.err}` : ""}`);
       });
     });
@@ -451,7 +426,12 @@ export function main(args: string[]): void {
     if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${args[i]} needs a folder that exists: ${folder} doesn't.`);
     folders[key] = folder;
   }
-  // A tool that writes graphs must not reach the file that says what may be read.
-  if (folders.access && folders.graphs && !path.relative(folders.graphs, folders.access).startsWith("..")) throw new Error("--access has to be outside the --graphs folder.");
+  // A tool that writes graphs must not reach the file that says what may be read, by a link to it either.
+  if (folders.access && folders.graphs) {
+    let held = true;
+    try { inside(folders.graphs, folders.access, true); } catch { held = false; }
+    if (held || !existsSync(path.dirname(folders.access)) || !path.relative(realpathSync(folders.graphs), realpathSync(path.dirname(folders.access))).split(path.sep)[0].match(/^\.\.$/)) throw new Error("--access has to be a file outside the --graphs folder.");
+  }
+  setFsProvider(nodeFsProvider);
   serveStdio(() => makeServer(folders), { onerror: (e) => console.error(e.message) });
 }

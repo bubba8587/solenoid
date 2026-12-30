@@ -5,12 +5,15 @@ import type { SavedConnection, SavedGraph, SavedNode } from "../src/graph/persis
 import { validateGraph, formatIssues, hardIssues } from "../src/graph/graphValidate";
 import { parseNodeLine, readTextForm, writeTextForm } from "../src/graph/textForm";
 import { withImpliedRows } from "../src/graph/textFormRows";
-import { fullCard, shortCard } from "../src/graph/graphDefaults";
-import { cableKey, mergeGraphs, sameCard } from "../src/graph/graphMerge";
+import { buildCard, fullCard, shortCard } from "../src/graph/graphDefaults";
+import { freeSpotRightOf, NEW_H, NEW_W, type Box } from "../src/graph/freeSpot";
+import { changedCards, mergeGraphs } from "../src/graph/graphMerge";
 import { CARD_PREVIEW_ROWS } from "../src/graph/frameBackend";
 import { isSolError } from "../src/graph/errorValue";
 import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../src/graph/frame";
 import { plainValue, runGraph, type RunOptions } from "./run-graph";
+// @ts-expect-error a plain .mjs script, untyped
+import { expand } from "./shot-graph-expand.mjs";
 
 export interface EditRequest {
   /** The saved graph as the model read it, and as the file holds it now. */
@@ -112,10 +115,15 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
   if (i === -1) throw new Error(`No card is named "${name}".`);
   if (JSON.stringify(fields).includes(CUT)) throw new Error(`${name} was given a setting that read_graph had cut, which would lose the rest of it.`);
   const node = structuredClone(g.nodes[i]);
+  const inputs = Object.keys(((made) => made?.inputs ?? {})(buildCard(node)));
+  const known = (key: string) => {
+    if (inputs.length && !inputs.includes(key)) throw new Error(`${name} has no input "${key}". Its inputs: ${inputs.join(", ")}.`);
+  };
   for (const [key, value] of Object.entries(fields)) {
     const map = /^(lit|str):(.+)$/.exec(key);
     if (key.endsWith("<-")) {
       const input = key.slice(0, -2);
+      if (value === null || value === "") known(input);
       g.connections = g.connections.filter((c) => c.target !== name || c.targetInput !== input);
       const from = value === null || value === "" ? [] : Array.isArray(value) ? value : [value];
       for (const end of from) {
@@ -127,9 +135,14 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
       const field = map[1] === "lit" ? "literals" : "stringLiterals";
       if (value !== null && typeof value !== (map[1] === "lit" ? "number" : "string")) throw new Error(`${name}.${key} takes ${map[1] === "lit" ? "a number" : "text"}.`);
       const next = { ...(node[field] as Record<string, unknown> | undefined) };
+      if (value === null && !(map[2] in next)) known(map[2]);
       if (value === null) delete next[map[2]]; else next[map[2]] = value;
       (node as unknown as Record<string, unknown>)[field] = next;
-    } else if (value === null) delete (node.init as Record<string, unknown>)[key];
+    } else if (value === null) {
+      const settings = (fullCard({ ...node, init: {} }).init ?? {}) as Record<string, unknown>;
+      if (!(key in settings) && !(key in (node.init ?? {}))) throw new Error(`${name} has no setting "${key}". It has ${Object.keys(settings).join(", ")}.`);
+      delete (node.init as Record<string, unknown>)[key];
+    }
     else node.init = { ...node.init, [key]: value };
   }
   g.nodes[i] = node;
@@ -230,55 +243,18 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   return { graph: withImpliedRows(g), added, touched, rows: rowsTold };
 }
 
-interface Box { x: number; y: number; w: number; h: number }
-
 const box = (n: SavedNode): Box => {
   const init = n.init as { width?: number; height?: number } | undefined;
-  return { x: n.x, y: n.y, w: n.size?.w ?? init?.width ?? 240, h: n.size?.h ?? init?.height ?? 300 };
+  return { x: n.x, y: n.y, w: n.size?.w ?? init?.width ?? NEW_W, h: n.size?.h ?? init?.height ?? NEW_H };
 };
-const GAP = 40;
-const BESIDE = 80;
+const around = (cards: SavedNode[]): Box => {
+  const b = cards.map(box), x = Math.min(...b.map((c) => c.x)), y = Math.min(...b.map((c) => c.y));
+  return { x, y, w: Math.max(...b.map((c) => c.x + c.w)) - x, h: Math.max(...b.map((c) => c.y + c.h)) - y };
+};
 
-/** Lays cards out in columns by how far down the cables they are, from 0, 0. Returns the block's size. */
-function layBlock(g: SavedGraph, block: SavedNode[]): { w: number; h: number } {
-  const ids = new Set(block.map((n) => n.id));
-  const inner = g.connections.filter((c) => ids.has(c.source) && ids.has(c.target));
-  const column = new Map(block.map((n) => [n.id, 0]));
-  // Bounded by the cards there are, since a loop would push its own members along forever.
-  for (let pass = 1; pass < block.length; pass++) for (const c of inner) column.set(c.target, Math.min(block.length - 1, Math.max(column.get(c.target)!, column.get(c.source)! + 1)));
-  // A card nothing here feeds sits just before the first one it feeds.
-  for (const n of block) {
-    const next = inner.filter((c) => c.source === n.id).map((c) => column.get(c.target)!);
-    if (next.length && !inner.some((c) => c.target === n.id)) column.set(n.id, Math.max(0, Math.min(...next) - 1));
-  }
-  let x = 0, h = 0;
-  for (const col of [...new Set(column.values())].sort((a, b) => a - b)) {
-    const cards = block.filter((n) => column.get(n.id) === col);
-    let y = 0;
-    for (const n of cards) { n.x = x; n.y = y; y += box(n).h + GAP; }
-    h = Math.max(h, y - GAP);
-    x += Math.max(...cards.map((n) => box(n).w)) + BESIDE;
-  }
-  return { w: x - BESIDE, h };
-}
-
-/** The free place for a block nearest to where it would go, over the edges of what is there. */
-function freePlace(at: { x: number; y: number }, size: { w: number; h: number }, taken: Box[], onRight: boolean): { x: number; y: number } {
-  const clear = (x: number, y: number) => !taken.some((b) => x < b.x + b.w + GAP && b.x < x + size.w + GAP && y < b.y + b.h + GAP && b.y < y + size.h + GAP);
-  const xs = [at.x, ...taken.flatMap((b) => [b.x + b.w + BESIDE, b.x - size.w - BESIDE])];
-  const ys = [at.y, ...taken.flatMap((b) => [b.y + b.h + GAP, b.y - size.h - GAP])];
-  let best: { x: number; y: number } | null = null, least = Infinity;
-  for (const x of xs) for (const y of ys) {
-    // Cables run left to right, so a place on the wrong side of what feeds the block counts as further.
-    const wrongSide = onRight ? Math.max(0, at.x - x) : Math.max(0, x - at.x);
-    const far = Math.abs(x - at.x) + Math.abs(y - at.y) + 2 * wrongSide;
-    if (far < least && clear(x, y)) { best = { x, y }; least = far; }
-  }
-  return best ?? { x: at.x, y: Math.max(at.y, ...taken.map((b) => b.y + b.h)) + BESIDE };
-}
-
-/** Puts added cards on the canvas: those cabled to each other as one block, beside the card already there that feeds
- *  it most (past that card's group), else beside what it feeds, else under everything, covering nothing. */
+/** Puts added cards on the canvas: those cabled to each other laid out as a written graph is (`expand`), as one block in
+ *  the first free place right of the card that feeds it most (past that card's group), else left of what it feeds, else
+ *  under everything. */
 export function placeAdded(g: SavedGraph, added: string[]): void {
   const waiting = new Set(added.filter((id) => g.nodes.some((n) => n.id === id)));
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -289,7 +265,8 @@ export function placeAdded(g: SavedGraph, added: string[]): void {
       for (const c of g.connections) for (const [a, b] of [[c.source, c.target], [c.target, c.source]]) if (ids.has(a) && waiting.has(b) && !ids.has(b)) { ids.add(b); grew = true; }
     }
     const block = [...ids].map((id) => byId.get(id)!);
-    const size = layBlock(g, block);
+    const laid = (expand({ v: g.v, nodes: block.map((n) => ({ id: n.id, type: n.type })), connections: g.connections.filter((c) => ids.has(c.source) && ids.has(c.target)) }) as { nodes: { x: number; y: number }[] }).nodes;
+    block.forEach((n, i) => { n.x = laid[i].x; n.y = laid[i].y; });
     const placed = g.nodes.filter((n) => !waiting.has(n.id));
     const outer = (n: SavedNode) => placed.find((p) => p.type === "GroupNode" && (p.init?.members as string[] | undefined)?.includes(n.id)) ?? n;
     const most = (ends: string[]) => {
@@ -299,24 +276,21 @@ export function placeAdded(g: SavedGraph, added: string[]): void {
     };
     const from = most(g.connections.filter((c) => ids.has(c.target)).map((c) => c.source));
     const to = most(g.connections.filter((c) => ids.has(c.source)).map((c) => c.target));
-    const taken = placed.map(box);
-    let at = { x: 0, y: 0 };
-    if (from) { const o = box(outer(from)); at = { x: o.x + o.w + BESIDE, y: from.y }; }
-    else if (to) at = { x: outer(to).x - size.w - BESIDE, y: to.y };
-    else if (placed.length) at = { x: Math.min(...taken.map((b) => b.x)), y: Math.max(...taken.map((b) => b.y + b.h)) + BESIDE };
-    const spot = freePlace(at, size, taken, !!from);
-    for (const n of block) { n.x = Math.round(n.x + spot.x); n.y = Math.round(n.y + spot.y); waiting.delete(n.id); }
+    const size = around(block), all = placed.length ? around(placed) : null;
+    // `freeSpotRightOf` leaves its own gap after the box it is given.
+    const beside: Box | null = from ? { ...box(outer(from)), y: from.y }
+      : to ? { x: outer(to).x - size.w - 160, y: to.y, w: 0, h: 0 }
+      : all && { x: all.x - 80, y: all.y + all.h + 80, w: 0, h: 0 };
+    const spot = beside ? freeSpotRightOf(beside, placed.map(box), size) : { x: 0, y: 0 };
+    for (const n of block) { n.x = Math.round(n.x - size.x + spot.x); n.y = Math.round(n.y - size.y + spot.y); waiting.delete(n.id); }
   }
 }
 
 /** What the person changed since `base`, in words and in the cards' own lines. */
 function theirChanges(base: SavedGraph, now: SavedGraph): string {
-  const was = new Map(base.nodes.map((n) => [n.id, n]));
   const has = new Set(now.nodes.map((n) => n.id));
   const removed = base.nodes.filter((n) => !has.has(n.id)).map((n) => n.id);
-  const old = new Set(base.connections.map(cableKey)), current = new Set(now.connections.map(cableKey));
-  const rewired = new Set([...now.connections.filter((c) => !old.has(cableKey(c))), ...base.connections.filter((c) => !current.has(cableKey(c)))].map((c) => c.target));
-  const changed = now.nodes.filter((n) => { const b = was.get(n.id); return !b || !sameCard(b, n) || rewired.has(n.id); }).map((n) => n.id);
+  const changed = changedCards(base, now);
   const lines = changed.length ? readableText(now).split("\n---\n")[0].split("\n").filter((l) => changed.includes(l.slice(0, l.indexOf(":")))).join("\n") : "";
   return [
     removed.length && `Since you read it, the person removed ${removed.join(", ")}. Don't put ${removed.length === 1 ? "it" : "them"} back unless they ask.`,

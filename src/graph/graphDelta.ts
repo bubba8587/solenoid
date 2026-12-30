@@ -33,7 +33,7 @@ import { settleCableChange } from "./cableSettle";
 import { reconcileTypesAfterEdit } from "./fcReconcile";
 import { repositionDockedNodes } from "./canvasCommands";
 import { perfEnabled } from "./perfProbe";
-import { sameLanding, USER_SIZED, withoutSettled } from "./flow/flowHistoryDigest";
+import { chosenInit, connKey, sameLanding } from "./flow/flowHistoryDigest";
 
 const SIDE_KINDS = ["standoffs", "pins", "comments", "frameFormats"] as const;
 type SideKind = (typeof SIDE_KINDS)[number];
@@ -64,21 +64,11 @@ export interface GraphDelta {
   order: boolean;
 }
 
-const connKey = (c: SavedConnection): string => `${c.source}\u0000${c.sourceOutput}\u0000${c.target}\u0000${c.targetInput}`;
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-/** The init a pass reads: a measured width or height is re-stamped after every restore, and a settled type is the
- *  type settle's (`SETTLED_INIT`), so neither is an edit. */
-function initKey(n: SavedNode): string {
-  const init = withoutSettled(n.type, n.init);
-  if (USER_SIZED.has(n.type)) return JSON.stringify(init);
-  const { width: _w, height: _h, ...rest } = init;
-  return JSON.stringify(rest);
-}
 
 const filled = (m: object | undefined) => (m && Object.keys(m).length > 0 ? m : null);
 const bodyKey = (n: SavedNode): string =>
-  JSON.stringify([n.type, n.name ?? null, filled(n.literals), filled(n.stringLiterals)]) + initKey(n);
+  JSON.stringify([n.type, n.name ?? null, filled(n.literals), filled(n.stringLiterals)]) + JSON.stringify(chosenInit(n));
 /** The fields a card's own edit sets by plain assignment before it reruns (a typed field, the title, a table's
  *  text), so an undo sets them the same way on the live card rather than building a new one. Every card's inline
  *  fields (`literals`, `stringLiterals`, `literalKinds`) and title, and per type its typed value. */
@@ -96,21 +86,13 @@ const IN_PLACE: Readonly<Record<string, readonly string[]>> = {
 
 const inPlaceKeys = (type: string): ReadonlySet<string> => new Set([...IN_PLACE["*"], ...(IN_PLACE[type] ?? [])]);
 
-/** The init without its measures and settled types, as `initKey` compares it. */
-function readInit(n: SavedNode): Record<string, unknown> {
-  const init = withoutSettled(n.type, n.init);
-  if (USER_SIZED.has(n.type)) return init;
-  const { width: _w, height: _h, ...rest } = init;
-  return rest;
-}
-
 /** Whether `p` becomes `n` by setting typed values alone: the same type, name and trust, no literal map appearing,
  *  and every other differing init field one `IN_PLACE` names and `n` holds. */
 function patchable(p: SavedNode, n: SavedNode): boolean {
   if (p.type !== n.type || (p.name ?? null) !== (n.name ?? null)) return false;
   // An emptied map lands as `{}`, which no comparison counts; a map appearing on a card that never had one can't be set.
   if ((filled(n.literals) && p.literals === undefined) || (filled(n.stringLiterals) && p.stringLiterals === undefined)) return false;
-  const a = readInit(p), b = readInit(n);
+  const a = chosenInit(p), b = chosenInit(n);
   const keys = inPlaceKeys(n.type);
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (same(a[k], b[k])) continue;
