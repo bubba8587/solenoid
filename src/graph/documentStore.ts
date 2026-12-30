@@ -4,6 +4,7 @@ import { createNotifier } from "./storeKit";
 import { serializeGraph, loadGraph, loadRefusal, type SavedGraph } from "./persistence";
 import { isGraphRebuilding } from "./process";
 import { takeAsStep } from "./canvasCommands";
+import { withTrustOf } from "./outsideTrust";
 import { loadRevealStore } from "./loadReveal";
 import { chooseWriteSlot, chooseReadSlot, CURRENT_SAVE_VERSION } from "./persistenceCore";
 import { pushNotice, dismissNotice } from "./noticeStore";
@@ -430,7 +431,8 @@ export const documentStore = {
    *  back, or loaded whole. False while a load runs; the caller decides beforehand what becomes of the edits here. */
   async takeFile(id: string, graph: SavedGraph, stamp: FileStamp): Promise<"step" | "whole" | false> {
     if (isGraphRebuilding() || loadRefusal(graph)) return false;
-    const theirs = asForeign(graph);
+    const mine = _lib.documents.find((d) => d.id === id)?.graph;
+    const theirs = mine ? withTrustOf(mine, graph) : asForeign(graph);
     const at = typeof graph.savedAt === "number" ? Math.min(graph.savedAt, Date.now()) : Date.now();
     _lib = setDocFromFile(_lib, id, theirs, stamp, at);
     persist();

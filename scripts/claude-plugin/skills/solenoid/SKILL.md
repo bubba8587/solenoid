@@ -32,6 +32,7 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 - **An open graph shows the edit within a second,** and Ctrl+Z there takes it back. So make an edit that was asked for without asking again. Ask first only when the request could mean two different things.
 - **The person's changes win.** If they changed the same thing meanwhile, the edit is refused and says what they did: keep it. Never put back a card they deleted unless they ask.
 - `undo_edits` puts the graph back as they last had it.
+- Vault and data-folder cards work only where the person allows it: `list_graphs` says which. They turn it on in Solenoid under Settings ▸ Claude.
 - A graph kept outside the folder can't be reached. They can move it into the Claude folder in Solenoid's Navigator.
 
 One formula and nothing to keep: `calculate`.

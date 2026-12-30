@@ -25,10 +25,11 @@ const USAGE = `solenoid: build and run Solenoid graphs without the app
   solenoid run model.txt --out Total     run it and print that card's outputs as JSON
       --set Name=value   type into an input card first      --vault <path>   an Obsidian vault for the vault cards
       --data <folder>    the folder Local File reads         --raw            the engine's own values
-      --untrusted        hold scripts and the network, for a graph someone else wrote
+      --scripts          run its scripts, which can do anything you can   --untrusted  hold the network too
   solenoid run --formula 'PMT(rate / 12, 60, 10000)' --set rate=0.05
   solenoid mcp                           an MCP server: the commands above as tools for Claude and other AI apps
-      --graphs <folder>  list, read and save graphs there    --vault, --data   as for run`;
+      --graphs <folder>  list, read and save graphs there    --vault, --data   as for run
+      --access <file>    read the vault and data folders to allow from this file`;
 
 export async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;

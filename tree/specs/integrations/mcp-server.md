@@ -53,15 +53,17 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 
 Each tool that works on a graph or a card starts one `solenoid` command as a separate process. A run therefore leaves nothing behind for the next one, and it can be locked down without locking the server.
 
-- **Files:** Node's permission model (`--permission`) refuses every write, every child process, and every read outside the command's own folder, the run's temporary folder, and the `--vault` and `--data` folders. The person who installs the server chooses those folders; no tool can change them.
-- **Scripts:** Script cards never run. Node has no browser worker, so a script here would run with the process's own reach ([[script-sandbox]]).
+- **Files:** Node's permission model (`--permission`) refuses every write, every child process, and every read outside the command's own folder, the run's temporary folder, and the vault and data folders the person allows.
+- **The vault and data folders** are the ones `--vault` and `--data` name at the start, else the ones the file at `--access` names at each run. The app writes that file, `Solenoid/Claude access.json` in the Documents folder, from Settings ▸ Claude; the section shows once the app has found the AI app's folder. It sits beside the graphs folder and never in it, which the server checks at its start, so nothing that can write a graph can let itself into more. `list_graphs` says which are allowed.
+- **Scripts:** Script cards never run. Node has no browser worker, so a script here would run with the process's own reach ([[script-sandbox]]). `solenoid run` holds them as well unless a person passes `--scripts`.
 - **Network:** `--untrusted` marks the graph as someone else's whatever its own `meta` claims, so every network card waits, and it removes `fetch` from the process. Node 22 and 24 have no permission of their own for the network, so this one rests on Solenoid's code.
 - **Environment:** a run gets none of the server's environment variables, where keys often sit.
 - **Limits:** 60 seconds, 2 GB of JavaScript heap, four runs at once, and 5 million characters of graph. The engine's WebAssembly memory is outside the heap limit.
 - **The graphs folder** is read and written by the server itself, never by a run. A path that leaves the folder, through `..`, an absolute path or a link, is refused.
-- **A saved graph opens as someone else's document,** so its scripts and network ask in the app ([[B18]] safeToShare).
+- **`_solenoid`**, where the app and the server keep their own files, is refused to every tool that names a file.
+- **A saved graph opens as someone else's document,** so its scripts and network ask in the app ([[B18]] safeToShare). An edit to a document the person has already allowed makes only what it can reach ask again ([[workspace-tree#Trust after a change]]).
 
-What the lockdown doesn't cover: everything in a `--vault` or `--data` folder can be sent to the AI app, and a note in it can hold text written to steer the model. The server's instructions tell the model that such text is data, which is advice and not a barrier.
+What the lockdown doesn't cover: everything in an allowed vault or data folder can be sent to the AI app, and a note in it can hold text written to steer the model. The server's instructions tell the model that such text is data, which is advice and not a barrier.
 
 ## The Claude plugin
 
@@ -70,5 +72,5 @@ What the lockdown doesn't cover: everything in a `--vault` or `--data` folder ca
 - **Where it runs:** Claude Code, and the Claude desktop app when the session runs on the person's computer. Anthropic is merging Chat and Cowork into one interface; an account still on the separate Chat ignores a plugin's local server there. The computer needs Node, because the plugin starts `node`.
 - **It has no settings.** The desktop app never starts a plugin's local server that uses `userConfig` (its reason code reads "user config unsupported"), so `.mcp.json` names nothing but `${CLAUDE_PLUGIN_ROOT}`.
 - **Its graphs folder is `~/Documents/Solenoid/Claude`,** a folder of its own inside the app's usual Documents folder, so the person's other documents aren't readable.
-- **It reaches no vault and no data folder.** Those need `--vault` and `--data`, which only a server set up by hand can pass.
+- **The vault and the data folder are allowed in Solenoid,** under Settings ▸ Claude, both off at first (§ What a run can reach).
 - **`scripts/claude-plugin-smoke.mjs`** starts the server from `.mcp.json` as the desktop app does and saves, reads and runs a graph, once over each protocol revision. `desktop-build.yml` runs it on Linux and Windows before a release publishes.

@@ -55,7 +55,8 @@ function mergeCard(base: SavedNode, person: SavedNode, other: SavedNode): SavedN
     x: place.x, y: place.y,
   };
   if (sameCard(base, other)) return { ...person, ...look };
-  if (sameCard(base, person)) return { ...other, ...look };
+  // Who wrote a card is the person's side to say, whatever the other side's file says of it.
+  if (sameCard(base, person)) return { ...other, foreign: person.foreign, ...look };
   if (reshaped(base, other) && !sameCard(titleAside(base), titleAside(person))) return null;
   if (reshaped(base, person) && !sameCard(titleAside(base), titleAside(other))) return null;
   const init = mergeFields(chosenInit(base), chosenInit(person), chosenInit(other));

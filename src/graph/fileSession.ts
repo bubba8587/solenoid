@@ -17,6 +17,7 @@ import {
   joinPath,
   isAndroidApp,
 } from "./fileBridge";
+import { diskFiles } from "./diskFiles";
 import { checkFiles, diskBacked, docsRoot, fileStem, folderOfFile, stampOf, withFiles } from "./desktopDocs";
 import { isGraphRebuilding } from "./process";
 import { bundleLocalImages } from "./imageAssets";
@@ -200,6 +201,7 @@ async function openGraphText(text: string, path: string | null): Promise<void> {
     return;
   }
   if (!path) { await documentStore.importAsDocument(graph, "Imported"); return; }
+  diskFiles.unhide(path);
   const folder = diskBacked() ? await folderOfFile(path) : undefined;
   await documentStore.importAsDocument(graph, fileNameFromPath(path), path, folder, isAndroidApp() ? undefined : await stampOf(path, text, graph));
   // A document that already had this file opened as it was here; the file may be newer.

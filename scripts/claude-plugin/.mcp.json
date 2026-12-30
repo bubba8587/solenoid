@@ -2,7 +2,7 @@
   "mcpServers": {
     "solenoid": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/solenoid.mjs", "mcp", "--graphs", "~/Documents/Solenoid/Claude"]
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/solenoid.mjs", "mcp", "--graphs", "~/Documents/Solenoid/Claude", "--access", "~/Documents/Solenoid/Claude access.json"]
     }
   }
 }

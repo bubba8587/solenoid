@@ -11,11 +11,14 @@ export type TreeRow = {
   expanded: boolean;
   open: boolean;
   docId?: string;
+  /** A graph file no document holds yet. */
+  filePath?: string;
   folderPath?: string;
   sample?: boolean;
   unsaved?: boolean;
 };
 type RowDoc = { id: string; name: string; current: boolean; folder: string; unsaved?: boolean };
+type RowFile = { path: string; name: string; folder: string };
 
 const nameCmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 export const folderKey = (path: string) => `f:${path}`;
@@ -27,17 +30,26 @@ const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.last
 const leafOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** Folders first, then documents, each by name; a folder's rows follow it only while it is expanded. */
-export function libraryRows(docs: RowDoc[], folders: string[], expanded: ReadonlySet<string>, outlineUnderOpen: boolean): TreeRow[] {
+export function libraryRows(docs: RowDoc[], folders: string[], expanded: ReadonlySet<string>, outlineUnderOpen: boolean, files: RowFile[] = []): TreeRow[] {
   const rows: TreeRow[] = [];
+  // A folder that so far holds only such files is on disk all the same.
+  const held = new Set(folders);
+  for (const f of files) for (let p = f.folder; p; p = parentOf(p)) held.add(p);
+  folders = [...held];
   const walk = (parent: string, depth: number) => {
     const subs = folders.filter((f) => parentOf(f) === parent).sort((a, b) => nameCmp(leafOf(a), leafOf(b)));
     for (const f of subs) {
-      const hasKids = folders.some((g) => parentOf(g) === f) || docs.some((d) => d.folder === f);
+      const hasKids = folders.some((g) => parentOf(g) === f) || docs.some((d) => d.folder === f) || files.some((d) => d.folder === f);
       const exp = hasKids && expanded.has(folderKey(f));
       rows.push({ key: folderKey(f), kind: "folder", label: leafOf(f), depth, expandable: hasKids, expanded: exp, open: false, folderPath: f });
       if (exp) walk(f, depth + 1);
     }
-    for (const d of docs.filter((x) => x.folder === parent).sort((a, b) => nameCmp(a.name, b.name))) {
+    const here: (RowDoc | RowFile)[] = [...docs, ...files].filter((x) => x.folder === parent);
+    for (const d of here.sort((a, b) => nameCmp(a.name, b.name))) {
+      if (!("id" in d)) {
+        rows.push({ key: `x:${d.path}`, kind: "doc", label: d.name, depth, open: false, filePath: d.path, expandable: false, expanded: false });
+        continue;
+      }
       const expandable = outlineUnderOpen && d.current;
       rows.push({
         key: docKey(d.id), kind: "doc", label: d.name, depth, open: d.current, docId: d.id, unsaved: !!d.unsaved,

@@ -3,6 +3,8 @@ import { Fragment, memo, useEffect, useRef, useState, useSyncExternalStore, type
 import { createPortal } from "react-dom";
 import { onTreeRename } from "./treeRename";
 import { documentStore } from "./documentStore";
+import { diskFiles } from "./diskFiles";
+import { openFilePathAsDocument } from "./fileSession";
 import { diskBacked, docsRoot, moveDocument, moveFolder, renameDocument, renameFolder } from "./desktopDocs";
 import { openInFileManager, joinPath } from "./fileBridge";
 import { removeDocument, removeFolder, removeKeepsFiles, removeLabel } from "./removeDocuments";
@@ -121,6 +123,7 @@ const treeActions: { newFolder?: () => void; newDocument?: () => void } = {};
 /** The Files tree. `outline`, when given, renders under the open document's row (the one-tree layout). Memoized: the panel re-renders on every search keystroke, and the tree reads the library itself. */
 export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?: ReactNode }) {
   useSyncExternalStore(documentStore.subscribe, documentStore.version);
+  useSyncExternalStore(diskFiles.subscribe, diskFiles.version);
   const preview = isNavPreview();
   const [expanded, setExpandedState] = useState<Set<string>>(loadExpanded);
   const setExpanded = (fn: (prev: Set<string>) => Set<string>) =>
@@ -156,7 +159,7 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
 
   const rows: TreeRow[] = [
     ...(preview ? previewRows(PREVIEW_WORKSPACE, expanded) : []),
-    ...libraryRows(docs, folders, expanded, !!outline),
+    ...libraryRows(docs, folders, expanded, !!outline, diskFiles.list()),
   ];
 
   // A ref as well as state: Escape and then the input's blur both fire, and only the first may act.
@@ -251,12 +254,14 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
 
   const menuFor = (r: TreeRow, at: { x: number; y: number }): MenuItem[] | null => {
     if (r.sample) return null;
+    if (r.filePath) return [{ label: "Open", onClick: () => void openFilePathAsDocument(r.filePath!) }, ...fileItems(r.filePath)];
     if (r.kind === "doc" && r.docId) return docMenu(r.docId, r.label, r.open, at);
     if (r.kind === "folder" && r.folderPath) return folderMenu(r.folderPath, r.label);
     return null;
   };
 
   const onRowClick = (r: TreeRow) => {
+    if (r.filePath) { void openFilePathAsDocument(r.filePath); return; }
     if (r.kind === "doc" && r.docId) {
       if (!r.open) void documentStore.open(r.docId);
       else if (r.expandable) toggle(docFoldedKey(r.docId));
@@ -295,7 +300,8 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
     }
     if (onChild) return;
     if (isEnter(e) || e.key === " ") { take(); onRowClick(r); return; }
-    if (r.sample) return;
+    // A file no document holds yet can only be opened.
+    if (r.sample || r.filePath) return;
     if (e.key === "F2") { take(); startRename(r.kind === "doc" ? { kind: "doc", id: r.docId! } : { kind: "folder", path: r.folderPath! }, r.label); return; }
     if (e.key === "Delete" || e.key === "Backspace") {
       take();
@@ -374,7 +380,7 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
               aria-level={r.depth + 1}
               aria-expanded={r.expandable ? r.expanded : undefined}
               aria-selected={r.open}
-              className={`solenoid-outline__row solenoid-files__row solenoid-files__row--${r.kind}${r.open ? " solenoid-outline__row--sel" : ""}${r.sample ? " solenoid-files__row--sample" : ""}${dropKey === r.key ? " solenoid-files__row--drop" : ""}`}
+              className={`solenoid-outline__row solenoid-files__row solenoid-files__row--${r.kind}${r.open ? " solenoid-outline__row--sel" : ""}${r.sample ? " solenoid-files__row--sample" : ""}${r.filePath ? " solenoid-files__row--file" : ""}${dropKey === r.key ? " solenoid-files__row--drop" : ""}`}
               style={{ "--depth": r.depth } as CSSProperties}
               draggable={real && !IS_COARSE && !isRenaming}
               onDragStart={(e) => {
@@ -387,7 +393,7 @@ export const WorkspaceTree = memo(function WorkspaceTree({ outline }: { outline?
               onDrop={(e) => onDrop(e, r)}
               onPointerDown={(e) => {
                 cancelPress();
-                if (e.pointerType !== "touch" || !real || (e.target as HTMLElement).closest(".solenoid-files__more")) return;
+                if (e.pointerType !== "touch" || (!real && !r.filePath) || (e.target as HTMLElement).closest(".solenoid-files__more")) return;
                 const at = { x: e.clientX, y: e.clientY };
                 const p = { x: at.x, y: at.y, fired: false, timer: 0 };
                 p.timer = window.setTimeout(() => {

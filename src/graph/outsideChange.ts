@@ -1,27 +1,11 @@
 // [[B13]] aiInScope, [[workspace-tree#A file changed outside the app]]
-import { cableKey, sameCard } from "./graphMerge";
 import { flashNode, flyToNodes } from "./flyToNode";
 import { displayNameOf } from "./nodeNamer";
 import { nodeNameStore } from "./nodeNameStore";
 import { dismissNotice, pushNotice } from "./noticeStore";
 import type { SavedGraph } from "./persistence";
+import { changedCards } from "./outsideTrust";
 import { getEditor } from "./process";
-
-/** The cards of `now` that are new, set differently or wired differently than in `was`, by saved id. */
-export function changedCards(was: SavedGraph, now: SavedGraph): string[] {
-  const before = new Map(was.nodes.map((n) => [n.id, n]));
-  const cables = (g: SavedGraph) => {
-    const into = new Map<string, string[]>();
-    for (const c of g.connections) into.set(c.target, [...(into.get(c.target) ?? []), cableKey(c)]);
-    return into;
-  };
-  const old = cables(was), current = cables(now);
-  const wired = (m: Map<string, string[]>, id: string) => [...(m.get(id) ?? [])].sort().join("\n");
-  return now.nodes.filter((n) => {
-    const b = before.get(n.id);
-    return !b || !sameCard(b, n) || wired(old, n.id) !== wired(current, n.id);
-  }).map((n) => n.id);
-}
 
 let _notice: number | undefined;
 

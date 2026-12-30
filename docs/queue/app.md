@@ -190,5 +190,3 @@ Checked against the code 2026-12-28: all four open, none unproven.
   "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's
   list; it should refuse it with the nearest name, as it does an unknown setting value.
   *Ready: it is a check in a tool, and no line of the landing test holds, so an agent picks (the test is agent-made; its rank isn't listed) (`Chain: triage`, 2026-12-28).*
-- [ ] **Keep a document's trust through an AI app's edit** ([[mcp-server#Editing a saved graph]], [[B18]] safeToShare): each edit makes the document foreign again, so its network and scripts ask again. Keep the trust when no card that asks is changed or downstream of a change; it needs a list of those cards that can't go stale.
-- [ ] **The Navigator lists files no document holds yet** ([[workspace-tree#Where the tree comes from]], planned there): graphs an AI app saved, or copied in by hand, are only offered in a notice today.

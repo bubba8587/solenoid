@@ -1,12 +1,14 @@
 // [[mcp-server#Reading a saved graph]], [[B13]] aiInScope, [[B18]] safeToShare
 // Tells an AI app which of the graphs in its own folder is on screen, and which cards are selected. It says nothing of
 // a document kept anywhere else but that one is open.
-import { documentsDir, fileNameFromPath, joinPath, homeDocumentsDir, listVaultFiles, pathExists, writeTextFilePath } from "./fileBridge";
+import { dirOfPath, documentsDir, fileNameFromPath, joinPath, homeDocumentsDir, listVaultFiles, pathExists, writeTextFilePath } from "./fileBridge";
 import { documentStore } from "./documentStore";
 import { pushNotice } from "./noticeStore";
 import { pathUnder } from "./documentStoreCore";
 import { nodeNameStore } from "./nodeNameStore";
 import { getEditor } from "./process";
+import { settingsStore } from "./settingsStore";
+import { createNotifier } from "./storeKit";
 
 /** Told again this often while nothing changes, so a reader can tell the app has closed. */
 const HEARTBEAT_MS = 30_000;
@@ -17,6 +19,10 @@ const LOOK_EVERY_MS = 30_000;
 const OWN = "_solenoid";
 const FILES_EVERY_MS = 2_000;
 const SEEN_KEY = "solenoid.agentFiles";
+
+const { notify, subscribe, version } = createNotifier();
+/** Whether an AI app has set up its folder here, for the settings that only then mean anything. */
+export const agentFolder = { subscribe, version, found: (): boolean => _root !== null };
 
 let _root: string | null = null;
 let _lookedAt = 0;
@@ -29,7 +35,7 @@ async function agentRoot(): Promise<string | null> {
   _lookedAt = Date.now();
   for (const documents of new Set([await documentsDir(), await homeDocumentsDir()])) {
     const root = await joinPath(documents, "Solenoid", "Claude");
-    if (await pathExists(await joinPath(root, OWN))) return (_root = root);
+    if (await pathExists(await joinPath(root, OWN))) { _root = root; notify(); return root; }
   }
   return null;
 }
@@ -61,6 +67,20 @@ async function tellNewFiles(root: string): Promise<void> {
   } else pushNotice(`${fresh.length} graphs are new in the Claude folder.`, "info", 20_000, { label: "Open…", onClick: () => void openFromDisk(root) });
 }
 
+let _access: string | null = null;
+
+/** Writes which folders the user lets the AI app's graphs read. It sits beside the AI app's folder and not in it, so
+ *  nothing that can write there can let itself into more. With nothing ever allowed there is no file. */
+async function tellAccess(root: string): Promise<void> {
+  const vault = settingsStore.get("claudeReadsVault") && settingsStore.get("obsidianVault");
+  const data = settingsStore.get("claudeReadsData") && settingsStore.get("csvFolder");
+  const now = JSON.stringify({ ...(vault ? { vault } : {}), ...(data ? { data } : {}) });
+  if (now === _access) return;
+  const file = await joinPath(await dirOfPath(root), "Claude access.json");
+  if (now !== "{}" || (await pathExists(file))) await writeTextFilePath(file, now);
+  _access = now;
+}
+
 /** Whether a document's file is one the AI app edits, once its folder has been found. */
 export const isAgentFile = (file: string | undefined): boolean => _root !== null && file !== undefined && pathUnder(_root, file) !== null;
 
@@ -71,6 +91,7 @@ export async function tellAgentFolder(openFile: string | undefined): Promise<voi
     const root = await agentRoot();
     if (!root) return;
     await tellNewFiles(root);
+    await tellAccess(root);
     const file = openFile ? pathUnder(root, openFile) : null;
     const selected = file === null ? [] : (getEditor()?.getNodes() ?? [])
       .filter((n) => (n as { selected?: boolean }).selected === true)
