@@ -10,6 +10,7 @@ import { INIT_FIELD_ORDER, INIT_EXTRA_FIELD_ORDER, extractInit } from "./nodeIni
 import { NODE_OPS } from "./nodeOps";
 import { opVocabByCtor } from "./opVocab";
 import settingChoices from "./settingChoices.json";
+import settingShapes from "./settingShapes.json";
 import type { FilterOp } from "./frameOps";
 import type { FrameColType } from "./frame";
 
@@ -68,6 +69,27 @@ const SHAPES: Record<string, string> = {
   boxColors: "a box's tint by its name, a palette color: `{\"Sales\":\"teal\"}`",
   boxViews: "`{\"Sales\":\"cards\"}` shows that box's table as cards",
   boxStyles: "a box's look by its name: `{\"Total\":{\"label\":false,\"frame\":false,\"align\":\"left\"}}` hides its label, drops its frame and sets a lone value left; each part may be left out",
+};
+
+/** What a structured setting's shape (`settingShapes.json`) can't say: what its names and keys are. By `Class.field` or `field`. */
+const SHAPE_NOTES: Record<string, string> = {
+  "CategorizeNode.assigned": "each category with the items in it: `[[\"Food\",[\"Whole Foods\",\"Costco\"]],[\"Fuel\",[\"Shell\"]]]`. An item is written as its text (a number as its digits, a date as its serial number). Name the same categories in `str:categories=\"Food, Fuel\"` or wire them, or their items come out unsorted",
+  "EditFrameNode.cellEdits": "each cell changed by hand: `row` is what the row holds in the `key` columns, joined by ` · ` (its number from 1 with no key), `value` the text typed",
+  "PivotNode.calcPlace": "where each calculated field sits, by its id: the value it comes before, null after them all, false for off the pivot",
+  "PivotNode.colSort": "`name` is the field or value sorted by, or a calculated field's id", "PivotNode.rowSort": "`name` is the field or value sorted by, or a calculated field's id",
+  "PivotNode.filterExclude": "by field, the values left out", "PivotNode.funcs": "by value column, its own aggregation, a word `agg` takes",
+  "PivotNode.detailFields": "columns the Pivot view lists under each row group", "PivotNode.pivotView": "how the popup draws it, no part of its answer",
+  "SlicerNode.selectedValues": "the values kept; none keeps every row",
+  "PresentationNode.steps": "`nodeIds` are the names of the cards each step shows",
+  "CompositeNode.scenarios": "`overrides` holds a value by input port id", "CompositeNode.dataTableValues": "the values to try, by input port id",
+  ...Object.fromEntries(["regionMarks", "regionLabels", "regionValues"].map((k) => [`ConditionalRegionsNode.${k}`, "by region, under the key the card gives it: read a graph where the person has marked some"])),
+  "FilterFrameNode.condConfig": "by condition row, see the guide", "FilterNode.condConfig": "by condition row, see the guide", "SumIfsNode.condConfig": "by condition row, see the guide",
+  "ComputedColumnNode.bindings": "a formula variable and the column it reads, where their names differ",
+  "CableSwitchNode.selectedKeys": "the input rows switched on, such as `v0`",
+  "FrameInputNode.lambdaKeys": "the inputs its formula columns read a function from, such as `fn1`",
+  members: "the names of the cards in the group", columnTypes: "by column name, how the column is read", fieldTypes: "by property name, its type",
+  keyOrder: "by sort key row, from \"0\"", sideVars: "the formula's variables that come in by cable; naming one in a cable is enough",
+  varRequired: "variables that must be filled", varUnits: "by variable name", varDescriptions: "by variable name",
 };
 
 export function buildGroundingSpec(): string {
@@ -270,7 +292,13 @@ export function buildGroundingSpec(): string {
     }
     for (const t of info.tables) w(`- table ${t}`);
     if (info.initKeys.length > 0) w(`- init: ${info.initKeys.join(", ")}`);
-    for (const k of info.initKeys) if (SHAPES[k]) w(`- ${k}: ${SHAPES[k]}`);
+    // Beside the fields a fresh card saves, those it saves once a person has filled them in from a popup.
+    const shapes = (settingShapes as Record<string, Record<string, string>>)[ctorName] ?? {};
+    for (const k of new Set([...info.initKeys, ...Object.keys(shapes)])) {
+      if (SHAPES[k]) { w(`- ${k}: ${SHAPES[k]}`); continue; }
+      const note = SHAPE_NOTES[`${ctorName}.${k}`] ?? SHAPE_NOTES[k];
+      if (shapes[k]) w(`- ${k}: \`${shapes[k]}\`${note ? `, ${note}` : ""}`);
+    }
     // The settings that take one of a fixed set of words; `op` and an aggregator are listed with their labels below.
     const choices = (settingChoices as Record<string, Record<string, string[]>>)[ctorName] ?? {};
     for (const k of info.initKeys) {

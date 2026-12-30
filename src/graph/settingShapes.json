@@ -1,0 +1,113 @@
+{
+ "CableSwitchNode": {
+  "selectedKeys": "string[]"
+ },
+ "CategorizeNode": {
+  "assigned": "[category: string, keys: string[]][]"
+ },
+ "ChoiceLadderNode": {
+  "choices": "string[]"
+ },
+ "CompositeNode": {
+  "dataTableValues": "{<name>: value[]}",
+  "goalSeek": "{inputPortId: string, outputPortId: string, target: number, maxIterations?: number, tolerance?: number, boundsLo?: number, boundsHi?: number}",
+  "inputPorts": "{id: string, label: string, exposure: \"exposed\" | \"hidden\", tier: \"advanced\" | \"basic\", internalNodeId: string, default?: value}[]",
+  "monteCarlo": "{samples: number, seed: number, correlations?: string}",
+  "outputPorts": "{id: string, label: string, tier: \"advanced\" | \"basic\", internalNodeId: string}[]",
+  "scenarios": "{id: string, name: string, overrides: {<name>: value}}[]"
+ },
+ "ComputedColumnNode": {
+  "bindings": "{<name>: string}",
+  "sideVars": "string[]"
+ },
+ "ConditionalRegionsNode": {
+  "regionLabels": "{<name>: number}",
+  "regionMarks": "{<name>: boolean}",
+  "regionValues": "{<name>: number}"
+ },
+ "ControlsNode": {
+  "controlList": "{id: number, kind: \"filter\" | \"number\" | \"pick\", style: \"dial\" | \"dropdown\" | \"pills\" | \"range\" | \"search\" | \"slider\", column?: string, label?: string, multi?: boolean, picked?: (number | string | boolean)[], query?: string, from?: number, to?: number, value?: number, min?: number, max?: number, step?: number, row?: string}[]"
+ },
+ "DashboardNode": {
+  "board": "{}",
+  "boxColors": "{<name>: string}",
+  "boxStyles": "{<name>: {label?: false, frame?: false, align?: \"left\"}}",
+  "boxViews": "{<name>: \"cards\"}"
+ },
+ "EditFrameNode": {
+  "cellEdits": "{row: string, column: string, value: string}[]"
+ },
+ "EquationNode": {
+  "varDescriptions": "{<name>: string}",
+  "varUnits": "{<name>: string}"
+ },
+ "ExpressionNode": {
+  "varDescriptions": "{<name>: string}",
+  "varRequired": "string[]",
+  "varUnits": "{<name>: string}"
+ },
+ "FilterFrameNode": {
+  "condConfig": "{<name>: {op: word, matchCase?: boolean}}"
+ },
+ "FilterNode": {
+  "condConfig": "{<name>: {op: word, matchCase?: boolean}}"
+ },
+ "FrameInputNode": {
+  "lambdaKeys": "string[]"
+ },
+ "GroupNode": {
+  "members": "string[]"
+ },
+ "HtmlPageNode": {
+  "sideVars": "string[]"
+ },
+ "ImportObsidianNode": {
+  "fieldTypes": "{<name>: word}"
+ },
+ "LambdaNode": {
+  "varDescriptions": "{<name>: string}"
+ },
+ "LocalFileNode": {
+  "columnTypes": "{<name>: \"date\" | \"logical\" | \"number\" | \"string\"}"
+ },
+ "NoteNode": {
+  "fieldTypes": "{<name>: word}"
+ },
+ "PivotNode": {
+  "calcPlace": "[id: string, before: false | null | string][]",
+  "colSort": "{by: \"calc\" | \"field\" | \"value\", name: string, desc?: true}",
+  "detailFields": "string[]",
+  "filterExclude": "{<name>: string[]}",
+  "funcs": "{<name>: word}",
+  "pivotView": "{form?: \"compact\" | \"outline\" | \"tabular\", repeatLabels?: boolean, blankRows?: boolean, bandedRows?: boolean, bandedCols?: boolean, fieldHeaders?: boolean, emptyAs?: \"blank\" | \"dash\" | \"zero\", collapsed?: string[]}",
+  "rowSort": "{by: \"calc\" | \"field\" | \"value\", name: string, desc?: true}"
+ },
+ "PresentationNode": {
+  "steps": "{title: string, nodeIds: string[]}[]"
+ },
+ "ReportNode": {
+  "refViews": "{<name>: \"cards\"}",
+  "sideVars": "string[]"
+ },
+ "SeriesNode": {
+  "typedKeys": "string[]"
+ },
+ "SlicerNode": {
+  "selectedValues": "(number | string | boolean)[]"
+ },
+ "SolverNode": {
+  "limitList": "{measure?: \"average\" | \"each\" | \"row\" | \"share\" | \"total\" | \"used\", of: string, by?: string, where?: string, is?: number | string, isOp?: \"eq\" | \"gt\" | \"gte\" | \"lt\" | \"lte\" | \"neq\", sign: \"eq\" | \"ge\" | \"gt\" | \"le\" | \"lt\" | \"ne\" | \"semi\", limit: null | number, limitColumn?: string, row?: {<name>: number | string}}[]"
+ },
+ "SortNode": {
+  "keyOrder": "{<name>: \"asc\" | \"desc\"}"
+ },
+ "SumIfsNode": {
+  "condConfig": "{<name>: {op: word, matchCase?: boolean}}"
+ },
+ "TemplateNode": {
+  "sideVars": "string[]"
+ },
+ "WebSourceNode": {
+  "columnTypes": "{<name>: \"date\" | \"logical\" | \"number\" | \"string\"}"
+ }
+}

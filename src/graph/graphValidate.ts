@@ -5,6 +5,7 @@ import { readTextForm, parseNodeLine } from "./textForm";
 import { ctorRegistry } from "./nodeCtorRegistry";
 import { opVocabByCtor, vocabFieldOf } from "./opVocab";
 import settingChoices from "./settingChoices.json";
+import settingShapes from "./settingShapes.json";
 import { extractInit, INIT_FIELD_ORDER, INIT_EXTRA_FIELD_ORDER } from "./nodeInit";
 import { NAME_RE } from "./nodeNaming";
 import { literalFieldOf, restoreLiterals, type LiteralFieldHost } from "./literalFields";
@@ -15,6 +16,9 @@ import {
 import { CURRENT_SAVE_VERSION } from "./persistenceCore";
 import { readCalcPlaces, readPivotSort } from "./pivotConfig";
 import type { CompositeSavedNode } from "./nodes/composite";
+
+/** Checked below by what each one names. */
+const PIVOT_CHECKED: ReadonlySet<string> = new Set(["rowSort", "colSort", "calcPlace"]);
 
 export interface GraphIssue {
   line: number | null;
@@ -232,6 +236,18 @@ export function validateGraph(
         : typeof d === "boolean" && (typeof v === "number" || typeof v === "string") ? `true or false, so write ${k}=true or ${k}=false`
         : null;
       if (fix) issues.push({ line: at(name), node: name, message: `${k}=${JSON.stringify(v)}: ${k} on ${sn.type} is ${fix}. As written it would be read as blank or 0.` });
+    }
+
+    // A setting built some other way than its card reads is dropped with no word, so it is refused with the shape that works.
+    const shapes = (settingShapes as Record<string, Record<string, string>>)[sn.type] ?? {};
+    const size = (v: unknown): number => (v && typeof v === "object" ? Object.keys(v).length : 0);
+    for (const [k, shape] of Object.entries(shapes)) {
+      const v = sn.init?.[k];
+      if (v === undefined || v === null || v === "" || (sn.type === "PivotNode" && PIVOT_CHECKED.has(k))) continue;
+      const wrongKind = typeof v !== "object" || (/\]$/.test(shape) ? !Array.isArray(v) : /^\{.*\}$/.test(shape) && Array.isArray(v));
+      if (wrongKind || (size(v) > 0 && k in anyInst && size(anyInst[k]) === 0)) {
+        issues.push({ line: at(name), node: name, message: `${k}=${JSON.stringify(v).slice(0, 200)}: ${k} on ${sn.type} is ${shape}. As written it would be read as nothing. The card's entry says what goes in it.` });
+      }
     }
 
     // A pivot saves its sorts and its calculated fields' places by name. A position, as both once were, would be read

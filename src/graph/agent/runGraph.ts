@@ -6,6 +6,8 @@ import { DataflowEngine } from "../dataflowEngine";
 import { GraphEditor } from "../graphEditor";
 import * as Nodes from "../nodeClasses";
 import { CompositeNode } from "../nodes/composite";
+import { ScriptNode } from "../nodes/script";
+import type { SavedNode as WholeNode } from "../persistence";
 import { LocalFileNode, VaultFolderNode } from "../nodes/connection";
 import { HtmlPageNode } from "../nodes/htmlPage";
 import { isFullPath } from "../pickedFiles";
@@ -20,6 +22,8 @@ import { isUnitCell } from "../unitValue";
 import { displayMagnitudeOf } from "../unitBridge";
 import { formatDateSerial } from "../nodes/dateSerial";
 import { computeAll } from "../graphCompute";
+import { sameCard, stableText } from "../flow/flowHistoryDigest";
+import { fullCard } from "../graphDefaults";
 import { setFsProvider, type FsProvider } from "../fileBridge";
 import { settingsStore } from "../settingsStore";
 import { connectionStore, whenConnectionsSettled } from "../connectionStore";
@@ -53,7 +57,7 @@ type SavedGraph = {
 
 type NodeCtor = new (init?: Record<string, unknown>) => GraphNode;
 
-async function resolveFrameRefs(v: unknown): Promise<unknown> {
+export async function resolveFrameRefs(v: unknown): Promise<unknown> {
   if (isFrameRef(v)) return readFrame(v);
   if (Array.isArray(v)) return Promise.all(v.map(resolveFrameRefs));
   if (v && typeof v === "object") {
@@ -91,7 +95,9 @@ export function plainValue(v: unknown, type?: FrameColType): unknown {
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, plainValue(x)]));
 }
 
-export interface AppSide { held: { vault?: boolean; data?: boolean }; demo: boolean; onScreen?: string[] }
+export interface AppSide { held: { vault?: boolean; data?: boolean }; demo: boolean; onScreen?: string[]; live?: LiveCard[] }
+/** A card that ran on the person's screen and can't run here: its save, what it was given and what it answered. */
+export interface LiveCard { card: SavedNode; inputs: Record<string, unknown[]>; outputs: Record<string, unknown> }
 /** Stands for a folder the person hasn't allowed, so a card that reads it fails and never reads the demo vault instead. */
 const HELD_FOLDER = "solenoid:not-allowed";
 
@@ -210,6 +216,29 @@ function whyUnread(node: GraphNode, { held }: AppSide): string | null {
   return held.vault && node instanceof VaultFolderNode ? allow("the Obsidian vault") : null;
 }
 
+/** Gives each held card the answer it has on the person's screen, where it is set the same and fed the same here. One
+ *  that feeds another goes first, so this goes round until none is left to take. */
+async function takeLive(live: LiveCard[], g: SavedGraph, byId: Map<string, GraphNode>, engine: DataflowEngine<Schemes>): Promise<boolean> {
+  const cards = new Map(g.nodes.map((sn) => [sn.id, sn]));
+  const spelled = async (v: unknown) => stableText(plainValue(await resolveFrameRefs(v)));
+  let left = live.filter((l) => { const sn = cards.get(l.card.id); return !!sn && sameCard(fullCard(sn as unknown as WholeNode), fullCard(l.card as unknown as WholeNode)); });
+  const all = left.length;
+  for (let before = -1; left.length && left.length !== before;) {
+    before = left.length;
+    const next: LiveCard[] = [];
+    for (const l of left) {
+      const node = byId.get(l.card.id)! as GraphNode & { data: () => unknown };
+      if (await spelled(await engine.fetchInputs(node.id)) !== await spelled(l.inputs)) { next.push(l); continue; }
+      node.data = () => l.outputs;
+      connectionStore.setState(node.id, { status: "ok" });
+      if (node instanceof ScriptNode) scriptGate.settled(node.id);
+      engine.reset(node.id);
+    }
+    left = next;
+  }
+  return left.length < all;
+}
+
 export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Record<string, unknown>> {
   forgetAllNodes();
   if (opts.untrusted) globalThis.fetch = () => Promise.reject(new Error("The network is off in this run."));
@@ -296,6 +325,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     await whenConnectionsSettled();
     values = await computeAll(editor, engine);
   }
+  if (opts.app?.live?.length && await takeLive(opts.app.live, g, byId, engine)) values = await computeAll(editor, engine);
   if (opts.solve) {
     for (const node of byId.values()) if (node instanceof CompositeNode && node.isHeavyMode()) node.solveRequested = true;
     values = await computeAll(editor, engine);

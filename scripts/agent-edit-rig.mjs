@@ -275,6 +275,17 @@ try {
   check("and once allowed it reads the person's own file", /"Mine":\s*7/.test(allowedRead.text) && !/Not run/.test(allowedRead.text), allowedRead.text.replace(/\s+/g, " "));
   await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsData", false); return true;`);
 
+  // A card that goes online has its answer on screen, and a run takes it while it is asked the same thing.
+  await tool("save_graph", { file: "Online", graph: 'Town: ValueInputNode op="string" value="Boise"\nPlace: GeocodeNode place<-Town.value\nLat: GetColumnNode str:name="Lat" frame<-Place.found\n---\n{"v":2}\n' });
+  const found = await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Online").id); await new Promise((r) => setTimeout(r, 1200));
+    const { docMetaStore } = await at("docMetaStore"); const { connectionStore } = await at("connectionStore");
+    const n = card("Place"); n.data = () => ({ found: { __frame: true, columns: [{ name: "Place", type: "string", values: ["Boise"] }, { name: "Lat", type: "number", values: [43.6] }] } });
+    connectionStore.setState(n.id, { status: "ok" }); await processGraph(n.id); return JSON.stringify(card("Lat").cachedResult ?? null);`);
+  const online = await tool("run_graph", { out: ["Place", "Lat"] });
+  check("a run takes an online card's answer from the screen", /43\.6/.test(online.text) && !/Not run/.test(online.text), `${found} ${online.text.replace(/\s+/g, " ").slice(0, 200)}`);
+  const moved = await tool("edit_graph", { change: { Town: { value: "Paris" } } });
+  check("but never for another question", /Not run: Place/.test(moved.text) && !/→ .*43\.6/.test(moved.text), moved.text.replace(/\s+/g, " ").slice(0, 260));
+
   // A run of edits comes back whole, though its new cards were measured between them.
   await tool("save_graph", { file: "Runs", graph: SHOP });
   await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Runs").id); return true;`);

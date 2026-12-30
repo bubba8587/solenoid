@@ -14,7 +14,9 @@ let _notice: number | undefined;
 let _generation = 0;
 const { notify, subscribe, version } = createNotifier();
 
-export const scriptGate = { subscribe, version, waiting: (id: string) => _waiting.has(id) };
+export const scriptGate = { subscribe, version, waiting: (id: string) => _waiting.has(id),
+  /** The card has its answer from elsewhere, so it waits no more. */
+  settled: (id: string): void => { _waiting.delete(id); } };
 
 let _held = false;
 /** For a run with no worker to keep a script in: none runs, whoever wrote it. */

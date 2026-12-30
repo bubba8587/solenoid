@@ -35,7 +35,7 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 | `run_graph` | The answers of a graph, given as text or as a document (with `cards` to run along with it and saved nowhere), with `set` typing into input cards and `out` naming the cards to return |
 | `calculate` | One formula's answer |
 | `check_graph` | The strict validator's issues, with nothing run |
-| `find_cards`, `read_cards`, `read_guide` | Cards by what they do, a card's full entry, and the text form's grammar |
+| `find_cards`, `read_cards`, `read_guide` | Cards by what they do, a card's full entry, and the text form's grammar. An entry gives the shape of each setting a person fills in from a popup (`settingShapes.json`, read off the types by `scripts/setting-choices.mjs`), and one built another way is refused |
 
 - **What it can reach:** the document open, wherever it is kept, and those in the file tree's `Claude` folder. No other document is named or read. A file in that folder that no document holds gets its document when a tool first names it.
 - **An answer too long to send says so.** `run_graph` then gives every table as its size and first rows; a cut table never reads as a whole one.
@@ -71,6 +71,7 @@ Every tool's work runs in a web worker with an engine of its own, never on the c
 - **Files:** none, except through the page, which answers reads only and only inside the vault and data folders allowed at that moment (`held`, `agentEngine.ts`). A path holding `..` is refused, and so is a link that leads out of the folder (`agent_real_path`).
 - **The vault and data folders** are allowed under Settings ▸ Claude, both off at first. `list_graphs` says which are. A folder that is set and not allowed fails in the run; the demo vault stands in only where the app itself reads it, for want of a folder.
 - **Scripts:** Script cards never run.
+- **What is on screen already:** a card of the open document that went online or ran a script doesn't run again. The page hands the run what the card was given and what it answered (`onScreen`, `agentTools.ts`), and the run takes that answer where the card is set the same and fed the same there (`takeLive`, `runGraph.ts`). Asked anything else, it waits. A card reading files is never handed over, and one fed by a folder not allowed is fed differently in the run, so it waits too.
 - **Network:** every run counts the graph as someone else's, so every network card waits, and the worker removes its own ways out before its first job (`agentWorker.ts`). These rest on Solenoid's code and the app's content policy; no lock of the operating system's stands behind them.
 - **A graph the model makes is someone else's document,** so its scripts and network ask in the app ([[B18]] safeToShare). An edit to a document the person has already allowed makes only what it can reach ask again ([[workspace-tree#Trust after a change]]).
 

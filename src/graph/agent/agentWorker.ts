@@ -5,15 +5,18 @@ import type { FsProvider } from "../fileBridge";
 import type { EditRequest } from "./editGraph";
 import type { AppSide, RunOptions } from "./runGraph";
 
+/** What the document open has worked out on screen. */
+export type Seen = Pick<AppSide, "onScreen" | "live">;
+
 export type AgentJob =
   | { do: "guide" }
   | { do: "find"; words: string }
   | { do: "cards"; names: string[] }
   | { do: "check"; graph: string }
   | { do: "read"; graph: string; only?: string[] }
-  | { do: "run"; onScreen?: string[]; graph: string; out?: string[]; set?: Record<string, string> }
+  | { do: "run"; onScreen?: Seen; graph: string; out?: string[]; set?: Record<string, string> }
   | { do: "formula"; formula: string; set?: Record<string, string> }
-  | { do: "edit"; onScreen?: string[]; request: EditRequest };
+  | { do: "edit"; onScreen?: Seen; request: EditRequest };
 export interface AgentReply { ok: boolean; text: string; graph?: string; notes: string[] }
 
 type FsCall = { fs: keyof FsProvider; args: unknown[]; call: number };
@@ -49,7 +52,7 @@ void loaded.then(() => scope.postMessage({ ready: true }));
 async function work(job: AgentJob, folders: { vault?: string; data?: string; app: AppSide }): Promise<AgentReply> {
   const [cards, edits, reads, runs, checks] = await loaded;
   const notes: string[] = [];
-  const opts: RunOptions = { ...folders, app: { ...folders.app, onScreen: "onScreen" in job ? job.onScreen : undefined }, untrusted: true, note: (l) => { notes.push(l); }, fs: files };
+  const opts: RunOptions = { ...folders, app: { ...folders.app, ...("onScreen" in job ? job.onScreen : {}) }, untrusted: true, note: (l) => { notes.push(l); }, fs: files };
   const say = (text: string, ok = true): AgentReply => ({ ok, text, notes });
   if (job.do === "guide") return say(cards.cardGuide());
   if (job.do === "find") return say(job.words.trim() ? cards.findCards(job.words) : cards.cardList());

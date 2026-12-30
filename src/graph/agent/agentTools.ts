@@ -11,11 +11,14 @@ import { nodeNameStore } from "../nodeNameStore";
 import { pushNotice } from "../noticeStore";
 import { showOutsideChange } from "../outsideChange";
 import type { SavedGraph } from "../persistence";
-import { getEditor } from "../process";
+import { getEditor, getEngine } from "../process";
+import { LocalFileNode, VaultFolderNode } from "../nodes/connection";
+import { ScriptNode } from "../nodes/script";
 import { settingsStore } from "../settingsStore";
 import { readableFolders, runAgentJob, warmAgentEngine } from "./agentEngine";
-import type { AgentReply } from "./agentWorker";
+import type { AgentReply, Seen } from "./agentWorker";
 import type { EditRequest } from "./editGraph";
+import { resolveFrameRefs, type LiveCard } from "./runGraph";
 import { TOOLS, type ToolAnswer, type ToolInput, type ToolName } from "./tools";
 
 /** The tree folder an AI app keeps to, beside whatever document is open. */
@@ -76,9 +79,25 @@ async function adopt(file: DiskFile): Promise<string> {
 }
 const unknown = (said: string | undefined): ToolAnswer => refuse(said ? `No one graph here is called "${said}". The one open is reached by leaving file out.\n${openTold()}\n${listTold()}` : openTold());
 
-/** The cards of the document open that have their data on screen, which a run may not reach. */
-const onScreen = (p: Place): string[] => !p.open ? [] : (getEditor()?.getNodes() ?? [])
-  .filter((n) => connectionStore.getState(n.id).status === "ok").map((n) => nodeNameStore.get(n.id)).filter((n) => n !== undefined);
+/** What the document open has worked out that a run may not: the cards that have their data, and what each one that
+ *  went online or ran a script was given and answered. A card reading files is named only: its rows are allowed in Settings. */
+async function onScreen(p: Place, now: string): Promise<Seen> {
+  const editor = getEditor(), engine = getEngine();
+  if (!p.open || !editor || !engine) return {};
+  const saved = new Map((JSON.parse(now) as SavedGraph).nodes.map((n) => [n.id, n]));
+  const seen: Required<Seen> = { onScreen: [], live: [] };
+  for (const node of editor.getNodes()) {
+    const name = nodeNameStore.get(node.id), card = name === undefined ? undefined : saved.get(name);
+    if (!card || (connectionStore.getState(node.id).status !== "ok" && !(node instanceof ScriptNode))) continue;
+    if (!(node instanceof ScriptNode)) seen.onScreen.push(card.id);
+    if (node instanceof LocalFileNode || node instanceof VaultFolderNode || !engine.isCached(node.id)) continue;
+    try {
+      const [inputs, outputs] = await Promise.all([engine.fetchInputs(node.id), engine.fetch(node.id)].map(async (v) => resolveFrameRefs(await v)));
+      seen.live.push(structuredClone({ card, inputs, outputs }) as LiveCard);
+    } catch { /* a pass began, or a value that can't leave the page: the run says the card has no answer */ }
+  }
+  return seen;
+}
 
 /** A document's graph now, edits not yet saved included. */
 function textOf(p: Place): string | null {
@@ -99,7 +118,7 @@ async function change(p: Place, verb: string, ask: (now: string) => Omit<EditReq
   for (let tries = 0; tries < MAX_TRIES; tries++) {
     const now = textOf(p);
     if (now === null) return refuse(`Nothing was ${verb}: "${p.name}" can't be read just now.`);
-    const reply = await runAgentJob({ do: "edit", onScreen: onScreen(p), request: { ...ask(now), now } }, signal);
+    const reply = await runAgentJob({ do: "edit", onScreen: await onScreen(p, now), request: { ...ask(now), now } }, signal);
     if (!reply.ok || !reply.graph) {
       if (reply.ok || /the person/.test(reply.text)) shown.set(p.id, now);
       return refuse(`Nothing was ${verb}.\n${reply.text}`);
@@ -187,7 +206,8 @@ const ANSWERS: Answers = {
     if (graph !== undefined) return cards?.length || file ? refuse("Give a graph, or a file with cards to ask it, one of the two.") : replied(await runAgentJob({ do: "run", graph, out, set: typed }, signal));
     const p = await placeOf(file), now = p && textOf(p);
     if (!p || now === null) return unknown(file);
-    return replied(await runAgentJob(cards?.length ? { do: "edit", onScreen: onScreen(p), request: { base: now, now, cards, set: typed, out, ask: true } } : { do: "run", onScreen: onScreen(p), graph: now, out, set: typed }, signal));
+    const seen = await onScreen(p, now);
+    return replied(await runAgentJob(cards?.length ? { do: "edit", onScreen: seen, request: { base: now, now, cards, set: typed, out, ask: true } } : { do: "run", onScreen: seen, graph: now, out, set: typed }, signal));
   },
 
   calculate: async ({ formula, set }, signal) => replied(await runAgentJob({ do: "formula", formula, set: set && Object.fromEntries(Object.entries(set).map(([k, v]) => [k, JSON.stringify(v)])) }, signal)),
