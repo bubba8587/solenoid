@@ -29,9 +29,10 @@ it("one letter lists a card whose name starts with it first", () => {
 });
 
 it.each(FIRST_PICKS)("%s wins every start of its name", (type) => {
-  const label = labels.get(type)!.toLowerCase();
+  const label = labels.get(type)!.toLowerCase(), earlier = FIRST_PICKS.slice(0, FIRST_PICKS.indexOf(type));
   const lost = [...label].map((_, i) => label.slice(0, i + 1)).filter((q) => q.trim() === q)
-    .map((q) => [q, searchLeaves(leaves, q)[0]!.type]).filter(([, got]) => got !== type);
+    .map((q) => [q, searchLeaves(leaves, q)[0]!.type])
+    .filter(([q, got]) => got !== type && labels.get(got)?.toLowerCase() !== q && !earlier.some((t) => t === got && labels.get(t)!.toLowerCase().startsWith(q)));
   expect(lost).toEqual([]);
 });
 

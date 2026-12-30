@@ -82,6 +82,8 @@ type Prepared = {
   words: string[];
   // Each lowercased field the whole query is scored against, with its penalty.
   fields: [string, number][];
+  // The lowercased label, with and without its leading glyph.
+  shown: string[];
   // Lowercased names a query one typo away still lands on.
   names: string[];
 };
@@ -126,7 +128,8 @@ function prepare(lc: LeafWithContext): Prepared {
     ...tags.flatMap((t): [string, number][] => [[t, -TAG_LIFT], [t.replace(/\s+/g, ""), -TAG_LIFT]]),
   ];
   const names = [leaf.label, bare, ...excelNames, ...(aliasName ? [aliasName] : []), ...tags].map((n) => n.toLowerCase());
-  const p = { haystack, words, fields, names };
+  const shown = [leaf.label, bare].map((n) => n.toLowerCase());
+  const p = { haystack, words, fields, names, shown };
   prepared.set(lc, p);
   return p;
 }
@@ -164,10 +167,16 @@ function letterScore(q: string, leaf: NodeCatalogEntry): number {
 
 /** Above any score a match can earn. */
 const FIRST_PICK = 10_000;
+/** What the start of a word the row doesn't show gives up, so it ranks below a shown name starting the same way. */
+const UNSEEN_START = 150;
+/** A card's start of a name over a function or op row's. */
+const CARD_LIFT = 10;
 
 function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
-  const { haystack, words, fields, names } = prepare(lc);
+  const { haystack, words, fields, names, shown } = prepare(lc);
   const q = query.trimmed;
+  const card = !lc.leaf.type.includes("__");
+  if (card && lc.leaf.label.toLowerCase() === q) return FIRST_PICK + 1;
   const pick = FIRST_PICKS.indexOf(lc.leaf.type);
   if (pick >= 0 && lc.leaf.label.toLowerCase().startsWith(q)) return FIRST_PICK - pick;
   if (q.length === 1) {
@@ -187,7 +196,12 @@ function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
     let fs = fieldScoreLower(query.squashed, f);
     // A typed phrase that opens a field ("date input" in "date input day …") ranks as a one-word prefix would.
     if (fs !== null && fs < 400 && phrase && f.startsWith(q)) fs += 400;
-    if (fs !== null) bonus = Math.max(bonus, fs - penalty);
+    if (fs === null) continue;
+    // Typed in full, any field counts as it stands ("mean" is AVERAGE); half typed, the names in sight come first.
+    const inSight = shown.includes(f) || shown.some((n) => n.startsWith(q) && f.startsWith(q));
+    if (fs >= 400 && fs < 1000) fs += inSight ? (card ? CARD_LIFT : 0) : -UNSEEN_START;
+    else if (fs < 400 && shown.includes(f) && f.split(WORD_SEP).includes(q)) fs += 250;
+    bonus = Math.max(bonus, fs - penalty);
   }
   if (q.length >= 4 && names.some((n) => withinOneEdit(q, n))) bonus = Math.max(bonus, 200);
   return s + bonus;

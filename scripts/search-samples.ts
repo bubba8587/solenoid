@@ -20,6 +20,12 @@ const s = (kind: string, query: string, want: string | string[], within = 1, pac
 
 export const SEARCH_SAMPLES: SearchSample[] = [
   ...["v", "va", "val", "valu", "value"].map((q) => s("Typed fast (A, V, Enter)", q, "value-input")),
+  s("Half typed, names in sight first", "exp", ["expect", "expression"], 3),
+  s("Half typed, names in sight first", "rou", "roundn-round"),
+  s("Half typed, names in sight first", "cas", "cast"),
+  s("Half typed, names in sight first", "mea", "reduce-avg"),
+  s("Whole word inside a name", "sort", "sort-frame", 2),
+  s("Half typed, names in sight first", "rep", ["list-repeat", "repeat"], 2),
   ...["f", "fr", "frame"].map((q) => s("Typed fast (A, V, Enter)", q, "frame-input")),
   ...["t", "ta", "table"].map((q) => s("Typed fast (A, V, Enter)", q, "table-input")),
   s("Typed fast (A, V, Enter)", "l", "list-input"),

@@ -179,6 +179,8 @@ Next, the row receives the highest **whole-query bonus** (`fieldScore`) across i
 - Each retired name with a −20 adjustment so rows wearing the name directly ("Sparkline: Column" for COLUMN) stay first.
 - Each **tag** (both as written and without spaces) with a +30 bonus so the canonical card for a concept outranks ops that share the word ("mean" ranks AVERAGE ahead of Fill: Mean). Tags also participate in one-edit matching. Because generated op and alias rows have distinct types, they never inherit their host's tags.
 
+**A half-typed word nobody can see ranks below a name in sight.** When the query is the start of a field but not all of it, a row whose label starts with the query keeps its 400, +10 on a card, and any other field (a tag, a keyword, an op, Excel or family name) gives up 150. A whole word inside the label counts as a start too (+250 on its 150), so "sort" lists Frame Sort ahead of SORTINO. So "exp" lists Expect and Expression ahead of POWER's "exponent" (author 2026-12-30), and "mean", typed in full, still lists AVERAGE first.
+
 Finally, two post-scoring adjustments apply:
 
 - **Whole-query typo floor:** If the whole query has at least 4 characters and is within one edit of the label, stripped label, or an Excel name, the bonus is floored at 200, ensuring a name typo ("sunm" for SUM) outranks cards that contain the corrected word only inside a type key or keyword (such as IMSUM's `cx-binary-sum`).
@@ -201,7 +203,7 @@ flowchart TD
 
 ### First picks
 
-`FIRST_PICKS` (`catalogTags.ts`) lists the few cards people place most: Value, Frame, Table, List and Cube Input. Each wins every start of its own name, from the first letter on, over any other row, an exact match included; where two share a start, the earlier in the list leads. It is a list of its own, apart from tags: a tag is another word for a card, a first pick is the card's own name winning (author 2026-12-30).
+`FIRST_PICKS` (`catalogTags.ts`) lists the few cards people place most: Value, Frame, Table, List and Cube Input, then Display, Chart, Note, IF, XLOOKUP and GROUPBY. Each wins every start of its own name, from the first letter on, over any other row but a card whose whole label is typed ("char" is CHAR, "not" is NOT); where two share a start, the earlier in the list leads. It is a list of its own, apart from tags: a tag is another word for a card, a first pick is the card's own name winning (author 2026-12-30).
 
 - **The search serves the person typing before it serves accuracy:** "our tags reflect user flow above 'accuracy'" (author 2026-12-30). An exact name is only a good guess at what someone wants, and tags and first picks are how that guess is overruled.
 - **MUST: Value Input wins "v" and every longer start of its name**, over the VALUE function, VAR.S and anything else. A, V, Enter has to place it: "that kind of speed is going to matter infinitely more to users" (author 2026-12-30).

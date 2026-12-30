@@ -2,9 +2,12 @@
 // Tags: the words people mean a card by, ranked as names in search, unlike loose `keywords`
 // (tree/specs/canvas/add-menu.md). A tag belongs to one card and never repeats its label.
 
-/** The cards people place most. Each wins every start of its own name, one letter on, over any exact match
+/** The cards people place most. Each wins every start of its own name, one letter on, over any but a whole label
  *  (tree/specs/canvas/add-menu.md § First picks); where two share a start, the earlier one here leads. */
-export const FIRST_PICKS: readonly string[] = ["value-input", "frame-input", "table-input", "list-input", "cube-input"];
+export const FIRST_PICKS: readonly string[] = [
+  "value-input", "frame-input", "table-input", "list-input", "cube-input",
+  "display", "chart", "note", "if", "lookup-xlookup", "group-by-frame",
+];
 
 export const CARD_TAGS: Record<string, readonly string[]> = {
   // Numbers
