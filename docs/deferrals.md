@@ -133,6 +133,14 @@ the decision tree (`dte.md`).
 
 ## Parked features (revisit only if the trigger returns)
 
+- **`IMDIV("1","0")` is no error** (author 2026-12-30: "mark it for later in the backlog. those seem minor and not important at the moment"). (run 2026-12-30, off IronCalc 0.10's fixes): IMDIV by 0, IMCSC, IMCSCH and IMCOT of 0,
+  `IMEXP("800")`, `IMTAN("1000i")`, `IMPOWER("1E200",2)` and `IMPRODUCT("1E200","1E200")` answer a complex number of
+  infinities or NaN, so ISERROR is FALSE and IFERROR passes it on; `IMPOWER("0",-1)` answers 0. IronCalc reports Excel's `#NUM!` for the
+  three at 0. Lean: `#DIV/0!` for a division by 0, else `#OVERFLOW!` or `#DOMAIN!`, as `EXP(1000)` and IMLN of 0 already do (`fns_complex.rs`).
+- **PMT, PV, FV, NPER, IPMT and PPMT lose digits near a rate of 0** (author 2026-12-30: "mark it for later in the backlog. those seem minor and not important at the moment"). (run 2026-12-30): over 360 periods on 100,000, PMT at a rate of
+  1E-9 is right to 7 digits, at 1E-13 it is -277.99998 for -277.77778, at 1E-15 it is -250.2, and at 1E-16 it is
+  `#DOMAIN!`. No real loan has such a rate; a solver or a rate worked out by subtraction can. `log1p` and `expm1` in `fx_pmt` and
+  its kin (`excel_functions.rs`) fix it and move ordinary answers only past the 10th digit or so (not measured).
 - **Functions for visual and sample tables** (author 2026-12-29: "all decent ideas ... backlog these for later"; brainstormed, none
   signed off, every name but BADGE a placeholder). Reopen when the author picks some. The start was the crew sample's Photo
   column (`demo-vault/Data/crew.csv`, `products.csv`): 600 characters of base64 a row for initials on a color. A picture
