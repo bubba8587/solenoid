@@ -13,9 +13,9 @@ import { serialToJsDate } from "../nodes/date";
 import { canvasFont, cutText, useAppFaces, widestOn } from "./textWidth";
 import { compactTick, niceTicks, tickWithUnit } from "./chartCore";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SeriesLegend, asideRows, legendCap, legendSide, rowInsets } from "./SeriesLegend";
-import { LEAST_SQUARE, legendRows, smallSquare, useChartColors } from "./chartCore";
+import { LEAST_SQUARE, legendRows, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, isCombined, partsBySize, pieceName } from "./combineSmall";
+import { combineSmall, drawnSizes, isCombined, partsBySize, pieceName, smallShare } from "./combineSmall";
 import { COMBINED_SHADE, combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
@@ -943,7 +943,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
   const nameOf = (i: number) => payload.names[i] || `#${i + 1}`;
   const all = payload.values.map((v, i) => ({ i, v: Number.isFinite(v) && v > 0 ? v : 0 })).filter((d) => lone || d.v > 0);
   const total = all.reduce((sum, d) => sum + d.v, 0);
-  const { drawn, combined } = lone ? { drawn: all, combined: 0 } : combineSmall(all, smallSquare, compactTick);
+  const { drawn, combined } = lone ? { drawn: all, combined: 0 } : combineSmall(all, smallShare, compactTick);
   const combinedPanel = useCombinedPanel({ total, nameOf, text: formatScalar, onDrill });
   const squares = waffleSquares(lone ? drawn.map((d) => d.v) : drawnSizes(drawn, LEAST_SQUARE));
   // One share fills in the accent and needs no names; several are told apart by theirs.

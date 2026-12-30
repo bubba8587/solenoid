@@ -8,6 +8,11 @@ export const isCombined = (p: Part): p is Combined => p.i < 0;
 export const pieceName = (p: Part, nameOf: (i: number) => string): string =>
   !isCombined(p) ? nameOf(p.i) : p.rows.length === 1 ? nameOf(p.rows[0].i) : p.name;
 
+/** A part under this share of the whole is small: a waffle's one square. Never by its pixels, so a card and its popup
+ *  combine the same parts. */
+const SMALL = 0.01;
+export const smallShare = (share: number): boolean => share < SMALL;
+
 /** The most of a whole one combined piece holds before it splits, and what each piece of the split then holds. */
 const HALF = 0.5, SPLIT = 0.125;
 

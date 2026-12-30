@@ -349,7 +349,7 @@ Tests:
 
 ## Combined pieces
 
-Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): a pie's slice under 2 px at its rim, a treemap's box under 256 px², a waffle's under half a square. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
+Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): any under 1% of the whole (`smallShare`), one of a waffle's squares. Share alone decides it, never pixels (author 2026-12-30: "i dont wanna derive this from the pixels"), so a card and its popup combine the same parts. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
 
 - **One alone is gray too** (author 2026-12-30), at the least size below, since it is as hard to see as several. It goes by its own name (`pieceName`), and its panel gives its value and share with no Drill In. Gray so says one thing: too small to draw to scale.
 - **Two or more** are one gray piece, last: gray, since it is no category of its own.
@@ -358,7 +358,7 @@ Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small 
 - Every hover and panel gives the true value and share.
 - **Its name:** a combined piece is named by its values and its count, `0.5 to 4 (30)`, or `7 (30)` where they are all the same (author 2026-12-30): it says what is in it, and can't clash with a row called Other.
 - **Past half the whole** they split by size into pieces of about an eighth, equal values kept in one piece unless they alone pass half the whole; pieces that would then share a name are numbered (`7 (125) #2`). They take the palette's colors, past the ones the named pieces wear (`combinedColor`; author 2026-12-30). One gray pie would say nothing, and drilling into it would show the same pie again; split, each level always holds fewer than the last.
-- **A press** opens a panel with its total, its share and everything in it, and **Drill In** (`useCombinedPanel`). On a pie it also spotlights the piece and mutes the rest, as a press on any slice does, and a second press clears that. That opens those rows as the same kind of figure in the popup, under the Cube popup's trail (`Sales ▸ 0.5 to 4 (30)`): a press on a level goes back to it, and Escape goes up one (`drillFigure`, `drillBack`, the popup store's `trail`). A bigger figure combines fewer, and a combined piece drills in turn.
+- **A press** opens a panel with its total, its share and everything in it, and **Drill In** (`useCombinedPanel`). On a pie it also spotlights the piece and mutes the rest, as a press on any slice does, and a second press clears that. That opens those rows as the same kind of figure in the popup, under the Cube popup's trail (`Sales ▸ 0.5 to 4 (30)`): a press on a level goes back to it, and Escape goes up one (`drillFigure`, `drillBack`, the popup store's `trail`). Its parts are then shares of that piece alone, so fewer are small, and a combined piece drills in turn.
 - **Hover** names any piece with its value and share.
 
 ## How wide text is
