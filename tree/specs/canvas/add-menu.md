@@ -79,7 +79,7 @@ mindmap
 | `excel` | The node's Excel equivalents (`ExcelEquiv`: `excel`, `syntax`, and optional per-function `parity` and `note` overrides). The Function Reference is generated from these entries; an empty list indicates a Solenoid-native node. |
 | `added`, `updated` | The release (`Release`, `major.minor`) that introduced the card and the latest release that significantly reworked it. Cards without `added` shipped in 1.5 or earlier (`addedIn`); `catalogReleases.test.ts` verifies that no card has an `updated` version earlier than its `added` version. Neither field is rendered yet. |
 | `keywords` | Space-separated alternate search terms matched during search and never displayed ([[#A row's name and its search words]]). |
-| tags | Stored outside the leaf in `CARD_TAGS` (`catalogTags.ts`), which maps a card type to the common terms people use for it (such as `"mean"` for AVERAGE) and ranks those terms one tier above labels and op names. Each tag belongs to one card, never duplicates a card's label, and never duplicates a formula or Excel name (which already has a dedicated row); `catalogTags.test.ts` enforces all three rules and verifies that each tag ranks its target card first. |
+| tags | Stored outside the leaf in `CARD_TAGS` (`catalogTags.ts`), which maps a card type to the common terms people use for it (such as `"mean"` for AVERAGE) and ranks them first once typed in full ([[#The levels]]). Each tag belongs to one card, never duplicates a card's label, and never duplicates a formula or Excel name (which already has a dedicated row); `catalogTags.test.ts` enforces all three rules and verifies that each tag ranks its target card first. |
 | `fx` | Formula names that map to the leaf when removing spaces from `label` cannot produce the formula name—for example, because of punctuation or because one node splits into multiple functions. |
 
 ## Building the catalog
@@ -153,7 +153,7 @@ An **op family** is a single card class whose string `op` field selects among mu
 
 ## Scoring a row
 
-`scoreLeaf(query, row)` returns a numeric score (higher is better) or null when a row does not match. `searchLeaves` drops null entries, sorts matches from highest to lowest score, and deduplicates by placement target: an alias row sets `places` to its host (or `host__op-op` for a non-primary op), every other row targets its own type, and any lower-ranked row that places the same target is dropped. As a result, "SORT" shows "SORT → List Sort" without a duplicate "List Sort" row beside it, and "NORM.S.DIST" shows its arrow row without the redundant "Distributions: Standard Normal" op row.
+`scoreLeaf(query, row)` returns the match's **level** ([[#The levels]]) and a score within it, or null when a row does not match. `searchLeaves` drops null entries, sorts by level and then score (equal scores keep the menu's order), and deduplicates by placement target: an alias row sets `places` to its host (or `host__op-op` for a non-primary op), every other row targets its own type, and any lower-ranked row that places the same target is dropped. As a result, "SORT" shows "SORT → List Sort" without a duplicate "List Sort" row beside it, and "NORM.S.DIST" shows its arrow row without the redundant "Distributions: Standard Normal" op row.
 
 Two search corpora are constructed per row, both intentionally broader than the rendered label:
 
@@ -161,7 +161,28 @@ Two search corpora are constructed per row, both intentionally broader than the 
 - **Word list:** The word list combines words from the family name, label, label with any leading op glyph removed ("+ Add" becomes "Add"), type words, `keywords`, card tags, category path, Excel names, and the row's **retired names**—every `LEGACY_ALIASES` name whose replacement matches one of the row's Excel names, stripped label, or op name (such as MATCH on XMATCH, FLOOR.PRECISE on FLOOR, and DSUM on SUM). Because the formula bar rejects retired names with "Use X", the menu routes them to X's card. Words split on any character that is not a letter, digit, or dot, so hyphenated queries ("k-means") match word by word.
 - **Dash normalization:** En and em dashes in both the search corpora and the query are normalized to plain hyphens, allowing "savitzky-golay" to match a keyword containing an en dash.
 
-**A query of one letter** skips the scoring below for every row whose visible name starts with it (`letterScore`): the cards come first, then the function and op rows, each in menu order, all of them after a first pick ([[#First picks]]). Tags, keywords and category names nobody can see only fill in underneath; scored as words they gave "s" to Frame Input through "spreadsheet" and "a" to Web Source through "api".
+### The levels
+
+A row's level is how it matched, and any match in one level beats every match in the next, so weak matches never add up past a good one (author 2026-12-30: first picks, then priority tags, then matching on names, then the metadata's keywords). Scores only order rows inside a level.
+
+| Level | What matched | Order inside it |
+|---|---|---|
+| `wholeLabel` | A card's whole label, typed out ("char" is CHAR) | |
+| `firstPick` | Any start of a first pick's name ([[#First picks]]) | The list's |
+| `exact` | A whole tag, op name, alias, Excel, retired or family name ("mean" is AVERAGE) | Score: tags first |
+| `starts` | The label starts with the query, or holds each query word whole ("sort" in Frame Sort) | Cards that start with it, cards that hold it, then op and alias rows the same way |
+| `inName` | Every query word starts a word of the label, or of one of the card's tags | Cards by label, then by tag, then op and alias rows |
+| `hidden` | Every query word starts a word nobody sees: a keyword, a category, a type key, an Excel name | Score |
+| `loose` | A typo, or the letters in the middle of a word ("join" in SETDISJOINT) | Score, those in the label first |
+| `scattered` | The letters in order, anywhere in the haystack | Score |
+
+- **MUST: a tag jumps to `exact` only when it is typed in full.** Half typed it ranks behind card names, or "exp" lists POWER, through "exponent", above Expression.
+- **MUST: letters inside a word and typos rank below keywords.** Above them, "tot" found VALUETOTEXT before SUM and "hist" read as a typo of List.
+- **`scattered` rows list only when nothing matched better**, so "currency" lists Currency and not 54 cards that happen to hold its letters.
+- **One letter** gets no credit for being a whole word, since the F in "F-distribution" is not what "f" means.
+- **A query with no letters or digits** lists only rows that have it in a field: "+" is Add, by its tag.
+
+### Scores inside a level
 
 The query is split on the same word separators, and every query word must match the row independently or the row is excluded. Each query word matches in two ways:
 
@@ -179,12 +200,7 @@ Next, the row receives the highest **whole-query bonus** (`fieldScore`) across i
 - Each retired name with a −20 adjustment so rows wearing the name directly ("Sparkline: Column" for COLUMN) stay first.
 - Each **tag** (both as written and without spaces) with a +30 bonus so the canonical card for a concept outranks ops that share the word ("mean" ranks AVERAGE ahead of Fill: Mean). Tags also participate in one-edit matching. Because generated op and alias rows have distinct types, they never inherit their host's tags.
 
-**A half-typed word nobody can see ranks below a name in sight.** When the query is the start of a field but not all of it, a row whose label starts with the query keeps its 400, +10 on a card, and any other field (a tag, a keyword, an op, Excel or family name) gives up 150. A whole word inside the label counts as a start too (+250 on its 150), so "sort" lists Frame Sort ahead of SORTINO. So "exp" lists Expect and Expression ahead of POWER's "exponent" (author 2026-12-30), and "mean", typed in full, still lists AVERAGE first.
-
-Finally, two post-scoring adjustments apply:
-
-- **Whole-query typo floor:** If the whole query has at least 4 characters and is within one edit of the label, stripped label, or an Excel name, the bonus is floored at 200, ensuring a name typo ("sunm" for SUM) outranks cards that contain the corrected word only inside a type key or keyword (such as IMSUM's `cx-binary-sum`).
-- **Relative cutoff:** After sorting, any row scoring below 4% of the top score is discarded. Strong hits therefore drop stray subsequence matches (preventing MEDIANSMOOTH from trailing Truncate Date at ~1% of the top score), while weak typo matches retain all candidates.
+Finally, a **whole-query typo floor:** If the whole query has at least 4 characters and is within one edit of the label, stripped label, or an Excel name, the bonus is floored at 200, ensuring a name typo ("sunm" for SUM) outranks cards that contain the corrected word only inside a type key or keyword (such as IMSUM's `cx-binary-sum`).
 
 ```mermaid
 flowchart TD
@@ -194,7 +210,8 @@ flowchart TD
     ws --> sum["the words' scores add up"]
     sum --> bonus["+ the best whole-query bonus<br>over the row's fields<br>(exact 1000+, prefix 400, word start 150)"]
     bonus --> typo["a near-typo of the label or an<br>Excel name: at least 200"]
-    typo --> dedupe["sorted best first; one row<br>per thing it places"]
+    typo --> level["the level: how it matched"]
+    level --> dedupe["sorted by level, then score;<br>one row per thing it places"]
 ```
 
 - **Tests:**
@@ -212,7 +229,7 @@ flowchart TD
 
 ## Two search fields, two weights
 
-- **Keywords vs. Excel names:** `keywords` is scored at full weight alongside the label and never rendered, making it the home for alternate spellings. Excel names from `CATALOG_TO_EXCEL` score 10 points below the label.
+- **Keywords vs. Excel names:** `keywords` is never rendered and ranks below every name in sight ([[#The levels]]), making it the home for alternate spellings. Excel names from `CATALOG_TO_EXCEL` score 10 points below the label.
 - **Per-op keyword isolation:** A hidden-op row does not inherit its host's `keywords`, because host keywords describe the whole family and would cause sibling ops to match identically. Instead, each op row carries only the op's own `keywords`. Words describing card arguments belong on the host leaf's `keywords`, never on op rows.
 - **Family-name coverage:** Every catalog leaf belonging to an op family includes the family's name in its label or `keywords`, so searching the card's name ("series") surfaces every op leaf. Families whose default title is already one of their op labels need no separate family keyword, and hidden-op rows are automatically found through their host's label prefix.
 - **Tests:** `catalogSearch.test.ts` verifies that every op family's leaves carry the family name, and that TAKE and DROP (sharing one card class) each surface their own leaf and match family keywords ("list take", "table take").
@@ -328,7 +345,7 @@ flowchart LR
 
 ## A row's name and its search words
 
-- **Readability vs. discoverability:** An Add-menu row's visible label includes only what is needed to recognize and pick the card ([[B16]] oneFormulaSurface). Alternate spellings—especially Excel function names—belong in `keywords`, where search scores them at full weight without cluttering the menu or widening the panel ([[#Why one long label widens the whole menu]]).
+- **Readability vs. discoverability:** An Add-menu row's visible label includes only what is needed to recognize and pick the card ([[B16]] oneFormulaSurface). Alternate spellings—especially Excel function names—belong in `keywords`, where search still finds them without cluttering the menu or widening the panel ([[#Why one long label widens the whole menu]]).
 - **Allowed parentheticals:** Short parentheticals that disambiguate identically named entries (`"T.TEST (Welch)"`, `"DATE (Build)"`) and widely recognized acronyms (`"Growth Rate (CAGR)"`) are permitted in labels. Excel function spellings are never permitted in labels.
 - **Reopen conditions:** Per-row label truncation would ease the width constraint, and lowering `keywords` weight below label weight would reopen the separation rule.
 

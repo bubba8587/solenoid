@@ -161,8 +161,16 @@ describe("op leaves are findable by their family's name", () => {
 
 describe("Add-menu search — hyphenated tokens and word hits over description noise", () => {
   it("'savitzky-golay' finds Smooth, whose keyword is spelled with an en dash", () => {
-    expect(searchLeaves(allLeaves, "savitzky-golay")[0]?.type).toBe("list-smooth");
-    expect(searchLeaves(allLeaves, "savitzky golay")[0]?.type).toBe("list-smooth");
+    for (const q of ["savitzky-golay", "savitzky golay"]) {
+      const first = searchLeaves(allLeaves, q)[0];
+      expect(first?.places ?? first?.type).toBe("list-smooth");
+    }
+  });
+
+  it("stray letters list only when nothing matched better, and never for a sign", () => {
+    expect(searchLeaves(allLeaves, "currency").length).toBeLessThan(10);
+    expect(searchLeaves(allLeaves, "frmsrt").length).toBeGreaterThan(0);
+    expect(searchLeaves(allLeaves, "=").length).toBeLessThan(20);
   });
 });
 

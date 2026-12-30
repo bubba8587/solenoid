@@ -11,12 +11,12 @@ export const FIRST_PICKS: readonly string[] = [
 
 export const CARD_TAGS: Record<string, readonly string[]> = {
   // Numbers
-  "arith-add": ["plus", "addition"],
-  "arith-sub": ["minus", "subtraction"],
-  "arith-mul": ["times", "multiplication"],
-  "arith-div": ["division", "divided by"],
+  "arith-add": ["plus", "addition", "+"],
+  "arith-sub": ["minus", "subtraction", "-"],
+  "arith-mul": ["times", "multiplication", "*"],
+  "arith-div": ["division", "divided by", "/"],
   "arith-mod": ["remainder", "modulo", "modulus"],
-  "arith-pow": ["exponent", "to the power", "squared"],
+  "arith-pow": ["exponent", "to the power", "squared", "^"],
   "ts-percent-change": ["percentage change", "% change"],
   "ts-cagr": ["compound annual growth", "annual growth rate"],
   "math-sqrt": ["square root"],

@@ -82,8 +82,11 @@ type Prepared = {
   words: string[];
   // Each lowercased field the whole query is scored against, with its penalty.
   fields: [string, number][];
-  // The lowercased label, with and without its leading glyph.
-  shown: string[];
+  label: string;
+  nameWords: string[];
+  tagWords: string[];
+  // The names and tags that count as typed in full.
+  exact: Set<string>;
   // Lowercased names a query one typo away still lands on.
   names: string[];
 };
@@ -128,8 +131,10 @@ function prepare(lc: LeafWithContext): Prepared {
     ...tags.flatMap((t): [string, number][] => [[t, -TAG_LIFT], [t.replace(/\s+/g, ""), -TAG_LIFT]]),
   ];
   const names = [leaf.label, bare, ...excelNames, ...(aliasName ? [aliasName] : []), ...tags].map((n) => n.toLowerCase());
-  const shown = [leaf.label, bare].map((n) => n.toLowerCase());
-  const p = { haystack, words, fields, names, shown };
+  const label = leaf.label.toLowerCase();
+  const exact = new Set([leaf.label, bare, opName, aliasName, family, ...excelNames, ...legacy, ...tags, ...tags.map((t) => t.replace(/\s+/g, ""))]
+    .filter((n): n is string => !!n).map((n) => n.toLowerCase()));
+  const p = { haystack, words, fields, names, label, exact, nameWords: dashes(label).split(WORD_SEP).filter(Boolean), tagWords: tags.flatMap((t) => t.split(WORD_SEP)).filter(Boolean) };
   prepared.set(lc, p);
   return p;
 }
@@ -157,72 +162,80 @@ function parseQuery(query: string): Query {
   };
 }
 
-/** One letter asks for the names that visibly start with it: cards, then the function
- *  and op rows, each in menu order (equal scores keep it). 0 when the name starts with another letter. */
-function letterScore(q: string, leaf: NodeCatalogEntry): number {
-  const name = stripGlyphPrefix(leaf.label).toLowerCase();
-  if (!name.startsWith(q)) return 0;
-  return leaf.type.includes("__") ? 1000 : 1100;
-}
-
-/** Above any score a match can earn. */
-const FIRST_PICK = 10_000;
-/** What the start of a word the row doesn't show gives up, so it ranks below a shown name starting the same way. */
-const UNSEEN_START = 150;
-/** A card's start of a name over a function or op row's. */
+/** The levels a match ranks in (tree/specs/canvas/add-menu.md § The levels): any match in one beats every match in the next. */
+const LEVEL = { wholeLabel: 8, firstPick: 7, exact: 6, starts: 5, inName: 4, hidden: 3, loose: 2, scattered: 1 } as const;
+/** A card over a function or op row it ties with. */
 const CARD_LIFT = 10;
+type Match = { level: number; score: number };
 
-function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
-  const { haystack, words, fields, names, shown } = prepare(lc);
-  const q = query.trimmed;
+/** Every query word starts one of `words`. */
+const allStart = (tokens: readonly string[], words: readonly string[]) => tokens.length > 0 && tokens.every((t) => words.some((w) => w.startsWith(t)));
+
+function scoreLeaf(query: Query, lc: LeafWithContext): Match | null {
+  const { haystack, words, fields, names, label, exact, nameWords, tagWords } = prepare(lc);
+  const { tokens, squashed, trimmed: q } = query;
   const card = !lc.leaf.type.includes("__");
-  if (card && lc.leaf.label.toLowerCase() === q) return FIRST_PICK + 1;
+  if (card && label === q) return { level: LEVEL.wholeLabel, score: 0 };
   const pick = FIRST_PICKS.indexOf(lc.leaf.type);
-  if (pick >= 0 && lc.leaf.label.toLowerCase().startsWith(q)) return FIRST_PICK - pick;
-  if (q.length === 1) {
-    const lead = letterScore(q, lc.leaf);
-    if (lead) return lead;
-  }
+  if (pick >= 0 && label.startsWith(q)) return { level: LEVEL.firstPick, score: -pick };
+
   let s = 0;
-  for (const token of query.tokens) {
+  // A sign ("%", "→") has no words to match: only a row that has it in a field lists.
+  if (!tokens.length && !fields.some(([f]) => f.includes(q))) return null;
+  let hit = tokens.length > 0;
+  let near = hit;
+  for (const token of tokens) {
     const sub = fuzzyScoreLower(token, haystack);
     const word = tokenWordScore(token, words);
     if (sub === null && word === 0) return null;
+    if (word < 100) hit = false;
+    if (word === 0) near = false;
     s += word >= 90 ? word : (sub ?? 0) + word;
   }
-  const phrase = q.includes(" ");
   let bonus = 0;
+  let whole = false;
   for (const [f, penalty] of fields) {
-    let fs = fieldScoreLower(query.squashed, f);
-    // A typed phrase that opens a field ("date input" in "date input day …") ranks as a one-word prefix would.
-    if (fs !== null && fs < 400 && phrase && f.startsWith(q)) fs += 400;
+    let fs = fieldScoreLower(squashed, f);
     if (fs === null) continue;
-    // Typed in full, any field counts as it stands ("mean" is AVERAGE); half typed, the names in sight come first.
-    const inSight = shown.includes(f) || shown.some((n) => n.startsWith(q) && f.startsWith(q));
-    if (fs >= 400 && fs < 1000) fs += inSight ? (card ? CARD_LIFT : 0) : -UNSEEN_START;
-    else if (fs < 400 && shown.includes(f) && f.split(WORD_SEP).includes(q)) fs += 250;
+    // A typed phrase that opens a field ("date input" in "date input day …") ranks as a one-word prefix would.
+    if (fs < 400 && q.includes(" ") && f.startsWith(q)) fs += 400;
     bonus = Math.max(bonus, fs - penalty);
+    if (exact.has(f) && (f === q || f === squashed)) whole = true;
   }
-  if (q.length >= 4 && names.some((n) => withinOneEdit(q, n))) bonus = Math.max(bonus, 200);
-  return s + bonus;
+  const typo = q.length >= 4 && names.some((n) => withinOneEdit(q, n));
+  if (typo) bonus = Math.max(bonus, 200);
+  const score = s + bonus;
+  if (whole) return { level: LEVEL.exact, score };
+
+  // In these two the menu's own order decides within a step.
+  const starts = label.startsWith(q) || stripGlyphPrefix(label).startsWith(q);
+  if (starts) return { level: LEVEL.starts, score: card ? 3 : 1 };
+  if (q.length > 1 && tokens.length > 0 && tokens.every((t) => nameWords.includes(t))) return { level: LEVEL.starts, score: card ? 2 : 0 };
+  if (allStart(tokens, nameWords)) return { level: LEVEL.inName, score: card ? 2 : 0 };
+  if (q.length > 1 && allStart(tokens, tagWords)) return { level: LEVEL.inName, score: 1 };
+
+  const lifted = score + (card ? CARD_LIFT : 0);
+  if (hit) return { level: LEVEL.hidden, score: lifted };
+  const inLabel = label.includes(q) || (near && tokens.every((t) => tokenWordScore(t, nameWords) > 0));
+  if (near || typo || (q.length > 1 && haystack.includes(q))) return { level: LEVEL.loose, score: lifted + (inLabel ? 500 : 0) };
+  return { level: LEVEL.scattered, score };
 }
 
 /** Best first, one row per thing placed: "SORT → List Sort" and "List Sort" place the same card, so only the better match shows. */
 export function searchLeaves(leaves: LeafWithContext[], query: string): NodeCatalogEntry[] {
   const q = parseQuery(query);
-  const scored: { leaf: NodeCatalogEntry; score: number }[] = [];
+  const scored: (Match & { leaf: NodeCatalogEntry })[] = [];
   for (const lc of leaves) {
-    const score = scoreLeaf(q, lc);
-    if (score !== null) scored.push({ leaf: lc.leaf, score });
+    const m = scoreLeaf(q, lc);
+    if (m) scored.push({ leaf: lc.leaf, ...m });
   }
-  scored.sort((a, b) => b.score - a.score);
-  // A strong hit leaves the stray letter-by-letter matches far below it (MEDIANSMOOTH also "found" Truncate Date at
-  // 1% of its score); a weak best match, as from a typo, keeps everything.
-  const floor = (scored.find((x) => x.score <= FIRST_PICK - FIRST_PICKS.length)?.score ?? 0) * 0.04;
+  scored.sort((a, b) => b.level - a.level || b.score - a.score);
+  // Letters scattered through a row are a last resort: they list only when nothing matched better.
+  const least = (scored[0]?.level ?? 0) > LEVEL.scattered ? LEVEL.loose : LEVEL.scattered;
   const placed = new Set<string>();
   const out: NodeCatalogEntry[] = [];
-  for (const { leaf, score } of scored) {
-    if (score < floor) break;
+  for (const { leaf, level } of scored) {
+    if (level < least) break;
     const key = leaf.places ?? leaf.type;
     if (placed.has(key)) continue;
     placed.add(key);
