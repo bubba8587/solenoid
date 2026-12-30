@@ -13,6 +13,8 @@ const ALL = ["tests/**/*.test.{ts,tsx}", "scripts/**/*.test.{ts,tsx}", "packages
 // assert a module's initial state (another file's import changes it).
 // sourceInvariants.test.ts fails a vi.mock file missing from this list.
 const ISOLATED = [
+  "tests/graph/agentEngine.test.ts",
+  "tests/graph/agentTools.test.ts",
   "tests/graph/vaultReturn.test.ts",
   "tests/graph/chartOptionsRead.test.ts",
   "tests/graph/demoVault.test.ts",

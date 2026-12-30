@@ -55,11 +55,11 @@ describe("a file pattern", () => {
 describe("Local File over a pattern", () => {
   const ROOT = "/data";
   const provider = {
-    readTextFile: async (p: string) => {
+    readBinary: async (p: string) => {
       const rel = p.slice(ROOT.length + 1);
       if (rel === "monthly/old/2025-12.csv") throw new Error("locked by another program");
       if (!(rel in TREE)) throw new Error(`no such file ${rel}`);
-      return TREE[rel];
+      return new TextEncoder().encode(TREE[rel]);
     },
     readDir: (p: string) => readDir(p === ROOT ? "" : p.slice(ROOT.length + 1)),
     join: async (...parts: string[]) => parts.join("/"),

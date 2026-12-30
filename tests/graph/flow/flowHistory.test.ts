@@ -190,4 +190,18 @@ describe("a graph from outside that can't load ([[canvas-interactions#Undo histo
     expect(steps()).toEqual(before);
     expect(flowHistory._state()).toEqual({ depth: 80, index: 79 });
   });
+
+  it("leaves every step's size as it was, when making room for it had let go of several", async () => {
+    // A 4 MB card every step shares, so a step let go of leaves its bytes to the next.
+    const table = doc("table", "x".repeat(2 * 1024 * 1024)).nodes[0];
+    const step = (v: string) => { const g = doc("a", v); return { ...g, nodes: [table, ...g.nodes] }; };
+    h.doc = step("0");
+    flowHistory.reset();
+    for (const v of ["1", "2", "3"]) { h.doc = step(v); flowHistory.recordNow(); }
+    const sizes = () => flowHistory._stack().map((e) => e.ownBytes);
+    const before = sizes();
+    h.refuse = true;
+    expect(await flowHistory.take(step("y".repeat(7 * 1024 * 1024)))).toBe(false);
+    expect(sizes()).toEqual(before);
+  });
 });

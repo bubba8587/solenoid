@@ -44,7 +44,7 @@ export const sameValue = (a: unknown, b: unknown): boolean => stableText(a) === 
 
 /** Settings a card makes up for itself where its save gives none: a Conduit takes the next number and is named by it.
  *  A save without one is no different from the card it became, unless a title was typed. */
-const MADE_ANEW: Readonly<Record<string, readonly string[]>> = { ConduitNode: ["seq", "label"] };
+export const MADE_ANEW: Readonly<Record<string, readonly string[]>> = { ConduitNode: ["seq", "label"] };
 
 /** `chosenInit` without what the card made up for itself, where one of `others` gives none. */
 export function chosenBeside(n: SavedNode, ...others: SavedNode[]): Record<string, unknown> {

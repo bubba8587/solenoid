@@ -76,6 +76,7 @@ Tests: `documentStorePersist.test.ts` verifies that deleting a document removes 
 - **Sanctioned exceptions:**
   - `restore` runs at startup before any live graph exists.
   - `remove` skips capture because the active document is being deleted and capturing would resurrect edits from a deleted document; `removeFolder` skips capture for the same reason when removing every document in a folder.
+  - `takeEdit` has no capture of its own: the same document stays open and takes an edit worked out from its own capture, and its caller starts over when the canvas differs. It still turns away during a rebuild.
   - `reloadCurrent` relies on the rebuild guard inside `captureCurrent` and gates itself on the load reveal lock.
 
 Tests:

@@ -5,7 +5,7 @@ import { WebSourceNode } from "../../src/graph/nodes/connection";
 import { extractInit } from "../../src/graph/nodeInit";
 import type { FrameValue } from "../../src/graph/frame";
 
-const csv = "When,Zip,Amt\n1/2/2026,02134,5\n3/4/2026,10001,7\n";
+const csv = "When,Zip,Amt\n1/2/2026,02134,5.50\n3/4/2026,10001,7\n";
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
@@ -46,11 +46,11 @@ describe("Web Source's dates and column types", () => {
 
   it("a picked column type reads the column again from its text, and both settings save", async () => {
     const plain = await read({});
-    expect(col(plain.frame, "Zip").values).toEqual([2134, 10001]);
-    expect(plain.node.readTypes.Zip).toBe("number");
-    const { node, frame } = await read({ dateOrder: "MDY", columnTypes: { Zip: "string", Bad: "nope" as never } });
-    expect(col(frame, "Zip").values).toEqual(["02134", "10001"]);
-    expect(node.columnTypes).toEqual({ Zip: "string" });
-    expect(extractInit(node)).toMatchObject({ dateOrder: "MDY", columnTypes: { Zip: "string" } });
+    expect([col(plain.frame, "Zip").values, col(plain.frame, "Amt").values]).toEqual([["02134", "10001"], [5.5, 7]]);
+    expect([plain.node.readTypes.Zip, plain.node.readTypes.Amt]).toEqual(["string", "number"]);
+    const { node, frame } = await read({ dateOrder: "MDY", columnTypes: { Zip: "number", Amt: "string", Bad: "nope" as never } });
+    expect([col(frame, "Zip").values, col(frame, "Amt").values]).toEqual([[2134, 10001], ["5.50", "7"]]);
+    expect(node.columnTypes).toEqual({ Zip: "number", Amt: "string" });
+    expect(extractInit(node)).toMatchObject({ dateOrder: "MDY", columnTypes: { Zip: "number", Amt: "string" } });
   });
 });

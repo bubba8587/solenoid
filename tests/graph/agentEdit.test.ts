@@ -1,6 +1,6 @@
 // [[B13]] aiInScope, [[mcp-server#Editing a graph]], [[workspace-tree#Changes on both sides]]
-// `solenoid edit`: an edit checked, merged with what the person changed since, placed and run, in one answer. What the
-// server does with it on disk is `claude-plugin-smoke.mjs`'s and `agent-edit-rig.mjs`'s.
+// An AI app's edit checked, merged with what the person changed since, placed and run, in one answer. What the app does
+// with it is `agentTools.test.ts`'s; the whole of it, running, `agent-edit-rig.mjs`'s.
 import { describe, it, expect, afterEach } from "vitest";
 import { CUT } from "../../src/graph/agent/cut";
 import { editGraph, readableText, type EditRequest } from "../../src/graph/agent/editGraph";
@@ -152,6 +152,14 @@ describe("undoing edits the person went on from", () => {
     expect(again.nodes.map((n) => n.id)).toEqual(["P", "T", "N"]);
     expect([card(again, "P").init.value, card(again, "T").literals!.b]).toEqual(["5", 9]);
   });
+
+  it("a fault that was there before the edits doesn't stop it", async () => {
+    const g = (k: number, op = "mul") => graph(`P: ValueInputNode value="1"\nT: ArithmeticNode op="${op}" lit:b=${k} a<-P.value`);
+    const undo = (base: SavedGraph, back: SavedGraph) => editGraph({ base: JSON.stringify(base), now: JSON.stringify(base), back: JSON.stringify(back) }, {});
+    const { graph: undone, refused } = await undo(g(9), g(2, "nonsense"));
+    expect(refused).toBeUndefined();
+    expect(card(undone!, "T").literals!.b).toBe(2);
+  });
 });
 
 describe("rows of a Frame Input's own table", () => {
@@ -186,6 +194,20 @@ describe("rows of a Frame Input's own table", () => {
     expect(await amounts({ Region: null })).toEqual(["1200", "50.0", "7", "1"]);
   });
 
+  it("row and where together name the row that is both", async () => {
+    expect((await rows({ set: [{ row: 3, where: { Region: "West" }, to: { Amount: 1 } }] }))[2]).toEqual(["1200", "50.0", "1", ""]);
+    await expect(rows({ set: [{ row: 2, where: { Region: "West" }, to: { Amount: 1 } }] })).rejects.toThrow('Row 2 of S doesn\'t hold Region "West"');
+  });
+
+  it("rows left out for the person's own change to the table aren't told as done", async () => {
+    const mine = sales();
+    card(mine, "S").init.frameText = JSON.stringify([{ ...table[0], values: ["North", "East", "", ""] }, ...table.slice(1)]);
+    const { graph: g, told } = await edit(sales(), { rows: { S: { set: [{ row: 1, to: { Amount: 1 } }] } } }, mine);
+    expect(told).toMatch(/^Left out: your change to S, /);
+    expect(told).not.toContain("S row 1 now");
+    expect(parseFrameSource(card(g!, "S").init.frameText as string)[2].cells).toEqual(["1200", "50.0", "7", ""]);
+  });
+
   it("refuses what would land wrong", async () => {
     for (const [asked, says] of [
       [{ set: [{ where: { Region: "North" }, to: { Amount: 1 } }] }, 'No row of S holds Region "North"'],
@@ -208,6 +230,8 @@ describe("a question put to a saved graph", () => {
     expect(await edit(bill(), { ask: true, cards: [Q] })).toEqual({ told: '{\n  "Q": {"result":101}\n}' });
     expect((await edit(bill(), { ask: true, cards: [Q], change: { Qty: { value: "2" } }, out: ["Total", "Q"] })).told).toBe('{\n  "Total": {"result":50},\n  "Q": {"result":51}\n}');
     expect((await edit(bill(), { ask: true, cards: ["Q: ArithmeticNode a<-Totl.result"] })).refused).toContain("Totl");
+    const slide = graph('Rate: SliderInputNode value=3 min=0 max=10');
+    expect((await edit(slide, { ask: true, cards: ['Q: ArithmeticNode op="mul" a<-Rate.value lit:b=2'], set: { Rate: "7" } })).told).toBe('{\n  "Q": {"result":14}\n}');
   });
 });
 

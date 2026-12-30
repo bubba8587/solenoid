@@ -3,7 +3,9 @@
 
 use serde_json::Value as Json;
 use solenoid_core::binary::{TAG_FALSE, TAG_NUM, TAG_STR, TAG_TRUE};
-use solenoid_core::csv::{frame_columnar, parse_rows, source_columns, unparse, CsvOptions};
+use solenoid_core::csv::{
+    broken_quote, frame_columnar, frame_columnar_by, parse_rows, source_columns, unparse, CsvOptions,
+};
 use std::io::Read;
 
 fn load(name: &str) -> Vec<Json> {
@@ -33,7 +35,7 @@ fn rows_as_frozen() {
     let mut bad = Vec::new();
     for c in &cases {
         let flag = |k: &str| c["opts"].get(k).and_then(Json::as_bool).unwrap_or(false);
-        let opts = CsvOptions { detect_delimiter: flag("detectDelimiter"), keep_blank_lines: flag("keepBlankLines") };
+        let opts = CsvOptions { keep_blank_lines: flag("keepBlankLines"), ..Default::default() };
         let want: Vec<Vec<String>> = c["rows"].as_array().unwrap().iter().map(strings).collect();
         let got = parse_rows(c["text"].as_str().unwrap(), opts);
         if got != want {
@@ -93,7 +95,20 @@ fn frames_as_frozen() {
     let mut cases = load("csv-frames");
     let mut bad = Vec::new();
     for c in &mut cases {
-        let (out, _) = frame_columnar(c["text"].as_str().unwrap(), Default::default());
+        let delim = match c["delimiter"].as_str().unwrap() {
+            "comma" => b',',
+            "tab" => b'\t',
+            "semicolon" => b';',
+            "space" => b' ',
+            "pipe" => b'|',
+            other => panic!("no delimiter {other}"),
+        };
+        let broken = serde_json::json!(broken_quote(c["text"].as_str().unwrap(), delim));
+        if broken != c["broken"] {
+            bad.push(format!("{:?}\n  broken quote on line {broken}, want {}", c["text"], c["broken"]));
+            c["broken"] = broken;
+        }
+        let (out, _) = frame_columnar_by(c["text"].as_str().unwrap(), delim, Default::default());
         let mut strs = out.strs.as_str();
         let mut lens = out.lens.iter();
         let mut text = || {

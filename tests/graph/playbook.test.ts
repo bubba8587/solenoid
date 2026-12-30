@@ -98,10 +98,12 @@ describe("the hook that holds a chain's agent to its areas", () => {
       const there = (agent_type: string, file: string) => spawnSync(process.execPath, [path.join(ROOT, "scripts/playbook.mjs"), "guard"], {
         input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: dir, agent_type, tool_input: { file_path: path.join(dir, file) } }), encoding: "utf8",
       }).status;
-      expect(there("general-purpose", "tests/graph/seeds.test.ts")).toBe(2);
-      expect(there("general-purpose", "src/graph/release.ts")).toBe(0);
-      expect(there("tests", "tests/graph/seeds.test.ts")).toBe(0);
-      expect(there("tests", "src/graph/release.ts")).toBe(2);
+      // Files nobody has, since the guard also refuses one that another live worktree has changed.
+      const test = `tests/graph/guard${process.pid}.test.ts`, code = `src/graph/guard${process.pid}.ts`;
+      expect(there("general-purpose", test)).toBe(2);
+      expect(there("general-purpose", code)).toBe(0);
+      expect(there("tests", test)).toBe(0);
+      expect(there("tests", code)).toBe(2);
     } finally { execFileSync("git", ["worktree", "remove", "--force", dir], { cwd: ROOT }); }
   });
 

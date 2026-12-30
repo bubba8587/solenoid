@@ -162,6 +162,9 @@ Checked against the code 2026-12-28: all four open, none unproven.
 
 ## Engine and tooling
 
+- [ ] **Delete the delimiter guesser** (`guess_delimiter` and `detect_delimiter` in `csv.rs`, the `detect` argument of `engine_csv_rows` in
+  `wasm.rs`, `detectDelimiter` in `src/graph/csv.ts`): nothing in the app asks for it since a delimiter is picked
+  ([[frame-model#Reading CSV text]]), and no test names it since 2026-12-30.
 - [ ] **Two silent slips in the text form** (found 2026-12-16 drafting a coverage variant of service-territory):
   a JSON setting with spaces in it (`limitList=[{"of": "", …}]`, as `json.dumps` writes it) loses its whole line,
   and `validate-graph` then reports the cables into it (`cable Solve.plan -> Plan.frame names no node "Solve"`), not

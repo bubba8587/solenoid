@@ -53,22 +53,8 @@ describe("parseCsvRows", () => {
     ]);
   });
 
-  it("assumes comma by default, even when semicolons are present", () => {
+  it("splits on commas alone, whatever else is in the text", () => {
     expect(parseCsvRows("a;b;c")).toEqual([["a;b;c"]]);
-  });
-
-  it("auto-detects a semicolon delimiter when asked (file ingestion)", () => {
-    expect(parseCsvRows("a;b;c\n1;2;3", { detectDelimiter: true })).toEqual([
-      ["a", "b", "c"],
-      ["1", "2", "3"],
-    ]);
-  });
-
-  it("auto-detects a tab delimiter when asked", () => {
-    expect(parseCsvRows("a\tb\n1\t2", { detectDelimiter: true })).toEqual([
-      ["a", "b"],
-      ["1", "2"],
-    ]);
   });
 });
 

@@ -143,6 +143,10 @@ describe("the file's own word on trust", () => {
 describe("against the answers themselves", () => {
   it("over random changes to the examples, no answer moves on a card that doesn't ask", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Every draw one number and the clock stopped, so an answer moves for the change alone: a card naming the best fit of
+    // a random sample says the same most times it is asked, and running it twice doesn't show that it draws.
+    const draws = vi.spyOn(Math, "random").mockReturnValue(0.37);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 30, 12) });
     const rnd = mulberry32(fuzzSeed(5, "outsideTrust"));
     const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
     // Ids made anew each run are no answer.
@@ -153,7 +157,7 @@ describe("against the answers themselves", () => {
       for (const [id, s] of Object.entries(fuzzSeeds(SEEDS))) {
         const g = readTextForm(writeTextForm(s.graph)), was = { ...g, nodes: g.nodes.map(fullCard) };
         const before = await run(was);
-        // A card that answers anew each time says nothing.
+        // A UUID answers anew each time and says nothing.
         for (const [k, v] of await run(was)) if (before.get(k) !== v) before.delete(k);
         for (let k = 0; k < fuzzRuns(6); k++) {
           const now = structuredClone(was), n = pick(now.nodes);
@@ -169,7 +173,7 @@ describe("against the answers themselves", () => {
           for (const [c, v] of await run(now)) if (before.has(c) && before.get(c) !== v) { moved++; expect(marked.has(c), `${id} ${k}: ${c} moved`).toBe(true); }
         }
       }
-    } finally { quiet.mockRestore(); holdAllScripts(false); }
+    } finally { vi.useRealTimers(); draws.mockRestore(); quiet.mockRestore(); holdAllScripts(false); }
     expect(moved).toBeGreaterThan(30);
   });
 });

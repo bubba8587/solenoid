@@ -176,6 +176,7 @@ All CSV parsing runs in one place—the Rust core's `csv.rs` ([[C130]] rustCore)
 - **Tests:**
   - `coreCsv.test.ts` snapshots `parseCsvRows`, typed Frames, Frame Input CSV sources, and Sink writes over a seeded generator and repository CSV files in `fixtures/core/csv-rows`, `csv-frames`, `csv-sources`, and `csv-unparse` (re-record with `FREEZE_CORE=csv-rows,csv-frames,csv-sources,csv-unparse`), with a subset also run in WebAssembly.
   - `csv.rs` (in `solenoid-core`) replays every frozen case natively.
+  - `csv-frames` holds each file's picked delimiter and the line of a broken quote. `csvImport.test.ts` covers what an import keeps.
   - `csv.test.ts` covers `parseCsvRows`, `csvFieldSpans`, and `joinCsvRows`.
 
 ### Reading Parquet

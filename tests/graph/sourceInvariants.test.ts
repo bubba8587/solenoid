@@ -607,7 +607,10 @@ describe("[[save-format#A save loses nothing quietly]] — every documentStore v
     reloadCurrent: "captureCurrent() carries the rebuild guard internally; the verb's own gate is loadRevealStore.isActive()",
     remove: "DELIBERATELY no capture — the doc is going away; capturing would write the dying edits somewhere. Still guards the rebuild (21p)",
     removeFolder: "as remove: every document under the folder is going away, the open one included. Still guards the rebuild",
+    takeEdit: "no swap: the same document stays open and takes an edit worked out from its own capture. Its one caller captures just before and starts over when that differs (agentTools.test.ts)",
   };
+  /** Sanctioned for the capture alone: each still turns away while a graph is being rebuilt. */
+  const STILL_GUARDED = ["remove", "removeFolder", "takeEdit"];
 
   it("swap verbs capture + guard (or are sanctioned, with a reason)", () => {
     const src = fs.readFileSync(path.join(SRC, "documentStore.ts"), "utf8").split("\n");
@@ -627,6 +630,7 @@ describe("[[save-format#A save loses nothing quietly]] — every documentStore v
       const bodyEnd = k + 1 < methodStarts.length ? methodStarts[k + 1].line : end;
       const body = src.slice(line, bodyEnd).join("\n");
       if (!/loadGraph\(|showCurrent/.test(body)) continue;
+      if (STILL_GUARDED.includes(name) && !/isGraphRebuilding/.test(body)) offenders.push(`${name} (no isGraphRebuilding guard — races a load, audit 21p)`);
       if (name in SANCTIONED) continue;
       // Top-level and unconditional, and a failed capture stays on the document: duplicate once captured only when copying the current doc, and duplicating another one dropped the outgoing edits.
       if (!/^    if \(!this\.captureCurrent\(\)\) return;$/m.test(body)) offenders.push(`${name} (no unconditional captureCurrent — outgoing edits discarded)`);

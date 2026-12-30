@@ -27,6 +27,9 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
+- [ ] **The `tests` chain can't add a test that mocks a module** (2026-12-30): `sourceInvariants.test.ts` wants it on the `ISOLATED` list in
+  `vitest.config.ts`, which is Builds and releases, so the chain's guard refuses the edit. Keep the list in `tests/`, beside
+  `buckets.mjs`, and import it.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.

@@ -13,7 +13,7 @@ import committedSeed from "../../src/graph/seedGraphs/personal-finance.json";
 // and alerts assume.
 function loadFrame(file: string) {
   const text = readFileSync(`demo-vault/Data/${file}`, "utf8");
-  const rows = parseCsvRows(text, { detectDelimiter: true });
+  const rows = parseCsvRows(text);
   return frameFromCells(rows[0].map((h) => h.trim()), rows.slice(1));
 }
 const nums = (f: ReturnType<typeof loadFrame>, name: string) =>

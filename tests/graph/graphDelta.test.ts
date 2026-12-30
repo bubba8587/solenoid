@@ -2,7 +2,7 @@
 // Undo moves the live canvas to a step by its delta: the canvas it lands on is the one a whole load of that step
 // builds, the same save and the same answers, and a card the change doesn't reach is never computed again.
 import type { View } from "../../src/graph/view";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { GraphEditor } from "../../src/graph/graphEditor";
 import { DataflowEngine } from "../../src/graph/dataflowEngine";
 import type { Schemes } from "../../src/graph/schemes";
@@ -18,6 +18,9 @@ import { readTextForm } from "../../src/graph/textForm";
 import { deleteSelection } from "../../src/graph/canvasActions";
 import { createCompositeFromSelection, unpackComposite } from "../../src/graph/compositeLogic";
 import { calcModeStore } from "../../src/graph/calcModeStore";
+import { flowHistory } from "../../src/graph/flow/flowHistory";
+import { setFsProvider, type FsProvider } from "../../src/graph/fileBridge";
+import { settingsStore } from "../../src/graph/settingsStore";
 
 
 let editor: GraphEditor<Schemes>;
@@ -292,5 +295,47 @@ describe("an undo of a Categorize sort", () => {
     expect([live().assigned, live().stringLiterals.categories]).toEqual([[], ""]);
     expect(await applyGraphDelta(asStep(after))).not.toBeNull();
     expect([live().assigned, live().stringLiterals.categories]).toEqual([[["Fruit", ["apple", "kiwi"]]], "Fruit, Veg"]);
+  });
+});
+
+describe("what the person does while a step's pass waits on a file", () => {
+  const files: Record<string, string> = { "/data/a.csv": "N\n1\n", "/data/b.csv": "N\n2\n" };
+  let reading: (() => void) | null = null;
+  const card = (name: string) => editor.getNodes().find((n) => nodeNameStore.get(n.id) === name) as unknown as { value: string; fileName: string; edited: () => void };
+  const now = () => [card("Typed").value, card("File").fileName];
+  /** Runs `step`; once it waits on its file, types `v`, and only then lets the file answer. */
+  async function typedDuring(step: () => Promise<unknown>, v: string): Promise<unknown> {
+    let done = false;
+    const running = step().then((r) => { done = true; return r; });
+    await vi.waitFor(() => { expect(reading).not.toBeNull(); });
+    expect(done).toBe(false);
+    card("Typed").value = v;
+    card("Typed").edited();
+    reading!();
+    return running;
+  }
+  afterEach(() => { setFsProvider(null); settingsStore.set("csvFolder", ""); });
+
+  it("stays, as a step of its own, over a change from outside and over an undo", async () => {
+    settingsStore.set("csvFolder", "/data");
+    setFsProvider({ readBinary: async (p: string) => new TextEncoder().encode(files[p]), join: async (...p: string[]) => p.join("/") } as unknown as FsProvider);
+    const { save } = await whole(readTextForm('File: LocalFileNode fileName="a.csv"\nTyped: ValueInputNode value="1"\n---\n{ "v": 2 }'));
+    flowHistory.reset();
+    setFsProvider({
+      readBinary: async (p: string) => { await new Promise<void>((r) => { reading = r; }); reading = null; return new TextEncoder().encode(files[p]); },
+      join: async (...p: string[]) => p.join("/"),
+    } as unknown as FsProvider);
+    const next = structuredClone(save);
+    next.nodes.find((n) => n.id === "File")!.init.fileName = "b.csv";
+
+    expect(await typedDuring(() => flowHistory.take(next), "99")).toBe("edited");
+    expect(now()).toEqual(["99", "b.csv"]);
+    await flowHistory.undo();
+    expect(now()).toEqual(["1", "b.csv"]);
+
+    await typedDuring(() => flowHistory.undo(), "7");
+    expect(now()).toEqual(["7", "a.csv"]);
+    await flowHistory.undo();
+    expect(now()).toEqual(["1", "a.csv"]);
   });
 });

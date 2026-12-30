@@ -244,8 +244,46 @@ describe("changes of both that were once lost", () => {
     expect(card(mergeGraphs(base, look({ sections: { Format: false } }), folded).graph, "A")).toMatchObject({ collapsed: true, sections: { Format: false } });
   });
 
-  it("a Conduit saved with no number merges with itself", () => {
-    const g = readTextForm('C: ConduitNode\n---\n{"v":2}\n'), none = { ...g, nodes: [] };
-    expect(mergeGraphs(withDefaults(g, none), withDefaults(g, none), withDefaults(g, none)).clash).toEqual([]);
+  it("a Conduit saved with no number merges with itself, and can be removed", () => {
+    const g = readTextForm('C: ConduitNode\n---\n{"v":2}\n'), none = { ...g, nodes: [] }, read = () => withDefaults(g, none);
+    expect(mergeGraphs(read(), read(), read()).clash).toEqual([]);
+    for (const m of [mergeGraphs(read(), read(), none), mergeGraphs(read(), none, read())]) expect([m.clash, m.graph.nodes]).toEqual([[], []]);
+    // The canvas gave its own a number and a name; the file never had them.
+    const live = { ...read(), nodes: read().nodes.map((n) => ({ ...n, init: { ...n.init, seq: 4, label: "Conduit 4" } })) };
+    for (const m of [mergeGraphs(read(), live, none), mergeGraphs(live, none, read())]) expect([m.clash, m.graph.nodes]).toEqual([[], []]);
+  });
+
+  it("a card that comes back takes back its cables, and no input is fed twice", () => {
+    const base = graph('A: ValueInputNode value="1"\nB: ValueInputNode value="2"\nT: ArithmeticNode op="add" a<-A.value');
+    const person = structuredClone(base), other = graph('B: ValueInputNode value="2"\nT: ArithmeticNode op="add" a<-B.value');
+    card(person, "A").init.value = "5";
+    const m = mergeGraphs(base, person, other);
+    expect(m.clash).toContain("A");
+    expect(card(m.graph, "A").init.value).toBe("5");
+    expect(m.graph.connections.filter((c) => c.target === "T" && c.targetInput === "a")).toHaveLength(1);
+  });
+
+  it("a card kept as the person has it keeps what feeds it, however far back", () => {
+    const base = graph('A: ValueInputNode value="1"\nB: ArithmeticNode op="add" a<-A.value\nC: ArithmeticNode op="add" a<-B.result\nD: ArithmeticNode op="add" lit:b=1 a<-C.result');
+    const person = structuredClone(base);
+    card(person, "D").literals = { a: 0, b: 7 };
+    const none = { ...base, nodes: [], connections: [] };
+    const m = mergeGraphs(base, person, none);
+    expect(m.graph.nodes.map((n) => n.id)).toEqual(["A", "B", "C", "D"]);
+    expect(cables(m.graph)).toEqual(cables(base));
+    expect(m.clash.sort()).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("a cable into an input the other side's new formula or rows took away is a clash", () => {
+    const from = (card: string, cable = "") => graph(`P: ValueInputNode value="3"\n${card}${cable}`);
+    for (const [was, now, cable] of [
+      ['E: ExpressionNode expr="a + b"', 'E: ExpressionNode expr="a + c"', " b<-P.value"],
+      ['E: ConcatNode valueKeys=["v0","v1"]', 'E: ConcatNode valueKeys=["v0"]', " v1<-P.value"],
+    ]) {
+      const kept = mergeGraphs(from(was), from(was, cable), from(now));
+      expect([kept.clash, cables(kept.graph)], was).toEqual([["E"], cables(from(was, cable))]);
+      const theirs = mergeGraphs(from(was), from(now), from(was, cable));
+      expect([theirs.clash, theirs.graph.connections], was).toEqual([["E"], []]);
+    }
   });
 });
