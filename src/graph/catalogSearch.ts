@@ -1,6 +1,6 @@
 // [[B16]] oneFormulaSurface
 import { CATALOG_TO_EXCEL } from "./excelToCatalog";
-import { tagsOf } from "./catalogTags";
+import { FIRST_PICKS, tagsOf } from "./catalogTags";
 import { LEGACY_ALIASES } from "./excelFunctions";
 import { fuzzyScoreLower, fieldScoreLower, tokenWordScore, withinOneEdit } from "./fuzzy";
 import { opsFor, opEntry, excelEntry } from "./nodeOps";
@@ -154,18 +154,22 @@ function parseQuery(query: string): Query {
   };
 }
 
-/** One letter asks for the names that visibly start with it: a card tagged with its own first word, then cards, then
- *  the function and op rows, each in menu order (equal scores keep it). 0 when the name starts with another letter. */
+/** One letter asks for the names that visibly start with it: cards, then the function
+ *  and op rows, each in menu order (equal scores keep it). 0 when the name starts with another letter. */
 function letterScore(q: string, leaf: NodeCatalogEntry): number {
   const name = stripGlyphPrefix(leaf.label).toLowerCase();
   if (!name.startsWith(q)) return 0;
-  if (leaf.type.includes("__")) return 1000;
-  return tagsOf(leaf.type).includes(name.split(" ")[0]) ? 1200 : 1100;
+  return leaf.type.includes("__") ? 1000 : 1100;
 }
+
+/** Above any score a match can earn. */
+const FIRST_PICK = 10_000;
 
 function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
   const { haystack, words, fields, names } = prepare(lc);
   const q = query.trimmed;
+  const pick = FIRST_PICKS.indexOf(lc.leaf.type);
+  if (pick >= 0 && lc.leaf.label.toLowerCase().startsWith(q)) return FIRST_PICK - pick;
   if (q.length === 1) {
     const lead = letterScore(q, lc.leaf);
     if (lead) return lead;
@@ -200,7 +204,7 @@ export function searchLeaves(leaves: LeafWithContext[], query: string): NodeCata
   scored.sort((a, b) => b.score - a.score);
   // A strong hit leaves the stray letter-by-letter matches far below it (MEDIANSMOOTH also "found" Truncate Date at
   // 1% of its score); a weak best match, as from a typo, keeps everything.
-  const floor = (scored[0]?.score ?? 0) * 0.04;
+  const floor = (scored.find((x) => x.score <= FIRST_PICK - FIRST_PICKS.length)?.score ?? 0) * 0.04;
   const placed = new Set<string>();
   const out: NodeCatalogEntry[] = [];
   for (const { leaf, score } of scored) {

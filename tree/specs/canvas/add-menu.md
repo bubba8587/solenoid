@@ -79,7 +79,7 @@ mindmap
 | `excel` | The node's Excel equivalents (`ExcelEquiv`: `excel`, `syntax`, and optional per-function `parity` and `note` overrides). The Function Reference is generated from these entries; an empty list indicates a Solenoid-native node. |
 | `added`, `updated` | The release (`Release`, `major.minor`) that introduced the card and the latest release that significantly reworked it. Cards without `added` shipped in 1.5 or earlier (`addedIn`); `catalogReleases.test.ts` verifies that no card has an `updated` version earlier than its `added` version. Neither field is rendered yet. |
 | `keywords` | Space-separated alternate search terms matched during search and never displayed ([[#A row's name and its search words]]). |
-| tags | Stored outside the leaf in `CARD_TAGS` (`catalogTags.ts`), which maps a card type to the common terms people use for it (such as `"mean"` for AVERAGE) and ranks those terms one tier above labels and op names. Each tag belongs to one card, never duplicates a card's label, and never duplicates a formula or Excel name (which already has a dedicated row) unless people mean the card far more often than the function ([[#Tags follow the person typing]]); `catalogTags.test.ts` enforces all three rules and verifies that each tag ranks its target card first. |
+| tags | Stored outside the leaf in `CARD_TAGS` (`catalogTags.ts`), which maps a card type to the common terms people use for it (such as `"mean"` for AVERAGE) and ranks those terms one tier above labels and op names. Each tag belongs to one card, never duplicates a card's label, and never duplicates a formula or Excel name (which already has a dedicated row); `catalogTags.test.ts` enforces all three rules and verifies that each tag ranks its target card first. |
 | `fx` | Formula names that map to the leaf when removing spaces from `label` cannot produce the formula name—for example, because of punctuation or because one node splits into multiple functions. |
 
 ## Building the catalog
@@ -161,7 +161,7 @@ Two search corpora are constructed per row, both intentionally broader than the 
 - **Word list:** The word list combines words from the family name, label, label with any leading op glyph removed ("+ Add" becomes "Add"), type words, `keywords`, card tags, category path, Excel names, and the row's **retired names**—every `LEGACY_ALIASES` name whose replacement matches one of the row's Excel names, stripped label, or op name (such as MATCH on XMATCH, FLOOR.PRECISE on FLOOR, and DSUM on SUM). Because the formula bar rejects retired names with "Use X", the menu routes them to X's card. Words split on any character that is not a letter, digit, or dot, so hyphenated queries ("k-means") match word by word.
 - **Dash normalization:** En and em dashes in both the search corpora and the query are normalized to plain hyphens, allowing "savitzky-golay" to match a keyword containing an en dash.
 
-**A query of one letter** skips the scoring below for every row whose visible name starts with it (`letterScore`): cards tagged with their own first word come first (Value Input for "v"), then the other cards, then the function and op rows, each in menu order. Tags, keywords and category names nobody can see only fill in underneath; scored as words they gave "s" to Frame Input through "spreadsheet" and "a" to Web Source through "api".
+**A query of one letter** skips the scoring below for every row whose visible name starts with it (`letterScore`): the cards come first, then the function and op rows, each in menu order, all of them after a first pick ([[#First picks]]). Tags, keywords and category names nobody can see only fill in underneath; scored as words they gave "s" to Frame Input through "spreadsheet" and "a" to Web Source through "api".
 
 The query is split on the same word separators, and every query word must match the row independently or the row is excluded. Each query word matches in two ways:
 
@@ -199,14 +199,14 @@ flowchart TD
   - `catalogSearch.test.ts` checks against the live catalog that category names ("arithmetic") surface leaves, label plus category ("table input") ranks first, exact labels win, leading op glyphs do not demote exact matches ("add" finds + Add first), Excel names match, single-letter typos ("frane input"), reversed words ("input frame"), typo'd Excel names ("xlokup"), hyphenated queries against en-dash keywords, and "sunm" for SUM all rank as expected.
   - `fuzzy.test.ts` verifies that `withinOneEdit` accepts every single-edit operation and rejects two edits, and that `tokenWordScore` orders exact over prefix over typo with no typo tolerance below 4 letters.
 
-### Tags follow the person typing
+### First picks
 
-Tags put the card people reach for first, ahead of the row whose name matches best (author 2026-12-30: "our tags reflect user flow above 'accuracy'"). An exact name is only a good guess at what someone wants, and a tag is how that guess is overruled.
+`FIRST_PICKS` (`catalogTags.ts`) lists the few cards people place most: Value, Frame, Table, List and Cube Input. Each wins every start of its own name, from the first letter on, over any other row, an exact match included; where two share a start, the earlier in the list leads. It is a list of its own, apart from tags: a tag is another word for a card, a first pick is the card's own name winning (author 2026-12-30).
 
-- **MUST: Value Input wins "v" and every longer start of "value"**, over the VALUE function, VAR.S and anything else. It is one of the most used cards in the app, and A, V, Enter has to place it: "that kind of speed is going to matter infinitely more to users" (author 2026-12-30). `scripts/search-samples.ts` holds a sample for each of those queries.
-- **The other cards tagged this way:** "frame" is Frame Input and "table" is Table Input, so F and T alone find them ahead of Template and T.DIST; "list" is List Input, ahead of Record: List; and "cube" is Cube Input, ahead of Solid: Cube.
-- **What loses stays close:** the function or view with the exact name still lists just below, so VALUE is one arrow key away. That row only leads to Cast in any case, which is why "value" is a fine exception (author 2026-12-30).
-- **A tag that is also a function's name** needs that same reason, and its name in the `MEANT_AS_A_CARD` list in `catalogTags.test.ts`.
+- **The search serves the person typing before it serves accuracy:** "our tags reflect user flow above 'accuracy'" (author 2026-12-30). An exact name is only a good guess at what someone wants, and tags and first picks are how that guess is overruled.
+- **MUST: Value Input wins "v" and every longer start of its name**, over the VALUE function, VAR.S and anything else. A, V, Enter has to place it: "that kind of speed is going to matter infinitely more to users" (author 2026-12-30).
+- **What loses stays close:** "value" lists the VALUE row second, and that row only leads to Cast in any case. "list" keeps Record: List second and "cube" keeps Solid: Cube.
+- **Adding one** takes every start of its name from whatever held it (Expression would take "exp" from EXP), so the list stays short. `catalogTags.test.ts` checks every start of every first pick.
 
 ## Two search fields, two weights
 

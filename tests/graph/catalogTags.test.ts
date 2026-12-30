@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { searchLeaves, isCategory, isPair } from "../../src/graph/catalogSearch";
 import { cachedCatalog, cachedLeaves } from "./catalogFixture";
-import { CARD_TAGS } from "../../src/graph/catalogTags";
+import { CARD_TAGS, FIRST_PICKS } from "../../src/graph/catalogTags";
 import { FUNCTION_ARITY, LEGACY_ALIASES } from "../../src/graph/excelFunctions";
 import { NODE_EXCEL } from "../../src/graph/nodeExcel";
 import { packFormulaNames } from "../../src/graph/formulaExtensions";
@@ -22,13 +22,17 @@ walk(catalog);
 const cardOf = (leaf: NodeCatalogEntry) => (leaf.places ?? leaf.type).split("__")[0];
 const all = Object.entries(CARD_TAGS).flatMap(([type, tags]) => tags.map((tag) => [tag, type] as const));
 
-// Function names people type to get a card (add-menu.md § Tags follow the person typing).
-const MEANT_AS_A_CARD = new Set(["value"]);
-
 it("one letter lists a card whose name starts with it first", () => {
   const wrong = [..."abcdefghijklmnopqrstuvwxyz"].map((q) => [q, searchLeaves(leaves, q)[0]?.label ?? ""])
     .filter(([q, label]) => !label.replace(/^[^\p{L}\p{N}]+/u, "").toLowerCase().startsWith(q));
   expect(wrong).toEqual([]);
+});
+
+it.each(FIRST_PICKS)("%s wins every start of its name", (type) => {
+  const label = labels.get(type)!.toLowerCase();
+  const lost = [...label].map((_, i) => label.slice(0, i + 1)).filter((q) => q.trim() === q)
+    .map((q) => [q, searchLeaves(leaves, q)[0]!.type]).filter(([, got]) => got !== type);
+  expect(lost).toEqual([]);
 });
 
 describe("card tags", () => {
@@ -50,12 +54,12 @@ describe("card tags", () => {
   });
 
   // A formula or Excel name already ranks as a name, on a row that shows it ("SORT → List Sort"); a tag would bury that row.
-  it("are never a formula or Excel name, but for the few people mean a card by", () => {
+  it("are never a formula or Excel name", () => {
     const names = new Set([
       ...Object.keys(FUNCTION_ARITY), ...Object.keys(LEGACY_ALIASES), ...packFormulaNames(),
       ...Object.values(NODE_EXCEL).flat().map((e) => e.excel),
     ].map((n) => n.toUpperCase()));
-    expect(all.filter(([tag]) => !MEANT_AS_A_CARD.has(tag) && names.has(tag.replace(/\s+/g, "").toUpperCase())).map(([tag, type]) => `${tag} (${type})`)).toEqual([]);
+    expect(all.filter(([tag]) => names.has(tag.replace(/\s+/g, "").toUpperCase())).map(([tag, type]) => `${tag} (${type})`)).toEqual([]);
   });
 
   it.each(all)("%s lists %s first", (tag, type) => {

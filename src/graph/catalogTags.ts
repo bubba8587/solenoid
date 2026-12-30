@@ -1,6 +1,10 @@
 // [[B16]] oneFormulaSurface
 // Tags: the words people mean a card by, ranked as names in search, unlike loose `keywords`
-// (tree/specs/canvas/add-menu.md § Tags follow the person typing). A tag belongs to one card and never repeats its label.
+// (tree/specs/canvas/add-menu.md). A tag belongs to one card and never repeats its label.
+
+/** The cards people place most. Each wins every start of its own name, one letter on, over any exact match
+ *  (tree/specs/canvas/add-menu.md § First picks); where two share a start, the earlier one here leads. */
+export const FIRST_PICKS: readonly string[] = ["value-input", "frame-input", "table-input", "list-input", "cube-input"];
 
 export const CARD_TAGS: Record<string, readonly string[]> = {
   // Numbers
@@ -146,11 +150,8 @@ export const CARD_TAGS: Record<string, readonly string[]> = {
   "depr-sln": ["depreciation", "straight line depreciation"],
 
   // Inputs, outputs and visuals
-  "value-input": ["value", "parameter"],
-  "list-input": ["list"],
-  "cube-input": ["cube"],
-  "table-input": ["table"],
-  "frame-input": ["frame", "spreadsheet", "data table", "enter data"],
+  "value-input": ["parameter"],
+  "frame-input": ["spreadsheet", "data table", "enter data"],
   "local-file": ["open file", "import csv", "load csv", "read file"],
   "web-source": ["fetch url", "api", "http"],
   note: ["comment", "text note"],
