@@ -27,15 +27,19 @@ export function withDefaults(g: SavedGraph, current: SavedGraph): SavedGraph {
   return readTextForm(writeTextForm({ ...g, nodes: g.nodes.map((sn) => (held.has(JSON.stringify(sn)) ? sn : fullCard(sn))) }));
 }
 
+/** What a card does, said even at its default: a reader who can't see it guesses. */
+const ALWAYS_SAID: ReadonlySet<string> = new Set(["op", "condConfig"]);
+
 /** `sn` with the settings that only repeat the card's defaults left out, or as it is where the rest wouldn't build the
  *  same card again. */
 export function shortCard(sn: SavedNode): SavedNode {
   const Ctor = ctorRegistry().get(sn.type);
   if (!Ctor) return sn;
-  const init = chosenInit(sn);
+  const init = chosenInit(sn), whole = chosenInit(fullCard(sn));
+  for (const k of ALWAYS_SAID) if (!(k in init) && whole[k] !== undefined && JSON.stringify(whole[k]) !== "{}") init[k] = whole[k];
   const op = init.op !== undefined ? { op: init.op } : {};
   const plain = chosenInit(fullCard({ ...sn, init: op, literals: undefined, stringLiterals: undefined }));
-  const said = Object.fromEntries(Object.entries(init).filter(([k, v]) => k === "op" || JSON.stringify(v) !== JSON.stringify(plain[k])));
+  const said = Object.fromEntries(Object.entries(init).filter(([k, v]) => ALWAYS_SAID.has(k) || JSON.stringify(v) !== JSON.stringify(plain[k])));
   const map = (m: object | undefined) => (m && Object.keys(m).length ? m : undefined);
   const short = { ...sn, init: said, literals: map(sn.literals), stringLiterals: map(sn.stringLiterals) } as SavedNode;
   if (!short.literals) delete short.literals;
