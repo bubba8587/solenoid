@@ -12,6 +12,7 @@ import {
 } from "../geo/usMapLayout";
 import { LEGEND_H, legendEntries, mapLegendFit } from "../geo/usMapLegend";
 import { legendMaxRows } from "./figureRoom";
+import { LegendAround, legendSide } from "./SeriesLegend";
 import { MoreList } from "./MoreButton";
 import { useChartColors } from "./chartCore";
 import { FigureScope, useSeriesColors } from "./seriesColors";
@@ -76,7 +77,7 @@ type Pressed = { state?: string; pin?: number; cluster?: number[] };
 
 const points = (d: [number, number][]) => d.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
 
-export const UsMapView = memo(function UsMapView({ payload, options, width, height, fscale = 1 }: {
+export const UsMapView = memo(function UsMapView({ payload, options, width: figW, height, fscale = 1 }: {
   payload: UsMapPayload; options: ChartOptions; width: number; height: number; fscale?: number;
 }) {
   const { viz } = useChartColors();
@@ -99,12 +100,20 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const title = options.title?.trim();
   const cats = payload.cCats ?? payload.groups;
   const legendAll = legendEntries(payload);
-  const legendRoom = mapLegendFit(payload, width, fscale, legendMaxRows(width, height, LEGEND_H * fscale));
-  const legend = legendAll.slice(0, legendRoom.shown);
-  const legendH = legendRoom.lines * LEGEND_H * fscale;
+  const names = legendAll.map((e) => e.label || "(blank)");
+  const scaleW = payload.cRange ? 100 * fscale : 0;
+  const beside = legendSide(options.legend_pos, payload.cRange ? [payload.names.c ?? "", ...names] : names, figW, fscale);
+  const side = { ...beside, width: beside.aside ? Math.max(beside.width, Math.min(scaleW, Math.round(figW / 3))) : 0 };
+  const width = figW - side.width;
+  const legendRoom = side.aside ? null : mapLegendFit(payload, width - side.clear, fscale, legendMaxRows(figW, height, LEGEND_H * fscale));
   const notes = off + payload.skipped > 0 ? `${off + payload.skipped} off the map` : "";
   const topH = title ? titleHeight(fscale) : 0;
+  const legendH = legendRoom ? legendRoom.lines * LEGEND_H * fscale : 0;
   const mapH = Math.max(40, height - topH - legendH - (notes ? NOTE_H * fscale : 0));
+  // Beside the map a name takes a line, the color scale two, and the button for the rest one.
+  const room = Math.max(1, Math.floor(mapH / (LEGEND_H * fscale)) - (payload.cRange ? 2 : 0));
+  const legend = legendAll.slice(0, legendRoom ? legendRoom.shown : legendAll.length <= room ? legendAll.length : room - 1);
+  const mapTop = topH + (side.pos === "top" ? legendH : 0);
 
   // Frame units per screen pixel, as `meet` fits the box into the drawing.
   const unit = Math.max(view.w / width, view.h / mapH);
@@ -341,9 +350,41 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
   const zoomed = view.w < home.w - 0.5 || filter != null;
   const fs = 9 * fscale;
   const chip = { fontSize: fs, padding: "0 5px", lineHeight: 1.5, background: "var(--surface)", color: "var(--text-dim)", border: "1px solid var(--border)", borderRadius: 3, cursor: "pointer" } as const;
+  const ramped = (to: string) => `linear-gradient(${to}, ${[0, 0.25, 0.5, 0.75, 1].map((t) => ramp(t, options.cmap)).join(",")})`;
+  const legendEl = (legendAll.length > 0 || payload.cRange) && (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs, lineHeight: `${LEGEND_H * fscale}px`, color: ink, overflow: "hidden", whiteSpace: "nowrap",
+      ...(side.aside ? { width: side.width, height: mapH, flex: "none", boxSizing: "border-box", padding: "0 4px", flexDirection: "column", alignItems: "flex-start" }
+        : { minHeight: legendH, paddingRight: side.clear, flexWrap: "wrap", columnGap: 8, alignContent: "center" }),
+    }}>
+      {payload.cRange && (side.aside ? (
+        <div style={{ width: "100%" }}>
+          <div title={payload.names.c} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{payload.names.c}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+            <span>{formatScalar(payload.cRange[0])}</span>
+            <span style={{ flex: "1 1 0", minWidth: 12, height: 6, borderRadius: 2, background: ramped("to right") }} />
+            <span>{formatScalar(payload.cRange[1])}</span>
+          </div>
+        </div>
+      ) : (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexBasis: legend.length ? "100%" : undefined, justifyContent: "center" }}>
+          <span>{payload.names.c} {formatScalar(payload.cRange[0])}</span>
+          <span style={{ width: 80, height: 6, borderRadius: 2, background: ramped("to right") }} />
+          <span>{formatScalar(payload.cRange[1])}</span>
+        </span>
+      ))}
+      {legend.map((e) => (side.aside ? <div key={`${e.kind}${e.index}`} title={e.label} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", flex: "none" }}>{entry(e)}</div> : entry(e)))}
+      {legend.length < legendAll.length && (
+        <MoreList n={legendAll.length - legend.length} fs={fscale} title="Show the whole legend">
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>{legendAll.map(entry)}</div>
+        </MoreList>
+      )}
+    </div>
+  );
   return (
-    <div ref={wrapRef} style={{ width, position: "relative" }}>
+    <div ref={wrapRef} style={{ width: figW, position: "relative" }}>
       {title && <ChartTitle text={title} fs={fscale} />}
+      <LegendAround side={side} legend={legendEl}>
       <svg
         ref={svgRef}
         className="ownwheel nodrag nopan"
@@ -438,8 +479,9 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
             : shownPins.map(drawPin)}
         </g>
       </svg>
+      </LegendAround>
       {/* Clear of the card's Expand button, which holds the corner. */}
-      <div style={{ position: "absolute", right: 26, top: topH + 2, display: "flex", gap: 3, alignItems: "center" }}>
+      <div style={{ position: "absolute", right: 26 + (side.aside && side.pos === "right" ? side.width : 0), top: mapTop + 2, display: "flex", gap: 3, alignItems: "center" }}>
         {filter && (
           <button type="button" className="nodrag" title="Show everything" style={chip}
             onClick={(e) => { e.stopPropagation(); setFilter(null); fitTo.current = true; }}>
@@ -458,28 +500,11 @@ export const UsMapView = memo(function UsMapView({ payload, options, width, heig
           position: "absolute", pointerEvents: "none", zIndex: 2, whiteSpace: "nowrap",
           // Beside the pointer on the side with room: right of it in the map's left half, left of it in the right half,
           // below it in the top half, above it in the bottom half, so the card stays inside the figure.
-          ...(hover.x < width / 2 ? { left: hover.x + 12 } : { right: width - hover.x + 12 }),
-          ...(hover.y < (topH + mapH) / 2 ? { top: hover.y + 12 } : { bottom: (wrapRef.current?.offsetHeight ?? height) - hover.y + 12 }),
+          ...(hover.x < figW / 2 ? { left: hover.x + 12 } : { right: figW - hover.x + 12 }),
+          ...(hover.y < mapTop + mapH / 2 ? { top: hover.y + 12 } : { bottom: (wrapRef.current?.offsetHeight ?? height) - hover.y + 12 }),
           fontSize: 11, padding: "3px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)", minWidth: 90, maxWidth: 240,
         }}>
           {hover.body}
-        </div>
-      )}
-      {legendH > 0 && (
-        <div style={{ minHeight: legendH, display: "flex", flexWrap: "wrap", columnGap: 8, alignItems: "center", alignContent: "center", justifyContent: "center", fontSize: fs, lineHeight: `${LEGEND_H * fscale}px`, color: ink, overflow: "hidden", whiteSpace: "nowrap" }}>
-          {payload.cRange && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexBasis: legend.length ? "100%" : undefined, justifyContent: "center" }}>
-              <span>{payload.names.c} {formatScalar(payload.cRange[0])}</span>
-              <span style={{ width: 80, height: 6, borderRadius: 2, background: `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => ramp(t, options.cmap)).join(",")})` }} />
-              <span>{formatScalar(payload.cRange[1])}</span>
-            </span>
-          )}
-          {legend.map(entry)}
-          {legend.length < legendAll.length && (
-            <MoreList n={legendAll.length - legend.length} fs={fscale} title="Show the whole legend">
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>{legendAll.map(entry)}</div>
-            </MoreList>
-          )}
         </div>
       )}
       {notes && <div style={{ height: NOTE_H * fscale, fontSize: fs, color: ink, textAlign: "center" }}>{notes}</div>}

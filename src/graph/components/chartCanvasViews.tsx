@@ -11,7 +11,7 @@ import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
 import type { ChartOptions } from "../nodes/chartOptions";
 import { serialToJsDate } from "../nodes/date";
 import { compactTick, canvasFont, niceTicks, tickWithUnit, useAppFaces } from "./chartCore";
-import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
+import { LEGEND_ROW_H, LegendAround, SeriesLegend, legendCap, legendSide } from "./SeriesLegend";
 import { legendRows, smallSquare, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
 import { combineSmall, isCombined } from "./combineSmall";
@@ -942,7 +942,7 @@ export function HeatmapView({ payload, options, width, height, fscale = 1 }: { p
   );
 }
 
-export function WaffleView({ payload, width, height, colors, fscale = 1, onExpand, onDrill }: { payload: ProportionPayload; width: number; height: number; colors: string[]; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill }) {
+export function WaffleView({ payload, options, width: figW, height, colors, fscale = 1, onExpand, onDrill }: { payload: ProportionPayload; options: ChartOptions; width: number; height: number; colors: string[]; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill }) {
   const { axis } = useChartColors();
   const lone = payload.values.length === 1;
   const nameOf = (i: number) => payload.names[i] || `#${i + 1}`;
@@ -955,7 +955,9 @@ export function WaffleView({ payload, width, height, colors, fscale = 1, onExpan
   const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) ? [{ name: d.name, k }] : payload.names[d.i] ? [{ name: payload.names[d.i], k }] : []));
   const colorOf = combinedColor(drawn, colors);
   const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(colorOf(drawn[k])) : colors[drawn[k].i % colors.length]);
-  const rows = named.length ? legendRows(named.map((n) => n.name), width, fscale, legendCap(width, height)) : 0;
+  const side = legendSide(options.legend_pos, named.map((n) => n.name), figW, fscale);
+  const width = figW - side.width;
+  const rows = named.length && !side.aside ? legendRows(named.map((n) => n.name), width - side.clear, fscale, legendCap(figW, height)) : 0;
   const h = height - rows * LEGEND_ROW_H;
   const ref = useThemedCanvas((c) => drawWaffle(c, squares, (k, ink) => (lone ? ink.accent : isCombined(drawn[k]) ? colorOf(drawn[k]) ?? ink.dim : color(k)), (k) => (isCombined(drawn[k]) && !colorOf(drawn[k]) ? COMBINED_SHADE : 1), width, h));
   if (payload.values.length === 0) return <Empty />;
@@ -969,7 +971,8 @@ export function WaffleView({ payload, width, height, colors, fscale = 1, onExpan
     return drawn.find((_, p) => (k -= squares[p]) < 0);
   };
   return (
-    <div style={{ width, height, position: "relative" }}>
+    <div style={{ width: figW, height, position: "relative" }}>
+      <LegendAround side={side} legend={named.length > 0 && <SeriesLegend series={named} paint={(j) => color(named[j].k)} fs={fscale} color={axis} width={width} insetRight={side.clear} rows={rows} aside={side.aside ? { width: side.width, height } : undefined} />}>
       <canvas ref={ref} className="nodrag" style={{ width, height: h, display: "block" }}
         onMouseMove={(e) => {
           const d = at(e);
@@ -977,7 +980,7 @@ export function WaffleView({ payload, width, height, colors, fscale = 1, onExpan
           e.currentTarget.title = !d ? "" : lone ? shareText(d.v) : `${isCombined(d) ? d.name : nameOf(d.i)}: ${formatScalar(d.v)}, ${shareText(d.v / total)}`;
         }}
         onClick={(e) => { const d = at(e); if (d && isCombined(d)) { e.stopPropagation(); combinedPanel.press(e, d); } }} />
-      {rows > 0 && <SeriesLegend series={named} paint={(j) => color(named[j].k)} fs={fscale} color={axis} width={width} rows={rows} />}
+      </LegendAround>
       <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
         items={() => all.map((d) => ({ name: nameOf(d.i), value: formatScalar(d.v), color: colors[d.i % colors.length] }))} />
       {combinedPanel.panel}

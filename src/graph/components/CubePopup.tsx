@@ -1,4 +1,5 @@
 // [[C10]] socketLattice
+import { revealFocused } from "./gridReveal";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type * as React from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
@@ -362,7 +363,7 @@ export function CubePopup({ footer = true }: { footer?: boolean } = {}) {
           query={query}
         />
       ) : (
-      <div ref={gridRef} className="table-popup__grid-scroll sol-popup__scroll">
+      <div ref={gridRef} className="table-popup__grid-scroll sol-popup__scroll" onFocusCapture={revealFocused}>
         <table className={`table-popup__grid${heldWidths ? " table-popup__grid--held" : ""}`} ref={tableRef} style={held.style}>
           {held.colgroup}
           <thead>

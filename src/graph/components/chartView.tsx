@@ -240,7 +240,7 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
   if (value.op === "proportion" && value.payload?.kind === "proportion")
     return value.payload.layout === "treemap"
       ? <TreemapView names={value.payload.names} values={value.payload.values} width={width} height={height} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />
-      : <WaffleView payload={value.payload} width={width} height={height} colors={seriesColors} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />;
+      : <WaffleView payload={value.payload} options={value.options} width={width} height={height} colors={seriesColors} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />;
   if (value.op === "sankey" && value.payload?.kind === "sankey")
     return <SankeyView sources={value.payload.sources} targets={value.payload.targets} values={value.payload.values} width={width} height={height} fscale={fscale} />;
   if (value.op === "surface" && value.payload?.kind === "surface")

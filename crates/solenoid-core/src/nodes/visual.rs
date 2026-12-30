@@ -1646,7 +1646,7 @@ fn or_undef(j: Option<&Json>) -> Json {
 }
 
 const PLANAR_OPS: [&str; 7] = ["line", "area", "column", "bar", "scatter", "xyline", "bubble"];
-const OVERLAY_KEYS: [&str; 13] = [
+const OVERLAY_KEYS: [&str; 14] = [
     "title",
     "xlabel",
     "ylabel",
@@ -1660,6 +1660,7 @@ const OVERLAY_KEYS: [&str; 13] = [
     "maxgap",
     "linewidth",
     "fontsize",
+    "legend_pos",
 ];
 
 fn merge_plots(c: &mut Call) -> Answer {

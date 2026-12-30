@@ -55,7 +55,7 @@ export interface ChartOptions {
   tick_angle?: number;
   /** X-axis scale on XY plots (`linear` or `log`). */
   xscale?: AxisScale;
-  /** Legend placement on multi-series charts. */
+  /** Where the legend goes, on every figure that has one. */
   legend_pos?: LegendPos;
   /** Shared Recharts `syncId` for linked hover cursors across charts. */
   sync_id?: string;
@@ -138,14 +138,15 @@ const LINE_KEYS: readonly ChartBuilderKey[] =
 const AREA_KEYS: readonly ChartBuilderKey[] = [...LINE_KEYS, "stacked", "secondary_y", "brush"];
 const SCATTER_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "color", "grid", "marker", "x", "y", "s", "c", "cmap", "annotate", "by", "linestyle", "aspect", "xscale", "yscale", "reversed",
-    "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "facet", "wrap"];
+    "xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "legend_pos", "facet", "wrap"];
 const XYLINE_KEYS: readonly ChartBuilderKey[] = [...SCATTER_KEYS, "curve", "maxgap"];
 const PIE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "pielabels", "inner_radius", "start_angle", "end_angle", "pad_angle", "facet", "wrap"];
 const RADAR_KEYS: readonly ChartBuilderKey[] =
   ["title", "grid", "plotby", "facet", "wrap", "marker", "radarscale", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "legend_pos"];
 const SLICE_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize", "plotby", "facet", "wrap"];
+const RADIAL_KEYS: readonly ChartBuilderKey[] = [...SLICE_KEYS, "legend_pos"];
 const OVERLAY_KEYS: readonly ChartBuilderKey[] =
-  ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize"];
+  ["title", "xlabel", "ylabel", "grid", "aspect", "yscale", "xmin", "xmax", "ymin", "ymax", "maxgap", "linewidth", "fontsize", "legend_pos"];
 const STAT_KEYS: readonly ChartBuilderKey[] = ["title", "fontsize"];
 const WATERFALL_KEYS: readonly ChartBuilderKey[] = [...STAT_KEYS, "facet", "wrap"];
 const GANTT_TIMELINE_KEYS: readonly ChartBuilderKey[] =
@@ -159,7 +160,7 @@ const CONTOUR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "
 const FIELD_KEYS: readonly ChartBuilderKey[] = ["title", "cmap", "fontsize"];
 const USMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "fontsize", "lat", "lon", "c", "s", "symbol", "annotate", "hover", "color", "marker", "markersize", "size_min", "size_max", "alpha",
-    "linewidth", "cluster", "region", "ring", "to_lat", "to_lon", "geodesic", "cmap"];
+    "linewidth", "cluster", "region", "ring", "to_lat", "to_lon", "geodesic", "cmap", "legend_pos"];
 const HEATMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "annot", "fmt", "cbar", "aspect", "origin", "fontsize"];
 
@@ -174,13 +175,13 @@ export const CHART_BUILDER_TARGETS: Record<ChartTargetId, { label: string; group
   bubble:    { label: "Bubble",           group: "XY",           op: "bubble", keys: SCATTER_KEYS },
   pie:       { label: "Pie",              group: "Categorical",  op: "pie", keys: PIE_KEYS },
   radar:     { label: "Radar",            group: "Categorical",  op: "radar", keys: RADAR_KEYS },
-  radialbar: { label: "Radial",           group: "Categorical",  op: "radialbar", keys: SLICE_KEYS },
+  radialbar: { label: "Radial",           group: "Categorical",  op: "radialbar", keys: RADIAL_KEYS },
   funnel:    { label: "Funnel",           group: "Categorical",  op: "funnel", keys: SLICE_KEYS },
   histogram: { label: "Histogram",        group: "Figures",      op: "column", keys: XY_KEYS },
   histogram2d: { label: "Histogram 2-D",  group: "Figures",      op: "heatmap", keys: HEATMAP_KEYS },
   kpi:       { label: "KPI",              group: "Figures",      op: "kpi", keys: STAT_KEYS },
   scale:     { label: "Gauge",            group: "Figures",      op: "scale", keys: STAT_KEYS },
-  proportion: { label: "Proportion",      group: "Figures",      op: "proportion", keys: STAT_KEYS },
+  proportion: { label: "Proportion",      group: "Figures",      op: "proportion", keys: [...STAT_KEYS, "legend_pos"] },
   sankey:    { label: "Sankey",           group: "Figures",      op: "sankey", keys: STAT_KEYS },
   waterfall: { label: "Waterfall",        group: "Figures",      op: "waterfall", keys: WATERFALL_KEYS },
   candle:    { label: "Candlestick",      group: "Figures",      op: "candle", keys: STAT_KEYS },

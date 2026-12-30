@@ -37,6 +37,7 @@ import { useFocusTrap } from "./useFocusTrap";
 import "./confirmDialog.css";
 import { settingsStore } from "../settingsStore";
 import { gridKeyOf, nextCell } from "./gridKeyboard";
+import { revealFocused } from "./gridReveal";
 import { useColumnSort, sortedOrder, sortKeyOf, sortDirOf, SortButton } from "./columnSort";
 import { ColumnFormatButton, ColumnExprField, HeaderHelpButton, HeaderNameField, AutoGrowField, COLTYPE_ORDER, COLTYPE_NAME, COLTYPE_CHOICES, FX_CHOICE, type ColType } from "./columnHeadControls";
 import { CycleButton } from "./CycleButton";
@@ -1133,7 +1134,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   const focusGridCell = (target: { vi: number; c: number } | null) => {
     if (!target) return;
     const find = () => gridRef.current?.querySelector<HTMLElement>(`[data-vi="${target.vi}"][data-c="${target.c}"]`);
-    const focus = (el: HTMLElement) => { el.focus(); if (el.matches("input")) el.select(); };
+    const focus = (el: HTMLElement) => { el.focus({ preventScroll: true }); if (el.matches("input")) el.select(); };
     caretCell.current = null;
     const el = find();
     if (el) { focus(el); return; }
@@ -1393,7 +1394,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
           copyText={(t) => void copyText(t)}
         />
       ) : view === "grid" ? (
-        <div className="table-popup__grid-scroll sol-popup__scroll" ref={scrollRef}>
+        <div className="table-popup__grid-scroll sol-popup__scroll" ref={scrollRef} onFocusCapture={revealFocused}>
           <table className={`table-popup__grid${frozen ? "" : " table-popup__grid--unfrozen"}${heldWidths ? " table-popup__grid--held" : ""}`} ref={gridRef} style={held.style}>
             {held.colgroup}
             <thead>

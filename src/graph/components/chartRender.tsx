@@ -4,7 +4,7 @@ import { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, Cartesia
 import { useContext, type SyntheticEvent, type ComponentProps, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 import "./chartView.css";
 import { formatScalar } from "./format";
-import { LEGEND_ROW_H, SeriesLegend, legendCap } from "./SeriesLegend";
+import { LEGEND_ROW_H, LegendAround, SeriesLegend, legendCap, legendSide } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
 import { combineSmall, isCombined, type Part } from "./combineSmall";
@@ -412,17 +412,18 @@ export function ChartView({
     more = all.length - drawn.length;
     items = listed(all);
     const rings = drawn.map((d) => ({ ...d, name: sanitizeChartLabel(tickFmt(d.i)), fill: paint(d.i) }));
-    const rows = labels ? legendRows(rings.map((d) => d.name), width, fs, legendCap(width, chartH)) : 0;
+    const side = legendSide(opts?.legend_pos, labels ? rings.map((d) => d.name) : [], width, fs);
+    const rows = labels && !side.aside ? legendRows(rings.map((d) => d.name), width - side.clear, fs, legendCap(width, chartH)) : 0;
+    const legend = labels && <SeriesLegend series={rings} paint={(k) => rings[k].fill} dim={(k) => sliceDim(rings[k].i)} onPick={(k) => pickSlice(rings[k].i)} fs={fs} color={axis} width={width} insetRight={side.clear} rows={rows} aside={side.aside ? { width: side.width, height: chartH } : undefined} />;
     chart = (
-      <>
-      <RadialBarChart width={width} height={chartH - rows * LEGEND_ROW_H} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
+      <LegendAround side={side} legend={legend}>
+      <RadialBarChart width={width - side.width} height={chartH - rows * LEGEND_ROW_H} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
         <RadialBar dataKey="v" background={{ fill: grid }} cornerRadius={3} isAnimationActive={false} onClick={(_e, k) => pickSlice(rings[k]?.i ?? -1)}>
           {rings.map((d) => <Cell key={d.i} fill={d.fill} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </RadialBar>
         {SLICE_TIP}
       </RadialBarChart>
-      {labels && <SeriesLegend series={rings} paint={(k) => rings[k].fill} dim={(k) => sliceDim(rings[k].i)} onPick={(k) => pickSlice(rings[k].i)} fs={fs} color={axis} width={width} rows={rows} />}
-      </>
+      </LegendAround>
     );
   } else if (op === "funnel") {
     const all = partSlices(op, series);
@@ -624,13 +625,8 @@ export function MultiSeriesView({
   const right = op === "column" || op === "line" || op === "area" ? rightSeries(opts, series) : series.map(() => false);
   const { dual, flip } = axisSides(right);
   const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
-  // A legend at the side is a column of names beside the plot, a third of the figure at most.
-  const legendPos = opts?.legend_pos ?? "bottom";
-  const legendAside = legendPos === "left" || legendPos === "right";
-  const legendW = legendAside
-    ? Math.min(Math.round(figW / 3), series.reduce((m, _, j) => Math.max(m, 20 + Math.ceil(legendName(j).length * 5.4 * fs)), 0))
-    : 0;
-  const width = figW - legendW;
+  const side = legendSide(opts?.legend_pos, series.map((_, j) => legendName(j)), figW, fs);
+  const width = figW - side.width;
   // The primary axis (`ymin`, `ymax`, `ylabel`) holds every series not moved to a second one; all moved, it moves right.
   const onPrimary = (j: number) => !dual || !right[j];
   const yLabel = axes && opts?.ylabel
@@ -733,7 +729,8 @@ export function MultiSeriesView({
   const catW = op === "bar" ? categoryAxisWidth(data.map((d) => tickFmt(d.i as number)), width, fs, !!yLabel) : 0;
   const legendInsetLeft = op === "radar" ? 0 : op === "bar" ? catW : leftW + margin.left;
   const legendInsetRight = op === "radar" ? 0 : margin.right + rightW;
-  const legendN = legendAside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendInsetRight, fs, legendCap(figW, height));
+  const legendRight = Math.max(legendInsetRight, side.clear);
+  const legendN = side.aside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - legendInsetLeft - legendRight, fs, legendCap(figW, height));
   const refCtx = { axis, fs, reversed, xLo: vLo, xHi: Math.max(vLo + 1, vHi), pw: width - legendInsetLeft - legendInsetRight };
   const refAt = snapAt(categoryAt(labels), kept);
   const refEls = refMarks(refs, refAt, refCtx);
@@ -742,8 +739,8 @@ export function MultiSeriesView({
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
-      aside={legendAside ? { width: legendW, height: chartH } : undefined}
-      insetLeft={legendInsetLeft} insetRight={legendInsetRight}
+      aside={side.aside ? { width: side.width, height: chartH } : undefined}
+      insetLeft={legendInsetLeft} insetRight={legendRight}
       width={width} isLine={() => op === "line"}
       onPick={pick}
     />
@@ -830,22 +827,17 @@ export function MultiSeriesView({
           items={op === "radar" ? () => shown.map((i) => ({ name: tickFmt(i), value: cols.map((c) => String(tipValue(c[i] ?? undefined))).join(", ") })) : undefined} />
       )}
       {title && <ChartTitle text={title} fs={fs} />}
-      {legendPos === "top" && legend}
-      {legendAside
-        ? <div style={{ display: "flex", flexDirection: legendPos === "left" ? "row-reverse" : "row" }}><div style={{ width }}>{chart}</div>{legend}</div>
-        : chart}
-      {brushOn && (
-        <div style={{ width, marginLeft: legendPos === "left" ? legendW : 0 }}><RangeSlider
+      <LegendAround side={side} legend={legend} below={brushOn && (
+        <RangeSlider
           cols={cols} n={n} width={width} insetLeft={legendInsetLeft} insetRight={legendInsetRight}
           lo={vLo} hi={vHi} onRange={setRange} tickFmt={tickFmt} stroke={grid} paint={paint}
-        /></div>
-      )}
-      {legendPos === "bottom" && legend}
+        />
+      )}>{chart}</LegendAround>
     </div>
   );
 }
 
-export function OverlayView({ payload, width, height, opts, fontScale, refs, onExpand }: {
+export function OverlayView({ payload, width: figW, height, opts, fontScale, refs, onExpand }: {
   onExpand?: OnExpand;
   payload: OverlayPayload;
   width: number; height: number; opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[];
@@ -862,7 +854,11 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs, onE
   const n = series.reduce((m, s) => Math.max(m, s.values.length), 0);
   const cols = series.map((s) => Array.from({ length: n }, (_, i) => num(s.values[i])));
   const bars = series.filter((s) => s.kind === "column" || s.kind === "bar").length;
-  const full = useContext(FullFigure) || isWide(width);
+  const right = series.map((s) => !!s.secondary);
+  const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
+  const side = legendSide(opts?.legend_pos, series.map((_, j) => legendName(j)), figW, fs);
+  const width = figW - side.width;
+  const full = useContext(FullFigure) || isWide(figW);
   const [rangeLo, rangeHi, setRange] = useRowRange(n);
   const brushOn = bars > 0 && full && n > 2 && !barsFit(n, width, bars);
   const shown = Array.from({ length: brushOn ? rangeHi - rangeLo + 1 : n }, (_, k) => k + (brushOn ? rangeLo : 0));
@@ -885,7 +881,6 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs, onE
   const title = opts?.title;
   const titleH = title ? titleHeight(fs) : 0;
   // A source's `secondary_y` puts its series on a right-hand axis; the Merge's own limits and label stay on the primary one.
-  const right = series.map((s) => !!s.secondary);
   const { dual, flip } = axisSides(right);
   const onPrimary = (j: number) => !dual || !right[j];
   const xLabel = opts?.xlabel ? { value: opts.xlabel, position: "insideBottom" as const, offset: -3, fontSize: 10 * fs, fill: axis } : undefined;
@@ -899,18 +894,18 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs, onE
   const y2AxisW = dual ? valueAxisWidth(y2Ticks, fs, false, y2Fmt) : 0;
   const leftW = flip ? 0 : yAxisW;
   const rightW = flip ? yAxisW : y2AxisW;
-  const legendName = (j: number) => (right[j] ? `${series[j].name} (right)` : series[j].name);
   // Lines and areas end on the plot's edge; a column or bar keeps its label inside its band.
   const banded = series.some((s) => s.kind === "column" || s.kind === "bar");
   const lineEdge = banded ? 8 : edgeRoom(tickFmt((payload.labels?.length ?? n) - 1), fs);
   const margin = { top: PLOT_TOP, right: rightW ? Math.max(4, lineEdge - rightW) : lineEdge, bottom: xLabel ? 18 : 4, left: banded ? 0 : Math.max(0, edgeRoom(tickFmt(0), fs) - leftW) };
-  const legendN = legendRows(series.map((_, j) => legendName(j)), width - leftW - rightW - margin.right, fs, legendCap(width, height));
+  const legendN = side.aside ? 0 : legendRows(series.map((_, j) => legendName(j)), width - leftW - Math.max(rightW + margin.right, side.clear), fs, legendCap(figW, height));
   const refEls = refMarks(refs, snapAt(categoryAt(payload.labels), kept), { axis, fs, xLo: brushOn ? rangeLo : 0, xHi: brushOn ? Math.max(rangeLo + 1, rangeHi) : Math.max(1, (payload.labels?.length ?? 1) - 1), pw: width - leftW - rightW - margin.right - margin.left });
   const chartH = height - titleH - legendN * LEGEND_ROW_H - (brushOn ? BRUSH_H : 0);
   const legend = (
     <SeriesLegend
       series={series.map((_, j) => ({ name: legendName(j) }))} paint={paint} dim={dim} fs={fs} color={axis} rows={legendN}
-      insetLeft={leftW + margin.left} insetRight={margin.right + rightW}
+      aside={side.aside ? { width: side.width, height: chartH } : undefined}
+      insetLeft={leftW + margin.left} insetRight={Math.max(margin.right + rightW, side.clear)}
       width={width} isLine={(j) => series[j]?.kind === "line"}
       onPick={pick}
     />
@@ -947,15 +942,13 @@ export function OverlayView({ payload, width, height, opts, fontScale, refs, onE
     if ((e.target as Element | null)?.closest?.(".sol-chart-legend, .sol-chart-brush")) e.stopPropagation();
   };
   return (
-    <div style={{ width, height, position: "relative" }} onPointerDown={legendPress} onMouseDown={legendPress}>
+    <div style={{ width: figW, height, position: "relative" }} onPointerDown={legendPress} onMouseDown={legendPress}>
       {title && <ChartTitle text={title} fs={fs} />}
-      {chart}
       {bars > 0 && thin && !brushOn && <FigureMore n={n - thin.length} fs={fs} top={titleH} title="Show every row" onExpand={onExpand} />}
-      {brushOn && (
+      <LegendAround side={side} legend={legend} below={brushOn && (
         <RangeSlider cols={cols} n={n} width={width} insetLeft={leftW + margin.left} insetRight={margin.right + rightW}
           lo={rangeLo} hi={rangeHi} onRange={setRange} tickFmt={tickFmt} stroke={grid} paint={paint} />
-      )}
-      {legend}
+      )}>{chart}</LegendAround>
     </div>
   );
 }
@@ -1269,8 +1262,11 @@ function refMarks(refs: readonly ChartRef[] | undefined, at: (v: number | string
   return [...areas, ...lines, ...dots];
 }
 
+/** The room an upright color scale takes under a column of names. */
+const SCALE_H = 108;
+
 /** Scatter, XY Line, Bubble and an XY Merge Plots: every series on one numeric plane, broken at each gap. */
-export function XYView({ payload, width, height, opts, fontScale, refs, under, over, extent }: {
+export function XYView({ payload, width: figW, height, opts, fontScale, refs, under, over, extent }: {
   payload: XYPayload; width: number; height: number; opts?: ChartOptions; fontScale?: number; refs?: readonly ChartRef[];
   /** Drawn in the plot, beneath the marks and above them. */
   under?: ReactNode; over?: ReactNode;
@@ -1292,6 +1288,13 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   const cats = series.find((s) => s.cCats)?.cCats;
   const cRange = series.find((s) => s.cRange)?.cRange;
   const catLegend = !multi && !!cats && cats.length > 0;
+  const legendNames = multi ? series.map((s) => s.name) : catLegend ? cats! : [];
+  // A color scale beside the plot stands upright, as wide as its widest words.
+  const scaleW = cRange && (opts?.legend_pos === "left" || opts?.legend_pos === "right")
+    ? Math.min(Math.round(figW / 4), Math.max(24, ...[names.c ?? "", compactTick(cRange[0]), compactTick(cRange[1])].map((t) => 12 + Math.ceil(t.length * 5.4 * fs)))) : 0;
+  const names1 = legendSide(opts?.legend_pos, legendNames, figW, fs);
+  const side = { ...names1, aside: names1.aside || scaleW > 0, width: Math.max(names1.width, scaleW) };
+  const width = figW - side.width;
   const pointFill = (p: XYPoint & { _i?: number }, j: number): string => {
     const s = series[j];
     if (typeof p.c === "number" && s.cRange) {
@@ -1326,9 +1329,10 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   // The axis's own ticks, and the round ones a given bound or an equal aspect draws, whose step waits on this width.
   const yGuess = valueTicks(yVals, ["auto", "auto"]).ticks;
   const yAxisW = valueAxisWidth(yGuess.length > 1 ? [...yGuess, ...niceTicks(yGuess[0], yGuess[yGuess.length - 1], 4)] : yGuess, fs, !!yLabel, valueTickFormat(yVals));
-  const legendW = width - yAxisW - margin.right;
-  const seriesRows = multi ? legendRows(series.map((s) => s.name), legendW, fs, legendCap(width, height)) : catLegend ? legendRows(cats!, legendW, fs, legendCap(width, height)) : 0;
-  const chartH = height - (title ? titleHeight(fs) : 0) - (seriesRows + (cRange ? 1 : 0)) * LEGEND_ROW_H;
+  const legendRight = Math.max(margin.right, side.clear);
+  const legendW = width - yAxisW - legendRight;
+  const seriesRows = legendNames.length && !side.aside ? legendRows(legendNames, legendW, fs, legendCap(figW, height)) : 0;
+  const chartH = height - (title ? titleHeight(fs) : 0) - (seriesRows + (cRange && !side.aside ? 1 : 0)) * LEGEND_ROW_H;
   const xAxisH = xLabel ? 28 : 30;
 
   const ext = (vals: number[], lo?: number, hi?: number): [number, number] =>
@@ -1482,32 +1486,46 @@ export function XYView({ payload, width, height, opts, fontScale, refs, under, o
   const legendPress = (e: SyntheticEvent) => {
     if ((e.target as Element | null)?.closest?.(".sol-chart-legend")) e.stopPropagation();
   };
-  const colorbar = cRange && (
+  const ramp = (to: string) => `linear-gradient(${to}, ${[0, 0.25, 0.5, 0.75, 1].map((t) => rampCss(t, opts?.cmap)).join(", ")})`;
+  const asideH = chartH - (cRange && legendNames.length ? SCALE_H : 0);
+  const colorbar = cRange && (side.aside ? (
+    <div style={{ width: side.width, height: legendNames.length ? SCALE_H : chartH, flex: "none", padding: "0 4px", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontSize: 9 * fs, color: axis, whiteSpace: "nowrap", overflow: "hidden" }}>
+      {names.c && <span title={names.c} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.4 }}>{names.c}</span>}
+      <span>{compactTick(cRange[1])}</span>
+      <span aria-hidden="true" style={{ width: 7, height: 60, borderRadius: 2, flex: "none", background: ramp("to top") }} />
+      <span>{compactTick(cRange[0])}</span>
+    </div>
+  ) : (
     <div style={{ height: LEGEND_ROW_H, paddingLeft: yAxisW, paddingRight: margin.right, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 9 * fs, color: axis, whiteSpace: "nowrap", overflow: "hidden" }}>
       {names.c && <span>{names.c}</span>}
       <span>{compactTick(cRange[0])}</span>
-      <span aria-hidden="true" style={{ width: 60, height: 7, borderRadius: 2, flex: "none", background: `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => rampCss(t, opts?.cmap)).join(", ")})` }} />
+      <span aria-hidden="true" style={{ width: 60, height: 7, borderRadius: 2, flex: "none", background: ramp("to right") }} />
       <span>{compactTick(cRange[1])}</span>
     </div>
-  );
-  return (
-    <div style={{ width, height }} onPointerDown={legendPress} onMouseDown={legendPress}>
-      {title && <ChartTitle text={title} fs={fs} />}
-      {chart}
+  ));
+  const aside = side.aside ? { width: side.width, height: asideH } : undefined;
+  const legend = (
+    <div>
       {multi && (
         <SeriesLegend
-          series={series} paint={paint} dim={dim} fs={fs} color={axis} rows={seriesRows}
-          width={width} insetLeft={yAxisW} insetRight={margin.right} isLine={() => series.some((s) => s.line !== "none")}
+          series={series} paint={paint} dim={dim} fs={fs} color={axis} rows={seriesRows} aside={aside}
+          width={width} insetLeft={yAxisW} insetRight={legendRight} isLine={() => series.some((s) => s.line !== "none")}
           onPick={pick}
         />
       )}
       {catLegend && (
         <SeriesLegend
-          series={cats!.map((name) => ({ name }))} paint={(k) => colors[k % colors.length]} fs={fs} color={axis} rows={seriesRows}
-          width={width} insetLeft={yAxisW} insetRight={margin.right}
+          series={cats!.map((name) => ({ name }))} paint={(k) => colors[k % colors.length]} fs={fs} color={axis} rows={seriesRows} aside={aside}
+          width={width} insetLeft={yAxisW} insetRight={legendRight}
         />
       )}
       {colorbar}
+    </div>
+  );
+  return (
+    <div style={{ width: figW, height }} onPointerDown={legendPress} onMouseDown={legendPress}>
+      {title && <ChartTitle text={title} fs={fs} />}
+      <LegendAround side={side} legend={legend}>{chart}</LegendAround>
     </div>
   );
 }

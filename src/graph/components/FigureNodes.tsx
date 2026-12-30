@@ -161,7 +161,8 @@ export const UsMapComponent = makeFigureComponent<UsMapNode>(
     const p = cv.payload?.kind === "usmap" ? cv.payload : null;
     const map = Math.round(w * (p?.scope === "all50" ? 0.63 : 0.6));
     // The legend is a quarter of the figure at most, so a third of the map above it.
-    const legend = p ? mapLegendFit(p, w, 1, Math.max(1, Math.floor(map / 3 / LEGEND_H))).lines * LEGEND_H : 0;
+    const beside = cv.options.legend_pos === "left" || cv.options.legend_pos === "right";
+    const legend = p && !beside ? mapLegendFit(p, w, 1, Math.max(1, Math.floor(map / 3 / LEGEND_H))).lines * LEGEND_H : 0;
     return map + (cv.options.title ? 16 : 0) + legend;
   },
   (p) => p?.kind === "usmap",
