@@ -1124,6 +1124,13 @@
    "DMY",
    "MDY",
    "YMD"
+  ],
+  "delimiter": [
+   "comma",
+   "pipe",
+   "semicolon",
+   "space",
+   "tab"
   ]
  },
  "LocalSearchNode": {
@@ -1888,6 +1895,13 @@
    "DMY",
    "MDY",
    "YMD"
+  ],
+  "delimiter": [
+   "comma",
+   "pipe",
+   "semicolon",
+   "space",
+   "tab"
   ]
  },
  "WeekInfoNode": {

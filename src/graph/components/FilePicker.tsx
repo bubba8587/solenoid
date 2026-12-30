@@ -358,7 +358,7 @@ function Preview({ state, row, tree }: { state: FilePickerState; row: Row | unde
         if (ext === "md") {
           const fm = parseNoteFrontmatter(head);
           setShown({ kind: "note", fields: fm.fields.slice(0, 8).map((f) => [f.key, fieldText(f.value, f.guessed.startsWith("date"))]), lines: noteHead(fm.body) });
-        } else if (ext === "csv") setShown({ kind: "table", frame: csvToFrame(wholeLines(head, cut), "", false, cut), partial: cut });
+        } else if (ext === "csv") setShown({ kind: "table", frame: csvToFrame(wholeLines(head, cut), "", false, "comma", cut), partial: cut });
         else setShown({ kind: "text", lines: noteHead(head) });
       }, () => { if (live) setShown({ kind: "none" }); });
     }, 90);
