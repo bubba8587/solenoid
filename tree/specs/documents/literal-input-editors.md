@@ -40,7 +40,7 @@ Tests: `computedColumn.test.ts` ("wired λ") verifies that a wired LAMBDA binds 
 
 ## List Input is not one of them
 
-- Following [[C28]] literalsIffEditable, the List Input node edits its rows directly on the card and has no popup editor.
+- Following [[C28]] literalsIffEditable, the List Input node edits its rows directly on the card and has no popup editor. Every type's rows are in the UI face (`--font-sans`), not the value face.
 - All row entries concatenate into one flat list in row order. Empty gaps between commas (`1,,3`) produce blank items that preserve their positions like wired blanks ([[C24]] arraySemantics), a trailing comma adds nothing, and a row containing only commas produces an empty row (`list_row_items`).
 - A Text row shows one item per line (`ItemLinesField`), so a comma is part of the item: `Dallas, TX` is one, and Enter starts the next. Its card still keeps the comma-separated text every list field does, quoting an item that needs it (`listLiteralLines`, `linesToListLiteral`), so a graph saved before the field changed reads the same and shows its items on lines. A long line never wraps. Leaving the field without a change writes nothing. Number, Date and Boolean rows take commas between values, and no row wears the quote marks a single text value does.
 - The List Input card renders no chip of its own: its value box displays the list, and the value box's chip opens the standard list popup in read-only mode.

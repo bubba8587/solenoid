@@ -157,7 +157,7 @@ export function ExtensibleInputs({
             ) : field === "csv" ? (
               declaredTypeOf(input.socket) === "strlist"
                 ? <ItemLinesField value={strLiterals[key]} onChange={(v) => setStr(key, v)} />
-                : <InlineCsvField value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder="" />
+                : <InlineCsvField value={strLiterals[key]} onChange={(v) => setStr(key, v)} placeholder="" sans />
             ) : (
               <InlineTextField value={strLiterals[key]} onChange={(v) => setStr(key, v)} />
             )}

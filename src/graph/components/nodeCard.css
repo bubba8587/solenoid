@@ -1053,6 +1053,7 @@ html.solenoid-semantic-zoom .solenoid-node__semantic span {
 .solenoid-node__inline-input--list {
   text-align: left;
 }
+.solenoid-node__inline-input--sans { font-family: var(--font-sans); }
 /* An item per line and never a wrapped one, so a line end always means a new item; a long one scrolls with the caret. */
 .solenoid-node__item-lines {
   display: block;
