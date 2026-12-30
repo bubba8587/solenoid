@@ -147,6 +147,7 @@ export const CARD_TAGS: Record<string, readonly string[]> = {
 
   // Inputs, outputs and visuals
   "value-input": ["parameter"],
+  "list-input": ["list"],
   "frame-input": ["spreadsheet", "data table", "enter data"],
   "local-file": ["open file", "import csv", "load csv", "read file"],
   "web-source": ["fetch url", "api", "http"],
