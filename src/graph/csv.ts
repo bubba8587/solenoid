@@ -26,8 +26,9 @@ export function joinCsvRows(rows: readonly (readonly string[])[]): string {
   return rows.map((r) => r.join(",") || '""').join("\n");
 }
 
-export function parseCsvLine(line: string, opts: CsvOptions = {}): string[] {
-  return parseCsvRows(line, opts)[0] ?? [""];
+/** A typed list's items, untrimmed, on the core (`list_line`): split like CSV, where a quoted item may follow spaces. */
+export function parseListLine(text: string): string[] {
+  return wasmInvokeSync<string[]>("engine_list_line", { text });
 }
 
 /** Field offsets `[start, end)` with row and column, quotes included, for an editor that marks fields in place; never a parser. */

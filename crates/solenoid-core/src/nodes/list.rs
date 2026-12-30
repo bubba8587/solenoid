@@ -719,26 +719,17 @@ fn convolve(c: &mut Call) -> Answer {
 
 /// A typed row's items, trimmed, the empty ones dropped.
 pub(crate) fn literal_items(csv: &str) -> Vec<String> {
-    csv_line(csv).into_iter().map(|s| trim_space(&s).to_string()).filter(|s| !s.is_empty()).collect()
+    crate::csv::list_line(csv).into_iter().map(|s| trim_space(&s).to_string()).filter(|s| !s.is_empty()).collect()
 }
 
 /// A List Input row's items, trimmed: a gap between commas is a blank item that holds its place ([[C24]]
 /// arraySemantics), and a trailing comma adds nothing.
 fn list_row_items(csv: &str) -> Vec<String> {
-    let mut items: Vec<String> = csv_line(csv).into_iter().map(|s| trim_space(&s).to_string()).collect();
+    let mut items: Vec<String> = crate::csv::list_line(csv).into_iter().map(|s| trim_space(&s).to_string()).collect();
     while items.last().is_some_and(String::is_empty) {
         items.pop();
     }
     items
-}
-
-/// The first CSV row of the text (comma-delimited, blank rows skipped), or one empty
-/// field.
-fn csv_line(text: &str) -> Vec<String> {
-    crate::csv::parse_rows(text, crate::csv::CsvOptions::default())
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| vec![String::new()])
 }
 
 /// Every CSV row of the text, blank lines kept.

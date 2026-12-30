@@ -68,7 +68,7 @@ Tests:
 | Display formatting and typed-text parsing | `card_helpers.rs`, `value_kinds.rs` (`fmt_scalar`, `fmt_annotated`, `fmt_date`, `read_decimal`, `read_logical`; [[C118]] formatTravelsWithValue, [[C58]] tableInputRawText, [[format-model]]) | `number-format`, `coreCardHelpers.test.ts` |
 | Data-provider parsers (Open-Meteo, Nager.Date, Frankfurter) | `providers.rs` (cards handle network fetch and caching) | `providers`, `coreProviders.test.ts` |
 | Project scheduler (CPM, calendars, XML/GAN/XER formats) | `crates/solenoid-schedule` ([[schedule-and-gantt]]) | Native schedule test suite |
-| CSV parsing and writing ([[frame-model#Reading CSV text]]) | `csv.rs` (`engine_csv_frame`, `engine_csv_rows`, `engine_csv_source`, `engine_csv_text`, `csvToFrame`) | `csv-*` fixtures (~17k cases) |
+| CSV parsing and writing ([[frame-model#Reading CSV text]]) | `csv.rs` (`engine_csv_frame`, `engine_csv_rows`, `engine_csv_source`, `engine_csv_text`, `engine_list_line`, `csvToFrame`) | `csv-*` fixtures (~17k cases) |
 
 ## Nothing falls back
 
