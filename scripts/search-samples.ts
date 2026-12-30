@@ -19,6 +19,9 @@ const s = (kind: string, query: string, want: string | string[], within = 1, pac
   ({ kind, query, want: Array.isArray(want) ? want : [want], within, ...(pack ? { pack } : {}) });
 
 export const SEARCH_SAMPLES: SearchSample[] = [
+  ...["v", "va", "val", "valu", "value"].map((q) => s("Typed fast (A, V, Enter)", q, "value-input")),
+  s("Typed fast (A, V, Enter)", "list", "list-input"),
+  s("Typed fast (A, V, Enter)", "cube", "cube-input"),
   s("Card label", "Frame Input", "frame-input"),
   s("Card label", "List Sort", "list-sort"),
   s("Card label", "Computed Column", "computed-column"),

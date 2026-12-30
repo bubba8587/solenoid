@@ -22,6 +22,9 @@ walk(catalog);
 const cardOf = (leaf: NodeCatalogEntry) => (leaf.places ?? leaf.type).split("__")[0];
 const all = Object.entries(CARD_TAGS).flatMap(([type, tags]) => tags.map((tag) => [tag, type] as const));
 
+// Function names people type to get a card (add-menu.md § Tags follow the person typing).
+const MEANT_AS_A_CARD = new Set(["value"]);
+
 describe("card tags", () => {
   it("name cards that exist", () => {
     expect(Object.keys(CARD_TAGS).filter((t) => !labels.has(t))).toEqual([]);
@@ -41,12 +44,12 @@ describe("card tags", () => {
   });
 
   // A formula or Excel name already ranks as a name, on a row that shows it ("SORT → List Sort"); a tag would bury that row.
-  it("are never a formula or Excel name", () => {
+  it("are never a formula or Excel name, but for the few people mean a card by", () => {
     const names = new Set([
       ...Object.keys(FUNCTION_ARITY), ...Object.keys(LEGACY_ALIASES), ...packFormulaNames(),
       ...Object.values(NODE_EXCEL).flat().map((e) => e.excel),
     ].map((n) => n.toUpperCase()));
-    expect(all.filter(([tag]) => names.has(tag.replace(/\s+/g, "").toUpperCase())).map(([tag, type]) => `${tag} (${type})`)).toEqual([]);
+    expect(all.filter(([tag]) => !MEANT_AS_A_CARD.has(tag) && names.has(tag.replace(/\s+/g, "").toUpperCase())).map(([tag, type]) => `${tag} (${type})`)).toEqual([]);
   });
 
   it.each(all)("%s lists %s first", (tag, type) => {
