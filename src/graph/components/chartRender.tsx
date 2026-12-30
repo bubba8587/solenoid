@@ -7,8 +7,8 @@ import "./chartView.css";
 import { formatScalar } from "./format";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SCALE_H, SeriesLegend, SideScale, asideRows, legendCap, legendSide, rowInsets, scaleWidth } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
-import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, edgeStrip, isCombined, pieceName, type Part } from "./combineSmall";
+import { FigureMore, type ListItem, type OnExpand } from "./MoreButton";
+import { combineSmall, drawnSizes, edgeStrip, isCombined, partsBySize, pieceName, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
@@ -300,7 +300,7 @@ export function ChartView({
   const combinedPanel = useCombinedPanel({ total: whole, nameOf: tickFmt, text: pieText, onDrill });
   // What the figure left out: bars open it bigger; a part of a whole is listed with its value.
   let more = axes && bars && !brushOn ? inRange.length - series.length : 0;
-  let items: (() => { name: string; value: string; color?: string }[]) | undefined;
+  let items: (() => ListItem[]) | undefined;
   const listed = (rows: readonly { i: number; v: number }[], colored = true) => () =>
     rows.map((d) => ({ name: tickFmt(d.i), value: String(tipValue(d.v)), color: colored ? paint(d.i) : undefined }));
 
@@ -350,7 +350,8 @@ export function ChartView({
     const { drawn: slices, combined } = combineSmall(all, smallSlice(r), (n) => tickWithUnit(compactTick(n), unit));
     more = combined;
     const colorOf = combinedColor(slices, seriesColors);
-    items = listed(all);
+    const sliceFill = (d: Part) => (isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i));
+    items = () => partsBySize(slices).map((d) => ({ name: tickFmt(d.i), value: String(tipValue(d.v)), color: sliceFill(d.piece) }));
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
     const endAngle = opts?.end_angle ?? startAngle + 360;
@@ -403,7 +404,7 @@ export function ChartView({
                if (isCombined(d) && !sliceLit(d.i)) combinedPanel.press(ev, d);
                pickSlice(d.i);
              }}>
-          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i)} fillOpacity={pieDim(d.i)} className="sol-slice" />)}
+          {slices.map((d) => <Cell key={d.i} fill={sliceFill(d)} fillOpacity={pieDim(d.i)} className="sol-slice" />)}
         </Pie>
         <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={tickFmt} text={pieText} />} />
       </PieChart>
@@ -1033,7 +1034,7 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
         <Tooltip isAnimationActive={false} content={<PartTooltip over={overStrip ? edge?.strip : null} total={total} nameOf={nameOf} text={text} />} />
       </Treemap>
       <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
-        items={() => all.map((d) => ({ name: nameOf(d.i), value: text(d.v), color: colors[d.i % (colors.length || 1)] }))} />
+        items={() => partsBySize(drawn).map((d) => ({ name: nameOf(d.i), value: text(d.v), color: isCombined(d.piece) ? combinedFill(colorOf(d.piece)) : colors[d.i % (colors.length || 1)] }))} />
       {combinedPanel.panel}
     </div>
   );

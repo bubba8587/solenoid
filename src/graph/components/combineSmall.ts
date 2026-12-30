@@ -82,3 +82,9 @@ export function edgeStrip(drawn: readonly Part[], width: number, height: number,
   for (let k = 0; k < 20; k++) need = Math.min(area / 2, Math.max(own, px * Math.sqrt(((area - need) * host.v) / sum + need)));
   return { strip, host, size: (need * sum) / (area - need) };
 }
+
+/** Every part of `drawn`, the largest first, with the piece it is drawn in: what a list of the whole names and colors. */
+export function partsBySize(drawn: readonly Part[]): { i: number; v: number; piece: Part }[] {
+  return drawn.flatMap((piece) => (isCombined(piece) ? piece.rows : [piece]).map(({ i, v }) => ({ i, v, piece })))
+    .sort((a, b) => b.v - a.v || a.i - b.i);
+}

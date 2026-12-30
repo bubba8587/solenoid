@@ -15,7 +15,7 @@ import { compactTick, niceTicks, tickWithUnit } from "./chartCore";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SeriesLegend, asideRows, legendCap, legendSide, rowInsets } from "./SeriesLegend";
 import { LEAST_SQUARE, legendRows, smallSquare, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, isCombined, pieceName } from "./combineSmall";
+import { combineSmall, drawnSizes, isCombined, partsBySize, pieceName } from "./combineSmall";
 import { COMBINED_SHADE, combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
 import type {
   WaterfallPayload, CandlePayload, BoxplotPayload, CalHeatPayload, HeatmapPayload,
@@ -978,7 +978,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
         onClick={(e) => { const d = at(e); if (d && isCombined(d)) { e.stopPropagation(); combinedPanel.press(e, d); } }} />
       </LegendAround>
       <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
-        items={() => all.map((d) => ({ name: nameOf(d.i), value: formatScalar(d.v), color: colors[d.i % colors.length] }))} />
+        items={() => partsBySize(drawn).map((d) => ({ name: nameOf(d.i), value: formatScalar(d.v), color: isCombined(d.piece) ? combinedFill(colorOf(d.piece)) : colors[d.i % colors.length] }))} />
       {combinedPanel.panel}
     </div>
   );

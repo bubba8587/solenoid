@@ -1,7 +1,7 @@
 // [[C100]] chartIsAValue; tree/specs/computation/chart-figures.md § Combined pieces.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { isCombined, pieceName, type Combined, type Part } from "./combineSmall";
+import { isCombined, partsBySize, pieceName, type Combined, type Part } from "./combineSmall";
 import { ItemList } from "./MoreButton";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { useEscapeLayer } from "./escapeLayers";
@@ -66,7 +66,7 @@ export function useCombinedPanel({ total, nameOf, text, onDrill }: {
         </div>
         {!lone && (
           <div style={{ overflowY: "auto", paddingTop: 4 }}>
-            <ItemList key={piece.i} items={() => piece.rows.map((r) => ({ name: nameOf(r.i), value: text(r.v) }))} />
+            <ItemList key={piece.i} items={() => partsBySize([piece]).map((r) => ({ name: nameOf(r.i), value: text(r.v) }))} />
           </div>
         )}
       </div>,

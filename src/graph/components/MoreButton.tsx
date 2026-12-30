@@ -1,8 +1,9 @@
 // [[C100]] chartIsAValue; DESIGN.md § Buttons. What a figure or a card has no room for is one press away: a "+12 more" always opens the rest, as a list under it or as
 // the bigger view.
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FullFigure, LeftOutSlot, moreText } from "./figureRoom";
+import { SearchField } from "./SearchField";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 import { useEscapeLayer } from "./escapeLayers";
 import { useHangUnder } from "./columnHeadControls";
@@ -91,7 +92,7 @@ export function useLeftOut(n: number): boolean {
  *  context. */
 export function FigureMore({ n, fs, top, items, title, onExpand }: {
   n: number; fs: number; top: number; title: string;
-  items?: () => { name: string; value: string; color?: string }[]; onExpand?: OnExpand;
+  items?: () => ListItem[]; onExpand?: OnExpand;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const told = useLeftOut(n);
@@ -104,20 +105,53 @@ export function FigureMore({ n, fs, top, items, title, onExpand }: {
   );
 }
 
+export interface ListItem { name: string; value: string; color?: string }
+
+/** Rows drawn at first, and as many again each time the list's end scrolls into view. */
 const LIST_PAGE = 200;
-export function ItemList({ items }: { items: () => { name: string; value: string; color?: string }[] }) {
+/** Past this many rows the list has a Filter. */
+const FILTER_ROWS = 20;
+
+/** The items whose name or value holds `query`, in any case. */
+export function itemsMatching(items: readonly ListItem[], query: string): readonly ListItem[] {
+  const q = query.trim().toLowerCase();
+  return q ? items.filter((d) => d.name.toLowerCase().includes(q) || d.value.toLowerCase().includes(q)) : items;
+}
+
+/** Every item by name and value, taken once as the list opens. */
+export function ItemList({ items }: { items: () => ListItem[] }) {
   const [all] = useState(items);
+  const [query, setQuery] = useState("");
   const [shown, setShown] = useState(LIST_PAGE);
+  const found = useMemo(() => itemsMatching(all, query), [all, query]);
+  // Escape clears the Filter before it closes the panel.
+  useEscapeLayer(query !== "", () => setQuery(""));
+  const endRef = useRef<HTMLDivElement>(null);
+  const more = found.length > shown;
+  useEffect(() => {
+    const end = endRef.current;
+    if (!more || !end) return;
+    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) setShown((n) => n + LIST_PAGE); });
+    io.observe(end);
+    return () => io.disconnect();
+  }, [more, shown]);
   return (
     <>
-      {all.slice(0, shown).map((d, k) => (
-        <div key={k} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          {d.color && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: d.color, flex: "none" }} />}
-          <span>{d.name}</span>
-          <span style={{ marginLeft: "auto", paddingLeft: 14, fontFamily: "var(--font-mono)", color: "var(--text-dim)" }}>{d.value}</span>
+      {all.length > FILTER_ROWS && (
+        <div className="sol-itemlist__find">
+          <SearchField value={query} onChange={(q) => { setQuery(q); setShown(LIST_PAGE); }} placeholder="Filter" label="Filter the list"
+            count={query.trim() ? `${found.length} of ${all.length}` : undefined} />
+        </div>
+      )}
+      {found.slice(0, shown).map((d, k) => (
+        <div key={k} className="sol-itemlist__row">
+          {d.color && <span aria-hidden="true" className="sol-itemlist__dot" style={{ background: d.color }} />}
+          <span className="sol-itemlist__name">{d.name}</span>
+          <span className="sol-itemlist__value">{d.value}</span>
         </div>
       ))}
-      {all.length > shown && <div style={{ paddingTop: 4 }}><MoreButton n={all.length - shown} title="Show more" onOpen={() => setShown(shown + LIST_PAGE)} /></div>}
+      {found.length === 0 && <div className="sol-itemlist__none">No matches</div>}
+      {more && <div ref={endRef} style={{ height: 1 }} />}
     </>
   );
 }

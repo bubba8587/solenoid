@@ -38,3 +38,20 @@
   border-radius: 6px;
   box-shadow: var(--shadow-pop);
 }
+/* A list with a Filter keeps its size while the filter narrows it, so it never leaves its button. */
+.sol-more-panel:has(> .sol-itemlist__find) { width: 300px; height: min(360px, calc(100vh - 16px)); }
+/* The Filter stays over the rows as they scroll, covering the panel's own padding above it. */
+.sol-itemlist__find {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  margin: -6px 0 4px;
+  padding: 6px 0 4px;
+  background: var(--surface);
+}
+.sol-itemlist__find .sol-search { width: 100%; box-sizing: border-box; }
+.sol-itemlist__row { display: flex; align-items: center; gap: 5px; }
+.sol-itemlist__dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.sol-itemlist__name { min-width: 0; overflow-wrap: anywhere; }
+.sol-itemlist__value { margin-left: auto; padding-left: 14px; font-family: var(--font-mono); color: var(--text-dim); }
+.sol-itemlist__none { color: var(--text-dim); }
