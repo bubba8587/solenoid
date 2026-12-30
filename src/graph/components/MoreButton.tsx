@@ -1,4 +1,4 @@
-// What a figure or a card has no room for is one press away: a "+12 more" always opens the rest, as a list under it or as
+// [[C100]] chartIsAValue; DESIGN.md § Buttons. What a figure or a card has no room for is one press away: a "+12 more" always opens the rest, as a list under it or as
 // the bigger view.
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
