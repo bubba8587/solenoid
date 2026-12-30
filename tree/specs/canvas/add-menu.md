@@ -220,7 +220,7 @@ flowchart TD
 
 ### First picks
 
-`FIRST_PICKS` (`catalogTags.ts`) lists the few cards people place most: Value, Frame, Table, List and Cube Input, then Display, Chart, Note, IF, XLOOKUP and GROUPBY. Each wins every start of its own name, from the first letter on, over any other row but a card whose whole label is typed ("char" is CHAR, "not" is NOT); where two share a start, the earlier in the list leads. It is a list of its own, apart from tags: a tag is another word for a card, a first pick is the card's own name winning (author 2026-12-30).
+`FIRST_PICKS` (`catalogTags.ts`) lists the few cards people place most: Value, Frame, Table, List and Cube Input, then Display, Chart, Note, IF, XLOOKUP and GROUPBY, then basic arithmetic: SUM, Add, Subtract, Multiply and Divide. Each wins every start of its own name, from the first letter on, over any other row but a card whose whole label is typed ("char" is CHAR, "not" is NOT); where two share a start, the earlier in the list leads. It is a list of its own, apart from tags: a tag is another word for a card, a first pick is the card's own name winning (author 2026-12-30).
 
 - **The search serves the person typing before it serves accuracy:** "our tags reflect user flow above 'accuracy'" (author 2026-12-30). An exact name is only a good guess at what someone wants, and tags and first picks are how that guess is overruled.
 - **MUST: Value Input wins "v" and every longer start of its name**, over the VALUE function, VAR.S and anything else. A, V, Enter has to place it: "that kind of speed is going to matter infinitely more to users" (author 2026-12-30).

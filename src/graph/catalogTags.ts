@@ -7,6 +7,7 @@
 export const FIRST_PICKS: readonly string[] = [
   "value-input", "frame-input", "table-input", "list-input", "cube-input",
   "display", "chart", "note", "if", "lookup-xlookup", "group-by-frame",
+  "reduce-sum", "arith-add", "arith-sub", "arith-mul", "arith-div",
 ];
 
 export const CARD_TAGS: Record<string, readonly string[]> = {
