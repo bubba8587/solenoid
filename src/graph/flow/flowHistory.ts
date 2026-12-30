@@ -170,9 +170,9 @@ export const flowHistory = {
     await restore(_stack[_index]);
   },
 
-  /** Puts a graph that came from outside on the canvas as one step, so undo takes it back. False when it couldn't
-   *  load, null when there is no history to add it to. */
-  async take(outside: SavedGraph): Promise<boolean | null> {
+  /** Puts a graph that came from outside on the canvas as one step, so undo takes it back. `"edited"` when the person changed
+   *  something meanwhile, which stays. False when it couldn't load, null when there is no history to add it to. */
+  async take(outside: SavedGraph): Promise<boolean | "edited" | null> {
     if (_restoring) return null;
     flowHistory.recordNow();
     const top = _stack[_index];
@@ -188,7 +188,7 @@ export const flowHistory = {
     const steps = _stack.slice(), at = _index, bytes = steps.map((e) => e.ownBytes);
     const entry: Entry = { snap, ownBytes, time: Date.now(), label };
     push(entry);
-    if (await restore(entry)) return true;
+    if (await restore(entry)) return _stack[_index] === entry || "edited";
     // The load put the earlier graph back, so the step never happened.
     steps.forEach((e, i) => { e.ownBytes = bytes[i]; });
     _stack = steps;

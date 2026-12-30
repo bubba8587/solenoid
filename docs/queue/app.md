@@ -3,11 +3,6 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
-## Found while the Claude plugin was tried, 2026-12-30
-
-- [ ] **On the website a Local File card can't read the demo vault's CSVs** (since `eafdc755`; `demoVault.test.ts` is red). It reads bytes now, and a build's `demoVaultFs.readBinary` (`demoVault.ts`) knows only the binary files, so `expenses.csv` is "Not in the demo vault". The dev server reads them, so it doesn't show there.
-- [ ] **A value typed while a changed file is taken in isn't written to the file until the next edit** (`takeFile`, `documentStore.ts`: `adoptLoaded` takes the canvas as loaded, the typed value with it). Read from the code, not seen.
-
 ## Tidy
 
 - [ ] **A second Tidy can move a group that has a Note on a standoff** (found 2026-12-29, Personal Finance). When the Note

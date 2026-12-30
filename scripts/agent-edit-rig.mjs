@@ -236,10 +236,10 @@ try {
   const folder = path.join(home, "data");
   fs.mkdirSync(folder);
   for (const [f, n] of [["a.csv", 1], ["b.csv", 2]]) fs.writeFileSync(path.join(folder, f), `N\n${n}\n`);
-  const during = await app(`
+  const during = (name, take) => app(`
     act(); const { settingsStore } = await at("settingsStore"); settingsStore.set("csvFolder", args[0]);
-    documentStore.addGraph({ v: 2, nodes: [{ id: "File", name: "File", type: "LocalFileNode", x: 0, y: 0, init: { fileName: "a.csv" } }, { id: "Typed", name: "Typed", type: "ValueInputNode", x: 400, y: 0, init: { value: "1" } }], connections: [] }, "Slow", "Claude");
-    const id = documentStore.list().find((d) => d.name === "Slow").id;
+    documentStore.addGraph({ v: 2, nodes: [{ id: "File", name: "File", type: "LocalFileNode", x: 0, y: 0, init: { fileName: "a.csv" } }, { id: "Typed", name: "Typed", type: "ValueInputNode", x: 400, y: 0, init: { value: "1" } }], connections: [] }, args[1], "Claude");
+    const id = documentStore.list().find((d) => d.name === args[1]).id;
     await documentStore.open(id); await new Promise((r) => setTimeout(r, 1500));
     documentStore.captureCurrent({ keepDrafts: true });
     const next = structuredClone(documentStore.graphOf(id)); next.nodes.find((n) => n.id === "File").init.fileName = "b.csv";
@@ -248,15 +248,18 @@ try {
     const now = (read) => (...a) => { f.setFsProvider(null); const p = read(...a); f.setFsProvider(held); return p; };
     const held = { readBinary: late(f.readBinaryFilePath), readTextFile: late(f.readTextFilePath), exists: now(f.pathExists), stat: now(f.statPath), readDir: now(f.readDirPath), join: now(f.joinPath), dirname: now(f.dirOfPath) };
     f.setFsProvider(held);
-    const taken = documentStore.takeEdit(id, next); let done = false; void taken.then(() => { done = true; });
+    const taken = args[2] === "takeEdit" ? documentStore.takeEdit(id, next) : documentStore.takeFile(id, next, documentStore.fileWork().find((d) => d.id === id).fileStamp); let done = false; void taken.then(() => { done = true; });
     await new Promise((r) => setTimeout(r, 150));
     const midway = !done; const n = card("Typed"); n.value = "99"; n.edited?.(); void processGraph();
-    await taken; f.setFsProvider(null); await new Promise((r) => setTimeout(r, 300));
+    await taken; const unsaved = documentStore.list().find((d) => d.id === id).unsaved; f.setFsProvider(null); await new Promise((r) => setTimeout(r, 300));
     documentStore.captureCurrent({ keepDrafts: true });
     const saved = documentStore.graphOf(id).nodes.find((n) => n.id === "Typed").init.value, typed = card("Typed").value, file = card("File").fileName;
     await flowHistory.undo(); const back = [card("Typed").value, card("File").fileName];
-    await flowHistory.undo(); return JSON.stringify({ slow: slow > 0, midway, typed, file, saved, back, first: [card("Typed").value, card("File").fileName] });`, folder);
-  check("a value typed while an edit waits on a file stays, as a step of its own", during === '{"slow":true,"midway":true,"typed":"99","file":"b.csv","saved":"99","back":["1","b.csv"],"first":["1","a.csv"]}', during);
+    await flowHistory.undo(); return JSON.stringify({ unsaved, slow: slow > 0, midway, typed, file, saved, back, first: [card("Typed").value, card("File").fileName] });`, folder, name, take);
+  for (const [name, take, what] of [["Slow", "takeEdit", "an edit"], ["Slower", "takeFile", "a changed file"]]) {
+    const got = await during(name, take);
+    check(`a value typed while ${what} waits on a read stays, as a step of its own, and is still to be written`, got === '{"unsaved":true,"slow":true,"midway":true,"typed":"99","file":"b.csv","saved":"99","back":["1","b.csv"],"first":["1","a.csv"]}', got);
+  }
 
   // A run of edits comes back whole, though its new cards were measured between them.
   await tool("save_graph", { file: "Runs", graph: SHOP });

@@ -63,7 +63,10 @@ async function listKeys(): Promise<Iterable<string>> {
   return (await r.json()) as string[];
 }
 async function readBytes(rel: string): Promise<Uint8Array | undefined> {
-  const url = LIVE ? `/__demo-vault?p=${encodeURIComponent(rel)}` : (await ensureLoaded(), _binary.get(rel));
+  // A build holds the text files as text.
+  const text = LIVE ? undefined : (await ensureLoaded()).get(rel);
+  if (text !== undefined) return new TextEncoder().encode(text);
+  const url = LIVE ? `/__demo-vault?p=${encodeURIComponent(rel)}` : _binary.get(rel);
   if (!url) return undefined;
   const r = await fetch(url);
   return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined;

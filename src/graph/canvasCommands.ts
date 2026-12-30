@@ -110,12 +110,12 @@ export function clearHistory() {
   _clearHistory();
 }
 
-let _takeAsStep: (graph: SavedGraph) => Promise<boolean | null> = async () => null;
+let _takeAsStep: (graph: SavedGraph) => Promise<boolean | "edited" | null> = async () => null;
 
-export function setTakeAsStep(fn: (graph: SavedGraph) => Promise<boolean | null>) {
+export function setTakeAsStep(fn: (graph: SavedGraph) => Promise<boolean | "edited" | null>) {
   _takeAsStep = fn;
 }
 
 /** Puts `graph` on the canvas as one undo step. Null where there is no history to add it to. */
-export const takeAsStep = (graph: SavedGraph): Promise<boolean | null> => _takeAsStep(graph);
+export const takeAsStep = (graph: SavedGraph): Promise<boolean | "edited" | null> => _takeAsStep(graph);
 

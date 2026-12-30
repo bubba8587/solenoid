@@ -439,7 +439,12 @@ export const documentStore = {
     notify();
     if (id !== _lib.currentId) return "whole";
     const step = await takeAsStep(theirs);
-    if (step) adoptLoaded();
+    if (step === "edited") {
+      // The file doesn't have what the person did meanwhile, so it is written again.
+      _lib = editDocGraph(_lib, id, serializeGraph() ?? theirs, Date.now());
+      persist();
+      notify();
+    } else if (step) adoptLoaded();
     else if (step === null) await loadCurrent(theirs);
     return step ? "step" : "whole";
   },
