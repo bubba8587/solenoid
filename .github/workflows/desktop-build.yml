@@ -192,9 +192,40 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # ── Runs on a v* tag push or a preview dispatch, with both platforms' files from main's run or this one ──────
+  # The MCP server and its skill, the file a person uploads to Claude (tree/specs/integrations/mcp-server.md). The
+  # engine's wasm is in git, so this needs no Rust.
+  claude-plugin:
+    needs: [name, find-build]
+    if: ${{ !cancelled() && needs.name.result == 'success' && needs.find-build.outputs.run_id == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build the Claude plugin
+        env:
+          SOLENOID_RELEASE: ${{ needs.name.outputs.release }}
+        run: npm run claude-plugin:build
+
+      - name: Upload the Claude plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: solenoid-claude-plugin-${{ github.sha }}
+          path: dist-claude-plugin/solenoid.plugin
+          if-no-files-found: error
+          retention-days: 30
+
+  # ── Runs on a v* tag push or a preview dispatch, with every job's files from main's run or this one ──────
   release:
-    needs: [name, find-build, windows, linux]
+    needs: [name, find-build, windows, linux, claude-plugin]
     # The builds either ran here and passed, or were skipped because main's run had them.
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure')
@@ -237,6 +268,7 @@ jobs:
           v="${TAG#v}"
           cp "$(find built -name 'solenoid.exe' | head -1)" "solenoid-$v-windows-x64.exe"
           cp "$(find built -name '*.deb' | head -1)" "solenoid-$v-linux-amd64.deb"
+          cp "$(find built -name 'solenoid.plugin' | head -1)" "solenoid-$v-claude.plugin"
           ls -l solenoid-*
 
       - name: Publish GitHub Release
@@ -248,6 +280,7 @@ jobs:
           files: |
             solenoid-*-windows-x64.exe
             solenoid-*-linux-amd64.deb
+            solenoid-*-claude.plugin
           fail_on_unmatched_files: true
           # A tag with a hyphen (v1.7-preview.2) is a pre-release and never "latest", so the site's download link
           # (src/graph/landing/siteNav.tsx, /releases/latest) stays on the stable build; a clean tag is both.

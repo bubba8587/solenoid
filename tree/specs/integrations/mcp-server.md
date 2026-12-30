@@ -43,7 +43,7 @@ What the lockdown doesn't cover: everything in a `--vault` or `--data` folder ca
 
 ## The Claude plugin
 
-`npm run claude-plugin:build` makes `dist-claude-plugin/solenoid.plugin`, a zip of the built server, a skill that teaches the loop, and the settings for the three folders. A person adds it with Upload a plugin. Its source is `scripts/claude-plugin/`; the build stamps the app's version into the manifest.
+`npm run claude-plugin:build` makes `dist-claude-plugin/solenoid.plugin`, a zip of the built server, a skill that teaches the loop, and the settings for the three folders. A person adds it with Upload a plugin. Its source is `scripts/claude-plugin/`; the build stamps a version into the manifest, the release's when `desktop-build.yml` runs it and the app's otherwise. Every release and preview carries the file as `solenoid-<version>-claude.plugin`.
 
 - **Where it runs:** Claude Code, and the Claude desktop app when the session runs on the person's computer. Anthropic is merging Chat and Cowork into one interface; an account still on the separate Chat ignores a plugin's local server there. The computer needs Node, because the plugin starts `node`.
 - **Every folder setting has a default,** since the desktop app skips a server with a setting that has none. The vault and data folders default to blank.
