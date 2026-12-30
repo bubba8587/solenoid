@@ -21,7 +21,8 @@
 .solenoid-outline__row--sel .solenoid-files__glyph { color: inherit; }
 .solenoid-files__row--doc .solenoid-outline__label { font-weight: 600; }
 .solenoid-files__row--sample { cursor: default; }
-.solenoid-files__row--sample .solenoid-outline__label { color: var(--text-dim); }
+.solenoid-files__row--sample .solenoid-outline__label,
+.solenoid-files__row--file .solenoid-outline__label { color: var(--text-dim); }
 .solenoid-files__row--sample.solenoid-outline__row--sel .solenoid-outline__label { color: inherit; }
 
 .solenoid-files__more {

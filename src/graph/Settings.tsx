@@ -10,6 +10,7 @@ import { isMobile } from "./coarse";
 import { frStore } from "./frStore";
 import { packsStore, allPacks, type Pack, loadCustomPacks, customPacksFolder, PACK_GROUP_ORDER } from "./packs";
 import { diskBacked } from "./desktopDocs";
+import { agentFolder } from "./agentFolder";
 import { checkForUpdates, updates } from "./updates";
 import { isDesktop, isAndroidApp, pickFolderDialog, openInFileManager, folderLabel } from "./fileBridge";
 import { paletteStore, paletteEditorPanel, type PaletteChoice } from "./palette";
@@ -210,6 +211,21 @@ function AndroidFilesRow() {
         <span className="solenoid-settings__row-label">Files on this phone</span>
         <span className="solenoid-settings__row-help">Solenoid sees only the folders you choose below. Android asks once for each and remembers it.</span>
       </span>
+    </div>
+  );
+}
+
+/** Shown once the Claude plugin has made its folder. */
+function ClaudeSection() {
+  useSyncExternalStore(agentFolder.subscribe, agentFolder.version);
+  useSyncExternalStore(settingsStore.subscribe, settingsStore.version);
+  if (!agentFolder.found()) return null;
+  const vault = settingsStore.get("obsidianVault"), data = settingsStore.get("csvFolder");
+  return (
+    <div className="solenoid-settings__section">
+      <div className="solenoid-settings__section-title">Claude</div>
+      <Toggle field={{ key: "claudeReadsVault", label: "Read the Obsidian vault", help: vault ? "Graphs Claude runs read its notes, and Claude sees what they read." : "Choose a vault folder under Obsidian first." }} />
+      <Toggle field={{ key: "claudeReadsData", label: "Read the data folder", help: data ? "Graphs Claude runs read its files, and Claude sees what they read." : "Choose a target data folder under Data first." }} />
     </div>
   );
 }
@@ -586,7 +602,8 @@ export function Settings() {
               <PacksSection />
               {AI_ENABLED && <AiSection />}
               <ApiKeysSection />
-              <UpdatesSection />
+              <ClaudeSection />
+        <UpdatesSection />
             </>
           )}
         </div>

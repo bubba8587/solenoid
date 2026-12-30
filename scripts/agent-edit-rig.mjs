@@ -37,7 +37,7 @@ const check = (what, ok, more = "") => { results.push(ok); console.log(`${ok ? "
 let session;
 const client = new Client({ name: "rig", version: "1" });
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repo, "dist-cli/solenoid.mjs"), "mcp", "--graphs", graphs], env }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repo, "dist-cli/solenoid.mjs"), "mcp", "--graphs", graphs, "--access", path.join(home, "Documents/Solenoid/Claude access.json")], env }));
   const tool = async (name, args = {}) => {
     const r = await client.callTool({ name, arguments: args });
     return { refused: !!r.isError, text: r.content.map((c) => c.text).join("\n") };
@@ -140,6 +140,61 @@ try {
   await app(`act(); await documentStore.open(documentStore.documentAt(args[0]).id); return true;`, file);
   await wait(2500);
   check("the server follows to the graph now open", (await tool("list_graphs")).text.startsWith("Open in Solenoid now: Shop.json"));
+
+  // The Navigator lists a graph file no document holds, and drops one taken out of Solenoid.
+  fs.copyFileSync(file, path.join(graphs, "Copied in.json"));
+  const rows = `return [...document.querySelectorAll(".solenoid-files__row")].map((r) => r.textContent + (r.className.includes("--file") ? "*" : "")).join(" | ")`;
+  await app(`const { settingsStore } = await at("settingsStore"); return settingsStore.get("docsFolder");`);
+  await until("a file copied in is listed", `const { diskFiles } = await at("diskFiles"); return diskFiles.list().some((f) => f.name === "Copied in" && f.folder === "Claude")`, 10000);
+  check("the Navigator lists a file no document holds", await app(`const { diskFiles } = await at("diskFiles"); return diskFiles.list().map((f) => f.folder + "/" + f.name).join() === "Claude/Copied in"`), await app(rows));
+
+  // The vault is read only once the person allows it.
+  const vault = path.join(home, "Notes");
+  fs.mkdirSync(path.join(vault, "Tasks"), { recursive: true });
+  fs.writeFileSync(path.join(vault, "Tasks/Buy flour.md"), "---\nstatus: open\n---\nhi\n");
+  const readsVault = async () => (await tool("run_graph", { graph: 'T: VaultFolderNode folder="Tasks"\n---\n{"v":2}\n' })).text.includes("Buy flour");
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("obsidianVault", args[0]); return true;`, vault);
+  await wait(1500);
+  check("the vault can't be read until it is allowed", !(await readsVault()));
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsVault", true); return true;`);
+  await wait(1800);
+  check("and can once it is", await readsVault());
+  if (shots) {
+    const press = (label) => app(`act(); const b = [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.title ?? "").includes(args[0])); b?.click(); return !!b;`, label);
+    await press("Navigator"); await wait(700); await shot("5-navigator");
+    await press("Settings"); await wait(700);
+    await app(`[...document.querySelectorAll(".solenoid-settings__section-title")].find((t) => t.textContent === "Claude")?.scrollIntoView({ block: "center" }); return true;`);
+    await wait(300); await shot("6-settings");
+    await app(`document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+  }
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsVault", false); return true;`);
+  await wait(1800);
+  check("and can't again after", !(await readsVault()));
+  check("no tool writes where the app and server keep their own", (await tool("save_graph", { file: "_Solenoid./x.json", graph: 'A: ValueInputNode value="1"\n---\n{"v":2}\n' })).refused);
+
+  // What the person allowed stays allowed, except for what an edit can reach.
+  await app(`act(); const text = JSON.stringify({ v: 2, nodes: [], connections: [] }); await documentStore.newBlank("Claude"); documentStore.rename(documentStore.currentId(), "Trust"); return true;`);
+  fs.writeFileSync(path.join(home, "own.txt"), 'Rate: ValueInputNode label="Rate" value="2"\nOther: ValueInputNode label="Other" value="5"\nJs: ScriptNode label="Js" expr="(x) => x * 10" x<-Rate.value\n---\n{"v":2}\n');
+  const own = JSON.parse(execFileSync(process.execPath, [path.join(repo, "dist-cli/solenoid.mjs"), "validate", path.join(home, "own.txt"), "--json"], { encoding: "utf8" }));
+  await app(`act(); const { loadGraph, scheduleAutosave } = await at("persistence"); await loadGraph(args[0]); act(); documentStore.captureCurrent(); scheduleAutosave(); return true;`, own);
+  await wait(4500);
+  const trust = path.relative(graphs, await app(`return documentStore.fileWork().find((d) => d.id === documentStore.currentId()).filePath`));
+  const js = `const v = card("Js"); return [String(v.cachedResult), (await at("scriptGate")).scriptGate.waiting(v.id)].join()`;
+  check("the person's own script runs", (await app(js)) === "20,false", await app(js));
+  await tool("read_graph", { file: trust });
+  await tool("edit_graph", { file: trust, change: { Other: { value: "6" } } });
+  await until("an edit elsewhere lands", `return card("Other").value === "6"`);
+  await wait(800);
+  check("an edit elsewhere leaves the script running", (await app(js)) === "20,false" && !(await app(`return (await at("docMetaStore")).docMetaStore.isForeign()`)), await app(js));
+  await tool("edit_graph", { file: trust, change: { Rate: { value: "3" } } });
+  await until("an edit upstream lands", `return card("Rate").value === "3"`);
+  await wait(1200);
+  check("an edit the script reads makes it ask first", (await app(js)).endsWith(",true") && !(await app(js)).startsWith("30"), await app(js));
+  await app(`act(); await flowHistory.undo(); return true;`);
+  await wait(1500);
+  check("undo gives it back its trust", (await app(js)) === "20,false", await app(js));
+  await app(`act(); await documentStore.open(documentStore.documentAt(args[0]).id); return true;`, file);
+  await wait(2000);
 
   // Typing while an edit lands.
   await tool("read_graph");

@@ -4,6 +4,7 @@
 import { documentStore } from "./documentStore";
 import { diskBacked, flushToFiles } from "./desktopDocs";
 import { requestConfirm } from "./confirmStore";
+import { diskFiles } from "./diskFiles";
 
 const fileOf = (id: string) => documentStore.list().find((d) => d.id === id);
 /** Whether every one of these documents is still there, as a file, after it leaves the library. */
@@ -24,6 +25,7 @@ async function removeAll(ids: string[], question: string, note: string, drop: ()
     });
     if (!ok) return false;
   }
+  if (diskBacked()) diskFiles.hide(ids.flatMap((id) => fileOf(id)?.filePath ?? []));
   await drop();
   return true;
 }

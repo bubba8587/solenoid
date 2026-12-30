@@ -16,15 +16,21 @@ const { notify, subscribe, version } = createNotifier();
 
 export const scriptGate = { subscribe, version, waiting: (id: string) => _waiting.has(id) };
 
+let _held = false;
+/** For a run with no worker to keep a script in: none runs, whoever wrote it. */
+export const holdAllScripts = (hold: boolean): void => { _held = hold; };
+
 /** With `id`, for that card: a script someone else wrote, pasted into the user's own document, asks too. */
 export function scriptsAllowed(id?: string): boolean {
+  if (_held) return false;
   if (id && foreignCardStore.holds(id, "scripts")) return false;
+  if (!id && foreignCardStore.any("scripts")) return false;
   return !docMetaStore.isForeign() || docMetaStore.scriptsAllowed() === true;
 }
 
-/** Whether anything here waits to run: the foreign document's scripts, or a pasted script someone else wrote. */
+/** Whether anything here waits to run: the foreign document's scripts, or a script someone else wrote. */
 export function scriptsWait(): boolean {
-  return (docMetaStore.isForeign() && docMetaStore.scriptsAllowed() !== true) || foreignCardStore.any("scripts");
+  return (docMetaStore.isForeign() && docMetaStore.scriptsAllowed() !== true) || (foreignCardStore.any("scripts") && _waiting.size > 0);
 }
 
 /** True when the card may run; otherwise it waits, and one prompt asks for every waiting card. */

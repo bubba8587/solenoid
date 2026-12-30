@@ -33,7 +33,7 @@ function canonical(json: string): SavedGraph {
 /** The graph for a model to read: settings that repeat a card's defaults, measured sizes and the layout left out. */
 export function shortText(g: SavedGraph): string {
   const { nodes, connections, v, comments, frameFormats, meta } = g;
-  const text = writeTextForm({ v, nodes: nodes.map((n) => ({ ...shortCard(n), size: undefined, sections: undefined, collapsed: undefined, flipped: undefined })), connections, comments, frameFormats, meta } as SavedGraph);
+  const text = writeTextForm({ v, nodes: nodes.map((n) => ({ ...shortCard(n), size: undefined, sections: undefined, collapsed: undefined, flipped: undefined, foreign: undefined })), connections, comments, frameFormats, meta } as SavedGraph);
   const [cards, sidecar] = text.split("\n---\n");
   const { positions: _p, ...rest } = JSON.parse(sidecar) as Record<string, unknown>;
   return `${cards.replace(/ (lit|str):\{\}/g, "")}\n---\n${JSON.stringify(rest)}\n`;

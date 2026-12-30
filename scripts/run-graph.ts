@@ -11,8 +11,8 @@
 // `--data <folder>` is the data folder Local File reads from, a file or every file a pattern names (`monthly/*.csv`).
 // What prints is plain JSON for another program to read (`plainValue`): a date as ISO text, a table as its rows, a
 // value with a unit as `{value, unit}`, an error as `{error, message}`. `--raw` prints the engine's own values.
-// `--untrusted` holds the graph's scripts and network, as the app does with a document someone else wrote: Node has no
-// worker to keep a script in, so one that runs here reaches the disk. Cards held, and cards whose data didn't load, are
+// Scripts are held unless `--scripts` is passed: Node has no worker to keep one in, so one that runs here reaches the
+// disk. `--untrusted` holds the network too, as the app does with a document someone else wrote. Cards held, and cards whose data didn't load, are
 // named on stderr.
 // `npm run build:cli` bundles it into dist-cli/ as `solenoid run` (`cli.ts`), which needs only Node.
 
@@ -41,7 +41,7 @@ import { validateGraph, validateText, formatIssues, hardIssues } from "../src/gr
 import { setFsProvider, type FsProvider } from "../src/graph/fileBridge";
 import { settingsStore } from "../src/graph/settingsStore";
 import { connectionStore, whenConnectionsSettled } from "../src/graph/connectionStore";
-import { scriptGate } from "../src/graph/scriptGate";
+import { holdAllScripts, scriptGate } from "../src/graph/scriptGate";
 import { withImpliedRows } from "../src/graph/textFormRows";
 import { forgetAllNodes } from "../src/graph/nodeStoreRegistry";
 import { docMetaStore } from "../src/graph/docMetaStore";
@@ -138,6 +138,8 @@ export interface RunOptions {
   byName?: boolean;
   /** Run it as a document someone else wrote: its scripts and network wait. */
   untrusted?: boolean;
+  /** Hold its scripts alone: Node has no worker to keep one in, so it would run with the person's own reach. */
+  holdScripts?: boolean;
   /** The only cards to print, by name; every card when empty. */
   out?: string[];
 }
@@ -195,7 +197,7 @@ export function formulaGraph(expr: string, set: Record<string, string> = {}): Sa
 }
 
 /** The cards that have no answer because they were held or their data didn't load, those inside a Composite included. */
-function missingAnswers(cards: [GraphNode, string | undefined][]): string[] {
+function missingAnswers(cards: [GraphNode, string | undefined][], scriptsOnly = false): string[] {
   const held: string[] = [];
   const failed: string[] = [];
   const visit = (node: GraphNode, docName?: string) => {
@@ -208,7 +210,7 @@ function missingAnswers(cards: [GraphNode, string | undefined][]): string[] {
   };
   for (const [node, docName] of cards) visit(node, docName);
   return [
-    ...(held.length ? [`Not run: ${held.join(", ")}. What they feed has no real answer.`] : []),
+    ...(held.length ? [`Not run: ${held.join(", ")}. What they feed has no real answer.${scriptsOnly ? " --scripts runs a script, with everything you can reach on this computer." : ""}`] : []),
     ...(failed.length ? [`Failed to load: ${failed.join(", ")}. What they feed has no real answer.`] : []),
   ];
 }
@@ -217,6 +219,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   forgetAllNodes();
   if (opts.untrusted) globalThis.fetch = () => Promise.reject(new Error("The network is off in this run."));
   docMetaStore.setDocMeta(opts.untrusted ? { ...g.meta, foreign: true, networkAllowed: false, scriptsAllowed: false } : g.meta ?? null);
+  holdAllScripts(!!opts.holdScripts || !!opts.untrusted);
   if (opts.vault) { setFsProvider(nodeFsProvider); settingsStore.set("obsidianVault", opts.vault); }
   if (opts.data) { setFsProvider(nodeFsProvider); settingsStore.set("csvFolder", nodePath.resolve(opts.data)); }
   if (opts.tasknotes) settingsStore.set("taskNotesUrl", opts.tasknotes);
@@ -306,7 +309,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     if (sink.status === "error") throw new Error(`--run ${opts.run}: ${sink.statusMessage ?? "failed"}`);
     console.error(`${opts.run}: ${sink.statusMessage ?? sink.status ?? "ran"}`);
   }
-  for (const note of missingAnswers(g.nodes.map((sn) => [byId.get(sn.id)!, sn.name]))) console.error(note);
+  for (const note of missingAnswers(g.nodes.map((sn) => [byId.get(sn.id)!, sn.name]), opts.holdScripts && !opts.untrusted)) console.error(note);
   const seen = new Map<string, number>();
   const out: Record<string, unknown> = {};
   for (const sn of g.nodes) {
@@ -331,7 +334,7 @@ export async function main(args: string[]): Promise<void> {
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--force" || a === "--raw" || a === "--solve" || a === "--untrusted") continue;
+    if (a === "--force" || a === "--raw" || a === "--solve" || a === "--untrusted" || a === "--scripts") continue;
     if (["--vault", "--data", "--tasknotes", "--run", "--set", "--out", "--formula"].includes(a)) {
       if (args[i + 1] === undefined) throw new Error(`${a} needs a value after it.`);
       (flags[a] ??= []).push(args[++i]);
@@ -343,7 +346,7 @@ export async function main(args: string[]): Promise<void> {
     if (eq < 1) throw new Error(`--set ${pair}: write it as name=value.`);
     set[pair.slice(0, eq).trim()] = pair.slice(eq + 1);
   }
-  const opts: RunOptions = { vault: flags["--vault"]?.[0], data: flags["--data"]?.[0], tasknotes: flags["--tasknotes"]?.[0], run: flags["--run"]?.[0], solve: args.includes("--solve"), untrusted: args.includes("--untrusted"), set, out: flags["--out"] ?? [] };
+  const opts: RunOptions = { vault: flags["--vault"]?.[0], data: flags["--data"]?.[0], tasknotes: flags["--tasknotes"]?.[0], run: flags["--run"]?.[0], solve: args.includes("--solve"), untrusted: args.includes("--untrusted"), holdScripts: !args.includes("--scripts"), set, out: flags["--out"] ?? [] };
   const print = (v: unknown) => console.log(JSON.stringify(args.includes("--raw") ? v : plainValue(v), null, 2));
   const formula = flags["--formula"]?.[0];
   if (formula !== undefined) {
@@ -353,7 +356,7 @@ export async function main(args: string[]): Promise<void> {
   }
   const file = rest[0];
   if (!file) {
-    console.error("Usage: npm run run-graph -- <graph.json|graph.txt> [--force] [--raw] [--set name=value]… [--out name]… [--vault <path>] [--data <folder>] [--tasknotes <url>] [--run <sink name>] [--solve] [--untrusted]\n       npm run run-graph -- --formula '<formula>' [--set name=number]… [--raw]");
+    console.error("Usage: npm run run-graph -- <graph.json|graph.txt> [--force] [--raw] [--set name=value]… [--out name]… [--vault <path>] [--data <folder>] [--tasknotes <url>] [--run <sink name>] [--solve] [--untrusted] [--scripts]\n       npm run run-graph -- --formula '<formula>' [--set name=number]… [--raw]");
     process.exit(1);
   }
   const raw = readFileSync(file, "utf8");

@@ -203,7 +203,7 @@ results get retried and settled rulings relapse.
 | `RulesPopup.tsx`, `RulesPopup.css`, `SolverLimitsPopup.tsx`, `QueueRulesPopup.tsx`, `solverLimitsStore.ts`, `queueRulesStore.ts` | `tree/specs/canvas/config-popups.md` |
 | `WindowControls.tsx`, `desktopFrame.css`, the window setup in `src-tauri/src/lib.rs` | `tree/specs/canvas/layout-chrome.md` § Desktop window frame |
 | `isAndroidApp`, `src-tauri/capabilities/android.json`, `scripts/android-prep.mjs` | `android.md` |
-| `desktopDocs.ts`, `removeDocuments.ts`, `openData.ts`, `src-tauri/src/docs.rs`, `src-tauri/src/open_with.rs` | [[D103]] folderOnDisk; `../tree/specs/documents/workspace-tree.md` |
+| `desktopDocs.ts`, `diskFiles.ts`, `graphMerge.ts`, `outsideChange.ts`, `outsideTrust.ts`, `removeDocuments.ts`, `openData.ts`, `src-tauri/src/docs.rs`, `src-tauri/src/open_with.rs` | [[D103]] folderOnDisk; `../tree/specs/documents/workspace-tree.md` |
 | `pickedFiles.ts` | `../tree/specs/computation/live-connections.md` § A file outside the data folder |
 | `updates.ts`, `src-tauri/src/update.rs`, `.github/workflows/desktop-build.yml` | `../tree/specs/platform/desktop-updates.md` |
 | `obsidianWrite.ts`, `frontmatterPatch.ts`, `obsidianTypes.ts`, `pluginColumnTypes.ts` | `../tree/specs/integrations/vault-bridge.md` (VaultBridge Nodes and VaultBridgeFx: which spec governs each), under [[B1]] obsidianBet |

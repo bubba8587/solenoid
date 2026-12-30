@@ -213,6 +213,8 @@ function nodeExists(id: string): boolean {
 export function networkAllowed(id?: string): boolean {
   if (settingsStore.get("alwaysAllowNetwork")) return true;
   if (id && foreignCardStore.holds(id, "network")) return false;
+  // Asked for no card in particular, a card that waits speaks for them all.
+  if (!id && foreignCardStore.any("network")) return false;
   if (!docMetaStore.isForeign()) return true;
   return docMetaStore.networkAllowed() === true;
 }
@@ -220,7 +222,7 @@ export function networkAllowed(id?: string): boolean {
 /** Whether anything here waits on the network grant: the foreign document, or a pasted card someone else wrote. */
 export function networkWaits(): boolean {
   if (settingsStore.get("alwaysAllowNetwork")) return false;
-  return (docMetaStore.isForeign() && docMetaStore.networkAllowed() !== true) || foreignCardStore.any("network");
+  return (docMetaStore.isForeign() && docMetaStore.networkAllowed() !== true) || (foreignCardStore.any("network") && _gated.size > 0);
 }
 
 const _gated = new Set<string>();

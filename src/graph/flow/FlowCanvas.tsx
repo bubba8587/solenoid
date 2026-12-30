@@ -17,6 +17,7 @@ import { ctorRegistry } from "../nodeCtorRegistry";
 import { scheduleAutosave } from "../persistence";
 import { documentStore, ensureFirstDocument } from "../documentStore";
 import { startDesktopDocs } from "../desktopDocs";
+import { startDiskFiles } from "../diskFiles";
 import { startVaultReturn } from "../vaultReturn";
 import { startOpenedFiles } from "../fileSession";
 import { startUpdates } from "../updates";
@@ -231,6 +232,7 @@ function FlowCanvasInner() {
         }
         // Desktop: every kept document is a file, written through by autosave.
         startDesktopDocs();
+        startDiskFiles();
         startVaultReturn();
         void startOpenedFiles();
         void startUpdates();

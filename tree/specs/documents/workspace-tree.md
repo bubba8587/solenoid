@@ -60,7 +60,7 @@ flowchart TD
   - A folder moves whole (`move_folder`, `src-tauri/src/docs.rs`): inside the Documents folder only, never onto another folder, into itself, or through a hidden name or `..`.
   - A file opened from outside the Documents folder keeps its own name and place; only the row changes.
   - Every write, move and read-back runs through one queue (`withFiles`), so an autosave never recreates a file mid-move.
-- **Disk-backed desktop tree (planned):** The desktop tree will also list the files in the Documents folder that no library entry holds yet; one gets its entry when first opened.
+- **Files no document holds yet** *(built; desktop)*: the tree also lists them ([[workspace-tree#Files no document holds yet]]).
 - **Path normalization:** Folder segments are trimmed and empty segments are removed; slashes keyed into a folder name cannot create hidden nested levels. New folder names must be unique among siblings, and renaming onto an existing sibling name appends a numeric suffix. Assigning a folder to a document creates any missing ancestor folders.
 - **Moves and removals** *(built)*: Moving a document to its current folder is a no-op, and duplicating a document places the copy in the source document's folder. Renaming or moving a folder carries all descendant subfolders and documents along with it, and a folder can never be moved into itself or its own descendant. Removing a folder deletes all subfolders and documents inside it.
 
@@ -76,6 +76,13 @@ flowchart LR
 
 Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDocument`, `renameFolder`, `moveFolder`, `removeFolder`, and library validation preserving folders. `desktopDocs.test.ts` verifies that kept documents create `<root>/<folder>/<name>.json` (creating folders, numbering collisions, persisting the default root), that edits write through once while up-to-date documents are skipped, that failed writes leave entries unbound and release the filename, that examples stay unbacked, that `fileStem` produces cross-platform safe names, and the renames, moves and refusals above. `docs.rs` tests `move_folder`'s guards.
 
+## Files no document holds yet
+
+*(built; desktop; `diskFiles.ts`)* A graph file under the Documents folder that no document in the library holds, such as one an AI app saved or one copied in by hand, has a dimmed row in its folder. A click opens it, which gives it its document; until then its menu offers Open, Show in Folder and Copy Path, and it can't be renamed, moved or removed.
+
+- The app looks every four seconds while its window shows, six folders deep, and reads each version of a file once to tell a graph from other JSON.
+- A file whose document was removed from Solenoid stays out of the tree until it is opened again, so removing a row removes it.
+
 ## A file changed outside the app
 
 *(built; desktop; `desktopDocs.ts`)* The file is the user's to change with anything. Solenoid never writes over a change it hasn't read.
@@ -86,7 +93,7 @@ Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDo
 - **Edits on both sides** are merged ([[workspace-tree#Changes on both sides]]). When they can't be, a dialog asks for Use the File, Keep Both (the edits here become a second document, "Budget (my edits)") or Keep Mine. Escape and a press outside keep both, so no way of closing it loses anything. Nothing is written to that file until it is answered; other documents save on.
 - **A file that isn't a graph now:** left alone, since a program may be halfway through writing it. If the next look finds the same text, one notice says nothing is being saved there and offers Overwrite.
 - **A deleted file** is written again at the next edit.
-- **Trust:** what comes in is a document someone else may have written, as an opened file is, so it asks again before it uses the network or runs a script ([[B18]] safeToShare).
+- **Trust:** what the change can reach asks again before it uses the network or runs a script ([[workspace-tree#Trust after a change]]).
 - **A library from before stamps** takes a file as changed only when it is over a minute newer than the last save and differs.
 
 Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, Escape, a touched file and a half-written one.
@@ -102,6 +109,10 @@ Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, 
 - The canvas takes the merged graph as one undo step, and the file is written again with it.
 
 A change that comes in lights up the cards it touched, and its notice names them and offers to show them (`outsideChange.ts`). A field being typed in keeps its text and focus unless its own card changed.
+
+### Trust after a change
+
+A document keeps the network and script permission its user gave it through a change from outside, and the file's own word on trust is never taken (`withTrustOf`, `outsideTrust.ts`; [[B18]] safeToShare). Every card the change can reach asks again: the cards it added or changed, everything down their cables, the card a changed Format Controller is docked to, every text that names other cards inline (no cable shows what those read), and every card inside a composite among them. A URL or a script's input changed upstream therefore can't use a permission given for the old one. The rule marks every such card, whatever its type, so a new kind of card that fetches is covered without being listed. The marks are set before the change is applied, and undo takes them back with it. Where a render asks for no card in particular, one card that waits answers for all.
 
 ### New graphs in the AI app's folder
 

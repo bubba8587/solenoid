@@ -14,6 +14,7 @@ import { remapNodeRefs, type NodeRefs } from "./persistenceCore";
 import { restoreLiterals } from "./literalFields";
 import { nodeNameStore } from "./nodeNameStore";
 import { forgetNodeDeep } from "./nodeStoreRegistry";
+import { foreignCardStore } from "./foreignCardStore";
 import { nodeSizeStore } from "./nodeSizeStore";
 import { collapseStore } from "./collapseStore";
 import { socketFlipStore } from "./socketFlipStore";
@@ -77,7 +78,7 @@ function initKey(n: SavedNode): string {
 
 const filled = (m: object | undefined) => (m && Object.keys(m).length > 0 ? m : null);
 const bodyKey = (n: SavedNode): string =>
-  JSON.stringify([n.type, n.name ?? null, filled(n.literals), filled(n.stringLiterals), n.foreign ?? null]) + initKey(n);
+  JSON.stringify([n.type, n.name ?? null, filled(n.literals), filled(n.stringLiterals)]) + initKey(n);
 /** The fields a card's own edit sets by plain assignment before it reruns (a typed field, the title, a table's
  *  text), so an undo sets them the same way on the live card rather than building a new one. Every card's inline
  *  fields (`literals`, `stringLiterals`, `literalKinds`) and title, and per type its typed value. */
@@ -106,7 +107,7 @@ function readInit(n: SavedNode): Record<string, unknown> {
 /** Whether `p` becomes `n` by setting typed values alone: the same type, name and trust, no literal map appearing,
  *  and every other differing init field one `IN_PLACE` names and `n` holds. */
 function patchable(p: SavedNode, n: SavedNode): boolean {
-  if (p.type !== n.type || (p.name ?? null) !== (n.name ?? null) || !same(p.foreign, n.foreign)) return false;
+  if (p.type !== n.type || (p.name ?? null) !== (n.name ?? null)) return false;
   // An emptied map lands as `{}`, which no comparison counts; a map appearing on a card that never had one can't be set.
   if ((filled(n.literals) && p.literals === undefined) || (filled(n.stringLiterals) && p.stringLiterals === undefined)) return false;
   const a = readInit(p), b = readInit(n);
@@ -119,7 +120,7 @@ function patchable(p: SavedNode, n: SavedNode): boolean {
 }
 
 const styleKey = (n: SavedNode): string =>
-  JSON.stringify([n.size ?? null, n.collapsed ?? false, n.flipped ?? false, n.sections ?? null]);
+  JSON.stringify([n.size ?? null, n.collapsed ?? false, n.flipped ?? false, n.sections ?? null, n.foreign ?? null]);
 
 /** The delta from `from` to `to`, or null when only a whole load gets there (another save format, another pack set). */
 export function diffGraphs(from: SavedGraph, to: SavedGraph): GraphDelta | null {
@@ -218,6 +219,13 @@ export async function applyGraphDelta(target: SavedGraph): Promise<SavedGraph | 
   let cablesChanged = delta.cablesAdded.length + delta.cablesRemoved.length > 0;
 
   await withGraphRebuild(async () => {
+    // Before anything changes, so no card runs or fetches on a change it has to ask about first.
+    for (const sn of delta.restyled) {
+      const id = live.get(sn.id)!;
+      if (same(foreignCardStore.get(id), sn.foreign)) continue;
+      foreignCardStore.set(id, sn.foreign);
+      if (!gone.has(id)) dirty.add(id);
+    }
     const liveCables = new Map(editor.getConnections().map((c) => [
       `${c.source}\u0000${c.sourceOutput}\u0000${c.target}\u0000${c.targetInput}`, c,
     ]));
