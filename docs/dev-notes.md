@@ -6,12 +6,14 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
-### SESSION DIGEST (2026-12-29: operations collapse to icon boxes; cloud session)
+### SESSION DIGEST (2026-12-29 and 30: icon boxes, and charts that fit their size; cloud session)
 - Group bodies are fainter: `GROUP_ALPHA` 0.2, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
 - **Tidy ignores cable lanes** ([[auto-arrange-tidy#Cable lanes]]): three ELK options, no layout code. Every seed is laid out with it but Tiny Transformer (arranged by hand in two rows) and Garden Dashboard (needs its forecast loaded to size its group; Open-Meteo had rate-limited the session).
 - **Charts draw by their size** (`figureRoom.ts`; `tree/specs/computation/chart-figures.md` § What a figure shows at its size): legends capped, big type and point names wait for a wide figure, every mark has a least size (a column 2 px), and what is left out is counted on the Expand button, which reaches all of it. 21,000 values in a Column hung the app before.
-- **Pie, Treemap and Waffle combine parts too small to see** into a gray piece that opens a panel and drills in under the Cube popup's trail (`combineSmall.ts`; `tree/specs/computation/chart-figures.md` § Combined pieces).
+- **Pie, Treemap and Waffle combine parts too small to see** (`combineSmall.ts`; `tree/specs/computation/chart-figures.md` § Combined pieces): one gray piece named by its values and count, `13 to 15 (35)`, or several in the palette's colors when nearly everything is small. A press lists what is in it, and Drill In opens it in the popup under the Cube popup's trail. Drilling always ends, but data with a few huge values took 47 levels in the worst random case.
+- Known gap: a lone part too small to see still has no square in a Waffle and no visible slice or box, and nothing counts it as left out.
+- Not looked at: Plan Changes' list button, Conditional Regions' legend, and the new chart buttons on a phone. The checks for the chart and Solver work wait in [`queue/tests.md`](queue/tests.md).
 - **The Solver takes 25,000 options** (was 5,000; `MAX_OPTIONS` in `nodes/solver.rs`): a one-operator-per-site assignment of about 16,000 options, each operator held to a number of sites, answers Optimal in 2 to 3 s natively. A capacity in an amount that differs by site mostly stops at the work budget at that size, with a poor plan or none; reopen the engine for that (sparse simplex, a better first plan) only when a real graph needs it.
 - **Join says when rows didn't match or came out more than once**, in one small line whose (i) lists the values by reason (`tree/specs/computation/frame-verbs.md` § join, Row counts).
 - **An emoji counts as one character** in LEN, LEFT, MID, RIGHT, FIND, SEARCH and REPLACE: only Excel's latest compatibility version, never the older ones ([[B16]] oneFormulaSurface, extended by the author).
