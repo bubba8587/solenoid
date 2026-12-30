@@ -424,7 +424,7 @@ by category is `docs/node-coverage.md`, hand-maintained against
 One React component per node, mostly one-line `makeNodeComponent` calls
 (`standardNode.tsx`). Shared kit: `nodeKit.tsx` (NodeShell, ValueDisplay,
 OpSelect, InlineOutputRows), `NodeCard.tsx`, `NodeSocket.tsx`
-(MeasuredSocketRow), `SocketComponent.tsx`, `inlineInput.tsx` (the input-row fields: `KeyedField`, `LogicalCheck`; which field a row gets is `literalFields.ts`, asking the core's `nodes/fields.rs`), `CollapsedCell.tsx` (a cell-collapse card's collapsed value cell), `colType.css` (the shared type button),
+(MeasuredSocketRow), `SocketComponent.tsx`, `inlineInput.tsx` (the input-row fields: `KeyedField`, `LogicalCheck`; which field a row gets is `literalFields.ts`, asking the core's `nodes/fields.rs`), `CollapsedCell.tsx` (a cell-collapse card's collapsed value cell), `IconFace.tsx` (an operation card's collapsed icon box), `colType.css` (the shared type button),
 `ExtensibleInputs.tsx` (flat variadic value rows, optional fixed `leadingKeys`),
 `PairedExtensibleInputs.tsx` (variadic input PAIRS — IFS/SWITCH — with optional
 fixed leading/trailing rows), `CardSection.tsx` (a captioned, optionally folding run of rows; its liquid fold is
@@ -509,7 +509,7 @@ are `../tree/specs/computation/graph-core.md`.
 | `jsnum.rs`, `string_order.rs`, `zone.rs` | Number and string conversion, string order, time zones |
 | `sort.rs` | a stable sort that never panics on an inconsistent comparator, and `num_order` (numbers, NaN last) |
 | `unit_value.rs`, `unit_catalog.rs`, `unit_dims.rs`, `unit_expression.rs`, `unit_fold.rs`, `unit_lists.rs`, `finance_units.rs`, `convert_units.rs` | Values with a unit: the catalog, a formula's result dimension, Expression's and the LAMBDA folds' unit wrappers, list bodies over unit cells, finance money, CONVERT's table (generated) |
-| `frame.rs`, `frame_backend.rs`, `frame_verbs.rs`, `frame_fns.rs` | The frame model, the backend holding frames by handle, the verbs, and the frame computations no formula shares |
+| `frame.rs`, `frame_backend.rs`, `frame_verbs.rs`, `join_report.rs`, `frame_fns.rs` | The frame model, the backend holding frames by handle, the verbs, what the Join card says of unmatched and repeated rows, and the frame computations no formula shares |
 | `decision.rs`, `planners.rs`, `ladder.rs`, `card_helpers.rs` | Decision Matrix and Allocator, the planners and models (Payoff Planner, Group Cost Settle, amortization, K-Means, PCA, logistic regression), the Choice Ladder, and what the Record card shares with the Table popup |
 | `csv.rs`, `providers.rs`, `plan_files.rs` | CSV text read and written, the data providers' replies read, the plan-file readers' JSON (over `solenoid-schedule`) |
 | `value_kinds.rs`, `error_value.rs`, `date_serial.rs`, `spelled.rs` | Value kinds, error values, a serial day formatted, the closed name sets that cross the wire as text |

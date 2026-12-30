@@ -49,6 +49,26 @@ author is in [`needs-author.md`](../needs-author.md).
 Checked against the code 2026-12-28, Recharts coverage included (`Chain: clear`): none left unproven.
 
 - [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log x axis (`xscale=log`) reads `100000000` where the y axis beside it reads `100M`, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
+- [ ] **A press on Escape skips the list or panel a chart opened** (read in the code 2026-12-30, not tried in the app): `MoreList`
+  (`MoreButton.tsx`, a legend's `+12 more`) and `useCombinedPanel` (`CombinedPanel.tsx`) close on an outside press or a wheel
+  and never call `useEscapeLayer`, so Escape in the chart popup closes the popup, or goes up a drilled level, with the
+  panel still up; over a Dashboard it closes the board. `tree/specs/documents/table-popup.md` § The popup shell has an open
+  menu take Escape first and close alone. `InfoButton.tsx` (cards only) lacks it too.
+- [ ] **An exported chart shows a cut legend's button as if it were a series** (read in the code 2026-12-30, not exported):
+  `nodeChartSvgString` (`canvasCapture.ts`) copies each child of `.sol-chart-legend` as a swatch and a name. A legend past
+  its room now ends in a `+12 more` button (`SeriesLegend.tsx`), which would come out as one more swatch, and the names
+  behind it are missing. `tree/specs/documents/reports-and-notes.md` § Webpage export says the legend is rendered into the
+  file, which has no button to press, so it should carry every name (on more than its one row).
+- [ ] **Older cards still count what they left out as bare text** (found 2026-12-30). `DESIGN.md` § Buttons (author 2026-12-29):
+  what a figure or card leaves out for room is counted on a button that opens all of it, never bare text. Still text:
+  Join's breakdown (`JoinNote.tsx`, `3 more`; the core sends 8 values a reason, and `tree/specs/computation/frame-verbs.md`
+  § join says it lists 8 and then how many more, so its spec changes with it), Edit Frame's list (`EDIT_LIST_CAP`,
+  `FrameNodes.tsx`), the previews on Import XML and Vault Folder (`ConnectionNodes.tsx`,
+  `sol-conn__preview-more`), Describe's samples (`DescribeProfile.tsx`), and in `chartCanvasViews.tsx` the Heatmap's
+  `N of M rows` and Calendar Heatmap's `last N wk`.
+- [ ] **Five chart cards have no Expand button** (found 2026-12-30): Histogram, KPI, Gauge, Sankey and Surface draw a bare
+  `ChartFigure`. `tree/specs/computation/chart-figure-catalog.md` § The figure nodes says every card that draws a chart carries one, then lists
+  cards these aren't among. Either wrap them in `ExpandableFigure`, as Chart is, or say there which go without and why.
 - [ ] **A Bar gauge with a negative Max reads like a number line**: Max on the left, 0 on the right, the fill growing leftward from 0 (today Max -50 reads "0 … -50"). A Max of exactly 0 draws an empty track.
 
 ### Recharts coverage (author 2026-10-14: wire up everything recharts 3 offers that we skip)
