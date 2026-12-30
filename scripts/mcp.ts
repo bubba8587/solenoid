@@ -14,6 +14,8 @@ const MAX_ANSWER = 60_000;
 const MAX_GRAPH = 5_000_000;
 const MAX_MEMORY_MB = 2048;
 const MAX_AT_ONCE = 4;
+/** Where an Electron app's own binary serves as Node, only this makes a run Node and not another copy of the app. */
+const AS_NODE: NodeJS.ProcessEnv = process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {};
 
 const INSTRUCTIONS = `Solenoid is a visual calculator: a graph of cards joined by typed cables, which a person opens as a picture and you write as text, one card per line. Use it to compute something the person can check, change and keep.
 
@@ -41,7 +43,7 @@ async function solenoid(args: string[], cwd: string, signal?: AbortSignal, reads
     const self = realpathSync(fileURLToPath(import.meta.url));
     const readable = [path.dirname(self), cwd, ...reads].map((dir) => `--allow-fs-read=${realpathSync(dir)}`);
     return await new Promise((done) => {
-      execFile(process.execPath, ["--permission", ...readable, `--max-old-space-size=${MAX_MEMORY_MB}`, self, ...args], { cwd, signal, env: {}, timeout: TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024 }, (error, out, err) => {
+      execFile(process.execPath, ["--permission", ...readable, `--max-old-space-size=${MAX_MEMORY_MB}`, self, ...args], { cwd, signal, env: AS_NODE, timeout: TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024 }, (error, out, err) => {
         if (error?.killed && !signal?.aborted) done({ code: 1, out: "", err: `Stopped after ${TIMEOUT_MS / 1000} seconds without an answer.` });
         else done({ code: error ? 1 : 0, out: out.trim(), err: err.trim() || (error && !out ? error.message : "") });
       });
@@ -231,7 +233,6 @@ export function main(args: string[]): void {
     const key = args[i].replace(/^--/, "") as keyof Folders;
     if (!["--graphs", "--vault", "--data"].includes(args[i])) throw new Error(`mcp doesn't take ${args[i]}: it takes --graphs, --vault and --data, each with a folder.`);
     if (args[i + 1] === undefined) throw new Error(`${args[i]} needs a folder.`);
-    // The plugin passes a folder nobody chose as blank.
     if (args[i + 1].trim() === "") continue;
     const folder = path.resolve(args[i + 1].trim().replace(/^~(?=$|[\\/])/, homedir()));
     if (key === "graphs") mkdirSync(folder, { recursive: true });

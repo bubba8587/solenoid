@@ -215,6 +215,9 @@ jobs:
           SOLENOID_RELEASE: ${{ needs.name.outputs.release }}
         run: npm run claude-plugin:build
 
+      - name: Start it as the Claude desktop app does
+        run: node scripts/claude-plugin-smoke.mjs dist-claude-plugin/solenoid
+
       - name: Upload the Claude plugin
         uses: actions/upload-artifact@v7
         with:
@@ -223,9 +226,39 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  claude-plugin-windows:
+    needs: claude-plugin
+    if: ${{ !cancelled() && needs.claude-plugin.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: solenoid-claude-plugin-${{ github.sha }}
+          path: plugin
+
+      # Windows' own tar reads a zip; Git's doesn't.
+      - name: Start it as the Claude desktop app does
+        shell: pwsh
+        run: |
+          mkdir unpacked | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf plugin/solenoid.plugin -C unpacked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/claude-plugin-smoke.mjs unpacked
+
   # ── Runs on a v* tag push or a preview dispatch, with every job's files from main's run or this one ──────
   release:
-    needs: [name, find-build, windows, linux, claude-plugin]
+    needs: [name, find-build, windows, linux, claude-plugin, claude-plugin-windows]
     # The builds either ran here and passed, or were skipped because main's run had them.
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure')

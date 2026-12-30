@@ -1,0 +1,34 @@
+// `node scripts/claude-plugin-smoke.mjs <unpacked plugin>`: starts the server as the Claude desktop app does, from
+// `.mcp.json` with nothing filled in but the plugin's own folder, then runs, saves and reads back a graph.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
+const root = path.resolve(process.argv[2] ?? "dist-claude-plugin/solenoid");
+const { command, args } = JSON.parse(readFileSync(path.join(root, ".mcp.json"), "utf8")).mcpServers.solenoid;
+const filled = args.map((a) => a.replaceAll("${CLAUDE_PLUGIN_ROOT}", root));
+const left = filled.find((a) => a.includes("${"));
+if (left) throw new Error(`.mcp.json asks for ${left}, which the desktop app doesn't fill in: it never starts the server.`);
+if (JSON.parse(readFileSync(path.join(root, ".claude-plugin/plugin.json"), "utf8")).userConfig) throw new Error("plugin.json has userConfig, which the desktop app doesn't take.");
+
+const home = mkdtempSync(path.join(tmpdir(), "solenoid-plugin-"));
+const client = new Client({ name: "smoke", version: "1" }, { versionNegotiation: { mode: "auto" } });
+try {
+  await client.connect(new StdioClientTransport({ command, args: filled, cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home } }));
+  const call = async (name, input) => {
+    const r = await client.callTool({ name, arguments: input });
+    const text = r.content.map((c) => c.text).join("\n");
+    if (r.isError) throw new Error(`${name}: ${text}`);
+    return text;
+  };
+  const graph = 'Price: ValueInputNode label="Price" value="25"\nQty: ValueInputNode label="Qty" value="4"\nTotal: ArithmeticNode op="mul" a<-Price.value b<-Qty.value\n---\n{ "v": 2 }\n';
+  await call("save_graph", { graph, file: "Smoke" });
+  const total = JSON.parse(await call("run_graph", { graph: await call("read_graph", { file: "Smoke.json" }), out: ["Total"], set: { Qty: 10 } })).Total?.result;
+  if (total !== 250) throw new Error(`the saved graph's Total came out ${total}`);
+  console.log(`Claude plugin: started, saved, read back and ran a graph on ${process.platform}, Node ${process.versions.node}`);
+} finally {
+  await client.close().catch(() => {});
+  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+}

@@ -74,6 +74,7 @@
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.5",

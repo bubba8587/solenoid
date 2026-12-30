@@ -43,8 +43,10 @@ What the lockdown doesn't cover: everything in a `--vault` or `--data` folder ca
 
 ## The Claude plugin
 
-`npm run claude-plugin:build` makes `dist-claude-plugin/solenoid.plugin`, a zip of the built server, a skill that teaches the loop, and the settings for the three folders. A person adds it with Upload a plugin. Its source is `scripts/claude-plugin/`; the build stamps a version into the manifest, the release's when `desktop-build.yml` runs it and the app's otherwise. Every release and preview carries the file as `solenoid-<version>-claude.plugin`.
+`npm run claude-plugin:build` makes `dist-claude-plugin/solenoid.plugin`, a zip of the built server and a skill that teaches the loop. A person adds it with Upload a plugin. Its source is `scripts/claude-plugin/`; the build stamps a version into the manifest, the release's when `desktop-build.yml` runs it and the app's otherwise. Every release and preview carries the file as `solenoid-<version>-claude.plugin`.
 
 - **Where it runs:** Claude Code, and the Claude desktop app when the session runs on the person's computer. Anthropic is merging Chat and Cowork into one interface; an account still on the separate Chat ignores a plugin's local server there. The computer needs Node, because the plugin starts `node`.
-- **Every folder setting has a default,** since the desktop app skips a server with a setting that has none. The vault and data folders default to blank.
-- **The graphs folder defaults to `~/Documents/Solenoid/Claude`,** a folder of its own inside the app's usual Documents folder, so the person's other documents aren't readable until they choose a wider folder.
+- **It has no settings.** The desktop app never starts a plugin's local server that uses `userConfig` (its reason code reads "user config unsupported"), so `.mcp.json` names nothing but `${CLAUDE_PLUGIN_ROOT}`.
+- **Its graphs folder is `~/Documents/Solenoid/Claude`,** a folder of its own inside the app's usual Documents folder, so the person's other documents aren't readable.
+- **It reaches no vault and no data folder.** Those need `--vault` and `--data`, which only a server set up by hand can pass.
+- **`scripts/claude-plugin-smoke.mjs`** starts the server from `.mcp.json` as the desktop app does and saves, reads and runs a graph. `desktop-build.yml` runs it on Linux and Windows before a release publishes.
