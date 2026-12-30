@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { isCombined, type Combined, type Part } from "./combineSmall";
 import { ItemList } from "./MoreButton";
 import { useDismissOnOutside } from "./useDismissOnOutside";
+import { useEscapeLayer } from "./escapeLayers";
 
 /** How strong the theme's dim ink is in a lone combined piece's gray. */
 export const COMBINED_SHADE = 0.62;
@@ -36,6 +37,7 @@ export function useCombinedPanel({ total, nameOf, text, onDrill }: {
   const [open, setOpen] = useState<{ x: number; y: number; piece: Combined; from: Element | null } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useDismissOnOutside(!!open, () => setOpen(null), [ref]);
+  useEscapeLayer(!!open, () => setOpen(null));
   useEffect(() => {
     if (!open) return;
     const away = (e: WheelEvent) => { if (!ref.current?.contains(e.composedPath()[0] as Node)) setOpen(null); };

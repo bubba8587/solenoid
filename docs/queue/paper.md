@@ -27,12 +27,6 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
-- [ ] **`docs/README.md`'s code-to-spec table lacks the chart and Join files of 2026-12-29 and 30** (found 2026-12-30; the `docs` chain can't
-  change that page, which is in the Playbook area). To the charts row (`nodes/visual.ts` …), add `components/figureRoom.ts`,
-  `combineSmall.ts`, `CombinedPanel.tsx`, `expandFigure.ts`, `MoreButton.tsx`, `SeriesLegend.tsx`, and the older `chartCore.ts`, `ChartExpandButton.tsx`,
-  `ChartPopup.tsx`, `usMapView.tsx` and `geo/usMapLegend.ts`. To the frames row (`frameOps.ts` …), add
-  `crates/solenoid-core/src/join_report.rs` and `components/JoinNote.tsx`. A row for `components/InfoButton.tsx`:
-  `tree/specs/floors/components.md` § The value box.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.

@@ -49,11 +49,9 @@ author is in [`needs-author.md`](../needs-author.md).
 Checked against the code 2026-12-28, Recharts coverage included (`Chain: clear`): none left unproven.
 
 - [ ] **Chart axis labels print raw numbers** (found building the pack posters, 2026-12-16): a log x axis (`xscale=log`) reads `100000000` where the y axis beside it reads `100M`, and a Line chart over a numeric x (the Spectrum's frequencies) labels each tick with its float, `1.953125`, `23.4375`. Both read through `axisTick` and the category path in `chartRender.tsx`.
-- [ ] **A press on Escape skips the list or panel a chart opened** (read in the code 2026-12-30, not tried in the app): `MoreList`
-  (`MoreButton.tsx`, a legend's `+12 more`) and `useCombinedPanel` (`CombinedPanel.tsx`) close on an outside press or a wheel
-  and never call `useEscapeLayer`, so Escape in the chart popup closes the popup, or goes up a drilled level, with the
-  panel still up; over a Dashboard it closes the board. `tree/specs/documents/table-popup.md` § The popup shell has an open
-  menu take Escape first and close alone. `InfoButton.tsx` (cards only) lacks it too.
+- [ ] **Escape doesn't close a panel opened on a card** (tried 2026-12-30): a chart's combined-piece panel and `+12 more` list
+  close on Escape only over a popup or a Dashboard, because `consumeEscape` runs only from
+  `useEscapeToClose` and a bare canvas has none open. An outside press closes them. The (i) panel (`InfoButton.tsx`) never registers a layer.
 - [ ] **An exported chart shows a cut legend's button as if it were a series** (read in the code 2026-12-30, not exported):
   `nodeChartSvgString` (`canvasCapture.ts`) copies each child of `.sol-chart-legend` as a swatch and a name. A legend past
   its room now ends in a `+12 more` button (`SeriesLegend.tsx`), which would come out as one more swatch, and the names

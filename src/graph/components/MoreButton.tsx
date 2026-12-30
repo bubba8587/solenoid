@@ -4,6 +4,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FullFigure, LeftOutSlot, moreText } from "./figureRoom";
 import { useDismissOnOutside } from "./useDismissOnOutside";
+import { useEscapeLayer } from "./escapeLayers";
 import { useHangUnder } from "./columnHeadControls";
 import "./ExpressionNode.css"; // .solenoid-expr__expand
 import "./moreButton.css";
@@ -44,6 +45,7 @@ export function MoreList({ n, fs = 1, title, children }: { n: number; fs?: numbe
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   useDismissOnOutside(open, () => setOpen(false), [btnRef, panelRef]);
+  useEscapeLayer(open, () => setOpen(false));
   const style = useHangUnder(open, btnRef, panelRef, "left");
   // The panel hangs on the page, so a wheel on the canvas would leave it behind.
   useEffect(() => {
