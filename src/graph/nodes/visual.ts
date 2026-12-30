@@ -984,6 +984,8 @@ const CB_NUM_FIELDS = ["xmin", "xmax", "ymin", "ymax", "linewidth", "markersize"
 
 export class ChartBuilderNode extends GraphNode {
   static socketDocs: Record<string, string> = {
+    facet: "A column's name, such as Region: the chart becomes a small one for each of its values.",
+    wrap: "How many panels a row holds once the chart is split, or lanes on a Record's Board. Left empty, as near square as fits.",
     result: "Feeds any figure's Options input. Only the fields given a value are included.",
     markersize: "In pixels.",
     fontsize: "In points.",
@@ -1017,7 +1019,7 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("columns",   strIn("Columns"));
     this.addInput("show",      strIn("Records shown"));
     this.addInput("lanes",     strIn("Lanes"));
-    this.addInput("facet",     strIn("Small multiples by"));
+    this.addInput("facet",     strIn("Split by column"));
     this.addInput("x",         strIn("X column"));
     this.addInput("y",         strIn("Y columns"));
     this.addInput("secondary_y", strIn("Right y columns"));
@@ -1038,7 +1040,7 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("vmax",      numIn("Color max"));
     this.addInput("center",    numIn("Color center"));
     this.addInput("maxgap",    numIn("Break lines over x gaps"));
-    this.addInput("wrap",      numIn("Lanes per row"));
+    this.addInput("wrap",      numIn("Panels per row"));
     this.addInput("sync_id",   strIn("Sync group"));
     this.addInput("bar_radius", numIn("Bar corner radius"));
     this.addInput("inner_radius", numIn("Donut hole"));

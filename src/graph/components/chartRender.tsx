@@ -408,10 +408,13 @@ export function ChartView({
       const sx = cx + outerR * cos, sy = cy + outerR * sin;
       const mx = cx + (outerR + stub) * cos;
       const colX = cx + (outerR + stub) * side;
+      // A name is cut to the room beside the pie; with none for a few letters, it and its line both go.
+      const shown = fitText(name, font, side > 0 ? width - colX - 4 : colX - 4);
+      if (!shown || (shown !== name && [...shown].length < 4)) return null;
       return (
         <g>
           <polyline points={`${sx},${sy} ${mx},${y} ${colX},${y}`} stroke={grid} fill="none" />
-          <text x={colX + side * 3} y={y} fill={axis} fontSize={font} textAnchor={side > 0 ? "start" : "end"} dominantBaseline="central">{name}</text>
+          <text x={colX + side * 3} y={y} fill={axis} fontSize={font} textAnchor={side > 0 ? "start" : "end"} dominantBaseline="central">{shown}</text>
         </g>
       );
     };

@@ -69,7 +69,7 @@ const targetOpts = (current: string) => CHART_TARGET_LIST
   .filter((t) => !t.hidden || t.id === current)
   .map((t) => ({ value: t.id, label: t.label, group: t.group }));
 
-const STR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "color", "x", "y", "lat", "lon", "secondary_y", "s", "c", "symbol", "annotate", "hover", "region", "ring", "to_lat", "to_lon", "by", "fmt", "sync_id", "window", "columns"];
+const STR_KEYS = ["title", "xlabel", "ylabel", "color", "x", "y", "lat", "lon", "secondary_y", "s", "c", "symbol", "annotate", "hover", "region", "ring", "to_lat", "to_lon", "by", "fmt", "sync_id", "window", "columns", "show", "lanes", "facet"] as const satisfies readonly ChartBuilderKey[];
 
 const CMAP_OPTS: readonly SelectOption[] = [
   { value: "", label: "—", group: "Palette" },
@@ -78,7 +78,7 @@ const CMAP_OPTS: readonly SelectOption[] = [
   ...COLORMAP_LIST.map((m) => ({ value: `${m.name}_r`, label: `${m.name}_r`, group: "Reversed" })),
 ];
 // Every on/off setting is a checkbox; `on` is what the figure does with the setting left out, so a fresh card shows it.
-const TOGGLE_KEYS: readonly { key: ChartBuilderKey; label: string; on: boolean }[] = [
+const TOGGLE_KEYS = [
   { key: "grid", label: "Grid", on: true }, { key: "brush", label: "Range slider", on: false },
   { key: "connect_nulls", label: "Connect gaps", on: false }, { key: "reversed", label: "Reverse axis", on: false },
   { key: "clamp", label: "Clamp tiles", on: false },
@@ -89,13 +89,9 @@ const TOGGLE_KEYS: readonly { key: ChartBuilderKey; label: string; on: boolean }
   { key: "labels", label: "Bar labels", on: true }, { key: "histogram", label: "Resource band", on: false },
   { key: "minutes", label: "Exact times", on: false }, { key: "group_by", label: "Project groups", on: true },
   { key: "cluster", label: "Group crowded pins", on: false }, { key: "geodesic", label: "Great-circle lines", on: false },
-];
-const SELECT_KEYS: readonly {
-  key: ChartBuilderKey;
-  label: string;
-  options: readonly SelectOption[];
-  clearValue: string;
-}[] = [
+] as const satisfies readonly { key: ChartBuilderKey; label: string; on: boolean }[];
+interface SelectRow { key: ChartBuilderKey; label: string; options: readonly SelectOption[]; clearValue: string }
+const SELECT_KEYS = [
   { key: "cmap", label: "Colormap", clearValue: "", options: CMAP_OPTS },
   {
     key: "annot", label: "Cell values", clearValue: "",
@@ -257,17 +253,23 @@ const SELECT_KEYS: readonly {
       { value: "right", label: "Right" },
     ],
   },
-];
+] as const satisfies readonly SelectRow[];
 // A select's default is the figure's own: a Heatmap draws square cells, a 2-D histogram fills the plot with y growing upward.
 const TARGET_DEFAULTS: Partial<Record<ChartTargetId, Partial<Record<ChartBuilderKey, string>>>> = {
   heatmap: { aspect: "equal" },
   radar: { plotby: "rows" },
   histogram2d: { origin: "lower" },
 };
-const NUM_KEYS: readonly ChartBuilderKey[] = [
+const NUM_KEYS = [
   "xmin", "xmax", "ymin", "ymax", "center", "vmin", "vmax", "linewidth", "markersize", "alpha", "fontsize",
   "maxgap", "wrap", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "tick_angle", "size_min", "size_max",
-];
+] as const satisfies readonly ChartBuilderKey[];
+
+/** The options a chart accepts that no list above draws a row for. Any at all is a compile error, since the card would
+ *  leave them out without a word. */
+type Undrawn = Exclude<ChartBuilderKey, (typeof STR_KEYS | typeof NUM_KEYS)[number] | (typeof TOGGLE_KEYS | typeof SELECT_KEYS)[number]["key"]>;
+const everyOptionDrawn: [Undrawn] extends [never] ? true : Undrawn = true;
+void everyOptionDrawn;
 
 // A target offering more rows than this folds its secondary ones into sections; a shorter card stays uncaptioned.
 const SECTIONED_ABOVE = 10;
@@ -279,6 +281,7 @@ const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] =
   { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },
+  { label: "Small multiples", keys: ["facet", "wrap"] },
   { label: "Timeline", keys: ["zoom", "tiers", "fit", "window", "columns", "collapse", "group_by"] },
   { label: "Shown", keys: ["critical", "baseline", "arrows", "today", "status", "weekends", "labels", "histogram", "minutes"] },
   { label: "Calendar", keys: ["week", "fiscal_start"] },
@@ -292,11 +295,13 @@ const SECTION_LABELS: Partial<Record<ChartBuilderKey, string>> = {
   vmin: "Min", vmax: "Max", center: "Center",
 };
 const SECTIONED = new Set<ChartBuilderKey>(SECTIONS.flatMap((sec) => sec.keys));
+// How a chart splits, and into how many a row, stay together at the end.
+const SPLIT_KEYS: readonly ChartBuilderKey[] = ["show", "lanes", "facet", "wrap"];
 const KIND_ORDER: readonly ChartBuilderKey[] = [
-  ...STR_KEYS, ...TOGGLE_KEYS.map(({ key }) => key), ...SELECT_KEYS.map(({ key }) => key), ...NUM_KEYS,
+  ...[...STR_KEYS, ...TOGGLE_KEYS.map(({ key }) => key), ...SELECT_KEYS.map(({ key }) => key), ...NUM_KEYS].filter((k) => !SPLIT_KEYS.includes(k)), ...SPLIT_KEYS,
 ];
-const TOGGLE_BY_KEY = new Map(TOGGLE_KEYS.map((t) => [t.key, t]));
-const SELECT_BY_KEY = new Map(SELECT_KEYS.map((t) => [t.key, t]));
+const TOGGLE_BY_KEY = new Map<ChartBuilderKey, (typeof TOGGLE_KEYS)[number]>(TOGGLE_KEYS.map((t) => [t.key, t]));
+const SELECT_BY_KEY = new Map<ChartBuilderKey, SelectRow>(SELECT_KEYS.map((t) => [t.key, t]));
 // A bar's `annot` labels its bars, off unless asked (a Heatmap's writes its cells when they fit).
 const BAR_ANNOT = {
   key: "annot" as ChartBuilderKey, label: "Value labels", clearValue: "",
@@ -311,12 +316,13 @@ function BuilderRows({ node, emit, keys, clearFor, short }: {
   clearFor: (key: ChartBuilderKey, clear: string) => string;
   short?: boolean;
 }) {
-  const labelOf = (key: string, full: string) => (short && SECTION_LABELS[key as ChartBuilderKey]) || full;
+  // A Record's Board has lanes where a split chart has panels.
+  const labelOf = (key: string, full: string) => (key === "wrap" && node.target === "record" ? "Lanes per row" : short && SECTION_LABELS[key as ChartBuilderKey]) || full;
   const out: ReactNode[] = [];
   let run: string[] = [];
   const flush = () => {
     if (run.length) out.push(<InlineInputs key={`in-${run[0]}`} node={node} emit={emit} keys={run}
-      labelFor={short ? (k) => labelOf(k, node.inputs[k]?.label ?? k) : undefined} />);
+      labelFor={(k) => labelOf(k, node.inputs[k]?.label ?? k)} />);
     run = [];
   };
   let toggles: { key: string; label: string; on: boolean }[] = [];
