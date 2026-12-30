@@ -160,7 +160,7 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A box's height, unless a person set one: a tile and a figure take a default the figure fills; a stack of records a
+/* A box's height, unless it is held to one: a tile and a figure take a default the figure fills; a stack of records a
    taller one it scrolls; a flow box (a table, a document, a Controls panel) its content's, up to a cap past which it
    scrolls, with no size containment, which would leave it none. */
 .dashboard-box--tile { min-height: 150px; }
@@ -168,12 +168,12 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
 .dashboard-box--stack { min-height: 420px; }
 .dashboard-box--flow { min-height: 150px; }
 .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { container-type: normal; flex: 0 1 auto; max-height: 480px; }
-/* The cap is on the height it asks for, not the height it gets: stretched by a taller neighbor, it fills its box. A
-   browser without calc-size keeps the plain cap. */
+/* The cap is on the height it asks for, not the height it gets: stretched only by a taller neighbor, it
+   fills its box as a held one does. A browser without calc-size keeps the plain cap there. */
 @supports (height: calc-size(auto, size)) {
   .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { flex: 1 1 auto; height: calc-size(auto, min(size, 480px)); max-height: none; }
 }
-.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--sized .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
+.dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--held .dashboard-box__value { container-type: size; flex: 1 1 auto; max-height: none; }
 
 .dashboard-box__value {
   flex: 1 1 auto;
@@ -437,6 +437,11 @@ body.dashboard-arranging--grab .dashboard-box__grip { opacity: 0; }
   .dashboard-box__grip, .dashboard-box__edge, .dashboard-gap, .dashboard-share, .dashboard-lock { display: none; }
   .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar) .dashboard-box__value { height: auto; max-height: none; }
   .dashboard-box--flow { min-height: 0; }
+  /* A height set on the board is for its columns: stacked, a box takes its content's, so neither the box nor its body
+     contains its size. An expanded box still fills the screen. */
+  .dashboard-board:not(.dashboard-board--focus) .dashboard-box--held { contain: none; }
+  .dashboard-board:not(.dashboard-board--focus) .dashboard-box:is(.dashboard-box--flow, .dashboard-box--bar).dashboard-box--held .dashboard-box__value { container-type: normal; flex: 0 0 auto; }
+  .dashboard-board:not(.dashboard-board--focus) .dashboard-box--held:has(.report-embed__body, .solenoid-table-display, .table-cards-wrap) .dashboard-box__value { max-height: min(480px, 65vh); }
   .dashboard-box__label { padding: 6px 4px 0 10px; }
   .dashboard-box__value { padding: 4px 10px 8px; }
   .dashboard-box .sol-kpi { padding: 4px 0; gap: 4px; }
