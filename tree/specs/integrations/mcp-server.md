@@ -10,7 +10,7 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 
 - **Files:** `scripts/mcp.ts` is the server; `scripts/cli.ts` starts it as `solenoid mcp`; `scripts/run-graph.ts`, `scripts/validate-graph.ts` and `scripts/ai-grounding.ts` do the work.
 - **Starting it:** `npm run build:cli`, then `node dist-cli/solenoid.mjs mcp [--graphs <folder>] [--vault <folder>] [--data <folder>]`. A blank folder counts as none, `~` is the home folder, and a graphs folder that doesn't exist is made. Node without `--permission` is refused at the start. The server speaks over standard input and output and opens no port.
-- **Protocol:** only the 2026-07-28 revision. An older client's `initialize` is answered with the unsupported-version error ([[B7]] preAlphaBreakFreely). `legacy` in `serveStdio` is the one setting that decides it.
+- **Protocol:** the 2026-07-28 revision, which Claude Code speaks, and 2025-11-25, the one the Claude desktop app opens with. A client that asks for an older one is offered 2025-11-25. The older entry in `PROTOCOLS` (`scripts/mcp.ts`) goes once the desktop app speaks 2026-07-28 ([[B7]] preAlphaBreakFreely). The revision decides only how the two sides greet each other; what a run can reach is the same on both.
 
 ## The tools
 
@@ -49,4 +49,4 @@ What the lockdown doesn't cover: everything in a `--vault` or `--data` folder ca
 - **It has no settings.** The desktop app never starts a plugin's local server that uses `userConfig` (its reason code reads "user config unsupported"), so `.mcp.json` names nothing but `${CLAUDE_PLUGIN_ROOT}`.
 - **Its graphs folder is `~/Documents/Solenoid/Claude`,** a folder of its own inside the app's usual Documents folder, so the person's other documents aren't readable.
 - **It reaches no vault and no data folder.** Those need `--vault` and `--data`, which only a server set up by hand can pass.
-- **`scripts/claude-plugin-smoke.mjs`** starts the server from `.mcp.json` as the desktop app does and saves, reads and runs a graph. `desktop-build.yml` runs it on Linux and Windows before a release publishes.
+- **`scripts/claude-plugin-smoke.mjs`** starts the server from `.mcp.json` as the desktop app does and saves, reads and runs a graph, once over each protocol revision. `desktop-build.yml` runs it on Linux and Windows before a release publishes.

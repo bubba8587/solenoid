@@ -14,6 +14,8 @@ const MAX_ANSWER = 60_000;
 const MAX_GRAPH = 5_000_000;
 const MAX_MEMORY_MB = 2048;
 const MAX_AT_ONCE = 4;
+// The Claude desktop app opens with 2025-11-25; the entry goes when it speaks 2026-07-28 ([[mcp-server]]).
+const PROTOCOLS = ["2026-07-28", "2025-11-25"];
 /** Where an Electron app's own binary serves as Node, only this makes a run Node and not another copy of the app. */
 const AS_NODE: NodeJS.ProcessEnv = process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {};
 
@@ -109,7 +111,7 @@ const graphText = z.string().max(MAX_GRAPH).describe("The whole graph in the tex
 const cardValue = z.union([z.string(), z.number()]);
 
 function makeServer(folders: Folders): McpServer {
-  const server = new McpServer({ name: "solenoid", title: "Solenoid", version }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "solenoid", title: "Solenoid", version }, { instructions: INSTRUCTIONS, supportedProtocolVersions: PROTOCOLS });
   const reads = { readOnlyHint: true, openWorldHint: false };
   const here = tmpdir();
 
@@ -239,5 +241,5 @@ export function main(args: string[]): void {
     if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${args[i]} needs a folder that exists: ${folder} doesn't.`);
     folders[key] = folder;
   }
-  serveStdio(() => makeServer(folders), { legacy: "reject", onerror: (e) => console.error(e.message) });
+  serveStdio(() => makeServer(folders), { onerror: (e) => console.error(e.message) });
 }
