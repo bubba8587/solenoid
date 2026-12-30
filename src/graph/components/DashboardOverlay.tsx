@@ -323,8 +323,9 @@ export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
 
   const half = focus ? new Set<string>() : halfWidth(names, (n) => isCompact(node.refValue(n)));
 
-  /** One box: its label row (name, Filter, menu) over its value, at its own height or its kind's. */
-  const renderBox = (name: string, sized = false, held = false) => {
+  /** One box: its label row (name, Filter, menu) over its value, at its kind's height or, `held`, at the height it is
+   *  given, which its value fills. */
+  const renderBox = (name: string, held = false) => {
     const source = sourceOf(name);
     const value = node.refValue(name);
     const kind = boxKind(value);
@@ -338,7 +339,7 @@ export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
       <section
         key={name}
         data-name={name}
-        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${sized ? " dashboard-box--sized" : ""}${held ? " dashboard-box--held" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${edge?.lit.includes(name) ? " dashboard-box--edge-lit" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
+        className={`dashboard-box dashboard-box--${asCards ? "flow" : kind}${held ? " dashboard-box--held" : ""}${arrange.drag?.name === name ? " dashboard-box--dragging" : ""}${edge?.lit.includes(name) ? " dashboard-box--edge-lit" : ""}${style.label === false ? " dashboard-box--nolabel" : ""}${style.frame === false ? " dashboard-box--noframe" : ""}${style.align === "left" ? " dashboard-box--left" : ""}${node.boxColors[name] ? " dashboard-box--tinted" : ""}${half.has(name) ? " dashboard-box--half" : ""}`}
         style={tint(name)}
       >
         <div className="dashboard-box__label" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, .dashboard-box__grip")) setFocus(focus ? null : name); }}>
@@ -423,7 +424,7 @@ export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
       <div key={isBox(item) ? item.box : `g${i}`} data-path={path.join(".")} style={style}
         className={`dashboard-cell${ownH !== undefined ? " dashboard-cell--sized" : ""}${ownW !== undefined ? " dashboard-cell--narrow" : ""}${!inRow && last && ownH === undefined ? " dashboard-cell--fill" : ""}`}>
         {isBox(item)
-          ? renderBox(item.box, ownH !== undefined, held)
+          ? renderBox(item.box, held)
           : (
             <div className={`dashboard-group dashboard-group--${item.dir}${item.snap ? " dashboard-group--snap" : ""}`}>
               {item.items.map((x, j) => renderItem(x, [...path, j], item, held))}
@@ -474,7 +475,7 @@ export function DashboardOverlay({ embedded }: { embedded?: string } = {}) {
       {board.items.length === 0 ? (
         <div className="dashboard-empty">No boxes yet</div>
       ) : focus ? (
-        <div ref={gridRef} className="dashboard-board dashboard-board--focus">{renderBox(focus)}</div>
+        <div ref={gridRef} className="dashboard-board dashboard-board--focus">{renderBox(focus, true)}</div>
       ) : (
         <div ref={gridRef} data-path="" className={`dashboard-board dashboard-group dashboard-group--col${editable ? " dashboard-board--editable" : ""}`}>
           {board.items.map((item, i) => renderItem(item, [i], board))}
