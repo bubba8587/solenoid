@@ -19,15 +19,15 @@ import { isUnitCell, magnitudeOf, unitError } from "../unitValue";
 import { dimEqual, isDimensionless } from "../dimension";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
 import { refreshConnection, connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
-import { isDesktop, hasFs, readFileText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, pathExists, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
+import { isDesktop, hasFs, readFileText, readDataText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, pathExists, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
 import { isFullPath, isPickedFile } from "../pickedFiles";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
 import { fetchText, fetchBytes } from "../httpBridge";
 import { placesOf, routeBlocks, routeUrl, readRouteReply, repeatedNames, routesFrame, MAX_REQUESTS, REQUEST_GAP_MS, type Place, type RouteMatrix } from "../roadProvider";
 import type { FrameHint } from "../frameHint";
 import type { FrameShapeContext } from "./frameShapeHook";
-import { frameFromCells, frameFromRecords, frameFromRows, frameFromColumnar, frameRowCount, cubeRowCount, cubeFromColumns, retypeColumns, type FrameValue, type CubeValue, type FrameColType } from "../frame";
-import { readParquetFrame, csvToFrame, xlsxToFrame, xlsxTables, isFrameRef, readFrame } from "../frameBackend";
+import { frameFromCells, frameFromRecords, frameFromRows, frameFromColumnar, frameRowCount, cubeRowCount, cubeFromColumns, retypeColumns, type FrameColumn, type FrameValue, type CubeValue, type FrameColType } from "../frame";
+import { readParquetFrame, csvToFrame, BrokenCsv, xlsxToFrame, xlsxTables, isFrameRef, readFrame } from "../frameBackend";
 import type { XlsxTableInfo } from "../engineWasm";
 import { isFilePattern } from "../fileGlob";
 import { AppendNode } from "./frame";
@@ -333,6 +333,12 @@ export class ImportXmlNode extends GraphNode {
   }
 }
 
+/** A Text column of numbers alone: identifiers the reader kept as written (`identifiers` in `csv.rs`). */
+function digitText(c: FrameColumn): boolean {
+  const filled = c.type === "string" ? c.values.filter((v) => v !== null) : [];
+  return filled.length > 0 && filled.every((v) => typeof v === "string" && Number.isFinite(Number(v)));
+}
+
 /** Every file read and stacked into one table, a first column naming each row's file ([[B11]] maximalMerge):
  *  columns meet by name as Append's do, and a file that doesn't read is named in `failed` while the rest load.
  *  Null once `stale` says a newer read took over. */
@@ -345,6 +351,7 @@ async function readFilesAsOne(folder: string, files: string[], stale: () => bool
     for (const t of book.tables) if (!tables.some((k) => k.name.toLowerCase() === t.name.toLowerCase())) tables.push(t);
     return workbookFrame(book);
   };
+  const sources: Array<{ file: string; table: FrameValue }> = [];
   const frames: FrameValue[] = [];
   const read: Array<{ file: string; table: FrameValue }> = [];
   const failed: string[] = [];
@@ -352,20 +359,24 @@ async function readFilesAsOne(folder: string, files: string[], stale: () => bool
     try {
       const asRead = /\.parquet$/i.test(rel) ? await readParquetFrame(folder, rel)
         : isWorkbookName(rel) ? workbookTable(await readFileBytes(folder, rel))
-          : csvToFrame(await readFileText(folder, rel), order, shortYears);
-      if (!isSolError(asRead)) for (const c of asRead.columns) readTypes[c.name] ??= c.type;
-      // Each file is retyped from its own source text before stacking, which keeps no `raw`.
-      const f = isSolError(asRead) ? asRead : retypeColumns(asRead, types, order, shortYears);
-      if (isSolError(f)) failed.push(`${rel} (${f.message})`);
-      else {
-        const name = f.columns.some((c) => c.name === "File") ? "Source file" : "File";
-        read.push({ file: rel, table: f });
-        frames.push({ ...f, columns: [{ name, type: "string", values: Array<string>(frameRowCount(f)).fill(rel) }, ...f.columns] });
-      }
+          : csvToFrame(await readDataText(folder, rel), order, shortYears);
+      if (isSolError(asRead)) failed.push(`${rel} (${asRead.message})`);
+      else sources.push({ file: rel, table: asRead });
     } catch (e) {
       failed.push(`${rel} (${e instanceof Error ? e.message : String(e)})`);
     }
     if (stale()) return null;
+  }
+  // A column of identifiers in one file (ZIPs, some with a leading zero) is identifiers in all of them.
+  const ids: Record<string, FrameColType> = {};
+  for (const { table } of sources) for (const c of table.columns) if (digitText(c)) ids[c.name] = "string";
+  for (const { file, table } of sources) {
+    for (const c of table.columns) readTypes[c.name] ??= ids[c.name] ?? c.type;
+    // Each file is retyped from its own source text before stacking, which keeps no `raw`.
+    const f = retypeColumns(table, { ...ids, ...types }, order, shortYears);
+    const name = f.columns.some((c) => c.name === "File") ? "Source file" : "File";
+    read.push({ file, table: f });
+    frames.push({ ...f, columns: [{ name, type: "string", values: Array<string>(frameRowCount(f)).fill(file) }, ...f.columns] });
   }
   if (frames.length === 0) return { frame: solError("#REF!", `None of the ${files.length} files read: ${failed[0]}`), perFile: null, failed, readTypes, tables };
   // The same files unstacked, a row each: its name and its table, for a transform that runs once per file.
@@ -467,7 +478,7 @@ export class LocalFileNode extends GraphNode {
     if (!workbook) this.xlsxTables = [];
     const fail = (message: string, status: "idle" | "error" = "error", err?: SolError) => {
       if (stale()) return superseded;
-      const out = status === "error" && (parquet || workbook) ? (err ?? solError("#REF!", message)) : null;
+      const out = status === "error" && (err || parquet || workbook) ? (err ?? solError("#REF!", message)) : null;
       this.cachedResult = out;
       this.lastKey = key;
       connectionStore.setState(this.id, { status, message });
@@ -534,7 +545,7 @@ export class LocalFileNode extends GraphNode {
         return { frame, plan: this.cachedPlan };
       }
       if (LocalFileNode.isPlanFile(name)) {
-        const text = await readFileText(folder, name);
+        const text = await readDataText(folder, name);
         if (stale()) return superseded;
         const plan = planFileToPlan(text);
         if (!plan) throw new Error("Not a Project XML, GanttProject or Primavera file");
@@ -548,7 +559,7 @@ export class LocalFileNode extends GraphNode {
         });
         return { frame: null, plan: plan.cube };
       }
-      const asRead = csvToFrame(await readFileText(folder, name), this.dateOrder, this.shortYears);
+      const asRead = csvToFrame(await readDataText(folder, name), this.dateOrder, this.shortYears);
       if (stale()) return superseded;
       this.readTypes = Object.fromEntries(asRead.columns.map((c) => [c.name, c.type]));
       const frame = retypeColumns(asRead, this.columnTypes, this.dateOrder, this.shortYears);
@@ -563,7 +574,8 @@ export class LocalFileNode extends GraphNode {
       });
       return { frame, plan: this.cachedPlan };
     } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      return fail(message, "error", e instanceof BrokenCsv ? solError("#REF!", message) : undefined);
     }
   }
 }

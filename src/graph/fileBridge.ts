@@ -6,6 +6,7 @@ import { requestConfirm } from "./confirmStore";
 import { writtenElsewhere } from "./foreignCardStore";
 import { demoVaultFs, isDemoVaultPath } from "./demoVault";
 import { matchFiles } from "./fileGlob";
+import { decodeText } from "./textDecode";
 import { isTreePath, treeFs, treeLabel, pickTreeFolder } from "./androidFolders";
 
 const JSON_FILTER = [{ name: "Solenoid graph", extensions: ["json"] }];
@@ -207,6 +208,11 @@ export async function listLocalFilesMatching(folder: string, pattern: string, ex
 export async function readFileBytes(folder: string, name: string): Promise<Uint8Array> {
   const path = await fs().join(folder, name);
   return fs().readBinary(path);
+}
+
+/** A data file's text, whatever encoding wrote it (`decodeText`). */
+export async function readDataText(folder: string, name: string): Promise<string> {
+  return decodeText(await readFileBytes(folder, name));
 }
 
 export async function readFileText(folder: string, name: string): Promise<string> {
