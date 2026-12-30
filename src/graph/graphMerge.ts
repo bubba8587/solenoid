@@ -1,6 +1,6 @@
 // [[B13]] aiInScope, [[workspace-tree#Changes on both sides]]
 import type { SavedConnection, SavedGraph, SavedNode } from "./persistence";
-import { chosenInit, connKey, sameCard, sameValue as same, stableText as text } from "./flow/flowHistoryDigest";
+import { chosenBeside, connKey, sameCard, sameValue as same, stableText as text } from "./flow/flowHistoryDigest";
 import { buildCard } from "./graphDefaults";
 
 type Fields = Record<string, unknown>;
@@ -50,12 +50,12 @@ function mergeCard(base: SavedNode, person: SavedNode, other: SavedNode): SavedN
   else {
     if (reshaped(base, other) && !sameCard(titleAside(base), titleAside(person))) return null;
     if (reshaped(base, person) && !sameCard(titleAside(base), titleAside(other))) return null;
-    const init = mergeFields(chosenInit(base), chosenInit(person), chosenInit(other));
+    const init = mergeFields(chosenBeside(base, person, other), chosenBeside(person, base, other), chosenBeside(other, base, person));
     const literals = mergeFields(base.literals ?? {}, person.literals ?? {}, other.literals ?? {});
     const stringLiterals = mergeFields(base.stringLiterals ?? {}, person.stringLiterals ?? {}, other.stringLiterals ?? {});
     if (!init || !literals || !stringLiterals) return null;
-    // What isn't chosen (a measured size, a settled type) stays the person's, and settings keep the person's order.
-    const chosen = chosenInit(person);
+    // What isn't chosen (a measured size, a settled type, a Conduit's own number) stays the person's, and settings keep the person's order.
+    const chosen = chosenBeside(person, base, other);
     const kept = Object.fromEntries(Object.entries(person.init ?? {}).filter(([k]) => !(k in chosen) || k in init));
     card = {
       ...person, type: picked(base.type, person.type, other.type), init: { ...kept, ...init },

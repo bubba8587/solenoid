@@ -43,15 +43,23 @@ export const stableText = (v: unknown): string => JSON.stringify(v ?? null, (_k,
 export const sameValue = (a: unknown, b: unknown): boolean => stableText(a) === stableText(b);
 
 /** Settings a card makes up for itself where its save gives none: a Conduit takes the next number and is named by it.
- *  A save without one is no different from the card it became. */
-export const MADE_ANEW: Readonly<Record<string, readonly string[]>> = { ConduitNode: ["seq", "label"] };
+ *  A save without one is no different from the card it became, unless a title was typed. */
+const MADE_ANEW: Readonly<Record<string, readonly string[]>> = { ConduitNode: ["seq", "label"] };
+
+/** `chosenInit` without what the card made up for itself, where one of `others` gives none. */
+export function chosenBeside(n: SavedNode, ...others: SavedNode[]): Record<string, unknown> {
+  const init = chosenInit(n), out = { ...init };
+  for (const k of MADE_ANEW[n.type] ?? []) {
+    if (k === "label" && init.label !== "Conduit" && init.label !== `Conduit ${String(init.seq)}`) continue;
+    if (others.some((o) => o.type === n.type && !(k in chosenInit(o)))) delete out[k];
+  }
+  return out;
+}
 
 /** Whether two saves of a card differ in anything chosen, where it sits aside. */
 export function sameCard(a: SavedNode, b: SavedNode): boolean {
   if (a.type !== b.type) return false;
-  const x = { ...chosenInit(a) }, y = { ...chosenInit(b) };
-  for (const k of MADE_ANEW[a.type] ?? []) if (!(k in x) || !(k in y)) { delete x[k]; delete y[k]; }
-  return sameValue(x, y) && sameValue(a.literals ?? {}, b.literals ?? {}) && sameValue(a.stringLiterals ?? {}, b.stringLiterals ?? {});
+  return sameValue(chosenBeside(a, b), chosenBeside(b, a)) && sameValue(a.literals ?? {}, b.literals ?? {}) && sameValue(a.stringLiterals ?? {}, b.stringLiterals ?? {});
 }
 
 export function sameIgnoringDims(prev: SavedGraph, next: SavedGraph): boolean {

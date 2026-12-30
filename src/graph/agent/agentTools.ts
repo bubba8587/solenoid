@@ -163,17 +163,18 @@ const ANSWERS: Answers = {
     if (!wanted) return refuse("Give the graph a name.");
     if (parts[0]?.toLowerCase() === AGENT_FOLDER.toLowerCase()) parts.shift();
     if (settingsStore.get("claudeConnects") !== "on") return refuse("Nothing was saved: the person has turned Claude off.");
-    const folder = [AGENT_FOLDER, ...parts].join("/"), known = [...places().map((p) => p.name.split("/").pop()!), ...unopened().map((f) => f.name.split("/").pop()!)].map((n) => n.toLowerCase());
+    const known = new Set([...places().filter((p) => p.shared), ...unopened()].map((p) => p.name.toLowerCase()));
+    const taken = (name: string) => known.has([...parts, name].join("/").toLowerCase());
     // A file no document holds has its name too.
     let free = wanted;
-    for (let n = 2; known.includes(free.toLowerCase()); n++) free = `${wanted} ${n}`;
-    const { id, name } = documentStore.addGraph(JSON.parse(checked.graph) as SavedGraph, free, folder);
+    for (let n = 2; taken(free); n++) free = `${wanted} ${n}`;
+    const { id, name } = documentStore.addGraph(JSON.parse(checked.graph) as SavedGraph, free, [AGENT_FOLDER, ...parts].join("/"));
     shown.set(id, checked.graph);
     // Over an example nobody has touched it takes the screen; over the person's own work it waits to be asked for.
     if (documentStore.captureCurrent({ keepDrafts: true }) && documentStore.onUntouchedExample()) await documentStore.open(id);
     const show = documentStore.currentId() === id;
     if (!show) pushNotice(`Claude made “${name}”.`, "info", 20_000, { label: "Open", onClick: () => { void documentStore.open(id); } });
-    return say(`Saved as "${name}" in the ${AGENT_FOLDER} folder${known.includes(wanted.toLowerCase()) ? `, since "${wanted}" was taken` : ""}. ${show ? "It's on screen." : "Solenoid offers to open it."}${checked.text === "OK" ? "" : `\n\n${checked.text}`}`);
+    return say(`Saved as "${name}" in the ${AGENT_FOLDER} folder${taken(wanted) ? `, since "${wanted}" was taken` : ""}. ${show ? "It's on screen." : "Solenoid offers to open it."}${checked.text === "OK" ? "" : `\n\n${checked.text}`}`);
   },
 
   async run_graph({ graph, file, cards, out, set }, signal) {

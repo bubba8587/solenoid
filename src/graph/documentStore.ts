@@ -468,7 +468,9 @@ export const documentStore = {
 
   /** A new document beside the others, the canvas left as it is. Its scripts and network ask first. */
   addGraph(graph: SavedGraph, name: string, folder?: string, file?: { path: string; stamp: FileStamp }): { id: string; name: string } {
-    const doc = makeDoc(name, asForeign(graph), folder);
+    // A name is taken within its folder only: an AI app, and a file, say which folder they mean.
+    const beside = { ..._lib, documents: _lib.documents.filter((d) => (d.folder ?? "") === (folder ?? "")) };
+    const doc = { ...makeDoc(name, asForeign(graph), folder), name: uniqueName(beside, name) };
     if (file) Object.assign(doc, { filePath: file.path, fileStamp: file.stamp, fileSavedAt: doc.updatedAt });
     _lib = { ..._lib, documents: [..._lib.documents, doc] };
     persist();
