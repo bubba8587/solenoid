@@ -9,6 +9,7 @@ import { TableInfoNode } from "../../src/graph/nodes/matrix";
 import { SlicerNode, ControlsNode, type ControlSpec } from "../../src/graph/nodes/control";
 import { extractInit } from "../../src/graph/nodeInit";
 import { parseListLiteral } from "../../src/graph/listLiterals";
+import { solError } from "../../src/graph/errorValue";
 import type { ControlsPayload } from "../../src/graph/chartValue";
 import { makeCube, type FrameValue } from "../../src/graph/frame";
 import { pivotLayoutOf } from "../../src/graph/pivotLayout";
@@ -432,6 +433,49 @@ describe("Controls", () => {
     n.removeControl(c.id);
     expect(Object.keys(n.inputs)).not.toContain(`options${c.id}`);
     expect(Object.keys(n.outputs)).not.toContain(`pick${c.id}`);
+  });
+
+  // [[controls#Filters]]: an error is nothing to pick.
+  it.each([false, true])("offers no error as an option and says how many there are (lazy %s)", async (isLazy) => {
+    const bad = () => solError("#VALUE!", "no"), other = solError("#N/A", "none");
+    const table = async (values: unknown[]) => {
+      const f = { __frame: true, columns: [{ name: "Rep", type: "string", values }, { name: "N", type: "number", values: values.map((_, i) => i) }] } as FrameValue;
+      return isLazy ? planned(f, { kind: "head", n: 1000 }) : f;
+    };
+    const mixed = ["Bo", bad(), "Ada", null, "Bo", bad(), "Ada", other];
+    for (const [values, options, errors] of [[Array.from({ length: 50 }, bad), [], { count: 50, code: "#VALUE!" }], [mixed, ["Ada", "Bo"], { count: 3, code: "#VALUE!" }], [["Bo", "Ada"], ["Ada", "Bo"], undefined]] as const) {
+      for (const style of ["pills", "dropdown"] as const) {
+        const { rows, data } = await run(await table([...values]), [{ id: 0, kind: "filter", style, column: "Rep" }]);
+        expect(rows[0].options, style).toEqual(options);
+        expect((rows[0] as { errors?: unknown }).errors, style).toEqual(errors);
+        // All passes the rows whose value is an error too.
+        expect(cols(data)?.N, style).toEqual(values.map((_, i) => i));
+      }
+      const slicer = new SlicerNode({ selectedColumn: "Rep" });
+      const { result } = await slicer.data({ frame: [await table([...values])] }) as { result: unknown };
+      expect(slicer.cachedUniqueValues).toEqual(options);
+      expect(cols(await shown(result))?.N).toEqual(values.map((_, i) => i));
+    }
+  });
+
+  it("a pick over errors and values offers the values by their own labels; over errors alone it outputs the first", async () => {
+    const [first, second] = [solError("#VALUE!", "one"), solError("#N/A", "two")];
+    const pick = async (options: unknown, picked: unknown[] = []) => {
+      const n = new ControlsNode({ controlList: [{ id: 0, kind: "pick", style: "pills", label: "Show", picked }] as ControlSpec[] });
+      const out = (await n.data({ options0: [options] })) as Record<string, unknown>;
+      return { pick: out.pick0, row: (out.controls as { payload: ControlsPayload }).payload.rows[0] as unknown as Record<string, unknown> };
+    };
+    const table = (labels: string[], values: unknown[]) => ({ __frame: true, columns: [{ name: "Label", type: "string", values: labels }, { name: "N", type: "number", values }] });
+    const some = table(["Bad", "Ten", "Blank", "Worse", "Twenty"], [first, 10, null, second, 20]);
+    const at = await pick(some, [20]);
+    expect(at.pick).toBe(20);
+    expect(at.row).toMatchObject({ options: [10, 20], labels: ["Ten", "Twenty"], picked: [20], errors: { count: 2, code: "#VALUE!" } });
+    expect((await pick(some)).pick).toBe(10);
+    for (const options of [table(["Bad", "Worse"], [first, second]), [first, second]]) {
+      const none = await pick(options);
+      expect(none.pick).toMatchObject({ code: "#VALUE!", message: "one" });
+      expect(none.row).toMatchObject({ options: [], picked: [], errors: { count: 2, code: "#VALUE!" } });
+    }
   });
 
   it("a pick's options may be a table whose first column names what the second hands on", async () => {

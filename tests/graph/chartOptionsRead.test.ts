@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server.edge";
 import { CHART_BUILDER_TARGETS, type ChartBuilderKey, type ChartTargetId } from "../../src/graph/nodes/chartOptions";
-import { ChartNode, HistogramNode, MergePlotsNode, type ChartOp } from "../../src/graph/nodes/visual";
+import { ChartNode, HistogramNode, MergePlotsNode, ProportionNode, UsMapNode, type ChartOp } from "../../src/graph/nodes/visual";
 import type { ChartValue } from "../../src/graph/chartValue";
 import { isSolError, type SolError } from "../../src/graph/errorValue";
 import type { FrameValue } from "../../src/graph/frame";
@@ -115,6 +115,27 @@ describe("options Chart Builder offers", () => {
         if (EACH_VALUE.has(key) ? !read.length || read.includes(false) : !read.includes(true)) inert.push(key);
       }
       expect(inert, "the drawing code ignores these: make it read them, or stop offering them").toEqual([]);
+    });
+  }
+});
+
+// [[chart-figures]] `legend_pos`: these two keep their shape, so their legend is laid out apart from the Recharts figures'.
+describe("legend_pos on a figure that keeps its shape", () => {
+  const PINS = { __frame: true, columns: [
+    col("Lat", [30.27, 34.75, 35.96]), col("Lon", [-97.74, -92.29, -83.92]), col("Kind", ["Depot", "Store", "Depot"], "string"), col("Load", [3, 8, 14]),
+  ] } as FrameValue;
+  const SHARES = { __frame: true, columns: [col("t", ["North", "South", "East", "Isles"], "string"), col("a", [100, 200, 300, 0.1])] } as FrameValue;
+  const usMap = (c: string): Draw => (options) => (new UsMapNode().data({ frame: [PINS], options: [`c=${c};${options}`] } as never) as { chart: ChartValue }).chart;
+  const waffle: Draw = (options) => (new ProportionNode({ op: "waffle" }).data({ frame: [SHARES], options: [options] } as never) as { chart: ChartValue }).chart;
+
+  for (const [name, draw, words] of [
+    ["Waffle", waffle, ["North", "South", "East", "Isles"]], ["US Map, categories", usMap("Kind"), ["Depot", "Store"]], ["US Map, a color scale", usMap("Load"), ["Load"]],
+  ] as const) {
+    it(`${name}: bottom, top, left and right each draw their own picture, every name in it`, async () => {
+      const seen = await Promise.all(["", "legend_pos=bottom", "legend_pos=top", "legend_pos=left", "legend_pos=right"].map(async (o) => (await drawn(draw(o)))!));
+      expect(seen[0]).toBe(seen[1]);
+      expect(new Set(seen).size).toBe(4);
+      for (const html of seen) for (const w of words) expect(html).toContain(w);
     });
   }
 });

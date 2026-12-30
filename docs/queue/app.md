@@ -3,6 +3,18 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Found by the `tests` chain, 2026-12-30, second run
+
+- [ ] **Three widths of text are still guessed** ([[chart-figures#How wide text is]], since `f62c02924`, which gave text width one home).
+  `widestText` (`textWidth.ts`) measures only the 40 longest names by letter count, and the widest needn't be among them: 1,000
+  codes of 8 capitals measure 51.0 px where the widest is 53.4 (Atkinson at 9 px, in Chrome), and after 40 names like `Illinois`
+  (27 px) a `Wyoming!` (39 px) is missed, so its name is cut in a legend or an axis with room beside it. A pie's inside label sizes
+  its box by `name.length * font * 0.6` (`pieLabel`, `chartRender.tsx`), and `segmentsWidth` (`PopupChoice.tsx`) counts 6.7 px a
+  letter. The check for all three waits in [`tests.md`](tests.md).
+- [ ] **The guide doesn't tell an AI app of Controls' number controls** (`SHAPES`, `aiGrounding.ts`): its `controlList` names only `filter`
+  and `pick`, with `pills`, `dropdown`, `search` and `range`. The card also takes `kind` `number` with `slider` and `dial`, and
+  `value`, `min`, `max`, `step` and `row` (`settingShapes.json`). A Solver's `limitList` likewise leaves out `isOp` and `row`.
+
 ## Tidy
 
 - [ ] **A second Tidy can move a group that has a Note on a standoff** (found 2026-12-29, Personal Finance). When the Note
