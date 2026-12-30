@@ -281,7 +281,7 @@ const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] =
   { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },
-  { label: "Small multiples", keys: ["facet", "wrap"] },
+  { label: "Facet", keys: ["facet", "wrap"] },
   { label: "Timeline", keys: ["zoom", "tiers", "fit", "window", "columns", "collapse", "group_by"] },
   { label: "Shown", keys: ["critical", "baseline", "arrows", "today", "status", "weekends", "labels", "histogram", "minutes"] },
   { label: "Calendar", keys: ["week", "fiscal_start"] },
@@ -291,7 +291,7 @@ const SECTION_LABELS: Partial<Record<ChartBuilderKey, string>> = {
   x: "X", y: "Y", s: "Size", c: "Color", annotate: "Labels", fmt: "Format",
   lat: "Latitude", lon: "Longitude", symbol: "Shape", hover: "Hover card",
   region: "Regions by", ring: "Rings (mi)", to_lat: "Line to lat", to_lon: "Line to lon",
-  linestyle: "Line",
+  linestyle: "Line", facet: "By column",
   vmin: "Min", vmax: "Max", center: "Center",
 };
 const SECTIONED = new Set<ChartBuilderKey>(SECTIONS.flatMap((sec) => sec.keys));

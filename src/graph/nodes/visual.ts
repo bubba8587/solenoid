@@ -1019,7 +1019,7 @@ export class ChartBuilderNode extends GraphNode {
     this.addInput("columns",   strIn("Columns"));
     this.addInput("show",      strIn("Records shown"));
     this.addInput("lanes",     strIn("Lanes"));
-    this.addInput("facet",     strIn("Split by column"));
+    this.addInput("facet",     strIn("Facet"));
     this.addInput("x",         strIn("X column"));
     this.addInput("y",         strIn("Y columns"));
     this.addInput("secondary_y", strIn("Right y columns"));
