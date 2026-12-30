@@ -38,6 +38,7 @@ import "./confirmDialog.css";
 import { settingsStore } from "../settingsStore";
 import { gridKeyOf, nextCell } from "./gridKeyboard";
 import { revealFocused } from "./gridReveal";
+import { monoWidth } from "./textWidth";
 import { useColumnSort, sortedOrder, sortKeyOf, sortDirOf, SortButton } from "./columnSort";
 import { ColumnFormatButton, ColumnExprField, HeaderHelpButton, HeaderNameField, AutoGrowField, COLTYPE_ORDER, COLTYPE_NAME, COLTYPE_CHOICES, FX_CHOICE, type ColType } from "./columnHeadControls";
 import { CycleButton } from "./CycleButton";
@@ -709,8 +710,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
   const viewRowCache = new Map<number, string[]>();
   const viewRow = (r: number): string[] => { let v = viewRowCache.get(r); if (!v) { v = viewRowAt(r); viewRowCache.set(r, v); } return v; };
 
-  // An input has no intrinsic width, so measure: Atkinson Mono's advance is 27/42 em, plus 16px padding.
-  const MONO_CH_PX = 12 * (27 / 42);
+  // An input has no intrinsic width, so its text is measured, plus 16px padding.
   // Widths come from the leading rows: formatting every row of a long table would cost what the windowing saves.
   const WIDTH_SAMPLE_ROWS = 1000;
   const widthSample = visibleOrder.length > WIDTH_SAMPLE_ROWS ? visibleOrder.slice(0, WIDTH_SAMPLE_ROWS) : visibleOrder;
@@ -720,7 +720,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     if (isTextType(colType)) { colMinWidths.push(undefined); continue; }
     let m = 0;
     for (const r of widthSample) m = Math.max(m, (viewRow(r)[c] ?? "").length);
-    const px = Math.ceil(m * MONO_CH_PX) + 16;
+    const px = Math.ceil(monoWidth(m, 12)) + 16;
     colMinWidths.push(px > 72 ? Math.min(px, 200) : undefined);
   }
 
@@ -1143,8 +1143,7 @@ export function TablePopup({ footer = true }: { footer?: boolean } = {}) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const next = find(); if (next) focus(next); }));
   };
   // The row numbers' column is measured on the first rows drawn: it widens to the last row's number, which scrolls in later.
-  const ROWHEAD_CH_PX = 10 * (27 / 42);
-  const held = heldColumns(heldWidths && heldWidths.map((w, i) => (i === 0 ? Math.max(w, Math.ceil(String(state.partialOf ?? viewRows).length * ROWHEAD_CH_PX) + 14) : w)));
+  const held = heldColumns(heldWidths && heldWidths.map((w, i) => (i === 0 ? Math.max(w, Math.ceil(monoWidth(String(state.partialOf ?? viewRows).length, 10)) + 14) : w)));
   const chipCols = new Map<number, Map<string, number>>();
   if (!vertical) {
     for (let cc = 0; cc < viewCols; cc++) {

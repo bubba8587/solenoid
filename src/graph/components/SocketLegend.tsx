@@ -1,4 +1,5 @@
 // [[C10]] socketLattice
+import { textWidth } from "./textWidth";
 import { TypeIcon, type TypeIconKind } from "./TypeIcon";
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -81,24 +82,10 @@ function cssColorToHex(css: string): string {
   return "#" + m.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, "0")).join("");
 }
 
-/** The same font the pill renders in, for the canvas measurer. */
-function appFontFamily(): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim();
-  return v || "system-ui, sans-serif";
-}
-let _measureCtx: CanvasRenderingContext2D | null = null;
-/** A shared canvas measures in one pass, so the pill sizes without a reflow flash. */
-function measureTipText(text: string): number {
-  if (_measureCtx === null) _measureCtx = document.createElement("canvas").getContext("2d");
-  if (!_measureCtx) return text.length * 7; // headless fallback
-  _measureCtx.font = `600 12px ${appFontFamily()}`;
-  return _measureCtx.measureText(text).width;
-}
-
 function SocketTip({ label, color, anchor }: { label: string; color: string; anchor: DOMRect }) {
   const ink = contrastInk(cssColorToHex(color));
   const H = 20, PAD_X = 9, SW = 2.5;
-  const W = Math.ceil(measureTipText(label)) + PAD_X * 2;
+  const W = Math.ceil(textWidth(label, 12, { weight: 600 })) + PAD_X * 2;
   // Clamped so the pill never clips the viewport edge; the legend sits bottom-right.
   const half = W / 2 + 4;
   const cx = Math.max(half, Math.min(anchor.left + anchor.width / 2, window.innerWidth - half));

@@ -1,4 +1,5 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull, [[C24]]
+import { textWidth } from "../../../src/graph/components/textWidth";
 import { describe, it, expect } from "vitest";
 import { axisTick, niceBounds, tickUnit, categoryAxisWidth, compactTick, tickWithUnit, valueAxisWidth, valueTickFormat, toSeries, partSlices, spotlightIndex, logTicks, legendRows, dateTicks, endTicks, fitTicks, slantedLabels, facetGrid } from "../../../src/graph/components/chartCore";
 import { solError } from "../../../src/graph/errorValue";
@@ -57,7 +58,7 @@ describe("valueAxisWidth", () => {
     expect(valueAxisWidth([0, 1, 2], 1)).toBe(26);
     expect(valueAxisWidth([0, 1, 2], 1, true)).toBe(40);
     expect(valueAxisWidth([], 1)).toBe(26);
-    expect(valueAxisWidth([-4.5e6, 0], 1, false, () => "-$4.5M")).toBe(43);
+    expect(valueAxisWidth([-4.5e6, 0], 1, false, () => "-$4.5M")).toBe(42);
   });
   it("scales with the font, and a narrow range's longer ticks fit", () => {
     expect(valueAxisWidth([0, 1, 2], 2)).toBeGreaterThan(valueAxisWidth([0, 1, 2], 1));
@@ -82,10 +83,11 @@ describe("a pinned value axis's ticks", () => {
 describe("slantedLabels", () => {
   it("takes the height its text needs, and cuts the text at the height allowed", () => {
     const free = slantedLabels(["East Industrial Park"], -90, 400, 1, 1000);
-    expect(free).toMatchObject({ chars: 20, interval: 0 });
+    expect(free).toMatchObject({ interval: 0 });
+    expect(free.room).toBeGreaterThanOrEqual(textWidth("East Industrial Park", 9));
     const tight = slantedLabels(["East Industrial Park"], -90, 400, 1, 60);
     expect(tight.height).toBe(60);
-    expect(tight.chars).toBeLessThan(20);
+    expect(tight.room).toBeLessThan(free.room);
   });
   it("skips labels that would touch", () => {
     expect(slantedLabels(Array.from({ length: 100 }, () => "Name"), -45, 300, 1, 100).interval).toBeGreaterThan(0);
@@ -151,7 +153,7 @@ describe("spotlightIndex", () => {
 describe("categoryAxisWidth", () => {
   it("fits the widest label, at least 18, at most a third of the width", () => {
     expect(categoryAxisWidth(["1", "2"], 300, 1)).toBe(18);
-    expect(categoryAxisWidth(["North America", "EU"], 300, 1)).toBe(12 + Math.ceil(13 * 5.2));
+    expect(categoryAxisWidth(["North America", "EU"], 300, 1)).toBe(12 + Math.ceil(textWidth("North America", 9)));
     expect(categoryAxisWidth(["x".repeat(80)], 300, 1)).toBe(100);
   });
   it("keeps room for an axis title", () => {

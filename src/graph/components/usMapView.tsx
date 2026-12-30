@@ -10,9 +10,9 @@ import {
   usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, regionShape, inState, clusterPins,
   type Box, type PlacedPin,
 } from "../geo/usMapLayout";
-import { LEGEND_H, legendEntries, mapLegendFit } from "../geo/usMapLegend";
+import { LEGEND_H, legendEntries, mapLegendFit, mapLegendSide } from "../geo/usMapLegend";
 import { legendMaxRows } from "./figureRoom";
-import { LegendAround, legendSide } from "./SeriesLegend";
+import { LEGEND_GAP, LegendAround, SCALE_H, SideScale, rowInsets } from "./SeriesLegend";
 import { MoreList } from "./MoreButton";
 import { useChartColors } from "./chartCore";
 import { FigureScope, useSeriesColors } from "./seriesColors";
@@ -100,20 +100,21 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   const title = options.title?.trim();
   const cats = payload.cCats ?? payload.groups;
   const legendAll = legendEntries(payload);
-  const names = legendAll.map((e) => e.label || "(blank)");
-  const scaleW = payload.cRange ? 100 * fscale : 0;
-  const beside = legendSide(options.legend_pos, payload.cRange ? [payload.names.c ?? "", ...names] : names, figW, fscale);
-  const side = { ...beside, width: beside.aside ? Math.max(beside.width, Math.min(scaleW, Math.round(figW / 3))) : 0 };
-  const width = figW - side.width;
-  const legendRoom = side.aside ? null : mapLegendFit(payload, width - side.clear, fscale, legendMaxRows(figW, height, LEGEND_H * fscale));
+  const side = mapLegendSide(payload, options, figW, fscale);
+  const inRow = rowInsets(side);
+  const legendRoom = side.aside ? null : mapLegendFit(payload, figW - inRow.insetLeft - inRow.insetRight, fscale, legendMaxRows(figW, height, LEGEND_H * fscale));
   const notes = off + payload.skipped > 0 ? `${off + payload.skipped} off the map` : "";
   const topH = title ? titleHeight(fscale) : 0;
   const legendH = legendRoom ? legendRoom.lines * LEGEND_H * fscale : 0;
-  const mapH = Math.max(40, height - topH - legendH - (notes ? NOTE_H * fscale : 0));
+  const mapH = Math.max(40, height - topH - legendH - (legendH ? LEGEND_GAP : 0) - (notes ? NOTE_H * fscale : 0));
   // Beside the map a name takes a line, the color scale two, and the button for the rest one.
-  const room = Math.max(1, Math.floor(mapH / (LEGEND_H * fscale)) - (payload.cRange ? 2 : 0));
+  const room = Math.max(1, Math.floor(mapH / (LEGEND_H * fscale)) - (payload.cRange ? Math.ceil(SCALE_H / (LEGEND_H * fscale)) : 0));
   const legend = legendAll.slice(0, legendRoom ? legendRoom.shown : legendAll.length <= room ? legendAll.length : room - 1);
-  const mapTop = topH + (side.pos === "top" ? legendH : 0);
+  const mapTop = topH + (side.pos === "top" && legendH ? legendH + LEGEND_GAP : 0);
+  // Beside its legend the map is as wide as it draws, and the two are centered.
+  const width = side.aside ? Math.min(figW - side.width - LEGEND_GAP, Math.round((mapH * home.w) / home.h)) : figW;
+  const spare = side.aside ? (figW - width - side.width - LEGEND_GAP) / 2 : 0;
+  const mapRight = side.aside ? spare + (side.pos === "right" ? side.width + LEGEND_GAP : 0) : 0;
 
   // Frame units per screen pixel, as `meet` fits the box into the drawing.
   const unit = Math.max(view.w / width, view.h / mapH);
@@ -354,18 +355,11 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   const legendEl = (legendAll.length > 0 || payload.cRange) && (
     <div style={{
       display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs, lineHeight: `${LEGEND_H * fscale}px`, color: ink, overflow: "hidden", whiteSpace: "nowrap",
-      ...(side.aside ? { width: side.width, height: mapH, flex: "none", boxSizing: "border-box", padding: "0 4px", flexDirection: "column", alignItems: "flex-start" }
-        : { minHeight: legendH, paddingRight: side.clear, flexWrap: "wrap", columnGap: 8, alignContent: "center" }),
+      ...(side.aside ? { width: side.width, height: mapH, flex: "none", flexDirection: "column", alignItems: "flex-start" }
+        : { minHeight: legendH, paddingLeft: inRow.insetLeft, paddingRight: inRow.insetRight, flexWrap: "wrap", columnGap: 8, alignContent: "center" }),
     }}>
       {payload.cRange && (side.aside ? (
-        <div style={{ width: "100%" }}>
-          <div title={payload.names.c} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{payload.names.c}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-            <span>{formatScalar(payload.cRange[0])}</span>
-            <span style={{ flex: "1 1 0", minWidth: 12, height: 6, borderRadius: 2, background: ramped("to right") }} />
-            <span>{formatScalar(payload.cRange[1])}</span>
-          </div>
-        </div>
+        <SideScale name={payload.names.c} low={formatScalar(payload.cRange[0])} high={formatScalar(payload.cRange[1])} ramp={ramped} fs={fscale} color={ink} width={side.width} />
       ) : (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexBasis: legend.length ? "100%" : undefined, justifyContent: "center" }}>
           <span>{payload.names.c} {formatScalar(payload.cRange[0])}</span>
@@ -373,7 +367,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
           <span>{formatScalar(payload.cRange[1])}</span>
         </span>
       ))}
-      {legend.map((e) => (side.aside ? <div key={`${e.kind}${e.index}`} title={e.label} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", flex: "none" }}>{entry(e)}</div> : entry(e)))}
+      {legend.map((e) => (side.aside ? <div key={`${e.kind}${e.index}`} title={e.label} style={{ maxWidth: "100%", boxSizing: "border-box", padding: "0 4px", overflow: "hidden", textOverflow: "ellipsis", flex: "none" }}>{entry(e)}</div> : entry(e)))}
       {legend.length < legendAll.length && (
         <MoreList n={legendAll.length - legend.length} fs={fscale} title="Show the whole legend">
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>{legendAll.map(entry)}</div>
@@ -384,7 +378,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   return (
     <div ref={wrapRef} style={{ width: figW, position: "relative" }}>
       {title && <ChartTitle text={title} fs={fscale} />}
-      <LegendAround side={side} legend={legendEl}>
+      <LegendAround side={side} legend={legendEl} plot={width}>
       <svg
         ref={svgRef}
         className="ownwheel nodrag nopan"
@@ -481,7 +475,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
       </svg>
       </LegendAround>
       {/* Clear of the card's Expand button, which holds the corner. */}
-      <div style={{ position: "absolute", right: 26 + (side.aside && side.pos === "right" ? side.width : 0), top: mapTop + 2, display: "flex", gap: 3, alignItems: "center" }}>
+      <div style={{ position: "absolute", right: Math.max(26, mapRight + 2), top: mapTop + 2, display: "flex", gap: 3, alignItems: "center" }}>
         {filter && (
           <button type="button" className="nodrag" title="Show everything" style={chip}
             onClick={(e) => { e.stopPropagation(); setFilter(null); fitTo.current = true; }}>

@@ -45,14 +45,14 @@ describe("bars at their least width", () => {
 });
 
 describe("a legend in the rows it is given", () => {
-  const SIZE = { char: 6, pad: 14, gap: 8 };
+  const SIZE = { width: (s: string) => s.length * 6, pad: 14, gap: 8 };
   /** The rows entries of these widths wrap onto. */
   const lines = (widths: number[], width: number) => {
     let n = 1, x = 0;
     for (const w of widths) { if (x > 0 && x + SIZE.gap + w > width) { n++; x = w; } else x += (x ? SIZE.gap : 0) + w; }
     return n;
   };
-  const px = (s: string) => s.length * SIZE.char + SIZE.pad;
+  const px = (s: string) => SIZE.width(s) + SIZE.pad;
 
   it("never passes its rows, the count included, and shows as many names as fit", () => {
     for (let i = 0; i < 2000; i++) {

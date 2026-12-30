@@ -1,5 +1,6 @@
 // [[C25]]
 
+import { monoWidth } from "./textWidth";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GraphNode } from "../graphModel";
 import type { Emit } from "./nodeKit";
@@ -31,10 +32,9 @@ export function shortText(t: string): string {
 
 /** A label's size in figure units (10px mono, one unit a pixel at the card's width): the letter and its gap, the
  *  field's text and its 2px padding and border, and the degree mark. */
-const CHAR_W = 6.1;
 export const LABEL_H = 15;
 const LABEL_DEG_W = 6;
-export const labelWidth = (chars: number) => 9 + Math.max(2, chars) * CHAR_W + 6;
+export const labelWidth = (chars: number) => 9 + monoWidth(Math.max(2, chars), 10) + 6;
 const fieldWidth = (chars: number) => `calc(${Math.max(2, chars)}ch + 6px)`;
 
 export const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();

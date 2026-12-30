@@ -10,8 +10,9 @@ import { heatmapLayout, heatCellAt, heatRowY, calendarLayout, calDayAt, calCellX
 import { formatDateSerial, DEFAULT_DATE_FORMAT } from "../nodes/dateSerial";
 import type { ChartOptions } from "../nodes/chartOptions";
 import { serialToJsDate } from "../nodes/date";
-import { compactTick, canvasFont, niceTicks, tickWithUnit, useAppFaces } from "./chartCore";
-import { LEGEND_ROW_H, LegendAround, SeriesLegend, legendCap, legendSide } from "./SeriesLegend";
+import { canvasFont, cutText, useAppFaces, widestOn } from "./textWidth";
+import { compactTick, niceTicks, tickWithUnit } from "./chartCore";
+import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SeriesLegend, asideRows, legendCap, legendSide, rowInsets } from "./SeriesLegend";
 import { legendRows, smallSquare, useChartColors } from "./chartCore";
 import { FigureMore, type OnExpand } from "./MoreButton";
 import { combineSmall, isCombined } from "./combineSmall";
@@ -61,8 +62,7 @@ const Y_TICKS = 3;
 /** The gutter `drawYAxis`'s labels take: its widest one and 3 px off the plot, at least 30 px. */
 function yGutter(ctx: Ctx, lo: number, hi: number, fs: number, unit?: string): number {
   ctx.font = tickFont(fs, ctx.canvas);
-  let w = 0;
-  for (let i = 0; i <= Y_TICKS; i++) w = Math.max(w, ctx.measureText(tickWithUnit(compactTick(lo + ((hi - lo) * i) / Y_TICKS), unit)).width);
+  const w = widestOn(ctx, Array.from({ length: Y_TICKS + 1 }, (_, i) => tickWithUnit(compactTick(lo + ((hi - lo) * i) / Y_TICKS), unit)));
   return Math.max(Math.round(30 * fs), Math.ceil(w) + 5);
 }
 
@@ -84,12 +84,7 @@ function drawYAxis(ctx: Ctx, ink: ReturnType<typeof themeInk>, lo: number, hi: n
   ctx.globalAlpha = 1;
 }
 
-function fitLabel(ctx: Ctx, s: string, max: number): string {
-  if (ctx.measureText(s).width <= max) return s;
-  let t = s;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-  return `${t}…`;
-}
+const fitLabel = (ctx: Ctx, s: string, max: number): string => cutText(s, max, (t) => ctx.measureText(t).width);
 
 function span(lo: number, hi: number): [number, number] {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
@@ -270,7 +265,7 @@ function drawCalHeat(canvas: HTMLCanvasElement, p: CalHeatPayload, o: ChartOptio
   let tickW = 0;
   if (showCbar) {
     const est = heatScale(iterMin(p.values), iterMax(p.values), o);
-    for (const v of scaleTicks(est)) tickW = Math.max(tickW, ctx.measureText(compactTick(v)).width);
+    tickW = widestOn(ctx, scaleTicks(est).map((v) => compactTick(v)));
   }
   const L = calendarLayout(p.days, p.values, W, H, fs, showCbar ? tickW : null);
   if (!L) return null;
@@ -352,7 +347,7 @@ function drawCalPeriod(canvas: HTMLCanvasElement, p: CalHeatPayload, period: Cal
   }
   const scale = heatScale(lo, hi, o);
   ctx.font = tickFont(fs, ctx.canvas);
-  const widest = (xs: Iterable<string>) => { let m = 0; for (const x of xs) m = Math.max(m, ctx.measureText(x).width); return m; };
+  const widest = (xs: Iterable<string>) => widestOn(ctx, xs);
   const rowLabelW = period === "year" ? 0 : widest(g.rows);
   const L = periodLayout(g, W, H, fs, rowLabelW, o.cbar === false ? null : widest(scaleTicks(scale).map(compactTick)));
   const { gx, gy, cw, ch, gap } = L;
@@ -443,7 +438,7 @@ function drawHeatmap(canvas: HTMLCanvasElement, p: HeatmapPayload, o: ChartOptio
   const cbarTicks = scaleTicks(scale);
 
   ctx.font = tickFont(fs, ctx.canvas);
-  const widest = (xs: Iterable<string>) => { let m = 0; for (const x of xs) m = Math.max(m, ctx.measureText(x).width); return m; };
+  const widest = (xs: Iterable<string>) => widestOn(ctx, xs);
   const showCbar = o.cbar !== false;
   const note = p.totalRows !== undefined || p.totalCols !== undefined;
   const L = heatmapLayout({
@@ -694,7 +689,7 @@ function drawContour(canvas: HTMLCanvasElement, p: ContourPayload, o: ChartOptio
   const lineH = Math.ceil(10.5 * fs);
   const xTicks = (w: number) => niceTicks(xmin, xmax, Math.max(3, Math.floor(w / (45 * fs))));
   const yTicks = (h: number) => niceTicks(ymin, ymax, Math.max(3, Math.floor(h / (30 * fs))));
-  const widest = (xs: number[]) => xs.reduce((m, v) => Math.max(m, ctx.measureText(compactTick(v)).width), 0);
+  const widest = (xs: number[]) => widestOn(ctx, xs.map((v) => compactTick(v)));
   const cbarTicks = scaleTicks(scale);
   const cbarW = o.cbar === false ? 0 : 6 + 8 + 3 + widest(cbarTicks);
   const padT = Math.ceil(5 * fs);
@@ -955,10 +950,11 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
   const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) ? [{ name: d.name, k }] : payload.names[d.i] ? [{ name: payload.names[d.i], k }] : []));
   const colorOf = combinedColor(drawn, colors);
   const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(colorOf(drawn[k])) : colors[drawn[k].i % colors.length]);
-  const side = legendSide(options.legend_pos, named.map((n) => n.name), figW, fscale);
-  const width = figW - side.width;
-  const rows = named.length && !side.aside ? legendRows(named.map((n) => n.name), width - side.clear, fscale, legendCap(figW, height)) : 0;
-  const h = height - rows * LEGEND_ROW_H;
+  const side = legendSide(options.legend_pos, named.map((n) => n.name), figW, fscale, { rows: asideRows(height) });
+  const inRow = rowInsets(side);
+  const rows = named.length && !side.aside ? legendRows(named.map((n) => n.name), figW - inRow.insetLeft - inRow.insetRight, fscale, legendCap(figW, height)) : 0;
+  const h = height - rows * LEGEND_ROW_H - (rows ? LEGEND_GAP : 0);
+  const width = side.aside ? Math.min(h, figW - side.width - LEGEND_GAP) : figW;
   const ref = useThemedCanvas((c) => drawWaffle(c, squares, (k, ink) => (lone ? ink.accent : isCombined(drawn[k]) ? colorOf(drawn[k]) ?? ink.dim : color(k)), (k) => (isCombined(drawn[k]) && !colorOf(drawn[k]) ? COMBINED_SHADE : 1), width, h));
   if (payload.values.length === 0) return <Empty />;
   /** The piece whose square is under the pointer. */
@@ -972,7 +968,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
   };
   return (
     <div style={{ width: figW, height, position: "relative" }}>
-      <LegendAround side={side} legend={named.length > 0 && <SeriesLegend series={named} paint={(j) => color(named[j].k)} fs={fscale} color={axis} width={width} insetRight={side.clear} rows={rows} aside={side.aside ? { width: side.width, height } : undefined} />}>
+      <LegendAround side={side} legend={named.length > 0 && <SeriesLegend series={named} paint={(j) => color(named[j].k)} fs={fscale} color={axis} width={figW} {...inRow} rows={rows} aside={side.aside ? { width: side.width, corner: side.corner, height } : undefined} />} plot={width}>
       <canvas ref={ref} className="nodrag" style={{ width, height: h, display: "block" }}
         onMouseMove={(e) => {
           const d = at(e);

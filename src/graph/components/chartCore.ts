@@ -1,5 +1,6 @@
 // [[C100]] chartIsAValue, [[B2]] webTryDesktopFull
 // Must stay recharts-free: a helper imported from here must not drag recharts into the main bundle.
+import { textWidth, useAppFaces, widestText } from "./textWidth";
 import { legendFit, type EntrySize } from "./figureRoom";
 import { themeColor } from "./themeColor";
 import { useContext, useState, useSyncExternalStore } from "react";
@@ -27,6 +28,8 @@ export function useFigureFontScale(): number {
 
 export function useChartColors() {
   useSyncExternalStore(appThemeStore.subscribe, appThemeStore.version);
+  // Drawn again once the faces its text is measured in are loaded.
+  useAppFaces();
   const figure = useContext(FigureScope);
   const scope = figure ?? document.documentElement;
   const get = (name: string, fallback: string) => themeColor(name, fallback, scope);
@@ -82,36 +85,6 @@ const sig3 = (n: number): string => String(Number(n.toPrecision(3)));
 
 /** A value-axis tick: three significant figures, with K, M, B, T above a thousand. It rounds before it picks the
  *  unit, so 999,999 reads 1M, not 1000K. */
-/** The app's own face, the first family of `--font-sans` or `--font-mono`: a canvas names only it, so no other face can stand in. */
-function appFamily(face: "sans" | "mono", within: unknown = document.documentElement): string {
-  const el = within instanceof Element ? within : document.documentElement;
-  return getComputedStyle(el).getPropertyValue(face === "mono" ? "--font-mono" : "--font-sans").split(",")[0].trim();
-}
-
-/** A canvas font in the face its canvas sits under (`within`: the canvas, so a page's `--font-sans` reaches it), since a
- *  canvas can't read a CSS variable itself. */
-export function canvasFont(weight: number, px: number, face: "sans" | "mono" = "sans", within?: unknown): string {
-  return `${weight} ${px}px ${appFamily(face, within)}`;
-}
-
-// A canvas paints its text once, in whatever face is loaded at that moment, and the bundled faces load
-// asynchronously; so the canvas figures wait for both faces, the Latin and Latin Extended glyphs included.
-const FACE_SAMPLE = "0123456789 AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz .,:;%+-·…éüñçłő";
-let facesReady = false;
-const faceSubs = new Set<() => void>();
-function subscribeFaces(cb: () => void) {
-  faceSubs.add(cb);
-  if (!facesReady && faceSubs.size === 1) {
-    void Promise.all((["sans", "mono"] as const).map((f) => document.fonts.load(canvasFont(500, 12, f), FACE_SAMPLE)))
-      .finally(() => { facesReady = true; faceSubs.forEach((f) => f()); });
-  }
-  return () => { faceSubs.delete(cb); };
-}
-/** False until the app's faces are loaded; a canvas figure paints only once it is true. */
-export function useAppFaces(): boolean {
-  return useSyncExternalStore(subscribeFaces, () => facesReady);
-}
-
 /** A tick in three figures with a K/M/B/T unit. Given about the axis's tick `step`, when three figures can't tell
  *  neighbours apart it writes the tick in full, to two places past the step's (100000, 100250 → 100K, 100.25K). */
 export function compactTick(n: number, step?: number): string {
@@ -200,7 +173,7 @@ export function dateTicks(lo: number, hi: number, count: number): { ticks: numbe
 }
 
 /** What a series legend's entry takes at type scale `fs`: an 8 px swatch, a 4 px gap and its text, entries 10 px apart. */
-export const seriesEntry = (fs: number): EntrySize => ({ char: 5.4 * fs, pad: 12, gap: 10 });
+export const seriesEntry = (fs: number): EntrySize => ({ width: (t) => textWidth(t, 9 * fs), pad: 12, gap: 10 });
 
 /** How many rows a series legend takes across `width` px, at most `maxRows`; the entries past them sit behind its button. */
 export function legendRows(names: readonly string[], width: number, fs: number, maxRows = Infinity): number {
@@ -264,55 +237,46 @@ export function niceBounds(lo: number, hi: number, count = 5): [number, number] 
   return [Number((Math.floor(lo / step + 1e-9) * step).toPrecision(12)), Number((Math.ceil(hi / step - 1e-9) * step).toPrecision(12))];
 }
 
-/** The right margin a plot needs so the x label centered on its right edge isn't cut off: half that label's width (at
- *  the axes' 9px type, 5.8px a character as `valueAxisWidth` reads it), never under the usual 8. */
+/** The right margin a plot needs so the x label centered on its right edge isn't cut off: half that label's width at
+ *  the axes' 9px type, never under the usual 8. */
 export function edgeRoom(lastLabel: string, fs: number, base = 8): number {
-  return Math.max(base, Math.ceil((lastLabel.length * 5.8 * fs) / 2) + 2);
+  return Math.max(base, Math.ceil(textWidth(lastLabel, 9 * fs) / 2) + 2);
 }
 
 /** A category x axis's interval: every label when they fit side by side across `plotW`, else every k-th, the first
  *  kept (a tick forced at every point ran five-digit labels into each other). */
 export function categoryInterval(labels: readonly string[], plotW: number, fs: number): number {
-  const widest = Math.max(1, ...labels.map((l) => l.length)) * 5.8 * fs + 6;
+  const widest = widestText(labels, 9 * fs) + 6;
   const per = plotW / Math.max(1, labels.length);
   return per >= widest ? 0 : Math.ceil(widest / per) - 1;
 }
 
-/** A value axis's gutter in px: its widest tick at 5.8 · fs a character (never under three) as the axis writes it, plus
+/** A value axis's gutter in px: its widest tick (never under three digits) as the axis writes it, plus
  *  recharts' 8 px of tick spacing and 14 for an axis title. */
 export function valueAxisWidth(ticks: Iterable<number>, fs: number, titled = false, fmt: (n: number) => string = compactTick): number {
-  let widest = 3;
-  for (const t of ticks) widest = Math.max(widest, fmt(t).length);
-  return Math.ceil(widest * 5.8 * fs + 8) + (titled ? 14 : 0);
+  const widest = widestText(["000", ...Array.from(ticks, (t) => fmt(t))], 9 * fs);
+  return Math.ceil(widest + 9) + (titled ? 14 : 0);
 }
 
-/** A category axis's labels turned by `angle` degrees: the axis height their slant needs, at most `maxH`; the most
- *  characters that height holds, a longer label ending in an ellipsis; the `interval` that keeps slanted neighbors
+/** A category axis's labels turned by `angle` degrees: the axis height their slant needs, at most `maxH`; the `room`
+ *  along the slant that height holds, a longer label ending in an ellipsis; the `interval` that keeps slanted neighbors
  *  apart; and how far the longest one reaches sideways. */
-export function slantedLabels(labels: readonly string[], angle: number, plotW: number, fs: number, maxH: number): { height: number; chars: number; interval: number; reach: number } {
+export function slantedLabels(labels: readonly string[], angle: number, plotW: number, fs: number, maxH: number): { height: number; room: number; interval: number; reach: number } {
   const rad = (Math.abs(angle) * Math.PI) / 180;
   const sin = Math.sin(rad), cos = Math.cos(rad);
-  const longest = labels.reduce((m, l) => Math.max(m, l.length), 1);
-  const CH = 5.4 * fs, line = 11 * fs;
+  const longest = widestText(labels, 9 * fs), line = 11 * fs;
   const rest = line * cos + 10;
-  const height = Math.min(maxH, longest * CH * sin + rest);
-  const chars = sin > 0.05 ? Math.max(3, Math.min(longest, Math.floor((height - rest) / (CH * sin) + 1e-6))) : longest;
+  const height = Math.min(maxH, longest * sin + rest);
+  const room = sin > 0.05 ? Math.min(longest, Math.max(textWidth("Mm…", 9 * fs), (height - rest) / sin)) : longest;
   const per = plotW / Math.max(1, labels.length);
-  const need = Math.min(line / Math.max(sin, 0.01), chars * CH * cos + 6);
-  return { height: Math.ceil(height), chars, interval: per >= need ? 0 : Math.ceil(need / per) - 1, reach: Math.ceil(chars * CH * cos) };
+  const need = Math.min(line / Math.max(sin, 0.01), room * cos + 6);
+  return { height: Math.ceil(height), room: room + 0.5, interval: per >= need ? 0 : Math.ceil(need / per) - 1, reach: Math.ceil(room * cos) };
 }
 
-/** A string cut to `chars` characters, the last an ellipsis. */
-export function clipText(s: string, chars: number): string {
-  return s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
-}
-
-/** A horizontal Bar's category gutter in px: its widest tick at 5.2 · fs a character plus 12, at least 18, at most a
+/** A horizontal Bar's category gutter in px: its widest tick plus 12, at least 18, at most a
  *  third of the width, and at least 32 under an axis title. */
 export function categoryAxisWidth(ticks: Iterable<string>, width: number, fs: number, titled = false): number {
-  let longest = 0;
-  for (const t of ticks) longest = Math.max(longest, t.length);
-  const w = Math.min(Math.round(width / 3), Math.max(18, 12 + Math.ceil(longest * 5.2 * fs)));
+  const w = Math.min(Math.round(width / 3), Math.max(18, 12 + Math.ceil(widestText(ticks, 9 * fs))));
   return titled ? Math.max(32, w) : w;
 }
 

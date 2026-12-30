@@ -2,7 +2,8 @@
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { LocationBoardPayload } from "../chartValue";
 import { appThemeStore } from "../appTheme";
-import { boardLayout, clip } from "./locationBoardLayout";
+import { boardLayout, NAME_PX, entryWidth } from "./locationBoardLayout";
+import { fitText, textWidth } from "./textWidth";
 import { useSeriesSpotlight } from "./chartCore";
 import { COUNT_STRIP_H, FullFigure, LeftOutSlot } from "./figureRoom";
 import { MoreButton, useLeftOut } from "./MoreButton";
@@ -43,7 +44,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
   const beyond = !hidden && p.totalLocations && p.totalLocations > p.locations.length ? `First ${p.locations.length} of ${p.totalLocations} locations` : null;
   const rows = p.locations.slice(0, L.rows);
   const gridW = L.bars ? cellW : cellW * p.items.length;
-  const text = 10 * fs;
+  const text = NAME_PX * fs;
   const mid = (r: number) => L.headerH + r * rowH + rowH / 2 + text * 0.35;
 
   const only = on === null ? null
@@ -61,7 +62,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
     const x = x0 + i * cellW, y = L.headerH + r * rowH;
     if (s === null || s === undefined) return <circle key={i} cx={x + cellW / 2} cy={y + rowH / 2} r={1} fill="var(--text-dim)" opacity={0.6 * (only?.s !== undefined ? FADED : fadeItem(i))} />;
     const count = short(missing(r, i));
-    const size = Math.min(text, rowH * 0.62, (cellW - 5) / (count.length * 0.6));
+    const size = Math.min(text, rowH * 0.62, (cellW - 5) / textWidth(count, 1, { weight: 600 }));
     const cx = x + cellW / 2, cy = y + rowH / 2, k = Math.min(4 * fs, rowH * 0.2);
     return (
       <g key={i} opacity={Math.min(fadeItem(i), fadeStatus(s))} onPointerEnter={() => setHover({ r, i })} onPointerLeave={() => setHover(null)}>
@@ -120,7 +121,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
           const cx = x0 + (i + 0.5) * cellW;
           const label = L.slant
             ? <text transform={`translate(${cx - 1},${L.headerH - 4}) rotate(-45)`} fontSize={text} fill={hover?.i === i ? "var(--text)" : "var(--text-muted)"}>
-              <title>{name}</title>{clip(name, (L.headerH - 8 * fs) / 0.71, fs)}
+              <title>{name}</title>{fitText(name, text, (L.headerH - 8 * fs) / 0.71)}
             </text>
             : <text x={cx} y={L.headerH - 5} fontSize={text} textAnchor="middle" fill={hover?.i === i ? "var(--text)" : "var(--text-muted)"}>{name}</text>;
           return (
@@ -136,7 +137,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
             <g key={r} opacity={fadeRow(r)}>
               <g {...picks(r)}>
                 <rect x={0} y={L.headerH + r * rowH} width={x0} height={rowH} fill="transparent" />
-                <text x={0} y={mid(r)} fontSize={text} fontWeight={600} fill="var(--text)"><title>{name}</title>{clip(name, L.nameW - 4, fs)}</text>
+                <text x={0} y={mid(r)} fontSize={text} fontWeight={600} fill="var(--text)"><title>{name}</title>{fitText(name, text, L.nameW - 4, { weight: 600 })}</text>
                 {due != null && <text x={x0 - 7 * fs} y={mid(r)} fontSize={text * 0.92} textAnchor="end" fill={n[0] ? "color-mix(in srgb, var(--sol-error) 70%, var(--text))" : "var(--text-muted)"}>{shortDay(due, years)}</text>}
               </g>
               {L.bars ? bar(r) : p.items.map((_, i) => cell(r, i))}
@@ -153,7 +154,7 @@ export function LocationBoardView({ payload: p, width: W, height: boxH, fscale =
           ly += 15 * fs;
           return ids.map((id) => {
             const s = used[id]!, at = x, name = SUPPLY_STATUSES[s]!;
-            x += name.length * 5.7 * fs + 24 * fs;
+            x += entryWidth(name, fs);
             return (
               <g key={`${k}-${id}`} opacity={fadeStatus(s)} {...picks(nLoc + nItem + s)}>
                 <rect x={at} y={y - 2 * fs} width={x - at - 6 * fs} height={14 * fs} fill="transparent" />

@@ -31,8 +31,8 @@ export const drawsNames = (count: number, width: number): boolean => isWide(widt
 export const roomyFontsize = (fontsize: number | undefined, width: number): number | undefined =>
   fontsize === undefined ? undefined : Math.min(fontsize, Math.max(10, width / 25));
 
-/** What a legend entry takes: `char` px a character and `pad` for its swatch, `gap` between entries. */
-export interface EntrySize { char: number; pad: number; gap: number }
+/** What a legend entry takes: its name's `width` and `pad` for its swatch, `gap` between entries. */
+export interface EntrySize { width: (name: string) => number; pad: number; gap: number }
 
 export const moreText = (n: number): string => `+${n} more`;
 
@@ -42,7 +42,7 @@ export function legendFit(names: readonly string[], width: number, size: EntrySi
   const wrap = (count: number): number => {
     let rows = 1, x = 0;
     const put = (text: string, extra = 0) => {
-      const w = text.length * size.char + size.pad + extra;
+      const w = size.width(text) + size.pad + extra;
       if (x > 0 && x + size.gap + w > width) { rows++; x = w; } else x += (x > 0 ? size.gap : 0) + w;
     };
     for (let i = 0; i < count; i++) put(names[i]);

@@ -14,7 +14,8 @@ import { ChartFigure } from "./chartView";
 import { facetCardHeight } from "./chartCore";
 import { calendarHeight, periodHeight } from "./heatmapLayout";
 import { boardCardHeight } from "./locationBoardLayout";
-import { LEGEND_H, mapLegendFit } from "../geo/usMapLegend";
+import { mapCardHeight } from "../geo/usMapLegend";
+import { widestText } from "./textWidth";
 import { ChartChip } from "./ChartChip";
 import { ExpandableFigure } from "./ChartExpandButton";
 import { nodeDisplayName } from "../catalogUtils";
@@ -101,9 +102,9 @@ export const CalendarHeatmapComponent = makeFigureComponent<CalendarHeatmapNode>
 function heatmapCardHeight(cv: ChartValue, w: number): number {
   if (cv.payload?.kind !== "heatmap") return 170;
   const { z, cols } = cv.payload;
-  const longest = cols.reduce((m, c) => Math.max(m, c.length), 0);
+  const widest = widestText(cols, 8.5, { weight: 500 });
   const cell = Math.min(40, Math.max(3, (w - 90) / Math.max(1, cols.length)));
-  const colGutter = longest * 5.2 > cell ? Math.min(longest * 5.2, 60) : 14;
+  const colGutter = widest > cell ? Math.min(widest, 60) : 14;
   const o = cv.options;
   const extra = colGutter + 8 + (o.title ? 16 : 0) + (o.xlabel ? 14 : 0);
   return Math.round(Math.max(90, Math.min(320, z.length * cell + extra)));
@@ -159,11 +160,7 @@ function UsMapControls({ data }: { data: UsMapNode }) {
 export const UsMapComponent = makeFigureComponent<UsMapNode>(
   (cv, w) => {
     const p = cv.payload?.kind === "usmap" ? cv.payload : null;
-    const map = Math.round(w * (p?.scope === "all50" ? 0.63 : 0.6));
-    // The legend is a quarter of the figure at most, so a third of the map above it.
-    const beside = cv.options.legend_pos === "left" || cv.options.legend_pos === "right";
-    const legend = p && !beside ? mapLegendFit(p, w, 1, Math.max(1, Math.floor(map / 3 / LEGEND_H))).lines * LEGEND_H : 0;
-    return map + (cv.options.title ? 16 : 0) + legend;
+    return (p ? mapCardHeight(p, cv.options, w) : Math.round(w * 0.6)) + (cv.options.title ? 16 : 0);
   },
   (p) => p?.kind === "usmap",
   (data) => <UsMapControls data={data} />,

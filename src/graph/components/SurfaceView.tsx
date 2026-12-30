@@ -6,7 +6,7 @@ import { colormapRgb } from "../colormaps";
 import type { ChartOptions } from "../nodes/chartOptions";
 import type { SurfacePayload } from "../chartValue";
 import { iterMin, iterMax } from "../nodes/mathUtils";
-import { canvasFont, useAppFaces } from "./chartCore";
+import { canvasFont, useAppFaces } from "./textWidth";
 import { canvasDrawn } from "../canvasDrawn";
 
 
