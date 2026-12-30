@@ -20,7 +20,7 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 **Nothing to answer yet: the CSV pass starts once the walk above settles how NaN reads.**
 - [ ] **CSV import, the full pass** (author 2026-11-06: production use leans on CSV, so value handling inside is finished first and import is then patched to match it). Since 2026-11-06 a number or date column keeps its stray cells as NaN with their text (`infer_text_column`, [[frame-model#Type inference]]), a stopgap: NaN is `#DOMAIN!` in SUM, so one `N/A` still breaks a column's total until the NaN walk (§ Value handling) decides how a NaN reads.
-  *Fixed 2026-12-30, on the author's word ("now might be the time to get into the more complete CSV domain"): identifiers stay text, UTF-16 and Windows-1252 read, a broken quote is an error ([[frame-model#Reading CSV text]]). Still to rule on: a semicolon file from a comma-decimal country, where `1,5` stays text but `1,234` (1.234 there) reads as 1234 without a word; the card could take a Decimal comma choice beside Dates, or guess it when the delimiter is `;`.*
+  *Fixed 2026-12-30, on the author's word ("now might be the time to get into the more complete CSV domain"): identifiers stay text, UTF-16 and Windows-1252 read, a broken quote is an error ([[frame-model#Reading CSV text]]).*
 
 **Where a card goes blank or lenient and its formula gives Excel's error, should the card give the error too? (Doubt: A5 and C17, both ratified, point to yes, but neither names these answers.)**
 - [ ] **Cards that don't answer as their formula:** Still real: DOLLARDE/FR, BINOM.DIST.RANGE, CHISQ.TEST and ISPMT blank where the formula errors; ACCRINT and PRICEDISC codes; CEILING and FLOOR lenient on a mismatched sign or zero significance.
