@@ -105,7 +105,7 @@ Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, 
 - **Setting by setting.** Two changes to one card both stand when they set different things: a title here, a typed value there. A change of what a card does (its type or operation) moves its other settings with it, so only a title can change beside one.
 - **Cables, group members, pins, comments, standoffs and Frame formats** merge entry by entry.
 - **Where a card sits** is the person's, when both moved it. Measured sizes count as no change.
-- **What can't both stand:** one setting set to two things, one input fed two ways, and a card one side removed and the other changed or cabled to. Those cards are kept as the person has them. In the AI app's folder that settles it, with a notice; anywhere else the other side may be the person too, on another machine, so the dialog asks.
+- **What can't both stand:** one setting set to two things, one input fed two ways, a card one side removed and the other changed or cabled to, and a cable into an input the other side's change took away. Those cards are kept as the person has them, with the cables into them and the cards those come from, so none is left answering from an empty input. In the AI app's folder that settles it, with a notice; anywhere else the other side may be the person too, on another machine, so the dialog asks.
 - The canvas takes the merged graph as one undo step, and the file is written again with it.
 
 A change that comes in lights up the cards it touched, and its notice names them and offers to show them (`outsideChange.ts`). A field being typed in keeps its text and focus unless its own card changed.

@@ -1,6 +1,6 @@
 // [[B13]] aiInScope, [[B18]] safeToShare, [[mcp-server]]
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -172,6 +172,22 @@ function inside(root: string, name: string, own = false): string {
   return file;
 }
 
+/** The saved graph a person's words name: with or without its folder and `.json`, whatever the case. Null when none does,
+ *  or several do. */
+async function graphNamed(root: string, said: string): Promise<{ file: string; at: string } | null> {
+  const exact = inside(root, said);
+  if (said.endsWith(".json") && existsSync(exact)) return { file: said, at: exact };
+  const bare = (f: string) => f.replace(/\\/g, "/").replace(/\.json$/i, "").trim().toLowerCase();
+  const files = await graphFiles(root), want = bare(said);
+  const full = files.filter((f) => bare(f) === want), hits = full.length ? full : files.filter((f) => bare(f).split("/").pop() === want);
+  return hits.length === 1 ? { file: hits[0], at: inside(root, hits[0]) } : null;
+}
+
+const noGraph = async (root: string, said: string): Promise<CallToolResult> => {
+  const files = await graphFiles(root);
+  return refuse(`No one graph is saved as "${said}". ${files.length ? `The graphs here:\n${files.join("\n")}` : "The folder has no graphs yet."}`);
+};
+
 async function graphFiles(root: string): Promise<string[]> {
   const found = await listVaultFiles(root, 6, (name) => name.endsWith(".json"));
   return found.filter((f) => { try { return readsAsGraph(readFileSync(inside(root, f), "utf8")); } catch { return false; } });
@@ -282,13 +298,13 @@ function makeServer(): McpServer {
     const { file: named, cards } = input as { file?: string; cards?: string[] };
     if (cards?.length && named === undefined) return refuse("cards go with a file. With a graph, write them in it.");
     if ((graph === undefined) === (named === undefined)) return refuse(folders.graphs ? "Give a graph or a file, one of the two." : "Give a graph.");
-    const at = named === undefined ? "" : inside(folders.graphs!, named);
-    if (named !== undefined && (!at.endsWith(".json") || !existsSync(at))) return refuse(`No graph is saved as "${named}". list_graphs shows them.`);
+    const found = named === undefined ? null : await graphNamed(folders.graphs!, named);
+    if (named !== undefined && !found) return noGraph(folders.graphs!, named);
+    const at = found?.at ?? "";
     if (cards?.length) {
       const now = readFileSync(at, "utf8"), { vault, data } = readable(folders);
-      const change = Object.fromEntries(Object.entries(set).map(([name, value]) => [name, { value: String(value) }]));
       const flags = [...(vault ? ["--vault", vault] : []), ...(data ? ["--data", data] : [])];
-      const ran = await solenoid(["edit", "graph", ...flags], { graph: JSON.stringify({ base: now, now, cards, change, out, ask: true } satisfies EditRequest), signal: ctx.mcpReq.signal });
+      const ran = await solenoid(["edit", "graph", ...flags], { graph: JSON.stringify({ base: now, now, cards, set: Object.fromEntries(Object.entries(set).map(([name, value]) => [name, String(value)])), out, ask: true } satisfies EditRequest), signal: ctx.mcpReq.signal });
       if (ran.code !== 0) return refuse(reworded(ran.err || ran.out));
       const result = JSON.parse(ran.out) as EditResult;
       return result.refused ? refuse(reworded(result.refused)) : answer({ ...ran, out: result.told }, "");
@@ -302,7 +318,7 @@ function makeServer(): McpServer {
     if (ran.code === 0) ran.out = cardLines(ran.out);
     if (ran.code !== 0 || ran.out.length <= MAX_ANSWER) return answer(ran, "");
     const short = await solenoid([...args, "--glance"], { graph: text, signal: ctx.mcpReq.signal });
-    return answer({ ...short, err: ["Too long to send whole, so tables are given as their size and first rows. Name a card in out for all of it.", short.err].filter(Boolean).join("\n") }, "Name the cards you need in out.");
+    return answer({ ...short, err: [out.length ? "Too long to send whole, so tables are given as their size and first rows. Ask for the part you need with cards." : "Too long to send whole, so tables are given as their size and first rows. Name a card in out for all of it.", short.err].filter(Boolean).join("\n") }, "Name the cards you need in out.");
   });
 
   server.registerTool("calculate", {
@@ -341,8 +357,9 @@ function makeServer(): McpServer {
       const open = openNow(root);
       const file = asked ?? open?.file;
       if (!file) return refuse(open ? openTold(open) : "Solenoid doesn't say which graph is open. Name a file: list_graphs shows them.");
-      const at = inside(root, file);
-      if (!at.endsWith(".json") || !existsSync(at)) return refuse(`No graph is saved as "${file}". list_graphs shows them.`);
+      const found = await graphNamed(root, file);
+      if (!found) return noGraph(root, file);
+      const { at } = found;
       const saved = readFileSync(at, "utf8");
       const read = answer(await solenoid(["validate", "graph", "--short", ...(cards?.length ? ["--only", ...cards] : [])], { graph: saved, signal: ctx.mcpReq.signal }), cards?.length ? "Read fewer cards at a time." : "Name the cards you need in cards.");
       if (read.isError && cards?.length) {
@@ -373,9 +390,10 @@ function makeServer(): McpServer {
         remove: z.array(z.string()).optional().describe("Names of cards to take out. Rewire the cards they feed in the same call."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    }, async ({ file, change, cards, remove, rows, ask }, ctx) => {
-      const at = inside(root, file);
-      if (!at.endsWith(".json") || !existsSync(at)) return refuse(`No graph is saved as "${file}". list_graphs shows them.`);
+    }, async ({ file: said, change, cards, remove, rows, ask }, ctx) => {
+      const found = await graphNamed(root, said);
+      if (!found) return noGraph(root, said);
+      const { file, at } = found;
       // Unread, it is edited as it stands.
       const base = shown.get(at) ?? readFileSync(at, "utf8");
       const { vault, data } = readable(folders);
@@ -404,8 +422,10 @@ function makeServer(): McpServer {
       description: "Takes your latest run of edits back out of a saved graph, keeping what the person changed since. Calling it again brings the edits back.",
       inputSchema: z.object({ file: z.string().describe("A file from list_graphs.") }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    }, async ({ file }, ctx) => {
-      const at = inside(root, file);
+    }, async ({ file: said }, ctx) => {
+      const found = await graphNamed(root, said);
+      if (!found) return noGraph(root, said);
+      const { file, at } = found;
       const previous = previousOf(root, at), edited = editedOf(root, at);
       if (!existsSync(at) || !existsSync(previous) || !existsSync(edited)) return refuse(`"${file}" has no edits of yours to undo.`);
       for (let tries = 0; tries < MAX_TRIES; tries++) {
@@ -477,6 +497,7 @@ export function main(args: string[]): void {
   // A tool that writes graphs must not reach the file that says what may be read, by a link to it either.
   if (folders.access && folders.graphs) {
     let held = true;
+    if (lstatSync(folders.access, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("--access has to be a file, not a link to one.");
     try { inside(folders.graphs, folders.access, true); } catch { held = false; }
     if (held || !existsSync(path.dirname(folders.access)) || !path.relative(realpathSync(folders.graphs), realpathSync(path.dirname(folders.access))).split(path.sep)[0].match(/^\.\.$/)) throw new Error("--access has to be a file outside the --graphs folder.");
   }
@@ -485,5 +506,6 @@ export function main(args: string[]): void {
   const leave = () => { if (spare) drop(spare); spare = null; };
   process.on("exit", leave);
   process.stdin.on("end", leave);
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => process.exit(0));
   serveStdio(() => makeServer(), { onerror: (e) => console.error(e.message) });
 }

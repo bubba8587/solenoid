@@ -1,14 +1,19 @@
 // [[B18]] safeToShare, [[workspace-tree#Trust after a change]]
 // A document changed from outside keeps what its user allowed, and every card the change can reach asks again.
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { changedCards } from "../../src/graph/graphMerge";
 import { withTrustOf } from "../../src/graph/outsideTrust";
 import { fullCard } from "../../src/graph/graphDefaults";
-import { readTextForm } from "../../src/graph/textForm";
+import { readTextForm, writeTextForm } from "../../src/graph/textForm";
+import { SEEDS } from "../../src/graph/seeds";
+import { mulberry32 } from "../../src/graph/monteCarlo";
+import { dismissNotice, noticeStore } from "../../src/graph/noticeStore";
+import { runGraph } from "../../scripts/run-graph";
+import { fuzzRuns, fuzzSeed, fuzzSeeds } from "./fuzzDepth";
 import type { SavedGraph, SavedNode } from "../../src/graph/persistence";
 import { docMetaStore } from "../../src/graph/docMetaStore";
 import { foreignCardStore } from "../../src/graph/foreignCardStore";
-import { requestScript, scriptsAllowed } from "../../src/graph/scriptGate";
+import { holdAllScripts, requestScript, scriptsAllowed } from "../../src/graph/scriptGate";
 import { networkAllowed, requestNetwork } from "../../src/graph/connectionStore";
 import { forgetAllNodes } from "../../src/graph/nodeStoreRegistry";
 
@@ -84,6 +89,14 @@ describe("what a change reaches", () => {
     expect(asking(was, set(was, "A", { value: "2" }))).toEqual(["A", "N"]);
   });
 
+  it("a column's format changed, given or taken off, and what follows: a unit there changes the numbers after it", () => {
+    const was = graph('F: FrameInputNode frameText="D,Km\\nx,5"\nS: SortFrameNode frame<-F.frame\nC: GetColumnNode frame<-S.frame str:name="Km"\nBeside: GetColumnNode frame<-F.frame');
+    const km = { ...was, frameFormats: [{ nodeId: "S", column: "Km", ann: { unit: "km", format: "auto" } }] } as unknown as SavedGraph;
+    const mi = { ...was, frameFormats: [{ nodeId: "S", column: "Km", ann: { unit: "mi", format: "auto" } }] } as unknown as SavedGraph;
+    for (const [a, b] of [[was, km], [km, was], [km, mi]]) expect(asking(a, b)).toEqual(["C", "S"]);
+    expect(asking(km, structuredClone(km))).toEqual([]);
+  });
+
   it("every card inside a composite it reaches, one within another included", () => {
     const inner = (nodes: object[]) => ({ nodes, connections: [] });
     const deep = { id: "Deep", type: "CompositeNode", init: { internal: inner([{ id: "S", type: "ScriptNode", init: {}, foreign: { scripts: false } }]) } };
@@ -127,7 +140,59 @@ describe("the file's own word on trust", () => {
   });
 });
 
+describe("against the answers themselves", () => {
+  it("over random changes to the examples, no answer moves on a card that doesn't ask", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const rnd = mulberry32(fuzzSeed(5, "outsideTrust"));
+    const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+    // Ids made anew each run are no answer.
+    const plain = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (["sourceId", "nodeId", "__ref"].includes(k) ? undefined : x));
+    const run = async (g: SavedGraph) => new Map(Object.entries(await runGraph(g as unknown as Parameters<typeof runGraph>[0], { byName: true, untrusted: true })).map(([k, v]) => [k, plain(v)]));
+    let moved = 0;
+    try {
+      for (const [id, s] of Object.entries(fuzzSeeds(SEEDS))) {
+        const g = readTextForm(writeTextForm(s.graph)), was = { ...g, nodes: g.nodes.map(fullCard) };
+        const before = await run(was);
+        // A card that answers anew each time says nothing.
+        for (const [k, v] of await run(was)) if (before.get(k) !== v) before.delete(k);
+        for (let k = 0; k < fuzzRuns(6); k++) {
+          const now = structuredClone(was), n = pick(now.nodes);
+          const change = Math.floor(rnd() * 5);
+          if (change === 0) {
+            const columns = [...JSON.stringify(now.nodes).replace(/\\/g, "").matchAll(/"name":\s*"([^"]+)"/g)].map((m) => m[1]);
+            now.frameFormats = [...(now.frameFormats ?? []), ...columns.slice(0, 40).map((column) => ({ nodeId: n.id, column, ann: { unit: "km", format: "auto" } }))] as SavedGraph["frameFormats"];
+          } else if (change === 1) { const keys = Object.keys(n.literals ?? {}); if (keys.length) n.literals![pick(keys)] = 7; }
+          else if (change === 2) now.connections.splice(Math.floor(rnd() * now.connections.length), 1);
+          else if (change === 3) { now.nodes = now.nodes.filter((x) => x !== n); now.connections = now.connections.filter((c) => c.source !== n.id && c.target !== n.id); }
+          else { const v = pick(now.nodes.filter((x) => "value" in x.init)); if (v) v.init.value = typeof v.init.value === "number" ? 7 : "7"; }
+          const marked = new Set(withTrustOf(was, now).nodes.filter((x) => x.foreign).map((x) => x.id));
+          for (const [c, v] of await run(now)) if (before.has(c) && before.get(c) !== v) { moved++; expect(marked.has(c), `${id} ${k}: ${c} moved`).toBe(true); }
+        }
+      }
+    } finally { quiet.mockRestore(); holdAllScripts(false); }
+    expect(moved).toBeGreaterThan(30);
+  });
+});
+
 describe("the gates after a change", () => {
+  it("once allowed or run, a card a later change makes wait asks anew", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 1));
+    const card = { edited() {} };
+    const ask = async () => {
+      foreignCardStore.set("again", { scripts: true, network: true, elsewhere: true });
+      expect([requestScript("again", card), requestNetwork("again")]).toEqual([false, false]);
+      await tick();
+      return noticeStore.get().filter((n) => /someone else wrote|connects to/.test(n.message));
+    };
+    for (let round = 1; round <= 3; round++) {
+      const said = await ask();
+      expect(said.map((n) => n.action!.label).sort(), `round ${round}`).toEqual(["Allow", "Run"]);
+      for (const n of said) { n.action!.onClick(); dismissNotice(n.id); }
+      await tick();
+      expect([scriptsAllowed("again"), networkAllowed("again")]).toEqual([true, true]);
+    }
+  });
+
   it("a marked card waits though its document is the user's own or allowed; one beside it doesn't", () => {
     for (const meta of [null, { foreign: true, networkAllowed: true, scriptsAllowed: true }]) {
       docMetaStore.setDocMeta(meta);

@@ -6,8 +6,7 @@ import { CompositeNode } from "./nodeClasses";
 import { restoreLiterals } from "./literalFields";
 import { readTextForm, writeTextForm } from "./textForm";
 import { savedNodeBody } from "./savedNodeBody";
-import { chosenInit, USER_SIZED } from "./flow/flowHistoryDigest";
-import { sameCard } from "./graphMerge";
+import { chosenInit, MADE_ANEW, sameCard, USER_SIZED } from "./flow/flowHistoryDigest";
 
 /** The card a save describes, or null where this build lacks its type. */
 export function buildCard(sn: SavedNode): GraphNode | null {
@@ -23,9 +22,7 @@ export function fullCard(sn: SavedNode): SavedNode {
   const node = buildCard(sn);
   if (!node || node instanceof CompositeNode) return sn;
   const { init, literals, stringLiterals } = savedNodeBody(node);
-  // A Conduit numbers itself as it is made: a number the save doesn't give is no setting to fill in.
-  const again = savedNodeBody(buildCard(sn)!).init;
-  for (const k of Object.keys(init)) if (!(k in (sn.init ?? {})) && JSON.stringify(init[k]) !== JSON.stringify(again[k])) delete init[k];
+  for (const k of MADE_ANEW[sn.type] ?? []) if (!(k in (sn.init ?? {}))) delete init[k];
   return { ...sn, init, ...(literals ? { literals } : {}), ...(stringLiterals ? { stringLiterals } : {}) };
 }
 
@@ -33,8 +30,14 @@ export function fullCard(sn: SavedNode): SavedNode {
  *  already holds as written stays so. It passes through the text form, as every save does, so its fields come in one
  *  order. */
 export function withDefaults(g: SavedGraph, current: SavedGraph): SavedGraph {
-  const held = new Set(current.nodes.map((n) => JSON.stringify(n)));
-  return readTextForm(writeTextForm({ ...g, nodes: g.nodes.map((sn) => (held.has(JSON.stringify(sn)) ? sn : fullCard(sn))) }));
+  const held = new Set(current.nodes.map((n) => JSON.stringify(n))), byId = new Map(current.nodes.map((n) => [n.id, n]));
+  /** What the card on the canvas made up for itself stands where the file gives none. */
+  const settled = (sn: SavedNode): SavedNode => {
+    const now = byId.get(sn.id);
+    const own = now?.type === sn.type ? (MADE_ANEW[sn.type] ?? []).filter((k) => now.init && k in now.init && !(k in (sn.init ?? {}))) : [];
+    return own.length ? { ...sn, init: { ...sn.init, ...Object.fromEntries(own.map((k) => [k, now!.init![k]])) } } : sn;
+  };
+  return readTextForm(writeTextForm({ ...g, nodes: g.nodes.map((sn) => (held.has(JSON.stringify(sn)) ? sn : fullCard(settled(sn)))) }));
 }
 
 /** What a card does, said even at its default: a reader who can't see it guesses. */

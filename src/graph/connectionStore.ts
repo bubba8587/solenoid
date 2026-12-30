@@ -269,6 +269,7 @@ export function allowNetwork(): void {
   foreignCardStore.allow("network");
   // A card a later change makes wait is a new question.
   _prompted = false;
+  if (_promptNotice !== undefined) { dismissNotice(_promptNotice); _promptNotice = undefined; }
   _gated.clear();
   for (const card of _gatedCards.values()) card.edited();
   _gatedCards.clear();

@@ -1,7 +1,7 @@
 // [[B13]] aiInScope, [[mcp-server#Reading a saved graph]], [[canvas-interactions#Undo history]]
+import { sameCard } from "../../src/graph/flow/flowHistoryDigest";
 import { describe, it, expect } from "vitest";
 import { fullCard, shortCard, withDefaults } from "../../src/graph/graphDefaults";
-import { sameCard } from "../../src/graph/graphMerge";
 import { readTextForm, writeTextForm } from "../../src/graph/textForm";
 import { validateText } from "../../src/graph/graphValidate";
 import type { SavedGraph } from "../../src/graph/persistence";
@@ -27,6 +27,14 @@ describe("a card with its defaults left out", () => {
       if (JSON.stringify(short).length < JSON.stringify(n).length) shorter++;
     }
     expect(shorter / cards).toBeGreaterThan(0.8);
+  });
+
+  it("says what a card does even at its default, a filter's test among it", () => {
+    const line = (l: string) => shortCard(readTextForm(`${l}\n---\n{"v":2}\n`).nodes[0]).init;
+    expect(line("T: ArithmeticNode").op).toBe("mul");
+    expect(line('F: FilterFrameNode str:column0="Region" str:value0="West"').condConfig).toEqual({ 0: { op: "eq" } });
+    // A filter saved as "greater than" reads back as one.
+    expect(line('F: FilterFrameNode str:column0="N" str:value0="60" condConfig={"0":{"op":"gt"}}').condConfig).toEqual({ 0: { op: "gt" } });
   });
 
   it("a graph of short cards fills in to the graph itself, a card already held staying as written", () => {

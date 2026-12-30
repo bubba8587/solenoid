@@ -28,6 +28,8 @@ export interface EditRequest {
   /** Run it with the edit and answer `cards` alone: a question put to the graph, nothing to save. */
   ask?: boolean;
   out?: string[];
+  /** With `ask`: values typed into input cards first, as `solenoid run --set` types them. */
+  set?: Record<string, string>;
   /** Card lines to run on the graph as edited, for their answers alone. */
   then?: string[];
 }
@@ -188,18 +190,22 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
     const a = coerceFrameCell(col.type, cell), b = coerceFrameCell(col.type, text);
     return typeof a === "string" && typeof b === "string" ? a.trim().toLowerCase() === b.trim().toLowerCase() : a === b;
   };
-  const rowsOf = (which: unknown): number[] => {
-    if (!which || typeof which !== "object") return [at(which)];
+  const rowsOf = (which: unknown, row?: number): number[] => {
+    if (!which || typeof which !== "object") return [at(which ?? row)];
     const keys = Object.entries(which);
     if (!keys.length) throw new Error(`Say what the rows of ${name} hold, such as {"${own[0]?.name ?? "Name"}": "…"}.`);
     const tests = keys.map(([key, want]) => [column(key), want] as const);
     const found = Array.from({ length: count }, (_, i) => i).filter((i) => tests.every(([col, want]) => holds(col, col.cells[i], want)));
+    if (row !== undefined) {
+      if (!found.includes(at(row))) throw new Error(`Row ${row} of ${name} doesn't hold ${keys.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(" and ")}.`);
+      return [at(row)];
+    }
     if (!found.length) throw new Error(`No row of ${name} holds ${keys.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(" and ")}.`);
     return found;
   };
   // Every row is found in the table as it was read, before any of them changes.
-  const sets = (edit.set ?? []).map(({ row, where, to }) => ({ rows: rowsOf(where ?? row), to }));
-  const removed = [...new Set((edit.remove ?? []).flatMap(rowsOf))].sort((a, b) => b - a);
+  const sets = (edit.set ?? []).map(({ row, where, to }) => ({ rows: rowsOf(where, row), to }));
+  const removed = [...new Set((edit.remove ?? []).flatMap((which) => rowsOf(which)))].sort((a, b) => b - a);
   for (const { rows, to } of sets) for (const i of rows) put(to, i);
   const reads = (i: number) => own.map((c) => `${c.name} ${JSON.stringify(c.cells[i])}`).join(", ");
   const touched = [...new Set(sets.flatMap((x) => x.rows))].filter((i) => !removed.includes(i)).sort((a, b) => a - b);
@@ -217,7 +223,7 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   return told.join("\n");
 }
 
-function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string>; rows: string } {
+function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string>; rows: Map<string, string> } {
   const g: SavedGraph = { ...base, nodes: [...base.nodes], connections: [...base.connections] };
   const put = parseCards(req.cards ?? []);
   const added: string[] = [];
@@ -231,7 +237,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   const names = new Set(put.nodes.map((n) => n.id));
   g.connections = [...g.connections.filter((c) => !names.has(c.target)), ...put.connections];
   for (const [name, fields] of Object.entries(req.change ?? {})) patchCard(g, name, fields);
-  const rowsTold = Object.entries(req.rows ?? {}).map(([name, edit]) => editRows(g, name, edit)).join("\n");
+  const rowsTold = new Map(Object.entries(req.rows ?? {}).map(([name, edit]) => [name, editRows(g, name, edit)]));
   const gone = new Set(req.remove ?? []);
   for (const name of gone) if (!g.nodes.some((n) => n.id === name)) throw new Error(`No card is named "${name}".`);
   const inDoubt = g.connections.find((c) => gone.has(c.source) && !gone.has(c.target) && !names.has(c.target) && !(`${c.targetInput}<-` in (req.change?.[c.target] ?? {})));
@@ -349,11 +355,12 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   const base = canonical(req.base);
   const now = req.now === req.base ? base : canonical(req.now);
   const theirs = now === base ? "" : theirChanges(base, now);
-  const edit = req.back === undefined ? apply(base, req) : { graph: canonical(req.back), added: [], touched: new Set<string>(), rows: "" };
+  const edit = req.back === undefined ? apply(base, req) : { graph: canonical(req.back), added: [], touched: new Set<string>(), rows: new Map<string, string>() };
   // A card's own mistake is told before a clash, against the graph the model read.
   const own = hardIssues(validateGraph(edit.graph)), wrong = new Set(hardIssues(validateGraph(base)).map((i) => i.message));
   const mistakes = own.filter((i) => !wrong.has(i.message));
-  if (mistakes.length) return { refused: formatIssues(mistakes), told: theirs };
+  // What the graph held before is not the undo's to judge.
+  if (mistakes.length && req.back === undefined) return { refused: formatIssues(mistakes), told: theirs };
   // Filled in only once checked: building a card drops a setting it doesn't have, and the misspelling with it.
   const made = { ...edit.graph, nodes: edit.graph.nodes.map((n) => (edit.touched.has(n.id) ? fullCard(n) : n)) };
   const { graph, clash } = now === base ? { graph: made, clash: [] } : mergeGraphs(base, now, made);
@@ -362,7 +369,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
     // Of a chain of cards the last is the answer; the ones before it are the way there.
     const steps = new Set(put.connections.map((c) => c.source));
     const names = put.nodes.map((n) => n.id).filter((id) => !steps.has(id));
-    const found = plainValue(await runGraph(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, out: req.out?.length ? req.out : names })) as Answers;
+    const found = plainValue(await runGraph(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names })) as Answers;
     const whole = `{\n${Object.entries(found).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
     return { told: whole.length <= MAX_TEXT ? whole : `Too long to send whole, so tables are given as their size and first rows. Narrow the question for all of it.\n${glances(found)}` };
   }
@@ -372,7 +379,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   if (lost.length && req.back === undefined) return { refused: `The person removed ${lost.join(", ")}, which your edit changes or builds on. Redo the edit without ${lost.length === 1 ? "it" : "them"}, or ask them.`, told: theirs };
   const leftOut = clash.length ? `Left out: your change to ${clash.join(", ")}, which the person had changed too. Theirs stands, and the rest of ${req.back === undefined ? "your edit" : "the undo"} is in. Say so.` : "";
   const hard = hardIssues(validateGraph(graph)).filter((i) => !wrong.has(i.message));
-  if (hard.length) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
+  if (hard.length && req.back === undefined) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
   placeAdded(graph, edit.added);
   const run = async (g: SavedGraph): Promise<Answers> => plainValue(await runGraph(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true })) as Answers;
   let answers: string;
@@ -386,7 +393,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
     const put = await editGraph({ base: as, now: as, cards: req.then, ask: true }, opts).catch((e: unknown): EditResult => ({ refused: e instanceof Error ? e.message : String(e), told: "" }));
     asked = put.refused ? `The question couldn't be asked, though the edit is saved:\n${put.refused}` : `What you asked:\n${put.told}`;
   }
-  return { graph, told: [leftOut, theirs, edit.rows, asked, answers].filter(Boolean).join("\n\n") };
+  return { graph, told: [leftOut, theirs, [...edit.rows].filter(([name]) => !clash.includes(name)).map(([, told]) => told).join("\n"), asked, answers].filter(Boolean).join("\n\n") };
 }
 
 export async function main(args: string[]): Promise<void> {

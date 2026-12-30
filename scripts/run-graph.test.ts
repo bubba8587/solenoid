@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from "vitest";
 import { runGraph, formulaGraph, plainValue } from "./run-graph";
 // @ts-expect-error a plain .mjs script, untyped
 import { expand } from "./shot-graph-expand.mjs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setFsProvider } from "../src/graph/fileBridge";
+import { settingsStore } from "../src/graph/settingsStore";
 import { holdAllScripts } from "../src/graph/scriptGate";
 import { docMetaStore } from "../src/graph/docMetaStore";
 import type { FrameValue } from "../src/graph/frame";
@@ -150,6 +155,32 @@ describe("what a run holds ([[mcp-server#What a run can reach]])", () => {
     const r = await run({ untrusted: true });
     expect(r).toMatchObject({ script: null, fetched: 0 });
     expect(r.notes).toMatch(/Not run: S \(a script\), .*\(a script\), W \(the network\)/);
+  });
+
+  it("someone else's graph can't read a file out of the data folder by a link in it", async () => {
+    const home = mkdtempSync(path.join(tmpdir(), "solenoid-run-"));
+    const data = path.join(home, "data");
+    mkdirSync(data);
+    writeFileSync(path.join(home, "secret.csv"), "n\n42\n");
+    writeFileSync(path.join(data, "own.csv"), "n\n1\n");
+    symlinkSync(path.join(home, "secret.csv"), path.join(data, "out.csv"));
+    symlinkSync(path.join(data, "own.csv"), path.join(data, "in.csv"));
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = async (fileName: string, untrusted: boolean) => {
+      const out = await runGraph({ nodes: [{ id: "L", name: "L", type: "LocalFileNode", init: { fileName } }], connections: [] }, { byName: true, data, untrusted });
+      return ((plainValue(out) as { L: { frame: unknown } }).L.frame);
+    };
+    try {
+      expect(await read("own.csv", true)).toEqual([{ n: 1 }]);
+      expect(await read("in.csv", true)).toEqual([{ n: 1 }]);
+      expect(await read("out.csv", true)).toBeNull();
+      expect(said.mock.calls.flat().join("\n")).toMatch(/Failed to load: L \(it is a link to a file outside the folder\)/);
+      // The person's own run follows their own links.
+      expect(await read("out.csv", false)).toEqual([{ n: 42 }]);
+    } finally {
+      said.mockRestore(); setFsProvider(null); settingsStore.set("csvFolder", ""); holdAllScripts(false); docMetaStore.setDocMeta(null);
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("the user's own: its scripts are held, one inside a composite too, until they ask for them", async () => {

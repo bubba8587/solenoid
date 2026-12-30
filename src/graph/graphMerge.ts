@@ -1,17 +1,11 @@
 // [[B13]] aiInScope, [[workspace-tree#Changes on both sides]]
 import type { SavedConnection, SavedGraph, SavedNode } from "./persistence";
-import { chosenInit, connKey } from "./flow/flowHistoryDigest";
+import { chosenInit, connKey, sameCard, sameValue as same, stableText as text } from "./flow/flowHistoryDigest";
+import { buildCard } from "./graphDefaults";
 
 type Fields = Record<string, unknown>;
 
-const text = (v: unknown): string => JSON.stringify(v ?? null, (_k, x: unknown) =>
-  x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
-const same = (a: unknown, b: unknown): boolean => text(a) === text(b);
 const inputKey = (c: SavedConnection): string => [c.target, c.targetInput].join("\u0000");
-
-/** Whether two saves of a card differ in anything chosen, where it sits aside. */
-export const sameCard = (a: SavedNode, b: SavedNode): boolean =>
-  a.type === b.type && same(chosenInit(a), chosenInit(b)) && same(a.literals ?? {}, b.literals ?? {}) && same(a.stringLiterals ?? {}, b.stringLiterals ?? {});
 
 /** One list both sides added to and took from: the person's, with the other's changes made to it. */
 function mergeNames(base: string[], person: string[], other: string[]): string[] {
@@ -148,29 +142,39 @@ export function mergeGraphs(base: SavedGraph, person: SavedGraph, other: SavedGr
   const byPerson = touchedCards(base, person), byOther = touchedCards(base, other);
   const old = new Set(base.connections.map(connKey)), theirCables = new Set(other.connections.map(connKey));
   const mine = person.connections.filter((c) => !old.has(connKey(c))), added = other.connections.filter((c) => !old.has(connKey(c)));
-  const cabled = (cables: SavedConnection[], id: string) => cables.some((c) => c.target === id);
+  const cabled = (cables: SavedConnection[], id: string) => cables.filter((c) => c.target === id);
 
   const clash = new Set<string>();
   /** Cards kept just as the person has them, cables in and all; and of those, the ones the other side removed. */
   const whole = new Set<string>(), revived = new Set<string>();
-  const nodes: SavedNode[] = [];
+  const made = new Map<string, SavedNode>();
   for (const p of person.nodes) {
     const b = was.get(p.id), o = theirs.get(p.id);
     if (!b) {
       if (o && !sameCard(p, o)) { clash.add(p.id); whole.add(p.id); }
-      nodes.push(p);
+      made.set(p.id, p);
     } else if (!o) {
       if (!byPerson.has(p.id)) continue;
       clash.add(p.id); whole.add(p.id); revived.add(p.id);
-      nodes.push(p);
     } else {
-      // An operation brings its own inputs, so a cable made for the old ones goes with the side that made it.
-      const crossed = (reshaped(b, o) && cabled(mine, p.id)) || (reshaped(b, p) && cabled(added, p.id));
-      const merged = crossed ? null : mergeCard(b, p, o);
-      if (!merged) { clash.add(p.id); whole.add(p.id); }
-      nodes.push(merged ?? p);
+      const merged = mergeCard(b, p, o);
+      // A change on one side can take away the input the other side just cabled.
+      const inputs = merged && (cabled(mine, p.id).length || cabled(added, p.id).length) ? buildCard(merged)?.inputs : undefined;
+      const crossed = (reshaped(b, o) && cabled(mine, p.id).length > 0) || (reshaped(b, p) && cabled(added, p.id).length > 0)
+        || (!!inputs && [...cabled(mine, p.id), ...cabled(added, p.id)].some((c) => !(c.targetInput in inputs)));
+      if (!merged || crossed) { clash.add(p.id); whole.add(p.id); } else made.set(p.id, merged);
     }
   }
+  // A card kept as the person has it keeps what feeds it, or it would answer from an empty input.
+  const todo = [...whole];
+  for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
+    for (const c of cabled(person.connections, id)) {
+      if (theirs.has(c.source) || !was.has(c.source) || revived.has(c.source)) continue;
+      clash.add(c.source); whole.add(c.source); revived.add(c.source);
+      todo.push(c.source);
+    }
+  }
+  const nodes = person.nodes.flatMap((p) => (whole.has(p.id) ? [p] : made.get(p.id) ?? []));
   for (const o of other.nodes) {
     if (has.has(o.id)) continue;
     if (!was.has(o.id)) nodes.push(o);
@@ -178,10 +182,11 @@ export function mergeGraphs(base: SavedGraph, person: SavedGraph, other: SavedGr
   }
 
   const live = new Set(nodes.map((n) => n.id));
-  const fed = new Map(mine.map((c) => [inputKey(c), connKey(c)]));
   const cables = person.connections.filter((c) =>
     !old.has(connKey(c)) || theirCables.has(connKey(c)) || whole.has(c.target) || revived.has(c.source));
-  const have = new Set(person.connections.map(connKey));
+  // An input the person cabled, or kept a cable in that the other side took out, is theirs.
+  const fed = new Set(cables.filter((c) => !theirCables.has(connKey(c))).map(inputKey));
+  const have = new Set(cables.map(connKey));
   for (const c of added) {
     if (have.has(connKey(c)) || whole.has(c.target)) continue;
     if (fed.has(inputKey(c))) { clash.add(c.target); continue; }
