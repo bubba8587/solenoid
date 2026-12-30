@@ -1,6 +1,7 @@
 // [[B13]] aiInScope, [[mcp-server#The tools]]
 // An AI app's calls answered in the app: on the document as it stands on screen, worked out in the worker.
 import { requestConfirm } from "../confirmStore";
+import { connectionStore } from "../connectionStore";
 import { diskBacked, stampOf } from "../desktopDocs";
 import { diskFiles, type DiskFile } from "../diskFiles";
 import { documentStore } from "../documentStore";
@@ -75,6 +76,10 @@ async function adopt(file: DiskFile): Promise<string> {
 }
 const unknown = (said: string | undefined): ToolAnswer => refuse(said ? `No one graph here is called "${said}". The one open is reached by leaving file out.\n${openTold()}\n${listTold()}` : openTold());
 
+/** The cards of the document open that have their data on screen, which a run may not reach. */
+const onScreen = (p: Place): string[] => !p.open ? [] : (getEditor()?.getNodes() ?? [])
+  .filter((n) => connectionStore.getState(n.id).status === "ok").map((n) => nodeNameStore.get(n.id)).filter((n) => n !== undefined);
+
 /** A document's graph now, edits not yet saved included. */
 function textOf(p: Place): string | null {
   if (p.open && !documentStore.captureCurrent({ keepDrafts: true })) return null;
@@ -94,7 +99,7 @@ async function change(p: Place, verb: string, ask: (now: string) => Omit<EditReq
   for (let tries = 0; tries < MAX_TRIES; tries++) {
     const now = textOf(p);
     if (now === null) return refuse(`Nothing was ${verb}: "${p.name}" can't be read just now.`);
-    const reply = await runAgentJob({ do: "edit", request: { ...ask(now), now } }, signal);
+    const reply = await runAgentJob({ do: "edit", onScreen: onScreen(p), request: { ...ask(now), now } }, signal);
     if (!reply.ok || !reply.graph) {
       if (reply.ok || /the person/.test(reply.text)) shown.set(p.id, now);
       return refuse(`Nothing was ${verb}.\n${reply.text}`);
@@ -182,7 +187,7 @@ const ANSWERS: Answers = {
     if (graph !== undefined) return cards?.length || file ? refuse("Give a graph, or a file with cards to ask it, one of the two.") : replied(await runAgentJob({ do: "run", graph, out, set: typed }, signal));
     const p = await placeOf(file), now = p && textOf(p);
     if (!p || now === null) return unknown(file);
-    return replied(await runAgentJob(cards?.length ? { do: "edit", request: { base: now, now, cards, set: typed, out, ask: true } } : { do: "run", graph: now, out, set: typed }, signal));
+    return replied(await runAgentJob(cards?.length ? { do: "edit", onScreen: onScreen(p), request: { base: now, now, cards, set: typed, out, ask: true } } : { do: "run", onScreen: onScreen(p), graph: now, out, set: typed }, signal));
   },
 
   calculate: async ({ formula, set }, signal) => replied(await runAgentJob({ do: "formula", formula, set: set && Object.fromEntries(Object.entries(set).map(([k, v]) => [k, JSON.stringify(v)])) }, signal)),

@@ -296,12 +296,12 @@ fn same_value_key(v: &V) -> Option<SameValueKey<'_>> {
     })
 }
 
-/// A column's distinct filled values, numbers by value and anything else by its text.
+/// A column's distinct filled values, numbers by value and anything else by its text. An error is nothing to pick.
 fn slicer_uniques(values: &[V]) -> Vec<V> {
     let mut seen = HashSet::new();
     let mut out: Vec<V> = Vec::new();
     for v in values {
-        if matches!(v, V::Null) || matches!(v, V::Str(s) if s.is_empty()) {
+        if matches!(v, V::Null | V::Err(_)) || matches!(v, V::Str(s) if s.is_empty()) {
             continue;
         }
         if same_value_key(v).is_some_and(|k| !seen.insert(k)) {
@@ -314,6 +314,13 @@ fn slicer_uniques(values: &[V]) -> Vec<V> {
         _ => compare_strings(&value_text(a), &value_text(b)) as i32 as f64,
     });
     out
+}
+
+/// How many of the values are errors and the first one's code, for a control to say why it doesn't offer them.
+fn error_count(values: &[V]) -> Option<Json> {
+    let mut errors = values.iter().filter_map(|v| if let V::Err(e) = v { Some(e.code.as_str()) } else { None });
+    let code = errors.next()?;
+    Some(json!({ "count": errors.count() + 1, "code": code }))
 }
 
 /// The picks the column still holds, as themselves: a date or number pick reaches the filter as its number, never as its
@@ -681,20 +688,36 @@ fn controls(c: &mut Call) -> Answer {
                 Cv::V(v) if !nullish(&v) => (vec![v], None),
                 _ => (Vec::new(), None),
             };
+            // An error can't be picked; where there is nothing else, it is what the pick answers.
+            let (errors, options_and_labels): (Vec<V>, Vec<(V, Option<String>)>) = {
+                let mut names = labels.map(Vec::into_iter);
+                let rows = options.into_iter().map(|v| (v, names.as_mut().and_then(Iterator::next)));
+                let (bad, good): (Vec<_>, Vec<_>) = rows.partition(|(v, _)| matches!(v, V::Err(_)));
+                (bad.into_iter().map(|(v, _)| v).collect(), good)
+            };
+            let (options, labels): (Vec<V>, Vec<Option<String>>) = options_and_labels.into_iter().unzip();
+            let labels: Option<Vec<String>> = labels.into_iter().collect::<Option<Vec<_>>>().filter(|l| !l.is_empty());
+            if let Some(n) = error_count(&errors) {
+                row["errors"] = n;
+            }
             // A pick always holds one option: the one picked while it is still offered, else the first.
             let chosen = spec
                 .picked
                 .first()
                 .and_then(|p| options.iter().find(|o| same_value_zero(p, o)))
                 .or(options.first())
+                .or(errors.first())
                 .cloned()
                 .unwrap_or(V::Null);
             row["options"] = Json::Array(options.iter().map(super::frames::to_json).collect());
             if let Some(l) = labels {
                 row["labels"] = Json::Array(l.into_iter().map(Json::String).collect());
             }
-            row["picked"] =
-                Json::Array(if nullish(&chosen) { Vec::new() } else { vec![super::frames::to_json(&chosen)] });
+            row["picked"] = Json::Array(if nullish(&chosen) || matches!(chosen, V::Err(_)) {
+                Vec::new()
+            } else {
+                vec![super::frames::to_json(&chosen)]
+            });
             outs.push((format!("pick{}", spec.id), Cv::V(chosen)));
             rows.push(row);
             continue;
@@ -749,6 +772,9 @@ fn controls(c: &mut Call) -> Answer {
         }
         let col = cols.iter().flatten().next().cloned();
         let values: Vec<V> = cols.iter().flatten().flat_map(|k| k.values.iter().cloned()).collect();
+        if let Some(n) = error_count(&values) {
+            row["errors"] = n;
+        }
         row["type"] = Json::String(col.as_ref().map_or("string", |k| k.ty.as_str()).to_string());
         // The column's own format and unit ride along, so the panel writes its values as a table cell or a chart's
         // labels do ([[C118]] formatTravelsWithValue).

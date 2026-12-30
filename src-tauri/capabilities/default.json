@@ -96,6 +96,10 @@
       "identifier": "fs:allow-read-file",
       "allow": [
         { "path": "$HOME/**/images/*" },
+        { "path": "$HOME/**/*.csv" },
+        { "path": "$HOME/**/*.xml" },
+        { "path": "$HOME/**/*.gan" },
+        { "path": "$HOME/**/*.xer" },
         { "path": "$HOME/**/*.xlsx" },
         { "path": "$HOME/**/*.xlsm" },
         { "path": "$HOME/**/*.png" },

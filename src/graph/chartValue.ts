@@ -341,6 +341,8 @@ export interface ControlRow {
   format?: FormatAnnotation;
   unit?: { display?: string };
   options?: (number | string | boolean)[];
+  /** The errors among a filter's column or a pick's options, which can't be picked, and the first one's code. */
+  errors?: { count: number; code: string };
   /** A pick's options as it shows them, when a table's first column names them. */
   labels?: string[];
   picked?: (number | string | boolean)[];

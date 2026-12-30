@@ -26,6 +26,7 @@ Each filter targets a column of Data with one of four styles:
 
 - **Pills and Dropdown:**
   - Both styles offer the column's distinct non-blank values across every table that has it, sorted numerically for numbers and lexicographically for other types (using Slicer's `slicer_uniques`), always computed from the full tables rather than from rows left by other filters so options never vanish due to another filter.
+  - An error is no option: the control says how many of its values are errors and the first one's code (`errors` on its row), and All still passes their rows. A pick whose options are all errors outputs the first. Slicer offers no errors either.
   - Matching keeps rows whose cell equals a picked value (Slicer's `slicer_picks`), passing each selection as its native value (numbers and dates as numbers, rather than formatted text that would fail to match a Date column).
   - With **several at once**, rows matching any picked value stay, and the control renders as pills because a dropdown holds only one value. With **one at a time**, each new pick replaces the previous selection.
   - An All pill or option clears all selections, and picking every available value is equivalent to picking none (so All displays as active).

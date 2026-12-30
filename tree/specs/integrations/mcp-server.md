@@ -39,7 +39,7 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 
 - **What it can reach:** the document open, wherever it is kept, and those in the file tree's `Claude` folder. No other document is named or read. A file in that folder that no document holds gets its document when a tool first names it.
 - **An answer too long to send says so.** `run_graph` then gives every table as its size and first rows; a cut table never reads as a whole one.
-- **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value, so a note ahead of the answers names those cards.
+- **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value, so a note ahead of the answers names those cards and why. A card the run wasn't allowed to read for is told apart from one that failed, and the note says which of them have their data on the person's screen (`missingAnswers`, `runGraph.ts`).
 - **Solenoid's functions are the model's own tools.** The instructions and the plugin's skill tell the model to look up, count, total and calculate by running cards, never by reading values.
 - **A graph is named as a person says it,** with or without its folder and `.json`, whatever the case. A name that fits none, or several, is answered with the list.
 - **Refusing is for harm only.** A tool refuses when going on would lose the person's work, answer a wrong number without a word, or leave what it is allowed. Anything else it does in the way that was plainly meant, and says what it did. A refusal goes to the model, never to the person, and says what would work.
@@ -69,7 +69,7 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 Every tool's work runs in a web worker with an engine of its own, never on the canvas's. A graph that never ends can't stop the window from drawing, and the app ends it at 60 seconds or when the AI app cancels. Jobs run one at a time. The worker is let go after five idle minutes, and when the allowed folders change.
 
 - **Files:** none, except through the page, which answers reads only and only inside the vault and data folders allowed at that moment (`held`, `agentEngine.ts`). A path holding `..` is refused, and so is a link that leads out of the folder (`agent_real_path`).
-- **The vault and data folders** are allowed under Settings ▸ Claude, both off at first. `list_graphs` says which are.
+- **The vault and data folders** are allowed under Settings ▸ Claude, both off at first. `list_graphs` says which are. A folder that is set and not allowed fails in the run; the demo vault stands in only where the app itself reads it, for want of a folder.
 - **Scripts:** Script cards never run.
 - **Network:** every run counts the graph as someone else's, so every network card waits, and the worker removes its own ways out before its first job (`agentWorker.ts`). These rest on Solenoid's code and the app's content policy; no lock of the operating system's stands behind them.
 - **A graph the model makes is someone else's document,** so its scripts and network ask in the app ([[B18]] safeToShare). An edit to a document the person has already allowed makes only what it can reach ask again ([[workspace-tree#Trust after a change]]).

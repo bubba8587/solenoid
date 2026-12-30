@@ -251,15 +251,29 @@ try {
     const taken = args[2] === "takeEdit" ? documentStore.takeEdit(id, next) : documentStore.takeFile(id, next, documentStore.fileWork().find((d) => d.id === id).fileStamp); let done = false; void taken.then(() => { done = true; });
     await new Promise((r) => setTimeout(r, 150));
     const midway = !done; const n = card("Typed"); n.value = "99"; n.edited?.(); void processGraph();
-    await taken; const unsaved = documentStore.list().find((d) => d.id === id).unsaved; f.setFsProvider(null); await new Promise((r) => setTimeout(r, 300));
+    await taken; f.setFsProvider(null); await new Promise((r) => setTimeout(r, 300));
     documentStore.captureCurrent({ keepDrafts: true });
+    let unsaved = true;
+    for (let i = 0; i < 40 && unsaved; i++) { await new Promise((r) => setTimeout(r, 100)); const at = documentStore.fileWork().find((d) => d.id === id).filePath; unsaved = !/"value":\\s*"99"/.test(await f.readTextFilePath(at).catch(() => "")); }
     const saved = documentStore.graphOf(id).nodes.find((n) => n.id === "Typed").init.value, typed = card("Typed").value, file = card("File").fileName;
     await flowHistory.undo(); const back = [card("Typed").value, card("File").fileName];
-    await flowHistory.undo(); return JSON.stringify({ unsaved, slow: slow > 0, midway, typed, file, saved, back, first: [card("Typed").value, card("File").fileName] });`, folder, name, take);
+    await flowHistory.undo(); return JSON.stringify({ written: !unsaved, slow: slow > 0, midway, typed, file, saved, back, first: [card("Typed").value, card("File").fileName] });`, folder, name, take);
   for (const [name, take, what] of [["Slow", "takeEdit", "an edit"], ["Slower", "takeFile", "a changed file"]]) {
     const got = await during(name, take);
-    check(`a value typed while ${what} waits on a read stays, as a step of its own, and is still to be written`, got === '{"unsaved":true,"slow":true,"midway":true,"typed":"99","file":"b.csv","saved":"99","back":["1","b.csv"],"first":["1","a.csv"]}', got);
+    check(`a value typed while ${what} waits on a read stays, as a step of its own, and reaches the file`, got === '{"written":true,"slow":true,"midway":true,"typed":"99","file":"b.csv","saved":"99","back":["1","b.csv"],"first":["1","a.csv"]}', got);
   }
+
+  // A file the person can read and the AI app may not, under a name the demo vault has too.
+  fs.writeFileSync(path.join(folder, "expenses.csv"), "Mine\n7\n");
+  await tool("save_graph", { file: "Files", graph: 'Mine: LocalFileNode fileName="expenses.csv"\n---\n{"v":2}\n' });
+  await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Files").id); return true;`);
+  await until("the file is on screen", `return card("Mine")?.cachedResult?.columns?.[0]?.name === "Mine"`);
+  const unread = await tool("run_graph");
+  check("a folder not allowed is never the demo vault, and the card isn't called broken", !/Home Depot|vendor/.test(unread.text) && /Mine \(the person hasn't allowed Claude to read the data folder/.test(unread.text) && /own screen Mine has its data/.test(unread.text), unread.text.split("\n").slice(0, 3).join(" / "));
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsData", true); return true;`);
+  const allowedRead = await tool("run_graph");
+  check("and once allowed it reads the person's own file", /"Mine":\s*7/.test(allowedRead.text) && !/Not run/.test(allowedRead.text), allowedRead.text.replace(/\s+/g, " "));
+  await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsData", false); return true;`);
 
   // A run of edits comes back whole, though its new cards were measured between them.
   await tool("save_graph", { file: "Runs", graph: SHOP });

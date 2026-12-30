@@ -5,6 +5,7 @@ import { pathUnder } from "../documentStoreCore";
 import { dirOfPath, joinPath, pathExists, readDirPath, readBinaryFilePath, readTextFilePath, statPath } from "../fileBridge";
 import { settingsStore } from "../settingsStore";
 import type { AgentJob, AgentReply, FromWorker, ToWorker } from "./agentWorker";
+import type { AppSide } from "./runGraph";
 
 const TIMEOUT_MS = 60_000;
 /** Loading the engine is no part of a job's time. */
@@ -16,6 +17,15 @@ export function readableFolders(): { vault?: string; data?: string } {
   const vault = settingsStore.get("claudeReadsVault") && settingsStore.get("obsidianVault");
   const data = settingsStore.get("claudeReadsData") && settingsStore.get("csvFolder");
   return { ...(vault ? { vault } : {}), ...(data ? { data } : {}) };
+}
+
+/** What a run is told of the rest: a folder that is set and not allowed is never taken for the demo vault. */
+function appSide(): AppSide {
+  const { vault, data } = readableFolders();
+  return {
+    held: { vault: !vault && !!settingsStore.get("obsidianVault"), data: !data && !!settingsStore.get("csvFolder") },
+    demo: settingsStore.get("useDemoVault"),
+  };
 }
 
 const realPath = async (path: string): Promise<string> => (await import("@tauri-apps/api/core")).invoke<string>("agent_real_path", { path });
@@ -76,7 +86,7 @@ function spawn(): Worker {
 
 /** Loads the worker ahead of the first job. */
 export function warmAgentEngine(): void {
-  const now = JSON.stringify(readableFolders());
+  const now = JSON.stringify([readableFolders(), appSide()]);
   // What one set of folders let a run read is no part of the next one's.
   if (worker && !current && folders !== now) retire();
   if (!worker) { worker = spawn(); folders = now; }
@@ -112,7 +122,7 @@ async function next(): Promise<void> {
   if (current?.id !== id) return;
   clearTimeout(timer);
   timer = setTimeout(() => { stop(`Stopped after ${TIMEOUT_MS / 1000} seconds without an answer.`); }, TIMEOUT_MS);
-  w.postMessage({ id, job: j.job, ...readableFolders() } satisfies ToWorker);
+  w.postMessage({ id, job: j.job, ...readableFolders(), app: appSide() } satisfies ToWorker);
 }
 
 export function runAgentJob(job: AgentJob, signal?: AbortSignal): Promise<AgentReply> {

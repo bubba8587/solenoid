@@ -6,6 +6,9 @@ import { DataflowEngine } from "../dataflowEngine";
 import { GraphEditor } from "../graphEditor";
 import * as Nodes from "../nodeClasses";
 import { CompositeNode } from "../nodes/composite";
+import { LocalFileNode, VaultFolderNode } from "../nodes/connection";
+import { HtmlPageNode } from "../nodes/htmlPage";
+import { isFullPath } from "../pickedFiles";
 import { FormatControllerNode } from "../nodes/formatController";
 import { ctorRegistry } from "../nodeCtorRegistry";
 import type { Schemes } from "../schemes";
@@ -88,6 +91,10 @@ export function plainValue(v: unknown, type?: FrameColType): unknown {
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, plainValue(x)]));
 }
 
+export interface AppSide { held: { vault?: boolean; data?: boolean }; demo: boolean; onScreen?: string[] }
+/** Stands for a folder the person hasn't allowed, so a card that reads it fails and never reads the demo vault instead. */
+const HELD_FOLDER = "solenoid:not-allowed";
+
 export interface RunOptions {
   /** Where the vault and the data folder are read. */
   fs?: FsProvider;
@@ -96,6 +103,9 @@ export interface RunOptions {
   vault?: string;
   /** The data folder Local File reads from. */
   data?: string;
+  /** For a run the app makes: which folders the person has but hasn't allowed, whether the app reads the demo vault for
+   *  want of one, and the cards that have their data on the person's screen. */
+  app?: AppSide;
   tasknotes?: string;
   run?: string;
   /** Press Solve on every Composite whose run mode waits for it (Simulation, Monte Carlo, Data Table…). */
@@ -166,22 +176,38 @@ export function formulaGraph(expr: string, set: Record<string, string> = {}): Sa
 }
 
 /** The cards that have no answer because they were held or their data didn't load, those inside a Composite included. */
-function missingAnswers(cards: [GraphNode, string | undefined][], scriptsOnly = false): string[] {
+function missingAnswers(cards: [GraphNode, string | undefined][], scriptsOnly = false, app?: AppSide): string[] {
   const held: string[] = [];
   const failed: string[] = [];
   const visit = (node: GraphNode, docName?: string) => {
     const name = docName ?? nameOf(node, node.constructor.name);
     const connection = connectionStore.getState(node.id);
+    const unread = app && connection.status !== "ok" ? whyUnread(node, app) : null;
     if (scriptGate.waiting(node.id)) held.push(`${name} (a script)`);
+    else if (unread) held.push(`${name} (${unread})`);
     else if (connection.status === "gated") held.push(`${name} (the network)`);
     else if (connection.status === "error") failed.push(`${name} (${connection.message ?? "no reason given"})`);
     if (node instanceof CompositeNode) for (const inner of node.internalEditor.getNodes()) visit(inner);
   };
   for (const [node, docName] of cards) visit(node, docName);
+  const shown = (app?.onScreen ?? []).filter((n) => [...held, ...failed].some((h) => h.startsWith(`${n} (`)));
   return [
     ...(held.length ? [`Not run: ${held.join(", ")}. What they feed has no real answer.${scriptsOnly ? " --scripts runs a script, with everything you can reach on this computer." : ""}`] : []),
     ...(failed.length ? [`Failed to load: ${failed.join(", ")}. What they feed has no real answer.`] : []),
+    ...(shown.length ? [`On the person's own screen ${shown.join(", ")} ${shown.length === 1 ? "has its" : "have their"} data and ${shown.length === 1 ? "works" : "work"}: only this run was without it. Don't report ${shown.length === 1 ? "it" : "them"} as broken.`] : []),
   ];
+}
+
+/** Why a card that reads files has none in a run the app makes, though nothing is wrong with it. */
+function whyUnread(node: GraphNode, { held }: AppSide): string | null {
+  const allow = (folder: string) => `the person hasn't allowed Claude to read ${folder}; they can under Settings ▸ Claude`;
+  if (node instanceof LocalFileNode || node instanceof HtmlPageNode) {
+    if (!node.fileName.trim()) return null;
+    if (isFullPath(node.fileName)) return "a file outside the data folder, which only the person's own screen reads";
+    if (held.data) return allow("the data folder");
+    return /\.parquet$/i.test(node.fileName) ? "a Parquet file, which only the person's own screen reads" : null;
+  }
+  return held.vault && node instanceof VaultFolderNode ? allow("the Obsidian vault") : null;
 }
 
 export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Record<string, unknown>> {
@@ -192,6 +218,11 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   if (opts.fs) setFsProvider(opts.fs);
   if (opts.vault) { settingsStore.set("obsidianVault", opts.vault); }
   if (opts.data) { settingsStore.set("csvFolder", opts.data); }
+  if (opts.app) {
+    if (!opts.vault) settingsStore.set("obsidianVault", opts.app.held.vault ? HELD_FOLDER : "");
+    if (!opts.data) settingsStore.set("csvFolder", opts.app.held.data ? HELD_FOLDER : "");
+    settingsStore.set("useDemoVault", opts.app.demo);
+  }
   if (opts.tasknotes) settingsStore.set("taskNotesUrl", opts.tasknotes);
   // A hand-written graph names its rows without `valueKeys`, in JSON as in the text form.
   g = withImpliedRows(g as unknown as Parameters<typeof withImpliedRows>[0]) as unknown as SavedGraph;
@@ -261,7 +292,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
   const printed = opts.out?.length ? new Set(opts.out.flatMap((want) => named("--out", want)).map((sn) => sn.id)) : null;
 
   let values = await computeAll(editor, engine);
-  if (opts.vault || opts.data || opts.tasknotes) {
+  if (opts.vault || opts.data || opts.tasknotes || opts.app) {
     await whenConnectionsSettled();
     values = await computeAll(editor, engine);
   }
@@ -279,7 +310,7 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     if (sink.status === "error") throw new Error(`--run ${opts.run}: ${sink.statusMessage ?? "failed"}`);
     (opts.note ?? console.error)(`${opts.run}: ${sink.statusMessage ?? sink.status ?? "ran"}`);
   }
-  for (const note of missingAnswers(g.nodes.map((sn) => [byId.get(sn.id)!, sn.name]), opts.holdScripts && !opts.untrusted)) (opts.note ?? console.error)(note);
+  for (const note of missingAnswers(g.nodes.map((sn) => [byId.get(sn.id)!, sn.name]), opts.holdScripts && !opts.untrusted, opts.app)) (opts.note ?? console.error)(note);
   const seen = new Map<string, number>();
   const out: Record<string, unknown> = {};
   for (const sn of g.nodes) {

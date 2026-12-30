@@ -64,7 +64,7 @@ function Pills({ row, act }: { row: ControlRow; act: (a: ControlAction) => void 
         <button key={`missing-${i}`} type="button" aria-pressed className="sol-controls__pill sol-controls__pill--missing" title="Drop this pick"
           onClick={() => act({ id: row.id, picked: picks(row).filter((p) => !same(p, v)) })}>{cellText(v, row, type)}, {NOT_IN_DATA}</button>
       ))}
-      {options.length === 0 && row.kind === "pick" && <span className="slicer-node__empty">Connect a list of options</span>}
+      {options.length === 0 && row.kind === "pick" && !row.errors && <span className="slicer-node__empty">Connect a list of options</span>}
       {options.map((v, i) => {
         const text = row.labels?.[i] ?? cellText(v, row, type);
         return (
@@ -344,6 +344,7 @@ export function ControlsView({ payload, onAction, fscale = 1 }: { payload: Contr
             : row.style === "dropdown" && !(row.kind === "filter" && row.multi)
               ? <Dropdown row={row} act={act} />
               : <Pills row={row} act={act} />}
+          {row.errors && <span className="sol-controls__error">{row.errors.count === 1 ? `1 value is ${row.errors.code}` : `${row.errors.count} values are errors, the first ${row.errors.code}`}</span>}
         </div>
       ))}
       {filtering(payload.rows) && (

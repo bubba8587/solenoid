@@ -133,7 +133,7 @@ export function SlicerComponent({ data, emit }: NodeProps<SlicerNode>) {
           {!hasFrame ? (
             <span className="slicer-node__empty">Wire a Frame to slice</span>
           ) : uniqueVals.length === 0 ? (
-            <span className="slicer-node__empty">Column has no values</span>
+            <span className="slicer-node__empty">Column has no values to pick</span>
           ) : (
             uniqueVals.map((v) => (
               <button

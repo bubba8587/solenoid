@@ -3,7 +3,7 @@
 // network before the first call and reads files only through the app, which holds them to the folders the person allowed.
 import type { FsProvider } from "../fileBridge";
 import type { EditRequest } from "./editGraph";
-import type { RunOptions } from "./runGraph";
+import type { AppSide, RunOptions } from "./runGraph";
 
 export type AgentJob =
   | { do: "guide" }
@@ -11,13 +11,13 @@ export type AgentJob =
   | { do: "cards"; names: string[] }
   | { do: "check"; graph: string }
   | { do: "read"; graph: string; only?: string[] }
-  | { do: "run"; graph: string; out?: string[]; set?: Record<string, string> }
+  | { do: "run"; onScreen?: string[]; graph: string; out?: string[]; set?: Record<string, string> }
   | { do: "formula"; formula: string; set?: Record<string, string> }
-  | { do: "edit"; request: EditRequest };
+  | { do: "edit"; onScreen?: string[]; request: EditRequest };
 export interface AgentReply { ok: boolean; text: string; graph?: string; notes: string[] }
 
 type FsCall = { fs: keyof FsProvider; args: unknown[]; call: number };
-export type ToWorker = { id: number; job: AgentJob; vault?: string; data?: string } | { call: number; value?: unknown; error?: string };
+export type ToWorker = { id: number; job: AgentJob; vault?: string; data?: string; app: AppSide } | { call: number; value?: unknown; error?: string };
 export type FromWorker = { id: number; reply: AgentReply } | FsCall | { ready: true };
 
 const scope = self as unknown as { postMessage: (m: FromWorker) => void; onmessage: ((e: MessageEvent<ToWorker>) => void) | null };
@@ -46,10 +46,10 @@ async function start() {
 const loaded = start();
 void loaded.then(() => scope.postMessage({ ready: true }));
 
-async function work(job: AgentJob, folders: { vault?: string; data?: string }): Promise<AgentReply> {
+async function work(job: AgentJob, folders: { vault?: string; data?: string; app: AppSide }): Promise<AgentReply> {
   const [cards, edits, reads, runs, checks] = await loaded;
   const notes: string[] = [];
-  const opts: RunOptions = { ...folders, untrusted: true, note: (l) => { notes.push(l); }, ...(folders.vault || folders.data ? { fs: files } : {}) };
+  const opts: RunOptions = { ...folders, app: { ...folders.app, onScreen: "onScreen" in job ? job.onScreen : undefined }, untrusted: true, note: (l) => { notes.push(l); }, fs: files };
   const say = (text: string, ok = true): AgentReply => ({ ok, text, notes });
   if (job.do === "guide") return say(cards.cardGuide());
   if (job.do === "find") return say(job.words.trim() ? cards.findCards(job.words) : cards.cardList());
@@ -78,7 +78,7 @@ scope.onmessage = async ({ data }) => {
     if (data.error !== undefined) wait?.reject(new Error(data.error)); else wait?.resolve(data.value as never);
     return;
   }
-  const { id, job, vault, data: folder } = data;
-  const reply = await work(job, { vault, data: folder }).catch((e: unknown): AgentReply => ({ ok: false, text: e instanceof Error ? e.message : String(e), notes: [] }));
+  const { id, job, vault, data: folder, app } = data;
+  const reply = await work(job, { vault, data: folder, app }).catch((e: unknown): AgentReply => ({ ok: false, text: e instanceof Error ? e.message : String(e), notes: [] }));
   scope.postMessage({ id, reply });
 };

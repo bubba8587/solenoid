@@ -52,11 +52,11 @@ Never find a row, count, total or do arithmetic by reading values yourself. Sole
 
 - **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled number in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`.
 - **A table** is a `FrameInputNode` whose `frameText` is a JSON string of columns, `[{"name","type","values":[…]}]`, dates as `"YYYY-MM-DD"`.
-- **A Value Input keeps its entry as text:** `value="3"`, never `value=3`.
+- **A Value Input keeps its entry as text:** `value="3"`, never `value=3`. It is a number unless `op` says otherwise: `op="string" value="Rye"`, `op="date"`, `op="logical"`.
 - **A name a formula doesn't know becomes an input that reads 0.** Write a column as `@Price`, so a wrong one answers `#REF!`.
 - **A table input's columns go in the order the card's entry shows.** Most cards read them by position.
 - **An error is an answer.** Every card after it repeats it, so fix the first one.
-- **"Not run" and "Failed to load" name cards with no answer.** Scripts and network cards never run here. Tell the person which were skipped, and don't report anything computed from them.
+- **"Not run" and "Failed to load" name cards with no answer.** Scripts and network cards never run here. Tell the person which were skipped, and don't report anything computed from them. The note says why, and whether the card works on their own screen. If you just aren't allowed to read their files, say that and where to allow it; never call the card broken.
 
 ## Make it worth opening
 
