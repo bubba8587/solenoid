@@ -349,7 +349,7 @@ Tests:
 
 ## Combined pieces
 
-Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): any under 1% of the whole (`smallShare`), one of a waffle's squares. Share alone decides it, never pixels (author 2026-12-30: "i dont wanna derive this from the pixels"), so a card and its popup combine the same parts. Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
+Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small to see are one gray piece (`combineSmall.ts`; author 2026-12-30): any under 1% of the whole (`smallShare`), one of a waffle's squares. Share alone decides it, never pixels (author 2026-12-30: "i dont wanna derive this from the pixels"), so a card and its popup combine the same parts. A Sankey combines only its small ends (below). Funnel, Radial, Radar and bars never combine: their values are steps or separate amounts, and a sum of some of them is a number that isn't in the data.
 
 - **One alone is gray too** (author 2026-12-30), at the least size below, since it is as hard to see as several. It goes by its own name (`pieceName`), and its panel gives its value and share with no Drill In. Gray so says one thing: too small to draw to scale.
 - **Two or more** are one gray piece, last: gray, since it is no category of its own.
@@ -362,6 +362,7 @@ Pie, Treemap and Waffle draw parts of one whole, so the part or parts too small 
 - **Its label on a pie:** a slice under 3% has no label, but the gray piece always has one, inside mode included, since thin is what it is.
 - **Labels beside a pie never overlap or cross:** those on each side keep their slices' order and move as little as gives each its line (`spreadApart` in `chartCore.ts`, the one helper for labels in a column). The geometry cards' `separate` pushes boxes apart in two directions with no order to keep, and a reference line's label takes a row (`vlinePlaces`): different jobs.
 - **Hover** names any piece with its value and share.
+- **A Sankey's small ends** (`sankeyParts`): boxes with one flow and nothing past them, on the same box and the same side of it, each under 1% of all that flows, are one gray box there, with the same name, panel, list and Drill In as a pie's piece. Forty of them used to push the big flows off the card. A box in the middle of a path never combines, since each path through it would be lost, and one small end alone keeps its own box, which is named and never too thin to see.
 - **A part with no name goes by its place, `#3`** (`partName`; author 2026-12-30), as every one from a List does: a Pie's slices, a Funnel's stages, a Radial's rings, a Treemap's boxes and a Waffle's colors, on the figure, in its legend, its hover and its lists. A Radar's spokes and a bar chart's columns stand on an axis, so they keep its plain numbers.
 
 ## How wide text is

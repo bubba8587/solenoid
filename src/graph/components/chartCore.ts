@@ -65,13 +65,16 @@ export function spotlightIndex(focus: SeriesSpotlight, names: readonly string[])
   return at >= 0 && names.lastIndexOf(focus.name) === at ? at : null;
 }
 
+/** The opacity of what a spotlight leaves out. */
+export const MUTED = 0.18;
+
 /** A legend click spotlights a series (a second click clears it); `dim(j)` is series j's opacity. */
 export function useSeriesSpotlight(names: readonly string[]) {
   const [focus, setFocus] = useState<SeriesSpotlight>(null);
   const on = spotlightIndex(focus, names);
   return {
     on,
-    dim: (j: number) => (on !== null && on !== j ? 0.18 : 1),
+    dim: (j: number) => (on !== null && on !== j ? MUTED : 1),
     pick: (j: number) => setFocus(on === j ? null : { index: j, name: names[j] ?? "" }),
   };
 }
@@ -338,7 +341,7 @@ export function envelopeRows(series: readonly (readonly (number | null)[])[], n:
 }
 
 /** The narrowest a bar is drawn, its share of the gap included: any thinner and it can't be told from its neighbors. */
-const BAR_PX = 2;
+export const BAR_PX = 2;
 /** The same for a radar's spokes at the rim, a radial bar's ring and a funnel's stage. */
 const SPOKE_PX = 4, RING_PX = 4, STAGE_PX = 12;
 

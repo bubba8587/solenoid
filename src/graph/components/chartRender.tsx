@@ -8,9 +8,10 @@ import { formatScalar } from "./format";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SCALE_H, SeriesLegend, SideScale, asideRows, legendCap, legendSide, rowInsets, scaleWidth } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type ListItem, type OnExpand } from "./MoreButton";
+import { fullestColumn, sankeyParts } from "./sankeyParts";
 import { combineSmall, drawnSizes, edgeStrip, isCombined, partsBySize, pieceName, smallShare, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
-import { useChartColors, spreadApart, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, spreadApart, BAR_PX, MUTED, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -84,14 +85,13 @@ function PartTooltip({ active, payload, over, total, nameOf, text }: { active?: 
   );
 }
 
-/** A funnel's stage or a radial's ring: its name and value, with no share, since they are no parts of one whole. A
- *  Sankey's gives the value alone. */
-function SliceTooltip({ active, payload, nameOf }: { active?: boolean; payload?: { value?: number; payload?: unknown }[]; nameOf?: (i: number) => string }) {
+/** A funnel's stage or a radial's ring: its name and value, with no share, since they are no parts of one whole. */
+function SliceTooltip({ active, payload, nameOf }: { active?: boolean; payload?: { value?: number; payload?: unknown }[]; nameOf: (i: number) => string }) {
   if (!active || !payload || !payload.length) return null;
   const v = payload[0]?.value, row = payload[0]?.payload as { i?: number } | undefined;
   return (
     <div style={{ fontSize: 11, padding: "2px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)" }}>
-      {nameOf && typeof row?.i === "number" && <div style={{ fontWeight: 600 }}>{nameOf(row.i)}</div>}
+      {typeof row?.i === "number" && <div style={{ fontWeight: 600 }}>{nameOf(row.i)}</div>}
       {tipValue(v)}
     </div>
   );
@@ -1061,63 +1061,113 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
 
 type SankeyNodeProps = {
   x?: number; y?: number; width?: number; height?: number;
-  index?: number; payload?: { name?: string }; colors?: string[]; containerWidth?: number; fscale?: number;
+  payload?: { name?: string }; fill: string; containerWidth?: number; fscale?: number; dim?: number;
+  /** The room between this box and the next. */
+  gap: number;
 };
-function SankeyNodeShape({ x = 0, y = 0, width = 0, height = 0, index = 0, payload, colors = [], containerWidth = 0, fscale = 1 }: SankeyNodeProps) {
-  const fill = colors[index % (colors.length || 1)] || "var(--accent)";
+function SankeyNodeShape({ x = 0, y = 0, width = 0, height = 0, payload, fill, containerWidth = 0, fscale = 1, dim = 1, gap }: SankeyNodeProps) {
   const rightHalf = x > containerWidth / 2;
+  const tall = Math.max(height, BAR_PX);
   return (
-    <g>
-      <rect x={x} y={y} width={width} height={height} fill={fill} rx={1} />
-      <text
-        x={rightHalf ? x - 6 : x + width + 6}
-        y={y + height / 2}
-        textAnchor={rightHalf ? "end" : "start"}
-        dominantBaseline="middle"
-        fontSize={10 * fscale}
-        fill="var(--text)"
-        style={{ pointerEvents: "none" }}
-      >{payload?.name}</text>
+    <g className="sol-slice" opacity={dim}>
+      <rect x={x} y={y + (height - tall) / 2} width={width} height={tall} fill={fill} rx={1} />
+      {/* Too close to the next box's to read, its name waits for the hover. */}
+      {tall + gap >= 9.5 * fscale && (
+        <text
+          x={rightHalf ? x - 6 : x + width + 6}
+          y={y + height / 2}
+          textAnchor={rightHalf ? "end" : "start"}
+          dominantBaseline="middle"
+          fontSize={10 * fscale}
+          fill="var(--text)"
+        >{payload?.name}</text>
+      )}
     </g>
   );
 }
 
-export function SankeyView({ sources, targets, values, width, height, fscale = 1 }: {
-  sources: string[]; targets: string[]; values: number[]; width: number; height: number; fscale?: number;
+type SankeyLinkProps = {
+  sourceX: number; sourceY: number; sourceControlX: number; targetX: number; targetY: number; targetControlX: number; linkWidth: number;
+};
+/** A flow, never thinner than a bar may be, in a wider unseen one that takes the pointer. */
+function SankeyFlow({ link: f, stroke, dim, lit }: { link: SankeyLinkProps; stroke: string; dim: number; lit: boolean }) {
+  const d = `M${f.sourceX},${f.sourceY} C${f.sourceControlX},${f.sourceY} ${f.targetControlX},${f.targetY} ${f.targetX},${f.targetY}`;
+  return (
+    <g className="sol-sankey-flow">
+      <path d={d} fill="none" className="recharts-sankey-link" stroke={stroke} strokeWidth={Math.max(f.linkWidth, BAR_PX)} strokeOpacity={lit ? 0.85 : 0.5} opacity={dim} />
+      <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(f.linkWidth, 8)} pointerEvents="stroke" />
+    </g>
+  );
+}
+
+/** What a pointer on a Sankey is over: a box by its name, a flow by its two ends, and the amount. */
+function SankeyTooltip({ active, payload }: { active?: boolean; payload?: { value?: number; payload?: unknown }[] }) {
+  const at = payload?.[0];
+  if (!active || !at) return null;
+  type Ends = { name?: string; source?: { name?: string }; target?: { name?: string } };
+  const outer = at.payload as (Ends & { payload?: Ends }) | undefined, over = outer?.payload ?? outer;
+  const name = over?.source && over.target ? `${over.source.name} → ${over.target.name}` : over?.name;
+  return (
+    <div style={{ fontSize: 11, padding: "2px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)" }}>
+      {name && <div style={{ fontWeight: 600 }}>{name}</div>}
+      {tipValue(at.value)}
+    </div>
+  );
+}
+
+export function SankeyView({ sources, targets, values, width, height, fscale = 1, onExpand, onDrill }: {
+  sources: string[]; targets: string[]; values: number[]; width: number; height: number; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill;
 }) {
   const colors = useSeriesColors();
   const { grid } = useChartColors();
-  const nameToIdx = new Map<string, number>();
-  const nodes: { name: string }[] = [];
-  const idx = (n: string) => {
-    let i = nameToIdx.get(n);
-    if (i === undefined) { i = nodes.length; nameToIdx.set(n, i); nodes.push({ name: n }); }
-    return i;
-  };
-  const links: { source: number; target: number; value: number }[] = [];
-  for (let i = 0; i < sources.length; i++) {
-    const s = sources[i] ?? "";
-    const t = targets[i] ?? "";
-    const v = values[i] ?? 0;
-    if (!s || !t || s === t || !(v > 0)) continue;
-    links.push({ source: idx(s), target: idx(t), value: v });
-  }
-  if (links.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+  const text = (v: number) => String(tipValue(v));
+  // What a press picked, by name, so it holds while the values change: a box, or a flow by its two ends.
+  const [picked, setPicked] = useState<{ from: string; to?: string } | null>(null);
+  const { boxes, rows, whole, combined, nameOf } = useMemo(() => sankeyParts(sources, targets, values, compactTick), [sources, targets, values]);
+  const combinedPanel = useCombinedPanel({ total: whole, nameOf, text, onDrill });
+  if (rows.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
+  const names = rows.map((l) => ({ from: boxes[l.source].name, to: boxes[l.target].name }));
+  // A picked box lights its own flows and the boxes at their other ends; a picked flow, itself and its two ends.
+  const holds = (f: { from: string; to: string }) => (picked?.to === undefined ? f.from === picked?.from || f.to === picked?.from : f.from === picked.from && f.to === picked.to);
+  const litFlows = new Set(picked ? names.flatMap((f, k) => (holds(f) ? [k] : [])) : []);
+  const litBoxes = new Set([...litFlows].flatMap((k) => [rows[k].source, rows[k].target]));
+  const any = litFlows.size > 0;
+  const lone = boxes.filter((b) => b.piece).length === 1;
+  const fillOf = (k: number) => (boxes[k].piece && (lone || boxes[k].piece.v < whole / 2) ? combinedFill(null) : colors[k % (colors.length || 1)] || "var(--accent)");
+  // Boxes keep 16 px apart until a column holds so many that the gaps would take over half the height.
+  const most = fullestColumn(boxes.length, rows), gap = Math.min(16, (height - 12) / 2 / Math.max(1, most - 1));
   return (
-    <Sankey
-      className="sol-sankey"
-      width={width}
-      height={height}
-      data={{ nodes, links }}
-      nodePadding={16}
-      nodeWidth={10}
-      link={{ stroke: grid, strokeOpacity: 0.5 }}
-      // recharts' node props omit containerWidth; without it every label sits in the right half.
-      node={(props) => <SankeyNodeShape {...props} colors={colors} containerWidth={width} fscale={fscale} />}
-      margin={{ top: 6, right: 10, bottom: 6, left: 10 }}
-    >
-      <Tooltip isAnimationActive={false} content={<SliceTooltip />} />
-    </Sankey>
+    <div style={{ width, height, position: "relative" }}>
+      <Sankey
+        className="sol-sankey"
+        width={width}
+        height={height}
+        data={{ nodes: boxes.map((b) => ({ name: b.name })), links: rows }}
+        nodePadding={gap}
+        nodeWidth={10}
+        link={(props) => {
+          const k = (props as unknown as { index: number }).index;
+          return <SankeyFlow link={props as unknown as SankeyLinkProps} stroke={grid} dim={any && !litFlows.has(k) ? MUTED : 1} lit={litFlows.has(k)} />;
+        }}
+        onClick={(item, type, e) => {
+          const k = (item as unknown as { index: number }).index;
+          const next: { from: string; to?: string } = type === "node" ? { from: boxes[k].name } : names[k];
+          const again = any && picked?.from === next.from && picked.to === next.to;
+          const piece = type === "node" ? boxes[k].piece : undefined;
+          if (piece && !again) combinedPanel.press(e, piece);
+          setPicked(again ? null : next);
+        }}
+        // recharts' node props omit containerWidth; without it every label sits in the right half.
+        node={(props) => <SankeyNodeShape {...props} fill={fillOf(props.index)} gap={gap} containerWidth={width} fscale={fscale} dim={any && !litBoxes.has(props.index) ? MUTED : 1} />}
+        // The count sits in the top corner, over the last column.
+        margin={{ top: combined > 0 ? COUNT_STRIP_H + 6 : 6, right: 10, bottom: 6, left: 10 }}
+      >
+        <Tooltip isAnimationActive={false} content={<SankeyTooltip />} />
+      </Sankey>
+      <FigureMore n={combined} fs={fscale} top={0} title="Show every combined end" onExpand={onExpand}
+        items={() => boxes.flatMap((b, k) => (b.piece ? partsBySize([b.piece]).map((d) => ({ name: nameOf(d.i), value: text(d.v), color: fillOf(k) })) : []))} />
+      {combinedPanel.panel}
+    </div>
   );
 }
 

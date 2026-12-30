@@ -3,6 +3,8 @@ import type { SankeyNode as SankeyNodeType } from "../nodeClasses";
 import { NodeShell, type NodeProps } from "./nodeKit";
 import { InlineInputs } from "./inlineInput";
 import { ChartFigure } from "./chartView";
+import { ExpandableFigure } from "./ChartExpandButton";
+import { nodeDisplayName } from "../catalogUtils";
 import { ChartChip } from "./ChartChip";
 import { collapseStore } from "../collapseStore";
 import type { ChartValue } from "../chartValue";
@@ -24,9 +26,9 @@ export function SankeyComponent({ data, emit }: NodeProps<SankeyNodeType>) {
     <NodeShell node={data} emit={emit}>
       <InlineInputs node={data} emit={emit} />
       <div className="solenoid-node__section-divider" />
-      <div style={{ height: H, marginTop: 4 }}>
+      <div style={{ height: H, marginTop: 4, position: "relative" }}>
         {has && !collapsed
-          ? <ChartFigure value={chartValue} width={W} height={H} />
+          ? <ExpandableFigure title={data.chartOptions.title || nodeDisplayName(data)} value={chartValue} op="line" axes series={[]}><ChartFigure value={chartValue} width={W} height={H} /></ExpandableFigure>
           : !has && <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>}
       </div>
       {has && !collapsed && data.droppedLoops > 0 && (

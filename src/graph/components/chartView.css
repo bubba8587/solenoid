@@ -12,7 +12,8 @@
   transition: stroke-opacity 0.12s ease;
 }
 
-.sol-sankey .recharts-sankey-link:hover {
+.sol-sankey-flow { cursor: pointer; }
+.sol-sankey-flow:hover .recharts-sankey-link {
   stroke-opacity: 0.85;
 }
 

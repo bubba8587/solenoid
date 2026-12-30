@@ -84,7 +84,7 @@ function TreemapView(props: { names: string[]; values: number[]; width: number; 
   );
 }
 
-function SankeyView(props: { sources: string[]; targets: string[]; values: number[]; width: number; height: number; fscale?: number }) {
+function SankeyView(props: { sources: string[]; targets: string[]; values: number[]; width: number; height: number; fscale?: number; onExpand?: OnExpand; onDrill?: OnDrill }) {
   return (
     <Suspense fallback={box(props.width, props.height)}>
       <SankeyViewInner {...props} />
@@ -241,8 +241,11 @@ const FigureBody = memo(function FigureBody({ value, width, height, axes = true,
     return value.payload.layout === "treemap"
       ? <TreemapView names={value.payload.names} values={value.payload.values} width={width} height={height} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />
       : <WaffleView payload={value.payload} options={value.options} width={width} height={height} colors={seriesColors} fscale={fscale} onExpand={onExpand} onDrill={drillShare} />;
-  if (value.op === "sankey" && value.payload?.kind === "sankey")
-    return <SankeyView sources={value.payload.sources} targets={value.payload.targets} values={value.payload.values} width={width} height={height} fscale={fscale} />;
+  if (value.op === "sankey" && value.payload?.kind === "sankey") {
+    const flows = value.payload, only = (of: readonly string[] | readonly number[], piece: Parameters<OnDrill>[0]) => piece.rows.map((d) => of[d.i]);
+    return <SankeyView sources={flows.sources} targets={flows.targets} values={flows.values} width={width} height={height} fscale={fscale} onExpand={onExpand}
+      onDrill={(piece, _nameOf, from) => drillFigure(value, { ...value, payload: { ...flows, sources: only(flows.sources, piece) as string[], targets: only(flows.targets, piece) as string[], values: only(flows.values, piece) as number[] } }, piece.name, full, from, hostId)} />;
+  }
   if (value.op === "surface" && value.payload?.kind === "surface")
     return <SurfaceView payload={value.payload} options={value.options} width={width} height={height} />;
   if (value.op === "contour" && value.payload?.kind === "contour")
