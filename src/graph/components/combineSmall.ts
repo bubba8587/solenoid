@@ -55,8 +55,27 @@ export function drawnSizes(drawn: readonly Part[], least: number): number[] {
   const total = drawn.reduce((sum, p) => sum + p.v, 0);
   const thin = drawn.map((p) => isCombined(p) && p.v < least * total);
   const count = thin.filter(Boolean).length;
-  if (count === 0 || count * least >= 1) return drawn.map((p) => p.v);
+  if (count === 0) return drawn.map((p) => p.v);
+  // A figure too small for its least sizes gives them half of it.
+  least = Math.min(least, 0.5 / count);
   const rest = drawn.reduce((sum, p, k) => (thin[k] ? sum : sum + p.v), 0);
   // The others keep their values; the thin ones are sized so that each is `least` of the new whole.
   return drawn.map((p, k) => (thin[k] ? (least * rest) / (1 - count * least) : p.v));
+}
+
+/** A treemap's lone combined piece as a strip on the largest box's edge, `px` thick or more: which piece hosts it, and
+ *  the strip's size beside the others' values; null when it is big enough for a box of its own, or no box can host it.
+ *  The host is laid out with the strip's size on top of its own, so every box keeps its true proportion to the rest. */
+export function edgeStrip(drawn: readonly Part[], width: number, height: number, px: number): { strip: Combined; host: Part; size: number } | null {
+  const lone = drawn.filter(isCombined), boxes = drawn.filter((p) => !isCombined(p));
+  if (lone.length !== 1 || boxes.length === 0) return null;
+  const strip = lone[0], area = width * height, sum = boxes.reduce((s, p) => s + p.v, 0);
+  const own = (strip.v / (sum + strip.v)) * area;
+  // A box of its own is never longer than the figure, so with this much area it is never thinner than `px`.
+  if (own >= px * Math.max(width, height)) return null;
+  const host = boxes.reduce((big, p) => (p.v > big.v ? p : big));
+  // A box's short side is at most the root of its area, so a strip of `px` times that root is `px` thick or more there.
+  let need = own;
+  for (let k = 0; k < 20; k++) need = Math.min(area / 2, Math.max(own, px * Math.sqrt(((area - need) * host.v) / sum + need)));
+  return { strip, host, size: (need * sum) / (area - need) };
 }

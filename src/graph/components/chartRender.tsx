@@ -8,9 +8,9 @@ import { formatScalar } from "./format";
 import { LEGEND_GAP, LEGEND_ROW_H, LegendAround, SCALE_H, SeriesLegend, SideScale, asideRows, legendCap, legendSide, rowInsets, scaleWidth } from "./SeriesLegend";
 import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./figureRoom";
 import { FigureMore, type OnExpand } from "./MoreButton";
-import { combineSmall, drawnSizes, isCombined, type Part } from "./combineSmall";
+import { combineSmall, drawnSizes, edgeStrip, isCombined, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, leastStrip, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, smallBox, smallSlice, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -72,8 +72,8 @@ function tipValue(v: unknown): string {
 const TIP = <Tooltip isAnimationActive={false} cursor={{ stroke: "rgba(128,128,128,0.5)", fill: "rgba(128,128,128,0.12)" }} content={<ChartTooltip />} />;
 
 /** A piece of a whole: its name, value and share. */
-function PartTooltip({ active, payload, total, nameOf, text }: { active?: boolean; payload?: { payload?: unknown }[]; total: number; nameOf: (i: number) => string; text: (v: number) => string }) {
-  const p = payload?.[0]?.payload as Part | undefined;
+function PartTooltip({ active, payload, over, total, nameOf, text }: { active?: boolean; payload?: { payload?: unknown }[]; over?: Part | null; total: number; nameOf: (i: number) => string; text: (v: number) => string }) {
+  const p = over ?? (payload?.[0]?.payload as Part | undefined);
   if (!active || !p || typeof p.v !== "number") return null;
   const name = isCombined(p) ? p.name : nameOf(p.i);
   return (
@@ -986,23 +986,39 @@ export function TreemapView({ names, values, width, height, fscale = 1, onExpand
   const total = all.reduce((sum, d) => sum + d.v, 0);
   const { drawn, combined } = combineSmall(all, smallBox(width * height), compactTick);
   const combinedPanel = useCombinedPanel({ total, nameOf, text, onDrill });
+  const [overStrip, setOverStrip] = useState(false);
   if (all.length === 0) return <div className="solenoid-node__display-value solenoid-node__display-value--empty">—</div>;
   const colorOf = combinedColor(drawn, colors);
-  const sizes = drawnSizes(drawn, leastStrip(width, height));
-  const data = drawn.map((d, k) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: sizes[k] }));
+  const edge = edgeStrip(drawn, width, height, LEAST_PX);
+  const data = drawn.filter((d) => d !== edge?.strip)
+    .map((d) => ({ ...d, name: isCombined(d) ? d.name : nameOf(d.i), size: d === edge?.host ? d.v + edge.size : d.v }));
   return (
     <div style={{ width, height, position: "relative" }}>
       {/* recharts 3 passes geometry only to a function `content`; an element collapses every cell to 0×0. */}
       <Treemap width={width} height={height} data={data} dataKey="size" isAnimationActive={false}
         content={(props) => {
           const { i } = props as unknown as Part;
+          if (edge && i === edge.host.i) {
+            const { x = 0, y = 0, width: w = 0, height: h = 0 } = props as unknown as TreemapCellProps;
+            const thick = (edge.size / (edge.host.v + edge.size)) * Math.max(w, h);
+            const wide = w >= h;
+            return (
+              <g>
+                <TreemapCell {...props} width={wide ? w - thick : w} height={wide ? h : h - thick} fscale={fscale} fill={colors[i % (colors.length || 1)] || "var(--accent)"} />
+                <g onMouseEnter={() => setOverStrip(true)} onMouseLeave={() => setOverStrip(false)}>
+                  <TreemapCell x={wide ? x + w - thick : x} y={wide ? y : y + h - thick} width={wide ? thick : w} height={wide ? h : thick}
+                    fill={combinedFill(null)} onPress={(e) => { e.stopPropagation(); combinedPanel.press(e, edge.strip); }} />
+                </g>
+              </g>
+            );
+          }
           const piece = i < 0 ? drawn.find((d) => d.i === i) : undefined;
           return (
             <TreemapCell {...props} fscale={fscale} fill={piece ? combinedFill(colorOf(piece)) : colors[(i ?? 0) % (colors.length || 1)] || "var(--accent)"}
               onPress={piece && isCombined(piece) ? (e) => { e.stopPropagation(); combinedPanel.press(e, piece); } : undefined} />
           );
         }}>
-        <Tooltip isAnimationActive={false} content={<PartTooltip total={total} nameOf={nameOf} text={text} />} />
+        <Tooltip isAnimationActive={false} content={<PartTooltip over={overStrip ? edge?.strip : null} total={total} nameOf={nameOf} text={text} />} />
       </Treemap>
       <FigureMore n={combined} fs={fscale} top={0} title="Show every value" onExpand={onExpand}
         items={() => all.map((d) => ({ name: nameOf(d.i), value: text(d.v), color: colors[d.i % (colors.length || 1)] }))} />
