@@ -1,3 +1,4 @@
+// [[B13]] aiInScope, [[mcp-server#Reading a graph]]
 // The short graph form shared by shot-graph.mjs and site-shots.mjs: nodes need only id, type and init; a Frame
 // Input takes `frame: [{ name, cells, type?, expr? }]`; cables are "src.output -> dst.input" strings; a node
 // without x/y is placed by its depth in the cable graph. A saved graph passes through unchanged.

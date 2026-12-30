@@ -3,6 +3,8 @@ use tauri::Manager;
 #[cfg(all(desktop, not(target_os = "linux")))]
 use tauri_plugin_decorum::WebviewWindowExt;
 
+#[cfg(desktop)]
+mod agent;
 mod docs;
 mod ipc;
 #[cfg(target_os = "linux")]
@@ -92,6 +94,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_decorum::init());
     #[cfg(desktop)]
     let builder = builder
+        .manage(agent::Agent::default())
         .manage(page_window::Pages::default())
         .register_asynchronous_uri_scheme_protocol(page_window::SCHEME, page_window::serve)
         .on_window_event(|window, event| {
@@ -109,6 +112,14 @@ pub fn run() {
             docs::move_folder,
             docs::take_opened_files,
             saf::saf,
+            #[cfg(desktop)]
+            agent::agent_ready,
+            #[cfg(desktop)]
+            agent::agent_answer,
+            #[cfg(desktop)]
+            agent::agent_to_front,
+            #[cfg(desktop)]
+            agent::agent_real_path,
             #[cfg(desktop)]
             update::built_as,
             #[cfg(desktop)]
@@ -135,6 +146,8 @@ pub fn run() {
                     &std::env::current_dir().unwrap_or_default(),
                 );
             }
+            #[cfg(desktop)]
+            agent::start(app.handle());
             #[cfg(desktop)]
             update::tidy();
             #[cfg(all(windows, not(debug_assertions)))]

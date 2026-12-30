@@ -33,7 +33,7 @@
     "run-graph": "node scripts/vite-run.mjs scripts/run-graph.ts",
     "build:cli": "vite build --config scripts/run-graph.vite.config.ts",
     "postbuild:cli": "node scripts/cli-smoke.mjs",
-    "claude-plugin:build": "npm run build:cli && node scripts/build-claude-plugin.mjs",
+    "claude-plugin:build": "node scripts/build-claude-plugin.mjs",
     "copy-inventory": "node scripts/vite-run.mjs scripts/copy-inventory.ts",
     "validate-graph": "node scripts/vite-run.mjs scripts/validate-graph.ts",
     "ai-grounding": "node scripts/vite-run.mjs scripts/ai-grounding.ts",

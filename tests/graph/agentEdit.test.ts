@@ -1,14 +1,15 @@
-// [[B13]] aiInScope, [[mcp-server#Editing a saved graph]], [[workspace-tree#Changes on both sides]]
+// [[B13]] aiInScope, [[mcp-server#Editing a graph]], [[workspace-tree#Changes on both sides]]
 // `solenoid edit`: an edit checked, merged with what the person changed since, placed and run, in one answer. What the
 // server does with it on disk is `claude-plugin-smoke.mjs`'s and `agent-edit-rig.mjs`'s.
 import { describe, it, expect, afterEach } from "vitest";
-import { CUT, editGraph, readableText, type EditRequest } from "./edit-graph";
-import { parseFrameSource } from "../src/graph/frame";
-import { SEEDS } from "../src/graph/seeds";
-import { readTextForm } from "../src/graph/textForm";
-import type { SavedGraph, SavedNode } from "../src/graph/persistence";
-import { holdAllScripts } from "../src/graph/scriptGate";
-import { docMetaStore } from "../src/graph/docMetaStore";
+import { CUT } from "../../src/graph/agent/cut";
+import { editGraph, readableText, type EditRequest } from "../../src/graph/agent/editGraph";
+import { parseFrameSource } from "../../src/graph/frame";
+import { SEEDS } from "../../src/graph/seeds";
+import { readTextForm } from "../../src/graph/textForm";
+import type { SavedGraph, SavedNode } from "../../src/graph/persistence";
+import { holdAllScripts } from "../../src/graph/scriptGate";
+import { docMetaStore } from "../../src/graph/docMetaStore";
 
 afterEach(() => { holdAllScripts(false); docMetaStore.setDocMeta(null); });
 

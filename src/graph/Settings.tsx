@@ -10,7 +10,6 @@ import { isMobile } from "./coarse";
 import { frStore } from "./frStore";
 import { packsStore, allPacks, type Pack, loadCustomPacks, customPacksFolder, PACK_GROUP_ORDER } from "./packs";
 import { diskBacked } from "./desktopDocs";
-import { agentFolder } from "./agentFolder";
 import { checkForUpdates, updates } from "./updates";
 import { isDesktop, isAndroidApp, pickFolderDialog, openInFileManager, folderLabel } from "./fileBridge";
 import { paletteStore, paletteEditorPanel, type PaletteChoice } from "./palette";
@@ -215,17 +214,22 @@ function AndroidFilesRow() {
   );
 }
 
-/** Shown once the Claude plugin has made its folder. */
+/** Desktop only: the Claude plugin reaches the app through a channel only the desktop app opens. */
 function ClaudeSection() {
-  useSyncExternalStore(agentFolder.subscribe, agentFolder.version);
   useSyncExternalStore(settingsStore.subscribe, settingsStore.version);
-  if (!agentFolder.found()) return null;
-  const vault = settingsStore.get("obsidianVault"), data = settingsStore.get("csvFolder");
+  if (!diskBacked()) return null;
+  const vault = settingsStore.get("obsidianVault"), data = settingsStore.get("csvFolder"), on = settingsStore.get("claudeConnects") === "on";
   return (
     <div className="solenoid-settings__section">
       <div className="solenoid-settings__section-title">Claude</div>
-      <Toggle field={{ key: "claudeReadsVault", label: "Read the Obsidian vault", help: vault ? "Graphs Claude runs read its notes, and Claude sees what they read." : "Choose a vault folder under Obsidian first." }} />
-      <Toggle field={{ key: "claudeReadsData", label: "Read the data folder", help: data ? "Graphs Claude runs read its files, and Claude sees what they read." : "Choose a target data folder under Data first." }} />
+      <Row
+        label="Let Claude use Solenoid"
+        help="With the Claude plugin: read and change the graph that's open and the ones in your Claude folder."
+        on={on}
+        onToggle={() => settingsStore.set("claudeConnects", on ? "off" : "on")}
+      />
+      {on && <Toggle field={{ key: "claudeReadsVault", label: "Read the Obsidian vault", help: vault ? "Graphs Claude runs read its notes, and Claude sees what they read." : "Choose a vault folder under Obsidian first." }} />}
+      {on && <Toggle field={{ key: "claudeReadsData", label: "Read the data folder", help: data ? "Graphs Claude runs read its files, and Claude sees what they read." : "Choose a target data folder under Data first." }} />}
     </div>
   );
 }

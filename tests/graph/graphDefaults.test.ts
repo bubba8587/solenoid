@@ -1,4 +1,4 @@
-// [[B13]] aiInScope, [[mcp-server#Reading a saved graph]], [[canvas-interactions#Undo history]]
+// [[B13]] aiInScope, [[mcp-server#Reading a graph]], [[canvas-interactions#Undo history]]
 import { sameCard } from "../../src/graph/flow/flowHistoryDigest";
 import { describe, it, expect } from "vitest";
 import { fullCard, shortCard, withDefaults } from "../../src/graph/graphDefaults";
@@ -6,8 +6,8 @@ import { readTextForm, writeTextForm } from "../../src/graph/textForm";
 import { validateText } from "../../src/graph/graphValidate";
 import type { SavedGraph } from "../../src/graph/persistence";
 import { SEEDS } from "../../src/graph/seeds";
-import { shortText } from "../../scripts/edit-graph";
-import { plainValue, runGraph } from "../../scripts/run-graph";
+import { shortText } from "../../src/graph/agent/editGraph";
+import { plainValue, runGraph } from "../../src/graph/agent/runGraph";
 import { holdAllScripts } from "../../src/graph/scriptGate";
 import { docMetaStore } from "../../src/graph/docMetaStore";
 

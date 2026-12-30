@@ -100,12 +100,12 @@ Tests: `desktopDocs.test.ts` covers a clean reload (open and not), each answer, 
 
 ### Changes on both sides
 
-`mergeGraphs` (`graphMerge.ts`) takes the graph both sides started from, the person's and the other's, and makes one graph with every change of both. The app starts from what it last wrote to or read from the file (kept for the session, so a file changed while the app was closed asks when the document has unsaved edits too); the MCP server starts from what the model last read ([[mcp-server#Editing a saved graph]]).
+`mergeGraphs` (`graphMerge.ts`) takes the graph both sides started from, the person's and the other's, and makes one graph with every change of both. The app starts from what it last wrote to or read from the file (kept for the session, so a file changed while the app was closed asks when the document has unsaved edits too); an edit by an AI app starts from what the model last read ([[mcp-server#Editing a graph]]).
 
 - **Setting by setting.** Two changes to one card both stand when they set different things: a title here, a typed value there. A change of what a card does (its type or operation) moves its other settings with it, so only a title can change beside one.
 - **Cables, group members, pins, comments, standoffs and Frame formats** merge entry by entry.
 - **Where a card sits** is the person's, when both moved it. Measured sizes count as no change.
-- **What can't both stand:** one setting set to two things, one input fed two ways, a card one side removed and the other changed or cabled to, and a cable into an input the other side's change took away. Those cards are kept as the person has them, with the cables into them and the cards those come from, so none is left answering from an empty input. In the AI app's folder that settles it, with a notice; anywhere else the other side may be the person too, on another machine, so the dialog asks.
+- **What can't both stand:** one setting set to two things, one input fed two ways, a card one side removed and the other changed or cabled to, and a cable into an input the other side's change took away. Those cards are kept as the person has them, with the cables into them and the cards those come from, so none is left answering from an empty input. For an AI app's edit that settles it, and the app is told; a file changed on disk may be the person's own work on another machine, so the dialog asks.
 - The canvas takes the merged graph as one undo step, and the file is written again with it.
 
 A change that comes in lights up the cards it touched, and its notice names them and offers to show them (`outsideChange.ts`). A field being typed in keeps its text and focus unless its own card changed.
@@ -113,10 +113,6 @@ A change that comes in lights up the cards it touched, and its notice names them
 ### Trust after a change
 
 A document keeps the network and script permission its user gave it through a change from outside, and the file's own word on trust is never taken (`withTrustOf`, `outsideTrust.ts`; [[B18]] safeToShare). Every card the change can reach asks again: the cards it added or changed, everything down their cables, the card a changed Format Controller is docked to, every text that names other cards inline (no cable shows what those read), and every card inside a composite among them. A URL or a script's input changed upstream therefore can't use a permission given for the old one. The rule marks every such card, whatever its type, so a new kind of card that fetches is covered without being listed. The marks are set before the change is applied, and undo takes them back with it. Where a render asks for no card in particular, one card that waits answers for all.
-
-### New graphs in the AI app's folder
-
-A graph the AI app saves is offered in a notice with an Open button, those saved while Solenoid was closed at the next start (`agentFolder.ts`).
 
 ## Files opened from the system
 

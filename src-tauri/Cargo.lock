@@ -4123,6 +4123,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "solenoid-channel",
  "solenoid-core",
  "solenoid-parquet",
  "tauri",
@@ -4136,6 +4137,16 @@ dependencies = [
  "tokio",
  "url",
  "webkit2gtk",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "solenoid-channel"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "serde_json",
+ "tokio",
  "windows-sys 0.59.0",
 ]
 
@@ -4154,6 +4165,7 @@ dependencies = [
  "js-sys",
  "libm",
  "md-5",
+ "memchr",
  "qrcodegen",
  "quick-xml",
  "rustc-hash",

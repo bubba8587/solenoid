@@ -1,19 +1,20 @@
-// [[B13]] aiInScope, [[mcp-server#Editing a saved graph]]. `solenoid edit <request.json>`: an edit checked, merged with what the person
-// changed meanwhile, placed and run, in one process. It writes nothing: the result is printed for the server to save.
-import { readFileSync } from "node:fs";
-import type { SavedConnection, SavedGraph, SavedNode } from "../src/graph/persistence";
-import { validateGraph, formatIssues, hardIssues } from "../src/graph/graphValidate";
-import { parseNodeLine, readTextForm, writeTextForm } from "../src/graph/textForm";
-import { withImpliedRows } from "../src/graph/textFormRows";
-import { buildCard, fullCard, shortCard } from "../src/graph/graphDefaults";
-import { freeSpotRightOf, NEW_H, NEW_W, type Box } from "../src/graph/freeSpot";
-import { changedCards, mergeGraphs } from "../src/graph/graphMerge";
-import { CARD_PREVIEW_ROWS } from "../src/graph/frameBackend";
-import { isSolError } from "../src/graph/errorValue";
-import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../src/graph/frame";
-import { plainValue, runGraph, type RunOptions } from "./run-graph";
-// @ts-expect-error a plain .mjs script, untyped
-import { expand } from "./shot-graph-expand.mjs";
+// [[B13]] aiInScope, [[mcp-server#Editing a graph]]
+// An edit checked, merged with what the person changed meanwhile, placed and run. It writes nothing: the graph it
+// answers is the caller's to save or to put on the canvas.
+import type { SavedConnection, SavedGraph, SavedNode } from "../persistence";
+import { validateGraph, formatIssues, hardIssues } from "../graphValidate";
+import { parseNodeLine, readTextForm, writeTextForm } from "../textForm";
+import { withImpliedRows } from "../textFormRows";
+import { buildCard, fullCard, shortCard } from "../graphDefaults";
+import { freeSpotRightOf, NEW_H, NEW_W, type Box } from "../freeSpot";
+import { changedCards, mergeGraphs } from "../graphMerge";
+import { CARD_PREVIEW_ROWS } from "../frameBackend";
+import { isSolError } from "../errorValue";
+import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../frame";
+import { CUT } from "./cut";
+import { plainValue, runGraph, type RunOptions } from "./runGraph";
+// @ts-expect-error a plain .mjs file, untyped
+import { expand } from "./expand.mjs";
 
 export interface EditRequest {
   /** The saved graph as the model read it, and as the file holds it now. */
@@ -49,8 +50,6 @@ function canonical(json: string): SavedGraph {
   return { ...g, nodes: g.nodes.map(fullCard) };
 }
 
-/** Opens a value cut for reading. No setting holds it otherwise, so a card sent back with one is refused. */
-export const CUT = "\u27e6left out: ";
 /** The longest setting shown whole: the first that brings a graph under `MAX_TEXT` characters is used throughout. */
 const LONGEST = [3000, 600, 150];
 const MAX_TEXT = 50_000;
@@ -307,8 +306,14 @@ function theirChanges(base: SavedGraph, now: SavedGraph): string {
 }
 
 /** Every card's answers at a glance, for a run too long to send whole. */
-export const glances = (answers: Record<string, unknown>): string => Object.entries(answers).flatMap(([card, value]) =>
+const glances = (answers: Record<string, unknown>): string => Object.entries(answers).flatMap(([card, value]) =>
   Object.entries((value ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null).map(([out, v], _i, all) => `${all.length > 1 ? `${card}.${out}` : card}: ${glance(v)}`)).join("\n");
+
+/** Every card's answer, a card to a line; at a glance where that is too long to read. */
+export function answersText(answers: Record<string, unknown>): string {
+  const whole = `{\n${Object.entries(answers).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
+  return whole.length <= MAX_TEXT ? whole : `Too long to send whole, so tables are given as their size and first rows. Ask for the part you need with cards.\n${glances(answers)}`;
+}
 
 /** A value small enough to read at a glance: a table or a long list as its size and the rows its card previews. */
 function glance(v: unknown): string {
@@ -351,7 +356,7 @@ function answersTold(before: Answers, after: Answers, g: SavedGraph, added: stri
   ].filter(Boolean).join("\n\n");
 }
 
-export async function editGraph(req: EditRequest, opts: RunOptions): Promise<EditResult> {
+export async function editGraph(req: EditRequest, opts: RunOptions, runs: typeof runGraph = runGraph): Promise<EditResult> {
   const base = canonical(req.base);
   const now = req.now === req.base ? base : canonical(req.now);
   const theirs = now === base ? "" : theirChanges(base, now);
@@ -369,9 +374,8 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
     // Of a chain of cards the last is the answer; the ones before it are the way there.
     const steps = new Set(put.connections.map((c) => c.source));
     const names = put.nodes.map((n) => n.id).filter((id) => !steps.has(id));
-    const found = plainValue(await runGraph(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names })) as Answers;
-    const whole = `{\n${Object.entries(found).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
-    return { told: whole.length <= MAX_TEXT ? whole : `Too long to send whole, so tables are given as their size and first rows. Narrow the question for all of it.\n${glances(found)}` };
+    const found = plainValue(await runs(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names })) as Answers;
+    return { told: answersText(found) };
   }
   // Where both set one thing the person's stands and the rest of the edit goes in. A card the edit builds on that is
   // gone takes the edit's meaning with it, so then nothing does.
@@ -381,7 +385,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   const hard = hardIssues(validateGraph(graph)).filter((i) => !wrong.has(i.message));
   if (hard.length && req.back === undefined) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
   placeAdded(graph, edit.added);
-  const run = async (g: SavedGraph): Promise<Answers> => plainValue(await runGraph(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true })) as Answers;
+  const run = async (g: SavedGraph): Promise<Answers> => plainValue(await runs(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true })) as Answers;
   let answers: string;
   try {
     const before = await run(now);
@@ -390,14 +394,8 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   let asked = "";
   if (req.then?.length) {
     const as = JSON.stringify(graph);
-    const put = await editGraph({ base: as, now: as, cards: req.then, ask: true }, opts).catch((e: unknown): EditResult => ({ refused: e instanceof Error ? e.message : String(e), told: "" }));
+    const put = await editGraph({ base: as, now: as, cards: req.then, ask: true }, opts, runs).catch((e: unknown): EditResult => ({ refused: e instanceof Error ? e.message : String(e), told: "" }));
     asked = put.refused ? `The question couldn't be asked, though the edit is saved:\n${put.refused}` : `What you asked:\n${put.told}`;
   }
   return { graph, told: [leftOut, theirs, [...edit.rows].filter(([name]) => !clash.includes(name)).map(([, told]) => told).join("\n"), asked, answers].filter(Boolean).join("\n\n") };
-}
-
-export async function main(args: string[]): Promise<void> {
-  const req = JSON.parse(readFileSync(args[0], "utf8")) as EditRequest;
-  const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
-  console.log(JSON.stringify(await editGraph(req, { vault: after("--vault"), data: after("--data") })));
 }

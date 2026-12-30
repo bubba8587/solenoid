@@ -1,0 +1,49 @@
+// [[B13]] aiInScope, [[mcp-server#The tools]]
+import { buildGroundingSpec } from "../aiGrounding";
+import { flattenLeaves, searchLeaves } from "../catalogSearch";
+import { NODE_CATALOG } from "../nodeCatalog";
+
+const MAX_FOUND = 25;
+let _spec: string | null = null;
+export const cardSpec = (): string => (_spec ??= buildGroundingSpec());
+
+// A card's entry runs from its `#### ` heading to the next heading of any level.
+const entries = (): string[] => cardSpec().split(/\n(?=#### )/).slice(1).map((entry) => entry.split(/\n(?=###? )/)[0].trimEnd());
+const classOf = (entry: string): string => /`(\w+)`/.exec(entry.split("\n")[0])?.[1] ?? "";
+
+function line(entry: string): string {
+  const [heading, ...body] = entry.split("\n");
+  const about = body.find((l) => l !== "" && !l.startsWith("- ")) ?? "";
+  return `${heading.slice(5)}${about ? `: ${about.split(/(?<=\.)\s/)[0]}` : ""}`;
+}
+
+/** The text form's grammar, the socket types and the structured settings, without the cards. */
+export const cardGuide = (): string => cardSpec().split(/\n(?=## Node classes)/)[0].trimEnd();
+
+export const cardList = (): string => entries().map(line).join("\n");
+
+/** The cards the Add menu's own search finds, best first, so a word finds here what it finds there. */
+export function findCards(words: string): string {
+  const byClass = new Map(entries().map((e) => [classOf(e), e]));
+  const shown = new Map<string, string>();
+  for (const leaf of searchLeaves(flattenLeaves(NODE_CATALOG), words)) {
+    const cls = (leaf.create() as object).constructor.name, entry = byClass.get(cls);
+    if (!entry || shown.has(cls)) continue;
+    const own = line(entry);
+    shown.set(cls, own.includes(leaf.label) ? own : `${own} (found as ${leaf.label})`);
+    if (shown.size === MAX_FOUND) break;
+  }
+  return shown.size ? [...shown.values()].join("\n") : `No card is found for "${words}". Try another word for it.`;
+}
+
+/** The full entries of the cards whose class or name holds one of `names`; `found` false, with a hint, when none does. */
+export function readCards(names: string[]): { found: boolean; text: string } {
+  const all = entries();
+  const hits = all.filter((e) => names.some((word) => e.split("\n")[0].toLowerCase().includes(word.toLowerCase())));
+  if (hits.length) return { found: true, text: hits.join("\n\n") };
+  // The cards whose heading holds every word of a guess: "GroupByNode" finds GroupByFrameNode.
+  const words = (w: string) => w.split(/(?=[A-Z])|[\s_-]+/).map((x) => x.toLowerCase()).filter((x) => x !== "" && x !== "node");
+  const near = all.filter((e) => names.some((w) => words(w).length > 0 && words(w).every((x) => e.split("\n")[0].toLowerCase().includes(x)))).map(classOf);
+  const hint = near.length > 0 ? ` Did you mean ${near.slice(0, 6).join(", ")}?` : "";
+  return { found: false, text: `No card's class or name holds ${names.map((w) => `"${w}"`).join(" or ")}.${hint} --list shows them all.` };
+}

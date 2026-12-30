@@ -5,15 +5,12 @@
 //   solenoid validate <graph> [--json | --text]  check a text-form or JSON graph; the flags print it as the JSON save or the text form
 //   solenoid run <graph> [--set name=value]… [--out name]… [--vault <path>] [--data <folder>] [--raw]
 //   solenoid run --formula '<formula>' [--set name=number]…
-//   solenoid mcp [--graphs <folder>] [--vault <path>] [--data <folder>]   the same, as tools for an AI app
 import { readFileSync } from "node:fs";
 import { loadWasmEngineSync, wasmUrl } from "../src/graph/engineWasm";
 import { isEntry } from "./entry";
-import { main as cards, warm } from "./ai-grounding";
+import { main as cards } from "./ai-grounding";
 import { main as validate } from "./validate-graph";
 import { main as run } from "./run-graph";
-import { main as mcp } from "./mcp";
-import { main as edit } from "./edit-graph";
 
 const USAGE = `solenoid: build and run Solenoid graphs without the app
 
@@ -26,32 +23,17 @@ const USAGE = `solenoid: build and run Solenoid graphs without the app
       --set Name=value   type into an input card first      --vault <path>   an Obsidian vault for the vault cards
       --data <folder>    the folder Local File reads         --raw            the engine's own values
       --scripts          run its scripts, which can do anything you can   --untrusted  hold the network too
-  solenoid run --formula 'PMT(rate / 12, 60, 10000)' --set rate=0.05
-  solenoid mcp                           an MCP server: the commands above as tools for Claude and other AI apps
-      --graphs <folder>  list, read and save graphs there    --vault, --data   as for run
-      --access <file>    read the vault and data folders to allow from this file`;
-
-/** For the MCP server: loads what every command needs, then takes one command from standard input and ends with it. */
-async function waitForCommand(): Promise<void> {
-  warm();
-  let said = "";
-  for await (const chunk of process.stdin.setEncoding("utf8")) said += chunk;
-  // The server went before it had a command.
-  if (said) await main(JSON.parse(said) as string[]);
-}
+  solenoid run --formula 'PMT(rate / 12, 60, 10000)' --set rate=0.05`;
 
 export async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   if (!command || command === "help" || command === "--help" || command === "-h") { console.log(USAGE); return; }
-  if (command === "mcp") { mcp(rest); return; }
-  // Every other command builds cards, and a card needs the engine.
+  // Every command builds cards, and a card needs the engine.
   loadWasmEngineSync(readFileSync(wasmUrl));
-  if (command === "wait") { await waitForCommand(); return; }
   if (command === "guide") cards(["--guide"]);
   else if (command === "cards") cards(rest);
   else if (command === "validate") validate(rest);
   else if (command === "run") await run(rest);
-  else if (command === "edit") await edit(rest);
   // A bare graph file runs, as the bundle did when it was the runner alone.
   else await run(args);
 }

@@ -192,8 +192,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The MCP server and its skill, the file a person uploads to Claude (tree/specs/integrations/mcp-server.md). The
-  # engine's wasm is in git, so this needs no Rust.
+  # The launcher and its skill, the file a person uploads to Claude (tree/specs/integrations/mcp-server.md).
   claude-plugin:
     needs: [name, find-build]
     if: ${{ !cancelled() && needs.name.result == 'success' && needs.find-build.outputs.run_id == '' }}

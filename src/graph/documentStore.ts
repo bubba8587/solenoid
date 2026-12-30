@@ -21,7 +21,7 @@ import {
   setCurrent,
   setDocPath,
   setDocFileSaved,
-  setDocFromFile,
+  setDocFromFile, editDocGraph,
   rebaseFilePaths,
   samePath,
   updateCurrentGraph,
@@ -443,6 +443,38 @@ export const documentStore = {
     else if (step === null) await loadCurrent(theirs);
     return step ? "step" : "whole";
   },
+
+  /** Puts an AI app's edit into a document: on the canvas as one undo step when it is open. False when it couldn't be
+   *  put there. The file is written as after any edit. */
+  async takeEdit(id: string, graph: SavedGraph): Promise<boolean> {
+    const doc = _lib.documents.find((d) => d.id === id);
+    if (!doc || isGraphRebuilding() || loadRefusal(graph)) return false;
+    let now = withTrustOf(doc.graph, graph);
+    if (id === _lib.currentId) {
+      const step = await takeAsStep(now);
+      if (step === false || (step === null && !(await loadGraph(now)))) return false;
+      now = serializeGraph() ?? now;
+    }
+    _lib = editDocGraph(_lib, id, now, Date.now());
+    persist();
+    notify();
+    return true;
+  },
+
+  /** A new document beside the others, the canvas left as it is. Its scripts and network ask first. */
+  addGraph(graph: SavedGraph, name: string, folder?: string, file?: { path: string; stamp: FileStamp }): { id: string; name: string } {
+    const doc = makeDoc(name, asForeign(graph), folder);
+    if (file) Object.assign(doc, { filePath: file.path, fileStamp: file.stamp, fileSavedAt: doc.updatedAt });
+    _lib = { ..._lib, documents: [..._lib.documents, doc] };
+    persist();
+    notify();
+    return { id: doc.id, name: doc.name };
+  },
+
+  graphOf: (id: string): SavedGraph | undefined => _lib.documents.find((d) => d.id === id)?.graph,
+
+  /** Whether what is on screen is an example as it opened, which nothing is lost by leaving. */
+  onUntouchedExample: (): boolean => { const cur = getCurrent(_lib); return !!cur?.seed && !seedEdited(cur); },
 
   /** A second document holding `id`'s graph as it is here, beside it in the tree and with no file yet. */
   keepCopy(id: string): string | null {

@@ -43,6 +43,7 @@ jobs:
           - crates/solenoid-graph/Cargo.toml
           - crates/solenoid-schedule/Cargo.toml
           - crates/solenoid-parquet/Cargo.toml
+          - crates/solenoid-channel/Cargo.toml
           - src-tauri/Cargo.toml
     steps:
       - uses: actions/checkout@v7

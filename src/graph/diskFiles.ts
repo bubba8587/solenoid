@@ -35,8 +35,6 @@ async function look(): Promise<void> {
   const root = await docsRoot(), out: DiskFile[] = [], gone = new Set(hidden());
   for (const rel of await listVaultFiles(root, DEPTH, (name) => name.toLowerCase().endsWith(".json"))) {
     const parts = rel.split("/");
-    // The AI app's server keeps its own files under this name.
-    if (parts.includes("_solenoid")) continue;
     const path = await joinPath(root, ...parts);
     if (gone.has(path) || documentStore.documentAt(path) || !(await isGraph(path))) continue;
     out.push({ path, name: parts[parts.length - 1].replace(/\.json$/i, ""), folder: parts.slice(0, -1).join("/") });

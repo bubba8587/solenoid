@@ -16,7 +16,6 @@ import { requestChoice } from "./confirmStore";
 import { withDefaults } from "./graphDefaults";
 import { mergeGraphs } from "./graphMerge";
 import { showOutsideChange } from "./outsideChange";
-import { isAgentFile, tellAgentFolder } from "./agentFolder";
 
 /** Desktop only: Android keeps documents in a folder the user granted, by its own rules. */
 export const diskBacked = (): boolean => isDesktop() && !isAndroidApp();
@@ -236,21 +235,19 @@ async function settle(d: FileDoc, out: Outside): Promise<boolean> {
   // Another program may leave a card's defaults out, which would read as a change to every one of its settings.
   const full = (g: SavedGraph) => withDefaults(g, mine.graph);
   let graph = full(out.graph);
-  let kept = 0;
   if (edited) {
     const base = inFile.get(d.id);
     const merged = base && mergeGraphs(full(base), mine.graph, graph);
-    // In its own folder the AI app gives way; anywhere else the other side may be the person too, so they are asked.
-    if (!merged || (merged.clash.length && !isAgentFile(d.filePath))) { held.add(d.id); return true; }
+    // The other side may be the person too, on another machine, so they are asked.
+    if (!merged || merged.clash.length) { held.add(d.id); return true; }
     graph = merged.graph;
-    kept = merged.clash.length;
   }
   const took = await documentStore.takeFile(d.id, graph, out.stamp);
   if (!took) return false;
   inFile.set(d.id, out.graph);
   // The file lacks what was edited here, so it is written again.
   if (edited) { documentStore.markFileSaved(d.id, 0, out.stamp); schedule(); }
-  if (open && took === "step") showOutsideChange(d.name, mine.graph, graph, kept > 0);
+  if (open && took === "step") showOutsideChange(d.name, mine.graph, graph);
   else if (open) pushNotice(`Reloaded “${d.name}”: its file changed outside Solenoid.`, "info");
   return false;
 }
@@ -423,8 +420,5 @@ export function startDesktopDocs(): void {
   });
   void checkFiles(all()).then(schedule);
   window.addEventListener("focus", () => void checkFiles(all()));
-  setInterval(() => {
-    if (document.visibilityState === "visible") void checkFiles(open());
-    void tellAgentFolder(docOf(documentStore.currentId() ?? "")?.filePath);
-  }, WATCH_EVERY);
+  setInterval(() => { if (document.visibilityState === "visible") void checkFiles(open()); }, WATCH_EVERY);
 }

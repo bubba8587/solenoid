@@ -22,7 +22,9 @@ export interface Settings {
   /** Bypasses the per-document network gate ([[engineering#Untrusted content]]). */
   alwaysAllowNetwork: boolean;
   obsidianVault: string;
-  /** What graphs run by the AI app's server may read ([[mcp-server#What a run can reach]]). */
+  /** Whether an AI app may read and change graphs here: asked at its first call, then kept. */
+  claudeConnects: "ask" | "on" | "off";
+  /** What graphs run by the AI app may read ([[mcp-server#What a run can reach]]). */
   claudeReadsVault: boolean;
   claudeReadsData: boolean;
   /** With no vault or TaskNotes URL set, the Obsidian nodes read the bundled read-only demo ([[D62]] demoVaultResolution). */
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   alwaysAllowNetwork: false,
   useDemoVault: true,
   obsidianVault: "",
+  claudeConnects: "ask",
   claudeReadsVault: false,
   claudeReadsData: false,
   obsidianAssetSubfolder: "",

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { runGraph, formulaGraph, plainValue } from "./run-graph";
+import { runGraph } from "./run-graph";
+import { formulaGraph, plainValue } from "../src/graph/agent/runGraph";
 // @ts-expect-error a plain .mjs script, untyped
-import { expand } from "./shot-graph-expand.mjs";
+import { expand } from "../src/graph/agent/expand.mjs";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

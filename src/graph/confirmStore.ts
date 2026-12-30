@@ -11,6 +11,8 @@ type ConfirmOptions = {
   /** What Escape and a press outside answer, `cancel` unless given: a question whose cancel overwrites something names
    *  the answer that loses nothing. */
   dismissAs?: ConfirmChoice;
+  /** The question comes on its own, maybe while the user types: Enter answers it only from a button they moved to. */
+  unprompted?: boolean;
 };
 
 type ConfirmChoice = "confirm" | "alt" | "cancel";

@@ -1,7 +1,7 @@
 // [[B13]] aiInScope
-// `node scripts/agent-edit-rig.mjs [--shots <folder>]`: the desktop app and the MCP server on one graph file, a person
-// on one side and an AI app on the other ([[mcp-server#Trying it whole]]). Linux, with the app built for development
-// (`npm run desktop:debug`), `npm run build:cli` run, Xvfb and WebKitWebDriver (webkit2gtk-driver).
+// `node scripts/agent-edit-rig.mjs [--shots <folder>]`: the desktop app and the Claude plugin's launcher together, a
+// person on one side and an AI app on the other ([[mcp-server#Trying it whole]]). Linux, with the app built for development
+// (`npm run desktop:debug`), `npm run claude-plugin:build` run, Xvfb and WebKitWebDriver (webkit2gtk-driver).
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,14 +35,21 @@ const results = [];
 const check = (what, ok, more = "") => { results.push(ok); console.log(`${ok ? "ok  " : "FAIL"} ${what}${more ? `  (${more})` : ""}`); };
 
 let session;
-const client = new Client({ name: "rig", version: "1" });
+let client;
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repo, "dist-cli/solenoid.mjs"), "mcp", "--graphs", graphs, "--access", path.join(home, "Documents/Solenoid/Claude access.json")], env }));
+  const launch = async () => {
+    const c = new Client({ name: "rig", version: "1" });
+    await c.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repo, "dist-claude-plugin/solenoid/server/launcher.mjs")], env }));
+    return c;
+  };
+  client = await launch();
   const tool = async (name, args = {}) => {
-    const r = await client.callTool({ name, arguments: args });
+    const r = await client.callTool({ name, arguments: args }, { timeout: 100_000 });
     return { refused: !!r.isError, text: r.content.map((c) => c.text).join("\n") };
   };
-  await tool("save_graph", { file: "Shop", graph: 'Price: ValueInputNode label="Price" value="25"\nQty: ValueInputNode label="Quantity" value="4"\nTotal: ArithmeticNode label="Total" op="mul" a<-Price.value b<-Qty.value\nShow: DisplayNode label="To pay" in<-Total.result\n---\n{"v":2}\n' });
+  const SHOP = 'Price: ValueInputNode label="Price" value="25"\nQty: ValueInputNode label="Quantity" value="4"\nTotal: ArithmeticNode label="Total" op="mul" a<-Price.value b<-Qty.value\nShow: DisplayNode label="To pay" in<-Total.result\n---\n{"v":2}\n';
+  const early = await tool("list_graphs");
+  check("with no Solenoid ever opened, it says what to do", early.refused && /Install the newest Solenoid/.test(early.text));
 
   const { sessionId } = await wd("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: path.join(repo, "src-tauri/target/debug/solenoid"), args: [] } } } });
   session = `/session/${sessionId}`;
@@ -77,23 +84,35 @@ try {
   const file = path.join(graphs, "Shop.json");
   const inFile = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const cardIn = (name) => inFile().nodes.find((n) => n.id === name);
-  await app(`const { importAsDocument } = documentStore; const { stampOf } = await at("desktopDocs"); const { readTextFilePath } = await at("fileBridge");
-    const text = await readTextFilePath(args[0]); const graph = JSON.parse(text); await documentStore.importAsDocument(graph, "Shop", args[0], undefined, await stampOf(args[0], text, graph)); return true;`.replace("args[0]", "args[0]"), file);
-  await wait(1200);
+
+  // The first call asks the person.
+  const first = tool("save_graph", { file: "Shop", graph: SHOP });
+  await until("the person is asked", "return /Let Claude use Solenoid/.test(confirmStore.get()?.message ?? '')");
+  await shot("0-ask");
+  await app(`const { answerConfirm } = await at("confirmStore"); answerConfirm(true); return true;`);
+  const saved = await first;
+  check("the person is asked once, then the graph is made", !saved.refused, saved.text);
+  if (!/on screen/.test(saved.text)) await app(`act(); noticeStore.get().find((n) => n.message.includes("Shop")).action.onClick(); return true;`);
+  await until("it is on screen", `return !!card("Total")`);
+  await wait(2500);
+  check("and its file is in the Claude folder", fs.existsSync(file));
   await shot("1-open");
 
   // What is open, and what is selected.
   await app(`const n = card("Total"); n.selected = true; return true;`);
-  await wait(2000);
   const listed = await tool("list_graphs");
-  check("the server knows which graph is open and what is selected", listed.text.includes("Open in Solenoid now: Shop.json (selected: Total)"), listed.text.split("\n")[0]);
+  check("it knows which graph is open and what is selected, at once", listed.text.includes("Open in Solenoid now: Shop (selected: Total)"), listed.text.split("\n")[0]);
   const read = await tool("read_graph");
   check("\"this graph\" reads without a name", !read.refused && read.text.includes("Total: ArithmeticNode"));
+  await app(`act(); const n = card("Price"); n.value = "26"; n.edited?.(); await processGraph(); return true;`);
+  check("an edit made this instant is read, saved or not", /Price: ValueInputNode[^\n]*value="26"/.test((await tool("read_graph")).text));
+  await app(`act(); const n = card("Price"); n.value = "25"; n.edited?.(); await processGraph(); return true;`);
+  await tool("read_graph");
 
   // An edit shows on the canvas, as one step.
   const camera = await app("return JSON.stringify(getView().transform)");
   const t0 = Date.now();
-  const edit = await tool("edit_graph", { file: "Shop.json", change: { Price: { value: "30" } }, cards: ['Tax: ArithmeticNode label="Tax" op="mul" a<-Total.result lit:b=0.08'] });
+  const edit = await tool("edit_graph", { file: "Shop", change: { Price: { value: "30" } }, cards: ['Tax: ArithmeticNode label="Tax" op="mul" a<-Total.result lit:b=0.08'] });
   const answered = Date.now() - t0;
   await until("the edit reaches the canvas", `return !!card("Tax")`);
   check("the edit reaches the canvas", true, `answered in ${answered} ms, on screen at ${Date.now() - t0} ms`);
@@ -115,7 +134,7 @@ try {
   // Both at once, on different cards: nobody is asked anything.
   await tool("read_graph");
   await app(`act(); const n = card("Qty"); n.value = "10"; n.edited?.(); await processGraph(); return true;`);
-  const both = await tool("edit_graph", { file: "Shop.json", change: { Tax: { "lit:b": 0.1 } } });
+  const both = await tool("edit_graph", { file: "Shop", change: { Tax: { "lit:b": 0.1 } } });
   await wait(3500);
   check("both sides' edits stand, on canvas", !both.refused && await app(`return card("Qty").value === "10" && card("Tax").literals.b === 0.1`));
   check("and on file", cardIn("Qty").init.value === "10" && cardIn("Tax").literals.b === 0.1);
@@ -123,7 +142,7 @@ try {
 
   // The person deletes the card the edit is about, before it is saved.
   await tool("read_graph");
-  const clash = tool("edit_graph", { file: "Shop.json", change: { Tax: { label: "Sales tax" } } });
+  const clash = tool("edit_graph", { file: "Shop", change: { Tax: { label: "Sales tax" } } });
   await app(`act(); await getEditor().removeNode(nodeNameStore.byName("Tax")); await processGraph(); const { scheduleAutosave } = await at("persistence"); scheduleAutosave(); return true;`);
   const said = await clash;
   await wait(3500);
@@ -131,20 +150,23 @@ try {
   check("on file too", !cardIn("Tax"));
   await shot("3-clash");
 
-  // A graph the AI app saves is offered, and opens from the notice.
+  // A graph it makes while the person works is offered, and opens from the notice.
   await tool("save_graph", { file: "Bakery", graph: 'Loaves: ValueInputNode label="Loaves" value="40"\n---\n{"v":2}\n' });
-  await until("a new graph is offered", `return noticeStore.get().some((n) => n.message.includes("“Bakery” is new"))`);
+  check("a new graph never takes the screen from the person's own", await app(`return !!card("Total") && noticeStore.get().some((n) => n.message.includes("“Bakery”"))`));
   await app(`act(); noticeStore.get().find((n) => n.message.includes("Bakery")).action.onClick(); return true;`);
   await until("and opens", `return !!card("Loaves")`);
-  check("a new graph is offered and opens from the notice", (await app(`return documentStore.fileWork().find((d) => d.id === documentStore.currentId()).filePath`)).endsWith("Bakery.json"));
-  await app(`act(); await documentStore.open(documentStore.documentAt(args[0]).id); return true;`, file);
-  await wait(2500);
-  check("the server follows to the graph now open", (await tool("list_graphs")).text.startsWith("Open in Solenoid now: Shop.json"));
+  check("the launcher follows to the graph now open", (await tool("list_graphs")).text.startsWith("Open in Solenoid now: Bakery"));
+  const other = await tool("edit_graph", { file: "shop", change: { Price: { label: "Unit price" } } });
+  check("a graph that isn't open is edited all the same", !other.refused, other.text.split("\n")[0]);
+  await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Shop").id); return true;`);
+  await until("and shows it once opened", `return card("Price")?.label === "Unit price"`);
+  await wait(1500);
+  const undone = await tool("undo_edits");
+  check("undo_edits takes its own edits back", !undone.refused && await app(`return card("Price").label === "Price"`), undone.text.split("\n")[0]);
 
   // The Navigator lists a graph file no document holds, and drops one taken out of Solenoid.
   fs.copyFileSync(file, path.join(graphs, "Copied in.json"));
   const rows = `return [...document.querySelectorAll(".solenoid-files__row")].map((r) => r.textContent + (r.className.includes("--file") ? "*" : "")).join(" | ")`;
-  await app(`const { settingsStore } = await at("settingsStore"); return settingsStore.get("docsFolder");`);
   await until("a file copied in is listed", `const { diskFiles } = await at("diskFiles"); return diskFiles.list().some((f) => f.name === "Copied in" && f.folder === "Claude")`, 10000);
   check("the Navigator lists a file no document holds", await app(`const { diskFiles } = await at("diskFiles"); return diskFiles.list().map((f) => f.folder + "/" + f.name).join() === "Claude/Copied in"`), await app(rows));
 
@@ -159,6 +181,11 @@ try {
   await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsVault", true); return true;`);
   await wait(1800);
   check("and can once it is", await readsVault());
+  fs.mkdirSync(path.join(home, "Private"));
+  fs.writeFileSync(path.join(home, "Private/Secret plan.md"), "---\nstatus: hidden\n---\nhi\n");
+  fs.symlinkSync(path.join(home, "Private"), path.join(vault, "Linked"));
+  check("a link in the vault leads nowhere outside it", !/Secret plan|hidden/.test((await tool("run_graph", { graph: 'T: VaultFolderNode folder="Linked"\n---\n{"v":2}\n' })).text));
+  fs.unlinkSync(path.join(vault, "Linked"));
   if (shots) {
     const press = (label) => app(`act(); const b = [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.title ?? "").includes(args[0])); b?.click(); return !!b;`, label);
     await press("Navigator"); await wait(700); await shot("5-navigator");
@@ -170,7 +197,9 @@ try {
   await app(`const { settingsStore } = await at("settingsStore"); settingsStore.set("claudeReadsVault", false); return true;`);
   await wait(1800);
   check("and can't again after", !(await readsVault()));
-  check("no tool writes where the app and server keep their own", (await tool("save_graph", { file: "_Solenoid./x.json", graph: 'A: ValueInputNode value="1"\n---\n{"v":2}\n' })).refused);
+  await tool("save_graph", { file: "../../x", graph: 'A: ValueInputNode value="1"\n---\n{"v":2}\n' });
+  await wait(2000);
+  check("a name can't lead out of the Claude folder", fs.existsSync(path.join(graphs, "x.json")) && !fs.existsSync(path.join(home, "x.json")) && !fs.existsSync(path.join(home, "Documents/x.json")));
 
   // What the person allowed stays allowed, except for what an edit can reach.
   await app(`act(); const text = JSON.stringify({ v: 2, nodes: [], connections: [] }); await documentStore.newBlank("Claude"); documentStore.rename(documentStore.currentId(), "Trust"); return true;`);
@@ -178,7 +207,7 @@ try {
   const own = JSON.parse(execFileSync(process.execPath, [path.join(repo, "dist-cli/solenoid.mjs"), "validate", path.join(home, "own.txt"), "--json"], { encoding: "utf8" }));
   await app(`act(); const { loadGraph, scheduleAutosave } = await at("persistence"); await loadGraph(args[0]); act(); documentStore.captureCurrent(); scheduleAutosave(); return true;`, own);
   await wait(4500);
-  const trust = path.relative(graphs, await app(`return documentStore.fileWork().find((d) => d.id === documentStore.currentId()).filePath`));
+  const trust = "Trust";
   const js = `const v = card("Js"); return [String(v.cachedResult), (await at("scriptGate")).scriptGate.waiting(v.id)].join()`;
   check("the person's own script runs", (await app(js)) === "20,false", await app(js));
   await tool("read_graph", { file: trust });
@@ -193,20 +222,37 @@ try {
   await app(`act(); await flowHistory.undo(); return true;`);
   await wait(1500);
   check("undo gives it back its trust", (await app(js)) === "20,false", await app(js));
-  await app(`act(); await documentStore.open(documentStore.documentAt(args[0]).id); return true;`, file);
+  await app(`act(); await documentStore.open(documentStore.list().find((d) => d.name === "Shop").id); return true;`);
   await wait(2000);
 
   // Typing while an edit lands.
   await tool("read_graph");
   await app(`act(); const el = getView().nodeElement(nodeNameStore.byName("Price")).querySelector("input,textarea"); el.focus(); window.__typing = el; const set = Object.getOwnPropertyDescriptor(el.constructor.prototype, "value").set; set.call(el, "77"); el.dispatchEvent(new Event("input", { bubbles: true })); return true;`);
-  await tool("edit_graph", { file: "Shop.json", change: { Show: { label: "Due" } } });
+  await tool("edit_graph", { file: "Shop", change: { Show: { label: "Due" } } });
   await until("an edit lands while the person types", `return card("Show").label === "Due"`);
   check("the field being typed in keeps its text and the focus", await app(`return document.activeElement === window.__typing && window.__typing.value === "77"`), await app(`const a = document.activeElement; return [window.__typing.value, window.__typing.isConnected, a && a.tagName, a && a.className].join(" ")`));
   await shot("4-typing");
+  // A graph that never ends stops, and the window never stutters.
+  const slow = client.callTool({ name: "calculate", arguments: { formula: "SUM(MAP(SEQUENCE(30000), LAMBDA(a, SUM(MAP(SEQUENCE(30000), LAMBDA(b, SQRT(a*b)))))))" } }, { timeout: 2500 }).catch(() => "stopped");
+  await wait(600);
+  const gap = await app(`let worst = 0, last = performance.now(); const until = last + 1200; await new Promise((done) => { const tick = () => { const n = performance.now(); worst = Math.max(worst, n - last); last = n; n < until ? setTimeout(tick, 4) : done(); }; tick(); }); return Math.round(worst);`);
+  await slow;
+  check("a runaway formula leaves the window free", gap < 150, `longest gap ${gap} ms`);
+  const t1 = Date.now(), sum = await tool("calculate", { formula: "1+1" });
+  check("and the next question is answered", sum.text === "2", `${Date.now() - t1} ms`);
+
+  // With Solenoid closed, the next call opens it.
+  await wd("DELETE", session); session = null;
+  await wait(1500);
+  const t2 = Date.now(), opened = await tool("list_graphs");
+  check("a call with Solenoid closed opens it", !opened.refused && /Shop/.test(opened.text), `${Date.now() - t2} ms`);
+  await client.close(); client = await launch();
+  check("a second launcher finds it open", !(await tool("list_graphs")).refused);
   if (process.argv.includes("--logs")) console.log((await app("return window.__logs")).filter((l) => /undo (delta|total)/.test(l)).join("\n").slice(0, 6000));
 } catch (e) { check("the rig ran", false, e.stack); } finally {
-  await client.close().catch(() => {});
+  await client?.close().catch(() => {});
   if (session) await wd("DELETE", session).catch(() => {});
+  try { process.kill(JSON.parse(fs.readFileSync(path.join(home, ".local/share/com.solenoid.app/agent.json"), "utf8")).pid); } catch { /* it closed with the session */ }
   for (const p of started.reverse()) p.kill();
   await wait(1000);
   try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 }); } catch { console.log(`left behind: ${home}`); }

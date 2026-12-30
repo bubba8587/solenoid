@@ -38,7 +38,7 @@ mindmap
 | `src/` | React + TypeScript frontend (the canvas + UI) |
 | `tests/` | ALL vitest suites, mirroring src/ (tests/graph/foo.test.ts tests src/graph/foo.ts; "(+`.test.ts`)" below means its suite lives at the mirrored path) |
 | `src-tauri/` | Tauri (Rust) shell: window, fs/dialog plugins, the Parquet read |
-| `crates/` | solenoid-core, the Rust core (formulas, functions, verbs, card bodies; wasm in the app, native in tests; ../tree/specs/computation/rust-core.md), solenoid-schedule (the scheduling engine and the plan-file readers, MIT and publishable on its own), solenoid-graph (the model, the engine and the pass on netcore-rs; it links solenoid-core into the one wasm module) and solenoid-parquet (the desktop's Parquet reader, on the parquet and arrow crates); vendor/ holds the patched interim |
+| `crates/` | solenoid-core, the Rust core (formulas, functions, verbs, card bodies; wasm in the app, native in tests; ../tree/specs/computation/rust-core.md), solenoid-schedule (the scheduling engine and the plan-file readers, MIT and publishable on its own), solenoid-graph (the model, the engine and the pass on netcore-rs; it links solenoid-core into the one wasm module) and solenoid-parquet (the desktop's Parquet reader, on the parquet and arrow crates), solenoid-channel (the private pipe an AI app's launcher reaches the desktop app by); vendor/ holds the patched interim |
 | `public/` | Static assets served by Vite |
 | `assets/` | loose design sources and test inputs (logo, cube glyph, CSVs); video/ holds the kept cut of the demo video and its poster (scripts/demo-video/) |
 | `fixtures/` | frame-verbs/ — the verb corpus, run in wasm and natively; core/ — the core's frozen answers (replayed natively by solenoid-core's tests/conformance.rs and tests/nodes.rs, in wasm by coreConformance, a sample, and coreNodes); schedule/ — MSPDI goldens + divergences.json for the scheduling engine |
@@ -539,12 +539,13 @@ mindmap
 
 | Path | What |
 |---|---|
-| `Cargo.toml` | Crate manifest (+ fs/dialog plugin deps, solenoid-parquet) |
+| `Cargo.toml` | Crate manifest (+ fs/dialog plugin deps, solenoid-parquet, solenoid-channel) |
 | `tauri.conf.json` | Window, identifier, build hooks |
 | `capabilities/default.json` | Permissions: dialog + fs read/write scoped to $HOME/\*\* + opener + window/decorum commands. Read-text also allows `.yaml`/`.yml` (mdbase schemas, bundle 24) and `fs:allow-stat` ($HOME/\*\*) backs the Vault Folder cube's created/modified columns (`statVaultFile`); `opener:allow-open-url` is widened to `obsidian://**` for Open in Obsidian (bundle 24 D). The text read / write / rename scopes name `$HOME/**/.obsidian/*.json` literally: on Unix a `**` never matches a dot-directory (the fs plugin's `requireLiteralLeadingDot` defaults true there, false on Windows), so without the entry `.obsidian/types.json` and `daily-notes.json` fail silently on Linux. `tauri.conf.json` sets `requireLiteralLeadingDot: true` (F1, 2026-11-06), so every other hidden directory (`.ssh`, `.git`, `.config`…) is closed to the webview on Windows too. Web fetches are no capability: they go through the app's own `net_fetch` command (`net.rs`, [[live-connections#HTTP]]) |
 | `src/ipc.rs` | `read_parquet` (Local File's Parquet, as one columnar buffer; async on a blocking thread, a sync command would decode on the main thread and freeze the window; capped at `solenoid_parquet::MAX_CELLS`, 25 million, refused from the footer's row count before decoding) + `net_fetch` (every web fetch, `net.rs`) + `IpcError` (serializes SolError-shaped). |
 | `src/lib.rs` | Plugin registration + `invoke_handler`: window commands (`open_devtools`, `set_window_border`, `toggle_fullscreen`) + `read_parquet` + `net_fetch` |
 | `src/net.rs` | The web fetch: no CORS wall, a 64 MB body cap, and what someone else wrote kept off this computer and the local network by the address it resolves to, on every redirect ([[live-connections#HTTP]]) |
+| `src/agent.rs` | The app's end of the AI app's channel: calls to the page as events, answers back by ticket ([[mcp-server#The channel]]) |
 | `src/linux_webview.rs` | Linux only: WebKitGTK feature settings that keep cards off GPU layers, for crisp canvas zoom (`tree/specs/canvas/layout-chrome.md`) |
 
 The web layer reaches `ipc.rs` via `src/graph/ipcBridge.ts` (`ipcInvoke`, guarded by `isDesktop()` like

@@ -15,18 +15,21 @@ export function ConfirmDialog() {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") { e.preventDefault(); dismissConfirm(); }
       // A focused button answers for itself, so Enter on Cancel cancels.
-      if (isEnter(e) && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); answerConfirm(true); }
+      if (isEnter(e) && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!pending?.unprompted) answerConfirm(true); }
     }
     // Capture so it wins over the canvas's global shortcut handler.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [pending]);
 
+  // Whatever held the focus must not go on taking the keys.
+  useEffect(() => { if (pending?.unprompted) dialogRef.current?.focus(); }, [pending]);
+
   if (!pending) return null;
 
   return (
     <div className="solenoid-confirm__overlay" onPointerDown={() => dismissConfirm()}>
-      <div ref={dialogRef} className="solenoid-confirm__dialog" role="dialog" aria-modal="true" onPointerDown={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="solenoid-confirm__dialog" role="dialog" aria-modal="true" tabIndex={-1} onPointerDown={(e) => e.stopPropagation()}>
         <div className="solenoid-confirm__message">{pending.message}</div>
         <div className="solenoid-confirm__buttons">
           <button
@@ -45,7 +48,7 @@ export function ConfirmDialog() {
             type="button"
             className="solenoid-confirm__btn solenoid-confirm__btn--primary"
             onClick={() => answerConfirm(true)}
-            autoFocus
+            autoFocus={!pending.unprompted}
           >
             {pending.confirmLabel ?? "Confirm"}
           </button>

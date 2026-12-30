@@ -387,7 +387,7 @@ describe("files no document holds ([[workspace-tree#Files no document holds yet]
     vi.useFakeTimers();
     vi.stubGlobal("document", { visibilityState: "visible" });
     try {
-      for (const p of ["a", "Claude/Deep/b", "Claude/_solenoid/previous/b", "held"]) outside(`/docs/${p}.json`, GRAPH);
+      for (const p of ["a", "Claude/Deep/b", "held"]) outside(`/docs/${p}.json`, GRAPH);
       outside("/docs/package.json", '{"name":"x","nodes":3}');
       outside("/docs/half.json", '{"v":2,"nodes":[');
       startDiskFiles();

@@ -33,7 +33,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
 import { browserPath } from "./browser.mjs";
-import { expand } from "./shot-graph-expand.mjs";
+import { expand } from "../src/graph/agent/expand.mjs";
 
 const argv = process.argv.slice(2);
 const opt = { out: join(tmpdir(), "solenoid-shot.png"), steps: [], wait: 1500, full: false, file: null };

@@ -18,6 +18,7 @@ import { scheduleAutosave } from "../persistence";
 import { documentStore, ensureFirstDocument } from "../documentStore";
 import { startDesktopDocs } from "../desktopDocs";
 import { startDiskFiles } from "../diskFiles";
+import { startAgentBridge } from "../agent/agentBridge";
 import { startVaultReturn } from "../vaultReturn";
 import { startOpenedFiles } from "../fileSession";
 import { startUpdates } from "../updates";
@@ -233,6 +234,7 @@ function FlowCanvasInner() {
         // Desktop: every kept document is a file, written through by autosave.
         startDesktopDocs();
         startDiskFiles();
+        void startAgentBridge();
         startVaultReturn();
         void startOpenedFiles();
         void startUpdates();

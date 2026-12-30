@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
 import { browserPath } from "../browser.mjs";
-import { expand } from "../shot-graph-expand.mjs";
+import { expand } from ".../src/graph/agent/expand.mjs";
 
 const argv = process.argv.slice(2);
 const sceneFile = argv.find((a) => !a.startsWith("--"));

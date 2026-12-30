@@ -1,4 +1,4 @@
-// [[C114]] cardsView, [[mcp-server#Editing a saved graph]]
+// [[C114]] cardsView, [[mcp-server#Editing a graph]]
 const GAP = 80;
 const STEP = 40;
 export const NEW_W = 240;

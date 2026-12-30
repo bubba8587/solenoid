@@ -125,6 +125,11 @@ export function updateCurrentGraph(lib: DocLibrary, graph: SavedGraph, now: numb
   return { ...lib, documents: [updated, ...rest] };
 }
 
+/** Any document's graph after an edit, which its file doesn't have yet. */
+export function editDocGraph(lib: DocLibrary, id: string, graph: SavedGraph, now: number): DocLibrary {
+  return { ...lib, documents: lib.documents.map((d) => (d.id === id && !sameGraph(d.graph, graph) ? { ...d, graph, updatedAt: now } : d)) };
+}
+
 /** The current document's graph as the load left it (a load may normalize a file's graph, and its cards measure
  *  themselves), keeping its time: a load is not an edit. An example's fingerprint follows, so it isn't one there either. */
 export function adoptLoadedGraph(lib: DocLibrary, graph: SavedGraph): DocLibrary {

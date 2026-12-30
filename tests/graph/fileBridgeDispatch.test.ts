@@ -14,7 +14,7 @@ const desk = { readBinary: vi.fn(), writeBinary: vi.fn() };
 
 afterEach(() => { invoke.mockReset(); desk.readBinary.mockReset(); desk.writeBinary.mockReset(); setFsProvider(null); });
 
-describe("a text file is written whole or not at all ([[mcp-server#Editing a saved graph]])", () => {
+describe("a text file is written whole or not at all ([[save-format#A save loses nothing quietly]])", () => {
   it("a rename refused at first is tried again, and only the file is left", async () => {
     vi.useFakeTimers();
     const files = new Map<string, string>();
@@ -30,7 +30,7 @@ describe("a text file is written whole or not at all ([[mcp-server#Editing a sav
     } as unknown as Provider);
     files.set("/d/a.json", "old");
     try {
-      const written = writeTextFilePath("/d/a.json", "new", "/d/a.json.7.tmp");
+      const written = writeTextFilePath("/d/a.json", "new");
       await vi.advanceTimersByTimeAsync(5_000);
       await written;
     } finally { vi.useRealTimers(); }

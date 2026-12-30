@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { browserPath } from "./browser.mjs";
-import { expand } from "./shot-graph-expand.mjs";
+import { expand } from "../src/graph/agent/expand.mjs";
 import { SHOTS, CARDS, THUMB_FOCUS, SITE_SHOTS } from "./site-shots/shots.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");

@@ -1,4 +1,4 @@
-// [[mcp-server#Reading a saved graph]], [[canvas-interactions#Undo history]], [[A1]] visualGraphCalculator
+// [[mcp-server#Reading a graph]], [[canvas-interactions#Undo history]], [[A1]] visualGraphCalculator
 import type { GraphNode } from "./graphModel";
 import type { SavedGraph, SavedNode } from "./persistence";
 import { ctorRegistry } from "./nodeCtorRegistry";

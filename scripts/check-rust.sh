@@ -3,7 +3,7 @@
 # warnings as errors natively and for wasm (CI builds the dev profile, where code only the wasm target compiles is
 # checked too), and the tests in the dev profile, where overflow checks are on.
 #   bash scripts/check-rust.sh                fmt + clippy on every crate (a minute or two)
-#   bash scripts/check-rust.sh core graph     only those crates (core, graph, schedule, parquet)
+#   bash scripts/check-rust.sh core graph     only those crates (core, graph, schedule, parquet, channel)
 #   bash scripts/check-rust.sh --test [...]   and their tests
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,17 +16,17 @@ test=0 crates=()
 for a in "$@"; do
   case "$a" in
     --test) test=1 ;;
-    core|graph|schedule|parquet) crates+=("solenoid-$a") ;;
-    *) echo "unknown argument: $a (crates: core graph schedule parquet; --test)"; exit 2 ;;
+    core|graph|schedule|parquet|channel) crates+=("solenoid-$a") ;;
+    *) echo "unknown argument: $a (crates: core graph schedule parquet channel; --test)"; exit 2 ;;
   esac
 done
-[ ${#crates[@]} -gt 0 ] || crates=(solenoid-parquet solenoid-schedule solenoid-core solenoid-graph)
+[ ${#crates[@]} -gt 0 ] || crates=(solenoid-parquet solenoid-channel solenoid-schedule solenoid-core solenoid-graph)
 failed=()
 for c in "${crates[@]}"; do
   m="crates/$c/Cargo.toml"
   if cargo fmt --manifest-path "$m" --check \
     && cargo clippy --manifest-path "$m" --all-targets -q -- -D warnings \
-    && { [ "$c" = solenoid-parquet ] || cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown -q -- -D warnings; } \
+    && { [ "$c" = solenoid-parquet ] || [ "$c" = solenoid-channel ] || cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown -q -- -D warnings; } \
     && { [ "$c" != solenoid-core ] && [ "$c" != solenoid-graph ] || cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown --features plugin -q -- -D warnings; } \
     && { [ "$test" = 0 ] || node scripts/cargo-test.mjs --manifest-path "$m"; }; then
     echo "ok $c"

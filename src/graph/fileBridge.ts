@@ -328,12 +328,13 @@ export async function readTextFilePath(path: string): Promise<string> {
   return fs().readTextFile(path);
 }
 
-/** Windows refuses to rename over a file while another program has it open, which an AI app's server or a sync tool does
+/** Windows refuses to rename over a file while another program has it open, which a sync tool does
  *  for a moment, so the rename is tried for a second before the file is written in place. */
 const RENAME_TRIES = 20;
 const RENAME_WAIT_MS = 50;
 
-async function writeTextFileAtomic(path: string, content: string, tmp = `${path}.tmp`): Promise<void> {
+async function writeTextFileAtomic(path: string, content: string): Promise<void> {
+  const tmp = `${path}.tmp`;
   try {
     await fs().writeTextFile(tmp, content);
     for (let tries = 1; ; tries++) {
@@ -347,9 +348,8 @@ async function writeTextFileAtomic(path: string, content: string, tmp = `${path}
   }
 }
 
-/** `tmp` is where the new text waits; two programs writing one file each need their own. */
-export async function writeTextFilePath(path: string, content: string, tmp?: string): Promise<void> {
-  await writeTextFileAtomic(path, content, tmp);
+export async function writeTextFilePath(path: string, content: string): Promise<void> {
+  await writeTextFileAtomic(path, content);
 }
 
 export function dirOfPath(path: string): Promise<string> {
@@ -362,13 +362,8 @@ export async function documentsDir(): Promise<string> {
   try {
     return await documentDir();
   } catch {
-    return homeDocumentsDir();
+    return join(await homeDir(), "Documents");
   }
-}
-
-/** `Documents` under the home folder, which a synced Documents folder (OneDrive) is not. */
-export async function homeDocumentsDir(): Promise<string> {
-  return join(await homeDir(), "Documents");
 }
 
 export function joinPath(...parts: string[]): Promise<string> {
@@ -378,6 +373,9 @@ export function joinPath(...parts: string[]): Promise<string> {
 export async function pathExists(path: string): Promise<boolean> {
   try { return await fs().exists(path); } catch { return false; }
 }
+
+export const readDirPath = (path: string): ReturnType<FsProvider["readDir"]> => fs().readDir(path);
+export const statPath = (path: string): ReturnType<FsProvider["stat"]> => fs().stat(path);
 
 /** When a file was last written, by anyone; null when it is gone or the platform won't say. */
 export async function fileTime(path: string): Promise<number | null> {

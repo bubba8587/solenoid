@@ -261,6 +261,8 @@ export default defineConfig(async () => ({
   // defaults to the Oxc minifier, which has no keepNames equivalent, so pin
   // the esbuild minifier explicitly and keep its keepNames option.
   esbuild: { keepNames: true },
+  // The AI app's worker loads the engine and the cards in parts, which only a module worker can.
+  worker: { format: "es" },
   resolve: {
     alias: {
       "@solenoid/gantt-layout": path.resolve("packages/gantt-layout/src/index.ts"),
