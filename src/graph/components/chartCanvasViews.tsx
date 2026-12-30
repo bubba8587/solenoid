@@ -947,7 +947,7 @@ export function WaffleView({ payload, options, width: figW, height, colors, fsca
   const combinedPanel = useCombinedPanel({ total, nameOf, text: formatScalar, onDrill });
   const squares = waffleSquares(lone ? drawn.map((d) => d.v) : drawnSizes(drawn, LEAST_SQUARE));
   // One share fills in the accent and needs no names; several are told apart by theirs.
-  const named = lone ? [] : drawn.flatMap((d, k) => (isCombined(d) || payload.names[d.i] ? [{ name: pieceName(d, nameOf), k }] : []));
+  const named = lone ? [] : drawn.map((d, k) => ({ name: pieceName(d, nameOf), k }));
   const colorOf = combinedColor(drawn, colors);
   const color = (k: number) => (isCombined(drawn[k]) ? combinedFill(colorOf(drawn[k])) : colors[drawn[k].i % colors.length]);
   const side = legendSide(options.legend_pos, named.map((n) => n.name), figW, fscale, { rows: asideRows(height) });

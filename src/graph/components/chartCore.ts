@@ -506,3 +506,22 @@ export function figurePoints(value: ChartValue): number {
   if (value.series) return value.series.reduce((m, s) => m + s.values.length, 0);
   return Array.isArray(value.values) ? value.values.length : 0;
 }
+
+/** `ys`, in rising order, moved as little as can be so that each is `gap` past the last and all lie from `lo` to `hi`;
+ *  where they can't all fit at that gap, they share the room evenly. */
+export function spreadApart(ys: readonly number[], gap: number, lo: number, hi: number): number[] {
+  const n = ys.length;
+  if (n === 0) return [];
+  const step = n > 1 ? Math.min(gap, Math.max(0, hi - lo) / (n - 1)) : 0;
+  // Less its own `step`s each only has to be no lower than the last: ones that would be lower share their mean.
+  const runs: { sum: number; count: number }[] = [];
+  ys.forEach((y, k) => {
+    runs.push({ sum: y - k * step, count: 1 });
+    while (runs.length > 1 && runs[runs.length - 2].sum / runs[runs.length - 2].count > runs[runs.length - 1].sum / runs[runs.length - 1].count) {
+      const last = runs.pop()!, prev = runs[runs.length - 1];
+      prev.sum += last.sum; prev.count += last.count;
+    }
+  });
+  const top = Math.max(lo, hi - (n - 1) * step);
+  return runs.flatMap((d) => Array<number>(d.count).fill(Math.min(top, Math.max(lo, d.sum / d.count)))).map((y, k) => y + k * step);
+}

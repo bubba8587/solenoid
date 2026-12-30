@@ -10,7 +10,7 @@ import { COUNT_STRIP_H, FullFigure, drawsNames, isWide, roomyFontsize } from "./
 import { FigureMore, type ListItem, type OnExpand } from "./MoreButton";
 import { combineSmall, drawnSizes, edgeStrip, isCombined, partsBySize, pieceName, smallShare, type Part } from "./combineSmall";
 import { combinedColor, combinedFill, shareText, useCombinedPanel, type OnDrill } from "./CombinedPanel";
-import { useChartColors, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
+import { useChartColors, spreadApart, axisTick, compactTick, valueAxisWidth, valueTickFormat, edgeRoom, categoryInterval, categoryAxisWidth, niceTicks, niceBounds, endTicks, fitTicks, slantedLabels, logTicks, legendRows, dateTicks, partSlices, useSeriesSpotlight, regionLabelColor, barRows, barsFit, minMaxDecimate, leastSlice, LEAST_PX, ringsFit, spokeRoom, stagesFit, thinBars, refShape, thinXY, envelopeRows, type ChartShape, type ThinMode, tickWithUnit } from "./chartCore";
 import { useSeriesColors } from "./seriesColors";
 import type { ChartOptions, LineStyle, MarkerShape } from "../nodes/chartOptions";
 import type { ChartValue, OverlayPayload, XYPayload, XYPoint, ChartRef } from "../chartValue";
@@ -84,16 +84,18 @@ function PartTooltip({ active, payload, over, total, nameOf, text }: { active?: 
   );
 }
 
-function SliceTooltip({ active, payload }: { active?: boolean; payload?: { value?: number }[] }) {
+/** A funnel's stage or a radial's ring: its name and value, with no share, since they are no parts of one whole. A
+ *  Sankey's gives the value alone. */
+function SliceTooltip({ active, payload, nameOf }: { active?: boolean; payload?: { value?: number; payload?: unknown }[]; nameOf?: (i: number) => string }) {
   if (!active || !payload || !payload.length) return null;
-  const v = payload[0]?.value;
+  const v = payload[0]?.value, row = payload[0]?.payload as { i?: number } | undefined;
   return (
     <div style={{ fontSize: 11, padding: "2px 6px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)" }}>
+      {nameOf && typeof row?.i === "number" && <div style={{ fontWeight: 600 }}>{nameOf(row.i)}</div>}
       {tipValue(v)}
     </div>
   );
 }
-const SLICE_TIP = <Tooltip isAnimationActive={false} content={<SliceTooltip />} />;
 
 const RADIAN = Math.PI / 180;
 export function sanitizeChartLabel(raw: string, cap = 16): string {
@@ -297,14 +299,14 @@ export function ChartView({
 
   const whole = op === "pie" ? partSlices(op, series).reduce((sum, d) => sum + d.v, 0) : 0;
   const pieText = (n: number) => tickWithUnit(String(tipValue(n)), unit);
-  /** A pie's part by its name, or by its place where it has none, as a treemap's is. */
+  /** A pie's slice, a funnel's stage or a radial's ring by its name, or by its place where it has none, as a treemap's box is. */
   const partName = (i: number) => (labels && tickFmt(i)) || `#${i + 1}`;
   const combinedPanel = useCombinedPanel({ total: whole, nameOf: partName, text: pieText, onDrill });
   // What the figure left out: bars open it bigger; a part of a whole is listed with its value.
   let more = axes && bars && !brushOn ? inRange.length - series.length : 0;
   let items: (() => ListItem[]) | undefined;
-  const listed = (rows: readonly { i: number; v: number }[], colored = true) => () =>
-    rows.map((d) => ({ name: tickFmt(d.i), value: String(tipValue(d.v)), color: colored ? paint(d.i) : undefined }));
+  const listed = (rows: readonly { i: number; v: number }[], nameOf: (i: number) => string, colored = true) => () =>
+    rows.map((d) => ({ name: nameOf(d.i), value: String(tipValue(d.v)), color: colored ? paint(d.i) : undefined }));
 
   let chart;
   if (op === "line") {
@@ -366,13 +368,28 @@ export function ChartView({
     const cap = width < 260 ? 10 : 16;
     const stub = 7;
     const font = 9 * fs;
+    // A sliver of a slice has no label, but the combined piece, thin by nature, always does. The labels beside the pie
+    // are set apart in their slices' order, so close ones neither overlap nor cross.
+    const sizeSum = sizes.reduce((a, b) => a + b, 0) || 1;
+    const labelAt = new Map<number, number>();
+    let turned = 0;
+    const beside = sizes.flatMap((v, k) => {
+      turned += v;
+      const share = v / sizeSum, mid = (startAngle + ((endAngle - startAngle) * (turned - v / 2)) / sizeSum) * RADIAN;
+      if (!isCombined(slices[k]) && share < 0.03) return [];
+      return pieMode === "inside" && share >= 0.06 ? [] : [{ k, right: Math.cos(mid) >= 0, y: chartH / 2 - (r + stub) * Math.sin(mid) }];
+    });
+    for (const right of [true, false]) {
+      const side = beside.filter((d) => d.right === right).sort((a, b) => a.y - b.y);
+      spreadApart(side.map((d) => d.y), font * 1.2, font * 0.6, chartH - font * 0.6).forEach((y, n) => labelAt.set(side[n].k, y));
+    }
     const pieLabel = (p: { cx?: number; cy?: number; midAngle?: number; outerRadius?: number; index?: number; percent?: number; payload?: unknown }) => {
       const cx = p.cx ?? 0, cy = p.cy ?? 0, mid = p.midAngle ?? 0, outerR = p.outerRadius ?? 0, index = p.index ?? 0;
       const rowI = (p.payload as { i?: number } | undefined)?.i ?? slices[index]?.i ?? index;
       const piece = slices[index];
       const name = piece && isCombined(piece) && piece.rows.length > 1 ? piece.name : sanitizeChartLabel(piece ? pieceName(piece, partName) : partName(rowI), cap);
       const pct = p.percent ?? 0;
-      if (!name || pct < 0.03) return null;
+      if (!name || !piece) return null;
       const cos = Math.cos(-mid * RADIAN), sin = Math.sin(-mid * RADIAN);
       if (pieMode === "inside" && pct >= 0.06) {
         const rr = innerR > 0 ? (innerR + outerR) / 2 : outerR * 0.62;
@@ -385,14 +402,16 @@ export function ChartView({
           </g>
         );
       }
+      const y = labelAt.get(index);
+      if (y === undefined) return null;
       const side = cos >= 0 ? 1 : -1;
       const sx = cx + outerR * cos, sy = cy + outerR * sin;
-      const mx = cx + (outerR + stub) * cos, my = cy + (outerR + stub) * sin;
+      const mx = cx + (outerR + stub) * cos;
       const colX = cx + (outerR + stub) * side;
       return (
         <g>
-          <polyline points={`${sx},${sy} ${mx},${my} ${colX},${my}`} stroke={grid} fill="none" />
-          <text x={colX + side * 3} y={my} fill={axis} fontSize={font} textAnchor={side > 0 ? "start" : "end"} dominantBaseline="central">{name}</text>
+          <polyline points={`${sx},${sy} ${mx},${y} ${colX},${y}`} stroke={grid} fill="none" />
+          <text x={colX + side * 3} y={y} fill={axis} fontSize={font} textAnchor={side > 0 ? "start" : "end"} dominantBaseline="central">{name}</text>
         </g>
       );
     };
@@ -413,7 +432,7 @@ export function ChartView({
     );
   } else if (op === "radar") {
     more = inRange.length - series.length;
-    items = listed(inRange, false);
+    items = listed(inRange, tickFmt, false);
     chart = (
       <RadarChart width={width} height={chartH} data={series} cx="50%" cy="50%" outerRadius="72%">
         {(opts?.grid ?? true) && <PolarGrid stroke={grid} />}
@@ -430,20 +449,20 @@ export function ChartView({
     const all = partSlices(op, series);
     const drawn = all.slice(0, ringsFit(Math.min(width, chartH) / 2));
     more = all.length - drawn.length;
-    items = listed(all);
-    const rings = drawn.map((d) => ({ ...d, name: sanitizeChartLabel(tickFmt(d.i)), fill: paint(d.i) }));
-    const side = legendSide(opts?.legend_pos, labels ? rings.map((d) => d.name) : [], width, fs, { rows: asideRows(chartH) });
-    const rows = labels && !side.aside ? legendRows(rings.map((d) => d.name), width - 2 * rowInsets(side).insetLeft, fs, legendCap(width, chartH)) : 0;
+    items = listed(all, partName);
+    const rings = drawn.map((d) => ({ ...d, name: sanitizeChartLabel(partName(d.i)), fill: paint(d.i) }));
+    const side = legendSide(opts?.legend_pos, rings.map((d) => d.name), width, fs, { rows: asideRows(chartH) });
+    const rows = !side.aside ? legendRows(rings.map((d) => d.name), width - 2 * rowInsets(side).insetLeft, fs, legendCap(width, chartH)) : 0;
     const ringH = chartH - rows * LEGEND_ROW_H - (rows ? LEGEND_GAP : 0);
     const ringW = side.aside ? Math.min(ringH, width - side.width - LEGEND_GAP) : width;
-    const legend = labels && <SeriesLegend series={rings} paint={(k) => rings[k].fill} dim={(k) => sliceDim(rings[k].i)} onPick={(k) => pickSlice(rings[k].i)} fs={fs} color={axis} width={width} {...rowInsets(side)} rows={rows} aside={side.aside ? { width: side.width, corner: side.corner, height: chartH } : undefined} />;
+    const legend = <SeriesLegend series={rings} paint={(k) => rings[k].fill} dim={(k) => sliceDim(rings[k].i)} onPick={(k) => pickSlice(rings[k].i)} fs={fs} color={axis} width={width} {...rowInsets(side)} rows={rows} aside={side.aside ? { width: side.width, corner: side.corner, height: chartH } : undefined} />;
     chart = (
       <LegendAround side={side} legend={legend} plot={ringW}>
       <RadialBarChart width={ringW} height={ringH} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
         <RadialBar dataKey="v" background={{ fill: grid }} cornerRadius={3} isAnimationActive={false} onClick={(_e, k) => { if (rings[k]) pickSlice(rings[k].i); }}>
           {rings.map((d) => <Cell key={d.i} fill={d.fill} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </RadialBar>
-        {SLICE_TIP}
+        <Tooltip isAnimationActive={false} content={<SliceTooltip nameOf={partName} />} />
       </RadialBarChart>
       </LegendAround>
     );
@@ -453,34 +472,32 @@ export function ChartView({
     // A funnel fills its box to the corner the count sits in.
     const top = all.length > stages.length && !title ? COUNT_STRIP_H : 5;
     more = all.length - stages.length;
-    items = listed(all);
+    items = listed(all, partName);
     chart = (
       <FunnelChart width={width} height={chartH} margin={{ top, right: 5, bottom: 5, left: 5 }}>
-        {SLICE_TIP}
+        <Tooltip isAnimationActive={false} content={<SliceTooltip nameOf={partName} />} />
         <Funnel dataKey="v" data={stages} isAnimationActive={false} onClick={(_e: unknown, k: number) => { if (stages[k]) pickSlice(stages[k].i); }}>
           <LabelList position="right" dataKey="v" fill={axis} stroke="none" fontSize={10 * fs} />
           {/* Each stage's name inside its band, in the ink that reads on the band's color. */}
-          {labels && (
-            <LabelList
-              dataKey="i"
-              content={(p: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; index?: number }) => {
-                const d = stages[p.index ?? -1];
-                const name = d ? tickFmt(d.i) : "";
-                // A band runs from its own width down to the next band's (to a point for the last), each in proportion to
-                // its value, so a name wider than the band's middle would spill out of it.
-                const next = stages[(p.index ?? 0) + 1];
-                const mid = Number(p.width) * (1 + (next && d.v > 0 ? next.v / d.v : 0)) / 2;
-                if (!d || !name || textWidth(name, 10 * fs) > mid * 0.9) return null;
-                return (
-                  <text
-                    x={Number(p.x) + Number(p.width) / 2} y={Number(p.y) + Number(p.height) / 2}
-                    textAnchor="middle" dominantBaseline="central" fontSize={10 * fs} fontWeight={600}
-                    fill={contrastInk(paint(d.i))} fillOpacity={sliceDim(d.i)} pointerEvents="none"
-                  >{name}</text>
-                );
-              }}
-            />
-          )}
+          <LabelList
+            dataKey="i"
+            content={(p: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; index?: number }) => {
+              const d = stages[p.index ?? -1];
+              const name = d ? partName(d.i) : "";
+              // A band runs from its own width to the next band's (to a point for the last), each in proportion to its value, so a
+              // name wider than the band's middle would spill out of it. recharts gives the wider of the two as its width.
+              const next = stages[(p.index ?? 0) + 1]?.v ?? 0;
+              const mid = !d || !(d.v > 0) ? 0 : (Number(p.width) * (d.v + next)) / 2 / Math.max(d.v, next);
+              if (!d || !name || textWidth(name, 10 * fs) > mid * 0.9) return null;
+              return (
+                <text
+                  x={width / 2} y={Number(p.y) + Number(p.height) / 2}
+                  textAnchor="middle" dominantBaseline="central" fontSize={10 * fs} fontWeight={600}
+                  fill={contrastInk(paint(d.i))} fillOpacity={sliceDim(d.i)} pointerEvents="none"
+                >{name}</text>
+              );
+            }}
+          />
           {stages.map((d) => <Cell key={d.i} fill={paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </Funnel>
       </FunnelChart>
@@ -1099,7 +1116,7 @@ export function SankeyView({ sources, targets, values, width, height, fscale = 1
       node={(props) => <SankeyNodeShape {...props} colors={colors} containerWidth={width} fscale={fscale} />}
       margin={{ top: 6, right: 10, bottom: 6, left: 10 }}
     >
-      {SLICE_TIP}
+      <Tooltip isAnimationActive={false} content={<SliceTooltip />} />
     </Sankey>
   );
 }
