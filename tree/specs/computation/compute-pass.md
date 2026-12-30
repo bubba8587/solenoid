@@ -395,7 +395,15 @@ Any input key in `rawInputs` skips coercion completely, though lazy Frame collec
 
 Code: `parseListLiteral`.
 
-Typed list literal text is parsed as a single CSV line (so quoted fields keep embedded commas, and a quoted field may follow spaces: `"a, b", "c"` reads as `"a, b","c"` does, on the core's `list_line`; a quote after spaces whose closing quote doesn't end the item is the item's own text, as in `5, "big" deal`), with each field trimmed and empty fields dropped (`listLiteralItems`). Each remaining field is parsed as a Frame cell of the rung's element type (`coerceFrameCell`; [[C58]] tableInputRawText): `numlist` and `list` parse as Number, `datelist` as Date, `logicallist` as Boolean, and `strlist` keeps plain text. An unparseable numeric field becomes `NaN`, a Boolean field accepts only values recognized by `coerceLogical`, and an ambiguous date like `02-03-2026` produces `#AMBIGUOUS!` so the user can resolve it instead of getting a silent guess. Invalid fields are never dropped, preserving element indices. Because literal maps are restored on load only onto classes that declare them ([[inline-literal-maps]]), every catalog node with an editable list input must declare `stringLiterals` so typed entries survive reload.
+Typed list literal text is parsed as a single CSV line (on the core's `list_line`, § Quotes in a typed list), with each field trimmed and empty fields dropped (`listLiteralItems`). Each remaining field is parsed as a Frame cell of the rung's element type (`coerceFrameCell`; [[C58]] tableInputRawText): `numlist` and `list` parse as Number, `datelist` as Date, `logicallist` as Boolean, and `strlist` keeps plain text. An unparseable numeric field becomes `NaN`, a Boolean field accepts only values recognized by `coerceLogical`, and an ambiguous date like `02-03-2026` produces `#AMBIGUOUS!` so the user can resolve it instead of getting a silent guess. Invalid fields are never dropped, preserving element indices. Because literal maps are restored on load only onto classes that declare them ([[inline-literal-maps]]), every catalog node with an editable list input must declare `stringLiterals` so typed entries survive reload.
+
+**Quotes in a typed list:** commas separate items and spaces around them don't matter. An item wrapped in quotes drops one pair and keeps the commas inside.
+
+- Text that is valid CSV reads as CSV does, so what Excel or a saved list writes reads back the same: `"say ""hi"", ok"` is `say "hi", ok`, and `"""b"""` is `"b"`.
+- Past CSV, an item that opens with an even run of quotes ends at the next run of as many that ends an item on its line, and one pair comes off: `""b""` is `"b"` and `""Dallas, TX""` is `"Dallas, TX"`.
+- Quotes that don't wrap an item are its own text (`5, "big" deal`, `6""`), so a quote that never closes takes in no other item.
+- The rule is for typed lists alone. Files and Table Input keep strict CSV ([[frame-model#Reading CSV text]]).
+- Checked 2026-12-30 over all 87,381 texts of up to 8 characters from letter, comma, quote and space: every valid CSV line among them reads as Python's `csv` reads it.
 
 Tests: `coerceInputs.test.ts` tests typed-literal injection, `noWidenInputs`, and that every catalog node with an editable list input declares `stringLiterals`; `coreBoundary.test.ts` pins typed list literals on unwired inputs.
 

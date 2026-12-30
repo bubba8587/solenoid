@@ -1426,9 +1426,12 @@ pub(crate) fn infer_cells(name: &str, cells: &[V]) -> (Column, Vec<Rc<str>>) {
         format: None,
         raw: None,
     };
+    let identifiers = || {
+        crate::csv::identifiers(cells.iter().filter_map(|c| if let V::Str(s) = c { Some(s.as_ref()) } else { None }))
+    };
     let typed = if any_filled && filled().all(|c| matches!(c, V::Bool(_))) {
         column(FrameColType::Logical, read(&|_, c| c.clone()), None)
-    } else if let Some(values) = read_all(&cell_number) {
+    } else if let Some(values) = read_all(&cell_number).filter(|_| !identifiers()) {
         column(FrameColType::Number, values, unit)
     } else if any_filled
         && filled().all(|c| match c {

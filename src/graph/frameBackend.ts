@@ -78,12 +78,22 @@ function decodeWireCell(v: unknown): unknown {
   return v;
 }
 
+/** A CSV whose rows can't be told apart: the quote on `line` never closes, or closes among later rows' text. */
+export class BrokenCsv extends Error {
+  constructor(line: number) {
+    super(`Line ${line} opens a quote (") that never closes properly, so the rows after it can't be told apart`);
+  }
+}
+
 /** A CSV file's text as a typed frame, read on the core ([[engineering#Untrusted content]]): its delimiter guessed, blank
  *  lines skipped, the first row the header, each column's trimmed text kept as `raw`. */
 /** `order` (MDY, DMY, YMD; blank for Auto) types a column of dates written in numbers alone Date, read in that order;
  *  `shortYears` reads a two-digit year as Excel does. */
-export function csvToFrame(text: string, order = "", shortYears = false): FrameValue {
-  const columns = decodeBinary(wasmCsvFrame(text, order, shortYears));
+/** Throws `BrokenCsv` where a quote swallows the lines after it, unless the text is only a file's start (`partial`). */
+export function csvToFrame(text: string, order = "", shortYears = false, partial = false): FrameValue {
+  const read = wasmCsvFrame(text, order, shortYears);
+  if (read.brokenQuote !== null && !partial) throw new BrokenCsv(read.brokenQuote);
+  const columns = decodeBinary(read);
   for (const c of columns) c.raw ??= c.values.map((v) => (v === null ? "" : (v as string)));
   return { __frame: true, columns };
 }

@@ -343,10 +343,41 @@ fn missing_marker(s: &str) -> bool {
     ) || (t.starts_with('#') && (t.ends_with('!') || t.ends_with('?')) && t.len() > 2)
 }
 
+/// Whether a column's text holds identifiers written in digits, which reading as numbers would change: a leading zero
+/// (`02134`), more digits than a number holds exactly (a 19-digit account number), or a code like `1E5` where no cell
+/// writes an exponent as numbers do (`1.5E+05`).
+pub fn identifiers<'s>(cells: impl Iterator<Item = &'s str>) -> bool {
+    let (mut code, mut scientific) = (false, false);
+    for s in cells {
+        let t = trim_space(s);
+        let digits = t.strip_prefix(['-', '+']).unwrap_or(t);
+        if !digits.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
+            continue;
+        }
+        if digits.bytes().all(|c| c.is_ascii_digit()) {
+            if digits.len() > 1 && digits.starts_with('0') {
+                return true;
+            }
+            // Past 15 digits a whole number may not be a double: it is one only when it reads back the same.
+            if digits.len() > 15 && digits.parse::<f64>().is_ok_and(|n| format!("{n:.0}") != digits) {
+                return true;
+            }
+        } else if let Some((m, e)) = digits.split_once(['e', 'E']) {
+            let whole = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+            if whole(m) && whole(e) {
+                code = true;
+            } else if crate::value_kinds::decimal_from_text(t).is_finite() {
+                scientific = true;
+            }
+        }
+    }
+    code && !scientific
+}
+
 /// The one type the filled cells read as (number, then logical, then an ISO date), text otherwise or when none is
 /// filled. A number or date column tolerates stray cells it can't read ([[C58]] tableInputRawText): missing markers
 /// (`N/A`, `-`, `#DIV/0!`) and up to a tenth of the filled cells of any other text, each read as NaN, its text kept
-/// as the column's `raw`.
+/// as the column's `raw`. A column holding an identifier (`identifiers`) is text.
 pub fn infer_text_column<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clone) -> Typed {
     infer_file_column(cells, FileDates::default())
 }
@@ -356,7 +387,7 @@ pub fn infer_text_column<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clon
 pub fn infer_file_column<'s>(cells: impl Iterator<Item = Option<&'s str>> + Clone, dates: FileDates) -> Typed {
     let blank = |c: Option<&str>| c.is_none_or(|s| trim_space(s).is_empty());
     let filled = cells.clone().filter(|c| !blank(*c)).count();
-    if filled == 0 {
+    if filled == 0 || identifiers(cells.clone().flatten()) {
         return Typed::String;
     }
     let read_most = |f: &dyn Fn(&str) -> Option<f64>| -> Option<Vec<Option<f64>>> {
@@ -511,55 +542,100 @@ pub fn unparse(fields: &[String], data: &[Vec<String>]) -> String {
     String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
-/// A typed list's items as CSV reads them, untrimmed: the first line that isn't blank, or one empty item. Spaces before
-/// a quoted item are dropped, so `"a, b", "c"` reads as `"a, b","c"` does.
+/// A typed list's items, untrimmed: the first line that isn't blank, or one empty item. Commas separate items and
+/// spaces around them don't matter; an item wrapped in quotes drops one pair and keeps the commas inside. Text that is
+/// CSV reads as CSV does (`"say ""hi"""`); past that, `""b""` is `"b"`, and an item its quotes don't wrap is as typed.
 pub fn list_line(text: &str) -> Vec<String> {
-    parse_rows(&close_up_quotes(text), CsvOptions::default()).into_iter().next().unwrap_or_else(|| vec![String::new()])
+    let text = normalize_newlines(text);
+    let t = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let mut at = 0;
+    while at < t.len() {
+        let (items, next) = list_items(t, at);
+        if items.iter().any(|s| !s.chars().all(is_space_char)) {
+            return items;
+        }
+        at = next;
+    }
+    vec![String::new()]
 }
 
-/// The text without the spaces that part a quoted item from the comma, or the line start, before it. A quote after
-/// spaces opens an item only when its closing quote ends that item: in `5, "big" deal` it is the item's own text.
-fn close_up_quotes(text: &str) -> Cow<'_, str> {
-    if !text.contains(" \"") {
-        return Cow::Borrowed(text);
-    }
-    let b = text.as_bytes();
-    let ends = |i: usize| matches!(b.get(i), None | Some(b',' | b'\n' | b'\r'));
+/// The items of the line at `at`, and where the next line starts. Every index sits beside an ASCII byte.
+fn list_items(t: &str, at: usize) -> (Vec<String>, usize) {
+    let b = t.as_bytes();
     let spaces = |i: usize| i + b[i..].iter().take_while(|&&c| c == b' ').count();
-    // Just past the quote that closes the one at `i`.
-    let close = |i: usize| {
-        let mut j = i + 1;
-        while j < b.len() {
-            match (b[j], b.get(j + 1)) {
-                (b'"', Some(b'"')) => j += 2,
-                (b'"', _) => return Some(j + 1),
-                _ => j += 1,
-            }
-        }
-        None
-    };
-    let mut out = String::with_capacity(text.len());
-    // Each pass is one item and the separator after it; every index sits beside an ASCII byte.
-    let mut i = 0;
-    while i < b.len() {
+    let quotes = |i: usize| b[i..].iter().take_while(|&&c| c == b'"').count();
+    let ends = |i: usize| matches!(b.get(i), None | Some(b',' | b'\n'));
+    let mut items = Vec::new();
+    let mut i = at;
+    loop {
         let q = spaces(i);
-        let shut = if b.get(q) == Some(&b'"') { close(q) } else { None };
-        let (from, mut j) = match shut {
-            Some(e) if q == i || ends(spaces(e)) => (q, e),
-            _ => (i, i),
-        };
-        // A quote right at the item's start with no close takes the rest, as CSV reads it.
-        if q == i && b[i] == b'"' && shut.is_none() {
-            j = b.len();
+        let wrapped = (b.get(q) == Some(&b'"')).then(|| {
+            let csv = closing_quote(b, q).filter(|&e| ends(spaces(e)));
+            csv.map(|e| (t[q + 1..e - 1].replace("\"\"", "\""), spaces(e))).or_else(|| {
+                // `n` quotes that wrap end at the next run of as many that ends an item, on the same line.
+                let n = quotes(q);
+                let mut k = q + n;
+                while n % 2 == 0 && k < b.len() && b[k] != b'\n' {
+                    let run = quotes(k);
+                    if run == n && ends(spaces(k + run)) {
+                        return Some((t[q + 1..k + run - 1].to_string(), spaces(k + run)));
+                    }
+                    k += run.max(1);
+                }
+                None
+            })
+        });
+        let (item, end) = wrapped.flatten().unwrap_or_else(|| {
+            let end = (i..b.len()).find(|&k| ends(k)).unwrap_or(b.len());
+            (t[i..end].to_string(), end)
+        });
+        items.push(item);
+        if b.get(end) != Some(&b',') {
+            return (items, (end + 1).min(b.len()));
         }
-        while !ends(j) {
-            j += 1;
-        }
-        let next = (j + 1).min(b.len());
-        out.push_str(&text[from..next]);
-        i = next;
+        i = end + 1;
     }
-    Cow::Owned(out)
+}
+
+/// Just past the quote that closes the one at `i`, a doubled quote being text.
+fn closing_quote(b: &[u8], i: usize) -> Option<usize> {
+    let mut j = i + 1;
+    while j < b.len() {
+        match (b[j], b.get(j + 1)) {
+            (b'"', Some(b'"')) => j += 2,
+            (b'"', _) => return Some(j + 1),
+            _ => j += 1,
+        }
+    }
+    None
+}
+
+/// The line of the first quote that takes in lines it shouldn't: one that opens a cell and never closes, or closes on
+/// a later line with text straight after it. `text` is a file's, its delimiter guessed.
+pub fn broken_quote(text: &str) -> Option<usize> {
+    if !text.contains('"') {
+        return None;
+    }
+    let t = &*normalize_newlines(text);
+    let delim = guess_delimiter(t, false).unwrap_or(b',');
+    let b = t.as_bytes();
+    let line = |i: usize| 1 + b[..i].iter().filter(|&&c| c == b'\n').count();
+    let mut i = t.len() - t.strip_prefix('\u{feff}').unwrap_or(t).len();
+    while i < b.len() {
+        if b[i] == b'"' {
+            let Some(e) = closing_quote(b, i) else { return Some(line(i)) };
+            let after = b.get(e).copied().unwrap_or(b'\n');
+            if after != delim && after != b'\n' && after != b' ' && b[i..e].contains(&b'\n') {
+                return Some(line(i));
+            }
+            i = e;
+        }
+        while i < b.len() && b[i] != delim && b[i] != b'\n' {
+            i += 1;
+        }
+        i += 1;
+    }
+    None
 }
 
 /// The engine commands that cross as JSON: `engine_csv_source`, `engine_csv_text`, `engine_list_line`.

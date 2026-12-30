@@ -10,7 +10,9 @@ Connecting into a wider socket reshapes the value at the receiving input without
 - **Blanks** stay `null` (missing, distinct from `0`). Aggregates skip nulls, **Filter** drops them (or keeps them with **is blank**), and **Fill** replaces them.
 - **Errors** (`#DIV/0!`, `#N/A`, `#UNIT!`, etc.) propagate unchanged through every socket so you can trace any red readout back to its origin.
 
-Disconnected Text, Date, and Boolean List inputs accept comma-separated entries directly, with double quotes around an entry that holds a comma (`"Dallas, TX", "Austin, TX"`), with or without a space after each comma. A **List Input** set to Text takes one entry per line instead. Unparseable entries become `null` while keeping their positions. **List Input**, **Table Input**, and **Frame Input** keep your raw source text editable while coercing blanks to `null` and unparseable numbers to `NaN`.
+Disconnected Text, Date, and Boolean List inputs accept comma-separated entries directly, with double quotes around an entry that holds a comma (`"Dallas, TX", "Austin, TX"`). Spaces around commas don't matter. One pair of quotes comes off an entry, so `""b""` keeps a pair and reads as `"b"`. An entry with both a quote and a comma inside doubles its inner quotes, as in Excel: `"say ""hi"", ok"`. A **List Input** set to Text takes one entry per line instead. Unparseable entries become `null` while keeping their positions. **List Input**, **Table Input**, and **Frame Input** keep your raw source text editable while coercing blanks to `null` and unparseable numbers to `NaN`.
+
+A CSV column of digits that a number would change stays text: ZIP codes with a leading zero (`02134`), IDs too long to hold exactly, and codes like `1E5`. To read one as numbers, pick **Number** for it in the table popup.
 
 ## Type adoption
 

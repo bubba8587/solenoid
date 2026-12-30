@@ -97,8 +97,9 @@ pub fn engine_read_bin(handle: &str, column: Option<String>, limit: Option<u32>)
 #[wasm_bindgen]
 pub fn engine_csv_frame(text: &str, order: &str, short_years: bool) -> String {
     let order = crate::excel_criteria::DateOrder::parse(order).unwrap_or_default();
+    let broken = crate::csv::broken_quote(text);
     let (out, rows) = crate::csv::frame_columnar(text, crate::csv::FileDates { order, short_years });
-    let schema = serde_json::json!({ "columns": out.schema, "rowCount": rows });
+    let schema = serde_json::json!({ "columns": out.schema, "rowCount": rows, "brokenQuote": broken });
     STAGED.with(|s| *s.borrow_mut() = out);
     reply(Ok(schema))
 }

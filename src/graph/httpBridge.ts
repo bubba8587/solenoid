@@ -1,6 +1,7 @@
 // [[C23]] calcModes, [[B18]] safeToShare
 // Desktop fetches go through the Tauri http plugin (no same-origin policy); the browser build stays CORS-limited.
 import { isDesktop } from "./fileBridge";
+import { charsetOf, decodeText } from "./textDecode";
 import { writtenElsewhere } from "./foreignCardStore";
 
 /** Must stay a recognized tool UA: FRED's fredgraph.csv sits behind a WAF that drops browser, unknown and reqwest UAs. */
@@ -23,7 +24,7 @@ function tooLargeError(bytes: number): Error {
 /** Rejects an oversized Content-Length up front, then counts streamed bytes, or gates the size after buffering. */
 async function readCappedText(res: Response): Promise<string> {
   const streamed = await readCappedStream(res);
-  if (streamed) return new TextDecoder().decode(streamed);
+  if (streamed) return decodeText(streamed, charsetOf(res.headers.get("content-type")));
   const text = await res.text();
   if (text.length > MAX_FETCH_BYTES) throw tooLargeError(text.length);
   return text;
