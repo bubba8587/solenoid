@@ -45,6 +45,15 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 - **Refusing is for harm only.** A tool refuses when going on would lose the person's work, answer a wrong number without a word, or leave what it is allowed. Anything else it does in the way that was plainly meant, and says what it did. A refusal goes to the model, never to the person, and says what would work.
 - **`save_graph` never replaces a document.** A taken name gets a number. The new graph takes the screen only from an example nobody has touched; otherwise a notice offers to open it.
 
+## What the model is told, and when
+
+A client cuts long instructions and tool descriptions short: Claude Code at 4,096 characters, older versions at 2,048. What the model needs is therefore spread by when it needs it, and a new lesson goes to the last of these that would still have caught the mistake.
+
+- **In each answer, when it matters:** a formula with an Excel habit that goes wrong or long here is told so in the answer of the graph that holds it (`formulaTips.ts`): `LEN(x)=0` never sees a blank. It costs nothing until then.
+- **When looked up:** `find_cards` gives the cards for a job and the formula functions that do the same, `read_cards` a card's entry or a function's arguments by name, `read_guide` the grammar and the name of every function (`functions.ts`, from the catalog and the signature table, so a new function is listed by itself).
+- **With the tool:** `run_graph`'s description holds the card lines for the usual questions.
+- **Always:** the instructions hold only what changes an answer and where to look, in 2,000 characters. `scripts/claude-plugin-smoke.mjs` fails when they or a tool's description pass that.
+
 ## Reading a graph
 
 - **The text is the graph.** It never means anything the card wouldn't: a setting left out is the card's own default, in the app, the engine and the text alike, and no rule applies to the text alone. What a card does (its operation, a filter's tests) is said even at its default.

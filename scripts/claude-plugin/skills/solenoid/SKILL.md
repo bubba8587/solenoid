@@ -27,7 +27,7 @@ The tools work in the Solenoid on the person's computer, and open it if it's clo
 
 ## Ask or change a graph
 
-Two calls do most of it: `read_graph`, then one `edit_graph` with every change at once and the follow-up questions in `ask`. The server's instructions hold the lines for the usual questions, so `read_guide` and the card lookups are for building something new.
+Two calls do most of it: `read_graph`, then one `edit_graph` with every change at once and the follow-up questions in `ask`. `run_graph`'s description holds the lines for the usual questions, so `read_guide` and the card lookups are for building something new.
 
 `list_graphs` says which graph is open in Solenoid and which cards are selected: that is what "this graph" and "this card" mean. `read_graph` with no file reads the open one.
 
@@ -46,10 +46,12 @@ Never find a row, count, total or do arithmetic by reading values yourself. Sole
 
 - **A question about a graph:** `run_graph` with its `file` (the open one when left out) and the `cards` that answer it. They run along with the graph and are saved nowhere. XLOOKUP for one cell, Frame Filter for the rows that match, GROUPBY for totals by something, Describe for what a table holds.
 - **A formula:** `calculate`, any Excel function, with lists as `set`.
+- **Look for the function before you build one.** Formulas have over 700, Excel's and Solenoid's own. `find_cards` finds them by what they do ("blank", "regex", "distinct"), `read_cards` gives the arguments by name, `read_guide` lists every name. `XLOOKUP`, `IFS`, `IFERROR`, `COUNTDISTINCT` and `REGEXEXTRACT` are all there. Then ask whether a card does the whole step.
 - **A question the person will ask again** belongs in the graph as a card: `edit_graph`.
 
 ## What trips people up
 
+- **A blank stays blank** through functions, operators and comparisons, so `LEN(x)=0` and `x=""` never see one and an IF on them answers blank. `ISBLANK(x)` is the test: `IF(ISBLANK(@Name), "none", @Name)`.
 - **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled number in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`.
 - **A table** is a `FrameInputNode` whose `frameText` is a JSON string of columns, `[{"name","type","values":[…]}]`, dates as `"YYYY-MM-DD"`.
 - **A Value Input keeps its entry as text:** `value="3"`, never `value=3`. It is a number unless `op` says otherwise: `op="string" value="Rye"`, `op="date"`, `op="logical"`.

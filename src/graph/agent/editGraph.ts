@@ -12,6 +12,7 @@ import { CARD_PREVIEW_ROWS } from "../frameBackend";
 import { isSolError } from "../errorValue";
 import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../frame";
 import { CUT } from "./cut";
+import { formulaTips } from "./formulaTips";
 import { plainValue, runGraph, type RunOptions } from "./runGraph";
 // @ts-expect-error a plain .mjs file, untyped
 import { expand } from "./expand.mjs";
@@ -375,7 +376,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions, runs: typeof
     const steps = new Set(put.connections.map((c) => c.source));
     const names = put.nodes.map((n) => n.id).filter((id) => !steps.has(id));
     const found = plainValue(await runs(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names })) as Answers;
-    return { told: answersText(found) };
+    return { told: [formulaTips(made, new Set(put.nodes.map((n) => n.id))), answersText(found)].filter(Boolean).join("\n\n") };
   }
   // Where both set one thing the person's stands and the rest of the edit goes in. A card the edit builds on that is
   // gone takes the edit's meaning with it, so then nothing does.
@@ -397,5 +398,5 @@ export async function editGraph(req: EditRequest, opts: RunOptions, runs: typeof
     const put = await editGraph({ base: as, now: as, cards: req.then, ask: true }, opts, runs).catch((e: unknown): EditResult => ({ refused: e instanceof Error ? e.message : String(e), told: "" }));
     asked = put.refused ? `The question couldn't be asked, though the edit is saved:\n${put.refused}` : `What you asked:\n${put.told}`;
   }
-  return { graph, told: [leftOut, theirs, [...edit.rows].filter(([name]) => !clash.includes(name)).map(([, told]) => told).join("\n"), asked, answers].filter(Boolean).join("\n\n") };
+  return { graph, told: [leftOut, formulaTips(graph, edit.touched), theirs, [...edit.rows].filter(([name]) => !clash.includes(name)).map(([, told]) => told).join("\n"), asked, answers].filter(Boolean).join("\n\n") };
 }

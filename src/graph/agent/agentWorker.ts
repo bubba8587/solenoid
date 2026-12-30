@@ -36,7 +36,7 @@ const files = Object.fromEntries(READS.map((name) => [name, (...args: unknown[])
 async function start() {
   const { loadWasmEngine } = await import("../engineWasm");
   await loadWasmEngine();
-  const parts = await Promise.all([import("./cards"), import("./editGraph"), import("./readGraph"), import("./runGraph"), import("../graphValidate")]);
+  const parts = await Promise.all([import("./cards"), import("./editGraph"), import("./formulaTips"), import("./readGraph"), import("./runGraph"), import("../graphValidate")]);
   for (const door of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "WebTransport", "Worker", "SharedWorker", "importScripts", "indexedDB", "caches", "BroadcastChannel"]) {
     for (let o: object | null = self; o; o = Object.getPrototypeOf(o) as object | null) {
       try { delete (o as Record<string, unknown>)[door]; } catch { /* fixed in place: the content policy still holds */ }
@@ -50,7 +50,7 @@ const loaded = start();
 void loaded.then(() => scope.postMessage({ ready: true }));
 
 async function work(job: AgentJob, folders: { vault?: string; data?: string; app: AppSide }): Promise<AgentReply> {
-  const [cards, edits, reads, runs, checks] = await loaded;
+  const [cards, edits, tips, reads, runs, checks] = await loaded;
   const notes: string[] = [];
   const opts: RunOptions = { ...folders, app: { ...folders.app, ...("onScreen" in job ? job.onScreen : {}) }, untrusted: true, note: (l) => { notes.push(l); }, fs: files };
   const say = (text: string, ok = true): AgentReply => ({ ok, text, notes });
@@ -62,15 +62,19 @@ async function work(job: AgentJob, folders: { vault?: string; data?: string; app
     return { ...say([r.refused, r.told].filter(Boolean).join("\n"), r.refused === undefined), ...(r.graph ? { graph: JSON.stringify(r.graph) } : {}) };
   }
   if (job.do === "formula") {
-    const out = await runs.runGraph(runs.formulaGraph(job.formula, job.set), opts);
+    const asked = runs.formulaGraph(job.formula, job.set), advice = tips.formulaTips(asked as unknown as Parameters<typeof tips.formulaTips>[0]);
+    if (advice) notes.push(advice);
+    const out = await runs.runGraph(asked, opts);
     return say(JSON.stringify(runs.plainValue((out.formula as { result?: unknown }).result ?? null)));
   }
   const { graph, issues } = reads.readGraph(job.graph);
   const hard = checks.hardIssues(issues);
   if (hard.length || !graph) return say(checks.formatIssues(hard), false);
-  if (job.do === "check") return { ...say(issues.length ? checks.formatIssues(issues) : "OK"), graph: JSON.stringify(graph) };
+  const advice = tips.formulaTips(graph);
+  if (job.do === "check") return { ...say([issues.length ? checks.formatIssues(issues) : "OK", advice].filter(Boolean).join("\n\n")), graph: JSON.stringify(graph) };
   if (job.do === "read") return say(edits.readableText(graph, job.only));
   const answers = runs.plainValue(await runs.runGraph(graph as unknown as Parameters<typeof runs.runGraph>[0], { ...opts, set: job.set, out: job.out })) as Record<string, unknown>;
+  if (advice) notes.push(advice);
   return say(edits.answersText(answers));
 }
 

@@ -47,6 +47,10 @@ async function tryOn(protocol) {
     await client.connect(new StdioClientTransport({ command, args: filled, cwd: home, env }));
     const { tools } = await client.listTools();
     if (!tools.some((t) => t.name === "edit_graph")) throw new Error("the launcher doesn't offer edit_graph");
+    // Past these a client cuts the text short: 2,048 characters in some, 4,096 in Claude Code today.
+    const told = client.getInstructions()?.length ?? 0, long = tools.filter((t) => (t.description?.length ?? 0) > 2_000).map((t) => t.name);
+    if (told === 0 || told > 2_000) throw new Error(`the instructions are ${told} characters, and may be 1 to 2,000`);
+    if (long.length) throw new Error(`the descriptions of ${long.join(", ")} are over 2,000 characters`);
     const call = async () => { const r = await client.callTool({ name: "calculate", arguments: { formula: "1+1" } }); return { error: !!r.isError, text: r.content[0].text }; };
     rmSync(path.join(folder, "agent.json"), { force: true });
     const alone = await call();
