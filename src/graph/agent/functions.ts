@@ -55,5 +55,5 @@ export const functionsOfCard = (card: string): string[] => all().filter((f) => f
 export function functionIndex(): string {
   const groups = new Map<string, string[]>();
   for (const f of all()) groups.set(f.group, [...(groups.get(f.group) ?? []), f.name]);
-  return `## Formula functions\n\nEvery function a formula can call. find_cards searches them by what they do and gives their\narguments, as read_cards does for a name. A blank (nothing in the cell) stays blank through nearly all\nof them; ISBLANK and its kind see it. Zero-length text a formula made is not blank: its LEN is 0.\n\n${[...groups].map(([g, names]) => `- ${g}: ${names.join(", ")}`).join("\n")}`;
+  return `## Formula functions\n\nEvery function a formula can call. find_cards searches them by what they do and gives their\narguments, as read_cards does for a name.\n\n${[...groups].map(([g, names]) => `- ${g}: ${names.join(", ")}`).join("\n")}`;
 }

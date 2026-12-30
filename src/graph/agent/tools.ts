@@ -14,7 +14,7 @@ Build a graph: read_guide once, find_cards and read_cards for what you need, run
 
 - Never look a row up, count, total or do arithmetic by reading values yourself: run cards, or calculate for one formula.
 - Look for the card or function before building one. There are over 700 functions, Excel's and Solenoid's own: find_cards searches them by what they do, read_cards gives arguments by name, read_guide lists every name.
-- An empty cell is blank, and stays blank through functions and comparisons: ISBLANK(x) finds it. Text a formula made can be zero-length, which is not blank: LEN(x)=0 finds that. For either, OR(ISBLANK(x), LEN(x)=0).
+- A blank is a missing value, not 0 or "". Row by row it carries through: a formula or an IF test on a blank is blank unless ISBLANK handles it first. Totals skip it. read_guide's Blanks section has the rest.
 - A whole table never enters a formula: pull a column out (GetColumnNode), or use ComputedColumnNode for one per row.
 - A setting a person fills in from a popup is an ordinary setting here: read_cards gives its shape.
 - A Value Input is a number unless op="string", "date" or "logical".
