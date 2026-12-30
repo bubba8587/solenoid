@@ -12,7 +12,9 @@ specific item.
 - **A typed list drops one pair of quotes per item** (`tree/specs/computation/compute-pass.md` § Quotes in a typed list); files and Table Input stay strict CSV.
 - **A Dashboard box's content fills the height the box has** (`tree/specs/documents/dashboards-and-html-pages.md`): the 480 px cap is only what a box asks for. A minimum height of 100% does it, with no flags and no `calc-size`.
 - **The gray piece** (`tree/specs/computation/chart-figures.md` § Combined pieces): any part under 1% of the whole, one alone included, drawn 6 px thick at least with the rest in true proportion, labeled, spotlighting, and listed. A Sankey does it for small ends on one box. What combines is a share, never pixels.
-- Open: `0,125` reads as 125 ([`needs-author.md`](needs-author.md)); a Local File picker lists only `.csv`, Parquet and Excel; deleting the unused delimiter guesser ([`queue/engine.md`](queue/engine.md)); Treemap and Waffle don't spotlight on a press.
+- **The Chart Builder draws a row for every option its chart accepts**, held by the compiler (`everyOptionDrawn`): `facet`, and a Record's `show` and `lanes`, had none. Its split field reads Facet.
+- **Every part of a whole is named one way** (`partName`): `#3` where it has no name, on labels, legends, hovers and lists. Labels beside a pie are set apart in order by `spreadApart`.
+- Open: `0,125` reads as 125, the author's call ([`needs-author.md`](needs-author.md)); panning that crawled with a faceted pie, not reproduced, and what the pickers and Treemap still lack ([`queue/app.md`](queue/app.md)).
 
 ### SESSION DIGEST (2026-12-30: the Claude plugin; cloud session)
 - **The Claude plugin works in the running app** ([[mcp-server]]): a launcher hands each call through a private pipe to the desktop app, which works it out in a web worker and changes the graph on screen; the separate engine process, its files and `solenoid mcp` are gone. The rig passes 48 of 48 on Linux, and a real model fixed a cell in a 2,400-row table and answered two questions in 9.6 seconds. The pipe's tests pass under Wine; the whole app was not tried on Windows.
