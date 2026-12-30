@@ -24,7 +24,7 @@ flowchart TD
     main <-->|"Edit contents / breadcrumb, Escape"| inner
     main -->|"the Document chip"| report
     main -->|"Open Dashboard"| board
-    main -->|"a chip, or a Display's expand button"| popups
+    main -->|"a chip, or an expand button"| popups
     report -->|"a chip in the preview"| popups
     popups -->|"Go to Source"| main
     popups -->|"Pin to HUD"| hud
@@ -36,7 +36,7 @@ flowchart TD
 | Composite inner canvas | Users build the subgraph inside a Composite node using the same canvas surface. | Edit contents on a Composite node's card or its context menu | Clicking a breadcrumb level, or pressing Escape to step up one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
 | Report overlay | Users write a Report node's Knap template and read its rendered document, or read a Note node. | The Document chip on a Report or Note node | Pressing Escape, clicking the close button, or clicking the backdrop | [[reports-and-notes#The overlay]] |
 | Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[dashboards-and-html-pages#Dashboards]] |
-| Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or a Display node's expand button | Pressing Escape, clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
+| Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or the expand button of a Display node or a chart | Pressing Escape (which first steps back up a drilled level), clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
 
 ## What covers what
 
@@ -133,11 +133,11 @@ flowchart LR
 
 ## Object popups
 
-An object popup displays a single object at full size. It opens from the object's chip or from a Display node's expand button rather than from the producing node directly, and the opener chooses the popup based on the object's kind ([[table-popup#The store and the openers]]).
+An object popup displays a single object at full size. It opens from the object's chip, from the expand button of a Display node or of a chart's own card, or from inside a chart ([[chart-figures#Combined pieces]]), and the opener chooses the popup based on the object's kind ([[table-popup#The store and the openers]]).
 
 ```mermaid
 flowchart LR
-    from["a chip, or a Display's<br>expand button"] --> kind{"the object's kind"}
+    from["a chip, or an<br>expand button"] --> kind{"the object's kind"}
     kind -->|"a list, a matrix, a Frame"| table["Table popup:<br>Grid, CSV, Cards, Form,<br>Pivot and Profile views"]
     kind -->|"a Cube"| cube["Cube popup"]
     kind -->|"a chart"| chart["chart popup:<br>the figure at full size,<br>Record paging, Gantt rows"]

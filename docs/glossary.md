@@ -302,8 +302,8 @@ Geometry (offsets, z-index, reflow) is `tree/specs/canvas/layout-chrome.md`; thi
   `.solenoid-conduit-toolbar`.
 - **Chips**: compact value previews in a value box. Our word for the design alone: shown text names the object (the List, the Frame, the Cube), never a "chip" (`DESIGN.md` §7). `ArrayChip.tsx` variants (frame/cube/chart);
   one chip registry `ValueChip.tsx` `valueChipFor`; errors → `ErrorChip`.
-- **Popups**: the floating full-size viewers/editors, opened from a value **chip** or the
-  **Display** node (never from the source node's own component — don't start a popup search
+- **Popups**: the floating full-size viewers/editors, opened from a value **chip**, the
+  **Display** node or a chart's Expand button (shared components, never the source node's own — don't start a popup search
   there). Each is a `*PopupStore` (the open/close + payload state) rendered by a `*Popup.tsx`
   built on the shared **`PopupShell.tsx`** (resize grip, and the overflow menu holding Go to Source and Pin). To find one,
   grep `PopupShell` (the roster) or the relevant `*popupStore`. The set: **ChartPopup** (charts,
