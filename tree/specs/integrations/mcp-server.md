@@ -21,11 +21,22 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 | `check_graph` | The strict validator's issues, with nothing run |
 | `run_graph` | The answers of a graph, with `set` typing into input cards and `out` naming the cards to return |
 | `calculate` | One formula's answer |
-| `list_graphs`, `read_graph`, `save_graph` | The graphs folder; these three exist only when `--graphs` names one |
+| `list_graphs`, `read_graph`, `save_graph`, `edit_graph`, `undo_edits` | The graphs folder; these five exist only when `--graphs` names one |
 
 - **An answer over 60,000 characters is refused, never cut,** because a cut table reads as a whole one.
 - **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value. `run_graph` names those cards in a note of their own ahead of the answers, and `solenoid run` prints the same note on stderr.
-- **`save_graph` never replaces a file.** A replacement would change a person's document with no diff to approve ([[B13]] aiInScope), so a changed graph takes a new name.
+- **`save_graph` never replaces a file.** `edit_graph` is the one way to change a saved graph.
+
+## Editing a saved graph
+
+`edit_graph` takes whole card lines to change or add, and names of cards to remove. Every other card, the layout and the rest of the sidecar stay as they are. The desktop app watches the file of its open document, so the change shows on the canvas within about two seconds as one undo step ([[workspace-tree#A file changed outside the app]], [[canvas-interactions#Undo history]]).
+
+- **The person's changes win.** The server keeps each graph as the model last read it and compares it with the file card by card before it writes. A person's change to other cards is kept beside the edit. When the person changed or removed a card the edit names, nothing is saved, and the model is told what the person did and not to put a removed card back. Where a card sits and its measured size count as no change.
+- **No lock.** The file is compared again just before it is replaced; a save that landed meanwhile sends the edit back to the start, three times at most. The few milliseconds left are covered by the app's undo step. A lock would hold the person up, and would stay behind if either side stopped.
+- **Unsaved edits in the app** are the app's to protect: it asks which version to keep before it writes or takes a file changed on both sides.
+- **One previous copy per graph,** in `.previous` inside the graphs folder: the graph as the person last had it, before the model's run of edits. The model's further edits don't replace it. `undo_edits` swaps the copy with the file, and refuses when the file isn't as the server's last edit left it.
+- **An added card** goes right of the cards that feed it, else left of those it feeds, else under everything, moved down until it covers no other card.
+- The replacement is written beside the file and renamed over it, so no reader finds half a graph.
 
 ## What a run can reach
 

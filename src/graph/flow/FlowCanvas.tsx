@@ -10,7 +10,7 @@ import { deleteSelection, settleNodeRemoved } from "../canvasActions";
 import { makeFlowView, type FlowView } from "./flowView";
 import { FlowSurface, idleHandlers, type SurfaceHandlers, type SurfaceHooks } from "./FlowSurface";
 import { setEditorRefs, setGraphChanged, processGraph, setBulkSettle, isGraphRebuilding } from "../process";
-import { setUnselectAllNodes, setSelectNode, setDeleteSelected, setClearHistory, setAutoArrange, setCleanup, setRepositionDocked } from "../canvasCommands";
+import { setUnselectAllNodes, setSelectNode, setDeleteSelected, setClearHistory, setTakeAsStep, setAutoArrange, setCleanup, setRepositionDocked } from "../canvasCommands";
 import { setCtorRegistryProvider } from "../ctorProvider";
 import { flowHistory } from "./flowHistory";
 import { ctorRegistry } from "../nodeCtorRegistry";
@@ -217,6 +217,7 @@ function FlowCanvasInner() {
         flowHistory.schedule();
       });
       setClearHistory(() => flowHistory.reset());
+      setTakeAsStep((graph) => flowHistory.take(graph));
       void (async () => {
         const restored = await documentStore.restore();
         const seedId = new URLSearchParams(window.location.search).get("seed");

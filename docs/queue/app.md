@@ -190,3 +190,4 @@ Checked against the code 2026-12-28: all four open, none unproven.
   "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's
   list; it should refuse it with the nearest name, as it does an unknown setting value.
   *Ready: it is a check in a tool, and no line of the landing test holds, so an agent picks (the test is agent-made; its rank isn't listed) (`Chain: triage`, 2026-12-28).*
+- [ ] **Merge a file's change with unsaved edits card by card** (`desktopDocs.ts` `settle`; [[workspace-tree#A file changed outside the app]]): with an AI app editing the open graph, a person working at the same moment meets the Use the File / Keep Both / Keep Mine dialog, which takes one side whole. Keep the graph as last written or read beside the stamp, and when the two sides changed different cards take both as one step; ask only when they changed the same card.

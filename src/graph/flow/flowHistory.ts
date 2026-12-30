@@ -3,7 +3,7 @@ import { serializeGraph, loadGraph, scheduleAutosave, offerCapture } from "../pe
 import type { SavedGraph } from "../persistence";
 import { getView, isGraphRebuilding, withGraphRebuild } from "../process";
 import { describeGraphDelta, sameLanding } from "./flowHistoryDigest";
-import { applyGraphDelta } from "../graphDelta";
+import { applyGraphDelta, withDefaults } from "../graphDelta";
 import { perfEnabled } from "../perfProbe";
 
 const MAX_DEPTH = 80;
@@ -57,10 +57,11 @@ function capture(prev?: Snapshot): { graph: SavedGraph; snap: Snapshot; ownBytes
   return g ? { graph: g, ...snapshotOf(g, prev) } : null;
 }
 
-async function restore(entry: Entry): Promise<void> {
+async function restore(entry: Entry): Promise<boolean> {
   const snap = entry.snap;
   const t0 = perfEnabled() ? performance.now() : 0;
   _restoring = true;
+  let ok = true;
   try {
     const graph = graphOf(snap);
     // Only what differs changes, so the canvas, the camera and every untouched card's value stay as they are.
@@ -71,7 +72,7 @@ async function restore(entry: Entry): Promise<void> {
       const view = getView();
       const t = view ? { ...view.transform } : null;
       // The load runs its own pass, so the cables it builds ask for no second whole one.
-      await withGraphRebuild(() => loadGraph(graph, { curtain: false }), { settled: true });
+      await withGraphRebuild(async () => { ok = await loadGraph(graph, { curtain: false }); }, { settled: true });
       if (view && t) await view.setCamera(t);
       landed = serializeGraph();
     }
@@ -84,9 +85,23 @@ async function restore(entry: Entry): Promise<void> {
     } else _topGraph = null;
     if (perfEnabled()) console.log(`[perf] undo total=${(performance.now() - t0).toFixed(1)}ms${applied ? "" : " (whole load)"}`);
     scheduleAutosave();
+    return ok;
   } finally {
     _restoring = false;
   }
+}
+
+/** Adds a step after the current one, dropping the redo tail and then the oldest steps past the limits. */
+function push(entry: Entry): void {
+  _stack = [..._stack.slice(0, _index + 1), entry];
+  const dropOldest = () => {
+    _stack.shift();
+    _stack[0].ownBytes = fullBytes(_stack[0].snap);
+  };
+  if (_stack.length > MAX_DEPTH) dropOldest();
+  const bytes = () => _stack.reduce((n, e) => n + e.ownBytes, 0);
+  while (_stack.length > 2 && bytes() > MAX_BYTES) dropOldest();
+  _index = _stack.length - 1;
 }
 
 export const flowHistory = {
@@ -128,17 +143,8 @@ export const flowHistory = {
         label = describeGraphDelta(prev, c.graph);
       } catch { /* a label is cosmetic — never block the record */ }
     }
-    _stack = _stack.slice(0, _index + 1);
-    _stack.push({ snap: c.snap, ownBytes: c.ownBytes, time: Date.now(), label });
+    push({ snap: c.snap, ownBytes: c.ownBytes, time: Date.now(), label });
     _topGraph = c.graph;
-    const dropOldest = () => {
-      _stack.shift();
-      _stack[0].ownBytes = fullBytes(_stack[0].snap);
-    };
-    if (_stack.length > MAX_DEPTH) dropOldest();
-    const bytes = () => _stack.reduce((n, e) => n + e.ownBytes, 0);
-    while (_stack.length > 2 && bytes() > MAX_BYTES) dropOldest();
-    _index = _stack.length - 1;
   },
 
   canUndo: (): boolean => _index > 0,
@@ -159,6 +165,29 @@ export const flowHistory = {
     if (_index >= _stack.length - 1) return;
     _index++;
     await restore(_stack[_index]);
+  },
+
+  /** Puts a graph that came from outside on the canvas as one step, so undo takes it back. False when it couldn't
+   *  load, null when there is no history to add it to. */
+  async take(outside: SavedGraph): Promise<boolean | null> {
+    if (_restoring) return null;
+    flowHistory.recordNow();
+    const top = _stack[_index];
+    if (!top) return null;
+    const before = _topGraph ?? graphOf(top.snap);
+    const graph = withDefaults(outside, serializeGraph() ?? before);
+    const { snap, ownBytes } = snapshotOf(graph, top.snap);
+    let label = "Changed outside Solenoid";
+    try { label = describeGraphDelta(before, graph); } catch { /* a label is cosmetic */ }
+    const redo = _stack.slice(_index + 1);
+    const entry: Entry = { snap, ownBytes, time: Date.now(), label };
+    push(entry);
+    if (await restore(entry)) return true;
+    // The load put the earlier graph back, so the step never happened.
+    _stack = [..._stack.slice(0, -1), ...redo];
+    _index = _stack.length - redo.length - 1;
+    _topGraph = null;
+    return false;
   },
 
   records: (): Array<{ time: number; label: string }> =>

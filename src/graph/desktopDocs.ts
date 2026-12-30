@@ -218,8 +218,9 @@ async function settle(d: FileDoc, out: Outside): Promise<boolean> {
   const edited = isStale(d) && (base === undefined || graphFingerprint(d.graph) !== base);
   if (edited) { held.add(d.id); return true; }
   const open = d.id === documentStore.currentId();
-  if ((await documentStore.takeFile(d.id, out.graph, out.stamp)) && open) {
-    pushNotice(`Reloaded “${d.name}”: its file changed outside Solenoid.`, "info");
+  const took = await documentStore.takeFile(d.id, out.graph, out.stamp);
+  if (took && open) {
+    pushNotice(took === "step" ? `“${d.name}” was changed outside Solenoid. Undo takes it back.` : `Reloaded “${d.name}”: its file changed outside Solenoid.`, "info");
   }
   return false;
 }

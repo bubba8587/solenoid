@@ -21,7 +21,11 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 
 4. **`check_graph`** until it says OK. Each issue names its line and the nearest right name.
 5. **`run_graph`**, naming the cards you need in `out`. `set` answers a what-if without rewriting the graph.
-6. **`save_graph`** when the person wants to keep it, and say where it went. It never replaces a file, so a changed graph takes a new name.
+6. **`save_graph`** when the person wants to keep it, and say where it went.
+
+**To change a saved graph,** open in Solenoid or not: `read_graph`, then `edit_graph` with only the card lines that change, the new ones, and the names to remove. An open graph shows it within a couple of seconds, and Ctrl+Z there takes it back. If the person changed the same card meanwhile, the edit is refused: keep what they did. Never put back a card they deleted unless they ask. `undo_edits` puts the graph back as they last had it.
+
+You see what is saved to the file, not what is selected or half typed. A graph kept elsewhere has to be saved into the graphs folder first.
 
 One formula and nothing to keep: `calculate`.
 

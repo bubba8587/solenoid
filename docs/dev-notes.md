@@ -9,6 +9,7 @@ specific item.
 ### SESSION DIGEST (2026-12-30: the MCP server; cloud session)
 - **`solenoid mcp`** ([[mcp-server]]): the headless command as nine tools, meant for Claude Desktop Enterprise. Each run is a locked-down process of its own. All 34 seeds whose answers fit the size limit answer the same through it as directly.
 - **The Claude plugin** (`npm run claude-plugin:build`): Claude Code 2.1.358 loaded it, connected on the 2026-07-28 protocol, answered a bakery's profit and saved the graph. The desktop app refused the first one over its `userConfig` settings (author, 2026-12-30), so it has none now. App version 20.10192.1 opens with protocol 2025-11-25, so the server takes that one too.
+- **An AI app edits its own graphs** ([[mcp-server#Editing a saved graph]]): card by card, the person's changes winning, one previous copy, and one undo step in the app (`flowHistory.take`). Tried by feeding `takeFile` on the dev server, not through the desktop app's file watch.
 - `solenoid run` now names cards that were held or didn't load, which printed a bare `null` before.
 
 ### SESSION DIGEST (2026-12-29 and 30: icon boxes, and charts that fit their size; cloud session)

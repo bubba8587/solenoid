@@ -3,6 +3,7 @@ import { flushDrafts } from "./draftFlush";
 import { createNotifier } from "./storeKit";
 import { serializeGraph, loadGraph, loadRefusal, type SavedGraph } from "./persistence";
 import { isGraphRebuilding } from "./process";
+import { takeAsStep } from "./canvasCommands";
 import { loadRevealStore } from "./loadReveal";
 import { chooseWriteSlot, chooseReadSlot, CURRENT_SAVE_VERSION } from "./persistenceCore";
 import { pushNotice, dismissNotice } from "./noticeStore";
@@ -268,7 +269,10 @@ const asForeign = (graph: SavedGraph): SavedGraph => ({ ...graph, meta: { ...gra
 
 /** Loads the current document and adopts the loaded form, so a load's normalizing never reads as an edit. */
 async function loadCurrent(graph: SavedGraph): Promise<boolean> {
-  if (!(await loadGraph(graph))) return false;
+  return (await loadGraph(graph)) && adoptLoaded();
+}
+
+function adoptLoaded(): true {
   if (typeof window !== "undefined") _loadedAt = performance.now();
   let loaded: SavedGraph | null = null;
   try { loaded = serializeGraph(); } catch { /* the next autosave reports it */ }
@@ -422,17 +426,20 @@ export const documentStore = {
     notify();
   },
 
-  /** Puts what a document's file holds now in its place, on the canvas too when it is open. False while a load runs;
-   *  the caller decides beforehand what becomes of the edits here. */
-  async takeFile(id: string, graph: SavedGraph, stamp: FileStamp): Promise<boolean> {
+  /** Puts what a document's file holds now in its place, on the canvas too when it is open: there as a "step" undo takes
+   *  back, or loaded whole. False while a load runs; the caller decides beforehand what becomes of the edits here. */
+  async takeFile(id: string, graph: SavedGraph, stamp: FileStamp): Promise<"step" | "whole" | false> {
     if (isGraphRebuilding() || loadRefusal(graph)) return false;
     const theirs = asForeign(graph);
     const at = typeof graph.savedAt === "number" ? Math.min(graph.savedAt, Date.now()) : Date.now();
     _lib = setDocFromFile(_lib, id, theirs, stamp, at);
     persist();
     notify();
-    if (id === _lib.currentId) await loadCurrent(theirs);
-    return true;
+    if (id !== _lib.currentId) return "whole";
+    const step = await takeAsStep(theirs);
+    if (step) adoptLoaded();
+    else if (step === null) await loadCurrent(theirs);
+    return step ? "step" : "whole";
   },
 
   /** A second document holding `id`'s graph as it is here, beside it in the tree and with no file yet. */

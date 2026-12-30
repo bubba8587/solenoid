@@ -33,7 +33,9 @@ async function tryOn(protocol) {
     await call("save_graph", { graph, file: protocol });
     const total = JSON.parse(await call("run_graph", { graph: await call("read_graph", { file: `${protocol}.json` }), out: ["Total"], set: { Qty: 10 } })).Total?.result;
     if (total !== 250) throw new Error(`the saved graph's Total came out ${total}`);
-    console.log(`Claude plugin: started, saved, read back and ran a graph over ${protocol} on ${process.platform}, Node ${process.versions.node}`);
+    await call("edit_graph", { file: `${protocol}.json`, cards: ['Twice: ArithmeticNode op="mul" a<-Total.result lit:b=2'] });
+    if (!(await call("read_graph", { file: `${protocol}.json` })).includes("Twice:")) throw new Error("the edit isn't in the saved graph");
+    console.log(`Claude plugin: started, saved, read back, ran and edited a graph over ${protocol} on ${process.platform}, Node ${process.versions.node}`);
   } finally {
     await client.close().catch(() => {});
   }

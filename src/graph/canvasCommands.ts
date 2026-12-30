@@ -1,5 +1,7 @@
 // [[A1]] visualGraphCalculator, [[B3]] sameNodeEverywhere
 
+import type { SavedGraph } from "./persistence";
+
 let _unselectAllNodes: () => void = () => {};
 
 export function setUnselectAllNodes(fn: () => void) {
@@ -107,4 +109,13 @@ export function setClearHistory(fn: () => void) {
 export function clearHistory() {
   _clearHistory();
 }
+
+let _takeAsStep: (graph: SavedGraph) => Promise<boolean | null> = async () => null;
+
+export function setTakeAsStep(fn: (graph: SavedGraph) => Promise<boolean | null>) {
+  _takeAsStep = fn;
+}
+
+/** Puts `graph` on the canvas as one undo step. Null where there is no history to add it to. */
+export const takeAsStep = (graph: SavedGraph): Promise<boolean | null> => _takeAsStep(graph);
 

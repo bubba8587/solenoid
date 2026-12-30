@@ -7,7 +7,7 @@ import type { SolenoidNode, SolenoidConnection } from "./schemes";
 import type { SavedGraph, SavedNode, SavedConnection } from "./persistence";
 import { serializeGraph } from "./persistence";
 import { getEditor, getView, getEngine, processGraph, withGraphRebuild } from "./process";
-import { restoreNodeState, restoreSideTables, type SideTables } from "./savedNodeBody";
+import { restoreNodeState, restoreSideTables, savedNodeBody, type SideTables } from "./savedNodeBody";
 import { ctorRegistry } from "./nodeCtorRegistry";
 import { FormatControllerNode, CompositeNode } from "./nodeClasses";
 import { remapNodeRefs, type NodeRefs } from "./persistenceCore";
@@ -180,6 +180,22 @@ export function isEmptyDelta(d: GraphDelta): boolean {
   return !d.removed.length && !d.added.length && !d.rebuilt.length && !d.patched.length && !d.restyled.length && !d.moved.length &&
     !d.cablesRemoved.length && !d.cablesAdded.length && !d.sides.length && !d.drawnCables && !d.palette &&
     !d.reportPalette && !d.meta && !d.order;
+}
+
+/** `g` with every setting its cards hold spelled out, as a save of them spells it: a graph written by hand or by an agent
+ *  leaves the defaults out, and a delta compares what is saved. A card `current` already holds as written stays so. */
+export function withDefaults(g: SavedGraph, current: SavedGraph): SavedGraph {
+  const reg = ctorRegistry();
+  const held = new Set(current.nodes.map((n) => JSON.stringify(n)));
+  return { ...g, nodes: g.nodes.map((sn) => {
+    const Ctor = reg.get(sn.type);
+    if (!Ctor || held.has(JSON.stringify(sn))) return sn;
+    const node = new Ctor({ ...sn.init });
+    if (node instanceof CompositeNode) return sn;
+    restoreLiterals(node, sn);
+    const { init, literals, stringLiterals } = savedNodeBody(node);
+    return { ...sn, init, ...(literals ? { literals } : {}), ...(stringLiterals ? { stringLiterals } : {}) };
+  }) };
 }
 
 /** Moves the live main canvas to `target` by its delta, and answers the canvas's save as it landed (the read-back, so
