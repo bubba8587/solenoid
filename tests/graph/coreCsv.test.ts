@@ -5,11 +5,14 @@ import * as path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { frozen, enc, sampled } from "./coreFixtures";
 import { parseCsvRows, unparseCsv, type CsvOptions } from "../../src/graph/csv";
-import { csvToFrame } from "../../src/graph/frameBackend";
+import { BrokenCsv, csvToFrame } from "../../src/graph/frameBackend";
+import type { CsvDelimiter } from "../../src/graph/csvDelimiter";
 import { parseFrameSource } from "../../src/graph/frame";
 
 interface RowsCase { text: string; opts: CsvOptions; rows: string[][] }
 interface ColumnsCase { text: string; columns: object[] }
+/** A file read with a picked delimiter; `broken` is the line of a quote that swallows others, or null. */
+interface FileCase extends ColumnsCase { delimiter: CsvDelimiter; broken: number | null }
 interface UnparseCase { fields: string[]; data: string[][]; text: string }
 
 /** A small seeded generator, so a refreeze draws the same cases. */
@@ -127,7 +130,7 @@ const FIXED = [
   "h1,h2\n" + "1,2\n".repeat(9) + "a;b;c;d\n" + "x;y;z;w\n".repeat(5), "\n\na,b\n1,2", "a,b\n1,2\r3,4\r\n5,6", '"a\nb"\n"c""d"',
 ];
 
-const OPTS: CsvOptions[] = [{}, { keepBlankLines: true }, { detectDelimiter: true }, { detectDelimiter: true, keepBlankLines: true }];
+const OPTS: CsvOptions[] = [{}, { keepBlankLines: true }];
 
 function texts(): string[] {
   const r = rng(20261023);
@@ -158,19 +161,33 @@ function unparseCases(): UnparseCase[] {
   });
 }
 
+/** What a person would pick for this file, going by its first line; every seventh of the rest is read under Space. */
+function delimiterOf(text: string, i: number): CsvDelimiter {
+  const head = text.split(/[\r\n]/, 1)[0];
+  return head.includes("\t") ? "tab" : head.includes(";") ? "semicolon" : head.includes("|") ? "pipe" : i % 7 === 0 ? "space" : "comma";
+}
+function brokenLine(text: string, delimiter: CsvDelimiter): number | null {
+  try { csvToFrame(text, "", false, delimiter); return null; } catch (e) {
+    if (!(e instanceof BrokenCsv)) throw e;
+    return Number(/^Line (\d+) /.exec(e.message)![1]);
+  }
+}
+const fileCase = (text: string, delimiter: CsvDelimiter): FileCase =>
+  ({ text, delimiter, broken: brokenLine(text, delimiter), columns: plain(csvToFrame(text, "", false, delimiter, true).columns) });
+
 const plain = (columns: readonly object[]) => columns.map((c) => ({ ...c }));
 
 it("CSV text reads into rows as frozen", () => {
   const cases = frozen<RowsCase>("csv-rows", () => texts().flatMap((text) => OPTS.map((opts) => ({ text, opts, rows: parseCsvRows(text, opts) }))));
-  expect(cases.length).toBe(11420);
+  expect(cases.length).toBe(5710);
   const bad = sampled("csv-rows", cases, 10).filter((c) => JSON.stringify(parseCsvRows(c.text, c.opts)) !== JSON.stringify(c.rows));
   expect(bad.slice(0, 5)).toEqual([]);
 });
 
-it("a CSV file reads into a typed frame as frozen", () => {
-  const cases = frozen<ColumnsCase>("csv-frames", () => texts().map((text) => ({ text, columns: plain(csvToFrame(text).columns) })));
+it("a CSV file reads into a typed frame by its picked delimiter, and names its broken quote, as frozen", () => {
+  const cases = frozen<FileCase>("csv-frames", () => texts().map((text, i) => fileCase(text, delimiterOf(text, i))));
   expect(cases.length).toBe(2855);
-  const bad = sampled("csv-frames", cases, 10).filter((c) => !isDeepStrictEqual(enc(plain(csvToFrame(c.text).columns)), enc(c.columns)));
+  const bad = sampled("csv-frames", cases, 10).filter((c) => !isDeepStrictEqual(enc(fileCase(c.text, c.delimiter)), enc(c)));
   expect(bad.slice(0, 5)).toEqual([]);
 });
 

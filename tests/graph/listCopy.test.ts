@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { clipboardCells, clipboardLines, linesToListLiteral, listCopyText, listLiteralItems, listLiteralLines, pasteIntoListLiteral } from "../../src/graph/listLiterals";
 import { ListInputNode } from "../../src/graph/nodes/list";
+import { parseCsvRows, parseListLine } from "../../src/graph/csv";
+import { mulberry32 } from "../../src/graph/monteCarlo";
 
 const ADDRESSES = ["12 Main St, Denver, CO", "45 Elm Ave, Tulsa, OK"];
 
@@ -33,6 +35,29 @@ describe("a text row of List Input", () => {
   it("shows a row saved as comma-separated text as the items it reads as", () => {
     for (const saved of ["cat, mat, on", '"Dallas, TX","Austin, TX"', "a,,b,", "a; b"]) {
       expect(listLiteralLines(saved).split("\n").map((t) => t || null)).toEqual(listOf(saved));
+    }
+  });
+});
+
+// [[compute-pass#Arrival coercion]] § Quotes in a typed list
+describe("quotes in a typed list", () => {
+  it("one pair around an item comes off, and what doesn't wrap an item is its own text", () => {
+    for (const [text, items] of [
+      ['"Dallas, TX", "Austin, TX"', ["Dallas, TX", "Austin, TX"]], ['"Dallas, TX","Austin, TX"', ["Dallas, TX", "Austin, TX"]],
+      ['a, ""b""', ["a", '"b"']], ['""a, b"", c', ['"a, b"', "c"]], ['"""b"""', ['"b"']], ['"say ""hi"", ok"', ['say "hi", ok']],
+      ['5, "big" deal, 6""', ["5", '"big" deal', '6""']], ['a, "b, c', ["a", '"b', "c"]],
+    ] as const) expect(listLiteralItems(text), text).toEqual(items);
+  });
+
+  it("a line of valid CSV reads as a CSV file's does, and any items come back from the literal made of them", () => {
+    const rnd = mulberry32(20261230), SOUP = ['"', '"', ",", " ", "a", "7", "é"];
+    const pick = () => Array.from({ length: Math.floor(rnd() * 6) }, () => SOUP[Math.floor(rnd() * SOUP.length)]).join("");
+    for (let i = 0; i < 3000; i++) {
+      const cells = [...Array.from({ length: 1 + Math.floor(rnd() * 4) }, pick), "z"];
+      const line = cells.map((c) => (/[",]/.test(c) || rnd() < 0.3 ? `"${c.replace(/"/g, '""')}"` : c)).join(",");
+      expect([parseListLine(line), parseCsvRows(line)], line).toEqual([cells, [cells]]);
+      const items = cells.map((c) => c.trim());
+      expect(listLiteralLines(linesToListLiteral(items.join("\n"))).split("\n"), JSON.stringify(items)).toEqual(items);
     }
   });
 });

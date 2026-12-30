@@ -10,9 +10,12 @@ describe("a Local File's column types picked in its popup", () => {
 
   it("reads a column again from its source text as the picked type", () => {
     const f = csvToFrame(csv);
-    expect(f.columns[0]).toMatchObject({ type: "number", values: [2134, 10001] });
-    const zip = retypeColumns(f, { zip: "string" }).columns[0];
-    expect(zip).toMatchObject({ type: "string", values: ["02134", "10001"], raw: ["02134", "10001"] });
+    expect(f.columns[2]).toMatchObject({ type: "number", values: [12.5, 8] });
+    const amount = retypeColumns(f, { amount: "string" }).columns[2];
+    expect(amount).toMatchObject({ type: "string", values: ["12.50", "8"], raw: ["12.50", "8"] });
+    // ZIPs arrive as text ([[frame-model#Type inference]], Identifiers stay text); picked as numbers they are.
+    expect(f.columns[0]).toMatchObject({ type: "string", values: ["02134", "10001"] });
+    expect(retypeColumns(f, { zip: "number" }).columns[0]).toMatchObject({ type: "number", values: [2134, 10001], raw: ["02134", "10001"] });
   });
 
   it("a Date pick reads in the card's order, and a two-digit year only when the file is said to write them", () => {

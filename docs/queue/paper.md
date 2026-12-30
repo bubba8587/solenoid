@@ -27,6 +27,13 @@ author is in [`needs-author.md`](../needs-author.md).
 
 ## Engine and tooling
 
+- [ ] **The `tests` chain can't add a test that mocks a module** (2026-12-30): `sourceInvariants.test.ts` wants it on the `ISOLATED` list in
+  `vitest.config.ts`, which is Builds and releases, so the chain's guard refuses the edit. Keep the list in `tests/`, beside
+  `buckets.mjs`, and import it.
+- [ ] **Two specs are behind their tests** (2026-12-30): [[per-doc-autosave-persistence#Swapping documents]] lists the sanctioned exceptions, and
+  `takeEdit` is one now (the same document stays open and takes an edit worked out from its own capture; it still turns away during a
+  rebuild). [[frame-model#Reading CSV text]] § Tests should name `csvImport.test.ts` and say `csv-frames` holds each file's picked
+  delimiter and the line of a broken quote.
 - [ ] **The function records name backlog lines by number** (`docs/backlog.md:83` and five more in
   `scripts/function-records/plans/text.ts`). The numbers were already wrong before the sort (line 83 was about blocked
   functions, not the records' `mode` groups), so any edit to the backlog breaks them. Name the item's title instead.

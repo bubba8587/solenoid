@@ -126,6 +126,16 @@ describe("the per-document network gate", () => {
     expect(docMetaStore.networkAllowed()).toBeUndefined();
   });
 
+  it("allowing the network, from wherever it is allowed, takes the question down", async () => {
+    docMetaStore.setDocMeta({ foreign: true });
+    expect(requestNetwork("asks")).toBe(false);
+    await new Promise((r) => setTimeout(r, 1));
+    const up = () => noticeStore.get().filter((n) => n.action?.label === "Allow");
+    expect(up()).toHaveLength(1);
+    allowNetwork();
+    expect(up()).toEqual([]);
+  });
+
   it("a prior grant persists in the meta and is honored on reload", () => {
     docMetaStore.setDocMeta({ foreign: true, networkAllowed: true });
     expect(networkAllowed()).toBe(true);

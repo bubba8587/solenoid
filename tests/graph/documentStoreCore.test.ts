@@ -236,6 +236,7 @@ describe("[[save-format#A save loses nothing quietly]] — every transform retur
       ["setDocFromFile", () => core.setDocFromFile(lib, "a", graph(), { mtime: 1, hash: "h", print: "p" }, 5)],
       ["rebaseFilePaths", () => core.rebaseFilePaths(setDocPath(lib, "a", "/d/F/x.json", "X"), "/d/F", "/d/G")],
       ["updateCurrentGraph", () => updateCurrentGraph(lib, graph(), 1)],
+      ["editDocGraph", () => core.editDocGraph(lib, "a", { ...graph(), nodes: [{ id: "n", type: "ConstantNode", x: 0, y: 0, init: {} }] } as SavedGraph, 1)],
       ["adoptLoadedGraph", () => adoptLoadedGraph(lib, { ...graph(), nodes: [{ id: "n", type: "ConstantNode", x: 0, y: 0, init: {} }] } as SavedGraph)],
       ["removeDocument", () => removeDocument(lib, "a")],
       ["duplicateDocument", () => duplicateDocument(lib, "a", "a2", "A copy")],

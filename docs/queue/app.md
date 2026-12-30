@@ -3,6 +3,22 @@
 Items in the app's own TypeScript and styles that leave the Rust alone. Several runs at once, on different cards or surfaces. The lines are in [the playbook](../../playbook/README.md) § Lines; what waits on the
 author is in [`needs-author.md`](../needs-author.md).
 
+## Found by the `tests` chain, 2026-12-30
+
+- [ ] **A Conduit's new title is lost in a merge, and nothing says so** (since `b4952f40`; `graphMerge.test.ts` is red on GitHub, which
+  runs every seed: `ALL_SEEDS=1`, `personal-finance 5`). Where the file both sides started from gives a Conduit no title and one side
+  types one, `sameCard` (`flowHistoryDigest.ts`, `MADE_ANEW`) leaves titles out of the comparison, so that side counts as having
+  changed nothing. If the other side turned the Conduit, its card is taken whole: a file saying only `ConduitNode`, "Supply" typed as
+  the title here and `angle` 90 from outside give a Conduit with the angle and no title, with no clash. An AI app's title for one is
+  dropped the same way. [[workspace-tree#Changes on both sides]] says every change of both is there. Only a title the card made up,
+  `Conduit <seq>`, is no change.
+- [ ] **A file named by an AI app is reached once, and after that its name means another graph** (`adopt`, `agentTools.ts`, through `makeDoc`'s
+  `uniqueName`, `documentStore.ts`). With a document Plan in `Claude/Q1` and a file `Claude/Plan.json` no document holds,
+  `read_graph` on "Plan" gives the file, whose new document is numbered Plan 2 because a name counts as taken in any folder. The next
+  call on "Plan", or on "Claude/Plan", reads and edits Q1/Plan. The names clash only within one folder by
+  [[workspace-tree#Acting on rows]], and [[mcp-server#The tools]] says a name that fits several is answered with the list.
+  `agentTools.test.ts` holds the first call; it needs the second when this is fixed.
+
 ## Found while the Claude plugin was tried, 2026-12-30
 
 - [ ] **On the website a Local File card can't read the demo vault's CSVs** (since `eafdc755`; `demoVault.test.ts` is red). It reads bytes now, and a build's `demoVaultFs.readBinary` (`demoVault.ts`) knows only the binary files, so `expenses.csv` is "Not in the demo vault". The dev server reads them, so it doesn't show there.
