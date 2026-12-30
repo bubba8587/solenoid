@@ -212,7 +212,12 @@ export function ChartView({
     : op === "radar" ? thinBars(inRange, spokeRoom(Math.min(width, height) * 0.36)) : inRange;
   const paint = (i: number) => seriesColors[i % seriesColors.length];
   // A Pie, Funnel or Radial slice spotlights on a click, as a legend entry does on a multi-series chart.
-  const { dim: sliceDim, pick: pickSlice } = useSeriesSpotlight(series.map((d) => String(d.i)));
+  // A slice is known by its row, a pie's combined pieces by theirs, below zero.
+  const sliceKeys = [...series.map((d) => d.i), ...(op === "pie" ? Array.from({ length: 24 }, (_, k) => -1 - k) : [])];
+  const spotlight = useSeriesSpotlight(sliceKeys.map(String));
+  const sliceDim = (i: number) => spotlight.dim(sliceKeys.indexOf(i));
+  const sliceLit = (i: number) => spotlight.on !== null && sliceKeys[spotlight.on] === i;
+  const pickSlice = (i: number) => { const at = sliceKeys.indexOf(i); if (at >= 0) spotlight.pick(at); };
   const fs = (fontScale ?? 1) * ((opts?.fontsize ?? 10) / 10);
   // recharts measures a tick by its `style` to wrap it, so the style carries the size the tick draws at.
   const AXIS = { fontSize: 9 * fs, fill: axis, style: { fontSize: `${9 * fs}px` } } as const;
@@ -352,6 +357,8 @@ export function ChartView({
     const padAngle = opts?.pad_angle ?? 0;
     const turn = Math.min(1, Math.abs(endAngle - startAngle) / 360) || 1;
     const sizes = drawnSizes(slices, leastSlice(r, turn));
+    // A picked slice the pie no longer draws (it combined, or came apart) mutes nothing.
+    const pieDim = slices.some((d) => sliceLit(d.i)) ? sliceDim : () => 1;
     const pieData = slices.map((d, k) => ({ ...d, size: sizes[k] }));
     const cap = width < 260 ? 10 : 16;
     const stub = 7;
@@ -390,8 +397,13 @@ export function ChartView({
       <PieChart width={width} height={chartH}>
         <Pie data={pieData} dataKey="size" nameKey="i" cx="50%" cy="50%" innerRadius={innerR} outerRadius={r} startAngle={startAngle} endAngle={endAngle} paddingAngle={padAngle} stroke="var(--surface)" isAnimationActive={false}
              label={labeled ? pieLabel : undefined} labelLine={false}
-             onClick={(_e, k, ev) => { const d = slices[k]; if (d && isCombined(d)) combinedPanel.press(ev, d); else pickSlice(d?.i ?? -1); }}>
-          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i)} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
+             onClick={(_e, k, ev) => {
+               const d = slices[k];
+               if (!d) return;
+               if (isCombined(d) && !sliceLit(d.i)) combinedPanel.press(ev, d);
+               pickSlice(d.i);
+             }}>
+          {slices.map((d) => <Cell key={d.i} fill={isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i)} fillOpacity={pieDim(d.i)} className="sol-slice" />)}
         </Pie>
         <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={tickFmt} text={pieText} />} />
       </PieChart>
@@ -425,7 +437,7 @@ export function ChartView({
     chart = (
       <LegendAround side={side} legend={legend} plot={ringW}>
       <RadialBarChart width={ringW} height={ringH} cx="50%" cy="50%" innerRadius="18%" outerRadius="92%" data={rings} startAngle={90} endAngle={-270}>
-        <RadialBar dataKey="v" background={{ fill: grid }} cornerRadius={3} isAnimationActive={false} onClick={(_e, k) => pickSlice(rings[k]?.i ?? -1)}>
+        <RadialBar dataKey="v" background={{ fill: grid }} cornerRadius={3} isAnimationActive={false} onClick={(_e, k) => { if (rings[k]) pickSlice(rings[k].i); }}>
           {rings.map((d) => <Cell key={d.i} fill={d.fill} fillOpacity={sliceDim(d.i)} className="sol-slice" />)}
         </RadialBar>
         {SLICE_TIP}
@@ -442,7 +454,7 @@ export function ChartView({
     chart = (
       <FunnelChart width={width} height={chartH} margin={{ top, right: 5, bottom: 5, left: 5 }}>
         {SLICE_TIP}
-        <Funnel dataKey="v" data={stages} isAnimationActive={false} onClick={(_e: unknown, k: number) => pickSlice(stages[k]?.i ?? -1)}>
+        <Funnel dataKey="v" data={stages} isAnimationActive={false} onClick={(_e: unknown, k: number) => { if (stages[k]) pickSlice(stages[k].i); }}>
           <LabelList position="right" dataKey="v" fill={axis} stroke="none" fontSize={10 * fs} />
           {/* Each stage's name inside its band, in the ink that reads on the band's color. */}
           {labels && (
