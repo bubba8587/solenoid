@@ -25,6 +25,12 @@ const all = Object.entries(CARD_TAGS).flatMap(([type, tags]) => tags.map((tag) =
 // Function names people type to get a card (add-menu.md § Tags follow the person typing).
 const MEANT_AS_A_CARD = new Set(["value"]);
 
+it("one letter lists a card whose name starts with it first", () => {
+  const wrong = [..."abcdefghijklmnopqrstuvwxyz"].map((q) => [q, searchLeaves(leaves, q)[0]?.label ?? ""])
+    .filter(([q, label]) => !label.replace(/^[^\p{L}\p{N}]+/u, "").toLowerCase().startsWith(q));
+  expect(wrong).toEqual([]);
+});
+
 describe("card tags", () => {
   it("name cards that exist", () => {
     expect(Object.keys(CARD_TAGS).filter((t) => !labels.has(t))).toEqual([]);

@@ -154,14 +154,26 @@ function parseQuery(query: string): Query {
   };
 }
 
+/** One letter asks for the names that visibly start with it: a card tagged with its own first word, then cards, then
+ *  the function and op rows, each in menu order (equal scores keep it). 0 when the name starts with another letter. */
+function letterScore(q: string, leaf: NodeCatalogEntry): number {
+  const name = stripGlyphPrefix(leaf.label).toLowerCase();
+  if (!name.startsWith(q)) return 0;
+  if (leaf.type.includes("__")) return 1000;
+  return tagsOf(leaf.type).includes(name.split(" ")[0]) ? 1200 : 1100;
+}
+
 function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
   const { haystack, words, fields, names } = prepare(lc);
   const q = query.trimmed;
+  if (q.length === 1) {
+    const lead = letterScore(q, lc.leaf);
+    if (lead) return lead;
+  }
   let s = 0;
   for (const token of query.tokens) {
     const sub = fuzzyScoreLower(token, haystack);
-    // One letter alone is the start of a name, not a word of its own ("f" is Frame, not the F in F-distribution).
-    const word = q.length === 1 ? Math.min(100, tokenWordScore(token, words)) : tokenWordScore(token, words);
+    const word = tokenWordScore(token, words);
     if (sub === null && word === 0) return null;
     s += word >= 90 ? word : (sub ?? 0) + word;
   }
