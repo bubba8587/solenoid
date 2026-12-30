@@ -286,7 +286,7 @@ export class FilterFrameNode extends GraphNode {
   private addPairWithId(id: number): void {
     this.addInput(`column${id}`, strIn(`Column ${id + 1}`));
     this.addInput(`value${id}`, anyIn(`Value ${id + 1}`));
-    if (!this.condConfig[String(id)]) this.condConfig[String(id)] = { op: "gt" };
+    if (!this.condConfig[String(id)]) this.condConfig[String(id)] = { op: "eq" };
     this.nextPairId = Math.max(this.nextPairId, id + 1);
   }
 

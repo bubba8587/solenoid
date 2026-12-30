@@ -19,12 +19,13 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 | `read_guide` | The text form's grammar and the socket types |
 | `find_cards`, `read_cards` | Cards by what they do, and a card's full entry |
 | `check_graph` | The strict validator's issues, with nothing run |
-| `run_graph` | The answers of a graph, given as text or as a saved `file`, with `set` typing into input cards and `out` naming the cards to return |
+| `run_graph` | The answers of a graph, given as text or as a saved `file` (with `cards` to run along with it and saved nowhere), with `set` typing into input cards and `out` naming the cards to return |
 | `calculate` | One formula's answer |
 | `list_graphs`, `read_graph`, `save_graph`, `edit_graph`, `undo_edits` | The graphs folder; these five exist only when `--graphs` names one |
 
 - **An answer over 60,000 characters says it is cut.** `run_graph` then gives every table as its size and first rows under a line that says so; a named card that is itself too long is refused, because a cut table reads as a whole one.
 - **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value. `run_graph` names those cards in a note of their own ahead of the answers, and `solenoid run` prints the same note on stderr.
+- **Solenoid's functions are the model's own tools.** The server's instructions and the plugin's skill tell the model to look up, count, total and calculate by running cards, never by reading values, and `run_graph` takes the cards that answer a question about a saved graph without saving them.
 - **Refusing is for harm only.** A tool refuses when going on would lose the person's work, answer a wrong number without a word, or leave the folders it is allowed. Anything else it does in the way that was plainly meant, and says what it did. A refusal goes to the model, never to the person, and says what would work.
 - **`save_graph` never replaces a file.** A taken name gets a number. `edit_graph` is the one way to change a saved graph.
 
@@ -37,7 +38,7 @@ Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such
 
 ## Editing a saved graph
 
-`edit_graph` takes settings to change on cards already there (`change`, in the text form's own spelling, a cable as `"a<-"`), whole card lines to add or replace (`cards`), rows to add, set or take out of a Frame Input's own table (`rows`, checked against its columns and their types), and names of cards to take out (`remove`). Every other card, the layout and the side tables stay as they are. `solenoid edit` (`scripts/edit-graph.ts`) checks, merges, places and runs the edit in one process, and the server saves what it answers.
+`edit_graph` takes settings to change on cards already there (`change`, in the text form's own spelling, a cable as `"a<-"`), whole card lines to add or replace (`cards`), rows to add, set or take out of a Frame Input's own table (`rows`, a row named by what its cells hold or by its number, checked against the columns and their types), and names of cards to take out (`remove`). Every other card, the layout and the side tables stay as they are. `solenoid edit` (`scripts/edit-graph.ts`) checks, merges, places and runs the edit in one process, and the server saves what it answers.
 
 - **It answers with what moved.** The graph is run before and after, and every answer that differs is told, new errors first, long tables by their size and first rows. The model checks its own work without another call.
 - **The person's changes win.** The server keeps each graph as the model last read it; one it never read is edited as it stands. What the person changed since is merged with the edit ([[workspace-tree#Changes on both sides]]) and told. Where both set one thing the person's stands, the rest of the edit goes in, and the answer says what was left out. When the person removed a card the edit changes or builds on, nothing is saved: an edit wired to a card that is gone would answer from an empty input.

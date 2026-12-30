@@ -147,6 +147,7 @@ Every verb below has a fixture file at `fixtures/frame-verbs/<verb>.json` ([[fra
 - **Empty conditions:** An empty condition list acts as the identity under both `and` and `or`; with `complement: true`, it returns zero rows with the original schema.
 - **`complement`:** Setting `complement: true` returns the exact set of rows dropped by the plain filter (the row complement rather than predicate negation), so rows with blank or error cells land in the complement.
 - **Row order and validation:** Kept rows retain input order. All condition column names are validated up front (`#REF!` on any unknown column), and an error supplied as the filter `value` returns that error for the entire filter regardless of column.
+- **A new condition tests "equals"** on Frame Filter, List Filter and SUMIFS alike, so a condition with a column and a value and no test picked keeps the rows that hold the value, on the card and in the text form.
 - **Text predicates (`contains`, `startsWith`, `endsWith`) ([[C10]] socketLattice):**
   - Text predicates accept string columns only. On any non-string column they fail with `#TYPE!` naming the column, its type, and the two remedies: a Computed Column such as `TEXT(@<col>, "@")` or Cast to Text. One such condition fails the entire filter even under `or`.
   - Every Frame filter entry point (Filter verbs and `*IFS` criteria) calls the single gate `require_text_column` (`frame_verbs.rs`). No filter path coerces numbers, dates, or logicals via `String(cell)`, keeping results independent of JavaScript formatting.

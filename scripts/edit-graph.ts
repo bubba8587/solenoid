@@ -19,9 +19,13 @@ export interface EditRequest {
   rows?: Record<string, RowEdit>;
   /** In place of an edit: the save to go back to, `base` being what the edits being undone left. */
   back?: string;
+  /** Run it with the edit and answer `cards` alone: a question put to the graph, nothing to save. */
+  ask?: boolean;
+  out?: string[];
 }
-/** Changes to a Frame Input's own table, its rows counted from 1 as the table popup counts them. */
-export interface RowEdit { add?: Record<string, unknown>[]; set?: Record<string, unknown>[]; remove?: number[] }
+/** Changes to a Frame Input's own table. A row is its number, counted from 1 as the table popup counts them, or what
+ *  its cells hold, which every row holding it answers to. */
+export interface RowEdit { add?: Record<string, unknown>[]; set?: { row?: number; where?: Record<string, unknown>; to: Record<string, unknown> }[]; remove?: (number | Record<string, unknown>)[] }
 export interface EditResult { graph?: SavedGraph; refused?: string; told: string }
 
 const MAX_TOLD = 6000;
@@ -136,7 +140,8 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
 
 interface SavedColumn { name: string; type?: string; cells?: unknown[]; values?: unknown[]; expr?: string }
 
-function editRows(g: SavedGraph, name: string, edit: RowEdit): void {
+/** Makes the change and says which rows it touched, as they read now. */
+function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   const i = g.nodes.findIndex((n) => n.id === name);
   if (i === -1) throw new Error(`No card is named "${name}".`);
   const typed = (g.nodes[i].init as { frameText?: unknown } | undefined)?.frameText;
@@ -162,19 +167,45 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): void {
     if (typeof row !== "number" || !Number.isInteger(row) || row < 1 || row > count) throw new Error(`${name} has rows 1 to ${count}, and ${JSON.stringify(row)} is none of them.`);
     return row - 1;
   };
-  for (const { row, ...values } of edit.set ?? []) put(values, at(row));
-  // Numbers mean the table as it was read, so rows go last and from the bottom up.
-  const gone = [...new Set((edit.remove ?? []).map(at))].sort((a, b) => b - a);
-  for (const r of gone) for (const c of own) cells(c).splice(r, 1);
+  const column = (key: string) => {
+    const col = cols!.find((c) => c.name === key);
+    if (!col || col.expr) throw new Error(`${name} has no typed column "${key}" to find a row by. Its columns: ${own.map((c) => c.name).join(", ")}.`);
+    return col;
+  };
+  const holds = (cell: unknown, want: unknown) => {
+    const a = String(cell ?? "").trim(), b = String(want ?? "").trim();
+    return a.toLowerCase() === b.toLowerCase() || (a !== "" && b !== "" && Number(a) === Number(b));
+  };
+  const rowsOf = (which: unknown): number[] => {
+    if (!which || typeof which !== "object") return [at(which)];
+    const keys = Object.entries(which);
+    if (!keys.length) throw new Error(`Say what the rows of ${name} hold, such as {"${own[0]?.name ?? "Name"}": "…"}.`);
+    const tests = keys.map(([key, want]) => [cells(column(key)), want] as const);
+    const found = Array.from({ length: count }, (_, i) => i).filter((i) => tests.every(([list, want]) => holds(list[i], want)));
+    if (!found.length) throw new Error(`No row of ${name} holds ${keys.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(" and ")}. Dates are matched as they are written in the table.`);
+    return found;
+  };
+  // Every row is found in the table as it was read, before any of them changes.
+  const sets = (edit.set ?? []).map(({ row, where, to }) => ({ rows: rowsOf(where ?? row), to }));
+  const removed = [...new Set((edit.remove ?? []).flatMap(rowsOf))].sort((a, b) => b - a);
+  for (const { rows, to } of sets) for (const i of rows) put(to, i);
+  const reads = (i: number) => own.map((c) => `${c.name} ${JSON.stringify(cells(c)[i])}`).join(", ");
+  const touched = [...new Set(sets.flatMap((x) => x.rows))].filter((i) => !removed.includes(i)).sort((a, b) => a - b);
+  const told = touched.slice(0, 10).map((i) => `${name} row ${i + 1} now: ${reads(i)}`);
+  if (touched.length > 10) told.push(`and ${touched.length - 10} more rows of ${name}`);
+  if (removed.length) told.push(`${name}: ${removed.length} ${removed.length === 1 ? "row" : "rows"} removed, ${removed.length === 1 ? "" : "the first "}${reads(removed[removed.length - 1])}`);
+  if (edit.add?.length) told.push(`${name}: ${edit.add.length} ${edit.add.length === 1 ? "row" : "rows"} added at the end`);
+  for (const r of removed) for (const c of own) cells(c).splice(r, 1);
   for (const row of edit.add ?? []) {
-    const end = count - gone.length + (edit.add ?? []).indexOf(row);
+    const end = count - removed.length + (edit.add ?? []).indexOf(row);
     for (const c of own) cells(c)[end] = "";
     put(row, end);
   }
   g.nodes[i] = { ...g.nodes[i], init: { ...g.nodes[i].init, frameText: JSON.stringify(cols) } };
+  return told.join("\n");
 }
 
-function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string> } {
+function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string>; rows: string } {
   const g: SavedGraph = { ...base, nodes: [...base.nodes], connections: [...base.connections] };
   const put = parseCards(req.cards ?? []);
   const added: string[] = [];
@@ -188,7 +219,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   const names = new Set(put.nodes.map((n) => n.id));
   g.connections = [...g.connections.filter((c) => !names.has(c.target)), ...put.connections];
   for (const [name, fields] of Object.entries(req.change ?? {})) patchCard(g, name, fields);
-  for (const [name, edit] of Object.entries(req.rows ?? {})) editRows(g, name, edit);
+  const rowsTold = Object.entries(req.rows ?? {}).map(([name, edit]) => editRows(g, name, edit)).join("\n");
   const gone = new Set(req.remove ?? []);
   for (const name of gone) if (!g.nodes.some((n) => n.id === name)) throw new Error(`No card is named "${name}".`);
   const inDoubt = g.connections.find((c) => gone.has(c.source) && !gone.has(c.target) && !names.has(c.target) && !(`${c.targetInput}<-` in (req.change?.[c.target] ?? {})));
@@ -199,7 +230,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   });
   g.connections = g.connections.filter((c) => !gone.has(c.source) && !gone.has(c.target));
   const touched = new Set([...names, ...Object.keys(req.change ?? {}), ...Object.keys(req.rows ?? {})]);
-  return { graph: withImpliedRows(g), added, touched };
+  return { graph: withImpliedRows(g), added, touched, rows: rowsTold };
 }
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -345,7 +376,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   const base = canonical(req.base);
   const now = req.now === req.base ? base : canonical(req.now);
   const theirs = now === base ? "" : theirChanges(base, now);
-  const edit = req.back === undefined ? apply(base, req) : { graph: canonical(req.back), added: [], touched: new Set<string>() };
+  const edit = req.back === undefined ? apply(base, req) : { graph: canonical(req.back), added: [], touched: new Set<string>(), rows: "" };
   // A card's own mistake is told before a clash, against the graph the model read.
   const own = hardIssues(validateGraph(edit.graph)), wrong = new Set(hardIssues(validateGraph(base)).map((i) => i.message));
   const mistakes = own.filter((i) => !wrong.has(i.message));
@@ -353,6 +384,12 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   // Filled in only once checked: building a card drops a setting it doesn't have, and the misspelling with it.
   const made = { ...edit.graph, nodes: edit.graph.nodes.map((n) => (edit.touched.has(n.id) ? fullCard(n) : n)) };
   const { graph, clash } = now === base ? { graph: made, clash: [] } : mergeGraphs(base, now, made);
+  if (req.ask) {
+    const names = parseCards(req.cards ?? []).nodes.map((n) => n.id);
+    const found = plainValue(await runGraph(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, out: req.out?.length ? req.out : names })) as Answers;
+    const whole = `{\n${Object.entries(found).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
+    return { told: whole.length <= MAX_TEXT ? whole : `Too long to send whole, so tables are given as their size and first rows. Narrow the question for all of it.\n${glances(found)}` };
+  }
   // Where both set one thing the person's stands and the rest of the edit goes in. A card the edit builds on that is
   // gone takes the edit's meaning with it, so then nothing does.
   const lost = clash.filter((id) => !graph.nodes.some((n) => n.id === id));
@@ -367,7 +404,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
     const before = await run(now);
     answers = answersTold(before, await run(graph), graph, edit.added);
   } catch (e) { answers = `It couldn't be run: ${e instanceof Error ? e.message : String(e)}`; }
-  return { graph, told: [leftOut, theirs, answers].filter(Boolean).join("\n\n") };
+  return { graph, told: [leftOut, theirs, edit.rows, answers].filter(Boolean).join("\n\n") };
 }
 
 export async function main(args: string[]): Promise<void> {

@@ -27,7 +27,7 @@ export function FilterComponent({ data, emit }: NodeProps<FilterNodeType>) {
   const strLiterals = (data.stringLiterals ??= {});
   const keys = data.valueInputKeys();
 
-  const rowCfg = (id: string): FilterCondConfig => cfg[id] ?? data.condConfig[id] ?? { op: "gt" };
+  const rowCfg = (id: string): FilterCondConfig => cfg[id] ?? data.condConfig[id] ?? { op: "eq" };
   const updateCfg = (id: string, patch: Partial<FilterCondConfig>) => {
     const next = { ...rowCfg(id), ...patch };
     setCfg((c) => ({ ...c, [id]: next }));

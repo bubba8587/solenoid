@@ -403,7 +403,7 @@ export function FilterFrameComponent({ data, emit }: NodeProps<FilterFrameNodeTy
   const strLiterals = (data.stringLiterals ??= {});
   const pairs = data.valuePairKeys();
 
-  const rowCfg = (id: string): FilterCondConfig => cfg[id] ?? data.condConfig[id] ?? { op: "gt" };
+  const rowCfg = (id: string): FilterCondConfig => cfg[id] ?? data.condConfig[id] ?? { op: "eq" };
   const updateCfg = (id: string, patch: Partial<FilterCondConfig>) => {
     const next = { ...rowCfg(id), ...patch };
     setCfg((c) => ({ ...c, [id]: next }));

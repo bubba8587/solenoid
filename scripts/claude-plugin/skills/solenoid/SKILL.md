@@ -27,7 +27,7 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 
 `list_graphs` says which graph is open in Solenoid and which cards are selected: that is what "this graph" and "this card" mean. `read_graph` with no file reads the open one.
 
-- **`edit_graph` takes only what changes.** Use `change` for settings and cables on cards already there, `{"Price": {"value": "30"}, "Total": {"lit:b": 2, "a<-": "Price.value"}}`, `cards` for new ones, `rows` for a table's own rows (`{"Sales": {"add": [{"Month": "Mar", "Amount": 120}]}}`, never the whole table), `remove` for names. New cards are placed for you.
+- **`edit_graph` takes only what changes.** Use `change` for settings and cables on cards already there, `{"Price": {"value": "30"}, "Total": {"lit:b": 2, "a<-": "Price.value"}}`, `cards` for new ones, `rows` for a table's own rows (`{"Sales": {"add": [{"Month": "Mar", "Amount": 120}], "set": [{"where": {"Month": "Feb"}, "to": {"Amount": 95}}]}}`: name a row by what it holds, and never send the whole table), `remove` for names. New cards are placed for you.
 - **A long table is read as its size, columns and first rows,** marked `⟦left out: …⟧`. Never send that back as a value. `read_graph` with `cards` gives one card whole, and `run_graph` with `file` runs the saved graph as it is, `set` and all.
 - **It answers with what moved.** Check those numbers against what was asked before saying it's done, and tell the person the ones they care about.
 - **An open graph shows the edit within a second,** and Ctrl+Z there takes it back. So make an edit that was asked for without asking again. Ask first only when the request could mean two different things.
@@ -36,7 +36,13 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 - Vault and data-folder cards work only where the person allows it: `list_graphs` says which. They turn it on in Solenoid under Settings ▸ Claude.
 - A graph kept outside the folder can't be reached. They can move it into the Claude folder in Solenoid's Navigator.
 
-One formula and nothing to keep: `calculate`.
+## Use Solenoid as your own tools
+
+Never find a row, count, total or do arithmetic by reading values yourself. Solenoid does it over the whole table, and it's right on 3,000 rows as on 3.
+
+- **A question about a saved graph:** `run_graph` with its `file` and the `cards` that answer it. They run along with the graph and are saved nowhere. XLOOKUP for one cell, Frame Filter for the rows that match, GROUPBY for totals by something, Describe for what a table holds.
+- **A formula:** `calculate`, any Excel function, with lists as `set`.
+- **A question the person will ask again** belongs in the graph as a card: `edit_graph`.
 
 ## What trips people up
 
