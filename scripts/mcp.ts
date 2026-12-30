@@ -9,7 +9,7 @@ import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { version } from "../package.json";
-import type { EditRequest, EditResult } from "./edit-graph";
+import { CUT, type EditRequest, type EditResult } from "./edit-graph";
 
 const TIMEOUT_MS = 60_000;
 const MAX_ANSWER = 60_000;
@@ -82,6 +82,9 @@ const reworded = (text: string) => text
   .replaceAll("`npm run ai-grounding` lists them all", "find_cards lists them")
   .replace("--list shows them all", "find_cards finds them by what they do");
 
+/** A run's JSON with a card to a line, not a value to a line: a long list is a fraction of the size. */
+const cardLines = (json: string) => `{\n${Object.entries(JSON.parse(json) as Record<string, unknown>).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
+
 /** A failed command is an error result; a passed one's notes are a block of their own, so its answer can be copied whole. */
 function answer({ code, out, err }: Ran, tooLong: string): CallToolResult {
   if (code !== 0) return refuse(reworded(err || out));
@@ -129,8 +132,12 @@ const hashOf = (text: string) => createHash("sha256").update(text).digest("hex")
 /** Each saved graph's file as this server last showed or wrote it, and the hash of what it last wrote, by path. */
 const shown = new Map<string, string>();
 const written = new Map<string, string>();
+/** Those whose last change was an undo, so the next undo is a redo. */
+const undone = new Set<string>();
 
+/** The two copies kept of a graph the server has edited: as the person last had it, and as the last edit left it. */
 const previousOf = (root: string, at: string) => inside(root, path.join(OWN, "previous", path.relative(root, at)), true);
+const editedOf = (root: string, at: string) => inside(root, path.join(OWN, "edited", path.relative(root, at)), true);
 
 interface Open { file: string | null; selected: string[] }
 
@@ -152,24 +159,39 @@ function openTold(open: Open | null): string {
   return `Open in Solenoid now: ${open.file}${open.selected.length ? ` (selected: ${open.selected.join(", ")})` : ""}`;
 }
 
-/** Written beside and renamed over, so the app never reads half a file. */
-function replaceFile(at: string, text: string): void {
+const BUSY = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/** Written beside and renamed over, so the app never reads half a file. Windows refuses the rename while any program
+ *  has the file open, as the app does for a moment on every look, so it is tried for up to two seconds. */
+async function replaceFile(at: string, text: string): Promise<void> {
   mkdirSync(path.dirname(at), { recursive: true });
-  const part = path.join(path.dirname(at), `.${path.basename(at)}.tmp`);
-  writeFileSync(part, text);
-  renameSync(part, at);
+  const part = path.join(path.dirname(at), `.${path.basename(at)}.${process.pid}.tmp`);
+  try {
+    writeFileSync(part, text);
+    for (let tries = 0; ; tries++) {
+      try { renameSync(part, at); return; } catch (e) {
+        if (!BUSY.has((e as NodeJS.ErrnoException).code ?? "") || tries >= 40) throw e;
+        await new Promise((go) => setTimeout(go, 50));
+      }
+    }
+  } catch (e) {
+    rmSync(part, { force: true });
+    throw new Error(`Nothing was saved: "${path.basename(at)}" couldn't be written (${(e as Error).message}). Another program may be holding it.`);
+  }
 }
 
 /** Puts `text` where `was` stood, and keeps `was` as the one previous copy unless it was this server's own work: ten
  *  edits in a row leave the graph as the person last had it. */
-function replaceGraph(root: string, at: string, was: string, text: string): void {
-  if (written.get(at) !== hashOf(was)) replaceFile(previousOf(root, at), was);
-  replaceFile(at, text);
+async function replaceGraph(root: string, at: string, was: string, text: string): Promise<void> {
+  if (written.get(at) !== hashOf(was)) await replaceFile(previousOf(root, at), was);
+  await replaceFile(at, text);
+  await replaceFile(editedOf(root, at), text);
   written.set(at, hashOf(text));
   shown.set(at, text);
+  undone.delete(at);
 }
 
-const graphText = z.string().max(MAX_GRAPH).describe("The whole graph in the text form: a card per line, then ---, then the sidecar JSON ({ \"v\": 2 } is enough). A JSON save works too.");
+const graphText = z.string().max(MAX_GRAPH).refine((text) => !text.includes(CUT), "it holds a setting that read_graph had cut, so it isn't the whole graph. Run a saved graph by its file, and change it with edit_graph").describe("The whole graph in the text form: a card per line, then ---, then the sidecar JSON ({ \"v\": 2 } is enough). A JSON save works too.");
 const cardValue = z.union([z.string(), z.number()]);
 
 function makeServer(folders: Folders): McpServer {
@@ -218,19 +240,31 @@ function makeServer(folders: Folders): McpServer {
     title: "Run a graph",
     description: "Checks a graph, runs it and returns the cards' answers as JSON: a table as its rows, a date as ISO text, an error with its reason. Cards that write files, run scripts or use the network are never run.",
     inputSchema: z.object({
-      graph: graphText,
+      graph: graphText.optional(),
+      ...(folders.graphs ? { file: z.string().optional().describe("In place of graph: a saved graph from list_graphs, run as it is saved.") } : {}),
       out: z.array(z.string()).optional().describe("The cards to return, by name. Every card when left out."),
       set: z.record(z.string(), cardValue).optional().describe("Values typed into input cards first, by card name: {\"Price\": 30}. Answers a what-if without rewriting the graph."),
     }),
     annotations: reads,
-  }, ({ graph, out = [], set = {} }, ctx) => withGraph(graph, async (file, dir) => {
-    const args = ["run", file, "--untrusted", ...out.flatMap((name) => ["--out", name]), ...Object.entries(set).flatMap(([name, value]) => ["--set", `${name}=${value}`])];
-    const { vault, data } = readable(folders);
-    if (vault) args.push("--vault", vault);
-    if (data) args.push("--data", data);
-    const reads = [vault, data].filter((f) => f !== undefined);
-    return answer(await solenoid(args, dir, ctx.mcpReq.signal, reads), "Name the cards you need in `out`, or shorten the table with a card first.");
-  }));
+  }, async (input, ctx) => {
+    const { graph, out = [], set = {} } = input;
+    const named = (input as { file?: string }).file;
+    if ((graph === undefined) === (named === undefined)) return refuse(folders.graphs ? "Give a graph or a file, one of the two." : "Give a graph.");
+    const at = named === undefined ? "" : inside(folders.graphs!, named);
+    if (named !== undefined && (!at.endsWith(".json") || !existsSync(at))) return refuse(`No graph is saved as "${named}". list_graphs shows them.`);
+    return withGraph(graph ?? readFileSync(at, "utf8"), async (file, dir) => {
+      const args = ["run", file, "--untrusted", ...out.flatMap((name) => ["--out", name]), ...Object.entries(set).flatMap(([name, value]) => ["--set", `${name}=${value}`])];
+      const { vault, data } = readable(folders);
+      if (vault) args.push("--vault", vault);
+      if (data) args.push("--data", data);
+      const reads = [vault, data].filter((f) => f !== undefined);
+      const ran = await solenoid(args, dir, ctx.mcpReq.signal, reads);
+      if (ran.code === 0) ran.out = cardLines(ran.out);
+      if (ran.code !== 0 || ran.out.length <= MAX_ANSWER) return answer(ran, "");
+      const short = await solenoid([...args, "--glance"], dir, ctx.mcpReq.signal, reads);
+      return answer({ ...short, err: ["Too long to send whole, so tables are given as their size and first rows. Name a card in out for all of it.", short.err].filter(Boolean).join("\n") }, "Name the cards you need in out.");
+    });
+  });
 
   server.registerTool("calculate", {
     title: "Calculate a formula",
@@ -261,17 +295,21 @@ function makeServer(folders: Folders): McpServer {
 
     server.registerTool("read_graph", {
       title: "Read a saved graph",
-      description: "A saved graph in the text form, ready for run_graph and to change with edit_graph. Settings at their defaults and the layout are left out.",
-      inputSchema: z.object({ file: z.string().optional().describe("A file from list_graphs. Left out, the graph open in Solenoid.") }),
+      description: "A saved graph in the text form, ready for run_graph and to change with edit_graph. Settings at their defaults and the layout are left out, and a long table is given as its size, columns and first rows: change the rest with edit_graph, run it with run_graph by file, or name the card in cards to read it whole.",
+      inputSchema: z.object({ file: z.string().optional().describe("A file from list_graphs. Left out, the graph open in Solenoid."), cards: z.array(z.string().regex(/^\w+$/)).optional().describe("Only these cards, each given whole.") }),
       annotations: reads,
-    }, async ({ file: asked }, ctx) => {
+    }, async ({ file: asked, cards }, ctx) => {
       const open = openNow(root);
       const file = asked ?? open?.file;
       if (!file) return refuse(open ? openTold(open) : "Solenoid doesn't say which graph is open. Name a file: list_graphs shows them.");
       const at = inside(root, file);
       if (!at.endsWith(".json") || !existsSync(at)) return refuse(`No graph is saved as "${file}". list_graphs shows them.`);
       const saved = readFileSync(at, "utf8");
-      const read = await withGraph(saved, async (copy, dir) => answer(await solenoid(["validate", copy, "--short"], dir, ctx.mcpReq.signal), "Open it in Solenoid instead."));
+      const read = await withGraph(saved, async (copy, dir) => answer(await solenoid(["validate", copy, "--short", ...(cards?.length ? ["--only", ...cards] : [])], dir, ctx.mcpReq.signal), cards?.length ? "Read fewer cards at a time." : "Name the cards you need in cards."));
+      if (read.isError && cards?.length) {
+        const cut = await withGraph(saved, async (copy, dir) => answer(await solenoid(["validate", copy, "--short"], dir, ctx.mcpReq.signal), ""));
+        if (!cut.isError) { shown.set(at, saved); return { content: [{ type: "text", text: "Those cards are too long to send whole, so this is the graph with its long tables cut. run_graph gives a card's answer, and rows in edit_graph changes a table without it." }, ...cut.content] }; }
+      }
       if (read.isError) return read;
       shown.set(at, saved);
       const isOpen = open?.file === path.relative(root, at);
@@ -281,26 +319,31 @@ function makeServer(folders: Folders): McpServer {
     const setting = z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.unknown()), z.record(z.string(), z.unknown())]);
     server.registerTool("edit_graph", {
       title: "Edit a saved graph",
-      description: "Changes a saved graph, leaves everything else and the layout as they are, and returns the answers that moved. A graph open in Solenoid shows the change within a second, as one undo step. Read the graph first. What the person changed meanwhile is kept; if they changed the same thing, the edit is refused and you are told what they did.",
+      description: "Changes a saved graph, leaves everything else and the layout as they are, and returns the answers that moved. A graph open in Solenoid shows the change within a second, as one undo step. What the person changed meanwhile is kept, and where you both changed one thing theirs stands and you are told.",
       inputSchema: z.object({
         file: z.string().describe("A file from list_graphs."),
         change: z.record(z.string(), z.record(z.string(), setting)).optional().describe("Settings to change on cards already there, by card name, in the text form's spelling: {\"Price\": {\"value\": \"30\"}, \"Total\": {\"op\": \"add\", \"lit:b\": 2, \"a<-\": \"Price.value\"}}. null puts a setting back to its default or unplugs an input."),
         cards: z.array(z.string().max(MAX_GRAPH)).optional().describe("Whole card lines to add. One with the name of a card already there replaces that card."),
+        rows: z.record(z.string(), z.object({
+          add: z.array(z.record(z.string(), cardValue.or(z.boolean()).or(z.null()))).optional(),
+          set: z.array(z.record(z.string(), cardValue.or(z.boolean()).or(z.null()))).optional(),
+          remove: z.array(z.number()).optional(),
+        })).optional().describe("Rows of a Frame Input's own table, by card name, with no need to send the table: {\"Sales\": {\"add\": [{\"Month\": \"Mar\", \"Amount\": 120}], \"set\": [{\"row\": 2, \"Amount\": 95}], \"remove\": [5]}}. Rows count from 1, as the table was before this edit."),
         remove: z.array(z.string()).optional().describe("Names of cards to take out. Rewire the cards they feed in the same call."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    }, async ({ file, change, cards, remove }, ctx) => {
+    }, async ({ file, change, cards, remove, rows }, ctx) => {
       const at = inside(root, file);
       if (!at.endsWith(".json") || !existsSync(at)) return refuse(`No graph is saved as "${file}". list_graphs shows them.`);
-      const base = shown.get(at);
-      if (base === undefined) return refuse(`Read "${file}" before editing it.`);
+      // Unread, it is edited as it stands.
+      const base = shown.get(at) ?? readFileSync(at, "utf8");
       const { vault, data } = readable(folders);
       const flags = [...(vault ? ["--vault", vault] : []), ...(data ? ["--data", data] : [])];
       const reads = [vault, data].filter((f) => f !== undefined);
       // The person's own save can land while an edit is checked, so it is made again on what they saved.
       for (let tries = 0; tries < MAX_TRIES; tries++) {
         const now = readFileSync(at, "utf8");
-        const request: EditRequest = { base, now, change, cards, remove };
+        const request: EditRequest = { base, now, change, cards, remove, rows };
         const ran = await withGraph(JSON.stringify(request), (copy, dir) => solenoid(["edit", copy, ...flags], dir, ctx.mcpReq.signal, reads));
         if (ran.code !== 0) return refuse(`Nothing was saved.\n${reworded(ran.err || ran.out)}`);
         const result = JSON.parse(ran.out) as EditResult;
@@ -310,7 +353,7 @@ function makeServer(folders: Folders): McpServer {
           return refuse(["Nothing was saved.", reworded(result.refused ?? ""), result.told].filter(Boolean).join("\n"));
         }
         if (readFileSync(at, "utf8") !== now) continue;
-        replaceGraph(root, at, now, JSON.stringify(result.graph, null, 2));
+        await replaceGraph(root, at, now, JSON.stringify(result.graph, null, 2));
         return say([`Saved the change to "${file}".`, ran.err && reworded(ran.err), result.told].filter(Boolean).join("\n\n"));
       }
       return refuse(`Nothing was saved: the person is changing "${file}" right now. Try again in a moment.`);
@@ -318,41 +361,59 @@ function makeServer(folders: Folders): McpServer {
 
     server.registerTool("undo_edits", {
       title: "Undo edits to a saved graph",
-      description: "Puts a saved graph back as the person last had it, before your latest run of edits. Calling it again brings the edits back.",
+      description: "Takes your latest run of edits back out of a saved graph, keeping what the person changed since. Calling it again brings the edits back.",
       inputSchema: z.object({ file: z.string().describe("A file from list_graphs.") }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    }, async ({ file }) => {
+    }, async ({ file }, ctx) => {
       const at = inside(root, file);
-      const previous = previousOf(root, at);
-      if (!existsSync(at) || !existsSync(previous)) return refuse(`No earlier copy of "${file}" is kept.`);
-      const was = readFileSync(at, "utf8");
-      if (written.get(at) !== hashOf(was)) return refuse(`"${file}" isn't as an edit of yours left it in this session, so going back could lose the person's own changes. They can undo in Solenoid.`);
-      const back = readFileSync(previous, "utf8");
-      replaceFile(at, back);
-      replaceFile(previous, was);
-      written.set(at, hashOf(back));
-      shown.set(at, back);
-      return say(`"${file}" now holds the other copy. Calling this again swaps them back.`);
+      const previous = previousOf(root, at), edited = editedOf(root, at);
+      if (!existsSync(at) || !existsSync(previous) || !existsSync(edited)) return refuse(`"${file}" has no edits of yours to undo.`);
+      for (let tries = 0; tries < MAX_TRIES; tries++) {
+        const now = readFileSync(at, "utf8"), base = readFileSync(edited, "utf8"), back = readFileSync(previous, "utf8");
+        let text = back, told = "";
+        if (now !== base) {
+          // The person went on from the edits, so only the edits are taken back out.
+          const ran = await withGraph(JSON.stringify({ base, now, back } satisfies EditRequest), (copy, dir) => solenoid(["edit", copy], dir, ctx.mcpReq.signal));
+          if (ran.code !== 0) return refuse(`Nothing was undone.\n${reworded(ran.err || ran.out)}`);
+          const result = JSON.parse(ran.out) as EditResult;
+          if (!result.graph) return refuse(["Nothing was undone.", reworded(result.refused ?? ""), result.told].filter(Boolean).join("\n"));
+          text = JSON.stringify(result.graph, null, 2);
+          told = `What the person changed since is kept.\n\n${result.told}`;
+        }
+        if (readFileSync(at, "utf8") !== now) continue;
+        await replaceFile(at, text);
+        await replaceFile(previous, now);
+        await replaceFile(edited, text);
+        written.set(at, hashOf(text));
+        shown.set(at, text);
+        const returned = undone.delete(at);
+        if (!returned) undone.add(at);
+        return say([returned ? `Your edits to "${file}" are back.` : `Your edits to "${file}" are undone. Calling this again brings them back.`, told].filter(Boolean).join("\n\n"));
+      }
+      return refuse(`Nothing was undone: the person is changing "${file}" right now. Try again in a moment.`);
     });
 
     server.registerTool("save_graph", {
       title: "Save a graph",
-      description: "Checks a graph and saves it as a new file the person opens in Solenoid. Never replaces a file: change a saved graph with edit_graph.",
+      description: "Checks a graph and saves it as a new file the person opens in Solenoid. A name already taken gets a number: change a saved graph with edit_graph.",
       inputSchema: z.object({ graph: graphText, file: z.string().describe("The file's name, such as \"Loan model.json\". It may name a subfolder.") }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async ({ graph, file }, ctx) => {
-      const at = inside(root, file.endsWith(".json") ? file : `${file}.json`);
+      let at = inside(root, file.endsWith(".json") ? file : `${file}.json`);
       return withGraph(graph, async (copy, dir) => {
         const ran = await solenoid(["validate", copy, "--json"], dir, ctx.mcpReq.signal);
         if (ran.code !== 0) return answer(ran, "");
         mkdirSync(path.dirname(at), { recursive: true });
-        try { writeFileSync(at, ran.out, { flag: "wx" }); } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-          return refuse(`"${path.relative(root, at)}" already exists and isn't replaced. Change it with edit_graph, or save under another name.`);
+        const asked = at;
+        for (let n = 2; ; n++) {
+          try { writeFileSync(at, ran.out, { flag: "wx" }); break; } catch (e) {
+            if ((e as NodeJS.ErrnoException).code !== "EEXIST" || n > 999) throw e;
+            at = asked.replace(/\.json$/, ` ${n}.json`);
+          }
         }
         shown.set(at, ran.out);
         written.set(at, hashOf(ran.out));
-        return say(`Saved ${at}. Open it in Solenoid with File ▸ Open.${ran.err ? `\n\n${ran.err}` : ""}`);
+        return say(`Saved ${at}${at === asked ? "" : `, since "${path.relative(root, asked)}" was taken. To change that one, use edit_graph`}. Open it in Solenoid with File ▸ Open.${ran.err ? `\n\n${ran.err}` : ""}`);
       });
     });
   }

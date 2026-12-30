@@ -2,7 +2,8 @@
 // Prints every issue with its line anchor and exits 1 if any; silence and exit 0 mean the loader would
 // apply the file with no silent repairs and the editor would accept every cable.
 //   npm run validate-graph <graph.txt|graph.json> [--json | --text | --short]
-// `--text` prints a clean graph in the text form, `--short` without its layout and the settings that repeat defaults. `--json` prints a clean graph as the JSON save in place of "OK", so a text-form file can go where a save goes
+// `--text` prints a clean graph in the text form, `--short` without its layout and the settings that repeat defaults, long tables cut;
+// `--only <name>…` after it gives those cards whole. `--json` prints a clean graph as the JSON save in place of "OK", so a text-form file can go where a save goes
 // (shot-graph asks for it); a card the sidecar gives no position is laid out by its depth in the cables.
 
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import type { GraphIssue } from "../src/graph/graphValidate";
 import type { SavedGraph } from "../src/graph/persistence";
 import { validateSavedGraph } from "../src/graph/persistenceCore";
 import { writeTextForm } from "../src/graph/textForm";
-import { shortText } from "./edit-graph";
+import { readableText } from "./edit-graph";
 // @ts-expect-error a plain .mjs script, untyped
 import { expand } from "./shot-graph-expand.mjs";
 
@@ -61,7 +62,7 @@ export function main(args: string[]): void {
     process.exit(1);
   }
   if (args.includes("--json")) console.log(JSON.stringify(saved, null, 1));
-  else if (args.includes("--short")) console.log(shortText(saved as SavedGraph));
+  else if (args.includes("--short")) console.log(readableText(saved as SavedGraph, args.includes("--only") ? args.slice(args.indexOf("--only") + 1) : undefined));
   else if (args.includes("--text")) console.log(writeTextForm(saved as SavedGraph));
   else console.log(`${path}: OK${issues.length > 0 ? ` (${issues.length} warning${issues.length === 1 ? "" : "s"})` : ""}`);
 }

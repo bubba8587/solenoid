@@ -16,7 +16,12 @@ export interface EditRequest {
   cards?: string[];
   change?: Record<string, Record<string, unknown>>;
   remove?: string[];
+  rows?: Record<string, RowEdit>;
+  /** In place of an edit: the save to go back to, `base` being what the edits being undone left. */
+  back?: string;
 }
+/** Changes to a Frame Input's own table, its rows counted from 1 as the table popup counts them. */
+export interface RowEdit { add?: Record<string, unknown>[]; set?: Record<string, unknown>[]; remove?: number[] }
 export interface EditResult { graph?: SavedGraph; refused?: string; told: string }
 
 const MAX_TOLD = 6000;
@@ -30,10 +35,59 @@ function canonical(json: string): SavedGraph {
   return { ...g, nodes: g.nodes.map(fullCard) };
 }
 
+/** Opens a value cut for reading. No setting holds it otherwise, so a card sent back with one is refused. */
+export const CUT = "\u27e6left out: ";
+/** The longest setting shown whole: the first that brings a graph under `MAX_TEXT` characters is used throughout. */
+const LONGEST = [3000, 600, 150];
+const MAX_TEXT = 50_000;
+
+/** What a long setting holds, in few words: a table's columns with their first values, or a text's opening. */
+function cutText(v: string): string {
+  try {
+    const cols = JSON.parse(v) as { name?: string; type?: string; cells?: unknown[]; values?: unknown[] }[];
+    const cells = (c: (typeof cols)[number]) => c.cells ?? c.values ?? [];
+    if (Array.isArray(cols) && cols.length && cols.every((c) => typeof c?.name === "string")) {
+      const some = cols.slice(0, 30).map((c) => `${c.name} (${c.type ?? "text"}) ${cells(c).slice(0, 3).map((x) => String(x).slice(0, 24)).join(", ")}…`);
+      return `${CUT}a table of ${Math.max(...cols.map((c) => cells(c).length))} rows. ${some.join("; ")}${cols.length > 30 ? `; and ${cols.length - 30} more columns` : ""}\u27e7`;
+    }
+  } catch { /* not a table */ }
+  return `${CUT}${v.length} characters, starting ${v.slice(0, 80)}\u27e7`;
+}
+
+function cutLong(v: unknown, longest: number): unknown {
+  if (typeof v === "string") return v.length > longest ? cutText(v) : v;
+  if (Array.isArray(v)) {
+    if (v.length > 200 && JSON.stringify(v).length > longest) return `${CUT}a list of ${v.length}, starting ${JSON.stringify(v.slice(0, 5))}\u27e7`;
+    return v.map((x) => cutLong(x, longest));
+  }
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cutLong(x, longest)]));
+  return v;
+}
+
+/** `shortText` with long settings cut until it is of a size to read. `only` gives the named cards, whole. */
+export function readableText(g: SavedGraph, only?: string[]): string {
+  if (only) {
+    const names = new Set(only);
+    const missing = only.filter((id) => !g.nodes.some((n) => (n.name ?? n.id) === id));
+    if (missing.length) throw new Error(`No card is named ${missing.map((m) => `"${m}"`).join(" or ")}.`);
+    return shortText(g).split("\n---\n")[0].split("\n").filter((l) => names.has(l.slice(0, l.indexOf(":")))).join("\n");
+  }
+  let text = "";
+  for (const longest of LONGEST) {
+    text = shortText({ ...g, nodes: g.nodes.map((n) => {
+      const short = shortCard(n);
+      const init = cutLong(short.init, longest) as SavedNode["init"], strings = cutLong(short.stringLiterals, longest) as SavedNode["stringLiterals"];
+      return { ...short, init, ...(strings ? { stringLiterals: strings } : {}) };
+    }) }, true);
+    if (text.length <= MAX_TEXT) break;
+  }
+  return text;
+}
+
 /** The graph for a model to read: settings that repeat a card's defaults, measured sizes and the layout left out. */
-export function shortText(g: SavedGraph): string {
+export function shortText(g: SavedGraph, already = false): string {
   const { nodes, connections, v, comments, frameFormats, meta } = g;
-  const text = writeTextForm({ v, nodes: nodes.map((n) => ({ ...shortCard(n), size: undefined, sections: undefined, collapsed: undefined, flipped: undefined, foreign: undefined })), connections, comments, frameFormats, meta } as SavedGraph);
+  const text = writeTextForm({ v, nodes: nodes.map((n) => ({ ...(already ? n : shortCard(n)), size: undefined, sections: undefined, collapsed: undefined, flipped: undefined, foreign: undefined })), connections, comments, frameFormats, meta } as SavedGraph);
   const [cards, sidecar] = text.split("\n---\n");
   const { positions: _p, ...rest } = JSON.parse(sidecar) as Record<string, unknown>;
   return `${cards.replace(/ (lit|str):\{\}/g, "")}\n---\n${JSON.stringify(rest)}\n`;
@@ -43,6 +97,7 @@ function parseCards(lines: string[]): { nodes: SavedNode[]; connections: SavedCo
   const nodes: SavedNode[] = [], connections: SavedConnection[] = [];
   for (const line of lines) {
     if (line.includes("\n")) throw new Error(`One card per entry: "${line.slice(0, 60)}…" holds a line break.`);
+    if (line.includes(CUT)) throw new Error(`${line.slice(0, line.indexOf(":"))} was sent back with a setting that read_graph had cut, which would lose the rest of it. Use change for the settings that differ, or read that card alone first.`);
     const p = parseNodeLine(line);
     nodes.push({ id: p.name, name: p.name, type: p.type, x: 0, y: 0, init: p.init, ...(p.hasLiterals ? { literals: p.literals } : {}), ...(p.hasStringLiterals ? { stringLiterals: p.stringLiterals } : {}) });
     for (const c of p.conns) connections.push({ source: c.sourceName, sourceOutput: c.sourceOutput, target: p.name, targetInput: c.targetInput });
@@ -54,6 +109,7 @@ function parseCards(lines: string[]): { nodes: SavedNode[]; connections: SavedCo
 function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>): void {
   const i = g.nodes.findIndex((n) => n.id === name);
   if (i === -1) throw new Error(`No card is named "${name}".`);
+  if (JSON.stringify(fields).includes(CUT)) throw new Error(`${name} was given a setting that read_graph had cut, which would lose the rest of it.`);
   const node = structuredClone(g.nodes[i]);
   for (const [key, value] of Object.entries(fields)) {
     const map = /^(lit|str):(.+)$/.exec(key);
@@ -78,6 +134,46 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
   g.nodes[i] = node;
 }
 
+interface SavedColumn { name: string; type?: string; cells?: unknown[]; values?: unknown[]; expr?: string }
+
+function editRows(g: SavedGraph, name: string, edit: RowEdit): void {
+  const i = g.nodes.findIndex((n) => n.id === name);
+  if (i === -1) throw new Error(`No card is named "${name}".`);
+  const typed = (g.nodes[i].init as { frameText?: unknown } | undefined)?.frameText;
+  let cols: SavedColumn[] | null = null;
+  try { cols = typeof typed === "string" ? JSON.parse(typed) as SavedColumn[] : null; } catch { /* told below */ }
+  if (!Array.isArray(cols)) throw new Error(`${name} holds no table of its own to edit. rows is for a Frame Input: edit the one its table comes from.`);
+  const own = cols.filter((c) => !c.expr);
+  const cells = (c: SavedColumn) => (c.cells ??= c.values ? c.values.map((v) => (v === null ? "" : String(v))) : []);
+  for (const c of own) { cells(c); delete c.values; }
+  const count = Math.max(0, ...own.map((c) => cells(c).length));
+  for (const c of own) while (cells(c).length < count) cells(c).push("");
+  const put = (row: Record<string, unknown>, at: number) => {
+    for (const [key, value] of Object.entries(row)) {
+      const col = cols!.find((c) => c.name === key);
+      if (!col) throw new Error(`${name} has no column "${key}". Its columns: ${own.map((c) => c.name).join(", ")}.`);
+      if (col.expr) throw new Error(`${name}'s "${key}" is computed by its own formula, so its cells can't be typed.`);
+      const text = value === null ? "" : typeof value === "boolean" ? String(value).toUpperCase() : String(value);
+      if (col.type === "number" && text !== "" && !Number.isFinite(Number(text))) throw new Error(`${name}'s "${key}" holds numbers, and "${text}" isn't one.`);
+      cells(col)[at] = text;
+    }
+  };
+  const at = (row: unknown) => {
+    if (typeof row !== "number" || !Number.isInteger(row) || row < 1 || row > count) throw new Error(`${name} has rows 1 to ${count}, and ${JSON.stringify(row)} is none of them.`);
+    return row - 1;
+  };
+  for (const { row, ...values } of edit.set ?? []) put(values, at(row));
+  // Numbers mean the table as it was read, so rows go last and from the bottom up.
+  const gone = [...new Set((edit.remove ?? []).map(at))].sort((a, b) => b - a);
+  for (const r of gone) for (const c of own) cells(c).splice(r, 1);
+  for (const row of edit.add ?? []) {
+    const end = count - gone.length + (edit.add ?? []).indexOf(row);
+    for (const c of own) cells(c)[end] = "";
+    put(row, end);
+  }
+  g.nodes[i] = { ...g.nodes[i], init: { ...g.nodes[i].init, frameText: JSON.stringify(cols) } };
+}
+
 function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string> } {
   const g: SavedGraph = { ...base, nodes: [...base.nodes], connections: [...base.connections] };
   const put = parseCards(req.cards ?? []);
@@ -92,6 +188,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   const names = new Set(put.nodes.map((n) => n.id));
   g.connections = [...g.connections.filter((c) => !names.has(c.target)), ...put.connections];
   for (const [name, fields] of Object.entries(req.change ?? {})) patchCard(g, name, fields);
+  for (const [name, edit] of Object.entries(req.rows ?? {})) editRows(g, name, edit);
   const gone = new Set(req.remove ?? []);
   for (const name of gone) if (!g.nodes.some((n) => n.id === name)) throw new Error(`No card is named "${name}".`);
   const inDoubt = g.connections.find((c) => gone.has(c.source) && !gone.has(c.target) && !names.has(c.target) && !(`${c.targetInput}<-` in (req.change?.[c.target] ?? {})));
@@ -101,7 +198,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
     return gone.size && Array.isArray(members) && members.some((m) => gone.has(m as string)) ? { ...n, init: { ...n.init, members: members.filter((m) => !gone.has(m as string)) } } : n;
   });
   g.connections = g.connections.filter((c) => !gone.has(c.source) && !gone.has(c.target));
-  const touched = new Set([...names, ...Object.keys(req.change ?? {})]);
+  const touched = new Set([...names, ...Object.keys(req.change ?? {}), ...Object.keys(req.rows ?? {})]);
   return { graph: withImpliedRows(g), added, touched };
 }
 
@@ -192,12 +289,16 @@ function theirChanges(base: SavedGraph, now: SavedGraph): string {
   const old = new Set(base.connections.map(cableKey)), current = new Set(now.connections.map(cableKey));
   const rewired = new Set([...now.connections.filter((c) => !old.has(cableKey(c))), ...base.connections.filter((c) => !current.has(cableKey(c)))].map((c) => c.target));
   const changed = now.nodes.filter((n) => { const b = was.get(n.id); return !b || !sameCard(b, n) || rewired.has(n.id); }).map((n) => n.id);
-  const lines = changed.length ? shortText(now).split("\n---\n")[0].split("\n").filter((l) => changed.includes(l.slice(0, l.indexOf(":")))).join("\n") : "";
+  const lines = changed.length ? readableText(now).split("\n---\n")[0].split("\n").filter((l) => changed.includes(l.slice(0, l.indexOf(":")))).join("\n") : "";
   return [
     removed.length && `Since you read it, the person removed ${removed.join(", ")}. Don't put ${removed.length === 1 ? "it" : "them"} back unless they ask.`,
     changed.length && (lines.length > MAX_TOLD ? `Since you read it, the person changed ${changed.join(", ")}. Read the graph again to see how.` : `Since you read it, the person changed these cards, which now read:\n${lines}`),
   ].filter(Boolean).join("\n");
 }
+
+/** Every card's answers at a glance, for a run too long to send whole. */
+export const glances = (answers: Record<string, unknown>): string => Object.entries(answers).flatMap(([card, value]) =>
+  Object.entries((value ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null).map(([out, v], _i, all) => `${all.length > 1 ? `${card}.${out}` : card}: ${glance(v)}`)).join("\n");
 
 /** A value small enough to read at a glance: a table or a long list as its size and its first rows. */
 function glance(v: unknown): string {
@@ -244,7 +345,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   const base = canonical(req.base);
   const now = req.now === req.base ? base : canonical(req.now);
   const theirs = now === base ? "" : theirChanges(base, now);
-  const edit = apply(base, req);
+  const edit = req.back === undefined ? apply(base, req) : { graph: canonical(req.back), added: [], touched: new Set<string>() };
   // A card's own mistake is told before a clash, against the graph the model read.
   const own = hardIssues(validateGraph(edit.graph)), wrong = new Set(hardIssues(validateGraph(base)).map((i) => i.message));
   const mistakes = own.filter((i) => !wrong.has(i.message));
@@ -252,7 +353,11 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   // Filled in only once checked: building a card drops a setting it doesn't have, and the misspelling with it.
   const made = { ...edit.graph, nodes: edit.graph.nodes.map((n) => (edit.touched.has(n.id) ? fullCard(n) : n)) };
   const { graph, clash } = now === base ? { graph: made, clash: [] } : mergeGraphs(base, now, made);
-  if (clash.length) return { refused: `The person changed ${clash.join(", ")} after you read the graph, and your edit touches the same thing. Keep what they did. Redo the edit around it, or ask them if the two can't both stand.`, told: theirs };
+  // Where both set one thing the person's stands and the rest of the edit goes in. A card the edit builds on that is
+  // gone takes the edit's meaning with it, so then nothing does.
+  const lost = clash.filter((id) => !graph.nodes.some((n) => n.id === id));
+  if (lost.length && req.back === undefined) return { refused: `The person removed ${lost.join(", ")}, which your edit changes or builds on. Redo the edit without ${lost.length === 1 ? "it" : "them"}, or ask them.`, told: theirs };
+  const leftOut = clash.length ? `Left out: your change to ${clash.join(", ")}, which the person had changed too. Theirs stands, and the rest of ${req.back === undefined ? "your edit" : "the undo"} is in. Say so.` : "";
   const hard = hardIssues(validateGraph(graph)).filter((i) => !wrong.has(i.message));
   if (hard.length) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
   placeAdded(graph, edit.added);
@@ -262,7 +367,7 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
     const before = await run(now);
     answers = answersTold(before, await run(graph), graph, edit.added);
   } catch (e) { answers = `It couldn't be run: ${e instanceof Error ? e.message : String(e)}`; }
-  return { graph, told: [theirs, answers].filter(Boolean).join("\n\n") };
+  return { graph, told: [leftOut, theirs, answers].filter(Boolean).join("\n\n") };
 }
 
 export async function main(args: string[]): Promise<void> {

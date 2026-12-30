@@ -334,7 +334,7 @@ export async function main(args: string[]): Promise<void> {
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--force" || a === "--raw" || a === "--solve" || a === "--untrusted" || a === "--scripts") continue;
+    if (a === "--force" || a === "--raw" || a === "--solve" || a === "--untrusted" || a === "--scripts" || a === "--glance") continue;
     if (["--vault", "--data", "--tasknotes", "--run", "--set", "--out", "--formula"].includes(a)) {
       if (args[i + 1] === undefined) throw new Error(`${a} needs a value after it.`);
       (flags[a] ??= []).push(args[++i]);
@@ -347,11 +347,11 @@ export async function main(args: string[]): Promise<void> {
     set[pair.slice(0, eq).trim()] = pair.slice(eq + 1);
   }
   const opts: RunOptions = { vault: flags["--vault"]?.[0], data: flags["--data"]?.[0], tasknotes: flags["--tasknotes"]?.[0], run: flags["--run"]?.[0], solve: args.includes("--solve"), untrusted: args.includes("--untrusted"), holdScripts: !args.includes("--scripts"), set, out: flags["--out"] ?? [] };
-  const print = (v: unknown) => console.log(JSON.stringify(args.includes("--raw") ? v : plainValue(v), null, 2));
+  const print = async (v: unknown) => args.includes("--glance") ? console.log((await import("./edit-graph")).glances(plainValue(v) as Record<string, unknown>)) : console.log(JSON.stringify(args.includes("--raw") ? v : plainValue(v), null, 2));
   const formula = flags["--formula"]?.[0];
   if (formula !== undefined) {
     const out = await runGraph(formulaGraph(formula, set), { ...opts, set: {}, out: [] });
-    print((out["formula"] as { result?: unknown }).result ?? null);
+    await print((out["formula"] as { result?: unknown }).result ?? null);
     return;
   }
   const file = rest[0];
@@ -380,7 +380,7 @@ export async function main(args: string[]): Promise<void> {
     g = graph as unknown as SavedGraph;
   }
   const out = await runGraph(g, opts);
-  print(out);
+  await print(out);
 }
 
 if (isEntry("run-graph")) {
