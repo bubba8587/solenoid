@@ -28,6 +28,8 @@ export interface EditRequest {
   /** Run it with the edit and answer `cards` alone: a question put to the graph, nothing to save. */
   ask?: boolean;
   out?: string[];
+  /** Card lines to run on the graph as edited, for their answers alone. */
+  then?: string[];
 }
 /** Changes to a Frame Input's own table. A row is its number, counted from 1 as the table popup counts them, or what
  *  its cells hold, which every row holding it answers to. */
@@ -317,9 +319,9 @@ type Answers = Record<string, unknown>;
 const errorOf = (v: unknown): string | undefined => (v && typeof v === "object" && "error" in v ? `${(v as { error: string }).error} ${(v as { message?: string }).message ?? ""}`.trim() : undefined);
 
 /** The answers that moved between two runs, a card a line, errors first. */
-function answersTold(before: Answers, after: Answers, g: SavedGraph, added: string[]): string {
-  // A Format Controller repeats what it is docked to.
-  const repeats = new Set(g.nodes.filter((n) => n.type === "FormatControllerNode").map((n) => n.id));
+function answersTold(before: Answers, after: Answers, g: SavedGraph, added: string[], told: string[]): string {
+  // A Format Controller repeats what it is docked to, and a table's changed rows are told by themselves.
+  const repeats = new Set([...told, ...g.nodes.filter((n) => n.type === "FormatControllerNode").map((n) => n.id)]);
   // A note's text carries an id made anew each run.
   const text = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (k === "sourceId" ? undefined : x));
   const errors: string[] = [], moved: string[] = [];
@@ -356,7 +358,10 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   const made = { ...edit.graph, nodes: edit.graph.nodes.map((n) => (edit.touched.has(n.id) ? fullCard(n) : n)) };
   const { graph, clash } = now === base ? { graph: made, clash: [] } : mergeGraphs(base, now, made);
   if (req.ask) {
-    const names = parseCards(req.cards ?? []).nodes.map((n) => n.id);
+    const put = parseCards(req.cards ?? []);
+    // Of a chain of cards the last is the answer; the ones before it are the way there.
+    const steps = new Set(put.connections.map((c) => c.source));
+    const names = put.nodes.map((n) => n.id).filter((id) => !steps.has(id));
     const found = plainValue(await runGraph(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, out: req.out?.length ? req.out : names })) as Answers;
     const whole = `{\n${Object.entries(found).map(([card, v]) => `  ${JSON.stringify(card)}: ${JSON.stringify(v)}`).join(",\n")}\n}`;
     return { told: whole.length <= MAX_TEXT ? whole : `Too long to send whole, so tables are given as their size and first rows. Narrow the question for all of it.\n${glances(found)}` };
@@ -373,9 +378,15 @@ export async function editGraph(req: EditRequest, opts: RunOptions): Promise<Edi
   let answers: string;
   try {
     const before = await run(now);
-    answers = answersTold(before, await run(graph), graph, edit.added);
+    answers = answersTold(before, await run(graph), graph, edit.added, Object.keys(req.rows ?? {}));
   } catch (e) { answers = `It couldn't be run: ${e instanceof Error ? e.message : String(e)}`; }
-  return { graph, told: [leftOut, theirs, edit.rows, answers].filter(Boolean).join("\n\n") };
+  let asked = "";
+  if (req.then?.length) {
+    const as = JSON.stringify(graph);
+    const put = await editGraph({ base: as, now: as, cards: req.then, ask: true }, opts).catch((e: unknown): EditResult => ({ refused: e instanceof Error ? e.message : String(e), told: "" }));
+    asked = put.refused ? `The question couldn't be asked, though the edit is saved:\n${put.refused}` : `What you asked:\n${put.told}`;
+  }
+  return { graph, told: [leftOut, theirs, edit.rows, asked, answers].filter(Boolean).join("\n\n") };
 }
 
 export async function main(args: string[]): Promise<void> {

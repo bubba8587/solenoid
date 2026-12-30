@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { loadWasmEngineSync, wasmUrl } from "../src/graph/engineWasm";
 import { isEntry } from "./entry";
-import { main as cards } from "./ai-grounding";
+import { main as cards, warm } from "./ai-grounding";
 import { main as validate } from "./validate-graph";
 import { main as run } from "./run-graph";
 import { main as mcp } from "./mcp";
@@ -31,12 +31,22 @@ const USAGE = `solenoid: build and run Solenoid graphs without the app
       --graphs <folder>  list, read and save graphs there    --vault, --data   as for run
       --access <file>    read the vault and data folders to allow from this file`;
 
+/** For the MCP server: loads what every command needs, then takes one command from standard input and ends with it. */
+async function waitForCommand(): Promise<void> {
+  warm();
+  let said = "";
+  for await (const chunk of process.stdin.setEncoding("utf8")) said += chunk;
+  // The server went before it had a command.
+  if (said) await main(JSON.parse(said) as string[]);
+}
+
 export async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   if (!command || command === "help" || command === "--help" || command === "-h") { console.log(USAGE); return; }
   if (command === "mcp") { mcp(rest); return; }
   // Every other command builds cards, and a card needs the engine.
   loadWasmEngineSync(readFileSync(wasmUrl));
+  if (command === "wait") { await waitForCommand(); return; }
   if (command === "guide") cards(["--guide"]);
   else if (command === "cards") cards(rest);
   else if (command === "validate") validate(rest);

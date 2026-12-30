@@ -23,7 +23,9 @@ A graph is text, one card per line. The Solenoid tools take it from an idea to c
 5. **`run_graph`**, naming the cards you need in `out`. `set` answers a what-if without rewriting the graph.
 6. **`save_graph`** when the person wants to keep it, and say where it went.
 
-## Change a saved graph
+## Ask or change a saved graph
+
+Two calls do most of it: `read_graph`, then one `edit_graph` with every change at once and the follow-up questions in `ask`. The server's instructions hold the lines for the usual questions, so `read_guide` and the card lookups are for building something new.
 
 `list_graphs` says which graph is open in Solenoid and which cards are selected: that is what "this graph" and "this card" mean. `read_graph` with no file reads the open one.
 

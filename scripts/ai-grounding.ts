@@ -12,9 +12,13 @@ import { NODE_CATALOG } from "../src/graph/nodeCatalog";
 import { buildGroundingSpec } from "../src/graph/aiGrounding";
 
 const MAX_FOUND = 25;
+let _spec: string | null = null;
+const spec = (): string => (_spec ??= buildGroundingSpec());
+/** Builds every card once, which a check, a run and the cards' own entries all lean on. */
+export const warm = (): void => { spec(); };
 
 export function main(args: string[]): void {
-  const text = buildGroundingSpec();
+  const text = spec();
   /** The words after a flag, up to the next flag. */
   const after = (flag: string): string[] | null => {
     const i = args.indexOf(flag);
