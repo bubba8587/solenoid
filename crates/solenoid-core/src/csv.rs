@@ -511,7 +511,58 @@ pub fn unparse(fields: &[String], data: &[Vec<String>]) -> String {
     String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
-/// The engine commands that cross as JSON: `engine_csv_source`, `engine_csv_text`.
+/// A typed list's items as CSV reads them, untrimmed: the first line that isn't blank, or one empty item. Spaces before
+/// a quoted item are dropped, so `"a, b", "c"` reads as `"a, b","c"` does.
+pub fn list_line(text: &str) -> Vec<String> {
+    parse_rows(&close_up_quotes(text), CsvOptions::default()).into_iter().next().unwrap_or_else(|| vec![String::new()])
+}
+
+/// The text without the spaces that part a quoted item from the comma, or the line start, before it. A quote after
+/// spaces opens an item only when its closing quote ends that item: in `5, "big" deal` it is the item's own text.
+fn close_up_quotes(text: &str) -> Cow<'_, str> {
+    if !text.contains(" \"") {
+        return Cow::Borrowed(text);
+    }
+    let b = text.as_bytes();
+    let ends = |i: usize| matches!(b.get(i), None | Some(b',' | b'\n' | b'\r'));
+    let spaces = |i: usize| i + b[i..].iter().take_while(|&&c| c == b' ').count();
+    // Just past the quote that closes the one at `i`.
+    let close = |i: usize| {
+        let mut j = i + 1;
+        while j < b.len() {
+            match (b[j], b.get(j + 1)) {
+                (b'"', Some(b'"')) => j += 2,
+                (b'"', _) => return Some(j + 1),
+                _ => j += 1,
+            }
+        }
+        None
+    };
+    let mut out = String::with_capacity(text.len());
+    // Each pass is one item and the separator after it; every index sits beside an ASCII byte.
+    let mut i = 0;
+    while i < b.len() {
+        let q = spaces(i);
+        let shut = if b.get(q) == Some(&b'"') { close(q) } else { None };
+        let (from, mut j) = match shut {
+            Some(e) if q == i || ends(spaces(e)) => (q, e),
+            _ => (i, i),
+        };
+        // A quote right at the item's start with no close takes the rest, as CSV reads it.
+        if q == i && b[i] == b'"' && shut.is_none() {
+            j = b.len();
+        }
+        while !ends(j) {
+            j += 1;
+        }
+        let next = (j + 1).min(b.len());
+        out.push_str(&text[from..next]);
+        i = next;
+    }
+    Cow::Owned(out)
+}
+
+/// The engine commands that cross as JSON: `engine_csv_source`, `engine_csv_text`, `engine_list_line`.
 pub fn invoke(command: &str, args: &Json) -> Option<Json> {
     let text = || args.get("text").and_then(Json::as_str).unwrap_or("");
     let strings = |v: Option<&Json>| -> Vec<String> {
@@ -526,6 +577,7 @@ pub fn invoke(command: &str, args: &Json) -> Option<Json> {
                 .map(|(name, ty, cells)| json!({ "name": name, "type": ty.as_str(), "cells": cells }))
                 .collect(),
         ),
+        "engine_list_line" => json!(list_line(args.get("text").and_then(Json::as_str).unwrap_or(""))),
         "engine_csv_text" => {
             let fields = strings(args.get("fields"));
             let rows: Vec<Vec<String>> = args

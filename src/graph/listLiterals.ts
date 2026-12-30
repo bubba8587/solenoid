@@ -4,15 +4,15 @@
 import type { SocketDataType } from "./sockets";
 import { solDate } from "./dateValue";
 import { coerceFrameCell, type FrameColType } from "./frame";
-import { parseCsvLine } from "./csv";
+import { parseListLine } from "./csv";
 import { csvField } from "./csvSafety";
 
 /** A list literal's items as typed: split like CSV, trimmed, blanks dropped. */
 export function listLiteralItems(csv: string): string[] {
-  return parseCsvLine(csv).map((s) => s.trim()).filter((s) => s !== "");
+  return parseListLine(csv).map((s) => s.trim()).filter((s) => s !== "");
 }
 
-/** The literal `listLiteralItems` reads back as `items`: an item holding a comma or quote is quoted (`csvField`), and items join on a bare comma, since a quote after a space doesn't open a quoted field. */
+/** The literal `listLiteralItems` reads back as `items`: an item holding a comma or quote is quoted (`csvField`). */
 export function listLiteralText(items: readonly string[]): string {
   return items.map((s) => csvField(s, false)).join(",");
 }
@@ -49,7 +49,7 @@ export const oneLine = (s: string) => s.trim().replace(/\s*[\r\n]+\s*/g, " ");
 
 /** A list literal as its field shows it, a line per item. A blank between items keeps its line; trailing ones go, as the card reads them (`list_row_items`). */
 export function listLiteralLines(csv: string): string {
-  return parseCsvLine(csv).map(oneLine).join("\n").replace(/\n+$/, "");
+  return parseListLine(csv).map(oneLine).join("\n").replace(/\n+$/, "");
 }
 
 /** The literal whose items are the text's lines, commas and all. */

@@ -378,10 +378,13 @@ export function InlineCsvField({
   onChange,
   listId,
   placeholder,
+  sans,
 }: {
   value: string | undefined;
   onChange: (v: string) => void;
   listId?: string;
+  /** In the UI face, as List Input's rows are, not the value face. */
+  sans?: boolean;
   /** What the field's declared empty kind shows ([[D96]] emptySlotShowsItsValue), "" for one that shows nothing; a field
    *  that declares none hints at the form. */
   placeholder?: string;
@@ -390,7 +393,7 @@ export function InlineCsvField({
   return (
     <input
       type="text"
-      className="solenoid-node__inline-input solenoid-node__inline-input--list"
+      className={`solenoid-node__inline-input solenoid-node__inline-input--list${sans ? " solenoid-node__inline-input--sans" : ""}`}
       value={field.draft}
       placeholder={placeholder ?? "a, b, c"}
       list={listId}
@@ -422,7 +425,7 @@ export function ItemLinesField({ value, onChange }: { value: string | undefined;
   return (
     <textarea
       ref={ref}
-      className="solenoid-node__inline-input solenoid-node__inline-input--list solenoid-node__item-lines nowheel"
+      className="solenoid-node__inline-input solenoid-node__inline-input--list solenoid-node__inline-input--sans solenoid-node__item-lines nowheel"
       title="One item per line"
       value={field.draft}
       rows={1}
