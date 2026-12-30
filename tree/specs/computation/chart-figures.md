@@ -126,7 +126,7 @@ Option names follow matplotlib (`marker`, `markersize`, `fontsize`, `linestyle`,
 | `markersize`, `ms` | number greater than 0 | 2 on lines, 3 on scatter | Sets marker radius in pixels. |
 | `alpha` | number | 0.25 on area and radar fill (0.18 when two or more area series overlap); opaque on lines, bars, and dots | Sets mark opacity: fill opacity for areas, radar polygons, and bars, and stroke/fill opacity for lines and scatter dots. |
 | `fontsize` | number greater than 0 | 10 | Sets base text size in points, capped by the figure's width ([[#What a figure shows at its size]]); all figure typography scales by `fontsize / 10`. |
-| `pielabels` | `off`, `outside` (`leader`, `on`, or a true boolean), or `inside` (`center`, `on-chart`); a false boolean maps to `off` | outside | Controls Pie category labels. |
+| `pielabels` | `off`, `outside` (`leader`, `on`, or a true boolean), or `inside` (`center`, `on-chart`); a false boolean maps to `off` | outside | Controls Pie category labels. A slice with no name, as every one from a List is, goes by its place, `#3`, on its label, its hover and every list, as a treemap's box does (author 2026-12-30). |
 | `xlim` | `lo,hi` (either side optional) | none | Sets `xmin` and `xmax`. |
 | `xmin`, `xmax` | number | open (`auto`) | Sets x-axis bounds on XY figures. |
 | `aspect` | `equal` or `auto` | auto (equal on Heatmap) | On XY figures, `equal` pads axis ranges so one unit spans equal pixels on x and y (rendering circles round) using round-number ticks. On Heatmap, `equal` draws square cells and `auto` stretches cells to fill the plot. |

@@ -297,7 +297,9 @@ export function ChartView({
 
   const whole = op === "pie" ? partSlices(op, series).reduce((sum, d) => sum + d.v, 0) : 0;
   const pieText = (n: number) => tickWithUnit(String(tipValue(n)), unit);
-  const combinedPanel = useCombinedPanel({ total: whole, nameOf: tickFmt, text: pieText, onDrill });
+  /** A pie's part by its name, or by its place where it has none, as a treemap's is. */
+  const partName = (i: number) => (labels && tickFmt(i)) || `#${i + 1}`;
+  const combinedPanel = useCombinedPanel({ total: whole, nameOf: partName, text: pieText, onDrill });
   // What the figure left out: bars open it bigger; a part of a whole is listed with its value.
   let more = axes && bars && !brushOn ? inRange.length - series.length : 0;
   let items: (() => ListItem[]) | undefined;
@@ -344,14 +346,14 @@ export function ChartView({
   } else if (op === "pie") {
     const all = partSlices(op, series);
     const pieMode = opts?.pielabels ?? "outside";
-    const labeled = !!labels && pieMode !== "off";
+    const labeled = pieMode !== "off";
     const pad = !labeled ? 6 : pieMode === "inside" ? Math.min(16, width * 0.07) : Math.min(30, width * 0.12);
     const r = Math.max(18, Math.min(width, chartH) / 2 - pad);
     const { drawn: slices, combined } = combineSmall(all, smallShare, (n) => tickWithUnit(compactTick(n), unit));
     more = combined;
     const colorOf = combinedColor(slices, seriesColors);
     const sliceFill = (d: Part) => (isCombined(d) ? combinedFill(colorOf(d)) : paint(d.i));
-    items = () => partsBySize(slices).map((d) => ({ name: tickFmt(d.i), value: String(tipValue(d.v)), color: sliceFill(d.piece) }));
+    items = () => partsBySize(slices).map((d) => ({ name: partName(d.i), value: String(tipValue(d.v)), color: sliceFill(d.piece) }));
     const innerR = opts?.inner_radius ? (r * opts.inner_radius) / 100 : 0;
     const startAngle = opts?.start_angle ?? 0;
     const endAngle = opts?.end_angle ?? startAngle + 360;
@@ -368,7 +370,7 @@ export function ChartView({
       const cx = p.cx ?? 0, cy = p.cy ?? 0, mid = p.midAngle ?? 0, outerR = p.outerRadius ?? 0, index = p.index ?? 0;
       const rowI = (p.payload as { i?: number } | undefined)?.i ?? slices[index]?.i ?? index;
       const piece = slices[index];
-      const name = piece && isCombined(piece) && piece.rows.length > 1 ? piece.name : sanitizeChartLabel(piece ? pieceName(piece, tickFmt) : tickFmt(rowI), cap);
+      const name = piece && isCombined(piece) && piece.rows.length > 1 ? piece.name : sanitizeChartLabel(piece ? pieceName(piece, partName) : partName(rowI), cap);
       const pct = p.percent ?? 0;
       if (!name || pct < 0.03) return null;
       const cos = Math.cos(-mid * RADIAN), sin = Math.sin(-mid * RADIAN);
@@ -406,7 +408,7 @@ export function ChartView({
              }}>
           {slices.map((d) => <Cell key={d.i} fill={sliceFill(d)} fillOpacity={pieDim(d.i)} className="sol-slice" />)}
         </Pie>
-        <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={tickFmt} text={pieText} />} />
+        <Tooltip isAnimationActive={false} content={<PartTooltip total={whole} nameOf={partName} text={pieText} />} />
       </PieChart>
     );
   } else if (op === "radar") {
