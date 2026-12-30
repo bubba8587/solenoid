@@ -30,7 +30,7 @@ their docs are deleted; the specs under `../../tree/specs/` hold what stands.
 ## Verdict pending — placed 2026-09-01 (`../2.0-plan.md` § Verdict pending → placed)
 
 **#23** persistent compute cache — HOLD; 1.4's pin store (`../archive/1.4-plan.md` A1) is designed as
-its seam. **#35** MCP port — HOLD; the CLI still covers it, and bundle 21's multiplayer model
+its seam. **#35** MCP port: the headless server is built, the live session is on HOLD, and bundle 21's multiplayer model
 makes an agent just another client of the live document.
 
 ## Ruled OUT — no revisit needed

@@ -1,8 +1,8 @@
 // The strict validating reader (src/graph/graphValidate.ts) as a CLI, for a text-form or JSON graph.
 // Prints every issue with its line anchor and exits 1 if any; silence and exit 0 mean the loader would
 // apply the file with no silent repairs and the editor would accept every cable.
-//   npm run validate-graph <graph.txt|graph.json> [--json]
-// `--json` prints a clean graph as the JSON save in place of "OK", so a text-form file can go where a save goes
+//   npm run validate-graph <graph.txt|graph.json> [--json | --text]
+// `--text` prints a clean graph in the text form. `--json` prints a clean graph as the JSON save in place of "OK", so a text-form file can go where a save goes
 // (shot-graph asks for it); a card the sidecar gives no position is laid out by its depth in the cables.
 
 import { readFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { validateText, validateGraph, formatIssues, hardIssues } from "../src/gr
 import type { GraphIssue } from "../src/graph/graphValidate";
 import type { SavedGraph } from "../src/graph/persistence";
 import { validateSavedGraph } from "../src/graph/persistenceCore";
+import { writeTextForm } from "../src/graph/textForm";
 // @ts-expect-error a plain .mjs script, untyped
 import { expand } from "./shot-graph-expand.mjs";
 
@@ -59,6 +60,7 @@ export function main(args: string[]): void {
     process.exit(1);
   }
   if (args.includes("--json")) console.log(JSON.stringify(saved, null, 1));
+  else if (args.includes("--text")) console.log(writeTextForm(saved as SavedGraph));
   else console.log(`${path}: OK${issues.length > 0 ? ` (${issues.length} warning${issues.length === 1 ? "" : "s"})` : ""}`);
 }
 

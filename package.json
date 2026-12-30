@@ -73,6 +73,7 @@
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.5",
     "@types/react": "^19.2.18",
@@ -92,6 +93,7 @@
     "tsrs": "0.20.1-ts7.1.0-beta",
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.4",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "zod": "^4.6.7"
   }
 }

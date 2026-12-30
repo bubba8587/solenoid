@@ -6,6 +6,11 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-30: the MCP server; cloud session)
+- **`solenoid mcp`** ([[mcp-server]]): the headless command as nine tools, meant for Claude Desktop Enterprise. Each run is a locked-down process of its own. All 34 seeds whose answers fit the size limit answer the same through it as directly.
+- **Not tried in Claude Desktop.** The server takes only the 2026-07-28 protocol on the author's word, and Anthropic hasn't said Desktop's local servers speak it.
+- `solenoid run` now names cards that were held or didn't load, which printed a bare `null` before.
+
 ### SESSION DIGEST (2026-12-29 and 30: icon boxes, and charts that fit their size; cloud session)
 - Group bodies are fainter: `GROUP_ALPHA` 0.2, where a Note keeps 0.6 (DESIGN.md § Tints).
 - Seeds using the icon boxes: Garden Dashboard, Q3 Surfaces, GPU and RAM prices, HTML Showcase.
