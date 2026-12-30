@@ -20,6 +20,9 @@ const s = (kind: string, query: string, want: string | string[], within = 1, pac
 
 export const SEARCH_SAMPLES: SearchSample[] = [
   ...["v", "va", "val", "valu", "value"].map((q) => s("Typed fast (A, V, Enter)", q, "value-input")),
+  ...["f", "fr", "frame"].map((q) => s("Typed fast (A, V, Enter)", q, "frame-input")),
+  ...["t", "ta", "table"].map((q) => s("Typed fast (A, V, Enter)", q, "table-input")),
+  s("Typed fast (A, V, Enter)", "l", "list-input"),
   s("Typed fast (A, V, Enter)", "list", "list-input"),
   s("Typed fast (A, V, Enter)", "cube", "cube-input"),
   s("Card label", "Frame Input", "frame-input"),

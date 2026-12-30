@@ -156,14 +156,15 @@ function parseQuery(query: string): Query {
 
 function scoreLeaf(query: Query, lc: LeafWithContext): number | null {
   const { haystack, words, fields, names } = prepare(lc);
+  const q = query.trimmed;
   let s = 0;
   for (const token of query.tokens) {
     const sub = fuzzyScoreLower(token, haystack);
-    const word = tokenWordScore(token, words);
+    // One letter alone is the start of a name, not a word of its own ("f" is Frame, not the F in F-distribution).
+    const word = q.length === 1 ? Math.min(100, tokenWordScore(token, words)) : tokenWordScore(token, words);
     if (sub === null && word === 0) return null;
     s += word >= 90 ? word : (sub ?? 0) + word;
   }
-  const q = query.trimmed;
   const phrase = q.includes(" ");
   let bonus = 0;
   for (const [f, penalty] of fields) {

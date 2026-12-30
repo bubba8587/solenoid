@@ -164,7 +164,7 @@ Two search corpora are constructed per row, both intentionally broader than the 
 The query is split on the same word separators, and every query word must match the row independently or the row is excluded. Each query word matches in two ways:
 
 1. **Subsequence match (`fuzzyScore`):** The word's letters appear in order inside the haystack, ignoring whitespace. Each matched letter scores 1, or 3 when it directly follows the previous match.
-2. **Word hit (`tokenWordScore`):** Matches against the word list score 150 for an exact word, 100 for a word prefix, or 90 for a word within one Damerau-Levenshtein edit (one substitution, insertion, deletion, or adjacent transposition via `withinOneEdit`). One-edit typo matching applies only to query words of at least 4 characters so short words like "sun" do not match "sum".
+2. **Word hit (`tokenWordScore`):** Matches against the word list score 150 for an exact word, 100 for a word prefix, or 90 for a word within one Damerau-Levenshtein edit (one substitution, insertion, deletion, or adjacent transposition via `withinOneEdit`). One-edit typo matching applies only to query words of at least 4 characters so short words like "sun" do not match "sum". A query of one letter scores at most 100, since a letter alone is the start of a name: "f" means Frame, not the F in "F-distribution".
 
 If a query word earns a word hit of 90 or more, that score is used alone; otherwise, its subsequence score and any word score are added together. Per-word scores are then summed, making word order irrelevant ("input frame" finds Frame Input) and keeping single-letter typos ("frane input") ranked above incidental subsequence matches in longer haystacks.
 
@@ -202,8 +202,8 @@ flowchart TD
 Tags put the card people reach for first, ahead of the row whose name matches best (author 2026-12-30: "our tags reflect user flow above 'accuracy'"). An exact name is only a good guess at what someone wants, and a tag is how that guess is overruled.
 
 - **MUST: Value Input wins "v" and every longer start of "value"**, over the VALUE function, VAR.S and anything else. It is one of the most used cards in the app, and A, V, Enter has to place it: "that kind of speed is going to matter infinitely more to users" (author 2026-12-30). `scripts/search-samples.ts` holds a sample for each of those queries.
-- **The other cards tagged this way:** "list" is List Input, ahead of Record: List, and "cube" is Cube Input, ahead of Solid: Cube.
-- **What loses stays close:** the function or view with the exact name still lists just below, so VALUE is one arrow key away.
+- **The other cards tagged this way:** "frame" is Frame Input and "table" is Table Input, so F and T alone find them ahead of Template and T.DIST; "list" is List Input, ahead of Record: List; and "cube" is Cube Input, ahead of Solid: Cube.
+- **What loses stays close:** the function or view with the exact name still lists just below, so VALUE is one arrow key away. That row only leads to Cast in any case, which is why "value" is a fine exception (author 2026-12-30).
 - **A tag that is also a function's name** needs that same reason, and its name in the `MEANT_AS_A_CARD` list in `catalogTags.test.ts`.
 
 ## Two search fields, two weights
