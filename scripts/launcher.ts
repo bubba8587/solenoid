@@ -105,7 +105,7 @@ async function open(): Promise<Line> {
   if (!first) throw new Error("Solenoid isn't here, or is older than this plugin. Install the newest Solenoid, open it once, and try again.");
   if (first.v !== CHANNEL) throw new Error("This plugin and Solenoid don't speak the same way. Update both.");
   if (!existsSync(first.exe)) throw new Error(`Solenoid has moved from ${first.exe}. Open it once, and try again.`);
-  spawn(first.exe, [], { detached: true, stdio: "ignore", env: ownEnv() }).on("error", () => { /* told below, when nothing answers */ }).unref();
+  startApp(first.exe);
   for (const until = Date.now() + OPEN_MS; Date.now() < until;) {
     await new Promise((go) => setTimeout(go, 250));
     const n = note();
@@ -115,10 +115,15 @@ async function open(): Promise<Line> {
   throw new Error("Solenoid didn't open. Open it, and try again.");
 }
 
-/** Where an Electron app runs this as Node, what makes it one must not reach the app it opens. */
-function ownEnv(): NodeJS.ProcessEnv {
+/** Starts the app as the person would. On Windows Explorer starts it: the Claude app comes as an MSIX package, and a
+ *  child of its own could share its redirected AppData, which holds other documents, and close when it does. */
+function startApp(exe: string): void {
+  // Where an Electron app runs this as Node, what makes it one must not reach the app it opens.
   const { ELECTRON_RUN_AS_NODE: _e, NODE_OPTIONS: _n, ...env } = process.env;
-  return env;
+  const app = process.platform === "win32"
+    ? spawn(path.join(process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows", "explorer.exe"), [`"${exe}"`], { detached: true, stdio: "ignore", env, windowsVerbatimArguments: true })
+    : spawn(exe, [], { detached: true, stdio: "ignore", env });
+  app.on("error", () => { /* told when nothing answers */ }).unref();
 }
 
 async function connected(): Promise<Line> {

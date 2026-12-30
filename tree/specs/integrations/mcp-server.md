@@ -13,7 +13,7 @@ Serves [[B13]] aiInScope. An AI app such as Claude Desktop works in the Solenoid
 
 ## The launcher
 
-It works nothing out and touches no graph. It lists the tools from `tools.ts` without Solenoid, so starting the AI app never opens Solenoid. At the first call it reads the note the app leaves, connects, and keeps the connection. When nothing answers there it starts the program the note names and waits up to 60 seconds. With no note it says to install the newest Solenoid and open it once. The app checks every call against the same schemas, whatever the launcher checked.
+It works nothing out and touches no graph. It lists the tools from `tools.ts` without Solenoid, so starting the AI app never opens Solenoid. At the first call it reads the note the app leaves, connects, and keeps the connection. When nothing answers there it starts the program the note names and waits up to 60 seconds. On Windows it has Explorer start it: the Claude app is an MSIX package, and a child of its own could share its redirected AppData, so open with other documents, and close with it. With no note it says to install the newest Solenoid and open it once. The app checks every call against the same schemas, whatever the launcher checked.
 
 ## The channel
 
