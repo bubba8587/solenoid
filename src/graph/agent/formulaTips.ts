@@ -5,9 +5,11 @@ import type { SavedGraph } from "../persistence";
 
 /** One call's inside, parentheses nested two deep. */
 const IN = String.raw`(?:[^()]|\((?:[^()]|\([^()]*\))*\))+?`;
+/** Nothing in a cell and zero-length text a formula made are two things here ([[C24]] arraySemantics). */
+const EMPTY = "this finds zero-length text a formula made, not an empty cell, which is blank and leaves the test blank. ISBLANK(x) finds an empty cell, and OR(ISBLANK(x), LEN(x)=0) either";
 const TIPS: readonly [RegExp, string][] = [
-  [new RegExp(String.raw`\bLEN\s*\(${IN}\)\s*(?:=|<>|>|<|>=|<=)\s*[01]\b`, "i"), "a blank stays blank through LEN, so this never sees one: test it with ISBLANK(x), which is TRUE for an empty cell"],
-  [/(?:=|<>)\s*""/, "a blank compared with \"\" is blank, neither TRUE nor FALSE: test it with ISBLANK(x)"],
+  [new RegExp(String.raw`\bLEN\s*\(${IN}\)\s*(?:=|<>|>|<|>=|<=)\s*[01]\b`, "i"), EMPTY],
+  [/(?:=|<>)\s*""/, EMPTY],
   [new RegExp(String.raw`\bIF\s*\(\s*IS(?:ERROR|ERR)\s*\(`, "i"), "IFERROR(x, instead) does this in one"],
   [new RegExp(String.raw`\bIF\s*\((?:(?!\bIF\s*\().)*\bIF\s*\((?:(?!\bIF\s*\().)*\bIF\s*\(`, "is"), "IFS(test, value, …) or SWITCH(x, case, value, …) says this without nesting"],
 ];
@@ -20,7 +22,7 @@ export function formulaTips(g: SavedGraph, names?: ReadonlySet<string>): string 
     if (typeof expr !== "string" || (names && !names.has(n.id))) continue;
     // Text in quotes is no formula, but an empty one is what a tip looks for.
     const code = expr.replace(/"[^"]+"/g, "\"_\"");
-    for (const [habit, tip] of TIPS) if (habit.test(code)) found.set(tip, [...(found.get(tip) ?? []), n.id]);
+    for (const [habit, tip] of TIPS) if (habit.test(code) && !(tip === EMPTY && /\bISBLANK\s*\(/i.test(code))) found.set(tip, [...(found.get(tip) ?? []), n.id]);
   }
   return [...found].map(([tip, cards]) => `Formula in ${cards.slice(0, 5).join(", ")}${cards.length > 5 ? ` and ${cards.length - 5} more` : ""}: ${tip}.`).join("\n");
 }

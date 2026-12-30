@@ -47,9 +47,11 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 
 ## What the model is told, and when
 
+What the plugin tells the model follows the app: an agent that finds the two apart changes the plugin's words, its skill and its tips without asking (author 2026-12-30: "You may freely change the plugin to match the app. I expect that to be done autonomously"). Each claim about an answer is run before it is written.
+
 A client cuts long instructions and tool descriptions short: Claude Code at 4,096 characters, older versions at 2,048. What the model needs is therefore spread by when it needs it, and a new lesson goes to the last of these that would still have caught the mistake.
 
-- **In each answer, when it matters:** a formula with an Excel habit that goes wrong or long here is told so in the answer of the graph that holds it (`formulaTips.ts`): `LEN(x)=0` never sees a blank. It costs nothing until then.
+- **In each answer, when it matters:** a formula with an Excel habit that goes wrong or long here is told so in the answer of the graph that holds it (`formulaTips.ts`): `LEN(x)=0` finds zero-length text and not an empty cell. It costs nothing until then.
 - **When looked up:** `find_cards` gives the cards for a job and the formula functions that do the same, `read_cards` a card's entry or a function's arguments by name, `read_guide` the grammar and the name of every function (`functions.ts`, from the catalog and the signature table, so a new function is listed by itself).
 - **With the tool:** `run_graph`'s description holds the card lines for the usual questions.
 - **Always:** the instructions hold only what changes an answer and where to look, in 2,000 characters. `scripts/claude-plugin-smoke.mjs` fails when they or a tool's description pass that.

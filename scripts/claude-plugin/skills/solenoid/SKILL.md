@@ -51,7 +51,7 @@ Never find a row, count, total or do arithmetic by reading values yourself. Sole
 
 ## What trips people up
 
-- **A blank stays blank** through functions, operators and comparisons, so `LEN(x)=0` and `x=""` never see one and an IF on them answers blank. `ISBLANK(x)` is the test: `IF(ISBLANK(@Name), "none", @Name)`.
+- **Blank and zero-length text are two things.** A cell with nothing in it is blank, and stays blank through functions, operators and comparisons, so an IF on `LEN(x)=0` or `x=""` answers blank for it: use `IF(ISBLANK(@Name), "none", @Name)`. Text a formula made, such as `TRIM("  ")`, can be zero-length: its LEN is 0 and ISBLANK is FALSE. For either, `OR(ISBLANK(x), LEN(x)=0)`.
 - **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled number in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`.
 - **A table** is a `FrameInputNode` whose `frameText` is a JSON string of columns, `[{"name","type","values":[…]}]`, dates as `"YYYY-MM-DD"`.
 - **A Value Input keeps its entry as text:** `value="3"`, never `value=3`. It is a number unless `op` says otherwise: `op="string" value="Rye"`, `op="date"`, `op="logical"`.
