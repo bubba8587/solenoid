@@ -36,7 +36,8 @@ export async function readFrame(v: unknown): Promise<FrameValue | SolError | nul
   }
 }
 
-const CARD_PREVIEW_ROWS = 5;
+/** The rows of a table a card shows, and an agent reads of a long one. */
+export const CARD_PREVIEW_ROWS = 5;
 
 /** A lazy frame's first `n` rows, its row count as `__totalRows` and itself as `__ref`; the whole frame where it has
  *  no more. It throws the error its plan answers. */

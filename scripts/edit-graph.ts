@@ -7,6 +7,9 @@ import { parseNodeLine, readTextForm, writeTextForm } from "../src/graph/textFor
 import { withImpliedRows } from "../src/graph/textFormRows";
 import { fullCard, shortCard } from "../src/graph/graphDefaults";
 import { cableKey, mergeGraphs, sameCard } from "../src/graph/graphMerge";
+import { CARD_PREVIEW_ROWS } from "../src/graph/frameBackend";
+import { isSolError } from "../src/graph/errorValue";
+import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../src/graph/frame";
 import { plainValue, runGraph, type RunOptions } from "./run-graph";
 
 export interface EditRequest {
@@ -45,26 +48,20 @@ export const CUT = "\u27e6left out: ";
 const LONGEST = [3000, 600, 150];
 const MAX_TEXT = 50_000;
 
-/** What a long setting holds, in few words: a table's columns with their first values, or a text's opening. */
-function cutText(v: string): string {
-  try {
-    const cols = JSON.parse(v) as { name?: string; type?: string; cells?: unknown[]; values?: unknown[] }[];
-    const cells = (c: (typeof cols)[number]) => c.cells ?? c.values ?? [];
-    if (Array.isArray(cols) && cols.length && cols.every((c) => typeof c?.name === "string")) {
-      const some = cols.slice(0, 30).map((c) => `${c.name} (${c.type ?? "text"}) ${cells(c).slice(0, 3).map((x) => String(x).slice(0, 24)).join(", ")}…`);
-      return `${CUT}a table of ${Math.max(...cols.map((c) => cells(c).length))} rows. ${some.join("; ")}${cols.length > 30 ? `; and ${cols.length - 30} more columns` : ""}\u27e7`;
-    }
-  } catch { /* not a table */ }
-  return `${CUT}${v.length} characters, starting ${v.slice(0, 80)}\u27e7`;
+/** What a long setting holds, in few words: a table as its card previews it, or a text's opening. */
+function cutText(key: string, v: string): string {
+  if (key !== "frameText") return `${CUT}${v.length} characters, starting ${v.slice(0, 80)}\u27e7`;
+  const f = frameFromInputText(v);
+  return `${CUT}a table of ${glance(plainValue(f))}. Columns: ${f.columns.map((c) => `${c.name} (${c.type})`).join(", ")}\u27e7`;
 }
 
-function cutLong(v: unknown, longest: number): unknown {
-  if (typeof v === "string") return v.length > longest ? cutText(v) : v;
+function cutLong(v: unknown, longest: number, key = ""): unknown {
+  if (typeof v === "string") return v.length > longest ? cutText(key, v) : v;
   if (Array.isArray(v)) {
     if (v.length > 200 && JSON.stringify(v).length > longest) return `${CUT}a list of ${v.length}, starting ${JSON.stringify(v.slice(0, 5))}\u27e7`;
     return v.map((x) => cutLong(x, longest));
   }
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cutLong(x, longest)]));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cutLong(x, longest, k)]));
   return v;
 }
 
@@ -138,29 +135,27 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
   g.nodes[i] = node;
 }
 
-interface SavedColumn { name: string; type?: string; cells?: unknown[]; values?: unknown[]; expr?: string }
+const KIND: Record<FrameColType, string> = { number: "numbers", date: "dates", logical: "TRUE or FALSE", string: "text" };
 
 /** Makes the change and says which rows it touched, as they read now. */
 function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   const i = g.nodes.findIndex((n) => n.id === name);
   if (i === -1) throw new Error(`No card is named "${name}".`);
   const typed = (g.nodes[i].init as { frameText?: unknown } | undefined)?.frameText;
-  let cols: SavedColumn[] | null = null;
-  try { cols = typeof typed === "string" ? JSON.parse(typed) as SavedColumn[] : null; } catch { /* told below */ }
-  if (!Array.isArray(cols)) throw new Error(`${name} holds no table of its own to edit. rows is for a Frame Input: edit the one its table comes from.`);
+  if (typeof typed !== "string") throw new Error(`${name} holds no table of its own to edit. rows is for a Frame Input: edit the one its table comes from.`);
+  const cols = parseFrameSource(typed).map((c) => ({ ...c, cells: [...c.cells] }));
   const own = cols.filter((c) => !c.expr);
-  const cells = (c: SavedColumn) => (c.cells ??= c.values ? c.values.map((v) => (v === null ? "" : String(v))) : []);
-  for (const c of own) { cells(c); delete c.values; }
-  const count = Math.max(0, ...own.map((c) => cells(c).length));
-  for (const c of own) while (cells(c).length < count) cells(c).push("");
+  const count = Math.max(0, ...own.map((c) => c.cells.length));
+  for (const c of own) while (c.cells.length < count) c.cells.push("");
   const put = (row: Record<string, unknown>, at: number) => {
     for (const [key, value] of Object.entries(row)) {
-      const col = cols!.find((c) => c.name === key);
+      const col = cols.find((c) => c.name === key);
       if (!col) throw new Error(`${name} has no column "${key}". Its columns: ${own.map((c) => c.name).join(", ")}.`);
       if (col.expr) throw new Error(`${name}'s "${key}" is computed by its own formula, so its cells can't be typed.`);
       const text = value === null ? "" : typeof value === "boolean" ? String(value).toUpperCase() : String(value);
-      if (col.type === "number" && text !== "" && !Number.isFinite(Number(text))) throw new Error(`${name}'s "${key}" holds numbers, and "${text}" isn't one.`);
-      cells(col)[at] = text;
+      const read = coerceFrameCell(col.type, text);
+      if (isSolError(read) || Number.isNaN(read)) throw new Error(`${name}'s "${key}" holds ${KIND[col.type]}, and "${text}" isn't one.`);
+      col.cells[at] = text;
     }
   };
   const at = (row: unknown) => {
@@ -168,40 +163,42 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
     return row - 1;
   };
   const column = (key: string) => {
-    const col = cols!.find((c) => c.name === key);
+    const col = cols.find((c) => c.name === key);
     if (!col || col.expr) throw new Error(`${name} has no typed column "${key}" to find a row by. Its columns: ${own.map((c) => c.name).join(", ")}.`);
     return col;
   };
-  const holds = (cell: unknown, want: unknown) => {
-    const a = String(cell ?? "").trim(), b = String(want ?? "").trim();
-    return a.toLowerCase() === b.toLowerCase() || (a !== "" && b !== "" && Number(a) === Number(b));
+  // Read as the column reads its cells, so a date matches however it is written.
+  const holds = (col: FrameSourceColumn, cell: string, want: unknown) => {
+    const text = want === null ? "" : typeof want === "boolean" ? String(want).toUpperCase() : String(want);
+    const a = coerceFrameCell(col.type, cell), b = coerceFrameCell(col.type, text);
+    return typeof a === "string" && typeof b === "string" ? a.trim().toLowerCase() === b.trim().toLowerCase() : a === b;
   };
   const rowsOf = (which: unknown): number[] => {
     if (!which || typeof which !== "object") return [at(which)];
     const keys = Object.entries(which);
     if (!keys.length) throw new Error(`Say what the rows of ${name} hold, such as {"${own[0]?.name ?? "Name"}": "…"}.`);
-    const tests = keys.map(([key, want]) => [cells(column(key)), want] as const);
-    const found = Array.from({ length: count }, (_, i) => i).filter((i) => tests.every(([list, want]) => holds(list[i], want)));
-    if (!found.length) throw new Error(`No row of ${name} holds ${keys.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(" and ")}. Dates are matched as they are written in the table.`);
+    const tests = keys.map(([key, want]) => [column(key), want] as const);
+    const found = Array.from({ length: count }, (_, i) => i).filter((i) => tests.every(([col, want]) => holds(col, col.cells[i], want)));
+    if (!found.length) throw new Error(`No row of ${name} holds ${keys.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(" and ")}.`);
     return found;
   };
   // Every row is found in the table as it was read, before any of them changes.
   const sets = (edit.set ?? []).map(({ row, where, to }) => ({ rows: rowsOf(where ?? row), to }));
   const removed = [...new Set((edit.remove ?? []).flatMap(rowsOf))].sort((a, b) => b - a);
   for (const { rows, to } of sets) for (const i of rows) put(to, i);
-  const reads = (i: number) => own.map((c) => `${c.name} ${JSON.stringify(cells(c)[i])}`).join(", ");
+  const reads = (i: number) => own.map((c) => `${c.name} ${JSON.stringify(c.cells[i])}`).join(", ");
   const touched = [...new Set(sets.flatMap((x) => x.rows))].filter((i) => !removed.includes(i)).sort((a, b) => a - b);
   const told = touched.slice(0, 10).map((i) => `${name} row ${i + 1} now: ${reads(i)}`);
   if (touched.length > 10) told.push(`and ${touched.length - 10} more rows of ${name}`);
   if (removed.length) told.push(`${name}: ${removed.length} ${removed.length === 1 ? "row" : "rows"} removed, ${removed.length === 1 ? "" : "the first "}${reads(removed[removed.length - 1])}`);
   if (edit.add?.length) told.push(`${name}: ${edit.add.length} ${edit.add.length === 1 ? "row" : "rows"} added at the end`);
-  for (const r of removed) for (const c of own) cells(c).splice(r, 1);
+  for (const r of removed) for (const c of own) c.cells.splice(r, 1);
   for (const row of edit.add ?? []) {
     const end = count - removed.length + (edit.add ?? []).indexOf(row);
-    for (const c of own) cells(c)[end] = "";
+    for (const c of own) c.cells[end] = "";
     put(row, end);
   }
-  g.nodes[i] = { ...g.nodes[i], init: { ...g.nodes[i].init, frameText: JSON.stringify(cols) } };
+  g.nodes[i] = { ...g.nodes[i], init: { ...g.nodes[i].init, frameText: frameSourceToText(cols) } };
   return told.join("\n");
 }
 
@@ -331,11 +328,11 @@ function theirChanges(base: SavedGraph, now: SavedGraph): string {
 export const glances = (answers: Record<string, unknown>): string => Object.entries(answers).flatMap(([card, value]) =>
   Object.entries((value ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null).map(([out, v], _i, all) => `${all.length > 1 ? `${card}.${out}` : card}: ${glance(v)}`)).join("\n");
 
-/** A value small enough to read at a glance: a table or a long list as its size and its first rows. */
+/** A value small enough to read at a glance: a table or a long list as its size and the rows its card previews. */
 function glance(v: unknown): string {
-  if (Array.isArray(v) && v.length > 3) {
+  if (Array.isArray(v) && v.length > CARD_PREVIEW_ROWS) {
     const rows = typeof v[0] === "object";
-    const first = JSON.stringify(v.slice(0, rows ? 2 : 5)).slice(0, MAX_VALUE);
+    const first = JSON.stringify(v.slice(0, CARD_PREVIEW_ROWS)).slice(0, MAX_VALUE);
     return `${v.length} ${rows ? "rows" : "values"}, starting ${first}`;
   }
   const s = JSON.stringify(v) ?? "nothing";

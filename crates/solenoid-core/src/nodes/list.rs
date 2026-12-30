@@ -983,7 +983,7 @@ fn filter(c: &mut Call) -> Answer {
     let mut conds: Vec<(FilterOp, FrameCell, bool)> = Vec::new();
     for key in c.sockets.iter().map(|s| &s.key).filter(|k| k.starts_with("value")) {
         let cfg = config.as_ref().and_then(|o| o.get(&key[5..]));
-        let spelled = cfg.and_then(|o| o.get("op")).and_then(|v| v.as_str()).unwrap_or("gt");
+        let spelled = cfg.and_then(|o| o.get("op")).and_then(|v| v.as_str()).unwrap_or("eq");
         let op: FilterOp =
             spelled.parse().map_err(|_| err(ErrorCode::Value, format!("Unknown filter condition \"{spelled}\"")))?;
         let value = condition_value(c, key);

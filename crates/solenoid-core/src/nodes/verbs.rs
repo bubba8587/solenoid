@@ -251,14 +251,14 @@ impl Cond {
 
 /// The conditions a complete pair makes, in the card's order: a pair missing its column, or the value its test
 /// reads, keeps every row.
-fn conditions(c: &Call, default_op: &str) -> Vec<Cond> {
+fn conditions(c: &Call) -> Vec<Cond> {
     let config = c.field("condConfig").and_then(Json::as_object).cloned().unwrap_or_default();
     let mut out = Vec::new();
     for s in c.sockets.iter().filter(|s| s.key.starts_with("column")) {
         let id = &s.key["column".len()..];
         let col = filter_value(c, &s.key).unwrap_or_default();
         let cfg = config.get(id);
-        let op = cfg.and_then(|o| o.get("op")).and_then(Json::as_str).unwrap_or(default_op).to_string();
+        let op = cfg.and_then(|o| o.get("op")).and_then(Json::as_str).unwrap_or("eq").to_string();
         let val =
             filter_input(c, &format!("value{id}")).map_or(FrameCell::Null, |v| crate::frame_verbs::filter_cell(&v));
         let col = trim_space(&col).to_string();
@@ -281,7 +281,7 @@ fn filter(c: &mut Call) -> Answer {
     if f.is_nullish() {
         return Ok(vec![("frame".into(), Cv::from(V::Null)), ("dropped".into(), Cv::from(V::Null))]);
     }
-    let conds = conditions(c, "gt");
+    let conds = conditions(c);
     let combine = c.field_str("combine", "and").to_string();
     if let Cv::Cube(k) = &f {
         let kept = filter_cube(k, &combine, &conds, false).unwrap_or_else(|e| Cv::V(V::err(e)));
