@@ -1,0 +1,28 @@
+{
+  "name": "solenoid",
+  "version": "0.0.0",
+  "description": "Build a calculation as a Solenoid graph: typed cards a person can open, check and change. Runs on this computer, in Cowork and Claude Code.",
+  "author": { "name": "The Solenoid Authors" },
+  "homepage": "https://solenoid-ngc.com",
+  "license": "MIT",
+  "userConfig": {
+    "graphs": {
+      "type": "string",
+      "title": "Graphs folder",
+      "description": "Where Claude saves graphs and finds them again. Everything in it can be sent to Claude.",
+      "default": "~/Documents/Solenoid/Claude"
+    },
+    "vault": {
+      "type": "string",
+      "title": "Obsidian vault",
+      "description": "A vault graphs may read. Everything in it can be sent to Claude. Blank for none.",
+      "default": ""
+    },
+    "data": {
+      "type": "string",
+      "title": "Data folder",
+      "description": "CSV and Excel files graphs may read. Everything in it can be sent to Claude. Blank for none.",
+      "default": ""
+    }
+  }
+}

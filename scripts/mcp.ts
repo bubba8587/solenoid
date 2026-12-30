@@ -1,7 +1,7 @@
 // [[B13]] aiInScope, [[B18]] safeToShare, [[mcp-server]]
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
@@ -225,12 +225,17 @@ function makeServer(folders: Folders): McpServer {
 
 export function main(args: string[]): void {
   if (!import.meta.url.endsWith(".mjs")) throw new Error("The MCP server runs from the built command: npm run build:cli, then node dist-cli/solenoid.mjs mcp.");
+  if (!process.allowedNodeEnvironmentFlags.has("--permission")) throw new Error(`Solenoid locks each run down with Node's --permission, which Node ${process.versions.node} doesn't have. Install Node 24 or newer.`);
   const folders: Folders = {};
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i].replace(/^--/, "") as keyof Folders;
     if (!["--graphs", "--vault", "--data"].includes(args[i])) throw new Error(`mcp doesn't take ${args[i]}: it takes --graphs, --vault and --data, each with a folder.`);
-    const folder = args[i + 1] && path.resolve(args[i + 1]);
-    if (!folder || !existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${args[i]} needs a folder that exists${folder ? `: ${folder} doesn't` : ""}.`);
+    if (args[i + 1] === undefined) throw new Error(`${args[i]} needs a folder.`);
+    // The plugin passes a folder nobody chose as blank.
+    if (args[i + 1].trim() === "") continue;
+    const folder = path.resolve(args[i + 1].trim().replace(/^~(?=$|[\\/])/, homedir()));
+    if (key === "graphs") mkdirSync(folder, { recursive: true });
+    if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${args[i]} needs a folder that exists: ${folder} doesn't.`);
     folders[key] = folder;
   }
   serveStdio(() => makeServer(folders), { legacy: "reject", onerror: (e) => console.error(e.message) });

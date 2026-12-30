@@ -9,7 +9,7 @@ tags: [spec, integrations]
 Serves [[B13]] aiInScope. The MCP server gives an AI app that has no shell, such as Claude Desktop, the headless `solenoid` command as tools: look up cards, check a graph, run it, answer a formula, and save a graph as a file the app opens. It works on text and files; it doesn't reach a document open in the app.
 
 - **Files:** `scripts/mcp.ts` is the server; `scripts/cli.ts` starts it as `solenoid mcp`; `scripts/run-graph.ts`, `scripts/validate-graph.ts` and `scripts/ai-grounding.ts` do the work.
-- **Starting it:** `npm run build:cli`, then `node dist-cli/solenoid.mjs mcp [--graphs <folder>] [--vault <folder>] [--data <folder>]`. The server speaks over standard input and output and opens no port.
+- **Starting it:** `npm run build:cli`, then `node dist-cli/solenoid.mjs mcp [--graphs <folder>] [--vault <folder>] [--data <folder>]`. A blank folder counts as none, `~` is the home folder, and a graphs folder that doesn't exist is made. Node without `--permission` is refused at the start. The server speaks over standard input and output and opens no port.
 - **Protocol:** only the 2026-07-28 revision. An older client's `initialize` is answered with the unsupported-version error ([[B7]] preAlphaBreakFreely). `legacy` in `serveStdio` is the one setting that decides it.
 
 ## The tools
@@ -40,3 +40,11 @@ Each tool that works on a graph or a card starts one `solenoid` command as a sep
 - **A saved graph opens as someone else's document,** so its scripts and network ask in the app ([[B18]] safeToShare).
 
 What the lockdown doesn't cover: everything in a `--vault` or `--data` folder can be sent to the AI app, and a note in it can hold text written to steer the model. The server's instructions tell the model that such text is data, which is advice and not a barrier.
+
+## The Claude plugin
+
+`npm run claude-plugin:build` makes `dist-claude-plugin/solenoid.plugin`, a zip of the built server, a skill that teaches the loop, and the settings for the three folders. A person adds it with Upload a plugin. Its source is `scripts/claude-plugin/`; the build stamps the app's version into the manifest.
+
+- **Where it runs:** Claude Code, and Cowork when the session runs on the person's computer. Chat ignores a plugin's local server, in the desktop app too. The computer needs Node, because the plugin starts `node`.
+- **Every folder setting has a default,** since Cowork skips a server with a setting that has none. The vault and data folders default to blank.
+- **The graphs folder defaults to `~/Documents/Solenoid/Claude`,** a folder of its own inside the app's usual Documents folder, so the person's other documents aren't readable until they choose a wider folder.

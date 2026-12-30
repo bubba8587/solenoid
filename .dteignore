@@ -45,6 +45,7 @@ logs
 *.log
 dist-ssr
 dist-cli
+dist-claude-plugin
 *.local
 .vscode
 .idea

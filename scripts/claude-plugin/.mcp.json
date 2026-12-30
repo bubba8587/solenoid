@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "solenoid": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/solenoid.mjs", "mcp",
+        "--graphs", "${user_config.graphs}",
+        "--vault", "${user_config.vault}",
+        "--data", "${user_config.data}"
+      ]
+    }
+  }
+}
