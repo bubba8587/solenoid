@@ -1,0 +1,41 @@
+/* [[canvas-interactions#Walking the cables]] */
+.solenoid-walk {
+  position: fixed;
+  bottom: calc(var(--chrome-bottom, 19px) + 21px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 6px 8px 6px 14px;
+  background: var(--overlay-bg);
+  border: var(--overlay-border-width) solid var(--overlay-border);
+  border-radius: 999px;
+  box-shadow: var(--overlay-shadow);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+html.is-mobile .solenoid-walk { bottom: calc(var(--chrome-bottom, calc(57px + env(safe-area-inset-bottom))) + 27px); }
+/* Clear of the docked command bar, which holds this spot. */
+body:has(.solenoid-cmdpalette--persistent) .solenoid-walk { bottom: calc(var(--chrome-bottom, 19px) + 76px); }
+.solenoid-walk__port { overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.solenoid-walk__count { padding-left: 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; box-shadow: inset 1px 0 var(--border-strong); }
+.solenoid-walk__key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.solenoid-walk__key kbd { padding: 1px 6px; background: var(--surface-raised); border-radius: 999px; font: inherit; font-size: 11px; color: var(--text-dim); }
+@media (hover: hover) { .solenoid-walk__key:hover { background: var(--btn-hover); border-color: var(--border-strong); } }
+html.solenoid-presenting .solenoid-walk { display: none; }

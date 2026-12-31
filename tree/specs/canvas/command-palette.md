@@ -15,7 +15,7 @@ Serves [[A1]] visualGraphCalculator and, in AI mode, [[B13]] aiInScope. This spe
 ## What it lists
 
 - **Enabled menubar items (`buildMenus`):** Every enabled menubar action is included automatically, so new menu entries appear in the palette without duplicate registration.
-- **Canvas operations without a menu entry:** The palette lists Isolate selection (I, shown only when `ISOLATE_ON` is enabled, which is currently off) and Expand or collapse groups (E). Like Tidy (T) and Cleanup (C) from the menus, the palette dispatches these commands as synthetic keyboard events via `fireMenuKey` so the canvas keyboard handler enforces all normal gates (for example, refusing Tidy on a locked canvas):
+- **Canvas operations without a menu entry:** The palette lists Isolate selection (S, shown only when `ISOLATE_ON` is enabled, which is currently off), Pin or unpin selection (P), Go to next input (I), Go to next output (O) and Expand or collapse groups (E). Like Tidy (T) and Cleanup (C) from the menus, the palette dispatches these commands as synthetic keyboard events via `fireMenuKey` so the canvas keyboard handler enforces all normal gates (for example, refusing Tidy on a locked canvas):
   - The synthetic keydown fires on `document`—where React Flow's Delete listener attaches—and bubbles to the canvas keyboard handler on `window`.
   - The keyup is dispatched one task later so React Flow's key-tracking state does not leave the key stuck pressed and break subsequent Ctrl-click multi-selection.
 - **Selection layout commands:** The palette includes all six alignments (labeled by their visual result, so "Align center (vertical)" runs `center-h` to stack cards in a column), both distributions, and Collapse and Expand selection.

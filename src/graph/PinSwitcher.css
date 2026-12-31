@@ -1,0 +1,169 @@
+/* [[pinned-cards#The switcher]] */
+.solenoid-pins {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The shade is its own layer, so it can fade while a card flies back at full strength. */
+.solenoid-pins::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--canvas-bg) 88%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: none;
+  animation: solenoid-pins-in 180ms ease-out;
+  transition: opacity 240ms ease-out;
+}
+@keyframes solenoid-pins-in { from { opacity: 0; } }
+.solenoid-pins--leaving { pointer-events: none; }
+.solenoid-pins--leaving::before,
+.solenoid-pins--leaving :is(.solenoid-pins__links, .solenoid-pins__badge, .solenoid-pins__unpin) {
+  opacity: 0;
+}
+
+.solenoid-pins__links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: solenoid-pins-in 200ms ease-out 200ms backwards;
+  transition: opacity 120ms ease-out;
+}
+.solenoid-pins__links path {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.solenoid-pins__links .solenoid-pins__link--at { stroke: var(--text); opacity: 0.9; }
+
+.solenoid-pins__tile {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.solenoid-pins__card {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 5px solid transparent;
+  outline-offset: 6px;
+}
+/* Neutral and thick: a card's own border is already a thin accent one. */
+.solenoid-pins__card:focus { outline-color: var(--text); }
+
+.solenoid-pins__crop { position: absolute; inset: 0; }
+/* A group's body lets what is under it through. */
+.solenoid-pins__crop--group { background: var(--canvas-bg); }
+/* The top of a tall card, fading out where it is cut. */
+.solenoid-pins__crop--cut {
+  inset: -8px;
+  padding: 8px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent calc(100% - 8px));
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent calc(100% - 8px));
+}
+.solenoid-pins__face {
+  position: relative;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* A card's face is whole here at any zoom the canvas is at. */
+html.solenoid-semantic-zoom .solenoid-pins .solenoid-node__body { visibility: visible; }
+html.solenoid-semantic-zoom .solenoid-pins .solenoid-node__semantic { display: none; }
+
+.solenoid-pins__badge {
+  position: absolute;
+  left: -8px;
+  bottom: calc(100% - 10px);
+  display: flex;
+  align-items: center;
+  max-width: calc(100% + 8px);
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  transition: opacity 120ms ease-out;
+}
+.solenoid-pins__badge:empty { display: none; }
+.solenoid-pins__badge kbd {
+  min-width: 22px;
+  box-sizing: border-box;
+  text-align: center;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.solenoid-pins__name { padding: 0 11px 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.solenoid-pins__badge kbd + .solenoid-pins__name { padding-left: 0; }
+
+/* The badge says the name, so the picture doesn't say it again. An open group's own cards keep theirs. */
+.solenoid-pins__tile--named .solenoid-pins__face .solenoid-group__label { visibility: hidden; }
+.solenoid-pins__tile--named .solenoid-pins__crop:not(.solenoid-pins__crop--group) .solenoid-node__label-display { visibility: hidden; }
+
+.solenoid-pins__unpin {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 50%;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.solenoid-pins__tile:is(:hover, :focus-within) .solenoid-pins__unpin { opacity: 1; }
+@media (pointer: coarse) { .solenoid-pins__unpin { opacity: 1; } }
+@media (hover: hover) { .solenoid-pins__unpin:hover { color: var(--sol-error); border-color: var(--border-strong); } }
+
+.solenoid-pins kbd { font-family: inherit; }
+.solenoid-pins__none kbd {
+  display: inline-block;
+  min-width: 18px;
+  box-sizing: border-box;
+  margin-right: 3px;
+  padding: 1px 5px;
+  text-align: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text);
+}
+.solenoid-pins__none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  pointer-events: none;
+}
+.solenoid-pins__none strong { color: var(--text); font-size: 16px; }

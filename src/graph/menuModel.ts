@@ -4,6 +4,7 @@ import { appThemeStore } from "./appTheme";
 import { canvasLockStore } from "./canvasLock";
 import { frStore } from "./frStore";
 import { shortcutsStore } from "./shortcutsStore";
+import { pinSwitcher } from "./pinStore";
 import { outlineSearch } from "./outlineStore";
 import { requestRecalc } from "./process";
 import { calcModeStore } from "./calcModeStore";
@@ -117,6 +118,8 @@ export function buildMenus(): Menu[] {
       items: [
         { label: mode === "dark" ? "Light theme" : "Dark theme", hideOnPhone: true, onClick: () => appThemeStore.toggleMode() },
         { label: "Lock canvas", hideOnPhone: true, checked: locked, onClick: () => canvasLockStore.toggle() },
+        { sep: true },
+        { label: "Pinned cards…", shortcut: "Q", onClick: () => pinSwitcher.open() },
         { sep: true },
         { label: "Tidy", hideOnPhone: true, shortcut: "T", onClick: () => fireMenuKey("KeyT") },
         { label: "Cleanup", hideOnPhone: true, shortcut: "C", onClick: () => fireMenuKey("KeyC") },

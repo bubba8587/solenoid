@@ -3107,24 +3107,19 @@
   ],
   "pins": [
     {
-      "nodeId": "red-net",
-      "outputKey": "result"
+      "nodeId": "red-net"
     },
     {
-      "nodeId": "red-nw",
-      "outputKey": "result"
+      "nodeId": "red-nw"
     },
     {
-      "nodeId": "expr-rate",
-      "outputKey": "result"
+      "nodeId": "expr-rate"
     },
     {
-      "nodeId": "tvm-fv",
-      "outputKey": "fv"
+      "nodeId": "tvm-fv"
     },
     {
-      "nodeId": "expr-absp",
-      "outputKey": "result"
+      "nodeId": "expr-absp"
     }
   ],
   "frameFormats": [

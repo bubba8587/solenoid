@@ -82,7 +82,7 @@ import {
 } from "../canvasActions";
 import { isolateNodes, isolateChainOf, isolateWhereUsed } from "../isolate";
 import { commentsPanelUi } from "../commentStore";
-import { pinNodeValue } from "../pinStore";
+import { togglePins } from "../pinActions";
 import { unpackComposite } from "../compositeLogic";
 import { compositeEditorStore } from "../compositeEditorStore";
 import { moveGroupMembers, reconcileGroupMembership, absorbIntoContainingGroup, setGroupLocked } from "../groupLogic";
@@ -983,7 +983,7 @@ export function FlowSurface({ stack: s, hooks, children }: { stack: SurfaceStack
           onIsolate={(ids) => isolateNodes(ids)}
           onIsolateChain={(ids) => isolateChainOf(ids)}
           onWhereUsed={(id) => isolateWhereUsed(id)}
-          onPin={(id) => pinNodeValue(id)}
+          onPin={(ids) => togglePins(ids.flatMap((id) => s.editor.getNode(id) ?? []))}
           onLinkStandoff={(t) => linkStandoffBetween(s.editor, s.view as unknown as View, t)}
           onAddComment={(id) => commentsPanelUi.openFor(id)}
           onEditComposite={(id) => {

@@ -102,7 +102,7 @@ Tests: `alertNode.test.ts`: verifies the range message ("Temp: 150 above 100"), 
 
 `HudStack` renders a single portal into `document.body` that owns the fixed right-side column and stacks four sections top to bottom:
 
-1. `PinLayer` (pinned values)
+1. `PinLayer` (pinned cards, [[pinned-cards#The HUD list]])
 2. `AlertLayer` (fired alerts)
 3. `ProblemsPanel`
 4. `CommentsPanel`

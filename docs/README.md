@@ -155,6 +155,8 @@ results get retried and settled rulings relapse.
 | `palette.ts`, `appTheme.ts`, `themeVars.ts`, `scripts/palette-diagrams.ts` | `../tree/specs/canvas/palette-and-theme.md`; `../DESIGN.md` § Tertiary (Typed Socket Palette) |
 | `CommandPalette.tsx` | `../tree/specs/canvas/command-palette.md` |
 | `OutlinePanel.tsx` | `../tree/specs/canvas/outline-panel.md` |
+| `pinStore.ts`, `pinActions.ts`, `PinSwitcher.tsx`, `pinLayout.ts`, `pinLinks.ts`, `cardFace.ts`, `components/PinLayer.tsx` | `../tree/specs/canvas/pinned-cards.md` |
+| `cableWalk.ts`, `CableWalkPill.tsx` | `../tree/specs/canvas/canvas-interactions.md` § Walking the cables |
 | `WorkspaceTree.tsx`, `workspacePreview.ts` | [[C132]] workspaceTree; `../tree/specs/documents/workspace-tree.md` |
 | `cablePaths.ts`, `ribbonCable.ts`, `conduitTrace.ts`, `crates/solenoid-graph/src/conduit.rs` | [[A1]] visualGraphCalculator, [[C10]] socketLattice; `../tree/specs/canvas/cable-rendering-knobs.md` |
 | `groupPush.ts`, `groupPushCore.ts`, `groupLogic.ts` | [[group-expand-push]], [[group-expand-push#Who is a member]], [[A1]] visualGraphCalculator; `../tree/specs/canvas/group-expand-push.md` |

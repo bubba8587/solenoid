@@ -49,7 +49,7 @@ Serves [[B12]] noForwardCompat and [[B28]] wysiwygValues, together with the save
 | `connections` | `SavedConnection[]` | Every cable. Always written; the structural gate permits it to be absent. |
 | `standoffs` | `SavedStandoff[]`? | Arrangement constraints between two nodes ([[standoffs]]). |
 | `drawnCables` | `SavedDrawnCable[]`? | Free-drawn annotation curves ([[drawn-cables]]); these reference no nodes. |
-| `pins` | `Pin[]`? | Pinned output values: `{ nodeId, outputKey }`. |
+| `pins` | `Pin[]`? | Pinned cards: `{ nodeId }` ([[pinned-cards]]). |
 | `comments` | `SavedCommentData[]`? | Node-anchored comment threads: `{ id, nodeId, author, text, resolved, time? }`. `id` is the comment's own identifier (its digits seed the comment counter on load); `time` is epoch milliseconds, defaulting to load time when absent. |
 | `frameFormats` | `FrameColumnFormat[]`? | Per-column display formats on a Frame: `{ nodeId, column, ann }`, where `ann` is a Format Controller annotation object ([[format-model]]). |
 | `palette` | `{ base?, overrides? }`? | Document palette choice layered over the app palette; `overrides` maps slot id to hex color. |
@@ -249,7 +249,7 @@ The sidecar is pretty-printed JSON with two-space indentation (serde's `to_strin
 | `positions` | Object keyed by node name in canvas stacking order (the `SavedGraph` node order from bottom to top, independent of topological line order): `{ x, y, size?, collapsed?, flipped?, sections?, foreign? }`. On read, nodes restore in `positions` key order; if a node is missing from `positions`, it defaults to `(0, 0)` and line order is preserved. |
 | `standoffs` | Saved standoffs with both `nodeId` values written as node names. |
 | `drawnCables` | Saved drawn cables (no node references). |
-| `pins` | `{ nodeId, outputKey }` entries with `nodeId` written as a node name. |
+| `pins` | `{ nodeId }` entries with `nodeId` written as a node name. |
 | `comments` | Saved comments with `nodeId` written as a node name. |
 | `frameFormats` | Saved Frame column formats with `nodeId` written as a node name. |
 | `palette`, `reportPalette`, `meta`, `savedAt` | Saved document metadata; `savedAt` is restored only if it is a number. |

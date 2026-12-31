@@ -24,6 +24,9 @@ import { standoffStore, settleStandoffs, anchorFromVector, ANCHOR_DIR } from "./
 import { drawModeStore, drawnCableStore, finishDrawing } from "./drawnCables";
 import { isolateStore, ISOLATE_ON } from "./isolateStore";
 import { isolateSelection } from "./isolate";
+import { cableWalk } from "./cableWalk";
+import { togglePins } from "./pinActions";
+import { pinSwitcher } from "./pinStore";
 import { addMenuRequest } from "./addMenuStore";
 import { expandMoveSet, stackSelection } from "./selectionOps";
 import { scheduleAutosave } from "./persistence";
@@ -154,6 +157,17 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
       if (e.key === "Backspace") { drawModeStore.undoPoint(); e.preventDefault(); return; }
     }
 
+    if (!editable && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === "KeyQ") {
+      cableWalk.end(); pinSwitcher.open(); e.preventDefault(); return;
+    }
+
+    // Any key but its own ends a walk along the cables; a key held down to modify another isn't one yet.
+    if (cableWalk.active() && !editable && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
+      if (isEnter(e)) { cableWalk.settle(); e.preventDefault(); return; }
+      if (e.key === "Escape") { cableWalk.back(); e.preventDefault(); return; }
+      if (e.code !== "KeyI" && e.code !== "KeyO") cableWalk.end();
+    }
+
     const locked = canvasLockStore.get();
     if (!editable && !covered && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if ((e.key === "Delete" || e.key === "Backspace") && (drawnCableStore.selected() || standoffStore.selected())) {
@@ -182,6 +196,11 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
         if (tabTogglesChrome(target) && toggleAllChrome() > 0) e.preventDefault();
         return;
       }
+      if (e.code === "KeyI" || e.code === "KeyO") {
+        const editor = editorRef.current, view = viewRef.current;
+        if (editor && view && cableWalk.step(editor, view, e.code === "KeyI" ? "input" : "output", e.shiftKey ? -1 : 1)) e.preventDefault();
+        return;
+      }
       if (!e.shiftKey) {
         const editor = editorRef.current;
         const view = viewRef.current;
@@ -190,7 +209,7 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
           if (rotateSelection(e.key === "]" ? 1 : -1) > 0) { e.preventDefault(); return; }
         }
         switch (e.code) {
-          case "KeyI":
+          case "KeyS":
             if (!ISOLATE_ON) break;
             if (isolateStore.isActive()) isolateStore.exit(); else isolateSelection();
             e.preventDefault(); return;
@@ -203,6 +222,9 @@ export function installCanvasKeyboard(deps: CanvasKeyboardDeps): () => void {
               void createGroupFromSelection(editor, view).then(() => notifyGraphChanged());
             }
             e.preventDefault(); return;
+          case "KeyP":
+            if (editor && togglePins(editor.getNodes().filter((n) => (n as { selected?: boolean }).selected))) e.preventDefault();
+            return;
           case "KeyT":
             if (!locked) void tidyGraph();
             e.preventDefault(); return;

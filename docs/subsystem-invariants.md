@@ -108,6 +108,7 @@ Three specs govern whole classes of files through a `covers:` glob in their head
 | `../tree/specs/canvas/palette-and-theme.md` | palettes, slots, the neutral chrome ramp, document and report palettes, the accent and light or dark theme | `palette.ts`, `appTheme.ts`, `themeVars.ts` |
 | `../tree/specs/canvas/command-palette.md` | the Command Palette: what it lists, search, and AI mode | `CommandPalette.tsx` |
 | `../tree/specs/canvas/outline-panel.md` | the Navigator list: tree, filters, sorting, focusing | `OutlinePanel.tsx` |
+| `../tree/specs/canvas/pinned-cards.md` | what a pin is, the HUD list, the pinned-cards switcher and its layout | `pinStore.ts`, `PinSwitcher.tsx`, `pinLayout.ts`, `components/PinLayer.tsx` |
 
 ## Integrations
 

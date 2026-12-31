@@ -1,6 +1,6 @@
 // [[A1]] visualGraphCalculator, [[components#The design system]]
 import { useSyncExternalStore } from "react";
-import { pinStore, pinNodeValue } from "../pinStore";
+import { pinStore } from "../pinStore";
 import { flyToNodeAndFlash } from "../flyToNode";
 import { getOwningEditor } from "../activeGraph";
 import { makeAnnotationResolver } from "../unitFlow";
@@ -21,6 +21,6 @@ export function usePopupNodeItems(nodeId: string | undefined, onClose: () => voi
         flyToNodeAndFlash(editor ? makeAnnotationResolver(editor).valueOrigin(nodeId) : nodeId);
       },
     },
-    { label: pinned ? "Unpin from HUD" : "Pin to HUD", onClick: () => pinNodeValue(nodeId) },
+    { label: pinned ? "Unpin from HUD" : "Pin to HUD", onClick: () => pinStore.toggle(nodeId) },
   ];
 }

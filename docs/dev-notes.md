@@ -6,6 +6,12 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
+### SESSION DIGEST (2026-12-31: pinned cards and cable walking; cloud session)
+
+- **A pin is a card, not an output** (`tree/specs/canvas/pinned-cards.md`), so a Dashboard pins and a card with several outputs shows them all in the HUD. `P` pins the selection.
+- **`Q` opens the pinned cards**, their real faces copied off the canvas and laid out large in the graph's own arrangement.
+- **`I` and `O` walk the selected card's inputs and outputs** (`tree/specs/canvas/canvas-interactions.md` § Walking the cables). Isolate, still off, moved from `I` to `S`.
+
 ### SESSION DIGEST (2026-12-30: CSV import, typed lists, dashboards that fill, gray pieces; cloud session)
 
 - **CSV import keeps what it reads** (`tree/specs/computation/frame-model.md` § Reading CSV text): identifiers stay text, UTF-16 and Windows-1252 read, a quote that swallows rows is an error naming its line, and the delimiter is picked, never guessed. Decimal commas were already ruled out by [[C58]] tableInputRawText: check the tree before asking.

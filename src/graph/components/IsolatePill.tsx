@@ -13,7 +13,7 @@ export function IsolatePill() {
     <button
       type="button"
       className="solenoid-isolate-pill"
-      title="Exit isolation (Esc or I)"
+      title="Exit isolation (Esc or S)"
       onClick={() => isolateStore.exit()}
     >
       <span className="solenoid-isolate-pill__dot" />

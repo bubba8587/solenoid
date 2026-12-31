@@ -56,7 +56,10 @@ function buildCommands(): PaletteItem[] {
     .filter((it): it is Extract<MenuItem, { label: string }> => !("sep" in it) && !it.disabled && !!it.onClick)
     .map((it) => ({ label: it.label, shortcut: it.shortcut, run: it.onClick! }));
   const extra: { label: string; shortcut?: string; run: () => void }[] = [
-    ...(ISOLATE_ON ? [{ label: "Isolate selection", shortcut: "I", run: () => fireMenuKey("KeyI") }] : []),
+    ...(ISOLATE_ON ? [{ label: "Isolate selection", shortcut: "S", run: () => fireMenuKey("KeyS") }] : []),
+    { label: "Pin or unpin selection", shortcut: "P", run: () => fireMenuKey("KeyP") },
+    { label: "Go to next input", shortcut: "I", run: () => fireMenuKey("KeyI") },
+    { label: "Go to next output", shortcut: "O", run: () => fireMenuKey("KeyO") },
     { label: "Expand or collapse groups", shortcut: "E", run: () => fireMenuKey("KeyE") },
     { label: "Align left", run: () => void alignSelection("left") },
     { label: "Align right", run: () => void alignSelection("right") },

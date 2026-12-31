@@ -71,7 +71,7 @@ function mergeCard(base: SavedNode, person: SavedNode, other: SavedNode): SavedN
 /** The lists that hang on cards, and what tells one entry from another. */
 const HUNG: Readonly<Record<string, (e: Fields) => string>> = {
   comments: (e) => text(e.id),
-  pins: (e) => text([e.nodeId, e.outputKey]),
+  pins: (e) => text(e.nodeId),
   frameFormats: (e) => text([e.nodeId, e.column]),
   standoffs: (e) => text([e.a, e.b]),
 };

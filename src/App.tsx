@@ -31,6 +31,7 @@ import { InventoryRulesPopup } from "./graph/components/InventoryRulesPopup";
 import { TableColumnsPopup } from "./graph/components/TableColumnsPopup";
 import { CategorizePopup } from "./graph/components/CategorizePopup";
 import { ShortcutsOverlay } from "./graph/ShortcutsOverlay";
+import { PinSwitcher } from "./graph/PinSwitcher";
 import { Settings } from "./graph/Settings";
 import { DocumentProperties } from "./graph/components/DocumentProperties";
 import { PaletteEditorModal } from "./graph/components/PaletteEditor";
@@ -155,6 +156,7 @@ function MainApp() {
       <InventoryRulesPopup />
       <TableColumnsPopup />
       <CategorizePopup />
+      <PinSwitcher />
       <ShortcutsOverlay />
       <HelpDialogs />
       <Settings />

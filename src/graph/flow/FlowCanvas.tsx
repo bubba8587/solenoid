@@ -39,6 +39,7 @@ import { drawnCableStore, setDrawnCommit } from "../drawnCables";
 import { LoadOverlay } from "../components/LoadOverlay";
 import { ComputeOverlay } from "../components/ComputeOverlay";
 import { IsolatePill } from "../components/IsolatePill";
+import { CableWalkPill } from "../CableWalkPill";
 import { settingsStore } from "../settingsStore";
 import { useIsMobile } from "../useDeviceMode";
 import { useCoreReady } from "../coreReady";
@@ -259,6 +260,7 @@ function FlowCanvasInner() {
       )}
       <SocketLegend />
       <IsolatePill />
+      <CableWalkPill />
       <ConfirmDialog />
       <NoticeToasts />
       <LoadOverlay />

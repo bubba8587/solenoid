@@ -8,6 +8,7 @@ import { connectionVersionStore } from "../graphSignals";
 import { flyToNode } from "../flyToNode";
 import { nodeDisplayName } from "../catalogUtils";
 import { GroupNode } from "../nodeClasses";
+import type { SolenoidNode } from "../schemes";
 import { groupReadouts, type RetainedTerminal } from "../groupCollapse";
 import { formatScalar } from "./format";
 import { formatAnnotationStore, formatNumberWithAnnotation, applyTextCase } from "../formatAnnotationStore";
@@ -25,6 +26,10 @@ import { isFrameValue, isCubeValue } from "../frame";
 import "./pinLayer.css";
 import { CloseIcon } from "./CloseIcon";
 import { getActiveEditor, getOwningEditor } from "../activeGraph";
+import { presentSocketKeys } from "../presentSocketStore";
+import { describeValueKind } from "../valueKindLabel";
+import { valueChipFor } from "./ValueChip";
+import { MoreList } from "./MoreButton";
 
 // Mirrors GroupNode's readout: a Display reads cachedValue, a member its live output, else cachedResult (LAMBDA-style nodes cache there).
 function readoutValue(t: RetainedTerminal): unknown {
@@ -66,7 +71,18 @@ function renderValue(v: unknown, label?: string, annNodeId?: string, outKey?: st
     const one = (n: number) => (ann ? formatNumberWithAnnotation(n, ann) : formatScalar(n));
     return <span className="solenoid-pin__value">{formatListCell(v, one, ann)}</span>;
   }
-  return <span className="solenoid-pin__value solenoid-pin__value--empty">—</span>;
+  return valueChipFor(v, { label, pinNodeId: annNodeId, size: "sm" })
+    ?? <span className="solenoid-pin__value">{describeValueKind(v) ?? "—"}</span>;
+}
+
+/** Rows a card with many outputs shows before the rest wait behind a count. */
+const ROWS = 5;
+
+/** A row per output the card shows; none for a card that only takes values in, such as a Dashboard. */
+function outputReadouts(node: SolenoidNode): RetainedTerminal[] {
+  return presentSocketKeys(node, "output").map((key) => ({
+    kind: "node", displayId: node.id, label: node.outputs[key]?.label || key, effNodeId: node.id, effSocketKey: key,
+  }));
 }
 
 // Lucide "pin" icon — https://lucide.dev/icons/pin
@@ -77,7 +93,7 @@ const PinSvg = ({ size = 14 }: { size?: number }) => (
   </svg>
 );
 
-/** The pinned-values HUD section; <HudStack/> owns its placement. */
+/** The pinned-cards HUD section; <HudStack/> owns its placement. */
 export function PinLayer() {
   const [collapsed, setCollapsed] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -125,35 +141,33 @@ export function PinLayer() {
     if (!node) return null;
     const label = nodeDisplayName(node);
 
-    if (node instanceof GroupNode) {
-      const rows = groupReadouts(editor, node);
+    const rows = node instanceof GroupNode ? groupReadouts(editor, node) : outputReadouts(node);
+    const row = (t: RetainedTerminal) => (
+      <div key={`${t.effNodeId}:${t.effSocketKey}`} className="solenoid-pin__row">
+        <span className="solenoid-pin__row-label" title={t.label}>{t.label}</span>
+        {renderValue(readoutValue(t), t.label, t.effNodeId, t.effSocketKey)}
+      </div>
+    );
+    if (node instanceof GroupNode || rows.length > 1) {
       return (
-        <div key={pin.nodeId} className="solenoid-pin solenoid-pin--group" onClick={() => flyToNode(pin.nodeId)} title="Go to this group">
+        <div key={pin.nodeId} className="solenoid-pin solenoid-pin--group" onClick={() => flyToNode(pin.nodeId)} title="Go to this card">
           <div className="solenoid-pin__group-head">
-            <span className="solenoid-pin__label">{(node.label ?? "").trim() || "Node Group"}</span>
+            <span className="solenoid-pin__label">{label}</span>
             {removeBtn(label, pin.nodeId)}
           </div>
           <div className="solenoid-pin__rows">
-            {rows.length === 0 ? (
-              <span className="solenoid-pin__value solenoid-pin__value--empty">no readouts</span>
-            ) : (
-              rows.map((t) => (
-                <div key={`${t.effNodeId}:${t.effSocketKey}`} className="solenoid-pin__row">
-                  <span className="solenoid-pin__row-label" title={t.label}>{t.label}</span>
-                  {renderValue(readoutValue(t), undefined, t.effNodeId, t.effSocketKey)}
-                </div>
-              ))
-            )}
+            {rows.length === 0 && <span className="solenoid-pin__value solenoid-pin__value--empty">no readouts</span>}
+            {rows.slice(0, rows.length > ROWS + 1 ? ROWS : rows.length).map(row)}
+            {rows.length > ROWS + 1 && <MoreList n={rows.length - ROWS} title="Show every output">{rows.map(row)}</MoreList>}
           </div>
         </div>
       );
     }
 
-    const value = cableValueStore.get(pin.nodeId, pin.outputKey);
     return (
-      <div key={pin.nodeId} className="solenoid-pin" onClick={() => flyToNode(pin.nodeId)} title="Go to this node">
+      <div key={pin.nodeId} className="solenoid-pin" onClick={() => flyToNode(pin.nodeId)} title="Go to this card">
         <span className="solenoid-pin__label">{label}</span>
-        {renderValue(value, undefined, pin.nodeId, pin.outputKey)}
+        {rows.length === 1 && renderValue(readoutValue(rows[0]), label, pin.nodeId, rows[0].effSocketKey)}
         {removeBtn(label, pin.nodeId)}
       </div>
     );
@@ -163,7 +177,7 @@ export function PinLayer() {
     <button
       type="button"
       className="solenoid-pin-layer__trigger"
-      title={collapsed ? `Show ${pins.length} pinned value${pins.length !== 1 ? "s" : ""}` : "Collapse pinned values"}
+      title={collapsed ? `Show ${pins.length} pinned card${pins.length !== 1 ? "s" : ""}` : "Collapse pinned cards"}
       onClick={() => setCollapsed((c) => !c)}
     >
       <PinSvg size={10} />

@@ -237,7 +237,7 @@ block-beta
     zc["9700"] d_c["confirm dialog"]:3
     zp["9200–9600"] d_p["presentation 9200 / popups 9500 (their header panels 9600)"]:3
     z1["300"] d1["command palette scrim"]:3
-    z2["200"] d2["Add menu (201 submenu) / Settings / Shortcuts / document-title menu"]:3
+    z2["200"] d2["Add menu (201 submenu) / Settings / Shortcuts / pinned-cards switcher / document-title menu"]:3
     zd["170–185"] d_d["document windows: Dashboard 170 (175 its box menu and drag ghost; 178 the status bar over it), Report and HTML Page 180 (183 the header over a Dashboard or floating Report), Function Reference 185"]:3
     z3["150"] d3["persistent command palette"]:3
     z4["110"] d4["HUD stack / cable inspector"]:3

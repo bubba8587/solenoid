@@ -89,7 +89,8 @@ export type NodeContextTarget = {
   seedIds: string[];
   screenX: number;
   screenY: number;
-  canPin?: boolean;
+  /** What the Pin item does to the cards it acts on. */
+  pin?: "Pin" | "Unpin";
   isComposite?: boolean;
   isGroup?: boolean;
   lockedPosition?: boolean;
@@ -124,7 +125,7 @@ type Props = {
   onIsolate: (ids: string[]) => void;
   onIsolateChain: (ids: string[]) => void;
   onWhereUsed?: (nodeId: string) => void;
-  onPin?: (nodeId: string) => void;
+  onPin?: (nodeIds: string[]) => void;
   onLinkStandoff?: (s: { aId: string; bId: string }) => void;
   onAddComment?: (nodeId: string) => void;
   onEditComposite?: (nodeId: string) => void;
@@ -196,7 +197,7 @@ export function NodeContextMenu({ target, onIsolate, onIsolateChain, onWhereUsed
         "Isolate everything connected to this, upstream and downstream")}
       {ISOLATE_ON && onWhereUsed && item(<WhereUsedSvg />, "Where used", () => onWhereUsed!(target.nodeId),
         "Isolate this node and everything downstream of it")}
-      {onPin && target.canPin && item(<PinSvg />, "Pin value", () => onPin!(target.nodeId))}
+      {onPin && target.pin && item(<PinSvg />, target.pin, () => onPin!(target.seedIds))}
       {onAddComment && item(<CommentSvg />, "Add comment", () => onAddComment!(target.nodeId))}
       {target.standoff && onLinkStandoff &&
         item(<TetherIcon size={13} />, "Link with Standoff", () => onLinkStandoff!(target.standoff!))}

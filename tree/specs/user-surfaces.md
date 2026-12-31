@@ -36,6 +36,7 @@ flowchart TD
 | Composite inner canvas | Users build the subgraph inside a Composite node using the same canvas surface. | Edit contents on a Composite node's card or its context menu | Clicking a breadcrumb level, or pressing Escape to step up one level | [[composite-drill-in-mount-lifecycle]], [[composite-nodes]] |
 | Report overlay | Users write a Report node's Knap template and read its rendered document, or read a Note node. | The Document chip on a Report or Note node | Pressing Escape, clicking the close button, or clicking the backdrop | [[reports-and-notes#The overlay]] |
 | Dashboard board | Users read a Dashboard node's inputs as a grid of boxes and arrange that layout. | Open Dashboard on a Dashboard node's card | Pressing Escape (after any open menu, rename, expanded box, or edit), clicking Close, or clicking Caused by on an error box to fly to its origin | [[dashboards-and-html-pages#Dashboards]] |
+| Pinned cards | Users see every pinned card at once, large, and jump to one. | `Q`, or View ▸ Pinned cards | Picking a card, pressing Escape, or clicking beside the cards | [[pinned-cards#The switcher]] |
 | Object popups | Users inspect an object at full size and edit a literal source node's object. | An object chip, or the expand button of a Display node or a chart | Pressing Escape (which first steps back up a drilled level), clicking the close button, or clicking the dimmed overlay | [[table-popup]], [[chart-figures#Surfaces and sizing]] |
 
 ## What covers what

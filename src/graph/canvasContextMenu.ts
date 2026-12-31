@@ -12,6 +12,8 @@ import { socketFlipStore } from "./socketFlipStore";
 import { unselectAllNodes as unselectAllNodesFromProcess } from "./canvasCommands";
 import { canAttachFc } from "./canvasActions";
 import { objectAt } from "./objectCopy";
+import { canPin } from "./pinActions";
+import { pinStore } from "./pinStore";
 type Point = { clientX: number; clientY: number; target: EventTarget | null };
 
 export function keepsNativeMenu(e: Point): boolean {
@@ -81,12 +83,8 @@ export function nodeTargetFor(editor: GraphEditor<Schemes>, clickedId: string, e
     .map((n) => n.id);
   const seedIds = selectedIds.includes(clickedId) ? selectedIds : [clickedId];
 
-  const canPin =
-    clickedNode instanceof GroupNode || (
-      Object.keys((clickedNode as unknown as { outputs?: Record<string, unknown> }).outputs ?? {}).length > 0
-      && !(clickedNode instanceof ConduitNode)
-      && !(clickedNode instanceof FormatControllerNode)
-    );
+  const pinnable = seedIds.filter((id) => canPin(editor.getNode(id)!));
+  const pin = pinnable.length ? (pinnable.every(pinStore.has) ? "Unpin" : "Pin") : undefined;
 
   const grouped = new Set<string>();
   for (const n of editor.getNodes()) {
@@ -115,5 +113,5 @@ export function nodeTargetFor(editor: GraphEditor<Schemes>, clickedId: string, e
   const lockedPosition = isGroup ? clickedNode.lockedPosition : undefined;
   const isFlippable = isFlippableNode(clickedNode);
   const flipped = isFlippable ? socketFlipStore.get(clickedId) : undefined;
-  return { nodeId: clickedId, seedIds, screenX: e.clientX, screenY: e.clientY, canPin, isComposite, isGroup, lockedPosition, isFlippable, flipped, standoff, object: objectAt(e.target) ?? undefined, viewOnly: locked };
+  return { nodeId: clickedId, seedIds, screenX: e.clientX, screenY: e.clientY, pin, isComposite, isGroup, lockedPosition, isFlippable, flipped, standoff, object: objectAt(e.target) ?? undefined, viewOnly: locked };
 }
